@@ -101,5 +101,23 @@
       "target": "t",
       "meaning": "time"
     }
+  ],
+  "solving": [
+    {
+      "line": "x(t) = x₀ + v₀t + ½at²",
+      "move": ""
+    },
+    {
+      "line": "x − x₀ − v₀t = ½at²",
+      "move": "Subtract x₀ and v₀t from both sides"
+    },
+    {
+      "line": "2(x − x₀ − v₀t) = at²",
+      "move": "Multiply both sides by 2"
+    },
+    {
+      "line": "a = 2(x − x₀ − v₀t)/t²",
+      "move": "Divide both sides by t²"
+    }
   ]
 }

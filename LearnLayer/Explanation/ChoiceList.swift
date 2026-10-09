@@ -19,7 +19,7 @@ struct ChoiceList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("What do you want to do?")
-                .font(.callout)
+                .font(.system(size: 14))
                 .foregroundStyle(.white.opacity(0.6))
                 .padding(.bottom, 2)
             ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
@@ -38,6 +38,7 @@ extension ChoiceList {
     static func forEquation(_ onChoose: @escaping (ExplanationSession.Intent) -> Void) -> ChoiceList {
         ChoiceList(choices: [
             Choice(title: "Explain it") { onChoose(.explain) },
+            Choice(title: "Solve it step by step") { onChoose(.solve) },
             Choice(title: "Show the graph") { onChoose(.graph) },
             Choice(title: "Let me try") { onChoose(.tryIt) },
         ])
@@ -59,7 +60,7 @@ struct ChoiceRow: View {
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.white.opacity(0.45))
                 Text(title)
-                    .font(.title3.weight(.medium))
+                    .font(.system(size: 18, weight: .medium))
                     .foregroundStyle(isHovered ? Color.accentColor : .white)
             }
             .contentShape(Rectangle())

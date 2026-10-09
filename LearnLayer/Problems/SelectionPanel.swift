@@ -28,6 +28,7 @@ struct SelectionPanel: View {
                 content
             }
         }
+        .font(.system(size: 17))
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)

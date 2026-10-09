@@ -36,8 +36,9 @@ struct QuestionBubble: View {
             }
         }
         .padding(.vertical, 4)
-        .frame(width: 280, alignment: .leading)
+        .frame(width: 360, alignment: .leading)
         // No box: white text straight on the dimmed page, like the options before it.
+        .font(.system(size: 17))
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
@@ -61,7 +62,7 @@ struct QuestionBubble: View {
         ForEach(Array(session.currentGroup.enumerated()), id: \.offset) { _, step in
             if let text = step.text {
                 Text(verbatim: text)
-                    .font(.body)
+                    .font(.system(size: 17))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -20,9 +20,15 @@ struct ExplanationOverlay: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isLifted = false
     @State private var showsSteps = false
-    @State private var bubbleSize = CGSize(width: 280, height: 120)
+    @State private var bubbleSize = CGSize(width: 360, height: 140)
 
-    private let liftedScale: CGFloat = 1.5
+    /// Bigger once lifted, but never wider than about half the window.
+    private var liftedScale: CGFloat {
+        guard explanation.sourceFrame.width > 0 else { return 1.5 }
+        return min(1.5, max(1, windowWidth * 0.5 / explanation.sourceFrame.width))
+    }
+
+    @State private var windowWidth: CGFloat = 1000
     private let margin: CGFloat = 48
 
     private var animation: Animation {
@@ -45,6 +51,9 @@ struct ExplanationOverlay: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
+                Color.clear
+                    .onAppear { windowWidth = geometry.size.width }
+                    .onChange(of: geometry.size.width) { windowWidth = geometry.size.width }
                 backdrop
                     .opacity(isLifted ? 1 : 0)
                     .contentShape(Rectangle())
@@ -71,6 +80,13 @@ struct ExplanationOverlay: View {
                     }
                     .offset(x: liftedFrame(in: geometry.size).minX, y: liftedFrame(in: geometry.size).maxY + 30)
                     .transition(.opacity)
+                } else if showsSteps, !session.solvingLines.isEmpty {
+                    let card = liftedFrame(in: geometry.size)
+                    SolvingView(lines: session.solvingLines)
+                        .frame(width: min(560, geometry.size.width - card.minX - 24), alignment: .leading)
+                        .frame(maxHeight: geometry.size.height - card.maxY - 40, alignment: .topLeading)
+                        .offset(x: card.minX, y: card.maxY + 28)
+                        .transition(.opacity)
                 } else if showsSteps {
                     QuestionBubble(session: session)
                         .background(GeometryReader { bubble in
@@ -245,9 +261,9 @@ struct ActiveExplanation: Identifiable {
     let equation: Equation
     let session: ExplanationSession
     /// Frame in the reader's coordinates (origin top-left).
-    let sourceFrame: CGRect
+    var sourceFrame: CGRect
     /// Where the student clicked, in the same coordinates.
     let clickPoint: CGPoint
     /// The visible pages with the equation cut out, shown dimmed and blurred.
-    let backdrop: NSImage
+    var backdrop: NSImage
 }

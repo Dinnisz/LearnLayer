@@ -29,6 +29,14 @@ struct ContentView: View {
                     .id(explanation.id)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if let end = reader.selectionEnd, reader.explanation == nil, reader.question == nil {
+                    AskButton(action: reader.askAboutSelection)
+                        .offset(x: end.x - 20, y: end.y + 8)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: reader.selectionEnd)
             .overlay {
                 if let question = reader.question {
                     QuestionOverlay(
@@ -84,4 +92,28 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
+}
+
+/// A small black pill beside a text selection: click it, or press Return, to ask about the selection.
+struct AskButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text("Ask")
+                Image(systemName: "return")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(.black, in: Capsule())
+            .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.return, modifiers: [])
+    }
 }

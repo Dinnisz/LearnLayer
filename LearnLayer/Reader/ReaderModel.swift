@@ -16,6 +16,8 @@ final class ReaderModel {
     /// An exam question being worked on; never at the same time as an explanation.
     private(set) var question: ActiveQuestion?
     private(set) var isClosingQuestion = false
+    /// Where the current text selection ends, for the small "Ask" button beside it.
+    var selectionEnd: CGPoint?
     private(set) var isClosingExplanation = false
     var isImporterPresented = false
     var isOpenErrorPresented = false
@@ -66,12 +68,17 @@ final class ReaderModel {
     }
 
     /// Opens a clicked exam question. Its group starts solving at once.
-    func work(on examQuestion: ExamQuestion, sourceFrame: CGRect, ink: NSImage, backdrop: NSImage) {
+    func work(on examQuestion: ExamQuestion, block: Equation, sourceFrame: CGRect, backdrop: NSImage) {
         guard explanation == nil, question == nil else { return }
         let session = QuestionSession(question: examQuestion)
         session.load()
-        question = ActiveQuestion(session: session, sourceFrame: sourceFrame, ink: ink, backdrop: backdrop)
+        question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: block, backdrop: backdrop)
         isClosingQuestion = false
+    }
+
+    func askAboutSelection() {
+        selectionEnd = nil
+        (pdfView as? ReaderPDFView)?.askAboutSelection()
     }
 
     /// Opens a selected passage with its own choices.
@@ -79,8 +86,22 @@ final class ReaderModel {
         guard explanation == nil, question == nil else { return }
         let session = SelectionSession(passage: passage.text, context: passage.context)
         session.load()
-        question = ActiveQuestion(session: session, sourceFrame: sourceFrame, ink: passage.image, backdrop: backdrop)
+        question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: passage, backdrop: backdrop)
         isClosingQuestion = false
+    }
+
+    /// The window was resized, zoomed or scrolled: move what's on screen to
+    /// where its text now is. The dimmed page behind is redrawn a moment
+    /// later, once the change settles.
+    func reader(didChangeGeometry pdfView: ReaderPDFView, settled: Bool) {
+        if let current = explanation {
+            explanation?.sourceFrame = pdfView.frameInView(of: current.equation)
+            if settled { explanation?.backdrop = pdfView.snapshotVisiblePages(liftingOut: current.equation) }
+        }
+        if let current = question {
+            question?.sourceFrame = pdfView.frameInView(of: current.block)
+            if settled { question?.backdrop = pdfView.snapshotVisiblePages(liftingOut: current.block) }
+        }
     }
 
     func requestCloseQuestion() {

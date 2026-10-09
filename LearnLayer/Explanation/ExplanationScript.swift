@@ -23,6 +23,15 @@ struct ExplanationScript: Codable {
     var checks: [Check]?
     /// What each symbol or term means, shown when the pointer rests on it.
     var symbols: [Symbol]?
+    /// The equation solved line by line, like a worked solution on paper.
+    var solving: [SolvingLine]?
+
+    struct SolvingLine: Codable, Hashable {
+        /// The equation at this point, in Unicode ("2x = 4").
+        var line: String
+        /// What was done to get here ("Subtract 3 from both sides"); empty for the first line.
+        var move: String
+    }
 
     struct Symbol: Codable, Hashable {
         /// The piece of the equation, copied exactly.

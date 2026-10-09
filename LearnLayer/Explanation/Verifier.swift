@@ -22,7 +22,44 @@ enum Verifier {
 
     /// True when no check failed; unreadable checks don't count against it.
     static func passes(_ script: ExplanationScript) -> Bool {
-        !outcomes(for: script).contains(.failed)
+        !outcomes(for: script).contains(.failed) && solvingOutcome(script.solving ?? []) != .failed
+    }
+
+    /// Puts the final "x = value" back into the first line and checks both
+    /// sides agree, at random values of any other names.
+    static func solvingOutcome(_ lines: [ExplanationScript.SolvingLine]) -> Outcome {
+        guard lines.count >= 2,
+              let first = sides(of: lines[0].line), let last = sides(of: lines[lines.count - 1].line),
+              case .variable(let unknown) = last.left
+        else { return .unreadable }
+        var compared = 0
+        for _ in 0..<12 {
+            var values: [String: Double] = [:]
+            for name in first.left.variables.union(first.right.variables).union(last.right.variables) where name != unknown {
+                values[name] = Double.random(in: 0.3...2.7)
+            }
+            let solution = last.right.evaluate(values)
+            guard solution.isFinite else { continue }
+            values[unknown] = solution
+            let left = first.left.evaluate(values), right = first.right.evaluate(values)
+            guard left.isFinite, right.isFinite else { continue }
+            compared += 1
+            if abs(left - right) > 1e-6 * max(1, abs(left), abs(right)) { return .failed }
+        }
+        return compared > 0 ? .passed : .unreadable
+    }
+
+    private static func sides(of line: String) -> (left: Expression, right: Expression)? {
+        // "x(t) = …" names a function of t; for checking it is just x.
+        let plain = line
+            .replacingOccurrences(of: "½", with: "(1/2)")
+            .replacingOccurrences(of: #"\b([A-Za-z])\(([A-Za-z])\)\s*="#, with: "$1 =", options: .regularExpression)
+        let parts = plain.split(separator: "=", omittingEmptySubsequences: false)
+        guard parts.count == 2,
+              let left = try? Expression(String(parts[0]), singleLetterNames: true),
+              let right = try? Expression(String(parts[1]), singleLetterNames: true)
+        else { return nil }
+        return (left, right)
     }
 
     static func outcome(of check: ExplanationScript.Check) -> Outcome {

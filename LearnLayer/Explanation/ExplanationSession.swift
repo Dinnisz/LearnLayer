@@ -25,6 +25,8 @@ final class ExplanationSession: GraphControlling {
         case graph
         /// A question first, at most one hint, then "Show me".
         case tryIt
+        /// The equation solved line by line, like Photomath.
+        case solve
     }
 
     enum Feedback {
@@ -152,7 +154,15 @@ final class ExplanationSession: GraphControlling {
             visible = script.graph != nil && !animation.isEmpty ? animation : explanation
         case .explain:
             visible = explanation
+        case .solve:
+            // With nothing to solve, explain instead.
+            visible = (script.solving ?? []).isEmpty ? explanation : []
         }
+    }
+
+    /// The lines to show when solving, once the answer is in.
+    var solvingLines: [ExplanationScript.SolvingLine] {
+        intent == .solve ? script?.solving ?? [] : []
     }
 
     /// Meanings of the symbols, once the answer is in.

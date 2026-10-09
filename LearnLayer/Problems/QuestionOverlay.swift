@@ -120,6 +120,7 @@ struct QuestionPanel: View {
                 content
             }
         }
+        .font(.system(size: 17))
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
@@ -266,8 +267,10 @@ struct ActiveQuestion: Identifiable {
     let id = UUID()
     let session: any SpotlightSession
     /// Frame in the reader's coordinates (origin top-left).
-    let sourceFrame: CGRect
+    var sourceFrame: CGRect
     /// The question's ink in white.
-    let ink: NSImage
-    let backdrop: NSImage
+    /// The question or passage on its page (its ink in white is `block.image`).
+    let block: Equation
+    var ink: NSImage { block.image }
+    var backdrop: NSImage
 }

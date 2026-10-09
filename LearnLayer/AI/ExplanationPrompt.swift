@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "6"
+    static let version = "7"
 
     static func system(language: String) -> String {
         """
@@ -59,6 +59,12 @@ enum ExplanationPrompt {
         - "symbols": every symbol or term a student might not know, with "target" \
         copied exactly from the equation text and "meaning" in two to five words in \
         \(language) ("acceleration", "initial position"). Shown when they point at it.
+        - "solving": when the equation can be solved for an unknown, simplified or \
+        rearranged, solve it line by line like a worked solution on paper: the first \
+        line is the equation as given, each next line is the whole equation after one \
+        move, and "move" says that move in a few words ("Subtract 3 from both sides", \
+        "Divide by 2"). End with the unknown alone ("x = 2"). 2–10 lines, Unicode \
+        maths. Empty when there is nothing to solve (e.g. a definition).
         - "equation": the equation as you understood it.
         - "subject": the school subject in one or two words, in \(language).
         - If told what the student studied recently, build on it: skip what they \
@@ -156,8 +162,14 @@ enum ExplanationPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "equation", "steps", "graph", "checks", "symbols"],
+            "required": ["subject", "equation", "steps", "graph", "checks", "symbols", "solving"],
             "properties": [
+                "solving": ["type": "array", "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["line", "move"],
+                    "properties": ["line": ["type": "string"], "move": ["type": "string"]],
+                ] as [String: Any]],
                 "symbols": ["type": "array", "items": [
                     "type": "object",
                     "additionalProperties": false,

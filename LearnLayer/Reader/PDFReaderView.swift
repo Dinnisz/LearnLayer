@@ -27,8 +27,9 @@ struct PDFReaderView: NSViewRepresentable {
         }
         pdfView.onClickQuestion = { [model, unowned pdfView] question, page, frame in
             let block = Equation(page: page, pageIndex: question.pageIndex, bounds: question.bounds, text: question.text, context: "")
-            model.work(on: question, sourceFrame: frame, ink: block.image, backdrop: pdfView.snapshotVisiblePages(liftingOut: block))
+            model.work(on: question, block: block, sourceFrame: frame, backdrop: pdfView.snapshotVisiblePages(liftingOut: block))
         }
+        pdfView.onSelectionEnd = { [model] point in model.selectionEnd = point }
         pdfView.onAskAboutPassage = { [model, unowned pdfView] passage, frame in
             model.ask(about: passage, sourceFrame: frame, backdrop: pdfView.snapshotVisiblePages(liftingOut: passage))
         }
@@ -40,6 +41,9 @@ struct PDFReaderView: NSViewRepresentable {
         }
         pdfView.onRestOnEquation = { text, context in
             ExplanationProvider.prefetch(equationText: text, context: context)
+        }
+        pdfView.onGeometryChange = { [model, unowned pdfView] settled in
+            model.reader(didChangeGeometry: pdfView, settled: settled)
         }
         model.pdfView = pdfView
         return pdfView
@@ -60,6 +64,42 @@ final class ReaderPDFView: PDFView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         registerForDraggedTypes([.fileURL])
+        observeGeometry()
+    }
+
+    // MARK: Following resizes, zoom and scrolling
+
+    /// Called as the visible page moves (`false`), and once it settles (`true`).
+    var onGeometryChange: ((Bool) -> Void)?
+    private var settleTimer: Timer?
+
+    private func observeGeometry() {
+        NotificationCenter.default.addObserver(self, selector: #selector(geometryChanged), name: .PDFViewScaleChanged, object: self)
+        postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(geometryChanged), name: NSView.frameDidChangeNotification, object: self)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // Scrolling moves the clip view's bounds.
+        if let clip = documentView?.enclosingScrollView?.contentView {
+            clip.postsBoundsChangedNotifications = true
+            NotificationCenter.default.removeObserver(self, name: NSView.boundsDidChangeNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(geometryChanged), name: NSView.boundsDidChangeNotification, object: clip)
+        }
+    }
+
+    @objc private func geometryChanged() {
+        onGeometryChange?(false)
+        settleTimer?.invalidate()
+        settleTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.onGeometryChange?(true) }
+        }
+    }
+
+    /// Where a piece of a page sits in this view now (origin top-left).
+    func frameInView(of equation: Equation) -> CGRect {
+        topLeftFrame(of: convert(equation.boundsOnPage, from: equation.page))
     }
 
     required init?(coder: NSCoder) {
@@ -71,6 +111,26 @@ final class ReaderPDFView: PDFView {
 
     /// A click on an exam question's label: the question, its page, and its frame in this view (origin top-left).
     var onClickQuestion: ((ExamQuestion, PDFPage, CGRect) -> Void)?
+
+    /// Where a text selection ends (origin top-left), or nil when there is none.
+    var onSelectionEnd: ((CGPoint?) -> Void)?
+
+    private func reportSelection() {
+        guard let selection = currentSelection, let page = selection.pages.last,
+              let text = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines), text.count >= 2
+        else {
+            onSelectionEnd?(nil)
+            return
+        }
+        let end = topLeftFrame(of: convert(selection.bounds(for: page), from: page))
+        onSelectionEnd?(CGPoint(x: end.maxX, y: end.maxY))
+    }
+
+    /// Asks about the current selection, as the "Ask" button beside it does.
+    func askAboutSelection() {
+        menuLocation = convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil)
+        explainSelection()
+    }
 
     /// "Ask About This" on a single line of maths: it, its frame and where the menu opened.
     var onExplainSelection: ((Equation, CGRect, CGPoint) -> Void)?
@@ -118,6 +178,7 @@ final class ReaderPDFView: PDFView {
             text: TextNormalizer.normalize(text), context: context
         )
         clearSelection()
+        onSelectionEnd?(nil)
         let point = topLeftFrame(of: CGRect(origin: menuLocation, size: .zero)).origin
         onExplainSelection?(equation, topLeftFrame(of: convert(bounds, from: page)), point)
     }
@@ -130,6 +191,8 @@ final class ReaderPDFView: PDFView {
         }
         guard let (page, pageIndex, match) = equation(at: location) else {
             super.mouseDown(with: event)
+            // The click may have made (or cleared) a text selection.
+            reportSelection()
             return
         }
         let equation = Equation(

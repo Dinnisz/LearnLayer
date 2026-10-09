@@ -90,11 +90,21 @@ enum SelfTest {
         // Clicking the same equation again should come straight from the cache.
         click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
         await pause(0.2)
-        reader.explanation?.session.choose(.explain)
+        reader.explanation?.session.choose(.solve)
         await pause(0.05)
         let secondClickState = reader.explanation.map { "\($0.session.state)" } ?? "nil"
-        await pause(1.5)
-        snapshot("13-second-click", reader: reader, to: output)
+        await pause(4.0)
+        snapshot("13-solve", reader: reader, to: output)
+        let solvingShown = reader.explanation?.session.solvingLines.count ?? 0
+        // Resize the window while the explanation is open: it should follow.
+        if let window = reader.pdfView?.window {
+            let frame = window.frame
+            window.setFrame(CGRect(x: frame.minX, y: frame.minY, width: frame.width * 0.75, height: frame.height), display: true)
+            await pause(1.0)
+            snapshot("13c-resized", reader: reader, to: output)
+            window.setFrame(frame, display: true)
+            await pause(0.5)
+        }
         pressEscape(reader: reader)
         await pause(1.0)
 
@@ -188,6 +198,7 @@ enum SelfTest {
         let report = """
             exam=\(examReport)
             menuOffered=\(menuOffered)
+            solvingLines=\(solvingShown) solvingCheck=\(Verifier.solvingOutcome(ExplanationScript.loadMock()?.solving ?? []))
             selectionExplained=\(selectionExplained)
             verified=\(session.map { !$0.isUnverified } ?? false)
             cardsAfterExplaining=\(cardsAfterExplaining)

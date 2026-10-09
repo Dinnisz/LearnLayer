@@ -25,8 +25,11 @@ indirect enum Expression {
         "exp", "ln", "log", "sqrt", "abs", "sign", "sgn",
     ]
 
-    init(_ text: String) throws {
-        var parser = Parser(text)
+    /// `singleLetterNames` reads written maths (at² is a·t², mgh is m·g·h), as
+    /// in a solved line; otherwise whole words are names (eps0, sigma, phi), as
+    /// in the expressions the model writes for the app.
+    init(_ text: String, singleLetterNames: Bool = false) throws {
+        var parser = Parser(text, singleLetterNames: singleLetterNames)
         self = try parser.parse()
     }
 
@@ -101,9 +104,11 @@ indirect enum Expression {
 
     private struct Parser {
         private let characters: [Character]
+        private let singleLetterNames: Bool
         private var index = 0
 
-        init(_ text: String) {
+        init(_ text: String, singleLetterNames: Bool) {
+            self.singleLetterNames = singleLetterNames
             // Accept the Unicode the PDF or the model may use.
             let normalised = text
                 .replacingOccurrences(of: "−", with: "-")
@@ -230,12 +235,16 @@ indirect enum Expression {
             // Whole words are one name (phi, omega, dx, v0, t_1): the model
             // writes multiplication explicitly. A single letter followed by a
             // function name (xsin) still splits.
+            // After a subscript or digit, a letter starts a new name: v0t is v0·t.
             var name = String(characters[index])
             index += 1
+            var sawDigit = false
             while index < characters.count,
                   characters[index].isLetter || characters[index].isNumber || isSubscript(characters[index]) || characters[index] == "_" {
                 let rest = String(characters[index...])
-                if characters[index].isLetter, Expression.functionNames.contains(where: { rest.hasPrefix($0) }) { break }
+                if characters[index].isLetter,
+                   singleLetterNames || sawDigit || Expression.functionNames.contains(where: { rest.hasPrefix($0) }) { break }
+                if characters[index].isNumber || isSubscript(characters[index]) { sawDigit = true }
                 name.append(characters[index])
                 index += 1
             }
