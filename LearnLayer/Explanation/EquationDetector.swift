@@ -43,7 +43,7 @@ enum EquationDetector {
         let media = page.bounds(for: .mediaBox)
         let area = CGRect(x: media.minX, y: bounds.minY - 140, width: media.width, height: bounds.height + 280)
         let text = page.selection(for: area)?.string ?? ""
-        return String(text.prefix(1200))
+        return String(TextNormalizer.normalize(text).prefix(1200))
     }
 
     private static func mathLine(at point: CGPoint, on page: PDFPage) -> PDFSelection? {
@@ -87,7 +87,7 @@ enum EquationDetector {
     }
 
     private static func clean(_ string: String?) -> String {
-        (string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        TextNormalizer.normalize(string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static let relationCharacters = CharacterSet(charactersIn: "=<>≤≥≈≠∝→⇒⇔≡∼")
