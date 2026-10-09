@@ -6,9 +6,9 @@
 import AppKit
 import SwiftUI
 
-/// A clicked exam question: the page dims around it while the question stays
-/// in place in white, and plain text beneath offers a hint, the student's
-/// own attempt, or the solution a step at a time.
+/// A clicked exam question or selected passage: the page dims around it while
+/// the text stays in place in white, and plain text beneath offers the
+/// choices (a hint, an attempt, the solution; or an explanation).
 struct QuestionOverlay: View {
     let active: ActiveQuestion
     let isClosing: Bool
@@ -18,7 +18,7 @@ struct QuestionOverlay: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var isShown = false
 
-    private var session: QuestionSession { active.session }
+    private var session: any SpotlightSession { active.session }
 
     var body: some View {
         GeometryReader { geometry in
@@ -44,13 +44,13 @@ struct QuestionOverlay: View {
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                     .opacity(isShown ? 1 : 0)
 
-                QuestionPanel(session: session)
+                panel
                     .frame(width: min(440, geometry.size.width - panelOrigin.x - 24), alignment: .leading)
                     .frame(height: fitsBelow ? nil : panelHeight, alignment: .bottomLeading)
                     .offset(x: panelOrigin.x, y: panelOrigin.y)
                     .opacity(isShown ? 1 : 0)
 
-                if session.showsGraph, let graph = session.solution?.graph {
+                if session.showsGraph, let graph = session.graph {
                     let width = max(260, geometry.size.width - panelOrigin.x - 480)
                     CurveGraphView(graph: graph, session: session)
                         .frame(width: width, height: min(300, width * 0.75))
@@ -68,6 +68,15 @@ struct QuestionOverlay: View {
             guard isClosing else { return }
             session.cancel()
             withAnimation(.easeIn(duration: 0.2)) { isShown = false } completion: { onClosed() }
+        }
+    }
+
+    @ViewBuilder
+    private var panel: some View {
+        if let question = active.session as? QuestionSession {
+            QuestionPanel(session: question)
+        } else if let selection = active.session as? SelectionSession {
+            SelectionPanel(session: selection)
         }
     }
 
@@ -245,10 +254,17 @@ struct QuestionPanel: View {
     }
 }
 
-/// The question on screen, where it sits in the reader, and the dimmed page behind it.
+/// What a spotlight shows: an exam question or a selected passage.
+protocol SpotlightSession: GraphControlling {
+    var showsGraph: Bool { get }
+    var graph: ExplanationScript.Graph? { get }
+    func cancel()
+}
+
+/// The question or passage on screen, where it sits in the reader, and the dimmed page behind it.
 struct ActiveQuestion: Identifiable {
     let id = UUID()
-    let session: QuestionSession
+    let session: any SpotlightSession
     /// Frame in the reader's coordinates (origin top-left).
     let sourceFrame: CGRect
     /// The question's ink in white.

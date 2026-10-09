@@ -146,7 +146,7 @@ enum SelfTest {
                 click(reader: reader, pointOnPage: CGPoint(x: question.labelBounds.midX, y: question.labelBounds.midY))
                 await pause(1.5)
                 snapshot("20-question-options", reader: reader, to: output)
-                let questionSession = reader.question?.session
+                let questionSession = reader.question?.session as? QuestionSession
                 questionSession?.choose(.hint)
                 await pause(0.5)
                 snapshot("21-question-hint", reader: reader, to: output)
@@ -167,6 +167,21 @@ enum SelfTest {
                     + "correctAttempt=\(correct) wrongAttempt=\(wrong) answerShown=\(questionSession?.showsAnswer ?? false)"
                 pressEscape(reader: reader)
                 await pause(0.8)
+
+                // "Ask About This" on a passage of prose.
+                if let pdfView = reader.pdfView,
+                   let selection = page.selection(for: CGRect(x: 72, y: 640, width: 450, height: 40)) {
+                    pdfView.currentSelection = selection
+                    pdfView.perform(NSSelectorFromString("explainSelection"))
+                    await pause(0.4)
+                    let passageSession = reader.question?.session as? SelectionSession
+                    passageSession?.choose(.explain)
+                    await pause(1.0)
+                    snapshot("24-passage-explain", reader: reader, to: output)
+                    examReport += " passage=\(passageSession?.passage.prefix(40) ?? "nil") passageReady=\(passageSession?.help != nil)"
+                    pressEscape(reader: reader)
+                    await pause(0.8)
+                }
             }
         }
 

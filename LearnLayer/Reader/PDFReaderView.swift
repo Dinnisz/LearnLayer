@@ -29,6 +29,9 @@ struct PDFReaderView: NSViewRepresentable {
             let block = Equation(page: page, pageIndex: question.pageIndex, bounds: question.bounds, text: question.text, context: "")
             model.work(on: question, sourceFrame: frame, ink: block.image, backdrop: pdfView.snapshotVisiblePages(liftingOut: block))
         }
+        pdfView.onAskAboutPassage = { [model, unowned pdfView] passage, frame in
+            model.ask(about: passage, sourceFrame: frame, backdrop: pdfView.snapshotVisiblePages(liftingOut: passage))
+        }
         pdfView.onExplainSelection = { [model, unowned pdfView] equation, frame, point in
             model.explain(
                 equation, intent: .explain, sourceFrame: frame, clickPoint: point,
@@ -69,8 +72,10 @@ final class ReaderPDFView: PDFView {
     /// A click on an exam question's label: the question, its page, and its frame in this view (origin top-left).
     var onClickQuestion: ((ExamQuestion, PDFPage, CGRect) -> Void)?
 
-    /// "Explain This Step" on selected text: the selection, its frame and where the menu opened.
+    /// "Ask About This" on a single line of maths: it, its frame and where the menu opened.
     var onExplainSelection: ((Equation, CGRect, CGPoint) -> Void)?
+    /// "Ask About This" on any other passage: it (as white ink), its frame in this view.
+    var onAskAboutPassage: ((Equation, CGRect) -> Void)?
     private var menuLocation: CGPoint = .zero
 
     // MARK: Explaining a selected step
@@ -81,7 +86,7 @@ final class ReaderPDFView: PDFView {
             return menu
         }
         menuLocation = convert(event.locationInWindow, from: nil)
-        let item = NSMenuItem(title: String(localized: "Explain This Step"), action: #selector(explainSelection), keyEquivalent: "")
+        let item = NSMenuItem(title: String(localized: "Ask About This"), action: #selector(explainSelection), keyEquivalent: "")
         item.target = self
         menu.insertItem(item, at: 0)
         menu.insertItem(.separator(), at: 1)
@@ -95,6 +100,17 @@ final class ReaderPDFView: PDFView {
               let text = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty
         else { return }
         let bounds = selection.bounds(for: page).insetBy(dx: -6, dy: -4).intersection(page.bounds(for: .mediaBox))
+        let isOneLineOfMaths = !text.contains("\n") && EquationDetector.looksLikeMath(text, attributed: selection.attributedString)
+        guard isOneLineOfMaths else {
+            // Prose or several lines: it stays in place, with the passage choices.
+            let passage = Equation(
+                page: page, pageIndex: document.index(for: page), bounds: bounds,
+                text: TextNormalizer.normalize(text), context: EquationDetector.context(around: bounds, on: page)
+            )
+            clearSelection()
+            onAskAboutPassage?(passage, topLeftFrame(of: convert(bounds, from: page)))
+            return
+        }
         let context = "The student selected this step of a worked solution and wants to know why it follows "
             + "from the lines before it.\n" + EquationDetector.context(around: bounds, on: page)
         let equation = Equation(

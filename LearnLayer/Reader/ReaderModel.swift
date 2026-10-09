@@ -74,6 +74,15 @@ final class ReaderModel {
         isClosingQuestion = false
     }
 
+    /// Opens a selected passage with its own choices.
+    func ask(about passage: Equation, sourceFrame: CGRect, backdrop: NSImage) {
+        guard explanation == nil, question == nil else { return }
+        let session = SelectionSession(passage: passage.text, context: passage.context)
+        session.load()
+        question = ActiveQuestion(session: session, sourceFrame: sourceFrame, ink: passage.image, backdrop: backdrop)
+        isClosingQuestion = false
+    }
+
     func requestCloseQuestion() {
         guard question != nil else { return }
         isClosingQuestion = true

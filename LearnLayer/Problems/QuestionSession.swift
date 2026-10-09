@@ -9,7 +9,7 @@ import Observation
 /// One exam question being worked on: a hint, the student's own attempt
 /// checked numerically, or the solution one step at a time.
 @Observable
-final class QuestionSession: GraphControlling {
+final class QuestionSession: SpotlightSession {
     enum State {
         case loading
         case needsKey
@@ -170,6 +170,8 @@ final class QuestionSession: GraphControlling {
     }
 
     // MARK: Graph and figure
+
+    var graph: ExplanationScript.Graph? { solution?.graph }
 
     var hasGraph: Bool { solution?.graph?.isDrawable == true }
 

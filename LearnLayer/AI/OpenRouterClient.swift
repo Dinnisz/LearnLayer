@@ -67,6 +67,16 @@ struct OpenRouterClient {
         return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
     }
 
+    /// Help with a selected passage.
+    func textHelp(passage: String, context: String, language: String) async throws -> TextHelp {
+        let (content, _) = try await complete(
+            system: TextHelpPrompt.system(language: language),
+            user: TextHelpPrompt.user(passage: passage, context: context),
+            schemaName: "passage", schema: TextHelpPrompt.schema
+        )
+        return try Self.decode(TextHelp.self, fromContent: content)
+    }
+
     /// Sends one request with a strict JSON schema and returns the reply's text.
     private func complete(
         system: String, user: String, schemaName: String, schema: [String: Any], maxTokens: Int = 4000
