@@ -31,6 +31,17 @@ struct ExplanationOverlay: View {
 
     private var session: ExplanationSession { explanation.session }
 
+    /// The student hasn't picked what they want yet (and nothing went wrong).
+    private var needsChoice: Bool {
+        guard session.intent == nil else { return false }
+        switch session.state {
+        case .needsKey, .failed: return false
+        case .loading, .ready: return true
+        }
+    }
+
+    @State private var hoveredSymbol: ExplanationScript.Symbol?
+
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
@@ -54,7 +65,13 @@ struct ExplanationOverlay: View {
                     .position(isLifted ? liftedCenter(in: geometry.size) : sourceCenter)
                     .opacity(reduceMotion && !isLifted ? 0 : 1)
 
-                if showsSteps {
+                if showsSteps, needsChoice {
+                    ChoiceList { intent in
+                        withAnimation(.easeInOut(duration: 0.2)) { session.choose(intent) }
+                    }
+                    .offset(x: liftedFrame(in: geometry.size).minX, y: liftedFrame(in: geometry.size).maxY + 30)
+                    .transition(.opacity)
+                } else if showsSteps {
                     QuestionBubble(session: session)
                         .background(GeometryReader { bubble in
                             Color.clear
@@ -72,9 +89,16 @@ struct ExplanationOverlay: View {
             withAnimation(animation) { isLifted = true }
         }
         .task {
-            // Ask the question once the equation has settled.
+            // Offer the choices once the equation has settled.
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.25 : 0.6))
             withAnimation(.easeOut(duration: 0.25)) { showsSteps = true }
+            #if DEBUG
+            // The self-test can't move the pointer; it asks for a symbol to be shown as hovered.
+            if SelfTest.isRequested {
+                try? await Task.sleep(for: .seconds(0.6))
+                hoveredSymbol = session.symbols.first { $0.target == "a" }
+            }
+            #endif
         }
         .onChange(of: isClosing) {
             guard isClosing else { return }
@@ -119,10 +143,53 @@ struct ExplanationOverlay: View {
                 }
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
             }
+            .overlay(alignment: .topLeading) { symbolHighlight(in: size) }
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { value in answer(at: value.location, in: size) })
+            .onContinuousHover(coordinateSpace: .local) { phase in
+                switch phase {
+                case .active(let location): hoveredSymbol = symbol(at: location, in: size)
+                case .ended: hoveredSymbol = nil
+                }
+            }
             // A soft shadow keeps the white ink readable on light pages.
             .shadow(color: .black.opacity(isLifted ? 0.45 : 0), radius: isLifted ? 10 : 0, y: isLifted ? 3 : 0)
+    }
+
+    /// The symbol under the pointer turns blue, with its meaning underneath.
+    @ViewBuilder
+    private func symbolHighlight(in size: CGSize) -> some View {
+        if let symbol = hoveredSymbol, let rect = explanation.equation.rect(of: symbol.target, in: size) {
+            ZStack(alignment: .topLeading) {
+                Image(nsImage: explanation.equation.image)
+                    .resizable()
+                    .interpolation(.high)
+                    .colorMultiply(.accentColor)
+                    .frame(width: size.width, height: size.height)
+                    .mask(alignment: .topLeading) {
+                        Rectangle()
+                            .frame(width: rect.width + 4, height: size.height)
+                            .offset(x: rect.minX - 2)
+                    }
+                Text(verbatim: symbol.meaning)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .fixedSize()
+                    .position(x: rect.midX, y: size.height + 9)
+            }
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+        }
+    }
+
+    /// The smallest symbol under the pointer, so "a" wins over "½at²".
+    private func symbol(at location: CGPoint, in size: CGSize) -> ExplanationScript.Symbol? {
+        session.symbols
+            .compactMap { symbol in explanation.equation.rect(of: symbol.target, in: size).map { (symbol, $0) } }
+            .filter { $0.1.insetBy(dx: -3, dy: -6).contains(location) }
+            .min { $0.1.width * $0.1.height < $1.1.width * $1.1.height }?
+            .0
     }
 
     /// Clicking part of the lifted equation answers the question.
@@ -141,15 +208,8 @@ struct ExplanationOverlay: View {
     private func bubbleOffset(in size: CGSize) -> CGSize {
         let card = liftedFrame(in: size)
         var origin: CGPoint
-        if session.showsGraph {
-            origin = CGPoint(x: margin, y: card.maxY + 24)
-        } else {
-            origin = CGPoint(x: explanation.clickPoint.x + 18, y: explanation.clickPoint.y + 18)
-            // Never cover the equation the student is reading.
-            if CGRect(origin: origin, size: bubbleSize).intersects(card.insetBy(dx: -8, dy: -8)) {
-                origin.y = card.maxY + 20
-            }
-        }
+        // Under the equation, where the options were; it never covers the equation.
+        origin = CGPoint(x: card.minX, y: card.maxY + 30)
         origin.x = min(max(16, origin.x), size.width - bubbleSize.width - 16)
         origin.y = min(max(16, origin.y), size.height - bubbleSize.height - 16)
         return CGSize(width: origin.x, height: origin.y)

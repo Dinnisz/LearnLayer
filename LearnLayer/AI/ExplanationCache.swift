@@ -73,8 +73,16 @@ final class ExplanationCache {
         entries = saved
     }
 
+    /// Merges with what is on disk first, so two copies of the app running at
+    /// once don't erase each other's explanations.
     private func save() {
-        guard let fileURL, let entries, let data = try? JSONEncoder().encode(entries) else { return }
+        guard let fileURL, var entries else { return }
+        if let data = try? Data(contentsOf: fileURL),
+           let onDisk = try? JSONDecoder().decode([String: Entry].self, from: data) {
+            entries.merge(onDisk) { mine, theirs in mine.lastUsed >= theirs.lastUsed ? mine : theirs }
+            self.entries = entries
+        }
+        guard let data = try? JSONEncoder().encode(entries) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)
     }

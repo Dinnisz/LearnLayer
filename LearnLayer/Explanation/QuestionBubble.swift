@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The tutor's current line: a question, hint or step, plus at most one way
+/// The tutor's words under the lifted equation: a question, hint or step, plus at most one way
 /// forward. The answer is never shown until the student asks for it.
 struct QuestionBubble: View {
     let session: ExplanationSession
@@ -35,10 +35,12 @@ struct QuestionBubble: View {
                 steps
             }
         }
-        .padding(14)
+        .padding(.vertical, 4)
         .frame(width: 280, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+        // No box: white text straight on the dimmed page, like the options before it.
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
     }
 
     @ViewBuilder

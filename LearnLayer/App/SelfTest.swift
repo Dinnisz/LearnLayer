@@ -47,9 +47,10 @@ enum SelfTest {
         let clickTime = Date()
         click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
         await pause(0.4)
-        let menuOffered = reader.pendingChoice != nil
+        let menuOffered = reader.explanation?.session.intent == nil && reader.explanation != nil
+        await pause(0.6)
         snapshot("04a-menu", reader: reader, to: output)
-        reader.choose(.tryIt)
+        reader.explanation?.session.choose(.tryIt)
         await pause(0.1)
         snapshot("04-lifting", reader: reader, to: output)
         let session = reader.explanation?.session
@@ -89,7 +90,7 @@ enum SelfTest {
         // Clicking the same equation again should come straight from the cache.
         click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
         await pause(0.2)
-        reader.choose(.explain)
+        reader.explanation?.session.choose(.explain)
         await pause(0.05)
         let secondClickState = reader.explanation.map { "\($0.session.state)" } ?? "nil"
         await pause(1.5)

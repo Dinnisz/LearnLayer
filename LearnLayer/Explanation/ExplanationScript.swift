@@ -21,6 +21,15 @@ struct ExplanationScript: Codable {
     var steps: [Step]
     var graph: Graph?
     var checks: [Check]?
+    /// What each symbol or term means, shown when the pointer rests on it.
+    var symbols: [Symbol]?
+
+    struct Symbol: Codable, Hashable {
+        /// The piece of the equation, copied exactly.
+        var target: String
+        /// A few words: "acceleration", "initial position".
+        var meaning: String
+    }
 
     struct Step: Codable {
         enum Kind: String, Codable {

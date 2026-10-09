@@ -20,12 +20,11 @@ struct PDFReaderView: NSViewRepresentable {
         pdfView.backgroundColor = .windowBackgroundColor
         pdfView.onDropPDF = { [model] url in model.open(url) }
         pdfView.onClickEquation = { [model, unowned pdfView] equation, frame, clickPoint in
-            model.offerChoices(
-                for: equation, sourceFrame: frame, clickPoint: clickPoint,
+            model.explain(
+                equation, sourceFrame: frame, clickPoint: clickPoint,
                 backdrop: pdfView.snapshotVisiblePages(liftingOut: equation)
             )
         }
-        pdfView.onClick = { [model] in model.dismissChoices() }
         pdfView.onExplainSelection = { [model, unowned pdfView] equation, frame, point in
             model.explain(
                 equation, intent: .explain, sourceFrame: frame, clickPoint: point,
@@ -63,8 +62,6 @@ final class ReaderPDFView: PDFView {
 
     // MARK: Equations
 
-    /// Any click on the page, before it is handled (closes the menu at a click).
-    var onClick: (() -> Void)?
     /// "Explain This Step" on selected text: the selection, its frame and where the menu opened.
     var onExplainSelection: ((Equation, CGRect, CGPoint) -> Void)?
     private var menuLocation: CGPoint = .zero
@@ -100,7 +97,6 @@ final class ReaderPDFView: PDFView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        onClick?()
         let location = convert(event.locationInWindow, from: nil)
         guard let (page, pageIndex, match) = equation(at: location) else {
             super.mouseDown(with: event)

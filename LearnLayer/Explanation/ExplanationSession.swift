@@ -32,7 +32,8 @@ final class ExplanationSession {
     }
 
     let equation: Equation
-    let intent: Intent
+    /// Nil while the student is still choosing; the answer is already loading.
+    private(set) var intent: Intent?
     private(set) var state = State.loading
     private(set) var script: ExplanationScript?
     /// The model that wrote the script on show.
@@ -56,7 +57,7 @@ final class ExplanationSession {
 
     private var loadTask: Task<Void, Never>?
 
-    init(equation: Equation, intent: Intent = .explain) {
+    init(equation: Equation, intent: Intent? = nil) {
         self.equation = equation
         self.intent = intent
     }
@@ -67,9 +68,18 @@ final class ExplanationSession {
     func load(model: String? = nil) {
         loadTask?.cancel()
         let model = model ?? AISettings.model
-        if let cached = ExplanationProvider.cachedScript(for: equation, model: model), Verifier.passes(cached) {
-            show(cached.checked(against: equation), model: model, verified: true)
-            return
+        // Explained before: show it at once, without a request. If the
+        // default model's maths didn't check out, its stronger retry was saved too.
+        if let cached = ExplanationProvider.cachedScript(for: equation, model: model) {
+            if Verifier.passes(cached) {
+                show(cached.checked(against: equation), model: model, verified: true)
+                return
+            }
+            if model != AISettings.strongModel,
+               let retried = ExplanationProvider.cachedScript(for: equation, model: AISettings.strongModel) {
+                show(retried.checked(against: equation), model: AISettings.strongModel, verified: Verifier.passes(retried))
+                return
+            }
         }
         state = .loading
         loadTask = Task { [equation] in
@@ -111,8 +121,26 @@ final class ExplanationSession {
         isUnverified = !verified
         parameterValue = script.graph?.draggableParameter?.value ?? 0
         areaEnd = nil
+        applyIntent()
+        state = .ready
+    }
+
+    /// The student picked what they want from the options beside the equation.
+    func choose(_ intent: Intent) {
+        guard self.intent == nil else { return }
+        self.intent = intent
+        applyIntent()
+    }
+
+    /// Shows the steps that fit the chosen intent (nothing until both the
+    /// answer and the choice are in).
+    private func applyIntent() {
         feedback = nil
         groupStart = 0
+        guard let script, let intent else {
+            visible = []
+            return
+        }
         let indices = script.steps.indices
         let question = indices.first { script.steps[$0].kind == .question }
         let explanation = indices.filter { [.step, .animation].contains(script.steps[$0].kind) }
@@ -125,8 +153,10 @@ final class ExplanationSession {
         case .explain:
             visible = explanation
         }
-        state = .ready
     }
+
+    /// Meanings of the symbols, once the answer is in.
+    var symbols: [ExplanationScript.Symbol] { script?.symbols ?? [] }
 
     // MARK: What is showing
 
@@ -235,6 +265,7 @@ extension ExplanationScript {
             return step
         }
         if let graph, !graph.isDrawable { script.graph = nil }
+        script.symbols = symbols?.filter { equation.rectOnPage(of: $0.target) != nil }
         return script
     }
 }

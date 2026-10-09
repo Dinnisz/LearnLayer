@@ -18,13 +18,23 @@
       "kind": "step",
       "text": "½at² is the extra distance from speeding up; it grows with t², so the line bends.",
       "answer": null,
-      "marks": [{ "style": "underline", "target": "½at²" }]
+      "marks": [
+        {
+          "style": "underline",
+          "target": "½at²"
+        }
+      ]
     },
     {
       "kind": "step",
       "text": "a is the acceleration: the bigger it is, the faster the car gains speed.",
       "answer": null,
-      "marks": [{ "style": "circle", "target": "a" }]
+      "marks": [
+        {
+          "style": "circle",
+          "target": "a"
+        }
+      ]
     },
     {
       "kind": "animation",
@@ -41,15 +51,55 @@
     "xMin": 0,
     "xMax": 4,
     "parameters": [
-      { "name": "x0", "value": 0, "min": 0, "max": 0 },
-      { "name": "v0", "value": 2, "min": 0, "max": 5 },
-      { "name": "a", "value": 2, "min": -1, "max": 4 }
+      {
+        "name": "x0",
+        "value": 0,
+        "min": 0,
+        "max": 0
+      },
+      {
+        "name": "v0",
+        "value": 2,
+        "min": 0,
+        "max": 5
+      },
+      {
+        "name": "a",
+        "value": 2,
+        "min": -1,
+        "max": 4
+      }
     ],
     "draggable": "a",
     "area": null,
     "showsCar": true
   },
   "checks": [
-    { "kind": "derivative", "left": "x0 + v0*t + 0.5*a*t^2", "right": "v0 + a*t", "variable": "t", "from": null, "to": null }
+    {
+      "kind": "derivative",
+      "left": "x0 + v0*t + 0.5*a*t^2",
+      "right": "v0 + a*t",
+      "variable": "t",
+      "from": null,
+      "to": null
+    }
+  ],
+  "symbols": [
+    {
+      "target": "x₀",
+      "meaning": "starting position"
+    },
+    {
+      "target": "v₀",
+      "meaning": "starting speed"
+    },
+    {
+      "target": "a",
+      "meaning": "acceleration"
+    },
+    {
+      "target": "t",
+      "meaning": "time"
+    }
   ]
 }

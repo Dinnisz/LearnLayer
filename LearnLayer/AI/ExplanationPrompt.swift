@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "5"
+    static let version = "6"
 
     static func system(language: String) -> String {
         """
@@ -56,6 +56,9 @@ enum ExplanationPrompt {
         identity such as "m*(F/m)" == "F" or a derivative of the curve, never the \
         equation itself ("F" == "m*a" is not a check). Empty if there is nothing \
         to check.
+        - "symbols": every symbol or term a student might not know, with "target" \
+        copied exactly from the equation text and "meaning" in two to five words in \
+        \(language) ("acceleration", "initial position"). Shown when they point at it.
         - "equation": the equation as you understood it.
         - "subject": the school subject in one or two words, in \(language).
         - If told what the student studied recently, build on it: skip what they \
@@ -153,8 +156,14 @@ enum ExplanationPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "equation", "steps", "graph", "checks"],
+            "required": ["subject", "equation", "steps", "graph", "checks", "symbols"],
             "properties": [
+                "symbols": ["type": "array", "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["target", "meaning"],
+                    "properties": ["target": ["type": "string"], "meaning": ["type": "string"]],
+                ] as [String: Any]],
                 "subject": ["type": "string"],
                 "equation": ["type": "string"],
                 "steps": ["type": "array", "items": step],
