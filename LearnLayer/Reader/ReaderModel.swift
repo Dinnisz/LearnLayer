@@ -13,6 +13,9 @@ final class ReaderModel {
     private(set) var document: PDFDocument?
     private(set) var fileURL: URL?
     private(set) var explanation: ActiveExplanation?
+    /// An exam question being worked on; never at the same time as an explanation.
+    private(set) var question: ActiveQuestion?
+    private(set) var isClosingQuestion = false
     private(set) var isClosingExplanation = false
     var isImporterPresented = false
     var isOpenErrorPresented = false
@@ -37,6 +40,7 @@ final class ReaderModel {
         }
         closeCurrentFile()
         finishClosingExplanation()
+        finishClosingQuestion()
         document = newDocument
         fileURL = url
         StudyStore.shared.documentOpened(named: url.lastPathComponent)
@@ -48,7 +52,7 @@ final class ReaderModel {
         _ equation: Equation, intent: ExplanationSession.Intent? = nil,
         sourceFrame: CGRect, clickPoint: CGPoint, backdrop: NSImage
     ) {
-        guard explanation == nil else { return }
+        guard explanation == nil, question == nil else { return }
         let session = ExplanationSession(equation: equation, intent: intent)
         session.load()
         explanation = ActiveExplanation(
@@ -59,6 +63,25 @@ final class ReaderModel {
             backdrop: backdrop
         )
         isClosingExplanation = false
+    }
+
+    /// Opens a clicked exam question. Its group starts solving at once.
+    func work(on examQuestion: ExamQuestion, sourceFrame: CGRect, ink: NSImage, backdrop: NSImage) {
+        guard explanation == nil, question == nil else { return }
+        let session = QuestionSession(question: examQuestion)
+        session.load()
+        question = ActiveQuestion(session: session, sourceFrame: sourceFrame, ink: ink, backdrop: backdrop)
+        isClosingQuestion = false
+    }
+
+    func requestCloseQuestion() {
+        guard question != nil else { return }
+        isClosingQuestion = true
+    }
+
+    func finishClosingQuestion() {
+        question = nil
+        isClosingQuestion = false
     }
 
     func requestCloseExplanation() {

@@ -1,0 +1,109 @@
+//
+//  ProblemPrompt.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// What the model is told when solving a group of exam questions, and the
+/// JSON schema its answer must follow.
+enum ProblemPrompt {
+    static let version = "1"
+
+    static func system(language: String) -> String {
+        """
+        You are LearnLayer, a careful physics and maths tutor. Solve the group of \\
+        exam questions you are given, all parts together, so later parts build on \\
+        earlier results. The student will see one hint or one step at a time, and \\
+        will type their own answers to be checked against yours.
+
+        Reply with JSON only, following the schema. Rules:
+        - Write every text in \\(language), keeping the exam's own notation (σ, ε₀, R, P4).
+        - "parts": one per labelled part, in order, with its label exactly as printed \\
+        ("I.1"). "asks": what it asks, one sentence. "hint": one hint that does not \\
+        give the answer away. "steps": 2–6 short steps, each one line of reasoning or \\
+        algebra, in Unicode maths (√, ², ∫, ε₀), never LaTeX. "answer.text": the final \\
+        result. "answer.expression": the same result in ASCII the app can evaluate \\
+        (+ - * / ^, sqrt, abs, ln, exp, sin, cos, pi) using these names: sigma, eps0, \\
+        mu0, lambda, rho, q, Q, k, R, r, z, x, y, a, b, d, L, and the exam's other \\
+        symbols in plain ASCII; null for qualitative answers. "uses": labels of \\
+        earlier parts it relies on.
+        - Be careful with absolute values and signs: fields above and below a plane \\
+        differ in sign; inside and outside a body are different cases.
+        - "checks": physical checks the app evaluates numerically, so mistakes are \\
+        caught. Give several:
+          • "derivative": E = −dV/dz style relations between your answers;
+          • "limit": a result tends to a known simpler one when "variable" gets very \\
+        large ("left" = your result, "right" = e.g. the point-charge form);
+          • "jump": "left" jumps by "right" when "variable" crosses 0 (e.g. E_z \\
+        across a charged plane jumps by sigma/eps0);
+          • "equal": two expressions equal for any values.
+        Set "domain" to "any" when negative values of the variables must hold too \\
+        (e.g. z below the disc), otherwise "positive". Unused fields null.
+        - "graph": when a part asks to sketch or plot something, give one curve \\
+        (expression in "variable", other names in "parameters" with sensible values, \\
+        "draggable" the parameter worth dragging, "area" null, "showsCar" false); \\
+        otherwise null.
+        - "needsFigure": true if a part depends on a figure whose data is not in the text.
+        - "subject": the subject in one or two words, in \\(language).
+        """
+    }
+
+    static func user(groupText: String, figureNote: String?) -> String {
+        var message = "Exam questions (read from the PDF's text, so some symbols may be garbled):\n" + groupText
+        if let figureNote, !figureNote.isEmpty {
+            message += "\n\nWhat the figure shows, as described by the student:\n" + figureNote
+        }
+        return message
+    }
+
+    static let schema: [String: Any] = {
+        let nullableString: [String: Any] = ["type": ["string", "null"]]
+        let part: [String: Any] = [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "asks", "hint", "steps", "answer", "uses"],
+            "properties": [
+                "label": ["type": "string"],
+                "asks": ["type": "string"],
+                "hint": ["type": "string"],
+                "steps": ["type": "array", "items": ["type": "string"]],
+                "answer": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["text", "expression"],
+                    "properties": ["text": ["type": "string"], "expression": nullableString],
+                ] as [String: Any],
+                "uses": ["type": "array", "items": ["type": "string"]],
+            ],
+        ]
+        let check: [String: Any] = [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "left", "right", "variable", "from", "to", "domain"],
+            "properties": [
+                "kind": ["type": "string", "enum": ["equal", "derivative", "integral", "limit", "jump"]],
+                "left": ["type": "string"],
+                "right": ["type": "string"],
+                "variable": nullableString,
+                "from": nullableString,
+                "to": nullableString,
+                "domain": ["type": "string", "enum": ["positive", "any"]],
+            ],
+        ]
+        var graph = (ExplanationPrompt.schema["properties"] as? [String: Any])?["graph"] ?? ["type": "null"]
+        if graph is [String: Any] == false { graph = ["type": "null"] }
+        return [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["subject", "parts", "checks", "graph", "needsFigure"],
+            "properties": [
+                "subject": ["type": "string"],
+                "parts": ["type": "array", "items": part],
+                "checks": ["type": "array", "items": check],
+                "graph": graph,
+                "needsFigure": ["type": "boolean"],
+            ],
+        ]
+    }()
+}

@@ -1,0 +1,199 @@
+//
+//  QuestionSession.swift
+//  LearnLayer
+//
+
+import Foundation
+import Observation
+
+/// One exam question being worked on: a hint, the student's own attempt
+/// checked numerically, or the solution one step at a time.
+@Observable
+final class QuestionSession: GraphControlling {
+    enum State {
+        case loading
+        case needsKey
+        case failed(String)
+        case ready
+    }
+
+    enum Mode {
+        case hint, tryIt, solution
+    }
+
+    enum AttemptResult {
+        case matches, differs, unreadable, checking
+    }
+
+    let question: ExamQuestion
+    private(set) var state = State.loading
+    private(set) var solution: ProblemSolution?
+    /// The answers passed the physics checks (or were re-solved by the stronger model).
+    private(set) var isConfirmed = false
+    private(set) var isConfirming = false
+    /// Nil until the student picks an option.
+    private(set) var mode: Mode?
+    private(set) var revealedSteps = 0
+    private(set) var attemptResult: AttemptResult?
+    private(set) var showsGraph = false
+    /// What the student typed about a figure the model can't read.
+    private(set) var figureNote: String?
+    private(set) var parameterValue = 0.0
+    private(set) var areaEnd: Double?
+    private(set) var runID = 0
+
+    private var task: Task<Void, Never>?
+
+    init(question: ExamQuestion) {
+        self.question = question
+    }
+
+    var part: ProblemSolution.Part? { solution?.part(question.label) }
+
+    // MARK: Loading
+
+    func load() {
+        task?.cancel()
+        if let saved = SolutionProvider.cached(groupText: question.groupText, figureNote: figureNote) {
+            show(saved)
+            if !isConfirmed { confirm() }
+            return
+        }
+        state = .loading
+        task = Task { [question, figureNote] in
+            do {
+                let solution = try await SolutionProvider.fastSolution(groupText: question.groupText, figureNote: figureNote)
+                guard !Task.isCancelled else { return }
+                show(solution)
+                if !isConfirmed { confirm() }
+            } catch ExplanationProvider.Failure.missingKey {
+                state = .needsKey
+            } catch is CancellationError {
+            } catch {
+                guard !Task.isCancelled else { return }
+                state = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func cancel() { task?.cancel() }
+
+    private func show(_ solution: ProblemSolution) {
+        self.solution = solution
+        isConfirmed = !solution.checks.isEmpty && solution.checks.allSatisfy { Verifier.outcome(of: $0) != .failed }
+        parameterValue = solution.graph?.draggableParameter?.value ?? 0
+        state = .ready
+    }
+
+    /// The fast model's own checks didn't all pass: ask the stronger model in
+    /// the background. Hints stay available meanwhile; answers wait for it.
+    private func confirm() {
+        guard !isConfirming else { return }
+        isConfirming = true
+        Task { [question, figureNote] in
+            defer { isConfirming = false }
+            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: question.groupText, figureNote: figureNote) else { return }
+            show(confirmed)
+            isConfirmed = true
+            if attemptResult == .checking { recheckAttempt() }
+        }
+    }
+
+    // MARK: What the student asked for
+
+    func choose(_ mode: Mode) {
+        self.mode = mode
+        attemptResult = nil
+        if mode == .solution, revealedSteps == 0 { revealedSteps = 1 }
+    }
+
+    var canTry: Bool { part?.answer.expression != nil }
+
+    /// Steps shown so far; the answer comes after the last one.
+    var visibleSteps: [String] { Array((part?.steps ?? []).prefix(revealedSteps)) }
+
+    var showsAnswer: Bool { revealedSteps > (part?.steps.count ?? 0) }
+
+    var hasMoreSolution: Bool { revealedSteps <= (part?.steps.count ?? 0) }
+
+    func nextStep() {
+        guard mode == .solution, hasMoreSolution else { return }
+        revealedSteps += 1
+    }
+
+    // MARK: Let me try
+
+    /// Names the student can use, taken from the expected answer.
+    var answerNames: [String] {
+        guard let expression = part?.answer.expression, let parsed = try? Expression(expression) else { return [] }
+        return parsed.variables.sorted()
+    }
+
+    private var lastAttempt = ""
+
+    func check(attempt: String) {
+        lastAttempt = attempt
+        guard let expected = part?.answer.expression.flatMap({ try? Expression($0) }) else { return }
+        guard let given = try? Expression(attempt) else {
+            attemptResult = .unreadable
+            return
+        }
+        let matches = Self.agree(given, expected)
+        if !matches, !isConfirmed {
+            // Don't tell a student they're wrong on an unconfirmed answer.
+            attemptResult = .checking
+            confirm()
+            return
+        }
+        attemptResult = matches ? .matches : .differs
+    }
+
+    private func recheckAttempt() {
+        check(attempt: lastAttempt)
+    }
+
+    /// Equal at random values of every name, including negative ones.
+    static func agree(_ a: Expression, _ b: Expression) -> Bool {
+        var compared = 0
+        for _ in 0..<16 {
+            var values: [String: Double] = [:]
+            for name in a.variables.union(b.variables) {
+                let magnitude = Double.random(in: 0.3...2.7)
+                values[name] = Bool.random() ? magnitude : -magnitude
+            }
+            let x = a.evaluate(values), y = b.evaluate(values)
+            guard x.isFinite, y.isFinite else { continue }
+            compared += 1
+            if abs(x - y) > 1e-6 * max(1, abs(y)) { return false }
+        }
+        return compared > 0
+    }
+
+    // MARK: Graph and figure
+
+    var hasGraph: Bool { solution?.graph?.isDrawable == true }
+
+    func toggleGraph() { showsGraph.toggle() }
+
+    func setParameterValue(_ value: Double) {
+        guard let parameter = solution?.graph?.draggableParameter else { return }
+        parameterValue = min(parameter.max, max(parameter.min, value))
+    }
+
+    func setAreaEnd(_ value: Double) { areaEnd = value }
+
+    func replayCar() { runID += 1 }
+
+    /// The question mentions a figure the model couldn't read.
+    var needsFigure: Bool {
+        guard solution?.needsFigure == true else { return false }
+        let text = question.text.lowercased()
+        return text.contains("figura") || text.contains("figure") || text.contains("fig.")
+    }
+
+    func describeFigure(_ note: String) {
+        figureNote = note
+        solution = nil
+        load()
+    }
+}

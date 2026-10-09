@@ -262,6 +262,15 @@ struct ExplanationScript: Codable {
     struct Check: Codable {
         enum Kind: String, Codable {
             case equal, derivative, integral
+            /// `left` tends to `right` as `variable` grows very large.
+            case limit
+            /// `left` jumps by `right` as `variable` crosses 0.
+            case jump
+        }
+
+        /// Which values to try: "any" includes negatives (below a plane, σ < 0).
+        enum Domain: String, Codable {
+            case positive, any
         }
 
         var kind: Kind
@@ -272,6 +281,7 @@ struct ExplanationScript: Codable {
         /// For integral: the bounds, as expressions.
         var from: String?
         var to: String?
+        var domain: Domain?
     }
 
     static func loadMock() -> ExplanationScript? {

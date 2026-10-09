@@ -41,26 +41,48 @@ struct OpenRouterClient {
         try await explanationWithUsage(equation: equation, context: context, history: history, language: language).script
     }
 
-    /// The script plus what OpenRouter reports it cost, in US dollars (used by the evaluation).
     /// Models that refuse to answer without thinking first; for them the
     /// request leaves reasoning to the model's default.
     private static var reasoningRequired: Set<String> = []
 
+    /// The script plus what OpenRouter reports it cost, in US dollars (used by the evaluation).
     func explanationWithUsage(
         equation: String, context: String, history: String, language: String
     ) async throws -> (script: ExplanationScript, cost: Double?) {
+        let (content, cost) = try await complete(
+            system: ExplanationPrompt.system(language: language),
+            user: ExplanationPrompt.user(equation: equation, context: context, history: history),
+            schemaName: "explanation", schema: ExplanationPrompt.schema
+        )
+        return (try Self.script(fromContent: content), cost)
+    }
+
+    /// A worked solution for a group of exam questions.
+    func solution(groupText: String, figureNote: String?, language: String) async throws -> (solution: ProblemSolution, cost: Double?) {
+        let (content, cost) = try await complete(
+            system: ProblemPrompt.system(language: language),
+            user: ProblemPrompt.user(groupText: groupText, figureNote: figureNote),
+            schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: 6000
+        )
+        return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
+    }
+
+    /// Sends one request with a strict JSON schema and returns the reply's text.
+    private func complete(
+        system: String, user: String, schemaName: String, schema: [String: Any], maxTokens: Int = 4000
+    ) async throws -> (content: String, cost: Double?) {
         do {
-            return try await send(equation: equation, context: context, history: history, language: language)
+            return try await send(system: system, user: user, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
         } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
             Self.reasoningRequired.insert(model)
-            return try await send(equation: equation, context: context, history: history, language: language)
+            return try await send(system: system, user: user, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
         }
     }
 
     private func send(
-        equation: String, context: String, history: String, language: String
-    ) async throws -> (script: ExplanationScript, cost: Double?) {
-        var request = URLRequest(url: Self.endpoint, timeoutInterval: 60)
+        system: String, user: String, schemaName: String, schema: [String: Any], maxTokens: Int
+    ) async throws -> (content: String, cost: Double?) {
+        var request = URLRequest(url: Self.endpoint, timeoutInterval: 90)
         request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -70,14 +92,14 @@ struct OpenRouterClient {
             "temperature": 0.3,
             "usage": ["include": true],
             // Room for the whole JSON; a cut-off reply can't be read at all.
-            "max_tokens": 4000,
+            "max_tokens": maxTokens,
             "messages": [
-                ["role": "system", "content": ExplanationPrompt.system(language: language)],
-                ["role": "user", "content": ExplanationPrompt.user(equation: equation, context: context, history: history)],
+                ["role": "system", "content": system],
+                ["role": "user", "content": user],
             ],
             "response_format": [
                 "type": "json_schema",
-                "json_schema": ["name": "explanation", "strict": true, "schema": ExplanationPrompt.schema],
+                "json_schema": ["name": schemaName, "strict": true, "schema": schema],
             ],
         ]
         if !Self.reasoningRequired.contains(model) {
@@ -92,7 +114,7 @@ struct OpenRouterClient {
         guard (200..<300).contains(status) else {
             throw Failure.http(status: status, message: Self.errorMessage(in: data))
         }
-        return (try Self.script(fromResponse: data), Self.cost(in: data))
+        return (try Self.content(ofResponse: data), Self.cost(in: data))
     }
 
     private static func cost(in data: Data) -> Double? {
@@ -105,6 +127,11 @@ struct OpenRouterClient {
 
     /// Reads the script out of an OpenRouter chat completion response.
     static func script(fromResponse data: Data) throws -> ExplanationScript {
+        try script(fromContent: try content(ofResponse: data))
+    }
+
+    /// The text of the first choice in a chat completion response.
+    static func content(ofResponse data: Data) throws -> String {
         struct Completion: Decodable {
             struct Choice: Decodable {
                 struct Message: Decodable { let content: String? }
@@ -116,16 +143,20 @@ struct OpenRouterClient {
         guard let content = completion.choices.first?.message.content, !content.isEmpty else {
             throw Failure.emptyReply(String(data: data.prefix(1500), encoding: .utf8) ?? "")
         }
-        return try script(fromContent: content)
+        return content
     }
 
     /// Decodes the model's JSON, tolerating a Markdown code fence around it.
     static func script(fromContent content: String) throws -> ExplanationScript {
+        try decode(ExplanationScript.self, fromContent: content)
+    }
+
+    static func decode<T: Decodable>(_ type: T.Type, fromContent content: String) throws -> T {
         guard let start = content.firstIndex(of: "{"), let end = content.lastIndex(of: "}") else {
             throw Failure.unreadableReply(String(content.prefix(1500)))
         }
         do {
-            return try JSONDecoder().decode(ExplanationScript.self, from: Data(content[start...end].utf8))
+            return try JSONDecoder().decode(T.self, from: Data(content[start...end].utf8))
         } catch {
             throw Failure.unreadableReply("\(error)\n---\n" + String(content.prefix(1500)))
         }

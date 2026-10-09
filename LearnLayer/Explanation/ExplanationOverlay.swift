@@ -66,7 +66,7 @@ struct ExplanationOverlay: View {
                     .opacity(reduceMotion && !isLifted ? 0 : 1)
 
                 if showsSteps, needsChoice {
-                    ChoiceList { intent in
+                    ChoiceList.forEquation { intent in
                         withAnimation(.easeInOut(duration: 0.2)) { session.choose(intent) }
                     }
                     .offset(x: liftedFrame(in: geometry.size).minX, y: liftedFrame(in: geometry.size).maxY + 30)

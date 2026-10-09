@@ -29,6 +29,17 @@ struct ContentView: View {
                     .id(explanation.id)
                 }
             }
+            .overlay {
+                if let question = reader.question {
+                    QuestionOverlay(
+                        active: question,
+                        isClosing: reader.isClosingQuestion,
+                        onRequestClose: reader.requestCloseQuestion,
+                        onClosed: reader.finishClosingQuestion
+                    )
+                    .id(question.id)
+                }
+            }
             .frame(minWidth: 480, minHeight: 360)
             .navigationTitle(reader.title)
             .focusedSceneValue(\.reader, reader)
@@ -55,6 +66,10 @@ struct ContentView: View {
     private func installEscapeMonitor() {
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [reader] event in
             guard event.keyCode == 53, event.window === reader.pdfView?.window else { return event }
+            if reader.question != nil {
+                reader.requestCloseQuestion()
+                return nil
+            }
             guard reader.explanation != nil else { return event }
             reader.requestCloseExplanation()
             return nil

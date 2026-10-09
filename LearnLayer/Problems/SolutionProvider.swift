@@ -1,0 +1,60 @@
+//
+//  SolutionProvider.swift
+//  LearnLayer
+//
+
+import Foundation
+import NaturalLanguage
+
+extension DiskCache where Value == ProblemSolution {
+    static let solutions = DiskCache(fileName: "solutions.json", maxEntries: 100)
+}
+
+/// Gets the worked solution for a group of exam questions: the fast model
+/// first, then, if its physics checks don't all pass, the stronger model,
+/// whose answer replaces it in the cache. Uses the mock file in tests.
+enum SolutionProvider {
+    static func key(for groupText: String, figureNote: String?) -> String {
+        DiskCache<ProblemSolution>.key(for: (ExplanationProvider.usesMock ? "mock-" : "") + ProblemPrompt.version, groupText, figureNote ?? "")
+    }
+
+    static func cached(groupText: String, figureNote: String?) -> ProblemSolution? {
+        DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote))
+    }
+
+    /// The fast model's solution (or the saved one).
+    static func fastSolution(groupText: String, figureNote: String?) async throws -> ProblemSolution {
+        let key = key(for: groupText, figureNote: figureNote)
+        return try await DiskCache<ProblemSolution>.solutions.script(for: key) {
+            try await request(groupText: groupText, figureNote: figureNote, model: AISettings.defaultModel)
+        }
+    }
+
+    /// Re-solves with the stronger model and saves that instead.
+    static func confirmedSolution(groupText: String, figureNote: String?) async throws -> ProblemSolution {
+        let solution = try await request(groupText: groupText, figureNote: figureNote, model: AISettings.strongModel)
+        DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote))
+        return solution
+    }
+
+    private static func request(groupText: String, figureNote: String?, model: String) async throws -> ProblemSolution {
+        if ExplanationProvider.usesMock {
+            try await Task.sleep(for: .seconds(0.5))
+            guard let url = Bundle.main.url(forResource: "MockSolution", withExtension: "json"),
+                  let data = try? Data(contentsOf: url)
+            else { throw CocoaError(.fileReadCorruptFile) }
+            return try JSONDecoder().decode(ProblemSolution.self, from: data)
+        }
+        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
+        return try await OpenRouterClient(apiKey: apiKey, model: model)
+            .solution(groupText: groupText, figureNote: figureNote, language: language(of: groupText))
+            .solution
+    }
+
+    /// Explanations follow the document's language and keep its notation.
+    static func language(of text: String) -> String {
+        guard let language = NLLanguageRecognizer.dominantLanguage(for: text) else { return AISettings.studentLanguage }
+        if language == .portuguese { return "Portuguese (Portugal)" }
+        return Locale(identifier: "en").localizedString(forLanguageCode: language.rawValue) ?? AISettings.studentLanguage
+    }
+}

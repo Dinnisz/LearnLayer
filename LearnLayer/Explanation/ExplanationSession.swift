@@ -9,7 +9,7 @@ import Observation
 /// One explanation. The student chose how to be helped (explain, graph, or
 /// try it themselves); the same steps from the model serve all three.
 @Observable
-final class ExplanationSession {
+final class ExplanationSession: GraphControlling {
     enum State {
         case loading
         case needsKey

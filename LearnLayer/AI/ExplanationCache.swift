@@ -6,25 +6,36 @@
 import CryptoKit
 import Foundation
 
-/// Remembers recent explanations so clicking an equation again is instant,
-/// and shares a request that is already on its way (from a hover prefetch)
-/// instead of sending a second one. Kept on disk inside the app's container.
-final class ExplanationCache {
-    static let shared = ExplanationCache()
+/// The saved explanations of equations.
+typealias ExplanationCache = DiskCache<ExplanationScript>
 
+extension DiskCache where Value == ExplanationScript {
+    static let shared = DiskCache(fileName: "explanations.json", maxEntries: 200)
+}
+
+/// Remembers recent answers so asking again is instant, and shares a request
+/// that is already on its way (from a hover prefetch) instead of sending a
+/// second one. Kept on disk inside the app's container.
+final class DiskCache<Value: Codable> {
     private struct Entry: Codable {
-        var script: ExplanationScript
+        var script: Value
         var lastUsed: Date
     }
 
-    private let maxEntries = 200
+    private let fileName: String
+    private let maxEntries: Int
     private var entries: [String: Entry]?
-    private var inFlight: [String: Task<ExplanationScript, Error>] = [:]
+    private var inFlight: [String: Task<Value, Error>] = [:]
+
+    init(fileName: String, maxEntries: Int) {
+        self.fileName = fileName
+        self.maxEntries = maxEntries
+    }
 
     private var fileURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("LearnLayer", isDirectory: true)
-            .appendingPathComponent("explanations.json")
+            .appendingPathComponent(fileName)
     }
 
     static func key(for parts: String...) -> String {
@@ -33,7 +44,7 @@ final class ExplanationCache {
             .joined()
     }
 
-    func cachedScript(for key: String) -> ExplanationScript? {
+    func cachedScript(for key: String) -> Value? {
         loadIfNeeded()
         guard var entry = entries?[key] else { return nil }
         entry.lastUsed = Date()
@@ -41,7 +52,7 @@ final class ExplanationCache {
         return entry.script
     }
 
-    func script(for key: String, fetch: @escaping () async throws -> ExplanationScript) async throws -> ExplanationScript {
+    func script(for key: String, fetch: @escaping () async throws -> Value) async throws -> Value {
         if let cached = cachedScript(for: key) { return cached }
         if let request = inFlight[key] { return try await request.value }
 
@@ -53,7 +64,8 @@ final class ExplanationCache {
         return script
     }
 
-    private func store(_ script: ExplanationScript, for key: String) {
+    /// Saves (or replaces) an answer, e.g. once a stronger model has confirmed it.
+    func store(_ script: Value, for key: String) {
         loadIfNeeded()
         entries?[key] = Entry(script: script, lastUsed: Date())
         if let count = entries?.count, count > maxEntries, let sorted = entries?.sorted(by: { $0.value.lastUsed < $1.value.lastUsed }) {

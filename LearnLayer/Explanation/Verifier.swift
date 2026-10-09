@@ -39,9 +39,11 @@ enum Verifier {
         var compared = 0
         for _ in 0..<12 {
             var values: [String: Double] = [:]
-            // Positive, moderate values keep ln, √ and divisions defined.
+            // Moderate values keep ln, √ and divisions defined; "any" also
+            // tries negatives, where sign and |z| mistakes show up.
             for name in left.variables.union(right.variables) {
-                values[name] = Double.random(in: 0.3...2.7, using: &generator)
+                let magnitude = Double.random(in: 0.3...2.7, using: &generator)
+                values[name] = check.domain == .any && Bool.random(using: &generator) ? -magnitude : magnitude
             }
             let expected: Double, actual: Double
             switch check.kind {
@@ -55,6 +57,23 @@ enum Verifier {
                 plus[variable] = x + h
                 minus[variable] = x - h
                 expected = (left.evaluate(plus) - left.evaluate(minus)) / (2 * h)
+                actual = right.evaluate(values)
+            case .limit:
+                // Compare far out, as a ratio, at two growing distances.
+                guard let variable = check.variable else { return .unreadable }
+                var far = values
+                far[variable] = 1e4 * (check.domain == .any && (values[variable] ?? 1) < 0 ? -1 : 1)
+                let a = left.evaluate(far), b = right.evaluate(far)
+                guard a.isFinite, b.isFinite, abs(b) > 1e-300 else { continue }
+                compared += 1
+                if abs(a / b - 1) > 1e-2 { return .failed }
+                continue
+            case .jump:
+                guard let variable = check.variable else { return .unreadable }
+                var above = values, below = values
+                above[variable] = 1e-7
+                below[variable] = -1e-7
+                expected = left.evaluate(above) - left.evaluate(below)
                 actual = right.evaluate(values)
             case .integral:
                 guard let variable = check.variable,

@@ -25,6 +25,10 @@ struct PDFReaderView: NSViewRepresentable {
                 backdrop: pdfView.snapshotVisiblePages(liftingOut: equation)
             )
         }
+        pdfView.onClickQuestion = { [model, unowned pdfView] question, page, frame in
+            let block = Equation(page: page, pageIndex: question.pageIndex, bounds: question.bounds, text: question.text, context: "")
+            model.work(on: question, sourceFrame: frame, ink: block.image, backdrop: pdfView.snapshotVisiblePages(liftingOut: block))
+        }
         pdfView.onExplainSelection = { [model, unowned pdfView] equation, frame, point in
             model.explain(
                 equation, intent: .explain, sourceFrame: frame, clickPoint: point,
@@ -62,6 +66,9 @@ final class ReaderPDFView: PDFView {
 
     // MARK: Equations
 
+    /// A click on an exam question's label: the question, its page, and its frame in this view (origin top-left).
+    var onClickQuestion: ((ExamQuestion, PDFPage, CGRect) -> Void)?
+
     /// "Explain This Step" on selected text: the selection, its frame and where the menu opened.
     var onExplainSelection: ((Equation, CGRect, CGPoint) -> Void)?
     private var menuLocation: CGPoint = .zero
@@ -90,7 +97,10 @@ final class ReaderPDFView: PDFView {
         let bounds = selection.bounds(for: page).insetBy(dx: -6, dy: -4).intersection(page.bounds(for: .mediaBox))
         let context = "The student selected this step of a worked solution and wants to know why it follows "
             + "from the lines before it.\n" + EquationDetector.context(around: bounds, on: page)
-        let equation = Equation(page: page, pageIndex: document.index(for: page), bounds: bounds, text: text, context: context)
+        let equation = Equation(
+            page: page, pageIndex: document.index(for: page), bounds: bounds,
+            text: TextNormalizer.normalize(text), context: context
+        )
         clearSelection()
         let point = topLeftFrame(of: CGRect(origin: menuLocation, size: .zero)).origin
         onExplainSelection?(equation, topLeftFrame(of: convert(bounds, from: page)), point)
@@ -98,6 +108,10 @@ final class ReaderPDFView: PDFView {
 
     override func mouseDown(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
+        if let (page, question) = examQuestion(at: location) {
+            onClickQuestion?(question, page, topLeftFrame(of: convert(question.bounds, from: page)))
+            return
+        }
         guard let (page, pageIndex, match) = equation(at: location) else {
             super.mouseDown(with: event)
             return
@@ -150,7 +164,9 @@ final class ReaderPDFView: PDFView {
 
     override func mouseMoved(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
-        if let (page, _, match) = equation(at: location) {
+        if examQuestion(at: location) != nil {
+            NSCursor.pointingHand.set()
+        } else if let (page, _, match) = equation(at: location) {
             NSCursor.pointingHand.set()
             scheduleHover(on: match, page: page)
         } else {
@@ -175,6 +191,13 @@ final class ReaderPDFView: PDFView {
                 self.onRestOnEquation?(match.text, EquationDetector.context(around: match.bounds, on: page))
             }
         }
+    }
+
+    private func examQuestion(at location: CGPoint) -> (PDFPage, ExamQuestion)? {
+        guard let page = page(for: location, nearest: false),
+              let question = QuestionDetector.question(labelAt: convert(location, to: page), on: page)
+        else { return nil }
+        return (page, question)
     }
 
     private func equation(at location: CGPoint) -> (PDFPage, Int, EquationDetector.Match)? {

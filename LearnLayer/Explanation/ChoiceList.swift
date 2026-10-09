@@ -9,7 +9,12 @@ import SwiftUI
 /// equation: no box, no border, just the options. They turn blue under the
 /// pointer and answer to 1, 2, 3 (Return picks the first).
 struct ChoiceList: View {
-    let onChoose: (ExplanationSession.Intent) -> Void
+    struct Choice {
+        let title: LocalizedStringKey
+        let action: () -> Void
+    }
+
+    let choices: [Choice]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -17,15 +22,29 @@ struct ChoiceList: View {
                 .font(.callout)
                 .foregroundStyle(.white.opacity(0.6))
                 .padding(.bottom, 2)
-            ChoiceRow(title: "Explain it", key: "1", isDefault: true) { onChoose(.explain) }
-            ChoiceRow(title: "Show the graph", key: "2") { onChoose(.graph) }
-            ChoiceRow(title: "Let me try", key: "3") { onChoose(.tryIt) }
+            ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
+                ChoiceRow(
+                    title: choice.title, key: KeyEquivalent(Character(String(index + 1))),
+                    isDefault: index == 0, action: choice.action
+                )
+            }
         }
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
     }
 }
 
-private struct ChoiceRow: View {
+extension ChoiceList {
+    /// The choices for a clicked equation.
+    static func forEquation(_ onChoose: @escaping (ExplanationSession.Intent) -> Void) -> ChoiceList {
+        ChoiceList(choices: [
+            Choice(title: "Explain it") { onChoose(.explain) },
+            Choice(title: "Show the graph") { onChoose(.graph) },
+            Choice(title: "Let me try") { onChoose(.tryIt) },
+        ])
+    }
+}
+
+struct ChoiceRow: View {
     let title: LocalizedStringKey
     let key: KeyEquivalent
     var isDefault = false

@@ -133,7 +133,45 @@ enum SelfTest {
         let dueAfterReview = store.reviewsDueToday
         let lastGrade = store.cards.first?.history.last?.rawValue ?? "nil"
 
+        // Exam questions: click I.2's label, then hint, an attempt, the solution and the graph.
+        var examReport = "not run"
+        if let exam = Bundle.main.url(forResource: "SampleExam", withExtension: "pdf") {
+            reader.open(exam)
+            // The review panel took focus; a click on an inactive window only activates it.
+            NotchPillController.shared.reviews.window?.orderOut(nil)
+            reader.pdfView?.window?.makeKeyAndOrderFront(nil)
+            await pause(1.0)
+            if let page = reader.pdfView?.document?.page(at: 0),
+               let question = QuestionDetector.questions(on: page).first(where: { $0.label == "I.2" }) {
+                click(reader: reader, pointOnPage: CGPoint(x: question.labelBounds.midX, y: question.labelBounds.midY))
+                await pause(1.5)
+                snapshot("20-question-options", reader: reader, to: output)
+                let questionSession = reader.question?.session
+                questionSession?.choose(.hint)
+                await pause(0.5)
+                snapshot("21-question-hint", reader: reader, to: output)
+                questionSession?.choose(.tryIt)
+                questionSession?.check(attempt: "sigma/(2*eps0)*(1-abs(z)/sqrt(z^2+R^2))*sign(z)")
+                let correct = questionSession?.attemptResult.map { "\($0)" } ?? "nil"
+                questionSession?.check(attempt: "sigma/(2*eps0)*(1-z/sqrt(z^2+R^2))")
+                let wrong = questionSession?.attemptResult.map { "\($0)" } ?? "nil"
+                await pause(0.5)
+                snapshot("22-question-try", reader: reader, to: output)
+                questionSession?.choose(.solution)
+                questionSession?.nextStep()
+                questionSession?.nextStep()
+                questionSession?.toggleGraph()
+                await pause(3.5)
+                snapshot("23-question-solution", reader: reader, to: output)
+                examReport = "explanationOpen=\(reader.explanation != nil) questionOpen=\(reader.question != nil) label=\(question.labelBounds) state=\(questionSession.map { "\($0.state)" } ?? "nil") " + "detected=\(QuestionDetector.questions(on: page).map(\.label)) confirmed=\(questionSession?.isConfirmed ?? false) "
+                    + "correctAttempt=\(correct) wrongAttempt=\(wrong) answerShown=\(questionSession?.showsAnswer ?? false)"
+                pressEscape(reader: reader)
+                await pause(0.8)
+            }
+        }
+
         let report = """
+            exam=\(examReport)
             menuOffered=\(menuOffered)
             selectionExplained=\(selectionExplained)
             verified=\(session.map { !$0.isUnverified } ?? false)

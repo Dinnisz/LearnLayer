@@ -9,9 +9,19 @@ import SwiftUI
 /// motion graphs a car below it moves to the same position. Dragging the
 /// curve changes the draggable parameter; dragging near the x axis moves the
 /// end of the shaded area. Letting go replays the car.
+/// What the graph reads and changes: the explanation or the exam question it belongs to.
+protocol GraphControlling: AnyObject {
+    var parameterValue: Double { get }
+    var areaEnd: Double? { get }
+    var runID: Int { get }
+    func setParameterValue(_ value: Double)
+    func setAreaEnd(_ value: Double)
+    func replayCar()
+}
+
 struct CurveGraphView: View {
     let graph: ExplanationScript.Graph
-    let session: ExplanationSession
+    let session: any GraphControlling
     /// Parsed once; evaluating it is cheap enough for every frame.
     private let expression: Expression?
     private let yRange: ClosedRange<Double>
@@ -24,7 +34,7 @@ struct CurveGraphView: View {
     private let axesDuration = 0.6
     private let curveDuration = 2.6
 
-    init(graph: ExplanationScript.Graph, session: ExplanationSession) {
+    init(graph: ExplanationScript.Graph, session: any GraphControlling) {
         self.graph = graph
         self.session = session
         expression = graph.parsed

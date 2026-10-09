@@ -8,7 +8,7 @@ import Foundation
 /// A small maths expression the app evaluates itself, so curves, dragging and
 /// checks need no model call. Supports + − * / ^, parentheses, implicit
 /// multiplication (2x, 3(x+1)), the constants pi and e, and the functions
-/// sin cos tan asin acos atan sinh cosh tanh exp ln log sqrt abs.
+/// sin cos tan asin acos atan sinh cosh tanh exp ln log sqrt abs sign.
 indirect enum Expression {
     case number(Double)
     case variable(String)
@@ -22,7 +22,7 @@ indirect enum Expression {
 
     static let functionNames: Set<String> = [
         "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh",
-        "exp", "ln", "log", "sqrt", "abs",
+        "exp", "ln", "log", "sqrt", "abs", "sign", "sgn",
     ]
 
     init(_ text: String) throws {
@@ -83,6 +83,7 @@ indirect enum Expression {
             case "log": return log10(x)
             case "sqrt": return sqrt(x)
             case "abs": return abs(x)
+            case "sign", "sgn": return x > 0 ? 1 : x < 0 ? -1 : 0
             default: return .nan
             }
         }

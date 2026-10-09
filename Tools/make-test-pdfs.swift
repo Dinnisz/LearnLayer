@@ -85,3 +85,16 @@ makePDF(named: "integral_area.pdf", blocks: [
     .paragraph("The time for half of the sample to decay, the half-life, follows from setting N = N₀/2:"),
     .equation("t½ = ln2/k"),
 ])
+
+makePDF(named: "exam.pdf", blocks: [
+    .heading("Test 1 – Electrostatics"),
+    .paragraph("Group I – 5 points"),
+    .paragraph("Consider a thin circular disc of radius R in the xOy plane, centred at the origin, with a uniform surface charge density σ."),
+    .paragraph("I.1) (2 pts) Find the electric potential at a point P on the z axis."),
+    .paragraph("I.2) (2 pts) Find the electric field at the same point P."),
+    .paragraph("I.3) (1 pt) Check the discontinuity of the field across the disc and sketch E_z and V as functions of z."),
+    .paragraph("Group II – 5 points"),
+    .paragraph("Consider an infinite cylinder of radius R with a uniform surface charge density σ."),
+    .paragraph("II.1) (2 pts) Using Gauss's law, find the electric field inside (r < R) and outside (r > R) the cylinder."),
+    .paragraph("II.2) (1 pt) Find the potential difference between a point outside (r > R) and a point inside (r < R)."),
+])
