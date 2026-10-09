@@ -1,6 +1,28 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld reviews today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld review today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld reviews today"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Make sure it’s a valid PDF." : {},
     "Next step" : {},
     "Not quite. Try another part, or ask for a hint." : {},

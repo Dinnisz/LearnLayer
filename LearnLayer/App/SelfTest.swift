@@ -23,6 +23,9 @@ enum SelfTest {
         print("SelfTest output: \(output.path)")
 
         await pause(1.0)
+        if let pill = NotchPillController.shared.panel {
+            snapshot("00-notch-pill", windowNumber: pill.windowNumber, to: output)
+        }
         reader.open(sample)
         await pause(0.8)
         snapshot("01-open", reader: reader, to: output)
@@ -112,10 +115,14 @@ enum SelfTest {
     /// Captures the window as composited on screen, so PDF tiles and materials show up.
     /// Capturing the app's own windows needs no Screen Recording permission.
     private static func snapshot(_ name: String, reader: ReaderModel, to directory: URL) {
-        guard let window = reader.pdfView?.window,
-              let image = CGWindowListCreateImage(
-                .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.boundsIgnoreFraming, .bestResolution]
-              )
+        guard let window = reader.pdfView?.window else { return }
+        snapshot(name, windowNumber: window.windowNumber, to: directory)
+    }
+
+    private static func snapshot(_ name: String, windowNumber: Int, to directory: URL) {
+        guard let image = CGWindowListCreateImage(
+            .null, .optionIncludingWindow, CGWindowID(windowNumber), [.boundsIgnoreFraming, .bestResolution]
+        )
         else { return }
         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
             .write(to: directory.appendingPathComponent("\(name).png"))
