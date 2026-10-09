@@ -13,6 +13,8 @@ final class ReaderModel {
     private(set) var document: PDFDocument?
     private(set) var fileURL: URL?
     private(set) var explanation: ActiveExplanation?
+    /// The menu offered at a click on an equation, before anything else appears.
+    private(set) var pendingChoice: PendingChoice?
     private(set) var isClosingExplanation = false
     var isImporterPresented = false
     var isOpenErrorPresented = false
@@ -36,6 +38,7 @@ final class ReaderModel {
             return
         }
         closeCurrentFile()
+        pendingChoice = nil
         finishClosingExplanation()
         document = newDocument
         fileURL = url
@@ -43,10 +46,28 @@ final class ReaderModel {
         isAccessingSecurityScope = didStartAccess
     }
 
-    /// Opens the explanation for an equation. Only one can be open at a time.
-    func explain(_ equation: Equation, sourceFrame: CGRect, clickPoint: CGPoint, backdrop: NSImage) {
+    /// A click on an equation offers Explain · Graph · Let me try at the
+    /// cursor. Nothing else happens until the student picks one.
+    func offerChoices(for equation: Equation, sourceFrame: CGRect, clickPoint: CGPoint, backdrop: NSImage) {
         guard explanation == nil else { return }
-        let session = ExplanationSession(equation: equation)
+        pendingChoice = PendingChoice(equation: equation, sourceFrame: sourceFrame, clickPoint: clickPoint, backdrop: backdrop)
+    }
+
+    func dismissChoices() { pendingChoice = nil }
+
+    func choose(_ intent: ExplanationSession.Intent) {
+        guard let choice = pendingChoice else { return }
+        pendingChoice = nil
+        explain(choice.equation, intent: intent, sourceFrame: choice.sourceFrame, clickPoint: choice.clickPoint, backdrop: choice.backdrop)
+    }
+
+    /// Opens the explanation for an equation. Only one can be open at a time.
+    func explain(
+        _ equation: Equation, intent: ExplanationSession.Intent = .explain,
+        sourceFrame: CGRect, clickPoint: CGPoint, backdrop: NSImage
+    ) {
+        guard explanation == nil else { return }
+        let session = ExplanationSession(equation: equation, intent: intent)
         session.load()
         explanation = ActiveExplanation(
             equation: equation,
@@ -78,7 +99,7 @@ final class ReaderModel {
         store.recordExplanation(
             of: script, equationText: session.equation.text, image: session.equation.image, documentName: documentName,
             pageIndex: session.equation.pageIndex,
-            usedHint: session.usedHint, answeredCorrectly: session.answeredCorrectly || script.mode == .direct
+            usedHint: session.usedHint, answeredCorrectly: session.answeredCorrectly || session.intent != .tryIt
         )
     }
 
@@ -98,4 +119,13 @@ final class ReaderModel {
         }
         isAccessingSecurityScope = false
     }
+}
+
+/// An equation the student clicked, waiting for them to pick what they want.
+struct PendingChoice {
+    let id = UUID()
+    let equation: Equation
+    let sourceFrame: CGRect
+    let clickPoint: CGPoint
+    let backdrop: NSImage
 }

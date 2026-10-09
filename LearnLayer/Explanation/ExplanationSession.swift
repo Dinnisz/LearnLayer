@@ -6,8 +6,8 @@
 import Foundation
 import Observation
 
-/// Where the student is in one explanation: question → hint → step →
-/// animation, each revealed only when the student asks or answers.
+/// One explanation. The student chose how to be helped (explain, graph, or
+/// try it themselves); the same steps from the model serve all three.
 @Observable
 final class ExplanationSession {
     enum State {
@@ -17,20 +17,37 @@ final class ExplanationSession {
         case ready
     }
 
+    /// What the student picked in the menu at the click.
+    enum Intent {
+        /// Explain it now, with marks and the graph.
+        case explain
+        /// Just the interactive graph.
+        case graph
+        /// A question first, at most one hint, then "Show me".
+        case tryIt
+    }
+
     enum Feedback {
         case correct, notQuite
     }
 
     let equation: Equation
+    let intent: Intent
     private(set) var state = State.loading
     private(set) var script: ExplanationScript?
-    /// How many steps are showing, counted from the first. Starts at the question.
-    private(set) var revealedSteps = 1
-    /// First step of the last group revealed together; the bubble shows that group.
+    /// The model that wrote the script on show.
+    private(set) var model = AISettings.model
+    /// Indices of the script's steps that are showing, in order.
+    private(set) var visible: [Int] = []
+    /// Where in `visible` the last group revealed together starts; the bubble shows that group.
     private(set) var groupStart = 0
     private(set) var feedback: Feedback?
-    /// Current value of the graph's parameter; the student changes it by dragging the curve.
+    /// Some of the model's maths could not be confirmed, even after a retry.
+    private(set) var isUnverified = false
+    /// Current value of the draggable parameter.
     private(set) var parameterValue = 0.0
+    /// Where the shaded area ends, once the student has dragged it.
+    private(set) var areaEnd: Double?
     /// Bumped to make the car drive again from the start.
     private(set) var runID = 0
     /// How the student did, remembered for spaced repetition.
@@ -39,22 +56,33 @@ final class ExplanationSession {
 
     private var loadTask: Task<Void, Never>?
 
-    init(equation: Equation) {
+    init(equation: Equation, intent: Intent = .explain) {
         self.equation = equation
+        self.intent = intent
     }
 
-    func load() {
+    // MARK: Loading
+
+    /// Loads the explanation; `model` asks a specific model (for "Explain better").
+    func load(model: String? = nil) {
         loadTask?.cancel()
-        if let cached = ExplanationProvider.cachedScript(for: equation) {
-            show(cached.checked(against: equation))
+        let model = model ?? AISettings.model
+        if let cached = ExplanationProvider.cachedScript(for: equation, model: model), Verifier.passes(cached) {
+            show(cached.checked(against: equation), model: model, verified: true)
             return
         }
         state = .loading
         loadTask = Task { [equation] in
             do {
-                let script = try await ExplanationProvider.script(for: equation)
+                var script = try await ExplanationProvider.script(for: equation, model: model)
+                var usedModel = model
+                // Wrong maths is worse than slow maths: retry once on the stronger model.
+                if !Verifier.passes(script), model != AISettings.strongModel {
+                    script = try await ExplanationProvider.script(for: equation, model: AISettings.strongModel)
+                    usedModel = AISettings.strongModel
+                }
                 guard !Task.isCancelled else { return }
-                show(script.checked(against: equation))
+                show(script.checked(against: equation), model: usedModel, verified: Verifier.passes(script))
             } catch ExplanationProvider.Failure.missingKey {
                 state = .needsKey
             } catch is CancellationError {
@@ -65,23 +93,47 @@ final class ExplanationSession {
         }
     }
 
+    /// Asks the stronger model for a fresh explanation.
+    func explainBetter() {
+        load(model: AISettings.strongModel)
+    }
+
+    var canExplainBetter: Bool {
+        if case .ready = state { return model != AISettings.strongModel }
+        return false
+    }
+
     func cancel() { loadTask?.cancel() }
 
-    private func show(_ script: ExplanationScript) {
+    private func show(_ script: ExplanationScript, model: String, verified: Bool) {
         self.script = script
-        parameterValue = script.graph?.parameter?.value ?? 0
+        self.model = model
+        isUnverified = !verified
+        parameterValue = script.graph?.draggableParameter?.value ?? 0
+        areaEnd = nil
         feedback = nil
         groupStart = 0
-        // A formula to understand is explained at once; otherwise ask first.
-        if script.mode == .direct || script.steps.first?.kind != .question {
-            revealedSteps = script.steps.count
-        } else {
-            revealedSteps = 1
+        let indices = script.steps.indices
+        let question = indices.first { script.steps[$0].kind == .question }
+        let explanation = indices.filter { [.step, .animation].contains(script.steps[$0].kind) }
+        let animation = indices.filter { script.steps[$0].kind == .animation }
+        switch intent {
+        case .tryIt:
+            visible = question.map { [$0] } ?? explanation
+        case .graph:
+            visible = script.graph != nil && !animation.isEmpty ? animation : explanation
+        case .explain:
+            visible = explanation
         }
         state = .ready
     }
 
-    var steps: ArraySlice<ExplanationScript.Step> { script?.steps.prefix(revealedSteps) ?? [] }
+    // MARK: What is showing
+
+    var steps: [ExplanationScript.Step] {
+        guard let script else { return [] }
+        return visible.map { script.steps[$0] }
+    }
 
     var currentStep: ExplanationScript.Step? { steps.last }
 
@@ -106,35 +158,49 @@ final class ExplanationSession {
         return Array(Set(answers + marked))
     }
 
-    var showsGraph: Bool { script?.graph != nil && steps.contains { $0.showsGraph == true } }
-
-    var hasMoreSteps: Bool { revealedSteps < (script?.steps.count ?? 0) }
-
-    /// A hint is offered only while the next step is one.
-    var canShowHint: Bool {
-        guard hasMoreSteps, let script else { return false }
-        return script.steps[revealedSteps].kind == .hint
+    var showsGraph: Bool {
+        guard let graph = script?.graph, graph.isDrawable else { return false }
+        return steps.contains { $0.showsGraph == true || $0.kind == .animation }
     }
 
+    /// Steps not showing yet that "Show me" would reveal.
+    private var remainingExplanation: [Int] {
+        guard let script else { return [] }
+        return script.steps.indices.filter {
+            !visible.contains($0) && [.step, .animation].contains(script.steps[$0].kind)
+        }
+    }
+
+    var hasMoreSteps: Bool { intent == .tryIt && !remainingExplanation.isEmpty }
+
+    private var unseenHint: Int? {
+        guard let script else { return nil }
+        return script.steps.indices.first { script.steps[$0].kind == .hint && !visible.contains($0) }
+    }
+
+    /// One hint, only while the student is trying it themselves.
+    var canShowHint: Bool { intent == .tryIt && !usedHint && unseenHint != nil && hasMoreSteps }
+
     func showHint() {
-        guard canShowHint else { return }
-        groupStart = revealedSteps
-        revealedSteps += 1
+        guard canShowHint, let hint = unseenHint else { return }
+        groupStart = visible.count
+        visible.append(hint)
         feedback = nil
         usedHint = true
     }
 
     /// Everything else at once: the explanation, the marks and the graph.
     func showAll() {
-        guard hasMoreSteps, let script else { return }
-        groupStart = revealedSteps
-        revealedSteps = script.steps.count
+        let rest = remainingExplanation
+        guard !rest.isEmpty else { return }
+        groupStart = visible.count
+        visible.append(contentsOf: rest)
     }
 
     /// The student answered the question by clicking part of the equation.
     func answer(_ target: String) {
-        guard currentStep?.kind == .question || currentStep?.kind == .hint,
-              let expected = script?.steps.first?.answer
+        guard intent == .tryIt, hasMoreSteps,
+              let expected = script?.steps.first(where: { $0.kind == .question })?.answer
         else { return }
         if target == expected {
             answeredCorrectly = !usedHint && feedback == nil
@@ -145,17 +211,21 @@ final class ExplanationSession {
         }
     }
 
+    // MARK: The graph
+
     func setParameterValue(_ value: Double) {
-        guard let parameter = script?.graph?.parameter else { return }
+        guard let parameter = script?.graph?.draggableParameter else { return }
         parameterValue = min(parameter.max, max(parameter.min, value))
     }
+
+    func setAreaEnd(_ value: Double) { areaEnd = value }
 
     func replayCar() { runID += 1 }
 }
 
 extension ExplanationScript {
-    /// Drops anything that points at text the equation doesn't have, and makes
-    /// sure the explanation opens with a question.
+    /// Drops anything that points at text the equation doesn't have, and a
+    /// graph the app can't draw.
     func checked(against equation: Equation) -> ExplanationScript {
         var script = self
         script.steps = steps.map { step in
@@ -164,11 +234,7 @@ extension ExplanationScript {
             if let answer = step.answer, equation.rectOnPage(of: answer) == nil { step.answer = nil }
             return step
         }
-        if let graph, graph.xMax <= graph.xMin || graph.coefficients.isEmpty { script.graph = nil }
-        if let parameter = script.graph?.parameter, parameter.max <= parameter.min { script.graph?.parameter = nil }
-        if let first = script.steps.firstIndex(where: { $0.kind == .question }), first > 0 {
-            script.steps.insert(script.steps.remove(at: first), at: 0)
-        }
+        if let graph, !graph.isDrawable { script.graph = nil }
         return script
     }
 }

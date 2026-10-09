@@ -29,7 +29,7 @@ struct QuestionBubble: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Try Again", action: session.load)
+                Button("Try Again") { session.load() }
                     .controlSize(.small)
             case .ready:
                 steps
@@ -64,15 +64,26 @@ struct QuestionBubble: View {
             }
         }
 
-        if session.hasMoreSteps {
-            HStack(spacing: 8) {
-                if session.canShowHint {
-                    Button("Hint", action: session.showHint)
-                }
+        if session.isUnverified {
+            Label("I couldn’t check every step of this. Double-check it.", systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+
+        HStack(spacing: 8) {
+            if session.canShowHint {
+                Button("Hint", action: session.showHint)
+            }
+            if session.hasMoreSteps {
                 Button("Show me", action: session.showAll)
                     .buttonStyle(.borderedProminent)
+            } else if session.canExplainBetter {
+                Button("Explain Better", action: session.explainBetter)
+                    .buttonStyle(.plain)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .controlSize(.small)
         }
+        .controlSize(.small)
     }
 }

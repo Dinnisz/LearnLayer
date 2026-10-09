@@ -6,11 +6,15 @@
 import SwiftUI
 
 /// Axes that draw themselves, then the curve traced from left to right. For
-/// motion graphs a car above it moves to the same position, speeding up as
-/// it goes. Dragging the curve changes the parameter; letting go replays it.
+/// motion graphs a car below it moves to the same position. Dragging the
+/// curve changes the draggable parameter; dragging near the x axis moves the
+/// end of the shaded area. Letting go replays the car.
 struct CurveGraphView: View {
     let graph: ExplanationScript.Graph
     let session: ExplanationSession
+    /// Parsed once; evaluating it is cheap enough for every frame.
+    private let expression: Expression?
+    private let yRange: ClosedRange<Double>
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startDate = Date()
@@ -19,6 +23,13 @@ struct CurveGraphView: View {
 
     private let axesDuration = 0.6
     private let curveDuration = 2.6
+
+    init(graph: ExplanationScript.Graph, session: ExplanationSession) {
+        self.graph = graph
+        self.session = session
+        expression = graph.parsed
+        yRange = graph.yRange
+    }
 
     private var parameterValue: Double { session.parameterValue }
 
@@ -49,13 +60,16 @@ struct CurveGraphView: View {
         }
     }
 
+    private func y(at x: Double) -> Double {
+        graph.y(at: x, parameter: parameterValue, expression: expression)
+    }
+
     private func y(atProgress progress: Double) -> Double {
-        graph.y(at: graph.xMin + (graph.xMax - graph.xMin) * progress, parameter: parameterValue)
+        y(at: graph.xMin + (graph.xMax - graph.xMin) * progress)
     }
 
     private func fraction(ofY y: Double) -> Double {
-        let range = graph.yRange
-        return (y - range.lowerBound) / (range.upperBound - range.lowerBound)
+        (y - yRange.lowerBound) / (yRange.upperBound - yRange.lowerBound)
     }
 
     private func road(carFraction: Double, moving: Bool) -> some View {
@@ -91,12 +105,18 @@ struct CurveGraphView: View {
         GeometryReader { geometry in
             // Room above for the y label and arrow, to the right for the x label.
             let plot = CGRect(x: 14, y: 32, width: geometry.size.width - 52, height: geometry.size.height - 42)
-            let mapping = PlotMapping(graph: graph, plot: plot)
+            let mapping = PlotMapping(graph: graph, yRange: yRange, plot: plot)
+            let curve = Curve(graph: graph, expression: expression, parameterValue: parameterValue)
             ZStack(alignment: .topLeading) {
+                if let area = graph.area {
+                    AreaShape(curve: curve, mapping: mapping, from: area.from, to: session.areaEnd ?? area.to)
+                        .fill(Color.accentColor.opacity(0.28))
+                        .opacity(curveProgress >= 1 ? 1 : 0)
+                }
                 AxesShape(plot: plot, xAxisY: mapping.point(x: graph.xMin, y: 0).y)
                     .trim(from: 0, to: axesProgress)
                     .stroke(.white, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-                CurveShape(graph: graph, parameterValue: parameterValue, mapping: mapping, upTo: curveProgress)
+                CurveShape(curve: curve, xMin: graph.xMin, xMax: graph.xMax, mapping: mapping, upTo: curveProgress)
                     .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 Text(verbatim: graph.yLabel)
                     .font(.system(size: 20, design: .serif).italic())
@@ -108,33 +128,55 @@ struct CurveGraphView: View {
                     .foregroundStyle(.white)
                     .position(x: plot.maxX + 22, y: mapping.point(x: graph.xMax, y: 0).y)
                     .opacity(axesProgress)
-                if let parameter = graph.parameter {
-                    Text(verbatim: parameter.name + " = " + parameterValue.formatted(.number.precision(.fractionLength(1))))
-                        .font(.system(size: 17, design: .serif).italic().monospacedDigit())
-                        .foregroundStyle(Color.accentColor)
-                        .position(x: plot.minX + 56, y: plot.minY + 8)
-                        .opacity(curveProgress >= 1 ? 1 : 0)
-                }
+                readout
+                    .position(x: plot.minX + 80, y: plot.minY + 8)
+                    .opacity(curveProgress >= 1 ? 1 : 0)
             }
             .contentShape(Rectangle())
-            .gesture(dragToChangeParameter(with: mapping), including: canDrag(curveProgress) ? .all : .subviews)
+            .gesture(drag(with: mapping), including: canDrag(curveProgress) ? .all : .subviews)
             .onHover { inside in
                 if inside, canDrag(curveProgress) { NSCursor.openHand.push() } else { NSCursor.pop() }
             }
         }
     }
 
-    private func canDrag(_ curveProgress: Double) -> Bool {
-        graph.parameter != nil && curveProgress >= 1
+    /// The draggable value and, with an area, the integral it encloses.
+    private var readout: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let name = graph.draggable {
+                Text(verbatim: name + " = " + format(parameterValue))
+            }
+            if let area = graph.area {
+                let end = session.areaEnd ?? area.to
+                Text(verbatim: "∫ = " + format(graph.integral(from: area.from, to: end, parameter: parameterValue)))
+            }
+        }
+        .font(.system(size: 17, design: .serif).italic().monospacedDigit())
+        .foregroundStyle(Color.accentColor)
+        .fixedSize()
     }
 
-    /// Moves the curve so it passes under the pointer, which sets the parameter.
-    private func dragToChangeParameter(with mapping: PlotMapping) -> some Gesture {
+    private func format(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(abs(value) < 10 ? 2 : 1)))
+    }
+
+    private func canDrag(_ curveProgress: Double) -> Bool {
+        (graph.draggableParameter != nil || graph.area?.draggableBound == true) && curveProgress >= 1
+    }
+
+    /// Near the x axis a drag moves the end of the area; elsewhere it moves
+    /// the curve so it passes under the pointer, which sets the parameter.
+    private func drag(with mapping: PlotMapping) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
                 isDragging = true
                 let point = mapping.value(at: value.location)
-                // Near the start every curve passes through the same point, so
+                let nearAxis = abs(value.startLocation.y - mapping.point(x: graph.xMin, y: 0).y) < 28
+                if graph.area?.draggableBound == true, nearAxis || graph.draggableParameter == nil {
+                    session.setAreaEnd(min(graph.xMax, max(graph.xMin, point.x)))
+                    return
+                }
+                // Near the start many curves pass through the same point, so
                 // read the drag a little way along the x axis.
                 let x = max(point.x, graph.xMin + (graph.xMax - graph.xMin) * 0.35)
                 if let newValue = graph.parameterValue(through: x, y: point.y) {
@@ -151,20 +193,19 @@ struct CurveGraphView: View {
 /// Converts between graph values and points in the plot.
 struct PlotMapping {
     let graph: ExplanationScript.Graph
+    let yRange: ClosedRange<Double>
     let plot: CGRect
 
     func point(x: Double, y: Double) -> CGPoint {
-        let range = graph.yRange
         let fx = (x - graph.xMin) / (graph.xMax - graph.xMin)
-        let fy = (y - range.lowerBound) / (range.upperBound - range.lowerBound)
+        let fy = (y - yRange.lowerBound) / (yRange.upperBound - yRange.lowerBound)
         return CGPoint(x: plot.minX + plot.width * fx, y: plot.maxY - plot.height * min(1, max(0, fy)))
     }
 
     func value(at point: CGPoint) -> (x: Double, y: Double) {
-        let range = graph.yRange
         let fx = Double((point.x - plot.minX) / plot.width)
         let fy = Double((plot.maxY - point.y) / plot.height)
-        return (graph.xMin + (graph.xMax - graph.xMin) * fx, range.lowerBound + (range.upperBound - range.lowerBound) * fy)
+        return (graph.xMin + (graph.xMax - graph.xMin) * fx, yRange.lowerBound + (yRange.upperBound - yRange.lowerBound) * fy)
     }
 }
 
@@ -191,22 +232,65 @@ struct AxesShape: Shape {
     }
 }
 
-/// The curve from xMin up to `upTo` of the domain.
-struct CurveShape: Shape {
+/// y as a function of x for the current parameter value.
+struct Curve {
     let graph: ExplanationScript.Graph
+    let expression: Expression?
     let parameterValue: Double
+
+    func callAsFunction(_ x: Double) -> Double {
+        graph.y(at: x, parameter: parameterValue, expression: expression)
+    }
+}
+
+/// The curve from xMin up to `upTo` of the domain, skipping undefined points.
+struct CurveShape: Shape {
+    let curve: Curve
+    let xMin: Double
+    let xMax: Double
     let mapping: PlotMapping
     let upTo: Double
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
         guard upTo > 0 else { return path }
-        let samples = 80
+        let samples = 160
+        var drawing = false
         for index in 0...samples {
-            let x = graph.xMin + (graph.xMax - graph.xMin) * upTo * Double(index) / Double(samples)
-            let point = mapping.point(x: x, y: graph.y(at: x, parameter: parameterValue))
-            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            let x = xMin + (xMax - xMin) * upTo * Double(index) / Double(samples)
+            let y = curve(x)
+            guard y.isFinite else {
+                drawing = false
+                continue
+            }
+            let point = mapping.point(x: x, y: y)
+            if drawing { path.addLine(to: point) } else { path.move(to: point) }
+            drawing = true
         }
+        return path
+    }
+}
+
+/// The region between the curve and the x axis, from `from` to `to`.
+struct AreaShape: Shape {
+    let curve: Curve
+    let mapping: PlotMapping
+    let from: Double
+    let to: Double
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let low = min(from, to), high = max(from, to)
+        guard high > low else { return path }
+        let samples = 100
+        path.move(to: mapping.point(x: low, y: 0))
+        for index in 0...samples {
+            let x = low + (high - low) * Double(index) / Double(samples)
+            let y = curve(x)
+            path.addLine(to: mapping.point(x: x, y: y.isFinite ? y : 0))
+        }
+        path.addLine(to: mapping.point(x: high, y: 0))
+        path.closeSubpath()
         return path
     }
 }

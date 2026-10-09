@@ -6,7 +6,10 @@
 import Foundation
 
 enum AISettings {
-    static let defaultModel = "anthropic/claude-sonnet-5.5"
+    /// Fast and cheap; good enough for most equations.
+    static let defaultModel = "anthropic/claude-haiku-5.5"
+    /// Used for "Explain better", and when the default model's maths fails the checks.
+    static let strongModel = "anthropic/claude-sonnet-5.5"
     static let modelKey = "openRouterModel"
 
     /// OpenRouter model id, changeable in Settings.

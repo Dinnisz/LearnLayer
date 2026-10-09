@@ -46,8 +46,10 @@ enum SelfTest {
 
         let clickTime = Date()
         click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
-        await pause(0.02)
-        snapshot("04a-clicked", reader: reader, to: output)
+        await pause(0.4)
+        let menuOffered = reader.pendingChoice != nil
+        snapshot("04a-menu", reader: reader, to: output)
+        reader.choose(.tryIt)
         await pause(0.1)
         snapshot("04-lifting", reader: reader, to: output)
         let session = reader.explanation?.session
@@ -86,6 +88,8 @@ enum SelfTest {
 
         // Clicking the same equation again should come straight from the cache.
         click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
+        await pause(0.2)
+        reader.choose(.explain)
         await pause(0.05)
         let secondClickState = reader.explanation.map { "\($0.session.state)" } ?? "nil"
         await pause(1.5)
@@ -117,6 +121,8 @@ enum SelfTest {
         let lastGrade = store.cards.first?.history.last?.rawValue ?? "nil"
 
         let report = """
+            menuOffered=\(menuOffered)
+            verified=\(session.map { !$0.isUnverified } ?? false)
             cardsAfterExplaining=\(cardsAfterExplaining)
             subject=\(subject)
             dueAfterReview=\(dueAfterReview)
@@ -132,7 +138,7 @@ enum SelfTest {
             secondClickStateAfter50ms=\(secondClickState)
             explanationOpenAfterEscape=\(reader.explanation != nil)
             parameter=\(session?.parameterValue ?? .nan)
-            revealedSteps=\(session?.revealedSteps ?? -1)
+            visibleSteps=\(session?.visible.count ?? -1)
 
             """
         try? report.write(to: output.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)

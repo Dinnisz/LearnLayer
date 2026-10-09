@@ -1,5 +1,4 @@
 {
-  "mode": "guided",
   "subject": "Physics",
   "equation": "x(t) = x₀ + v₀t + ½at²",
   "steps": [
@@ -7,38 +6,50 @@
       "kind": "question",
       "text": "Which letter tells you how quickly the car speeds up? Click it in the equation.",
       "answer": "a",
-      "marks": [],
-      "showsGraph": false
+      "marks": []
     },
     {
       "kind": "hint",
       "text": "Look for the term that grows with t². It's the one that bends the curve.",
       "answer": null,
-      "marks": [{ "style": "underline", "target": "½at²" }],
-      "showsGraph": false
+      "marks": []
     },
     {
       "kind": "step",
-      "text": "It's a, the acceleration. The bigger a is, the faster the car gains speed.",
+      "text": "½at² is the extra distance from speeding up; it grows with t², so the line bends.",
       "answer": null,
-      "marks": [{ "style": "circle", "target": "a" }],
-      "showsGraph": false
+      "marks": [{ "style": "underline", "target": "½at²" }]
+    },
+    {
+      "kind": "step",
+      "text": "a is the acceleration: the bigger it is, the faster the car gains speed.",
+      "answer": null,
+      "marks": [{ "style": "circle", "target": "a" }]
     },
     {
       "kind": "animation",
       "text": "Drag the curve to change a and watch the car.",
       "answer": null,
-      "marks": [],
-      "showsGraph": true
+      "marks": []
     }
   ],
   "graph": {
     "xLabel": "t",
     "yLabel": "x",
+    "variable": "t",
+    "expression": "x0 + v0*t + 0.5*a*t^2",
     "xMin": 0,
     "xMax": 4,
-    "coefficients": [0, 2, 1],
-    "parameter": { "name": "a", "coefficientIndex": 2, "scale": 0.5, "value": 2, "min": -1, "max": 4 },
+    "parameters": [
+      { "name": "x0", "value": 0, "min": 0, "max": 0 },
+      { "name": "v0", "value": 2, "min": 0, "max": 5 },
+      { "name": "a", "value": 2, "min": -1, "max": 4 }
+    ],
+    "draggable": "a",
+    "area": null,
     "showsCar": true
-  }
+  },
+  "checks": [
+    { "kind": "derivative", "left": "x0 + v0*t + 0.5*a*t^2", "right": "v0 + a*t", "variable": "t", "from": null, "to": null }
+  ]
 }

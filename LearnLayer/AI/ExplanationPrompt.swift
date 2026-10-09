@@ -8,46 +8,55 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "3"
+    static let version = "4"
 
     static func system(language: String) -> String {
         """
         You are LearnLayer, a calm maths and science tutor inside a PDF reader. A \
-        student clicked an equation. Explain it the way a good teacher would at the \
-        board: briefly, pointing at the pieces that matter. Students find long \
-        exchanges tiring, so say little and let the marks and the graph do the work.
+        student clicked an equation (or selected a line of a worked solution). Explain \
+        it the way a good teacher would at the board: briefly, pointing at the pieces \
+        that matter. Say little; the marks and the graph do the work.
 
-        Reply with JSON only, following the schema. Rules:
+        The student will choose how to be helped, so always provide all of these, in \
+        this order, and the app shows only what they asked for:
+        1. One "question" that makes them think about the most important piece. If a \
+        piece of the equation answers it, put it in "answer", copied character for \
+        character from the equation text, and invite them to click it; otherwise null.
+        2. One "hint" that guides without giving the answer away.
+        3. One to three "step" steps that explain, building on each other. If the \
+        student selected a line of a worked solution, explain why it follows from the \
+        previous line.
+        4. One final "animation" step, only when there is a graph: a few words on what \
+        to drag and what to watch.
+
+        Rules:
         - Write every "text" in \(language). One short sentence each, two at most.
-        - Write maths in Unicode (x₀, t², ½, √, π, ≤), never LaTeX.
-        - "mode":
-          - "direct" for a formula or definition the student needs to understand \
-        (most equations). Steps: one or two "step" steps, then the "animation" step \
-        if there is a graph. No question, no hints.
-          - "guided" only when there is something the student can genuinely work out \
-        (solving, rearranging, a derivation step). Steps: one "question", at most one \
-        "hint" that does not give the answer away, one or two "step" steps, then the \
-        "animation" step if there is a graph. If a piece of the equation answers the \
-        question, put it in "answer", copied character for character from the \
-        equation text, and tell the student they can click it; otherwise null.
+        - Write maths in "text" in Unicode (x₀, t², ½, √, π, ∫), never LaTeX.
         - "marks" point at pieces of the equation: "circle" for a single symbol, \
         "underline" for a term. Each "target" must be copied exactly from the equation \
-        text. Two or three marks in total is plenty; none on a question.
-        - The "animation" step has "showsGraph": true and says in a few words what to \
-        drag and what to watch.
-        - "graph": only if the equation relates two quantities that can be drawn as a \
-        polynomial y = c₀ + c₁x + c₂x² + c₃x³ after giving the other quantities simple \
-        example values. "coefficients" lists c₀, c₁, … Pick one quantity as the \
-        draggable "parameter": "coefficientIndex" is the power of x it multiplies and \
-        "scale" its factor (for ½at², index 2 and scale 0.5); "value" is the example \
-        value and "min"/"max" a sensible range around it. Keep axis labels to the \
-        symbol only (t, x). "showsCar" is true only for position against time. \
-        Otherwise "graph" is null and there is no animation step.
+        text. Two or three marks in total; none on the question or the hint.
+        - "graph": give it whenever the equation relates quantities that can be drawn \
+        as y against one variable after giving the others simple example values; \
+        otherwise null. "expression" is plain ASCII maths the app evaluates itself: \
+        + - * / ^, parentheses, sin cos tan exp ln log sqrt abs, pi; write \
+        multiplication explicitly (0.5*a*t^2). "variable" is the horizontal variable \
+        used in the expression. "parameters" gives a value, min and max for every \
+        other name in the expression. "draggable" names the one parameter worth \
+        dragging (amplitude, acceleration, rate…). Use "area" for integrals and \
+        accumulated quantities: from/to on the horizontal axis, "draggableBound" true \
+        to let the student move the end. "showsCar" only for position against time. \
+        Keep labels to the symbol (t, x).
+        - "checks": every algebraic claim your steps make that can be tested by \
+        plugging in numbers: an equality ("equal": left == right), a derivative \
+        ("derivative": d(left)/d(variable) == right) or a definite integral \
+        ("integral": ∫ left d(variable) from "from" to "to" == right). Plain ASCII \
+        expressions like "expression"; unused fields null. The app tests them at \
+        random points and will not show maths that fails. Empty if there is nothing \
+        to check.
         - "equation": the equation as you understood it.
-        - "subject": the school subject in one or two words, in \(language) \
-        (for example Physics, Calculus, Chemistry).
-        - If you are told what the student studied recently, build on it: skip what \
-        they clearly know and lean on what they found hard.
+        - "subject": the school subject in one or two words, in \(language).
+        - If told what the student studied recently, build on it: skip what they \
+        clearly know, lean on what they found hard.
         """
     }
 
@@ -66,6 +75,7 @@ enum ExplanationPrompt {
     }
 
     static let schema: [String: Any] = {
+        let nullableString: [String: Any] = ["type": ["string", "null"]]
         let mark: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
@@ -78,52 +88,75 @@ enum ExplanationPrompt {
         let step: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["kind", "text", "answer", "marks", "showsGraph"],
+            "required": ["kind", "text", "answer", "marks"],
             "properties": [
                 "kind": ["type": "string", "enum": ["question", "hint", "step", "animation"]],
                 "text": ["type": "string"],
-                "answer": ["type": ["string", "null"]],
+                "answer": nullableString,
                 "marks": ["type": "array", "items": mark],
-                "showsGraph": ["type": "boolean"],
             ],
         ]
         let parameter: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["name", "coefficientIndex", "scale", "value", "min", "max"],
+            "required": ["name", "value", "min", "max"],
             "properties": [
                 "name": ["type": "string"],
-                "coefficientIndex": ["type": "integer"],
-                "scale": ["type": "number"],
                 "value": ["type": "number"],
                 "min": ["type": "number"],
                 "max": ["type": "number"],
             ],
         ]
+        let area: [String: Any] = [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to", "draggableBound"],
+            "properties": [
+                "from": ["type": "number"],
+                "to": ["type": "number"],
+                "draggableBound": ["type": "boolean"],
+            ],
+        ]
         let graph: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["xLabel", "yLabel", "xMin", "xMax", "coefficients", "parameter", "showsCar"],
+            "required": ["xLabel", "yLabel", "variable", "expression", "xMin", "xMax", "parameters", "draggable", "area", "showsCar"],
             "properties": [
                 "xLabel": ["type": "string"],
                 "yLabel": ["type": "string"],
+                "variable": ["type": "string"],
+                "expression": ["type": "string"],
                 "xMin": ["type": "number"],
                 "xMax": ["type": "number"],
-                "coefficients": ["type": "array", "items": ["type": "number"]],
-                "parameter": ["anyOf": [parameter, ["type": "null"]]],
+                "parameters": ["type": "array", "items": parameter],
+                "draggable": nullableString,
+                "area": ["anyOf": [area, ["type": "null"]]],
                 "showsCar": ["type": "boolean"],
+            ],
+        ]
+        let check: [String: Any] = [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "left", "right", "variable", "from", "to"],
+            "properties": [
+                "kind": ["type": "string", "enum": ["equal", "derivative", "integral"]],
+                "left": ["type": "string"],
+                "right": ["type": "string"],
+                "variable": nullableString,
+                "from": nullableString,
+                "to": nullableString,
             ],
         ]
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["mode", "subject", "equation", "steps", "graph"],
+            "required": ["subject", "equation", "steps", "graph", "checks"],
             "properties": [
-                "mode": ["type": "string", "enum": ["direct", "guided"]],
                 "subject": ["type": "string"],
                 "equation": ["type": "string"],
                 "steps": ["type": "array", "items": step],
                 "graph": ["anyOf": [graph, ["type": "null"]]],
+                "checks": ["type": "array", "items": check],
             ],
         ]
     }()

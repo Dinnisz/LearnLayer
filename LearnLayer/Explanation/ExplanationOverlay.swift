@@ -66,7 +66,7 @@ struct ExplanationOverlay: View {
                 }
             }
             .animation(animation, value: session.showsGraph)
-            .animation(.easeInOut(duration: 0.2), value: session.revealedSteps)
+            .animation(.easeInOut(duration: 0.2), value: session.visible.count)
         }
         .onAppear {
             withAnimation(animation) { isLifted = true }
@@ -127,7 +127,7 @@ struct ExplanationOverlay: View {
 
     /// Clicking part of the lifted equation answers the question.
     private func answer(at location: CGPoint, in size: CGSize) {
-        guard showsSteps, session.currentStep?.kind == .question || session.currentStep?.kind == .hint else { return }
+        guard showsSteps, session.intent == .tryIt, session.hasMoreSteps else { return }
         // The smallest piece under the click wins, so "a" beats "½at²".
         let hit = session.clickableTargets
             .compactMap { target in explanation.equation.rect(of: target, in: size).map { (target, $0) } }

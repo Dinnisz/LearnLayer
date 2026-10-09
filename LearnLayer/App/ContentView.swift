@@ -18,6 +18,16 @@ struct ContentView: View {
                         .allowsHitTesting(false)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if let choice = reader.pendingChoice {
+                    IntentMenu(onChoose: reader.choose)
+                        .fixedSize()
+                        .offset(x: max(12, choice.clickPoint.x - 120), y: choice.clickPoint.y + 14)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                        .id(choice.id)
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: reader.pendingChoice?.id)
             .overlay {
                 if let explanation = reader.explanation {
                     ExplanationOverlay(
@@ -54,10 +64,12 @@ struct ContentView: View {
     /// `Esc` closes whatever explanation is open in this window.
     private func installEscapeMonitor() {
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [reader] event in
-            guard event.keyCode == 53,
-                  reader.explanation != nil,
-                  event.window === reader.pdfView?.window
-            else { return event }
+            guard event.keyCode == 53, event.window === reader.pdfView?.window else { return event }
+            if reader.pendingChoice != nil {
+                reader.dismissChoices()
+                return nil
+            }
+            guard reader.explanation != nil else { return event }
             reader.requestCloseExplanation()
             return nil
         }
