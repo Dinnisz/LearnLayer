@@ -1,0 +1,122 @@
+[
+  {
+    "equation": "x(t) = x₀ + v₀t + ½at²",
+    "context": "Position of a car moving with constant acceleration a from x₀ at speed v₀."
+  },
+  {
+    "equation": "v(t) = v₀ + at",
+    "context": "Velocity of an object under constant acceleration."
+  },
+  {
+    "equation": "v² = v₀² + 2aΔx",
+    "context": "Kinematics without time: final speed after a displacement Δx."
+  },
+  {
+    "equation": "F = ma",
+    "context": "Newton's second law for a body of mass m."
+  },
+  {
+    "equation": "p = mv",
+    "context": "Linear momentum of a moving object."
+  },
+  {
+    "equation": "E = mc²",
+    "context": "Mass–energy equivalence in special relativity."
+  },
+  {
+    "equation": "KE = ½mv²",
+    "context": "Kinetic energy of a moving body."
+  },
+  {
+    "equation": "U = mgh",
+    "context": "Gravitational potential energy near the Earth's surface."
+  },
+  {
+    "equation": "F = −kx",
+    "context": "Hooke's law for an ideal spring stretched by x."
+  },
+  {
+    "equation": "T = 2π√(m/k)",
+    "context": "Period of a mass m on a spring of stiffness k."
+  },
+  {
+    "equation": "y = A sin(ωx + φ)",
+    "context": "General sinusoid with amplitude A, angular frequency ω and phase φ."
+  },
+  {
+    "equation": "T = 2π/ω",
+    "context": "Period of a sinusoid with angular frequency ω."
+  },
+  {
+    "equation": "f(x) = 3 sin(2x)",
+    "context": "Example sinusoid with amplitude 3."
+  },
+  {
+    "equation": "N(t) = N₀e^(−kt)",
+    "context": "Radioactive decay: nuclei left after time t."
+  },
+  {
+    "equation": "t½ = ln2/k",
+    "context": "Half-life of an exponential decay with rate k."
+  },
+  {
+    "equation": "∫₀² x² dx = 8/3",
+    "context": "Area under the parabola y = x² between 0 and 2."
+  },
+  {
+    "equation": "A(b) = b³/3",
+    "context": "Area under y = x² from 0 to b."
+  },
+  {
+    "equation": "d/dx(xⁿ) = nxⁿ⁻¹",
+    "context": "Power rule for derivatives."
+  },
+  {
+    "equation": "x = (−b ± √(b² − 4ac))/(2a)",
+    "context": "Solutions of the quadratic equation ax² + bx + c = 0."
+  },
+  {
+    "equation": "y = mx + b",
+    "context": "Equation of a straight line with slope m and intercept b."
+  },
+  {
+    "equation": "PV = nRT",
+    "context": "Ideal gas law."
+  },
+  {
+    "equation": "pH = −log[H⁺]",
+    "context": "Acidity of a solution from its hydrogen ion concentration."
+  },
+  {
+    "equation": "I = V/R",
+    "context": "Ohm's law for a resistor."
+  },
+  {
+    "equation": "P = IV",
+    "context": "Electrical power delivered to a component."
+  },
+  {
+    "equation": "λ = v/f",
+    "context": "Wavelength of a wave with speed v and frequency f."
+  },
+  {
+    "equation": "F = Gm₁m₂/r²",
+    "context": "Newton's law of universal gravitation."
+  },
+  {
+    "equation": "A = πr²",
+    "context": "Area of a circle of radius r."
+  },
+  {
+    "equation": "a² + b² = c²",
+    "context": "Pythagoras' theorem for a right triangle."
+  },
+  {
+    "equation": "P(A|B) = P(B|A)P(A)/P(B)",
+    "context": "Bayes' theorem."
+  },
+  {
+    "equation": "C(t) = C₀(1 + r)ᵗ",
+    "context": "Compound growth of capital C₀ at rate r per period."
+  }
+]

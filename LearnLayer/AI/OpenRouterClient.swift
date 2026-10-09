@@ -30,6 +30,13 @@ struct OpenRouterClient {
     }
 
     func explanation(equation: String, context: String, history: String, language: String) async throws -> ExplanationScript {
+        try await explanationWithUsage(equation: equation, context: context, history: history, language: language).script
+    }
+
+    /// The script plus what OpenRouter reports it cost, in US dollars (used by the evaluation).
+    func explanationWithUsage(
+        equation: String, context: String, history: String, language: String
+    ) async throws -> (script: ExplanationScript, cost: Double?) {
         var request = URLRequest(url: Self.endpoint, timeoutInterval: 60)
         request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
@@ -38,6 +45,7 @@ struct OpenRouterClient {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": model,
             "temperature": 0.3,
+            "usage": ["include": true],
             "max_tokens": 1000,
             "messages": [
                 ["role": "system", "content": ExplanationPrompt.system(language: language)],
@@ -54,7 +62,15 @@ struct OpenRouterClient {
         guard (200..<300).contains(status) else {
             throw Failure.http(status: status, message: Self.errorMessage(in: data))
         }
-        return try Self.script(fromResponse: data)
+        return (try Self.script(fromResponse: data), Self.cost(in: data))
+    }
+
+    private static func cost(in data: Data) -> Double? {
+        struct Body: Decodable {
+            struct Usage: Decodable { let cost: Double? }
+            let usage: Usage?
+        }
+        return (try? JSONDecoder().decode(Body.self, from: data))?.usage?.cost
     }
 
     /// Reads the script out of an OpenRouter chat completion response.
