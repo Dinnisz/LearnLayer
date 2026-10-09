@@ -39,9 +39,9 @@ struct ExplanationOverlay: View {
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onRequestClose)
 
-                if showsSteps, session.showsGraph, let motion = session.script.motion {
+                if showsSteps, session.showsGraph, let graph = session.script?.graph {
                     let frame = graphFrame(in: geometry.size)
-                    MotionGraphView(motion: motion, session: session)
+                    CurveGraphView(graph: graph, session: session)
                         .frame(width: frame.width, height: frame.height)
                         .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
@@ -79,6 +79,7 @@ struct ExplanationOverlay: View {
         }
         .onChange(of: isClosing) {
             guard isClosing else { return }
+            session.cancel()
             withAnimation(animation) {
                 isLifted = false
                 showsSteps = false
@@ -127,7 +128,7 @@ struct ExplanationOverlay: View {
     private func answer(at location: CGPoint, in size: CGSize) {
         guard showsSteps, session.currentStep?.kind == .question else { return }
         // The smallest piece under the click wins, so "a" beats "½at²".
-        let hit = TestEquationZones.targets.keys
+        let hit = session.clickableTargets
             .compactMap { target in explanation.equation.rect(of: target, in: size).map { (target, $0) } }
             .filter { $0.1.insetBy(dx: -4, dy: -4).contains(location) }
             .min { $0.1.width * $0.1.height < $1.1.width * $1.1.height }?

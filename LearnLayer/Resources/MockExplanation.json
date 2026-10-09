@@ -1,27 +1,42 @@
 {
   "equation": "x(t) = x₀ + v₀t + ½at²",
-  "motion": { "x0": 0, "v0": 2, "a": 2, "duration": 4, "aRange": [-1, 4] },
   "steps": [
     {
       "kind": "question",
       "text": "Which letter tells you how quickly the car speeds up? Click it in the equation.",
       "answer": "a",
-      "marks": []
+      "marks": [],
+      "showsGraph": false
     },
     {
       "kind": "hint",
       "text": "Look for the term that grows with t². It's the one that bends the curve.",
-      "marks": [{ "style": "underline", "target": "½at²" }]
+      "answer": null,
+      "marks": [{ "style": "underline", "target": "½at²" }],
+      "showsGraph": false
     },
     {
       "kind": "step",
       "text": "It's a, the acceleration. The bigger a is, the faster the car gains speed.",
-      "marks": [{ "style": "circle", "target": "a" }]
+      "answer": null,
+      "marks": [{ "style": "circle", "target": "a" }],
+      "showsGraph": false
     },
     {
       "kind": "animation",
       "text": "Drag the curve to change a and watch the car.",
+      "answer": null,
+      "marks": [],
       "showsGraph": true
     }
-  ]
+  ],
+  "graph": {
+    "xLabel": "t",
+    "yLabel": "x",
+    "xMin": 0,
+    "xMax": 4,
+    "coefficients": [0, 2, 1],
+    "parameter": { "name": "a", "coefficientIndex": 2, "scale": 0.5, "value": 2, "min": -1, "max": 4 },
+    "showsCar": true
+  }
 }

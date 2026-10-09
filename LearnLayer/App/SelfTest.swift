@@ -38,7 +38,12 @@ enum SelfTest {
         await pause(0.5)
         snapshot("03-fit", reader: reader, to: output)
 
-        clickFirstTestEquation(reader: reader)
+        click(reader: reader, pointOnPage: CGPoint(x: 300, y: 660))
+        await pause(0.3)
+        let proseOpenedExplanation = reader.explanation != nil
+        snapshot("04-prose-click", reader: reader, to: output)
+
+        click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
         await pause(0.02)
         snapshot("04a-clicked", reader: reader, to: output)
         await pause(0.1)
@@ -60,7 +65,7 @@ enum SelfTest {
         snapshot("09-animation-drawing", reader: reader, to: output)
         await pause(2.4)
         snapshot("10-animation-done", reader: reader, to: output)
-        session?.setAcceleration(4)
+        session?.setParameterValue(4)
         session?.replayCar()
         await pause(1.2)
         snapshot("11-a-changed", reader: reader, to: output)
@@ -71,8 +76,12 @@ enum SelfTest {
         snapshot("12-closed", reader: reader, to: output)
 
         let report = """
+            proseClickOpenedExplanation=\(proseOpenedExplanation)
+            equationText=\(session?.equation.text ?? "nil")
+            answerRect=\(session?.equation.rectOnPage(of: "a").map { "\($0)" } ?? "nil")
+            parsedCannedResponse=\(parseCannedResponse())
             explanationOpenAfterEscape=\(reader.explanation != nil)
-            acceleration=\(session?.acceleration ?? .nan)
+            parameter=\(session?.parameterValue ?? .nan)
             revealedSteps=\(session?.revealedSteps ?? -1)
 
             """
@@ -80,25 +89,41 @@ enum SelfTest {
         NSApp.terminate(nil)
     }
 
+    /// Runs a typical OpenRouter reply through the same parser the app uses.
+    private static func parseCannedResponse() -> String {
+        let content = "```json\n{\"equation\":\"E = mc²\",\"steps\":[{\"kind\":\"question\",\"text\":\"What does c stand for?\",\"answer\":\"c\",\"marks\":[],\"showsGraph\":false}],\"graph\":null}\n```"
+        let body: [String: Any] = ["choices": [["message": ["content": content]]]]
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return "encode failed" }
+        do {
+            let script = try OpenRouterClient.script(fromResponse: data)
+            return "ok steps=\(script.steps.count) answer=\(script.steps.first?.answer ?? "nil")"
+        } catch {
+            return "failed: \(error.localizedDescription)"
+        }
+    }
+
     private static func pause(_ seconds: Double) async {
         try? await Task.sleep(for: .seconds(seconds))
     }
 
-    private static func clickFirstTestEquation(reader: ReaderModel) {
+    /// Clicks a point on the first page. In Resources/Sample.pdf, (300, 560) is
+    /// the middle of the equation and (300, 660) is a line of prose.
+    private static func click(reader: ReaderModel, pointOnPage: CGPoint) {
         guard let pdfView = reader.pdfView, let window = pdfView.window,
-              let zone = TestEquationZones.zones.first,
-              let page = pdfView.document?.page(at: zone.pageIndex)
+              let page = pdfView.document?.page(at: 0)
         else { return }
-        let pointInView = pdfView.convert(CGPoint(x: zone.bounds.midX, y: zone.bounds.midY), from: page)
+        let pointInView = pdfView.convert(pointOnPage, from: page)
         let pointInWindow = pdfView.convert(pointInView, to: nil)
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            if let event = NSEvent.mouseEvent(
-                with: type, location: pointInWindow, modifierFlags: [], timestamp: 0,
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(
+                with: type, location: pointInWindow, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
-            ) {
-                window.sendEvent(event)
-            }
+            )
         }
+        // Queue the mouse-up first so PDFView's text-selection tracking loop,
+        // which starts on mouse-down over plain text, can finish.
+        if let up = event(.leftMouseUp) { NSApp.postEvent(up, atStart: false) }
+        if let down = event(.leftMouseDown) { window.sendEvent(down) }
     }
 
     private static func pressEscape(reader: ReaderModel) {

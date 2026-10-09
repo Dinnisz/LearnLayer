@@ -19,5 +19,9 @@ struct LearnLayerApp: App {
         .commands {
             ReaderCommands()
         }
+
+        Settings {
+            SettingsView()
+        }
     }
 }

@@ -55,13 +55,16 @@ final class ReaderPDFView: PDFView {
 
     override func mouseDown(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
-        guard let (page, pageIndex, zone) = equationZone(at: location) else {
+        guard let (page, pageIndex, match) = equation(at: location) else {
             super.mouseDown(with: event)
             return
         }
-        let equation = Equation(page: page, pageIndex: pageIndex, bounds: zone)
+        let equation = Equation(
+            page: page, pageIndex: pageIndex, bounds: match.bounds, text: match.text,
+            context: EquationDetector.context(around: match.bounds, on: page)
+        )
         let clickPoint = topLeftFrame(of: CGRect(origin: location, size: .zero)).origin
-        onClickEquation?(equation, topLeftFrame(of: convert(zone, from: page)), clickPoint)
+        onClickEquation?(equation, topLeftFrame(of: convert(match.bounds, from: page)), clickPoint)
     }
 
     /// Draws the visible pages into an image, leaving a blank hole where the
@@ -104,19 +107,18 @@ final class ReaderPDFView: PDFView {
 
     override func mouseMoved(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
-        if equationZone(at: location) != nil {
+        if equation(at: location) != nil {
             NSCursor.pointingHand.set()
         } else {
             super.mouseMoved(with: event)
         }
     }
 
-    private func equationZone(at location: CGPoint) -> (PDFPage, Int, CGRect)? {
-        guard let document, let page = page(for: location, nearest: false) else { return nil }
-        let pageIndex = document.index(for: page)
-        let pointOnPage = convert(location, to: page)
-        guard let zone = TestEquationZones.zone(onPage: pageIndex, containing: pointOnPage) else { return nil }
-        return (page, pageIndex, zone)
+    private func equation(at location: CGPoint) -> (PDFPage, Int, EquationDetector.Match)? {
+        guard let document, let page = page(for: location, nearest: false),
+              let match = EquationDetector.equation(at: convert(location, to: page), on: page)
+        else { return nil }
+        return (page, document.index(for: page), match)
     }
 
     private func topLeftFrame(of rect: CGRect) -> CGRect {
