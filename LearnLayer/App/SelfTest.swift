@@ -112,6 +112,14 @@ enum SelfTest {
         NSApp.sendEvent(event)
     }
 
+    /// `CGWindowListCreateImage`, looked up at run time because the SDK marks it
+    /// unavailable for newer deployment targets. Fine for a Debug-only tool.
+    private typealias WindowImageFunction = @convention(c) (CGRect, UInt32, CGWindowID, UInt32) -> Unmanaged<CGImage>?
+    private static let createWindowImage: WindowImageFunction? = {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
+        return unsafeBitCast(symbol, to: WindowImageFunction.self)
+    }()
+
     /// Captures the window as composited on screen, so PDF tiles and materials show up.
     /// Capturing the app's own windows needs no Screen Recording permission.
     private static func snapshot(_ name: String, reader: ReaderModel, to directory: URL) {
@@ -120,9 +128,10 @@ enum SelfTest {
     }
 
     private static func snapshot(_ name: String, windowNumber: Int, to directory: URL) {
-        guard let image = CGWindowListCreateImage(
-            .null, .optionIncludingWindow, CGWindowID(windowNumber), [.boundsIgnoreFraming, .bestResolution]
-        )
+        guard let createWindowImage, let image = createWindowImage(
+            .null, CGWindowListOption.optionIncludingWindow.rawValue, CGWindowID(windowNumber),
+            CGWindowImageOption([.boundsIgnoreFraming, .bestResolution]).rawValue
+        )?.takeRetainedValue()
         else { return }
         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
             .write(to: directory.appendingPathComponent("\(name).png"))
