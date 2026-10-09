@@ -47,11 +47,15 @@ enum EquationDetector {
     }
 
     private static func mathLine(at point: CGPoint, on page: PDFPage) -> PDFSelection? {
-        guard let line = page.selectionForLine(at: point),
-              line.bounds(for: page).insetBy(dx: -4, dy: -4).contains(point),
-              let string = line.string, looksLikeMath(string, attributed: line.attributedString)
-        else { return nil }
-        return line
+        guard let line = page.selectionForLine(at: point) else { return nil }
+        let bounds = line.bounds(for: page)
+        guard bounds.insetBy(dx: -4, dy: -4).contains(point) else { return nil }
+        // A symbol from another font (∫, Σ) can start a separate run that
+        // selectionForLine leaves out, so take the whole line nearby.
+        let widened = page.selection(for: bounds.insetBy(dx: -80, dy: 1)) ?? line
+        let candidate = (widened.string?.count ?? 0) > (line.string?.count ?? 0) ? widened : line
+        guard let string = candidate.string, looksLikeMath(string, attributed: candidate.attributedString) else { return nil }
+        return candidate
     }
 
     static func looksLikeMath(_ string: String, attributed: NSAttributedString?) -> Bool {
@@ -65,7 +69,7 @@ enum EquationDetector {
         let usesMathFont = attributed.map(usesMathFont) ?? false
 
         if words.count > 3 { return false }
-        if hasRelation && mathSymbols >= 2 { return true }
+        if hasRelation && (mathSymbols >= 2 || words.isEmpty) { return true }
         return usesMathFont && mathSymbols >= 1 && words.count <= 1
     }
 
