@@ -48,10 +48,17 @@ enum SelfTest {
         snapshot("04a-clicked", reader: reader, to: output)
         await pause(0.1)
         snapshot("04-lifting", reader: reader, to: output)
+        let session = reader.explanation?.session
+        // A live explanation takes a while; wait for it (up to a minute).
+        for _ in 0..<120 {
+            if case .loading = session?.state { await pause(0.5) } else { break }
+        }
         await pause(1.0)
         snapshot("05-question", reader: reader, to: output)
-        let session = reader.explanation?.session
-        session?.answer("½at²")
+        if let script = session?.script, let json = try? JSONEncoder().encode(script) {
+            try? json.write(to: output.appendingPathComponent("script.json"))
+        }
+        session?.answer("not part of the equation")
         await pause(0.4)
         snapshot("06-not-quite", reader: reader, to: output)
         session?.revealNextStep()
@@ -80,6 +87,7 @@ enum SelfTest {
             equationText=\(session?.equation.text ?? "nil")
             answerRect=\(session?.equation.rectOnPage(of: "a").map { "\($0)" } ?? "nil")
             parsedCannedResponse=\(parseCannedResponse())
+            state=\(session.map { "\($0.state)" } ?? "nil")
             explanationOpenAfterEscape=\(reader.explanation != nil)
             parameter=\(session?.parameterValue ?? .nan)
             revealedSteps=\(session?.revealedSteps ?? -1)
