@@ -1,0 +1,99 @@
+//
+//  SelfTest.swift
+//  LearnLayer
+//
+
+#if DEBUG
+import AppKit
+import PDFKit
+
+/// Debug-only scripted run used to check the UI without clicking by hand.
+/// Launch with `-selfTest`; snapshots of the window are written as PNGs to the
+/// app's temporary directory (inside its sandbox container), then the app quits.
+enum SelfTest {
+    static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-selfTest") }
+
+    static func runIfRequested(reader: ReaderModel) async {
+        guard isRequested,
+              let sample = Bundle.main.url(forResource: "Sample", withExtension: "pdf")
+        else { return }
+        let output = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("SelfTest")
+        try? FileManager.default.removeItem(at: output)
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        print("SelfTest output: \(output.path)")
+
+        await pause(1.0)
+        reader.open(sample)
+        await pause(0.8)
+        snapshot("01-open", reader: reader, to: output)
+
+        reader.zoomIn()
+        await pause(0.5)
+        snapshot("02-zoom-in", reader: reader, to: output)
+
+        reader.zoomToFit()
+        await pause(0.5)
+        snapshot("03-fit", reader: reader, to: output)
+
+        clickFirstTestEquation(reader: reader)
+        await pause(0.02)
+        snapshot("04a-clicked", reader: reader, to: output)
+        await pause(0.1)
+        snapshot("04-lifting", reader: reader, to: output)
+        await pause(1.2)
+        snapshot("05-lifted", reader: reader, to: output)
+
+        pressEscape(reader: reader)
+        await pause(1.2)
+        snapshot("06-closed", reader: reader, to: output)
+
+        let report = "explanationOpenAfterEscape=\(reader.explanation != nil)\n"
+        try? report.write(to: output.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
+        NSApp.terminate(nil)
+    }
+
+    private static func pause(_ seconds: Double) async {
+        try? await Task.sleep(for: .seconds(seconds))
+    }
+
+    private static func clickFirstTestEquation(reader: ReaderModel) {
+        guard let pdfView = reader.pdfView, let window = pdfView.window,
+              let zone = TestEquationZones.zones.first,
+              let page = pdfView.document?.page(at: zone.pageIndex)
+        else { return }
+        let pointInView = pdfView.convert(CGPoint(x: zone.bounds.midX, y: zone.bounds.midY), from: page)
+        let pointInWindow = pdfView.convert(pointInView, to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(
+                with: type, location: pointInWindow, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ) {
+                window.sendEvent(event)
+            }
+        }
+    }
+
+    private static func pressEscape(reader: ReaderModel) {
+        guard let window = reader.pdfView?.window,
+              let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53
+              )
+        else { return }
+        NSApp.sendEvent(event)
+    }
+
+    /// Captures the window as composited on screen, so PDF tiles and materials show up.
+    /// Capturing the app's own windows needs no Screen Recording permission.
+    private static func snapshot(_ name: String, reader: ReaderModel, to directory: URL) {
+        guard let window = reader.pdfView?.window,
+              let image = CGWindowListCreateImage(
+                .null, .optionIncludingWindow, CGWindowID(window.windowNumber), [.boundsIgnoreFraming, .bestResolution]
+              )
+        else { return }
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
+            .write(to: directory.appendingPathComponent("\(name).png"))
+    }
+}
+#endif

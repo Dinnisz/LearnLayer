@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @State private var reader = ReaderModel()
+    @State private var escapeMonitor: Any?
 
     var body: some View {
         PDFReaderView(model: reader)
@@ -15,6 +16,17 @@ struct ContentView: View {
                 if !reader.hasDocument {
                     ContentUnavailableView("Open a PDF to get started", systemImage: "doc")
                         .allowsHitTesting(false)
+                }
+            }
+            .overlay {
+                if let explanation = reader.explanation {
+                    ExplanationOverlay(
+                        explanation: explanation,
+                        isClosing: reader.isClosingExplanation,
+                        onRequestClose: reader.requestCloseExplanation,
+                        onClosed: reader.finishClosingExplanation
+                    )
+                    .id(explanation.id)
                 }
             }
             .frame(minWidth: 480, minHeight: 360)
@@ -32,6 +44,28 @@ struct ContentView: View {
             } message: {
                 Text("Make sure it’s a valid PDF.")
             }
+            .onAppear(perform: installEscapeMonitor)
+            .onDisappear(perform: removeEscapeMonitor)
+            #if DEBUG
+            .task { await SelfTest.runIfRequested(reader: reader) }
+            #endif
+    }
+
+    /// `Esc` closes whatever explanation is open in this window.
+    private func installEscapeMonitor() {
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [reader] event in
+            guard event.keyCode == 53,
+                  reader.explanation != nil,
+                  event.window === reader.pdfView?.window
+            else { return event }
+            reader.requestCloseExplanation()
+            return nil
+        }
+    }
+
+    private func removeEscapeMonitor() {
+        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+        escapeMonitor = nil
     }
 }
 

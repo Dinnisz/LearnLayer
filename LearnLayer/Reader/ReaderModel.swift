@@ -12,6 +12,8 @@ import UniformTypeIdentifiers
 final class ReaderModel {
     private(set) var document: PDFDocument?
     private(set) var fileURL: URL?
+    private(set) var explanation: ActiveExplanation?
+    private(set) var isClosingExplanation = false
     var isImporterPresented = false
     var isOpenErrorPresented = false
 
@@ -34,9 +36,27 @@ final class ReaderModel {
             return
         }
         closeCurrentFile()
+        finishClosingExplanation()
         document = newDocument
         fileURL = url
         isAccessingSecurityScope = didStartAccess
+    }
+
+    /// Opens the explanation for an equation. Only one can be open at a time.
+    func explain(_ equation: Equation, sourceFrame: CGRect, backdrop: NSImage) {
+        guard explanation == nil else { return }
+        explanation = ActiveExplanation(equation: equation, sourceFrame: sourceFrame, backdrop: backdrop)
+        isClosingExplanation = false
+    }
+
+    func requestCloseExplanation() {
+        guard explanation != nil else { return }
+        isClosingExplanation = true
+    }
+
+    func finishClosingExplanation() {
+        explanation = nil
+        isClosingExplanation = false
     }
 
     func zoomIn() { pdfView?.zoomIn(nil) }

@@ -13,6 +13,7 @@ struct LearnLayerApp: App {
         WindowGroup {
             ContentView()
         }
+        .defaultSize(width: 1100, height: 800)
         .commands {
             ReaderCommands()
         }

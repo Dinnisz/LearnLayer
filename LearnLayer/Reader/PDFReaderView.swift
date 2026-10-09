@@ -6,33 +6,37 @@
 import PDFKit
 import SwiftUI
 
-/// PDFKit view with continuous scrolling, pinch to zoom and PDF drops.
+/// PDFKit view with continuous scrolling, pinch to zoom, PDF drops and
+/// clickable equations.
 struct PDFReaderView: NSViewRepresentable {
     let model: ReaderModel
 
-    func makeNSView(context: Context) -> DropAcceptingPDFView {
-        let pdfView = DropAcceptingPDFView()
+    func makeNSView(context: Context) -> ReaderPDFView {
+        let pdfView = ReaderPDFView()
         pdfView.displayMode = .singlePageContinuous
         pdfView.displayDirection = .vertical
         pdfView.displaysPageBreaks = true
         pdfView.autoScales = true
         pdfView.backgroundColor = .windowBackgroundColor
         pdfView.onDropPDF = { [model] url in model.open(url) }
+        pdfView.onClickEquation = { [model, unowned pdfView] equation, frame in
+            model.explain(equation, sourceFrame: frame, backdrop: pdfView.snapshotVisiblePages(liftingOut: equation))
+        }
         model.pdfView = pdfView
         return pdfView
     }
 
-    func updateNSView(_ pdfView: DropAcceptingPDFView, context: Context) {
+    func updateNSView(_ pdfView: ReaderPDFView, context: Context) {
         guard pdfView.document !== model.document else { return }
         pdfView.document = model.document
         pdfView.autoScales = true
     }
 }
 
-/// Accepts a PDF dropped from Finder. Covering the whole window with this view
-/// means drops work the same whether or not a document is open.
-final class DropAcceptingPDFView: PDFView {
+final class ReaderPDFView: PDFView {
     var onDropPDF: ((URL) -> Void)?
+    /// Called with the clicked equation and its frame in this view (origin top-left).
+    var onClickEquation: ((Equation, CGRect) -> Void)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -43,6 +47,80 @@ final class DropAcceptingPDFView: PDFView {
         super.init(coder: coder)
         registerForDraggedTypes([.fileURL])
     }
+
+    // MARK: Equations
+
+    override func mouseDown(with event: NSEvent) {
+        let location = convert(event.locationInWindow, from: nil)
+        guard let (page, pageIndex, zone) = equationZone(at: location) else {
+            super.mouseDown(with: event)
+            return
+        }
+        let equation = Equation(page: page, pageIndex: pageIndex, bounds: zone)
+        onClickEquation?(equation, topLeftFrame(of: convert(zone, from: page)))
+    }
+
+    /// Draws the visible pages into an image, leaving a blank hole where the
+    /// lifted equation was. Used as the blurred backdrop while explaining.
+    func snapshotVisiblePages(liftingOut equation: Equation) -> NSImage {
+        let size = bounds.size
+        let pages = visiblePages.map { page in
+            (page, convert(page.bounds(for: displayBox), from: page), document?.index(for: page))
+        }
+        let holeOnPage = equation.boundsOnPage
+        let holePageIndex = equation.pageIndex
+        let flipped = isFlipped
+        return NSImage(size: size, flipped: flipped) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.setFillColor(NSColor.windowBackgroundColor.cgColor)
+            context.fill(CGRect(origin: .zero, size: size))
+            for (page, frame, index) in pages {
+                let mediaBox = page.bounds(for: .mediaBox)
+                context.saveGState()
+                if flipped {
+                    context.translateBy(x: frame.minX, y: frame.maxY)
+                    context.scaleBy(x: frame.width / mediaBox.width, y: -frame.height / mediaBox.height)
+                } else {
+                    context.translateBy(x: frame.minX, y: frame.minY)
+                    context.scaleBy(x: frame.width / mediaBox.width, y: frame.height / mediaBox.height)
+                }
+                context.translateBy(x: -mediaBox.minX, y: -mediaBox.minY)
+                context.setFillColor(.white)
+                context.fill(mediaBox)
+                page.draw(with: .mediaBox, to: context)
+                if index == holePageIndex {
+                    context.setFillColor(.white)
+                    context.fill(holeOnPage)
+                }
+                context.restoreGState()
+            }
+            return true
+        }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let location = convert(event.locationInWindow, from: nil)
+        if equationZone(at: location) != nil {
+            NSCursor.pointingHand.set()
+        } else {
+            super.mouseMoved(with: event)
+        }
+    }
+
+    private func equationZone(at location: CGPoint) -> (PDFPage, Int, CGRect)? {
+        guard let document, let page = page(for: location, nearest: false) else { return nil }
+        let pageIndex = document.index(for: page)
+        let pointOnPage = convert(location, to: page)
+        guard let zone = TestEquationZones.zone(onPage: pageIndex, containing: pointOnPage) else { return nil }
+        return (page, pageIndex, zone)
+    }
+
+    private func topLeftFrame(of rect: CGRect) -> CGRect {
+        guard !isFlipped else { return rect }
+        return CGRect(x: rect.minX, y: bounds.height - rect.maxY, width: rect.width, height: rect.height)
+    }
+
+    // MARK: Dropping a PDF
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         droppedPDF(in: sender) == nil ? super.draggingEntered(sender) : .copy
