@@ -13,5 +13,8 @@ struct LearnLayerApp: App {
         WindowGroup {
             ContentView()
         }
+        .commands {
+            ReaderCommands()
+        }
     }
 }
