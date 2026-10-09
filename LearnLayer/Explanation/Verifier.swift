@@ -27,6 +27,14 @@ enum Verifier {
 
     static func outcome(of check: ExplanationScript.Check) -> Outcome {
         guard let left = try? Expression(check.left), let right = try? Expression(check.right) else { return .unreadable }
+        // An equality whose sides use different names ("F" == "m*a",
+        // "(y-b)/m" == "x") restates the equation rather than stating an
+        // identity; random values can't test it, so it neither passes nor fails.
+        let relatesDifferentNames = left.variables != right.variables
+        // A definite integral's value can't depend on its own variable.
+        if check.kind == .integral, let variable = check.variable, right.variables.contains(variable) {
+            return .unreadable
+        }
         var generator = SystemRandomNumberGenerator()
         var compared = 0
         for _ in 0..<12 {
@@ -60,7 +68,9 @@ enum Verifier {
             guard expected.isFinite, actual.isFinite else { continue }
             compared += 1
             let tolerance = 1e-4 * max(1, abs(expected), abs(actual))
-            if abs(expected - actual) > tolerance { return .failed }
+            if abs(expected - actual) > tolerance {
+                return check.kind == .equal && relatesDifferentNames ? .unreadable : .failed
+            }
         }
         return compared > 0 ? .passed : .unreadable
     }

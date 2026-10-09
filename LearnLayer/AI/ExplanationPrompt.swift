@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "4"
+    static let version = "5"
 
     static func system(language: String) -> String {
         """
@@ -41,7 +41,8 @@ enum ExplanationPrompt {
         + - * / ^, parentheses, sin cos tan exp ln log sqrt abs, pi; write \
         multiplication explicitly (0.5*a*t^2). "variable" is the horizontal variable \
         used in the expression. "parameters" gives a value, min and max for every \
-        other name in the expression. "draggable" names the one parameter worth \
+        other name in the expression; names are ASCII (x0, not x₀) and must match \
+        the expression exactly. "draggable" names the one parameter worth \
         dragging (amplitude, acceleration, rate…). Use "area" for integrals and \
         accumulated quantities: from/to on the horizontal axis, "draggableBound" true \
         to let the student move the end. "showsCar" only for position against time. \
@@ -51,7 +52,9 @@ enum ExplanationPrompt {
         ("derivative": d(left)/d(variable) == right) or a definite integral \
         ("integral": ∫ left d(variable) from "from" to "to" == right). Plain ASCII \
         expressions like "expression"; unused fields null. The app tests them at \
-        random points and will not show maths that fails. Empty if there is nothing \
+        random values of every name, so each check must hold for ANY values: an \
+        identity such as "m*(F/m)" == "F" or a derivative of the curve, never the \
+        equation itself ("F" == "m*a" is not a check). Empty if there is nothing \
         to check.
         - "equation": the equation as you understood it.
         - "subject": the school subject in one or two words, in \(language).

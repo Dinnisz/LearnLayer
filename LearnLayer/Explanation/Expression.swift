@@ -88,6 +88,14 @@ indirect enum Expression {
         }
     }
 
+    /// x₀ → x0, so names match whether written with subscripts or digits.
+    static func asciiSubscripts(_ text: String) -> String {
+        String(text.map { character in
+            guard let index = "₀₁₂₃₄₅₆₇₈₉".firstIndex(of: character) else { return character }
+            return Character(String("₀₁₂₃₄₅₆₇₈₉".distance(from: "₀₁₂₃₄₅₆₇₈₉".startIndex, to: index)))
+        })
+    }
+
     // MARK: Parsing
 
     private struct Parser {
@@ -104,7 +112,7 @@ indirect enum Expression {
                 .replacingOccurrences(of: "²", with: "^2")
                 .replacingOccurrences(of: "³", with: "^3")
                 .replacingOccurrences(of: "**", with: "^")
-            characters = Array(normalised)
+            characters = Array(Expression.asciiSubscripts(normalised))
         }
 
         mutating func parse() throws -> Expression {
@@ -218,20 +226,17 @@ indirect enum Expression {
                 index += 2
                 return "pi"
             }
+            // Whole words are one name (phi, omega, dx, v0, t_1): the model
+            // writes multiplication explicitly. A single letter followed by a
+            // function name (xsin) still splits.
             var name = String(characters[index])
             index += 1
-            while index < characters.count, characters[index].isNumber || isSubscript(characters[index]) || characters[index] == "_" {
-                if characters[index] == "_" {
-                    name.append("_")
-                    index += 1
-                    while index < characters.count, characters[index].isLetter || characters[index].isNumber {
-                        name.append(characters[index])
-                        index += 1
-                    }
-                } else {
-                    name.append(characters[index])
-                    index += 1
-                }
+            while index < characters.count,
+                  characters[index].isLetter || characters[index].isNumber || isSubscript(characters[index]) || characters[index] == "_" {
+                let rest = String(characters[index...])
+                if characters[index].isLetter, Expression.functionNames.contains(where: { rest.hasPrefix($0) }) { break }
+                name.append(characters[index])
+                index += 1
             }
             return name
         }

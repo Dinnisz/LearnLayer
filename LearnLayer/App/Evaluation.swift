@@ -25,6 +25,8 @@ enum Evaluation {
         var seconds: Double = 0
         var cost: Double?
         var error: String?
+        /// What the model sent when it couldn't be read.
+        var raw: String?
         /// Has a question, a hint and at least one explaining step.
         var hasAllParts = false
         var marks = 0
@@ -51,15 +53,19 @@ enum Evaluation {
             arguments.indices.contains(index + 1) ? arguments[index + 1].split(separator: ",").map(String.init) : nil
         } ?? [AISettings.defaultModel, AISettings.strongModel]
 
+        let limit = arguments.firstIndex(of: "-evalLimit").flatMap { index in
+            arguments.indices.contains(index + 1) ? Int(arguments[index + 1]) : nil
+        }
         guard let url = Bundle.main.url(forResource: "EvalEquations", withExtension: "json"),
               let data = try? Data(contentsOf: url),
-              let items = try? JSONDecoder().decode([Item].self, from: data),
+              let allItems = try? JSONDecoder().decode([Item].self, from: data),
               let key = KeychainStore.openRouterKey
         else {
             try? "Missing equations or API key.\n".write(to: output.appendingPathComponent("report.md"), atomically: true, encoding: .utf8)
             NSApp.terminate(nil)
             return
         }
+        let items = Array(allItems.prefix(limit ?? allItems.count))
 
         var results: [Result] = []
         for model in models {
@@ -118,6 +124,7 @@ enum Evaluation {
         } catch {
             result.seconds = Date().timeIntervalSince(start)
             result.error = error.localizedDescription
+            result.raw = (error as? OpenRouterClient.Failure)?.rawReply
         }
         return result
     }

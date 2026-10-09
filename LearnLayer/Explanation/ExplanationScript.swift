@@ -88,21 +88,24 @@ struct ExplanationScript: Codable {
         }
 
         func values(overriding value: Double? = nil) -> [String: Double] {
-            var values = Dictionary(parameters.map { ($0.name, $0.value) }, uniquingKeysWith: { first, _ in first })
-            if let draggable, let value { values[draggable] = value }
+            var values = Dictionary(
+                parameters.map { (Expression.asciiSubscripts($0.name), $0.value) }, uniquingKeysWith: { first, _ in first }
+            )
+            if let draggable, let value { values[Expression.asciiSubscripts(draggable)] = value }
             return values
         }
 
         func y(at x: Double, parameter value: Double? = nil, expression parsed: Expression? = nil) -> Double {
             guard let parsed = parsed ?? self.parsed else { return .nan }
             var values = values(overriding: value)
-            values[variable] = x
+            values[Expression.asciiSubscripts(variable)] = x
             return parsed.evaluate(values)
         }
 
         /// Whether the curve can be drawn: it parses and has finite values.
         var isDrawable: Bool {
-            guard xMax > xMin, let parsed, parsed.variables.subtracting(Set(parameters.map(\.name))).subtracting([variable]).isEmpty
+            let known = Set(parameters.map { Expression.asciiSubscripts($0.name) } + [Expression.asciiSubscripts(variable)])
+            guard xMax > xMin, let parsed, parsed.variables.subtracting(known).isEmpty
             else { return false }
             return (0...20).contains { y(at: xMin + (xMax - xMin) * Double($0) / 20, expression: parsed).isFinite }
         }
