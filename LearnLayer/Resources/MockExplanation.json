@@ -1,0 +1,26 @@
+{
+  "equation": "x(t) = x₀ + v₀t + ½at²",
+  "motion": { "x0": 0, "v0": 2, "a": 2, "duration": 4, "aRange": [-1, 4] },
+  "steps": [
+    {
+      "kind": "question",
+      "text": "Which letter tells you how quickly the car speeds up?",
+      "marks": []
+    },
+    {
+      "kind": "hint",
+      "text": "Look for the term that grows with t². It's the one that bends the curve.",
+      "marks": [{ "style": "underline", "target": "½at²" }]
+    },
+    {
+      "kind": "step",
+      "text": "It's a, the acceleration. The bigger a is, the faster the car gains speed.",
+      "marks": [{ "style": "circle", "target": "a" }]
+    },
+    {
+      "kind": "animation",
+      "text": "Drag the curve to change a and watch the car.",
+      "showsGraph": true
+    }
+  ]
+}

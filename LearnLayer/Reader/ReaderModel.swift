@@ -44,8 +44,8 @@ final class ReaderModel {
 
     /// Opens the explanation for an equation. Only one can be open at a time.
     func explain(_ equation: Equation, sourceFrame: CGRect, backdrop: NSImage) {
-        guard explanation == nil else { return }
-        explanation = ActiveExplanation(equation: equation, sourceFrame: sourceFrame, backdrop: backdrop)
+        guard explanation == nil, let script = ExplanationScript.loadMock() else { return }
+        explanation = ActiveExplanation(equation: equation, script: script, sourceFrame: sourceFrame, backdrop: backdrop)
         isClosingExplanation = false
     }
 
