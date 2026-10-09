@@ -8,8 +8,11 @@ dá pistas, e só mostra a resolução completa se o aluno pedir.
 - **v1 = leitor de PDF próprio (PDFKit)**, não overlay sobre outras apps.
   Dá coordenadas exatas do texto, sem OCR, sem permissão de Gravação de Ecrã.
   O overlay universal (ScreenCaptureKit + Vision) fica para a v2.
-- **Pedagogia: pergunta → pista → passo → animação completa só a pedido.**
-  Nunca mostrar a resposta final de imediato (evidência: Bastani et al., PNAS 2025).
+- **Pedagogia: o modelo escolhe o modo.** Fórmulas para perceber → modo direto
+  (explica logo com traços e gráfico). Algo que o aluno consegue resolver → modo
+  guiado: pergunta → no máximo uma pista → "Show me" mostra o resto de uma vez.
+  Nunca mostrar a resolução de um exercício de imediato (evidência: Bastani et al., PNAS 2025).
+  Pouco texto e poucos popups: os traços e o gráfico fazem o trabalho.
 - **Silêncio por defeito:** nada aparece sem um gesto do aluno. `Esc` fecha tudo.
 - **No máximo um elemento de explicação aberto de cada vez.**
 - **Único elemento fixo:** a pílula no notch (disciplina + revisões de hoje).
