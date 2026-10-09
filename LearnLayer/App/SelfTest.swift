@@ -41,19 +41,38 @@ enum SelfTest {
         await pause(0.1)
         snapshot("04-lifting", reader: reader, to: output)
         await pause(1.0)
-        snapshot("05-lifted", reader: reader, to: output)
+        snapshot("05-question", reader: reader, to: output)
+        let session = reader.explanation?.session
+        session?.answer("½at²")
+        await pause(0.4)
+        snapshot("06-not-quite", reader: reader, to: output)
+        session?.revealNextStep()
+        await pause(1.0)
+        snapshot("07-hint", reader: reader, to: output)
+        session?.revealNextStep()
+        await pause(1.0)
+        snapshot("08-step", reader: reader, to: output)
+        session?.revealNextStep()
         await pause(1.6)
-        snapshot("05b-marks", reader: reader, to: output)
-        await pause(1.5)
-        snapshot("05c-graph-drawing", reader: reader, to: output)
-        await pause(2.5)
-        snapshot("05d-graph-done", reader: reader, to: output)
+        snapshot("09-animation-drawing", reader: reader, to: output)
+        await pause(2.4)
+        snapshot("10-animation-done", reader: reader, to: output)
+        session?.setAcceleration(4)
+        session?.replayCar()
+        await pause(1.2)
+        snapshot("11-a-changed", reader: reader, to: output)
+        await pause(2.0)
 
         pressEscape(reader: reader)
         await pause(1.2)
-        snapshot("06-closed", reader: reader, to: output)
+        snapshot("12-closed", reader: reader, to: output)
 
-        let report = "explanationOpenAfterEscape=\(reader.explanation != nil)\n"
+        let report = """
+            explanationOpenAfterEscape=\(reader.explanation != nil)
+            acceleration=\(session?.acceleration ?? .nan)
+            revealedSteps=\(session?.revealedSteps ?? -1)
+
+            """
         try? report.write(to: output.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
         NSApp.terminate(nil)
     }

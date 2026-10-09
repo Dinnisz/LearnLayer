@@ -19,8 +19,11 @@ struct PDFReaderView: NSViewRepresentable {
         pdfView.autoScales = true
         pdfView.backgroundColor = .windowBackgroundColor
         pdfView.onDropPDF = { [model] url in model.open(url) }
-        pdfView.onClickEquation = { [model, unowned pdfView] equation, frame in
-            model.explain(equation, sourceFrame: frame, backdrop: pdfView.snapshotVisiblePages(liftingOut: equation))
+        pdfView.onClickEquation = { [model, unowned pdfView] equation, frame, clickPoint in
+            model.explain(
+                equation, sourceFrame: frame, clickPoint: clickPoint,
+                backdrop: pdfView.snapshotVisiblePages(liftingOut: equation)
+            )
         }
         model.pdfView = pdfView
         return pdfView
@@ -35,8 +38,8 @@ struct PDFReaderView: NSViewRepresentable {
 
 final class ReaderPDFView: PDFView {
     var onDropPDF: ((URL) -> Void)?
-    /// Called with the clicked equation and its frame in this view (origin top-left).
-    var onClickEquation: ((Equation, CGRect) -> Void)?
+    /// Called with the clicked equation, its frame and the click point in this view (origin top-left).
+    var onClickEquation: ((Equation, CGRect, CGPoint) -> Void)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -57,7 +60,8 @@ final class ReaderPDFView: PDFView {
             return
         }
         let equation = Equation(page: page, pageIndex: pageIndex, bounds: zone)
-        onClickEquation?(equation, topLeftFrame(of: convert(zone, from: page)))
+        let clickPoint = topLeftFrame(of: CGRect(origin: location, size: .zero)).origin
+        onClickEquation?(equation, topLeftFrame(of: convert(zone, from: page)), clickPoint)
     }
 
     /// Draws the visible pages into an image, leaving a blank hole where the

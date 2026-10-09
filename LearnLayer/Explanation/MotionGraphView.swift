@@ -7,23 +7,29 @@ import SwiftUI
 
 /// Axes that draw themselves, then the position curve x(t) traced over time
 /// while a car above it moves to the same position, speeding up as it goes.
+/// Dragging the curve changes a; letting go drives the car again.
 struct MotionGraphView: View {
     let motion: ExplanationScript.Motion
-    let acceleration: Double
+    let session: ExplanationSession
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startDate = Date()
+    @State private var carStartDate = Date()
+    @State private var isDragging = false
 
     private let axesDuration = 0.6
     private let curveDuration = 2.6
 
+    private var acceleration: Double { session.acceleration }
+
     var body: some View {
-        TimelineView(.animation) { timeline in
+        TimelineView(.animation(paused: isDragging)) { timeline in
             let elapsed = reduceMotion ? .infinity : timeline.date.timeIntervalSince(startDate)
             let axesProgress = min(1, max(0, elapsed / axesDuration))
             let curveProgress = min(1, max(0, (elapsed - axesDuration) / curveDuration))
-            let time = curveProgress * motion.duration
-            let position = motion.position(at: time, a: acceleration)
+            let carElapsed = reduceMotion ? .infinity : timeline.date.timeIntervalSince(carStartDate) - axesDuration
+            let carProgress = isDragging ? 1 : min(1, max(0, carElapsed / curveDuration))
+            let position = motion.position(at: carProgress * motion.duration, a: acceleration)
 
             VStack(spacing: 18) {
                 road(carFraction: position / motion.maxPosition)
@@ -32,7 +38,13 @@ struct MotionGraphView: View {
             }
         }
         .padding(24)
-        .onAppear { startDate = Date() }
+        .onAppear {
+            startDate = Date()
+            carStartDate = startDate
+        }
+        .onChange(of: session.runID) {
+            carStartDate = Date().addingTimeInterval(-axesDuration)
+        }
     }
 
     private func road(carFraction: Double) -> some View {
@@ -73,8 +85,34 @@ struct MotionGraphView: View {
                     .foregroundStyle(.black)
                     .position(x: plot.maxX + 4, y: plot.maxY + 12)
                     .opacity(axesProgress)
+                Text(verbatim: "a = " + acceleration.formatted(.number.precision(.fractionLength(1))))
+                    .font(.system(size: 15, design: .serif).italic().monospacedDigit())
+                    .foregroundStyle(Color.accentColor)
+                    .position(x: plot.minX + 48, y: plot.minY + 8)
+                    .opacity(curveProgress >= 1 ? 1 : 0)
+            }
+            .contentShape(Rectangle())
+            .gesture(dragToChangeAcceleration(in: plot), including: curveProgress >= 1 ? .all : .subviews)
+            .onHover { inside in
+                if inside, curveProgress >= 1 { NSCursor.openHand.push() } else { NSCursor.pop() }
             }
         }
+    }
+
+    /// Moves the curve so it passes under the pointer, which sets a.
+    private func dragToChangeAcceleration(in plot: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                isDragging = true
+                let t = max(0.35, (value.location.x - plot.minX) / plot.width) * motion.duration
+                let fraction = (plot.maxY - value.location.y) / plot.height
+                let x = Double(fraction) * motion.maxPosition
+                session.setAcceleration(2 * (x - motion.x0 - motion.v0 * t) / (t * t))
+            }
+            .onEnded { _ in
+                isDragging = false
+                session.replayCar()
+            }
     }
 }
 

@@ -20,6 +20,8 @@ struct ExplanationScript: Codable {
 
         var kind: Kind
         var text: String?
+        /// For a question: the piece of the equation that answers it.
+        var answer: String?
         var marks: [Mark]?
         /// Draw the axes, the curve and the car.
         var showsGraph: Bool?

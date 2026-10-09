@@ -4,7 +4,8 @@
   "steps": [
     {
       "kind": "question",
-      "text": "Which letter tells you how quickly the car speeds up?",
+      "text": "Which letter tells you how quickly the car speeds up? Click it in the equation.",
+      "answer": "a",
       "marks": []
     },
     {

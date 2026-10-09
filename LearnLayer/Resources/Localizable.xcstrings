@@ -1,27 +1,18 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Make sure it’s a valid PDF." : {
-
-    },
-    "Open a PDF to get started" : {
-
-    },
-    "Open…" : {
-
-    },
-    "This file couldn’t be opened." : {
-
-    },
-    "Zoom In" : {
-
-    },
-    "Zoom Out" : {
-
-    },
-    "Zoom to Fit" : {
-
-    }
+    "Make sure it’s a valid PDF." : {},
+    "Next step" : {},
+    "Not quite. Try another part, or ask for a hint." : {},
+    "Open a PDF to get started" : {},
+    "Open…" : {},
+    "Show a hint" : {},
+    "Show the animation" : {},
+    "That’s it!" : {},
+    "This file couldn’t be opened." : {},
+    "Zoom In" : {},
+    "Zoom Out" : {},
+    "Zoom to Fit" : {}
   },
   "version" : "1.0"
 }
