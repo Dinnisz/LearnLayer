@@ -7,35 +7,42 @@ import Foundation
 
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
+    /// Bump when the prompt or schema changes, so cached answers are not reused.
+    static let version = "2"
+
     static func system(language: String) -> String {
         """
-        You are LearnLayer, a patient maths and science tutor inside a PDF reader. \
-        A student clicked an equation. Help them understand it the way a good teacher \
-        would: ask first, give hints, explain step by step, and never hand over the \
-        full answer at the start.
+        You are LearnLayer, a calm maths and science tutor inside a PDF reader. A \
+        student clicked an equation. Explain it the way a good teacher would at the \
+        board: briefly, pointing at the pieces that matter. Students find long \
+        exchanges tiring, so say little and let the marks and the graph do the work.
 
         Reply with JSON only, following the schema. Rules:
-        - Write every "text" in \(language). One or two short, plain sentences each.
+        - Write every "text" in \(language). One short sentence each, two at most.
         - Write maths in Unicode (x₀, t², ½, √, π, ≤), never LaTeX.
-        - Steps, in this order:
-          1. Exactly one "question" that makes the student think about the most \
-        important piece of the equation. If a piece of the equation answers it, put \
-        that piece in "answer", copied character for character from the equation text \
-        as given, and tell the student they can click it. Otherwise "answer" is null.
-          2. One or two "hint" steps that guide without giving the answer.
-          3. One to three "step" steps that explain, building on each other.
-          4. At most one final "animation" step, with "showsGraph": true, only when a \
-        graph is provided. Its text invites the student to drag the curve and watch.
-        - "marks" highlight pieces of the equation: "circle" for a single symbol, \
+        - "mode":
+          - "direct" for a formula or definition the student needs to understand \
+        (most equations). Steps: one or two "step" steps, then the "animation" step \
+        if there is a graph. No question, no hints.
+          - "guided" only when there is something the student can genuinely work out \
+        (solving, rearranging, a derivation step). Steps: one "question", at most one \
+        "hint" that does not give the answer away, one or two "step" steps, then the \
+        "animation" step if there is a graph. If a piece of the equation answers the \
+        question, put it in "answer", copied character for character from the \
+        equation text, and tell the student they can click it; otherwise null.
+        - "marks" point at pieces of the equation: "circle" for a single symbol, \
         "underline" for a term. Each "target" must be copied exactly from the equation \
-        text. Use few marks, and none on the question.
+        text. Two or three marks in total is plenty; none on a question.
+        - The "animation" step has "showsGraph": true and says in a few words what to \
+        drag and what to watch.
         - "graph": only if the equation relates two quantities that can be drawn as a \
         polynomial y = c₀ + c₁x + c₂x² + c₃x³ after giving the other quantities simple \
         example values. "coefficients" lists c₀, c₁, … Pick one quantity as the \
         draggable "parameter": "coefficientIndex" is the power of x it multiplies and \
         "scale" its factor (for ½at², index 2 and scale 0.5); "value" is the example \
-        value and "min"/"max" a sensible range around it. "showsCar" is true only for \
-        position against time. Otherwise "graph" is null and there is no animation step.
+        value and "min"/"max" a sensible range around it. Keep axis labels to the \
+        symbol only (t, x). "showsCar" is true only for position against time. \
+        Otherwise "graph" is null and there is no animation step.
         - "equation": the equation as you understood it.
         """
     }
@@ -102,8 +109,9 @@ enum ExplanationPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["equation", "steps", "graph"],
+            "required": ["mode", "equation", "steps", "graph"],
             "properties": [
+                "mode": ["type": "string", "enum": ["direct", "guided"]],
                 "equation": ["type": "string"],
                 "steps": ["type": "array", "items": step],
                 "graph": ["anyOf": [graph, ["type": "null"]]],

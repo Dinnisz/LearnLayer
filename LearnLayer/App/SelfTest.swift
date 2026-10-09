@@ -22,6 +22,7 @@ enum SelfTest {
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         print("SelfTest output: \(output.path)")
 
+        let cacheReport = await checkCache(sample: sample)
         await pause(1.0)
         if let pill = NotchPillController.shared.panel {
             snapshot("00-notch-pill", windowNumber: pill.windowNumber, to: output)
@@ -43,6 +44,7 @@ enum SelfTest {
         let proseOpenedExplanation = reader.explanation != nil
         snapshot("04-prose-click", reader: reader, to: output)
 
+        let clickTime = Date()
         click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
         await pause(0.02)
         snapshot("04a-clicked", reader: reader, to: output)
@@ -53,6 +55,7 @@ enum SelfTest {
         for _ in 0..<120 {
             if case .loading = session?.state { await pause(0.5) } else { break }
         }
+        let firstLoadSeconds = Date().timeIntervalSince(clickTime)
         await pause(1.0)
         snapshot("05-question", reader: reader, to: output)
         if let script = session?.script, let json = try? JSONEncoder().encode(script) {
@@ -61,13 +64,12 @@ enum SelfTest {
         session?.answer("not part of the equation")
         await pause(0.4)
         snapshot("06-not-quite", reader: reader, to: output)
-        session?.revealNextStep()
+        session?.showHint()
         await pause(1.0)
         snapshot("07-hint", reader: reader, to: output)
-        session?.revealNextStep()
+        session?.showAll()
         await pause(1.0)
         snapshot("08-step", reader: reader, to: output)
-        session?.revealNextStep()
         await pause(1.6)
         snapshot("09-animation-drawing", reader: reader, to: output)
         await pause(2.4)
@@ -82,12 +84,25 @@ enum SelfTest {
         await pause(1.2)
         snapshot("12-closed", reader: reader, to: output)
 
+        // Clicking the same equation again should come straight from the cache.
+        click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
+        await pause(0.05)
+        let secondClickState = reader.explanation.map { "\($0.session.state)" } ?? "nil"
+        await pause(1.5)
+        snapshot("13-second-click", reader: reader, to: output)
+        pressEscape(reader: reader)
+        await pause(1.0)
+
         let report = """
             proseClickOpenedExplanation=\(proseOpenedExplanation)
             equationText=\(session?.equation.text ?? "nil")
             answerRect=\(session?.equation.rectOnPage(of: "a").map { "\($0)" } ?? "nil")
+            cache=\(cacheReport)
             parsedCannedResponse=\(parseCannedResponse())
             state=\(session.map { "\($0.state)" } ?? "nil")
+            mode=\(session?.script?.mode.map { "\($0)" } ?? "nil")
+            firstLoadSeconds=\(firstLoadSeconds.formatted(.number.precision(.fractionLength(1))))
+            secondClickStateAfter50ms=\(secondClickState)
             explanationOpenAfterEscape=\(reader.explanation != nil)
             parameter=\(session?.parameterValue ?? .nan)
             revealedSteps=\(session?.revealedSteps ?? -1)
@@ -95,6 +110,31 @@ enum SelfTest {
             """
         try? report.write(to: output.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
         NSApp.terminate(nil)
+    }
+
+    /// Without any UI: explains the sample equation twice and checks that the
+    /// second time is answered at once from the cache.
+    private static func checkCache(sample: URL) async -> String {
+        guard let document = PDFDocument(url: sample), let page = document.page(at: 0),
+              let match = EquationDetector.equation(at: CGPoint(x: 300, y: 560), on: page)
+        else { return "no equation detected" }
+        func makeSession() -> ExplanationSession {
+            ExplanationSession(equation: Equation(
+                page: page, pageIndex: 0, bounds: match.bounds, text: match.text,
+                context: EquationDetector.context(around: match.bounds, on: page)
+            ))
+        }
+        let first = makeSession()
+        let start = Date()
+        first.load()
+        for _ in 0..<120 {
+            if case .loading = first.state { await pause(0.25) } else { break }
+        }
+        let firstSeconds = Date().timeIntervalSince(start)
+        let second = makeSession()
+        second.load()
+        let secondReady = if case .ready = second.state { true } else { false }
+        return "first=\(first.state) in \(firstSeconds.formatted(.number.precision(.fractionLength(1))))s, secondReadyImmediately=\(secondReady)"
     }
 
     /// Runs a typical OpenRouter reply through the same parser the app uses.

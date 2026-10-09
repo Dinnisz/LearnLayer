@@ -9,6 +9,13 @@ import Foundation
 /// (or Resources/MockExplanation.json in tests). The model only describes
 /// steps and a curve; the app decides how to animate them.
 struct ExplanationScript: Codable {
+    /// "direct": a formula to understand, so it is explained straight away.
+    /// "guided": something the student can work out, so it starts with a question.
+    enum Mode: String, Codable {
+        case direct, guided
+    }
+
+    var mode: Mode?
     var equation: String
     var steps: [Step]
     var graph: Graph?

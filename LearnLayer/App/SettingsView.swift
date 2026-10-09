@@ -7,7 +7,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @State private var key = ""
-    @State private var hasKey = KeychainStore.openRouterKey != nil
+    @State private var hasKey = KeychainStore.hasOpenRouterKey
     @State private var saveFailed = false
     @AppStorage(AISettings.modelKey) private var model = ""
 
@@ -18,7 +18,7 @@ struct SettingsView: View {
                 HStack {
                     Button("Save Key") {
                         saveFailed = !KeychainStore.setOpenRouterKey(key.trimmingCharacters(in: .whitespacesAndNewlines))
-                        hasKey = KeychainStore.openRouterKey != nil
+                        hasKey = KeychainStore.hasOpenRouterKey
                         if !saveFailed { key = "" }
                     }
                     .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

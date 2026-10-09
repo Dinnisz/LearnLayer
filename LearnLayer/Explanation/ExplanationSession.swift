@@ -26,6 +26,8 @@ final class ExplanationSession {
     private(set) var script: ExplanationScript?
     /// How many steps are showing, counted from the first. Starts at the question.
     private(set) var revealedSteps = 1
+    /// First step of the last group revealed together; the bubble shows that group.
+    private(set) var groupStart = 0
     private(set) var feedback: Feedback?
     /// Current value of the graph's parameter; the student changes it by dragging the curve.
     private(set) var parameterValue = 0.0
@@ -40,6 +42,10 @@ final class ExplanationSession {
 
     func load() {
         loadTask?.cancel()
+        if let cached = ExplanationProvider.cachedScript(for: equation) {
+            show(cached.checked(against: equation))
+            return
+        }
         state = .loading
         loadTask = Task { [equation] in
             do {
@@ -61,8 +67,14 @@ final class ExplanationSession {
     private func show(_ script: ExplanationScript) {
         self.script = script
         parameterValue = script.graph?.parameter?.value ?? 0
-        revealedSteps = 1
         feedback = nil
+        groupStart = 0
+        // A formula to understand is explained at once; otherwise ask first.
+        if script.mode == .direct || script.steps.first?.kind != .question {
+            revealedSteps = script.steps.count
+        } else {
+            revealedSteps = 1
+        }
         state = .ready
     }
 
@@ -70,9 +82,17 @@ final class ExplanationSession {
 
     var currentStep: ExplanationScript.Step? { steps.last }
 
+    /// The steps revealed by the student's last action, shown together in the bubble.
+    var currentGroup: ArraySlice<ExplanationScript.Step> { steps.dropFirst(groupStart) }
+
     var marks: [ExplanationScript.Mark] {
         var seen = Set<ExplanationScript.Mark>()
         return steps.flatMap { $0.marks ?? [] }.filter { seen.insert($0).inserted }
+    }
+
+    /// How many marks were already drawn before the last group, so new ones can follow in turn.
+    var marksBeforeGroup: Int {
+        Set(steps.prefix(groupStart).flatMap { $0.marks ?? [] }).count
     }
 
     /// Pieces of the equation the student can click to answer.
@@ -87,26 +107,34 @@ final class ExplanationSession {
 
     var hasMoreSteps: Bool { revealedSteps < (script?.steps.count ?? 0) }
 
-    var nextStepKind: ExplanationScript.Step.Kind? {
-        guard hasMoreSteps, let script else { return nil }
-        return script.steps[revealedSteps].kind
+    /// A hint is offered only while the next step is one.
+    var canShowHint: Bool {
+        guard hasMoreSteps, let script else { return false }
+        return script.steps[revealedSteps].kind == .hint
     }
 
-    func revealNextStep() {
-        guard hasMoreSteps else { return }
+    func showHint() {
+        guard canShowHint else { return }
+        groupStart = revealedSteps
         revealedSteps += 1
         feedback = nil
     }
 
+    /// Everything else at once: the explanation, the marks and the graph.
+    func showAll() {
+        guard hasMoreSteps, let script else { return }
+        groupStart = revealedSteps
+        revealedSteps = script.steps.count
+    }
+
     /// The student answered the question by clicking part of the equation.
     func answer(_ target: String) {
-        guard currentStep?.kind == .question, let expected = currentStep?.answer, let script else { return }
+        guard currentStep?.kind == .question || currentStep?.kind == .hint,
+              let expected = script?.steps.first?.answer
+        else { return }
         if target == expected {
+            showAll()
             feedback = .correct
-            // Skip the hints: reveal up to the step that explains the answer.
-            if let stepIndex = script.steps.firstIndex(where: { $0.kind == .step }) {
-                revealedSteps = max(revealedSteps, stepIndex + 1)
-            }
         } else {
             feedback = .notQuite
         }

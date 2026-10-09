@@ -38,7 +38,7 @@ struct OpenRouterClient {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "model": model,
             "temperature": 0.3,
-            "max_tokens": 2000,
+            "max_tokens": 1000,
             "messages": [
                 ["role": "system", "content": ExplanationPrompt.system(language: language)],
                 ["role": "user", "content": ExplanationPrompt.user(equation: equation, context: context)],

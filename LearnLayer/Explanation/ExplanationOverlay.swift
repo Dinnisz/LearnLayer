@@ -109,9 +109,11 @@ struct ExplanationOverlay: View {
             .opacity(isLifted ? 1 : 0)
             .overlay(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
-                    ForEach(marks, id: \.self) { mark in
+                    let earlier = session.marksBeforeGroup
+                    ForEach(Array(marks.enumerated()), id: \.element) { index, mark in
                         if let rect = explanation.equation.rect(of: mark.target, in: size) {
-                            HandDrawnMark(style: mark.style, rect: rect)
+                            // New marks are drawn one after another, like a pen.
+                            HandDrawnMark(style: mark.style, rect: rect, delay: Double(max(0, index - earlier)) * 0.45)
                         }
                     }
                 }
@@ -125,7 +127,7 @@ struct ExplanationOverlay: View {
 
     /// Clicking part of the lifted equation answers the question.
     private func answer(at location: CGPoint, in size: CGSize) {
-        guard showsSteps, session.currentStep?.kind == .question else { return }
+        guard showsSteps, session.currentStep?.kind == .question || session.currentStep?.kind == .hint else { return }
         // The smallest piece under the click wins, so "a" beats "½at²".
         let hit = session.clickableTargets
             .compactMap { target in explanation.equation.rect(of: target, in: size).map { (target, $0) } }

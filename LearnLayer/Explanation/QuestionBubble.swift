@@ -56,25 +56,23 @@ struct QuestionBubble: View {
             EmptyView()
         }
 
-        if let text = session.currentStep?.text {
-            Text(verbatim: text)
-                .font(.body)
-                .fixedSize(horizontal: false, vertical: true)
+        ForEach(Array(session.currentGroup.enumerated()), id: \.offset) { _, step in
+            if let text = step.text {
+                Text(verbatim: text)
+                    .font(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
 
-        if let nextTitle {
-            Button(nextTitle, action: session.revealNextStep)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-        }
-    }
-
-    private var nextTitle: LocalizedStringKey? {
-        guard let kind = session.nextStepKind else { return nil }
-        switch kind {
-        case .question, .step: return "Next step"
-        case .hint: return "Show a hint"
-        case .animation: return "Show the animation"
+        if session.hasMoreSteps {
+            HStack(spacing: 8) {
+                if session.canShowHint {
+                    Button("Hint", action: session.showHint)
+                }
+                Button("Show me", action: session.showAll)
+                    .buttonStyle(.borderedProminent)
+            }
+            .controlSize(.small)
         }
     }
 }
