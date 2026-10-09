@@ -26,6 +26,12 @@ struct PDFReaderView: NSViewRepresentable {
             )
         }
         pdfView.onClick = { [model] in model.dismissChoices() }
+        pdfView.onExplainSelection = { [model, unowned pdfView] equation, frame, point in
+            model.explain(
+                equation, intent: .explain, sourceFrame: frame, clickPoint: point,
+                backdrop: pdfView.snapshotVisiblePages(liftingOut: equation)
+            )
+        }
         pdfView.onRestOnEquation = { text, context in
             ExplanationProvider.prefetch(equationText: text, context: context)
         }
@@ -59,6 +65,39 @@ final class ReaderPDFView: PDFView {
 
     /// Any click on the page, before it is handled (closes the menu at a click).
     var onClick: (() -> Void)?
+    /// "Explain This Step" on selected text: the selection, its frame and where the menu opened.
+    var onExplainSelection: ((Equation, CGRect, CGPoint) -> Void)?
+    private var menuLocation: CGPoint = .zero
+
+    // MARK: Explaining a selected step
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event) ?? NSMenu()
+        guard let text = currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+            return menu
+        }
+        menuLocation = convert(event.locationInWindow, from: nil)
+        let item = NSMenuItem(title: String(localized: "Explain This Step"), action: #selector(explainSelection), keyEquivalent: "")
+        item.target = self
+        menu.insertItem(item, at: 0)
+        menu.insertItem(.separator(), at: 1)
+        return menu
+    }
+
+    /// Treats the selected lines like a clicked equation, with the lines above
+    /// as context, so the tutor explains why this step follows.
+    @objc private func explainSelection() {
+        guard let document, let selection = currentSelection, let page = selection.pages.first,
+              let text = selection.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty
+        else { return }
+        let bounds = selection.bounds(for: page).insetBy(dx: -6, dy: -4).intersection(page.bounds(for: .mediaBox))
+        let context = "The student selected this step of a worked solution and wants to know why it follows "
+            + "from the lines before it.\n" + EquationDetector.context(around: bounds, on: page)
+        let equation = Equation(page: page, pageIndex: document.index(for: page), bounds: bounds, text: text, context: context)
+        clearSelection()
+        let point = topLeftFrame(of: CGRect(origin: menuLocation, size: .zero)).origin
+        onExplainSelection?(equation, topLeftFrame(of: convert(bounds, from: page)), point)
+    }
 
     override func mouseDown(with event: NSEvent) {
         onClick?()

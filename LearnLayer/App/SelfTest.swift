@@ -97,6 +97,18 @@ enum SelfTest {
         pressEscape(reader: reader)
         await pause(1.0)
 
+        // "Explain This Step" on a selected line.
+        var selectionExplained = "nil"
+        if let pdfView = reader.pdfView, let page = pdfView.document?.page(at: 0) {
+            pdfView.currentSelection = page.selection(for: CGRect(x: 190, y: 548, width: 215, height: 26))
+            pdfView.perform(NSSelectorFromString("explainSelection"))
+            await pause(1.5)
+            selectionExplained = reader.explanation?.equation.text ?? "nil"
+            snapshot("13b-explain-step", reader: reader, to: output)
+            pressEscape(reader: reader)
+            await pause(1.0)
+        }
+
         // Spaced repetition: the explanation above became a card. Make it due
         // now, then go through it in the review panel opened from the pill.
         let store = StudyStore.shared
@@ -122,6 +134,7 @@ enum SelfTest {
 
         let report = """
             menuOffered=\(menuOffered)
+            selectionExplained=\(selectionExplained)
             verified=\(session.map { !$0.isUnverified } ?? false)
             cardsAfterExplaining=\(cardsAfterExplaining)
             subject=\(subject)
