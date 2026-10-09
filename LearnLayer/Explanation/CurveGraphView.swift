@@ -30,12 +30,13 @@ struct CurveGraphView: View {
             let carElapsed = reduceMotion ? .infinity : timeline.date.timeIntervalSince(carStartDate) - axesDuration
             let carProgress = isDragging ? 1 : min(1, max(0, carElapsed / curveDuration))
 
-            VStack(spacing: 18) {
-                if graph.showsCar {
-                    road(carFraction: fraction(ofY: y(atProgress: carProgress)))
-                        .frame(height: 34)
-                }
+            VStack(spacing: 22) {
                 plot(axesProgress: axesProgress, curveProgress: curveProgress)
+                if graph.showsCar {
+                    road(carFraction: fraction(ofY: y(atProgress: carProgress)), moving: carProgress > 0 && carProgress < 1)
+                        .frame(height: 34)
+                        .opacity(axesProgress)
+                }
             }
         }
         .padding(24)
@@ -57,20 +58,30 @@ struct CurveGraphView: View {
         return (y - range.lowerBound) / (range.upperBound - range.lowerBound)
     }
 
-    private func road(carFraction: Double) -> some View {
+    private func road(carFraction: Double, moving: Bool) -> some View {
         GeometryReader { geometry in
-            let carWidth: CGFloat = 34
+            let carWidth: CGFloat = 40
             let travel = geometry.size.width - carWidth
             ZStack(alignment: .bottomLeading) {
                 Rectangle()
-                    .fill(Color.black.opacity(0.25))
-                    .frame(height: 1)
-                Image(systemName: "car.side.fill")
-                    .font(.system(size: 22))
-                    .foregroundStyle(.black)
-                    .scaleEffect(x: -1)
-                    .frame(width: carWidth)
-                    .offset(x: travel * min(1, max(0, carFraction)), y: -2)
+                    .fill(Color.white.opacity(0.85))
+                    .frame(height: 1.5)
+                HStack(spacing: 4) {
+                    // Speed lines behind the car while it moves.
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Capsule().frame(width: 14, height: 1.5)
+                        Capsule().frame(width: 20, height: 1.5)
+                        Capsule().frame(width: 10, height: 1.5)
+                    }
+                    .foregroundStyle(.white.opacity(0.7))
+                    .opacity(moving ? 1 : 0)
+                    Image(systemName: "car.side")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(.white)
+                        .scaleEffect(x: -1)
+                        .frame(width: carWidth)
+                }
+                .offset(x: travel * min(1, max(0, carFraction)) - 24, y: -3)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
@@ -78,29 +89,30 @@ struct CurveGraphView: View {
 
     private func plot(axesProgress: Double, curveProgress: Double) -> some View {
         GeometryReader { geometry in
-            let plot = CGRect(origin: .zero, size: geometry.size).insetBy(dx: 14, dy: 10)
+            // Room above for the y label and arrow, to the right for the x label.
+            let plot = CGRect(x: 14, y: 32, width: geometry.size.width - 52, height: geometry.size.height - 42)
             let mapping = PlotMapping(graph: graph, plot: plot)
             ZStack(alignment: .topLeading) {
                 AxesShape(plot: plot, xAxisY: mapping.point(x: graph.xMin, y: 0).y)
                     .trim(from: 0, to: axesProgress)
-                    .stroke(.black, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    .stroke(.white, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                 CurveShape(graph: graph, parameterValue: parameterValue, mapping: mapping, upTo: curveProgress)
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 Text(verbatim: graph.yLabel)
-                    .font(.system(size: 15, design: .serif).italic())
-                    .foregroundStyle(.black)
-                    .position(x: plot.minX - 4, y: plot.minY - 2)
+                    .font(.system(size: 20, design: .serif).italic())
+                    .foregroundStyle(.white)
+                    .position(x: plot.minX, y: plot.minY - 18)
                     .opacity(axesProgress)
                 Text(verbatim: graph.xLabel)
-                    .font(.system(size: 15, design: .serif).italic())
-                    .foregroundStyle(.black)
-                    .position(x: plot.maxX + 4, y: mapping.point(x: graph.xMax, y: 0).y + 12)
+                    .font(.system(size: 20, design: .serif).italic())
+                    .foregroundStyle(.white)
+                    .position(x: plot.maxX + 22, y: mapping.point(x: graph.xMax, y: 0).y)
                     .opacity(axesProgress)
                 if let parameter = graph.parameter {
                     Text(verbatim: parameter.name + " = " + parameterValue.formatted(.number.precision(.fractionLength(1))))
-                        .font(.system(size: 15, design: .serif).italic().monospacedDigit())
+                        .font(.system(size: 17, design: .serif).italic().monospacedDigit())
                         .foregroundStyle(Color.accentColor)
-                        .position(x: plot.minX + 48, y: plot.minY + 8)
+                        .position(x: plot.minX + 56, y: plot.minY + 8)
                         .opacity(curveProgress >= 1 ? 1 : 0)
                 }
             }
@@ -156,17 +168,25 @@ struct PlotMapping {
     }
 }
 
-/// Vertical axis, then the horizontal axis at y = 0, as one stroke so `trim` draws both.
+/// Both axes with arrowheads, as one path so `trim` draws them in order:
+/// up the y axis, then along the x axis.
 struct AxesShape: Shape {
     let plot: CGRect
     let xAxisY: CGFloat
 
     func path(in rect: CGRect) -> Path {
+        let head: CGFloat = 7
         var path = Path()
-        path.move(to: CGPoint(x: plot.minX, y: plot.minY + 8))
-        path.addLine(to: CGPoint(x: plot.minX, y: plot.maxY))
+        path.move(to: CGPoint(x: plot.minX, y: plot.maxY))
+        path.addLine(to: CGPoint(x: plot.minX, y: plot.minY - 6))
+        path.move(to: CGPoint(x: plot.minX - head * 0.7, y: plot.minY - 6 + head))
+        path.addLine(to: CGPoint(x: plot.minX, y: plot.minY - 6))
+        path.addLine(to: CGPoint(x: plot.minX + head * 0.7, y: plot.minY - 6 + head))
         path.move(to: CGPoint(x: plot.minX, y: xAxisY))
-        path.addLine(to: CGPoint(x: plot.maxX, y: xAxisY))
+        path.addLine(to: CGPoint(x: plot.maxX + 14, y: xAxisY))
+        path.move(to: CGPoint(x: plot.maxX + 14 - head, y: xAxisY - head * 0.7))
+        path.addLine(to: CGPoint(x: plot.maxX + 14, y: xAxisY))
+        path.addLine(to: CGPoint(x: plot.maxX + 14 - head, y: xAxisY + head * 0.7))
         return path
     }
 }

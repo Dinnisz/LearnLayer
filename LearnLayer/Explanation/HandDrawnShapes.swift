@@ -57,7 +57,7 @@ struct HandDrawnMark: View {
     var body: some View {
         shape
             .trim(from: 0, to: reduceMotion ? 1 : progress)
-            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            .stroke(.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             .opacity(reduceMotion ? progress : 1)
             .onAppear {
                 withAnimation(reduceMotion ? .easeIn(duration: 0.25) : .easeInOut(duration: 0.6)) {

@@ -3,6 +3,7 @@
 //  LearnLayer
 //
 
+import CoreImage
 import PDFKit
 
 /// An equation the student clicked, cut out of the page.
@@ -15,6 +16,8 @@ struct Equation {
     let text: String
     /// Text around the equation on the page, to give the tutor context.
     let context: String
+    /// The equation's ink only, in white on a transparent background, so it
+    /// can sit straight on the darkened page.
     let image: NSImage
 
     init(page: PDFPage, pageIndex: Int, bounds: CGRect, text: String, context: String) {
@@ -23,14 +26,31 @@ struct Equation {
         self.boundsOnPage = bounds
         self.text = text
         self.context = context
-        self.image = NSImage(size: bounds.size, flipped: false) { _ in
-            guard let cgContext = NSGraphicsContext.current?.cgContext else { return false }
-            cgContext.setFillColor(.white)
-            cgContext.fill(CGRect(origin: .zero, size: bounds.size))
-            cgContext.translateBy(x: -bounds.minX, y: -bounds.minY)
-            page.draw(with: .mediaBox, to: cgContext)
-            return true
-        }
+        self.image = Self.whiteInk(of: page, in: bounds)
+    }
+
+    /// Renders the page area at high resolution, then turns dark ink into
+    /// opaque white and the paper into transparency.
+    private static func whiteInk(of page: PDFPage, in bounds: CGRect) -> NSImage {
+        let scale: CGFloat = 4
+        let width = Int((bounds.width * scale).rounded(.up))
+        let height = Int((bounds.height * scale).rounded(.up))
+        guard let bitmap = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ) else { return NSImage(size: bounds.size) }
+        bitmap.setFillColor(.white)
+        bitmap.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        bitmap.scaleBy(x: scale, y: scale)
+        bitmap.translateBy(x: -bounds.minX, y: -bounds.minY)
+        page.draw(with: .mediaBox, to: bitmap)
+
+        guard let rendered = bitmap.makeImage() else { return NSImage(size: bounds.size) }
+        let ink = CIImage(cgImage: rendered)
+            .applyingFilter("CIColorInvert")
+            .applyingFilter("CIMaskToAlpha")
+        guard let output = CIContext().createCGImage(ink, from: ink.extent) else { return NSImage(size: bounds.size) }
+        return NSImage(cgImage: output, size: bounds.size)
     }
 
     /// Where `target` sits on the page: the first occurrence of the exact text

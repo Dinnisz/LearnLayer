@@ -43,8 +43,7 @@ struct ExplanationOverlay: View {
                     let frame = graphFrame(in: geometry.size)
                     CurveGraphView(graph: graph, session: session)
                         .frame(width: frame.width, height: frame.height)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
+                        .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
                         .position(x: frame.midX, y: frame.midY)
                         .transition(.opacity.combined(with: .scale(scale: 0.97)))
                 }
@@ -97,7 +96,7 @@ struct ExplanationOverlay: View {
             Image(nsImage: explanation.backdrop)
                 .resizable()
                 .blur(radius: 3, opaque: true)
-                .overlay(Color.black.opacity(0.4))
+                .overlay(Color.black.opacity(0.62))
         }
     }
 
@@ -107,8 +106,7 @@ struct ExplanationOverlay: View {
         return Image(nsImage: explanation.equation.image)
             .resizable()
             .interpolation(.high)
-            .background(.white)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .opacity(isLifted ? 1 : 0)
             .overlay(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
                     ForEach(marks, id: \.self) { mark in
@@ -121,7 +119,8 @@ struct ExplanationOverlay: View {
             }
             .contentShape(Rectangle())
             .gesture(SpatialTapGesture().onEnded { value in answer(at: value.location, in: size) })
-            .shadow(color: .black.opacity(isLifted ? 0.35 : 0), radius: isLifted ? 18 : 0, y: isLifted ? 10 : 0)
+            // A soft shadow keeps the white ink readable on light pages.
+            .shadow(color: .black.opacity(isLifted ? 0.45 : 0), radius: isLifted ? 10 : 0, y: isLifted ? 3 : 0)
     }
 
     /// Clicking part of the lifted equation answers the question.
