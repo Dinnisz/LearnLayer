@@ -16,6 +16,8 @@ struct ExplanationScript: Codable {
     }
 
     var mode: Mode?
+    /// The school subject, in a word or two ("Physics", "Calculus").
+    var subject: String?
     var equation: String
     var steps: [Step]
     var graph: Graph?

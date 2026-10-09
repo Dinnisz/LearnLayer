@@ -93,7 +93,34 @@ enum SelfTest {
         pressEscape(reader: reader)
         await pause(1.0)
 
+        // Spaced repetition: the explanation above became a card. Make it due
+        // now, then go through it in the review panel opened from the pill.
+        let store = StudyStore.shared
+        let cardsAfterExplaining = store.cards.count
+        let subject = store.currentSubject ?? "nil"
+        if let card = store.cards.first { store.grade(card.id, .again) }
+        await pause(0.5)
+        if let pill = NotchPillController.shared.panel {
+            snapshot("14-pill-with-review", windowNumber: pill.windowNumber, to: output)
+        }
+        NotchPillController.shared.reviews.show()
+        await pause(0.8)
+        let reviewWindow = NotchPillController.shared.reviews.window
+        if let reviewWindow { snapshot("15-review-question", windowNumber: reviewWindow.windowNumber, to: output) }
+        pressKey(" ", keyCode: 49, in: reviewWindow)
+        await pause(0.6)
+        if let reviewWindow { snapshot("16-review-answer", windowNumber: reviewWindow.windowNumber, to: output) }
+        pressKey("3", keyCode: 20, in: reviewWindow)
+        await pause(0.6)
+        if let reviewWindow { snapshot("17-review-done", windowNumber: reviewWindow.windowNumber, to: output) }
+        let dueAfterReview = store.reviewsDueToday
+        let lastGrade = store.cards.first?.history.last?.rawValue ?? "nil"
+
         let report = """
+            cardsAfterExplaining=\(cardsAfterExplaining)
+            subject=\(subject)
+            dueAfterReview=\(dueAfterReview)
+            lastGrade=\(lastGrade)
             proseClickOpenedExplanation=\(proseOpenedExplanation)
             equationText=\(session?.equation.text ?? "nil")
             answerRect=\(session?.equation.rectOnPage(of: "a").map { "\($0)" } ?? "nil")
@@ -172,6 +199,17 @@ enum SelfTest {
         // which starts on mouse-down over plain text, can finish.
         if let up = event(.leftMouseUp) { NSApp.postEvent(up, atStart: false) }
         if let down = event(.leftMouseDown) { window.sendEvent(down) }
+    }
+
+    private static func pressKey(_ characters: String, keyCode: UInt16, in window: NSWindow?) {
+        guard let window,
+              let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: characters,
+                charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode
+              )
+        else { return }
+        NSApp.sendEvent(event)
     }
 
     private static func pressEscape(reader: ReaderModel) {

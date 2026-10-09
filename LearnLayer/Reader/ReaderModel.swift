@@ -39,6 +39,7 @@ final class ReaderModel {
         finishClosingExplanation()
         document = newDocument
         fileURL = url
+        StudyStore.shared.documentOpened(named: url.lastPathComponent)
         isAccessingSecurityScope = didStartAccess
     }
 
@@ -63,8 +64,22 @@ final class ReaderModel {
     }
 
     func finishClosingExplanation() {
+        if let explanation { remember(explanation.session) }
         explanation = nil
         isClosingExplanation = false
+    }
+
+    /// Every equation explained becomes a review card, and the first one
+    /// names the PDF's subject.
+    private func remember(_ session: ExplanationSession) {
+        guard let script = session.script, let documentName = fileURL?.lastPathComponent else { return }
+        let store = StudyStore.shared
+        if let subject = script.subject { store.noteSubject(subject, forDocument: documentName) }
+        store.recordExplanation(
+            of: script, equationText: session.equation.text, image: session.equation.image, documentName: documentName,
+            pageIndex: session.equation.pageIndex,
+            usedHint: session.usedHint, answeredCorrectly: session.answeredCorrectly || script.mode == .direct
+        )
     }
 
     func zoomIn() { pdfView?.zoomIn(nil) }

@@ -51,15 +51,17 @@ enum ExplanationProvider {
         guard let key = KeychainStore.openRouterKey, !key.isEmpty else { throw Failure.missingKey }
         let model = AISettings.model
         let language = AISettings.studentLanguage
+        let store = StudyStore.shared
+        let history = store.recentHistory(subject: store.currentSubject)
         return try await ExplanationCache.shared.script(for: cacheKey(equationText: equationText, context: context)) {
             try await OpenRouterClient(apiKey: key, model: model)
-                .explanation(equation: equationText, context: context, language: language)
+                .explanation(equation: equationText, context: context, history: history, language: language)
         }
     }
 
     private static func cacheKey(equationText: String, context: String) -> String {
         ExplanationCache.key(
-            for: usesMock ? "mock" : ExplanationPrompt.version, AISettings.model, AISettings.studentLanguage, equationText, context
+            for: (usesMock ? "mock-" : "") + ExplanationPrompt.version, AISettings.model, AISettings.studentLanguage, equationText, context
         )
     }
 }

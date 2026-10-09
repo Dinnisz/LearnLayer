@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "2"
+    static let version = "3"
 
     static func system(language: String) -> String {
         """
@@ -44,17 +44,25 @@ enum ExplanationPrompt {
         symbol only (t, x). "showsCar" is true only for position against time. \
         Otherwise "graph" is null and there is no animation step.
         - "equation": the equation as you understood it.
+        - "subject": the school subject in one or two words, in \(language) \
+        (for example Physics, Calculus, Chemistry).
+        - If you are told what the student studied recently, build on it: skip what \
+        they clearly know and lean on what they found hard.
         """
     }
 
-    static func user(equation: String, context: String) -> String {
-        """
+    static func user(equation: String, context: String, history: String) -> String {
+        var message = """
         Equation (read from the PDF's text, so spacing or symbols may be slightly off):
         \(equation)
 
         Text around it on the page:
         \(context)
         """
+        if !history.isEmpty {
+            message += "\n\nWhat the student studied recently (last result of each review):\n" + history
+        }
+        return message
     }
 
     static let schema: [String: Any] = {
@@ -109,9 +117,10 @@ enum ExplanationPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["mode", "equation", "steps", "graph"],
+            "required": ["mode", "subject", "equation", "steps", "graph"],
             "properties": [
                 "mode": ["type": "string", "enum": ["direct", "guided"]],
+                "subject": ["type": "string"],
                 "equation": ["type": "string"],
                 "steps": ["type": "array", "items": step],
                 "graph": ["anyOf": [graph, ["type": "null"]]],

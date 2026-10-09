@@ -33,6 +33,9 @@ final class ExplanationSession {
     private(set) var parameterValue = 0.0
     /// Bumped to make the car drive again from the start.
     private(set) var runID = 0
+    /// How the student did, remembered for spaced repetition.
+    private(set) var usedHint = false
+    private(set) var answeredCorrectly = false
 
     private var loadTask: Task<Void, Never>?
 
@@ -118,6 +121,7 @@ final class ExplanationSession {
         groupStart = revealedSteps
         revealedSteps += 1
         feedback = nil
+        usedHint = true
     }
 
     /// Everything else at once: the explanation, the marks and the graph.
@@ -133,6 +137,7 @@ final class ExplanationSession {
               let expected = script?.steps.first?.answer
         else { return }
         if target == expected {
+            answeredCorrectly = !usedHint && feedback == nil
             showAll()
             feedback = .correct
         } else {

@@ -11,7 +11,8 @@ import SwiftUI
 final class NotchPillController {
     static let shared = NotchPillController()
 
-    let today = StudyToday()
+    let store = StudyStore.shared
+    let reviews = ReviewPanelController()
     private(set) var panel: NSPanel?
     private var screenObserver: Any?
 
@@ -35,7 +36,10 @@ final class NotchPillController {
         let frame = CGRect(x: notch.midX - size.width / 2, y: screen.frame.maxY - size.height, width: size.width, height: size.height)
 
         let panel = self.panel ?? makePanel()
-        panel.contentView = NSHostingView(rootView: NotchPillView(today: today, notchWidth: notch.width, earWidth: earWidth))
+        panel.contentView = NSHostingView(rootView: NotchPillView(
+            store: store, notchWidth: notch.width, earWidth: earWidth,
+            onOpenReviews: { [reviews] in reviews.show() }
+        ))
         panel.setFrame(frame, display: true)
         panel.orderFrontRegardless()
         self.panel = panel

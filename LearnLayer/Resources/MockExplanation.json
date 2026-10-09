@@ -1,5 +1,6 @@
 {
   "mode": "guided",
+  "subject": "Physics",
   "equation": "x(t) = x₀ + v₀t + ½at²",
   "steps": [
     {

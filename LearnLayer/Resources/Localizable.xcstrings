@@ -1,6 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld of %lld" : {},
     "%lld reviews today" : {
       "localizations" : {
         "en" : {
@@ -26,8 +27,14 @@
     "A key is saved in your Keychain." : {},
     "Add your OpenRouter API key in Settings to get explanations." : {},
     "Add your OpenRouter API key in Settings." : {},
+    "Again" : {},
+    "All done for today." : {},
     "Any model id from openrouter.ai/models." : {},
+    "Close" : {},
     "Couldn’t get an explanation." : {},
+    "Easy" : {},
+    "Good" : {},
+    "Hard" : {},
     "Hint" : {},
     "Make sure it’s a valid PDF." : {},
     "Model" : {},
@@ -41,6 +48,7 @@
     "Open…" : {},
     "Remove Key" : {},
     "Save Key" : {},
+    "Show Answer" : {},
     "Show me" : {},
     "That’s it!" : {},
     "The explanation came back in a form LearnLayer can’t read." : {},
@@ -48,6 +56,7 @@
     "Thinking…" : {},
     "This file couldn’t be opened." : {},
     "Try Again" : {},
+    "What does this equation tell you?" : {},
     "Zoom In" : {},
     "Zoom Out" : {},
     "Zoom to Fit" : {}

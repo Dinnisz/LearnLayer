@@ -29,7 +29,7 @@ struct OpenRouterClient {
         }
     }
 
-    func explanation(equation: String, context: String, language: String) async throws -> ExplanationScript {
+    func explanation(equation: String, context: String, history: String, language: String) async throws -> ExplanationScript {
         var request = URLRequest(url: Self.endpoint, timeoutInterval: 60)
         request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
@@ -41,7 +41,7 @@ struct OpenRouterClient {
             "max_tokens": 1000,
             "messages": [
                 ["role": "system", "content": ExplanationPrompt.system(language: language)],
-                ["role": "user", "content": ExplanationPrompt.user(equation: equation, context: context)],
+                ["role": "user", "content": ExplanationPrompt.user(equation: equation, context: context, history: history)],
             ],
             "response_format": [
                 "type": "json_schema",

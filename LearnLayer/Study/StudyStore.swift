@@ -1,0 +1,149 @@
+//
+//  StudyStore.swift
+//  LearnLayer
+//
+
+import AppKit
+import Observation
+
+/// What LearnLayer remembers about the student: the subject of each PDF and
+/// a review card for every equation explained. Saved as JSON in the app's
+/// container.
+@Observable
+final class StudyStore {
+    /// The self-test keeps its own store so it never touches the student's data.
+    static let shared = StudyStore(
+        fileURL: ProcessInfo.processInfo.arguments.contains("-selfTest")
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("SelfTestStudy.json")
+            : StudyStore.defaultFileURL
+    )
+
+    private(set) var cards: [ReviewCard] = []
+    /// Subject of each document, keyed by file name.
+    private(set) var subjects: [String: String] = [:]
+    /// The subject of the document the student is reading now.
+    private(set) var currentSubject: String?
+
+    private struct Saved: Codable {
+        var cards: [ReviewCard]
+        var subjects: [String: String]
+    }
+
+    private let fileURL: URL?
+
+    init(fileURL: URL? = StudyStore.defaultFileURL) {
+        self.fileURL = fileURL
+        load()
+    }
+
+    static var defaultFileURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("LearnLayer", isDirectory: true)
+            .appendingPathComponent("study.json")
+    }
+
+    var dueCards: [ReviewCard] {
+        cards.filter { $0.isDue() }.sorted { $0.due < $1.due }
+    }
+
+    var reviewsDueToday: Int { dueCards.count }
+
+    // MARK: Subjects
+
+    func documentOpened(named name: String) {
+        currentSubject = subjects[name]
+    }
+
+    /// The tutor names the subject of the first equation explained in a PDF;
+    /// that becomes the PDF's subject.
+    func noteSubject(_ subject: String, forDocument name: String) {
+        let subject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !subject.isEmpty else { return }
+        if subjects[name] == nil {
+            subjects[name] = subject
+            save()
+        }
+        currentSubject = subjects[name]
+    }
+
+    // MARK: Cards
+
+    /// Called when an explanation closes. Adds a card the first time an
+    /// equation is explained; how it went sets the first review.
+    func recordExplanation(
+        of script: ExplanationScript, equationText: String, image: NSImage, documentName: String, pageIndex: Int,
+        usedHint: Bool, answeredCorrectly: Bool
+    ) {
+        guard !cards.contains(where: { $0.equationText == equationText && $0.documentName == documentName }) else { return }
+        var card = ReviewCard(
+            equationText: equationText,
+            subject: subjects[documentName] ?? script.subject ?? "",
+            documentName: documentName,
+            pageIndex: pageIndex,
+            script: script,
+            due: Date()
+        )
+        card.record(answeredCorrectly && !usedHint ? .good : .hard)
+        cards.append(card)
+        saveImage(image, for: card)
+        save()
+    }
+
+    // MARK: Equation images
+
+    /// The equation's white ink, saved next to the store for the review panel.
+    func image(for card: ReviewCard) -> NSImage? {
+        imageURL(for: card).flatMap { NSImage(contentsOf: $0) }
+    }
+
+    private func saveImage(_ image: NSImage, for card: ReviewCard) {
+        guard let url = imageURL(for: card),
+              let tiff = image.tiffRepresentation,
+              let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
+        else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? png.write(to: url)
+    }
+
+    private func imageURL(for card: ReviewCard) -> URL? {
+        fileURL?.deletingLastPathComponent()
+            .appendingPathComponent("Cards", isDirectory: true)
+            .appendingPathComponent("\(card.id.uuidString).png")
+    }
+
+    func grade(_ cardID: ReviewCard.ID, _ grade: ReviewCard.Grade) {
+        guard let index = cards.firstIndex(where: { $0.id == cardID }) else { return }
+        cards[index].record(grade)
+        save()
+    }
+
+    /// A few lines about what the student studied lately in a subject, so the
+    /// tutor can build on it.
+    func recentHistory(subject: String?, limit: Int = 5) -> String {
+        let recent = cards
+            .filter { subject == nil || $0.subject == subject }
+            .sorted { $0.created > $1.created }
+            .prefix(limit)
+        return recent.map { card in
+            let lastGrade = card.history.last?.rawValue ?? "new"
+            return "- \(card.equationText) (last: \(lastGrade), lapses: \(card.lapses))"
+        }
+        .joined(separator: "\n")
+    }
+
+    // MARK: Saving
+
+    private func load() {
+        guard let fileURL, let data = try? Data(contentsOf: fileURL),
+              let saved = try? JSONDecoder().decode(Saved.self, from: data)
+        else { return }
+        cards = saved.cards
+        subjects = saved.subjects
+    }
+
+    private func save() {
+        guard let fileURL, let data = try? JSONEncoder().encode(Saved(cards: cards, subjects: subjects)) else { return }
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: fileURL, options: .atomic)
+    }
+}
