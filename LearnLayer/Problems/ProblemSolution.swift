@@ -47,3 +47,38 @@ struct ProblemSolution: Codable {
         parts.first { $0.label == label }
     }
 }
+
+// Read answers tolerantly: when the schema can't be enforced, a missing
+// field becomes empty instead of failing the whole answer.
+extension ProblemSolution {
+    private enum CodingKeys: String, CodingKey {
+        case subject, parts, checks, graph, needsFigure, timing
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        subject = try container.decodeIfPresent(String.self, forKey: .subject) ?? ""
+        parts = try container.decode([Part].self, forKey: .parts)
+        checks = (try? container.decodeIfPresent([ExplanationScript.Check].self, forKey: .checks)) ?? []
+        graph = try? container.decodeIfPresent(ExplanationScript.Graph.self, forKey: .graph)
+        needsFigure = (try? container.decodeIfPresent(Bool.self, forKey: .needsFigure)) ?? false
+        timing = try? container.decodeIfPresent(TimingAnswer.self, forKey: .timing)
+    }
+}
+
+extension ProblemSolution.Part {
+    private enum CodingKeys: String, CodingKey {
+        case label, asks, hint, steps, answer, uses, followUps
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        label = try container.decode(String.self, forKey: .label)
+        asks = try container.decodeIfPresent(String.self, forKey: .asks) ?? ""
+        hint = try container.decodeIfPresent(String.self, forKey: .hint) ?? ""
+        steps = try container.decodeIfPresent([String].self, forKey: .steps) ?? []
+        answer = try container.decodeIfPresent(ProblemSolution.Answer.self, forKey: .answer) ?? .init(text: "", expression: nil)
+        uses = (try? container.decodeIfPresent([String].self, forKey: .uses)) ?? []
+        followUps = try? container.decodeIfPresent([String].self, forKey: .followUps)
+    }
+}

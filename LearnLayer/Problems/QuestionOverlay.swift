@@ -277,12 +277,7 @@ struct QuestionPanel: View {
                     .foregroundStyle(.white.opacity(0.6))
                 }
             }
-            if session.hasMoreSolution {
-                Button("Next Step") { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { session.nextStep() } }
-                    .keyboardShortcut(.rightArrow, modifiers: [])
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.regular)
-            }
+
         }
     }
 

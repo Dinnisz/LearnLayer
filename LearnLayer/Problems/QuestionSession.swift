@@ -5,6 +5,7 @@
 
 import Foundation
 import Observation
+import SwiftUI
 
 /// One exam question being worked on: a hint, the student's own attempt
 /// checked numerically, or the solution one step at a time.
@@ -129,7 +130,21 @@ final class QuestionSession: SpotlightSession {
     func choose(_ mode: Mode) {
         self.mode = mode
         attemptResult = nil
-        if mode == .solution, revealedSteps == 0 { revealedSteps = 1 }
+        if mode == .solution { playSolution() }
+    }
+
+    /// The whole solution, its steps appearing one after another by themselves.
+    private func playSolution() {
+        guard revealedSteps == 0 || !hasMoreSolution else { return }
+        revealedSteps = 0
+        Task { [weak self] in
+            // Wait for the answer if it's still on its way.
+            while let self, case .loading = self.state { try? await Task.sleep(for: .seconds(0.2)) }
+            while let self, self.mode == .solution, self.hasMoreSolution {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { self.nextStep() }
+                try? await Task.sleep(for: .seconds(0.55))
+            }
+        }
     }
 
     var canTry: Bool { part?.answer.expression != nil }

@@ -44,6 +44,9 @@ struct OpenRouterClient {
     /// Models that refuse to answer without thinking first; for them the
     /// request leaves reasoning to the model's default.
     private static var reasoningRequired: Set<String> = []
+    /// Schemas a provider found too large to enforce strictly; for them the
+    /// schema is described in the prompt and plain JSON is asked for instead.
+    private static var looseSchemas: Set<String> = ["solution"]
 
     /// The script plus what OpenRouter reports it cost, in US dollars (used by the evaluation).
     func explanationWithUsage(
@@ -85,12 +88,17 @@ struct OpenRouterClient {
     private func complete(
         system: String, user: String, image: Data? = nil, schemaName: String, schema: [String: Any], maxTokens: Int = 4000
     ) async throws -> (content: String, cost: Double?) {
-        do {
-            return try await send(system: system, user: user, image: image, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
-        } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
-            Self.reasoningRequired.insert(model)
-            return try await send(system: system, user: user, image: image, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
+        for _ in 0..<3 {
+            do {
+                return try await send(system: system, user: user, image: image, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
+            } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
+                Self.reasoningRequired.insert(model)
+            } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("grammar is too large")
+                || message.localizedCaseInsensitiveContains("schema") && message.localizedCaseInsensitiveContains("too") {
+                Self.looseSchemas.insert(schemaName)
+            }
         }
+        return try await send(system: system, user: user, image: image, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
     }
 
     private func send(
@@ -118,11 +126,22 @@ struct OpenRouterClient {
                 ["role": "system", "content": system],
                 ["role": "user", "content": userContent],
             ],
-            "response_format": [
+        ]
+        if Self.looseSchemas.contains(schemaName) {
+            // Too big to enforce: describe it instead, and ask for JSON.
+            let described = (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys]))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            body["messages"] = [
+                ["role": "system", "content": system + "\n\nReply with one JSON object only, matching this JSON schema:\n" + described],
+                ["role": "user", "content": userContent],
+            ]
+            body["response_format"] = ["type": "json_object"]
+        } else {
+            body["response_format"] = [
                 "type": "json_schema",
                 "json_schema": ["name": schemaName, "strict": true, "schema": schema],
-            ],
-        ]
+            ]
+        }
         if !Self.reasoningRequired.contains(model) {
             // The answer is short and structured; thinking first only adds
             // delay and eats the token budget.
