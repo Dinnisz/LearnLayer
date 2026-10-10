@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "7"
+    static let version = "8"
 
     static func system(language: String) -> String {
         """
@@ -56,6 +56,8 @@ enum ProblemPrompt {
         when that helps (e.g. separating variables). "answerLatex": the final \
         answer in LaTeX. For circuits or qualitative parts, cards may hold the key \
         relations (Ohm's law, the equivalent resistance) in LaTeX.
+        - Keep the whole reply compact: no repetition between fields, no long \
+        prose. A long reply gets cut off and is lost.
         - "followUps": for each part, three short questions a student might ask next \
         about the ideas it uses ("Why is the inductor a short circuit in DC?"), in the \
         same language.

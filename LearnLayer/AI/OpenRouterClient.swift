@@ -16,6 +16,7 @@ struct OpenRouterClient {
         case http(status: Int, message: String)
         case emptyReply(String)
         case unreadableReply(String)
+        case cutOff(Int)
 
         var errorDescription: String? {
             switch self {
@@ -25,6 +26,8 @@ struct OpenRouterClient {
                 String(localized: "OpenRouter sent an empty answer.")
             case .unreadableReply:
                 String(localized: "The explanation came back in a form LearnLayer can’t read.")
+            case .cutOff:
+                String(localized: "The explanation was too long and got cut off. Try again.")
             }
         }
 
@@ -33,6 +36,7 @@ struct OpenRouterClient {
             switch self {
             case .http(_, let message): message
             case .emptyReply(let raw), .unreadableReply(let raw): raw
+            case .cutOff(let tokens): "cut off at \(tokens) tokens"
             }
         }
     }
@@ -68,7 +72,9 @@ struct OpenRouterClient {
             system: ProblemPrompt.system(language: language),
             user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote),
             images: images,
-            schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: 6000
+            // Thinking (for models that require it), cards and checks all come out
+            // of this budget; a cut-off answer can't be read at all.
+            schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: 16000
         )
         return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
     }
@@ -140,7 +146,11 @@ struct OpenRouterClient {
                 "json_schema": ["name": schemaName, "strict": true, "schema": schema],
             ]
         }
-        if !Self.reasoningRequired.contains(model) {
+        if Self.reasoningRequired.contains(model) {
+            // This model must think first: cap that, so the answer itself
+            // keeps most of the token budget.
+            body["reasoning"] = ["max_tokens": min(4000, maxTokens / 4)]
+        } else {
             // The answer is short and structured; thinking first only adds
             // delay and eats the token budget.
             body["reasoning"] = ["enabled": false]
@@ -152,7 +162,18 @@ struct OpenRouterClient {
         guard (200..<300).contains(status) else {
             throw Failure.http(status: status, message: Self.errorMessage(in: data))
         }
+        if Self.finishReason(in: data) == "length" {
+            throw Failure.cutOff(maxTokens)
+        }
         return (try Self.content(ofResponse: data), Self.cost(in: data))
+    }
+
+    private static func finishReason(in data: Data) -> String? {
+        struct Body: Decodable {
+            struct Choice: Decodable { let finish_reason: String? }
+            let choices: [Choice]?
+        }
+        return (try? JSONDecoder().decode(Body.self, from: data))?.choices?.first?.finish_reason
     }
 
     private static func cost(in data: Data) -> Double? {
