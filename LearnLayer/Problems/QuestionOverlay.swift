@@ -16,7 +16,10 @@ struct QuestionOverlay: View {
     let onClosed: () -> Void
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isShown = false
+    /// How tall the similar question drawn in place of the original is.
+    @State private var variantHeight: CGFloat = 0
 
     private var session: any SpotlightSession { active.session }
 
@@ -25,11 +28,15 @@ struct QuestionOverlay: View {
             let block = active.sourceFrame
             // In the larger free space, under or above the question; it scrolls
             // there instead of covering the question.
-            let spaceBelow = geometry.size.height - block.maxY - 40
+            let practising = (active.session as? QuestionSession)?.mode == .variant
+            // The original is hidden while a similar question takes its place.
+            let variantBottom = practising ? (active.statement == nil ? block.minY : min(block.minY, active.statementFrame.minY)) + variantHeight : block.maxY
+            let spaceBelow = geometry.size.height - variantBottom - 40
             // Above, the panel must clear the group's statement too.
             let topEdge = active.statement == nil ? block.minY : min(block.minY, active.statementFrame.minY)
             let spaceAbove = topEdge - 40
-            let fitsBelow = spaceBelow >= min(260, spaceAbove)
+            // A similar question's panel only holds a few buttons: below if it fits.
+            let fitsBelow = spaceBelow >= (practising ? 140 : min(260, spaceAbove))
             // A figure at the right of the question often leaves an empty
             // corner under the text, beside it: use it when it is roomier.
             let inside = active.block.openArea.map { area in
@@ -37,11 +44,11 @@ struct QuestionOverlay: View {
                        width: area.width * block.width - 32, height: area.height * block.height - 16)
                     .intersection(CGRect(x: 0, y: 0, width: geometry.size.width, height: geometry.size.height - 24))
             }
-            let usesInside = inside.map { $0.width >= 340 && $0.height > max(fitsBelow ? spaceBelow : spaceAbove, 200) } ?? false
+            let usesInside = !practising && (inside.map { $0.width >= 340 && $0.height > max(fitsBelow ? spaceBelow : spaceAbove, 200) } ?? false)
             let panelHeight = usesInside ? inside!.height : max(160, fitsBelow ? spaceBelow : spaceAbove)
             let panelOrigin = usesInside ? CGPoint(x: max(24, inside!.minX), y: inside!.minY) : CGPoint(
                 x: max(24, block.minX),
-                y: fitsBelow ? block.maxY + 26 : max(16, topEdge - 14 - panelHeight)
+                y: fitsBelow ? variantBottom + 26 : max(16, topEdge - 14 - panelHeight)
             )
             let panelWidth = min(520, usesInside ? inside!.maxX - panelOrigin.x : geometry.size.width - panelOrigin.x - 24)
             let growsDown = fitsBelow || usesInside
@@ -57,7 +64,8 @@ struct QuestionOverlay: View {
                     .frame(width: block.width, height: block.height)
                     .position(x: block.midX, y: block.midY)
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
-                    .opacity(isShown ? 1 : 0)
+                    .opacity(isShown && !practising ? 1 : 0)
+                    .scaleEffect(practising && !reduceMotion ? 0.98 : 1)
 
                 if let statement = active.statement {
                     let frame = active.statementFrame
@@ -67,7 +75,16 @@ struct QuestionOverlay: View {
                         .frame(width: frame.width, height: frame.height)
                         .position(x: frame.midX, y: frame.midY)
                         .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
+                        .opacity(isShown && !practising ? 1 : 0)
+                }
+
+                if practising, let question = active.session as? QuestionSession {
+                    VariantStage(session: question)
+                        .frame(width: min(max(block.width, 460), geometry.size.width - max(24, block.minX) - 24), alignment: .leading)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { variantHeight = $0 }
+                        .offset(x: max(24, block.minX), y: topEdge)
                         .opacity(isShown ? 1 : 0)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98, anchor: .topLeading)))
                 }
 
                 if let question = active.session as? QuestionSession, question.showsTiming,
@@ -147,10 +164,9 @@ struct QuestionPanel: View {
     @State private var attempt = ""
     @State private var figureNote = ""
     @State private var ownQuestion = ""
-    @State private var variantAttempt = ""
     @FocusState private var focus: Field?
 
-    private enum Field { case attempt, ask, variant }
+    private enum Field { case attempt, ask }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -200,7 +216,8 @@ struct QuestionPanel: View {
                     Text("How I read the figure").font(.system(size: 14)).foregroundStyle(.white.opacity(0.6))
                 }
             }
-            dependencies(of: part)
+            // A similar question stands alone: no links back to the exam's parts.
+            if session.mode != .variant { dependencies(of: part) }
             switch session.mode {
             case .hint: hint(part)
             case .tryIt: tryIt(part)
@@ -214,9 +231,11 @@ struct QuestionPanel: View {
                     .frame(height: 260)
                     .transition(.opacity)
             }
-            figure
-            suggestions
-            askField
+            if session.mode != .variant {
+                figure
+                suggestions
+                askField
+            }
             footer
         }
     }
@@ -276,7 +295,8 @@ struct QuestionPanel: View {
         }
     }
 
-    /// The same question with new numbers; the app checks the number typed.
+    /// Beside the similar question (drawn in the original's place): its hint,
+    /// its answer and what to do next.
     @ViewBuilder
     private var variant: some View {
         switch session.variantState {
@@ -287,33 +307,6 @@ struct QuestionPanel: View {
             Button("Try Again") { session.tryVariant() }.controlSize(.small)
         case .ready:
             if let variant = session.variant {
-                Text(verbatim: session.variantText)
-                    .fixedSize(horizontal: false, vertical: true)
-                TextField(variant.unit.isEmpty ? String(localized: "Your answer") : String(localized: "Your answer in \(variant.unit)"),
-                          text: $variantAttempt)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 17, design: .monospaced))
-                    .focused($focus, equals: .variant)
-                    .onSubmit { session.checkVariant(variantAttempt) }
-                    .padding(.bottom, 4)
-                    .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.4)).frame(height: 1) }
-                    .onAppear { variantAttempt = ""; focus = .variant }
-                Text(variant.kind == .function
-                     ? "A function of \(variant.variable ?? "t"): exp(-t)*cos(3*t), * for ×, ^ for powers."
-                     : "A number; 2.5e-3 for 2.5 × 10⁻³.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.5))
-                switch session.variantResult {
-                case .matches:
-                    Label("That’s right.", systemImage: "checkmark.circle.fill").foregroundStyle(.tint)
-                case .differs:
-                    Text("Not yet.").foregroundStyle(.white.opacity(0.75))
-                case .unreadable:
-                    Text(variant.kind == .function ? "I couldn’t read that expression." : "Type just the number.")
-                        .foregroundStyle(.white.opacity(0.75))
-                default:
-                    EmptyView()
-                }
                 if session.showsVariantHint, !session.showsVariantAnswer {
                     Label {
                         Text(verbatim: variant.hint).fixedSize(horizontal: false, vertical: true)
@@ -340,13 +333,10 @@ struct QuestionPanel: View {
                             Button("Show Answer") { session.revealVariantAnswer() }
                         } else {
                             // No checked answer to show: the original's steps are the method.
-                            Button("Show the Method") { session.choose(.solution) }
+                            Button("Show the Method") { session.backToOriginal(); session.choose(.solution) }
                         }
                     }
-                    Button("Another One") {
-                        variantAttempt = ""
-                        session.tryVariant()
-                    }
+                    Button("Another One") { session.tryVariant() }
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 14))
@@ -534,4 +524,92 @@ struct ActiveQuestion: Identifiable {
     /// The group's statement, lifted too when the question is one of its parts.
     var statement: Equation?
     var statementFrame: CGRect = .null
+}
+
+/// A similar question, drawn where the original was: it reads as a new exam
+/// question, with the answer field right under it. "Original" (or Esc)
+/// brings the exam's question back.
+struct VariantStage: View {
+    let session: QuestionSession
+
+    @State private var attempt = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Text("Similar question")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.accentColor))
+                Button {
+                    session.backToOriginal()
+                } label: {
+                    Label("Original", systemImage: "arrow.uturn.backward")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3)
+                        .background(Capsule().strokeBorder(.white.opacity(0.35)))
+                }
+                .buttonStyle(.plain)
+                .help(Text("Back to the exam’s question (Esc)"))
+            }
+            switch session.variantState {
+            case .ready:
+                if let variant = session.variant {
+                    Text(verbatim: session.variantText)
+                        .font(.system(size: 21))
+                        .fixedSize(horizontal: false, vertical: true)
+                    TextField(variant.unit.isEmpty ? String(localized: "Your answer") : String(localized: "Your answer in \(variant.unit)"),
+                              text: $attempt)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 18, design: .monospaced))
+                        .focused($isFocused)
+                        .onSubmit { session.checkVariant(attempt) }
+                        .padding(.bottom, 4)
+                        .overlay(alignment: .bottom) {
+                            Rectangle().fill(session.variantResult == .matches ? Color.accentColor : .white.opacity(0.4)).frame(height: 1)
+                        }
+                    HStack(spacing: 12) {
+                        Text(variant.kind == .function
+                             ? "A function of \(variant.variable ?? "t"), like exp(-t)*cos(3*t)."
+                             : "A number; 2.5e-3 for 2.5 × 10⁻³.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.white.opacity(0.5))
+                        Spacer()
+                        switch session.variantResult {
+                        case .matches:
+                            Label("That’s right.", systemImage: "checkmark.circle.fill").foregroundStyle(.tint)
+                        case .differs:
+                            Text("Not yet.").foregroundStyle(.white.opacity(0.75))
+                        case .unreadable:
+                            Text(variant.kind == .function ? "I couldn’t read that expression." : "Type just the number.")
+                                .foregroundStyle(.white.opacity(0.75))
+                        default:
+                            EmptyView()
+                        }
+                    }
+                    .font(.system(size: 14))
+                }
+            case .failed:
+                EmptyView()
+            case .loading, nil:
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Writing a similar question…").foregroundStyle(.white.opacity(0.6))
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+        .onChange(of: session.variantText) {
+            attempt = ""
+            isFocused = true
+        }
+        .onAppear { isFocused = true }
+    }
 }

@@ -68,6 +68,10 @@ struct ProblemVariant: Decodable {
             guard let left, let right, statement.contains("{equation}") else { return nil }
             text = text.replacingOccurrences(of: "{equation}", with: Self.pretty(left) + " = " + Self.pretty(right))
         }
+        // The model's ASCII names, as the exam writes them.
+        for (ascii, symbol) in [("eps0", "ε₀"), ("mu0", "μ₀"), ("sigma", "σ"), ("lambda", "λ"), ("rho", "ρ"), ("omega", "ω"), ("theta", "θ")] {
+            text = text.replacingOccurrences(of: "\\b\(ascii)\\b", with: symbol, options: .regularExpression)
+        }
         // A placeholder left over has no value: don't show it half filled.
         return text.contains("{") ? nil : text
     }
@@ -140,7 +144,11 @@ struct ProblemVariant: Decodable {
     static func format(_ value: Double) -> String {
         let magnitude = abs(value)
         if magnitude != 0, magnitude < 1e-3 || magnitude >= 1e5 {
-            return String(format: "%.3e", value).replacingOccurrences(of: "e", with: " × 10^")
+            // 3.5 × 10⁻⁶: up to 3 significant digits, the exponent raised.
+            let exponent = Int(floor(log10(magnitude)))
+            let mantissa = String(format: "%.3g", value / pow(10, Double(exponent)))
+            let raised = String(String(exponent).map { "⁻⁰¹²³⁴⁵⁶⁷⁸⁹".map { $0 }[$0 == "-" ? 0 : Int(String($0))! + 1] })
+            return mantissa + " × 10" + raised
         }
         return String(format: "%.4g", value)
     }
@@ -174,7 +182,8 @@ enum VariantPrompt {
         ("exp(-2*t)*cos(3*t)"). "values": [], "unit": "".
         - "statement": the full question, self-contained (include what the group's \
         statement set up), in plain text with Unicode maths (σ, ε₀, ², √), never \
-        LaTeX. Ask in the exam's own words.
+        LaTeX. Ask in the exam's own words and notation (ε₀, never eps0), without \
+        notes about units.
         - "hint": one hint that does not give the answer away.
         - Never give the answer, its formula or any step of the method in the \
         statement: the student must work it out.

@@ -263,9 +263,18 @@ final class QuestionSession: SpotlightSession {
         part?.answer.expression.flatMap { try? Expression($0) } != nil
     }
 
+    /// What was open before the similar question, to go back to.
+    private var modeBeforeVariant: Mode?
+
+    func backToOriginal() {
+        variantTask?.cancel()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { mode = modeBeforeVariant }
+    }
+
     func tryVariant() {
         guard let part, let expression = part.answer.expression, let formula = try? Expression(expression) else { return }
-        mode = .variant
+        if mode != .variant { modeBeforeVariant = mode }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { mode = .variant }
         variant = nil
         variantAnswer = nil
         variantExample = nil

@@ -156,8 +156,9 @@ enum SelfTest {
             reader.open(exam)
             // The review panel took focus; a click on an inactive window only activates it.
             NotchPillController.shared.reviews.window?.orderOut(nil)
+            NSApp.activate()
             reader.pdfView?.window?.makeKeyAndOrderFront(nil)
-            await pause(1.0)
+            await pause(1.5)
             if let page = reader.pdfView?.document?.page(at: 0),
                let question = QuestionDetector.questions(on: page).first(where: { $0.label == "I.2" }) {
                 click(reader: reader, pointOnPage: CGPoint(x: question.labelBounds.midX, y: question.labelBounds.midY))

@@ -81,7 +81,12 @@ struct ContentView: View {
     private func installEscapeMonitor() {
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [reader] event in
             guard event.keyCode == 53, event.window === reader.pdfView?.window else { return event }
-            if reader.question != nil {
+            if let question = reader.question {
+                // A similar question steps back to the original first.
+                if let session = question.session as? QuestionSession, session.mode == .variant {
+                    session.backToOriginal()
+                    return nil
+                }
                 reader.requestCloseQuestion()
                 return nil
             }
