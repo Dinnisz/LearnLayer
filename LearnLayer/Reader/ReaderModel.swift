@@ -45,7 +45,7 @@ final class ReaderModel {
         finishClosingQuestion()
         document = newDocument
         fileURL = url
-        StudyStore.shared.documentOpened(named: url.lastPathComponent)
+        StudyStore.shared.documentOpened(url)
         isAccessingSecurityScope = didStartAccess
     }
 
@@ -177,9 +177,43 @@ final class ReaderModel {
         store.noteSubject(solution.subject, forDocument: documentName)
         store.recordQuestion(
             label: session.question.label, statement: String(session.question.text.prefix(400)), solution: part,
-            subject: solution.subject, image: block.image, documentName: documentName,
+            subject: solution.subject, topic: part.topic, image: block.image, documentName: documentName,
             pageIndex: session.question.pageIndex, grade: grade
         )
+    }
+
+    /// Opens the PDF a review card came from, at its question or page.
+    /// False when the file can't be reached any more.
+    @discardableResult
+    func show(_ card: ReviewCard) -> Bool {
+        if fileURL?.lastPathComponent != card.documentName {
+            guard let url = StudyStore.shared.documentURL(named: card.documentName) else { return false }
+            open(url)
+            guard fileURL == url else { return false }
+        }
+        Task { [weak self] in
+            // A newly opened PDF needs a moment for its view to appear.
+            for _ in 0..<10 {
+                if let pdfView = self?.pdfView, let page = pdfView.document?.page(at: card.pageIndex) {
+                    pdfView.window?.makeKeyAndOrderFront(nil)
+                    if let label = card.questionLabel,
+                       let question = QuestionDetector.questions(on: page).first(where: { $0.label == label }) {
+                        pdfView.go(to: question.bounds, on: page)
+                        pdfView.setCurrentSelection(page.selection(for: question.labelBounds), animate: true)
+                    } else {
+                        pdfView.go(to: page)
+                    }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(0.15))
+            }
+        }
+        return true
+    }
+
+    /// Whether `show(_:)` can reach the card's PDF.
+    func canShow(_ card: ReviewCard) -> Bool {
+        fileURL?.lastPathComponent == card.documentName || StudyStore.shared.documentURL(named: card.documentName) != nil
     }
 
     func zoomIn() { pdfView?.zoomIn(nil) }

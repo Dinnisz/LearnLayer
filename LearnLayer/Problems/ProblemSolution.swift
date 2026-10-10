@@ -26,6 +26,8 @@ struct ProblemSolution: Codable {
     struct Part: Codable {
         /// The label as printed: "I.1".
         var label: String
+        /// The topic it tests ("Lei de Gauss"), for the student's weak spots.
+        var topic: String?
         /// What the part asks, in one sentence.
         var asks: String
         /// One hint that doesn't give the answer away.
@@ -89,12 +91,13 @@ extension ProblemSolution {
 
 extension ProblemSolution.Part {
     private enum CodingKeys: String, CodingKey {
-        case label, asks, hint, steps, answer, uses, followUps, cards, answerLatex
+        case label, topic, asks, hint, steps, answer, uses, followUps, cards, answerLatex
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         label = try container.decode(String.self, forKey: .label)
+        topic = try? container.decodeIfPresent(String.self, forKey: .topic)
         asks = try container.decodeIfPresent(String.self, forKey: .asks) ?? ""
         hint = try container.decodeIfPresent(String.self, forKey: .hint) ?? ""
         steps = try container.decodeIfPresent([String].self, forKey: .steps) ?? []

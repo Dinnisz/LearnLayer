@@ -15,6 +15,7 @@ struct NotchPillView: View {
     let notchHeight: CGFloat
     let earWidth: CGFloat
     let onOpenReviews: () -> Void
+    let onOpenWeakSpots: () -> Void
     let onAskAboutSelection: () -> Void
     let onHover: (Bool) -> Void
 
@@ -110,6 +111,13 @@ struct NotchPillView: View {
                 systemImage: "rectangle.stack",
                 isEnabled: store.reviewsDueToday > 0,
                 action: onOpenReviews
+            )
+            IslandRow(
+                title: "Weak spots",
+                detail: store.weakSpots.isEmpty ? nil : "\(store.weakSpots.count)",
+                systemImage: "chart.bar",
+                isEnabled: !store.weakSpots.isEmpty,
+                action: onOpenWeakSpots
             )
             IslandRow(
                 title: "Ask about selection",

@@ -14,10 +14,28 @@ final class ReviewPanelController {
     var window: NSWindow? { panel }
 
     func show() {
-        let panel = self.panel ?? makePanel()
-        panel.contentView = NSHostingView(rootView: ReviewView(store: StudyStore.shared) { [weak self] in
+        present(ReviewView(store: StudyStore.shared, onOpen: openHandler) { [weak self] in
             self?.panel?.orderOut(nil)
         })
+    }
+
+    func showWeakSpots() {
+        present(WeakSpotsView(store: StudyStore.shared, onOpen: openHandler) { [weak self] in
+            self?.panel?.orderOut(nil)
+        })
+    }
+
+    /// Opens a card's PDF in the reading window, when one can show it.
+    private var openHandler: ((ReviewCard) -> Void)? {
+        guard let reader = NotchPillController.shared.island.reader else { return nil }
+        return { [weak self, weak reader] card in
+            if reader?.show(card) == true { self?.panel?.orderOut(nil) }
+        }
+    }
+
+    private func present(_ view: some View) {
+        let panel = self.panel ?? makePanel()
+        panel.contentView = NSHostingView(rootView: view)
         panel.center()
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)

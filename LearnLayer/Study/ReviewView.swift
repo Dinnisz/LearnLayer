@@ -9,6 +9,10 @@ import SwiftUI
 /// explanation on request, then how well the student remembered it.
 struct ReviewView: View {
     let store: StudyStore
+    /// The cards to go through; today's due cards when nil.
+    var cards: [ReviewCard]? = nil
+    /// Opens the card's PDF at its question; nil when no window can show it.
+    var onOpen: ((ReviewCard) -> Void)? = nil
     let onClose: () -> Void
 
     @State private var queue: [ReviewCard] = []
@@ -63,7 +67,7 @@ struct ReviewView: View {
         .background(Button("", action: onClose).keyboardShortcut(.cancelAction).opacity(0))
         .onAppear {
             guard !didLoad else { return }
-            queue = store.dueCards
+            queue = cards ?? store.dueCards
             didLoad = true
         }
     }
@@ -74,8 +78,15 @@ struct ReviewView: View {
 
     private func header(for card: ReviewCard) -> some View {
         HStack {
-            Text(verbatim: card.subject)
+            Text(verbatim: card.topic.map { $0.isEmpty || $0 == card.subject ? card.subject : card.subject + " · " + $0 } ?? card.subject)
             Spacer()
+            if let onOpen, card.questionLabel != nil {
+                Button("Open in PDF") { onOpen(card) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                    .keyboardShortcut("o", modifiers: [])
+                    .padding(.trailing, 12)
+            }
             Text("\(position + 1) of \(queue.count)")
                 .monospacedDigit()
         }

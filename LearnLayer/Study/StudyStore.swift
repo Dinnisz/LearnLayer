@@ -26,9 +26,13 @@ final class StudyStore {
     /// The subject of the document the student is reading now.
     private(set) var currentSubject: String?
 
+    /// A link to each PDF, keyed by file name, so a review can reopen it.
+    private var documentLinks: [String: Data] = [:]
+
     private struct Saved: Codable {
         var cards: [ReviewCard]
         var subjects: [String: String]
+        var documentLinks: [String: Data]?
     }
 
     private let fileURL: URL?
@@ -52,8 +56,23 @@ final class StudyStore {
 
     // MARK: Subjects
 
-    func documentOpened(named name: String) {
+    func documentOpened(_ url: URL) {
+        let name = url.lastPathComponent
         currentSubject = subjects[name]
+        // A security-scoped link keeps access to the file after the app quits.
+        if let link = (try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil))
+            ?? (try? url.bookmarkData()), documentLinks[name] != link {
+            documentLinks[name] = link
+            save()
+        }
+    }
+
+    /// The PDF a card came from, if the app can still reach it.
+    func documentURL(named name: String) -> URL? {
+        guard let link = documentLinks[name] else { return nil }
+        var isStale = false
+        return (try? URL(resolvingBookmarkData: link, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &isStale))
+            ?? (try? URL(resolvingBookmarkData: link, options: [], relativeTo: nil, bookmarkDataIsStale: &isStale))
     }
 
     /// The tutor names the subject of the first equation explained in a PDF;
@@ -95,7 +114,7 @@ final class StudyStore {
     /// help with comes back tomorrow; one they solved alone, in a few days.
     /// Opening it again later and needing help again brings it back sooner.
     func recordQuestion(
-        label: String, statement: String, solution: ProblemSolution.Part, subject: String?,
+        label: String, statement: String, solution: ProblemSolution.Part, subject: String?, topic: String?,
         image: NSImage, documentName: String, pageIndex: Int, grade: ReviewCard.Grade
     ) {
         if let index = cards.firstIndex(where: {
@@ -103,6 +122,7 @@ final class StudyStore {
         }) {
             guard grade == .hard else { return }
             cards[index].solution = solution
+            cards[index].topic = topic ?? cards[index].topic
             cards[index].record(.hard)
             save()
             return
@@ -110,6 +130,7 @@ final class StudyStore {
         var card = ReviewCard(
             equationText: statement,
             subject: subjects[documentName] ?? subject ?? "",
+            topic: topic,
             documentName: documentName,
             pageIndex: pageIndex,
             script: nil,
@@ -165,6 +186,30 @@ final class StudyStore {
         .joined(separator: "\n")
     }
 
+    // MARK: Weak spots
+
+    /// How the student is doing on one topic.
+    struct TopicStanding: Identifiable {
+        var id: String { subject + "/" + topic }
+        let subject: String
+        let topic: String
+        let cards: [ReviewCard]
+        /// Cards the student needed help with, the first time or in a review since.
+        var struggles: Int { cards.filter { [.again, .hard].contains($0.history.first) || $0.lapses > 0 }.count }
+        var weakness: Double { Double(struggles) / Double(max(1, cards.count)) }
+    }
+
+    /// Topics the student found hardest first; only topics with a struggle.
+    var weakSpots: [TopicStanding] {
+        Dictionary(grouping: cards) { card in
+            let topic = card.topic?.trimmingCharacters(in: .whitespaces) ?? ""
+            return [card.subject, topic.isEmpty ? card.subject : topic]
+        }
+        .map { key, cards in TopicStanding(subject: key[0], topic: key[1], cards: cards) }
+        .filter { $0.struggles > 0 }
+        .sorted { ($0.weakness, $0.struggles) > ($1.weakness, $1.struggles) }
+    }
+
     // MARK: Saving
 
     private func load() {
@@ -173,10 +218,11 @@ final class StudyStore {
         else { return }
         cards = saved.cards
         subjects = saved.subjects
+        documentLinks = saved.documentLinks ?? [:]
     }
 
     private func save() {
-        guard let fileURL, let data = try? JSONEncoder().encode(Saved(cards: cards, subjects: subjects)) else { return }
+        guard let fileURL, let data = try? JSONEncoder().encode(Saved(cards: cards, subjects: subjects, documentLinks: documentLinks)) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)
     }

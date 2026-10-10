@@ -214,6 +214,20 @@ enum SelfTest {
                         await pause(0.5)
                         window.orderOut(nil)
                     }
+                    // Back to the question from its card, after scrolling away.
+                    reader.pdfView?.go(to: reader.pdfView!.document!.page(at: reader.pdfView!.document!.pageCount - 1)!)
+                    await pause(0.4)
+                    let shown = reader.show(card)
+                    await pause(1.0)
+                    snapshot("27-open-in-pdf", reader: reader, to: output)
+                    examReport += " openInPDF=\(shown) page=\(reader.pdfView?.currentPage.flatMap { reader.pdfView?.document?.index(for: $0) } ?? -1)"
+                    examReport += " weakSpots=\(store.weakSpots.map { "\($0.topic):\($0.struggles)/\($0.cards.count)" })"
+                    NotchPillController.shared.reviews.showWeakSpots()
+                    await pause(0.8)
+                    if let window = NotchPillController.shared.reviews.window {
+                        snapshot("28-weak-spots", windowNumber: window.windowNumber, to: output)
+                        window.orderOut(nil)
+                    }
                     reader.pdfView?.window?.makeKeyAndOrderFront(nil)
                     await pause(0.5)
                 } else {

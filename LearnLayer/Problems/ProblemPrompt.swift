@@ -20,7 +20,9 @@ enum ProblemPrompt {
         Reply with JSON only, following the schema. Rules:
         - Write every text in \\(language), keeping the exam's own notation (σ, ε₀, R, P4).
         - "parts": one per labelled part, in order, with its label exactly as printed \\
-        ("I.1"). "asks": what it asks, one sentence. "hint": one hint that does not \\
+        ("I.1"). "topic": the topic it tests, two to four words, the name a student \\
+        would use for that chapter ("Lei de Gauss", "Contadores síncronos"). \\
+        "asks": what it asks, one sentence. "hint": one hint that does not \\
         give the answer away. "steps": 2–6 short steps, each one line of reasoning or \\
         algebra, in Unicode maths (√, ², ∫, ε₀), never LaTeX. "answer.text": the final \\
         result. "answer.expression": the same result in ASCII the app can evaluate \\
@@ -113,9 +115,10 @@ enum ProblemPrompt {
         let part: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["label", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex"],
+            "required": ["label", "topic", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex"],
             "properties": [
                 "label": ["type": "string"],
+                "topic": ["type": "string"],
                 "asks": ["type": "string"],
                 "hint": ["type": "string"],
                 "steps": ["type": "array", "items": ["type": "string"]],

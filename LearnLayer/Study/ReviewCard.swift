@@ -11,6 +11,8 @@ struct ReviewCard: Codable, Identifiable {
     var id = UUID()
     var equationText: String
     var subject: String
+    /// The topic within the subject ("Lei de Gauss"), when the tutor named one.
+    var topic: String?
     var documentName: String
     var pageIndex: Int
     /// The explanation as the tutor gave it, reused when reviewing (equations).

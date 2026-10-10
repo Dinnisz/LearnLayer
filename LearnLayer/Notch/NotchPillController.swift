@@ -48,6 +48,10 @@ final class NotchPillController {
                 self?.setExpanded(false)
                 self?.reviews.show()
             },
+            onOpenWeakSpots: { [weak self] in
+                self?.setExpanded(false)
+                self?.reviews.showWeakSpots()
+            },
             onAskAboutSelection: { [weak self] in
                 self?.setExpanded(false)
                 self?.island.reader?.askAboutSelection()
