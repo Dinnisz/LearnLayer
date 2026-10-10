@@ -43,10 +43,10 @@ enum SolutionProvider {
     }
 
     /// A practice variant of one part, from the fast model.
-    static func variant(groupText: String, label: String, asks: String, formula: String) async throws -> ProblemVariant {
+    static func variant(groupText: String, label: String, asks: String, formula: String, avoiding: [String]) async throws -> ProblemVariant {
         guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
         return try await OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
-            .variant(groupText: groupText, label: label, asks: asks, formula: formula, language: language(of: groupText))
+            .variant(groupText: groupText, label: label, asks: asks, formula: formula, avoiding: avoiding, language: language(of: groupText))
     }
 
     /// Reads the figure(s) with the figure model.

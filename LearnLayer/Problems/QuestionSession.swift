@@ -243,7 +243,13 @@ final class QuestionSession: SpotlightSession {
     }
 
     private(set) var variant: ProblemVariant?
+    /// The variant's question with its numbers and equation written in.
+    private(set) var variantText = ""
     private(set) var variantAnswer: Double?
+    /// For a function: a solution checked against the variant's equation.
+    private(set) var variantExample: String?
+    /// Variants made so far, so the next one differs.
+    private var earlierVariants: [String] = []
     private(set) var variantState: VariantState?
     private(set) var variantResult: AttemptResult?
     private(set) var showsVariantAnswer = false
@@ -251,10 +257,10 @@ final class QuestionSession: SpotlightSession {
     private(set) var solvedVariant = false
     private var variantTask: Task<Void, Never>?
 
-    /// A variant needs a formula the app can evaluate with new numbers.
+    /// A variant needs a formula: evaluated with new numbers, or (for a
+    /// differential equation) the app checks answers against the equation.
     var canPractiseVariant: Bool {
-        guard let formula = part?.answer.expression.flatMap({ try? Expression($0) }) else { return false }
-        return !formula.variables.isEmpty
+        part?.answer.expression.flatMap { try? Expression($0) } != nil
     }
 
     func tryVariant() {
@@ -262,39 +268,66 @@ final class QuestionSession: SpotlightSession {
         mode = .variant
         variant = nil
         variantAnswer = nil
+        variantExample = nil
         variantResult = nil
         showsVariantAnswer = false
         showsVariantHint = false
         variantState = .loading
         variantTask?.cancel()
         variantTask = Task { [question, requestText] in
-            // A variant whose values don't cover the formula is asked for again once.
-            for _ in 0..<2 {
+            // A variant the app can't check is asked for again, then given up.
+            for _ in 0..<3 {
                 guard let variant = try? await SolutionProvider.variant(
-                    groupText: requestText, label: question.label, asks: part.asks, formula: expression
+                    groupText: requestText, label: question.label, asks: part.asks, formula: expression, avoiding: earlierVariants
                 ), !Task.isCancelled else { continue }
-                if let answer = variant.answer(using: formula) {
-                    self.variant = variant
+                // The numbers and equation shown must be the ones checked against.
+                guard let text = variant.text(formula: formula) else { continue }
+                switch variant.kind {
+                case .number:
+                    guard let answer = variant.answer(using: formula) else { continue }
                     variantAnswer = answer
-                    variantState = .ready
-                    return
+                case .function:
+                    // Its own example must solve its own equation.
+                    // Answers are checked against its equation, so that must read.
+                    guard variant.solves(Expression.variable(variant.variable ?? "t")) != nil else { continue }
+                    // Its example is only shown if it really solves the equation
+                    // (the fast model often slips on particular solutions).
+                    if let example = variant.example.flatMap({ try? Expression($0) }), variant.solves(example) == true {
+                        variantExample = variant.example
+                    }
                 }
+                self.variant = variant
+                variantText = text
+                earlierVariants.append(text)
+                variantState = .ready
+                return
             }
             if !Task.isCancelled { variantState = .failed }
         }
     }
 
     func checkVariant(_ typed: String) {
-        guard let expected = variantAnswer else { return }
-        let cleaned = typed.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "×10^", with: "e")
-            .replacingOccurrences(of: "x10^", with: "e")
-        guard let value = (try? Expression(cleaned))?.evaluate([:]), value.isFinite else {
-            variantResult = .unreadable
-            return
+        guard let variant else { return }
+        switch variant.kind {
+        case .number:
+            guard let expected = variantAnswer else { return }
+            let cleaned = typed.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "×10^", with: "e")
+                .replacingOccurrences(of: "x10^", with: "e")
+            guard let value = (try? Expression(cleaned))?.evaluate([:]), value.isFinite else {
+                variantResult = .unreadable
+                return
+            }
+            variantResult = ProblemVariant.agrees(value, with: expected) ? .matches : .differs
+        case .function:
+            // "y = …" or just the right-hand side.
+            let rightSide = typed.split(separator: "=").last.map(String.init) ?? typed
+            guard let candidate = try? Expression(rightSide), let solves = variant.solves(candidate) else {
+                variantResult = .unreadable
+                return
+            }
+            variantResult = solves ? .matches : .differs
         }
-        let matches = ProblemVariant.agrees(value, with: expected)
-        variantResult = matches ? .matches : .differs
-        if matches, !showsVariantAnswer { solvedVariant = true }
+        if variantResult == .matches, !showsVariantAnswer { solvedVariant = true }
     }
 
     func revealVariantAnswer() { showsVariantAnswer = true }

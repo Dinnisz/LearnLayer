@@ -287,7 +287,7 @@ struct QuestionPanel: View {
             Button("Try Again") { session.tryVariant() }.controlSize(.small)
         case .ready:
             if let variant = session.variant {
-                Text(verbatim: variant.statement)
+                Text(verbatim: session.variantText)
                     .fixedSize(horizontal: false, vertical: true)
                 TextField(variant.unit.isEmpty ? String(localized: "Your answer") : String(localized: "Your answer in \(variant.unit)"),
                           text: $variantAttempt)
@@ -298,7 +298,9 @@ struct QuestionPanel: View {
                     .padding(.bottom, 4)
                     .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.4)).frame(height: 1) }
                     .onAppear { variantAttempt = ""; focus = .variant }
-                Text("A number; 2.5e-3 for 2.5 × 10⁻³.")
+                Text(variant.kind == .function
+                     ? "A function of \(variant.variable ?? "t"): exp(-t)*cos(3*t), * for ×, ^ for powers."
+                     : "A number; 2.5e-3 for 2.5 × 10⁻³.")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
                 switch session.variantResult {
@@ -307,7 +309,8 @@ struct QuestionPanel: View {
                 case .differs:
                     Text("Not yet.").foregroundStyle(.white.opacity(0.75))
                 case .unreadable:
-                    Text("Type just the number.").foregroundStyle(.white.opacity(0.75))
+                    Text(variant.kind == .function ? "I couldn’t read that expression." : "Type just the number.")
+                        .foregroundStyle(.white.opacity(0.75))
                 default:
                     EmptyView()
                 }
@@ -318,10 +321,11 @@ struct QuestionPanel: View {
                         Image(systemName: "lightbulb").foregroundStyle(Color.accentColor)
                     }
                 }
-                if session.showsVariantAnswer, let answer = session.variantAnswer {
+                if session.showsVariantAnswer, let answer = session.variantAnswer.map({ ProblemVariant.format($0) }) ?? session.variantExample {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Answer").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.accentColor)
-                        Text(verbatim: ProblemVariant.format(answer) + (variant.unit.isEmpty ? "" : " " + variant.unit))
+                        Text(variant.kind == .function ? "One answer" : "Answer")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.accentColor)
+                        Text(verbatim: answer + (variant.unit.isEmpty ? "" : " " + variant.unit))
                             .font(.system(size: 20, weight: .medium).monospacedDigit())
                         Text("Same steps as the solution, with these numbers.")
                             .font(.system(size: 13)).foregroundStyle(.white.opacity(0.6))
@@ -332,7 +336,12 @@ struct QuestionPanel: View {
                         Button("Hint") { session.revealVariantHint() }
                     }
                     if !session.showsVariantAnswer, session.variantResult != .matches {
-                        Button("Show Answer") { session.revealVariantAnswer() }
+                        if session.variantAnswer != nil || session.variantExample != nil {
+                            Button("Show Answer") { session.revealVariantAnswer() }
+                        } else {
+                            // No checked answer to show: the original's steps are the method.
+                            Button("Show the Method") { session.choose(.solution) }
+                        }
                     }
                     Button("Another One") {
                         variantAttempt = ""

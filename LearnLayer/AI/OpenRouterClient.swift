@@ -91,10 +91,10 @@ struct OpenRouterClient {
     }
 
     /// The same question with new numbers, to practise.
-    func variant(groupText: String, label: String, asks: String, formula: String, language: String) async throws -> ProblemVariant {
+    func variant(groupText: String, label: String, asks: String, formula: String, avoiding: [String], language: String) async throws -> ProblemVariant {
         let (content, _) = try await complete(
             system: VariantPrompt.system(language: language),
-            user: VariantPrompt.user(groupText: groupText, label: label, asks: asks, formula: formula),
+            user: VariantPrompt.user(groupText: groupText, label: label, asks: asks, formula: formula, avoiding: avoiding),
             schemaName: "variant", schema: VariantPrompt.schema
         )
         return try Self.decode(ProblemVariant.self, fromContent: content)
