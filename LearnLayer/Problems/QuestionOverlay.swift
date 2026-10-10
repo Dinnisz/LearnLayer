@@ -6,9 +6,10 @@
 import AppKit
 import SwiftUI
 
-/// A clicked exam question or selected passage: the page dims around it while
-/// the text stays in place in white, and plain text beneath offers the
-/// choices (a hint, an attempt, the solution; or an explanation).
+/// A clicked exam question or selected passage: the page dims, the text lifts
+/// in white and slides to the same place every time (top left), the work
+/// (choices, hints, the solution) goes under it, and graphs and formulas to
+/// keep at hand in a column on the right when the window is wide enough.
 struct QuestionOverlay: View {
     let active: ActiveQuestion
     let isClosing: Bool
@@ -20,55 +21,35 @@ struct QuestionOverlay: View {
     @State private var isShown = false
     /// How tall the similar question drawn in place of the original is.
     @State private var variantHeight: CGFloat = 0
+    /// Whether the lifted question has slid from its spot on the page to the stage.
+    @State private var arrived = false
 
     private var session: any SpotlightSession { active.session }
 
     var body: some View {
         GeometryReader { geometry in
-            let block = active.sourceFrame
-            // In the larger free space, under or above the question; it scrolls
-            // there instead of covering the question.
+            let stage = Stage(active: active, size: geometry.size, hasSide: hasSideContent, arrived: arrived)
             let practising = (active.session as? QuestionSession)?.mode == .variant
-            // The original is hidden while a similar question takes its place.
-            let variantBottom = practising ? (active.statement == nil ? block.minY : min(block.minY, active.statementFrame.minY)) + variantHeight : block.maxY
-            let spaceBelow = geometry.size.height - variantBottom - 40
-            // Above, the panel must clear the group's statement too.
-            let topEdge = active.statement == nil ? block.minY : min(block.minY, active.statementFrame.minY)
-            let spaceAbove = topEdge - 40
-            // A similar question's panel only holds a few buttons: below if it fits.
-            let fitsBelow = spaceBelow >= (practising ? 140 : min(260, spaceAbove))
-            // A figure at the right of the question often leaves an empty
-            // corner under the text, beside it: use it when it is roomier.
-            let inside = active.block.openArea.map { area in
-                CGRect(x: block.minX + area.minX * block.width, y: block.minY + area.minY * block.height + 16,
-                       width: area.width * block.width - 32, height: area.height * block.height - 16)
-                    .intersection(CGRect(x: 0, y: 0, width: geometry.size.width, height: geometry.size.height - 24))
-            }
-            let usesInside = !practising && (inside.map { $0.width >= 340 && $0.height > max(fitsBelow ? spaceBelow : spaceAbove, 200) } ?? false)
-            let panelHeight = usesInside ? inside!.height : max(160, fitsBelow ? spaceBelow : spaceAbove)
-            let panelOrigin = usesInside ? CGPoint(x: max(24, inside!.minX), y: inside!.minY) : CGPoint(
-                x: max(24, block.minX),
-                y: fitsBelow ? variantBottom + 26 : max(16, topEdge - 14 - panelHeight)
-            )
-            let panelWidth = min(520, usesInside ? inside!.maxX - panelOrigin.x : geometry.size.width - panelOrigin.x - 24)
-            let growsDown = fitsBelow || usesInside
+            // Under the question (or the similar question drawn in its place).
+            let workTop = (practising ? stage.question.minY + variantHeight : stage.question.maxY) + 22
+            let workHeight = max(160, geometry.size.height - workTop - 16)
             ZStack(alignment: .topLeading) {
                 backdrop
                     .opacity(isShown ? 1 : 0)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onRequestClose)
 
+                let blockFrame = stage.block
                 Image(nsImage: active.ink)
                     .resizable()
                     .interpolation(.high)
-                    .frame(width: block.width, height: block.height)
-                    .position(x: block.midX, y: block.midY)
+                    .frame(width: blockFrame.width, height: blockFrame.height)
+                    .position(x: blockFrame.midX, y: blockFrame.midY)
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                     .opacity(isShown && !practising ? 1 : 0)
-                    .scaleEffect(practising && !reduceMotion ? 0.98 : 1)
 
                 if let statement = active.statement {
-                    let frame = active.statementFrame
+                    let frame = stage.statement
                     Image(nsImage: statement.image)
                         .resizable()
                         .interpolation(.high)
@@ -80,54 +61,98 @@ struct QuestionOverlay: View {
 
                 if practising, let question = active.session as? QuestionSession {
                     VariantStage(session: question)
-                        .frame(width: min(max(block.width, 460), geometry.size.width - max(24, block.minX) - 24), alignment: .leading)
+                        .frame(width: stage.workWidth, alignment: .leading)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { variantHeight = $0 }
-                        .offset(x: max(24, block.minX), y: topEdge)
+                        .offset(x: stage.margin, y: stage.question.minY)
                         .opacity(isShown ? 1 : 0)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98, anchor: .topLeading)))
                 }
 
+                // Drawn on the lifted diagram, so it moves and scales with it.
                 if let question = active.session as? QuestionSession, question.showsTiming,
                    let diagram = question.timing, let levels = question.timingLevels {
-                    TimingOverlay(diagram: diagram, levels: levels, place: place)
+                    TimingOverlay(diagram: diagram, levels: levels) { place($0, in: blockFrame) }
                         .transition(.opacity)
                 }
 
                 ScrollView(.vertical, showsIndicators: false) {
-                    panel
-                        .frame(width: panelWidth, alignment: .leading)
+                    panel(graphAtSide: stage.hasSide)
+                        .frame(width: stage.workWidth, alignment: .leading)
                         .padding(.vertical, 4)
                 }
-                .frame(width: panelWidth, height: panelHeight, alignment: growsDown ? .top : .bottom)
-                .defaultScrollAnchor(growsDown ? .top : .bottom)
-                .offset(x: panelOrigin.x, y: panelOrigin.y)
-                .opacity(isShown ? 1 : 0)
+                .frame(width: stage.workWidth, height: workHeight, alignment: .top)
+                .offset(x: stage.margin, y: workTop)
+                .opacity(isShown && arrived ? 1 : 0)
 
-                // A passage's graph sits at the right; a question's graph is in its panel.
-                if active.session is SelectionSession, session.showsGraph, let graph = session.graph {
-                    let width = max(260, geometry.size.width - panelOrigin.x - 560)
-                    CurveGraphView(graph: graph, session: session)
-                        .frame(width: width, height: min(300, width * 0.75))
-                        .offset(x: geometry.size.width - width - 24, y: panelOrigin.y)
-                        .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
-                        .transition(.opacity)
+                // Graphs and formulas to keep at hand, in their own column.
+                if stage.hasSide {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        sideColumn
+                            .frame(width: stage.sideWidth, alignment: .leading)
+                    }
+                    .frame(width: stage.sideWidth, height: geometry.size.height - stage.margin - 16, alignment: .top)
+                    .offset(x: geometry.size.width - stage.margin - stage.sideWidth, y: stage.margin)
+                    .opacity(isShown && arrived ? 1 : 0)
+                    .transition(.opacity)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
+            .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
         }
         .onAppear {
-            withAnimation(.easeOut(duration: 0.3)) { isShown = true }
+            if reduceMotion {
+                // No flight: it fades in where it settles.
+                arrived = true
+                withAnimation(.easeOut(duration: 0.3)) { isShown = true }
+                return
+            }
+            withAnimation(.easeOut(duration: 0.2)) { isShown = true }
+            // A beat where it was, then it slides to its place on the stage.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { arrived = true }
+            }
         }
         .onChange(of: isClosing) {
             guard isClosing else { return }
             session.cancel()
-            withAnimation(.easeIn(duration: 0.2)) { isShown = false } completion: { onClosed() }
+            // Back to its spot on the page as it fades.
+            withAnimation(.easeInOut(duration: 0.3)) {
+                isShown = false
+                if !reduceMotion { arrived = false }
+            } completion: { onClosed() }
         }
     }
 
-    /// A point on the PDF page, placed in this view (the page scales uniformly).
-    private func place(_ point: CGPoint) -> CGPoint {
-        let bounds = active.block.boundsOnPage, frame = active.sourceFrame
+    /// Whether the right-hand column has anything: a graph shown, or the
+    /// solution's formulas once the student has started on the question.
+    private var hasSideContent: Bool {
+        if session.showsGraph, session.graph != nil { return true }
+        if let question = active.session as? QuestionSession, let mode = question.mode, mode != .variant,
+           !(question.solution?.formulas ?? []).isEmpty {
+            return true
+        }
+        return false
+    }
+
+    @ViewBuilder
+    private var sideColumn: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            if let question = active.session as? QuestionSession, question.mode != nil, question.mode != .variant,
+               let formulas = question.solution?.formulas, !formulas.isEmpty {
+                FormulaList(formulas: formulas)
+            }
+            if session.showsGraph, let graph = session.graph {
+                CurveGraphView(graph: graph, session: session)
+                    .frame(height: 280)
+                    .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+            }
+        }
+    }
+
+    /// A point on the PDF page, placed in this view where the block now is
+    /// (the page scales uniformly).
+    private func place(_ point: CGPoint, in frame: CGRect) -> CGPoint {
+        let bounds = active.block.boundsOnPage
         return CGPoint(
             x: frame.minX + (point.x - bounds.minX) / bounds.width * frame.width,
             y: frame.minY + (bounds.maxY - point.y) / bounds.height * frame.height
@@ -135,9 +160,9 @@ struct QuestionOverlay: View {
     }
 
     @ViewBuilder
-    private var panel: some View {
+    private func panel(graphAtSide: Bool) -> some View {
         if let question = active.session as? QuestionSession {
-            QuestionPanel(session: question)
+            QuestionPanel(session: question, extrasAtSide: graphAtSide)
         } else if let selection = active.session as? SelectionSession {
             SelectionPanel(session: selection)
         }
@@ -160,6 +185,8 @@ struct QuestionOverlay: View {
 /// with questions to ask next and a field to ask anything about the exercise.
 struct QuestionPanel: View {
     let session: QuestionSession
+    /// The graph and formulas sit in the stage's right column (wide windows).
+    var extrasAtSide = false
 
     @State private var attempt = ""
     @State private var figureNote = ""
@@ -226,10 +253,13 @@ struct QuestionPanel: View {
             case .variant: variant
             case nil: EmptyView()
             }
-            if session.showsGraph, let graph = session.graph {
+            if !extrasAtSide, session.showsGraph, let graph = session.graph {
                 CurveGraphView(graph: graph, session: session)
                     .frame(height: 260)
                     .transition(.opacity)
+            }
+            if !extrasAtSide, session.mode != .variant, let formulas = session.solution?.formulas, !formulas.isEmpty {
+                FormulaList(formulas: formulas)
             }
             if session.mode != .variant {
                 figure
@@ -611,5 +641,74 @@ struct VariantStage: View {
             isFocused = true
         }
         .onAppear { isFocused = true }
+    }
+}
+
+/// Where everything goes on the dimmed page, the same for every click: the
+/// question (and its figure, as one picture) at the top left, with its group
+/// statement right above it, scaled down if it would take more than ~40% of
+/// the height; the work under it; a right column for graphs and formulas
+/// when the window is wide.
+struct Stage {
+    let margin: CGFloat = 28
+    /// The lifted question (with its group statement) where it is drawn now.
+    let question: CGRect
+    /// Where the question's part and its group statement are drawn now.
+    let block: CGRect
+    let statement: CGRect
+    let workWidth: CGFloat
+    let sideWidth: CGFloat
+    let hasSide: Bool
+
+    init(active: ActiveQuestion, size: CGSize, hasSide wantsSide: Bool, arrived: Bool) {
+        hasSide = wantsSide && size.width >= 1000
+        sideWidth = hasSide ? min(440, size.width * 0.34) : 0
+        let leftWidth = size.width - 2 * margin - (hasSide ? sideWidth + 36 : 0)
+        workWidth = min(680, leftWidth)
+        let source = active.sourceFrame, sourceStatement = active.statement == nil ? CGRect.null : active.statementFrame
+        guard arrived else {
+            // Still on the page, where it was clicked.
+            block = source
+            statement = sourceStatement
+            question = sourceStatement.isNull ? source : source.union(sourceStatement)
+            return
+        }
+        // The statement right above its part, whatever lies between them on the page.
+        let gap: CGFloat = sourceStatement.isNull ? 0 : 10
+        let width = max(source.width, sourceStatement.isNull ? 0 : sourceStatement.width)
+        let height = source.height + (sourceStatement.isNull ? 0 : sourceStatement.height + gap)
+        let scale = min(1, leftWidth / max(1, width), size.height * 0.42 / max(1, height))
+        // The ink has a small margin around the text; let the text, not it, line up.
+        let origin = CGPoint(x: margin - 6, y: margin)
+        if sourceStatement.isNull {
+            statement = .null
+            block = CGRect(origin: origin, size: CGSize(width: source.width * scale, height: source.height * scale))
+        } else {
+            statement = CGRect(origin: origin, size: CGSize(width: sourceStatement.width * scale, height: sourceStatement.height * scale))
+            block = CGRect(x: origin.x, y: statement.maxY + gap * scale, width: source.width * scale, height: source.height * scale)
+        }
+        question = statement.isNull ? block : block.union(statement)
+    }
+}
+
+/// Formulas the solution relies on, typeset, each under its name.
+struct FormulaList: View {
+    let formulas: [ProblemSolution.Formula]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Formulas")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+            ForEach(Array(formulas.enumerated()), id: \.offset) { _, formula in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: formula.name)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.6))
+                    MathView(latex: formula.latex, fontSize: 18)
+                }
+            }
+        }
+        .foregroundStyle(.white)
     }
 }

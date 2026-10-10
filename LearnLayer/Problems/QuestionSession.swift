@@ -290,7 +290,12 @@ final class QuestionSession: SpotlightSession {
                     groupText: requestText, label: question.label, asks: part.asks, formula: expression, avoiding: earlierVariants
                 ), !Task.isCancelled else { continue }
                 // The numbers and equation shown must be the ones checked against.
-                guard let text = variant.text(formula: formula) else { continue }
+                guard let text = variant.text(formula: formula) else {
+                    #if DEBUG
+                    print("Variant rejected (statement):", variant.statement, variant.values.map(\.name))
+                    #endif
+                    continue
+                }
                 switch variant.kind {
                 case .number:
                     guard let answer = variant.answer(using: formula) else { continue }

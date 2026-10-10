@@ -22,6 +22,13 @@ struct ProblemSolution: Codable {
     var timing: TimingAnswer?
     /// How the model read the figure (components, values, connections), shown so the student can check it.
     var figure: String?
+    /// Formulas the solution relies on, kept at hand beside it.
+    var formulas: [Formula]?
+
+    struct Formula: Codable {
+        var name: String
+        var latex: String
+    }
 
     struct Part: Codable {
         /// The label as printed: "I.1".
@@ -74,7 +81,7 @@ struct ProblemSolution: Codable {
 // field becomes empty instead of failing the whole answer.
 extension ProblemSolution {
     private enum CodingKeys: String, CodingKey {
-        case subject, parts, checks, graph, needsFigure, timing, figure
+        case subject, parts, checks, graph, needsFigure, timing, figure, formulas
     }
 
     init(from decoder: Decoder) throws {
@@ -86,6 +93,7 @@ extension ProblemSolution {
         needsFigure = (try? container.decodeIfPresent(Bool.self, forKey: .needsFigure)) ?? false
         timing = try? container.decodeIfPresent(TimingAnswer.self, forKey: .timing)
         figure = try? container.decodeIfPresent(String.self, forKey: .figure)
+        formulas = try? container.decodeIfPresent([Formula].self, forKey: .formulas)
     }
 }
 

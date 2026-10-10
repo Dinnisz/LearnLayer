@@ -80,6 +80,9 @@ enum ProblemPrompt {
         ^ XOR, ' after a name for NOT. The app simulates this circuit to check \
         your levels, so read the figure carefully. Otherwise null.
         - "subject": the subject in one or two words, in \(language).
+        - "formulas": up to 3 formulas or facts from the course the solution relies \
+        on, for the student to keep at hand (Gauss's law, the characteristic \
+        equation of a linear ODE): "name" (2–4 words) and "latex" (no $). [] if none.
         """
     }
 
@@ -153,7 +156,7 @@ enum ProblemPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "figure", "parts", "checks", "graph", "needsFigure", "timing"],
+            "required": ["subject", "figure", "parts", "checks", "graph", "needsFigure", "timing", "formulas"],
             "properties": [
                 "figure": ["type": ["string", "null"]],
                 "subject": ["type": "string"],
@@ -162,6 +165,15 @@ enum ProblemPrompt {
                 "graph": graph,
                 "needsFigure": ["type": "boolean"],
                 "timing": ["anyOf": [timing, ["type": "null"]]],
+                "formulas": [
+                    "type": "array",
+                    "items": [
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["name", "latex"],
+                        "properties": ["name": ["type": "string"], "latex": ["type": "string"]],
+                    ],
+                ],
             ],
         ]
     }()

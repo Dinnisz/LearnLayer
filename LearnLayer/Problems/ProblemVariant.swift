@@ -169,7 +169,9 @@ enum VariantPrompt {
         "C/m²", "" for none), including constants such as eps0 or g with their \
         usual values, names exactly as in the formula. In the statement, write \
         each value only as its placeholder, {name} ("a disc of radius {R}"): the \
-        app fills in the number and unit. "unit": the SI unit of the answer \
+        app fills in the number and unit. Every name gets a number, positions \
+        and distances too (z, r, x): the student must be able to compute one \
+        number, never a formula. "unit": the SI unit of the answer \
         ("V/m", "J"), or "". "variable", "left", "right", "nonZero" and \
         "example" are null.
         - For "function": change the equation's coefficients or right-hand side so \

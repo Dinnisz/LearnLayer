@@ -148,5 +148,15 @@
     "area": null,
     "showsCar": false
   },
-  "needsFigure": false
+  "needsFigure": false,
+  "formulas": [
+    {
+      "name": "Field from the potential",
+      "latex": "E_z = -\\frac{dV}{dz}"
+    },
+    {
+      "name": "Potential of a ring",
+      "latex": "dV = \\frac{1}{4\\pi\\varepsilon_0}\\frac{dq}{\\sqrt{r^2+z^2}}"
+    }
+  ]
 }
