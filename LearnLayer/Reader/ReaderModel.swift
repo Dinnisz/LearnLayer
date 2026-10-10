@@ -123,8 +123,8 @@ final class ReaderModel {
             explanation?.sourceFrame = pdfView.frameInView(of: current.equation)
             if settled { explanation?.backdrop = pdfView.snapshotVisiblePages(liftingOut: current.equation) }
         }
-        if let current = question {
-            question?.sourceFrame = pdfView.frameInView(of: current.block)
+        if let current = question, let block = current.block {
+            question?.sourceFrame = pdfView.frameInView(of: block)
             if let statement = current.statement { question?.statementFrame = pdfView.frameInView(of: statement) }
             if settled {
                 question?.backdrop = pdfView.snapshotVisiblePages(liftingOut: nil)

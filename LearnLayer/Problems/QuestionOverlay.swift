@@ -156,7 +156,7 @@ struct QuestionOverlay: View {
     /// A point on the PDF page, placed in this view where the block now is
     /// (the page scales uniformly).
     private func place(_ point: CGPoint, in frame: CGRect) -> CGPoint {
-        let bounds = active.block.boundsOnPage
+        guard let bounds = active.block?.boundsOnPage else { return point }
         return CGPoint(
             x: frame.minX + (point.x - bounds.minX) / bounds.width * frame.width,
             y: frame.minY + (bounds.maxY - point.y) / bounds.height * frame.height
@@ -176,11 +176,14 @@ struct QuestionOverlay: View {
     private var backdrop: some View {
         if reduceTransparency {
             Color.black
-        } else {
-            Image(nsImage: active.backdrop)
+        } else if let backdrop = active.backdrop {
+            Image(nsImage: backdrop)
                 .resizable()
                 .blur(radius: 3, opaque: true)
                 .overlay(Color.black.opacity(0.7))
+        } else {
+            // Over another app: its window behind is blurred by the panel.
+            Color.black.opacity(0.45)
         }
     }
 }
@@ -555,14 +558,32 @@ struct ActiveQuestion: Identifiable {
     let session: any SpotlightSession
     /// Frame in the reader's coordinates (origin top-left).
     var sourceFrame: CGRect
-    /// The question's ink in white.
-    /// The question or passage on its page (its ink in white is `block.image`).
-    let block: Equation
-    var ink: NSImage { block.image }
-    var backdrop: NSImage
+    /// The question or passage on its PDF page; nil for one read from another app.
+    let block: Equation?
+    /// Its text in white: the ink lifted from the page, or written out by the app.
+    let ink: NSImage
+    /// The dimmed page behind; nil over another app, whose window blurs what is behind it.
+    var backdrop: NSImage?
     /// The group's statement, lifted too when the question is one of its parts.
     var statement: Equation?
     var statementFrame: CGRect = .null
+
+    init(session: any SpotlightSession, sourceFrame: CGRect, block: Equation, backdrop: NSImage) {
+        self.session = session
+        self.sourceFrame = sourceFrame
+        self.block = block
+        ink = block.image
+        self.backdrop = backdrop
+    }
+
+    /// A question read from another app, its text written out in white.
+    init(session: any SpotlightSession, sourceFrame: CGRect, ink: NSImage) {
+        self.session = session
+        self.sourceFrame = sourceFrame
+        block = nil
+        self.ink = ink
+        backdrop = nil
+    }
 }
 
 /// A similar question, drawn where the original was: it reads as a new exam

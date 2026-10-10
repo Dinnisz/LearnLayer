@@ -33,6 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         #endif
+        DataMigration.moveOutOfSandboxContainerIfNeeded()
         NotchPillController.shared.show()
+        AnywhereController.shared.startIfAllowed()
     }
 }

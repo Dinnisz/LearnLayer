@@ -16,6 +16,7 @@ struct NotchPillView: View {
     let earWidth: CGFloat
     let onOpenReviews: () -> Void
     let onOpenWeakSpots: () -> Void
+    let onTurnOnAnywhere: () -> Void
     let onAskAboutSelection: () -> Void
     let onHover: (Bool) -> Void
 
@@ -119,6 +120,15 @@ struct NotchPillView: View {
                 isEnabled: !store.weakSpots.isEmpty,
                 action: onOpenWeakSpots
             )
+            if island.offersAnywhere {
+                IslandRow(
+                    title: "Turn on ⌥-click in any app",
+                    detail: nil,
+                    systemImage: "cursorarrow.click",
+                    isEnabled: true,
+                    action: onTurnOnAnywhere
+                )
+            }
             IslandRow(
                 title: "Ask about selection",
                 detail: nil,

@@ -13,10 +13,12 @@ final class IslandState {
     weak var reader: ReaderModel?
     /// The exam question open right now, if any: the island then offers to ask about it.
     weak var question: QuestionSession?
+    /// ⌥-click in other apps isn't on yet: the island offers to turn it on.
+    var offersAnywhere = true
 
     /// How many rows the open island shows, to size it.
     var rowCount: Int {
         if let question { return 1 + min(3, question.followUps.count) }
-        return 3
+        return offersAnywhere ? 4 : 3
     }
 }

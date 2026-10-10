@@ -52,6 +52,10 @@ final class NotchPillController {
                 self?.setExpanded(false)
                 self?.reviews.showWeakSpots()
             },
+            onTurnOnAnywhere: { [weak self] in
+                self?.setExpanded(false)
+                AnywhereController.shared.turnOn()
+            },
             onAskAboutSelection: { [weak self] in
                 self?.setExpanded(false)
                 self?.island.reader?.askAboutSelection()
