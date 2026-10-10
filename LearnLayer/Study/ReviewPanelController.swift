@@ -26,7 +26,7 @@ final class ReviewPanelController {
 
     private func makePanel() -> NSPanel {
         let panel = NSPanel(
-            contentRect: CGRect(x: 0, y: 0, width: 560, height: 420),
+            contentRect: CGRect(x: 0, y: 0, width: 620, height: 540),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false

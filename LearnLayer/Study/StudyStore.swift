@@ -12,11 +12,13 @@ import Observation
 @Observable
 final class StudyStore {
     /// The self-test keeps its own store so it never touches the student's data.
-    static let shared = StudyStore(
-        fileURL: ProcessInfo.processInfo.arguments.contains("-selfTest")
-            ? FileManager.default.temporaryDirectory.appendingPathComponent("SelfTestStudy.json")
-            : StudyStore.defaultFileURL
-    )
+    static let shared: StudyStore = {
+        guard ProcessInfo.processInfo.arguments.contains("-selfTest") else { return StudyStore() }
+        // Each self-test starts with no cards.
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("SelfTestStudy.json")
+        try? FileManager.default.removeItem(at: url)
+        return StudyStore(fileURL: url)
+    }()
 
     private(set) var cards: [ReviewCard] = []
     /// Subject of each document, keyed by file name.
@@ -84,6 +86,38 @@ final class StudyStore {
             due: Date()
         )
         card.record(answeredCorrectly && !usedHint ? .good : .hard)
+        cards.append(card)
+        saveImage(image, for: card)
+        save()
+    }
+
+    /// Called when an exam question closes. A question the student needed
+    /// help with comes back tomorrow; one they solved alone, in a few days.
+    /// Opening it again later and needing help again brings it back sooner.
+    func recordQuestion(
+        label: String, statement: String, solution: ProblemSolution.Part, subject: String?,
+        image: NSImage, documentName: String, pageIndex: Int, grade: ReviewCard.Grade
+    ) {
+        if let index = cards.firstIndex(where: {
+            $0.questionLabel == label && $0.equationText == statement && $0.documentName == documentName
+        }) {
+            guard grade == .hard else { return }
+            cards[index].solution = solution
+            cards[index].record(.hard)
+            save()
+            return
+        }
+        var card = ReviewCard(
+            equationText: statement,
+            subject: subjects[documentName] ?? subject ?? "",
+            documentName: documentName,
+            pageIndex: pageIndex,
+            script: nil,
+            questionLabel: label,
+            solution: solution,
+            due: Date()
+        )
+        card.record(grade)
         cards.append(card)
         saveImage(image, for: card)
         save()

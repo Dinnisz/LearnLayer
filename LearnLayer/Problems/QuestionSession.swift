@@ -49,6 +49,10 @@ final class QuestionSession: SpotlightSession {
     private(set) var parameterValue = 0.0
     private(set) var areaEnd: Double?
     private(set) var runID = 0
+    /// What the student did, for their review cards.
+    private(set) var usedHint = false
+    private(set) var sawSolution = false
+    private(set) var solvedAlone = false
 
     private var task: Task<Void, Never>?
 
@@ -158,6 +162,8 @@ final class QuestionSession: SpotlightSession {
     func choose(_ mode: Mode) {
         self.mode = mode
         attemptResult = nil
+        if mode == .hint { usedHint = true }
+        if mode == .solution { sawSolution = true }
         if mode == .solution { playSolution() }
     }
 
@@ -222,6 +228,15 @@ final class QuestionSession: SpotlightSession {
             return
         }
         attemptResult = matches ? .matches : .differs
+        if matches, !sawSolution { solvedAlone = true }
+    }
+
+    /// How it went, for spaced repetition; nil when the student only looked.
+    var reviewGrade: ReviewCard.Grade? {
+        if sawSolution { return .hard }
+        if solvedAlone { return usedHint ? .good : .easy }
+        if usedHint || attemptResult == .differs { return .hard }
+        return nil
     }
 
     private func recheckAttempt() {

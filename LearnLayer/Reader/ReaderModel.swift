@@ -137,6 +137,7 @@ final class ReaderModel {
     }
 
     func finishClosingQuestion() {
+        if let session = question?.session as? QuestionSession, let block = question?.block { remember(session, block: block) }
         if NotchPillController.shared.island.question === question?.session as? QuestionSession {
             NotchPillController.shared.island.question = nil
         }
@@ -165,6 +166,19 @@ final class ReaderModel {
             of: script, equationText: session.equation.text, image: session.equation.image, documentName: documentName,
             pageIndex: session.equation.pageIndex,
             usedHint: session.usedHint, answeredCorrectly: session.answeredCorrectly || session.intent != .tryIt
+        )
+    }
+
+    /// An exam question the student worked on becomes a review card.
+    private func remember(_ session: QuestionSession, block: Equation) {
+        guard let grade = session.reviewGrade, let solution = session.solution, let part = session.part,
+              let documentName = fileURL?.lastPathComponent else { return }
+        let store = StudyStore.shared
+        store.noteSubject(solution.subject, forDocument: documentName)
+        store.recordQuestion(
+            label: session.question.label, statement: String(session.question.text.prefix(400)), solution: part,
+            subject: solution.subject, image: block.image, documentName: documentName,
+            pageIndex: session.question.pageIndex, grade: grade
         )
     }
 

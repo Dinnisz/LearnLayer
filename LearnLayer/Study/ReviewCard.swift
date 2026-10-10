@@ -5,15 +5,19 @@
 
 import Foundation
 
-/// An equation the student has explained, scheduled for spaced repetition.
+/// An equation the student has explained, or an exam question they worked
+/// on, scheduled for spaced repetition.
 struct ReviewCard: Codable, Identifiable {
     var id = UUID()
     var equationText: String
     var subject: String
     var documentName: String
     var pageIndex: Int
-    /// The explanation as the tutor gave it, reused when reviewing.
-    var script: ExplanationScript
+    /// The explanation as the tutor gave it, reused when reviewing (equations).
+    var script: ExplanationScript?
+    /// The question's label (I.2, 3(a)) and its solution (exam questions).
+    var questionLabel: String?
+    var solution: ProblemSolution.Part?
     var created = Date()
     var due: Date
     /// Days until the next review after a correct answer.

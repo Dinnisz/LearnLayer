@@ -15,6 +15,7 @@ struct ReviewView: View {
     @State private var position = 0
     @State private var showsAnswer = false
     @State private var didLoad = false
+    @State private var showsHint = false
 
     var body: some View {
         VStack(spacing: 22) {
@@ -22,20 +23,23 @@ struct ReviewView: View {
                 header(for: card)
                 Spacer(minLength: 0)
                 equation(for: card)
-                Text(verbatim: question(for: card))
-                    .font(.title3)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                // An exam question's picture already says what it asks.
+                if card.solution == nil {
+                    Text(verbatim: question(for: card))
+                        .font(.title3)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if showsHint, !showsAnswer, let hint = card.solution?.hint, !hint.isEmpty {
+                    Text(verbatim: hint)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .transition(.opacity)
+                }
                 if showsAnswer {
-                    VStack(spacing: 8) {
-                        ForEach(Array(answer(for: card).enumerated()), id: \.offset) { _, text in
-                            Text(verbatim: text)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    .transition(.opacity)
+                    answerView(for: card)
+                        .transition(.opacity)
                 }
                 Spacer(minLength: 0)
                 controls(for: card)
@@ -53,7 +57,7 @@ struct ReviewView: View {
         .padding(.horizontal, 36)
         .padding(.top, 34)
         .padding(.bottom, 24)
-        .frame(width: 560, height: 420)
+        .frame(width: 620, height: 540)
         .background(.ultraThinMaterial)
         .foregroundStyle(.white)
         .background(Button("", action: onClose).keyboardShortcut(.cancelAction).opacity(0))
@@ -86,7 +90,7 @@ struct ReviewView: View {
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
-                .frame(maxHeight: 70)
+                .frame(maxHeight: card.solution == nil ? 70 : (showsAnswer ? 90 : 170))
         } else {
             Text(verbatim: card.equationText)
                 .font(.system(size: 26, design: .serif).italic())
@@ -94,14 +98,38 @@ struct ReviewView: View {
     }
 
     private func question(for card: ReviewCard) -> String {
-        if let question = card.script.steps.first(where: { $0.kind == .question })?.text {
+        if let question = card.script?.steps.first(where: { $0.kind == .question })?.text {
             return question
         }
         return String(localized: "What does this equation tell you?")
     }
 
     private func answer(for card: ReviewCard) -> [String] {
-        card.script.steps.filter { $0.kind == .step }.compactMap(\.text)
+        if let part = card.solution { return part.steps + [part.answer.text] }
+        return (card.script?.steps ?? []).filter { $0.kind == .step }.compactMap(\.text)
+    }
+
+    /// An exam question's solution as its cards; otherwise the explanation's lines.
+    @ViewBuilder
+    private func answerView(for card: ReviewCard) -> some View {
+        if let part = card.solution, let cards = part.cards, !cards.isEmpty {
+            ScrollView(.vertical, showsIndicators: false) {
+                SolutionCards(cards: cards, shown: cards.count, answerLatex: part.answerLatex ?? part.answer.text, showsAnswer: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 8) {
+                    ForEach(Array(answer(for: card).enumerated()), id: \.offset) { _, text in
+                        Text(verbatim: text)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
     }
 
     @ViewBuilder
@@ -116,10 +144,18 @@ struct ReviewView: View {
             }
             .controlSize(.large)
         } else {
-            Button("Show Answer") {
-                withAnimation(.easeInOut(duration: 0.2)) { showsAnswer = true }
+            HStack(spacing: 10) {
+                if let hint = card.solution?.hint, !hint.isEmpty, !showsHint {
+                    Button("Hint") {
+                        withAnimation(.easeInOut(duration: 0.2)) { showsHint = true }
+                    }
+                    .keyboardShortcut("h", modifiers: [])
+                }
+                Button("Show Answer") {
+                    withAnimation(.easeInOut(duration: 0.2)) { showsAnswer = true }
+                }
+                .keyboardShortcut(.space, modifiers: [])
             }
-            .keyboardShortcut(.space, modifiers: [])
             .controlSize(.large)
         }
     }
@@ -129,6 +165,7 @@ struct ReviewView: View {
             store.grade(card.id, grade)
             withAnimation(.easeInOut(duration: 0.2)) {
                 showsAnswer = false
+                showsHint = false
                 position += 1
             }
         }

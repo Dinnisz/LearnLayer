@@ -196,6 +196,30 @@ enum SelfTest {
                 pressEscape(reader: reader)
                 await pause(0.8)
 
+                // The question needed the solution, so it became a review card: review it now.
+                if let card = store.cards.first(where: { $0.questionLabel == "I.2" }) {
+                    store.grade(card.id, .again)
+                    examReport += " questionCard=\(card.history.map(\.rawValue))"
+                    NotchPillController.shared.reviews.show()
+                    await pause(0.8)
+                    if let window = NotchPillController.shared.reviews.window {
+                        snapshot("25-review-exam-question", windowNumber: window.windowNumber, to: output)
+                        pressKey("h", keyCode: 4, in: window)
+                        await pause(0.5)
+                        snapshot("25b-review-exam-hint", windowNumber: window.windowNumber, to: output)
+                        pressKey(" ", keyCode: 49, in: window)
+                        await pause(0.8)
+                        snapshot("26-review-exam-answer", windowNumber: window.windowNumber, to: output)
+                        pressKey("3", keyCode: 20, in: window)
+                        await pause(0.5)
+                        window.orderOut(nil)
+                    }
+                    reader.pdfView?.window?.makeKeyAndOrderFront(nil)
+                    await pause(0.5)
+                } else {
+                    examReport += " questionCard=none"
+                }
+
                 // "Ask About This" on a passage of prose.
                 if let pdfView = reader.pdfView,
                    let selection = page.selection(for: CGRect(x: 72, y: 640, width: 450, height: 40)) {
@@ -311,6 +335,9 @@ enum SelfTest {
                 charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode
               )
         else { return }
+        // Shortcuts only reach the key window.
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
         NSApp.sendEvent(event)
     }
 
