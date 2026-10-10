@@ -23,21 +23,25 @@ enum SolutionProvider {
     }
 
     /// The fast model's solution (or the saved one).
-    static func fastSolution(groupText: String, labels: [String], figureNote: String?, image: Data?) async throws -> ProblemSolution {
+    static func fastSolution(groupText: String, labels: [String], figureNote: String?, images: [Data], dependsOnFigure: Bool) async throws -> ProblemSolution {
         let key = key(for: groupText, figureNote: figureNote)
         return try await DiskCache<ProblemSolution>.solutions.script(for: key) {
-            try await request(groupText: groupText, labels: labels, figureNote: figureNote, image: image, model: AISettings.defaultModel)
+            // Reading a figure (a circuit, a diagram) needs the stronger model's eyes.
+            try await request(
+                groupText: groupText, labels: labels, figureNote: figureNote, images: images,
+                model: dependsOnFigure ? AISettings.strongModel : AISettings.defaultModel
+            )
         }
     }
 
     /// Re-solves with the stronger model and saves that instead.
-    static func confirmedSolution(groupText: String, labels: [String], figureNote: String?, image: Data?) async throws -> ProblemSolution {
-        let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, image: image, model: AISettings.strongModel)
+    static func confirmedSolution(groupText: String, labels: [String], figureNote: String?, images: [Data]) async throws -> ProblemSolution {
+        let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: AISettings.strongModel)
         DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote))
         return solution
     }
 
-    private static func request(groupText: String, labels: [String], figureNote: String?, image: Data?, model: String) async throws -> ProblemSolution {
+    private static func request(groupText: String, labels: [String], figureNote: String?, images: [Data], model: String) async throws -> ProblemSolution {
         if ExplanationProvider.usesMock {
             try await Task.sleep(for: .seconds(0.5))
             guard let url = Bundle.main.url(forResource: "MockSolution", withExtension: "json"),
@@ -47,7 +51,7 @@ enum SolutionProvider {
         }
         guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
         return try await OpenRouterClient(apiKey: apiKey, model: model)
-            .solution(groupText: groupText, labels: labels, figureNote: figureNote, image: image, language: language(of: groupText))
+            .solution(groupText: groupText, labels: labels, figureNote: figureNote, images: images, language: language(of: groupText))
             .solution
     }
 

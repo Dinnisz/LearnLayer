@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "5"
+    static let version = "6"
 
     static func system(language: String) -> String {
         """
@@ -47,8 +47,12 @@ enum ProblemPrompt {
         - "followUps": for each part, three short questions a student might ask next \
         about the ideas it uses ("Why is the inductor a short circuit in DC?"), in the \
         same language.
-        - An image of the exam page may come with the text: read figures, circuits, \
-        graphs and tables from it, and use their values.
+        - Images of the exam page(s) may come with the text. If the questions \
+        depend on a figure, FIRST transcribe it faithfully in "figure": every \
+        component with its label and value, and every connection (what is wired to \
+        what, gate inputs and outputs, flip-flop pins and clocks), or the axes and \
+        values of a graph. Read it slowly; the student will see this transcription \
+        to check it. Then solve from your transcription. Otherwise "figure" is null.
         - "needsFigure": true only if a part depends on a figure you could not see.
         - "timing": only when the text describes a printed timing diagram to fill \
         in. "signals": for each row to fill, its 0/1 level in every interval, in \
@@ -114,8 +118,9 @@ enum ProblemPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "parts", "checks", "graph", "needsFigure", "timing"],
+            "required": ["subject", "figure", "parts", "checks", "graph", "needsFigure", "timing"],
             "properties": [
+                "figure": ["type": ["string", "null"]],
                 "subject": ["type": "string"],
                 "parts": ["type": "array", "items": part],
                 "checks": ["type": "array", "items": check],

@@ -169,6 +169,13 @@ struct QuestionPanel: View {
                 .init(title: "Ask about this exercise") { session.startAsking() },
             ])
         } else if let part = session.part {
+            if let figure = session.solution?.figure, !figure.isEmpty {
+                DisclosureGroup {
+                    Text(verbatim: figure).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                } label: {
+                    Text("How I read the figure").font(.system(size: 14)).foregroundStyle(.white.opacity(0.6))
+                }
+            }
             dependencies(of: part)
             switch session.mode {
             case .hint: hint(part)

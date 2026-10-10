@@ -20,6 +20,8 @@ struct ProblemSolution: Codable {
     var needsFigure: Bool
     /// For a timing diagram to fill in: the levels and the circuit behind them.
     var timing: TimingAnswer?
+    /// How the model read the figure (components, values, connections), shown so the student can check it.
+    var figure: String?
 
     struct Part: Codable {
         /// The label as printed: "I.1".
@@ -52,7 +54,7 @@ struct ProblemSolution: Codable {
 // field becomes empty instead of failing the whole answer.
 extension ProblemSolution {
     private enum CodingKeys: String, CodingKey {
-        case subject, parts, checks, graph, needsFigure, timing
+        case subject, parts, checks, graph, needsFigure, timing, figure
     }
 
     init(from decoder: Decoder) throws {
@@ -63,6 +65,7 @@ extension ProblemSolution {
         graph = try? container.decodeIfPresent(ExplanationScript.Graph.self, forKey: .graph)
         needsFigure = (try? container.decodeIfPresent(Bool.self, forKey: .needsFigure)) ?? false
         timing = try? container.decodeIfPresent(TimingAnswer.self, forKey: .timing)
+        figure = try? container.decodeIfPresent(String.self, forKey: .figure)
     }
 }
 

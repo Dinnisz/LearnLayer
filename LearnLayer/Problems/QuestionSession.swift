@@ -29,8 +29,9 @@ final class QuestionSession: SpotlightSession {
     }
 
     let question: ExamQuestion
-    /// A picture of the group's page, so the model sees its figures.
-    let image: Data?
+    /// Pictures of the question's page (and the page before, when its
+    /// statement starts there), so the model sees the figures.
+    let images: [Data]
     /// A printed timing diagram this question asks to fill in, if any.
     let timing: TimingDiagram?
     private(set) var state = State.loading
@@ -51,10 +52,19 @@ final class QuestionSession: SpotlightSession {
 
     private var task: Task<Void, Never>?
 
-    init(question: ExamQuestion, image: Data? = nil, timing: TimingDiagram? = nil) {
+    init(question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil) {
         self.question = question
-        self.image = image
+        self.images = images
         self.timing = timing
+    }
+
+    /// The question relies on a figure: a printed timing diagram, or a
+    /// circuit, diagram, graph or map named in its text.
+    var dependsOnFigure: Bool {
+        if timing != nil { return true }
+        let text = question.groupText.lowercased()
+        return ["figura", "figure", "circuito", "circuit", "diagrama", "diagram", "esquema", "karnaugh", "gráfico", "graph"]
+            .contains { text.contains($0) }
     }
 
     /// The group's text, plus the measured timing diagram when there is one.
@@ -78,9 +88,12 @@ final class QuestionSession: SpotlightSession {
             return
         }
         state = .loading
-        task = Task { [question, figureNote, image, requestText] in
+        task = Task { [question, figureNote, images, requestText, dependsOnFigure] in
             do {
-                let solution = try await SolutionProvider.fastSolution(groupText: requestText, labels: question.groupLabels, figureNote: figureNote, image: image)
+                let solution = try await SolutionProvider.fastSolution(
+                    groupText: requestText, labels: question.groupLabels, figureNote: figureNote,
+                    images: images, dependsOnFigure: dependsOnFigure
+                )
                 guard !Task.isCancelled else { return }
                 show(solution)
                 if !isConfirmed { confirm() }
@@ -116,9 +129,9 @@ final class QuestionSession: SpotlightSession {
     private func confirm() {
         guard !isConfirming else { return }
         isConfirming = true
-        Task { [question, figureNote, image, requestText] in
+        Task { [question, figureNote, images, requestText] in
             defer { isConfirming = false }
-            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: requestText, labels: question.groupLabels, figureNote: figureNote, image: image) else { return }
+            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: requestText, labels: question.groupLabels, figureNote: figureNote, images: images) else { return }
             show(confirmed)
             isConfirmed = true
             if attemptResult == .checking { recheckAttempt() }
@@ -249,7 +262,7 @@ final class QuestionSession: SpotlightSession {
             let help = try? await TextHelpProvider.help(
                 passage: self.question.text,
                 context: "Student's question: \(trimmed)\n\nThe whole exercise:\n\(self.question.groupText)",
-                image: image
+                image: images.first
             )
             guard followUpQuestion == trimmed else { return }
             followUpAnswer = help?.explanation ?? [String(localized: "Couldn’t get an explanation.")]

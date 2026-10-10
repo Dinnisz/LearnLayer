@@ -23,6 +23,8 @@ struct ExamQuestion {
     var groupLabels: [String] = []
     /// The page area the whole group covers, in PDF points (for a picture of its figures).
     var groupBounds: CGRect = .null
+    /// The group's statement started on the page before (its picture is needed too).
+    var startsOnPreviousPage = false
 }
 
 enum QuestionDetector {
@@ -42,7 +44,16 @@ enum QuestionDetector {
 
     static func questions(on page: PDFPage) -> [ExamQuestion] {
         if let cached = cache.object(forKey: page) { return cached.questions }
-        let found = detect(on: page)
+        // Parts at the top of a page ("b)", "c)") continue the last question of
+        // the page before; carry its label and statement over.
+        var carried: (label: String, text: String)?
+        if let document = page.document, document.index(for: page) > 0,
+           let previous = document.page(at: document.index(for: page) - 1),
+           let last = questions(on: previous).last(where: { !$0.label.contains("(") && $0.label.first?.isNumber == true })
+            ?? questions(on: previous).last {
+            carried = (last.group, last.groupText)
+        }
+        let found = detect(on: page, carried: carried)
         cache.setObject(Box(found), forKey: page)
         return found
     }
@@ -69,7 +80,7 @@ enum QuestionDetector {
         let number: String
     }
 
-    private static func detect(on page: PDFPage) -> [ExamQuestion] {
+    private static func detect(on page: PDFPage, carried: (label: String, text: String)?) -> [ExamQuestion] {
         guard let raw = page.string, let document = page.document else { return [] }
         let text = raw as NSString
         let all = NSRange(location: 0, length: text.length)
@@ -100,7 +111,7 @@ enum QuestionDetector {
 
         // Label and group of every mark, walking in reading order.
         var labelled: [(mark: Mark, label: String, group: String)] = []
-        var currentTop: String?
+        var currentTop: String? = carried?.label
         for mark in marks {
             switch mark.kind {
             case .roman:
@@ -130,7 +141,11 @@ enum QuestionDetector {
             let firstOfGroup = labelled.first { $0.group == item.group }?.mark.location ?? start
             let groupStart = min(groupStarts[item.group] ?? firstOfGroup, firstOfGroup)
             let groupEnd = labelled.filter { $0.group != item.group && $0.mark.location > groupStart }.map(\.mark.location).min() ?? text.length
-            let groupText = text.substring(with: NSRange(location: groupStart, length: max(0, groupEnd - groupStart)))
+            var groupText = text.substring(with: NSRange(location: groupStart, length: max(0, groupEnd - groupStart)))
+            if let carried, item.group == carried.label {
+                // The statement is on the page before.
+                groupText = carried.text + "\n" + groupText
+            }
 
             questions.append(ExamQuestion(
                 label: item.label,
@@ -148,6 +163,7 @@ enum QuestionDetector {
             let group = questions.filter { $0.group == question.group }
             question.groupLabels = group.map(\.label)
             question.groupBounds = group.reduce(CGRect.null) { $0.union($1.bounds) }
+            question.startsOnPreviousPage = carried.map { $0.label == question.group } ?? false
             return question
         }
     }
