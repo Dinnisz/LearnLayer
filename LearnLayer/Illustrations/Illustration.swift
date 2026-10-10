@@ -1,0 +1,134 @@
+//
+//  Illustration.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// An illustration the model describes and the app draws and animates: a
+/// projectile, charges and their field lines, a circuit with its current, a
+/// counter's states. Positions are expressions in the time `t` and in the
+/// scene's parameters, which the student can drag; the model never writes
+/// drawing code.
+///
+/// World coordinates: x to the right, y up, from (0, 0) to (width, height).
+struct Illustration: Codable {
+    var title: String
+    var width: Double
+    var height: Double
+    /// Seconds before the motion repeats; nil or 0 for a still picture.
+    var duration: Double?
+    var parameters: [Parameter]?
+    var elements: [Element]
+
+    struct Parameter: Codable {
+        var name: String
+        var label: String?
+        var value: Double
+        var min: Double
+        var max: Double
+    }
+
+    struct Element: Codable {
+        enum Kind: String, Codable {
+            /// A dot at (x, y).
+            case point
+            /// From (x, y) to (x2, y2); a wire when it has a current.
+            case line
+            /// A vector from (x, y) to (x2, y2): a force, a velocity, a field.
+            case arrow
+            /// Centre (x, y), radius r.
+            case circle
+            /// Bottom-left corner (x, y), size w × h.
+            case rect
+            /// Text at (x, y).
+            case label
+            /// The points (curveX(s), curveY(s)) for s from `from` to `to`.
+            case curve
+            /// A spring from (x, y) to (x2, y2).
+            case spring
+            /// A point charge q at (x, y); field lines start or end on it.
+            case charge
+            /// The electric field lines of every charge in the scene.
+            case fieldLines
+            /// A circuit component from (x, y) to (x2, y2), named by `component`.
+            case component
+            /// A state of a state machine: a circle at (x, y) with `text`.
+            case state
+            /// An arrow between two states' centres (x, y) → (x2, y2), with `text`.
+            case transition
+        }
+
+        var kind: Kind
+        var x: String?
+        var y: String?
+        var x2: String?
+        var y2: String?
+        var r: String?
+        var w: String?
+        var h: String?
+        var text: String?
+        /// "white" (default), "accent", "second" or "muted".
+        var color: String?
+        var dashed: Bool?
+        var curveX: String?
+        var curveY: String?
+        var from: String?
+        var to: String?
+        /// For a charge.
+        var q: String?
+        /// resistor, capacitor, inductor, source, battery, switch, lamp, ground.
+        var component: String?
+        /// Current along a line or component, in the direction (x, y) → (x2, y2):
+        /// dots move along it at a speed in proportion.
+        var current: String?
+        /// Highlighted while this is > 0 (the current state).
+        var active: String?
+        /// Drawn only while this is > 0.
+        var visible: String?
+    }
+
+    static func loadSamples() -> [Illustration] {
+        guard let url = Bundle.main.url(forResource: "MockIllustrations", withExtension: "json"),
+              let data = try? Data(contentsOf: url)
+        else { return [] }
+        return (try? JSONDecoder().decode([Illustration].self, from: data)) ?? []
+    }
+}
+
+/// A scene with its expressions parsed once, evaluated every frame.
+final class CompiledIllustration {
+    let scene: Illustration
+    private var parsed: [String: Expression] = [:]
+    /// Expressions that failed to read, so the scene can say it is broken.
+    private(set) var unreadable: [String] = []
+
+    init(_ scene: Illustration) {
+        self.scene = scene
+        for element in scene.elements {
+            for text in [element.x, element.y, element.x2, element.y2, element.r, element.w, element.h,
+                         element.curveX, element.curveY, element.from, element.to, element.q,
+                         element.current, element.active, element.visible].compactMap({ $0 }) {
+                if parsed[text] == nil {
+                    if let expression = try? Expression(text) { parsed[text] = expression } else { unreadable.append(text) }
+                }
+            }
+        }
+    }
+
+    /// Nil when absent or unreadable; NaN when undefined at these values.
+    func value(_ text: String?, _ values: [String: Double]) -> Double? {
+        guard let text, let expression = parsed[text] else { return nil }
+        return expression.evaluate(values)
+    }
+
+    /// Every name the expressions use that isn't t, s or a parameter: the
+    /// scene can't be drawn with these left undefined.
+    var undefinedNames: Set<String> {
+        let known = Set(["t", "s"] + (scene.parameters ?? []).map(\.name))
+        return parsed.values.reduce(into: Set<String>()) { $0.formUnion($1.variables) }.subtracting(known)
+    }
+
+    /// Readable and complete: every expression parses and uses only known names.
+    var isDrawable: Bool { unreadable.isEmpty && undefinedNames.isEmpty && scene.width > 0 && scene.height > 0 }
+}
