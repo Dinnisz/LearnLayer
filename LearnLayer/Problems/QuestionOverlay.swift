@@ -28,11 +28,21 @@ struct QuestionOverlay: View {
             let spaceBelow = geometry.size.height - block.maxY - 40
             let spaceAbove = block.minY - 40
             let fitsBelow = spaceBelow >= min(260, spaceAbove)
-            let panelHeight = max(160, fitsBelow ? spaceBelow : spaceAbove)
-            let panelOrigin = CGPoint(
+            // A figure at the right of the question often leaves an empty
+            // corner under the text, beside it: use it when it is roomier.
+            let inside = active.block.openArea.map { area in
+                CGRect(x: block.minX + area.minX * block.width, y: block.minY + area.minY * block.height + 16,
+                       width: area.width * block.width - 32, height: area.height * block.height - 16)
+                    .intersection(CGRect(x: 0, y: 0, width: geometry.size.width, height: geometry.size.height - 24))
+            }
+            let usesInside = inside.map { $0.width >= 340 && $0.height > max(fitsBelow ? spaceBelow : spaceAbove, 200) } ?? false
+            let panelHeight = usesInside ? inside!.height : max(160, fitsBelow ? spaceBelow : spaceAbove)
+            let panelOrigin = usesInside ? CGPoint(x: max(24, inside!.minX), y: inside!.minY) : CGPoint(
                 x: max(24, block.minX),
                 y: fitsBelow ? block.maxY + 26 : max(16, block.minY - 14 - panelHeight)
             )
+            let panelWidth = min(520, usesInside ? inside!.maxX - panelOrigin.x : geometry.size.width - panelOrigin.x - 24)
+            let growsDown = fitsBelow || usesInside
             ZStack(alignment: .topLeading) {
                 backdrop
                     .opacity(isShown ? 1 : 0)
@@ -55,11 +65,11 @@ struct QuestionOverlay: View {
 
                 ScrollView(.vertical, showsIndicators: false) {
                     panel
-                        .frame(width: min(520, geometry.size.width - panelOrigin.x - 24), alignment: .leading)
+                        .frame(width: panelWidth, alignment: .leading)
                         .padding(.vertical, 4)
                 }
-                .frame(width: min(520, geometry.size.width - panelOrigin.x - 24), height: panelHeight, alignment: fitsBelow ? .top : .bottom)
-                .defaultScrollAnchor(fitsBelow ? .top : .bottom)
+                .frame(width: panelWidth, height: panelHeight, alignment: growsDown ? .top : .bottom)
+                .defaultScrollAnchor(growsDown ? .top : .bottom)
                 .offset(x: panelOrigin.x, y: panelOrigin.y)
                 .opacity(isShown ? 1 : 0)
 
