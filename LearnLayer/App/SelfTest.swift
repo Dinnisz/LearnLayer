@@ -129,6 +129,11 @@ enum SelfTest {
         await pause(0.5)
         if let pill = NotchPillController.shared.panel {
             snapshot("14-pill-with-review", windowNumber: pill.windowNumber, to: output)
+            NotchPillController.shared.setExpanded(true)
+            await pause(0.8)
+            snapshot("14b-island-open", windowNumber: pill.windowNumber, to: output)
+            NotchPillController.shared.setExpanded(false)
+            await pause(0.6)
         }
         NotchPillController.shared.reviews.show()
         await pause(0.8)

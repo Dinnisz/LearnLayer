@@ -63,7 +63,14 @@ struct ContentView: View {
             } message: {
                 Text("Make sure it’s a valid PDF.")
             }
-            .onAppear(perform: installEscapeMonitor)
+            .onAppear {
+                installEscapeMonitor()
+                NotchPillController.shared.island.reader = reader
+            }
+            .onChange(of: reader.selectionEnd) {
+                // The island's "Ask about selection" acts on the window where text was selected.
+                if reader.selectionEnd != nil { NotchPillController.shared.island.reader = reader }
+            }
             .onDisappear(perform: removeEscapeMonitor)
             #if DEBUG
             .task { await SelfTest.runIfRequested(reader: reader) }

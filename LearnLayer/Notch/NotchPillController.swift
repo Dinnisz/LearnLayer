@@ -13,7 +13,13 @@ final class NotchPillController {
 
     let store = StudyStore.shared
     let reviews = ReviewPanelController()
+    let island = IslandState()
     private(set) var panel: NSPanel?
+    private var collapsedFrame: CGRect = .zero
+    private var collapseTask: Task<Void, Never>?
+
+    /// Height of the part that opens below the notch.
+    private let expandedDepth: CGFloat = 80
     private var screenObserver: Any?
 
     private let earWidth: CGFloat = 110
@@ -37,12 +43,55 @@ final class NotchPillController {
 
         let panel = self.panel ?? makePanel()
         panel.contentView = NSHostingView(rootView: NotchPillView(
-            store: store, notchWidth: notch.width, earWidth: earWidth,
-            onOpenReviews: { [reviews] in reviews.show() }
+            store: store, island: island, notchWidth: notch.width, notchHeight: notch.height, earWidth: earWidth,
+            onOpenReviews: { [weak self] in
+                self?.setExpanded(false)
+                self?.reviews.show()
+            },
+            onAskAboutSelection: { [weak self] in
+                self?.setExpanded(false)
+                self?.island.reader?.askAboutSelection()
+            },
+            onHover: { [weak self] inside in self?.hover(inside) }
         ))
-        panel.setFrame(frame, display: true)
+        collapsedFrame = frame
+        panel.setFrame(island.isExpanded ? expandedFrame : frame, display: true)
         panel.orderFrontRegardless()
         self.panel = panel
+    }
+
+    private var expandedFrame: CGRect {
+        CGRect(
+            x: collapsedFrame.minX, y: collapsedFrame.minY - expandedDepth,
+            width: collapsedFrame.width, height: collapsedFrame.height + expandedDepth
+        )
+    }
+
+    /// Opens on hover; closes a moment after the pointer leaves, so moving
+    /// down into the options doesn't close it.
+    private func hover(_ inside: Bool) {
+        collapseTask?.cancel()
+        if inside {
+            setExpanded(true)
+        } else {
+            collapseTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(0.35))
+                guard !Task.isCancelled else { return }
+                self?.setExpanded(false)
+            }
+        }
+    }
+
+    func setExpanded(_ expanded: Bool) {
+        guard island.isExpanded != expanded, let panel else { return }
+        // Grow the window first so the content has room; shrink it after.
+        if expanded { panel.setFrame(expandedFrame, display: true) }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+            island.isExpanded = expanded
+        } completion: { [weak self] in
+            guard let self, !self.island.isExpanded else { return }
+            panel.setFrame(self.collapsedFrame, display: true)
+        }
     }
 
     /// The notch's frame in screen coordinates, or a pill-sized gap in the
