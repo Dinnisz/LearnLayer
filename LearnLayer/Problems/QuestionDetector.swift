@@ -21,6 +21,8 @@ struct ExamQuestion {
     let groupText: String
     /// Every label in the group, in order ("2", "2(a)", "2(b)").
     var groupLabels: [String] = []
+    /// The page area the whole group covers, in PDF points (for a picture of its figures).
+    var groupBounds: CGRect = .null
 }
 
 enum QuestionDetector {
@@ -143,7 +145,9 @@ enum QuestionDetector {
         // Each question knows the labels of its whole group, for the model.
         return questions.map { question in
             var question = question
-            question.groupLabels = questions.filter { $0.group == question.group }.map(\.label)
+            let group = questions.filter { $0.group == question.group }
+            question.groupLabels = group.map(\.label)
+            question.groupBounds = group.reduce(CGRect.null) { $0.union($1.bounds) }
             return question
         }
     }

@@ -23,6 +23,7 @@ final class SelectionSession: SpotlightSession {
 
     let passage: String
     let context: String
+    let image: Data?
     private(set) var state = State.loading
     private(set) var help: TextHelp?
     private(set) var mode: Mode?
@@ -32,17 +33,18 @@ final class SelectionSession: SpotlightSession {
     private(set) var runID = 0
     private var task: Task<Void, Never>?
 
-    init(passage: String, context: String) {
+    init(passage: String, context: String, image: Data? = nil) {
         self.passage = passage
         self.context = context
+        self.image = image
     }
 
     func load() {
         task?.cancel()
         state = .loading
-        task = Task { [passage, context] in
+        task = Task { [passage, context, image] in
             do {
-                let help = try await TextHelpProvider.help(passage: passage, context: context)
+                let help = try await TextHelpProvider.help(passage: passage, context: context, image: image)
                 guard !Task.isCancelled else { return }
                 self.help = help
                 parameterValue = help.graph?.draggableParameter?.value ?? 0

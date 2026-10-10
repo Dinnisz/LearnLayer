@@ -19,6 +19,8 @@ final class QuestionSession: SpotlightSession {
 
     enum Mode {
         case hint, tryIt, solution
+        /// The student's own question about the exercise.
+        case followUp
     }
 
     enum AttemptResult {
@@ -26,6 +28,8 @@ final class QuestionSession: SpotlightSession {
     }
 
     let question: ExamQuestion
+    /// A picture of the group's area of the page, so the model sees its figures.
+    let image: Data?
     private(set) var state = State.loading
     private(set) var solution: ProblemSolution?
     /// The answers passed the physics checks (or were re-solved by the stronger model).
@@ -44,8 +48,9 @@ final class QuestionSession: SpotlightSession {
 
     private var task: Task<Void, Never>?
 
-    init(question: ExamQuestion) {
+    init(question: ExamQuestion, image: Data? = nil) {
         self.question = question
+        self.image = image
     }
 
     /// This question's part; a group answered as one part still shows that part.
@@ -63,9 +68,9 @@ final class QuestionSession: SpotlightSession {
             return
         }
         state = .loading
-        task = Task { [question, figureNote] in
+        task = Task { [question, figureNote, image] in
             do {
-                let solution = try await SolutionProvider.fastSolution(groupText: question.groupText, labels: question.groupLabels, figureNote: figureNote)
+                let solution = try await SolutionProvider.fastSolution(groupText: question.groupText, labels: question.groupLabels, figureNote: figureNote, image: image)
                 guard !Task.isCancelled else { return }
                 show(solution)
                 if !isConfirmed { confirm() }
@@ -93,9 +98,9 @@ final class QuestionSession: SpotlightSession {
     private func confirm() {
         guard !isConfirming else { return }
         isConfirming = true
-        Task { [question, figureNote] in
+        Task { [question, figureNote, image] in
             defer { isConfirming = false }
-            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: question.groupText, labels: question.groupLabels, figureNote: figureNote) else { return }
+            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: question.groupText, labels: question.groupLabels, figureNote: figureNote, image: image) else { return }
             show(confirmed)
             isConfirmed = true
             if attemptResult == .checking { recheckAttempt() }
@@ -170,6 +175,41 @@ final class QuestionSession: SpotlightSession {
             if abs(x - y) > 1e-6 * max(1, abs(y)) { return false }
         }
         return compared > 0
+    }
+
+    // MARK: Asking about the exercise
+
+    private(set) var followUpQuestion: String?
+    private(set) var followUpAnswer: [String]?
+    private(set) var isAnsweringFollowUp = false
+    /// Bumped to put the cursor in the "Ask about this exercise" field.
+    private(set) var askFocusID = 0
+
+    var followUps: [String] { part?.followUps ?? [] }
+
+    func startAsking() {
+        mode = .followUp
+        askFocusID += 1
+    }
+
+    /// Answers a question about the exercise (a suggestion, or the student's own).
+    func ask(_ question: String) {
+        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        mode = .followUp
+        followUpQuestion = trimmed
+        followUpAnswer = nil
+        isAnsweringFollowUp = true
+        Task { [self] in
+            defer { isAnsweringFollowUp = false }
+            let help = try? await TextHelpProvider.help(
+                passage: self.question.text,
+                context: "Student's question: \(trimmed)\n\nThe whole exercise:\n\(self.question.groupText)",
+                image: image
+            )
+            guard followUpQuestion == trimmed else { return }
+            followUpAnswer = help?.explanation ?? [String(localized: "Couldn’t get an explanation.")]
+        }
     }
 
     // MARK: Graph and figure

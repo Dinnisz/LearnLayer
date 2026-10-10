@@ -30,6 +30,8 @@ struct ProblemSolution: Codable {
         var answer: Answer
         /// Labels of earlier parts whose results this one uses.
         var uses: [String]
+        /// Questions a student might ask next ("Why is V₅ = 0?").
+        var followUps: [String]?
     }
 
     struct Answer: Codable {

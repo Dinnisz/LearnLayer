@@ -179,6 +179,18 @@ enum SelfTest {
                 questionSession?.toggleGraph()
                 await pause(3.5)
                 snapshot("23-question-solution", reader: reader, to: output)
+                if let pill = NotchPillController.shared.panel {
+                    NotchPillController.shared.setExpanded(true)
+                    await pause(0.8)
+                    snapshot("23b-island-question", windowNumber: pill.windowNumber, to: output)
+                    NotchPillController.shared.setExpanded(false)
+                }
+                if let followUp = questionSession?.followUps.first {
+                    questionSession?.toggleGraph()
+                    questionSession?.ask(followUp)
+                    await pause(1.2)
+                    snapshot("23c-question-followup", reader: reader, to: output)
+                }
                 examReport = "explanationOpen=\(reader.explanation != nil) questionOpen=\(reader.question != nil) label=\(question.labelBounds) state=\(questionSession.map { "\($0.state)" } ?? "nil") " + "detected=\(QuestionDetector.questions(on: page).map(\.label)) confirmed=\(questionSession?.isConfirmed ?? false) "
                     + "correctAttempt=\(correct) wrongAttempt=\(wrong) answerShown=\(questionSession?.showsAnswer ?? false)"
                 pressEscape(reader: reader)

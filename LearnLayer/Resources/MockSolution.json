@@ -10,8 +10,16 @@
         "Every point of the ring is √(r² + z²) from P, so dV = dq / (4πε₀√(r² + z²)).",
         "V(z) = (σ/2ε₀) ∫₀ᴿ r dr / √(r² + z²) = (σ/2ε₀)[√(r² + z²)]₀ᴿ."
       ],
-      "answer": { "text": "V(z) = (σ/2ε₀)(√(R² + z²) − |z|)", "expression": "sigma/(2*eps0)*(sqrt(R^2+z^2)-abs(z))" },
-      "uses": []
+      "answer": {
+        "text": "V(z) = (σ/2ε₀)(√(R² + z²) − |z|)",
+        "expression": "sigma/(2*eps0)*(sqrt(R^2+z^2)-abs(z))"
+      },
+      "uses": [],
+      "followUps": [
+        "Why add up rings instead of points?",
+        "Where does the |z| come from?",
+        "What happens to V far from the disc?"
+      ]
     },
     {
       "label": "I.2",
@@ -21,8 +29,18 @@
         "On the axis the field points along z, so E = −dV/dz ẑ.",
         "Differentiate √(R² + z²) − |z|: z/√(R² + z²) − z/|z|."
       ],
-      "answer": { "text": "E_z(z) = (σ/2ε₀)(z/|z| − z/√(R² + z²))", "expression": "sigma/(2*eps0)*(z/abs(z)-z/sqrt(R^2+z^2))" },
-      "uses": ["I.1"]
+      "answer": {
+        "text": "E_z(z) = (σ/2ε₀)(z/|z| − z/√(R² + z²))",
+        "expression": "sigma/(2*eps0)*(z/abs(z)-z/sqrt(R^2+z^2))"
+      },
+      "uses": [
+        "I.1"
+      ],
+      "followUps": [
+        "Why does only E_z survive on the axis?",
+        "How is E related to V?",
+        "What does E look like far away?"
+      ]
     },
     {
       "label": "I.3",
@@ -32,14 +50,48 @@
         "Just above, E_z → σ/2ε₀; just below, E_z → −σ/2ε₀.",
         "The jump is σ/ε₀, as for any charged surface; V is continuous."
       ],
-      "answer": { "text": "ΔE_z = σ/ε₀, V continuous", "expression": "sigma/eps0" },
-      "uses": ["I.2"]
+      "answer": {
+        "text": "ΔE_z = σ/ε₀, V continuous",
+        "expression": "sigma/eps0"
+      },
+      "uses": [
+        "I.2"
+      ],
+      "followUps": [
+        "Why does E_z jump across the disc?",
+        "Is V continuous at z = 0?",
+        "How does this compare with an infinite plane?"
+      ]
     }
   ],
   "checks": [
-    { "kind": "derivative", "left": "sigma/(2*eps0)*(sqrt(R^2+z^2)-abs(z))", "right": "-sigma/(2*eps0)*(z/abs(z)-z/sqrt(R^2+z^2))", "variable": "z", "from": null, "to": null, "domain": "any" },
-    { "kind": "jump", "left": "sigma/(2*eps0)*(z/abs(z)-z/sqrt(R^2+z^2))", "right": "sigma/eps0", "variable": "z", "from": null, "to": null, "domain": "any" },
-    { "kind": "limit", "left": "sigma/(2*eps0)*(1-z/sqrt(R^2+z^2))", "right": "sigma*R^2/(4*eps0*z^2)", "variable": "z", "from": null, "to": null, "domain": "positive" }
+    {
+      "kind": "derivative",
+      "left": "sigma/(2*eps0)*(sqrt(R^2+z^2)-abs(z))",
+      "right": "-sigma/(2*eps0)*(z/abs(z)-z/sqrt(R^2+z^2))",
+      "variable": "z",
+      "from": null,
+      "to": null,
+      "domain": "any"
+    },
+    {
+      "kind": "jump",
+      "left": "sigma/(2*eps0)*(z/abs(z)-z/sqrt(R^2+z^2))",
+      "right": "sigma/eps0",
+      "variable": "z",
+      "from": null,
+      "to": null,
+      "domain": "any"
+    },
+    {
+      "kind": "limit",
+      "left": "sigma/(2*eps0)*(1-z/sqrt(R^2+z^2))",
+      "right": "sigma*R^2/(4*eps0*z^2)",
+      "variable": "z",
+      "from": null,
+      "to": null,
+      "domain": "positive"
+    }
   ],
   "graph": {
     "xLabel": "z",
@@ -49,9 +101,24 @@
     "xMin": -3,
     "xMax": 3,
     "parameters": [
-      { "name": "sigma", "value": 1, "min": 1, "max": 1 },
-      { "name": "eps0", "value": 1, "min": 1, "max": 1 },
-      { "name": "R", "value": 1, "min": 0.2, "max": 3 }
+      {
+        "name": "sigma",
+        "value": 1,
+        "min": 1,
+        "max": 1
+      },
+      {
+        "name": "eps0",
+        "value": 1,
+        "min": 1,
+        "max": 1
+      },
+      {
+        "name": "R",
+        "value": 1,
+        "min": 0.2,
+        "max": 3
+      }
     ],
     "draggable": "R",
     "area": null,

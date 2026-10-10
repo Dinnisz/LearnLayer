@@ -19,7 +19,7 @@ final class NotchPillController {
     private var collapseTask: Task<Void, Never>?
 
     /// Height of the part that opens below the notch.
-    private let expandedDepth: CGFloat = 80
+    private var expandedDepth: CGFloat { CGFloat(island.rowCount) * 30 + 24 }
     private var screenObserver: Any?
 
     private let earWidth: CGFloat = 110

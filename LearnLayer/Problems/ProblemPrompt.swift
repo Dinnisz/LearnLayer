@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "2"
+    static let version = "3"
 
     static func system(language: String) -> String {
         """
@@ -44,7 +44,12 @@ enum ProblemPrompt {
         (expression in "variable", other names in "parameters" with sensible values, \\
         "draggable" the parameter worth dragging, "area" null, "showsCar" false); \\
         otherwise null.
-        - "needsFigure": true if a part depends on a figure whose data is not in the text.
+        - "followUps": for each part, three short questions a student might ask next \
+        about the ideas it uses ("Why is the inductor a short circuit in DC?"), in the \
+        same language.
+        - An image of the exam page may come with the text: read figures, circuits, \
+        graphs and tables from it, and use their values.
+        - "needsFigure": true only if a part depends on a figure you could not see.
         - "subject": the subject in one or two words, in \\(language).
         """
     }
@@ -65,7 +70,7 @@ enum ProblemPrompt {
         let part: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["label", "asks", "hint", "steps", "answer", "uses"],
+            "required": ["label", "asks", "hint", "steps", "answer", "uses", "followUps"],
             "properties": [
                 "label": ["type": "string"],
                 "asks": ["type": "string"],
@@ -78,6 +83,7 @@ enum ProblemPrompt {
                     "properties": ["text": ["type": "string"], "expression": nullableString],
                 ] as [String: Any],
                 "uses": ["type": "array", "items": ["type": "string"]],
+                "followUps": ["type": "array", "items": ["type": "string"]],
             ],
         ]
         let check: [String: Any] = [

@@ -15,6 +15,8 @@ struct TextHelp: Codable {
     /// Short explanation steps.
     var explanation: [String]
     var graph: ExplanationScript.Graph?
+    /// Questions a student might ask next.
+    var followUps: [String]?
 }
 
 extension DiskCache where Value == TextHelp {
@@ -22,7 +24,7 @@ extension DiskCache where Value == TextHelp {
 }
 
 enum TextHelpPrompt {
-    static let version = "1"
+    static let version = "2"
 
     static func system(language: String) -> String {
         """
@@ -37,6 +39,11 @@ enum TextHelpPrompt {
         app evaluates: ASCII, explicit *, parameters with value/min/max, "draggable", \\
         "area" null unless it is about an integral, "showsCar" false); otherwise null.
         - "subject": the subject in one or two words.
+        - "followUps": three short questions the student might ask next.
+        - An image of the page may come with the text: read figures, circuits and \
+        tables from it.
+        - If the context contains "Student's question:", answer that question in \
+        "explanation" (and keep "asks" and "hint" about the passage).
         Write every text in \\(language), keeping the passage's notation; maths in \\
         Unicode, never LaTeX.
         """
@@ -52,20 +59,21 @@ enum TextHelpPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "asks", "hint", "explanation", "graph"],
+            "required": ["subject", "asks", "hint", "explanation", "graph", "followUps"],
             "properties": [
                 "subject": ["type": "string"],
                 "asks": ["type": "string"],
                 "hint": ["type": "string"],
                 "explanation": ["type": "array", "items": ["type": "string"]],
                 "graph": graph,
+                "followUps": ["type": "array", "items": ["type": "string"]],
             ],
         ]
     }()
 }
 
 enum TextHelpProvider {
-    static func help(passage: String, context: String) async throws -> TextHelp {
+    static func help(passage: String, context: String, image: Data? = nil) async throws -> TextHelp {
         let key = DiskCache<TextHelp>.key(for: (ExplanationProvider.usesMock ? "mock-" : "") + TextHelpPrompt.version, passage, context)
         return try await DiskCache<TextHelp>.passages.script(for: key) {
             if ExplanationProvider.usesMock {
@@ -77,7 +85,7 @@ enum TextHelpProvider {
             }
             guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
             return try await OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
-                .textHelp(passage: passage, context: context, language: SolutionProvider.language(of: passage))
+                .textHelp(passage: passage, context: context, image: image, language: SolutionProvider.language(of: passage))
         }
     }
 }

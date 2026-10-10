@@ -72,10 +72,11 @@ final class ReaderModel {
     func work(on examQuestion: ExamQuestion, block: Equation, sourceFrame: CGRect, backdrop: NSImage) {
         finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
-        let session = QuestionSession(question: examQuestion)
+        let session = QuestionSession(question: examQuestion, image: PageImage.jpeg(of: examQuestion.groupBounds, on: block.page))
         session.load()
         question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: block, backdrop: backdrop)
         isClosingQuestion = false
+        NotchPillController.shared.island.question = session
     }
 
     func askAboutSelection() {
@@ -87,7 +88,9 @@ final class ReaderModel {
     func ask(about passage: Equation, sourceFrame: CGRect, backdrop: NSImage) {
         finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
-        let session = SelectionSession(passage: passage.text, context: passage.context)
+        let session = SelectionSession(
+            passage: passage.text, context: passage.context, image: PageImage.jpeg(of: passage.boundsOnPage, on: passage.page)
+        )
         session.load()
         question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: passage, backdrop: backdrop)
         isClosingQuestion = false
@@ -119,6 +122,9 @@ final class ReaderModel {
     }
 
     func finishClosingQuestion() {
+        if NotchPillController.shared.island.question === question?.session as? QuestionSession {
+            NotchPillController.shared.island.question = nil
+        }
         question = nil
         isClosingQuestion = false
     }

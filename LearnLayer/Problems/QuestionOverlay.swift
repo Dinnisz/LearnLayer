@@ -23,12 +23,15 @@ struct QuestionOverlay: View {
     var body: some View {
         GeometryReader { geometry in
             let block = active.sourceFrame
-            // Under the question when there is room, otherwise above it.
-            let panelHeight: CGFloat = 220
-            let fitsBelow = block.maxY + 26 + panelHeight <= geometry.size.height
+            // In the larger free space, under or above the question; it scrolls
+            // there instead of covering the question.
+            let spaceBelow = geometry.size.height - block.maxY - 40
+            let spaceAbove = block.minY - 40
+            let fitsBelow = spaceBelow >= min(260, spaceAbove)
+            let panelHeight = max(160, fitsBelow ? spaceBelow : spaceAbove)
             let panelOrigin = CGPoint(
                 x: max(24, block.minX),
-                y: fitsBelow ? block.maxY + 26 : max(16, block.minY - 26 - panelHeight)
+                y: fitsBelow ? block.maxY + 26 : max(16, block.minY - 14 - panelHeight)
             )
             ZStack(alignment: .topLeading) {
                 backdrop
@@ -44,14 +47,19 @@ struct QuestionOverlay: View {
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                     .opacity(isShown ? 1 : 0)
 
-                panel
-                    .frame(width: min(440, geometry.size.width - panelOrigin.x - 24), alignment: .leading)
-                    .frame(height: fitsBelow ? nil : panelHeight, alignment: .bottomLeading)
-                    .offset(x: panelOrigin.x, y: panelOrigin.y)
-                    .opacity(isShown ? 1 : 0)
+                ScrollView(.vertical, showsIndicators: false) {
+                    panel
+                        .frame(width: min(520, geometry.size.width - panelOrigin.x - 24), alignment: .leading)
+                        .padding(.vertical, 4)
+                }
+                .frame(width: min(520, geometry.size.width - panelOrigin.x - 24), height: panelHeight, alignment: fitsBelow ? .top : .bottom)
+                .defaultScrollAnchor(fitsBelow ? .top : .bottom)
+                .offset(x: panelOrigin.x, y: panelOrigin.y)
+                .opacity(isShown ? 1 : 0)
 
-                if session.showsGraph, let graph = session.graph {
-                    let width = max(260, geometry.size.width - panelOrigin.x - 480)
+                // A passage's graph sits at the right; a question's graph is in its panel.
+                if active.session is SelectionSession, session.showsGraph, let graph = session.graph {
+                    let width = max(260, geometry.size.width - panelOrigin.x - 560)
                     CurveGraphView(graph: graph, session: session)
                         .frame(width: width, height: min(300, width * 0.75))
                         .offset(x: geometry.size.width - width - 24, y: panelOrigin.y)
@@ -93,22 +101,23 @@ struct QuestionOverlay: View {
     }
 }
 
-/// Plain white text under the question: the choices, then whatever was chosen.
+/// Plain white text under the question: the choices, then whatever was chosen,
+/// with questions to ask next and a field to ask anything about the exercise.
 struct QuestionPanel: View {
     let session: QuestionSession
 
     @State private var attempt = ""
     @State private var figureNote = ""
-    @FocusState private var isTyping: Bool
+    @State private var ownQuestion = ""
+    @FocusState private var focus: Field?
+
+    private enum Field { case attempt, ask }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             switch session.state {
             case .loading where session.mode != nil:
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Thinking…").foregroundStyle(.white.opacity(0.6))
-                }
+                thinking
             case .needsKey:
                 Text("Add your OpenRouter API key in Settings to get explanations.")
                 SettingsLink { Text("Open Settings…") }.controlSize(.small)
@@ -125,6 +134,14 @@ struct QuestionPanel: View {
         .environment(\.colorScheme, .dark)
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
         .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: session.askFocusID) { focus = .ask }
+    }
+
+    private var thinking: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text("Thinking…").foregroundStyle(.white.opacity(0.6))
+        }
     }
 
     @ViewBuilder
@@ -134,6 +151,7 @@ struct QuestionPanel: View {
                 .init(title: "Give me a hint") { session.choose(.hint) },
                 .init(title: "Let me try") { session.choose(.tryIt) },
                 .init(title: "Show the solution") { session.choose(.solution) },
+                .init(title: "Ask about this exercise") { session.startAsking() },
             ])
         } else if let part = session.part {
             dependencies(of: part)
@@ -141,9 +159,17 @@ struct QuestionPanel: View {
             case .hint: hint(part)
             case .tryIt: tryIt(part)
             case .solution: solution(part)
+            case .followUp: followUp
             case nil: EmptyView()
             }
+            if session.showsGraph, let graph = session.graph {
+                CurveGraphView(graph: graph, session: session)
+                    .frame(height: 260)
+                    .transition(.opacity)
+            }
             figure
+            suggestions
+            askField
             footer
         }
     }
@@ -154,16 +180,20 @@ struct QuestionPanel: View {
         ForEach(part.uses, id: \.self) { label in
             if let earlier = session.solution?.part(label) {
                 DisclosureGroup {
-                    Text(verbatim: earlier.answer.text).font(.callout)
+                    Text(verbatim: earlier.answer.text).font(.system(size: 15))
                 } label: {
-                    Text("Uses your result from \(label)").font(.callout).foregroundStyle(.white.opacity(0.6))
+                    Text("Uses your result from \(label)").font(.system(size: 14)).foregroundStyle(.white.opacity(0.6))
                 }
             }
         }
     }
 
     private func hint(_ part: ProblemSolution.Part) -> some View {
-        Text(verbatim: part.hint).fixedSize(horizontal: false, vertical: true)
+        Label {
+            Text(verbatim: part.hint).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "lightbulb").foregroundStyle(Color.accentColor)
+        }
     }
 
     @ViewBuilder
@@ -172,18 +202,18 @@ struct QuestionPanel: View {
             Text(verbatim: part.asks).foregroundStyle(.white.opacity(0.75))
             TextField("Your answer", text: $attempt)
                 .textFieldStyle(.plain)
-                .font(.system(.body, design: .monospaced))
-                .focused($isTyping)
+                .font(.system(size: 17, design: .monospaced))
+                .focused($focus, equals: .attempt)
                 .onSubmit { session.check(attempt: attempt) }
                 .padding(.bottom, 4)
                 .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.4)).frame(height: 1) }
-                .onAppear { isTyping = true }
+                .onAppear { focus = .attempt }
             Text("Use \(session.answerNames.joined(separator: ", ")); * for ×, ^ for powers, sqrt(), abs().")
-                .font(.caption)
+                .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.5))
             switch session.attemptResult {
             case .matches:
-                Label("That matches.", systemImage: "checkmark").foregroundStyle(.tint)
+                Label("That matches.", systemImage: "checkmark.circle.fill").foregroundStyle(.tint)
             case .differs:
                 Text("Not yet: it differs from the expected result.").foregroundStyle(.white.opacity(0.75))
             case .unreadable:
@@ -199,30 +229,91 @@ struct QuestionPanel: View {
         }
     }
 
+    /// Numbered steps, one per →, then the answer set apart in blue.
     @ViewBuilder
     private func solution(_ part: ProblemSolution.Part) -> some View {
-        ForEach(Array(session.visibleSteps.enumerated()), id: \.offset) { _, step in
-            Text(verbatim: step).fixedSize(horizontal: false, vertical: true).transition(.opacity)
-        }
-        if session.showsAnswer {
-            Text(verbatim: part.answer.text)
-                .font(.title3.weight(.semibold))
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(session.visibleSteps.enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(verbatim: "\(index + 1)")
+                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Color.accentColor))
+                    Text(verbatim: step)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            if session.showsAnswer {
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 2).fill(Color.accentColor).frame(width: 4)
+                    Text(verbatim: part.answer.text)
+                        .font(.custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 .fixedSize(horizontal: false, vertical: true)
-            if !session.isConfirmed {
-                Label(
-                    session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",
-                    systemImage: "exclamationmark.triangle"
-                )
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.6))
+                if !session.isConfirmed {
+                    Label(
+                        session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            if session.hasMoreSolution {
+                Button("Next Step") { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { session.nextStep() } }
+                    .keyboardShortcut(.rightArrow, modifiers: [])
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.regular)
             }
         }
-        if session.hasMoreSolution {
-            Button("Next Step") { withAnimation(.easeOut(duration: 0.2)) { session.nextStep() } }
-                .keyboardShortcut(.rightArrow, modifiers: [])
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+    }
+
+    /// The student's question and its answer.
+    @ViewBuilder
+    private var followUp: some View {
+        if let question = session.followUpQuestion {
+            Text(verbatim: question).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+            if session.isAnsweringFollowUp {
+                thinking
+            } else {
+                ForEach(Array((session.followUpAnswer ?? []).enumerated()), id: \.offset) { _, line in
+                    Text(verbatim: line).fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
+    }
+
+    /// Questions to ask next: one click asks them.
+    @ViewBuilder
+    private var suggestions: some View {
+        let questions = session.followUps.filter { $0 != session.followUpQuestion }
+        if !questions.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(questions, id: \.self) { question in
+                    SuggestionRow(text: question) { session.ask(question) }
+                }
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    private var askField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "questionmark.bubble").foregroundStyle(Color.accentColor)
+            TextField("Ask about this exercise…", text: $ownQuestion)
+                .textFieldStyle(.plain)
+                .focused($focus, equals: .ask)
+                .onSubmit {
+                    session.ask(ownQuestion)
+                    ownQuestion = ""
+                }
+        }
+        .font(.system(size: 15))
+        .padding(.bottom, 4)
+        .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.3)).frame(height: 1) }
     }
 
     /// A figure the model can't read: the student describes it once.
@@ -230,7 +321,7 @@ struct QuestionPanel: View {
     private var figure: some View {
         if session.needsFigure {
             Text("This question uses a figure I can’t read yet. Describe it once (charges and positions):")
-                .font(.callout)
+                .font(.system(size: 15))
                 .foregroundStyle(.white.opacity(0.75))
             TextField("e.g. q1 = +2 µC at (0, 1) m …", text: $figureNote)
                 .textFieldStyle(.plain)
@@ -249,9 +340,34 @@ struct QuestionPanel: View {
             if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Graph") { session.toggleGraph() } }
         }
         .buttonStyle(.plain)
-        .font(.caption)
+        .font(.system(size: 13))
         .foregroundStyle(.white.opacity(0.55))
-        .padding(.top, 4)
+    }
+}
+
+/// A suggested question: plain text with an arrow, blue under the pointer.
+struct SuggestionRow: View {
+    let text: String
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "arrow.turn.down.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                Text(verbatim: text)
+                    .font(.system(size: 15))
+                    .foregroundStyle(isHovered ? Color.accentColor : .white.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
     }
 }
 

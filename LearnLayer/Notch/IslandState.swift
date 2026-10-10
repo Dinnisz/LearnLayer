@@ -11,4 +11,12 @@ import Observation
 final class IslandState {
     var isExpanded = false
     weak var reader: ReaderModel?
+    /// The exam question open right now, if any: the island then offers to ask about it.
+    weak var question: QuestionSession?
+
+    /// How many rows the open island shows, to size it.
+    var rowCount: Int {
+        if let question { return 1 + min(3, question.followUps.count) }
+        return 2
+    }
 }

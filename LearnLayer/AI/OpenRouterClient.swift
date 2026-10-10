@@ -59,21 +59,23 @@ struct OpenRouterClient {
 
     /// A worked solution for a group of exam questions.
     func solution(
-        groupText: String, labels: [String] = [], figureNote: String?, language: String
+        groupText: String, labels: [String] = [], figureNote: String?, image: Data? = nil, language: String
     ) async throws -> (solution: ProblemSolution, cost: Double?) {
         let (content, cost) = try await complete(
             system: ProblemPrompt.system(language: language),
             user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote),
+            image: image,
             schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: 6000
         )
         return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
     }
 
     /// Help with a selected passage.
-    func textHelp(passage: String, context: String, language: String) async throws -> TextHelp {
+    func textHelp(passage: String, context: String, image: Data? = nil, language: String) async throws -> TextHelp {
         let (content, _) = try await complete(
             system: TextHelpPrompt.system(language: language),
             user: TextHelpPrompt.user(passage: passage, context: context),
+            image: image,
             schemaName: "passage", schema: TextHelpPrompt.schema
         )
         return try Self.decode(TextHelp.self, fromContent: content)
@@ -81,19 +83,26 @@ struct OpenRouterClient {
 
     /// Sends one request with a strict JSON schema and returns the reply's text.
     private func complete(
-        system: String, user: String, schemaName: String, schema: [String: Any], maxTokens: Int = 4000
+        system: String, user: String, image: Data? = nil, schemaName: String, schema: [String: Any], maxTokens: Int = 4000
     ) async throws -> (content: String, cost: Double?) {
         do {
-            return try await send(system: system, user: user, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
+            return try await send(system: system, user: user, image: image, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
         } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
             Self.reasoningRequired.insert(model)
-            return try await send(system: system, user: user, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
+            return try await send(system: system, user: user, image: image, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
         }
     }
 
     private func send(
-        system: String, user: String, schemaName: String, schema: [String: Any], maxTokens: Int
+        system: String, user: String, image: Data?, schemaName: String, schema: [String: Any], maxTokens: Int
     ) async throws -> (content: String, cost: Double?) {
+        // With a picture of the page, the message carries the text and the image.
+        let userContent: Any = image.map { jpeg in
+            [
+                ["type": "text", "text": user],
+                ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + jpeg.base64EncodedString()]],
+            ] as [[String: Any]]
+        } ?? user
         var request = URLRequest(url: Self.endpoint, timeoutInterval: 90)
         request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
@@ -107,7 +116,7 @@ struct OpenRouterClient {
             "max_tokens": maxTokens,
             "messages": [
                 ["role": "system", "content": system],
-                ["role": "user", "content": user],
+                ["role": "user", "content": userContent],
             ],
             "response_format": [
                 "type": "json_schema",
