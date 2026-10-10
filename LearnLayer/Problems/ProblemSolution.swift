@@ -36,6 +36,24 @@ struct ProblemSolution: Codable {
         var uses: [String]
         /// Questions a student might ask next ("Why is V₅ = 0?").
         var followUps: [String]?
+        /// The same solution as typeset step cards (LaTeX), when the model gives them.
+        var cards: [Card]?
+        /// The final answer in LaTeX, shown boxed.
+        var answerLatex: String?
+    }
+
+    /// One step of a worked solution, drawn as a card: a short title, an
+    /// optional note, the equation, and optional side-by-side sub-results.
+    struct Card: Codable {
+        var title: String
+        var note: String?
+        var latex: String
+        var branches: [Branch]?
+    }
+
+    struct Branch: Codable {
+        var title: String
+        var latex: String
     }
 
     struct Answer: Codable {
@@ -71,7 +89,7 @@ extension ProblemSolution {
 
 extension ProblemSolution.Part {
     private enum CodingKeys: String, CodingKey {
-        case label, asks, hint, steps, answer, uses, followUps
+        case label, asks, hint, steps, answer, uses, followUps, cards, answerLatex
     }
 
     init(from decoder: Decoder) throws {
@@ -83,5 +101,7 @@ extension ProblemSolution.Part {
         answer = try container.decodeIfPresent(ProblemSolution.Answer.self, forKey: .answer) ?? .init(text: "", expression: nil)
         uses = (try? container.decodeIfPresent([String].self, forKey: .uses)) ?? []
         followUps = try? container.decodeIfPresent([String].self, forKey: .followUps)
+        cards = try? container.decodeIfPresent([ProblemSolution.Card].self, forKey: .cards)
+        answerLatex = try? container.decodeIfPresent(String.self, forKey: .answerLatex)
     }
 }

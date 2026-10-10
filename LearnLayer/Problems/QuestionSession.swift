@@ -165,9 +165,15 @@ final class QuestionSession: SpotlightSession {
     /// Steps shown so far; the answer comes after the last one.
     var visibleSteps: [String] { Array((part?.steps ?? []).prefix(revealedSteps)) }
 
-    var showsAnswer: Bool { revealedSteps > (part?.steps.count ?? 0) }
+    /// Cards when the model drew the solution as cards, else its text steps.
+    private var stepCount: Int {
+        if let cards = part?.cards, !cards.isEmpty { return cards.count }
+        return part?.steps.count ?? 0
+    }
 
-    var hasMoreSolution: Bool { revealedSteps <= (part?.steps.count ?? 0) }
+    var showsAnswer: Bool { revealedSteps > stepCount }
+
+    var hasMoreSolution: Bool { revealedSteps <= stepCount }
 
     func nextStep() {
         guard mode == .solution, hasMoreSolution else { return }

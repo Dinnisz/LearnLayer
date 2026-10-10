@@ -254,6 +254,18 @@ struct QuestionPanel: View {
     /// Numbered steps, one per →, then the answer set apart in blue.
     @ViewBuilder
     private func solution(_ part: ProblemSolution.Part) -> some View {
+        if let cards = part.cards, !cards.isEmpty {
+            SolutionCards(
+                cards: cards, shown: session.revealedSteps,
+                answerLatex: part.answerLatex ?? part.answer.text, showsAnswer: session.showsAnswer
+            )
+        } else {
+            textSolution(part)
+        }
+    }
+
+    @ViewBuilder
+    private func textSolution(_ part: ProblemSolution.Part) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(session.visibleSteps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {

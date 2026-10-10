@@ -40,7 +40,31 @@
         "Why does only E_z survive on the axis?",
         "How is E related to V?",
         "What does E look like far away?"
-      ]
+      ],
+      "cards": [
+        {
+          "title": "Field from the potential",
+          "note": "On the axis only E_z survives",
+          "latex": "E_z = -\\frac{dV}{dz}",
+          "branches": []
+        },
+        {
+          "title": "Differentiate",
+          "note": null,
+          "latex": "\\frac{d}{dz}\\left(\\color{accent}{\\sqrt{R^2+z^2}} - \\color{second}{|z|}\\right) = \\color{accent}{\\frac{z}{\\sqrt{R^2+z^2}}} - \\color{second}{\\frac{z}{|z|}}",
+          "branches": [
+            {
+              "title": "Above (z > 0)",
+              "latex": "E_z = \\frac{\\sigma}{2\\varepsilon_0}\\left(1 - \\frac{z}{\\sqrt{R^2+z^2}}\\right)"
+            },
+            {
+              "title": "Below (z < 0)",
+              "latex": "E_z = -\\frac{\\sigma}{2\\varepsilon_0}\\left(1 + \\frac{z}{\\sqrt{R^2+z^2}}\\right)"
+            }
+          ]
+        }
+      ],
+      "answerLatex": "E_z(z) = \\frac{\\sigma}{2\\varepsilon_0}\\left(\\frac{z}{|z|} - \\frac{z}{\\sqrt{R^2+z^2}}\\right)"
     },
     {
       "label": "I.3",

@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "6"
+    static let version = "7"
 
     static func system(language: String) -> String {
         """
@@ -44,6 +44,18 @@ enum ProblemPrompt {
         (expression in "variable", other names in "parameters" with sensible values, \\
         "draggable" the parameter worth dragging, "area" null, "showsCar" false); \\
         otherwise null.
+        - "cards": the same solution as 2 to 4 cards a student can follow at a \
+        glance, like a worked solution on a whiteboard. Each card: "title" (2–5 \
+        words: "Separate the variables"), "note" (optional, one short line), \
+        "latex" (the key equation of the step, LaTeX without $ delimiters; \
+        \\frac, \\int, \\sqrt, \\ln, aligned lines with \\\\ inside \
+        \\begin{aligned}...\\end{aligned}), and "branches" (optional: 2 side-by-side \
+        sub-results, e.g. integrating the left and the right side, each with a \
+        short "title" and "latex"). Colour the terms of the main variable with \
+        \\color{accent}{...} and those of the other variable with \\color{second}{...} \
+        when that helps (e.g. separating variables). "answerLatex": the final \
+        answer in LaTeX. For circuits or qualitative parts, cards may hold the key \
+        relations (Ohm's law, the equivalent resistance) in LaTeX.
         - "followUps": for each part, three short questions a student might ask next \
         about the ideas it uses ("Why is the inductor a short circuit in DC?"), in the \
         same language.
@@ -80,10 +92,26 @@ enum ProblemPrompt {
 
     static let schema: [String: Any] = {
         let nullableString: [String: Any] = ["type": ["string", "null"]]
+        let card: [String: Any] = [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "note", "latex", "branches"],
+            "properties": [
+                "title": ["type": "string"],
+                "note": nullableString,
+                "latex": ["type": "string"],
+                "branches": ["type": "array", "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["title", "latex"],
+                    "properties": ["title": ["type": "string"], "latex": ["type": "string"]],
+                ] as [String: Any]],
+            ],
+        ]
         let part: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["label", "asks", "hint", "steps", "answer", "uses", "followUps"],
+            "required": ["label", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex"],
             "properties": [
                 "label": ["type": "string"],
                 "asks": ["type": "string"],
@@ -97,6 +125,8 @@ enum ProblemPrompt {
                 ] as [String: Any],
                 "uses": ["type": "array", "items": ["type": "string"]],
                 "followUps": ["type": "array", "items": ["type": "string"]],
+                "cards": ["type": "array", "items": card],
+                "answerLatex": ["type": ["string", "null"]],
             ],
         ]
         let check: [String: Any] = [
