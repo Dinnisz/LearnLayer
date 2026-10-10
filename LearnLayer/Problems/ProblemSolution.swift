@@ -18,6 +18,8 @@ struct ProblemSolution: Codable {
     var graph: ExplanationScript.Graph?
     /// Some part depends on a figure the model could not read.
     var needsFigure: Bool
+    /// For a timing diagram to fill in: the levels and the circuit behind them.
+    var timing: TimingAnswer?
 
     struct Part: Codable {
         /// The label as printed: "I.1".

@@ -47,6 +47,12 @@ struct QuestionOverlay: View {
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                     .opacity(isShown ? 1 : 0)
 
+                if let question = active.session as? QuestionSession, question.showsTiming,
+                   let diagram = question.timing, let levels = question.timingLevels {
+                    TimingOverlay(diagram: diagram, levels: levels, place: place)
+                        .transition(.opacity)
+                }
+
                 ScrollView(.vertical, showsIndicators: false) {
                     panel
                         .frame(width: min(520, geometry.size.width - panelOrigin.x - 24), alignment: .leading)
@@ -77,6 +83,15 @@ struct QuestionOverlay: View {
             session.cancel()
             withAnimation(.easeIn(duration: 0.2)) { isShown = false } completion: { onClosed() }
         }
+    }
+
+    /// A point on the PDF page, placed in this view (the page scales uniformly).
+    private func place(_ point: CGPoint) -> CGPoint {
+        let bounds = active.block.boundsOnPage, frame = active.sourceFrame
+        return CGPoint(
+            x: frame.minX + (point.x - bounds.minX) / bounds.width * frame.width,
+            y: frame.minY + (bounds.maxY - point.y) / bounds.height * frame.height
+        )
     }
 
     @ViewBuilder
@@ -338,6 +353,9 @@ struct QuestionPanel: View {
             if session.mode != .tryIt { Button("Let me try") { session.choose(.tryIt) } }
             if session.mode != .solution { Button("Solution") { session.choose(.solution) } }
             if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Graph") { session.toggleGraph() } }
+            if session.canDrawTiming {
+                Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }
+            }
         }
         .buttonStyle(.plain)
         .font(.system(size: 13))

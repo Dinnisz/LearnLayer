@@ -72,7 +72,12 @@ final class ReaderModel {
     func work(on examQuestion: ExamQuestion, block: Equation, sourceFrame: CGRect, backdrop: NSImage) {
         finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
-        let session = QuestionSession(question: examQuestion, image: PageImage.jpeg(of: examQuestion.groupBounds, on: block.page))
+        let session = QuestionSession(
+            question: examQuestion,
+            // The whole page, so a circuit above the question is seen too.
+            image: PageImage.jpeg(of: block.page.bounds(for: .mediaBox), on: block.page),
+            timing: TimingDetector.diagram(on: block.page, near: examQuestion.bounds)
+        )
         session.load()
         question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: block, backdrop: backdrop)
         isClosingQuestion = false

@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "3"
+    static let version = "4"
 
     static func system(language: String) -> String {
         """
@@ -50,6 +50,15 @@ enum ProblemPrompt {
         - An image of the exam page may come with the text: read figures, circuits, \
         graphs and tables from it, and use their values.
         - "needsFigure": true only if a part depends on a figure you could not see.
+        - "timing": only when the text describes a printed timing diagram to fill \
+        in. "signals": for each row to fill, its 0/1 level in every interval, in \
+        order (as many levels as intervals; the first is the initial value). \
+        "circuit": the circuit as read from the figure, one element per driven \
+        signal: "kind" JK, D, T, SR or comb; "edge" rising or falling and "clock" \
+        the clock's name for flip-flops; "inputs" as pins (J, K, D, T, S, R, or \
+        "out" for comb) with boolean expressions over signal names: + OR, * AND, \
+        ^ XOR, ' after a name for NOT. The app simulates this circuit to check \
+        your levels, so read the figure carefully. Otherwise null.
         - "subject": the subject in one or two words, in \\(language).
         """
     }
@@ -105,14 +114,46 @@ enum ProblemPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "parts", "checks", "graph", "needsFigure"],
+            "required": ["subject", "parts", "checks", "graph", "needsFigure", "timing"],
             "properties": [
                 "subject": ["type": "string"],
                 "parts": ["type": "array", "items": part],
                 "checks": ["type": "array", "items": check],
                 "graph": graph,
                 "needsFigure": ["type": "boolean"],
+                "timing": ["anyOf": [timing, ["type": "null"]]],
             ],
         ]
     }()
+
+    private static let timing: [String: Any] = [
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["signals", "circuit"],
+        "properties": [
+            "signals": ["type": "array", "items": [
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "levels"],
+                "properties": ["name": ["type": "string"], "levels": ["type": "array", "items": ["type": "integer"]]],
+            ] as [String: Any]],
+            "circuit": ["type": "array", "items": [
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["signal", "kind", "edge", "clock", "inputs"],
+                "properties": [
+                    "signal": ["type": "string"],
+                    "kind": ["type": "string", "enum": ["JK", "D", "T", "SR", "comb"]],
+                    "edge": ["type": ["string", "null"]],
+                    "clock": ["type": ["string", "null"]],
+                    "inputs": ["type": "array", "items": [
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["pin", "expression"],
+                        "properties": ["pin": ["type": "string"], "expression": ["type": "string"]],
+                    ] as [String: Any]],
+                ],
+            ] as [String: Any]],
+        ],
+    ]
 }

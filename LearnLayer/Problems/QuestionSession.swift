@@ -28,8 +28,10 @@ final class QuestionSession: SpotlightSession {
     }
 
     let question: ExamQuestion
-    /// A picture of the group's area of the page, so the model sees its figures.
+    /// A picture of the group's page, so the model sees its figures.
     let image: Data?
+    /// A printed timing diagram this question asks to fill in, if any.
+    let timing: TimingDiagram?
     private(set) var state = State.loading
     private(set) var solution: ProblemSolution?
     /// The answers passed the physics checks (or were re-solved by the stronger model).
@@ -48,9 +50,16 @@ final class QuestionSession: SpotlightSession {
 
     private var task: Task<Void, Never>?
 
-    init(question: ExamQuestion, image: Data? = nil) {
+    init(question: ExamQuestion, image: Data? = nil, timing: TimingDiagram? = nil) {
         self.question = question
         self.image = image
+        self.timing = timing
+    }
+
+    /// The group's text, plus the measured timing diagram when there is one.
+    private var requestText: String {
+        guard let timing else { return question.groupText }
+        return question.groupText + "\n\nFor \(question.label): " + timing.description
     }
 
     /// This question's part; a group answered as one part still shows that part.
@@ -62,15 +71,15 @@ final class QuestionSession: SpotlightSession {
 
     func load() {
         task?.cancel()
-        if let saved = SolutionProvider.cached(groupText: question.groupText, figureNote: figureNote) {
+        if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote) {
             show(saved)
             if !isConfirmed { confirm() }
             return
         }
         state = .loading
-        task = Task { [question, figureNote, image] in
+        task = Task { [question, figureNote, image, requestText] in
             do {
-                let solution = try await SolutionProvider.fastSolution(groupText: question.groupText, labels: question.groupLabels, figureNote: figureNote, image: image)
+                let solution = try await SolutionProvider.fastSolution(groupText: requestText, labels: question.groupLabels, figureNote: figureNote, image: image)
                 guard !Task.isCancelled else { return }
                 show(solution)
                 if !isConfirmed { confirm() }
@@ -89,6 +98,14 @@ final class QuestionSession: SpotlightSession {
     private func show(_ solution: ProblemSolution) {
         self.solution = solution
         isConfirmed = !solution.checks.isEmpty && solution.checks.allSatisfy { Verifier.outcome(of: $0) != .failed }
+        // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
+        timingLevels = nil
+        if let timing, let answer = solution.timing {
+            let simulated = TimingSimulator.simulate(timing, answer: answer)
+            let expected = Dictionary(answer.signals.map { ($0.name, $0.levels) }, uniquingKeysWith: { first, _ in first })
+            timingLevels = simulated ?? expected
+            isConfirmed = simulated != nil && timing.rowsToFill.allSatisfy { simulated?[$0.name] == expected[$0.name] }
+        }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
         state = .ready
     }
@@ -98,9 +115,9 @@ final class QuestionSession: SpotlightSession {
     private func confirm() {
         guard !isConfirming else { return }
         isConfirming = true
-        Task { [question, figureNote, image] in
+        Task { [question, figureNote, image, requestText] in
             defer { isConfirming = false }
-            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: question.groupText, labels: question.groupLabels, figureNote: figureNote, image: image) else { return }
+            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: requestText, labels: question.groupLabels, figureNote: figureNote, image: image) else { return }
             show(confirmed)
             isConfirmed = true
             if attemptResult == .checking { recheckAttempt() }
@@ -127,6 +144,8 @@ final class QuestionSession: SpotlightSession {
     func nextStep() {
         guard mode == .solution, hasMoreSolution else { return }
         revealedSteps += 1
+        // The answer to a timing diagram is drawn on the diagram itself.
+        if showsAnswer, canDrawTiming { showsTiming = true }
     }
 
     // MARK: Let me try
@@ -176,6 +195,16 @@ final class QuestionSession: SpotlightSession {
         }
         return compared > 0
     }
+
+    // MARK: Timing diagram
+
+    /// Levels to draw for each row to fill: simulated from the circuit when it reads, else the model's.
+    private(set) var timingLevels: [String: [Int]]?
+    private(set) var showsTiming = false
+
+    var canDrawTiming: Bool { timing != nil && timingLevels != nil }
+
+    func toggleTiming() { showsTiming.toggle() }
 
     // MARK: Asking about the exercise
 

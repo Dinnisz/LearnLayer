@@ -40,6 +40,7 @@
     "Close" : {},
     "Couldn’t get an explanation." : {},
     "Double-checking this answer…" : {},
+    "Draw Waveforms" : {},
     "Easy" : {},
     "Explain" : {
       "comment" : "A button that, when pressed, shows an explanation of the current passage.",
@@ -55,6 +56,7 @@
     },
     "Hard" : {},
     "Hide Graph" : {},
+    "Hide Waveforms" : {},
     "Hint" : {},
     "I couldn’t check every step of this. Double-check it." : {},
     "I couldn’t read that expression." : {},
