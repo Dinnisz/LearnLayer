@@ -26,7 +26,9 @@ struct QuestionOverlay: View {
             // In the larger free space, under or above the question; it scrolls
             // there instead of covering the question.
             let spaceBelow = geometry.size.height - block.maxY - 40
-            let spaceAbove = block.minY - 40
+            // Above, the panel must clear the group's statement too.
+            let topEdge = active.statement == nil ? block.minY : min(block.minY, active.statementFrame.minY)
+            let spaceAbove = topEdge - 40
             let fitsBelow = spaceBelow >= min(260, spaceAbove)
             // A figure at the right of the question often leaves an empty
             // corner under the text, beside it: use it when it is roomier.
@@ -39,7 +41,7 @@ struct QuestionOverlay: View {
             let panelHeight = usesInside ? inside!.height : max(160, fitsBelow ? spaceBelow : spaceAbove)
             let panelOrigin = usesInside ? CGPoint(x: max(24, inside!.minX), y: inside!.minY) : CGPoint(
                 x: max(24, block.minX),
-                y: fitsBelow ? block.maxY + 26 : max(16, block.minY - 14 - panelHeight)
+                y: fitsBelow ? block.maxY + 26 : max(16, topEdge - 14 - panelHeight)
             )
             let panelWidth = min(520, usesInside ? inside!.maxX - panelOrigin.x : geometry.size.width - panelOrigin.x - 24)
             let growsDown = fitsBelow || usesInside
@@ -56,6 +58,17 @@ struct QuestionOverlay: View {
                     .position(x: block.midX, y: block.midY)
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                     .opacity(isShown ? 1 : 0)
+
+                if let statement = active.statement {
+                    let frame = active.statementFrame
+                    Image(nsImage: statement.image)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: frame.width, height: frame.height)
+                        .position(x: frame.midX, y: frame.midY)
+                        .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
+                        .opacity(isShown ? 1 : 0)
+                }
 
                 if let question = active.session as? QuestionSession, question.showsTiming,
                    let diagram = question.timing, let levels = question.timingLevels {
@@ -509,4 +522,7 @@ struct ActiveQuestion: Identifiable {
     let block: Equation
     var ink: NSImage { block.image }
     var backdrop: NSImage
+    /// The group's statement, lifted too when the question is one of its parts.
+    var statement: Equation?
+    var statementFrame: CGRect = .null
 }

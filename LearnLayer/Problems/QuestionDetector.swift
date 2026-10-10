@@ -25,6 +25,9 @@ struct ExamQuestion {
     var groupBounds: CGRect = .null
     /// The group's statement started on the page before (its picture is needed too).
     var startsOnPreviousPage = false
+    /// For a part ("(a)", "I.2"), where its group's shared statement sits on
+    /// this page ("(2) Determine uma solução…"), so it is shown with the part.
+    var statementBounds: CGRect?
 }
 
 enum QuestionDetector {
@@ -147,6 +150,16 @@ enum QuestionDetector {
                 groupText = carried.text + "\n" + groupText
             }
 
+            // A part's group statement: from the group's start to its first part.
+            var statementBounds: CGRect?
+            if item.mark.kind == .sub || item.mark.kind == .roman,
+               let firstPart = labelled.first(where: { $0.group == item.group && ($0.mark.kind == .sub || $0.mark.kind == .roman) })?.mark.location,
+               firstPart > groupStart,
+               let statement = page.selection(for: NSRange(location: groupStart, length: firstPart - groupStart)),
+               !(statement.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                statementBounds = statement.bounds(for: page).insetBy(dx: -6, dy: -4)
+            }
+
             questions.append(ExamQuestion(
                 label: item.label,
                 group: item.group,
@@ -154,7 +167,8 @@ enum QuestionDetector {
                 labelBounds: labelSelection.bounds(for: page),
                 bounds: block.bounds(for: page).insetBy(dx: -6, dy: -4),
                 text: TextNormalizer.normalize(text.substring(with: blockRange)).trimmingCharacters(in: .whitespacesAndNewlines),
-                groupText: TextNormalizer.normalize(groupText).trimmingCharacters(in: .whitespacesAndNewlines)
+                groupText: TextNormalizer.normalize(groupText).trimmingCharacters(in: .whitespacesAndNewlines),
+                statementBounds: statementBounds
             ))
         }
         // Each question knows the labels of its whole group, for the model.

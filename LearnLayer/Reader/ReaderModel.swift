@@ -69,7 +69,7 @@ final class ReaderModel {
     }
 
     /// Opens a clicked exam question. Its group starts solving at once.
-    func work(on examQuestion: ExamQuestion, block: Equation, sourceFrame: CGRect, backdrop: NSImage) {
+    func work(on examQuestion: ExamQuestion, block: Equation, statement: Equation? = nil, sourceFrame: CGRect, backdrop: NSImage) {
         finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
         let session = QuestionSession(
@@ -81,6 +81,10 @@ final class ReaderModel {
         )
         session.load()
         question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: block, backdrop: backdrop)
+        if let statement, let pdfView = pdfView as? ReaderPDFView {
+            question?.statement = statement
+            question?.statementFrame = pdfView.frameInView(of: statement)
+        }
         isClosingQuestion = false
         NotchPillController.shared.island.question = session
     }
@@ -121,7 +125,12 @@ final class ReaderModel {
         }
         if let current = question {
             question?.sourceFrame = pdfView.frameInView(of: current.block)
-            if settled { question?.backdrop = pdfView.snapshotVisiblePages(liftingOut: current.block) }
+            if let statement = current.statement { question?.statementFrame = pdfView.frameInView(of: statement) }
+            if settled {
+                question?.backdrop = pdfView.snapshotVisiblePages(
+                    liftingOut: current.block, also: current.statement.map { [$0.boundsOnPage] } ?? []
+                )
+            }
         }
     }
 

@@ -27,7 +27,14 @@ struct PDFReaderView: NSViewRepresentable {
         }
         pdfView.onClickQuestion = { [model, unowned pdfView] question, page, frame in
             let block = Equation(page: page, pageIndex: question.pageIndex, bounds: question.bounds, text: question.text, context: "")
-            model.work(on: question, block: block, sourceFrame: frame, backdrop: pdfView.snapshotVisiblePages(liftingOut: block))
+            // A part lifts its group's statement with it ("(2) Determine…" above "(a)").
+            let statement = question.statementBounds.map {
+                Equation(page: page, pageIndex: question.pageIndex, bounds: $0, text: "", context: "")
+            }
+            model.work(
+                on: question, block: block, statement: statement, sourceFrame: frame,
+                backdrop: pdfView.snapshotVisiblePages(liftingOut: block, also: statement.map { [$0.boundsOnPage] } ?? [])
+            )
         }
         pdfView.onSelectionEnd = { [model] point in model.selectionEnd = point }
         pdfView.onAskAboutPassage = { [model, unowned pdfView] passage, frame in
@@ -205,7 +212,7 @@ final class ReaderPDFView: PDFView {
 
     /// Draws the visible pages into an image, leaving a blank hole where the
     /// lifted equation was. Used as the blurred backdrop while explaining.
-    func snapshotVisiblePages(liftingOut equation: Equation) -> NSImage {
+    func snapshotVisiblePages(liftingOut equation: Equation, also others: [CGRect] = []) -> NSImage {
         let size = bounds.size
         let pages = visiblePages.map { page in
             (page, convert(page.bounds(for: displayBox), from: page), document?.index(for: page))
@@ -234,6 +241,7 @@ final class ReaderPDFView: PDFView {
                 if index == holePageIndex {
                     context.setFillColor(.white)
                     context.fill(holeOnPage)
+                    others.forEach { context.fill($0) }
                 }
                 context.restoreGState()
             }
