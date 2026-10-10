@@ -62,10 +62,26 @@ enum FigureEvaluation {
                     group.addTask { @MainActor in
                         let start = Date()
                         do {
-                            let (solution, cost) = try await OpenRouterClient(apiKey: key, model: model).solution(
-                                groupText: text, labels: question.groupLabels, figureNote: nil, images: images,
-                                language: SolutionProvider.language(of: question.groupText)
-                            )
+                            let language = SolutionProvider.language(of: question.groupText)
+                            var solution: ProblemSolution
+                            var cost: Double?
+                            if model.hasPrefix("two-step:") {
+                                // "two-step:<reader>+<solver>": one model reads, another solves.
+                                let names = model.dropFirst("two-step:".count).split(separator: "+").map(String.init)
+                                let (figure, readCost) = try await OpenRouterClient(apiKey: key, model: names[0])
+                                    .transcribeFigure(questions: text, images: images, language: language)
+                                let (solved, solveCost) = try await OpenRouterClient(apiKey: key, model: names[1]).solution(
+                                    groupText: text + "\n\nThe figure, as transcribed by a careful reader:\n" + figure,
+                                    labels: question.groupLabels, figureNote: nil, images: [], language: language
+                                )
+                                solution = solved
+                                solution.figure = figure
+                                cost = (readCost ?? 0) + (solveCost ?? 0)
+                            } else {
+                                (solution, cost) = try await OpenRouterClient(apiKey: key, model: model).solution(
+                                    groupText: text, labels: question.groupLabels, figureNote: nil, images: images, language: language
+                                )
+                            }
                             let part = solution.part(question.label) ?? solution.parts.first
                             var timingNote = ""
                             if let timing, let answer = solution.timing {

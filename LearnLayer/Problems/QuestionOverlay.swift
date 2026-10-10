@@ -370,6 +370,9 @@ struct QuestionPanel: View {
             if session.canDrawTiming {
                 Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }
             }
+            if !session.solvedByStrongerModel, !session.isConfirming {
+                Button("Explain Better") { session.solveWithStrongerModel() }
+            }
         }
         .buttonStyle(.plain)
         .font(.system(size: 13))

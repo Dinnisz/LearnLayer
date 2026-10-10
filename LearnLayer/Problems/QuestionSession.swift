@@ -111,7 +111,9 @@ final class QuestionSession: SpotlightSession {
 
     private func show(_ solution: ProblemSolution) {
         self.solution = solution
-        isConfirmed = !solution.checks.isEmpty && solution.checks.allSatisfy { Verifier.outcome(of: $0) != .failed }
+        // Confirmed unless a check fails; a missing check is no reason to pay
+        // the stronger model (a figure was already read by it).
+        isConfirmed = solution.checks.allSatisfy { Verifier.outcome(of: $0) != .failed }
         // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
         timingLevels = nil
         if let timing, let answer = solution.timing {
@@ -124,6 +126,17 @@ final class QuestionSession: SpotlightSession {
         state = .ready
     }
 
+    /// The student asks for the stronger model's own solution (it reads the
+    /// figure and solves it itself), replacing the saved one.
+    func solveWithStrongerModel() {
+        isConfirmed = false
+        revealedSteps = 0
+        confirm()
+    }
+
+    /// Whether the stronger model already solved it (no point asking again).
+    var solvedByStrongerModel = false
+
     /// The fast model's own checks didn't all pass: ask the stronger model in
     /// the background. Hints stay available meanwhile; answers wait for it.
     private func confirm() {
@@ -134,6 +147,8 @@ final class QuestionSession: SpotlightSession {
             guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: requestText, labels: question.groupLabels, figureNote: figureNote, images: images) else { return }
             show(confirmed)
             isConfirmed = true
+            solvedByStrongerModel = true
+            if mode == .solution { revealedSteps = 0; playSolution() }
             if attemptResult == .checking { recheckAttempt() }
         }
     }

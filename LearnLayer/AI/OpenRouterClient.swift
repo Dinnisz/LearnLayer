@@ -79,6 +79,17 @@ struct OpenRouterClient {
         return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
     }
 
+    /// Only a transcription of the figure(s) the questions rely on.
+    func transcribeFigure(questions: String, images: [Data], language: String) async throws -> (figure: String, cost: Double?) {
+        let (content, cost) = try await complete(
+            system: FigureTranscription.system(language: language),
+            user: "Questions:\n" + questions,
+            images: images,
+            schemaName: "figure", schema: FigureTranscription.schema, maxTokens: 5000
+        )
+        return (try Self.decode(FigureTranscription.Reply.self, fromContent: content).figure, cost)
+    }
+
     /// Help with a selected passage.
     func textHelp(passage: String, context: String, image: Data? = nil, language: String) async throws -> TextHelp {
         let (content, _) = try await complete(
@@ -149,7 +160,7 @@ struct OpenRouterClient {
         if Self.reasoningRequired.contains(model) {
             // This model must think first: cap that, so the answer itself
             // keeps most of the token budget.
-            body["reasoning"] = ["max_tokens": min(4000, maxTokens / 4)]
+            body["reasoning"] = ["max_tokens": max(1024, min(4000, maxTokens / 4))]
         } else {
             // The answer is short and structured; thinking first only adds
             // delay and eats the token budget.

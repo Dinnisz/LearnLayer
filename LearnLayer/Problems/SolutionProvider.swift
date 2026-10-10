@@ -26,17 +26,34 @@ enum SolutionProvider {
     static func fastSolution(groupText: String, labels: [String], figureNote: String?, images: [Data], dependsOnFigure: Bool) async throws -> ProblemSolution {
         let key = key(for: groupText, figureNote: figureNote)
         return try await DiskCache<ProblemSolution>.solutions.script(for: key) {
-            // Reading a figure (a circuit, a diagram) needs the stronger model's eyes.
-            try await request(
-                groupText: groupText, labels: labels, figureNote: figureNote, images: images,
-                model: dependsOnFigure ? AISettings.figureModel : AISettings.defaultModel
+            guard dependsOnFigure, !images.isEmpty, !ExplanationProvider.usesMock else {
+                return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: AISettings.defaultModel)
+            }
+            // Two steps: the figure model only reads the figure (cheap), the
+            // fast model solves from that reading. Checks still decide whether
+            // the stronger model has to solve it after all.
+            let figure = try await transcribe(groupText: groupText, images: images)
+            var solution = try await request(
+                groupText: groupText + "\n\nThe figure, as transcribed by a careful reader:\n" + figure,
+                labels: labels, figureNote: figureNote, images: [], model: AISettings.defaultModel
             )
+            solution.figure = figure
+            return solution
         }
+    }
+
+    /// Reads the figure(s) with the figure model.
+    static func transcribe(groupText: String, images: [Data]) async throws -> String {
+        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
+        return try await OpenRouterClient(apiKey: apiKey, model: AISettings.figureModel)
+            .transcribeFigure(questions: groupText, images: images, language: language(of: groupText))
+            .figure
     }
 
     /// Re-solves with the stronger model and saves that instead.
     static func confirmedSolution(groupText: String, labels: [String], figureNote: String?, images: [Data]) async throws -> ProblemSolution {
-        let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: AISettings.strongModel)
+        let model = images.isEmpty ? AISettings.strongModel : AISettings.figureModel
+        let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
         DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote))
         return solution
     }
