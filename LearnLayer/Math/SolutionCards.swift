@@ -5,9 +5,9 @@
 
 import SwiftUI
 
-/// A worked solution as cards, like a whiteboard: each card numbered, with
-/// a short title and note, its equation typeset and centred, and optional
-/// side-by-side sub-results; the final answer set apart in a box.
+/// A worked solution like a whiteboard, with no boxes: each step numbered,
+/// with a short title and note, its equation typeset and centred, and
+/// optional side-by-side sub-results; then the answer, larger, under a blue label.
 struct SolutionCards: View {
     let cards: [ProblemSolution.Card]
     /// How many cards are showing (they appear one after another).
@@ -16,7 +16,7 @@ struct SolutionCards: View {
     let showsAnswer: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             ForEach(Array(cards.prefix(shown).enumerated()), id: \.offset) { index, card in
                 CardView(number: index + 1, card: card)
                     .transition(.opacity.combined(with: .move(edge: .top)))
@@ -26,16 +26,11 @@ struct SolutionCards: View {
                     Text("Answer")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
-                    MathView(latex: answerLatex, fontSize: 22)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.white.opacity(0.8), lineWidth: 1))
+                    MathView(latex: answerLatex, fontSize: 24)
                         .frame(maxWidth: .infinity)
                 }
-                .padding(14)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.45)))
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.18)))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+                .padding(.leading, 36)
+                .padding(.top, 6)
                 .transition(.opacity.combined(with: .scale(scale: 0.97)))
             }
         }
@@ -74,18 +69,13 @@ struct SolutionCards: View {
                                     MathView(latex: branch.latex, fontSize: 17)
                                         .frame(maxWidth: .infinity)
                                 }
-                                .padding(10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.15), lineWidth: 1))
                             }
                         }
                     }
                 }
             }
-            .padding(14)
-            // A dark fill keeps the maths legible over the blurred page.
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.45)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.15), lineWidth: 1))
+            .padding(.vertical, 6)
         }
     }
 }

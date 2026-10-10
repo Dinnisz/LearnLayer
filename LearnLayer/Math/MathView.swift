@@ -21,6 +21,8 @@ struct MathView: View {
         #if canImport(SwiftMath)
         MathLabel(latex: Self.resolvingColors(latex), fontSize: fontSize)
             .fixedSize()
+            // With no box behind it, a soft shadow keeps it clear of the blurred page.
+            .shadow(color: .black.opacity(0.7), radius: 4)
         #else
         Text(verbatim: latex)
             .font(.system(size: fontSize * 0.8, design: .monospaced))
