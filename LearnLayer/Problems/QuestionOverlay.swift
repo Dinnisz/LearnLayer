@@ -134,9 +134,10 @@ struct QuestionPanel: View {
     @State private var attempt = ""
     @State private var figureNote = ""
     @State private var ownQuestion = ""
+    @State private var variantAttempt = ""
     @FocusState private var focus: Field?
 
-    private enum Field { case attempt, ask }
+    private enum Field { case attempt, ask, variant }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -192,6 +193,7 @@ struct QuestionPanel: View {
             case .tryIt: tryIt(part)
             case .solution: solution(part)
             case .followUp: followUp
+            case .variant: variant
             case nil: EmptyView()
             }
             if session.showsGraph, let graph = session.graph {
@@ -258,6 +260,76 @@ struct QuestionPanel: View {
         } else {
             Text("This part has no formula to check. Try writing your answer, then compare with the solution.")
                 .foregroundStyle(.white.opacity(0.75))
+        }
+    }
+
+    /// The same question with new numbers; the app checks the number typed.
+    @ViewBuilder
+    private var variant: some View {
+        switch session.variantState {
+        case .loading, nil:
+            thinking
+        case .failed:
+            Text("Couldn’t make a similar question this time.").foregroundStyle(.white.opacity(0.75))
+            Button("Try Again") { session.tryVariant() }.controlSize(.small)
+        case .ready:
+            if let variant = session.variant {
+                Text(verbatim: variant.statement)
+                    .fixedSize(horizontal: false, vertical: true)
+                TextField(variant.unit.isEmpty ? String(localized: "Your answer") : String(localized: "Your answer in \(variant.unit)"),
+                          text: $variantAttempt)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 17, design: .monospaced))
+                    .focused($focus, equals: .variant)
+                    .onSubmit { session.checkVariant(variantAttempt) }
+                    .padding(.bottom, 4)
+                    .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.4)).frame(height: 1) }
+                    .onAppear { variantAttempt = ""; focus = .variant }
+                Text("A number; 2.5e-3 for 2.5 × 10⁻³.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.5))
+                switch session.variantResult {
+                case .matches:
+                    Label("That’s right.", systemImage: "checkmark.circle.fill").foregroundStyle(.tint)
+                case .differs:
+                    Text("Not yet.").foregroundStyle(.white.opacity(0.75))
+                case .unreadable:
+                    Text("Type just the number.").foregroundStyle(.white.opacity(0.75))
+                default:
+                    EmptyView()
+                }
+                if session.showsVariantHint, !session.showsVariantAnswer {
+                    Label {
+                        Text(verbatim: variant.hint).fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "lightbulb").foregroundStyle(Color.accentColor)
+                    }
+                }
+                if session.showsVariantAnswer, let answer = session.variantAnswer {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Answer").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.accentColor)
+                        Text(verbatim: ProblemVariant.format(answer) + (variant.unit.isEmpty ? "" : " " + variant.unit))
+                            .font(.system(size: 20, weight: .medium).monospacedDigit())
+                        Text("Same steps as the solution, with these numbers.")
+                            .font(.system(size: 13)).foregroundStyle(.white.opacity(0.6))
+                    }
+                }
+                HStack(spacing: 14) {
+                    if !session.showsVariantHint, !session.showsVariantAnswer, session.variantResult != .matches {
+                        Button("Hint") { session.revealVariantHint() }
+                    }
+                    if !session.showsVariantAnswer, session.variantResult != .matches {
+                        Button("Show Answer") { session.revealVariantAnswer() }
+                    }
+                    Button("Another One") {
+                        variantAttempt = ""
+                        session.tryVariant()
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.accentColor)
+            }
         }
     }
 
@@ -376,6 +448,9 @@ struct QuestionPanel: View {
             if session.mode != .hint { Button("Hint") { session.choose(.hint) } }
             if session.mode != .tryIt { Button("Let me try") { session.choose(.tryIt) } }
             if session.mode != .solution { Button("Solution") { session.choose(.solution) } }
+            if session.canPractiseVariant, session.mode != .variant {
+                Button("Try a Similar One") { session.tryVariant() }
+            }
             if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Graph") { session.toggleGraph() } }
             if session.canDrawTiming {
                 Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }

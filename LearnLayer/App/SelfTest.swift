@@ -151,6 +151,7 @@ enum SelfTest {
 
         // Exam questions: click I.2's label, then hint, an attempt, the solution and the graph.
         var examReport = "not run"
+        var variantReport = "not run"
         if let exam = Bundle.main.url(forResource: "SampleExam", withExtension: "pdf") {
             reader.open(exam)
             // The review panel took focus; a click on an inactive window only activates it.
@@ -191,8 +192,25 @@ enum SelfTest {
                     await pause(1.2)
                     snapshot("23c-question-followup", reader: reader, to: output)
                 }
+                // A similar question with new numbers (a real call to the fast model).
+                if questionSession?.canPractiseVariant == true {
+                    questionSession?.tryVariant()
+                    for _ in 0..<60 where questionSession?.variantState == .loading { await pause(0.5) }
+                    await pause(0.5)
+                    snapshot("23d-variant", reader: reader, to: output)
+                    if let answer = questionSession?.variantAnswer {
+                        questionSession?.checkVariant(String(answer * 1.3))
+                        let wrongVariant = questionSession?.variantResult.map { "\($0)" } ?? "nil"
+                        questionSession?.checkVariant(String(answer))
+                        variantReport = "variant=\(questionSession?.variantResult.map { "\($0)" } ?? "nil") wrongVariant=\(wrongVariant) values=\(questionSession?.variant?.values.map { "\($0.name)=\($0.value)" } ?? []) answer=\(answer)"
+                        await pause(0.4)
+                        snapshot("23e-variant-right", reader: reader, to: output)
+                    } else {
+                        variantReport = "variant=\(questionSession.map { "\(String(describing: $0.variantState))" } ?? "nil")"
+                    }
+                }
                 examReport = "explanationOpen=\(reader.explanation != nil) questionOpen=\(reader.question != nil) label=\(question.labelBounds) state=\(questionSession.map { "\($0.state)" } ?? "nil") " + "detected=\(QuestionDetector.questions(on: page).map(\.label)) confirmed=\(questionSession?.isConfirmed ?? false) "
-                    + "correctAttempt=\(correct) wrongAttempt=\(wrong) answerShown=\(questionSession?.showsAnswer ?? false)"
+                    + variantReport + " correctAttempt=\(correct) wrongAttempt=\(wrong) answerShown=\(questionSession?.showsAnswer ?? false)"
                 pressEscape(reader: reader)
                 await pause(0.8)
 

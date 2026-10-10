@@ -22,6 +22,8 @@ final class QuestionSession: SpotlightSession {
         case hint, tryIt, solution
         /// The student's own question about the exercise.
         case followUp
+        /// The same question with new numbers.
+        case variant
     }
 
     enum AttemptResult {
@@ -111,7 +113,10 @@ final class QuestionSession: SpotlightSession {
         }
     }
 
-    func cancel() { task?.cancel() }
+    func cancel() {
+        task?.cancel()
+        variantTask?.cancel()
+    }
 
     private func show(_ solution: ProblemSolution) {
         self.solution = solution
@@ -231,8 +236,75 @@ final class QuestionSession: SpotlightSession {
         if matches, !sawSolution { solvedAlone = true }
     }
 
+    // MARK: A similar one
+
+    enum VariantState {
+        case loading, ready, failed
+    }
+
+    private(set) var variant: ProblemVariant?
+    private(set) var variantAnswer: Double?
+    private(set) var variantState: VariantState?
+    private(set) var variantResult: AttemptResult?
+    private(set) var showsVariantAnswer = false
+    private(set) var showsVariantHint = false
+    private(set) var solvedVariant = false
+    private var variantTask: Task<Void, Never>?
+
+    /// A variant needs a formula the app can evaluate with new numbers.
+    var canPractiseVariant: Bool {
+        guard let formula = part?.answer.expression.flatMap({ try? Expression($0) }) else { return false }
+        return !formula.variables.isEmpty
+    }
+
+    func tryVariant() {
+        guard let part, let expression = part.answer.expression, let formula = try? Expression(expression) else { return }
+        mode = .variant
+        variant = nil
+        variantAnswer = nil
+        variantResult = nil
+        showsVariantAnswer = false
+        showsVariantHint = false
+        variantState = .loading
+        variantTask?.cancel()
+        variantTask = Task { [question, requestText] in
+            // A variant whose values don't cover the formula is asked for again once.
+            for _ in 0..<2 {
+                guard let variant = try? await SolutionProvider.variant(
+                    groupText: requestText, label: question.label, asks: part.asks, formula: expression
+                ), !Task.isCancelled else { continue }
+                if let answer = variant.answer(using: formula) {
+                    self.variant = variant
+                    variantAnswer = answer
+                    variantState = .ready
+                    return
+                }
+            }
+            if !Task.isCancelled { variantState = .failed }
+        }
+    }
+
+    func checkVariant(_ typed: String) {
+        guard let expected = variantAnswer else { return }
+        let cleaned = typed.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "×10^", with: "e")
+            .replacingOccurrences(of: "x10^", with: "e")
+        guard let value = (try? Expression(cleaned))?.evaluate([:]), value.isFinite else {
+            variantResult = .unreadable
+            return
+        }
+        let matches = ProblemVariant.agrees(value, with: expected)
+        variantResult = matches ? .matches : .differs
+        if matches, !showsVariantAnswer { solvedVariant = true }
+    }
+
+    func revealVariantAnswer() { showsVariantAnswer = true }
+
+    func revealVariantHint() { showsVariantHint = true }
+
     /// How it went, for spaced repetition; nil when the student only looked.
     var reviewGrade: ReviewCard.Grade? {
+        // Solving a fresh variant shows the method stuck, whatever came before.
+        if solvedVariant { return .good }
         if sawSolution { return .hard }
         if solvedAlone { return usedHint ? .good : .easy }
         if usedHint || attemptResult == .differs { return .hard }

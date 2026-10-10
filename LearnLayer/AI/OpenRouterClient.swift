@@ -90,6 +90,16 @@ struct OpenRouterClient {
         return (try Self.decode(FigureTranscription.Reply.self, fromContent: content).figure, cost)
     }
 
+    /// The same question with new numbers, to practise.
+    func variant(groupText: String, label: String, asks: String, formula: String, language: String) async throws -> ProblemVariant {
+        let (content, _) = try await complete(
+            system: VariantPrompt.system(language: language),
+            user: VariantPrompt.user(groupText: groupText, label: label, asks: asks, formula: formula),
+            schemaName: "variant", schema: VariantPrompt.schema
+        )
+        return try Self.decode(ProblemVariant.self, fromContent: content)
+    }
+
     /// Help with a selected passage.
     func textHelp(passage: String, context: String, image: Data? = nil, language: String) async throws -> TextHelp {
         let (content, _) = try await complete(
