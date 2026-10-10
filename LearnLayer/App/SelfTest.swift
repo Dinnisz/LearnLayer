@@ -90,6 +90,7 @@ enum SelfTest {
         // Clicking the same equation again should come straight from the cache.
         click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
         await pause(0.2)
+        let intentBeforeChoosing = reader.explanation.map { "\(String(describing: $0.session.intent))" } ?? "no explanation"
         reader.explanation?.session.choose(.solve)
         await pause(0.05)
         let secondClickState = reader.explanation.map { "\($0.session.state)" } ?? "nil"
@@ -203,7 +204,7 @@ enum SelfTest {
         let report = """
             exam=\(examReport)
             menuOffered=\(menuOffered)
-            solvingLines=\(solvingShown) solvingCheck=\(Verifier.solvingOutcome(ExplanationScript.loadMock()?.solving ?? []))
+            intentBeforeSolve=\(intentBeforeChoosing) solvingLines=\(solvingShown) solvingCheck=\(Verifier.solvingOutcome(ExplanationScript.loadMock()?.solving ?? []))
             selectionExplained=\(selectionExplained)
             verified=\(session.map { !$0.isUnverified } ?? false)
             cardsAfterExplaining=\(cardsAfterExplaining)

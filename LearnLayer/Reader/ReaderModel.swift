@@ -54,6 +54,7 @@ final class ReaderModel {
         _ equation: Equation, intent: ExplanationSession.Intent? = nil,
         sourceFrame: CGRect, clickPoint: CGPoint, backdrop: NSImage
     ) {
+        finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
         let session = ExplanationSession(equation: equation, intent: intent)
         session.load()
@@ -69,6 +70,7 @@ final class ReaderModel {
 
     /// Opens a clicked exam question. Its group starts solving at once.
     func work(on examQuestion: ExamQuestion, block: Equation, sourceFrame: CGRect, backdrop: NSImage) {
+        finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
         let session = QuestionSession(question: examQuestion)
         session.load()
@@ -83,6 +85,7 @@ final class ReaderModel {
 
     /// Opens a selected passage with its own choices.
     func ask(about passage: Equation, sourceFrame: CGRect, backdrop: NSImage) {
+        finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
         let session = SelectionSession(passage: passage.text, context: passage.context)
         session.load()
@@ -102,6 +105,12 @@ final class ReaderModel {
             question?.sourceFrame = pdfView.frameInView(of: current.block)
             if settled { question?.backdrop = pdfView.snapshotVisiblePages(liftingOut: current.block) }
         }
+    }
+
+    /// A click while the last explanation is still fading out opens the new one at once.
+    private func finishClosingIfNeeded() {
+        if isClosingExplanation { finishClosingExplanation() }
+        if isClosingQuestion { finishClosingQuestion() }
     }
 
     func requestCloseQuestion() {

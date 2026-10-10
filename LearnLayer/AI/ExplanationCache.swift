@@ -28,7 +28,8 @@ final class DiskCache<Value: Codable> {
     private var inFlight: [String: Task<Value, Error>] = [:]
 
     init(fileName: String, maxEntries: Int) {
-        self.fileName = fileName
+        // The self-test keeps its own files, so it never mixes with the student's answers.
+        self.fileName = ProcessInfo.processInfo.arguments.contains("-selfTest") ? "SelfTest-" + fileName : fileName
         self.maxEntries = maxEntries
     }
 

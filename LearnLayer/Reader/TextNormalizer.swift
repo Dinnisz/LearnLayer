@@ -15,8 +15,29 @@ enum TextNormalizer {
         "¸": "\u{0327}", "¨": "\u{0308}", "˚": "\u{030A}", "ˇ": "\u{030C}",
     ]
 
+    /// Accented letters that occur in Portuguese (and common European
+    /// languages). A dangling accent that would make anything else (Ś, Ć, P̃)
+    /// belongs to another letter we can't locate, so it is dropped instead.
+    private static let validAccented = Set("áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ")
+
+    /// Word and Equation-editor PDFs use "mathematical italic" letters
+    /// (𝑅𝑎𝑏, 𝑓(𝐴, 𝐵)); read them as plain letters. Only that Unicode block is
+    /// changed, so x², ½ and subscripts stay as they are.
+    static func mathLettersToPlain(_ text: String) -> String {
+        var output = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if (0x1D400...0x1D7FF).contains(scalar.value),
+               let plain = String(scalar).precomposedStringWithCompatibilityMapping.unicodeScalars.first {
+                output.append(plain)
+            } else {
+                output.append(scalar)
+            }
+        }
+        return String(output)
+    }
+
     static func normalize(_ text: String) -> String {
-        let characters = Array(text)
+        let characters = Array(mathLettersToPlain(text))
         var result = ""
         result.reserveCapacity(characters.count)
         var index = 0
@@ -29,20 +50,30 @@ enum TextNormalizer {
                 if next < characters.count, characters[next].isLetter {
                     var letter = characters[next]
                     if letter == "ı" { letter = "i" } // dotless i under an accent
+                    let combined = String([letter, mark]).precomposedStringWithCanonicalMapping
+                    guard combined.count == 1, let accented = combined.first, validAccented.contains(accented) else {
+                        // Not a real accented letter here: drop the stray accent.
+                        index += 1
+                        continue
+                    }
                     // Drop a line break that only separated the accent from its letter.
                     if next > index + 1, result.last?.isWhitespace == false, !result.isEmpty {
                         result.append("\n")
                     }
-                    result.append(contentsOf: String([letter, mark]).precomposedStringWithCanonicalMapping)
+                    result.append(accented)
                     index = next + 1
                     continue
                 }
             }
-            result.append(character == "ı" ? "i" : character)
+            // An accent left over with no letter to sit on carries nothing: drop it.
+            if accents[character] == nil {
+                result.append(character == "ı" ? "i" : character)
+            }
             index += 1
         }
         return result
             .replacingOccurrences(of: "ϵ", with: "ε")
+            .replacingOccurrences(of: "\u{FFFD}", with: "")
             .precomposedStringWithCanonicalMapping
     }
 }

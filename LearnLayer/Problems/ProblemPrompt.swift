@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "1"
+    static let version = "2"
 
     static func system(language: String) -> String {
         """
@@ -49,8 +49,11 @@ enum ProblemPrompt {
         """
     }
 
-    static func user(groupText: String, figureNote: String?) -> String {
+    static func user(groupText: String, labels: [String], figureNote: String?) -> String {
         var message = "Exam questions (read from the PDF's text, so some symbols may be garbled):\n" + groupText
+        if !labels.isEmpty {
+            message += "\n\nUse exactly these labels for the parts, one part each: " + labels.joined(separator: ", ")
+        }
         if let figureNote, !figureNote.isEmpty {
             message += "\n\nWhat the figure shows, as described by the student:\n" + figureNote
         }

@@ -19,10 +19,19 @@ struct ExamQuestion {
     let text: String
     /// The group's statement and all its questions, so parts are solved together.
     let groupText: String
+    /// Every label in the group, in order ("2", "2(a)", "2(b)").
+    var groupLabels: [String] = []
 }
 
 enum QuestionDetector {
-    private static var cache: [ObjectIdentifier: [ExamQuestion]] = [:]
+    /// Keyed weakly by page, so a page freed with its document never hands its
+    /// questions to a new page that happens to reuse the same memory.
+    private static let cache = NSMapTable<PDFPage, Box>.weakToStrongObjects()
+
+    private final class Box {
+        let questions: [ExamQuestion]
+        init(_ questions: [ExamQuestion]) { self.questions = questions }
+    }
 
     /// The question whose printed label is under `point`, if any.
     static func question(labelAt point: CGPoint, on page: PDFPage) -> ExamQuestion? {
@@ -30,58 +39,100 @@ enum QuestionDetector {
     }
 
     static func questions(on page: PDFPage) -> [ExamQuestion] {
-        let id = ObjectIdentifier(page)
-        if let cached = cache[id] { return cached }
+        if let cached = cache.object(forKey: page) { return cached.questions }
         let found = detect(on: page)
-        cache[id] = found
+        cache.setObject(Box(found), forKey: page)
         return found
     }
 
-    private static let labelPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(([IVX]+)\.(\d+))\)"#)
+    /// The ways exams number their questions, at the start of a line.
+    private enum Kind { case roman, top, named, sub }
+
+    private static let patterns: [(Kind, NSRegularExpression)] = [
+        // I.1)  II.3)
+        (.roman, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(([IVX]+)\.(\d+))\)"#)),
+        // Questão 1   Pergunta 2   Exercício 3   Question 4
+        (.named, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}))\b(?![ \t]+\d)"#)),
+        // (1)   1.   2)   followed by text
+        (.top, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(\d{1,2})[\.\)])[ \t]+(?=[\p{L}(\[])"#)),
+        // (a)   a)
+        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h])\))[ \t]+"#)),
+    ]
     private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:Grupo|Group|Parte|Part)\s+([IVX]+)\b|^[ \t]*([IVX]+)\s+-\s"#)
+
+    private struct Mark {
+        let kind: Kind
+        let location: Int
+        let labelRange: NSRange
+        let number: String
+    }
 
     private static func detect(on page: PDFPage) -> [ExamQuestion] {
         guard let raw = page.string, let document = page.document else { return [] }
         let text = raw as NSString
         let all = NSRange(location: 0, length: text.length)
-        let labels = labelPattern.matches(in: raw, range: all)
-        guard !labels.isEmpty else { return [] }
+        var marks: [Mark] = []
+        for (kind, pattern) in patterns {
+            for match in pattern.matches(in: raw, range: all) {
+                marks.append(Mark(kind: kind, location: match.range.location, labelRange: match.range(at: 1), number: text.substring(with: match.range(at: 2))))
+            }
+        }
+        // A line can match more than one pattern ("1." inside "I.1)"); keep the first kind listed.
+        marks.sort { $0.location < $1.location }
+        marks = marks.reduce(into: []) { kept, mark in
+            if let last = kept.last, abs(last.location - mark.location) < 2 { return }
+            kept.append(mark)
+        }
+        guard !marks.isEmpty else { return [] }
         let headings = headingPattern.matches(in: raw, range: all)
         let pageIndex = document.index(for: page)
 
-        // Where each group's statement starts: its heading, or its first label.
+        // Roman groups start at their heading ("Grupo II"), if any.
         var groupStarts: [String: Int] = [:]
-        var headingGroups: [(location: Int, name: String)] = []
         for heading in headings {
             let nameRange = heading.range(at: 1).location != NSNotFound ? heading.range(at: 1) : heading.range(at: 2)
             guard nameRange.location != NSNotFound else { continue }
             let name = text.substring(with: nameRange)
             groupStarts[name] = groupStarts[name] ?? heading.range.location
-            headingGroups.append((heading.range.location, name))
         }
-        let boundaries = (labels.map(\.range.location) + headings.map(\.range.location)).sorted()
+
+        // Label and group of every mark, walking in reading order.
+        var labelled: [(mark: Mark, label: String, group: String)] = []
+        var currentTop: String?
+        for mark in marks {
+            switch mark.kind {
+            case .roman:
+                let full = text.substring(with: mark.labelRange)
+                let group = String(full.prefix { $0 != "." })
+                labelled.append((mark, full, group))
+                currentTop = nil
+            case .named, .top:
+                currentTop = mark.number
+                labelled.append((mark, mark.number, mark.number))
+            case .sub:
+                // "(a)" belongs to the numbered question above it.
+                let top = currentTop ?? ""
+                labelled.append((mark, top.isEmpty ? mark.number : "\(top)(\(mark.number))", top.isEmpty ? mark.number : top))
+            }
+        }
 
         var questions: [ExamQuestion] = []
-        for match in labels {
-            let label = text.substring(with: match.range(at: 1))
-            let group = text.substring(with: match.range(at: 2))
-            let start = match.range.location
-            let end = boundaries.first { $0 > start } ?? text.length
-            let blockRange = NSRange(location: start, length: end - start)
-            let labelRange = NSRange(location: match.range(at: 1).location, length: match.range.length - (match.range(at: 1).location - match.range.location))
-            guard let block = page.selection(for: blockRange), let labelSelection = page.selection(for: labelRange) else { continue }
+        for (index, item) in labelled.enumerated() {
+            let start = item.mark.location
+            let nextBoundary = (labelled.dropFirst(index + 1).map(\.mark.location) + headings.map(\.range.location))
+                .filter { $0 > start }.min() ?? text.length
+            let blockRange = NSRange(location: start, length: nextBoundary - start)
+            guard let block = page.selection(for: blockRange), let labelSelection = page.selection(for: item.mark.labelRange) else { continue }
 
-            // The group: from its heading to the start of the next group.
-            let groupStart = groupStarts[group] ?? labels.first { text.substring(with: $0.range(at: 2)) == group }?.range.location ?? start
-            let nextGroup = (headingGroups.filter { $0.name != group }.map(\.location)
-                + labels.filter { text.substring(with: $0.range(at: 2)) != group }.map(\.range.location))
-                .filter { $0 > groupStart }
-                .min() ?? text.length
-            let groupText = text.substring(with: NSRange(location: groupStart, length: max(0, nextGroup - groupStart)))
+            // The group runs from its first mark (or heading) to the first mark of another group.
+            let firstOfGroup = labelled.first { $0.group == item.group }?.mark.location ?? start
+            let groupStart = min(groupStarts[item.group] ?? firstOfGroup, firstOfGroup)
+            let groupEnd = labelled.filter { $0.group != item.group && $0.mark.location > groupStart }.map(\.mark.location).min() ?? text.length
+            let groupText = text.substring(with: NSRange(location: groupStart, length: max(0, groupEnd - groupStart)))
 
             questions.append(ExamQuestion(
-                label: label,
-                group: group,
+                label: item.label,
+                group: item.group,
                 pageIndex: pageIndex,
                 labelBounds: labelSelection.bounds(for: page),
                 bounds: block.bounds(for: page).insetBy(dx: -6, dy: -4),
@@ -89,6 +140,11 @@ enum QuestionDetector {
                 groupText: TextNormalizer.normalize(groupText).trimmingCharacters(in: .whitespacesAndNewlines)
             ))
         }
-        return questions
+        // Each question knows the labels of its whole group, for the model.
+        return questions.map { question in
+            var question = question
+            question.groupLabels = questions.filter { $0.group == question.group }.map(\.label)
+            return question
+        }
     }
 }

@@ -48,7 +48,10 @@ final class QuestionSession: SpotlightSession {
         self.question = question
     }
 
-    var part: ProblemSolution.Part? { solution?.part(question.label) }
+    /// This question's part; a group answered as one part still shows that part.
+    var part: ProblemSolution.Part? {
+        solution?.part(question.label) ?? (solution?.parts.count == 1 ? solution?.parts.first : nil)
+    }
 
     // MARK: Loading
 
@@ -62,7 +65,7 @@ final class QuestionSession: SpotlightSession {
         state = .loading
         task = Task { [question, figureNote] in
             do {
-                let solution = try await SolutionProvider.fastSolution(groupText: question.groupText, figureNote: figureNote)
+                let solution = try await SolutionProvider.fastSolution(groupText: question.groupText, labels: question.groupLabels, figureNote: figureNote)
                 guard !Task.isCancelled else { return }
                 show(solution)
                 if !isConfirmed { confirm() }
@@ -92,7 +95,7 @@ final class QuestionSession: SpotlightSession {
         isConfirming = true
         Task { [question, figureNote] in
             defer { isConfirming = false }
-            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: question.groupText, figureNote: figureNote) else { return }
+            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: question.groupText, labels: question.groupLabels, figureNote: figureNote) else { return }
             show(confirmed)
             isConfirmed = true
             if attemptResult == .checking { recheckAttempt() }

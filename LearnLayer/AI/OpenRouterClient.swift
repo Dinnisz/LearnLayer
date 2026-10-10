@@ -58,10 +58,12 @@ struct OpenRouterClient {
     }
 
     /// A worked solution for a group of exam questions.
-    func solution(groupText: String, figureNote: String?, language: String) async throws -> (solution: ProblemSolution, cost: Double?) {
+    func solution(
+        groupText: String, labels: [String] = [], figureNote: String?, language: String
+    ) async throws -> (solution: ProblemSolution, cost: Double?) {
         let (content, cost) = try await complete(
             system: ProblemPrompt.system(language: language),
-            user: ProblemPrompt.user(groupText: groupText, figureNote: figureNote),
+            user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote),
             schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: 6000
         )
         return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
