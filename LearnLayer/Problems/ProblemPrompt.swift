@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "8"
+    static let version = "9"
 
     static func system(language: String) -> String {
         """
@@ -22,7 +22,11 @@ enum ProblemPrompt {
         - "parts": one per labelled part, in order, with its label exactly as printed \
         ("I.1"). "topic": the topic it tests, two to four words, the name a student \
         would use for that chapter ("Lei de Gauss", "Contadores síncronos"). \
-        "asks": what it asks, one sentence. "hint": one hint that does not \
+        "equation": when the part asks for a function that solves a differential \
+        equation (a general or particular solution), that equation: "variable" \
+        ("t"), "left" and "right" in ASCII writing y, y1 for y', y2 for y'', y3, y4 \
+        ("y3 + 2*y2 + 10*y1", "0"), and "nonZero" (true when y = 0 is excluded); \
+        otherwise null. "asks": what it asks, one sentence. "hint": one hint that does not \
         give the answer away. "steps": 2–6 short steps, each one line of reasoning or \
         algebra, in Unicode maths (√, ², ∫, ε₀), never LaTeX. "answer.text": the final \
         result. "answer.expression": the same result in ASCII the app can evaluate \
@@ -118,10 +122,19 @@ enum ProblemPrompt {
         let part: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["label", "topic", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex"],
+            "required": ["label", "topic", "equation", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex"],
             "properties": [
                 "label": ["type": "string"],
                 "topic": ["type": "string"],
+                "equation": ["anyOf": [[
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["variable", "left", "right", "nonZero"],
+                    "properties": [
+                        "variable": ["type": "string"], "left": ["type": "string"],
+                        "right": ["type": "string"], "nonZero": ["type": "boolean"],
+                    ],
+                ], ["type": "null"]]],
                 "asks": ["type": "string"],
                 "hint": ["type": "string"],
                 "steps": ["type": "array", "items": ["type": "string"]],

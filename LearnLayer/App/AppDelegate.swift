@@ -8,6 +8,10 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
+        if TryEvaluation.isRequested {
+            Task { await TryEvaluation.run() }
+            return
+        }
         if VariantEvaluation.isRequested {
             Task { await VariantEvaluation.run() }
             return

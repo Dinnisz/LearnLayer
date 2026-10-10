@@ -41,12 +41,6 @@ struct ProblemVariant: Decodable {
         var unit: String?
     }
 
-    /// The equation as one expression that is 0 for every solution.
-    private var residual: String? {
-        guard let left, let right else { return nil }
-        return "(\(left)) - (\(right))"
-    }
-
     /// Names that need no value in the statement (the student knows them).
     private static let constants: Set<String> = ["eps0", "mu0", "g", "k", "c", "h", "G", "e"]
 
@@ -96,43 +90,10 @@ struct ProblemVariant: Decodable {
         return result.isFinite ? result : nil
     }
 
-    /// Whether `candidate` solves the variant's differential equation, tried
-    /// at several points (other names, such as C1, at random values); nil
-    /// when it can't be evaluated.
+    /// Whether `candidate` solves the variant's differential equation.
     func solves(_ candidate: Expression) -> Bool? {
-        guard kind == .function, let variable, let residual = residual.flatMap({ try? Expression($0) }) else { return nil }
-        let others = candidate.variables.subtracting([variable])
-        var compared = 0
-        var isZero = true
-        for _ in 0..<12 {
-            var values = Dictionary(uniqueKeysWithValues: others.map { ($0, Double.random(in: 0.5...2)) })
-            let t = Double.random(in: 0.2...2)
-            let h = 2e-3
-            func y(_ x: Double) -> Double {
-                values[variable] = x
-                return candidate.evaluate(values)
-            }
-            let (m2, m1, c, p1, p2) = (y(t - 2 * h), y(t - h), y(t), y(t + h), y(t + 2 * h))
-            // Central differences: y, y′, y″, y‴, y⁗.
-            let derivatives = [
-                c,
-                (p1 - m1) / (2 * h),
-                (p1 - 2 * c + m1) / (h * h),
-                (p2 - 2 * p1 + 2 * m1 - m2) / (2 * h * h * h),
-                (p2 - 4 * p1 + 6 * c - 4 * m1 + m2) / (h * h * h * h),
-            ]
-            guard derivatives.allSatisfy(\.isFinite) else { continue }
-            values[variable] = t
-            for (order, value) in derivatives.enumerated() { values[order == 0 ? "y" : "y\(order)"] = value }
-            let result = residual.evaluate(values)
-            guard result.isFinite else { continue }
-            compared += 1
-            if abs(c) > 1e-9 { isZero = false }
-            let scale = max(1, derivatives.map(abs).max() ?? 1)
-            if abs(result) > 1e-3 * scale { return false }
-        }
-        guard compared > 0 else { return nil }
-        return nonZero == true ? !isZero : true
+        guard kind == .function, let variable, let left, let right else { return nil }
+        return DifferentialEquation(variable: variable, left: left, right: right, nonZero: nonZero).solves(candidate)
     }
 
     /// A typed number agrees within 2% (rounding, g = 9.8 or 9.81).
@@ -232,4 +193,53 @@ enum VariantPrompt {
             "example": ["type": ["string", "null"]],
         ],
     ]
+}
+
+/// A differential equation in y, y1 = y′, y2 = y″, y3, y4 and its variable.
+/// An answer is right when it satisfies it, tested numerically at several
+/// points, so "a particular solution" accepts every correct one, and a
+/// general solution's constants (C1, C2) can take any value.
+struct DifferentialEquation: Codable {
+    var variable: String
+    var left: String
+    var right: String
+    /// The question excludes y = 0.
+    var nonZero: Bool?
+
+    /// Nil when the equation or the candidate can't be evaluated.
+    func solves(_ candidate: Expression) -> Bool? {
+        guard let residual = try? Expression("(\(left)) - (\(right))") else { return nil }
+        let others = candidate.variables.subtracting([variable])
+        var compared = 0
+        var isZero = true
+        for _ in 0..<12 {
+            var values = Dictionary(uniqueKeysWithValues: others.map { ($0, Double.random(in: 0.5...2)) })
+            let t = Double.random(in: 0.2...2)
+            let h = 2e-3
+            func y(_ x: Double) -> Double {
+                values[variable] = x
+                return candidate.evaluate(values)
+            }
+            let (m2, m1, c, p1, p2) = (y(t - 2 * h), y(t - h), y(t), y(t + h), y(t + 2 * h))
+            // Central differences: y, y′, y″, y‴, y⁗.
+            let derivatives = [
+                c,
+                (p1 - m1) / (2 * h),
+                (p1 - 2 * c + m1) / (h * h),
+                (p2 - 2 * p1 + 2 * m1 - m2) / (2 * h * h * h),
+                (p2 - 4 * p1 + 6 * c - 4 * m1 + m2) / (h * h * h * h),
+            ]
+            guard derivatives.allSatisfy(\.isFinite) else { continue }
+            values[variable] = t
+            for (order, value) in derivatives.enumerated() { values[order == 0 ? "y" : "y\(order)"] = value }
+            let result = residual.evaluate(values)
+            guard result.isFinite else { continue }
+            compared += 1
+            if abs(c) > 1e-9 { isZero = false }
+            let scale = max(1, derivatives.map(abs).max() ?? 1)
+            if abs(result) > 1e-3 * scale { return false }
+        }
+        guard compared > 0 else { return nil }
+        return nonZero == true ? !isZero : true
+    }
 }

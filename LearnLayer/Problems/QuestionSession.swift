@@ -186,7 +186,7 @@ final class QuestionSession: SpotlightSession {
         }
     }
 
-    var canTry: Bool { part?.answer.expression != nil }
+    var canTry: Bool { part?.answer.expression != nil || part?.equation != nil }
 
     /// Steps shown so far; the answer comes after the last one.
     var visibleSteps: [String] { Array((part?.steps ?? []).prefix(revealedSteps)) }
@@ -220,6 +220,17 @@ final class QuestionSession: SpotlightSession {
 
     func check(attempt: String) {
         lastAttempt = attempt
+        // A differential equation: any function that satisfies it is right.
+        if let equation = part?.equation {
+            let rightSide = attempt.split(separator: "=").last.map(String.init) ?? attempt
+            guard let candidate = try? Expression(rightSide), let solves = equation.solves(candidate) else {
+                attemptResult = .unreadable
+                return
+            }
+            attemptResult = solves ? .matches : .differs
+            if solves, !sawSolution { solvedAlone = true }
+            return
+        }
         guard let expected = part?.answer.expression.flatMap({ try? Expression($0) }) else { return }
         guard let given = try? Expression(attempt) else {
             attemptResult = .unreadable

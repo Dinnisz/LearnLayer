@@ -49,6 +49,9 @@ struct ProblemSolution: Codable {
         var cards: [Card]?
         /// The final answer in LaTeX, shown boxed.
         var answerLatex: String?
+        /// When the part asks for a function solving a differential equation:
+        /// that equation, so any correct answer is accepted.
+        var equation: DifferentialEquation?
     }
 
     /// One step of a worked solution, drawn as a card: a short title, an
@@ -99,13 +102,14 @@ extension ProblemSolution {
 
 extension ProblemSolution.Part {
     private enum CodingKeys: String, CodingKey {
-        case label, topic, asks, hint, steps, answer, uses, followUps, cards, answerLatex
+        case label, topic, equation, asks, hint, steps, answer, uses, followUps, cards, answerLatex
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         label = try container.decode(String.self, forKey: .label)
         topic = try? container.decodeIfPresent(String.self, forKey: .topic)
+        equation = try? container.decodeIfPresent(DifferentialEquation.self, forKey: .equation)
         asks = try container.decodeIfPresent(String.self, forKey: .asks) ?? ""
         hint = try container.decodeIfPresent(String.self, forKey: .hint) ?? ""
         steps = try container.decodeIfPresent([String].self, forKey: .steps) ?? []
