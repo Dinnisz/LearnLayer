@@ -19,6 +19,8 @@ nonisolated struct ScreenQuestion: Sendable {
     let hasImage: Bool
     /// How it was read, for the hit-rate log.
     let method: String
+    /// The text right under the pointer, to tell which part ("b)") was clicked.
+    var focus: String = ""
 }
 
 /// Reads the text and position of what is under a point in any app, through
@@ -37,6 +39,23 @@ nonisolated enum AccessibilityReader {
     /// asked; ask once per app.
     nonisolated(unsafe) private static var enabledApps: Set<pid_t> = []
 
+    /// Asks a browser or Electron app to build its accessibility tree (as
+    /// screen readers do), so its pages can be read.
+    static func enable(_ pid: pid_t) {
+        enabledApps.insert(pid)
+        let appElement = AXUIElementCreateApplication(pid)
+        AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(appElement, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+    }
+
+    /// Browsers already open when ⌥-click is turned on: ready before the first click.
+    static func enableRunningBrowsers() {
+        let browsers = ["com.google.Chrome", "com.microsoft.edgemac", "com.brave.Browser", "company.thebrowser.Browser", "org.mozilla.firefox"]
+        for app in NSWorkspace.shared.runningApplications where browsers.contains(app.bundleIdentifier ?? "") {
+            enable(app.processIdentifier)
+        }
+    }
+
     /// The question under `point` (global, top-left origin), or nil when the
     /// app exposes nothing readable there.
     static func question(at point: CGPoint) -> ScreenQuestion? {
@@ -49,35 +68,65 @@ nonisolated enum AccessibilityReader {
         AXUIElementGetPid(element, &pid)
         guard pid != ProcessInfo.processInfo.processIdentifier else { return nil }
         let app = NSRunningApplication(processIdentifier: pid)
-        if !enabledApps.contains(pid) {
-            enabledApps.insert(pid)
-            let appElement = AXUIElementCreateApplication(pid)
-            AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-            AXUIElementSetAttributeValue(appElement, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
-            // The tree is built now: look again.
-            var again: AXUIElement?
-            if AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &again) == .success, let again {
-                element = again
-            }
-        }
         let name = app?.localizedName ?? ""
         let bundle = app?.bundleIdentifier
-
-        // A long text (a document, a PDF in Preview): the paragraphs around the point.
-        if let found = questionInLongText(element, at: point) {
-            return ScreenQuestion(text: found.text, frame: found.frame, appName: name, bundleID: bundle, hasImage: false, method: "text-range")
-        }
-        // A web page or a window of controls: the smallest block around the
-        // point that reads like a whole question.
-        if let found = questionBlock(around: element) {
-            return ScreenQuestion(text: found.text, frame: found.frame, appName: name, bundleID: bundle, hasImage: found.hasImage, method: "block")
+        let isNew = !enabledApps.contains(pid)
+        if isNew { enable(pid) }
+        if let found = read(element, at: point, app: name, bundle: bundle) { return found }
+        // Between two lines: the nearest text under the container.
+        if let near = nearestText(in: element, to: point), let found = read(near, at: point, app: name, bundle: bundle) { return found }
+        // Chrome builds its tree a moment after it is asked: look again then.
+        if isNew {
+            Thread.sleep(forTimeInterval: 0.8)
+            var again: AXUIElement?
+            if AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &again) == .success, let again {
+                return read(again, at: point, app: name, bundle: bundle)
+            }
         }
         return nil
     }
 
+    private static func read(_ element: AXUIElement, at point: CGPoint, app name: String, bundle: String?) -> ScreenQuestion? {
+        // A long text (a document, a PDF in Preview): the paragraphs around the point.
+        if let found = questionInLongText(element, at: point) {
+            return ScreenQuestion(
+                text: found.text, frame: found.frame, appName: name, bundleID: bundle, hasImage: false, method: "text-range", focus: found.focus
+            )
+        }
+        // A web page or a window of controls: the smallest block around the
+        // point that reads like a whole question.
+        if let found = questionBlock(around: element) {
+            return ScreenQuestion(
+                text: found.text, frame: found.frame, appName: name, bundleID: bundle, hasImage: found.hasImage, method: "block",
+                focus: string(element, kAXValueAttribute) ?? ""
+            )
+        }
+        return nil
+    }
+
+    /// The text element under `container` closest to `point`, within ~40 points.
+    private static func nearestText(in container: AXUIElement, to point: CGPoint) -> AXUIElement? {
+        var best: (element: AXUIElement, distance: CGFloat)?
+        var visited = 0
+        func walk(_ node: AXUIElement, depth: Int) {
+            guard visited < 800, depth < 10 else { return }
+            visited += 1
+            if string(node, kAXRoleAttribute) == "AXStaticText", let frame = frame(of: node) {
+                let dx = max(frame.minX - point.x, 0, point.x - frame.maxX)
+                let dy = max(frame.minY - point.y, 0, point.y - frame.maxY)
+                let distance = hypot(dx, dy)
+                if distance < 40, distance < (best?.distance ?? .infinity) { best = (node, distance) }
+                return
+            }
+            for child in children(of: node) { walk(child, depth: depth + 1) }
+        }
+        walk(container, depth: 0)
+        return best?.element
+    }
+
     // MARK: Long texts
 
-    private static func questionInLongText(_ element: AXUIElement, at point: CGPoint) -> (text: String, frame: CGRect)? {
+    private static func questionInLongText(_ element: AXUIElement, at point: CGPoint) -> (text: String, frame: CGRect, focus: String)? {
         guard let full = string(element, kAXValueAttribute), full.count > 200 else { return nil }
         var axPoint = point
         guard let pointValue = AXValueCreate(.cgPoint, &axPoint) else { return nil }
@@ -100,17 +149,17 @@ nonisolated enum AccessibilityReader {
         }
         if frame.isNull || frame.isEmpty { frame = Self.frame(of: element) ?? .null }
         let question = text.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines)
-        return question.count >= 12 ? (question, frame) : nil
+        let focus = text.substring(with: text.paragraphRange(for: NSRange(location: index, length: 0)))
+        return question.count >= 12 ? (question, frame, focus) : nil
     }
 
     /// From the question label before `index` ("3.", "(a)", "Questão 2",
     /// "I.2)") to the next one, or the paragraphs around it when there is none;
     /// at most ~2500 characters.
     static func questionRange(in text: NSString, around index: Int) -> NSRange {
-        let label = try! NSRegularExpression(
-            pattern: #"(?m)^[ \t]*(?:(?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+\d{1,2}|[IVX]+\.\d+\)|\(?\d{1,2}[\.\)]|\(?[a-h]\))[ \t]"#
-        )
-        let starts = label.matches(in: text as String, range: NSRange(location: 0, length: text.length)).map(\.range.location)
+        // Only whole questions start a new one: a sub-part ("b)") stays with
+        // its statement, which it needs.
+        let starts = topLabel.matches(in: text as String, range: NSRange(location: 0, length: text.length)).map(\.range.location)
         if let start = starts.last(where: { $0 <= index }), index - start < 2500 {
             let end = starts.first(where: { $0 > start }) ?? min(text.length, start + 2500)
             return NSRange(location: start, length: min(end, start + 2500) - start)
@@ -122,12 +171,22 @@ nonisolated enum AccessibilityReader {
         return NSRange(location: start, length: min(NSMaxRange(paragraph) - start, 2500))
     }
 
+    /// The start of a whole question: "Pergunta 3", "Questão 2", "3.", "(2)", "I.2)".
+    static let topLabel = try! NSRegularExpression(
+        pattern: #"(?m)^[ \t]*(?:(?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+\d{1,2}\b|[IVX]+\.\d+\)|\(?\d{1,2}[\.\)])"#
+    )
+
+    private static func startsQuestion(_ text: String) -> Bool {
+        topLabel.firstMatch(in: text, range: NSRange(location: 0, length: min((text as NSString).length, 40))) != nil
+    }
+
     // MARK: Blocks (web pages)
 
     private static func questionBlock(around element: AXUIElement) -> (text: String, frame: CGRect, hasImage: Bool)? {
         let screen = NSScreen.main?.frame.size ?? CGSize(width: 1440, height: 900)
         var current: AXUIElement? = element
         var best: (text: String, frame: CGRect, hasImage: Bool)?
+        var bestNode: AXUIElement?
         // Climb while the text is too short to be a question, stopping before
         // a container that is most of the window.
         for _ in 0..<12 {
@@ -138,12 +197,38 @@ nonisolated enum AccessibilityReader {
             if let frame = frame(of: node), frame.height > screen.height * 0.85 || text.count > 3000 { break }
             if role != "AXWebArea", let frame = frame(of: node), text.count >= 12 {
                 best = (text, frame, hasImage)
+                bestNode = node
                 if text.count >= 80, role == "AXGroup" || role == "AXSection" || role == "AXList" || role == "AXForm" { break }
             }
             if role == "AXWebArea" { break }
             current = parent(of: node)
         }
-        return best
+        guard var found = best else { return nil }
+        // Web pages often lay a question out as siblings (its number, its
+        // paragraphs, its figure): widen to the siblings from the question's
+        // number to the next one.
+        if let node = bestNode, let parentNode = parent(of: node) {
+            let siblings = children(of: parentNode)
+            if siblings.count > 1, siblings.count < 3000, let index = siblings.firstIndex(where: { CFEqual($0, node) }) {
+                var first = index, last = index
+                while first > 0, index - first < 15, !startsQuestion(collectText(siblings[first]).0) { first -= 1 }
+                while last + 1 < siblings.count, last - index < 15, !startsQuestion(collectText(siblings[last + 1]).0) { last += 1 }
+                if first != index || last != index {
+                    var texts: [String] = [], frame = CGRect.null, hasImage = false
+                    for sibling in siblings[first...last] {
+                        let (text, image) = collectText(sibling)
+                        if !text.isEmpty { texts.append(text) }
+                        if image || (string(sibling, kAXRoleAttribute) == "AXImage" && text.isEmpty) { hasImage = true }
+                        if let siblingFrame = Self.frame(of: sibling), siblingFrame.width > 0 { frame = frame.union(siblingFrame) }
+                    }
+                    let text = texts.joined(separator: "\n")
+                    if text.count >= found.text.count, text.count <= 4000, !frame.isNull {
+                        found = (text, frame, hasImage || found.hasImage)
+                    }
+                }
+            }
+        }
+        return found
     }
 
     /// The text of an element and what's inside it, in reading order; the
@@ -161,7 +246,9 @@ nonisolated enum AccessibilityReader {
                 if let value = string(node, kAXValueAttribute), !value.isEmpty { pieces.append(value) }
                 if role != "AXHeading" { return }
             case "AXImage":
-                let description = string(node, kAXDescriptionAttribute) ?? string(node, kAXTitleAttribute) ?? ""
+                var description = string(node, kAXDescriptionAttribute) ?? string(node, kAXTitleAttribute) ?? ""
+                // Chrome's placeholder for an image with no description.
+                if description.localizedCaseInsensitiveContains("image description") { description = "" }
                 // An image of an equation usually has its formula as text; a figure doesn't.
                 if description.isEmpty || description.count > 120 { hasImage = true } else { pieces.append(description) }
                 return

@@ -29,6 +29,7 @@ final class AnywhereController {
             return NSApp.windows.contains { $0.isVisible && $0.frame.contains(flipped) && !($0 is StagePanel) }
         }
         model.isEnabled = monitor.start()
+        AccessibilityReader.enableRunningBrowsers()
         NotchPillController.shared.island.offersAnywhere = !model.isEnabled
     }
 
@@ -54,14 +55,28 @@ final class AnywhereController {
 
     private func optionClick(at point: CGPoint) {
         if model.question != nil { finishClosing() }
+        // The panel stays away while reading: over the point, it would be
+        // what the Accessibility API finds there.
+        panel?.orderOut(nil)
         let screen = screen(containing: point)
-        show(on: screen)
-        model.notice = Notice(text: String(localized: "Reading…"), at: local(point, on: screen))
         model.isDimmed = false
+        // "Reading…" only if it takes a while (Chrome building its tree).
+        var isDone = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self, !isDone else { return }
+            self.model.notice = Notice(text: String(localized: "Reading…"), at: self.local(point, on: screen))
+            self.show(on: screen)
+            self.panel?.ignoresMouseEvents = true
+        }
         // Reading another app's tree can take a moment: off the main thread.
         Task.detached(priority: .userInitiated) {
             let found = AccessibilityReader.question(at: point)
-            await MainActor.run { self.opened(found, at: point, on: screen) }
+            await MainActor.run {
+                isDone = true
+                self.show(on: screen)
+                self.panel?.ignoresMouseEvents = false
+                self.opened(found, at: point, on: screen)
+            }
         }
     }
 
