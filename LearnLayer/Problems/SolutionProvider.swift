@@ -29,7 +29,7 @@ enum SolutionProvider {
             // Reading a figure (a circuit, a diagram) needs the stronger model's eyes.
             try await request(
                 groupText: groupText, labels: labels, figureNote: figureNote, images: images,
-                model: dependsOnFigure ? AISettings.strongModel : AISettings.defaultModel
+                model: dependsOnFigure ? AISettings.figureModel : AISettings.defaultModel
             )
         }
     }

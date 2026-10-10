@@ -11,6 +11,14 @@ enum AISettings {
     /// Used for "Explain better", and when the default model's maths fails the checks.
     static let strongModel = "anthropic/claude-sonnet-5.5"
     static let modelKey = "openRouterModel"
+    static let figureModelKey = "openRouterFigureModel"
+
+    /// The model for questions that rely on a figure (circuits, diagrams):
+    /// it must read images well. Changeable in Settings.
+    static var figureModel: String {
+        let stored = UserDefaults.standard.string(forKey: figureModelKey)?.trimmingCharacters(in: .whitespaces) ?? ""
+        return stored.isEmpty ? strongModel : stored
+    }
 
     /// OpenRouter model id, changeable in Settings.
     static var model: String {

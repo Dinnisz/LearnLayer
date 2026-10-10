@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var hasKey = KeychainStore.hasOpenRouterKey
     @State private var saveFailed = false
     @AppStorage(AISettings.modelKey) private var model = ""
+    @AppStorage(AISettings.figureModelKey) private var figureModel = ""
 
     var body: some View {
         Form {
@@ -35,6 +36,7 @@ struct SettingsView: View {
             }
             Section {
                 TextField("Model", text: $model, prompt: Text(verbatim: AISettings.defaultModel))
+                TextField("Model for figures", text: $figureModel, prompt: Text(verbatim: AISettings.strongModel))
                 Text("Any model id from openrouter.ai/models.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
