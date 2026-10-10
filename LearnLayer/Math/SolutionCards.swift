@@ -33,7 +33,8 @@ struct SolutionCards: View {
                         .frame(maxWidth: .infinity)
                 }
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.14)))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.45)))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor.opacity(0.18)))
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
                 .transition(.opacity.combined(with: .scale(scale: 0.97)))
             }
@@ -82,6 +83,8 @@ struct SolutionCards: View {
                 }
             }
             .padding(14)
+            // A dark fill keeps the maths legible over the blurred page.
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.45)))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.15), lineWidth: 1))
         }
     }

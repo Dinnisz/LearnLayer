@@ -45,30 +45,32 @@ struct MathView: View {
 }
 
 #if canImport(SwiftMath)
-private struct MathLabel: NSViewRepresentable {
+/// The formula drawn once into an image, which SwiftUI can size exactly.
+private struct MathLabel: View {
     let latex: String
     let fontSize: CGFloat
 
-    func makeNSView(context: Context) -> MTMathUILabel {
-        let label = MTMathUILabel()
-        label.labelMode = .display
-        label.textAlignment = .center
-        configure(label)
-        return label
+    var body: some View {
+        if let image = Self.render(latex, fontSize: fontSize) {
+            Image(nsImage: image)
+        } else {
+            // LaTeX the renderer can't read: show the source rather than nothing.
+            Text(verbatim: latex)
+                .font(.system(size: fontSize * 0.8, design: .monospaced))
+                .foregroundStyle(.white)
+        }
     }
 
-    func updateNSView(_ label: MTMathUILabel, context: Context) {
-        configure(label)
-    }
+    private static var cache: [String: NSImage] = [:]
 
-    private func configure(_ label: MTMathUILabel) {
-        label.latex = latex
-        label.fontSize = fontSize
-        label.textColor = .white
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: MTMathUILabel, context: Context) -> CGSize? {
-        nsView.intrinsicContentSize
+    static func render(_ latex: String, fontSize: CGFloat) -> NSImage? {
+        let key = "\(fontSize)|\(latex)"
+        if let cached = cache[key] { return cached }
+        let math = MTMathImage(latex: latex, fontSize: fontSize, textColor: .white, labelMode: .display, textAlignment: .center)
+        let (error, image) = math.asImage()
+        guard error == nil, let image else { return nil }
+        cache[key] = image
+        return image
     }
 }
 #endif
