@@ -16,6 +16,10 @@ final class ClickMonitor {
     var onOptionClick: ((CGPoint) -> Void)?
     /// Clicks on LearnLayer's own windows are left alone.
     var isOwnWindow: ((CGPoint) -> Bool)?
+    /// While the stage is over another app, Esc is LearnLayer's, whichever
+    /// app has the keyboard.
+    var interceptsEscape = false
+    var onEscape: (() -> Void)?
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -28,7 +32,7 @@ final class ClickMonitor {
     @discardableResult
     func start() -> Bool {
         guard tap == nil else { return true }
-        let mask = (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue)
+        let mask = (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue) | (1 << CGEventType.keyDown.rawValue)
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
             eventsOfInterest: CGEventMask(mask), callback: clickCallback,
@@ -67,6 +71,11 @@ private func clickCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGE
             let point = event.location
             monitor.swallowsNextMouseUp = true
             DispatchQueue.main.async { monitor.onOptionClick?(point) }
+            return nil
+        }
+    case .keyDown:
+        if monitor.interceptsEscape, event.getIntegerValueField(.keyboardEventKeycode) == 53 {
+            DispatchQueue.main.async { monitor.onEscape?() }
             return nil
         }
     case .leftMouseUp:

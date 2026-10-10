@@ -24,6 +24,7 @@ final class AnywhereController {
         guard AccessibilityReader.isTrusted else { return }
         let monitor = ClickMonitor.shared
         monitor.onOptionClick = { [weak self] point in self?.optionClick(at: point) }
+        monitor.onEscape = { [weak self] in self?.escape() }
         monitor.isOwnWindow = { point in
             let flipped = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
             return NSApp.windows.contains { $0.isVisible && $0.frame.contains(flipped) && !($0 is StagePanel) }
@@ -57,7 +58,7 @@ final class AnywhereController {
         if model.question != nil { finishClosing() }
         // The panel stays away while reading: over the point, it would be
         // what the Accessibility API finds there.
-        panel?.orderOut(nil)
+        hidePanel()
         let screen = screen(containing: point)
         model.isDimmed = false
         // "Reading…" only if it takes a while (Chrome building its tree).
@@ -87,7 +88,7 @@ final class AnywhereController {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
                 guard let self, self.model.question == nil else { return }
                 self.model.notice = nil
-                self.panel?.orderOut(nil)
+                self.hidePanel()
             }
             return
         }
@@ -122,7 +123,7 @@ final class AnywhereController {
             requestClose()
         } else {
             model.notice = nil
-            panel?.orderOut(nil)
+            hidePanel()
         }
     }
 
@@ -135,7 +136,7 @@ final class AnywhereController {
         model.isClosing = false
         model.isDimmed = false
         model.source = nil
-        panel?.orderOut(nil)
+        hidePanel()
     }
 
     /// A question worked on in another app becomes a review card, under that app's name.
@@ -150,7 +151,13 @@ final class AnywhereController {
 
     // MARK: The panel
 
+    private func hidePanel() {
+        panel?.orderOut(nil)
+        ClickMonitor.shared.interceptsEscape = false
+    }
+
     private func show(on screen: NSScreen) {
+        ClickMonitor.shared.interceptsEscape = true
         let panel = self.panel ?? makePanel()
         panel.setFrame(screen.frame, display: true)
         panel.orderFrontRegardless()
