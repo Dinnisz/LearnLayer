@@ -17,6 +17,7 @@ struct NotchPillView: View {
     let onOpenReviews: () -> Void
     let onOpenWeakSpots: () -> Void
     let onTurnOnAnywhere: () -> Void
+    let onCaptureArea: () -> Void
     let onAskAboutSelection: () -> Void
     let onHover: (Bool) -> Void
 
@@ -128,12 +129,21 @@ struct NotchPillView: View {
                     isEnabled: true,
                     action: onTurnOnAnywhere
                 )
+            } else {
+                IslandRow(
+                    title: "Capture an area",
+                    detail: nil,
+                    systemImage: "viewfinder",
+                    isEnabled: true,
+                    action: onCaptureArea
+                )
             }
+            // Text selected here or in any app.
             IslandRow(
-                title: "Ask about selection",
+                title: "Explain selected text",
                 detail: nil,
                 systemImage: "text.cursor",
-                isEnabled: island.reader?.selectionEnd != nil,
+                isEnabled: island.reader?.selectionEnd != nil || !island.offersAnywhere,
                 action: onAskAboutSelection
             )
         }

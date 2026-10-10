@@ -58,16 +58,20 @@ final class QuestionSession: SpotlightSession {
 
     private var task: Task<Void, Never>?
 
-    init(question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil) {
+    /// A captured area of the screen: always read from its picture.
+    private let isPicture: Bool
+
+    init(question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false) {
         self.question = question
         self.images = images
         self.timing = timing
+        self.isPicture = isPicture
     }
 
     /// The question relies on a figure: a printed timing diagram, or a
     /// circuit, diagram, graph or map named in its text.
     var dependsOnFigure: Bool {
-        if timing != nil { return true }
+        if timing != nil || isPicture { return true }
         let text = question.groupText.lowercased()
         return ["figura", "figure", "circuito", "circuit", "diagrama", "diagram", "esquema", "karnaugh", "gráfico", "graph"]
             .contains { text.contains($0) }

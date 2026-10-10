@@ -104,7 +104,7 @@ nonisolated enum AccessibilityReader {
         return nil
     }
 
-    /// The text element under `container` closest to `point`, within ~40 points.
+    /// The text element under `container` closest to `point`, within ~80 points.
     private static func nearestText(in container: AXUIElement, to point: CGPoint) -> AXUIElement? {
         var best: (element: AXUIElement, distance: CGFloat)?
         var visited = 0
@@ -115,13 +115,84 @@ nonisolated enum AccessibilityReader {
                 let dx = max(frame.minX - point.x, 0, point.x - frame.maxX)
                 let dy = max(frame.minY - point.y, 0, point.y - frame.maxY)
                 let distance = hypot(dx, dy)
-                if distance < 40, distance < (best?.distance ?? .infinity) { best = (node, distance) }
+                if distance < 80, distance < (best?.distance ?? .infinity) { best = (node, distance) }
                 return
             }
             for child in children(of: node) { walk(child, depth: depth + 1) }
         }
         walk(container, depth: 0)
         return best?.element
+    }
+
+    // MARK: Selected text
+
+    /// The text selected in the app in front, where it is on screen, and the
+    /// paragraph around it; nil when nothing is selected.
+    static func selection() -> (text: String, frame: CGRect, context: String, appName: String)? {
+        // The app in front, and the element with the keyboard focus in it.
+        guard let front = NSWorkspace.shared.frontmostApplication else { return nil }
+        let appElement = AXUIElementCreateApplication(front.processIdentifier)
+        var focusedRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(appElement, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
+              let focusedRef
+        else { return nil }
+        let focused = focusedRef as! AXUIElement
+        var pid: pid_t = 0
+        AXUIElementGetPid(focused, &pid)
+        guard pid != ProcessInfo.processInfo.processIdentifier else { return nil }
+        // The focused element, or (in a web page) the area holding the selection.
+        for element in [focused] + ancestors(of: focused, upTo: 6) {
+            // Web pages (Safari, Chrome) keep their selection as "text markers".
+            if let marked = markedSelection(in: element) {
+                let context = question(at: CGPoint(x: marked.frame.midX, y: marked.frame.midY))?.text ?? ""
+                return (marked.text, marked.frame, context, front.localizedName ?? "")
+            }
+            guard let text = string(element, kAXSelectedTextAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  text.count >= 2
+            else { continue }
+            var frame = CGRect.null
+            var rangeRef: CFTypeRef?
+            if AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeRef) == .success, let rangeRef,
+               CFGetTypeID(rangeRef) == AXValueGetTypeID() {
+                var boundsRef: CFTypeRef?
+                if AXUIElementCopyParameterizedAttributeValue(element, kAXBoundsForRangeParameterizedAttribute as CFString, rangeRef, &boundsRef) == .success,
+                   let boundsRef, CFGetTypeID(boundsRef) == AXValueGetTypeID() {
+                    AXValueGetValue(boundsRef as! AXValue, .cgRect, &frame)
+                }
+            }
+            if frame.isNull || frame.isEmpty { frame = Self.frame(of: element) ?? .null }
+            // The paragraph around it gives the model its context.
+            let context = frame.isNull ? "" : (question(at: CGPoint(x: frame.midX, y: frame.midY))?.text ?? "")
+            let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? ""
+            return (text, frame, context, name)
+        }
+        return nil
+    }
+
+    private static func markedSelection(in element: AXUIElement) -> (text: String, frame: CGRect)? {
+        var markers: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, "AXSelectedTextMarkerRange" as CFString, &markers) == .success, let markers else { return nil }
+        var textRef: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(element, "AXStringForTextMarkerRange" as CFString, markers, &textRef) == .success,
+              let text = (textRef as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), text.count >= 2
+        else { return nil }
+        var frame = CGRect.null
+        var boundsRef: CFTypeRef?
+        if AXUIElementCopyParameterizedAttributeValue(element, "AXBoundsForTextMarkerRange" as CFString, markers, &boundsRef) == .success,
+           let boundsRef, CFGetTypeID(boundsRef) == AXValueGetTypeID() {
+            AXValueGetValue(boundsRef as! AXValue, .cgRect, &frame)
+        }
+        return frame.isNull ? nil : (text, frame)
+    }
+
+    private static func ancestors(of element: AXUIElement, upTo count: Int) -> [AXUIElement] {
+        var result: [AXUIElement] = []
+        var current = parent(of: element)
+        while let node = current, result.count < count {
+            result.append(node)
+            current = parent(of: node)
+        }
+        return result
     }
 
     // MARK: Long texts
@@ -242,6 +313,9 @@ nonisolated enum AccessibilityReader {
             visited += 1
             let role = string(node, kAXRoleAttribute) ?? ""
             switch role {
+            case "AXButton", "AXPopUpButton", "AXCheckBox", "AXRadioButton":
+                // "Ver Resposta", "Check": controls, not the question.
+                return
             case "AXStaticText", "AXTextArea", "AXTextField", "AXHeading":
                 if let value = string(node, kAXValueAttribute), !value.isEmpty { pieces.append(value) }
                 if role != "AXHeading" { return }

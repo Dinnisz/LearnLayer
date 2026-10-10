@@ -6,6 +6,7 @@
 import AppKit
 import Observation
 import SwiftUI
+import Vision
 
 /// LearnLayer in any app: ⌥-click a question and the same stage as in the
 /// reader opens over that app, the question written out from its text.
@@ -71,6 +72,16 @@ final class AnywhereController {
         }
         // Reading another app's tree can take a moment: off the main thread.
         Task.detached(priority: .userInitiated) {
+            // ⌥-click on selected text explains that text.
+            if let selection = AccessibilityReader.selection(), selection.frame.insetBy(dx: -6, dy: -6).contains(point) {
+                await MainActor.run {
+                    isDone = true
+                    self.show(on: screen)
+                    self.panel?.ignoresMouseEvents = false
+                    self.openSelection(selection, on: screen)
+                }
+                return
+            }
             let found = AccessibilityReader.question(at: point)
             await MainActor.run {
                 isDone = true
@@ -79,6 +90,99 @@ final class AnywhereController {
                 self.opened(found, at: point, on: screen)
             }
         }
+    }
+
+    // MARK: Selected text
+
+    /// The text selected in the app in front, from the island.
+    func explainSelection() {
+        if model.question != nil { finishClosing() }
+        Task.detached(priority: .userInitiated) {
+            let selection = AccessibilityReader.selection()
+            await MainActor.run {
+                let screen = selection.map { self.screen(containing: CGPoint(x: $0.frame.midX, y: $0.frame.midY)) } ?? NSScreen.main ?? NSScreen.screens[0]
+                self.show(on: screen)
+                guard let selection else {
+                    self.model.notice = Notice(text: String(localized: "Select some text first."), at: CGPoint(x: screen.frame.width / 2 - 40, y: 80))
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                        guard let self, self.model.question == nil else { return }
+                        self.model.notice = nil
+                        self.hidePanel()
+                    }
+                    return
+                }
+                self.openSelection(selection, on: screen)
+            }
+        }
+    }
+
+    private func openSelection(_ selection: (text: String, frame: CGRect, context: String, appName: String), on screen: NSScreen) {
+        let text = TextNormalizer.normalize(selection.text)
+        let session = SelectionSession(passage: text, context: TextNormalizer.normalize(selection.context), image: nil)
+        session.load()
+        let ink = WrittenInk.image(of: text, width: inkWidth(for: selection.frame, on: screen), fontSize: fontSize(on: screen))
+        var frame = local(selection.frame, on: screen)
+        frame.size = ink.size
+        model.notice = nil
+        model.source = ScreenQuestion(text: text, frame: selection.frame, appName: selection.appName, bundleID: nil, hasImage: false, method: "selection")
+        model.question = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
+        model.isClosing = false
+        model.isDimmed = true
+        panel?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: A captured area
+
+    /// Like ⌘⇧4: the student drags a rectangle, and its picture becomes the
+    /// question (read by the figure model). Needs Screen Recording.
+    func captureArea() {
+        if model.question != nil { finishClosing() }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("LearnLayer-capture-\(UUID().uuidString).png")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-i", "-x", "-o", file.path]
+        process.terminationHandler = { _ in
+            Task { @MainActor in self.captured(file) }
+        }
+        try? process.run()
+    }
+
+    private func captured(_ file: URL) {
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard let data = try? Data(contentsOf: file), let image = NSImage(data: data),
+              let bitmap = NSBitmapImageRep(data: data)
+        else { return } // Esc during the capture: nothing.
+        let screen = NSScreen.main ?? NSScreen.screens[0]
+        let scale = screen.backingScaleFactor
+        let size = CGSize(width: CGFloat(bitmap.pixelsWide) / scale, height: CGFloat(bitmap.pixelsHigh) / scale)
+        image.size = size
+        let text = ScreenText.recognize(in: bitmap)
+        let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) ?? data
+        let screenQuestion = ScreenQuestion(text: text, frame: .zero, appName: "Screen", bundleID: nil, hasImage: true, method: "capture")
+        let question = ExamQuestion(screen: screenQuestion)
+        let session = QuestionSession(question: question, images: [jpeg], timing: nil, isPicture: true)
+        session.load()
+        show(on: screen)
+        model.notice = nil
+        model.source = screenQuestion
+        // It rises from the middle of the screen, where the picture was taken.
+        let frame = CGRect(x: (screen.frame.width - size.width) / 2, y: (screen.frame.height - size.height) / 2, width: size.width, height: size.height)
+        model.question = ActiveQuestion(session: session, sourceFrame: frame, ink: image)
+        model.isClosing = false
+        model.isDimmed = true
+        NotchPillController.shared.island.question = session
+        panel?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Sizes
+
+    /// Text set at a size that reads like the page on this screen.
+    private func fontSize(on screen: NSScreen) -> CGFloat {
+        min(24, max(15, (screen.frame.height / 50).rounded()))
+    }
+
+    private func inkWidth(for frame: CGRect, on screen: NSScreen) -> CGFloat {
+        max(280, min(frame.width, screen.frame.width * 0.55))
     }
 
     private func opened(_ found: ScreenQuestion?, at point: CGPoint, on screen: NSScreen) {
@@ -96,7 +200,7 @@ final class AnywhereController {
         let session = QuestionSession(question: question, images: [], timing: nil)
         session.load()
         var frame = local(found.frame, on: screen)
-        let ink = WrittenInk.image(of: found.text, width: max(260, min(frame.width, 820)))
+        let ink = WrittenInk.image(of: question.text, width: inkWidth(for: found.frame, on: screen), fontSize: fontSize(on: screen))
         frame.size = ink.size
         model.notice = nil
         model.source = found
@@ -281,11 +385,11 @@ struct AnywhereView: View {
 
 /// The question's text in white, set as it would be lifted from a page.
 enum WrittenInk {
-    static func image(of text: String, width: CGFloat) -> NSImage {
+    static func image(of text: String, width: CGFloat, fontSize: CGFloat = 17) -> NSImage {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 3
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 17),
+            .font: NSFont.systemFont(ofSize: fontSize),
             .foregroundColor: NSColor.white,
             .paragraphStyle: style,
         ]
@@ -304,11 +408,28 @@ extension ExamQuestion {
     /// and its text, which is also the whole group the model sees.
     init(screen: ScreenQuestion) {
         let text = TextNormalizer.normalize(screen.text)
-        let label = Self.leadingLabel(of: text) ?? "Q"
+        let top = Self.leadingLabel(of: text) ?? "Q"
+        // Its parts ("a)", "b)"…), and the one under the pointer: that is the
+        // part to work on, with the rest as its context.
+        let parts = Self.partLabels(in: text)
+        var label = top
+        if !parts.isEmpty {
+            let focus = TextNormalizer.normalize(screen.focus).trimmingCharacters(in: .whitespacesAndNewlines)
+            let at = focus.isEmpty ? NSNotFound : (text as NSString).range(of: String(focus.prefix(60))).location
+            if at != NSNotFound, let part = parts.last(where: { $0.location <= at }) { label = part.label }
+        }
         self.init(
-            label: label, group: label, pageIndex: 0, labelBounds: .zero, bounds: screen.frame,
-            text: text, groupText: text, groupLabels: [label]
+            label: label, group: top, pageIndex: 0, labelBounds: .zero, bounds: screen.frame,
+            text: text, groupText: text, groupLabels: parts.isEmpty ? [top] : parts.map(\.label)
         )
+    }
+
+    /// "a)", "(b)", "c." at the start of a line, where each part begins.
+    private static func partLabels(in text: String) -> [(label: String, location: Int)] {
+        let pattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?[a-h]\))[ \t]"#)
+        return pattern.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)).map {
+            ((text as NSString).substring(with: $0.range(at: 1)), $0.range.location)
+        }
     }
 
     private static func leadingLabel(of text: String) -> String? {
@@ -347,5 +468,19 @@ enum AnywhereLog {
         } else {
             try? Data(line.utf8).write(to: url)
         }
+    }
+}
+
+/// The text in a captured picture, read on the Mac (Vision): free, and good
+/// enough to tell the model what is there; the picture itself goes along.
+enum ScreenText {
+    static func recognize(in bitmap: NSBitmapImageRep) -> String {
+        guard let cgImage = bitmap.cgImage else { return "" }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["pt-PT", "en-US"]
+        request.usesLanguageCorrection = true
+        try? VNImageRequestHandler(cgImage: cgImage).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
     }
 }

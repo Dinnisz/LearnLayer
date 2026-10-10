@@ -56,9 +56,17 @@ final class NotchPillController {
                 self?.setExpanded(false)
                 AnywhereController.shared.turnOn()
             },
+            onCaptureArea: { [weak self] in
+                self?.setExpanded(false)
+                AnywhereController.shared.captureArea()
+            },
             onAskAboutSelection: { [weak self] in
                 self?.setExpanded(false)
-                self?.island.reader?.askAboutSelection()
+                if self?.island.reader?.selectionEnd != nil {
+                    self?.island.reader?.askAboutSelection()
+                } else {
+                    AnywhereController.shared.explainSelection()
+                }
             },
             onHover: { [weak self] inside in self?.hover(inside) }
         ))

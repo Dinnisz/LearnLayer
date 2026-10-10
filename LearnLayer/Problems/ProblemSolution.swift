@@ -75,8 +75,12 @@ struct ProblemSolution: Codable {
         var expression: String?
     }
 
+    /// The part with this label, however the brackets are written ("c)", "(c)", "c").
     func part(_ label: String) -> Part? {
-        parts.first { $0.label == label }
+        func plain(_ text: String) -> String {
+            text.lowercased().filter { !"()[]. ".contains($0) }
+        }
+        return parts.first { $0.label == label } ?? parts.first { plain($0.label) == plain(label) }
     }
 }
 

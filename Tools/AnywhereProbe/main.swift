@@ -26,6 +26,10 @@ guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: a
 let appElement = AXUIElementCreateApplication(app.processIdentifier)
 AccessibilityReader.enable(app.processIdentifier)
 Thread.sleep(forTimeInterval: 0.8)
+if args[2] == "--selection" {
+    if let s = AccessibilityReader.selection() { print("SELECTED: \(s.text) at \(s.frame)\nCONTEXT: \(s.context.prefix(200))") } else { print("NO SELECTION") }
+    exit(0)
+}
 var point: CGPoint
 if args[2] == "--at", let x = Double(args[3]), let y = Double(args[4]) {
     point = CGPoint(x: x, y: y)
@@ -39,6 +43,7 @@ let start = Date()
 if let q = AccessibilityReader.question(at: point) {
     print(String(format: "READ in %.0f ms via %@ hasImage=%@ frame=%@", Date().timeIntervalSince(start) * 1000, q.method, String(q.hasImage), "\(q.frame)"))
     print("TEXT: \(q.text.prefix(600))")
+    print("FOCUS: \(q.focus)")
 } else {
     print("NOT READ")
 }
