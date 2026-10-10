@@ -50,7 +50,7 @@ struct OpenRouterClient {
     private static var reasoningRequired: Set<String> = []
     /// Schemas a provider found too large to enforce strictly; for them the
     /// schema is described in the prompt and plain JSON is asked for instead.
-    private static var looseSchemas: Set<String> = ["solution"]
+    private static var looseSchemas: Set<String> = ["solution", "illustration"]
 
     /// The script plus what OpenRouter reports it cost, in US dollars (used by the evaluation).
     func explanationWithUsage(
@@ -98,6 +98,16 @@ struct OpenRouterClient {
             schemaName: "variant", schema: VariantPrompt.schema
         )
         return try Self.decode(ProblemVariant.self, fromContent: content)
+    }
+
+    /// An illustration of one exam question part, for the app to draw.
+    func illustration(groupText: String, part: ProblemSolution.Part, figure: String?, language: String) async throws -> Illustration {
+        let (content, _) = try await complete(
+            system: IllustrationPrompt.system(language: language),
+            user: IllustrationPrompt.user(groupText: groupText, part: part, figure: figure),
+            schemaName: "illustration", schema: IllustrationPrompt.schema, maxTokens: 8000
+        )
+        return try Self.decode(Illustration.self, fromContent: content)
     }
 
     /// Help with a selected passage.

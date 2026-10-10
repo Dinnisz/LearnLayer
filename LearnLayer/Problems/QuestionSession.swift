@@ -116,6 +116,7 @@ final class QuestionSession: SpotlightSession {
     func cancel() {
         task?.cancel()
         variantTask?.cancel()
+        illustrationTask?.cancel()
     }
 
     private func show(_ solution: ProblemSolution) {
@@ -245,6 +246,34 @@ final class QuestionSession: SpotlightSession {
         }
         attemptResult = matches ? .matches : .differs
         if matches, !sawSolution { solvedAlone = true }
+    }
+
+    // MARK: A drawing
+
+    enum IllustrationState {
+        case loading, ready, empty, failed
+    }
+
+    private(set) var illustration: CompiledIllustration?
+    private(set) var illustrationState: IllustrationState?
+    private(set) var showsIllustration = false
+    private var illustrationTask: Task<Void, Never>?
+
+    /// Asked for once, on the first "Draw It"; saved after that.
+    func toggleIllustration() {
+        showsIllustration.toggle()
+        guard showsIllustration, illustration == nil, illustrationState != .loading, let part else { return }
+        illustrationState = .loading
+        illustrationTask = Task { [question, solution] in
+            do {
+                let drawn = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: solution?.figure)
+                guard !Task.isCancelled else { return }
+                illustration = CompiledIllustration(drawn)
+                illustrationState = drawn.elements.isEmpty ? .empty : .ready
+            } catch {
+                if !Task.isCancelled { illustrationState = .failed }
+            }
+        }
     }
 
     // MARK: A similar one

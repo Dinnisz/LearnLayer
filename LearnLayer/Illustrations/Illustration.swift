@@ -132,3 +132,40 @@ final class CompiledIllustration {
     /// Readable and complete: every expression parses and uses only known names.
     var isDrawable: Bool { unreadable.isEmpty && undefinedNames.isEmpty && scene.width > 0 && scene.height > 0 }
 }
+
+// The model often writes plain numbers where an expression is expected
+// ("x": 1.2); read either.
+extension Illustration.Element {
+    private enum CodingKeys: String, CodingKey {
+        case kind, x, y, x2, y2, r, w, h, text, color, dashed, curveX, curveY, from, to, q, component, current, active, visible
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        func expression(_ key: CodingKeys) -> String? {
+            if let text = try? container.decodeIfPresent(String.self, forKey: key) { return text }
+            if let number = try? container.decodeIfPresent(Double.self, forKey: key) { return String(number) }
+            return nil
+        }
+        kind = try container.decode(Kind.self, forKey: .kind)
+        x = expression(.x)
+        y = expression(.y)
+        x2 = expression(.x2)
+        y2 = expression(.y2)
+        r = expression(.r)
+        w = expression(.w)
+        h = expression(.h)
+        text = try? container.decodeIfPresent(String.self, forKey: .text)
+        color = try? container.decodeIfPresent(String.self, forKey: .color)
+        dashed = try? container.decodeIfPresent(Bool.self, forKey: .dashed)
+        curveX = expression(.curveX)
+        curveY = expression(.curveY)
+        from = expression(.from)
+        to = expression(.to)
+        q = expression(.q)
+        component = try? container.decodeIfPresent(String.self, forKey: .component)
+        current = expression(.current)
+        active = expression(.active)
+        visible = expression(.visible)
+    }
+}

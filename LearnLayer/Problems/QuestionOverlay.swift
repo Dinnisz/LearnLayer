@@ -127,6 +127,7 @@ struct QuestionOverlay: View {
     /// solution's formulas once the student has started on the question.
     private var hasSideContent: Bool {
         if session.showsGraph, session.graph != nil { return true }
+        if let question = active.session as? QuestionSession, question.showsIllustration { return true }
         if let question = active.session as? QuestionSession, let mode = question.mode, mode != .variant,
            !(question.solution?.formulas ?? []).isEmpty {
             return true
@@ -137,6 +138,9 @@ struct QuestionOverlay: View {
     @ViewBuilder
     private var sideColumn: some View {
         VStack(alignment: .leading, spacing: 22) {
+            if let question = active.session as? QuestionSession, question.showsIllustration {
+                IllustrationPanel(session: question)
+            }
             if let question = active.session as? QuestionSession, question.mode != nil, question.mode != .variant,
                let formulas = question.solution?.formulas, !formulas.isEmpty {
                 FormulaList(formulas: formulas)
@@ -176,7 +180,7 @@ struct QuestionOverlay: View {
             Image(nsImage: active.backdrop)
                 .resizable()
                 .blur(radius: 3, opaque: true)
-                .overlay(Color.black.opacity(0.62))
+                .overlay(Color.black.opacity(0.7))
         }
     }
 }
@@ -257,6 +261,9 @@ struct QuestionPanel: View {
                 CurveGraphView(graph: graph, session: session)
                     .frame(height: 260)
                     .transition(.opacity)
+            }
+            if !extrasAtSide, session.showsIllustration {
+                IllustrationPanel(session: session)
             }
             if !extrasAtSide, session.mode != .variant, let formulas = session.solution?.formulas, !formulas.isEmpty {
                 FormulaList(formulas: formulas)
@@ -494,6 +501,7 @@ struct QuestionPanel: View {
             if session.canPractiseVariant, session.mode != .variant {
                 Button("Try a Similar One") { session.tryVariant() }
             }
+            Button(session.showsIllustration ? "Hide Drawing" : "Draw It") { session.toggleIllustration() }
             if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Graph") { session.toggleGraph() } }
             if session.canDrawTiming {
                 Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }
@@ -713,5 +721,29 @@ struct FormulaList: View {
             }
         }
         .foregroundStyle(.white)
+    }
+}
+
+/// The question's drawing, or what is happening with it.
+struct IllustrationPanel: View {
+    let session: QuestionSession
+
+    var body: some View {
+        switch session.illustrationState {
+        case .ready:
+            if let illustration = session.illustration {
+                IllustrationView(scene: illustration)
+                    .transition(.opacity)
+            }
+        case .empty:
+            Text("Nothing worth drawing for this one.").foregroundStyle(.white.opacity(0.6))
+        case .failed:
+            Text("Couldn’t draw this one.").foregroundStyle(.white.opacity(0.6))
+        case .loading, nil:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Drawing…").foregroundStyle(.white.opacity(0.6))
+            }
+        }
     }
 }

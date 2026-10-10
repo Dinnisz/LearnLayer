@@ -109,6 +109,12 @@ struct IllustrationRenderer {
     let values: [String: Double]
     let size: CGSize
     let time: Double
+    /// Where labels already are this frame.
+    let placed = PlacedLabels()
+
+    final class PlacedLabels {
+        var rects: [CGRect] = []
+    }
 
     private var scene: Illustration { compiled.scene }
     private var scale: CGFloat { min(size.width / scene.width, size.height / scene.height) }
@@ -167,7 +173,8 @@ struct IllustrationRenderer {
                 label(element.text, at: mid(a, b), offset: .zero, in: &context, color: element.color)
             case .label:
                 guard let p = start(of: element) else { continue }
-                label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14)
+                // A label starts at its point, as text is written.
+                label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14, anchor: .leading)
             case .curve:
                 drawCurve(element, shading: shading, style: stroke, in: &context)
             case .spring:
@@ -230,15 +237,29 @@ struct IllustrationRenderer {
         return CGSize(width: dx / length * 14, height: dy / length * 14)
     }
 
+    /// Text kept inside the picture and clear of the labels already drawn:
+    /// it moves down (or up) a line at a time until it fits.
     private func label(
         _ text: String?, at point: CGPoint, offset: CGSize, in context: inout GraphicsContext, color name: String?,
         size: CGFloat = 12, anchor: UnitPoint = .center
     ) {
         guard let text, !text.isEmpty else { return }
-        context.draw(
-            Text(verbatim: text).font(.system(size: size, weight: .medium)).foregroundStyle(color(name)),
-            at: CGPoint(x: point.x + offset.width, y: point.y + offset.height), anchor: anchor
+        let resolved = context.resolve(Text(verbatim: text).font(.system(size: size, weight: .medium)).foregroundStyle(color(name)))
+        let measured = resolved.measure(in: CGSize(width: size * 40, height: size * 4))
+        let target = CGPoint(x: point.x + offset.width, y: point.y + offset.height)
+        var frame = CGRect(
+            x: target.x - measured.width * anchor.x, y: target.y - measured.height * anchor.y,
+            width: measured.width, height: measured.height
         )
+        frame.origin.x = min(max(2, frame.minX), max(2, self.size.width - frame.width - 2))
+        frame.origin.y = min(max(2, frame.minY), max(2, self.size.height - frame.height - 2))
+        let start = frame.origin.y
+        for attempt in 1...8 where placed.rects.contains(where: { $0.insetBy(dx: -2, dy: -1).intersects(frame) }) {
+            let step = (frame.height + 2) * CGFloat((attempt + 1) / 2)
+            frame.origin.y = start + (attempt.isMultiple(of: 2) ? -step : step)
+        }
+        placed.rects.append(frame)
+        context.draw(resolved, in: frame)
     }
 
     private func arrow(from a: CGPoint, to b: CGPoint, shading: GraphicsContext.Shading, style: StrokeStyle, in context: inout GraphicsContext) {

@@ -5,6 +5,7 @@
 
 #if DEBUG
 import AppKit
+import PDFKit
 import SwiftUI
 
 /// Debug-only: draws scenes off screen at a few moments, as PNGs, so the
@@ -14,7 +15,13 @@ import SwiftUI
 enum IllustrationCheck {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-illustrationCheck") }
 
-    static func run() {
+    struct Item: Codable {
+        var pdf: String
+        var page: Int
+        var label: String
+    }
+
+    static func run() async {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory())
         let output = directory.appendingPathComponent("Illustrations")
         try? FileManager.default.removeItem(at: output)
@@ -25,6 +32,30 @@ enum IllustrationCheck {
             scenes = own
         }
         var report = ""
+        if let data = try? Data(contentsOf: directory.appendingPathComponent("EvalIllustrations.json")),
+           let items = try? JSONDecoder().decode([Item].self, from: data) {
+            scenes = []
+            for item in items {
+                guard let document = PDFDocument(url: directory.appendingPathComponent(item.pdf)),
+                      let page = document.page(at: item.page),
+                      let question = QuestionDetector.questions(on: page).first(where: { $0.label == item.label })
+                else { report += "\(item.label): question not found\n"; continue }
+                let session = QuestionSession(question: question)
+                session.load()
+                for _ in 0..<300 where session.solution == nil { try? await Task.sleep(for: .seconds(0.5)) }
+                guard let part = session.part else { report += "\(item.label): no solution\n"; continue }
+                let start = Date()
+                do {
+                    let illustration = try await IllustrationProvider.illustration(
+                        groupText: question.groupText, part: part, figure: session.solution?.figure
+                    )
+                    report += "\(item.pdf) \(item.label): \(String(format: "%.1f", Date().timeIntervalSince(start))) s\n"
+                    scenes.append(illustration)
+                } catch {
+                    report += "\(item.pdf) \(item.label): failed \(error)\n"
+                }
+            }
+        }
         for (index, scene) in scenes.enumerated() {
             let compiled = CompiledIllustration(scene)
             report += "\(index) \(scene.title): drawable=\(compiled.isDrawable) unreadable=\(compiled.unreadable) undefined=\(compiled.undefinedNames.sorted())\n"
@@ -47,6 +78,7 @@ enum IllustrationCheck {
                 }
             }
         }
+        if let data = try? JSONEncoder().encode(scenes) { try? data.write(to: output.appendingPathComponent("drawn.json")) }
         try? report.write(to: output.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
         NSApp.terminate(nil)
     }

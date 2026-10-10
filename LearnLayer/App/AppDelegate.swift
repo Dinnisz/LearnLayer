@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         if IllustrationCheck.isRequested {
-            IllustrationCheck.run()
+            Task { await IllustrationCheck.run() }
             return
         }
         if TryEvaluation.isRequested {

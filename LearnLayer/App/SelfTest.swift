@@ -382,6 +382,11 @@ enum SelfTest {
             let session = reader.question?.session as? QuestionSession
             switch item.show ?? "solution" {
             case "options": break
+            case "draw":
+                session?.choose(.solution)
+                for _ in 0..<300 where session?.solution == nil { await pause(0.5) }
+                session?.toggleIllustration()
+                for _ in 0..<120 where session?.illustrationState == .loading { await pause(0.5) }
             case "timing":
                 session?.choose(.solution)
                 for _ in 0..<300 where session?.solution == nil { await pause(0.5) }

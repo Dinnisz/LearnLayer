@@ -1,0 +1,133 @@
+//
+//  IllustrationPrompt.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// Asks the model for one illustration of an exam question, as an
+/// `Illustration`: the app draws and animates it.
+enum IllustrationPrompt {
+    static let version = "2"
+
+    static func system(language: String) -> String {
+        """
+        You draw one illustration that helps a university student see an exam \
+        question: the physical situation, the circuit, the forces, the motion, the \
+        field, the state machine. Not the algebra. The app draws it from your JSON \
+        in white on a dark page, with one blue accent. Rules:
+        - World coordinates: x to the right, y up, from (0, 0) to ("width", \
+        "height"), about 10 × 6. Keep everything inside with a margin.
+        - Every coordinate, radius, current and charge is an ASCII expression \
+        ("3", "2 + 1.5*cos(t)", "v0*cos(theta)*t") using numbers, the time t \
+        (seconds, when "duration" > 0, looping), the names in "parameters", and \
+        + - * / ^ sin cos tan exp ln sqrt abs sign floor pi. No other names.
+        - "duration": seconds before the motion repeats; null for a still picture. \
+        Animate only when motion is the point (a projectile, a pendulum, a wave, \
+        current flowing, a state machine stepping).
+        - "parameters": up to 2 values worth dragging (an angle, a charge, a \
+        resistance), with "label" in \(language), "value", "min", "max". [] if none.
+        - "elements", at most 40, each with "kind" and only the fields it needs \
+        (others null):
+          • "point" x, y (a body, a particle); "line" x, y, x2, y2; "arrow" x, y, \
+        x2, y2 (a force, velocity or field vector; "text" its name, e.g. "F", "v"); \
+        "circle" x, y, r; "rect" x, y (bottom-left), w, h; "label" x, y, text; \
+        "spring" x, y, x2, y2; "curve" curveX and curveY in s, from, to (a path, a \
+        trajectory, a wave; may use t too).
+          • Electrostatics: "charge" x, y, q (signed, e.g. "1", "-2"), and one \
+        "fieldLines" element: the app traces the real field lines of all charges.
+          • Circuits: "component" from (x, y) to (x2, y2), "component" one of \
+        resistor, capacitor, inductor, source (+ at the (x2, y2) end), battery, \
+        switch, lamp; "line" for wires. Lay it out on a grid of horizontal and \
+        vertical pieces joined end to end. Give each wire and component its \
+        "current" (amperes, the solution's values; sign along (x, y) → (x2, y2)) \
+        so dots flow; "text" the name and value ("R₃ 50 kΩ").
+          • State machines: "state" x, y, r (0.6–0.9), text (the state, e.g. \
+        "0110"), "active": an expression > 0 while it is the current state, \
+        stepping once per second ("1 - abs(sign(floor(t) - 2))" for the third \
+        state with "duration" = number of states); "transition" from one state's \
+        centre (x, y) to the next (x2, y2), same r, "text" the input/condition. \
+        Place states on a circle.
+        - Draw the situation, not the algebra: at most 4 "label" elements, and \
+        never a step of the solution as text. Each component, charge, arrow or \
+        state carries its own short "text"; don't repeat it in a label.
+        - A sequential digital circuit: draw its state machine (states and \
+        transitions), not boxes. Pure algebra with no physical picture (an ODE, an \
+        integral): plot the answer as a "curve" with axes ("line", "muted") and a \
+        parameter worth dragging. Never draw blocks without their connections.
+        - If no picture would help, reply with "elements": [].
+        - "color": "accent" for the one thing to look at, "second" for a second \
+        quantity, "muted" for the background (ground, guides); else null (white). \
+        "dashed" for paths and guides.
+        - Use the solution's numbers, so the picture agrees with the answer.
+        - "title": a few words, in \(language). Every "text" short, in \(language), \
+        with Unicode symbols (θ, v₀, R₃, Ω), never LaTeX.
+        Reply with JSON only.
+        """
+    }
+
+    static func user(groupText: String, part: ProblemSolution.Part, figure: String?) -> String {
+        var text = """
+        The exam's text:
+        \(groupText)
+
+        The part: \(part.label), which asks: \(part.asks)
+        Its solution: \(part.steps.joined(separator: " → "))
+        Answer: \(part.answer.text)
+        """
+        if let figure, !figure.isEmpty { text += "\n\nThe figure, as transcribed:\n" + figure }
+        return text
+    }
+
+    private static let expression: [String: Any] = ["type": ["string", "null"]]
+
+    static let schema: [String: Any] = [
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "width", "height", "duration", "parameters", "elements"],
+        "properties": [
+            "title": ["type": "string"],
+            "width": ["type": "number"],
+            "height": ["type": "number"],
+            "duration": ["type": ["number", "null"]],
+            "parameters": [
+                "type": "array",
+                "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "label", "value", "min", "max"],
+                    "properties": [
+                        "name": ["type": "string"], "label": ["type": "string"],
+                        "value": ["type": "number"], "min": ["type": "number"], "max": ["type": "number"],
+                    ],
+                ],
+            ],
+            "elements": [
+                "type": "array",
+                "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                        "kind", "x", "y", "x2", "y2", "r", "w", "h", "text", "color", "dashed", "curveX", "curveY",
+                        "from", "to", "q", "component", "current", "active", "visible",
+                    ],
+                    "properties": [
+                        "kind": ["type": "string", "enum": [
+                            "point", "line", "arrow", "circle", "rect", "label", "curve", "spring", "charge",
+                            "fieldLines", "component", "state", "transition",
+                        ]],
+                        "x": expression, "y": expression, "x2": expression, "y2": expression,
+                        "r": expression, "w": expression, "h": expression,
+                        "text": ["type": ["string", "null"]],
+                        "color": ["type": ["string", "null"]],
+                        "dashed": ["type": ["boolean", "null"]],
+                        "curveX": expression, "curveY": expression, "from": expression, "to": expression,
+                        "q": expression,
+                        "component": ["type": ["string", "null"]],
+                        "current": expression, "active": expression, "visible": expression,
+                    ],
+                ],
+            ],
+        ],
+    ]
+}
