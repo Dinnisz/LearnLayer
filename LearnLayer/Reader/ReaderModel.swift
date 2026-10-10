@@ -127,9 +127,7 @@ final class ReaderModel {
             question?.sourceFrame = pdfView.frameInView(of: current.block)
             if let statement = current.statement { question?.statementFrame = pdfView.frameInView(of: statement) }
             if settled {
-                question?.backdrop = pdfView.snapshotVisiblePages(
-                    liftingOut: current.block, also: current.statement.map { [$0.boundsOnPage] } ?? []
-                )
+                question?.backdrop = pdfView.snapshotVisiblePages(liftingOut: nil)
             }
         }
     }

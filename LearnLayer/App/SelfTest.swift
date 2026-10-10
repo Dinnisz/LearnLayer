@@ -14,6 +14,10 @@ enum SelfTest {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-selfTest") }
 
     static func runIfRequested(reader: ReaderModel) async {
+        if ProcessInfo.processInfo.arguments.contains("-layoutCheck") {
+            await layoutCheck(reader: reader)
+            return
+        }
         guard isRequested,
               let sample = Bundle.main.url(forResource: "Sample", withExtension: "pdf")
         else { return }
@@ -336,15 +340,74 @@ enum SelfTest {
         }
     }
 
+    struct LayoutItem: Codable {
+        var pdf: String
+        var page: Int
+        var label: String
+        /// Window width to try, in points.
+        var width: Double
+        /// "solution", "timing" or "options".
+        var show: String?
+    }
+
+    /// Debug-only: opens real exam questions at given window widths and
+    /// snapshots the stage. Reads `EvalLayout.json` and the PDFs from the
+    /// app's temporary directory. Launch with `-layoutCheck`.
+    private static func layoutCheck(reader: ReaderModel) async {
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
+        let output = directory.appendingPathComponent("Layout")
+        try? FileManager.default.removeItem(at: output)
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        defer { NSApp.terminate(nil) }
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent("EvalLayout.json")),
+              let items = try? JSONDecoder().decode([LayoutItem].self, from: data)
+        else { return }
+        await pause(1.5)
+        for (index, item) in items.enumerated() {
+            reader.open(directory.appendingPathComponent(item.pdf))
+            NSApp.activate()
+            guard let window = reader.pdfView?.window else { continue }
+            window.makeKeyAndOrderFront(nil)
+            let frame = window.frame
+            window.setFrame(CGRect(x: frame.minX, y: frame.minY, width: item.width, height: 820), display: true)
+            await pause(1.0)
+            guard let page = reader.pdfView?.document?.page(at: item.page),
+                  let question = QuestionDetector.questions(on: page).first(where: { $0.label == item.label })
+            else { continue }
+            reader.pdfView?.go(to: question.bounds, on: page)
+            await pause(0.6)
+            click(reader: reader, pointOnPage: CGPoint(x: question.labelBounds.midX, y: question.labelBounds.midY), pageIndex: item.page)
+            await pause(1.0)
+            print("layoutCheck \(item.label): opened=\(reader.question != nil) label=\(question.labelBounds) page=\(item.page)")
+            let session = reader.question?.session as? QuestionSession
+            switch item.show ?? "solution" {
+            case "options": break
+            case "timing":
+                session?.choose(.solution)
+                for _ in 0..<300 where session?.solution == nil { await pause(0.5) }
+                for _ in 0..<20 where session?.hasMoreSolution == true { session?.nextStep() }
+            default:
+                session?.choose(.solution)
+                for _ in 0..<300 where session?.solution == nil { await pause(0.5) }
+                for _ in 0..<20 where session?.hasMoreSolution == true { session?.nextStep() }
+                if session?.hasGraph == true { session?.toggleGraph() }
+            }
+            await pause(1.5)
+            snapshot(String(format: "%02d-", index) + item.label.replacingOccurrences(of: "/", with: "-") + "-\(Int(item.width))", reader: reader, to: output)
+            pressEscape(reader: reader)
+            await pause(0.8)
+        }
+    }
+
     private static func pause(_ seconds: Double) async {
         try? await Task.sleep(for: .seconds(seconds))
     }
 
     /// Clicks a point on the first page. In Resources/Sample.pdf, (300, 560) is
     /// the middle of the equation and (300, 660) is a line of prose.
-    private static func click(reader: ReaderModel, pointOnPage: CGPoint) {
+    private static func click(reader: ReaderModel, pointOnPage: CGPoint, pageIndex: Int = 0) {
         guard let pdfView = reader.pdfView, let window = pdfView.window,
-              let page = pdfView.document?.page(at: 0)
+              let page = pdfView.document?.page(at: pageIndex)
         else { return }
         let pointInView = pdfView.convert(pointOnPage, from: page)
         let pointInWindow = pdfView.convert(pointInView, to: nil)

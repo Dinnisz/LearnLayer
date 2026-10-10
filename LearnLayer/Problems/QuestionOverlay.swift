@@ -273,7 +273,8 @@ struct QuestionPanel: View {
     /// "Uses your result from I.1", with that result one click away.
     @ViewBuilder
     private func dependencies(of part: ProblemSolution.Part) -> some View {
-        ForEach(part.uses, id: \.self) { label in
+        // The group's own statement ("8" for 8(a)) is on screen already, not a result.
+        ForEach(part.uses.filter { $0 != session.question.group || session.question.label == $0 }, id: \.self) { label in
             if let earlier = session.solution?.part(label) {
                 DisclosureGroup {
                     Text(verbatim: earlier.answer.text).font(.system(size: 15))
@@ -646,9 +647,9 @@ struct VariantStage: View {
 
 /// Where everything goes on the dimmed page, the same for every click: the
 /// question (and its figure, as one picture) at the top left, with its group
-/// statement right above it, scaled down if it would take more than ~40% of
-/// the height; the work under it; a right column for graphs and formulas
-/// when the window is wide.
+/// statement right above it, scaled to fit the column and at most half the
+/// height; the work under it; a right column for graphs and formulas when
+/// the window is wide.
 struct Stage {
     let margin: CGFloat = 28
     /// The lifted question (with its group statement) where it is drawn now.
@@ -677,7 +678,9 @@ struct Stage {
         let gap: CGFloat = sourceStatement.isNull ? 0 : 10
         let width = max(source.width, sourceStatement.isNull ? 0 : sourceStatement.width)
         let height = source.height + (sourceStatement.isNull ? 0 : sourceStatement.height + gap)
-        let scale = min(1, leftWidth / max(1, width), size.height * 0.42 / max(1, height))
+        // Grown when the page is shown small (narrow windows), shrunk when it
+        // would crowd out the work; the ink is rendered sharp enough for both.
+        let scale = min(1.4, leftWidth / max(1, width), size.height * 0.5 / max(1, height))
         // The ink has a small margin around the text; let the text, not it, line up.
         let origin = CGPoint(x: margin - 6, y: margin)
         if sourceStatement.isNull {

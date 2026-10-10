@@ -33,12 +33,13 @@ struct PDFReaderView: NSViewRepresentable {
             }
             model.work(
                 on: question, block: block, statement: statement, sourceFrame: frame,
-                backdrop: pdfView.snapshotVisiblePages(liftingOut: block, also: statement.map { [$0.boundsOnPage] } ?? [])
+                // The question flies to the stage: the page behind keeps its text.
+                backdrop: pdfView.snapshotVisiblePages(liftingOut: nil)
             )
         }
         pdfView.onSelectionEnd = { [model] point in model.selectionEnd = point }
         pdfView.onAskAboutPassage = { [model, unowned pdfView] passage, frame in
-            model.ask(about: passage, sourceFrame: frame, backdrop: pdfView.snapshotVisiblePages(liftingOut: passage))
+            model.ask(about: passage, sourceFrame: frame, backdrop: pdfView.snapshotVisiblePages(liftingOut: nil))
         }
         pdfView.onExplainSelection = { [model, unowned pdfView] equation, frame, point in
             model.explain(
@@ -212,13 +213,13 @@ final class ReaderPDFView: PDFView {
 
     /// Draws the visible pages into an image, leaving a blank hole where the
     /// lifted equation was. Used as the blurred backdrop while explaining.
-    func snapshotVisiblePages(liftingOut equation: Equation, also others: [CGRect] = []) -> NSImage {
+    func snapshotVisiblePages(liftingOut equation: Equation?) -> NSImage {
         let size = bounds.size
         let pages = visiblePages.map { page in
             (page, convert(page.bounds(for: displayBox), from: page), document?.index(for: page))
         }
-        let holeOnPage = equation.boundsOnPage
-        let holePageIndex = equation.pageIndex
+        let holeOnPage = equation?.boundsOnPage
+        let holePageIndex = equation?.pageIndex
         let flipped = isFlipped
         return NSImage(size: size, flipped: flipped) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
@@ -238,10 +239,9 @@ final class ReaderPDFView: PDFView {
                 context.setFillColor(.white)
                 context.fill(mediaBox)
                 page.draw(with: .mediaBox, to: context)
-                if index == holePageIndex {
+                if let holeOnPage, index == holePageIndex {
                     context.setFillColor(.white)
                     context.fill(holeOnPage)
-                    others.forEach { context.fill($0) }
                 }
                 context.restoreGState()
             }
