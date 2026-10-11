@@ -418,7 +418,9 @@ struct QuestionPanel: View {
                 HStack(spacing: 12) {
                     RoundedRectangle(cornerRadius: 2).fill(Color.accentColor).frame(width: 4)
                     Text(verbatim: part.answer.text)
-                        .font(.custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
+                        // A worded answer reads as text; a result, like maths.
+                        .font(LatexText.isProsePlain(part.answer.text)
+                              ? .system(size: 17, weight: .medium) : .custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .fixedSize(horizontal: false, vertical: true)
