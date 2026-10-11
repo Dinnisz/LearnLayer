@@ -53,9 +53,11 @@ enum StageCheck {
         NSApp.terminate(nil)
     }
 
-    /// Text answers, from `<-evalDir>/stagecheck/*.json` (kept with the exam
-    /// papers, never in the repository): each names a paper and the pages
-    /// whose text is the passage, so the quotes are looked for in the real PDF.
+    /// Saved answers, from `<-evalDir>/stagecheck/*.json` (kept with the exam
+    /// papers, never in the repository), or the folder after `-stageSamples`:
+    /// each names a paper and the pages whose text is the passage, so the
+    /// quotes are looked for in the real PDF. A text answer is drawn at each
+    /// moment of its sequence, any other at each step.
     private static func textSamples(to output: URL) {
         struct TextSample: Decodable {
             let name: String
@@ -63,11 +65,14 @@ enum StageCheck {
             let pages: [Int]
             let question: String
             let solution: ProblemSolution
+            var illustration: Illustration?
         }
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-evalDir"), index + 1 < arguments.count else { return }
         let folder = URL(fileURLWithPath: arguments[index + 1])
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder.appendingPathComponent("stagecheck"), includingPropertiesForKeys: nil)) ?? []
+        let samples = arguments.firstIndex(of: "-stageSamples").flatMap { $0 + 1 < arguments.count ? URL(fileURLWithPath: arguments[$0 + 1]) : nil }
+            ?? folder.appendingPathComponent("stagecheck")
+        let files = (try? FileManager.default.contentsOfDirectory(at: samples, includingPropertiesForKeys: nil)) ?? []
         for file in files where file.pathExtension == "json" {
             guard let data = try? Data(contentsOf: file) else { continue }
             let sample: TextSample
@@ -78,7 +83,24 @@ enum StageCheck {
             guard let document = PDFDocument(url: folder.appendingPathComponent(sample.pdf)) else { continue }
             let lines = Passage.lines(of: sample.pages.compactMap { document.page(at: $0 - 1) })
             let base = Sample(name: sample.name, question: sample.question, solution: sample.solution)
-            let count = sample.solution.parts.first?.evidence?.count ?? 0
+            guard let count = sample.solution.parts.first?.evidence?.count else {
+                for table in sample.solution.parts.compactMap(\.signTable) {
+                    print("\(sample.name) sign table problems: \(table.problems()), realigned: \(table.realigned().problems())")
+                }
+                for size in [CGSize(width: 1440, height: 900), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
+                    let session = QuestionSession(question: question(base), passageLines: lines)
+                    session.debugShow(sample.solution, illustration: sample.illustration)
+                    session.choose(.solution)
+                    var step = 1
+                    repeat {
+                        snapshot(session: session, question: sample.question, size: size,
+                                 to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-step\(step).png"))
+                        step += 1
+                        session.nextStep()
+                    } while step <= session.totalSteps + 1
+                }
+                continue
+            }
             let moments: [(String, EvidenceAnswerView.Moment)] = [
                 ("a-passage", .init(marked: 0, marking: 0, flown: 0, showsAnswer: false)),
                 ("b-marking", .init(marked: 0, marking: 0.55, flown: 0, showsAnswer: false)),
@@ -113,7 +135,7 @@ enum StageCheck {
         )
     }
 
-    private static func snapshot(session: QuestionSession, question: String, size: CGSize, to url: URL) {
+    static func snapshot(session: QuestionSession, question: String, size: CGSize, to url: URL) {
         let inkWidth = min(640, size.width - 80)
         let ink = WrittenInk.image(of: question, width: inkWidth, fontSize: 17)
         let active = ActiveQuestion(session: session, sourceFrame: CGRect(origin: CGPoint(x: 40, y: 40), size: ink.size), ink: ink)
