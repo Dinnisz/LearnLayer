@@ -253,7 +253,7 @@ struct QuestionPanel: View {
 
     @ViewBuilder
     private var content: some View {
-        if let figureWidth, session.mode == .solution {
+        if let figureWidth, session.mode == .solution, session.evidenceAnswer == nil {
             HStack(alignment: .top, spacing: 32) {
                 Group {
                     if let figure = session.solutionFigure {
@@ -430,6 +430,16 @@ struct QuestionPanel: View {
     /// Numbered steps, one per →, then the answer set apart in blue.
     @ViewBuilder
     private func solution(_ part: ProblemSolution.Part) -> some View {
+        if let evidence = session.evidenceAnswer {
+            // A text answer: the passage, its key points and the answer.
+            EvidenceAnswerView(answer: evidence, columnWidth: figureWidth, frozen: session.frozenMoment)
+        } else {
+            steps(part)
+        }
+    }
+
+    @ViewBuilder
+    private func steps(_ part: ProblemSolution.Part) -> some View {
         // Too narrow for two columns: the figure above the steps.
         if figureWidth == nil, let figure = session.solutionFigure {
             // Kept small, so the steps still fit under it.
