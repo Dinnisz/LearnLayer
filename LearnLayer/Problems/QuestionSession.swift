@@ -84,8 +84,30 @@ final class QuestionSession: SpotlightSession {
     }
 
     /// This question's part; a group answered as one part still shows that part.
+    /// A clicked stem ("4.") shows its first part (4.1).
     var part: ProblemSolution.Part? {
-        solution?.part(question.label) ?? (solution?.parts.count == 1 ? solution?.parts.first : nil)
+        guard let solution else { return nil }
+        if let stem = Self.stem(question.label, in: question.groupLabels),
+           let first = solution.parts.first(where: { Self.stem(stem, in: [$0.label]) != nil }) {
+            return first
+        }
+        return solution.part(question.label) ?? (solution.parts.count == 1 ? solution.parts.first : nil)
+    }
+
+    /// The labels the model answers. A stem ("4") whose parts (4.1, 4.2) are in
+    /// the group is only their shared statement, not a part to solve.
+    var partLabels: [String] {
+        question.groupLabels.filter { Self.stem($0, in: question.groupLabels) == nil }
+    }
+
+    /// "4" when `label` ("4" or "4.") numbers a group that has parts "4.1", "4.2"… in `labels`.
+    private static func stem(_ label: String, in labels: [String]) -> String? {
+        let stem = label.hasSuffix(".") ? String(label.dropLast()) : label
+        guard !stem.isEmpty, stem.allSatisfy(\.isNumber) else { return nil }
+        let hasParts = labels.contains { other in
+            other.hasPrefix(stem + ".") && other.dropFirst(stem.count + 1).first?.isNumber == true
+        }
+        return hasParts ? stem : nil
     }
 
     // MARK: Loading
@@ -98,10 +120,10 @@ final class QuestionSession: SpotlightSession {
             return
         }
         state = .loading
-        task = Task { [question, figureNote, images, requestText, dependsOnFigure] in
+        task = Task { [figureNote, images, requestText, dependsOnFigure, partLabels] in
             do {
                 let solution = try await SolutionProvider.fastSolution(
-                    groupText: requestText, labels: question.groupLabels, figureNote: figureNote,
+                    groupText: requestText, labels: partLabels, figureNote: figureNote,
                     images: images, dependsOnFigure: dependsOnFigure
                 )
                 guard !Task.isCancelled else { return }
@@ -156,9 +178,9 @@ final class QuestionSession: SpotlightSession {
     private func confirm() {
         guard !isConfirming else { return }
         isConfirming = true
-        Task { [question, figureNote, images, requestText] in
+        Task { [figureNote, images, requestText, partLabels] in
             defer { isConfirming = false }
-            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: requestText, labels: question.groupLabels, figureNote: figureNote, images: images) else { return }
+            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: requestText, labels: partLabels, figureNote: figureNote, images: images) else { return }
             show(confirmed)
             isConfirmed = true
             solvedByStrongerModel = true
