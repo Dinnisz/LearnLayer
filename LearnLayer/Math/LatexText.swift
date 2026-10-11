@@ -1,0 +1,217 @@
+//
+//  LatexText.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// The LaTeX the solver writes, made ready for the renderer, told apart from
+/// prose, and turned into readable Unicode when it can't be typeset.
+enum LatexText {
+    /// Shorthand the renderer doesn't read, in the form it does: \tfrac and
+    /// \dfrac as \frac, \frac92 as \frac{9}{2}, "\ " as a space.
+    static func normalized(_ latex: String) -> String {
+        var text = latex
+        text = text.replacingOccurrences(of: #"\\[td]frac(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
+        // \frac92, \frac1{x}, \frac{x}2: a single digit or letter without braces.
+        let token = #"(\{(?:[^{}]|\{[^{}]*\})*\}|\\[A-Za-z]+|[0-9A-Za-z])"#
+        text = text.replacingOccurrences(of: #"\\frac\s*"# + token + #"\s*"# + token, with: #"\\frac{$1}{$2}"#, options: .regularExpression)
+        // The braces now doubled around a group that had them: {{x}} → {x}.
+        text = text.replacingOccurrences(of: #"\\frac\{\{((?:[^{}]|\{[^{}]*\})*)\}\}\{"#, with: #"\\frac{$1}{"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"(\\frac\{(?:[^{}]|\{[^{}]*\})*\})\{\{((?:[^{}]|\{[^{}]*\})*)\}\}"#, with: "$1{$2}", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\frac\{\\([A-Za-z]+)\}"#, with: #"\\frac{\\$1}"#, options: .regularExpression)
+        // "\ " spacing, and \! which only tightens.
+        text = text.replacingOccurrences(of: #"\\ "#, with: #"\\; "#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\!"#, with: "", options: .regularExpression)
+        // A space command just before a sign ("x=3:\; -\frac92") hides from the
+        // renderer that the sign follows a relation, and trips it (an
+        // assertion in debug builds): the sign keeps its own spacing instead.
+        text = text.replacingOccurrences(of: #"\\(?:[;,:]|quad|qquad)\s*([-+])"#, with: " $1", options: .regularExpression)
+        // Commands the renderer lacks, as ones it has: upright names, arrows, symbols.
+        text = text.replacingOccurrences(of: #"\\operatorname\*?\{"#, with: #"\\mathrm{"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\(sen|tg|cotg|sgn|arcsen|arctg)(?![A-Za-z])"#, with: #"\\mathrm{$1}"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\bmod(?![A-Za-z])"#, with: #"\\;\\mathrm{mod}\\;"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\[Bb]igg?[lr]?(?![A-Za-z])"#, with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}"#, with: #"\\stackrel{$1}{\\longrightarrow}"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\overrightarrow(?![A-Za-z])"#, with: #"\\vec"#, options: .regularExpression)
+        for (command, symbol) in [("therefore", "∴"), ("rightleftharpoons", "⇌"), ("checkmark", "✓"), ("dots", "…")] {
+            text = text.replacingOccurrences(of: #"\\"# + command + #"(?![A-Za-z])"#, with: #"\\text{"# + symbol + "}", options: .regularExpression)
+        }
+        return text
+    }
+
+    /// The cells of a \begin{array}…\end{array} (a sign or variation table),
+    /// row by row, or nil when the formula isn't one table.
+    static func tableRows(_ latex: String) -> [[String]]? {
+        let trimmed = latex.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("\\begin{array}"), trimmed.hasSuffix("\\end{array}") else { return nil }
+        var body = trimmed.replacingOccurrences(of: #"^\\begin\{array\}\{[^{}]*\}"#, with: "", options: .regularExpression)
+        body = body.replacingOccurrences(of: #"\\end\{array\}$"#, with: "", options: .regularExpression)
+        body = body.replacingOccurrences(of: #"\\hline"#, with: "", options: .regularExpression)
+        let rows = body.components(separatedBy: "\\\\")
+            .map { $0.components(separatedBy: "&").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } }
+            .filter { !$0.allSatisfy(\.isEmpty) }
+        guard rows.count >= 2 else { return nil }
+        let width = rows.map(\.count).max() ?? 0
+        return rows.map { $0 + Array(repeating: "", count: width - $0.count) }
+    }
+
+    /// Mostly words: the \text{…} parts hold the content and little maths
+    /// is left outside them. Shown as wrapped text, not typeset on one line.
+    static func isProse(_ latex: String) -> Bool {
+        let groups = matches(#"\\(?:text|textbf|mathrm|operatorname)\{([^{}]*)\}"#, in: latex)
+        let words = groups.joined(separator: " ")
+        let letters = words.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
+        guard letters >= 25 else { return false }
+        var rest = latex.replacingOccurrences(of: #"\\(?:text|textbf|mathrm|operatorname)\{[^{}]*\}"#, with: "", options: .regularExpression)
+        rest = rest.replacingOccurrences(of: #"\\(?:quad|qquad|;|,|:)|[\s.,;:!?()]"#, with: "", options: .regularExpression)
+        return rest.count <= max(6, letters / 5)
+    }
+
+    /// Plain text that is mostly words (an answer in Portuguese, an essay
+    /// point), as opposed to a result to be shown like maths.
+    static func isProsePlain(_ text: String) -> Bool {
+        matches(#"(\p{L}{3,})"#, in: text).count >= 6
+    }
+
+    /// Readable Unicode for LaTeX: −9/2, lim x→3⁻, √(x+1), x². Nothing is
+    /// dropped: an unknown command keeps its name.
+    static func unicode(_ latex: String) -> String {
+        var text = MathView.withAccents(latex)
+        let isTable = text.contains("\\begin{array}")
+        text = text.replacingOccurrences(of: #"\\begin\{array\}\{[^{}]*\}"#, with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\(?:begin|end)\{[a-z*]+\}|\\hline"#, with: "", options: .regularExpression)
+        // Rows on their own lines; a table's cells apart, an alignment's joined.
+        text = text.replacingOccurrences(of: #"\\\\"#, with: "\n", options: .regularExpression)
+        text = text.replacingOccurrences(of: "&", with: isTable ? "   " : "")
+        text = text.replacingOccurrences(of: #"\\(?:color|textcolor)\{[^{}]*\}"#, with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\(?:text|textbf|textit|mathrm|mathbf|mathit)\{([^{}]*)\}"#, with: "$1", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\operatorname\*?\{([^{}]*)\}"#, with: "$1 ", options: .regularExpression)
+        // \overline{BC} → B̅C̅, \vec{v} → v⃗
+        text = combining(#"\\overline\{([^{}]*)\}"#, mark: "\u{0305}", eachCharacter: true, in: text)
+        text = combining(#"\\(?:overrightarrow|vec)\{([^{}]*)\}"#, mark: "\u{20D7}", eachCharacter: false, in: text)
+        text = text.replacingOccurrences(of: #"\\(?:overrightarrow|vec)\s*([A-Za-z])"#, with: "$1\u{20D7}", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\xrightarrow\{([^{}]*)\}"#, with: " —$1→ ", options: .regularExpression)
+        // \underbrace{5}_{\text{horizontais}} → 5 (horizontais)
+        text = text.replacingOccurrences(of: #"\\underbrace\{([^{}]*)\}_\{([^{}]*)\}"#, with: "$1 ($2)", options: .regularExpression)
+        // \lim_{x\to3^-} → lim x→3⁻
+        text = text.replacingOccurrences(of: #"\\lim_\{([^{}]*)\}"#, with: "lim[$1] ", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\[Bb]igg?[lr]?(?![A-Za-z])|\\left|\\right"#, with: "", options: .regularExpression)
+        // Function names keep a space before what they apply to.
+        text = text.replacingOccurrences(of: #"\\(sin|cos|tan|tg|sen|cotg|ln|log|exp|sgn|arcsin|arccos|arctan|arcsen|arctg|max|min|det)(?![A-Za-z])"#,
+                                         with: "$1 ", options: .regularExpression)
+        let symbols: [(String, String)] = [
+            ("\\to", "→"), ("\\rightarrow", "→"), ("\\longrightarrow", "→"), ("\\Rightarrow", "⇒"), ("\\Leftrightarrow", "⇔"),
+            ("\\leftarrow", "←"), ("\\searrow", "↘"), ("\\nearrow", "↗"), ("\\rightleftharpoons", "⇌"), ("\\therefore", "∴"),
+            ("\\cdot", "·"), ("\\times", "×"), ("\\div", "÷"), ("\\neq", "≠"), ("\\ne", "≠"), ("\\leq", "≤"), ("\\le", "≤"),
+            ("\\geq", "≥"), ("\\ge", "≥"), ("\\approx", "≈"), ("\\pm", "±"), ("\\infty", "∞"), ("\\in", "∈"), ("\\notin", "∉"),
+            ("\\cup", "∪"), ("\\cap", "∩"), ("\\emptyset", "∅"), ("\\varnothing", "∅"), ("\\wedge", "∧"), ("\\vee", "∨"),
+            ("\\neg", "¬"), ("\\checkmark", "✓"), ("\\dots", "…"), ("\\ldots", "…"), ("\\cdots", "⋯"), ("\\bmod", " mod "),
+            ("\\int", "∫"), ("\\sum", "∑"), ("\\partial", "∂"), ("\\Delta", "Δ"), ("\\alpha", "α"), ("\\beta", "β"),
+            ("\\gamma", "γ"), ("\\delta", "δ"), ("\\varepsilon", "ε"), ("\\epsilon", "ε"), ("\\theta", "θ"), ("\\lambda", "λ"),
+            ("\\mu", "μ"), ("\\pi", "π"), ("\\rho", "ρ"), ("\\sigma", "σ"), ("\\tau", "τ"), ("\\varphi", "φ"), ("\\phi", "φ"),
+            ("\\omega", "ω"), ("\\Omega", "Ω"), ("\\circ", "°"), ("\\degree", "°"), ("\\qquad", "  "), ("\\quad", " "),
+            ("\\,", " "), ("\\;", " "), ("\\:", " "), ("\\!", ""), ("\\ ", " "), ("\\{", "{"), ("\\}", "}"), ("\\%", "%"),
+            ("\\lvert", "|"), ("\\rvert", "|"), ("\\mid", "|"), ("\\mathbb{R}", "ℝ"), ("\\mathbb{N}", "ℕ"), ("\\mathbb{Z}", "ℤ"),
+            ("\\mathbb{C}", "ℂ"),
+        ]
+        // Longest first, so \neq isn't read as \ne then "q".
+        for (command, symbol) in symbols.sorted(by: { $0.0.count > $1.0.count }) {
+            text = text.replacingOccurrences(of: NSRegularExpression.escapedPattern(for: command) + (command.last?.isLetter == true ? "(?![A-Za-z])" : ""),
+                                             with: symbol, options: .regularExpression)
+        }
+        // Fractions and roots, innermost first: ⟦numerator⟧ and ⟪denominator⟫
+        // get brackets only when they need them.
+        let group = #"\{([^{}]*)\}"#
+        for _ in 0..<8 {
+            let before = text
+            text = text.replacingOccurrences(of: #"\\[td]?frac\s*"# + group + #"\s*"# + group, with: "⟦$1⟧/⟪$2⟫", options: .regularExpression)
+            text = text.replacingOccurrences(of: #"\\[td]?frac\s*([0-9A-Za-z])\s*([0-9A-Za-z])"#, with: "$1/$2", options: .regularExpression)
+            text = text.replacingOccurrences(of: #"\\sqrt\s*"# + group, with: "√⟦$1⟧", options: .regularExpression)
+            text = superscripts(in: text)
+            text = bracketed(text)
+            if text == before { break }
+        }
+        text = text.replacingOccurrences(of: #"lim\[([^\[\]]*)\]"#, with: "lim $1", options: .regularExpression)
+        // Any other command keeps its name; leftover braces go.
+        text = text.replacingOccurrences(of: #"\\([A-Za-z]+)"#, with: "$1", options: .regularExpression)
+        text = text.replacingOccurrences(of: "[{}$]", with: "", options: .regularExpression)
+        // A minus, not a hyphen in a word ("debate-se").
+        text = text.replacingOccurrences(of: #"(?<!\p{L})-"#, with: "−", options: .regularExpression)
+        return text.components(separatedBy: "\n")
+            .map { $0.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
+    }
+
+    /// ⟦…⟧ (a numerator or root) loses its marks when it is one term; ⟪…⟫ (a
+    /// denominator) only when it is a single number or letter.
+    private static func bracketed(_ text: String) -> String {
+        var text = text
+        while let range = text.range(of: #"⟦[^⟦⟧⟪⟫]*⟧|⟪[^⟦⟧⟪⟫]*⟫"#, options: .regularExpression) {
+            let piece = String(text[range])
+            let inner = String(piece.dropFirst().dropLast())
+            let simple = piece.hasPrefix("⟦")
+                ? inner.range(of: #"^[\p{L}\p{N}.,·⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿˣ₀-₉]+$"#, options: .regularExpression) != nil
+                : inner.range(of: #"^(?:\p{N}+(?:[.,]\p{N}+)?|\p{L})$"#, options: .regularExpression) != nil
+            text.replaceSubrange(range, with: simple ? inner : "(\(inner))")
+        }
+        return text
+    }
+
+    /// `mark` (a combining character) after each character, or after the last, of what `pattern` captures.
+    private static func combining(_ pattern: String, mark: String, eachCharacter: Bool, in text: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+        var text = text
+        while let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)),
+              let range = Range(match.range, in: text), let inner = Range(match.range(at: 1), in: text) {
+            let content = String(text[inner])
+            text.replaceSubrange(range, with: eachCharacter ? content.map { "\($0)\(mark)" }.joined() : content + mark)
+        }
+        return text
+    }
+
+    private static let superscript: [Character: Character] = [
+        "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
+        "+": "⁺", "-": "⁻", "−": "⁻", "n": "ⁿ", "x": "ˣ", "i": "ⁱ", "(": "⁽", ")": "⁾",
+    ]
+    private static let subscriptMap: [Character: Character] = [
+        "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
+        "+": "₊", "-": "₋", "n": "ₙ", "x": "ₓ", "i": "ᵢ", "a": "ₐ", "e": "ₑ", "o": "ₒ", "h": "ₕ", "k": "ₖ", "l": "ₗ",
+        "m": "ₘ", "p": "ₚ", "s": "ₛ", "t": "ₜ", "j": "ⱼ", "r": "ᵣ", "u": "ᵤ", "v": "ᵥ",
+    ]
+
+    /// ^{…} and ^x as superscript letters when they all have one, else ^(…); _ likewise.
+    private static func superscripts(in text: String) -> String {
+        var text = text
+        for (mark, map) in [("^", superscript), ("_", subscriptMap)] {
+            let escaped = NSRegularExpression.escapedPattern(for: mark)
+            for pattern in [escaped + #"\{([^{}]*)\}"#, escaped + #"([0-9A-Za-z+\-])"#] {
+                guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+                let string = text as NSString
+                var result = ""
+                var last = 0
+                for match in regex.matches(in: text, range: NSRange(location: 0, length: string.length)) {
+                    result += string.substring(with: NSRange(location: last, length: match.range.location - last))
+                    let inner = string.substring(with: match.range(at: 1))
+                    let mapped = inner.compactMap { map[$0] }
+                    if mapped.count == inner.count, !inner.isEmpty {
+                        result += String(mapped)
+                    } else {
+                        result += inner.count == 1 ? "\(mark)\(inner)" : "\(mark)(\(inner))"
+                    }
+                    last = NSMaxRange(match.range)
+                }
+                result += string.substring(from: last)
+                text = result
+            }
+        }
+        return text
+    }
+
+    private static func matches(_ pattern: String, in text: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let string = text as NSString
+        return regex.matches(in: text, range: NSRange(location: 0, length: string.length)).map { string.substring(with: $0.range(at: 1)) }
+    }
+}

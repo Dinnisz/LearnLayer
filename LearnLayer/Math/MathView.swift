@@ -19,10 +19,30 @@ struct MathView: View {
 
     var body: some View {
         #if canImport(SwiftMath)
-        MathLabel(latex: Self.resolvingColors(latex), fontSize: fontSize)
-            .fixedSize()
-            // With no box behind it, a soft shadow keeps it clear of the blurred page.
-            .shadow(color: .black.opacity(0.7), radius: 4)
+        if let rows = LatexText.tableRows(latex) {
+            // A variation or sign table: a grid of typeset cells.
+            Grid(horizontalSpacing: 18, verticalSpacing: 8) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    GridRow {
+                        ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                            MathView(latex: cell.isEmpty ? "\\;" : cell, fontSize: fontSize * 0.8)
+                        }
+                    }
+                    if index == 0 { Divider().overlay(Color.white.opacity(0.4)) }
+                }
+            }
+        } else if LatexText.isProse(latex) {
+            // Words, not maths: wrapped in the interface font, never cut off.
+            Text(verbatim: LatexText.unicode(latex))
+                .font(.system(size: fontSize * 0.75))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: fontSize)
+                // With no box behind it, a soft shadow keeps it clear of the blurred page.
+                .shadow(color: .black.opacity(0.7), radius: 4)
+        }
         #else
         Text(verbatim: latex)
             .font(.system(size: fontSize * 0.8, design: .monospaced))
@@ -47,19 +67,9 @@ struct MathView: View {
         return text.precomposedStringWithCanonicalMapping
     }
 
-    /// Readable text from LaTeX the renderer can't draw: \text{…} unwrapped,
-    /// accents applied, commands and braces dropped.
+    /// Readable Unicode for LaTeX the renderer can't draw (see `LatexText.unicode`).
     static func plainText(_ latex: String) -> String {
-        var text = withAccents(latex)
-        text = text.replacingOccurrences(of: "\\\\(text|textbf|mathrm|mathbf|operatorname)\\{([^}]*)\\}", with: "$2", options: .regularExpression)
-        for (command, replacement) in [("\\quad", " "), ("\\,", " "), ("\\;", " "), ("\\cdot", "·"), ("\\times", "×"), ("\\to", "→"),
-                                       ("\\Rightarrow", "⇒"), ("\\geq", "≥"), ("\\leq", "≤"), ("\\neq", "≠"), ("\\approx", "≈"), ("\\\\", " ")] {
-            text = text.replacingOccurrences(of: command, with: replacement)
-        }
-        text = text.replacingOccurrences(of: "\\\\[A-Za-z]+", with: "", options: .regularExpression)
-        return text.replacingOccurrences(of: "[{}$]", with: "", options: .regularExpression)
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespaces)
+        LatexText.unicode(latex)
     }
 
     /// Our colour names, as the hex colours the renderer understands.
@@ -81,15 +91,20 @@ struct MathView: View {
 /// The formula drawn once into an image, which SwiftUI can size exactly.
 private struct MathLabel: View {
     let latex: String
+    /// The solver's own LaTeX, for the readable fallback.
+    let source: String
     let fontSize: CGFloat
 
     var body: some View {
         if let image = Self.render(MathView.withAccents(latex), fontSize: fontSize) {
+            // Its own size, or smaller when the panel is narrower: never cut off.
             Image(nsImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(maxWidth: image.size.width)
         } else {
-            // LaTeX the renderer can't read (often words): show it as plain
-            // text rather than as code.
-            Text(verbatim: MathView.plainText(latex))
+            // LaTeX the renderer can't read: readable Unicode, never code.
+            Text(verbatim: LatexText.unicode(source))
                 .font(.system(size: fontSize * 0.85))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
