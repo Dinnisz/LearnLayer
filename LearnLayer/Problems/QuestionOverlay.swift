@@ -23,6 +23,10 @@ struct QuestionOverlay: View {
     @State private var variantHeight: CGFloat = 0
     /// Whether the lifted question has slid from its spot on the page to the stage.
     @State private var arrived = false
+    /// The work's own height, which the compact question makes room for.
+    @State private var panelHeight: CGFloat = 0
+    /// The student clicked the compact question to read it whole again.
+    @State private var questionExpanded = false
 
     private var session: any SpotlightSession { active.session }
 
@@ -30,11 +34,14 @@ struct QuestionOverlay: View {
         GeometryReader { geometry in
             // The solution with its figure takes the whole width: figure left, steps right.
             let twoColumn = solutionWithFigure && geometry.size.width >= 720
-            let stage = Stage(active: active, size: geometry.size, hasSide: hasSideContent && !twoColumn, arrived: arrived)
+            let stage = Stage(
+                active: active, size: geometry.size, hasSide: hasSideContent && !twoColumn, arrived: arrived,
+                phase: phase, panelHeight: panelHeight
+            )
             let panelWidth = twoColumn ? geometry.size.width - 2 * stage.margin : stage.workWidth
             let practising = (active.session as? QuestionSession)?.mode == .variant
             // Under the question (or the similar question drawn in its place).
-            let workTop = (practising ? stage.question.minY + variantHeight : stage.question.maxY) + 22
+            let workTop = (practising ? stage.question.minY + variantHeight : stage.question.maxY) + Stage.gap
             let workHeight = max(160, geometry.size.height - workTop - 16)
             ZStack(alignment: .topLeading) {
                 backdrop
@@ -50,6 +57,14 @@ struct QuestionOverlay: View {
                     .position(x: blockFrame.midX, y: blockFrame.midY)
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                     .opacity(isShown && !practising ? 1 : 0)
+                    .onTapGesture { toggleQuestion() }
+
+                if let question = active.session as? QuestionSession, phase == .compact,
+                   let ring = answerRing(for: question, in: blockFrame) {
+                    // The option the answer names, circled on the question itself.
+                    HandDrawnMark(style: .circle, rect: ring, color: .accentColor, delay: 0.35)
+                        .allowsHitTesting(false)
+                }
 
                 if let statement = active.statement {
                     let frame = stage.statement
@@ -60,6 +75,7 @@ struct QuestionOverlay: View {
                         .position(x: frame.midX, y: frame.midY)
                         .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                         .opacity(isShown && !practising ? 1 : 0)
+                        .onTapGesture { toggleQuestion() }
                 }
 
                 if practising, let question = active.session as? QuestionSession {
@@ -78,8 +94,9 @@ struct QuestionOverlay: View {
                         .transition(.opacity)
                 }
 
-                // Whole, without scrolling where it can be: scaled down to fit first.
-                FitToHeight(width: panelWidth, height: workHeight, reportsFit: true) {
+                // At its own size, never scaled: the question gives way first,
+                // and only then does the work scroll.
+                FitToHeight(width: panelWidth, height: workHeight, floor: 1, reportsFit: true, onNaturalHeight: { panelHeight = $0 }) {
                     panel(graphAtSide: stage.hasSide, figureWidth: twoColumn ? min(520, panelWidth * 0.42) : nil)
                         .padding(.vertical, 4)
                 }
@@ -100,6 +117,12 @@ struct QuestionOverlay: View {
             }
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
             .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
+            // The question steps back when the solution opens (and forward again).
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.88), value: phase)
+            #if DEBUG
+            .onAppear { StageCheck.lastQuestionPointSize = stage.questionPointSize }
+            .onChange(of: stage.questionPointSize) { StageCheck.lastQuestionPointSize = stage.questionPointSize }
+            #endif
         }
         .onAppear {
             #if DEBUG
@@ -131,6 +154,12 @@ struct QuestionOverlay: View {
                 if !reduceMotion { arrived = false }
             } completion: { onClosed() }
         }
+    }
+
+    /// Reading while the student works on it; compact once the solution is open.
+    private var phase: Stage.Phase {
+        guard let question = active.session as? QuestionSession, question.mode == .solution, !questionExpanded else { return .reading }
+        return .compact
     }
 
     /// The solution is open and has a figure (a sign table, a graph, a drawing) beside its steps.
@@ -167,6 +196,26 @@ struct QuestionOverlay: View {
                     .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
             }
         }
+    }
+
+    /// The compact question opens to its reading size, and back.
+    private func toggleQuestion() {
+        guard (active.session as? QuestionSession)?.mode == .solution else { return }
+        questionExpanded.toggle()
+    }
+
+    /// Where the option a multiple-choice answer names ("(C) …") is printed
+    /// in the lifted question, in this view; nil for any other answer.
+    private func answerRing(for session: QuestionSession, in frame: CGRect) -> CGRect? {
+        guard let block = active.block, let answer = session.part?.answer.text,
+              let match = answer.range(of: #"^\s*\(?([A-Ea-e])\)"#, options: .regularExpression) else { return nil }
+        let letter = answer[match].filter(\.isLetter).uppercased()
+        for label in ["(\(letter))", "\(letter))", "\(letter)."] {
+            if let rect = block.rect(of: label, in: frame.size) {
+                return rect.offsetBy(dx: frame.minX, dy: frame.minY)
+            }
+        }
+        return nil
     }
 
     /// A point on the PDF page, placed in this view where the block now is
@@ -492,7 +541,8 @@ struct QuestionPanel: View {
     @ViewBuilder
     private var suggestions: some View {
         let questions = session.followUps.filter { $0 != session.followUpQuestion }
-        if !questions.isEmpty {
+        // Offered once the student turns to the question field, not before.
+        if !questions.isEmpty, focus == .ask || session.mode == .followUp {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(questions, id: \.self) { question in
                     SuggestionRow(text: question) { session.ask(question) }
@@ -609,6 +659,10 @@ struct ActiveQuestion: Identifiable {
     var statementFrame: CGRect = .null
     /// Space kept free at the top (the menu bar and notch, over another app).
     var topInset: CGFloat = 0
+    /// The size of the question's body text in the ink's own units (PDF
+    /// points for a page's ink, points for text the app wrote out), so the
+    /// stage can size it by the letters a student sees.
+    var inkBodySize: CGFloat = 15
 
     init(session: any SpotlightSession, sourceFrame: CGRect, block: Equation, backdrop: NSImage) {
         self.session = session
@@ -616,6 +670,7 @@ struct ActiveQuestion: Identifiable {
         self.block = block
         ink = block.image
         self.backdrop = backdrop
+        inkBodySize = block.bodyFontSize
     }
 
     /// A question read from another app, its text written out in white.
@@ -718,10 +773,23 @@ struct VariantStage: View {
 
 /// Where everything goes on the dimmed page, the same for every click: the
 /// question (and its figure, as one picture) at the top left, with its group
-/// statement right above it, scaled to fit the column and at most half the
-/// height; the work under it; a right column for graphs and formulas when
-/// the window is wide.
+/// statement right above it; the work under it; a right column for graphs and
+/// formulas when the window is wide.
+///
+/// The question is sized by the letters the student sees. While they work on
+/// it (the choices, a hint, their own try) it reads at about 17 pt and takes
+/// at most 45 % of the height. Once the solution is open it steps back to
+/// about 14 pt and 30 %, and gives way further (down to 11 pt) so the
+/// solution, whose text is never scaled, fits under it.
 struct Stage {
+    enum Phase { case reading, compact }
+
+    static let readingSize: CGFloat = 17
+    static let compactSize: CGFloat = 14
+    static let smallestSize: CGFloat = 11
+    /// Between the question and the work under it.
+    static let gap: CGFloat = 16
+
     let margin: CGFloat = 28
     /// The lifted question (with its group statement) where it is drawn now.
     let question: CGRect
@@ -733,31 +801,47 @@ struct Stage {
     let hasSide: Bool
     /// Where the stage starts: below the menu bar and notch when over another app.
     let top: CGFloat
+    /// The question's body text as drawn now, in points.
+    let questionPointSize: CGFloat
 
-    init(active: ActiveQuestion, size: CGSize, hasSide wantsSide: Bool, arrived: Bool) {
+    /// `panelHeight`: the work's own height, which the compact question makes room for.
+    init(active: ActiveQuestion, size: CGSize, hasSide wantsSide: Bool, arrived: Bool, phase: Phase = .reading, panelHeight: CGFloat = 0) {
         top = margin + active.topInset
         hasSide = wantsSide && size.width >= 1000
         sideWidth = hasSide ? min(440, size.width * 0.34) : 0
         let leftWidth = size.width - 2 * margin - (hasSide ? sideWidth + 36 : 0)
         workWidth = min(680, leftWidth)
         let source = active.sourceFrame, sourceStatement = active.statement == nil ? CGRect.null : active.statementFrame
+        // Points of body text per unit of scale, as the source frame shows it.
+        let pointsPerScale = active.inkBodySize * source.width / max(1, active.ink.size.width)
         guard arrived else {
             // Still on the page, where it was clicked.
             block = source
             statement = sourceStatement
             question = sourceStatement.isNull ? source : source.union(sourceStatement)
+            questionPointSize = pointsPerScale
             return
         }
         // The statement right above its part, whatever lies between them on the page.
         let gap: CGFloat = sourceStatement.isNull ? 0 : 10
         let width = max(source.width, sourceStatement.isNull ? 0 : sourceStatement.width)
         let height = source.height + (sourceStatement.isNull ? 0 : sourceStatement.height + gap)
-        // Grown when the page is shown small (narrow windows), shrunk when it
-        // would crowd out the work; the ink is rendered sharp enough for both.
-        // Text written out by the app (another app's question) is already at a
-        // good size: never grown.
-        let largest: CGFloat = active.block == nil ? 1 : 1.4
-        let scale = min(largest, leftWidth / max(1, width), (size.height - active.topInset) * 0.5 / max(1, height))
+        // Sized by its letters, never wider than the column nor taller than its
+        // share of the height; the ink is rendered sharp enough for this.
+        let available = size.height - active.topInset
+        let fits = leftWidth / max(1, width)
+        var scale: CGFloat
+        switch phase {
+        case .reading:
+            scale = min(Self.readingSize / max(1, pointsPerScale), fits, available * 0.45 / max(1, height))
+        case .compact:
+            scale = min(Self.compactSize / max(1, pointsPerScale), fits, available * 0.3 / max(1, height))
+            // Room for the work under it, down to the smallest readable size.
+            let room = (available - 2 * margin - Self.gap - panelHeight) / max(1, height)
+            let smallest = min(scale, Self.smallestSize / max(1, pointsPerScale))
+            if panelHeight > 0 { scale = max(smallest, min(scale, room)) }
+        }
+        questionPointSize = pointsPerScale * scale
         // The ink has a small margin around the text; let the text, not it, line up.
         let origin = CGPoint(x: margin - 6, y: top)
         if sourceStatement.isNull {

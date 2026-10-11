@@ -281,6 +281,8 @@ struct FitToHeight<Content: View>: View {
     var floor: CGFloat = 0.78
     /// The stage's main panel, whose fit the stage check reports.
     var reportsFit = false
+    /// Told the content's own height, unscaled.
+    var onNaturalHeight: ((CGFloat) -> Void)?
     @ViewBuilder let content: Content
 
     @State private var natural: CGFloat = 0
@@ -300,6 +302,9 @@ struct FitToHeight<Content: View>: View {
             }
         }
         .frame(width: width, height: height, alignment: .topLeading)
+        #if DEBUG
+        .onChange(of: height) { if reportsFit { FitReport.last = (natural, height) } }
+        #endif
     }
 
     private var scaled: some View {
@@ -308,6 +313,7 @@ struct FitToHeight<Content: View>: View {
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                 natural = $0
+                onNaturalHeight?($0)
                 #if DEBUG
                 if reportsFit { FitReport.last = (natural, height) }
                 #endif
@@ -323,11 +329,11 @@ struct FitToHeight<Content: View>: View {
 enum FitReport {
     nonisolated(unsafe) static var last: (natural: CGFloat, height: CGFloat)?
 
-    static func describe(floor: CGFloat = 0.78) -> String {
+    static func describe(floor: CGFloat = 1) -> String {
         guard let last else { return "?" }
         if last.natural <= last.height + 1 { return "fits" }
         let scale = last.height / last.natural
-        return scale >= floor ? String(format: "scaled %.2f", scale) : String(format: "SCROLLS (needs %.2f)", scale)
+        return scale >= floor ? String(format: "scaled %.2f", scale) : String(format: "SCROLLS (needs %.2f: %.0f in %.0f)", scale, last.natural, last.height)
     }
 }
 #endif

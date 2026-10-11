@@ -14,12 +14,17 @@ import SwiftUI
 enum StageCheck {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-stageCheck") }
     nonisolated(unsafe) static var isRunning = false
+    /// The lifted question's body text as last drawn, in points.
+    nonisolated(unsafe) static var lastQuestionPointSize: CGFloat = 0
 
     struct Sample {
         let name: String
         let question: String
         let solution: ProblemSolution
         var illustration: Illustration?
+        /// The question as the reader finds it on a real page, lifted from its ink.
+        var exam: ExamQuestion?
+        var page: PDFPage?
     }
 
     static func run() {
@@ -55,6 +60,9 @@ enum StageCheck {
             let question: String
             let solution: ProblemSolution
             var illustration: Illustration?
+            /// With these, the question is lifted from the PDF's own ink.
+            var label: String?
+            var questionPage: Int?
         }
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-evalDir"), index + 1 < arguments.count else { return }
@@ -71,7 +79,12 @@ enum StageCheck {
             }
             guard let document = PDFDocument(url: folder.appendingPathComponent(sample.pdf)) else { continue }
             let lines = Passage.lines(of: sample.pages.compactMap { document.page(at: $0 - 1) })
-            let base = Sample(name: sample.name, question: sample.question, solution: sample.solution)
+            var base = Sample(name: sample.name, question: sample.question, solution: sample.solution)
+            if let label = sample.label, let number = sample.questionPage, let page = document.page(at: number - 1) {
+                base.page = page
+                base.exam = QuestionDetector.questions(on: page).first { $0.label == label }
+                if base.exam == nil { print("\(sample.name): no question \(label) found on page \(number)") }
+            }
             guard let count = sample.solution.parts.first?.evidence?.count else {
                 for table in sample.solution.parts.compactMap(\.signTable) {
                     print("\(sample.name) sign table problems: \(table.problems()), realigned: \(table.realigned().problems())")
@@ -118,7 +131,7 @@ enum StageCheck {
                         let found = session.evidenceAnswer?.located.map(\.index) ?? []
                         print("\(sample.name): quotes found \(found) of \(count); chunks \(session.evidenceAnswer?.chunks.map { $0.markers.map(\.number) } ?? [])")
                     }
-                    snapshot(session: session, question: sample.question, size: size,
+                    snapshot(session: session, sample: base, size: size,
                              to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(name).png"))
                 }
             }
@@ -160,7 +173,7 @@ enum StageCheck {
                 let session = QuestionSession(question: question(sample), passageLines: lines)
                 session.choose(.solution)
                 session.debugStream(String(json[..<cut]))
-                snapshot(session: session, question: sample.question, size: size,
+                snapshot(session: session, sample: sample, size: size,
                          to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(name).png"))
             }
         }
@@ -189,7 +202,13 @@ enum StageCheck {
     /// The whole solution, then with each step picked, at each window size;
     /// whether it fits (whole, scaled down, or only scrolled) is printed.
     private static func solutionSnapshots(_ sample: Sample, lines: [PassageLine], to output: URL) {
-        for size in [CGSize(width: 1440, height: 900), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
+        for size in [CGSize(width: 1440, height: 900), CGSize(width: 1370, height: 830), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
+            // Before the solution: the question at its reading size.
+            let reading = QuestionSession(question: question(sample), passageLines: lines)
+            reading.debugShow(sample.solution, illustration: sample.illustration)
+            snapshot(session: reading, sample: sample, size: size,
+                     to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-choices.png"))
+            let readingSize = lastQuestionPointSize
             let session = QuestionSession(question: question(sample), passageLines: lines)
             session.debugShow(sample.solution, illustration: sample.illustration)
             session.choose(.solution)
@@ -197,15 +216,21 @@ enum StageCheck {
             for picked in [nil] + Array(0..<session.totalSteps).map(Optional.some) {
                 if let picked { session.select(step: picked) }
                 FitReport.last = nil
-                snapshot(session: session, question: sample.question, size: size,
+                snapshot(session: session, sample: sample, size: size,
                          to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(picked.map { "step\($0 + 1)" } ?? "all").png"))
                 fits.append(FitReport.describe())
             }
-            print("\(sample.name) \(Int(size.width))×\(Int(size.height)): \(fits.joined(separator: ", "))")
+            // The answer is set at 17 pt (words) or 23 pt (a formula), never scaled.
+            let answerSize: CGFloat = session.part?.answerLatex.map { LatexText.isProse($0) ? 17.25 : 23 } ?? 17
+            let question = lastQuestionPointSize
+            print(String(format: "%@ %d×%d: question %.1f pt reading, %.1f pt with the solution; answer %.1f pt (%@); %@",
+                         sample.name, Int(size.width), Int(size.height), readingSize, question, answerSize,
+                         answerSize >= 1.15 * question ? "≥ 1.15× question" : "TOO SMALL", fits.joined(separator: ", ")))
         }
     }
 
     private static func question(_ sample: Sample) -> ExamQuestion {
+        if let exam = sample.exam { return exam }
         let label = sample.solution.parts.first?.label ?? "1"
         return ExamQuestion(
             label: label, group: String(label.prefix { $0 != "." }), pageIndex: 0, labelBounds: .zero,
@@ -214,10 +239,29 @@ enum StageCheck {
         )
     }
 
-    static func snapshot(session: QuestionSession, question: String, size: CGSize, to url: URL) {
-        let inkWidth = min(640, size.width - 80)
-        let ink = WrittenInk.image(of: question, width: inkWidth, fontSize: 17)
-        let active = ActiveQuestion(session: session, sourceFrame: CGRect(origin: CGPoint(x: 40, y: 40), size: ink.size), ink: ink)
+    static func snapshot(session: QuestionSession, sample: Sample, size: CGSize, to url: URL) {
+        snapshot(session: session, question: sample.question, exam: sample.exam, page: sample.page, size: size, to: url)
+    }
+
+    /// The question is lifted from the PDF's ink when its page is given (as
+    /// the reader shows it at 130 %), else written out.
+    static func snapshot(session: QuestionSession, question: String, exam: ExamQuestion? = nil, page: PDFPage? = nil, size: CGSize, to url: URL) {
+        var active: ActiveQuestion
+        if let exam, let page {
+            let zoom: CGFloat = 1.3
+            let block = Equation(page: page, pageIndex: exam.pageIndex, bounds: exam.bounds, text: exam.text, context: "")
+            active = ActiveQuestion(session: session, sourceFrame: CGRect(x: 40, y: 200, width: exam.bounds.width * zoom, height: exam.bounds.height * zoom),
+                                    block: block, backdrop: NSImage(size: size))
+            if let bounds = exam.statementBounds {
+                active.statement = Equation(page: page, pageIndex: exam.pageIndex, bounds: bounds, text: "", context: "")
+                active.statementFrame = CGRect(x: 40, y: 40, width: bounds.width * zoom, height: bounds.height * zoom)
+            }
+        } else {
+            let inkWidth = min(640, size.width - 80)
+            let ink = WrittenInk.image(of: question, width: inkWidth, fontSize: 17)
+            active = ActiveQuestion(session: session, sourceFrame: CGRect(origin: CGPoint(x: 40, y: 40), size: ink.size), ink: ink)
+            active.inkBodySize = 17
+        }
         let view = QuestionOverlay(active: active, isClosing: false, onRequestClose: {}, onClosed: {})
             .frame(width: size.width, height: size.height)
             .background(Color(white: 0.12))

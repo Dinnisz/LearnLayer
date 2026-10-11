@@ -50,6 +50,7 @@ struct HandDrawnUnderline: Shape {
 struct HandDrawnMark: View {
     let style: ExplanationScript.Mark.Style
     let rect: CGRect
+    var color: Color = .white
     var delay: Double = 0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -58,7 +59,7 @@ struct HandDrawnMark: View {
     var body: some View {
         shape
             .trim(from: 0, to: reduceMotion ? 1 : progress)
-            .stroke(.white, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            .stroke(color, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             .opacity(reduceMotion ? progress : 1)
             .onAppear {
                 withAnimation((reduceMotion ? Animation.easeIn(duration: 0.25) : .easeInOut(duration: 0.6)).delay(delay)) {

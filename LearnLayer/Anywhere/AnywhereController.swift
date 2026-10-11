@@ -204,6 +204,7 @@ final class AnywhereController {
         model.notice = nil
         model.source = ScreenQuestion(text: text, frame: selection.frame, appName: selection.appName, bundleID: nil, hasImage: false, method: "selection")
         var active = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
+        active.inkBodySize = fontSize(on: screen)
         active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
         model.question = active
         model.isClosing = false
@@ -304,6 +305,7 @@ final class AnywhereController {
         model.notice = nil
         model.source = found
         var active = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
+        active.inkBodySize = fontSize(on: screen)
         active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
         model.question = active
         model.isClosing = false

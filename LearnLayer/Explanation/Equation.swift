@@ -19,6 +19,9 @@ struct Equation {
     /// The equation's ink only, in white on a transparent background, so it
     /// can sit straight on the darkened page.
     let image: NSImage
+    /// The size of its body text, in PDF points: the most common font size
+    /// of the letters inside it (11 when none can be read).
+    let bodyFontSize: CGFloat
 
     init(page: PDFPage, pageIndex: Int, bounds: CGRect, text: String, context: String) {
         self.page = page
@@ -27,6 +30,19 @@ struct Equation {
         self.text = text
         self.context = context
         self.image = Self.whiteInk(of: page, in: bounds)
+        self.bodyFontSize = Self.bodyFontSize(of: page, in: bounds)
+    }
+
+    /// The font size most of the letters in `bounds` are set in.
+    private static func bodyFontSize(of page: PDFPage, in bounds: CGRect) -> CGFloat {
+        guard let text = page.selection(for: bounds)?.attributedString else { return 11 }
+        var letters: [Int: Int] = [:]
+        text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            guard let font = value as? NSFont, font.pointSize >= 5, font.pointSize <= 40 else { return }
+            letters[Int((font.pointSize * 2).rounded()), default: 0] += range.length
+        }
+        guard let common = letters.max(by: { $0.value < $1.value })?.key else { return 11 }
+        return CGFloat(common) / 2
     }
 
     /// Renders the page area at high resolution, then turns dark ink into
