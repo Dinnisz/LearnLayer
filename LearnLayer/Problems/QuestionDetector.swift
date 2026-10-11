@@ -62,11 +62,20 @@ enum QuestionDetector {
     }
 
     /// The ways exams number their questions, at the start of a line.
-    private enum Kind { case roman, top, named, sub }
+    private enum Kind {
+        case roman, alternative, decimal, top, named, sub
+
+        /// A part of a group that has its own statement ("I.2", "2.1", "(b)").
+        var isPart: Bool { self == .sub || self == .roman || self == .decimal || self == .alternative }
+    }
 
     private static let patterns: [(Kind, NSRegularExpression)] = [
         // I.1)  II.3)
         (.roman, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(([IVX]+)\.(\d+))\)"#)),
+        // 5.(AE2018): one of two items in alternative (national exams)
+        (.alternative, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((\d{1,2})\.\(AE\d{4}\))"#)),
+        // 2.1.  8.4.  (national exams number the items of a group this way)
+        (.decimal, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((\d{1,2})\.\d{1,2}\.)(?=[ \t]|$)"#)),
         // Questão 1   Pergunta 2   Exercício 3   Question 4
         (.named, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}))\b(?![ \t]+\d)"#)),
         // (1)   1.   2)   followed by text
@@ -74,7 +83,11 @@ enum QuestionDetector {
         // (a)   a)
         (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h])\))[ \t]+"#)),
     ]
-    private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:Grupo|Group|Parte|Part)\s+([IVX]+)\b|^[ \t]*([IVX]+)\s+-\s"#)
+    private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PART|Part)\s+([IVX]+|[A-D])\b|^[ \t]*([IVX]+)\s+-\s"#)
+    /// The marking scheme at the end of a paper ("COTAÇÕES"): a table of labels, not questions.
+    private static let scoresPattern = try! NSRegularExpression(pattern: #"COTAÇÕES|Cotação \(em pontos\)|Cotações"#)
+    /// Page footers ("Prova 715.V1/1.ª F. • Página 5/ 15"), left out of a question's text.
+    private static let footerPattern = try! NSRegularExpression(pattern: #"(?m)^.*Prova \d{3}.*Página \d+ ?/ ?\d+.*$"#)
 
     private struct Mark {
         let kind: Kind
@@ -87,6 +100,7 @@ enum QuestionDetector {
         guard let raw = page.string, let document = page.document else { return [] }
         let text = raw as NSString
         let all = NSRange(location: 0, length: text.length)
+        if scoresPattern.firstMatch(in: raw, range: all) != nil { return [] }
         var marks: [Mark] = []
         for (kind, pattern) in patterns {
             for match in pattern.matches(in: raw, range: all) {
@@ -99,6 +113,7 @@ enum QuestionDetector {
             if let last = kept.last, abs(last.location - mark.location) < 2 { return }
             kept.append(mark)
         }
+        marks = withoutOptions(marks, in: text)
         guard !marks.isEmpty else { return [] }
         let headings = headingPattern.matches(in: raw, range: all)
         let pageIndex = document.index(for: page)
@@ -122,13 +137,22 @@ enum QuestionDetector {
                 let group = String(full.prefix { $0 != "." })
                 labelled.append((mark, full, group))
                 currentTop = nil
+            case .alternative:
+                labelled.append((mark, text.substring(with: mark.labelRange), mark.number))
+                currentTop = text.substring(with: mark.labelRange)
+            case .decimal:
+                // "2.1." → "2.1", in group 2 with its statement.
+                let full = String(text.substring(with: mark.labelRange).dropLast())
+                labelled.append((mark, full, mark.number))
+                currentTop = full
             case .named, .top:
                 currentTop = mark.number
                 labelled.append((mark, mark.number, mark.number))
             case .sub:
                 // "(a)" belongs to the numbered question above it.
                 let top = currentTop ?? ""
-                labelled.append((mark, top.isEmpty ? mark.number : "\(top)(\(mark.number))", top.isEmpty ? mark.number : top))
+                let group = String(top.prefix { $0 != "." })
+                labelled.append((mark, top.isEmpty ? mark.number : "\(top)(\(mark.number))", top.isEmpty ? mark.number : group))
             }
         }
 
@@ -152,8 +176,8 @@ enum QuestionDetector {
 
             // A part's group statement: from the group's start to its first part.
             var statementBounds: CGRect?
-            if item.mark.kind == .sub || item.mark.kind == .roman,
-               let firstPart = labelled.first(where: { $0.group == item.group && ($0.mark.kind == .sub || $0.mark.kind == .roman) })?.mark.location,
+            if item.mark.kind.isPart,
+               let firstPart = labelled.first(where: { $0.group == item.group && $0.mark.kind.isPart })?.mark.location,
                firstPart > groupStart,
                let statement = page.selection(for: NSRange(location: groupStart, length: firstPart - groupStart)),
                !(statement.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -166,8 +190,8 @@ enum QuestionDetector {
                 pageIndex: pageIndex,
                 labelBounds: labelSelection.bounds(for: page),
                 bounds: block.bounds(for: page).insetBy(dx: -6, dy: -4),
-                text: TextNormalizer.normalize(text.substring(with: blockRange)).trimmingCharacters(in: .whitespacesAndNewlines),
-                groupText: TextNormalizer.normalize(groupText).trimmingCharacters(in: .whitespacesAndNewlines),
+                text: TextNormalizer.normalize(withoutFooters(text.substring(with: blockRange))).trimmingCharacters(in: .whitespacesAndNewlines),
+                groupText: TextNormalizer.normalize(withoutFooters(groupText)).trimmingCharacters(in: .whitespacesAndNewlines),
                 statementBounds: statementBounds
             ))
         }
@@ -180,5 +204,42 @@ enum QuestionDetector {
             question.startsOnPreviousPage = carried.map { $0.label == question.group } ?? false
             return question
         }
+    }
+
+    private static func withoutFooters(_ text: String) -> String {
+        footerPattern.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length), withTemplate: "")
+    }
+
+    /// Option lists aren't questions. On a page numbered "1.", "2.1." or
+    /// "I.1)", a "(1)" is an option ("(1) Basalto", "(2) Calcário"), and a
+    /// short "(a)" is a row to match or a gap to fill, answered with its
+    /// question; a header row "(a) (b) (c) (d)" is never a part. Pages that
+    /// number their questions "(1)", "(2)" keep them.
+    private static func withoutOptions(_ marks: [Mark], in text: NSString) -> [Mark] {
+        let numbered = marks.contains { mark in
+            switch mark.kind {
+            case .roman, .alternative, .decimal, .named: return true
+            case .top: return !text.substring(with: mark.labelRange).hasPrefix("(")
+            case .sub: return false
+            }
+        }
+        var kept: [Mark] = []
+        for (index, mark) in marks.enumerated() {
+            let end = index + 1 < marks.count ? marks[index + 1].location : text.length
+            let afterLabel = NSMaxRange(mark.labelRange)
+            let body = text.substring(with: NSRange(location: afterLabel, length: max(0, end - afterLabel)))
+            let letters = body.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
+            switch mark.kind {
+            case .top where numbered && text.substring(with: mark.labelRange).hasPrefix("("):
+                continue
+            case .sub where letters < 3:
+                continue
+            case .sub where numbered && letters < 80:
+                continue
+            default:
+                kept.append(mark)
+            }
+        }
+        return kept
     }
 }
