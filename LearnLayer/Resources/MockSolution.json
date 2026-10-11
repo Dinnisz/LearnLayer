@@ -149,6 +149,7 @@
     "showsCar": false
   },
   "needsFigure": false,
+  "drawing": true,
   "formulas": [
     {
       "name": "Field from the potential",

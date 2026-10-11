@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "9"
+    static let version = "10"
 
     static func system(language: String) -> String {
         """
@@ -85,6 +85,12 @@ enum ProblemPrompt {
         ^ XOR, ' after a name for NOT. The app simulates this circuit to check \
         your levels, so read the figure carefully. Otherwise null.
         - "subject": the subject in one or two words, in \(language).
+        - "drawing": true only if a drawing would help the student: the reasoning \
+        depends on something that varies (a function, a motion, a field, a rate) \
+        or a student would sketch something the exam does not already print \
+        (forces on a body, a tangent, a timeline to order events). False for \
+        Portuguese, English, French, philosophy and text interpretation, and when \
+        the exam's own figure already shows everything needed.
         - "formulas": up to 3 formulas or facts from the course the solution relies \
         on, for the student to keep at hand (Gauss's law, the characteristic \
         equation of a linear ODE): "name" (2–4 words) and "latex" (no $). [] if none.
@@ -170,7 +176,7 @@ enum ProblemPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "figure", "parts", "checks", "graph", "needsFigure", "timing", "formulas"],
+            "required": ["subject", "figure", "parts", "checks", "graph", "needsFigure", "timing", "formulas", "drawing"],
             "properties": [
                 "figure": ["type": ["string", "null"]],
                 "subject": ["type": "string"],
@@ -178,6 +184,7 @@ enum ProblemPrompt {
                 "checks": ["type": "array", "items": check],
                 "graph": graph,
                 "needsFigure": ["type": "boolean"],
+                "drawing": ["type": "boolean"],
                 "timing": ["anyOf": [timing, ["type": "null"]]],
                 "formulas": [
                     "type": "array",

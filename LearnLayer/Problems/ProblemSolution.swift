@@ -24,6 +24,20 @@ struct ProblemSolution: Codable {
     var figure: String?
     /// Formulas the solution relies on, kept at hand beside it.
     var formulas: [Formula]?
+    /// A drawing would help: something varies (a function, motion, a field) or
+    /// a student would sketch what the exam doesn't print. Decides "Draw It".
+    var drawing = false
+
+    /// Languages, literature and philosophy are never drawn, whatever the model says.
+    var canDraw: Bool {
+        let subject = subject.lowercased()
+        let neverDrawn = [
+            "portugu", "english", "inglês", "ingles", "french", "francês", "frances", "français", "german", "alemão",
+            "spanish", "espanhol", "español", "latin", "latim", "língua", "lingua", "language", "literat",
+            "filosof", "philosoph",
+        ]
+        return drawing && !neverDrawn.contains { subject.contains($0) }
+    }
 
     struct Formula: Codable {
         var name: String
@@ -88,7 +102,7 @@ struct ProblemSolution: Codable {
 // field becomes empty instead of failing the whole answer.
 extension ProblemSolution {
     private enum CodingKeys: String, CodingKey {
-        case subject, parts, checks, graph, needsFigure, timing, figure, formulas
+        case subject, parts, checks, graph, needsFigure, timing, figure, formulas, drawing
     }
 
     init(from decoder: Decoder) throws {
@@ -101,6 +115,7 @@ extension ProblemSolution {
         timing = try? container.decodeIfPresent(TimingAnswer.self, forKey: .timing)
         figure = try? container.decodeIfPresent(String.self, forKey: .figure)
         formulas = try? container.decodeIfPresent([Formula].self, forKey: .formulas)
+        drawing = (try? container.decodeIfPresent(Bool.self, forKey: .drawing)) ?? false
     }
 }
 

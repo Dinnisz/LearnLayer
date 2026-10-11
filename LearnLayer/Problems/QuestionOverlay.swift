@@ -504,7 +504,9 @@ struct QuestionPanel: View {
             if session.canPractiseVariant, session.mode != .variant {
                 Button("Try a Similar One") { session.tryVariant() }
             }
-            Button(session.showsIllustration ? "Hide Drawing" : "Draw It") { session.toggleIllustration() }
+            if session.canDraw {
+                Button(session.showsIllustration ? "Hide Drawing" : "Draw It") { session.toggleIllustration() }
+            }
             if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Graph") { session.toggleGraph() } }
             if session.canDrawTiming {
                 Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }

@@ -285,6 +285,9 @@ final class QuestionSession: SpotlightSession {
     private(set) var showsIllustration = false
     private var illustrationTask: Task<Void, Never>?
 
+    /// "Draw It" is offered only when the solver said a drawing helps.
+    var canDraw: Bool { solution?.canDraw ?? false }
+
     /// Asked for once, on the first "Draw It"; saved after that.
     func toggleIllustration() {
         showsIllustration.toggle()
