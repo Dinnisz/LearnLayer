@@ -5,6 +5,7 @@
 
 #if DEBUG
 import AppKit
+import PDFKit
 import SwiftUI
 
 /// Debug-only: the question stage with written-out solutions (no model
@@ -47,8 +48,60 @@ enum StageCheck {
                 } while step <= session.totalSteps + 1
             }
         }
+        textSamples(to: output)
         print("StageCheck: \(output.path)")
         NSApp.terminate(nil)
+    }
+
+    /// Text answers, from `<-evalDir>/stagecheck/*.json` (kept with the exam
+    /// papers, never in the repository): each names a paper and the pages
+    /// whose text is the passage, so the quotes are looked for in the real PDF.
+    private static func textSamples(to output: URL) {
+        struct TextSample: Decodable {
+            let name: String
+            let pdf: String
+            let pages: [Int]
+            let question: String
+            let solution: ProblemSolution
+        }
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-evalDir"), index + 1 < arguments.count else { return }
+        let folder = URL(fileURLWithPath: arguments[index + 1])
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder.appendingPathComponent("stagecheck"), includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "json" {
+            guard let data = try? Data(contentsOf: file) else { continue }
+            let sample: TextSample
+            do { sample = try JSONDecoder().decode(TextSample.self, from: data) } catch {
+                print("\(file.lastPathComponent): \(error)")
+                continue
+            }
+            guard let document = PDFDocument(url: folder.appendingPathComponent(sample.pdf)) else { continue }
+            let lines = Passage.lines(of: sample.pages.compactMap { document.page(at: $0 - 1) })
+            let base = Sample(name: sample.name, question: sample.question, solution: sample.solution)
+            let count = sample.solution.parts.first?.evidence?.count ?? 0
+            let moments: [(String, EvidenceAnswerView.Moment)] = [
+                ("a-passage", .init(marked: 0, marking: 0, flown: 0, showsAnswer: false)),
+                ("b-marking", .init(marked: 0, marking: 0.55, flown: 0, showsAnswer: false)),
+                ("c-marked", .init(marked: 1, marking: 0, flown: 0, showsAnswer: false)),
+                ("d-flown", .init(marked: 2, marking: 0.4, flown: 1, showsAnswer: false)),
+                ("e-points", .init(marked: count, marking: 0, flown: count, showsAnswer: false)),
+                ("f-answer", .init(marked: count, marking: 0, flown: count, showsAnswer: true)),
+            ]
+            for size in [CGSize(width: 1440, height: 900), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
+                for (name, moment) in moments {
+                    let session = QuestionSession(question: question(base), passageLines: lines)
+                    session.debugShow(sample.solution)
+                    session.choose(.solution)
+                    session.frozenMoment = moment
+                    if name == "a-passage", size.width == 1440 {
+                        let found = session.evidenceAnswer?.located.map(\.index) ?? []
+                        print("\(sample.name): quotes found \(found) of \(count); chunks \(session.evidenceAnswer?.chunks.map { $0.markers.map(\.number) } ?? [])")
+                    }
+                    snapshot(session: session, question: sample.question, size: size,
+                             to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(name).png"))
+                }
+            }
+        }
     }
 
     private static func question(_ sample: Sample) -> ExamQuestion {
