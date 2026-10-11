@@ -75,6 +75,13 @@ struct ProblemSolution: Codable {
         var evidence: [Evidence]?
         /// The written answer, paragraph by paragraph, each with the evidence it uses.
         var paragraphs: [AnswerParagraph]?
+        /// What the figure should show ("complex", "space"…), when the
+        /// question's words don't say (see `FigureTopic`).
+        var figureTopic: String?
+        /// For complex numbers: z and the power asked, drawn by the app.
+        var complex: ComplexFigure?
+        /// For an Oxyz frame: the points, line and plane, drawn by the app.
+        var space: SpaceFigure?
     }
 
     /// A passage the answer rests on: the exact words, where they are, the
@@ -182,7 +189,7 @@ extension ProblemSolution {
 extension ProblemSolution.Part {
     private enum CodingKeys: String, CodingKey {
         case label, topic, equation, asks, hint, steps, answer, uses, followUps, cards, answerLatex, signTable, continuity
-        case evidence, paragraphs
+        case evidence, paragraphs, figureTopic, complex, space
     }
 
     init(from decoder: Decoder) throws {
@@ -202,5 +209,8 @@ extension ProblemSolution.Part {
         continuity = try? container.decodeIfPresent(Continuity.self, forKey: .continuity)
         evidence = try? container.decodeIfPresent([ProblemSolution.Evidence].self, forKey: .evidence)
         paragraphs = try? container.decodeIfPresent([ProblemSolution.AnswerParagraph].self, forKey: .paragraphs)
+        figureTopic = try? container.decodeIfPresent(String.self, forKey: .figureTopic)
+        complex = try? container.decodeIfPresent(ComplexFigure.self, forKey: .complex)
+        space = try? container.decodeIfPresent(SpaceFigure.self, forKey: .space)
     }
 }

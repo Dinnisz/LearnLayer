@@ -463,7 +463,7 @@ struct QuestionPanel: View {
                 FitToHeight(width: 360, height: 170, floor: 0.4) {
                     SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
                 }
-            case .drawing:
+            case .drawing, .space:
                 SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
                     .frame(width: 300)
             }

@@ -84,6 +84,24 @@ enum ProblemPrompt {
         "right" (the branches in ASCII in x), "value" (f at the point, or null), \
         "closedSide" ("left", "right" or null)}; the app draws both branches with \
         the lateral limits. Otherwise null.
+        - "figureTopic": what a figure beside the solution would show: \
+        "complex" (complex numbers), "space" (points, lines, planes in an Oxyz \
+        frame), "monotony", "continuity" or "other".
+        - "complex": when the part is about a complex number and its powers: \
+        {"name": "z", "pointName": the point the exam's figure names for it \
+        ("P") or null, "modulus", "argument" (radians; for a symbolic θ in a \
+        range, a value inside it), "modulusText" and "argumentText" (as the \
+        exam writes them: "1", "θ"), "power" (2 for z²), "resultModulus" and \
+        "resultArgument" (your values for the power)}. The app computes the \
+        power itself and draws both. Otherwise null.
+        - "space": when the part is set in an Oxyz frame: {"points": every \
+        point whose coordinates follow from the data or your solution \
+        ({"name", "x", "y", "z"}), "edges": a solid's edges as pairs of names \
+        ("AB"), "line": {"name", "point" [x, y, z], "direction" [x, y, z], \
+        "through": names of the points on it, "step": the step (from 1) that \
+        uses it, or null} or null, "plane": {"name", "normal", "point", \
+        "through", "step"} or null}. The app checks every point against the \
+        line and plane and drops what fails. Otherwise null.
         - "evidence" and "paragraphs": when the answer rests on a text or a \
         document (literature, philosophy, history, languages, a document or text \
         in any subject), and the item asks for a written answer: "evidence" 2 to \
@@ -174,6 +192,51 @@ enum ProblemPrompt {
         ],
     ]
 
+    private static let complexFigure: [String: Any] = [
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "pointName", "modulus", "argument", "modulusText", "argumentText", "power", "resultModulus", "resultArgument"],
+        "properties": [
+            "name": ["type": ["string", "null"]], "pointName": ["type": ["string", "null"]],
+            "modulus": ["type": "number"], "argument": ["type": "number"],
+            "modulusText": ["type": ["string", "null"]], "argumentText": ["type": ["string", "null"]],
+            "power": ["type": ["integer", "null"]],
+            "resultModulus": ["type": ["number", "null"]], "resultArgument": ["type": ["number", "null"]],
+        ],
+    ]
+
+    private static let spaceFigure: [String: Any] = {
+        let triple: [String: Any] = ["type": "array", "items": ["type": "number"]]
+        let names: [String: Any] = ["type": ["array", "null"], "items": ["type": "string"]]
+        let step: [String: Any] = ["type": ["integer", "null"]]
+        return [
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["points", "edges", "line", "plane"],
+            "properties": [
+                "points": ["type": "array", "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "x", "y", "z"],
+                    "properties": ["name": ["type": "string"], "x": ["type": "number"], "y": ["type": "number"], "z": ["type": "number"]],
+                ] as [String: Any]],
+                "edges": names,
+                "line": ["anyOf": [[
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "point", "direction", "through", "step"],
+                    "properties": ["name": ["type": ["string", "null"]], "point": triple, "direction": triple, "through": names, "step": step],
+                ] as [String: Any], ["type": "null"]]],
+                "plane": ["anyOf": [[
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "normal", "point", "through", "step"],
+                    "properties": ["name": ["type": ["string", "null"]], "normal": triple, "point": triple, "through": names, "step": step],
+                ] as [String: Any], ["type": "null"]]],
+            ],
+        ]
+    }()
+
     private static let continuity: [String: Any] = [
         "type": "object",
         "additionalProperties": false,
@@ -206,7 +269,7 @@ enum ProblemPrompt {
         let part: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["label", "topic", "equation", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex", "signTable", "continuity", "evidence", "paragraphs"],
+            "required": ["label", "topic", "equation", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex", "signTable", "continuity", "evidence", "paragraphs", "figureTopic", "complex", "space"],
             "properties": [
                 "label": ["type": "string"],
                 "topic": ["type": "string"],
@@ -243,6 +306,9 @@ enum ProblemPrompt {
                         "point": ["type": "string"], "why": ["type": "string"],
                     ],
                 ] as [String: Any]],
+                "figureTopic": ["type": ["string", "null"], "enum": ["complex", "space", "monotony", "continuity", "other", NSNull()]],
+                "complex": ["anyOf": [complexFigure, ["type": "null"]]],
+                "space": ["anyOf": [spaceFigure, ["type": "null"]]],
                 "paragraphs": ["type": ["array", "null"], "items": [
                     "type": "object",
                     "additionalProperties": false,

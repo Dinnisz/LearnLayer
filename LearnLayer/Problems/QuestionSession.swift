@@ -304,8 +304,11 @@ final class QuestionSession: SpotlightSession {
             selectedStep = nil
             if canDrawTiming { showsTiming = true }
             // The figure beside the steps: a drawing when the solver asked for one
-            // and no table or continuity graph already shows the point.
-            if canDraw, part?.signTable == nil, part?.continuity == nil { fetchIllustration() }
+            // and no table, continuity graph or figure of the app's own already
+            // shows the point.
+            if canDraw, part?.signTable == nil, part?.continuity == nil, ![.complex, .space].contains(figureTopic) {
+                fetchIllustration()
+            }
         }
     }
 
@@ -314,6 +317,13 @@ final class QuestionSession: SpotlightSession {
     enum SolutionFigure {
         case table(SignTable)
         case drawing(CompiledIllustration)
+        case space(SpaceFigure)
+    }
+
+    /// What the figure is about: the question's words, else the solver's word.
+    var figureTopic: FigureTopic? {
+        guard let part else { return nil }
+        return FigureTopic.of(questionText: question.groupText, part: part)
     }
 
     /// What goes in the left column while the solution is shown: the sign
@@ -321,6 +331,13 @@ final class QuestionSession: SpotlightSession {
     /// drawing; nil for a solution in steps alone.
     var solutionFigure: SolutionFigure? {
         guard let part else { return nil }
+        // Complex numbers and space geometry always get the app's own figure,
+        // or none when its numbers don't check out.
+        switch figureTopic {
+        case .complex: return complexDrawing(for: part).map { .drawing($0) }
+        case .space: return part.space?.validated().map { .space($0) }
+        default: break
+        }
         if let table = part.signTable, table.problems().isEmpty { return .table(table) }
         if let drawing = continuityDrawing(for: part) { return .drawing(drawing) }
         if canDraw, let illustration, illustrationState == .ready { return .drawing(gatedDrawing(illustration, for: part)) }
@@ -341,6 +358,17 @@ final class QuestionSession: SpotlightSession {
     /// quotes: the layout keeps its column.
     var expectsFigure: Bool {
         evidenceAnswer != nil || solutionFigure != nil || (canDraw && illustrationState == .loading)
+    }
+
+    @ObservationIgnored private var complexCache: (label: String, drawing: CompiledIllustration?)?
+
+    private func complexDrawing(for part: ProblemSolution.Part) -> CompiledIllustration? {
+        if let cached = complexCache, cached.label == part.label { return cached.drawing }
+        let drawing = part.complex?.illustration(
+            cards: part.cards ?? [], title: part.topic ?? part.asks, language: SolutionProvider.language(of: question.groupText)
+        ).map { CompiledIllustration($0) }
+        complexCache = (part.label, drawing)
+        return drawing
     }
 
     @ObservationIgnored private var continuityCache: (label: String, drawing: CompiledIllustration?)?

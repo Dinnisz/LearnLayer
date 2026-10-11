@@ -76,6 +76,23 @@ enum StageCheck {
                 for table in sample.solution.parts.compactMap(\.signTable) {
                     print("\(sample.name) sign table problems: \(table.problems()), realigned: \(table.realigned().problems())")
                 }
+                for part in sample.solution.parts {
+                    // The app's own figures: kept when they check out, dropped when a value is wrong.
+                    if let space = part.space {
+                        var wrong = space
+                        let shifted = (space.plane?.point ?? []).map { $0 + 1 }
+                        wrong.plane?.point = shifted
+                        wrong.line?.direction = [1, 2, 0]
+                        let checked = space.validated(), broken = wrong.validated()
+                        print("\(sample.name) \(part.label) space: line \(checked?.line != nil), plane \(checked?.plane != nil); wrong ones kept: line \(broken?.line != nil), plane \(broken?.plane != nil)")
+                    }
+                    if let complex = part.complex {
+                        var wrong = complex
+                        wrong.resultArgument = complex.argument
+                        print("\(sample.name) \(part.label) complex: power checks \(complex.checkedPower != nil); with a wrong argument \(wrong.checkedPower != nil)")
+                    }
+                    print("\(sample.name) \(part.label) topic: \(FigureTopic.of(questionText: sample.question, part: part)?.rawValue ?? "none") (rules: \(FigureTopic.detect(in: sample.question)?.rawValue ?? "none"))")
+                }
                 var withDrawing = base
                 withDrawing.illustration = sample.illustration
                 solutionSnapshots(withDrawing, lines: lines, to: output)

@@ -266,6 +266,8 @@ struct SolutionFigureView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
         case .drawing(let drawing):
             IllustrationView(scene: drawing, revealed: revealed, step: step)
+        case .space(let space):
+            SpaceFigureView(figure: space, step: step)
         }
     }
 }
