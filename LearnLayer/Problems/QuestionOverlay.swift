@@ -79,7 +79,7 @@ struct QuestionOverlay: View {
                 }
 
                 // Whole, without scrolling where it can be: scaled down to fit first.
-                FitToHeight(width: panelWidth, height: workHeight) {
+                FitToHeight(width: panelWidth, height: workHeight, reportsFit: true) {
                     panel(graphAtSide: stage.hasSide, figureWidth: twoColumn ? min(520, panelWidth * 0.42) : nil)
                         .padding(.vertical, 4)
                 }
@@ -255,14 +255,18 @@ struct QuestionPanel: View {
     private var content: some View {
         if let figureWidth, session.mode == .solution, session.evidenceAnswer == nil {
             HStack(alignment: .top, spacing: 32) {
-                Group {
+                VStack(alignment: .leading, spacing: 24) {
                     if let figure = session.solutionFigure {
-                        SolutionFigureView(figure: figure, revealed: session.showsAnswer, step: session.currentStep)
+                        SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
                     } else {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
                             Text("Drawing…").foregroundStyle(.white.opacity(0.6))
                         }
+                    }
+                    // Under the figure, so the steps keep the height beside it.
+                    if let formulas = session.solution?.formulas, !formulas.isEmpty {
+                        FormulaList(formulas: formulas)
                     }
                 }
                 .frame(width: figureWidth, alignment: .top)
@@ -309,7 +313,7 @@ struct QuestionPanel: View {
             if !extrasAtSide, session.showsIllustration, figureWidth == nil {
                 IllustrationPanel(session: session)
             }
-            if !extrasAtSide, session.mode != .variant, let formulas = session.solution?.formulas, !formulas.isEmpty {
+            if !extrasAtSide, session.mode != .variant, !formulasBesideFigure, let formulas = session.solution?.formulas, !formulas.isEmpty {
                 FormulaList(formulas: formulas)
             }
             if session.mode != .variant {
@@ -319,6 +323,11 @@ struct QuestionPanel: View {
             }
             footer
         }
+    }
+
+    /// The solution's two columns hold the formulas under the figure.
+    private var formulasBesideFigure: Bool {
+        figureWidth != nil && session.mode == .solution && session.evidenceAnswer == nil
     }
 
     /// "Uses your result from I.1", with that result one click away.
@@ -336,11 +345,17 @@ struct QuestionPanel: View {
         }
     }
 
+    /// The hint, then the steps one at a time (→), for a student who wants
+    /// to be led rather than shown.
+    @ViewBuilder
     private func hint(_ part: ProblemSolution.Part) -> some View {
         Label {
             Text(verbatim: part.hint).fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "lightbulb").foregroundStyle(Color.accentColor)
+        }
+        if session.evidenceAnswer == nil, session.totalSteps > 0 {
+            SolutionSteps(session: session, part: part)
         }
     }
 
@@ -446,14 +461,14 @@ struct QuestionPanel: View {
             switch figure {
             case .table:
                 FitToHeight(width: 360, height: 170, floor: 0.4) {
-                    SolutionFigureView(figure: figure, revealed: session.showsAnswer, step: session.currentStep)
+                    SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
                 }
             case .drawing:
-                SolutionFigureView(figure: figure, revealed: session.showsAnswer, step: session.currentStep)
+                SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
                     .frame(width: 300)
             }
         }
-        SolutionSteps(session: session, part: part)
+        SolutionOverview(session: session, part: part)
     }
 
     /// The student's question and its answer.

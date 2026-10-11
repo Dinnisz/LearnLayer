@@ -27,7 +27,7 @@ enum StageCheck {
         let output = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("StageCheck")
         try? FileManager.default.removeItem(at: output)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        for sample in samples {
+        for sample in samples where isWanted(sample.name) {
             for table in sample.solution.parts.compactMap(\.signTable) {
                 print("\(sample.name) sign table problems: \(table.problems())")
                 // The same table with one sign wrong must be caught.
@@ -35,18 +35,7 @@ enum StageCheck {
                 if let last = wrong.rows.indices.last { wrong.rows[last].cells[3] = "−" }
                 print("\(sample.name) with a wrong sign: \(wrong.problems())")
             }
-            for size in [CGSize(width: 1440, height: 900), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
-                let session = QuestionSession(question: question(sample))
-                session.debugShow(sample.solution, illustration: sample.illustration)
-                session.choose(.solution)
-                var step = 1
-                repeat {
-                    snapshot(session: session, question: sample.question, size: size,
-                             to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-step\(step).png"))
-                    step += 1
-                    session.nextStep()
-                } while step <= session.totalSteps + 1
-            }
+            solutionSnapshots(sample, lines: [], to: output)
         }
         textSamples(to: output)
         print("StageCheck: \(output.path)")
@@ -74,7 +63,7 @@ enum StageCheck {
             ?? folder.appendingPathComponent("stagecheck")
         let files = (try? FileManager.default.contentsOfDirectory(at: samples, includingPropertiesForKeys: nil)) ?? []
         for file in files where file.pathExtension == "json" {
-            guard let data = try? Data(contentsOf: file) else { continue }
+            guard isWanted(file.deletingPathExtension().lastPathComponent), let data = try? Data(contentsOf: file) else { continue }
             let sample: TextSample
             do { sample = try JSONDecoder().decode(TextSample.self, from: data) } catch {
                 print("\(file.lastPathComponent): \(error)")
@@ -87,18 +76,9 @@ enum StageCheck {
                 for table in sample.solution.parts.compactMap(\.signTable) {
                     print("\(sample.name) sign table problems: \(table.problems()), realigned: \(table.realigned().problems())")
                 }
-                for size in [CGSize(width: 1440, height: 900), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
-                    let session = QuestionSession(question: question(base), passageLines: lines)
-                    session.debugShow(sample.solution, illustration: sample.illustration)
-                    session.choose(.solution)
-                    var step = 1
-                    repeat {
-                        snapshot(session: session, question: sample.question, size: size,
-                                 to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-step\(step).png"))
-                        step += 1
-                        session.nextStep()
-                    } while step <= session.totalSteps + 1
-                }
+                var withDrawing = base
+                withDrawing.illustration = sample.illustration
+                solutionSnapshots(withDrawing, lines: lines, to: output)
                 continue
             }
             let moments: [(String, EvidenceAnswerView.Moment)] = [
@@ -123,6 +103,32 @@ enum StageCheck {
                              to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(name).png"))
                 }
             }
+        }
+    }
+
+    /// `-stageOnly a,b`: only the samples whose names contain one of these.
+    private static func isWanted(_ name: String) -> Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-stageOnly"), index + 1 < arguments.count else { return true }
+        return arguments[index + 1].split(separator: ",").contains { name.contains($0) }
+    }
+
+    /// The whole solution, then with each step picked, at each window size;
+    /// whether it fits (whole, scaled down, or only scrolled) is printed.
+    private static func solutionSnapshots(_ sample: Sample, lines: [PassageLine], to output: URL) {
+        for size in [CGSize(width: 1440, height: 900), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
+            let session = QuestionSession(question: question(sample), passageLines: lines)
+            session.debugShow(sample.solution, illustration: sample.illustration)
+            session.choose(.solution)
+            var fits: [String] = []
+            for picked in [nil] + Array(0..<session.totalSteps).map(Optional.some) {
+                if let picked { session.select(step: picked) }
+                FitReport.last = nil
+                snapshot(session: session, question: sample.question, size: size,
+                         to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(picked.map { "step\($0 + 1)" } ?? "all").png"))
+                fits.append(FitReport.describe())
+            }
+            print("\(sample.name) \(Int(size.width))×\(Int(size.height)): \(fits.joined(separator: ", "))")
         }
     }
 

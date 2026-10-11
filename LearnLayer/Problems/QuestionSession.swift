@@ -286,7 +286,8 @@ final class QuestionSession: SpotlightSession {
                 illustrationState = nil
                 if showsIllustration { showsIllustration = false; toggleIllustration() }
             }
-            if mode == .solution { revealedSteps = 1 }
+            if mode == .hint { revealedSteps = 0 }
+            selectedStep = nil
             if attemptResult == .checking { recheckAttempt() }
         }
     }
@@ -299,7 +300,9 @@ final class QuestionSession: SpotlightSession {
         if mode == .hint { usedHint = true }
         if mode == .solution { sawSolution = true }
         if mode == .solution {
-            if revealedSteps == 0 { revealedSteps = 1 }
+            // Every step is on screen at once; none is picked yet.
+            selectedStep = nil
+            if canDrawTiming { showsTiming = true }
             // The figure beside the steps: a drawing when the solver asked for one
             // and no table or continuity graph already shows the point.
             if canDraw, part?.signTable == nil, part?.continuity == nil { fetchIllustration() }
@@ -373,13 +376,34 @@ final class QuestionSession: SpotlightSession {
     var currentStep: Int { revealedSteps }
     var totalSteps: Int { stepCount }
 
+    /// The step the student clicked in the solution, whose detail is open
+    /// and whose moment the figure shows; nil shows the figure complete.
+    private(set) var selectedStep: Int?
+
+    func select(step: Int) {
+        selectedStep = selectedStep == step ? nil : step
+    }
+
+    /// The step the figure is drawn at: the clicked one in the solution, the
+    /// one reached after a hint.
+    var figureStep: Int {
+        if mode == .solution { return selectedStep.map { $0 + 1 } ?? .max }
+        return currentStep
+    }
+
+    /// The figure shows the answer: in the solution unless a step is picked.
+    var figureRevealed: Bool {
+        mode == .solution ? selectedStep == nil : showsAnswer
+    }
+
+    /// After a hint the steps come one at a time (←/→); back to none at all.
     func previousStep() {
-        guard mode == .solution, revealedSteps > 1 else { return }
+        guard mode == .hint || mode == .solution, revealedSteps > (mode == .hint ? 0 : 1) else { return }
         revealedSteps -= 1
     }
 
     func nextStep() {
-        guard mode == .solution, hasMoreSolution else { return }
+        guard mode == .hint || mode == .solution, hasMoreSolution else { return }
         revealedSteps += 1
         // The answer to a timing diagram is drawn on the diagram itself.
         if showsAnswer, canDrawTiming { showsTiming = true }

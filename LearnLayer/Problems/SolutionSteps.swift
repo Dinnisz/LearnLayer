@@ -5,9 +5,10 @@
 
 import SwiftUI
 
-/// The worked solution one step at a time: earlier steps fold to their
-/// titles, the current one shows why it is taken and its formula, and the
-/// answer comes after the last. Next / Back, → / ← and space move through it.
+/// The worked solution one step at a time, after a hint: earlier steps fold
+/// to their titles, the current one shows why it is taken and its formula,
+/// and the answer comes after the last. Next / Back, → / ← and space move
+/// through it.
 struct SolutionSteps: View {
     let session: QuestionSession
     let part: ProblemSolution.Part
@@ -111,30 +112,9 @@ struct SolutionSteps: View {
     }
 
     private var answer: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Answer")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
-            if let latex = part.answerLatex, !latex.isEmpty {
-                MathView(latex: latex, fontSize: 23)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text(verbatim: part.answer.text)
-                    .font(LatexText.isProsePlain(part.answer.text)
-                          ? .system(size: 17, weight: .medium) : .custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if !session.isConfirmed {
-                Label(
-                    session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",
-                    systemImage: "exclamationmark.triangle"
-                )
-                .font(.system(size: 12))
-                .foregroundStyle(.white.opacity(0.6))
-            }
-        }
-        .padding(.leading, 34)
-        .padding(.top, 4)
+        SolutionAnswer(session: session, part: part)
+            .padding(.leading, 34)
+            .padding(.top, 4)
     }
 
     /// Progress dots (one per step and one for the answer), Back and Next.
@@ -163,6 +143,115 @@ struct SolutionSteps: View {
     }
 }
 
+/// The whole solution at once: the answer boxed at the top, then every step
+/// in a compact column (title, formula, why in one grey line). Clicking a step
+/// opens its detail and shows the figure at that step.
+struct SolutionOverview: View {
+    let session: QuestionSession
+    let part: ProblemSolution.Part
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var steps: [ProblemSolution.Card] {
+        if let cards = part.cards, !cards.isEmpty { return cards }
+        return part.steps.map { ProblemSolution.Card(title: "", note: $0) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SolutionAnswer(session: session, part: part)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    row(step, index: index)
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.9), value: session.selectedStep)
+    }
+
+    private func row(_ step: ProblemSolution.Card, index: Int) -> some View {
+        let selected = session.selectedStep == index
+        let note = step.note.map { $0.contains("\\") || $0.contains("^{") || $0.contains("_{") ? LatexText.unicode($0) : $0 } ?? ""
+        return HStack(alignment: .top, spacing: 10) {
+            Text(verbatim: "\(index + 1)")
+                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(Color.accentColor.opacity(selected ? 0.9 : 0.35)))
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 4) {
+                if !step.title.isEmpty {
+                    Text(verbatim: step.title).font(.system(size: 14, weight: .semibold))
+                }
+                if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty {
+                    MathView(latex: step.latex, fontSize: selected ? 19 : 17)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if !note.isEmpty {
+                    // One grey line; the whole reason once the step is opened.
+                    Text(verbatim: note)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(selected ? 0.8 : 0.55))
+                        .lineLimit(selected ? nil : 1)
+                        .fixedSize(horizontal: false, vertical: selected)
+                }
+                if selected, let branches = step.branches, !branches.isEmpty {
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(Array(branches.enumerated()), id: \.offset) { _, branch in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(verbatim: branch.title).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                                MathView(latex: branch.latex, fontSize: 17)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(selected ? 0.07 : 0)))
+        .contentShape(Rectangle())
+        .onTapGesture { session.select(step: index) }
+    }
+}
+
+/// The final answer, and a word when it couldn't be fully checked.
+struct SolutionAnswer: View {
+    let session: QuestionSession
+    let part: ProblemSolution.Part
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Answer")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+            if let latex = part.answerLatex, !latex.isEmpty {
+                MathView(latex: latex, fontSize: 23)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text(verbatim: part.answer.text)
+                    .font(LatexText.isProsePlain(part.answer.text)
+                          ? .system(size: 17, weight: .medium) : .custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !session.isConfirmed {
+                Label(
+                    session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+    }
+}
+
 /// The figure beside the steps: the sign table, or the graph or drawing.
 struct SolutionFigureView: View {
     let figure: QuestionSession.SolutionFigure
@@ -188,6 +277,8 @@ struct FitToHeight<Content: View>: View {
     let width: CGFloat
     let height: CGFloat
     var floor: CGFloat = 0.78
+    /// The stage's main panel, whose fit the stage check reports.
+    var reportsFit = false
     @ViewBuilder let content: Content
 
     @State private var natural: CGFloat = 0
@@ -213,8 +304,28 @@ struct FitToHeight<Content: View>: View {
         content
             .frame(width: width / scale, alignment: .topLeading)
             .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { natural = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                natural = $0
+                #if DEBUG
+                if reportsFit { FitReport.last = (natural, height) }
+                #endif
+            }
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: width, height: max(1, natural * scale), alignment: .topLeading)
     }
 }
+
+#if DEBUG
+/// The stage check's record of the last fitted panel: its natural height
+/// and the height it had, to tell fitted, scaled and scrolled apart.
+enum FitReport {
+    nonisolated(unsafe) static var last: (natural: CGFloat, height: CGFloat)?
+
+    static func describe(floor: CGFloat = 0.78) -> String {
+        guard let last else { return "?" }
+        if last.natural <= last.height + 1 { return "fits" }
+        let scale = last.height / last.natural
+        return scale >= floor ? String(format: "scaled %.2f", scale) : String(format: "SCROLLS (needs %.2f)", scale)
+    }
+}
+#endif
