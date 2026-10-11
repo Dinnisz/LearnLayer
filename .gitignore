@@ -23,3 +23,6 @@ DerivedData/
 # Local secrets (API keys live in the Keychain, never here)
 *.env
 .env*
+
+# Exam papers and reports for the evaluations (the student's material)
+.eval/
