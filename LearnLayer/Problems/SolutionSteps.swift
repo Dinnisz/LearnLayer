@@ -1,0 +1,214 @@
+//
+//  SolutionSteps.swift
+//  LearnLayer
+//
+
+import SwiftUI
+
+/// The worked solution one step at a time: earlier steps fold to their
+/// titles, the current one shows why it is taken and its formula, and the
+/// answer comes after the last. Next / Back, → / ← and space move through it.
+struct SolutionSteps: View {
+    let session: QuestionSession
+    let part: ProblemSolution.Part
+
+    @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Cards when the solver wrote them; its plain steps otherwise.
+    private var steps: [ProblemSolution.Card] {
+        if let cards = part.cards, !cards.isEmpty { return cards }
+        return part.steps.map { ProblemSolution.Card(title: "", note: $0) }
+    }
+
+    private var current: Int { session.currentStep }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(steps.prefix(min(current, steps.count)).enumerated()), id: \.offset) { index, step in
+                if index == current - 1 {
+                    expanded(step, number: index + 1)
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                } else {
+                    folded(step, number: index + 1)
+                }
+            }
+            if session.showsAnswer {
+                answer.transition(.opacity)
+            }
+            controls
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($isFocused)
+        .onAppear { isFocused = true }
+        .onKeyPress(.rightArrow) { advance(); return .handled }
+        .onKeyPress(.space) { advance(); return .handled }
+        .onKeyPress(.leftArrow) { back(); return .handled }
+        .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.88), value: current)
+    }
+
+    private func advance() { session.nextStep() }
+    private func back() { session.previousStep() }
+
+    private func number(_ number: Int, active: Bool) -> some View {
+        Text(verbatim: "\(number)")
+            .font(.system(size: 13, weight: .semibold).monospacedDigit())
+            .foregroundStyle(.white)
+            .frame(width: 24, height: 24)
+            .background(Circle().fill(Color.accentColor.opacity(active ? 0.9 : 0.3)))
+    }
+
+    /// An earlier step: just its number and title.
+    private func folded(_ step: ProblemSolution.Card, number: Int) -> some View {
+        HStack(spacing: 10) {
+            self.number(number, active: false)
+            Text(verbatim: step.title.isEmpty ? (step.note ?? "") : step.title)
+                .font(.system(size: 14))
+                .foregroundStyle(.white.opacity(0.55))
+                .lineLimit(1)
+        }
+        .contentShape(Rectangle())
+    }
+
+    /// The current step: its title, why it is taken, and its formula.
+    private func expanded(_ step: ProblemSolution.Card, number: Int) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            self.number(number, active: true)
+            VStack(alignment: .leading, spacing: 8) {
+                if !step.title.isEmpty {
+                    Text(verbatim: step.title).font(.system(size: 16, weight: .semibold))
+                }
+                if let note = step.note, !note.isEmpty {
+                    // Prose; a stray bit of LaTeX in it is written out ("e^{3−x}" → e³⁻ˣ).
+                    Text(verbatim: note.contains("\\") || note.contains("^{") || note.contains("_{") ? LatexText.unicode(note) : note)
+                        .font(.system(size: 15))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty {
+                    MathView(latex: step.latex, fontSize: 21)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 4)
+                }
+                if let branches = step.branches, !branches.isEmpty {
+                    HStack(alignment: .top, spacing: 14) {
+                        ForEach(Array(branches.enumerated()), id: \.offset) { _, branch in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(verbatim: branch.title).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                                MathView(latex: branch.latex, fontSize: 18)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var answer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Answer")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+            if let latex = part.answerLatex, !latex.isEmpty {
+                MathView(latex: latex, fontSize: 23)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text(verbatim: part.answer.text)
+                    .font(LatexText.isProsePlain(part.answer.text)
+                          ? .system(size: 17, weight: .medium) : .custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !session.isConfirmed {
+                Label(
+                    session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .font(.system(size: 12))
+                .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+        .padding(.leading, 34)
+        .padding(.top, 4)
+    }
+
+    /// Progress dots (one per step and one for the answer), Back and Next.
+    private var controls: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 5) {
+                ForEach(0...steps.count, id: \.self) { index in
+                    Circle()
+                        .fill(index < current ? Color.accentColor : .white.opacity(0.25))
+                        .frame(width: 6, height: 6)
+                }
+            }
+            Spacer(minLength: 0)
+            if current > 1 {
+                Button("Back") { back() }
+            }
+            if session.hasMoreSolution {
+                Button(current == steps.count ? "Show Answer" : "Next") { advance() }
+                    .foregroundStyle(Color.accentColor)
+            }
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: 14))
+        .foregroundStyle(.white.opacity(0.7))
+        .padding(.top, 2)
+    }
+}
+
+/// The figure beside the steps: the sign table, or the graph or drawing.
+struct SolutionFigureView: View {
+    let figure: QuestionSession.SolutionFigure
+    let revealed: Bool
+
+    var body: some View {
+        switch figure {
+        case .table(let table):
+            SignTableView(table: table)
+                .frame(maxWidth: .infinity, alignment: .center)
+        case .drawing(let drawing):
+            IllustrationView(scene: drawing, revealed: revealed)
+        }
+    }
+}
+
+/// Content shown whole in a fixed height: at its own size when it fits,
+/// scaled down (to no less than `floor`) when it doesn't, and scrolled only
+/// as a last resort.
+struct FitToHeight<Content: View>: View {
+    let width: CGFloat
+    let height: CGFloat
+    var floor: CGFloat = 0.78
+    @ViewBuilder let content: Content
+
+    @State private var natural: CGFloat = 0
+
+    private var scale: CGFloat {
+        guard natural > height, natural > 0 else { return 1 }
+        return max(floor, height / natural)
+    }
+
+    var body: some View {
+        let needsScroll = natural * scale > height + 1
+        Group {
+            if needsScroll {
+                ScrollView(.vertical, showsIndicators: false) { scaled }
+            } else {
+                scaled
+            }
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+    }
+
+    private var scaled: some View {
+        content
+            .frame(width: width / scale, alignment: .topLeading)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { natural = $0 }
+            .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: width, height: max(1, natural * scale), alignment: .topLeading)
+    }
+}

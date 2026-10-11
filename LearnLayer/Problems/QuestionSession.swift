@@ -164,6 +164,18 @@ final class QuestionSession: SpotlightSession {
         }
     }
 
+    #if DEBUG
+    /// The stage check: a written-out solution (and drawing) shown as if it came from the solver.
+    func debugShow(_ solution: ProblemSolution, illustration: Illustration? = nil) {
+        show(solution)
+        if let illustration {
+            self.illustration = CompiledIllustration(illustration)
+            illustrationState = .ready
+        }
+        isConfirmed = true
+    }
+    #endif
+
     private func markSolvedByStrongerModel() {
         isConfirmed = true
         solvedByStrongerModel = true
@@ -184,6 +196,11 @@ final class QuestionSession: SpotlightSession {
         // is missing, or a multiple-choice answer isn't exactly one listed
         // option: the stronger model (which sees the pages) solves it.
         if (solution.needsFigure && !images.isEmpty) || solution.parts.contains(where: { !isUsable($0) }) {
+            isConfirmed = false
+        }
+        // A sign table the app can't confirm sign by sign: dropped, and on the
+        // fast route the stronger model solves it again.
+        if solution.parts.contains(where: { !($0.signTable?.problems() ?? []).isEmpty }) {
             isConfirmed = false
         }
         // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
@@ -240,7 +257,7 @@ final class QuestionSession: SpotlightSession {
                 illustrationState = nil
                 if showsIllustration { showsIllustration = false; toggleIllustration() }
             }
-            if mode == .solution { revealedSteps = 0; playSolution() }
+            if mode == .solution { revealedSteps = 1 }
             if attemptResult == .checking { recheckAttempt() }
         }
     }
@@ -252,27 +269,56 @@ final class QuestionSession: SpotlightSession {
         attemptResult = nil
         if mode == .hint { usedHint = true }
         if mode == .solution { sawSolution = true }
-        if mode == .solution { playSolution() }
+        if mode == .solution {
+            if revealedSteps == 0 { revealedSteps = 1 }
+            // The figure beside the steps: a drawing when the solver asked for one
+            // and no table or continuity graph already shows the point.
+            if canDraw, part?.signTable == nil, part?.continuity == nil { fetchIllustration() }
+        }
     }
 
-    /// The whole solution, its steps appearing one after another by themselves.
-    private func playSolution() {
-        guard revealedSteps == 0 || !hasMoreSolution else { return }
-        revealedSteps = 0
-        Task { [weak self] in
-            // Wait for the answer if it's still on its way.
-            while let self, case .loading = self.state { try? await Task.sleep(for: .seconds(0.2)) }
-            while let self, self.mode == .solution, self.hasMoreSolution {
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { self.nextStep() }
-                try? await Task.sleep(for: .seconds(0.55))
-            }
-        }
+    // MARK: The figure beside the steps
+
+    enum SolutionFigure {
+        case table(SignTable)
+        case drawing(CompiledIllustration)
+    }
+
+    /// What goes in the left column while the solution is shown: the sign
+    /// table (only when every sign checks out), the continuity graph, or the
+    /// drawing; nil for a solution in steps alone.
+    var solutionFigure: SolutionFigure? {
+        guard let part else { return nil }
+        if let table = part.signTable, table.problems().isEmpty { return .table(table) }
+        if let drawing = continuityDrawing(for: part) { return .drawing(drawing) }
+        if canDraw, let illustration, illustrationState == .ready { return .drawing(illustration) }
+        return nil
+    }
+
+    /// A figure is coming (the drawing is on its way): the layout keeps its column.
+    var expectsFigure: Bool {
+        solutionFigure != nil || (canDraw && illustrationState == .loading)
+    }
+
+    private var continuityCache: (label: String, drawing: CompiledIllustration?)?
+
+    private func continuityDrawing(for part: ProblemSolution.Part) -> CompiledIllustration? {
+        guard let continuity = part.continuity else { return nil }
+        if let cached = continuityCache, cached.label == part.label { return cached.drawing }
+        let drawing = IllustrationTemplate.continuityIllustration(
+            continuity, title: part.topic ?? part.asks, language: SolutionProvider.language(of: question.groupText)
+        ).map(CompiledIllustration.init)
+        continuityCache = (part.label, drawing)
+        return drawing
+    }
+
+    /// Sign tables whose signs don't check out: the solution is suspect.
+    var signTableProblems: [String] {
+        (solution?.parts ?? []).flatMap { part in (part.signTable?.problems() ?? []).map { "\(part.label): \($0)" } }
     }
 
     var canTry: Bool { part?.answer.expression != nil || part?.equation != nil }
 
-    /// Steps shown so far; the answer comes after the last one.
-    var visibleSteps: [String] { Array((part?.steps ?? []).prefix(revealedSteps)) }
 
     /// Cards when the model drew the solution as cards, else its text steps.
     private var stepCount: Int {
@@ -283,6 +329,14 @@ final class QuestionSession: SpotlightSession {
     var showsAnswer: Bool { revealedSteps > stepCount }
 
     var hasMoreSolution: Bool { revealedSteps <= stepCount }
+
+    var currentStep: Int { revealedSteps }
+    var totalSteps: Int { stepCount }
+
+    func previousStep() {
+        guard mode == .solution, revealedSteps > 1 else { return }
+        revealedSteps -= 1
+    }
 
     func nextStep() {
         guard mode == .solution, hasMoreSolution else { return }
@@ -360,7 +414,13 @@ final class QuestionSession: SpotlightSession {
     /// Asked for once, on the first "Draw It"; saved after that.
     func toggleIllustration() {
         showsIllustration.toggle()
-        guard showsIllustration, illustration == nil, illustrationState != .loading, let part else { return }
+        guard showsIllustration else { return }
+        fetchIllustration()
+    }
+
+    /// The drawing, asked for once (Draw It, or by itself beside the solution's steps).
+    private func fetchIllustration() {
+        guard illustration == nil, illustrationState != .loading, let part else { return }
         illustrationState = .loading
         illustrationTask = Task { [question, solution] in
             do {

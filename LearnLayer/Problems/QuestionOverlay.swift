@@ -28,7 +28,10 @@ struct QuestionOverlay: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let stage = Stage(active: active, size: geometry.size, hasSide: hasSideContent, arrived: arrived)
+            // The solution with its figure takes the whole width: figure left, steps right.
+            let twoColumn = solutionWithFigure && geometry.size.width >= 720
+            let stage = Stage(active: active, size: geometry.size, hasSide: hasSideContent && !twoColumn, arrived: arrived)
+            let panelWidth = twoColumn ? geometry.size.width - 2 * stage.margin : stage.workWidth
             let practising = (active.session as? QuestionSession)?.mode == .variant
             // Under the question (or the similar question drawn in its place).
             let workTop = (practising ? stage.question.minY + variantHeight : stage.question.maxY) + 22
@@ -75,12 +78,11 @@ struct QuestionOverlay: View {
                         .transition(.opacity)
                 }
 
-                ScrollView(.vertical, showsIndicators: false) {
-                    panel(graphAtSide: stage.hasSide)
-                        .frame(width: stage.workWidth, alignment: .leading)
+                // Whole, without scrolling where it can be: scaled down to fit first.
+                FitToHeight(width: panelWidth, height: workHeight) {
+                    panel(graphAtSide: stage.hasSide, figureWidth: twoColumn ? min(520, panelWidth * 0.42) : nil)
                         .padding(.vertical, 4)
                 }
-                .frame(width: stage.workWidth, height: workHeight, alignment: .top)
                 .offset(x: stage.margin, y: workTop)
                 .opacity(isShown && arrived ? 1 : 0)
 
@@ -100,6 +102,14 @@ struct QuestionOverlay: View {
             .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
         }
         .onAppear {
+            #if DEBUG
+            if StageCheck.isRunning {
+                // Snapshots: already in place.
+                isShown = true
+                arrived = true
+                return
+            }
+            #endif
             if reduceMotion {
                 // No flight: it fades in where it settles.
                 arrived = true
@@ -121,6 +131,12 @@ struct QuestionOverlay: View {
                 if !reduceMotion { arrived = false }
             } completion: { onClosed() }
         }
+    }
+
+    /// The solution is open and has a figure (a sign table, a graph, a drawing) beside its steps.
+    private var solutionWithFigure: Bool {
+        guard let question = active.session as? QuestionSession, question.mode == .solution else { return false }
+        return question.expectsFigure
     }
 
     /// Whether the right-hand column has anything: a graph shown, or the
@@ -164,9 +180,9 @@ struct QuestionOverlay: View {
     }
 
     @ViewBuilder
-    private func panel(graphAtSide: Bool) -> some View {
+    private func panel(graphAtSide: Bool, figureWidth: CGFloat?) -> some View {
         if let question = active.session as? QuestionSession {
-            QuestionPanel(session: question, extrasAtSide: graphAtSide)
+            QuestionPanel(session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth)
         } else if let selection = active.session as? SelectionSession {
             SelectionPanel(session: selection)
         }
@@ -194,6 +210,8 @@ struct QuestionPanel: View {
     let session: QuestionSession
     /// The graph and formulas sit in the stage's right column (wide windows).
     var extrasAtSide = false
+    /// The solution's figure goes in a left column this wide, the steps beside it.
+    var figureWidth: CGFloat?
 
     @State private var attempt = ""
     @State private var figureNote = ""
@@ -235,6 +253,29 @@ struct QuestionPanel: View {
 
     @ViewBuilder
     private var content: some View {
+        if let figureWidth, session.mode == .solution {
+            HStack(alignment: .top, spacing: 32) {
+                Group {
+                    if let figure = session.solutionFigure {
+                        SolutionFigureView(figure: figure, revealed: session.sawSolution)
+                    } else {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Drawing…").foregroundStyle(.white.opacity(0.6))
+                        }
+                    }
+                }
+                .frame(width: figureWidth, alignment: .top)
+                VStack(alignment: .leading, spacing: 14) { work }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 14) { work }
+        }
+    }
+
+    @ViewBuilder
+    private var work: some View {
         if session.mode == nil {
             ChoiceList(choices: [
                 .init(title: "Give me a hint") { session.choose(.hint) },
@@ -265,7 +306,7 @@ struct QuestionPanel: View {
                     .frame(height: 260)
                     .transition(.opacity)
             }
-            if !extrasAtSide, session.showsIllustration {
+            if !extrasAtSide, session.showsIllustration, figureWidth == nil {
                 IllustrationPanel(session: session)
             }
             if !extrasAtSide, session.mode != .variant, let formulas = session.solution?.formulas, !formulas.isEmpty {
@@ -389,52 +430,20 @@ struct QuestionPanel: View {
     /// Numbered steps, one per →, then the answer set apart in blue.
     @ViewBuilder
     private func solution(_ part: ProblemSolution.Part) -> some View {
-        if let cards = part.cards, !cards.isEmpty {
-            SolutionCards(
-                cards: cards, shown: session.revealedSteps,
-                answerLatex: part.answerLatex ?? part.answer.text, showsAnswer: session.showsAnswer
-            )
-        } else {
-            textSolution(part)
-        }
-    }
-
-    @ViewBuilder
-    private func textSolution(_ part: ProblemSolution.Part) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(session.visibleSteps.enumerated()), id: \.offset) { index, step in
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(verbatim: "\(index + 1)")
-                        .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(Color.accentColor))
-                    Text(verbatim: step)
-                        .fixedSize(horizontal: false, vertical: true)
+        // Too narrow for two columns: the figure above the steps.
+        if figureWidth == nil, let figure = session.solutionFigure {
+            // Kept small, so the steps still fit under it.
+            switch figure {
+            case .table:
+                FitToHeight(width: 360, height: 170, floor: 0.4) {
+                    SolutionFigureView(figure: figure, revealed: session.sawSolution)
                 }
-                .transition(.opacity.combined(with: .move(edge: .top)))
+            case .drawing:
+                SolutionFigureView(figure: figure, revealed: session.sawSolution)
+                    .frame(width: 300)
             }
-            if session.showsAnswer {
-                HStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 2).fill(Color.accentColor).frame(width: 4)
-                    Text(verbatim: part.answer.text)
-                        // A worded answer reads as text; a result, like maths.
-                        .font(LatexText.isProsePlain(part.answer.text)
-                              ? .system(size: 17, weight: .medium) : .custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                if !session.isConfirmed {
-                    Label(
-                        session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",
-                        systemImage: "exclamationmark.triangle"
-                    )
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.6))
-                }
-            }
-
         }
+        SolutionSteps(session: session, part: part)
     }
 
     /// The student's question and its answer.
