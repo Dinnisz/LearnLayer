@@ -25,6 +25,8 @@ enum PaperEvaluation {
         var page: Int?
         /// Draw it even when the solver says a drawing doesn't help.
         var draw: Bool?
+        /// The expected answer per part ("4.1": "B", "8.1": "9.0..9.2"), for `-repeat`.
+        var key: [String: String]?
     }
 
     struct Record: Codable {
@@ -87,7 +89,10 @@ enum PaperEvaluation {
         if let index = arguments.firstIndex(of: "-templates"), index + 1 < arguments.count {
             drawTemplates(from: URL(fileURLWithPath: arguments[index + 1]), language: "Portuguese (Portugal)", to: output)
         }
-        if ProcessInfo.processInfo.arguments.contains("-solve") {
+        if let index = arguments.firstIndex(of: "-repeat"), index + 1 < arguments.count, let times = Int(arguments[index + 1]) {
+            let model = arguments.firstIndex(of: "-model").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+            await replay(folder: folder, output: output, times: times, model: model)
+        } else if ProcessInfo.processInfo.arguments.contains("-solve") {
             await solve(folder: folder, output: output)
         }
         NSApp.terminate(nil)
@@ -148,7 +153,137 @@ enum PaperEvaluation {
         try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("solutions.md"), atomically: true, encoding: .utf8)
     }
 
-    private static func work(_ item: Item, folder: URL, output: URL) async -> Record {
+    // MARK: Repeated runs
+
+    /// `-repeat N`: solves each item that has a key N times, the saved
+    /// answers bypassed, one at a time so each run's cost is its own; with
+    /// `-model <id>`, that model answers straight from the pages instead of
+    /// the app's path. Writes out/repeat.md.
+    private static func replay(folder: URL, output: URL, times: Int, model: String?) async {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("items.json")),
+              let items = try? JSONDecoder().decode([Item].self, from: data)
+        else { return }
+        SolutionProvider.bypassCache = true
+        let startLedger = OpenRouterClient.ledger
+        var lines = ["# Repeated runs (\(times)×, \(model.map { "\($0) directly from the pages" } ?? "the app's path"))", ""]
+        var totalRight = 0, totalChecked = 0
+        for item in items where item.key != nil {
+            let key = item.key ?? [:]
+            var runs: [(answers: [String: String], seconds: Double, cost: Double, path: String)] = []
+            for _ in 0..<times {
+                let before = OpenRouterClient.ledger
+                let start = Date()
+                var answers: [String: String] = [:]
+                var path = ""
+                if let model {
+                    if let prepared = prepare(item, folder: folder) {
+                        let session = QuestionSession(question: prepared.question, images: prepared.images)
+                        let solution = try? await SolutionProvider.directSolution(
+                            groupText: prepared.question.groupText, labels: session.partLabels, images: prepared.images, model: model
+                        )
+                        for label in key.keys { answers[label] = solution?.part(label)?.answer.text ?? "—" }
+                    }
+                    path = model
+                } else {
+                    let record = await work(item, folder: folder, output: output, drawing: false)
+                    for label in key.keys { answers[label] = record.solution?.part(label)?.answer.text ?? (record.error ?? "—") }
+                    path = (record.dependsOnFigure ? "figure read + fast" : "fast") + (record.strongerModel ? " → stronger" : "")
+                }
+                let after = OpenRouterClient.ledger
+                runs.append((answers, Date().timeIntervalSince(start), after.cost - before.cost, path))
+            }
+            let seconds = runs.map(\.seconds).sorted()
+            let cost = runs.map(\.cost).reduce(0, +)
+            lines.append("## \(item.pdf) · \(item.page.map { "p\($0) · " } ?? "")\(item.label)")
+            lines.append("p50 \(String(format: "%.0f", seconds[seconds.count / 2])) s · cost $\(String(format: "%.4f", cost)) for \(times) runs")
+            for label in key.keys.sorted() {
+                let given = runs.map { $0.answers[label] ?? "—" }
+                let right = given.filter { isRight($0, expected: key[label] ?? "") }.count
+                let normalized = given.map(normalizedAnswer)
+                let agreement = Dictionary(grouping: normalized, by: { $0 }).values.map(\.count).max() ?? 0
+                totalRight += right
+                totalChecked += given.count
+                lines.append("- **\(label)** key `\(key[label] ?? "")` · right \(right)/\(times) · agree \(agreement)/\(times)")
+                for (index, answer) in given.enumerated() {
+                    lines.append("  - \(isRight(answer, expected: key[label] ?? "") ? "✓" : "✗") [\(runs[index].path)] \(answer.prefix(140).replacingOccurrences(of: "\n", with: " "))")
+                }
+            }
+            lines.append("")
+            try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("repeat.md"), atomically: true, encoding: .utf8)
+        }
+        let spent = OpenRouterClient.ledger
+        lines.append("Total: right \(totalRight)/\(totalChecked) · \(spent.calls - startLedger.calls) calls · \(spent.tokens - startLedger.tokens) tokens · $\(String(format: "%.4f", spent.cost - startLedger.cost))")
+        try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("repeat.md"), atomically: true, encoding: .utf8)
+    }
+
+    /// Letters for a choice ("B", "II III V"), else the answer squeezed.
+    private static func normalizedAnswer(_ answer: String) -> String {
+        let letters = ChoiceCheck.letters(in: answer)
+        if letters.count == 1 { return String(letters.first!) }
+        let romans = romanNumerals(in: answer)
+        if romans.count >= 2 { return romans.sorted().joined(separator: ",") }
+        return squeezed(answer).prefix(40).description
+    }
+
+    /// Whether an answer matches the key: one letter, a set of numerals
+    /// ("II,III,V"), a number (within 1 %) or range ("9.0..9.2"), else the
+    /// key's text inside the answer, spaces and symbols evened out.
+    static func isRight(_ answer: String, expected: String) -> Bool {
+        let key = expected.trimmingCharacters(in: .whitespaces)
+        if key.count == 1, let letter = key.first, ("A"..."H").contains(String(letter)) {
+            return ChoiceCheck.letters(in: answer) == [letter] && !ChoiceCheck.isHedged(answer)
+        }
+        if key.range(of: #"^[IVX]+(,[IVX]+)+$"#, options: .regularExpression) != nil {
+            return Set(romanNumerals(in: answer)) == Set(key.split(separator: ",").map(String.init))
+        }
+        let numbers = numbersIn(answer)
+        let bounds = key.components(separatedBy: "..")
+        if bounds.count == 2, let low = Double(bounds[0]), let high = Double(bounds[1]) {
+            return numbers.contains { $0 >= low - 1e-9 && $0 <= high + 1e-9 }
+        }
+        if let value = Double(key) {
+            return numbers.contains { abs($0 - value) <= max(abs(value) * 0.01, 1e-9) }
+        }
+        return squeezed(answer).contains(squeezed(key))
+    }
+
+    private static func romanNumerals(in text: String) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: #"\b([IVX]{1,4})\b"#) else { return [] }
+        let string = text as NSString
+        return Array(Set(regex.matches(in: text, range: NSRange(location: 0, length: string.length)).map { string.substring(with: $0.range(at: 1)) }))
+    }
+
+    private static func numbersIn(_ text: String) -> [Double] {
+        guard let regex = try? NSRegularExpression(pattern: #"\d+(?:[.,]\d+)?"#) else { return [] }
+        let string = text as NSString
+        return regex.matches(in: text, range: NSRange(location: 0, length: string.length)).compactMap {
+            Double(string.substring(with: $0.range).replacingOccurrences(of: ",", with: "."))
+        }
+    }
+
+    /// Lowercase, no spaces, Unicode maths as ASCII (² → ^2, − → -, sin → sen).
+    private static func squeezed(_ text: String) -> String {
+        var text = text.lowercased()
+        for (from, to) in [("²", "^2"), ("³", "^3"), ("−", "-"), ("·", ""), ("*", ""), ("×", ""), ("sin", "sen"), (" ", ""), ("\u{2009}", "")] {
+            text = text.replacingOccurrences(of: from, with: to)
+        }
+        return text
+    }
+
+    /// The question, its page and the pictures a click would send.
+    private static func prepare(_ item: Item, folder: URL) -> (question: ExamQuestion, page: PDFPage, images: [Data], pages: [Int])? {
+        guard let document = PDFDocument(url: folder.appendingPathComponent(item.pdf)) else { return nil }
+        for index in item.page.map({ [$0 - 1] }) ?? Array(0..<document.pageCount) {
+            guard let page = document.page(at: index),
+                  let question = QuestionDetector.questions(on: page).first(where: { $0.label == item.label }) else { continue }
+            let pictured = QuestionPages.pages(for: question, on: page)
+            return (question, page, pictured.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) },
+                    pictured.map { document.index(for: $0) + 1 })
+        }
+        return nil
+    }
+
+    private static func work(_ item: Item, folder: URL, output: URL, drawing: Bool = true) async -> Record {
         let start = Date()
         var record = Record(pdf: item.pdf, label: item.label, seconds: 0, images: 0, dependsOnFigure: false, strongerModel: false)
         guard let document = PDFDocument(url: folder.appendingPathComponent(item.pdf)) else {
@@ -189,7 +324,7 @@ enum PaperEvaluation {
         record.solution = session.solution
         record.strongerModel = session.solvedByStrongerModel
         record.drawing = session.canDraw
-        if session.canDraw || item.draw == true, let part = session.part {
+        if drawing, session.canDraw || item.draw == true, let part = session.part {
             do {
                 let illustration = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: session.solution?.figure)
                 record.illustration = illustration

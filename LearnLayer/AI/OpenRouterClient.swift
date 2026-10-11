@@ -48,6 +48,11 @@ struct OpenRouterClient {
     /// Models that refuse to answer without thinking first; for them the
     /// request leaves reasoning to the model's default.
     private static var reasoningRequired: Set<String> = []
+
+    #if DEBUG
+    /// What the requests have cost so far, for the paper evaluation.
+    static var ledger = (calls: 0, cost: 0.0, tokens: 0)
+    #endif
     /// Schemas a provider found too large to enforce strictly; for them the
     /// schema is described in the prompt and plain JSON is asked for instead.
     private static var looseSchemas: Set<String> = ["solution", "illustration"]
@@ -196,7 +201,20 @@ struct OpenRouterClient {
         if Self.finishReason(in: data) == "length" {
             throw Failure.cutOff(maxTokens)
         }
+        #if DEBUG
+        Self.ledger.calls += 1
+        Self.ledger.cost += Self.cost(in: data) ?? 0
+        Self.ledger.tokens += Self.tokens(in: data)
+        #endif
         return (try Self.content(ofResponse: data), Self.cost(in: data))
+    }
+
+    private static func tokens(in data: Data) -> Int {
+        struct Body: Decodable {
+            struct Usage: Decodable { let total_tokens: Int? }
+            let usage: Usage?
+        }
+        return (try? JSONDecoder().decode(Body.self, from: data))?.usage?.total_tokens ?? 0
     }
 
     private static func finishReason(in data: Data) -> String? {

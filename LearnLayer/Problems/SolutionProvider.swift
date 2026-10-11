@@ -23,14 +23,27 @@ enum SolutionProvider {
         )
     }
 
+    #if DEBUG
+    /// The paper evaluation's repeated runs ask the models every time.
+    static var bypassCache = false
+
+    /// One model's own solution, straight from the pages (no transcription step).
+    static func directSolution(groupText: String, labels: [String], images: [Data], model: String) async throws -> ProblemSolution {
+        try await request(groupText: groupText, labels: labels, figureNote: nil, images: images, model: model)
+    }
+    #endif
+
     static func cached(groupText: String, figureNote: String?, images: [Data] = []) -> ProblemSolution? {
-        DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images))
+        #if DEBUG
+        if bypassCache { return nil }
+        #endif
+        return DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images))
     }
 
     /// The fast model's solution (or the saved one).
     static func fastSolution(groupText: String, labels: [String], figureNote: String?, images: [Data], dependsOnFigure: Bool) async throws -> ProblemSolution {
         let key = key(for: groupText, figureNote: figureNote, images: images)
-        return try await DiskCache<ProblemSolution>.solutions.script(for: key) {
+        let fetch: () async throws -> ProblemSolution = {
             guard dependsOnFigure, !images.isEmpty, !ExplanationProvider.usesMock else {
                 return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: AISettings.defaultModel)
             }
@@ -45,6 +58,10 @@ enum SolutionProvider {
             solution.figure = figure
             return solution
         }
+        #if DEBUG
+        if bypassCache { return try await fetch() }
+        #endif
+        return try await DiskCache<ProblemSolution>.solutions.script(for: key, fetch: fetch)
     }
 
     /// A practice variant of one part, from the fast model.
