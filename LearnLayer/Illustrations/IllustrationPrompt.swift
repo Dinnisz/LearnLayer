@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "5"
+    static let version = "6"
 
     static func system(language: String) -> String {
         """
@@ -25,7 +25,13 @@ enum IllustrationPrompt {
         "function"; measured values, a table of data, a regression or calibration \
         line, a heating curve → "series"; complex numbers → "complexPlane"; angles \
         and trigonometric values → "unitCircle"; forces on a body on a slope → \
-        "inclinedPlane"; events to order → "timeline".
+        "inclinedPlane"; events to order → "timeline"; points, segments, circles \
+        and polygons in a referential → "geometry". A quantity found from \
+        measured data (g from distances and heights, a constant from a table) → \
+        "series" with the fit, never a picture of the apparatus. Free-form \
+        "elements" are accepted only for circuits, charges and field lines, and \
+        state machines (and a bar chart of data); anything else drawn free-form is \
+        thrown away.
           • "function" (a graph of f, its zeros, extrema, intersections, a tangent): \
         "f" in ASCII in x ("x^2*exp(-x)"), "g" a second function or null, "xMin"/ \
         "xMax" the interval the question is about or null (for a function defined by \
@@ -45,8 +51,21 @@ enum IllustrationPrompt {
           • "inclinedPlane" (a body on a slope): "angle" in degrees, "forces" \
         [{"kind" weight, normal, friction, applied or tension; "text" ("P", "N", \
         "Fa"); "direction" up-the-plane, down-the-plane, perpendicular, vertical or \
-        angle; "degrees" from the horizontal for "angle"; "asked" true when that \
-        force's direction is what the question asks}], "motion" up, down or none.
+        angle (only for an applied force at a given angle); "degrees" from the \
+        horizontal for "angle"; "asked" true when that force's direction is what \
+        the question asks}], "motion" up, down or none, "components" true when the \
+        weight's components along and across the slope matter (the app draws them).
+          • "geometry" (analytic geometry): "figurePoints" [{"name" ("A", "O"), \
+        "x", "y" expressions in the problem's own coordinates, maybe using the \
+        parameter ("cos(alpha)", "a/2"), "answer" true for a point the answer \
+        depends on}], "parameter" {"name" ASCII ("alpha", "a"), "label" in \
+        \(language), "value", "min", "max"} or null, "segments" [{"from", "to"} by \
+        name], "polygons" [{"vertices" names in order, "asked" true for the one \
+        whose area or perimeter is asked}], "circles" [{"centre" a name, "radius" \
+        an expression or null, "through" a name or null}], "angleMarks" \
+        [{"vertex", "from", "to" names, "text" ("α")}], "curves" [{"f" in x, \
+        "xMin", "xMax"}] for a parabola or another graph in the figure, "axes" true \
+        to draw the referential.
           • "timeline" (only to put events in order): "events" [{"year", "text" \
         two to four words}].
         Circuits, charges and field lines, state machines, motion and anything \
@@ -135,7 +154,7 @@ enum IllustrationPrompt {
         let number: [String: Any] = ["type": ["number", "null"]]
         let flag: [String: Any] = ["type": ["boolean", "null"]]
         return object([
-            "kind": ["type": "string", "enum": ["function", "series", "unitCircle", "complexPlane", "inclinedPlane", "timeline"]],
+            "kind": ["type": "string", "enum": ["function", "series", "unitCircle", "complexPlane", "inclinedPlane", "timeline", "geometry"]],
             "f": string, "g": string, "xMin": number, "xMax": number,
             "marks": list(["x": ["type": "string"], "text": string]),
             "tangent": flag,
@@ -153,6 +172,18 @@ enum IllustrationPrompt {
             ]),
             "motion": ["type": ["string", "null"], "enum": ["up", "down", "none", NSNull()]],
             "events": list(["year": ["type": "number"], "text": ["type": "string"]]),
+            "components": flag,
+            "figurePoints": list(["name": ["type": "string"], "x": ["type": "string"], "y": ["type": "string"], "answer": flag]),
+            "parameter": ["anyOf": [object([
+                "name": ["type": "string"], "label": ["type": "string"],
+                "value": ["type": "number"], "min": ["type": "number"], "max": ["type": "number"],
+            ]), ["type": "null"]]],
+            "segments": list(["from": ["type": "string"], "to": ["type": "string"]]),
+            "polygons": list(["vertices": ["type": "array", "items": ["type": "string"]], "asked": flag]),
+            "circles": list(["centre": ["type": "string"], "radius": string, "through": string]),
+            "angleMarks": list(["vertex": ["type": "string"], "from": ["type": "string"], "to": ["type": "string"], "text": string]),
+            "curves": list(["f": ["type": "string"], "xMin": number, "xMax": number]),
+            "axes": flag,
         ])
     }()
 

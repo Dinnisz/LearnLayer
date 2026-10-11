@@ -12,7 +12,7 @@ import Foundation
 /// coordinate is invented. Compiles to ordinary elements for the renderer.
 struct IllustrationTemplate: Codable {
     enum Kind: String, Codable {
-        case function, series, unitCircle, complexPlane, inclinedPlane, timeline
+        case function, series, unitCircle, complexPlane, inclinedPlane, timeline, geometry
     }
 
     var kind: Kind
@@ -42,6 +42,18 @@ struct IllustrationTemplate: Codable {
     var forces: [Force]?
     /// up, down or none.
     var motion: String?
+    /// The weight's components along and across the slope, drawn by the app.
+    var components: Bool?
+    // geometry (analytic geometry in the problem's own coordinates)
+    var figurePoints: [FigurePoint]?
+    /// One value the figure depends on (α, a), dragged by the student.
+    var parameter: Illustration.Parameter?
+    var segments: [Segment]?
+    var polygons: [Polygon]?
+    var circles: [Circle]?
+    var angleMarks: [AngleMark]?
+    var curves: [Curve]?
+    var axes: Bool?
     // timeline
     var events: [Event]?
 
@@ -82,13 +94,56 @@ struct IllustrationTemplate: Codable {
         var year: Double
         var text: String
     }
+
+    struct FigurePoint: Codable {
+        var name: String
+        /// Expressions in the problem's coordinates, maybe using the parameter.
+        var x: String
+        var y: String
+        /// The answer depends on it: shown once revealed.
+        var answer: Bool?
+    }
+
+    struct Segment: Codable {
+        var from: String
+        var to: String
+    }
+
+    struct Polygon: Codable {
+        var vertices: [String]
+        /// The quantity asked about (an area): outlined in the accent once revealed.
+        var asked: Bool?
+    }
+
+    struct Circle: Codable {
+        var centre: String
+        /// An expression, or nil when it passes `through` a named point.
+        var radius: String?
+        var through: String?
+    }
+
+    /// The angle at `vertex` from the ray to `from` to the ray to `to`.
+    struct AngleMark: Codable {
+        var vertex: String
+        var from: String
+        var to: String
+        var text: String?
+    }
+
+    struct Curve: Codable {
+        /// In x (and the parameter).
+        var f: String
+        var xMin: Double?
+        var xMax: Double?
+    }
 }
 
 // Read tolerantly: numbers may come as strings, fields may be missing.
 extension IllustrationTemplate {
     private enum CodingKeys: String, CodingKey {
         case kind, f, g, xMin, xMax, marks, tangent, points, xName, xUnit, yName, yUnit, connect, fit
-        case angles, showSinCos, radius, angle, forces, motion, events
+        case angles, showSinCos, radius, angle, forces, motion, events, components
+        case figurePoints, parameter, segments, polygons, circles, angleMarks, curves, axes
     }
 
     init(from decoder: Decoder) throws {
@@ -126,6 +181,15 @@ extension IllustrationTemplate {
         forces = try? c.decodeIfPresent([Force].self, forKey: .forces)
         motion = text(.motion)
         events = try? c.decodeIfPresent([Event].self, forKey: .events)
+        components = try? c.decodeIfPresent(Bool.self, forKey: .components)
+        figurePoints = try? c.decodeIfPresent([FigurePoint].self, forKey: .figurePoints)
+        parameter = try? c.decodeIfPresent(Illustration.Parameter.self, forKey: .parameter)
+        segments = try? c.decodeIfPresent([Segment].self, forKey: .segments)
+        polygons = try? c.decodeIfPresent([Polygon].self, forKey: .polygons)
+        circles = try? c.decodeIfPresent([Circle].self, forKey: .circles)
+        angleMarks = try? c.decodeIfPresent([AngleMark].self, forKey: .angleMarks)
+        curves = try? c.decodeIfPresent([Curve].self, forKey: .curves)
+        axes = try? c.decodeIfPresent(Bool.self, forKey: .axes)
     }
 }
 
@@ -166,6 +230,7 @@ extension IllustrationTemplate {
         case .complexPlane: ok = builder.complexPlane(self)
         case .inclinedPlane: ok = builder.inclinedPlane(self)
         case .timeline: ok = builder.timeline(self)
+        case .geometry: ok = builder.geometry(self)
         }
         return ok ? (builder.elements, builder.parameters) : ([], [])
     }
@@ -204,18 +269,19 @@ extension IllustrationTemplate {
 struct TemplateWords {
     let decimalComma: Bool
     let pointOfTangency: String
+    let slopeAngle: String
 
     init(language: String) {
         let language = language.lowercased()
         decimalComma = ["portug", "french", "spanish", "german", "italian"].contains { language.contains($0) }
         if language.contains("portug") {
-            pointOfTangency = "a (ponto de tangência)"
+            pointOfTangency = "a (ponto de tangência)"; slopeAngle = "inclinação θ (°)"
         } else if language.contains("french") {
-            pointOfTangency = "a (point de tangence)"
+            pointOfTangency = "a (point de tangence)"; slopeAngle = "inclinaison θ (°)"
         } else if language.contains("spanish") {
-            pointOfTangency = "a (punto de tangencia)"
+            pointOfTangency = "a (punto de tangencia)"; slopeAngle = "inclinación θ (°)"
         } else {
-            pointOfTangency = "a (point of tangency)"
+            pointOfTangency = "a (point of tangency)"; slopeAngle = "slope θ (°)"
         }
     }
 
@@ -258,12 +324,20 @@ private struct TemplateBuilder {
     static func n(_ value: Double) -> String { String(format: "%.5f", value) }
 
     mutating func line(_ x: Double, _ y: Double, _ x2: Double, _ y2: Double, color: String? = nil, dashed: Bool = false, visible: String? = nil) {
-        elements.append(.init(kind: .line, x: Self.n(x), y: Self.n(y), x2: Self.n(x2), y2: Self.n(y2), color: color, dashed: dashed ? true : nil, visible: visible))
+        line(Self.n(x), Self.n(y), Self.n(x2), Self.n(y2), color: color, dashed: dashed, visible: visible)
+    }
+
+    mutating func line(_ x: String, _ y: String, _ x2: String, _ y2: String, color: String? = nil, dashed: Bool = false, visible: String? = nil) {
+        elements.append(.init(kind: .line, x: x, y: y, x2: x2, y2: y2, color: color, dashed: dashed ? true : nil, visible: visible))
     }
 
     mutating func arrow(_ x: Double, _ y: Double, _ x2: Double, _ y2: Double, text: String?, color: String? = nil, visible: String? = nil) {
-        if text != nil, !takeLabel() { return arrow(x, y, x2, y2, text: nil, color: color, visible: visible) }
-        elements.append(.init(kind: .arrow, x: Self.n(x), y: Self.n(y), x2: Self.n(x2), y2: Self.n(y2), text: text, color: color, visible: visible))
+        arrow(Self.n(x), Self.n(y), Self.n(x2), Self.n(y2), text: text, color: color, visible: visible)
+    }
+
+    mutating func arrow(_ x: String, _ y: String, _ x2: String, _ y2: String, text: String?, color: String? = nil, visible: String? = nil) {
+        let text = text.flatMap { takeLabel() ? $0 : nil }
+        elements.append(.init(kind: .arrow, x: x, y: y, x2: x2, y2: y2, text: text, color: color, visible: visible))
     }
 
     /// An axis: a muted arrow, its name above the end of a horizontal one and
@@ -500,9 +574,24 @@ private struct TemplateBuilder {
         if template.connect == true {
             for (a, b) in zip(points, points.dropFirst()) { line(wx(a.x), wy(a.y), wx(b.x), wy(b.y)) }
         }
+        // Each point's words beside it, where the connecting line and the
+        // other points leave room.
+        var avoid: [(Double, Double)] = points.map { (wx($0.x), wy($0.y)) }
+        if template.connect == true {
+            for (a, b) in zip(points, points.dropFirst()) {
+                for step in 0...10 {
+                    let t = Double(step) / 10
+                    avoid.append((wx(a.x + (b.x - a.x) * t), wy(a.y + (b.y - a.y) * t)))
+                }
+            }
+        }
         for point in points {
-            self.point(Self.n(wx(point.x)), Self.n(wy(point.y)), text: point.text, color: "white",
-                       visible: point.answer == true ? "revealed" : nil)
+            let visible = point.answer == true ? "revealed" : nil
+            self.point(Self.n(wx(point.x)), Self.n(wy(point.y)), color: "white", visible: visible)
+            guard let text = point.text, !text.isEmpty else { continue }
+            let place = bestPlace(for: text, at: wx(point.x), wy(point.y), avoiding: avoid)
+            label(Self.n(place.0), Self.n(place.1), text, visible: visible)
+            for step in 0...4 { avoid.append((place.0 + width(of: text) * Double(step) / 4, place.1)) }
         }
         if let fitted {
             // The line across the window, cut where it leaves the plot.
@@ -609,58 +698,186 @@ private struct TemplateBuilder {
     // MARK: Inclined plane
 
     mutating func inclinedPlane(_ template: IllustrationTemplate) -> Bool {
-        let degrees = min(max(template.angle ?? 30, 5), 75)
-        let theta = degrees * .pi / 180
-        let base = min(7.4, 4.0 / tan(theta)), height = base * tan(theta)
-        let ax = 1.3, ay = 0.8, bx = ax + base, cy = ay + height
-        line(0.5, ay, 9.6, ay, color: "muted")
-        line(bx, ay, bx, cy, color: "muted")
-        line(ax, ay, bx, cy)
-        label(Self.n(ax + 0.9), Self.n(ay + 0.12), "\(words.number(degrees))°", color: "muted", counted: false)
-        // The block on the slope, its centre P.
-        let ux = cos(theta), uy = sin(theta), nx = -sin(theta), ny = cos(theta)
-        let along = 0.55 * base / cos(theta), w = 1.1, h = 0.7
-        let footX = ax + ux * along, footY = ay + uy * along
-        let corners = [
-            (footX - ux * w / 2, footY - uy * w / 2), (footX + ux * w / 2, footY + uy * w / 2),
-            (footX + ux * w / 2 + nx * h, footY + uy * w / 2 + ny * h), (footX - ux * w / 2 + nx * h, footY - uy * w / 2 + ny * h),
-        ]
+        // Everything follows the slope's angle, which the student can drag.
+        let degrees = min(max(template.angle ?? 30, 10), 60)
+        parameters.append(.init(name: "ang", label: words.slopeAngle, value: degrees, min: 10, max: 60))
+        let c = "cos(ang*pi/180)", s = "sin(ang*pi/180)"
+        let ax = 1.0, ay = 0.6, length = 6.0
+        /// A point `along` the slope from its foot and `out` from its surface.
+        func at(_ along: String, _ out: String) -> (String, String) {
+            ("\(Self.n(ax)) + (\(along))*\(c) - (\(out))*\(s)", "\(Self.n(ay)) + (\(along))*\(s) + (\(out))*\(c)")
+        }
+        let top = at(Self.n(length), "0")
+        line(Self.n(0.3), Self.n(ay), Self.n(9.7), Self.n(ay), color: "muted")
+        line(top.0, Self.n(ay), top.0, top.1, color: "muted")
+        line(Self.n(ax), Self.n(ay), top.0, top.1)
+        label(Self.n(ax + 1.2), Self.n(ay + 0.15), "θ", color: "muted", counted: false)
+        // The block, its centre P.
+        let foot = 0.55 * length, w = 1.1, h = 0.7
+        let corners = [at(Self.n(foot - w / 2), "0"), at(Self.n(foot + w / 2), "0"), at(Self.n(foot + w / 2), Self.n(h)), at(Self.n(foot - w / 2), Self.n(h))]
         for index in 0..<4 {
             let a = corners[index], b = corners[(index + 1) % 4]
             line(a.0, a.1, b.0, b.1, color: "second")
         }
-        let px = footX + nx * h / 2, py = footY + ny * h / 2
+        let p = at(Self.n(foot), Self.n(h / 2))
         let weight = 1.7
+        /// Directions as expressions: along the slope (up), out of it, or fixed.
+        let up = (c, s), out = ("-\(s)", c)
+        var weightAsked = false
         for force in (template.forces ?? []).prefix(5) {
-            let direction: (Double, Double)
-            var length = 1.2
+            let direction: (String, String)
+            var size = "1.2"
             switch force.kind {
             case "weight":
-                direction = (0, -1); length = weight
+                direction = ("0", "-1"); size = Self.n(weight); weightAsked = force.asked == true
             case "normal":
-                direction = (nx, ny); length = weight * cos(theta)
+                direction = out; size = "\(Self.n(weight))*\(c)"
             default:
                 switch force.direction {
-                case "up-the-plane": direction = (ux, uy)
-                case "down-the-plane": direction = (-ux, -uy)
-                case "perpendicular": direction = (nx, ny)
-                case "vertical": direction = (0, 1)
+                case "up-the-plane": direction = up
+                case "down-the-plane": direction = ("-\(c)", "-\(s)")
+                case "perpendicular": direction = out
+                case "vertical": direction = ("0", "1")
                 case "angle":
                     let a = (force.degrees ?? 0) * .pi / 180
-                    direction = (cos(a), sin(a))
+                    direction = (Self.n(cos(a)), Self.n(sin(a)))
                 default: continue
                 }
-                if force.kind == "friction" { length = 0.9 }
+                if force.kind == "friction" { size = "0.9" }
             }
-            arrow(px, py, px + direction.0 * length, py + direction.1 * length, text: force.text,
+            arrow(p.0, p.1, "\(p.0) + (\(direction.0))*(\(size))", "\(p.1) + (\(direction.1))*(\(size))", text: force.text,
                   color: force.asked == true ? "accent" : nil, visible: force.asked == true ? "revealed" : nil)
+        }
+        if template.components == true {
+            // The weight's components, always along and across the slope.
+            let visible = weightAsked ? "revealed" : nil
+            arrow(p.0, p.1, "\(p.0) - \(c)*\(Self.n(weight))*\(s)", "\(p.1) - \(s)*\(Self.n(weight))*\(s)", text: "P∥", color: "muted", visible: visible)
+            arrow(p.0, p.1, "\(p.0) + \(s)*\(Self.n(weight))*\(c)", "\(p.1) - \(c)*\(Self.n(weight))*\(c)", text: "P⊥", color: "muted", visible: visible)
         }
         if let motion = template.motion, motion == "up" || motion == "down" {
             // Above the slope, low down, clear of the block and its forces.
-            let sign = motion == "up" ? 1.0 : -1.0
-            let start = 0.12 * base / cos(theta) + (motion == "up" ? 0 : 1.0)
-            let sx = ax + ux * start + nx * 0.3, sy = ay + uy * start + ny * 0.3
-            arrow(sx, sy, sx + sign * ux * 1.0, sy + sign * uy * 1.0, text: "v", color: "muted")
+            let from = motion == "up" ? 0.6 : 1.9, to = motion == "up" ? 1.9 : 0.6
+            let a = at(Self.n(from), "0.35"), b = at(Self.n(to), "0.35")
+            arrow(a.0, a.1, b.0, b.1, text: "v", color: "muted")
+        }
+        return true
+    }
+
+    // MARK: Geometry
+
+    mutating func geometry(_ template: IllustrationTemplate) -> Bool {
+        let figurePoints = (template.figurePoints ?? []).prefix(12)
+        guard !figurePoints.isEmpty else { return false }
+        let parameter = template.parameter.flatMap { $0.min < $0.max ? $0 : nil }
+        let allowed: Set<String> = parameter.map { [$0.name] } ?? []
+        var parsed: [String: (x: Expression, y: Expression, xText: String, yText: String)] = [:]
+        for point in figurePoints {
+            guard let x = try? Expression(point.x), let y = try? Expression(point.y),
+                  x.variables.isSubset(of: allowed), y.variables.isSubset(of: allowed) else { return false }
+            parsed[point.name] = (x, y, point.x, point.y)
+        }
+        // The extent over the parameter's range, so dragging stays in view.
+        var samples: [Double] = [0]
+        if let p = parameter { samples = (0...8).map { p.min + (p.max - p.min) * Double($0) / 8 } + [p.value] }
+        var xs: [Double] = [], ys: [Double] = []
+        func values(_ v: Double) -> [String: Double] { parameter.map { [$0.name: v] } ?? [:] }
+        for v in samples {
+            for point in parsed.values {
+                let x = point.x.evaluate(values(v)), y = point.y.evaluate(values(v))
+                if x.isFinite, y.isFinite { xs.append(x); ys.append(y) }
+            }
+            for circle in template.circles ?? [] {
+                guard let centre = parsed[circle.centre] else { continue }
+                let cx = centre.x.evaluate(values(v)), cy = centre.y.evaluate(values(v))
+                var r = Double.nan
+                if let radius = circle.radius, let e = try? Expression(radius), e.variables.isSubset(of: allowed) { r = e.evaluate(values(v)) }
+                if let through = circle.through.flatMap({ parsed[$0] }) {
+                    r = hypot(through.x.evaluate(values(v)) - cx, through.y.evaluate(values(v)) - cy)
+                }
+                if r.isFinite, cx.isFinite, cy.isFinite { xs += [cx - r, cx + r]; ys += [cy - r, cy + r] }
+            }
+        }
+        if template.axes == true { xs.append(0); ys.append(0) }
+        guard let xLow0 = xs.min(), let xHigh0 = xs.max(), let yLow0 = ys.min(), let yHigh0 = ys.max() else { return false }
+        let spanX = max(xHigh0 - xLow0, 1e-6), spanY = max(yHigh0 - yLow0, 1e-6)
+        let xLow = xLow0 - 0.1 * max(spanX, spanY), xHigh = xHigh0 + 0.1 * max(spanX, spanY)
+        let yLow = yLow0 - 0.1 * max(spanX, spanY), yHigh = yHigh0 + 0.1 * max(spanX, spanY)
+        // One scale for both axes, centred in the picture.
+        let k = min(8.8 / (xHigh - xLow), 5.2 / (yHigh - yLow))
+        let x0 = 5 - (xLow + xHigh) / 2 * k, y0 = 3 - (yLow + yHigh) / 2 * k
+        func wx(_ e: String) -> String { "\(Self.n(x0)) + (\(e))*\(Self.n(k))" }
+        func wy(_ e: String) -> String { "\(Self.n(y0)) + (\(e))*\(Self.n(k))" }
+        if let parameter { parameters.append(parameter) }
+
+        if template.axes == true {
+            if (yLow...yHigh).contains(0) { axis(x0 + xLow * k, y0, x0 + xHigh * k, y0, name: "x") }
+            if (xLow...xHigh).contains(0) { axis(x0, y0 + yLow * k, x0, y0 + yHigh * k, name: "y") }
+        }
+        for curve in (template.curves ?? []).prefix(2) {
+            guard let f = try? Expression(curve.f), f.variables.isSubset(of: allowed.union(["x"])) else { continue }
+            let from = max(curve.xMin ?? xLow, xLow), to = min(curve.xMax ?? xHigh, xHigh)
+            guard from < to else { continue }
+            let height = Self.substitute(curve.f, "x", with: "s")
+            elements.append(.init(kind: .curve, color: "muted", curveX: wx("s"),
+                                  curveY: "\(wy(height)) + 0*sqrt((\(Self.n(yHigh)) - (\(height)))*((\(height)) - (\(Self.n(yLow)))))",
+                                  from: Self.n(from), to: Self.n(to)))
+        }
+        for circle in (template.circles ?? []).prefix(3) {
+            guard let centre = parsed[circle.centre] else { continue }
+            var radius: String?
+            if let through = circle.through.flatMap({ parsed[$0] }) {
+                radius = "sqrt(((\(through.xText)) - (\(centre.xText)))^2 + ((\(through.yText)) - (\(centre.yText)))^2)"
+            } else if let text = circle.radius, (try? Expression(text))?.variables.isSubset(of: allowed) == true {
+                radius = text
+            }
+            guard let radius else { continue }
+            elements.append(.init(kind: .circle, x: wx(centre.xText), y: wy(centre.yText), r: "(\(radius))*\(Self.n(k))", color: "muted"))
+        }
+        // Lines to a point the answer depends on show with it.
+        let answers = Set(figurePoints.filter { $0.answer == true }.map(\.name))
+        func visibility(_ names: String...) -> String? { names.contains(where: answers.contains) ? "revealed" : nil }
+        for segment in (template.segments ?? []).prefix(12) {
+            guard let a = parsed[segment.from], let b = parsed[segment.to] else { continue }
+            elements.append(.init(kind: .line, x: wx(a.xText), y: wy(a.yText), x2: wx(b.xText), y2: wy(b.yText),
+                                  visible: visibility(segment.from, segment.to)))
+        }
+        for polygon in (template.polygons ?? []).prefix(3) {
+            let names = polygon.vertices.filter { parsed[$0] != nil }
+            guard names.count >= 3 else { continue }
+            for (nameA, nameB) in zip(names, names.dropFirst() + [names[0]]) {
+                let a = parsed[nameA]!, b = parsed[nameB]!
+                elements.append(.init(kind: .line, x: wx(a.xText), y: wy(a.yText), x2: wx(b.xText), y2: wy(b.yText),
+                                      visible: visibility(nameA, nameB)))
+                if polygon.asked == true {
+                    elements.append(.init(kind: .line, x: wx(a.xText), y: wy(a.yText), x2: wx(b.xText), y2: wy(b.yText),
+                                          color: "accent", visible: "revealed"))
+                }
+            }
+        }
+        for mark in (template.angleMarks ?? []).prefix(2) {
+            guard let v = parsed[mark.vertex], let a = parsed[mark.from], let b = parsed[mark.to] else { continue }
+            // Unit vectors from the vertex to each side, in the problem's coordinates.
+            func unit(_ p: (x: Expression, y: Expression, xText: String, yText: String)) -> (String, String) {
+                let dx = "((\(p.xText)) - (\(v.xText)))", dy = "((\(p.yText)) - (\(v.yText)))"
+                let length = "sqrt(\(dx)^2 + \(dy)^2)"
+                return ("\(dx)/\(length)", "\(dy)/\(length)")
+            }
+            let u = unit(a), w = unit(b)
+            let mx = "((1 - s)*\(u.0) + s*\(w.0))", my = "((1 - s)*\(u.1) + s*\(w.1))"
+            let norm = "sqrt(\(mx)^2 + \(my)^2)", radius = Self.n(0.45)
+            elements.append(.init(kind: .curve, color: "accent",
+                                  curveX: "\(wx(v.xText)) + \(radius)*\(mx)/\(norm)", curveY: "\(wy(v.yText)) + \(radius)*\(my)/\(norm)",
+                                  from: "0", to: "1"))
+            if let text = mark.text, !text.isEmpty {
+                let bx = "(\(u.0) + \(w.0))", by = "(\(u.1) + \(w.1))", bn = "sqrt(\(bx)^2 + \(by)^2)"
+                label("\(wx(v.xText)) + 0.75*\(bx)/\(bn) - \(Self.n(width(of: text) / 2))", "\(wy(v.yText)) + 0.75*\(by)/\(bn)", text, color: "accent")
+            }
+        }
+        for point in figurePoints {
+            guard let p = parsed[point.name] else { continue }
+            // Names are the figure's own, not counted among the labels.
+            elements.append(.init(kind: .point, x: wx(p.xText), y: wy(p.yText), text: point.name,
+                                  color: point.answer == true ? "accent" : "white", visible: point.answer == true ? "revealed" : nil))
         }
         return true
     }
