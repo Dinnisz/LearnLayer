@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "13"
+    static let version = "14"
 
     static func system(language: String) -> String {
         """
@@ -81,6 +81,17 @@ enum ProblemPrompt {
         "right" (the branches in ASCII in x), "value" (f at the point, or null), \
         "closedSide" ("left", "right" or null)}; the app draws both branches with \
         the lateral limits. Otherwise null.
+        - "evidence" and "paragraphs": when the answer rests on a text or a \
+        document (literature, philosophy, history, languages, a document or text \
+        in any subject), and the item asks for a written answer: "evidence" 2 to \
+        5 passages, each {"quote": copied EXACTLY from the source as printed, at \
+        most 25 words, no ellipsis inside; "source": "Texto A", "Documento 1", \
+        and the lines when numbered ("linhas 3-5"); "point": the point it makes, \
+        at most 12 words; "why": one sentence on why it answers the question}; \
+        "paragraphs": the answer as a national exam grades it (a clear thesis, a \
+        development using the points, a conclusion when asked, within any word \
+        limit the item states), each {"text", "uses": the indices of the \
+        evidence it relies on}. Otherwise both null; never for multiple choice.
         - A part that lists options ((A)–(D)): pick exactly one listed option and \
         start "answer.text" with its letter in brackets, "(B) …"; never hedge, never \
         say none fits, never name two. A "select the correct statements" part: the \
@@ -192,7 +203,7 @@ enum ProblemPrompt {
         let part: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["label", "topic", "equation", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex", "signTable", "continuity"],
+            "required": ["label", "topic", "equation", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex", "signTable", "continuity", "evidence", "paragraphs"],
             "properties": [
                 "label": ["type": "string"],
                 "topic": ["type": "string"],
@@ -220,6 +231,21 @@ enum ProblemPrompt {
                 "answerLatex": ["type": ["string", "null"]],
                 "signTable": ["anyOf": [signTable, ["type": "null"]]],
                 "continuity": ["anyOf": [continuity, ["type": "null"]]],
+                "evidence": ["type": ["array", "null"], "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["quote", "source", "point", "why"],
+                    "properties": [
+                        "quote": ["type": "string"], "source": ["type": ["string", "null"]],
+                        "point": ["type": "string"], "why": ["type": "string"],
+                    ],
+                ] as [String: Any]],
+                "paragraphs": ["type": ["array", "null"], "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["text", "uses"],
+                    "properties": ["text": ["type": "string"], "uses": ["type": "array", "items": ["type": "integer"]]],
+                ] as [String: Any]],
             ],
         ]
         let check: [String: Any] = [

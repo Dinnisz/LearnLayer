@@ -71,6 +71,42 @@ struct ProblemSolution: Codable {
         var signTable: SignTable?
         /// For continuity at a point: the two branches, drawn by the app.
         var continuity: Continuity?
+        /// For a question answered from a text or document: the passages it rests on.
+        var evidence: [Evidence]?
+        /// The written answer, paragraph by paragraph, each with the evidence it uses.
+        var paragraphs: [AnswerParagraph]?
+    }
+
+    /// A passage the answer rests on: the exact words, where they are, the
+    /// point they make and why it matters for the question.
+    struct Evidence: Codable, Equatable {
+        /// An exact excerpt of the source, at most about 25 words.
+        var quote: String
+        /// "Texto A", "Documento 1", "linhas 3-5".
+        var source: String?
+        /// The point, in at most about 12 words.
+        var point: String
+        /// Why it answers the question, in one sentence.
+        var why: String
+    }
+
+    struct AnswerParagraph: Codable, Equatable {
+        var text: String
+        /// Indices into `evidence` of the points this paragraph uses.
+        var uses: [Int]
+
+        init(text: String, uses: [Int]) {
+            self.text = text
+            self.uses = uses
+        }
+
+        private enum CodingKeys: String, CodingKey { case text, uses }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            text = try container.decodeIfPresent(String.self, forKey: .text) ?? ""
+            uses = (try? container.decodeIfPresent([Int].self, forKey: .uses)) ?? []
+        }
     }
 
     /// One step of a worked solution: a short title, a sentence or two on
@@ -146,6 +182,7 @@ extension ProblemSolution {
 extension ProblemSolution.Part {
     private enum CodingKeys: String, CodingKey {
         case label, topic, equation, asks, hint, steps, answer, uses, followUps, cards, answerLatex, signTable, continuity
+        case evidence, paragraphs
     }
 
     init(from decoder: Decoder) throws {
@@ -163,5 +200,7 @@ extension ProblemSolution.Part {
         answerLatex = try? container.decodeIfPresent(String.self, forKey: .answerLatex)
         signTable = try? container.decodeIfPresent(SignTable.self, forKey: .signTable)
         continuity = try? container.decodeIfPresent(Continuity.self, forKey: .continuity)
+        evidence = try? container.decodeIfPresent([ProblemSolution.Evidence].self, forKey: .evidence)
+        paragraphs = try? container.decodeIfPresent([ProblemSolution.AnswerParagraph].self, forKey: .paragraphs)
     }
 }
