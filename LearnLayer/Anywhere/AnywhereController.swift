@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import ImageIO
 import Observation
 import SwiftUI
 import Vision
@@ -82,20 +83,43 @@ final class AnywhereController {
                 }
                 return
             }
-            let found = AccessibilityReader.question(at: point)
-            // A question about a figure gets a picture of its window too
-            // (only with Screen Recording allowed; otherwise its text alone).
+            var found = AccessibilityReader.question(at: point)
+            // With Screen Recording allowed, a picture of the window (read on
+            // the Mac, never sent whole) tells where the question starts and
+            // ends and whether it has a figure; only that region goes to the
+            // model, and only when its text isn't enough.
             var images: [Data] = []
-            if let found, found.hasImage || ScreenGrab.mentionsFigure(found.text), ScreenGrab.isAllowed,
-               let picture = ScreenGrab.window(at: point) {
-                images = [picture]
+            var hasFigure = false
+            if ScreenGrab.isAllowed, let window = ScreenGrab.windowPicture(at: point) {
+                let wantsFigure = (found?.hasImage ?? false) || ScreenGrab.mentionsFigure(found?.text ?? "")
+                if let region = QuestionLocator.locate(
+                    in: window.image, window: window.frame, at: point, known: found?.frame, wantsFigure: wantsFigure, accurate: found == nil
+                ) {
+                    hasFigure = region.hasFigure
+                    if let read = found {
+                        let trimmed = read.trimmed(to: region)
+                        found = trimmed
+                        // A figure, or text the app didn't expose (options
+                        // drawn apart, a formula as a picture): the region too.
+                        let missesText = region.text.count > 80 && trimmed.text.count < region.text.count / 2
+                        if let picture = region.picture, region.hasFigure || wantsFigure || missesText { images = [picture] }
+                    } else if region.text.count >= 12 {
+                        // Nothing readable through Accessibility: the region's
+                        // text, and its picture to check that text against.
+                        found = ScreenQuestion(
+                            text: region.text, frame: region.frame, appName: window.owner, bundleID: nil,
+                            hasImage: region.hasFigure, method: "region"
+                        )
+                        if let picture = region.picture { images = [picture] }
+                    }
+                }
             }
-            let pictures = images
+            let question = found, pictures = images, isPicture = hasFigure
             await MainActor.run {
                 isDone = true
                 self.show(on: screen)
                 self.panel?.ignoresMouseEvents = false
-                self.opened(found, images: pictures, at: point, on: screen)
+                self.opened(question, images: pictures, isPicture: isPicture, at: point, on: screen)
             }
         }
     }
@@ -213,7 +237,7 @@ final class AnywhereController {
         max(280, min(frame.width, screen.frame.width * 0.55))
     }
 
-    private func opened(_ found: ScreenQuestion?, images: [Data], at point: CGPoint, on screen: NSScreen) {
+    private func opened(_ found: ScreenQuestion?, images: [Data], isPicture: Bool, at point: CGPoint, on screen: NSScreen) {
         AnywhereLog.record(found, at: point)
         guard let found else {
             model.notice = Notice(text: String(localized: "Couldn’t read this here."), at: local(point, on: screen))
@@ -225,7 +249,8 @@ final class AnywhereController {
             return
         }
         let question = ExamQuestion(screen: found)
-        let session = QuestionSession(question: question, images: images, timing: nil)
+        // A drawn figure is read by the figure model first (cheap), then solved from that reading.
+        let session = QuestionSession(question: question, images: images, timing: nil, isPicture: isPicture && !images.isEmpty)
         session.load()
         var frame = local(found.frame, on: screen)
         let ink = WrittenInk.image(of: question.text, width: inkWidth(for: found.frame, on: screen), fontSize: fontSize(on: screen))
@@ -433,6 +458,33 @@ enum WrittenInk {
     }
 }
 
+extension ScreenQuestion {
+    /// Only the region's question, when the text read through Accessibility
+    /// runs on into the next one (or starts at the one before); a figure
+    /// found in the region counts as the question's.
+    nonisolated func trimmed(to region: QuestionRegion) -> ScreenQuestion {
+        var kept = text
+        let whole = text as NSString
+        let starts = AccessibilityReader.topLabel.matches(in: text, range: NSRange(location: 0, length: whole.length))
+        func number(_ label: String) -> Int? { label.split(whereSeparator: { !$0.isNumber }).last.flatMap { Int($0) } }
+        if starts.count >= 2, let label = region.label, let wanted = number(label),
+           let index = starts.firstIndex(where: { number(whole.substring(with: $0.range)) == wanted }) {
+            let from = starts[index].range.location
+            let to = index + 1 < starts.count ? starts[index + 1].range.location : whole.length
+            let part = whole.substring(with: NSRange(location: from, length: to - from)).trimmingCharacters(in: .whitespacesAndNewlines)
+            // Only when the clicked line is in it: otherwise the two readings disagree.
+            let clicked = String(focus.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+            if part.count >= 12, clicked.isEmpty || part.contains(clicked) { kept = part }
+        }
+        var question = ScreenQuestion(
+            text: kept, frame: frame, appName: appName, bundleID: bundleID,
+            hasImage: hasImage || region.hasFigure, method: method + "+region"
+        )
+        question.focus = focus
+        return question
+    }
+}
+
 extension ExamQuestion {
     /// A question read from another app: its label (if it starts with one)
     /// and its text, which is also the whole group the model sees.
@@ -530,26 +582,36 @@ nonisolated enum ScreenGrab {
             .contains { lower.contains($0) }
     }
 
-    /// The window under `point` (global, top-left origin), as a JPEG.
-    static func window(at point: CGPoint) -> Data? {
+    /// A picture of the window under `point` (global, top-left origin), its
+    /// frame in the same coordinates and its app's name; read on the Mac.
+    static func windowPicture(at point: CGPoint) -> (image: CGImage, frame: CGRect, owner: String)? {
         let own = ProcessInfo.processInfo.processIdentifier
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
-              let window = list.first(where: { info in
-                  guard (info[kCGWindowLayer as String] as? Int) == 0,
-                        (info[kCGWindowOwnerPID as String] as? Int32) != own,
-                        let bounds = info[kCGWindowBounds as String] as? [String: CGFloat]
-                  else { return false }
-                  return CGRect(x: bounds["X"] ?? 0, y: bounds["Y"] ?? 0, width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0).contains(point)
-              }),
-              let id = window[kCGWindowNumber as String] as? Int
-        else { return nil }
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("LearnLayer-window-\(UUID().uuidString).jpg")
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
+        var found: (id: Int, frame: CGRect, owner: String)?
+        for info in list {
+            guard (info[kCGWindowLayer as String] as? Int) == 0,
+                  (info[kCGWindowOwnerPID as String] as? Int32) != own,
+                  let id = info[kCGWindowNumber as String] as? Int,
+                  let bounds = info[kCGWindowBounds as String] as? [String: CGFloat]
+            else { continue }
+            let frame = CGRect(x: bounds["X"] ?? 0, y: bounds["Y"] ?? 0, width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0)
+            if frame.contains(point) {
+                found = (id, frame, info[kCGWindowOwnerName as String] as? String ?? "")
+                break
+            }
+        }
+        guard let found else { return nil }
+        // PNG: the page's edges and thin lines stay exact for the analysis.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("LearnLayer-window-\(UUID().uuidString).png")
         defer { try? FileManager.default.removeItem(at: file) }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-l\(id)", "-x", "-o", "-t", "jpg", file.path]
+        process.arguments = ["-l\(found.id)", "-x", "-o", "-t", "png", file.path]
         try? process.run()
         process.waitUntilExit()
-        return try? Data(contentsOf: file)
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        return (image, found.frame, found.owner)
     }
 }
