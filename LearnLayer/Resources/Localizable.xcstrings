@@ -60,6 +60,9 @@
     "Again" : {
 
     },
+    "⌥-click needs Accessibility. In System Settings › Privacy & Security › Accessibility, remove LearnLayer (−) and add it again." : {
+      "comment" : "Notice shown when the user ⌥-clicks in another app but LearnLayer lacks the Accessibility permission."
+    },
     "All done for today." : {
 
     },

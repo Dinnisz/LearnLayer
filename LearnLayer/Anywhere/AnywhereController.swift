@@ -21,9 +21,19 @@ final class AnywhereController {
     private var blur: NSVisualEffectView?
     private var trustTimer: Timer?
 
+    /// Watches ⌥-clicks while the permission is missing, only to say so.
+    private var untrustedMonitor: Any?
+
     /// Starts listening for ⌥-click if the Accessibility permission is there.
+    /// Without it (a new build loses it: each build is signed anew), an
+    /// ⌥-click elsewhere says what to do, and listening starts by itself as
+    /// soon as the permission is back.
     func startIfAllowed() {
-        guard AccessibilityReader.isTrusted else { return }
+        guard AccessibilityReader.isTrusted else {
+            watchWhileUntrusted()
+            return
+        }
+        if let untrustedMonitor { NSEvent.removeMonitor(untrustedMonitor); self.untrustedMonitor = nil }
         let monitor = ClickMonitor.shared
         monitor.onOptionClick = { [weak self] point in self?.optionClick(at: point) }
         monitor.onEscape = { [weak self] in self?.escape() }
@@ -34,6 +44,42 @@ final class AnywhereController {
         model.isEnabled = monitor.start()
         AccessibilityReader.enableRunningBrowsers()
         NotchPillController.shared.island.offersAnywhere = !model.isEnabled
+    }
+
+    /// A global mouse monitor needs no permission but can't keep the click
+    /// from the app: enough to explain why nothing else happens.
+    private func watchWhileUntrusted() {
+        guard untrustedMonitor == nil else { return }
+        untrustedMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .option else { return }
+            MainActor.assumeIsolated { self?.explainMissingPermission() }
+        }
+        // Started by itself once the permission is granted again.
+        trustTimer?.invalidate()
+        trustTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] timer in
+            MainActor.assumeIsolated {
+                if AccessibilityReader.isTrusted {
+                    timer.invalidate()
+                    self?.startIfAllowed()
+                }
+            }
+        }
+    }
+
+    private func explainMissingPermission() {
+        let screen = NSScreen.main ?? NSScreen.screens[0]
+        show(on: screen)
+        panel?.ignoresMouseEvents = true
+        model.notice = Notice(
+            text: String(localized: "⌥-click needs Accessibility. In System Settings › Privacy & Security › Accessibility, remove LearnLayer (−) and add it again."),
+            at: CGPoint(x: screen.frame.width / 2 - 260, y: 90)
+        )
+        AccessibilityReader.requestTrust()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self, self.model.question == nil else { return }
+            self.model.notice = nil
+            self.hidePanel()
+        }
     }
 
     /// Asks for the permission, then starts as soon as it is granted.
