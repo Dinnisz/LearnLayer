@@ -38,6 +38,10 @@ struct MathView: View {
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        } else if let pieces = LatexText.accentedTextPieces(MathView.withAccents(latex)) {
+            // Accented words in a text font, the maths between them typeset.
+            WordsAndMath(pieces: pieces, fontSize: fontSize)
+                .shadow(color: .black.opacity(0.7), radius: 4)
         } else {
             MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: fontSize)
                 // With no box behind it, a soft shadow keeps it clear of the blurred page.
@@ -88,6 +92,77 @@ struct MathView: View {
 }
 
 #if canImport(SwiftMath)
+/// Words and formulas in one wrapping line: each word a piece of text, each
+/// stretch of maths an image, centred on a shared line.
+private struct WordsAndMath: View {
+    let pieces: [(isText: Bool, content: String)]
+    let fontSize: CGFloat
+
+    var body: some View {
+        FlowLayout(spacing: fontSize * 0.28, lineSpacing: fontSize * 0.25) {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                if piece.isText {
+                    ForEach(Array(piece.content.split(separator: " ").enumerated()), id: \.offset) { _, word in
+                        Text(verbatim: String(word))
+                            .font(.custom("STIXTwoText", size: fontSize * 0.98))
+                            .foregroundStyle(.white)
+                            .fixedSize()
+                    }
+                } else {
+                    MathLabel(latex: MathView.resolvingColors(LatexText.normalized(piece.content)), source: piece.content, fontSize: fontSize)
+                }
+            }
+        }
+    }
+}
+
+/// Views left to right, wrapping to a new line when the width runs out;
+/// each line's views centred on one another.
+struct FlowLayout: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    private func lines(_ proposal: ProposedViewSize, _ subviews: Subviews) -> [[(index: Int, size: CGSize)]] {
+        let width = proposal.width ?? .infinity
+        var lines: [[(index: Int, size: CGSize)]] = [[]]
+        var used: CGFloat = 0
+        for (index, subview) in subviews.enumerated() {
+            var size = subview.sizeThatFits(.unspecified)
+            if size.width > width {
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            }
+            if !lines[lines.count - 1].isEmpty, used + spacing + size.width > width {
+                lines.append([])
+                used = 0
+            }
+            used += (lines[lines.count - 1].isEmpty ? 0 : spacing) + size.width
+            lines[lines.count - 1].append((index, size))
+        }
+        return lines
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let lines = lines(proposal, subviews)
+        let width = lines.map { line in line.reduce(0) { $0 + $1.size.width } + spacing * CGFloat(max(0, line.count - 1)) }.max() ?? 0
+        let height = lines.reduce(0) { $0 + ($1.map(\.size.height).max() ?? 0) } + lineSpacing * CGFloat(max(0, lines.count - 1))
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for line in lines(ProposedViewSize(width: bounds.width, height: nil), subviews) {
+            let height = line.map(\.size.height).max() ?? 0
+            var x = bounds.minX
+            for item in line {
+                subviews[item.index].place(at: CGPoint(x: x, y: y + height / 2), anchor: .leading,
+                                           proposal: ProposedViewSize(item.size))
+                x += item.size.width + spacing
+            }
+            y += height + lineSpacing
+        }
+    }
+}
+
 /// The formula drawn once into an image, which SwiftUI can size exactly.
 private struct MathLabel: View {
     let latex: String

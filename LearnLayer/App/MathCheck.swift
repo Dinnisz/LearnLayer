@@ -31,6 +31,8 @@ enum MathCheck {
             collect(json, into: &strings)
         }
         var rawFailures: [String] = [], newFailures: [String] = [], prose = 0, lostDigits: [String] = []
+        // `-mathSamples`: only the drawn samples below.
+        if ProcessInfo.processInfo.arguments.contains("-mathSamples") { strings = [] }
         for latex in strings.sorted() where !latex.isEmpty {
             if !renders(MathView.withAccents(latex)) { rawFailures.append(latex) }
             if LatexText.isProse(latex) {
@@ -53,6 +55,8 @@ enum MathCheck {
         lines += ["", "## Failed as written (before)"] + rawFailures.prefix(60).map { "- `\($0)`" }
         // A few formulas drawn as the panel draws them, 420 points wide, to look at.
         let samples = [
+            #"\text{Decrescente em }]-\infty,0]\text{; crescente em }[0,3[\text{; m\'inimo relativo }4-e^{3}\text{ em }x=0"#,
+            #"\text{Só } C \text{ está à distância } |OP| \text{ de } O \text{ e acima de } P"#,
             #"\text{Não é contínua em }x=3:\ -\tfrac{9}{2}\neq\tfrac{1}{6}"#,
             #"\lim_{x\to3^-}f(x)=-\tfrac92,\quad \lim_{y\to0^+}\frac{e^{y}-1}{y}\cdot\frac{1}{y+6}=\tfrac16"#,
             #"\text{Baltasar debate-se entre o desejo de uma vida plena e útil e a impossibilidade de a concretizar, pois a mutilação física e a pobreza o impedem.}"#,

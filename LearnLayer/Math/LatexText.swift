@@ -65,7 +65,65 @@ enum LatexText {
         guard letters >= 25 else { return false }
         var rest = latex.replacingOccurrences(of: #"\\(?:text|textbf|mathrm|operatorname)\{[^{}]*\}"#, with: "", options: .regularExpression)
         rest = rest.replacingOccurrences(of: #"\\(?:quad|qquad|;|,|:)|[\s.,;:!?()]"#, with: "", options: .regularExpression)
-        return rest.count <= max(6, letters / 5)
+        if rest.count <= max(6, letters / 5) { return true }
+        // A sentence whose maths is only names ("Só C está à distância |OP|
+        // de O"): no relation, operator, script or command outside the words.
+        let wordCount = matches(#"(\p{L}{2,})"#, in: words).count
+        return wordCount >= 4 && rest.range(of: #"[=<>+\-^_\\{}/*]"#, options: .regularExpression) == nil
+    }
+
+    /// The formula cut into its top-level \text{…} pieces (words) and the
+    /// maths between them, when some words carry accents: the renderer draws
+    /// an accented letter as a slanted maths accent, so those words are set
+    /// in a text font instead. Nil when there are none.
+    static func accentedTextPieces(_ latex: String) -> [(isText: Bool, content: String)]? {
+        var pieces: [(isText: Bool, content: String)] = []
+        var math = ""
+        var index = latex.startIndex
+        let commands = ["\\textbf{", "\\text{", "\\mathrm{"]
+        var depth = 0
+        while index < latex.endIndex {
+            if depth == 0, let command = commands.first(where: { latex[index...].hasPrefix($0) }) {
+                // The group's end, minding nested braces.
+                var end = latex.index(index, offsetBy: command.count)
+                var level = 1
+                var inner = ""
+                while end < latex.endIndex {
+                    let character = latex[end]
+                    if character == "{" { level += 1 } else if character == "}" { level -= 1; if level == 0 { break } }
+                    inner.append(character)
+                    end = latex.index(after: end)
+                }
+                guard end < latex.endIndex else { return nil }
+                if !math.isEmpty { pieces.append((false, math)); math = "" }
+                pieces.append((true, MathView.withAccents(inner)))
+                index = latex.index(after: end)
+                continue
+            }
+            let character = latex[index]
+            if character == "{" { depth += 1 } else if character == "}" { depth = max(0, depth - 1) }
+            math.append(character)
+            index = latex.index(after: index)
+        }
+        if !math.isEmpty { pieces.append((false, math)) }
+        let accented = pieces.contains { piece in
+            piece.isText && piece.content.unicodeScalars.contains { $0.value > 0x7F && CharacterSet.letters.contains($0) }
+        }
+        guard accented else { return nil }
+        // Punctuation opening the words stays with the maths before them ("0]; crescente").
+        for index in pieces.indices.dropFirst() where pieces[index].isText && !pieces[index - 1].isText {
+            let text = pieces[index].content
+            let lead = text.prefix { ";,.:".contains($0) }
+            guard !lead.isEmpty else { continue }
+            pieces[index - 1].content += String(lead)
+            pieces[index].content = String(text.dropFirst(lead.count))
+        }
+        // Spacing alone between pieces is the gap the layout already leaves.
+        return pieces.compactMap { piece in
+            if piece.isText { return piece }
+            let bare = piece.content.replacingOccurrences(of: #"\\(?:quad|qquad|;|,|:)|\s"#, with: "", options: .regularExpression)
+            return bare.isEmpty ? nil : piece
+        }
     }
 
     /// Plain text that is mostly words (an answer in Portuguese, an essay
