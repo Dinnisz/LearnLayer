@@ -114,7 +114,7 @@ final class QuestionSession: SpotlightSession {
 
     func load() {
         task?.cancel()
-        if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote) {
+        if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images) {
             show(saved)
             if !isConfirmed { confirm() }
             return

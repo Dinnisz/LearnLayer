@@ -14,17 +14,22 @@ extension DiskCache where Value == ProblemSolution {
 /// first, then, if its physics checks don't all pass, the stronger model,
 /// whose answer replaces it in the cache. Uses the mock file in tests.
 enum SolutionProvider {
-    static func key(for groupText: String, figureNote: String?) -> String {
-        DiskCache<ProblemSolution>.key(for: (ExplanationProvider.usesMock ? "mock-" : "") + ProblemPrompt.version, groupText, figureNote ?? "")
+    /// Keyed by the pages sent too, so a change to which pages go with a
+    /// question isn't hidden by an answer saved before it.
+    static func key(for groupText: String, figureNote: String?, images: [Data] = []) -> String {
+        DiskCache<ProblemSolution>.key(
+            for: (ExplanationProvider.usesMock ? "mock-" : "") + ProblemPrompt.version, groupText, figureNote ?? "",
+            images.isEmpty ? "" : DiskCache<ProblemSolution>.key(for: images.map { String($0.count) }.joined(separator: ","))
+        )
     }
 
-    static func cached(groupText: String, figureNote: String?) -> ProblemSolution? {
-        DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote))
+    static func cached(groupText: String, figureNote: String?, images: [Data] = []) -> ProblemSolution? {
+        DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images))
     }
 
     /// The fast model's solution (or the saved one).
     static func fastSolution(groupText: String, labels: [String], figureNote: String?, images: [Data], dependsOnFigure: Bool) async throws -> ProblemSolution {
-        let key = key(for: groupText, figureNote: figureNote)
+        let key = key(for: groupText, figureNote: figureNote, images: images)
         return try await DiskCache<ProblemSolution>.solutions.script(for: key) {
             guard dependsOnFigure, !images.isEmpty, !ExplanationProvider.usesMock else {
                 return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: AISettings.defaultModel)
@@ -61,7 +66,7 @@ enum SolutionProvider {
     static func confirmedSolution(groupText: String, labels: [String], figureNote: String?, images: [Data]) async throws -> ProblemSolution {
         let model = images.isEmpty ? AISettings.strongModel : AISettings.figureModel
         let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
-        DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote))
+        DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote, images: images))
         return solution
     }
 
