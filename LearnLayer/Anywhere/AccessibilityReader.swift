@@ -276,17 +276,33 @@ nonisolated enum AccessibilityReader {
         }
         guard var found = best else { return nil }
         // Web pages often lay a question out as siblings (its number, its
-        // paragraphs, its figure): widen to the siblings from the question's
-        // number to the next one.
+        // paragraphs, its figure, its options): widen to the siblings from the
+        // question's number to the next one; with no number, only to the short
+        // lines right after it (the options), never the whole page.
         if let node = bestNode, let parentNode = parent(of: node) {
             let siblings = children(of: parentNode)
             if siblings.count > 1, siblings.count < 3000, let index = siblings.firstIndex(where: { CFEqual($0, node) }) {
+                let nodeFrame = Self.frame(of: node) ?? found.frame
+                func nearby(_ element: AXUIElement) -> Bool {
+                    guard let frame = Self.frame(of: element), frame.width > 0, frame.height > 0 else { return false }
+                    return abs(frame.midY - nodeFrame.midY) < 700
+                }
                 var first = index, last = index
-                while first > 0, index - first < 15, !startsQuestion(collectText(siblings[first]).0) { first -= 1 }
-                while last + 1 < siblings.count, last - index < 15, !startsQuestion(collectText(siblings[last + 1]).0) { last += 1 }
+                if let label = stride(from: index, through: max(0, index - 15), by: -1).first(where: { startsQuestion(collectText(siblings[$0]).0) }) {
+                    first = label
+                    while last + 1 < siblings.count, last - index < 15, nearby(siblings[last + 1]), !startsQuestion(collectText(siblings[last + 1]).0) { last += 1 }
+                } else {
+                    while last + 1 < siblings.count, last - index < 6, nearby(siblings[last + 1]) {
+                        let next = collectText(siblings[last + 1]).0
+                        if next.count > 140 || next.hasSuffix("?") { break }
+                        last += 1
+                    }
+                }
                 if first != index || last != index {
                     var texts: [String] = [], frame = CGRect.null, hasImage = false
-                    for sibling in siblings[first...last] {
+                    for sibling in siblings[first...last] where nearby(sibling) || CFEqual(sibling, node) {
+                        // A lone link or button next to the question ("Ver Resposta") isn't part of it.
+                        if ["AXLink", "AXButton"].contains(string(sibling, kAXRoleAttribute) ?? "") { continue }
                         let (text, image) = collectText(sibling)
                         if !text.isEmpty { texts.append(text) }
                         if image || (string(sibling, kAXRoleAttribute) == "AXImage" && text.isEmpty) { hasImage = true }

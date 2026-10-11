@@ -60,7 +60,8 @@ enum ProblemPrompt {
         short "title" and "latex"). Colour the terms of the main variable with \
         \\color{accent}{...} and those of the other variable with \\color{second}{...} \
         when that helps (e.g. separating variables). "answerLatex": the final \
-        answer in LaTeX. For circuits or qualitative parts, cards may hold the key \
+        answer in LaTeX; a worded answer as \\text{…} with the accented letters \
+        themselves (é, ç), never \\'e. For circuits or qualitative parts, cards may hold the key \
         relations (Ohm's law, the equivalent resistance) in LaTeX.
         - Keep the whole reply compact: no repetition between fields, no long \
         prose. A long reply gets cut off and is lost.

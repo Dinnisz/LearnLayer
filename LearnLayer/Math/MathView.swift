@@ -31,6 +31,37 @@ struct MathView: View {
         #endif
     }
 
+    /// LaTeX accents (\'e, \~a, \c{c}) as the letters themselves, which the
+    /// renderer reads inside \text{}.
+    static func withAccents(_ latex: String) -> String {
+        var text = latex
+        // As regular expressions: a backslash, then the accent.
+        let marks: [(String, String)] = [
+            (#"\\'"#, "\u{0301}"), (#"\\`"#, "\u{0300}"), (#"\\~"#, "\u{0303}"), (#"\\\^"#, "\u{0302}"), (#"\\""#, "\u{0308}"),
+        ]
+        for (command, mark) in marks {
+            // \'e and \'{e}
+            text = text.replacingOccurrences(of: command + #"\{?([A-Za-z])\}?"#, with: "$1" + mark, options: .regularExpression)
+        }
+        text = text.replacingOccurrences(of: #"\\c\{?([cC])\}?"#, with: "$1\u{0327}", options: .regularExpression)
+        return text.precomposedStringWithCanonicalMapping
+    }
+
+    /// Readable text from LaTeX the renderer can't draw: \text{…} unwrapped,
+    /// accents applied, commands and braces dropped.
+    static func plainText(_ latex: String) -> String {
+        var text = withAccents(latex)
+        text = text.replacingOccurrences(of: "\\\\(text|textbf|mathrm|mathbf|operatorname)\\{([^}]*)\\}", with: "$2", options: .regularExpression)
+        for (command, replacement) in [("\\quad", " "), ("\\,", " "), ("\\;", " "), ("\\cdot", "·"), ("\\times", "×"), ("\\to", "→"),
+                                       ("\\Rightarrow", "⇒"), ("\\geq", "≥"), ("\\leq", "≤"), ("\\neq", "≠"), ("\\approx", "≈"), ("\\\\", " ")] {
+            text = text.replacingOccurrences(of: command, with: replacement)
+        }
+        text = text.replacingOccurrences(of: "\\\\[A-Za-z]+", with: "", options: .regularExpression)
+        return text.replacingOccurrences(of: "[{}$]", with: "", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+    }
+
     /// Our colour names, as the hex colours the renderer understands.
     static func resolvingColors(_ latex: String) -> String {
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
@@ -53,13 +84,15 @@ private struct MathLabel: View {
     let fontSize: CGFloat
 
     var body: some View {
-        if let image = Self.render(latex, fontSize: fontSize) {
+        if let image = Self.render(MathView.withAccents(latex), fontSize: fontSize) {
             Image(nsImage: image)
         } else {
-            // LaTeX the renderer can't read: show the source rather than nothing.
-            Text(verbatim: latex)
-                .font(.system(size: fontSize * 0.8, design: .monospaced))
+            // LaTeX the renderer can't read (often words): show it as plain
+            // text rather than as code.
+            Text(verbatim: MathView.plainText(latex))
+                .font(.system(size: fontSize * 0.85))
                 .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

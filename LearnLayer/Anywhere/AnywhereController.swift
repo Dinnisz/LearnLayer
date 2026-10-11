@@ -83,11 +83,19 @@ final class AnywhereController {
                 return
             }
             let found = AccessibilityReader.question(at: point)
+            // A question about a figure gets a picture of its window too
+            // (only with Screen Recording allowed; otherwise its text alone).
+            var images: [Data] = []
+            if let found, found.hasImage || ScreenGrab.mentionsFigure(found.text), ScreenGrab.isAllowed,
+               let picture = ScreenGrab.window(at: point) {
+                images = [picture]
+            }
+            let pictures = images
             await MainActor.run {
                 isDone = true
                 self.show(on: screen)
                 self.panel?.ignoresMouseEvents = false
-                self.opened(found, at: point, on: screen)
+                self.opened(found, images: pictures, at: point, on: screen)
             }
         }
     }
@@ -125,7 +133,9 @@ final class AnywhereController {
         frame.size = ink.size
         model.notice = nil
         model.source = ScreenQuestion(text: text, frame: selection.frame, appName: selection.appName, bundleID: nil, hasImage: false, method: "selection")
-        model.question = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
+        var active = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
+        active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
+        model.question = active
         model.isClosing = false
         model.isDimmed = true
         panel?.makeKeyAndOrderFront(nil)
@@ -137,6 +147,22 @@ final class AnywhereController {
     /// question (read by the figure model). Needs Screen Recording.
     func captureArea() {
         if model.question != nil { finishClosing() }
+        // Without Screen Recording the picture is only the desktop: ask first.
+        guard ScreenGrab.isAllowed else {
+            ScreenGrab.requestAccess()
+            let screen = NSScreen.main ?? NSScreen.screens[0]
+            show(on: screen)
+            model.notice = Notice(
+                text: String(localized: "Allow Screen Recording for LearnLayer in System Settings, then reopen it."),
+                at: CGPoint(x: screen.frame.width / 2 - 200, y: 90)
+            )
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+                guard let self, self.model.question == nil else { return }
+                self.model.notice = nil
+                self.hidePanel()
+            }
+            return
+        }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("LearnLayer-capture-\(UUID().uuidString).png")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -167,7 +193,9 @@ final class AnywhereController {
         model.source = screenQuestion
         // It rises from the middle of the screen, where the picture was taken.
         let frame = CGRect(x: (screen.frame.width - size.width) / 2, y: (screen.frame.height - size.height) / 2, width: size.width, height: size.height)
-        model.question = ActiveQuestion(session: session, sourceFrame: frame, ink: image)
+        var active = ActiveQuestion(session: session, sourceFrame: frame, ink: image)
+        active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
+        model.question = active
         model.isClosing = false
         model.isDimmed = true
         NotchPillController.shared.island.question = session
@@ -185,7 +213,7 @@ final class AnywhereController {
         max(280, min(frame.width, screen.frame.width * 0.55))
     }
 
-    private func opened(_ found: ScreenQuestion?, at point: CGPoint, on screen: NSScreen) {
+    private func opened(_ found: ScreenQuestion?, images: [Data], at point: CGPoint, on screen: NSScreen) {
         AnywhereLog.record(found, at: point)
         guard let found else {
             model.notice = Notice(text: String(localized: "Couldn’t read this here."), at: local(point, on: screen))
@@ -197,14 +225,16 @@ final class AnywhereController {
             return
         }
         let question = ExamQuestion(screen: found)
-        let session = QuestionSession(question: question, images: [], timing: nil)
+        let session = QuestionSession(question: question, images: images, timing: nil)
         session.load()
         var frame = local(found.frame, on: screen)
         let ink = WrittenInk.image(of: question.text, width: inkWidth(for: found.frame, on: screen), fontSize: fontSize(on: screen))
         frame.size = ink.size
         model.notice = nil
         model.source = found
-        model.question = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
+        var active = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
+        active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
+        model.question = active
         model.isClosing = false
         model.isDimmed = true
         NotchPillController.shared.island.question = session
@@ -482,5 +512,44 @@ enum ScreenText {
         request.usesLanguageCorrection = true
         try? VNImageRequestHandler(cgImage: cgImage).perform([request])
         return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+    }
+}
+
+/// Pictures of the screen, only on the student's request (a captured area,
+/// or the window of a question about a figure). Needs Screen Recording.
+nonisolated enum ScreenGrab {
+    static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
+
+    static func requestAccess() {
+        _ = CGRequestScreenCaptureAccess()
+    }
+
+    static func mentionsFigure(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        return ["figura", "figure", "gráfico", "grafico", "graph", "circuito", "circuit", "diagrama", "diagram", "esquema", "tabela", "table", "imagem", "image"]
+            .contains { lower.contains($0) }
+    }
+
+    /// The window under `point` (global, top-left origin), as a JPEG.
+    static func window(at point: CGPoint) -> Data? {
+        let own = ProcessInfo.processInfo.processIdentifier
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+              let window = list.first(where: { info in
+                  guard (info[kCGWindowLayer as String] as? Int) == 0,
+                        (info[kCGWindowOwnerPID as String] as? Int32) != own,
+                        let bounds = info[kCGWindowBounds as String] as? [String: CGFloat]
+                  else { return false }
+                  return CGRect(x: bounds["X"] ?? 0, y: bounds["Y"] ?? 0, width: bounds["Width"] ?? 0, height: bounds["Height"] ?? 0).contains(point)
+              }),
+              let id = window[kCGWindowNumber as String] as? Int
+        else { return nil }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("LearnLayer-window-\(UUID().uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-l\(id)", "-x", "-o", "-t", "jpg", file.path]
+        try? process.run()
+        process.waitUntilExit()
+        return try? Data(contentsOf: file)
     }
 }

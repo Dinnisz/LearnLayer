@@ -90,8 +90,8 @@ struct QuestionOverlay: View {
                         sideColumn
                             .frame(width: stage.sideWidth, alignment: .leading)
                     }
-                    .frame(width: stage.sideWidth, height: geometry.size.height - stage.margin - 16, alignment: .top)
-                    .offset(x: geometry.size.width - stage.margin - stage.sideWidth, y: stage.margin)
+                    .frame(width: stage.sideWidth, height: geometry.size.height - stage.top - 16, alignment: .top)
+                    .offset(x: geometry.size.width - stage.margin - stage.sideWidth, y: stage.top)
                     .opacity(isShown && arrived ? 1 : 0)
                     .transition(.opacity)
                 }
@@ -567,6 +567,8 @@ struct ActiveQuestion: Identifiable {
     /// The group's statement, lifted too when the question is one of its parts.
     var statement: Equation?
     var statementFrame: CGRect = .null
+    /// Space kept free at the top (the menu bar and notch, over another app).
+    var topInset: CGFloat = 0
 
     init(session: any SpotlightSession, sourceFrame: CGRect, block: Equation, backdrop: NSImage) {
         self.session = session
@@ -689,8 +691,11 @@ struct Stage {
     let workWidth: CGFloat
     let sideWidth: CGFloat
     let hasSide: Bool
+    /// Where the stage starts: below the menu bar and notch when over another app.
+    let top: CGFloat
 
     init(active: ActiveQuestion, size: CGSize, hasSide wantsSide: Bool, arrived: Bool) {
+        top = margin + active.topInset
         hasSide = wantsSide && size.width >= 1000
         sideWidth = hasSide ? min(440, size.width * 0.34) : 0
         let leftWidth = size.width - 2 * margin - (hasSide ? sideWidth + 36 : 0)
@@ -709,9 +714,12 @@ struct Stage {
         let height = source.height + (sourceStatement.isNull ? 0 : sourceStatement.height + gap)
         // Grown when the page is shown small (narrow windows), shrunk when it
         // would crowd out the work; the ink is rendered sharp enough for both.
-        let scale = min(1.4, leftWidth / max(1, width), size.height * 0.5 / max(1, height))
+        // Text written out by the app (another app's question) is already at a
+        // good size: never grown.
+        let largest: CGFloat = active.block == nil ? 1 : 1.4
+        let scale = min(largest, leftWidth / max(1, width), (size.height - active.topInset) * 0.5 / max(1, height))
         // The ink has a small margin around the text; let the text, not it, line up.
-        let origin = CGPoint(x: margin - 6, y: margin)
+        let origin = CGPoint(x: margin - 6, y: top)
         if sourceStatement.isNull {
             statement = .null
             block = CGRect(origin: origin, size: CGSize(width: source.width * scale, height: source.height * scale))

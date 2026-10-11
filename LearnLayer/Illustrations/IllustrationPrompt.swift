@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "2"
+    static let version = "3"
 
     static func system(language: String) -> String {
         """
@@ -55,6 +55,13 @@ enum IllustrationPrompt {
         transitions), not boxes. Pure algebra with no physical picture (an ODE, an \
         integral): plot the answer as a "curve" with axes ("line", "muted") and a \
         parameter worth dragging. Never draw blocks without their connections.
+        - Data (percentages, a table of values, a comparison): a bar chart. One \
+        "line" (muted) as the baseline at y = 1 across the chart; each bar a "rect" \
+        standing on it (y = 1, h in proportion to its value, the largest about 4), \
+        evenly spaced and a little narrower than the gap; its value as a "label" \
+        just above the bar and its name as a "label" just below the baseline. No \
+        other lines, no text inside the bars, nothing above the tallest label.
+        - Keep every label clear of lines and shapes, and inside the picture.
         - If no picture would help, reply with "elements": [].
         - "color": "accent" for the one thing to look at, "second" for a second \
         quantity, "muted" for the background (ground, guides); else null (white). \

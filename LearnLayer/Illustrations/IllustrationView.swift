@@ -169,7 +169,10 @@ struct IllustrationRenderer {
             case .rect:
                 guard let x = number(element.x), let y = number(element.y), let w = number(element.w), let h = number(element.h) else { continue }
                 let a = point(x, y + h), b = point(x + w, y)
-                context.stroke(Path(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y)), with: shading, style: stroke)
+                let box = Path(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y))
+                // A light fill reads as a solid bar or block; the outline keeps its edge.
+                context.fill(box, with: .color(color(element.color).opacity(0.22)))
+                context.stroke(box, with: shading, style: stroke)
                 label(element.text, at: mid(a, b), offset: .zero, in: &context, color: element.color)
             case .label:
                 guard let p = start(of: element) else { continue }
