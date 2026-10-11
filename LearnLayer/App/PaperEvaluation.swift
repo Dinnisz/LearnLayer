@@ -136,7 +136,9 @@ enum PaperEvaluation {
             for part in record.solution?.parts ?? [] {
                 lines.append("- **\(part.label)** \(part.answer.text.replacingOccurrences(of: "\n", with: " "))")
             }
-            if let illustration = record.illustration, illustration.elements.isEmpty {
+            if let illustration = record.illustration, illustration.rejected == true {
+                lines.append("- drawing: \"\(illustration.title)\", **free-form rejected twice** (Draw It says it couldn't draw)")
+            } else if let illustration = record.illustration, illustration.elements.isEmpty {
                 lines.append("- drawing: \"\(illustration.title)\", **0 elements** (the stage would show nothing)")
             } else if let illustration = record.illustration {
                 let compiled = CompiledIllustration(illustration)

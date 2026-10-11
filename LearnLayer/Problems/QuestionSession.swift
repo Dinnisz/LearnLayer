@@ -326,7 +326,8 @@ final class QuestionSession: SpotlightSession {
                 let drawn = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: solution?.figure)
                 guard !Task.isCancelled else { return }
                 illustration = CompiledIllustration(drawn)
-                illustrationState = drawn.elements.isEmpty ? .empty : .ready
+                // Not drawable as asked (free-form refused, a template that doesn't compile): say so.
+                illustrationState = drawn.elements.isEmpty ? (drawn.rejected == true ? .failed : .empty) : .ready
             } catch {
                 if !Task.isCancelled { illustrationState = .failed }
             }

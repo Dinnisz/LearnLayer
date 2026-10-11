@@ -23,6 +23,8 @@ struct Illustration: Codable {
     /// A drawing the app lays out itself (a function, a data series…); its
     /// elements are compiled from it.
     var template: IllustrationTemplate?
+    /// The model drew free-form what must come as a template, twice: not drawn.
+    var rejected: Bool?
 
     struct Parameter: Codable {
         var name: String
@@ -139,7 +141,7 @@ final class CompiledIllustration {
 // A template the app can't read is dropped, not the whole drawing.
 extension Illustration {
     private enum CodingKeys: String, CodingKey {
-        case title, width, height, duration, parameters, elements, template
+        case title, width, height, duration, parameters, elements, template, rejected
     }
 
     init(from decoder: Decoder) throws {
@@ -151,6 +153,15 @@ extension Illustration {
         parameters = try? container.decodeIfPresent([Parameter].self, forKey: .parameters)
         elements = try container.decodeIfPresent([Element].self, forKey: .elements) ?? []
         template = try? container.decodeIfPresent(IllustrationTemplate.self, forKey: .template)
+        rejected = try? container.decodeIfPresent(Bool.self, forKey: .rejected)
+    }
+
+    /// Free-form elements are trusted only where no template applies:
+    /// circuits, charges and their field, state machines, and bar charts.
+    var isAllowedFreeForm: Bool {
+        let kinds = Set(elements.map(\.kind))
+        if !kinds.isDisjoint(with: [.component, .charge, .fieldLines, .state, .transition]) { return true }
+        return elements.filter { $0.kind == .rect }.count >= 2 && kinds.isSubset(of: [.rect, .label, .line])
     }
 
     /// With a template, its elements as the app lays them out (none when its
@@ -164,6 +175,7 @@ extension Illustration {
         scene.duration = nil
         scene.elements = compiled.elements
         scene.parameters = compiled.parameters
+        if compiled.elements.isEmpty { scene.rejected = true }
         return scene
     }
 }

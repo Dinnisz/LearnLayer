@@ -34,10 +34,24 @@ enum IllustrationProvider {
             guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
             let client = OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
             let language = SolutionProvider.language(of: groupText)
-            for _ in 0..<2 {
-                let illustration = try await client.illustration(
-                    groupText: groupText, part: part, figure: figure, language: language
-                ).compilingTemplate(language: language)
+            var note: String?
+            for attempt in 0..<2 {
+                let reply = try await client.illustration(groupText: groupText, part: part, figure: figure, language: language, note: note)
+                // A wrong figure is worse than none: free-form is only for
+                // circuits, charges and state machines. Asked once more, then dropped.
+                if reply.template == nil, !reply.elements.isEmpty, !reply.isAllowedFreeForm {
+                    if attempt == 0 {
+                        note = "Your last reply drew free-form elements, which this question can't use: reply again with the "
+                            + "template that fits (function, series, geometry, unitCircle, complexPlane, inclinedPlane or timeline) "
+                            + "and \"elements\": []."
+                        continue
+                    }
+                    var dropped = reply
+                    dropped.elements = []
+                    dropped.rejected = true
+                    return dropped
+                }
+                let illustration = reply.compilingTemplate(language: language)
                 if CompiledIllustration(illustration).isDrawable { return illustration }
             }
             throw Failure.notDrawable
