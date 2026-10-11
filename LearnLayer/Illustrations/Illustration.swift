@@ -25,6 +25,8 @@ struct Illustration: Codable {
     var template: IllustrationTemplate?
     /// The model drew free-form what must come as a template, twice: not drawn.
     var rejected: Bool?
+    /// Marks whose coordinates as written aren't on the curve: the solution may be wrong.
+    var disagreements: [String]?
 
     struct Parameter: Codable {
         var name: String
@@ -141,7 +143,7 @@ final class CompiledIllustration {
 // A template the app can't read is dropped, not the whole drawing.
 extension Illustration {
     private enum CodingKeys: String, CodingKey {
-        case title, width, height, duration, parameters, elements, template, rejected
+        case title, width, height, duration, parameters, elements, template, rejected, disagreements
     }
 
     init(from decoder: Decoder) throws {
@@ -154,6 +156,7 @@ extension Illustration {
         elements = try container.decodeIfPresent([Element].self, forKey: .elements) ?? []
         template = try? container.decodeIfPresent(IllustrationTemplate.self, forKey: .template)
         rejected = try? container.decodeIfPresent(Bool.self, forKey: .rejected)
+        disagreements = try? container.decodeIfPresent([String].self, forKey: .disagreements)
     }
 
     /// Free-form elements are trusted only where no template applies:
@@ -175,6 +178,7 @@ extension Illustration {
         scene.duration = nil
         scene.elements = compiled.elements
         scene.parameters = compiled.parameters
+        scene.disagreements = compiled.disagreements.isEmpty ? nil : compiled.disagreements
         if compiled.elements.isEmpty { scene.rejected = true }
         return scene
     }

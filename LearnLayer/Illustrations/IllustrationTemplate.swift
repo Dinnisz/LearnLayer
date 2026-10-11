@@ -220,7 +220,9 @@ extension IllustrationTemplate {
     /// parameters. Empty when its data doesn't make a picture (a broken
     /// expression, nothing finite), so the app says it couldn't draw rather
     /// than drawing something wrong.
-    func compile(language: String) -> (elements: [Illustration.Element], parameters: [Illustration.Parameter]) {
+    /// `disagreements`: marks whose coordinates, as the model wrote them, aren't
+    /// where the curve is (a sign the solution is wrong).
+    func compile(language: String) -> (elements: [Illustration.Element], parameters: [Illustration.Parameter], disagreements: [String]) {
         var builder = TemplateBuilder(words: TemplateWords(language: language))
         let ok: Bool
         switch kind {
@@ -232,7 +234,7 @@ extension IllustrationTemplate {
         case .timeline: ok = builder.timeline(self)
         case .geometry: ok = builder.geometry(self)
         }
-        return ok ? (builder.elements, builder.parameters) : ([], [])
+        return ok ? (builder.elements, builder.parameters, builder.disagreements) : ([], [], builder.disagreements)
     }
 
     /// The fitted line of a series, for checking ("y = 4.53x − 0.00100, r² = 0.999").
@@ -311,6 +313,7 @@ private struct TemplateBuilder {
     var parameters: [Illustration.Parameter] = []
     /// Labels written so far (axis ticks don't count): at most six.
     private var labelCount = 0
+    var disagreements: [String] = []
 
     init(words: TemplateWords) { self.words = words }
 
@@ -384,6 +387,51 @@ private struct TemplateBuilder {
     }
 
     func width(of text: String) -> Double { Double(text.count) * charWidth }
+
+    /// A mark's words with coordinates the app computed. The model's own
+    /// text stays when its coordinates match the point within 1 % ("4−e³"
+    /// for −16.09); when they don't, it is dropped and noted as a
+    /// disagreement. Words alone ("mínimo") get the computed point when
+    /// `addingCoordinates`.
+    mutating func markText(_ text: String?, x: Double, y: Double, addingCoordinates: Bool) -> String? {
+        let separator = words.decimalComma ? "; " : ", "
+        let computed = "(\(words.number(x))\(separator)\(words.number(y)))"
+        guard let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else {
+            return addingCoordinates ? computed : nil
+        }
+        if let pair = Self.coordinates(in: text) {
+            if Self.agrees(pair.0, x), Self.agrees(pair.1, y) { return text }
+            disagreements.append("\(text) vs \(computed)")
+            return nil
+        }
+        return addingCoordinates ? "\(text) \(computed)" : text
+    }
+
+    static func agrees(_ a: Double, _ b: Double) -> Bool {
+        abs(a - b) <= max(0.01 * abs(b), 1e-6)
+    }
+
+    /// The pair in "mín (0; 4−e³)" or "(1,5, −2)", evaluated.
+    static func coordinates(in text: String) -> (Double, Double)? {
+        guard let open = text.firstIndex(of: "("), let close = text.lastIndex(of: ")"), open < close else { return nil }
+        let inside = String(text[text.index(after: open)..<close])
+        let parts = inside.contains(";") ? inside.components(separatedBy: ";") : inside.components(separatedBy: ", ")
+        guard parts.count == 2, let a = value(of: parts[0]), let b = value(of: parts[1]) else { return nil }
+        return (a, b)
+    }
+
+    /// A number written as an exam would ("4−e³", "−9/2", "1,375", "√3/2"), or nil.
+    static func value(of written: String) -> Double? {
+        var text = written.trimmingCharacters(in: .whitespaces)
+        for (from, to) in [("−", "-"), ("×", "*"), ("·", "*"), ("π", "pi"), ("²", "^2"), ("³", "^3"), ("≈", ""), (" ", "")] {
+            text = text.replacingOccurrences(of: from, with: to)
+        }
+        text = text.replacingOccurrences(of: #"(\d),(\d)"#, with: "$1.$2", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"√(\d+(?:\.\d+)?|[a-z]+)"#, with: "sqrt($1)", options: .regularExpression)
+        guard !text.isEmpty, let expression = try? Expression(text), expression.variables.isEmpty else { return nil }
+        let value = expression.evaluate([:])
+        return value.isFinite ? value : nil
+    }
 
     /// Round steps (1, 2, 5 × 10ⁿ) about a quarter of the span.
     static func step(for span: Double) -> Double {
@@ -528,7 +576,8 @@ private struct TemplateBuilder {
         while tick <= xHigh { avoid += [(wx(tick), axisY - 0.3), (wx(tick) - 0.15, axisY - 0.3), (wx(tick) + 0.15, axisY - 0.3)]; tick += xStep }
         for mark in shown {
             point(Self.n(wx(mark.x)), Self.n(wy(mark.y)))
-            guard let text = mark.text, !text.isEmpty else { continue }
+            // The numbers are the app's: the curve's own point.
+            guard let text = markText(mark.text, x: mark.x, y: mark.y, addingCoordinates: true) else { continue }
             let place = bestPlace(for: text, at: wx(mark.x), wy(mark.y), avoiding: avoid)
             label(Self.n(place.0), Self.n(place.1), text, color: "accent", visible: "revealed")
             // Later labels keep clear of this one too.
@@ -596,7 +645,7 @@ private struct TemplateBuilder {
         for point in points {
             let visible = point.answer == true ? "revealed" : nil
             self.point(Self.n(wx(point.x)), Self.n(wy(point.y)), color: "white", visible: visible)
-            guard let text = point.text, !text.isEmpty else { continue }
+            guard let text = markText(point.text, x: point.x, y: point.y, addingCoordinates: false) else { continue }
             let place = bestPlace(for: text, at: wx(point.x), wy(point.y), avoiding: avoid)
             label(Self.n(place.0), Self.n(place.1), text, visible: visible)
             for step in 0...4 { avoid.append((place.0 + width(of: text) * Double(step) / 4, place.1)) }
@@ -873,12 +922,15 @@ private struct TemplateBuilder {
             let u = unit(a), w = unit(b)
             let mx = "((1 - s)*\(u.0) + s*\(w.0))", my = "((1 - s)*\(u.1) + s*\(w.1))"
             let norm = "sqrt(\(mx)^2 + \(my)^2)", radius = Self.n(0.45)
+            // Shown with its rays: hidden until revealed when a ray ends at an answer point.
+            let shown = visibility(mark.vertex, mark.from, mark.to)
             elements.append(.init(kind: .curve, color: "accent",
                                   curveX: "\(wx(v.xText)) + \(radius)*\(mx)/\(norm)", curveY: "\(wy(v.yText)) + \(radius)*\(my)/\(norm)",
-                                  from: "0", to: "1"))
+                                  from: "0", to: "1", visible: shown))
             if let text = mark.text, !text.isEmpty {
                 let bx = "(\(u.0) + \(w.0))", by = "(\(u.1) + \(w.1))", bn = "sqrt(\(bx)^2 + \(by)^2)"
-                label("\(wx(v.xText)) + 0.75*\(bx)/\(bn) - \(Self.n(width(of: text) / 2))", "\(wy(v.yText)) + 0.75*\(by)/\(bn)", text, color: "accent")
+                label("\(wx(v.xText)) + 0.75*\(bx)/\(bn) - \(Self.n(width(of: text) / 2))", "\(wy(v.yText)) + 0.75*\(by)/\(bn)", text,
+                      color: "accent", visible: shown)
             }
         }
         for point in figurePoints {
