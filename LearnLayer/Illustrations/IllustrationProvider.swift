@@ -28,6 +28,7 @@ enum IllustrationProvider {
     }
 
     static func illustration(groupText: String, part: ProblemSolution.Part, figure: String?) async throws -> Illustration {
+        // Laid out again on every read, so a saved template follows the app's layout.
         try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label)) {
             if ExplanationProvider.usesMock, let sample = Illustration.loadSamples().first { return sample }
             guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
@@ -40,6 +41,6 @@ enum IllustrationProvider {
                 if CompiledIllustration(illustration).isDrawable { return illustration }
             }
             throw Failure.notDrawable
-        }
+        }.compilingTemplate(language: SolutionProvider.language(of: groupText))
     }
 }

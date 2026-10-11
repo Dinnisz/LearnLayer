@@ -222,6 +222,16 @@ struct TemplateWords {
     /// A number as printed in the exam: three significant figures, its decimal mark.
     func number(_ value: Double, digits: Int = 3) -> String {
         var text = String(format: "%.\(digits)g", value)
+        // Whole numbers in full ("18 000"), not "1.8e+04".
+        if value == value.rounded(), abs(value) >= 1000, abs(value) < 1e9 {
+            text = String(format: "%.0f", value)
+            var grouped = ""
+            for (index, character) in text.reversed().enumerated() {
+                if index > 0, index.isMultiple(of: 3), character != "-" { grouped.append(" ") }
+                grouped.append(character)
+            }
+            text = String(grouped.reversed())
+        }
         if text.contains("e") { text = String(format: "%.2e", value) }
         if text == "-0" { text = "0" }
         text = text.replacingOccurrences(of: "-", with: "−")
@@ -328,7 +338,7 @@ private struct TemplateBuilder {
             if abs(value) > yStep * 1e-6 {
                 let text = words.number(value)
                 line(axisX - 0.07, wy(value), axisX + 0.07, wy(value), color: "muted")
-                label(Self.n(axisX - 0.15 - width(of: text)), Self.n(wy(value)), text, color: "muted", counted: false)
+                label(Self.n(axisX - 0.2 - width(of: text)), Self.n(wy(value)), text, color: "muted", counted: false)
             }
             value += yStep
         }
@@ -383,6 +393,15 @@ private struct TemplateBuilder {
             return y.isFinite ? (x, y, text) : nil
         }
         for mark in marks { yLow = min(yLow, mark.y); yHigh = max(yHigh, mark.y) }
+        // A curve that shoots far beyond the marks would flatten them: keep a
+        // window about the marks instead (the rest of the curve is cut).
+        if let markLow = marks.map(\.y).min(), let markHigh = marks.map(\.y).max() {
+            let scale = max(1, markHigh - markLow, abs(markLow), abs(markHigh))
+            if yHigh - yLow > 8 * scale {
+                yLow = max(yLow, markLow - 2 * scale)
+                yHigh = min(yHigh, markHigh + 4 * scale)
+            }
+        }
         if yHigh - yLow < 1e-9 { yLow -= 1; yHigh += 1 }
         if yLow > 0, yLow < 0.6 * (yHigh - yLow) { yLow = 0 }
         if yHigh < 0, -yHigh < 0.6 * (yHigh - yLow) { yHigh = 0 }

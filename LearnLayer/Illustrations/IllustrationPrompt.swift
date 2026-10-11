@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "4"
+    static let version = "5"
 
     static func system(language: String) -> String {
         """
@@ -16,13 +16,20 @@ enum IllustrationPrompt {
         question: the physical situation, the circuit, the forces, the motion, the \
         field, the state machine. Not the algebra. The app draws it from your JSON \
         in white on a dark page, with one blue accent. Rules:
-        - "template": when the question fits one of these, fill it and reply with \
-        "elements": [] — the app lays the picture out itself, so you give only the \
-        facts, taken from the verified solution, never coordinates or sizes. Every \
-        field of the template is present; the ones its kind doesn't use are null.
+        - "template" FIRST: whenever the question is about one of these, you MUST \
+        use its template and reply with "elements": [] — the app lays the picture \
+        out itself, so you give only the facts, taken from the verified solution, \
+        never coordinates or sizes. Every field of the template is present; the \
+        ones its kind doesn't use are null. A graph or the behaviour of a function \
+        (monotony, extrema, zeros, a tangent, an equation solved graphically) → \
+        "function"; measured values, a table of data, a regression or calibration \
+        line, a heating curve → "series"; complex numbers → "complexPlane"; angles \
+        and trigonometric values → "unitCircle"; forces on a body on a slope → \
+        "inclinedPlane"; events to order → "timeline".
           • "function" (a graph of f, its zeros, extrema, intersections, a tangent): \
         "f" in ASCII in x ("x^2*exp(-x)"), "g" a second function or null, "xMin"/ \
-        "xMax" the interval the question is about or null, "marks" [{"x" an exact \
+        "xMax" the interval the question is about or null (for a function defined by \
+        branches, the branch the question is about, on its own interval), "marks" [{"x" an exact \
         expression ("ln(2)", "pi/3"), "text" short ("min (0; 4−e³)")}] for the \
         points the answer is about, "tangent" true when a tangent line matters.
           • "series" (measured data, a calibration line, a heating curve): \
