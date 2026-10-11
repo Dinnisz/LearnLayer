@@ -188,7 +188,9 @@ struct SolutionOverview: View {
                 if !step.title.isEmpty {
                     Text(verbatim: step.title).font(.system(size: 14, weight: .semibold))
                 }
-                if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty {
+                // A formula that only repeats an option's letter ("(C)") says nothing.
+                if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty,
+                   LatexText.unicode(step.latex).range(of: #"^\(?[A-Ea-e]\)?\.?$"#, options: .regularExpression) == nil {
                     MathView(latex: step.latex, fontSize: selected ? 19 : 17)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

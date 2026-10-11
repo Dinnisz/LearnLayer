@@ -212,7 +212,7 @@ struct QuestionOverlay: View {
         let letter = answer[match].filter(\.isLetter).uppercased()
         for label in ["(\(letter))", "\(letter))", "\(letter)."] {
             if let rect = block.rect(of: label, in: frame.size) {
-                return rect.offsetBy(dx: frame.minX, dy: frame.minY)
+                return rect.offsetBy(dx: frame.minX, dy: frame.minY).insetBy(dx: -4, dy: -3)
             }
         }
         return nil

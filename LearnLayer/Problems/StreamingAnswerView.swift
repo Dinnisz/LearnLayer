@@ -126,7 +126,8 @@ struct StreamingAnswerView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // As tall as a one-line answer, so nothing jumps when it arrives.
+            .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
             placeholder(widths: [0.5, 0.8, 0.45, 0.75, 0.4])
