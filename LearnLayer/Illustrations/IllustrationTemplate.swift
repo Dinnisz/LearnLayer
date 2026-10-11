@@ -307,7 +307,7 @@ struct TemplateWords {
     }
 }
 
-private struct TemplateBuilder {
+struct TemplateBuilder {
     let words: TemplateWords
     var elements: [Illustration.Element] = []
     var parameters: [Illustration.Parameter] = []
@@ -978,6 +978,104 @@ private struct TemplateBuilder {
             let y = axisY + levels[level]
             line(x, axisY, x, y + (levels[level] > 0 ? -0.2 : 0.2), color: "muted", visible: "revealed")
             elements.append(.init(kind: .label, x: Self.n(textX), y: Self.n(y), text: text, visible: "revealed"))
+        }
+        return true
+    }
+}
+
+// MARK: - Continuity at a point
+
+extension IllustrationTemplate {
+    /// The two branches of a function near a point, with the lateral limits as
+    /// open dots (closed on the side that holds the point) and f(point) as a
+    /// closed dot; their values show once the solution is revealed. Nil when
+    /// the branches don't evaluate there.
+    static func continuityIllustration(_ continuity: Continuity, title: String, language: String) -> Illustration? {
+        var builder = TemplateBuilder(words: TemplateWords(language: language))
+        guard builder.continuity(continuity) else { return nil }
+        return Illustration(title: title, width: 10, height: 6, duration: nil, parameters: [], elements: builder.elements)
+    }
+
+    /// A number as an exam writes it: a simple fraction when it is one (−9/2, 1/6).
+    static func exactText(_ value: Double, words: TemplateWords) -> String {
+        for denominator in 1...12 {
+            let numerator = value * Double(denominator)
+            if abs(numerator - numerator.rounded()) < 1e-6 * max(1, abs(numerator)) {
+                let n = Int(numerator.rounded())
+                if denominator == 1 { return words.number(Double(n)) }
+                return (n < 0 ? "−" : "") + "\(abs(n))/\(denominator)"
+            }
+        }
+        return words.number(value)
+    }
+}
+
+extension TemplateBuilder {
+    mutating func continuity(_ c: Continuity) -> Bool {
+        guard let leftBranch = try? Expression(c.left), let rightBranch = try? Expression(c.right),
+              leftBranch.variables.isSubset(of: ["x"]), rightBranch.variables.isSubset(of: ["x"]) else { return false }
+        let a = c.point
+        let halfWidth = max(2.5, abs(a) * 0.5)
+        let xLow = a - halfWidth, xHigh = a + halfWidth
+        let leftLimit = leftBranch.evaluate(["x": a - 1e-7]), rightLimit = rightBranch.evaluate(["x": a + 1e-7])
+        guard leftLimit.isFinite || rightLimit.isFinite else { return false }
+        var samples: [Double] = []
+        for index in 0...120 {
+            let t = Double(index) / 120
+            let yl = leftBranch.evaluate(["x": xLow + (a - xLow) * t * 0.999])
+            let yr = rightBranch.evaluate(["x": a + 1e-6 + (xHigh - a) * t])
+            for y in [yl, yr] where y.isFinite { samples.append(y) }
+        }
+        guard samples.count >= 20 else { return false }
+        samples.sort()
+        let key = [leftLimit, rightLimit, c.value ?? .nan].filter(\.isFinite)
+        var yLow = min(samples[Int(Double(samples.count - 1) * 0.1)], key.min() ?? 0)
+        var yHigh = max(samples[Int(Double(samples.count - 1) * 0.9)], key.max() ?? 0)
+        if yHigh - yLow < 1e-9 { yLow -= 1; yHigh += 1 }
+        let pad = 0.18 * (yHigh - yLow)
+        yLow -= pad; yHigh += pad
+        let left0 = self.left, bottom0 = self.bottom
+        let sx = (right - left0) / (xHigh - xLow), sy = (top - bottom0) / (yHigh - yLow)
+        let wx = { (x: Double) in left0 + (x - xLow) * sx }
+        let wy = { (y: Double) in bottom0 + (y - yLow) * sy }
+        let axisY = (yLow...yHigh).contains(0) ? wy(0) : bottom0
+        let axisX = (xLow...xHigh).contains(0) ? wx(0) : left0
+        axis(left0 - 0.2, axisY, right + 0.3, axisY, name: "x")
+        axis(axisX, bottom0 - 0.2, axisX, top + 0.3, name: "y")
+        ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy)
+        // A guide at the point.
+        line(wx(a), bottom0 - 0.1, wx(a), top, color: "muted", dashed: true)
+        func worldY(_ height: String) -> String {
+            "\(Self.n(bottom0)) + ((\(height)) - (\(Self.n(yLow))))*\(Self.n(sy)) + 0*sqrt(((\(Self.n(yHigh))) - (\(height)))*((\(height)) - (\(Self.n(yLow)))))"
+        }
+        let worldX = "\(Self.n(left0)) + (s - (\(Self.n(xLow))))*\(Self.n(sx))"
+        let gap = (xHigh - xLow) * 0.004
+        elements.append(.init(kind: .curve, color: "white", curveX: worldX, curveY: worldY(Self.substitute(c.left, "x", with: "s")),
+                              from: Self.n(xLow), to: Self.n(a - gap)))
+        elements.append(.init(kind: .curve, color: "second", curveX: worldX, curveY: worldY(Self.substitute(c.right, "x", with: "s")),
+                              from: Self.n(a + gap), to: Self.n(xHigh)))
+        // The ends at the point: closed where the branch holds it, open otherwise.
+        var avoid: [(Double, Double)] = []
+        for index in 0...80 {
+            let x = xLow + (xHigh - xLow) * Double(index) / 80
+            let y = x < a ? leftBranch.evaluate(["x": x]) : rightBranch.evaluate(["x": x])
+            if y.isFinite, y >= yLow, y <= yHigh { avoid.append((wx(x), wy(y))) }
+        }
+        let pointText = c.pointText ?? words.number(a)
+        for (limit, side, sign, color) in [(leftLimit, "left", "⁻", "white"), (rightLimit, "right", "⁺", "second")] where limit.isFinite {
+            let closed = c.closedSide == side
+            if closed {
+                point(Self.n(wx(a)), Self.n(wy(limit)), color: color)
+            } else {
+                elements.append(.init(kind: .circle, x: Self.n(wx(a)), y: Self.n(wy(limit)), r: "0.09", color: color))
+            }
+            let text = "lim x→\(pointText)\(sign) = \(IllustrationTemplate.exactText(limit, words: words))"
+            let place = bestPlace(for: text, at: wx(a), wy(limit), avoiding: avoid)
+            label(Self.n(place.0), Self.n(place.1), text, color: color, visible: "revealed")
+            for step in 0...4 { avoid.append((place.0 + width(of: text) * Double(step) / 4, place.1)) }
+        }
+        if let value = c.value, value.isFinite, c.closedSide == nil {
+            point(Self.n(wx(a)), Self.n(wy(value)))
         }
         return true
     }
