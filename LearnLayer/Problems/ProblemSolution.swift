@@ -168,8 +168,9 @@ struct ProblemSolution: Codable {
 // Read answers tolerantly: when the schema can't be enforced, a missing
 // field becomes empty instead of failing the whole answer.
 extension ProblemSolution {
+    // In the order the reply is written (see ProblemPrompt).
     private enum CodingKeys: String, CodingKey {
-        case subject, parts, checks, graph, needsFigure, timing, figure, formulas, drawing
+        case subject, figure, parts, checks, graph, needsFigure, timing, formulas, drawing
     }
 
     init(from decoder: Decoder) throws {
@@ -187,9 +188,10 @@ extension ProblemSolution {
 }
 
 extension ProblemSolution.Part {
+    // In the order the reply is written (see ProblemPrompt).
     private enum CodingKeys: String, CodingKey {
-        case label, topic, equation, asks, hint, steps, answer, uses, followUps, cards, answerLatex, signTable, continuity
-        case evidence, paragraphs, figureTopic, complex, space
+        case label, topic, figureTopic, asks, evidence, paragraphs, answer, answerLatex, cards
+        case equation, hint, steps, uses, followUps, signTable, continuity, complex, space
     }
 
     init(from decoder: Decoder) throws {

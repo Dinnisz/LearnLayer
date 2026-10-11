@@ -96,8 +96,10 @@ enum StageCheck {
                 var withDrawing = base
                 withDrawing.illustration = sample.illustration
                 solutionSnapshots(withDrawing, lines: lines, to: output)
+                streamSnapshots(base, lines: lines, to: output)
                 continue
             }
+            streamSnapshots(base, lines: lines, to: output)
             let moments: [(String, EvidenceAnswerView.Moment)] = [
                 ("a-passage", .init(marked: 0, marking: 0, flown: 0, showsAnswer: false)),
                 ("b-marking", .init(marked: 0, marking: 0.55, flown: 0, showsAnswer: false)),
@@ -121,6 +123,60 @@ enum StageCheck {
                 }
             }
         }
+    }
+
+    /// The solution while it streams, cut where a reply written in the
+    /// prompt's order would be: nothing yet, the first quote, two quotes and
+    /// their points, the answer complete.
+    private static func streamSnapshots(_ sample: Sample, lines: [PassageLine], to output: URL) {
+        guard let data = try? JSONEncoder().encode(sample.solution), let object = try? JSONSerialization.jsonObject(with: data) else { return }
+        let json = ordered(object)
+        func after(_ key: String, occurrence: Int) -> String.Index? {
+            var from = json.startIndex
+            var found: Range<String.Index>?
+            for _ in 0..<occurrence {
+                guard let range = json.range(of: "\"\(key)\":", range: from..<json.endIndex) else { return nil }
+                found = range
+                from = range.upperBound
+            }
+            // The end of that value's string.
+            guard let start = found?.upperBound, let open = json[start...].firstIndex(of: "\"") else { return nil }
+            var index = json.index(after: open), escaped = false
+            while index < json.endIndex {
+                if escaped { escaped = false } else if json[index] == "\\" { escaped = true } else if json[index] == "\"" { return json.index(after: index) }
+                index = json.index(after: index)
+            }
+            return nil
+        }
+        let cuts: [(String, String.Index?)] = [
+            ("s0-waiting", json.startIndex),
+            ("s1-first-quote", after("quote", occurrence: 1)),
+            ("s2-two-points", after("point", occurrence: 2)),
+            ("s3-answer", after("answerLatex", occurrence: 1) ?? after("text", occurrence: 1)),
+        ]
+        for size in [CGSize(width: 1440, height: 900), CGSize(width: 1100, height: 800)] {
+            for (name, cut) in cuts {
+                guard let cut else { continue }
+                let session = QuestionSession(question: question(sample), passageLines: lines)
+                session.choose(.solution)
+                session.debugStream(String(json[..<cut]))
+                snapshot(session: session, question: sample.question, size: size,
+                         to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(name).png"))
+            }
+        }
+    }
+
+    /// JSON with its keys in the order the prompt asks the reply to be written.
+    private static func ordered(_ value: Any) -> String {
+        let order = ["subject", "figure", "parts", "label", "topic", "figureTopic", "asks", "evidence", "quote", "source", "point", "why",
+                     "paragraphs", "answer", "text", "answerLatex", "cards"]
+        if let dictionary = value as? [String: Any] {
+            let keys = dictionary.keys.sorted { (order.firstIndex(of: $0) ?? 99, $0) < (order.firstIndex(of: $1) ?? 99, $1) }
+            return "{" + keys.map { ordered($0) + ": " + ordered(dictionary[$0]!) }.joined(separator: ", ") + "}"
+        }
+        if let array = value as? [Any] { return "[" + array.map(ordered).joined(separator: ", ") + "]" }
+        let data = (try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed])) ?? Data("null".utf8)
+        return String(data: data, encoding: .utf8) ?? "null"
     }
 
     /// `-stageOnly a,b`: only the samples whose names contain one of these.

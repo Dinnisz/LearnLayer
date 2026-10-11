@@ -159,10 +159,12 @@ final class QuestionSession: SpotlightSession {
             return
         }
         state = .loading
+        streamed = nil
         task = Task { [figureNote, images, requestText, partLabels] in
             do {
                 let solution = try await SolutionProvider.solution(
-                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route
+                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,
+                    onPartial: { [weak self] content in self?.received(content) }
                 )
                 guard !Task.isCancelled else { return }
                 show(solution)
@@ -189,7 +191,73 @@ final class QuestionSession: SpotlightSession {
         }
     }
 
+    // MARK: While it streams
+
+    /// What has arrived of this part, while the solution streams in.
+    private(set) var streamed: StreamedPart?
+    @ObservationIgnored private var lastParse = Date.distantPast
+
+    /// The reply so far: read again at most ten times a second.
+    private func received(_ content: String) {
+        guard case .loading = state, Date().timeIntervalSince(lastParse) > 0.1 else { return }
+        lastParse = Date()
+        let label = partLabels.contains(question.label) ? question.label : partLabels.first
+        if let part = StreamedPart(partialSolution: content, label: label), part != streamed { streamed = part }
+    }
+
+    /// A written answer from a text or document is likely (shown with its
+    /// passage while it comes); decided before any reply, by the question's words.
+    var expectsTextAnswer: Bool {
+        if streamed?.hasNoEvidence == true { return false }
+        if streamed?.evidence.isEmpty == false { return true }
+        let text = question.groupText.lowercased()
+        return ["texto", "excerto", "documento", "doc.", "poema", "cantiga", "crónica", "soneto", "passage", "document", "extract"]
+            .contains { text.contains($0) }
+    }
+
+    /// The quotes received so far that are found in the passage (others are never shown).
+    var streamedQuotes: [(evidence: StreamedPart.Evidence, range: Range<Int>)] {
+        guard let streamed else { return [] }
+        let text = streamedPassage.text
+        return streamed.evidence.compactMap { item in Passage.locate(item.quote, in: text).map { (item, $0) } }
+    }
+
+    /// The passage shown at once while the answer comes, from the pages
+    /// sent: its first lines, and down to the last quote found so far.
+    var streamedPassage: PassageChunk {
+        let lines = passageText
+        var end = min(lines.count, 22)
+        if let streamed {
+            let joined = lines.map(\.text).joined(separator: "\n")
+            for item in streamed.evidence {
+                guard let range = Passage.locate(item.quote, in: joined) else { continue }
+                let line = joined.prefix(range.upperBound).filter { $0 == "\n" }.count
+                end = max(end, min(lines.count, line + 2))
+            }
+        }
+        if let cached = passageCache, cached.end == end { return cached.chunk }
+        let chunk = PassageChunk(lines: Array(lines.prefix(end)))
+        passageCache = (end, chunk)
+        return chunk
+    }
+
+    /// The source's lines: the ones the exam numbers when it does (the text itself).
+    private var passageText: [PassageLine] {
+        let lines = passageLines.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        let numbered = lines.filter { $0.number != nil }
+        return numbered.isEmpty ? lines : numbered
+    }
+
+    @ObservationIgnored private var passageCache: (end: Int, chunk: PassageChunk)?
+
     #if DEBUG
+    /// The stage check: a moment of the stream, as if it had just arrived.
+    func debugStream(_ content: String) {
+        let label = partLabels.contains(question.label) ? question.label : partLabels.first
+        streamed = StreamedPart(partialSolution: content, label: label)
+        state = .loading
+    }
+
     /// The stage check: a written-out solution (and drawing) shown as if it came from the solver.
     func debugShow(_ solution: ProblemSolution, illustration: Illustration? = nil) {
         show(solution)
@@ -357,7 +425,8 @@ final class QuestionSession: SpotlightSession {
     /// A figure is coming (the drawing is on its way), or a passage with its
     /// quotes: the layout keeps its column.
     var expectsFigure: Bool {
-        evidenceAnswer != nil || solutionFigure != nil || (canDraw && illustrationState == .loading)
+        if case .loading = state { return mode == .solution && expectsTextAnswer }
+        return evidenceAnswer != nil || solutionFigure != nil || (canDraw && illustrationState == .loading)
     }
 
     @ObservationIgnored private var complexCache: (label: String, drawing: CompiledIllustration?)?

@@ -223,6 +223,8 @@ struct QuestionPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             switch session.state {
+            case .loading where session.mode == .solution:
+                StreamingAnswerView(session: session, columnWidth: figureWidth)
             case .loading where session.mode != nil:
                 thinking
             case .needsKey:

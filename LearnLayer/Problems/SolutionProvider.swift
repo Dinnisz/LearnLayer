@@ -66,10 +66,18 @@ enum SolutionProvider {
 
     /// The first solution (or the saved one), from the route's model: the
     /// stronger one reads the pages itself; the fast one gets the pages too.
-    static func solution(groupText: String, labels: [String], figureNote: String?, images: [Data], route: SolverRoute) async throws -> ProblemSolution {
+    /// With `onPartial`, the reply is streamed and each piece of it passed on
+    /// as it arrives (the reply so far, raw JSON).
+    static func solution(
+        groupText: String, labels: [String], figureNote: String?, images: [Data], route: SolverRoute,
+        onPartial: ((String) -> Void)? = nil
+    ) async throws -> ProblemSolution {
         let key = key(for: groupText, figureNote: figureNote, images: images, route: route)
         let fetch: () async throws -> ProblemSolution = {
             let model = route == .fast ? AISettings.defaultModel : images.isEmpty ? AISettings.strongModel : AISettings.figureModel
+            if let onPartial {
+                return try await streamedRequest(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model, onPartial: onPartial)
+            }
             return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
         }
         #if DEBUG
@@ -97,6 +105,33 @@ enum SolutionProvider {
         let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
         DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote, images: images, route: route))
         return solution
+    }
+
+    /// Streamed; when the stream breaks off or ends unreadable, asked once
+    /// more the plain way.
+    private static func streamedRequest(
+        groupText: String, labels: [String], figureNote: String?, images: [Data], model: String, onPartial: @escaping (String) -> Void
+    ) async throws -> ProblemSolution {
+        guard !ExplanationProvider.usesMock else {
+            return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
+        }
+        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
+        do {
+            return try await OpenRouterClient(apiKey: apiKey, model: model)
+                .streamedSolution(groupText: groupText, labels: labels, figureNote: figureNote, images: images,
+                                  language: language(of: groupText), onContent: onPartial)
+                .solution
+        } catch OpenRouterClient.Failure.stream(let reason) {
+            #if DEBUG
+            print("Stream failed (\(reason)); asking without streaming.")
+            #endif
+        } catch let error as URLError where error.code != .cancelled {
+            #if DEBUG
+            print("Stream failed (\(error.code)); asking without streaming.")
+            #endif
+        }
+        try Task.checkCancellation()
+        return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
     }
 
     private static func request(groupText: String, labels: [String], figureNote: String?, images: [Data], model: String) async throws -> ProblemSolution {

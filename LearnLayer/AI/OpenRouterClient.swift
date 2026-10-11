@@ -17,6 +17,8 @@ struct OpenRouterClient {
         case emptyReply(String)
         case unreadableReply(String)
         case cutOff(Int)
+        /// A streamed reply that broke off or ended unreadable.
+        case stream(String)
 
         var errorDescription: String? {
             switch self {
@@ -28,6 +30,8 @@ struct OpenRouterClient {
                 String(localized: "The explanation came back in a form LearnLayer can’t read.")
             case .cutOff:
                 String(localized: "The explanation was too long and got cut off. Try again.")
+            case .stream:
+                String(localized: "The explanation came back in a form LearnLayer can’t read.")
             }
         }
 
@@ -37,6 +41,7 @@ struct OpenRouterClient {
             case .http(_, let message): message
             case .emptyReply(let raw), .unreadableReply(let raw): raw
             case .cutOff(let tokens): "cut off at \(tokens) tokens"
+            case .stream(let reason): "stream: \(reason)"
             }
         }
     }
@@ -86,6 +91,25 @@ struct OpenRouterClient {
         return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
     }
 
+    /// The same, streamed: `onContent` gets the reply so far as it arrives
+    /// (see `PartialJSON`). Throws `Failure.stream` when the stream breaks or
+    /// ends unreadable, so the caller can ask again without streaming.
+    func streamedSolution(
+        groupText: String, labels: [String] = [], figureNote: String?, images: [Data] = [], language: String,
+        onContent: @escaping (String) -> Void
+    ) async throws -> (solution: ProblemSolution, cost: Double?) {
+        let (content, cost) = try await complete(
+            system: ProblemPrompt.system(language: language),
+            user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote),
+            images: images, schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: 16000, onContent: onContent
+        )
+        do {
+            return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
+        } catch {
+            throw Failure.stream("ended unreadable: \(error)")
+        }
+    }
+
     /// Only a transcription of the figure(s) the questions rely on.
     func transcribeFigure(questions: String, images: [Data], language: String) async throws -> (figure: String, cost: Double?) {
         let (content, cost) = try await complete(
@@ -130,11 +154,14 @@ struct OpenRouterClient {
 
     /// Sends one request with a strict JSON schema and returns the reply's text.
     private func complete(
-        system: String, user: String, images: [Data] = [], schemaName: String, schema: [String: Any], maxTokens: Int = 4000
+        system: String, user: String, images: [Data] = [], schemaName: String, schema: [String: Any], maxTokens: Int = 4000,
+        onContent: ((String) -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         for _ in 0..<3 {
             do {
-                return try await send(system: system, user: user, images: images, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
+                return try await send(
+                    system: system, user: user, images: images, schemaName: schemaName, schema: schema, maxTokens: maxTokens, onContent: onContent
+                )
             } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
                 Self.reasoningRequired.insert(model)
             } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("grammar is too large")
@@ -142,11 +169,14 @@ struct OpenRouterClient {
                 Self.looseSchemas.insert(schemaName)
             }
         }
-        return try await send(system: system, user: user, images: images, schemaName: schemaName, schema: schema, maxTokens: maxTokens)
+        return try await send(
+            system: system, user: user, images: images, schemaName: schemaName, schema: schema, maxTokens: maxTokens, onContent: onContent
+        )
     }
 
     private func send(
-        system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int
+        system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int,
+        onContent: ((String) -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         // With a picture of the page, the message carries the text and the image.
         let userContent: Any = images.isEmpty ? user : (
@@ -193,6 +223,11 @@ struct OpenRouterClient {
             // delay and eats the token budget.
             body["reasoning"] = ["enabled": false]
         }
+        if let onContent {
+            body["stream"] = true
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            return try await stream(request, maxTokens: maxTokens, onContent: onContent)
+        }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -213,6 +248,64 @@ struct OpenRouterClient {
         }
         #endif
         return (try Self.content(ofResponse: data), Self.cost(in: data))
+    }
+
+    /// Reads a streamed reply (server-sent events): each `data:` line carries
+    /// a piece of the content; comments (": OPENROUTER PROCESSING") keep the
+    /// connection alive; the last chunk carries the usage.
+    private func stream(_ request: URLRequest, maxTokens: Int, onContent: (String) -> Void) async throws -> (content: String, cost: Double?) {
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            var data = Data()
+            for try await byte in bytes { data.append(byte) }
+            throw Failure.http(status: status, message: Self.errorMessage(in: data))
+        }
+        struct Chunk: Decodable {
+            struct Choice: Decodable {
+                struct Delta: Decodable { let content: String? }
+                let delta: Delta?
+                let finish_reason: String?
+            }
+            struct Usage: Decodable { let cost: Double?; let total_tokens: Int? }
+            struct ErrorBody: Decodable { let message: String }
+            let choices: [Choice]?
+            let usage: Usage?
+            let error: ErrorBody?
+        }
+        var content = "", cost: Double?, tokens = 0, finish: String?, done = false
+        do {
+            for try await line in bytes.lines {
+                guard line.hasPrefix("data:") else { continue }
+                let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+                if payload == "[DONE]" { done = true; break }
+                guard let chunk = try? JSONDecoder().decode(Chunk.self, from: Data(payload.utf8)) else { continue }
+                if let error = chunk.error { throw Failure.stream("error mid-stream: \(error.message)") }
+                if let piece = chunk.choices?.first?.delta?.content, !piece.isEmpty {
+                    content += piece
+                    onContent(content)
+                }
+                if let reason = chunk.choices?.first?.finish_reason { finish = reason }
+                if let usage = chunk.usage { cost = usage.cost; tokens = usage.total_tokens ?? 0 }
+            }
+        } catch let failure as Failure {
+            throw failure
+        } catch {
+            throw Failure.stream("broke off: \(error.localizedDescription)")
+        }
+        if finish == "length" { throw Failure.cutOff(maxTokens) }
+        guard done || finish != nil else { throw Failure.stream("ended before the reply was finished") }
+        guard !content.isEmpty else { throw Failure.stream("empty") }
+        #if DEBUG
+        Self.ledger.calls += 1
+        Self.ledger.cost += cost ?? 0
+        Self.ledger.tokens += tokens
+        if let cap = Self.costCap, Self.ledger.cost > cap {
+            print("Cost cap passed: $\(Self.ledger.cost) > $\(cap) after \(Self.ledger.calls) calls")
+            exit(3)
+        }
+        #endif
+        return (content, cost)
     }
 
     private static func tokens(in data: Data) -> Int {

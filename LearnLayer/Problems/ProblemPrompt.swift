@@ -18,7 +18,11 @@ enum ProblemPrompt {
         once, or a hint and then the steps one at a time, and may type their own \
         answers to be checked against yours.
 
-        Reply with JSON only, following the schema. Rules:
+        Reply with JSON only, following the schema. It is shown while it \
+        arrives, so write the fields in this order: "subject", "figure", "parts", \
+        then the rest; in each part "label", "topic", "figureTopic", "asks", \
+        "evidence" (each item "quote", "source", "point", "why"), "paragraphs", \
+        "answer", "answerLatex", "cards", then the rest. Rules:
         - Write every text in \(language), keeping the exam's own notation (σ, ε₀, R, P4).
         - "parts": one per labelled part, in order, with its label exactly as printed \
         ("I.1"). "topic": the topic it tests, two to four words, the name a student \
@@ -269,7 +273,7 @@ enum ProblemPrompt {
         let part: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["label", "topic", "equation", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex", "signTable", "continuity", "evidence", "paragraphs", "figureTopic", "complex", "space"],
+            "required": ["label", "topic", "figureTopic", "asks", "evidence", "paragraphs", "answer", "answerLatex", "cards", "equation", "hint", "steps", "uses", "followUps", "signTable", "continuity", "complex", "space"],
             "properties": [
                 "label": ["type": "string"],
                 "topic": ["type": "string"],
