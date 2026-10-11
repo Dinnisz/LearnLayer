@@ -132,7 +132,7 @@ final class CompiledIllustration {
     /// Every name the expressions use that isn't t, s or a parameter: the
     /// scene can't be drawn with these left undefined.
     var undefinedNames: Set<String> {
-        let known = Set(["t", "s", "revealed"] + (scene.parameters ?? []).map(\.name))
+        let known = Set(["t", "s", "revealed", "step"] + (scene.parameters ?? []).map(\.name))
         return parsed.values.reduce(into: Set<String>()) { $0.formUnion($1.variables) }.subtracting(known)
     }
 
@@ -165,6 +165,34 @@ extension Illustration {
         let kinds = Set(elements.map(\.kind))
         if !kinds.isDisjoint(with: [.component, .charge, .fieldLines, .state, .transition]) { return true }
         return elements.filter { $0.kind == .rect }.count >= 2 && kinds.isSubset(of: [.rect, .label, .line])
+    }
+
+    /// Parts that give the answer away (shown "revealed") tied to the solution
+    /// step that first writes their value: a label's number found in a step's
+    /// formula or words makes it appear with that step; the rest wait for the answer.
+    func gatedBySteps(_ cards: [ProblemSolution.Card]) -> Illustration {
+        let steps = cards.map { Self.digits(LatexText.unicode($0.latex) + " " + ($0.note ?? "")) }
+        var scene = self
+        scene.elements = elements.map { element in
+            guard element.visible == "revealed", let text = element.text else { return element }
+            // The value: what follows "=", else the whole label.
+            let value = Self.digits(text.components(separatedBy: "=").last ?? text)
+            // A lone digit would match too early: it waits for the answer.
+            guard value.count >= 2, let index = steps.firstIndex(where: { $0.contains(value) }) else { return element }
+            var gated = element
+            gated.visible = "step - \(index + 1) + 0.5"
+            return gated
+        }
+        return scene
+    }
+
+    /// The digits and fraction bars of a text, for matching a value: "−9/2" → "9/2".
+    private static func digits(_ text: String) -> String {
+        let superscripts = Dictionary(uniqueKeysWithValues: zip("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789"))
+        return String(text.compactMap { character -> Character? in
+            if let digit = superscripts[character] { return digit }
+            return character.isASCII && (character.isNumber || character == "/" || character == ",") ? character : nil
+        })
     }
 
     /// With a template, its elements as the app lays them out (none when its

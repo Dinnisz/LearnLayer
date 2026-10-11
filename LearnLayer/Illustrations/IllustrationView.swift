@@ -12,6 +12,8 @@ struct IllustrationView: View {
     let compiled: CompiledIllustration
     /// The student has seen the solution: parts that give the answer away show.
     var revealed = true
+    /// The solution step the student has reached; parts tied to a step show from it on.
+    var step = Int.max
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var parameterValues: [String: Double] = [:]
@@ -20,9 +22,10 @@ struct IllustrationView: View {
     /// The time shown while paused.
     @State private var pausedTime: Double = 0
 
-    init(scene: CompiledIllustration, revealed: Bool = true) {
+    init(scene: CompiledIllustration, revealed: Bool = true, step: Int = .max) {
         compiled = scene
         self.revealed = revealed
+        self.step = step
     }
 
     private var scene: Illustration { compiled.scene }
@@ -100,7 +103,7 @@ struct IllustrationView: View {
     }
 
     private func values(time: Double) -> [String: Double] {
-        var values = ["t": time, "revealed": revealed ? 1 : 0]
+        var values = ["t": time, "revealed": revealed ? 1 : 0, "step": step == .max ? 1000 : Double(step)]
         for parameter in scene.parameters ?? [] { values[parameter.name] = value(of: parameter) }
         return values
     }

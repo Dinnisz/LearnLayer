@@ -316,8 +316,18 @@ final class QuestionSession: SpotlightSession {
         guard let part else { return nil }
         if let table = part.signTable, table.problems().isEmpty { return .table(table) }
         if let drawing = continuityDrawing(for: part) { return .drawing(drawing) }
-        if canDraw, let illustration, illustrationState == .ready { return .drawing(illustration) }
+        if canDraw, let illustration, illustrationState == .ready { return .drawing(gatedDrawing(illustration, for: part)) }
         return nil
+    }
+
+    @ObservationIgnored private var gatedCache: (scene: ObjectIdentifier, label: String, drawing: CompiledIllustration)?
+
+    /// The drawing with its revealing parts tied to the steps that write their values.
+    private func gatedDrawing(_ drawing: CompiledIllustration, for part: ProblemSolution.Part) -> CompiledIllustration {
+        if let cached = gatedCache, cached.scene == ObjectIdentifier(drawing), cached.label == part.label { return cached.drawing }
+        let gated = CompiledIllustration(drawing.scene.gatedBySteps(part.cards ?? []))
+        gatedCache = (ObjectIdentifier(drawing), part.label, gated)
+        return gated
     }
 
     /// A figure is coming (the drawing is on its way), or a passage with its
@@ -333,7 +343,7 @@ final class QuestionSession: SpotlightSession {
         if let cached = continuityCache, cached.label == part.label { return cached.drawing }
         let drawing = IllustrationTemplate.continuityIllustration(
             continuity, title: part.topic ?? part.asks, language: SolutionProvider.language(of: question.groupText)
-        ).map(CompiledIllustration.init)
+        ).map { CompiledIllustration($0.gatedBySteps(part.cards ?? [])) }
         continuityCache = (part.label, drawing)
         return drawing
     }

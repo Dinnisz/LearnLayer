@@ -41,7 +41,11 @@ struct SolutionSteps: View {
         .focusable()
         .focusEffectDisabled()
         .focused($isFocused)
-        .onAppear { isFocused = true }
+        .defaultFocus($isFocused, true)
+        .onAppear {
+            // Once the panel is in place, so ←/→/space work without a click.
+            DispatchQueue.main.async { isFocused = true }
+        }
         .onKeyPress(.rightArrow) { advance(); return .handled }
         .onKeyPress(.space) { advance(); return .handled }
         .onKeyPress(.leftArrow) { back(); return .handled }
@@ -163,6 +167,8 @@ struct SolutionSteps: View {
 struct SolutionFigureView: View {
     let figure: QuestionSession.SolutionFigure
     let revealed: Bool
+    /// The step reached: labels tied to a step show from it on.
+    var step: Int = .max
 
     var body: some View {
         switch figure {
@@ -170,7 +176,7 @@ struct SolutionFigureView: View {
             SignTableView(table: table)
                 .frame(maxWidth: .infinity, alignment: .center)
         case .drawing(let drawing):
-            IllustrationView(scene: drawing, revealed: revealed)
+            IllustrationView(scene: drawing, revealed: revealed, step: step)
         }
     }
 }

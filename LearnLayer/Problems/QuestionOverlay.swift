@@ -257,7 +257,7 @@ struct QuestionPanel: View {
             HStack(alignment: .top, spacing: 32) {
                 Group {
                     if let figure = session.solutionFigure {
-                        SolutionFigureView(figure: figure, revealed: session.sawSolution)
+                        SolutionFigureView(figure: figure, revealed: session.showsAnswer, step: session.currentStep)
                     } else {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
@@ -446,10 +446,10 @@ struct QuestionPanel: View {
             switch figure {
             case .table:
                 FitToHeight(width: 360, height: 170, floor: 0.4) {
-                    SolutionFigureView(figure: figure, revealed: session.sawSolution)
+                    SolutionFigureView(figure: figure, revealed: session.showsAnswer, step: session.currentStep)
                 }
             case .drawing:
-                SolutionFigureView(figure: figure, revealed: session.sawSolution)
+                SolutionFigureView(figure: figure, revealed: session.showsAnswer, step: session.currentStep)
                     .frame(width: 300)
             }
         }
