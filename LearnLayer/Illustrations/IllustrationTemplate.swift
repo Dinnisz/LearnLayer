@@ -608,11 +608,14 @@ private struct TemplateBuilder {
         if xHigh - xLow < 1e-12 { xLow -= 1; xHigh += 1 }
         if yHigh - yLow < 1e-12 { yLow -= 1; yHigh += 1 }
         // Start the axes at 0 when the data is near it (and always for a fit through it).
-        if xLow > 0, xLow < 0.5 * (xHigh - xLow) || template.fit == "throughOrigin" { xLow = 0 }
-        if yLow > 0, yLow < 0.5 * (yHigh - yLow) || template.fit == "throughOrigin" { yLow = 0 }
-        xHigh += 0.08 * (xHigh - xLow); yHigh += 0.1 * (yHigh - yLow)
-        if xLow < 0 { xLow -= 0.08 * (xHigh - xLow) }
-        if yLow < 0 { yLow -= 0.1 * (yHigh - yLow) }
+        // From 0 when the data start near it (within 30 % of their top) or the
+        // fit goes through it; otherwise a margin, so no point sits on an axis.
+        let xFromZero = xLow > 0 && (xLow < 0.3 * xHigh || template.fit == "throughOrigin")
+        let yFromZero = yLow > 0 && (yLow < 0.3 * yHigh || template.fit == "throughOrigin")
+        let xSpan = xHigh - xLow, ySpan = yHigh - yLow
+        xLow = xFromZero ? 0 : xLow - 0.08 * xSpan
+        yLow = yFromZero ? 0 : yLow - 0.1 * ySpan
+        xHigh += 0.08 * xSpan; yHigh += 0.1 * ySpan
         let left = self.left, bottom = self.bottom
         let sx = (right - left) / (xHigh - xLow), sy = (top - bottom) / (yHigh - yLow)
         let wx = { (x: Double) in left + (x - xLow) * sx }
@@ -662,9 +665,12 @@ private struct TemplateBuilder {
             }
             let x = shortName(template.xName, fallback: "x"), y = shortName(template.yName, fallback: "y")
             var equation = "\(y) = \(words.number(fitted.slope))\(x)"
-            if template.fit != "throughOrigin", fitted.intercept != 0 {
-                let intercept = words.number(abs(fitted.intercept))
-                equation += fitted.intercept < 0 ? " − \(intercept)" : " + \(intercept)"
+            // The intercept to the slope's last significant figure; none when it rounds to 0.
+            let precision = pow(10, floor(log10(max(abs(fitted.slope), 1e-12))) - 2)
+            let intercept = (fitted.intercept / precision).rounded() * precision
+            if template.fit != "throughOrigin", intercept != 0 {
+                let text = words.number(abs(intercept))
+                equation += intercept < 0 ? " − \(text)" : " + \(text)"
             }
             // Top left when the line rises (it ends top right), else top right.
             let place = fitted.slope >= 0 ? left + 0.3 : right - width(of: equation)
