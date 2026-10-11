@@ -66,15 +66,39 @@ struct ProblemSolution: Codable {
         /// When the part asks for a function solving a differential equation:
         /// that equation, so any correct answer is accepted.
         var equation: DifferentialEquation?
+        /// For monotony, extrema, concavity, a function's sign or an
+        /// inequality with products or quotients: the table, checked by the app.
+        var signTable: SignTable?
+        /// For continuity at a point: the two branches, drawn by the app.
+        var continuity: Continuity?
     }
 
-    /// One step of a worked solution, drawn as a card: a short title, an
-    /// optional note, the equation, and optional side-by-side sub-results.
+    /// One step of a worked solution: a short title, a sentence or two on
+    /// why the step is taken, its formula (empty for a step in words), and
+    /// optional side-by-side sub-results.
     struct Card: Codable {
         var title: String
+        /// Why: the justification the marking scheme asks for.
         var note: String?
         var latex: String
         var branches: [Branch]?
+
+        init(title: String, note: String? = nil, latex: String = "", branches: [Branch]? = nil) {
+            self.title = title
+            self.note = note
+            self.latex = latex
+            self.branches = branches
+        }
+
+        private enum CodingKeys: String, CodingKey { case title, note, latex, branches }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
+            note = try? container.decodeIfPresent(String.self, forKey: .note)
+            latex = (try? container.decodeIfPresent(String.self, forKey: .latex)) ?? ""
+            branches = try? container.decodeIfPresent([Branch].self, forKey: .branches)
+        }
     }
 
     struct Branch: Codable {
@@ -121,7 +145,7 @@ extension ProblemSolution {
 
 extension ProblemSolution.Part {
     private enum CodingKeys: String, CodingKey {
-        case label, topic, equation, asks, hint, steps, answer, uses, followUps, cards, answerLatex
+        case label, topic, equation, asks, hint, steps, answer, uses, followUps, cards, answerLatex, signTable, continuity
     }
 
     init(from decoder: Decoder) throws {
@@ -137,5 +161,7 @@ extension ProblemSolution.Part {
         followUps = try? container.decodeIfPresent([String].self, forKey: .followUps)
         cards = try? container.decodeIfPresent([ProblemSolution.Card].self, forKey: .cards)
         answerLatex = try? container.decodeIfPresent(String.self, forKey: .answerLatex)
+        signTable = try? container.decodeIfPresent(SignTable.self, forKey: .signTable)
+        continuity = try? container.decodeIfPresent(Continuity.self, forKey: .continuity)
     }
 }

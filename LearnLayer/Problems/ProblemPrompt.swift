@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "12"
+    static let version = "13"
 
     static func system(language: String) -> String {
         """
@@ -50,19 +50,37 @@ enum ProblemPrompt {
         (expression in "variable", other names in "parameters" with sensible values, \
         "draggable" the parameter worth dragging, "area" null, "showsCar" false); \
         otherwise null.
-        - "cards": the same solution as 2 to 4 cards a student can follow at a \
-        glance, like a worked solution on a whiteboard. Each card: "title" (2–5 \
-        words: "Separate the variables"), "note" (optional, one short line), \
-        "latex" (the key equation of the step, LaTeX without $ delimiters; \
-        \\frac, \\int, \\sqrt, \\ln, aligned lines with \\\\ inside \
+        - "cards": the worked solution, written the way a national-exam answer is \
+        graded: every justification the marking scheme (critérios) would ask for, \
+        usually 4 to 8 steps, as many as the reasoning needs; never jump from one \
+        equation to the next without saying why. Each card: "title" (2–5 words: \
+        "Limite à esquerda"), "note" (1–2 sentences of plain prose, no LaTeX, \
+        saying WHY this step is taken or what justifies it: the theorem, the \
+        definition, the reason a factor is positive), "latex" (the step's key \
+        formula in display LaTeX without $, or "" for a step in words; fractions \
+        always \\frac{a}{b} with braces; aligned lines with \\\\ inside \
         \\begin{aligned}...\\end{aligned}), and "branches" (optional: 2 side-by-side \
-        sub-results, e.g. integrating the left and the right side, each with a \
-        short "title" and "latex"). Colour the terms of the main variable with \
-        \\color{accent}{...} and those of the other variable with \\color{second}{...} \
-        when that helps (e.g. separating variables). "answerLatex": the final \
-        answer in LaTeX; a worded answer as \\text{…} with the accented letters \
-        themselves (é, ç), never \\'e. For circuits or qualitative parts, cards may hold the key \
-        relations (Ohm's law, the equivalent resistance) in LaTeX.
+        sub-results, e.g. the two lateral limits, each with a short "title" and \
+        "latex"). Colour the terms of the main variable with \\color{accent}{...} \
+        and those of the other with \\color{second}{...} when that helps. \
+        "answerLatex": the final answer in LaTeX; a worded answer as \\text{…} with \
+        the accented letters themselves (é, ç), never \\'e.
+        - "signTable": when the part asks for monotony, extrema, concavity, the \
+        sign of a function, or an inequality with products or quotients, the \
+        table the student would draw: "variable" ("x"); "points" every column \
+        value in order, ends included ({"text": "−∞", "value": null}, {"text": \
+        "0", "value": 0}); "rows" one per sign row ({"name": "f'(x)", \
+        "expression": the row's function in ASCII in the variable, so the app can \
+        check each sign, "cells": alternating point, interval, point… so 2 × \
+        points − 1 cells of "+", "−", "0", "n.d." or ""}); "variation" ({"name": \
+        "f", "expression": null, "cells": "↗" or "↘" in the intervals and the \
+        exact value as text at the points, "" where none}). The app checks every \
+        sign; a wrong one throws the table away. Otherwise null.
+        - "continuity": when the part asks about continuity at a point of a \
+        function defined by branches: {"point" (number), "pointText", "left" and \
+        "right" (the branches in ASCII in x), "value" (f at the point, or null), \
+        "closedSide" ("left", "right" or null)}; the app draws both branches with \
+        the lateral limits. Otherwise null.
         - A part that lists options ((A)–(D)): pick exactly one listed option and \
         start "answer.text" with its letter in brackets, "(B) …"; never hedge, never \
         say none fits, never name two. A "select the correct statements" part: the \
@@ -115,6 +133,44 @@ enum ProblemPrompt {
         return message
     }
 
+    private static let signRow: [String: Any] = [
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "expression", "cells"],
+        "properties": [
+            "name": ["type": "string"], "expression": ["type": ["string", "null"]],
+            "cells": ["type": "array", "items": ["type": "string"]],
+        ],
+    ]
+
+    private static let signTable: [String: Any] = [
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["variable", "points", "rows", "variation"],
+        "properties": [
+            "variable": ["type": "string"],
+            "points": ["type": "array", "items": [
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["text", "value"],
+                "properties": ["text": ["type": "string"], "value": ["type": ["number", "null"]]],
+            ] as [String: Any]],
+            "rows": ["type": "array", "items": signRow],
+            "variation": ["anyOf": [signRow, ["type": "null"]]],
+        ],
+    ]
+
+    private static let continuity: [String: Any] = [
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["point", "pointText", "left", "right", "value", "closedSide"],
+        "properties": [
+            "point": ["type": "number"], "pointText": ["type": ["string", "null"]],
+            "left": ["type": "string"], "right": ["type": "string"],
+            "value": ["type": ["number", "null"]], "closedSide": ["type": ["string", "null"]],
+        ],
+    ]
+
     static let schema: [String: Any] = {
         let nullableString: [String: Any] = ["type": ["string", "null"]]
         let card: [String: Any] = [
@@ -136,7 +192,7 @@ enum ProblemPrompt {
         let part: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["label", "topic", "equation", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex"],
+            "required": ["label", "topic", "equation", "asks", "hint", "steps", "answer", "uses", "followUps", "cards", "answerLatex", "signTable", "continuity"],
             "properties": [
                 "label": ["type": "string"],
                 "topic": ["type": "string"],
@@ -162,6 +218,8 @@ enum ProblemPrompt {
                 "followUps": ["type": "array", "items": ["type": "string"]],
                 "cards": ["type": "array", "items": card],
                 "answerLatex": ["type": ["string", "null"]],
+                "signTable": ["anyOf": [signTable, ["type": "null"]]],
+                "continuity": ["anyOf": [continuity, ["type": "null"]]],
             ],
         ]
         let check: [String: Any] = [
