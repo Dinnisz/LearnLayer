@@ -47,7 +47,37 @@ enum QuestionPages {
            let previous = document.page(at: index - 1), QuestionDetector.questions(on: previous).isEmpty {
             add(index - 1)
         }
+        // The material that opens this part of the paper ("Texto 2" at the top
+        // of a page, after "GRUPO I"), which every item after it relies on.
+        if !opensMaterial(document.page(at: index)), !startsGroup(document.page(at: index)) {
+            var previous = index - 1
+            while previous >= 0, let candidate = document.page(at: previous) {
+                if opensMaterial(candidate) { add(previous); break }
+                if startsGroup(candidate) { break }
+                previous -= 1
+            }
+        }
         return (sent + extra).sorted().compactMap { document.page(at: $0) }
+    }
+
+    private static let groupPattern = try! NSRegularExpression(
+        pattern: #"(?m)^[ \t]*(?:GRUPO|Grupo|PARTE|Parte|GROUP|Group|PART|Part)[ \t]+(?:[IVX]+|[A-D])\b"#
+    )
+
+    /// The page's first lines hold a caption: the start of a text, figure or document.
+    private static func opensMaterial(_ page: PDFPage?) -> Bool {
+        let top = top(of: page)
+        return captionPattern.firstMatch(in: top, range: NSRange(location: 0, length: (top as NSString).length)) != nil
+    }
+
+    /// A heading ("GRUPO II", "Part B –") at the top of the page.
+    private static func startsGroup(_ page: PDFPage?) -> Bool {
+        let top = top(of: page)
+        return groupPattern.firstMatch(in: top, range: NSRange(location: 0, length: (top as NSString).length)) != nil
+    }
+
+    private static func top(of page: PDFPage?) -> String {
+        (page?.string ?? "").split(separator: "\n", omittingEmptySubsequences: true).prefix(3).joined(separator: "\n")
     }
 
     // MARK: Captions and mentions
