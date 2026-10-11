@@ -213,6 +213,10 @@ final class QuestionSession: SpotlightSession {
     }
 
     private func show(_ solution: ProblemSolution) {
+        var solution = solution
+        for index in solution.parts.indices {
+            solution.parts[index].signTable = solution.parts[index].signTable?.realigned()
+        }
         self.solution = solution
         // Confirmed unless a check fails; a missing check is no reason to pay
         // the stronger model (a figure was already read by it).

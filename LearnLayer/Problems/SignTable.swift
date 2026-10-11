@@ -43,6 +43,29 @@ struct SignTable: Codable, Equatable {
         return index == 0 ? -.infinity : .infinity
     }
 
+    /// The table with its cells moved one column right, when the solver left
+    /// out the cell under an open left end ("−∞") and every sign then checks
+    /// out; else the table as it was.
+    func realigned() -> SignTable {
+        guard !problems().isEmpty, points.first?.value == nil else { return self }
+        func shifted(_ row: Row) -> Row? {
+            guard row.cells.count == columnCount,
+                  row.cells.last?.trimmingCharacters(in: .whitespaces).isEmpty == true else { return nil }
+            var row = row
+            row.cells = [""] + row.cells.dropLast()
+            return row
+        }
+        var table = self
+        let rows = rows.compactMap(shifted)
+        guard rows.count == self.rows.count else { return self }
+        table.rows = rows
+        if let variation {
+            guard let moved = shifted(variation) else { return self }
+            table.variation = moved
+        }
+        return table.problems().isEmpty ? table : self
+    }
+
     /// Every sign it can check, checked: an empty list when the table holds.
     /// A row without an expression is checked only for its shape.
     func problems() -> [String] {
