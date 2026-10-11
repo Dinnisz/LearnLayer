@@ -44,6 +44,8 @@ enum PaperEvaluation {
         var strongerModel: Bool
         /// "Draw It" is offered (the solver's call, gated by subject).
         var drawing = false
+        /// fast or strong: the model that solved it first.
+        var route: String?
         var solution: ProblemSolution?
         var illustration: Illustration?
         var error: String?
@@ -86,6 +88,9 @@ enum PaperEvaluation {
         }
         try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("detection.md"), atomically: true, encoding: .utf8)
         let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-route"), index + 1 < arguments.count {
+            SolutionProvider.routeOverride = SolverRoute(rawValue: arguments[index + 1])
+        }
         if let index = arguments.firstIndex(of: "-templates"), index + 1 < arguments.count {
             drawTemplates(from: URL(fileURLWithPath: arguments[index + 1]), language: "Portuguese (Portugal)", to: output)
         }
@@ -112,7 +117,9 @@ enum PaperEvaluation {
         for batch in stride(from: 0, to: items.count, by: 4).map({ Array(items[$0..<min($0 + 4, items.count)]) }) {
             await withTaskGroup(of: Record.self) { group in
                 for item in batch {
-                    group.addTask { @MainActor in await work(item, folder: folder, output: output) }
+                    group.addTask { @MainActor in
+                        await work(item, folder: folder, output: output, drawing: !ProcessInfo.processInfo.arguments.contains("-noDraw"))
+                    }
                 }
                 for await record in group { records.append(record) }
             }
@@ -121,12 +128,13 @@ enum PaperEvaluation {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try? encoder.encode(records).write(to: output.appendingPathComponent("solutions.json"))
-        var lines = ["# Solutions", ""]
+        let spent = OpenRouterClient.ledger
+        var lines = ["# Solutions", "", "\(records.count) items · \(spent.calls) calls · \(spent.tokens) tokens · $\(String(format: "%.4f", spent.cost))", ""]
         for record in records {
             lines.append("## \(record.pdf) · p\(record.page ?? 0) · \(record.label)")
             lines.append(
                 "\(String(format: "%.0f", record.seconds)) s · pages \(record.pages) · figure \(record.dependsOnFigure)"
-                + " · stronger model \(record.strongerModel) · needsFigure \(record.solution?.needsFigure ?? false)"
+                + " · route \(record.route ?? "-") · stronger model \(record.strongerModel) · needsFigure \(record.solution?.needsFigure ?? false)"
                 + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
             )
             if let error = record.error { lines.append("**Error:** \(error)") }
@@ -189,7 +197,7 @@ enum PaperEvaluation {
                 } else {
                     let record = await work(item, folder: folder, output: output, drawing: false)
                     for label in key.keys { answers[label] = record.solution?.part(label)?.answer.text ?? (record.error ?? "—") }
-                    path = (record.dependsOnFigure ? "figure read + fast" : "fast") + (record.strongerModel ? " → stronger" : "")
+                    path = (record.route ?? "?") + (record.route == "fast" && record.strongerModel ? " → stronger" : "")
                 }
                 let after = OpenRouterClient.ledger
                 runs.append((answers, Date().timeIntervalSince(start), after.cost - before.cost, path))
@@ -311,7 +319,11 @@ enum PaperEvaluation {
         let pictured = QuestionPages.pages(for: question, on: page)
         let images = pictured.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) }
         record.pages = pictured.map { document.index(for: $0) + 1 }
-        let session = QuestionSession(question: question, images: images, timing: TimingDetector.diagram(on: page, near: question.bounds))
+        let session = QuestionSession(
+            question: question, images: images, timing: TimingDetector.diagram(on: page, near: question.bounds),
+            sendsMaterial: QuestionPages.sendsMaterial(pictured, for: question)
+        )
+        record.route = session.route.rawValue
         record.question = question.text
         record.groupText = question.groupText
         record.images = images.count

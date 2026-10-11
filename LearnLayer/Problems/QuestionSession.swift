@@ -61,11 +61,24 @@ final class QuestionSession: SpotlightSession {
     /// A captured area of the screen: always read from its picture.
     private let isPicture: Bool
 
-    init(question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false) {
+    /// Pages beyond the question's own were sent: a figure or document it names.
+    private let sendsMaterial: Bool
+
+    init(question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false, sendsMaterial: Bool = false) {
         self.question = question
         self.images = images
         self.timing = timing
         self.isPicture = isPicture
+        self.sendsMaterial = sendsMaterial
+    }
+
+    /// The model that solves it first (see `SolutionProvider.route`).
+    var route: SolverRoute {
+        SolutionProvider.route(
+            dependsOnFigure: dependsOnFigure, sendsMaterial: sendsMaterial,
+            isMultipleChoiceWithPages: !images.isEmpty
+                && partLabels.contains { !ChoiceCheck.options(for: $0, in: requestText, labels: partLabels).isEmpty }
+        )
     }
 
     /// The question relies on a figure: a printed timing diagram, or a
@@ -114,21 +127,22 @@ final class QuestionSession: SpotlightSession {
 
     func load() {
         task?.cancel()
-        if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images) {
+        let route = route
+        if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
             show(saved)
-            if !isConfirmed { confirm() }
+            if route == .strong { markSolvedByStrongerModel() } else if !isConfirmed { confirm() }
             return
         }
         state = .loading
-        task = Task { [figureNote, images, requestText, dependsOnFigure, partLabels] in
+        task = Task { [figureNote, images, requestText, partLabels] in
             do {
-                let solution = try await SolutionProvider.fastSolution(
-                    groupText: requestText, labels: partLabels, figureNote: figureNote,
-                    images: images, dependsOnFigure: dependsOnFigure
+                let solution = try await SolutionProvider.solution(
+                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route
                 )
                 guard !Task.isCancelled else { return }
                 show(solution)
-                if !isConfirmed { confirm() }
+                // The stronger model's answer isn't sent to itself again.
+                if route == .strong { markSolvedByStrongerModel() } else if !isConfirmed { confirm() }
             } catch ExplanationProvider.Failure.missingKey {
                 state = .needsKey
             } catch is CancellationError {
@@ -137,7 +151,7 @@ final class QuestionSession: SpotlightSession {
                 // The fast model's reply was unusable (cut off, malformed):
                 // the stronger model solves it instead.
                 guard let confirmed = try? await SolutionProvider.confirmedSolution(
-                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images
+                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route
                 ) else {
                     if !Task.isCancelled { state = .failed(error.localizedDescription) }
                     return
@@ -148,6 +162,11 @@ final class QuestionSession: SpotlightSession {
                 solvedByStrongerModel = true
             }
         }
+    }
+
+    private func markSolvedByStrongerModel() {
+        isConfirmed = true
+        solvedByStrongerModel = true
     }
 
     func cancel() {
@@ -206,9 +225,11 @@ final class QuestionSession: SpotlightSession {
     private func confirm() {
         guard !isConfirming else { return }
         isConfirming = true
-        Task { [figureNote, images, requestText, partLabels] in
+        Task { [figureNote, images, requestText, partLabels, route] in
             defer { isConfirming = false }
-            guard let confirmed = try? await SolutionProvider.confirmedSolution(groupText: requestText, labels: partLabels, figureNote: figureNote, images: images) else { return }
+            guard let confirmed = try? await SolutionProvider.confirmedSolution(
+                groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route
+            ) else { return }
             show(confirmed)
             isConfirmed = true
             solvedByStrongerModel = true

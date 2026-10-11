@@ -13,12 +13,17 @@ extension DiskCache where Value == ProblemSolution {
 /// Gets the worked solution for a group of exam questions: the fast model
 /// first, then, if its physics checks don't all pass, the stronger model,
 /// whose answer replaces it in the cache. Uses the mock file in tests.
+/// Which model solves a question first.
+enum SolverRoute: String {
+    case fast, strong
+}
+
 enum SolutionProvider {
     /// Keyed by the pages sent too, so a change to which pages go with a
     /// question isn't hidden by an answer saved before it.
-    static func key(for groupText: String, figureNote: String?, images: [Data] = []) -> String {
+    static func key(for groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast) -> String {
         DiskCache<ProblemSolution>.key(
-            for: (ExplanationProvider.usesMock ? "mock-" : "") + ProblemPrompt.version, groupText, figureNote ?? "",
+            for: (ExplanationProvider.usesMock ? "mock-" : "") + ProblemPrompt.version + route.rawValue, groupText, figureNote ?? "",
             images.isEmpty ? "" : DiskCache<ProblemSolution>.key(for: images.map { String($0.count) }.joined(separator: ","))
         )
     }
@@ -26,6 +31,8 @@ enum SolutionProvider {
     #if DEBUG
     /// The paper evaluation's repeated runs ask the models every time.
     static var bypassCache = false
+    /// The paper evaluation can force one route (`-route fast|strong`).
+    static var routeOverride: SolverRoute?
 
     /// One model's own solution, straight from the pages (no transcription step).
     static func directSolution(groupText: String, labels: [String], images: [Data], model: String) async throws -> ProblemSolution {
@@ -33,30 +40,32 @@ enum SolutionProvider {
     }
     #endif
 
-    static func cached(groupText: String, figureNote: String?, images: [Data] = []) -> ProblemSolution? {
+    static func cached(groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast) -> ProblemSolution? {
         #if DEBUG
         if bypassCache { return nil }
         #endif
-        return DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images))
+        return DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images, route: route))
     }
 
-    /// The fast model's solution (or the saved one).
-    static func fastSolution(groupText: String, labels: [String], figureNote: String?, images: [Data], dependsOnFigure: Bool) async throws -> ProblemSolution {
-        let key = key(for: groupText, figureNote: figureNote, images: images)
+    /// Which model solves a question first. The stronger model, reading the
+    /// page images itself, when the question depends on a figure or on a
+    /// document printed elsewhere, or is multiple choice from a page (the
+    /// fast model misreads these: 5/15 right against 30/30 on the hard set);
+    /// the fast model otherwise, escalating when its checks fail.
+    static func route(dependsOnFigure: Bool, sendsMaterial: Bool, isMultipleChoiceWithPages: Bool) -> SolverRoute {
+        #if DEBUG
+        if let routeOverride { return routeOverride }
+        #endif
+        return dependsOnFigure || sendsMaterial || isMultipleChoiceWithPages ? .strong : .fast
+    }
+
+    /// The first solution (or the saved one), from the route's model: the
+    /// stronger one reads the pages itself; the fast one gets the pages too.
+    static func solution(groupText: String, labels: [String], figureNote: String?, images: [Data], route: SolverRoute) async throws -> ProblemSolution {
+        let key = key(for: groupText, figureNote: figureNote, images: images, route: route)
         let fetch: () async throws -> ProblemSolution = {
-            guard dependsOnFigure, !images.isEmpty, !ExplanationProvider.usesMock else {
-                return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: AISettings.defaultModel)
-            }
-            // Two steps: the figure model only reads the figure (cheap), the
-            // fast model solves from that reading. Checks still decide whether
-            // the stronger model has to solve it after all.
-            let figure = try await transcribe(groupText: groupText, images: images)
-            var solution = try await request(
-                groupText: groupText + "\n\nThe figure, as transcribed by a careful reader:\n" + figure,
-                labels: labels, figureNote: figureNote, images: [], model: AISettings.defaultModel
-            )
-            solution.figure = figure
-            return solution
+            let model = route == .fast ? AISettings.defaultModel : images.isEmpty ? AISettings.strongModel : AISettings.figureModel
+            return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
         }
         #if DEBUG
         if bypassCache { return try await fetch() }
@@ -71,19 +80,11 @@ enum SolutionProvider {
             .variant(groupText: groupText, label: label, asks: asks, formula: formula, avoiding: avoiding, language: language(of: groupText))
     }
 
-    /// Reads the figure(s) with the figure model.
-    static func transcribe(groupText: String, images: [Data]) async throws -> String {
-        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
-        return try await OpenRouterClient(apiKey: apiKey, model: AISettings.figureModel)
-            .transcribeFigure(questions: groupText, images: images, language: language(of: groupText))
-            .figure
-    }
-
     /// Re-solves with the stronger model and saves that instead.
-    static func confirmedSolution(groupText: String, labels: [String], figureNote: String?, images: [Data]) async throws -> ProblemSolution {
+    static func confirmedSolution(groupText: String, labels: [String], figureNote: String?, images: [Data], route: SolverRoute = .fast) async throws -> ProblemSolution {
         let model = images.isEmpty ? AISettings.strongModel : AISettings.figureModel
         let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
-        DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote, images: images))
+        DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote, images: images, route: route))
         return solution
     }
 

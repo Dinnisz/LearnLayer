@@ -17,6 +17,12 @@ enum QuestionPages {
         pages(for: question, on: page).compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) }
     }
 
+    /// Pages beyond the question's own (and the one its statement starts on)
+    /// go with it: a figure, document or text it relies on.
+    static func sendsMaterial(_ pages: [PDFPage], for question: ExamQuestion) -> Bool {
+        pages.count > (question.startsOnPreviousPage ? 2 : 1)
+    }
+
     static func pages(for question: ExamQuestion, on page: PDFPage) -> [PDFPage] {
         guard let document = page.document else { return [page] }
         let index = document.index(for: page)

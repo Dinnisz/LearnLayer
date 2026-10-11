@@ -72,13 +72,15 @@ final class ReaderModel {
     func work(on examQuestion: ExamQuestion, block: Equation, statement: Equation? = nil, sourceFrame: CGRect, backdrop: NSImage) {
         finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
+        // The whole page, so a circuit above the question is seen too, the
+        // page before when the statement starts there, and the pages of the
+        // figures and documents it names.
+        let pages = QuestionPages.pages(for: examQuestion, on: block.page)
         let session = QuestionSession(
             question: examQuestion,
-            // The whole page, so a circuit above the question is seen too, the
-            // page before when the statement starts there, and the pages of the
-            // figures and documents it names.
-            images: QuestionPages.images(for: examQuestion, on: block.page),
-            timing: TimingDetector.diagram(on: block.page, near: examQuestion.bounds)
+            images: pages.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) },
+            timing: TimingDetector.diagram(on: block.page, near: examQuestion.bounds),
+            sendsMaterial: QuestionPages.sendsMaterial(pages, for: examQuestion)
         )
         session.load()
         question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: block, backdrop: backdrop)
