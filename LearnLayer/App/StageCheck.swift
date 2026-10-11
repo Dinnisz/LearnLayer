@@ -29,6 +29,10 @@ enum StageCheck {
         for sample in samples {
             for table in sample.solution.parts.compactMap(\.signTable) {
                 print("\(sample.name) sign table problems: \(table.problems())")
+                // The same table with one sign wrong must be caught.
+                var wrong = table
+                if let last = wrong.rows.indices.last { wrong.rows[last].cells[3] = "−" }
+                print("\(sample.name) with a wrong sign: \(wrong.problems())")
             }
             for size in [CGSize(width: 1440, height: 900), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
                 let session = QuestionSession(question: question(sample))
