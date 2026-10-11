@@ -1044,7 +1044,9 @@ extension TemplateBuilder {
         axis(axisX, bottom0 - 0.2, axisX, top + 0.3, name: "y")
         ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy)
         // A guide at the point.
-        line(wx(a), bottom0 - 0.1, wx(a), top, color: "muted", dashed: true)
+        // Broken where the x-axis numbers are, so it never crosses the point's own label.
+        if axisY - 0.55 > bottom0 - 0.1 { line(wx(a), bottom0 - 0.1, wx(a), axisY - 0.55, color: "muted", dashed: true) }
+        line(wx(a), axisY + 0.1, wx(a), top, color: "muted", dashed: true)
         func worldY(_ height: String) -> String {
             "\(Self.n(bottom0)) + ((\(height)) - (\(Self.n(yLow))))*\(Self.n(sy)) + 0*sqrt(((\(Self.n(yHigh))) - (\(height)))*((\(height)) - (\(Self.n(yLow)))))"
         }
