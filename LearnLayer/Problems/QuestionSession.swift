@@ -134,7 +134,18 @@ final class QuestionSession: SpotlightSession {
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled else { return }
-                state = .failed(error.localizedDescription)
+                // The fast model's reply was unusable (cut off, malformed):
+                // the stronger model solves it instead.
+                guard let confirmed = try? await SolutionProvider.confirmedSolution(
+                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images
+                ) else {
+                    if !Task.isCancelled { state = .failed(error.localizedDescription) }
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                show(confirmed)
+                isConfirmed = true
+                solvedByStrongerModel = true
             }
         }
     }
@@ -150,6 +161,11 @@ final class QuestionSession: SpotlightSession {
         // Confirmed unless a check fails; a missing check is no reason to pay
         // the stronger model (a figure was already read by it).
         isConfirmed = solution.checks.allSatisfy { Verifier.outcome(of: $0) != .failed }
+        // A figure was sent but the answer says it couldn't be read, or an
+        // answer is missing: the figure model, which sees the pages, solves it.
+        if (solution.needsFigure && !images.isEmpty) || solution.parts.contains(where: { Self.isUnfinished($0.answer.text) }) {
+            isConfirmed = false
+        }
         // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
         timingLevels = nil
         if let timing, let answer = solution.timing {
@@ -160,6 +176,12 @@ final class QuestionSession: SpotlightSession {
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
         state = .ready
+    }
+
+    /// An empty answer, or one with a placeholder for a number ("2,2xx %", "?").
+    private static func isUnfinished(_ answer: String) -> Bool {
+        answer.trimmingCharacters(in: .whitespaces).isEmpty
+            || answer.range(of: #"\d[.,]?\d*x{2,}|\?\?|…\s*%"#, options: .regularExpression) != nil
     }
 
     /// The student asks for the stronger model's own solution (it reads the

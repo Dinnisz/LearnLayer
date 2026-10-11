@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "10"
+    static let version = "11"
 
     static func system(language: String) -> String {
         """
@@ -63,6 +63,9 @@ enum ProblemPrompt {
         answer in LaTeX; a worded answer as \\text{…} with the accented letters \
         themselves (é, ç), never \\'e. For circuits or qualitative parts, cards may hold the key \
         relations (Ohm's law, the equivalent resistance) in LaTeX.
+        - Give every final answer in full: a numerical answer as the number itself \
+        (solve equations numerically when the exam allows a calculator), never a \
+        placeholder or "use the calculator".
         - Keep the whole reply compact: no repetition between fields, no long \
         prose. A long reply gets cut off and is lost.
         - "followUps": for each part, three short questions a student might ask next \
