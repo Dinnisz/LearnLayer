@@ -20,6 +20,9 @@ struct Illustration: Codable {
     var duration: Double?
     var parameters: [Parameter]?
     var elements: [Element]
+    /// A drawing the app lays out itself (a function, a data series…); its
+    /// elements are compiled from it.
+    var template: IllustrationTemplate?
 
     struct Parameter: Codable {
         var name: String
@@ -125,12 +128,44 @@ final class CompiledIllustration {
     /// Every name the expressions use that isn't t, s or a parameter: the
     /// scene can't be drawn with these left undefined.
     var undefinedNames: Set<String> {
-        let known = Set(["t", "s"] + (scene.parameters ?? []).map(\.name))
+        let known = Set(["t", "s", "revealed"] + (scene.parameters ?? []).map(\.name))
         return parsed.values.reduce(into: Set<String>()) { $0.formUnion($1.variables) }.subtracting(known)
     }
 
     /// Readable and complete: every expression parses and uses only known names.
     var isDrawable: Bool { unreadable.isEmpty && undefinedNames.isEmpty && scene.width > 0 && scene.height > 0 }
+}
+
+// A template the app can't read is dropped, not the whole drawing.
+extension Illustration {
+    private enum CodingKeys: String, CodingKey {
+        case title, width, height, duration, parameters, elements, template
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
+        width = try container.decodeIfPresent(Double.self, forKey: .width) ?? 10
+        height = try container.decodeIfPresent(Double.self, forKey: .height) ?? 6
+        duration = try? container.decodeIfPresent(Double.self, forKey: .duration)
+        parameters = try? container.decodeIfPresent([Parameter].self, forKey: .parameters)
+        elements = try container.decodeIfPresent([Element].self, forKey: .elements) ?? []
+        template = try? container.decodeIfPresent(IllustrationTemplate.self, forKey: .template)
+    }
+
+    /// With a template, its elements as the app lays them out (none when its
+    /// data doesn't compile); otherwise unchanged.
+    func compilingTemplate(language: String) -> Illustration {
+        guard let template else { return self }
+        var scene = self
+        let compiled = template.compile(language: language)
+        scene.width = 10
+        scene.height = 6
+        scene.duration = nil
+        scene.elements = compiled.elements
+        scene.parameters = compiled.parameters
+        return scene
+    }
 }
 
 // The model often writes plain numbers where an expression is expected

@@ -32,10 +32,11 @@ enum IllustrationProvider {
             if ExplanationProvider.usesMock, let sample = Illustration.loadSamples().first { return sample }
             guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
             let client = OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
+            let language = SolutionProvider.language(of: groupText)
             for _ in 0..<2 {
                 let illustration = try await client.illustration(
-                    groupText: groupText, part: part, figure: figure, language: SolutionProvider.language(of: groupText)
-                )
+                    groupText: groupText, part: part, figure: figure, language: language
+                ).compilingTemplate(language: language)
                 if CompiledIllustration(illustration).isDrawable { return illustration }
             }
             throw Failure.notDrawable

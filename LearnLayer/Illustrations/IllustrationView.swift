@@ -10,6 +10,8 @@ import SwiftUI
 /// student presses Play.
 struct IllustrationView: View {
     let compiled: CompiledIllustration
+    /// The student has seen the solution: parts that give the answer away show.
+    var revealed = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var parameterValues: [String: Double] = [:]
@@ -18,8 +20,9 @@ struct IllustrationView: View {
     /// The time shown while paused.
     @State private var pausedTime: Double = 0
 
-    init(scene: CompiledIllustration) {
+    init(scene: CompiledIllustration, revealed: Bool = true) {
         compiled = scene
+        self.revealed = revealed
     }
 
     private var scene: Illustration { compiled.scene }
@@ -97,7 +100,7 @@ struct IllustrationView: View {
     }
 
     private func values(time: Double) -> [String: Double] {
-        var values = ["t": time]
+        var values = ["t": time, "revealed": revealed ? 1 : 0]
         for parameter in scene.parameters ?? [] { values[parameter.name] = value(of: parameter) }
         return values
     }

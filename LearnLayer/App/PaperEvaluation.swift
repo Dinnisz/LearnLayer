@@ -23,6 +23,8 @@ enum PaperEvaluation {
         var label: String
         /// 1-based page, when the same label appears on several pages.
         var page: Int?
+        /// Draw it even when the solver says a drawing doesn't help.
+        var draw: Bool?
     }
 
     struct Record: Codable {
@@ -81,6 +83,10 @@ enum PaperEvaluation {
             lines.append("")
         }
         try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("detection.md"), atomically: true, encoding: .utf8)
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-templates"), index + 1 < arguments.count {
+            drawTemplates(from: URL(fileURLWithPath: arguments[index + 1]), language: "Portuguese (Portugal)", to: output)
+        }
         if ProcessInfo.processInfo.arguments.contains("-solve") {
             await solve(folder: folder, output: output)
         }
@@ -130,7 +136,9 @@ enum PaperEvaluation {
             } else if let illustration = record.illustration {
                 let compiled = CompiledIllustration(illustration)
                 lines.append(
-                    "- drawing: \"\(illustration.title)\", \(illustration.elements.count) elements, animated \((illustration.duration ?? 0) > 0)"
+                    "- drawing: \"\(illustration.title)\", template \(illustration.template?.kind.rawValue ?? "none")"
+                    + (illustration.template?.fitDescription.map { ", fit \($0)" } ?? "")
+                    + ", \(illustration.elements.count) elements, animated \((illustration.duration ?? 0) > 0)"
                     + ", parameters \((illustration.parameters ?? []).map(\.name)), drawable \(compiled.isDrawable)"
                     + (compiled.undefinedNames.isEmpty ? "" : ", undefined \(compiled.undefinedNames.sorted())")
                 )
@@ -181,7 +189,7 @@ enum PaperEvaluation {
         record.solution = session.solution
         record.strongerModel = session.solvedByStrongerModel
         record.drawing = session.canDraw
-        if session.canDraw, let part = session.part {
+        if session.canDraw || item.draw == true, let part = session.part {
             do {
                 let illustration = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: session.solution?.figure)
                 record.illustration = illustration
@@ -194,13 +202,15 @@ enum PaperEvaluation {
         return record
     }
 
-    /// The drawing at a few moments, as the stage shows it.
-    private static func draw(_ scene: Illustration, name: String, to output: URL) {
+    /// The drawing at a few moments, as the stage shows it, before and after
+    /// the solution is revealed.
+    static func draw(_ scene: Illustration, name: String, to output: URL) {
         guard !scene.elements.isEmpty else { return }
         let compiled = CompiledIllustration(scene)
         let duration = scene.duration ?? 0
+        for revealed in [0.0, 1.0] {
         for time in duration > 0 ? [0, duration * 0.5] : [0] {
-            var values = ["t": time]
+            var values = ["t": time, "revealed": revealed]
             for parameter in scene.parameters ?? [] { values[parameter.name] = parameter.value }
             let view = Canvas { context, size in
                 IllustrationRenderer(compiled: compiled, values: values, size: size, time: time).draw(in: &context)
@@ -213,7 +223,27 @@ enum PaperEvaluation {
             guard let image = renderer.cgImage else { continue }
             let safe = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: " ", with: "_")
             try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
-                .write(to: output.appendingPathComponent(String(format: "%@-t%.1f.png", safe, time)))
+                .write(to: output.appendingPathComponent(String(format: "%@-t%.1f-r%.0f.png", safe, time, revealed)))
+        }
+        }
+    }
+
+    /// Debug: `-templates <file.json>` compiles the illustrations in the file
+    /// (each with a "template") and draws them, with no model call.
+    static func drawTemplates(from url: URL, language: String, to output: URL) {
+        guard let data = try? Data(contentsOf: url) else { return }
+        do {
+            let scenes = try JSONDecoder().decode([Illustration].self, from: data)
+            for (index, scene) in scenes.enumerated() {
+                let compiled = scene.compilingTemplate(language: language)
+                let check = CompiledIllustration(compiled)
+                print("template \(index) \(scene.template?.kind.rawValue ?? "none"): \(compiled.elements.count) elements, drawable \(check.isDrawable)"
+                      + " unreadable \(check.unreadable) undefined \(check.undefinedNames.sorted())"
+                      + (scene.template?.fitDescription.map { " fit \($0)" } ?? ""))
+                draw(compiled, name: "template-\(index)-\(scene.template?.kind.rawValue ?? "none")", to: output)
+            }
+        } catch {
+            print("templates: \(error)")
         }
     }
 }

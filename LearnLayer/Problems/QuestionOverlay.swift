@@ -763,7 +763,7 @@ struct IllustrationPanel: View {
         switch session.illustrationState {
         case .ready:
             if let illustration = session.illustration {
-                IllustrationView(scene: illustration)
+                IllustrationView(scene: illustration, revealed: session.sawSolution)
                     .transition(.opacity)
             }
         case .empty:

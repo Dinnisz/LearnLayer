@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "3"
+    static let version = "4"
 
     static func system(language: String) -> String {
         """
@@ -16,6 +16,34 @@ enum IllustrationPrompt {
         question: the physical situation, the circuit, the forces, the motion, the \
         field, the state machine. Not the algebra. The app draws it from your JSON \
         in white on a dark page, with one blue accent. Rules:
+        - "template": when the question fits one of these, fill it and reply with \
+        "elements": [] — the app lays the picture out itself, so you give only the \
+        facts, taken from the verified solution, never coordinates or sizes. Every \
+        field of the template is present; the ones its kind doesn't use are null.
+          • "function" (a graph of f, its zeros, extrema, intersections, a tangent): \
+        "f" in ASCII in x ("x^2*exp(-x)"), "g" a second function or null, "xMin"/ \
+        "xMax" the interval the question is about or null, "marks" [{"x" an exact \
+        expression ("ln(2)", "pi/3"), "text" short ("min (0; 4−e³)")}] for the \
+        points the answer is about, "tangent" true when a tangent line matters.
+          • "series" (measured data, a calibration line, a heating curve): \
+        "points" [{"x", "y" numbers, "text" null, "answer" false}], "xName"/"yName" \
+        short symbols ("t", "d"), "xUnit"/"yUnit" ("s", "m"), "connect" true for \
+        a curve through the data in order, "fit" "linear", "throughOrigin" or "none".
+          • "unitCircle" (trigonometry): "angles" [{"value" radians as an expression \
+        ("pi/6", or "x" for a generic angle the student drags), "text" ("α")}], \
+        "showSinCos".
+          • "complexPlane": "points" [{"x" real part, "y" imaginary part, "text" \
+        ("z", "w"), "answer" true for the point that IS the answer}], "radius" of \
+        a circle that matters or null.
+          • "inclinedPlane" (a body on a slope): "angle" in degrees, "forces" \
+        [{"kind" weight, normal, friction, applied or tension; "text" ("P", "N", \
+        "Fa"); "direction" up-the-plane, down-the-plane, perpendicular, vertical or \
+        angle; "degrees" from the horizontal for "angle"; "asked" true when that \
+        force's direction is what the question asks}], "motion" up, down or none.
+          • "timeline" (only to put events in order): "events" [{"year", "text" \
+        two to four words}].
+        Circuits, charges and field lines, state machines, motion and anything \
+        else: "template" null and free-form "elements" as below.
         - World coordinates: x to the right, y up, from (0, 0) to ("width", \
         "height"), about 10 × 6. Keep everything inside with a margin.
         - Every coordinate, radius, current and charge is an ASCII expression \
@@ -53,8 +81,7 @@ enum IllustrationPrompt {
         state carries its own short "text"; don't repeat it in a label.
         - A sequential digital circuit: draw its state machine (states and \
         transitions), not boxes. Pure algebra with no physical picture (an ODE, an \
-        integral): plot the answer as a "curve" with axes ("line", "muted") and a \
-        parameter worth dragging. Never draw blocks without their connections.
+        integral): the "function" template with the answer as f. Never draw blocks without their connections.
         - Data (percentages, a table of values, a comparison): a bar chart. One \
         "line" (muted) as the baseline at y = 1 across the chart; each bar a "rect" \
         standing on it (y = 1, h in proportion to its value, the largest about 4), \
@@ -88,11 +115,46 @@ enum IllustrationPrompt {
 
     private static let expression: [String: Any] = ["type": ["string", "null"]]
 
+    private static func object(_ properties: [String: Any]) -> [String: Any] {
+        ["type": "object", "additionalProperties": false, "required": Array(properties.keys).sorted(), "properties": properties]
+    }
+
+    private static func list(_ properties: [String: Any]) -> [String: Any] {
+        ["type": ["array", "null"], "items": object(properties)]
+    }
+
+    private static let template: [String: Any] = {
+        let string: [String: Any] = ["type": ["string", "null"]]
+        let number: [String: Any] = ["type": ["number", "null"]]
+        let flag: [String: Any] = ["type": ["boolean", "null"]]
+        return object([
+            "kind": ["type": "string", "enum": ["function", "series", "unitCircle", "complexPlane", "inclinedPlane", "timeline"]],
+            "f": string, "g": string, "xMin": number, "xMax": number,
+            "marks": list(["x": ["type": "string"], "text": string]),
+            "tangent": flag,
+            "points": list(["x": ["type": "number"], "y": ["type": "number"], "text": string, "answer": flag]),
+            "xName": string, "xUnit": string, "yName": string, "yUnit": string,
+            "connect": flag,
+            "fit": ["type": ["string", "null"], "enum": ["none", "linear", "throughOrigin", NSNull()]],
+            "angles": list(["value": ["type": "string"], "text": string]),
+            "showSinCos": flag, "radius": number, "angle": number,
+            "forces": list([
+                "kind": ["type": "string", "enum": ["weight", "normal", "friction", "applied", "tension"]],
+                "text": string,
+                "direction": ["type": ["string", "null"], "enum": ["up-the-plane", "down-the-plane", "perpendicular", "vertical", "angle", NSNull()]],
+                "degrees": number, "asked": flag,
+            ]),
+            "motion": ["type": ["string", "null"], "enum": ["up", "down", "none", NSNull()]],
+            "events": list(["year": ["type": "number"], "text": ["type": "string"]]),
+        ])
+    }()
+
     static let schema: [String: Any] = [
         "type": "object",
         "additionalProperties": false,
-        "required": ["title", "width", "height", "duration", "parameters", "elements"],
+        "required": ["title", "width", "height", "duration", "parameters", "elements", "template"],
         "properties": [
+            "template": ["anyOf": [template, ["type": "null"]]],
             "title": ["type": "string"],
             "width": ["type": "number"],
             "height": ["type": "number"],
