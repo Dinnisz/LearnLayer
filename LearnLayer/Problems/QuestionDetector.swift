@@ -122,6 +122,10 @@ enum QuestionDetector {
             kept.append(mark)
         }
         marks = withoutOptions(marks, in: text)
+        // "13." over items in alternative isn't a question, but it still ends the one before.
+        let alternativeHeadings = marks.enumerated().filter { index, mark in
+            mark.kind == .top && index + 1 < marks.count && marks[index + 1].kind == .alternative && marks[index + 1].number == mark.number
+        }.map(\.element.location)
         marks = withoutRepeatedLabels(marks, in: text)
         marks = marks.map { placed($0, in: text, on: page) }
         guard !marks.isEmpty else { return [] }
@@ -169,7 +173,7 @@ enum QuestionDetector {
         var questions: [ExamQuestion] = []
         for (index, item) in labelled.enumerated() {
             let start = item.mark.location
-            let nextBoundary = (labelled.dropFirst(index + 1).map(\.mark.location) + headings.map(\.range.location))
+            let nextBoundary = (labelled.dropFirst(index + 1).map(\.mark.location) + headings.map(\.range.location) + alternativeHeadings)
                 .filter { $0 > start }.min() ?? text.length
             let blockRange = NSRange(location: start, length: nextBoundary - start)
             guard let block = page.selection(for: blockRange), let labelSelection = page.selection(for: item.mark.labelRange) else { continue }
@@ -177,7 +181,8 @@ enum QuestionDetector {
             // The group runs from its first mark (or heading) to the first mark of another group.
             let firstOfGroup = labelled.first { $0.group == item.group }?.mark.location ?? start
             let groupStart = min(groupStarts[item.group] ?? firstOfGroup, firstOfGroup)
-            let groupEnd = labelled.filter { $0.group != item.group && $0.mark.location > groupStart }.map(\.mark.location).min() ?? text.length
+            let groupEnd = (labelled.filter { $0.group != item.group && $0.mark.location > groupStart }.map(\.mark.location)
+                + alternativeHeadings.filter { $0 > groupStart }).min() ?? text.length
             var groupText = text.substring(with: NSRange(location: groupStart, length: max(0, groupEnd - groupStart)))
             if let carried, item.group == carried.label {
                 // The statement is on the page before.
