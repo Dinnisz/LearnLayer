@@ -135,12 +135,17 @@ enum QuestionPages {
             add(index - 1)
         }
         // The material that opens this part of the paper ("Texto 2" at the top
-        // of a page, after "GRUPO I"), which every item after it relies on.
+        // of a page, or a page of texts under "GRUPO I"), which every item
+        // after it relies on.
         if !opensMaterial(document.page(at: index)), !startsGroup(document.page(at: index)) {
             var previous = index - 1
             while previous >= 0, let candidate = document.page(at: previous) {
                 if opensMaterial(candidate) { add(previous); break }
-                if startsGroup(candidate) { break }
+                // A part that opens with its heading and then its texts, no questions.
+                if startsGroup(candidate) {
+                    if QuestionDetector.questions(on: candidate).isEmpty { add(previous) }
+                    break
+                }
                 previous -= 1
             }
         }
