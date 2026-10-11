@@ -32,6 +32,8 @@ enum PaperEvaluation {
         var question: String?
         var groupText: String?
         var images: Int
+        /// The 1-based pages sent as pictures.
+        var pages: [Int] = []
         var dependsOnFigure: Bool
         var strongerModel: Bool
         var solution: ProblemSolution?
@@ -65,9 +67,10 @@ enum PaperEvaluation {
                 guard let page = document.page(at: index) else { continue }
                 for question in QuestionDetector.questions(on: page) {
                     let head = question.text.prefix(90).replacingOccurrences(of: "\n", with: " ")
+                    let sent = QuestionPages.pages(for: question, on: page).map { document.index(for: $0) + 1 }
                     lines.append(
                         "- p\(index + 1) **\(question.label)** group \(question.group) [\(question.groupLabels.joined(separator: " "))]"
-                        + "\(question.startsOnPreviousPage ? " ↑" : "") \(head)"
+                        + "\(question.startsOnPreviousPage ? " ↑" : "")\(sent == [index + 1] ? "" : " pages \(sent)") \(head)"
                     )
                 }
             }
@@ -107,7 +110,7 @@ enum PaperEvaluation {
         for record in records {
             lines.append("## \(record.pdf) · \(record.label)")
             lines.append(
-                "\(String(format: "%.0f", record.seconds)) s · pictures \(record.images) · figure \(record.dependsOnFigure)"
+                "\(String(format: "%.0f", record.seconds)) s · pages \(record.pages) · figure \(record.dependsOnFigure)"
                 + " · stronger model \(record.strongerModel) · needsFigure \(record.solution?.needsFigure ?? false)"
             )
             if let error = record.error { lines.append("**Error:** \(error)") }
@@ -152,11 +155,9 @@ enum PaperEvaluation {
         }
         let (question, page) = found
         // The same pictures as a click in the reader.
-        var pictured = [page]
-        if question.startsOnPreviousPage, let index = page.document.map({ $0.index(for: page) }), index > 0, let previous = document.page(at: index - 1) {
-            pictured.insert(previous, at: 0)
-        }
+        let pictured = QuestionPages.pages(for: question, on: page)
         let images = pictured.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) }
+        record.pages = pictured.map { document.index(for: $0) + 1 }
         let session = QuestionSession(question: question, images: images, timing: TimingDetector.diagram(on: page, near: question.bounds))
         record.question = question.text
         record.groupText = question.groupText

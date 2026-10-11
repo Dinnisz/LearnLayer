@@ -74,9 +74,10 @@ final class ReaderModel {
         guard explanation == nil, question == nil else { return }
         let session = QuestionSession(
             question: examQuestion,
-            // The whole page, so a circuit above the question is seen too, and
-            // the page before when the question's statement starts there.
-            images: pageImages(for: examQuestion, on: block.page),
+            // The whole page, so a circuit above the question is seen too, the
+            // page before when the statement starts there, and the pages of the
+            // figures and documents it names.
+            images: QuestionPages.images(for: examQuestion, on: block.page),
             timing: TimingDetector.diagram(on: block.page, near: examQuestion.bounds)
         )
         session.load()
@@ -92,15 +93,6 @@ final class ReaderModel {
     func askAboutSelection() {
         selectionEnd = nil
         (pdfView as? ReaderPDFView)?.askAboutSelection()
-    }
-
-    private func pageImages(for question: ExamQuestion, on page: PDFPage) -> [Data] {
-        var pages = [page]
-        if question.startsOnPreviousPage, let document = page.document, document.index(for: page) > 0,
-           let previous = document.page(at: document.index(for: page) - 1) {
-            pages.insert(previous, at: 0)
-        }
-        return pages.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) }
     }
 
     /// Opens a selected passage with its own choices.
