@@ -80,7 +80,8 @@ final class ReaderModel {
             question: examQuestion,
             images: QuestionPages.images(for: examQuestion, on: block.page, pages: pages),
             timing: TimingDetector.diagram(on: block.page, near: examQuestion.bounds),
-            sendsMaterial: QuestionPages.sendsMaterial(pages, for: examQuestion)
+            sendsMaterial: QuestionPages.sendsMaterial(pages, for: examQuestion),
+            passageLines: Passage.lines(of: pages)
         )
         session.load()
         question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: block, backdrop: backdrop)

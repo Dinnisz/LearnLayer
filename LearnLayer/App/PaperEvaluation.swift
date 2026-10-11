@@ -356,7 +356,8 @@ enum PaperEvaluation {
         record.pages = pictured.map { document.index(for: $0) + 1 }
         let session = QuestionSession(
             question: question, images: images, timing: TimingDetector.diagram(on: page, near: question.bounds),
-            sendsMaterial: QuestionPages.sendsMaterial(pictured, for: question)
+            sendsMaterial: QuestionPages.sendsMaterial(pictured, for: question),
+            passageLines: Passage.lines(of: pictured)
         )
         record.route = session.route.rawValue
         record.question = question.text

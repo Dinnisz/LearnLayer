@@ -64,13 +64,38 @@ final class QuestionSession: SpotlightSession {
     /// Pages beyond the question's own were sent: a figure or document it names.
     private let sendsMaterial: Bool
 
-    init(question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false, sendsMaterial: Bool = false) {
+    /// The source text's lines (the pages sent, or what was read on screen),
+    /// where a text answer's quotes are looked for.
+    let passageLines: [PassageLine]
+
+    init(
+        question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false,
+        sendsMaterial: Bool = false, passageLines: [PassageLine] = []
+    ) {
         self.question = question
         self.images = images
         self.timing = timing
         self.isPicture = isPicture
         self.sendsMaterial = sendsMaterial
+        self.passageLines = passageLines.isEmpty
+            ? question.groupText.components(separatedBy: "\n").map { PassageLine(number: nil, text: $0) }
+            : passageLines
     }
+
+    /// A text answer with its quotes found in the source; nil when the part
+    /// has no evidence or none of its quotes is found (the plain answer then).
+    var evidenceAnswer: EvidenceAnswer? {
+        guard let part else { return nil }
+        if let cached = evidenceCache, cached.label == part.label, cached.answerText == part.answer.text { return cached.answer }
+        let answer = Passage.answer(for: part, in: passageLines)
+        evidenceCache = (part.label, part.answer.text, answer)
+        return answer
+    }
+
+    /// The stage check holds a text answer's sequence at one moment.
+    var frozenMoment: EvidenceAnswerView.Moment?
+
+    @ObservationIgnored private var evidenceCache: (label: String, answerText: String, answer: EvidenceAnswer?)?
 
     /// The model that solves it first (see `SolutionProvider.route`).
     var route: SolverRoute {
@@ -295,12 +320,13 @@ final class QuestionSession: SpotlightSession {
         return nil
     }
 
-    /// A figure is coming (the drawing is on its way): the layout keeps its column.
+    /// A figure is coming (the drawing is on its way), or a passage with its
+    /// quotes: the layout keeps its column.
     var expectsFigure: Bool {
-        solutionFigure != nil || (canDraw && illustrationState == .loading)
+        evidenceAnswer != nil || solutionFigure != nil || (canDraw && illustrationState == .loading)
     }
 
-    private var continuityCache: (label: String, drawing: CompiledIllustration?)?
+    @ObservationIgnored private var continuityCache: (label: String, drawing: CompiledIllustration?)?
 
     private func continuityDrawing(for part: ProblemSolution.Part) -> CompiledIllustration? {
         guard let continuity = part.continuity else { return nil }
