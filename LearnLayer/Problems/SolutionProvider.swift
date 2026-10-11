@@ -33,6 +33,10 @@ enum SolutionProvider {
     static var bypassCache = false
     /// The paper evaluation can force one route (`-route fast|strong`).
     static var routeOverride: SolverRoute?
+    /// `-items`: each question is asked afresh once per run, then saved as
+    /// usual, so the parts of one group share that answer as in the reader.
+    static var refreshesOnce = false
+    private static var refreshed: Set<String> = []
 
     /// One model's own solution, straight from the pages (no transcription step).
     static func directSolution(groupText: String, labels: [String], images: [Data], model: String) async throws -> ProblemSolution {
@@ -43,6 +47,7 @@ enum SolutionProvider {
     static func cached(groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast) -> ProblemSolution? {
         #if DEBUG
         if bypassCache { return nil }
+        if refreshesOnce, !refreshed.contains(key(for: groupText, figureNote: figureNote, images: images, route: route)) { return nil }
         #endif
         return DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images, route: route))
     }
@@ -69,6 +74,12 @@ enum SolutionProvider {
         }
         #if DEBUG
         if bypassCache { return try await fetch() }
+        if refreshesOnce, !refreshed.contains(key) {
+            let solution = try await fetch()
+            refreshed.insert(key)
+            DiskCache<ProblemSolution>.solutions.store(solution, for: key)
+            return solution
+        }
         #endif
         return try await DiskCache<ProblemSolution>.solutions.script(for: key, fetch: fetch)
     }

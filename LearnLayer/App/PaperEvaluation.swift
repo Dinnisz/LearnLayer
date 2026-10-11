@@ -46,6 +46,10 @@ enum PaperEvaluation {
         var drawing = false
         /// fast or strong: the model that solved it first.
         var route: String?
+        /// The new solution layout: sign-table problems, continuity, quotes found.
+        var signTableProblems: [String]?
+        var hasContinuity = false
+        var quotesFound: String?
         /// Marks the drawing found off the curve, and whether that re-solved it.
         var disagreements: [String]?
         var resolvedAfterDrawing = false
@@ -94,6 +98,9 @@ enum PaperEvaluation {
         if let index = arguments.firstIndex(of: "-route"), index + 1 < arguments.count {
             SolutionProvider.routeOverride = SolverRoute(rawValue: arguments[index + 1])
         }
+        if let index = arguments.firstIndex(of: "-costCap"), index + 1 < arguments.count {
+            OpenRouterClient.costCap = Double(arguments[index + 1])
+        }
         if let index = arguments.firstIndex(of: "-templates"), index + 1 < arguments.count {
             drawTemplates(from: URL(fileURLWithPath: arguments[index + 1]), language: "Portuguese (Portugal)", to: output)
         }
@@ -109,16 +116,32 @@ enum PaperEvaluation {
 
     // MARK: Solving
 
+    /// `-items Port639.pdf:1:3,MatA635.pdf:2.2`: just these (paper, label,
+    /// optional page) instead of items.json, asked afresh, one at a time, and
+    /// drawn only when the Solution view would draw them.
+    private static var listedItems: [Item]? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-items"), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1].split(separator: ",").compactMap { entry in
+            let fields = entry.split(separator: ":").map(String.init)
+            guard fields.count >= 2 else { return nil }
+            return Item(pdf: fields[0], label: fields[1], page: fields.count > 2 ? Int(fields[2]) : nil)
+        }
+    }
+
     private static func solve(folder: URL, output: URL) async {
-        guard let data = try? Data(contentsOf: folder.appendingPathComponent("items.json")),
-              let items = try? JSONDecoder().decode([Item].self, from: data)
+        let listed = listedItems
+        guard let items = listed ?? (try? Data(contentsOf: folder.appendingPathComponent("items.json")))
+            .flatMap({ try? JSONDecoder().decode([Item].self, from: $0) })
         else {
             try? "Missing or unreadable items.json\n".write(to: output.appendingPathComponent("solutions.md"), atomically: true, encoding: .utf8)
             return
         }
+        if listed != nil { SolutionProvider.refreshesOnce = true }
         var records: [Record] = []
         // A few at a time: the models answer in parallel.
-        for batch in stride(from: 0, to: items.count, by: 4).map({ Array(items[$0..<min($0 + 4, items.count)]) }) {
+        let batchSize = listed == nil ? 4 : 1
+        for batch in stride(from: 0, to: items.count, by: batchSize).map({ Array(items[$0..<min($0 + batchSize, items.count)]) }) {
             await withTaskGroup(of: Record.self) { group in
                 for item in batch {
                     group.addTask { @MainActor in
@@ -148,6 +171,11 @@ enum PaperEvaluation {
             for part in record.solution?.parts ?? [] {
                 lines.append("- **\(part.label)** \(part.answer.text.replacingOccurrences(of: "\n", with: " "))")
             }
+            if let problems = record.signTableProblems {
+                lines.append("- sign table: " + (problems.isEmpty ? "all signs check out" : problems.joined(separator: "; ")))
+            }
+            if record.hasContinuity { lines.append("- continuity graph: yes") }
+            if let quotes = record.quotesFound { lines.append("- quotes found in the source: \(quotes)") }
             if let disagreements = record.disagreements {
                 lines.append("- marks off the curve: \(disagreements.joined(separator: "; "))" + (record.resolvedAfterDrawing ? " → re-solved by the stronger model and redrawn" : ""))
             }
@@ -374,7 +402,25 @@ enum PaperEvaluation {
         record.solution = session.solution
         record.strongerModel = session.solvedByStrongerModel
         record.drawing = session.canDraw
-        if drawing, session.canDraw || item.draw == true, let part = session.part {
+        record.signTableProblems = session.part?.signTable.map { $0.problems() }
+        record.hasContinuity = session.part?.continuity != nil
+        if let evidence = session.part?.evidence {
+            record.quotesFound = "\(session.evidenceAnswer?.located.count ?? 0)/\(evidence.count)"
+        }
+        // `-stage`: the solution as the student sees it, first step and answer, at 1440 × 900.
+        if ProcessInfo.processInfo.arguments.contains("-stage"), session.solution != nil {
+            StageCheck.isRunning = true
+            session.choose(.solution)
+            let name = "\(item.pdf.prefix(8))-p\(document.index(for: page) + 1)-\(item.label)"
+            StageCheck.snapshot(session: session, question: question.text, size: CGSize(width: 1440, height: 900),
+                                to: output.appendingPathComponent("stage-\(name)-first.png"))
+            while session.hasMoreSolution { session.nextStep() }
+            session.frozenMoment = .init(marked: 99, marking: 0, flown: 99, showsAnswer: true)
+            StageCheck.snapshot(session: session, question: question.text, size: CGSize(width: 1440, height: 900),
+                                to: output.appendingPathComponent("stage-\(name)-answer.png"))
+        }
+        let viewDraws = listedItems == nil || (session.part?.signTable == nil && session.part?.continuity == nil)
+        if drawing, viewDraws, session.canDraw || item.draw == true, let part = session.part {
             do {
                 var illustration = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: session.solution?.figure)
                 record.disagreements = illustration.disagreements

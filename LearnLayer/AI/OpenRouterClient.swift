@@ -52,6 +52,8 @@ struct OpenRouterClient {
     #if DEBUG
     /// What the requests have cost so far, for the paper evaluation.
     static var ledger = (calls: 0, cost: 0.0, tokens: 0)
+    /// `-costCap <dollars>`: the paper evaluation stops at once past it.
+    static var costCap: Double?
     #endif
     /// Schemas a provider found too large to enforce strictly; for them the
     /// schema is described in the prompt and plain JSON is asked for instead.
@@ -205,6 +207,10 @@ struct OpenRouterClient {
         Self.ledger.calls += 1
         Self.ledger.cost += Self.cost(in: data) ?? 0
         Self.ledger.tokens += Self.tokens(in: data)
+        if let cap = Self.costCap, Self.ledger.cost > cap {
+            print("Cost cap passed: $\(Self.ledger.cost) > $\(cap) after \(Self.ledger.calls) calls")
+            exit(3)
+        }
         #endif
         return (try Self.content(ofResponse: data), Self.cost(in: data))
     }
