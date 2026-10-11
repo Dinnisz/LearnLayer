@@ -102,6 +102,8 @@ private struct MathLabel: View {
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(maxWidth: image.size.width)
+                // Its height follows its width: a crowded column can't squeeze it.
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             // LaTeX the renderer can't read: readable Unicode, never code.
             Text(verbatim: LatexText.unicode(source))
