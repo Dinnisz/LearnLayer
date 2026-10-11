@@ -233,6 +233,13 @@ final class QuestionSession: SpotlightSession {
             show(confirmed)
             isConfirmed = true
             solvedByStrongerModel = true
+            // A drawing of the old answer is drawn again for the new one.
+            if illustration != nil {
+                illustrationTask?.cancel()
+                illustration = nil
+                illustrationState = nil
+                if showsIllustration { showsIllustration = false; toggleIllustration() }
+            }
             if mode == .solution { revealedSteps = 0; playSolution() }
             if attemptResult == .checking { recheckAttempt() }
         }
@@ -334,6 +341,19 @@ final class QuestionSession: SpotlightSession {
     private(set) var showsIllustration = false
     private var illustrationTask: Task<Void, Never>?
 
+    /// The drawing put a mark the solution names somewhere else than the
+    /// curve does ("mín (0; 3)" where f(0) = 4 − e³): the fast model's
+    /// answer is suspect, so the stronger model solves it once more. The
+    /// drawing is redone when that answer arrives.
+    private(set) var resolvedAfterDrawing = false
+
+    func drawingChecked(_ drawn: Illustration) {
+        guard !(drawn.disagreements ?? []).isEmpty, route == .fast, !solvedByStrongerModel, !resolvedAfterDrawing else { return }
+        resolvedAfterDrawing = true
+        isConfirmed = false
+        confirm()
+    }
+
     /// "Draw It" is offered only when the solver said a drawing helps.
     var canDraw: Bool { solution?.canDraw ?? false }
 
@@ -349,6 +369,7 @@ final class QuestionSession: SpotlightSession {
                 illustration = CompiledIllustration(drawn)
                 // Not drawable as asked (free-form refused, a template that doesn't compile): say so.
                 illustrationState = drawn.elements.isEmpty ? (drawn.rejected == true ? .failed : .empty) : .ready
+                drawingChecked(drawn)
             } catch {
                 if !Task.isCancelled { illustrationState = .failed }
             }

@@ -19,17 +19,25 @@ enum IllustrationProvider {
         var errorDescription: String? { String(localized: "Couldn’t draw this one.") }
     }
 
-    static func key(groupText: String, label: String) -> String {
-        DiskCache<Illustration>.key(for: IllustrationPrompt.version, groupText, label)
+    /// Keyed by the answer too: a corrected solution gets a new drawing.
+    static func key(groupText: String, label: String, answer: String = "") -> String {
+        DiskCache<Illustration>.key(for: IllustrationPrompt.version, groupText, label, answer)
     }
 
-    static func cached(groupText: String, label: String) -> Illustration? {
-        DiskCache<Illustration>.illustrations.cachedScript(for: key(groupText: groupText, label: label))
+    static func cached(groupText: String, part: ProblemSolution.Part) -> Illustration? {
+        DiskCache<Illustration>.illustrations.cachedScript(for: key(groupText: groupText, label: part.label, answer: part.answer.text))
+    }
+
+    /// Three or more lines of numbers only ("0,10 0,47"): a table of measurements.
+    static func hasDataTable(_ text: String) -> Bool {
+        text.components(separatedBy: .newlines).filter {
+            $0.range(of: #"^\s*-?\d+(?:[.,]\d+)?(?:\s+-?\d+(?:[.,]\d+)?)+\s*$"#, options: .regularExpression) != nil
+        }.count >= 3
     }
 
     static func illustration(groupText: String, part: ProblemSolution.Part, figure: String?) async throws -> Illustration {
         // Laid out again on every read, so a saved template follows the app's layout.
-        try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label)) {
+        try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label, answer: part.answer.text)) {
             if ExplanationProvider.usesMock, let sample = Illustration.loadSamples().first { return sample }
             guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
             let client = OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
@@ -50,6 +58,12 @@ enum IllustrationProvider {
                     dropped.elements = []
                     dropped.rejected = true
                     return dropped
+                }
+                // A table of measurements is drawn as the data and its fit, not the apparatus.
+                if attempt == 0, reply.template?.kind != .series, hasDataTable(groupText) {
+                    note = "The question gives a table of measurements: reply with the \"series\" template holding "
+                        + "the table's points and \"fit\" (\"linear\" or \"throughOrigin\"), and \"elements\": []."
+                    continue
                 }
                 let illustration = reply.compilingTemplate(language: language)
                 if CompiledIllustration(illustration).isDrawable { return illustration }

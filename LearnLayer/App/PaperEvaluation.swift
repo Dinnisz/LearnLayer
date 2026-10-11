@@ -46,6 +46,9 @@ enum PaperEvaluation {
         var drawing = false
         /// fast or strong: the model that solved it first.
         var route: String?
+        /// Marks the drawing found off the curve, and whether that re-solved it.
+        var disagreements: [String]?
+        var resolvedAfterDrawing = false
         var solution: ProblemSolution?
         var illustration: Illustration?
         var error: String?
@@ -143,6 +146,9 @@ enum PaperEvaluation {
             }
             for part in record.solution?.parts ?? [] {
                 lines.append("- **\(part.label)** \(part.answer.text.replacingOccurrences(of: "\n", with: " "))")
+            }
+            if let disagreements = record.disagreements {
+                lines.append("- marks off the curve: \(disagreements.joined(separator: "; "))" + (record.resolvedAfterDrawing ? " → re-solved by the stronger model and redrawn" : ""))
             }
             if let illustration = record.illustration, illustration.rejected == true {
                 lines.append("- drawing: \"\(illustration.title)\", **free-form rejected twice** (Draw It says it couldn't draw)")
@@ -340,7 +346,19 @@ enum PaperEvaluation {
         record.drawing = session.canDraw
         if drawing, session.canDraw || item.draw == true, let part = session.part {
             do {
-                let illustration = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: session.solution?.figure)
+                var illustration = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: session.solution?.figure)
+                record.disagreements = illustration.disagreements
+                // As the app does: a mark off the curve has the stronger model solve it again, then redraws.
+                session.drawingChecked(illustration)
+                if session.resolvedAfterDrawing {
+                    for _ in 0..<600 where session.isConfirming { try? await Task.sleep(for: .seconds(0.5)) }
+                    record.resolvedAfterDrawing = true
+                    record.solution = session.solution
+                    record.strongerModel = session.solvedByStrongerModel
+                    if let newPart = session.part {
+                        illustration = try await IllustrationProvider.illustration(groupText: question.groupText, part: newPart, figure: session.solution?.figure)
+                    }
+                }
                 record.illustration = illustration
                 draw(illustration, name: "\(item.pdf.prefix(14))-p\(document.index(for: page) + 1)-\(item.label)", to: output)
             } catch {

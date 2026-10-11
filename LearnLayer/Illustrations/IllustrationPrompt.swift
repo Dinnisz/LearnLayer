@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "6"
+    static let version = "7"
 
     static func system(language: String) -> String {
         """
@@ -26,9 +26,12 @@ enum IllustrationPrompt {
         line, a heating curve → "series"; complex numbers → "complexPlane"; angles \
         and trigonometric values → "unitCircle"; forces on a body on a slope → \
         "inclinedPlane"; events to order → "timeline"; points, segments, circles \
-        and polygons in a referential → "geometry". A quantity found from \
-        measured data (g from distances and heights, a constant from a table) → \
-        "series" with the fit, never a picture of the apparatus. Free-form \
+        and polygons in a referential → "geometry". If the question gives a \
+        table of measurements, or asks for a quantity from a graph or a fitted \
+        line (g from distances and heights, a constant from a table), you MUST \
+        use "series" with the table's points and "fit", never a picture of the \
+        apparatus. Marks' and points' "text" are words ("mínimo", "fusão") or \
+        exact values; the app writes the coordinates it computes. Free-form \
         "elements" are accepted only for circuits, charges and field lines, and \
         state machines (and a bar chart of data); anything else drawn free-form is \
         thrown away.
