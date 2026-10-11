@@ -161,9 +161,10 @@ final class QuestionSession: SpotlightSession {
         // Confirmed unless a check fails; a missing check is no reason to pay
         // the stronger model (a figure was already read by it).
         isConfirmed = solution.checks.allSatisfy { Verifier.outcome(of: $0) != .failed }
-        // A figure was sent but the answer says it couldn't be read, or an
-        // answer is missing: the figure model, which sees the pages, solves it.
-        if (solution.needsFigure && !images.isEmpty) || solution.parts.contains(where: { Self.isUnfinished($0.answer.text) }) {
+        // A figure was sent but the answer says it couldn't be read, an answer
+        // is missing, or a multiple-choice answer isn't exactly one listed
+        // option: the stronger model (which sees the pages) solves it.
+        if (solution.needsFigure && !images.isEmpty) || solution.parts.contains(where: { !isUsable($0) }) {
             isConfirmed = false
         }
         // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
@@ -176,6 +177,11 @@ final class QuestionSession: SpotlightSession {
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
         state = .ready
+    }
+
+    private func isUsable(_ part: ProblemSolution.Part) -> Bool {
+        !Self.isUnfinished(part.answer.text)
+            && ChoiceCheck.isUsable(part.answer.text, options: ChoiceCheck.options(for: part.label, in: requestText, labels: partLabels))
     }
 
     /// An empty answer, or one with a placeholder for a number ("2,2xx %", "?").
