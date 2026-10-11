@@ -1,0 +1,155 @@
+//
+//  StageCheck.swift
+//  LearnLayer
+//
+
+#if DEBUG
+import AppKit
+import SwiftUI
+
+/// Debug-only: the question stage with written-out solutions (no model
+/// call), drawn at a few window sizes and at every step, as PNGs in the
+/// temporary folder's StageCheck. Launch with `-stageCheck`.
+enum StageCheck {
+    static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-stageCheck") }
+    nonisolated(unsafe) static var isRunning = false
+
+    struct Sample {
+        let name: String
+        let question: String
+        let solution: ProblemSolution
+        var illustration: Illustration?
+    }
+
+    static func run() {
+        isRunning = true
+        let output = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("StageCheck")
+        try? FileManager.default.removeItem(at: output)
+        try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        for sample in samples {
+            for table in sample.solution.parts.compactMap(\.signTable) {
+                print("\(sample.name) sign table problems: \(table.problems())")
+            }
+            for size in [CGSize(width: 1440, height: 900), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
+                let session = QuestionSession(question: question(sample))
+                session.debugShow(sample.solution, illustration: sample.illustration)
+                session.choose(.solution)
+                var step = 1
+                repeat {
+                    snapshot(session: session, question: sample.question, size: size,
+                             to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-step\(step).png"))
+                    step += 1
+                    session.nextStep()
+                } while step <= session.totalSteps + 1
+            }
+        }
+        print("StageCheck: \(output.path)")
+        NSApp.terminate(nil)
+    }
+
+    private static func question(_ sample: Sample) -> ExamQuestion {
+        let label = sample.solution.parts.first?.label ?? "1"
+        return ExamQuestion(
+            label: label, group: String(label.prefix { $0 != "." }), pageIndex: 0, labelBounds: .zero,
+            bounds: CGRect(x: 0, y: 0, width: 500, height: 80), text: sample.question, groupText: sample.question,
+            groupLabels: [label]
+        )
+    }
+
+    private static func snapshot(session: QuestionSession, question: String, size: CGSize, to url: URL) {
+        let inkWidth = min(640, size.width - 80)
+        let ink = WrittenInk.image(of: question, width: inkWidth, fontSize: 17)
+        let active = ActiveQuestion(session: session, sourceFrame: CGRect(origin: CGPoint(x: 40, y: 40), size: ink.size), ink: ink)
+        let view = QuestionOverlay(active: active, isClosing: false, onRequestClose: {}, onClosed: {})
+            .frame(width: size.width, height: size.height)
+            .background(Color(white: 0.12))
+        let host = NSHostingView(rootView: view)
+        host.frame = CGRect(origin: .zero, size: size)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        // A few passes, so measured heights settle.
+        for _ in 0..<6 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+            host.layoutSubtreeIfNeeded()
+        }
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        window.close()
+    }
+
+    // MARK: Written-out solutions
+
+    private static func decode(_ json: String) -> ProblemSolution {
+        do {
+            return try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8))
+        } catch {
+            fatalError("StageCheck sample: \(error)")
+        }
+    }
+
+    static var samples: [Sample] {
+        let continuity = decode(#"""
+        {"subject": "Matemática A", "drawing": false, "needsFigure": false, "checks": [], "parts": [{
+          "label": "2.1", "topic": "Continuidade", "asks": "Averiguar se f é contínua em x = 3.",
+          "hint": "Compare os limites laterais com f(3).", "steps": [], "uses": [],
+          "answer": {"text": "f não é contínua em x = 3: lim(x→3⁻) f = −9/2 e lim(x→3⁺) f = 1/6.", "expression": null},
+          "answerLatex": "\\text{f não é contínua em } x=3",
+          "continuity": {"point": 3, "pointText": "3", "left": "4 - exp(3-x)*(x+1) - x^2/2", "right": "(exp(x-3)-1)/(x^2-9)", "value": -4.5, "closedSide": "left"},
+          "cards": [
+            {"title": "O que é preciso mostrar", "note": "f é contínua em x = 3 se os limites laterais existirem, forem iguais e coincidirem com f(3).", "latex": "\\lim_{x\\to3^-}f(x)=\\lim_{x\\to3^+}f(x)=f(3)"},
+            {"title": "Valor no ponto", "note": "Para x ≤ 3 a função é dada pelo primeiro ramo, por isso f(3) calcula-se nele.", "latex": "f(3)=4-e^{0}\\cdot 4-\\tfrac{9}{2}=-\\tfrac92"},
+            {"title": "Limite à esquerda", "note": "À esquerda de 3 vale o mesmo ramo, que é contínuo (soma e produto de funções contínuas), logo o limite é f(3).", "latex": "\\lim_{x\\to3^-}f(x)=f(3)=-\\tfrac92"},
+            {"title": "Limite à direita", "note": "À direita surge 0/0: fatoriza-se x² − 9 e usa-se o limite notável (eʸ − 1)/y → 1, com y = x − 3.", "latex": "\\lim_{x\\to3^+}\\frac{e^{x-3}-1}{(x-3)(x+3)}=1\\cdot\\frac16=\\frac16"},
+            {"title": "Conclusão", "note": "Os limites laterais são diferentes, logo não existe limite em x = 3 e f não é contínua nesse ponto.", "latex": "-\\tfrac92\\neq\\tfrac16"}
+          ]}]}
+        """#)
+        let monotony = decode(#"""
+        {"subject": "Matemática A", "drawing": false, "needsFigure": false, "checks": [], "parts": [{
+          "label": "2.2", "topic": "Monotonia e extremos", "asks": "Estudar f em ]−∞, 3] quanto à monotonia e aos extremos relativos.",
+          "hint": "Derive o primeiro ramo e estude o sinal de f'.", "steps": [], "uses": [],
+          "answer": {"text": "f é decrescente em ]−∞, 0] e crescente em [0, 3]; mínimo relativo f(0) = 4 − e³ e máximo relativo f(3) = −9/2.", "expression": null},
+          "answerLatex": "\\text{decrescente em }]-\\infty,0],\\ \\text{crescente em }[0,3];\\ \\min f=f(0)=4-e^3",
+          "signTable": {"variable": "x",
+            "points": [{"text": "−∞", "value": null}, {"text": "0", "value": 0}, {"text": "3", "value": 3}],
+            "rows": [
+              {"name": "x", "expression": "x", "cells": ["", "−", "0", "+", "+"]},
+              {"name": "e^{3−x} − 1", "expression": "exp(3-x)-1", "cells": ["", "+", "+", "+", "0"]},
+              {"name": "f'(x)", "expression": "x*(exp(3-x)-1)", "cells": ["", "−", "0", "+", "0"]}],
+            "variation": {"name": "f", "expression": null, "cells": ["", "↘", "4 − e³", "↗", "−9/2"]}},
+          "cards": [
+            {"title": "Derivar o ramo", "note": "Em ]−∞, 3] f é dada pelo primeiro ramo; deriva-se com a regra do produto.", "latex": "f'(x)=e^{3-x}(x+1)-e^{3-x}-x=x\\left(e^{3-x}-1\\right)"},
+            {"title": "Zeros da derivada", "note": "Um produto anula-se quando um dos fatores se anula.", "latex": "f'(x)=0\\iff x=0\\ \\vee\\ e^{3-x}=1\\iff x=0\\ \\vee\\ x=3"},
+            {"title": "Sinal de cada fator", "note": "Para x < 3, 3 − x > 0, logo e^{3−x} > 1 e o segundo fator é positivo; o sinal de f' é o de x.", "latex": ""},
+            {"title": "Monotonia", "note": "f' < 0 em ]−∞, 0[ e f' > 0 em ]0, 3[: f decresce e depois cresce, como mostra o quadro.", "latex": ""},
+            {"title": "Extremos", "note": "Em x = 0 a derivada muda de sinal de − para +, por isso há um mínimo relativo.", "latex": "f(0)=4-e^{3}\\cdot1-0=4-e^3"}
+          ]}]}
+        """#)
+        let data = decode(#"""
+        {"subject": "Física", "drawing": true, "needsFigure": false, "checks": [], "parts": [{
+          "label": "8.1", "topic": "Movimento num plano inclinado", "asks": "Determinar g a partir da reta de ajuste.",
+          "hint": "Num plano sem atrito a = g·h/L, e d = ½·a·t² com t = 1,0 s.", "steps": [], "uses": [],
+          "answer": {"text": "g ≈ 9,1 m s⁻²", "expression": null}, "answerLatex": "g\\approx 9{,}1\\ \\text{m s}^{-2}",
+          "cards": [
+            {"title": "Aceleração na tábua", "note": "Sem atrito, a resultante é a componente do peso ao longo da tábua, P sen θ, e sen θ = h/1,50.", "latex": "a=g\\sin\\theta=g\\,\\frac{h}{1{,}50}"},
+            {"title": "Distância em 1,0 s", "note": "A esfera parte do repouso com aceleração constante, logo d = ½ a t².", "latex": "d=\\tfrac12\\,a\\,(1{,}0)^2=\\frac{g}{2}\\cdot\\frac{h}{1{,}50}"},
+            {"title": "Reta de ajuste", "note": "O declive do gráfico de d em função de h/1,50 é g/2; a calculadora dá a reta de ajuste.", "latex": "d=4{,}53\\,\\frac{h}{1{,}50}"},
+            {"title": "Valor de g", "note": "Igualando o declive a g/2.", "latex": "\\frac{g}{2}=4{,}53\\Rightarrow g=9{,}1\\ \\text{m s}^{-2}"}
+          ]}]}
+        """#)
+        let fit = Illustration(
+            title: "d em função de h/1,50", width: 10, height: 6, duration: nil, parameters: [], elements: [],
+            template: try? JSONDecoder().decode(IllustrationTemplate.self, from: Data(#"""
+            {"kind": "series", "points": [{"x": 0.10, "y": 0.47}, {"x": 0.13, "y": 0.59}, {"x": 0.18, "y": 0.77}, {"x": 0.25, "y": 1.16}, {"x": 0.31, "y": 1.40}],
+             "xName": "h/1,50", "yName": "d", "yUnit": "m", "connect": false, "fit": "linear"}
+            """#.utf8))
+        ).compilingTemplate(language: "Portuguese (Portugal)")
+        return [
+            Sample(name: "mat-2.1", question: "2.1. Averigue se a função f é contínua em x = 3.", solution: continuity),
+            Sample(name: "mat-2.2", question: "2.2. Estude, no intervalo ]−∞, 3], a função f quanto à monotonia e quanto à existência de extremos relativos.", solution: monotony),
+            Sample(name: "fqa-8.1", question: "8.1. Determine o módulo da aceleração gravítica nas condições em que Galileu realizou a experiência, a partir da equação da reta de ajuste.", solution: data, illustration: fit),
+        ]
+    }
+}
+#endif
