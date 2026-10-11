@@ -13,8 +13,89 @@ enum QuestionPages {
     /// At most this many pages beyond the question's own.
     private static let maxExtra = 2
 
+    #if DEBUG
+    /// `-fullPages`: whole pages at the old size, to compare.
+    static var fullPages = ProcessInfo.processInfo.arguments.contains("-fullPages")
+    #endif
+
     static func images(for question: ExamQuestion, on page: PDFPage) -> [Data] {
-        pages(for: question, on: page).compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) }
+        images(for: question, on: page, pages: pages(for: question, on: page))
+    }
+
+    /// The pictures of `pages`, each cropped to what the question needs, at
+    /// most 1100 pixels on a side.
+    static func images(for question: ExamQuestion, on page: PDFPage, pages: [PDFPage]) -> [Data] {
+        #if DEBUG
+        if fullPages { return pages.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) } }
+        #endif
+        return pages.compactMap { PageImage.jpeg(of: region(of: $0, for: question, questionPage: page), on: $0, maxPixels: 1100) }
+    }
+
+    /// What of `sent` goes in the picture. The question's page: the question,
+    /// its group and statement, and the figures on it that the group names.
+    /// A page of material: the band around each caption the group names (or
+    /// the caption that opens it), between the captions, questions and
+    /// headings above and below. The whole page when a figure is mentioned
+    /// without a caption to find, the bounds are missing, or the crop is under
+    /// a quarter of the page (likely mis-detected).
+    static func region(of sent: PDFPage, for question: ExamQuestion, questionPage: PDFPage) -> CGRect {
+        let media = sent.bounds(for: .mediaBox)
+        let text = question.groupText.isEmpty ? question.text : question.groupText
+        let named = Set(references(in: text))
+        let bands = captionBands(on: sent)
+        var region: CGRect?
+        if sent == questionPage {
+            // "a figura", "o documento" with no number: it could be anywhere on the page.
+            guard unnumberedKinds(in: text).isEmpty, !question.bounds.isNull, !question.bounds.isEmpty else { return media }
+            var rect = question.groupBounds.isNull ? question.bounds : question.groupBounds.union(question.bounds)
+            if let statement = question.statementBounds { rect = rect.union(statement) }
+            for band in bands where named.contains(band.reference) { rect = rect.union(band.rect) }
+            if named.isEmpty, mentionsFigure(text) { return media }
+            region = rect
+        } else if question.startsOnPreviousPage, let document = sent.document,
+                  document.index(for: sent) + 1 == document.index(for: questionPage) {
+            // The page the group's statement starts on: all of it.
+            return media
+        } else {
+            let wanted = bands.filter { named.contains($0.reference) }
+            if !wanted.isEmpty {
+                region = wanted.map(\.rect).reduce(CGRect.null) { $0.union($1) }
+            } else if opensMaterial(sent), let first = bands.first {
+                region = first.rect
+            }
+        }
+        guard let region, !region.isNull, region.height >= 0.25 * media.height else { return media }
+        return region.intersection(media)
+    }
+
+    /// The figure words that make a question depend on what's printed near it.
+    private static func mentionsFigure(_ text: String) -> Bool {
+        let text = text.lowercased()
+        return ["figura", "figure", "circuito", "circuit", "diagrama", "diagram", "esquema", "gráfico", "graph", "tabela", "table", "documento"]
+            .contains { text.contains($0) }
+    }
+
+    /// Each caption on the page with the band it sits in: from the nearest
+    /// caption, question label or heading above it to the nearest below.
+    private static func captionBands(on page: PDFPage) -> [(reference: Reference, rect: CGRect)] {
+        guard let raw = page.string else { return [] }
+        let string = raw as NSString
+        let media = page.bounds(for: .mediaBox)
+        var captions: [(Reference, CGRect)] = []
+        for match in captionPattern.matches(in: raw, range: NSRange(location: 0, length: string.length)) {
+            guard let kind = kind(of: string.substring(with: match.range(at: 1))),
+                  let number = Int(string.substring(with: match.range(at: 2))),
+                  let bounds = page.selection(for: match.range(at: 1))?.bounds(for: page) else { continue }
+            captions.append((Reference(kind: kind, number: number), bounds))
+        }
+        let headings = groupPattern.matches(in: raw, range: NSRange(location: 0, length: string.length))
+            .compactMap { page.selection(for: $0.range)?.bounds(for: page) }
+        let others = captions.map(\.1) + QuestionDetector.questions(on: page).map(\.labelBounds) + headings
+        return captions.map { reference, bounds in
+            let above = others.filter { $0.minY > bounds.maxY + 1 }.map(\.minY).min() ?? media.maxY
+            let below = others.filter { $0.maxY < bounds.minY - 1 }.map(\.maxY).max() ?? media.minY
+            return (reference, CGRect(x: media.minX, y: below, width: media.width, height: above - below))
+        }
     }
 
     /// Pages beyond the question's own (and the one its statement starts on)

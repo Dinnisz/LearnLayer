@@ -97,6 +97,7 @@ enum PaperEvaluation {
         if let index = arguments.firstIndex(of: "-templates"), index + 1 < arguments.count {
             drawTemplates(from: URL(fileURLWithPath: arguments[index + 1]), language: "Portuguese (Portugal)", to: output)
         }
+        writeCrops(folder: folder, output: output)
         if let index = arguments.firstIndex(of: "-repeat"), index + 1 < arguments.count, let times = Int(arguments[index + 1]) {
             let model = arguments.firstIndex(of: "-model").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
             await replay(folder: folder, output: output, times: times, model: model)
@@ -167,6 +168,34 @@ enum PaperEvaluation {
             lines.append("")
         }
         try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("solutions.md"), atomically: true, encoding: .utf8)
+    }
+
+    /// The pictures each keyed item sends, as JPEGs in out/crops, with their
+    /// sizes against whole pages (free: no model call).
+    private static func writeCrops(folder: URL, output: URL) {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("items.json")),
+              let items = try? JSONDecoder().decode([Item].self, from: data) else { return }
+        let crops = output.appendingPathComponent("crops")
+        try? FileManager.default.createDirectory(at: crops, withIntermediateDirectories: true)
+        var lines = ["# Crops sent vs whole pages", ""]
+        for item in items where item.key != nil {
+            guard let prepared = prepare(item, folder: folder),
+                  let document = PDFDocument(url: folder.appendingPathComponent(item.pdf)) else { continue }
+            let pages = prepared.pages.compactMap { document.page(at: $0 - 1) }
+            let whole = pages.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) }
+            var parts: [String] = []
+            for (index, (image, page)) in zip(prepared.images, pages).enumerated() {
+                let name = "\(item.pdf.prefix(8))-\(item.label)-p\(prepared.pages[index]).jpg"
+                try? image.write(to: crops.appendingPathComponent(name))
+                let size = NSBitmapImageRep(data: image).map { "\($0.pixelsWide)×\($0.pixelsHigh)" } ?? "?"
+                let full = index < whole.count ? whole[index] : Data()
+                let fullSize = NSBitmapImageRep(data: full).map { "\($0.pixelsWide)×\($0.pixelsHigh)" } ?? "?"
+                let cropped = QuestionPages.region(of: page, for: prepared.question, questionPage: prepared.page) != page.bounds(for: .mediaBox)
+                parts.append("p\(prepared.pages[index]) \(size) \(image.count / 1024) KB\(cropped ? " (crop)" : "") vs \(fullSize) \(full.count / 1024) KB")
+            }
+            lines.append("- \(item.pdf) · \(item.label): " + parts.joined(separator: "; "))
+        }
+        try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("crops.md"), atomically: true, encoding: .utf8)
     }
 
     // MARK: Repeated runs
@@ -293,7 +322,7 @@ enum PaperEvaluation {
             guard let page = document.page(at: index),
                   let question = QuestionDetector.questions(on: page).first(where: { $0.label == item.label }) else { continue }
             let pictured = QuestionPages.pages(for: question, on: page)
-            return (question, page, pictured.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) },
+            return (question, page, QuestionPages.images(for: question, on: page, pages: pictured),
                     pictured.map { document.index(for: $0) + 1 })
         }
         return nil
@@ -323,7 +352,7 @@ enum PaperEvaluation {
         record.page = document.index(for: page) + 1
         // The same pictures as a click in the reader.
         let pictured = QuestionPages.pages(for: question, on: page)
-        let images = pictured.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) }
+        let images = QuestionPages.images(for: question, on: page, pages: pictured)
         record.pages = pictured.map { document.index(for: $0) + 1 }
         let session = QuestionSession(
             question: question, images: images, timing: TimingDetector.diagram(on: page, near: question.bounds),
