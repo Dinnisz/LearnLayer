@@ -516,8 +516,16 @@ private struct TemplateBuilder {
         }
         let shown = Array(marks.prefix(4))
         avoid += shown.map { (wx($0.x), wy($0.y)) }
-        // The axes' names, by their tips.
+        // The axes' names, by their tips, and the numbers along them.
         for step in 0...3 { avoid += [(axisX + 0.1 * Double(step), top + 0.2), (right + 0.3 - 0.1 * Double(step), axisY + 0.3)] }
+        let yStep = Self.step(for: yHigh - yLow), xStep = Self.step(for: xHigh - xLow)
+        var tick = (yLow / yStep).rounded(.up) * yStep
+        while tick <= yHigh {
+            for step in 0...6 { for dy in [-0.17, 0, 0.17] { avoid.append((axisX - 0.2 * Double(step), wy(tick) + dy)) } }
+            tick += yStep
+        }
+        tick = (xLow / xStep).rounded(.up) * xStep
+        while tick <= xHigh { avoid += [(wx(tick), axisY - 0.3), (wx(tick) - 0.15, axisY - 0.3), (wx(tick) + 0.15, axisY - 0.3)]; tick += xStep }
         for mark in shown {
             point(Self.n(wx(mark.x)), Self.n(wy(mark.y)))
             guard let text = mark.text, !text.isEmpty else { continue }
