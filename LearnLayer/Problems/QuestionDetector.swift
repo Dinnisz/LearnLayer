@@ -78,14 +78,19 @@ enum QuestionDetector {
         (.decimal, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((\d{1,2})\.\d{1,2}\.)(?=[ \t]|$)"#)),
         // Questão 1   Pergunta 2   Exercício 3   Question 4
         (.named, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}))\b(?![ \t]+\d)"#)),
-        // (1)   1.   2)   followed by text
-        (.top, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(\d{1,2})[\.\)])[ \t]+(?=[\p{L}(\[])"#)),
+        // (1)   1.   2)   followed by text, or alone on its line before a sentence
+        (.top, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(\d{1,2})[\.\)])(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu}))"#)),
         // (a)   a)
         (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h])\))[ \t]+"#)),
     ]
     private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PART|Part)\s+([IVX]+|[A-D])\b|^[ \t]*([IVX]+)\s+-\s"#)
     /// The marking scheme at the end of a paper ("COTAÇÕES"): a table of labels, not questions.
     private static let scoresPattern = try! NSRegularExpression(pattern: #"COTAÇÕES|Cotação \(em pontos\)|Cotações"#)
+    /// "For each letter, the number of the option": the letters are gaps to
+    /// fill or rows to match, answered with their question, not parts.
+    private static let lettersAreOptionsPattern = try! NSRegularExpression(
+        pattern: #"(?i)para cada letra|pour chaque lettre|for each letter|cada espaço|each gap|chaque espace"#
+    )
     /// Page footers ("Prova 715.V1/1.ª F. • Página 5/ 15"), left out of a question's text.
     private static let footerPattern = try! NSRegularExpression(pattern: #"(?m)^.*Prova \d{3}.*Página \d+ ?/ ?\d+.*$"#)
 
@@ -97,10 +102,13 @@ enum QuestionDetector {
     }
 
     private static func detect(on page: PDFPage, carried: (label: String, text: String)?) -> [ExamQuestion] {
-        guard let raw = page.string, let document = page.document else { return [] }
+        guard var raw = page.string, let document = page.document else { return [] }
+        // The marking scheme ("COTAÇÕES") ends the questions; a last item above it stays.
+        if let scores = scoresPattern.firstMatch(in: raw, range: NSRange(location: 0, length: (raw as NSString).length)) {
+            raw = (raw as NSString).substring(to: scores.range.location)
+        }
         let text = raw as NSString
         let all = NSRange(location: 0, length: text.length)
-        if scoresPattern.firstMatch(in: raw, range: all) != nil { return [] }
         var marks: [Mark] = []
         for (kind, pattern) in patterns {
             for match in pattern.matches(in: raw, range: all) {
@@ -114,6 +122,8 @@ enum QuestionDetector {
             kept.append(mark)
         }
         marks = withoutOptions(marks, in: text)
+        marks = withoutRepeatedLabels(marks, in: text)
+        marks = marks.map { placed($0, in: text, on: page) }
         guard !marks.isEmpty else { return [] }
         let headings = headingPattern.matches(in: raw, range: all)
         let pageIndex = document.index(for: page)
@@ -206,6 +216,49 @@ enum QuestionDetector {
         }
     }
 
+    /// A numbered list inside a statement ("Procedimento: 1. Marcaram-se…")
+    /// reuses the labels of the questions after it: when a label comes back
+    /// later on the page, the earlier one is not a question.
+    /// Likewise "5." over its two items in alternative, "5.(AE2018)" and
+    /// "5.(AE2023)", only introduces them.
+    private static func withoutRepeatedLabels(_ marks: [Mark], in text: NSString) -> [Mark] {
+        marks.enumerated().filter { index, mark in
+            guard mark.kind == .top else { return true }
+            let label = text.substring(with: mark.labelRange)
+            if index + 1 < marks.count, marks[index + 1].kind == .alternative, marks[index + 1].number == mark.number { return false }
+            return !marks.dropFirst(index + 1).contains { $0.kind == .top && text.substring(with: $0.labelRange) == label }
+        }.map(\.element)
+    }
+
+    /// Some PDFs put a label in the text beside the wrong line ("7.3. 2019,"
+    /// where "2019," ends the line of 7.2). Then the question starts at the
+    /// line printed level with the label, a little further on.
+    private static func placed(_ mark: Mark, in text: NSString, on page: PDFPage) -> Mark {
+        guard mark.kind == .decimal || mark.kind == .top,
+              let label = page.selection(for: mark.labelRange)?.bounds(for: page), label.height > 0
+        else { return mark }
+        let tolerance = label.height * 0.6
+        func firstCharacter(from location: Int) -> (index: Int, bounds: CGRect)? {
+            var index = location
+            while index < text.length, let scalar = UnicodeScalar(text.character(at: index)),
+                  CharacterSet.whitespacesAndNewlines.contains(scalar) { index += 1 }
+            guard index < text.length, let character = page.selection(for: NSRange(location: index, length: 1)) else { return nil }
+            return (index, character.bounds(for: page))
+        }
+        guard let next = firstCharacter(from: NSMaxRange(mark.labelRange)),
+              abs(next.bounds.midY - label.midY) > tolerance else { return mark }
+        // Look a few lines on for the line level with the label, right of it.
+        var lineStart = NSMaxRange(text.lineRange(for: NSRange(location: next.index, length: 0)))
+        for _ in 0..<20 where lineStart < text.length {
+            if let first = firstCharacter(from: lineStart),
+               abs(first.bounds.midY - label.midY) <= tolerance, first.bounds.minX >= label.maxX - 2 {
+                return Mark(kind: mark.kind, location: first.index, labelRange: mark.labelRange, number: mark.number)
+            }
+            lineStart = NSMaxRange(text.lineRange(for: NSRange(location: lineStart, length: 0)))
+        }
+        return mark
+    }
+
     private static func withoutFooters(_ text: String) -> String {
         footerPattern.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length), withTemplate: "")
     }
@@ -229,10 +282,19 @@ enum QuestionDetector {
             let afterLabel = NSMaxRange(mark.labelRange)
             let body = text.substring(with: NSRange(location: afterLabel, length: max(0, end - afterLabel)))
             let letters = body.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
+            let opening = body.trimmingCharacters(in: .whitespaces).first
+            // The question this mark would be a part of, and its instructions.
+            let owner = kept.last { $0.kind != .sub }
+            let instructions = owner.map { text.substring(with: NSRange(location: $0.location, length: mark.location - $0.location)) } ?? ""
             switch mark.kind {
             case .top where numbered && text.substring(with: mark.labelRange).hasPrefix("("):
                 continue
             case .sub where letters < 3:
+                continue
+            // A header row "(a) (b) (c)", or a gap inside a sentence "(a) , originando".
+            case .sub where opening == "(" || opening.map { ",.;:".contains($0) } == true:
+                continue
+            case .sub where lettersAreOptionsPattern.firstMatch(in: instructions, range: NSRange(location: 0, length: (instructions as NSString).length)) != nil:
                 continue
             case .sub where numbered && letters < 80:
                 continue

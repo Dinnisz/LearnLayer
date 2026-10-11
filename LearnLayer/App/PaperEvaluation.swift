@@ -28,6 +28,8 @@ enum PaperEvaluation {
     struct Record: Codable {
         var pdf: String
         var label: String
+        /// The 1-based page the question was found on.
+        var page: Int?
         var seconds: Double
         var question: String?
         var groupText: String?
@@ -36,6 +38,8 @@ enum PaperEvaluation {
         var pages: [Int] = []
         var dependsOnFigure: Bool
         var strongerModel: Bool
+        /// "Draw It" is offered (the solver's call, gated by subject).
+        var drawing = false
         var solution: ProblemSolution?
         var illustration: Illustration?
         var error: String?
@@ -102,16 +106,17 @@ enum PaperEvaluation {
                 for await record in group { records.append(record) }
             }
         }
-        records.sort { ($0.pdf, $0.label) < ($1.pdf, $1.label) }
+        records.sort { ($0.pdf, $0.page ?? 0, $0.label) < ($1.pdf, $1.page ?? 0, $1.label) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try? encoder.encode(records).write(to: output.appendingPathComponent("solutions.json"))
         var lines = ["# Solutions", ""]
         for record in records {
-            lines.append("## \(record.pdf) · \(record.label)")
+            lines.append("## \(record.pdf) · p\(record.page ?? 0) · \(record.label)")
             lines.append(
                 "\(String(format: "%.0f", record.seconds)) s · pages \(record.pages) · figure \(record.dependsOnFigure)"
                 + " · stronger model \(record.strongerModel) · needsFigure \(record.solution?.needsFigure ?? false)"
+                + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
             )
             if let error = record.error { lines.append("**Error:** \(error)") }
             if let figure = record.solution?.figure, !figure.isEmpty {
@@ -120,7 +125,9 @@ enum PaperEvaluation {
             for part in record.solution?.parts ?? [] {
                 lines.append("- **\(part.label)** \(part.answer.text.replacingOccurrences(of: "\n", with: " "))")
             }
-            if let illustration = record.illustration {
+            if let illustration = record.illustration, illustration.elements.isEmpty {
+                lines.append("- drawing: \"\(illustration.title)\", **0 elements** (the stage would show nothing)")
+            } else if let illustration = record.illustration {
                 let compiled = CompiledIllustration(illustration)
                 lines.append(
                     "- drawing: \"\(illustration.title)\", \(illustration.elements.count) elements, animated \((illustration.duration ?? 0) > 0)"
@@ -154,6 +161,7 @@ enum PaperEvaluation {
             return record
         }
         let (question, page) = found
+        record.page = document.index(for: page) + 1
         // The same pictures as a click in the reader.
         let pictured = QuestionPages.pages(for: question, on: page)
         let images = pictured.compactMap { PageImage.jpeg(of: $0.bounds(for: .mediaBox), on: $0) }
@@ -172,11 +180,12 @@ enum PaperEvaluation {
         for _ in 0..<600 where session.isConfirming { try? await Task.sleep(for: .seconds(0.5)) }
         record.solution = session.solution
         record.strongerModel = session.solvedByStrongerModel
-        if let part = session.part {
+        record.drawing = session.canDraw
+        if session.canDraw, let part = session.part {
             do {
                 let illustration = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: session.solution?.figure)
                 record.illustration = illustration
-                draw(illustration, name: "\(item.pdf.prefix(14))-\(item.label)", to: output)
+                draw(illustration, name: "\(item.pdf.prefix(14))-p\(document.index(for: page) + 1)-\(item.label)", to: output)
             } catch {
                 record.error = (record.error.map { $0 + "; " } ?? "") + "drawing: \(error.localizedDescription)"
             }
