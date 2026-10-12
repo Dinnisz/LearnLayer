@@ -67,6 +67,17 @@ struct ContentView: View {
                 installEscapeMonitor()
                 NotchPillController.shared.island.reader = reader
             }
+            .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenStudy)) { note in
+                let island = NotchPillController.shared.island
+                guard island.reader == nil || island.reader === reader else { return }
+                island.reader = reader
+                if let card = note.userInfo?["card"] as? ReviewCard {
+                    _ = reader.show(card)
+                } else if let url = note.userInfo?["url"] as? URL {
+                    reader.open(url)
+                }
+                reader.pdfView?.window?.makeKeyAndOrderFront(nil)
+            }
             .onChange(of: reader.selectionEnd) {
                 // The island's "Ask about selection" acts on the window where text was selected.
                 if reader.selectionEnd != nil { NotchPillController.shared.island.reader = reader }

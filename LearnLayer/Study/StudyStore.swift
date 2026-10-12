@@ -25,6 +25,12 @@ final class StudyStore {
     private(set) var subjects: [String: String] = [:]
     /// The subject of the document the student is reading now.
     private(set) var currentSubject: String?
+    /// Optional national-exam date, for a countdown — not a planner.
+    private(set) var examDate: Date?
+    /// Subject applied to a newly opened PDF that has none yet.
+    private(set) var preferredSubject: String?
+    /// Last PDF the student opened, for Today's "open last paper".
+    private(set) var lastDocumentName: String?
 
     /// A link to each PDF, keyed by file name, so a review can reopen it.
     private var documentLinks: [String: Data] = [:]
@@ -33,6 +39,9 @@ final class StudyStore {
         var cards: [ReviewCard]
         var subjects: [String: String]
         var documentLinks: [String: Data]?
+        var examDate: Date?
+        var preferredSubject: String?
+        var lastDocumentName: String?
     }
 
     private let fileURL: URL?
@@ -54,17 +63,81 @@ final class StudyStore {
 
     var reviewsDueToday: Int { dueCards.count }
 
+    /// Whole days from today to `examDate`; negative after the exam.
+    func daysUntilExam(now: Date = Date(), calendar: Calendar = .current) -> Int? {
+        guard let examDate else { return nil }
+        return calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: now),
+            to: calendar.startOfDay(for: examDate)
+        ).day
+    }
+
+    /// Up to three things to do: a due card, the hardest topic, the last paper.
+    func todayQueue() -> [TodayItem] {
+        var items: [TodayItem] = []
+        if let card = dueCards.first { items.append(.review(card)) }
+        if let spot = weakSpots.first { items.append(.weakSpot(spot)) }
+        if let name = lastDocumentName, documentURL(named: name) != nil {
+            items.append(.document(name: name, subject: subjects[name]))
+        }
+        return Array(items.prefix(3))
+    }
+
+    struct SubjectStats: Identifiable, Equatable {
+        var id: String { name }
+        let name: String
+        let cardCount: Int
+        let dueCount: Int
+        let weakSpotCount: Int
+        let documents: [String]
+    }
+
+    /// Cards and papers grouped by the subject the student (or tutor) named.
+    var subjectStats: [SubjectStats] {
+        let names = Set(subjects.values.filter { !$0.isEmpty } + cards.map(\.subject).filter { !$0.isEmpty })
+        return names.sorted().map { name in
+            let subjectCards = cards.filter { $0.subject == name }
+            return SubjectStats(
+                name: name,
+                cardCount: subjectCards.count,
+                dueCount: subjectCards.filter { $0.isDue() }.count,
+                weakSpotCount: weakSpots.filter { $0.subject == name }.count,
+                documents: subjects.filter { $0.value == name }.map(\.key).sorted()
+            )
+        }
+    }
+
+    /// One line on Today's list, never more than three at once.
+    enum TodayItem: Identifiable {
+        case review(ReviewCard)
+        case weakSpot(TopicStanding)
+        case document(name: String, subject: String?)
+
+        var id: String {
+            switch self {
+            case .review(let card): "review-\(card.id.uuidString)"
+            case .weakSpot(let standing): "weak-\(standing.id)"
+            case .document(let name, _): "doc-\(name)"
+            }
+        }
+    }
+
     // MARK: Subjects
 
     func documentOpened(_ url: URL) {
         let name = url.lastPathComponent
+        lastDocumentName = name
+        if subjects[name] == nil, let preferredSubject, !preferredSubject.isEmpty {
+            subjects[name] = preferredSubject
+        }
         currentSubject = subjects[name]
         // A security-scoped link keeps access to the file after the app quits.
         if let link = (try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil))
-            ?? (try? url.bookmarkData()), documentLinks[name] != link {
+            ?? (try? url.bookmarkData()) {
             documentLinks[name] = link
-            save()
         }
+        save()
     }
 
     /// The PDF a card came from, if the app can still reach it.
@@ -76,7 +149,7 @@ final class StudyStore {
     }
 
     /// The tutor names the subject of the first equation explained in a PDF;
-    /// that becomes the PDF's subject.
+    /// that becomes the PDF's subject unless the student already set one.
     func noteSubject(_ subject: String, forDocument name: String) {
         let subject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !subject.isEmpty else { return }
@@ -85,6 +158,30 @@ final class StudyStore {
             save()
         }
         currentSubject = subjects[name]
+    }
+
+    /// The student corrects the subject of a paper; this overwrites the inferred name.
+    func setSubject(_ subject: String, forDocument name: String) {
+        let subject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !subject.isEmpty else { return }
+        subjects[name] = subject
+        currentSubject = subject
+        save()
+    }
+
+    func setExamDate(_ date: Date?) {
+        examDate = date
+        save()
+    }
+
+    func setPreferredSubject(_ subject: String?) {
+        let trimmed = subject?.trimmingCharacters(in: .whitespacesAndNewlines)
+        preferredSubject = (trimmed?.isEmpty == false) ? trimmed : nil
+        if let preferredSubject, let name = lastDocumentName {
+            setSubject(preferredSubject, forDocument: name)
+        } else {
+            save()
+        }
     }
 
     // MARK: Cards
@@ -166,6 +263,12 @@ final class StudyStore {
             .appendingPathComponent("\(card.id.uuidString).png")
     }
 
+    #if DEBUG
+    func testingInsert(_ card: ReviewCard) {
+        cards.append(card)
+    }
+    #endif
+
     func grade(_ cardID: ReviewCard.ID, _ grade: ReviewCard.Grade) {
         guard let index = cards.firstIndex(where: { $0.id == cardID }) else { return }
         cards[index].record(grade)
@@ -219,10 +322,18 @@ final class StudyStore {
         cards = saved.cards
         subjects = saved.subjects
         documentLinks = saved.documentLinks ?? [:]
+        examDate = saved.examDate
+        preferredSubject = saved.preferredSubject
+        lastDocumentName = saved.lastDocumentName
     }
 
     private func save() {
-        guard let fileURL, let data = try? JSONEncoder().encode(Saved(cards: cards, subjects: subjects, documentLinks: documentLinks)) else { return }
+        guard let fileURL else { return }
+        let payload = Saved(
+            cards: cards, subjects: subjects, documentLinks: documentLinks,
+            examDate: examDate, preferredSubject: preferredSubject, lastDocumentName: lastDocumentName
+        )
+        guard let data = try? JSONEncoder().encode(payload) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)
     }

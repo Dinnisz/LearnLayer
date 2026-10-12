@@ -20,6 +20,7 @@ struct ReviewView: View {
     @State private var showsAnswer = false
     @State private var didLoad = false
     @State private var showsHint = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 22) {
@@ -158,12 +159,12 @@ struct ReviewView: View {
             HStack(spacing: 10) {
                 if let hint = card.solution?.hint, !hint.isEmpty, !showsHint {
                     Button("Hint") {
-                        withAnimation(.easeInOut(duration: 0.2)) { showsHint = true }
+                        motion { showsHint = true }
                     }
                     .keyboardShortcut("h", modifiers: [])
                 }
                 Button("Show Answer") {
-                    withAnimation(.easeInOut(duration: 0.2)) { showsAnswer = true }
+                    motion { showsAnswer = true }
                 }
                 .keyboardShortcut(.space, modifiers: [])
             }
@@ -174,12 +175,20 @@ struct ReviewView: View {
     private func gradeButton(_ title: LocalizedStringKey, _ grade: ReviewCard.Grade, key: KeyEquivalent, card: ReviewCard) -> some View {
         Button(title) {
             store.grade(card.id, grade)
-            withAnimation(.easeInOut(duration: 0.2)) {
+            motion {
                 showsAnswer = false
                 showsHint = false
                 position += 1
             }
         }
         .keyboardShortcut(key, modifiers: [])
+    }
+
+    private func motion(_ change: () -> Void) {
+        if reduceMotion {
+            change()
+        } else {
+            withAnimation(.easeInOut(duration: 0.2), change)
+        }
     }
 }
