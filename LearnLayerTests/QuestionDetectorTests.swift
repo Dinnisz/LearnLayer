@@ -1,0 +1,64 @@
+import AppKit
+import CoreText
+import Foundation
+import PDFKit
+import Testing
+@testable import LearnLayer
+
+@Suite @MainActor
+struct QuestionDetectorTests {
+    @Test func detectsLabelsInTheExamTestPDF() throws {
+        let url = try #require(Self.testPDFURL(named: "exam.pdf"))
+        let document = try #require(PDFDocument(url: url))
+        let page = try #require(document.page(at: 0))
+        let labels = QuestionDetector.questions(on: page).map(\.label)
+        #expect(Set(labels).isSuperset(of: ["I.1", "I.2", "I.3", "II.1", "II.2"]))
+    }
+
+    @Test func detectsDecimalItemsOnAGeneratedPage() throws {
+        let page = try #require(Self.page("""
+        GRUPO 2
+        2.1. Determine o valor de a.
+        2.2. Estude o sinal de f no intervalo ]−∞, 3[.
+        """))
+        let labels = QuestionDetector.questions(on: page).map(\.label)
+        #expect(labels.contains("2.1"))
+        #expect(labels.contains("2.2"))
+    }
+
+    private static func testPDFURL(named name: String) -> URL? {
+        let here = URL(fileURLWithPath: #filePath)
+        let folder = here.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Tools/TestPDFs", isDirectory: true)
+        let url = folder.appendingPathComponent(name)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    private static func page(_ text: String) -> PDFPage? {
+        let data = NSMutableData()
+        var mediaBox = CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else { return nil }
+        context.beginPDFPage(nil)
+        var top: CGFloat = 770
+        let font = NSFont.systemFont(ofSize: 14)
+        for line in text.components(separatedBy: "\n") {
+            let attributed = NSAttributedString(
+                string: line,
+                attributes: [.font: font, .foregroundColor: NSColor.black]
+            )
+            let framesetter = CTFramesetterCreateWithAttributedString(attributed)
+            let rect = CGRect(x: 72, y: top - 22, width: 451, height: 20)
+            CTFrameDraw(CTFramesetterCreateFrame(framesetter, CFRange(), CGPath(rect: rect, transform: nil), nil), context)
+            top -= 28
+        }
+        context.endPDFPage()
+        context.closePDF()
+        guard let document = PDFDocument(data: data as Data), let page = document.page(at: 0) else { return nil }
+        retainedDocuments.append(document)
+        return page
+    }
+
+    /// PDFPage loses its document if the PDFDocument is released.
+    private static var retainedDocuments: [PDFDocument] = []
+}
