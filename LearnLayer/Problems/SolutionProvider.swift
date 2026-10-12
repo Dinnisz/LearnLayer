@@ -52,16 +52,90 @@ enum SolutionProvider {
         return DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images, route: route))
     }
 
-    /// Which model solves a question first. The stronger model, reading the
-    /// page images itself, when the question depends on a figure or on a
-    /// document printed elsewhere, or is multiple choice from a page (the
-    /// fast model misreads these: 5/15 right against 30/30 on the hard set);
-    /// the fast model otherwise, escalating when its checks fail.
-    static func route(dependsOnFigure: Bool, sendsMaterial: Bool, isMultipleChoiceWithPages: Bool) -> SolverRoute {
+    /// Which model solves a question first. The stronger model when the
+    /// question depends on a figure or on a document printed elsewhere, is
+    /// multiple choice read from a page, or is a kind the fast model gets
+    /// wrong even with no figure: a calculation, complex numbers, a long
+    /// maths item, a chemical equilibrium, or a select/match of several
+    /// statements. The fast model otherwise, escalating when its checks fail.
+    static func route(
+        dependsOnFigure: Bool, sendsMaterial: Bool, isMultipleChoiceWithPages: Bool, groupText: String = ""
+    ) -> SolverRoute {
         #if DEBUG
         if let routeOverride { return routeOverride }
         #endif
-        return dependsOnFigure || sendsMaterial || isMultipleChoiceWithPages ? .strong : .fast
+        if dependsOnFigure || sendsMaterial || isMultipleChoiceWithPages || needsStrongModel(groupText) { return .strong }
+        return .fast
+    }
+
+    /// True when the fast model should not be the first to answer. Read from
+    /// the question's words, before any model is called.
+    static func needsStrongModel(_ text: String) -> Bool {
+        let folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        if FigureTopic.detect(in: text) == .complex { return true }
+        if isChemicalEquilibrium(folded) { return true }
+        if isSelectOrMatch(folded) { return true }
+        if isLongMaths(text, folded: folded) { return true }
+        if isNumericCalculation(folded) { return true }
+        return false
+    }
+
+    private static func isChemicalEquilibrium(_ folded: String) -> Bool {
+        let phrases = [
+            "equilibrio quimico", "chemical equilibrium", "equilibre chimique",
+            "constante de equilibrio", "equilibrium constant", "constante d'equilibre",
+            "le chatelier", "quociente da reacao", "reaction quotient",
+            "grau de dissociacao", "grau de ionizacao",
+        ]
+        if phrases.contains(where: { folded.contains($0) }) { return true }
+        let constant = folded.range(of: #"\b(kc|ka|kb|kw|kp)\b"#, options: .regularExpression) != nil
+        let chemistry = ["mol", "concentrac", "acido", "base", "ph", "tampao", "reagente", "equilibrio"]
+            .contains { folded.contains($0) }
+        return constant && chemistry
+    }
+
+    private static func isSelectOrMatch(_ folded: String) -> Bool {
+        let asksForChoice = folded.range(
+            of: #"\b(selecione|seleciona|selecionar|escolha|escolher|assinale|assinala|select|choose)\b"#,
+            options: .regularExpression
+        ) != nil
+        let statements = folded.contains("afirmac") || folded.contains("statement")
+            || folded.range(of: #"\b(i,\s*ii|i e ii|ii e iii|i, ii e iii)\b"#, options: .regularExpression) != nil
+        if asksForChoice && statements { return true }
+        if asksForChoice && (folded.contains("unica opcao") || folded.contains("opcao correta") || folded.contains("opcoes corretas")
+            || folded.contains("select the correct") || folded.contains("which of the following statements")) {
+            return true
+        }
+        if folded.contains("select the correct") || folded.contains("which of the following statements") { return true }
+        let matching = [
+            "faca corresponder", "faca a correspondencia", "associe cada", "associar cada",
+            "emparelhe", "emparelhar", "match each", "faites correspondre",
+        ]
+        if matching.contains(where: { folded.contains($0) }) { return true }
+        let columns = (folded.contains("coluna a") && folded.contains("coluna b"))
+            || (folded.contains("column a") && folded.contains("column b"))
+        return columns
+    }
+
+    private static func isLongMaths(_ original: String, folded: String) -> Bool {
+        if folded.range(of: #"\b[fg]\s*\(\s*x\s*\)\s*="#, options: .regularExpression) != nil { return true }
+        let markers = [
+            "funcao", "derivad", "integral", "limite", "probabilidad", "sucessao", "matriz",
+            "vetor", "vector", "logaritm", "exponencial", "trigonometr", "polinomio", "assintot", "primitiv",
+        ]
+        let hits = markers.reduce(0) { $0 + (folded.contains($1) ? 1 : 0) }
+        if hits >= 2 { return true }
+        if folded.contains("mostre que") && hits >= 1 { return true }
+        return hits >= 1 && original.count >= 700 && folded.contains("=")
+    }
+
+    private static func isNumericCalculation(_ folded: String) -> Bool {
+        if folded.range(of: #"\b(calcule|calcula|calcular|calculate|calculation)\b"#, options: .regularExpression) != nil {
+            return true
+        }
+        if folded.contains("algarismos significativos") || folded.contains("significant figures") { return true }
+        if folded.contains("apresente o resultado") || folded.contains("apresente os resultados") { return true }
+        return folded.range(of: #"\bdetermine o valor\b"#, options: .regularExpression) != nil
     }
 
     /// The first solution (or the saved one), from the route's model: the

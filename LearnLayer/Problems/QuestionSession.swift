@@ -102,7 +102,8 @@ final class QuestionSession: SpotlightSession {
         SolutionProvider.route(
             dependsOnFigure: dependsOnFigure, sendsMaterial: sendsMaterial,
             isMultipleChoiceWithPages: !images.isEmpty
-                && partLabels.contains { !ChoiceCheck.options(for: $0, in: requestText, labels: partLabels).isEmpty }
+                && partLabels.contains { !ChoiceCheck.options(for: $0, in: requestText, labels: partLabels).isEmpty },
+            groupText: requestText
         )
     }
 
