@@ -340,6 +340,8 @@ final class QuestionSession: SpotlightSession {
             isConfirmed = simulated != nil && timing.rowsToFill.allSatisfy { simulated?[$0.name] == expected[$0.name] }
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
+        // A curve the solver returned is part of the answer, shown with it.
+        if solution.graph?.isDrawable == true { showsGraph = true }
         let answer = self.part?.answer.text
         if answer != visualForAnswer {
             visualTask?.cancel()
@@ -410,14 +412,27 @@ final class QuestionSession: SpotlightSession {
             // Every step is on screen at once; none is picked yet.
             selectedStep = nil
             if canDrawTiming { showsTiming = true }
-            // The figure beside the steps: a drawing when the solver asked for one
-            // and no table, continuity graph or figure of the app's own already
-            // shows the point.
-            if canDraw, part?.signTable == nil, part?.continuity == nil, ![.complex, .space].contains(figureTopic) {
+            // The figure beside the steps, when a template or the solver asked
+            // for one. A sign table, the continuity graph, or a complex or space
+            // figure that checked out already shows the point. A returned curve
+            // covers a function, so it is not drawn a second time.
+            let graphCoversFunction = solution?.graph?.isDrawable == true && (figureTopic == nil || figureTopic == .function)
+            if canDraw, part?.signTable == nil, part?.continuity == nil, !builtInFigureReady, !graphCoversFunction {
                 fetchIllustration()
             }
         }
         if mode == .hint || mode == .tryIt || mode == .solution { considerVisual() }
+    }
+
+    /// The app's own complex or space figure is ready. A failed check is not
+    /// one of these: nothing unchecked is shown, and a template may be asked for.
+    private var builtInFigureReady: Bool {
+        guard let part else { return false }
+        switch figureTopic {
+        case .complex: return complexDrawing(for: part) != nil
+        case .space: return part.space?.validated() != nil
+        default: return false
+        }
     }
 
     // MARK: The figure beside the steps
@@ -439,11 +454,13 @@ final class QuestionSession: SpotlightSession {
     /// drawing; nil for a solution in steps alone.
     var solutionFigure: SolutionFigure? {
         guard let part else { return nil }
-        // Complex numbers and space geometry always get the app's own figure,
-        // or none when its numbers don't check out.
+        // Complex numbers and space geometry use the app's own figure when its
+        // numbers check out. A failed check is not shown; a template may follow.
         switch figureTopic {
-        case .complex: return complexDrawing(for: part).map { .drawing($0) }
-        case .space: return part.space?.validated().map { .space($0) }
+        case .complex:
+            if let drawing = complexDrawing(for: part) { return .drawing(drawing) }
+        case .space:
+            if let space = part.space?.validated() { return .space(space) }
         default: break
         }
         if let table = part.signTable, table.problems().isEmpty { return .table(table) }
@@ -609,11 +626,14 @@ final class QuestionSession: SpotlightSession {
         confirm()
     }
 
-    /// "Draw It" when the solver asked for a drawing, or Haiku said a diagram
-    /// would make the explanation clearer. Languages and philosophy stay words.
+    /// "Draw It" when a template topic or the solver asked for a drawing, or
+    /// Haiku said a diagram would make the explanation clearer. Languages and
+    /// philosophy stay words, and a curve the exam already prints is not drawn again.
     var canDraw: Bool {
-        guard solution?.subjectAllowsDrawing == true else { return false }
-        return solution?.drawing == true || visualAid?.kind == .diagram
+        FigureTopic.shouldDraw(
+            topic: figureTopic, modelAsked: solution?.drawing == true, questionText: question.groupText,
+            subjectAllows: solution?.subjectAllowsDrawing == true, diagramAid: visualAid?.kind == .diagram
+        )
     }
 
     /// Asked for once, on the first "Draw It"; saved after that.
@@ -863,7 +883,8 @@ final class QuestionSession: SpotlightSession {
         if solution?.graph?.isDrawable == true { return false }
         if functionCurveIsOnStage { return false }
         if FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part) != nil { return false }
-        if solution?.canDraw == true, part?.signTable == nil, part?.continuity == nil { return false }
+        if FigureTopic.examPrintsCurve(question.groupText) { return false }
+        if canDraw, part?.signTable == nil, part?.continuity == nil { return false }
         return part != nil
     }
 

@@ -18,23 +18,84 @@ enum FigureTopic: String, Codable {
     case monotony
     /// Continuity at a point: both branches.
     case continuity
+    /// Trigonometry: the unit circle.
+    case unitCircle
+    /// Forces on a body on a slope.
+    case inclinedPlane
+    /// A function whose graph (zeros, extrema, a tangent) is the picture.
+    case function
     case other
+
+    /// Topics the app can draw from a template, beside the steps.
+    var drawsFromTemplate: Bool {
+        switch self {
+        case .complex, .space, .unitCircle, .inclinedPlane, .function: return true
+        case .monotony, .continuity, .other: return false
+        }
+    }
 
     /// The topic the question's own words name, or nil when no rule matches.
     static func detect(in text: String) -> FigureTopic? {
         let lower = text.lowercased()
+        let folded = fold(text)
         func has(_ words: [String]) -> Bool { words.contains { lower.contains($0) } }
         if text.contains("ℂ") || has(["número complexo", "números complexos", "plano complexo", "afixo", "complex number", "complex plane"])
             || lower.range(of: #"e\s*\^?\s*\{?\s*i\s*[θα\\]"#, options: .regularExpression) != nil {
             return .complex
         }
+        if folded.contains("plano inclinado") || folded.contains("inclined plane") || folded.contains("plan incline")
+            || folded.contains("rampa")
+            || (folded.contains("atrito") && (folded.contains("plano") || folded.contains("encosta"))) {
+            return .inclinedPlane
+        }
         if lower.contains("oxyz") || has(["referencial o.n. oxyz", "no espaço", "in space"])
             || (has(["plano", "reta ", "recta ", "plane", "line "]) && lower.range(of: #"\(\s*-?\d+\s*[,;]\s*-?\d+\s*[,;]\s*-?\d+\s*\)"#, options: .regularExpression) != nil) {
             return .space
         }
+        if folded.contains("circulo trigonometrico") || folded.contains("unit circle") || folded.contains("cercle trigonometrique")
+            || folded.contains("trigonometr") {
+            return .unitCircle
+        }
+        let angle = folded.contains("angulo") || folded.contains("radiano")
+        let ratio = folded.range(of: #"\b(seno|cosseno|coseno)\b"#, options: .regularExpression) != nil
+        if angle && ratio { return .unitCircle }
         if has(["monotonia", "extremos relativos", "extremo relativo", "monotony", "increasing", "decreasing"]) { return .monotony }
         if has(["contínua", "continuidade", "continuous", "continuity"]) { return .continuity }
+        let namesFunction = folded.range(of: #"\b(funcao|function|fonction)\b"#, options: .regularExpression) != nil
+        let hasFormula = folded.range(of: #"\b[fg]\s*\(\s*[a-z]\s*\)"#, options: .regularExpression) != nil
+        if namesFunction && (hasFormula || folded.contains("grafico") || folded.contains("esboc") || folded.contains("parabola")) {
+            return .function
+        }
         return nil
+    }
+
+    /// The exam already prints the curve, so a second copy of it adds nothing.
+    static func examPrintsCurve(_ text: String) -> Bool {
+        let folded = fold(text)
+        let printed = folded.contains("na figura") || folded.contains("a figura mostra") || folded.contains("a figura representa")
+            || folded.contains("esta representad") || folded.contains("the figure shows") || folded.contains("shown in the figure")
+            || folded.contains("grafico seguinte") || folded.contains("grafico da figura")
+            || folded.range(of: #"representad\w* (na|pela) figura"#, options: .regularExpression) != nil
+        guard printed else { return false }
+        return folded.contains("parabola") || folded.contains("grafico de") || folded.contains("grafico da funcao")
+            || folded.contains("graph of") || folded.contains("a curva")
+    }
+
+    /// Whether a drawing belongs beside the steps. A topic with a template is
+    /// drawn even when the model said no; a curve the exam already prints is not.
+    static func shouldDraw(
+        topic: FigureTopic?, modelAsked: Bool, questionText: String, subjectAllows: Bool, diagramAid: Bool
+    ) -> Bool {
+        guard subjectAllows else { return false }
+        if examPrintsCurve(questionText), topic == nil || topic == .function || topic == .other {
+            return false
+        }
+        if topic?.drawsFromTemplate == true { return true }
+        return modelAsked || diagramAid
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
     }
 
     /// The rules first; the solver's word when they say nothing.

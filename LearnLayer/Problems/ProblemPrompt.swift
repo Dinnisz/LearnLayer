@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "15"
+    static let version = "16"
 
     static func system(language: String) -> String {
         """
@@ -51,10 +51,11 @@ enum ProblemPrompt {
           • "equal": two expressions equal for any values.
         Set "domain" to "any" when negative values of the variables must hold too \
         (e.g. z below the disc), otherwise "positive". Unused fields null.
-        - "graph": when a part asks to sketch or plot something, give one curve \
+        - "graph": when a curve would make the result clearer — a sketch the part \
+        asks for, or a motion, a rate, a field or a titration — give one curve \
         (expression in "variable", other names in "parameters" with sensible values, \
-        "draggable" the parameter worth dragging, "area" null, "showsCar" false); \
-        otherwise null.
+        "draggable" the parameter worth dragging, "area" null, "showsCar" false). \
+        The app shows a curve it can plot and drops one it cannot. Otherwise null.
         - "cards": the worked solution, written the way a national-exam answer is \
         graded: every justification the marking scheme (critérios) would ask for, \
         in 3 to 6 substantial steps, each a real move (a derivative computed and \
@@ -90,7 +91,8 @@ enum ProblemPrompt {
         the lateral limits. Otherwise null.
         - "figureTopic": what a figure beside the solution would show: \
         "complex" (complex numbers), "space" (points, lines, planes in an Oxyz \
-        frame), "monotony", "continuity" or "other".
+        frame), "monotony", "continuity", "unitCircle" (trigonometry), \
+        "inclinedPlane" (forces on a slope), "function" (a graph of f) or "other".
         - "complex": when the part is about a complex number and its powers: \
         {"name": "z", "pointName": the point the exam's figure names for it \
         ("P") or null, "modulus", "argument" (radians; for a symbolic θ in a \
@@ -146,12 +148,17 @@ enum ProblemPrompt {
         ^ XOR, ' after a name for NOT. The app simulates this circuit to check \
         your levels, so read the figure carefully. Otherwise null.
         - "subject": the subject in one or two words, in \(language).
-        - "drawing": true only if a drawing would help the student: the reasoning \
-        depends on something that varies (a function, a motion, a field, a rate) \
-        or a student would sketch something the exam does not already print \
-        (forces on a body, a tangent, a timeline to order events). False for \
-        Portuguese, English, French, philosophy and text interpretation, and when \
-        the exam's own figure already shows everything needed.
+        - "drawing": true when a picture beside the steps would help, even if the \
+        exam already prints a figure, whenever the drawing adds the solution: \
+        complex numbers on the plane (z and its power), points and lines in an \
+        Oxyz frame, a function's graph (zeros, extrema, a tangent), the unit \
+        circle, or the forces on an inclined plane. Also true when the reasoning \
+        depends on something that varies (a motion, a field, a rate) or the \
+        student would sketch what the exam does not print. False for Portuguese, \
+        English, French, philosophy and text interpretation. False when the \
+        exam's own figure already shows that curve (a printed parabola or graph \
+        of f) and a second copy would add nothing. When a curve would still help, \
+        fill "graph": a graph you return is shown.
         - "formulas": up to 3 formulas or facts from the course the solution relies \
         on, for the student to keep at hand (Gauss's law, the characteristic \
         equation of a linear ODE): "name" (2–4 words) and "latex" (no $). [] if none.
@@ -310,7 +317,7 @@ enum ProblemPrompt {
                         "point": ["type": "string"], "why": ["type": "string"],
                     ],
                 ] as [String: Any]],
-                "figureTopic": ["type": ["string", "null"], "enum": ["complex", "space", "monotony", "continuity", "other", NSNull()]],
+                "figureTopic": ["type": ["string", "null"], "enum": ["complex", "space", "monotony", "continuity", "unitCircle", "inclinedPlane", "function", "other", NSNull()]],
                 "complex": ["anyOf": [complexFigure, ["type": "null"]]],
                 "space": ["anyOf": [spaceFigure, ["type": "null"]]],
                 "paragraphs": ["type": ["array", "null"], "items": [
