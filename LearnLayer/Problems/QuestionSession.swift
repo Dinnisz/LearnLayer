@@ -205,6 +205,35 @@ final class QuestionSession: SpotlightSession {
         if let part = StreamedPart(partialSolution: content, label: label), part != streamed { streamed = part }
     }
 
+    /// The button offers an explanation, not a worked solution: a text answer,
+    /// or a subject (a language, history, philosophy) with nothing to calculate.
+    var explains: Bool {
+        Self.explains(
+            subject: solution?.subject, part: part, expectsText: expectsTextAnswer, hasEvidenceAnswer: evidenceAnswer != nil
+        )
+    }
+
+    static func explains(subject: String?, part: ProblemSolution.Part?, expectsText: Bool, hasEvidenceAnswer: Bool) -> Bool {
+        if hasEvidenceAnswer || part?.evidence?.isEmpty == false { return true }
+        if let paragraphs = part?.paragraphs, !paragraphs.isEmpty,
+           part?.answer.expression == nil, part?.equation == nil { return true }
+        let formula = part?.answer.expression != nil || part?.equation != nil || part?.signTable != nil
+        if formula { return false }
+        if part == nil { return expectsText }
+        if expectsText { return true }
+        let asks = (part?.asks ?? "").lowercased()
+        if ["explica", "explain", "comenta", "comment", "interpreta", "interpret"].contains(where: { asks.hasPrefix($0) }) {
+            return true
+        }
+        guard let subject else { return false }
+        let name = subject.lowercased()
+        let explained = [
+            "portugu", "english", "inglês", "ingles", "french", "francês", "frances", "histór", "histor",
+            "geograf", "geograph", "filosof", "philosoph", "literat", "língua", "lingua",
+        ]
+        return explained.contains { name.contains($0) }
+    }
+
     /// A written answer from a text or document is likely (shown with its
     /// passage while it comes); decided before any reply, by the question's words.
     var expectsTextAnswer: Bool {
@@ -278,6 +307,7 @@ final class QuestionSession: SpotlightSession {
         task?.cancel()
         variantTask?.cancel()
         illustrationTask?.cancel()
+        visualTask?.cancel()
     }
 
     private func show(_ solution: ProblemSolution) {
@@ -309,7 +339,15 @@ final class QuestionSession: SpotlightSession {
             isConfirmed = simulated != nil && timing.rowsToFill.allSatisfy { simulated?[$0.name] == expected[$0.name] }
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
+        let answer = self.part?.answer.text
+        if answer != visualForAnswer {
+            visualTask?.cancel()
+            visualTask = nil
+            visualAid = nil
+            visualForAnswer = answer
+        }
         state = .ready
+        if mode != nil { considerVisual() }
     }
 
     private func isUsable(_ part: ProblemSolution.Part) -> Bool {
@@ -378,6 +416,7 @@ final class QuestionSession: SpotlightSession {
                 fetchIllustration()
             }
         }
+        if mode == .hint || mode == .tryIt || mode == .solution { considerVisual() }
     }
 
     // MARK: The figure beside the steps
@@ -569,8 +608,12 @@ final class QuestionSession: SpotlightSession {
         confirm()
     }
 
-    /// "Draw It" is offered only when the solver said a drawing helps.
-    var canDraw: Bool { solution?.canDraw ?? false }
+    /// "Draw It" when the solver asked for a drawing, or Haiku said a diagram
+    /// would make the explanation clearer. Languages and philosophy stay words.
+    var canDraw: Bool {
+        guard solution?.subjectAllowsDrawing == true else { return false }
+        return solution?.drawing == true || visualAid?.kind == .diagram
+    }
 
     /// Asked for once, on the first "Draw It"; saved after that.
     func toggleIllustration() {
@@ -791,9 +834,63 @@ final class QuestionSession: SpotlightSession {
 
     // MARK: Graph and figure
 
-    var graph: ExplanationScript.Graph? { solution?.graph }
+    /// The curve already beside the steps (the branches, or a function drawing).
+    private var functionCurveIsOnStage: Bool {
+        guard case .drawing(let drawing) = solutionFigure else { return false }
+        return part?.continuity != nil || drawing.scene.template?.kind == .function
+    }
 
-    var hasGraph: Bool { solution?.graph?.isDrawable == true }
+    /// The solution's curve, else a maths function plotted from the question,
+    /// else the curve Haiku said would help. Nil when that curve is already the figure.
+    var graph: ExplanationScript.Graph? {
+        if functionCurveIsOnStage { return nil }
+        if let given = solution?.graph, given.isDrawable { return given }
+        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part) { return local }
+        return visualAid?.plot
+    }
+
+    var hasGraph: Bool { graph?.isDrawable == true }
+
+    /// Haiku's call: would a graph or a diagram make this clearer? Skipped when
+    /// a curve or a drawing is already coming, and never from an evaluation launch.
+    private(set) var visualAid: VisualAid?
+    private var visualTask: Task<Void, Never>?
+    @ObservationIgnored private var visualForAnswer: String?
+
+    private var needsVisualCheck: Bool {
+        if evidenceAnswer != nil { return false }
+        if solution?.graph?.isDrawable == true { return false }
+        if functionCurveIsOnStage { return false }
+        if FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part) != nil { return false }
+        if solution?.canDraw == true, part?.signTable == nil, part?.continuity == nil { return false }
+        return part != nil
+    }
+
+    private func considerVisual() {
+        guard visualAid == nil, visualTask == nil, needsVisualCheck, let part, let solution else { return }
+        #if DEBUG
+        if skipsVisualCheck { return }
+        #endif
+        guard !ExplanationProvider.usesMock, KeychainStore.hasOpenRouterKey else { return }
+        visualTask = Task { [question] in
+            let aid = try? await VisualAidProvider.aid(groupText: question.groupText, subject: solution.subject, part: part)
+            guard !Task.isCancelled, let aid else { return }
+            visualAid = aid
+            if aid.kind == .diagram, mode == .solution, canDraw { fetchIllustration() }
+        }
+    }
+
+    #if DEBUG
+    /// Paper runs and the stage check already pay for their own calls.
+    private var skipsVisualCheck: Bool {
+        if StageCheck.isRunning { return true }
+        let flags = [
+            "-selfTest", "-stageCheck", "-layoutCheck", "-mathCheck", "-eval", "-evalExam", "-evalPapers",
+            "-evalFigures", "-evalTry", "-evalVariants", "-illustrationCheck", "-solve", "-repeat",
+        ]
+        return ProcessInfo.processInfo.arguments.contains { flags.contains($0) }
+    }
+    #endif
 
     func toggleGraph() { showsGraph.toggle() }
 

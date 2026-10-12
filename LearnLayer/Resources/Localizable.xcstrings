@@ -356,6 +356,9 @@
     "Show me" : {
 
     },
+    "Show the explanation" : {
+      "comment" : "A button that shows an explanation when the question asks to explain, not to solve."
+    },
     "Show the graph" : {
 
     },

@@ -335,7 +335,7 @@ struct QuestionPanel: View {
             ChoiceList(choices: [
                 .init(title: "Give me a hint") { session.choose(.hint) },
                 .init(title: "Let me try") { session.choose(.tryIt) },
-                .init(title: "Show the solution") { session.choose(.solution) },
+                .init(title: session.explains ? "Show the explanation" : "Show the solution") { session.choose(.solution) },
                 .init(title: "Ask about this exercise") { session.startAsking() },
             ])
         } else if let part = session.part {
@@ -588,14 +588,16 @@ struct QuestionPanel: View {
         HStack(spacing: 14) {
             if session.mode != .hint { Button("Hint") { session.choose(.hint) } }
             if session.mode != .tryIt { Button("Let me try") { session.choose(.tryIt) } }
-            if session.mode != .solution { Button("Solution") { session.choose(.solution) } }
+            if session.mode != .solution {
+                Button(session.explains ? "Explain" : "Solution") { session.choose(.solution) }
+            }
             if session.canPractiseVariant, session.mode != .variant {
                 Button("Try a Similar One") { session.tryVariant() }
             }
             if session.canDraw {
                 Button(session.showsIllustration ? "Hide Drawing" : "Draw It") { session.toggleIllustration() }
             }
-            if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Graph") { session.toggleGraph() } }
+            if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Show the graph") { session.toggleGraph() } }
             if session.canDrawTiming {
                 Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }
             }

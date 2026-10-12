@@ -29,15 +29,17 @@ struct ProblemSolution: Codable {
     var drawing = false
 
     /// Languages, literature and philosophy are never drawn, whatever the model says.
-    var canDraw: Bool {
+    var subjectAllowsDrawing: Bool {
         let subject = subject.lowercased()
         let neverDrawn = [
             "portugu", "english", "inglês", "ingles", "french", "francês", "frances", "français", "german", "alemão",
             "spanish", "espanhol", "español", "latin", "latim", "língua", "lingua", "language", "literat",
             "filosof", "philosoph",
         ]
-        return drawing && !neverDrawn.contains { subject.contains($0) }
+        return !neverDrawn.contains { subject.contains($0) }
     }
+
+    var canDraw: Bool { drawing && subjectAllowsDrawing }
 
     struct Formula: Codable {
         var name: String

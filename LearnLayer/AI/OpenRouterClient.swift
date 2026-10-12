@@ -141,6 +141,16 @@ struct OpenRouterClient {
         return try Self.decode(Illustration.self, fromContent: content)
     }
 
+    /// Whether a graph or a diagram would make this explanation clearer. A short call to the fast model.
+    func visualAid(groupText: String, subject: String, part: ProblemSolution.Part, language: String) async throws -> VisualAid {
+        let (content, _) = try await complete(
+            system: VisualAidPrompt.system(language: language),
+            user: VisualAidPrompt.user(groupText: groupText, subject: subject, part: part),
+            schemaName: "visual", schema: VisualAidPrompt.schema, maxTokens: 500
+        )
+        return try Self.decode(VisualAid.self, fromContent: content)
+    }
+
     /// Help with a selected passage.
     func textHelp(passage: String, context: String, image: Data? = nil, language: String) async throws -> TextHelp {
         let (content, _) = try await complete(
