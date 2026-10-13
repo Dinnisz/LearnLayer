@@ -15,6 +15,8 @@ import SwiftUI
 /// when a check fails), then draws each one's illustration as PNGs.
 /// Papers are read from `-evalDir <folder>` (never the repository); the
 /// report goes to `<folder>/out`. Launch with `-evalPapers`.
+/// Keep the Mac awake for the whole run (`caffeinate -i` around the launch):
+/// waiting on the network does not count as activity, so the Mac may sleep.
 enum PaperEvaluation {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-evalPapers") }
 
@@ -99,6 +101,8 @@ enum PaperEvaluation {
             SolutionProvider.routeOverride = SolverRoute(rawValue: arguments[index + 1])
         }
         if let index = arguments.firstIndex(of: "-costCap"), index + 1 < arguments.count {
+            // Counts earlier runs too: the total is reloaded from
+            // Application Support/LearnLayer/cost-ledger.json. Delete that file to reset it.
             OpenRouterClient.costCap = Double(arguments[index + 1])
         }
         if let index = arguments.firstIndex(of: "-templates"), index + 1 < arguments.count {
@@ -392,9 +396,22 @@ enum PaperEvaluation {
         record.groupText = question.groupText
         record.images = images.count
         record.dependsOnFigure = session.dependsOnFigure
-        session.load()
-        for _ in 0..<600 {
-            if case .loading = session.state { try? await Task.sleep(for: .seconds(0.5)) } else { break }
+        // A dropped connection is not an answer. Retry the same question before recording it.
+        var networkRetries = 0
+        while true {
+            session.load()
+            for _ in 0..<600 {
+                if case .loading = session.state { try? await Task.sleep(for: .seconds(0.5)) } else { break }
+            }
+            if case .failed(let message) = session.state,
+               networkRetries < 2,
+               OpenRouterClient.isTransientMessage(message) {
+                networkRetries += 1
+                print("solve \(item.pdf) \(item.label): \(message) — retrying (\(networkRetries)/2)")
+                try? await Task.sleep(for: .seconds(Double(networkRetries) * 2))
+                continue
+            }
+            break
         }
         if case .failed(let message) = session.state { record.error = message }
         // The stronger model, when a check failed, replaces the answer.

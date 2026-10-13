@@ -46,4 +46,51 @@ struct PartialJSONTests {
         #expect(PartialJSON.repaired("   ") == nil)
         #expect(PartialJSON.repaired("not json") == nil)
     }
+
+    @Test func jsonIsForwardedWhileItStreams() {
+        #expect(StreamedReply.event(for: #"{"a":"#) == .forward)
+        #expect(StreamedReply.event(for: #"{"subject":"Physics","parts":[]}"#) == .forward)
+        #expect(ToolCallMarkup.looksLikeToolCall(#"{"note":"not an <invoke>"}"#) == false)
+    }
+
+    @Test func toolCallIsHeldUntilItCanBeRead() {
+        #expect(StreamedReply.event(for: "<inv") == .hold)
+        #expect(StreamedReply.event(for: "<invoke name=\"respond\"><parameter name=\"subject\">Phy") == .hold)
+    }
+
+    @Test func finishedToolCallWithNoObjectIsRejected() {
+        #expect(StreamedReply.event(for: "<invoke name=\"respond\"></invoke>") == .reject)
+        #expect(ToolCallMarkup.jsonObject(in: "<invoke name=\"respond\"></invoke>") == nil)
+    }
+
+    @Test func parametersBecomeOneJSONObject() throws {
+        let xml = """
+        <invoke name="respond">
+        <parameter name="subject">see {fig}</parameter>
+        <parameter name="parts">[{"label":"1.1","answer":{"text":"2 m/s"}}]</parameter>
+        </invoke>
+        """
+        guard case .json(let json) = StreamedReply.event(for: xml) else {
+            Issue.record("Expected the tool call to be read as JSON")
+            return
+        }
+        let solution = try OpenRouterClient.decode(ProblemSolution.self, fromContent: json)
+        #expect(solution.subject == "see {fig}")
+        #expect(solution.part("1.1")?.answer.text == "2 m/s")
+    }
+
+    @Test func wrappedObjectIsTheSolutionItself() throws {
+        let xml = #"<INVOKE name="respond"><parameter name="response">{"subject":"Math","parts":[{"label":"2","answer":{"text":"B"}}]}</parameter></INVOKE>"#
+        let solution = try OpenRouterClient.decode(ProblemSolution.self, fromContent: xml)
+        #expect(solution.subject == "Math")
+        #expect(solution.part("2")?.answer.text == "B")
+    }
+
+    @Test func plainAndFencedJSONStillDecode() throws {
+        let json = #"{"subject":"Physics","parts":[{"label":"1","answer":{"text":"2"}}]}"#
+        let plain = try OpenRouterClient.decode(ProblemSolution.self, fromContent: json)
+        let fenced = try OpenRouterClient.decode(ProblemSolution.self, fromContent: "```json\n\(json)\n```")
+        #expect(plain.part("1")?.answer.text == "2")
+        #expect(fenced.part("1")?.answer.text == "2")
+    }
 }
