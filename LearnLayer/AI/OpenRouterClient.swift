@@ -63,29 +63,35 @@ struct OpenRouterClient {
     private static var reasoningRequired: Set<String> = []
 
     #if DEBUG
-    /// What the requests have cost so far, for the paper evaluation.
-    /// Reloaded from disk, so `-costCap` still counts earlier runs.
+    /// Lifetime cost of every launch, reloaded from disk.
     static var ledger: CostLedger {
         loadLedgerIfNeeded()
         return ledgerStorage
     }
-    /// `-costCap <dollars>`: the paper evaluation stops at once past it.
+    /// What this launch has spent. `-costCap` compares this, not `ledger`.
+    static var spentThisRun: Double { runCost }
+    /// `-costCap <dollars>`: this launch stops once its own spend passes it.
     static var costCap: Double?
     /// Tests point this at a temporary file. A unit test otherwise keeps the total in memory.
     static var ledgerFileOverride: URL?
     private static var ledgerStorage = CostLedger()
     private static var ledgerLoaded = false
+    private static var runCost = 0.0
+    private static var runCalls = 0
 
     /// Adds one reply. A missing cost is priced from the token counts, never added as zero.
     static func record(_ usage: ReportedUsage, model: String) {
         loadLedgerIfNeeded()
-        ledgerStorage.add(cost: usage.billed(for: model), tokens: usage.billedTokens)
+        let billed = usage.billed(for: model)
+        ledgerStorage.add(cost: billed, tokens: usage.billedTokens)
+        runCost += billed
+        runCalls += 1
         if let url = ledgerFileURL {
             ledgerStorage.save(to: url)
         }
-        if let cap = costCap, ledgerStorage.cost > cap {
+        if let cap = costCap, runCost > cap {
             let kept = ledgerFileURL?.path ?? "memory"
-            print("Cost cap passed: $\(ledgerStorage.cost) > $\(cap) after \(ledgerStorage.calls) calls. The total is kept in \(kept); delete that file to start again.")
+            print("Cost cap passed: $\(runCost) > $\(cap) after \(runCalls) calls this run. Lifetime total $\(ledgerStorage.cost) is kept in \(kept).")
             exit(3)
         }
     }
@@ -94,6 +100,8 @@ struct OpenRouterClient {
         ledgerFileOverride = fileURL
         ledgerStorage = CostLedger()
         ledgerLoaded = false
+        runCost = 0
+        runCalls = 0
         costCap = nil
         if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
     }
@@ -101,6 +109,8 @@ struct OpenRouterClient {
     static func dropLedgerMemoryForTesting() {
         ledgerStorage = CostLedger()
         ledgerLoaded = false
+        runCost = 0
+        runCalls = 0
     }
 
     private static var ledgerFileURL: URL? {

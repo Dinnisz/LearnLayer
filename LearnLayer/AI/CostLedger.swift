@@ -5,8 +5,8 @@
 
 import Foundation
 
-/// The running cost of model calls. Kept on disk so `-costCap` still counts
-/// what an earlier launch spent; delete the file to start again.
+/// The lifetime cost of model calls, kept on disk across launches.
+/// `-costCap` compares what this launch spent, not this total.
 struct CostLedger: Codable, Equatable {
     var calls = 0
     var cost = 0.0

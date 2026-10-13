@@ -71,6 +71,20 @@ struct CostLedgerTests {
         #expect(reloaded.calls == 2)
         #expect(abs(reloaded.cost - spent.cost) < 1e-9)
     }
+
+    @Test func costCapCountsThisRunWhenTheLedgerAlreadyExceedsIt() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("learnlayer-ledger-\(UUID().uuidString).json")
+        OpenRouterClient.resetLedgerForTesting(fileURL: url)
+        defer { OpenRouterClient.resetLedgerForTesting(fileURL: nil) }
+        var prior = CostLedger()
+        prior.add(cost: 5, tokens: 10)
+        prior.save(to: url)
+        OpenRouterClient.dropLedgerMemoryForTesting()
+        OpenRouterClient.costCap = 0.01
+        OpenRouterClient.record(ReportedUsage(cost: 0.001, totalTokens: 10), model: haiku)
+        #expect(abs(OpenRouterClient.ledger.cost - 5.001) < 1e-9)
+        #expect(abs(OpenRouterClient.spentThisRun - 0.001) < 1e-9)
+    }
     #endif
 
     private func usage(_ json: String) -> ReportedUsage {
