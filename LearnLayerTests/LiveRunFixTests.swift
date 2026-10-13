@@ -207,6 +207,23 @@ import Testing
         let checked = figure.validated()
         #expect(checked?.line?.name == "DH")
         #expect(abs((checked?.line?.direction[2] ?? 0) - 2) < 1e-6)
+        func spot(_ name: String) -> (Double, Double)? {
+            guard let element = drawn?.elements.first(where: { $0.text == name }),
+                  let x = Double(element.x ?? ""), let y = Double(element.y ?? "") else { return nil }
+            return (x, y)
+        }
+        if let h = spot("H"), let line = spot("DH") {
+            let dx = h.0 - line.0, dy = h.1 - line.1
+            #expect((dx * dx + dy * dy).squareRoot() >= 0.5)
+        } else {
+            #expect(Bool(false))
+        }
+        if let a = spot("A"), let origin = spot("O") {
+            let dx = a.0 - origin.0, dy = a.1 - origin.1
+            #expect((dx * dx + dy * dy).squareRoot() >= 0.5)
+        } else {
+            #expect(Bool(false))
+        }
     }
 
     @Test func aSignTableIsNotDrawnAgainBesideTheSteps() throws {
@@ -320,4 +337,112 @@ import Testing
         #expect(session.mode == .solution)
     }
     #endif
+
+    @Test func aProseLineIsNotZippedWithTheLineBelowIt() {
+        let glyphs = [
+            PDFReadingOrder.Glyph(x: 0, y: 100, character: "Q"),
+            PDFReadingOrder.Glyph(x: 8, y: 100, character: "u"),
+            PDFReadingOrder.Glyph(x: 16, y: 100, character: "a"),
+            PDFReadingOrder.Glyph(x: 24, y: 100, character: "l"),
+            PDFReadingOrder.Glyph(x: 32, y: 100, character: " "),
+            PDFReadingOrder.Glyph(x: 2, y: 100, character: "d"),
+            PDFReadingOrder.Glyph(x: 48, y: 100, character: "a"),
+            PDFReadingOrder.Glyph(x: 56, y: 100, character: "s"),
+            PDFReadingOrder.Glyph(x: 0, y: 80, character: "("),
+            PDFReadingOrder.Glyph(x: 10, y: 80, character: "B"),
+            PDFReadingOrder.Glyph(x: 18, y: 80, character: ")"),
+            PDFReadingOrder.Glyph(x: 30, y: 80, character: "x"),
+            PDFReadingOrder.Glyph(x: 40, y: 80, character: " "),
+            PDFReadingOrder.Glyph(x: 48, y: 80, character: "0"),
+            PDFReadingOrder.Glyph(x: 56, y: 80, character: "3"),
+            PDFReadingOrder.Glyph(x: 64, y: 80, character: "y"),
+            PDFReadingOrder.Glyph(x: 72, y: 80, character: "3"),
+            PDFReadingOrder.Glyph(x: 80, y: 80, character: "3"),
+        ]
+        let text = PDFReadingOrder.reorder(glyphs)
+        #expect(text.contains("Qual das"))
+        #expect(!text.contains("(Q"))
+        #expect(text.contains("(B) x 033"))
+        let inserted = PDFReadingOrder.inserting(
+            [(x: 12, y: 100, text: "+"), (x: 44, y: 80, text: "+")],
+            into: glyphs
+        )
+        let joined = inserted.map(\.character).joined()
+        #expect(!joined.contains("u+a"))
+        #expect(joined.contains("x +") || joined.contains("x+"))
+    }
+
+    @Test func punctuationStaysOnTheFormulaItFollows() {
+        let continuity = NoteMath.pieces("g é contínua em [−1, 0] ⊂ ]−∞, 3[, pois nesse intervalo é soma de funções contínuas.")
+        #expect(!continuity.contains { $0.text.trimmingCharacters(in: .whitespaces).hasPrefix(",") })
+        #expect(continuity.contains { !$0.isMath && $0.text.contains("pois") })
+        let conclusion = NoteMath.pieces("Pelo teorema de Bolzano, g tem um zero em ]−1, 0[.")
+        #expect(!conclusion.contains { $0.text.trimmingCharacters(in: .whitespaces) == "." })
+        #expect(NoteMath.sameSentence(
+            "g contínua em [−1,0]",
+            "g é contínua em [−1,0] ⊂ ]−∞,3[, pois nesse intervalo é soma de funções contínuas."
+        ))
+        #expect(NoteMath.sameSentence("x+3y-33=0", "O plano tem equação x + 3y − 33 = 0.") == false)
+    }
+
+    @Test func aLongAnswerSplitsIntoClausesAShortOneDoesNot() {
+        let study = AnswerLines.clauses(#"\text{decrescente em }]-\infty,0],\ \text{crescente em }[0,3];\ \min f=f(0)=4-e^3"#)
+        #expect(study.count == 3)
+        #expect(study.contains { $0.contains("decrescente") && !$0.contains(#"\text{crescente"#) })
+        #expect(study.contains { $0.contains(#"\text{crescente"#) })
+        #expect(study.contains { $0.contains("\\min") })
+        let gravity = AnswerLines.clauses(#"g\approx 9{,}1\ \text{m s}^{-2}"#)
+        #expect(gravity.count == 1)
+        #expect(gravity[0].contains("9"))
+    }
+
+    @Test func anAuxiliarySumReplacesTheLineTheModelDrew() throws {
+        let json = #"""
+        {"subject":"Matemática","parts":[{"label":"2.3","asks":"Mostre que existe um zero em [-1, 0].","hint":"","answer":{"text":"existe"},"cards":[
+          {"title":"Definição","note":"Ordenada simétrica da abcissa.","latex":"g(x)=f(x)+x"},
+          {"title":"Extremo esquerdo","note":"","latex":"g(-1)=\\frac{5}{2}>0"},
+          {"title":"Extremo direito","note":"","latex":"g(0)=4-e^{3}<0"},
+          {"title":"Zero","note":"","latex":"g(c)=0"}]}]}
+        """#
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8))
+        let part = try #require(solution.parts.first)
+        let scene = Illustration(
+            title: "2.3", width: 10, height: 6, duration: nil, parameters: [], elements: [],
+            template: IllustrationTemplate(
+                kind: .function,
+                f: "4 - exp(3*(x+1)) - x/2",
+                g: "-x",
+                xMin: -1.5, xMax: 1,
+                marks: [.init(x: "-1", text: "(-1; 3.5)")]
+            )
+        )
+        let drawn = scene.plottingAuxiliarySum(using: part).compilingTemplate(language: "English")
+        #expect(drawn.disagreements?.isEmpty != false)
+        let curves = drawn.elements.filter { $0.kind == .curve }
+        let white = curves.first { $0.color == "white" }
+        // g = (f) + x. f contributes "−x/2"; the added x is the last term.
+        // The symmetry line y = −x is not a second curve.
+        #expect(white?.curveY?.contains("-(s)/2") == true || white?.curveY?.contains("- (s)/2") == true)
+        #expect(white?.curveY?.contains("+((s))") == true || white?.curveY?.contains("+(s)") == true || white?.curveY?.contains("+ (s)") == true)
+        #expect(!curves.contains { $0.color == "second" })
+        let labels = drawn.elements.filter { $0.kind == .label }.compactMap(\.text)
+        #expect(labels.contains { $0.contains("5/2") || $0.contains("2.5") })
+        #expect(!labels.contains { $0.contains("3.5") })
+        let model = ExplanationScript.Graph(
+            xLabel: "x", yLabel: "f(x)", variable: "x",
+            expression: "4 - exp(3*(x+1)) - x/2",
+            xMin: -20, xMax: 20, parameters: [], draggable: nil, area: nil, showsCar: false,
+            marks: [], curveStep: nil
+        )
+        let graph = FunctionPlot.graph(
+            question: "Mostre que existe um zero em [-1, 0].",
+            subject: "Matemática", part: part, model: model
+        )
+        #expect(graph?.yLabel == "g(x)")
+        #expect((graph?.xMin ?? 0) <= -1)
+        #expect((graph?.xMax ?? 0) >= 0)
+        #expect((graph?.xMax ?? 20) < 5)
+        #expect(graph?.marks.contains { $0.role == "crossing" } == true)
+        #expect(graph?.marks.contains { $0.role == "value" } == true)
+    }
 }
