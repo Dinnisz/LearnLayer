@@ -180,7 +180,7 @@ struct QuestionOverlay: View {
         if session.showsGraph, session.graph != nil { return true }
         if let question = active.session as? QuestionSession, question.showsIllustration { return true }
         if let question = active.session as? QuestionSession, let mode = question.mode, mode != .variant,
-           !(question.solution?.formulasAtHand ?? []).isEmpty {
+           !question.formulasAtHand.isEmpty {
             return true
         }
         return false
@@ -193,8 +193,8 @@ struct QuestionOverlay: View {
                 IllustrationPanel(session: question)
             }
             if let question = active.session as? QuestionSession, question.mode != nil, question.mode != .variant,
-               let formulas = question.solution?.formulasAtHand, !formulas.isEmpty {
-                FormulaList(formulas: formulas)
+               !question.formulasAtHand.isEmpty {
+                FormulaList(formulas: question.formulasAtHand)
             }
             if session.showsGraph, let graph = session.graph {
                 CurveGraphView(graph: graph, session: session)
@@ -325,7 +325,9 @@ struct QuestionPanel: View {
     private var content: some View {
         if compact, session.mode == .solution, session.evidenceAnswer == nil, let part = session.part {
             compactSolution(part)
-        } else if let figureWidth, session.mode == .solution, session.evidenceAnswer == nil {
+        } else if let figureWidth, session.mode == .solution, session.evidenceAnswer == nil, let part = session.part {
+            VStack(alignment: .leading, spacing: 10) {
+            if answerIsAbove(part) { wideAnswer(part) }
             HStack(alignment: .top, spacing: 32) {
                 VStack(alignment: .leading, spacing: 24) {
                     if let figure = session.solutionFigure {
@@ -337,13 +339,14 @@ struct QuestionPanel: View {
                         }
                     }
                     // Under the figure, so the steps keep the height beside it.
-                    if let formulas = session.solution?.formulasAtHand, !formulas.isEmpty {
-                        FormulaList(formulas: formulas)
+                    if !session.formulasAtHand.isEmpty {
+                        FormulaList(formulas: session.formulasAtHand)
                     }
                 }
                 .frame(width: figureWidth, alignment: .top)
                 VStack(alignment: .leading, spacing: 14) { work }
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
             }
         } else {
             VStack(alignment: .leading, spacing: 14) { work }
@@ -387,8 +390,8 @@ struct QuestionPanel: View {
             if !extrasAtSide, session.showsIllustration, figureWidth == nil {
                 IllustrationPanel(session: session)
             }
-            if !extrasAtSide, session.mode != .variant, !formulasBesideFigure, let formulas = session.solution?.formulasAtHand, !formulas.isEmpty {
-                FormulaList(formulas: formulas)
+            if !extrasAtSide, session.mode != .variant, !formulasBesideFigure, !session.formulasAtHand.isEmpty {
+                FormulaList(formulas: session.formulasAtHand)
             }
             if session.mode != .variant {
                 figure
@@ -412,17 +415,18 @@ struct QuestionPanel: View {
                 }
             }
             dependencies(of: part)
+            if answerIsAbove(part) { wideAnswer(part) }
             if let figureWidth {
                 HStack(alignment: .top, spacing: 12) {
                     compactFigure(width: figureWidth)
-                    SolutionOverview(session: session, part: part, compact: true)
+                    SolutionOverview(session: session, part: part, compact: true, showsAnswer: !answerIsAbove(part))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
                 SolutionOverview(session: session, part: part, compact: true)
             }
-            if !extrasAtSide, let formulas = session.solution?.formulasAtHand, !formulas.isEmpty {
-                FormulaList(formulas: formulas)
+            if !extrasAtSide, !session.formulasAtHand.isEmpty {
+                FormulaList(formulas: session.formulasAtHand)
             }
             if !extrasAtSide, session.showsGraph, let graph = session.graph {
                 CurveGraphView(graph: graph, session: session)
@@ -601,7 +605,24 @@ struct QuestionPanel: View {
                     .frame(width: 300)
             }
         }
-        SolutionOverview(session: session, part: part, compact: compact)
+        SolutionOverview(session: session, part: part, compact: compact, showsAnswer: session.part.map { !answerIsAbove($0) } ?? true)
+    }
+
+    /// A long formula beside a figure is squeezed until it is smaller than the
+    /// question. It takes the full width instead; the steps stay beside the figure.
+    private func answerIsAbove(_ part: ProblemSolution.Part) -> Bool {
+        guard compact || figureWidth != nil else { return false }
+        guard let latex = part.answerLatex, !latex.isEmpty, !LatexText.isProse(latex) else { return false }
+        return LatexText.unicode(latex).count > 36
+    }
+
+    private func wideAnswer(_ part: ProblemSolution.Part) -> some View {
+        SolutionAnswer(session: session, part: part)
+            .padding(.horizontal, compact ? 10 : 14)
+            .padding(.vertical, compact ? 2 : 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
     }
 
     /// The student's question and its answer.

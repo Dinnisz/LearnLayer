@@ -51,7 +51,14 @@ struct CurveGraphView: View {
 
     var body: some View {
         TimelineView(.animation(paused: isDragging)) { timeline in
-            let elapsed = reduceMotion ? .infinity : timeline.date.timeIntervalSince(startDate)
+            // A stage snapshot is taken before a 3 s draw finishes, so it would
+            // show a stub and no marks. The check draws the finished curve.
+            #if DEBUG
+            let finished = StageCheck.isRunning
+            #else
+            let finished = false
+            #endif
+            let elapsed = (reduceMotion || finished) ? Double.infinity : timeline.date.timeIntervalSince(startDate)
             let axesProgress = min(1, max(0, elapsed / axesDuration))
             let curveProgress = min(1, max(0, (elapsed - axesDuration) / curveDuration))
             let carElapsed = reduceMotion ? .infinity : timeline.date.timeIntervalSince(carStartDate) - axesDuration

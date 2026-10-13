@@ -127,8 +127,9 @@ enum FunctionPlot {
         if let spec = FunctionGraph.spec(pieces: pieces(question: question, part: part)) {
             return make(
                 expression: spec.expression, variable: spec.variable, xMin: spec.xMin, xMax: spec.xMax,
+                xLabel: spec.variable, yLabel: "\(spec.name)(\(spec.variable))",
                 marks: spec.marks, curveStep: spec.curveStep
-            )
+            )?.fittedToMarks()
         }
         if let table = part?.signTable, let row = tableExpression(table) {
             return make(expression: row.expression, variable: row.variable, xMin: row.xMin, xMax: row.xMax)
@@ -190,9 +191,13 @@ enum FunctionPlot {
     private static func tableExpression(_ table: SignTable) -> (expression: String, variable: String, xMin: Double, xMax: Double)? {
         let rows = table.rows
         func isDerivative(_ name: String) -> Bool { name.contains("'") || name.contains("′") }
+        let variable = Expression.asciiSubscripts(table.variable)
         let chosen = rows.first { row in
             guard let expression = row.expression, !expression.isEmpty, !isDerivative(row.name) else { return false }
-            return (try? Expression(expression))?.variables.isSubset(of: [Expression.asciiSubscripts(table.variable)]) == true
+            let parsed = try? Expression(expression)
+            // The variable's own row (expression "x") is the axis, not a curve.
+            guard parsed?.variables.isSubset(of: [variable]) == true, expression.replacingOccurrences(of: " ", with: "") != variable else { return false }
+            return true
         }
         guard let chosen, let expression = chosen.expression else { return nil }
         let (low, high) = domain(in: "", around: table)

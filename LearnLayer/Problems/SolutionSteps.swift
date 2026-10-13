@@ -151,6 +151,8 @@ struct SolutionOverview: View {
     let part: ProblemSolution.Part
     /// A short window: a step shows its title until it is opened.
     var compact = false
+    /// False when the answer is drawn full-width above a figure column.
+    var showsAnswer = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -166,12 +168,14 @@ struct SolutionOverview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 6 : 14) {
-            SolutionAnswer(session: session, part: part)
-                .padding(.horizontal, compact ? 10 : 14)
-                .padding(.vertical, compact ? 2 : 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
+            if showsAnswer {
+                SolutionAnswer(session: session, part: part)
+                    .padding(.horizontal, compact ? 10 : 14)
+                    .padding(.vertical, compact ? 2 : 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
+            }
             VStack(alignment: .leading, spacing: compact ? 1 : 4) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     row(step, index: index)
@@ -383,7 +387,7 @@ struct NoteText: View {
     private func notePiece(_ piece: NoteMath.Piece) -> some View {
         Group {
             if piece.isMath {
-                MathView(latex: NoteMath.latex(piece.text), fontSize: fontSize + 2)
+                MathView(latex: NoteMath.latex(piece.text), fontSize: fontSize + 2, inline: true)
             } else {
                 Text(verbatim: piece.text)
                     .font(.system(size: fontSize))

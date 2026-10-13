@@ -17,6 +17,7 @@ enum FunctionGraph {
     }
 
     struct Spec {
+        var name: String
         var expression: String
         var variable: String
         var xMin: Double
@@ -59,7 +60,7 @@ enum FunctionGraph {
             marks.append(crossing)
         }
         return Spec(
-            expression: definition.expression, variable: definition.variable,
+            name: definition.name, expression: definition.expression, variable: definition.variable,
             xMin: window.0, xMax: window.1, marks: marks, curveStep: definition.step
         )
     }

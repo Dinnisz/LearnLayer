@@ -1033,12 +1033,28 @@ final class QuestionSession: SpotlightSession {
     /// else the curve Haiku said would help. Nil when that curve is already the figure.
     var graph: ExplanationScript.Graph? {
         if functionCurveIsOnStage { return nil }
-        if let given = solution?.graph, given.isDrawable { return given }
+        // The sign table is already the figure. A second curve of one of its
+        // rows sits in the steps and a short stage scrolls to hold it.
+        if case .table = solutionFigure { return nil }
+        // A curve read from the formulas, with the endpoints and the crossing,
+        // beats a model graph whose window hides them in a corner.
+        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part),
+           local.marks.contains(where: { $0.role == "value" || $0.role == "crossing" }) {
+            return local.fittedToMarks()
+        }
+        if let given = solution?.graph, given.isDrawable { return given.fittedToMarks() }
         if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part) { return local }
         return visualAid?.plot
     }
 
     var hasGraph: Bool { graph?.isDrawable == true }
+
+    /// Formulas this part's steps actually use. Another part of the group does not bring its own.
+    var formulasAtHand: [ProblemSolution.Formula] {
+        guard let solution, mode != .variant else { return [] }
+        guard let part else { return [] }
+        return solution.formulas(for: part)
+    }
 
     /// Haiku's call: would a graph or a diagram make this clearer? Skipped when
     /// a curve or a drawing is already coming, and never from an evaluation launch.

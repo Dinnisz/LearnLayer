@@ -174,9 +174,40 @@ struct ExplanationScript: Codable {
                     if showsCar { low = Swift.min(low, 0) }
                 }
             }
+            // A spike at one end of a wide window flattens the rest into a stub.
+            // Keep the central bulk, and always the marks and a crossing of 0.
+            if shown.count >= 8 {
+                let sorted = shown.sorted()
+                let clipLow = sorted[Int(Double(sorted.count - 1) * 0.08)]
+                let clipHigh = sorted[Int(Double(sorted.count - 1) * 0.92)]
+                let central = Swift.max(clipHigh - clipLow, 1e-6)
+                if high - low > central * 4 {
+                    let markYs = marks.map(\.y).filter(\.isFinite)
+                    low = Swift.min(clipLow, markYs.min() ?? clipLow)
+                    high = Swift.max(clipHigh, markYs.max() ?? clipHigh)
+                    if (low < 0 && high > 0) || marks.contains(where: { abs($0.y) < 1e-6 }) {
+                        low = Swift.min(low, 0)
+                        high = Swift.max(high, 0)
+                    }
+                }
+            }
             if high - low < 1e-9 { return low...(low + 1) }
             let margin = (high - low) * 0.05
             return (low - (low < 0 ? margin : 0))...(high + margin)
+        }
+
+        /// The window the marks actually use, when the given domain is many
+        /// times wider and would leave the curve as a stub in one corner.
+        func fittedToMarks() -> Graph {
+            var copy = withReadableCurve()
+            let xs = marks.map(\.x).filter(\.isFinite)
+            guard let low = xs.min(), let high = xs.max(), high > low else { return copy }
+            let span = high - low
+            guard copy.xMax - copy.xMin > span * 3 else { return copy }
+            let pad = Swift.max(0.15, span * 0.12)
+            copy.xMin = low - pad
+            copy.xMax = high + pad
+            return copy
         }
 
         /// A longer time axis when the given window keeps a position-against-time

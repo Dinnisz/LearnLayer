@@ -25,6 +25,20 @@ struct FunctionPlotTests {
         #expect((graph?.xMax ?? 0) < 6)
     }
 
+    @Test func theVariableRowOfASignTableIsNotACurve() {
+        let table = """
+        {"variable":"x","points":[{"text":"0","value":0},{"text":"3","value":3}],
+         "rows":[{"name":"x","expression":"x","cells":["","",""]},
+                 {"name":"f'(x)","expression":"x*(exp(3-x)-1)","cells":["","",""]}]}
+        """
+        let graph = FunctionPlot.graph(
+            question: "Estude a monotonia.",
+            subject: "Matemática A",
+            part: part(#"{"label":"2.2","asks":"Monotonia.","answer":{"text":"decrescente"},"signTable":"# + table + "}")
+        )
+        #expect(graph == nil)
+    }
+
     @Test func plotsFromTheSignTableWhenTheLineIsNotReadable() {
         let table = """
         {"variable":"x","points":[{"text":"0","value":0},{"text":"4","value":4}],

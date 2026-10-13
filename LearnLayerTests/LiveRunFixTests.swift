@@ -65,6 +65,173 @@ import Testing
         #endif
     }
 
+    @Test func theMarkIsPlottedOnTheFunctionItNames() {
+        let template = IllustrationTemplate(
+            kind: .function,
+            f: "4 - exp(3*(x+1)) - x/2",
+            g: "4 - exp(3*(x+1)) + x/2",
+            xMin: -1, xMax: 0,
+            marks: [
+                .init(x: "-1", text: "g(-1) = 5/2 > 0"),
+                .init(x: "0", text: "g(0) = 4 - exp(3) < 0"),
+            ]
+        )
+        let compiled = template.compile(language: "English")
+        #expect(compiled.disagreements.isEmpty)
+        let labels = compiled.elements.filter { $0.kind == .label }.compactMap(\.text)
+        #expect(labels.contains { $0.contains("5/2") && $0.contains("2.5") })
+        #expect(!labels.contains { $0.contains("3.5") })
+        let white = compiled.elements.first { $0.kind == .curve && $0.color == "white" }
+        // x is rewritten as (s) on the curve. g is "+ (s)/2"; f is "- (s)/2".
+        #expect(white?.curveY?.contains("+ (s)/2") == true)
+        #expect(white?.curveY?.contains("- (s)/2") != true)
+        let axis = compiled.elements.first { element in
+            guard element.kind == .arrow, let y = Double(element.y ?? ""), let y2 = Double(element.y2 ?? "") else { return false }
+            return abs(y - y2) < 0.02
+        }
+        let name = compiled.elements.first { $0.kind == .label && $0.text == "x" }
+        let axisY = Double(axis?.y ?? "") ?? -1
+        let nameY = Double(name?.y ?? "") ?? -99
+        let nameX = Double(name?.x ?? "") ?? 0
+        let tipX = Double(axis?.x2 ?? "") ?? 0
+        #expect(abs(nameY - axisY) < 0.9)
+        #expect(nameX > tipX - 1.2)
+        let points = compiled.elements.filter { $0.kind == .point }
+        #expect(points.count >= 3)
+    }
+
+    @Test func theEndpointGraphBeatsAWindowThatHidesThem() throws {
+        let json = #"""
+        {"subject":"Matemática","graph":{"xLabel":"x","yLabel":"f(x)","variable":"x","expression":"x","xMin":-20,"xMax":20,"showsCar":false},
+         "parts":[{"label":"2.3","asks":"No intervalo [-1, 0].","hint":"","answer":{"text":"existe"},"cards":[
+           {"title":"g","note":"","latex":"g(x)=4-e^{3(x+1)}+\\frac{x}{2}"},
+           {"title":"left","note":"","latex":"g(-1)=\\frac{5}{2}>0"},
+           {"title":"right","note":"","latex":"g(0)=4-e^{3}<0"},
+           {"title":"root","note":"","latex":"g(c)=0"}]}]}
+        """#
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8))
+        let question = ExamQuestion(
+            label: "2.3", group: "2", pageIndex: 0, labelBounds: .zero, bounds: .zero,
+            text: "2.3. Mostre que g tem um zero em [-1, 0].",
+            groupText: "2.3. Mostre que g tem um zero em [-1, 0].", groupLabels: ["2.3"]
+        )
+        #if DEBUG
+        let session = QuestionSession(question: question)
+        session.debugShow(solution)
+        let graph = session.graph
+        #expect(graph?.yLabel == "g(x)")
+        #expect((graph?.xMin ?? 0) <= -1)
+        #expect((graph?.xMax ?? 0) >= 0)
+        #expect((graph?.xMax ?? 20) < 5)
+        #expect(graph?.marks.contains { $0.role == "crossing" } == true)
+        #endif
+    }
+
+    @Test func aFormulaUsedByAnotherPartStaysOffThisOne() {
+        let json = #"""
+        {"subject":"Matemática","formulas":[
+          {"name":"Limite notável","latex":"\\lim_{x\\to0}\\frac{e^{x}-1}{x}=1"},
+          {"name":"Superfície esférica","latex":"(x-x_0)^2+(y-y_0)^2+(z-z_0)^2=r^2"}
+        ],"parts":[
+          {"label":"2.3","asks":"Mostre que g tem um zero.","hint":"","steps":[],"answer":{"text":"existe"},
+           "cards":[{"title":"Sinal","note":"g(-1) > 0 e g(0) < 0.","latex":"g(x)=4-e^{3(x+1)}+x/2"}]},
+          {"label":"4.1","asks":"Qual é o plano?","hint":"","steps":[],"answer":{"text":"(B)"},
+           "cards":[{"title":"Normal","note":"O plano perpendicular à reta tem o vetor diretor como normal.","latex":"x+3y-33=0"}]},
+          {"label":"4.2","asks":"A esfera.","hint":"","steps":[],"answer":{"text":"r"},
+           "cards":[{"title":"Esfera","note":"A superfície esférica.","latex":"(x-x_0)^2+(y-y_0)^2+(z-z_0)^2=r^2"}]}
+        ]}
+        """#
+        let solution = try! JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8))
+        let bolzano = solution.formulas(for: solution.parts[0]).map(\.name)
+        let plane = solution.formulas(for: solution.parts[1]).map(\.name)
+        #expect(!bolzano.contains("Limite notável"))
+        #expect(!bolzano.contains("Superfície esférica"))
+        #expect(!plane.contains("Superfície esférica"))
+        #expect(!plane.contains("Limite notável"))
+        #expect(solution.formulas(for: solution.parts[2]).map(\.name).contains("Superfície esférica"))
+    }
+
+    @Test func anEquationLineKeepsItsOperatorsAndTheStemPrecedesTheOptions() {
+        let scrambled = [
+            PDFReadingOrder.Glyph(x: 40, y: 100, character: "y"),
+            PDFReadingOrder.Glyph(x: 0, y: 100, character: "x"),
+            PDFReadingOrder.Glyph(x: 12, y: 102, character: "+"),
+            PDFReadingOrder.Glyph(x: 28, y: 100, character: "3"),
+            PDFReadingOrder.Glyph(x: 70, y: 100, character: "0"),
+            PDFReadingOrder.Glyph(x: 55, y: 101, character: "="),
+        ]
+        #expect(PDFReadingOrder.assemble(scrambled) == "x+3y=0")
+        let split = PDFReadingOrder.assemble([
+            .init(x: 0, y: 100, character: "x"),
+            .init(x: 10, y: 100, character: "\n"),
+            .init(x: 8, y: 108, character: "+"),
+            .init(x: 0, y: 0, character: "\n"),
+            .init(x: 20, y: 100, character: "3"),
+        ])
+        #expect(split.contains("+"))
+        let stem = "4.1. Qual das equações seguintes define o plano perpendicular à reta (A) x + 3y - 9 = 0 (B) x + 3y - 33 = 0 (C) x + 2y + 2z = 27 (D) x + 2y + 6z = 15 DH e que passa no ponto G?"
+        let ordered = PDFReadingOrder.stemBeforeOptions(stem)
+        let stemEnd = ordered.range(of: "(A)")!
+        let head = ordered[..<stemEnd.lowerBound]
+        #expect(head.contains("passa no ponto G?"))
+        #expect(!ordered[stemEnd.lowerBound...].contains("passa no ponto"))
+    }
+
+    @Test func aSubsetStaysInsideTheSentence() {
+        let pieces = NoteMath.pieces("Em [−1,0] ⊂ ]−∞,3] a função é contínua em [−1,0].")
+        let math = pieces.filter(\.isMath).map(\.text)
+        #expect(math.contains { $0.contains("⊂") && $0.contains("[") })
+        #expect(pieces.contains { !$0.isMath && $0.text.contains("contínua") })
+    }
+
+    @Test func aSpaceFigureDrawsTheBoxTheVerticesAndTheLine() {
+        let figure = SpaceFigure(
+            points: [
+                .init(name: "A", x: 6, y: 0, z: 0),
+                .init(name: "D", x: 6, y: 0, z: 4),
+                .init(name: "G", x: 2, y: 5, z: 1),
+                .init(name: "H", x: 2, y: 5, z: 6),
+            ],
+            edges: ["AD", "GH"],
+            line: .init(name: nil, point: [0, 0, 0], direction: [1, 0, 0], through: ["D", "H"], step: nil),
+            plane: .init(name: "plano", normal: [1, 3, 0], point: [6, 9, 0], through: ["G"], step: nil)
+        )
+        let drawn = figure.projectedIllustration(title: "4.1")
+        let labels = drawn?.elements.filter { $0.kind == .label || $0.kind == .point }.compactMap(\.text) ?? []
+        #expect(labels.contains("A"))
+        #expect(labels.contains("D"))
+        #expect(labels.contains("G"))
+        #expect(labels.contains("H"))
+        #expect(labels.contains("DH"))
+        #expect((drawn?.elements.filter { $0.kind == .line }.count ?? 0) >= 12)
+        let checked = figure.validated()
+        #expect(checked?.line?.name == "DH")
+        #expect(abs((checked?.line?.direction[2] ?? 0) - 2) < 1e-6)
+    }
+
+    @Test func aSignTableIsNotDrawnAgainBesideTheSteps() throws {
+        let table = """
+        {"variable":"x","points":[{"text":"−∞","value":null},{"text":"0","value":0},{"text":"3","value":3}],
+         "rows":[{"name":"x","expression":"x","cells":["","−","0","+","+"]},
+                 {"name":"e^{3-x}-1","expression":"exp(3-x)-1","cells":["","+","+","+","0"]},
+                 {"name":"f'(x)","expression":"x*(exp(3-x)-1)","cells":["","−","0","+","0"]}]}
+        """
+        let json = #"{"subject":"Matemática A","parts":[{"label":"2.2","asks":"Monotonia.","answer":{"text":"decrescente"},"answerLatex":"\\text{decrescente em }]\\text{-}\\infty,0]","signTable":"# + table + "}]}"
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8))
+        let question = ExamQuestion(
+            label: "2.2", group: "2", pageIndex: 0, labelBounds: .zero, bounds: .zero,
+            text: "2.2. Estude a monotonia.", groupText: "2.2. Estude a monotonia.", groupLabels: ["2.2"]
+        )
+        #if DEBUG
+        let session = QuestionSession(question: question)
+        session.debugShow(solution)
+        #expect(session.solutionFigure != nil)
+        #expect(session.graph == nil)
+        #endif
+        let plotted = FunctionPlot.graph(question: question.groupText, subject: "Matemática A", part: solution.parts[0])
+        #expect(plotted?.expression == "exp(3-x)-1")
+    }
+
     @Test func unusedFormulasStayOffTheStage() {
         let steps = "Deriva-se o primeiro ramo e estuda-se o sinal de f'."
         #expect(FormulaUse.isReferenced(
