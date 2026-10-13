@@ -28,7 +28,7 @@ enum DebugLaunch {
         let arguments = ProcessInfo.processInfo.arguments
         return arguments.contains("-selfTest") || arguments.contains("-evalDir")
             || arguments.contains("-layoutCheck") || arguments.contains("-stageCheck")
-            || arguments.contains("-mathCheck")
+            || arguments.contains("-mathCheck") || arguments.contains("-voiceCheck")
     }
 }
 #endif

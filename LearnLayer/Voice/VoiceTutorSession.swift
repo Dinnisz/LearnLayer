@@ -305,6 +305,14 @@ final class VoiceTutorSession {
     }
 
     private func context(transcript: String) -> VoiceTutorContext {
+        VoiceTutorCapture.context(transcript: transcript, reader: reader)
+    }
+}
+
+/// The question on screen, in the shape a voice turn sends. An empty reader
+/// leaves the question and the page blank; `-voiceCheck` fills the sample.
+enum VoiceTutorCapture {
+    static func context(transcript: String, reader: ReaderModel?) -> VoiceTutorContext {
         let question = reader?.question?.session as? QuestionSession
         let equation = reader?.explanation?.equation
         var questionText = question?.question.groupText ?? ""

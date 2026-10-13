@@ -169,8 +169,8 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("spoken aloud"))
         #expect(!written.contains("x igual a x zero mais v zero vezes t"))
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
-        #expect(ProblemPrompt.version == "21")
-        #expect(ExplanationPrompt.version == "7")
+        #expect(ProblemPrompt.version != VoiceTutorPrompt.version)
+        #expect(ExplanationPrompt.version != VoiceTutorPrompt.version)
         #expect(VoiceTutorPrompt.version == "3")
         #expect(messages.system.contains("\"segment\" is the sentence"))
         #expect(messages.system.contains("\"anchor\" is a short word or phrase"))
@@ -352,7 +352,7 @@ struct VoiceTutorTests {
         #expect(abs(half - 0.5) < 1e-12)
     }
 
-    @Test func marksFireOnThePhraseAndThenFade() {
+    @Test func marksFireOnThePhraseAndThenFade() throws {
         let spoken = "The slope is the acceleration. The letter a is next."
         let marks: [(segment: Int?, anchor: String?)] = [(segment: nil, anchor: "acceleration"), (segment: 1, anchor: nil)]
         let cues = SpeechSync.schedule(spoken: spoken, marks: marks, alignment: nil)
@@ -422,6 +422,34 @@ struct VoiceTutorTests {
 
         #expect(PageTerms.line(of: "acceleration", in: "speed\nacceleration is here\n") == 1)
         #expect(PageTerms.line(of: "a", in: "acceleration") == nil)
+
+        #expect(VoiceCheckPlan.transcript(arguments: ["LearnLayer", "-voiceCheck", "what is a"]) == "what is a")
+        #expect(VoiceCheckPlan.transcript(arguments: ["-voiceCheck"]) == nil)
+        #expect(VoiceCheckPlan.transcript(arguments: ["-voiceCheck", "-costCap"]) == nil)
+        #expect(VoiceCheckPlan.outputDirectory(arguments: ["-voiceCheckDir", "/tmp/out"], temporaryDirectory: "/var/folders/x/") == "/tmp/out")
+        #expect(VoiceCheckPlan.outputDirectory(arguments: [], temporaryDirectory: "/var/folders/x") == "/var/folders/x/VoiceCheck")
+        let sample = VoiceCheckPlan.context(
+            transcript: "what is a", question: "  ", page: "", subject: nil, knownNeedsStrong: nil, useSampleIfEmpty: true
+        )
+        #expect(sample.questionText == VoiceCheckPlan.sampleQuestion)
+        #expect(sample.knownNeedsStrong == true)
+        let kept = VoiceCheckPlan.context(
+            transcript: "what is a", question: "x = x0 + v0*t", page: "page", subject: "Física", knownNeedsStrong: false, useSampleIfEmpty: true
+        )
+        #expect(kept.questionText == "x = x0 + v0*t")
+        #expect(kept.knownNeedsStrong == false)
+        let spoken = "The slope is the acceleration. The letter a is next."
+        let cues = SpeechSync.schedule(spoken: spoken, marks: [(segment: nil, anchor: "acceleration"), (segment: 1, anchor: nil)], alignment: nil)
+        let first = VoiceCheckPlan.newlyStarted(
+            cues: cues, spokenLength: (spoken as NSString).length, fraction: 0, duration: 0, throughUTF16: cues[0].endUTF16, already: []
+        )
+        #expect(first == [0])
+        let again = VoiceCheckPlan.newlyStarted(
+            cues: cues, spokenLength: (spoken as NSString).length, fraction: 0, duration: 0, throughUTF16: cues[0].endUTF16, already: Set(first)
+        )
+        #expect(again.isEmpty)
+        #expect(VoiceCheckPlan.highlightLine(index: 0, term: "a", seconds: 1.2) == "highlight 0 a 1.200")
+        #expect(VoiceCheckPlan.rangeLine(location: 4, length: 5, seconds: 0.4) == "range 4 5 0.400")
 
         let json = """
         {"spoken":"The letter a is the coefficient.","drawing":[

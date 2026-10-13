@@ -113,6 +113,7 @@ struct ContentView: View {
             }
             #if DEBUG
             .task { await SelfTest.runIfRequested(reader: reader) }
+            .task { await VoiceCheck.runIfRequested(reader: reader) }
             #endif
     }
 

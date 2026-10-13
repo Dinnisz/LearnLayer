@@ -1,0 +1,99 @@
+//
+//  VoiceCheckPlan.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// What `-voiceCheck` sends, and which marks have already lit up. No speech
+/// and no network: the launch mode only prints and draws what this decides.
+enum VoiceCheckPlan {
+    /// A formula the sample turn can point at when no question is open.
+    static let sampleQuestion = "x = x0 + v0*t"
+    static let samplePage = "The position of the car is x = x0 + v0*t."
+    static let sampleSubject = "Physics"
+
+    struct Context: Equatable {
+        var transcript: String
+        var questionText: String
+        var pageText: String
+        var subject: String?
+        var knownNeedsStrong: Bool?
+    }
+
+    /// The argument after `-voiceCheck`. A following flag is not a transcript.
+    static func transcript(arguments: [String]) -> String? {
+        guard let index = arguments.firstIndex(of: "-voiceCheck"), index + 1 < arguments.count else { return nil }
+        let value = arguments[index + 1].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, !value.hasPrefix("-") else { return nil }
+        return value
+    }
+
+    /// `-voiceCheckDir`, or `VoiceCheck` inside the temporary directory.
+    static func outputDirectory(arguments: [String], temporaryDirectory: String) -> String {
+        if let index = arguments.firstIndex(of: "-voiceCheckDir"), index + 1 < arguments.count {
+            let path = arguments[index + 1]
+            if !path.isEmpty, !path.hasPrefix("-") { return path }
+        }
+        let root = temporaryDirectory.hasSuffix("/") ? String(temporaryDirectory.dropLast()) : temporaryDirectory
+        return root + "/VoiceCheck"
+    }
+
+    /// The open question, or the sample when the page and the question are both empty.
+    static func context(
+        transcript: String,
+        question: String,
+        page: String,
+        subject: String?,
+        knownNeedsStrong: Bool?,
+        useSampleIfEmpty: Bool
+    ) -> Context {
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        let page = page.trimmingCharacters(in: .whitespacesAndNewlines)
+        if useSampleIfEmpty, question.isEmpty, page.isEmpty {
+            return Context(
+                transcript: transcript,
+                questionText: sampleQuestion,
+                pageText: samplePage,
+                subject: sampleSubject,
+                knownNeedsStrong: true
+            )
+        }
+        return Context(
+            transcript: transcript,
+            questionText: question,
+            pageText: page,
+            subject: subject,
+            knownNeedsStrong: knownNeedsStrong
+        )
+    }
+
+    /// Marks whose phrase has just been reached. Ones already reported stay out.
+    static func newlyStarted(
+        cues: [SpeechCue],
+        spokenLength: Int,
+        fraction: Double,
+        duration: Double,
+        throughUTF16: Int?,
+        already: Set<Int>
+    ) -> [Int] {
+        SpeechSync.started(
+            cues: cues, fraction: fraction, duration: duration, spokenLength: spokenLength, throughUTF16: throughUTF16
+        )
+        .filter { !already.contains($0) }
+    }
+
+    static func speechStartLine() -> String { "speech start" }
+
+    static func speechEndLine(seconds: Double) -> String {
+        String(format: "speech end %.3f", seconds)
+    }
+
+    static func rangeLine(location: Int, length: Int, seconds: Double) -> String {
+        String(format: "range %d %d %.3f", location, length, seconds)
+    }
+
+    static func highlightLine(index: Int, term: String, seconds: Double) -> String {
+        String(format: "highlight %d %@ %.3f", index, term, seconds)
+    }
+}
