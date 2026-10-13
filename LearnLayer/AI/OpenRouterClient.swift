@@ -331,15 +331,26 @@ struct OpenRouterClient {
         return try Self.decode(TextHelp.self, fromContent: content)
     }
 
+    /// A short JSON call (the question classifier). `timeout` is the request's own limit.
+    func briefJSON(
+        system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int, timeout: TimeInterval
+    ) async throws -> String {
+        try await complete(
+            system: system, user: user, images: images, schemaName: schemaName, schema: schema,
+            maxTokens: maxTokens, timeout: timeout
+        ).content
+    }
+
     /// Sends one request with a strict JSON schema and returns the reply's text.
     private func complete(
         system: String, user: String, images: [Data] = [], schemaName: String, schema: [String: Any], maxTokens: Int = 4000,
-        onContent: ((String) -> Void)? = nil
+        timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         for _ in 0..<3 {
             do {
                 return try await send(
-                    system: system, user: user, images: images, schemaName: schemaName, schema: schema, maxTokens: maxTokens, onContent: onContent
+                    system: system, user: user, images: images, schemaName: schemaName, schema: schema,
+                    maxTokens: maxTokens, timeout: timeout, onContent: onContent
                 )
             } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
                 Self.reasoningRequired.insert(model)
@@ -349,20 +360,21 @@ struct OpenRouterClient {
             }
         }
         return try await send(
-            system: system, user: user, images: images, schemaName: schemaName, schema: schema, maxTokens: maxTokens, onContent: onContent
+            system: system, user: user, images: images, schemaName: schemaName, schema: schema,
+            maxTokens: maxTokens, timeout: timeout, onContent: onContent
         )
     }
 
     private func send(
         system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int,
-        onContent: ((String) -> Void)? = nil
+        timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         // With a picture of the page, the message carries the text and the image.
         let userContent: Any = images.isEmpty ? user : (
             [["type": "text", "text": user]]
                 + images.map { ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + $0.base64EncodedString()]] }
         ) as [[String: Any]]
-        var request = URLRequest(url: Self.endpoint, timeoutInterval: 90)
+        var request = URLRequest(url: Self.endpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

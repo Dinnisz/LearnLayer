@@ -105,22 +105,12 @@ final class QuestionSession: SpotlightSession {
 
     @ObservationIgnored private var evidenceCache: (label: String, answerText: String, answer: EvidenceAnswer?)?
 
-    /// The model that solves it first (see `SolutionProvider.route`).
-    var route: SolverRoute {
-        SolutionProvider.route(
-            dependsOnFigure: dependsOnFigure, sendsMaterial: sendsMaterial,
-            isMultipleChoiceWithPages: !images.isEmpty
-                && partLabels.contains { !ChoiceCheck.options(for: $0, in: requestText, labels: partLabels).isEmpty },
-            groupText: requestText, subject: subjectHint
-        )
-    }
-
-    /// Why `route` is fast or strong, for the evaluation log.
-    var routeReason: String {
-        SolutionProvider.routeReason(
-            dependsOnFigure: dependsOnFigure, groupText: requestText, subject: subjectHint
-        )
-    }
+    /// The model that solves it first. Strong until the classifier has answered.
+    private(set) var route: SolverRoute = .strong
+    /// reading, calculation, figure_data, mixed, or unclassified.
+    private(set) var routeKind = "unclassified"
+    /// Why `route` was chosen, for the evaluation log.
+    private(set) var routeReason = "unclassified"
 
     /// The subject name that was used to choose the route.
     var routeSubject: String? {
@@ -232,41 +222,59 @@ final class QuestionSession: SpotlightSession {
             state = .ready
             return
         }
-        let route = route
-        if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
-            show(saved)
-            if route == .strong { markSolvedByStrongerModel() } else if !isConfirmed { confirm() }
-            return
-        }
         state = .loading
         streamed = nil
-        task = Task { [figureNote, images, requestText, partLabels] in
+        task = Task { [weak self, figureNote, images, requestText, partLabels] in
+            guard let self else { return }
+            let outcome: RouteDecision.Outcome
+            do {
+                outcome = try await SolutionProvider.classifiedRoute(
+                    groupText: requestText, images: images, subject: self.subjectHint
+                )
+            } catch {
+                guard !Task.isCancelled else { return }
+                if OpenRouterClient.isCostCap(error) {
+                    self.state = .failed(error.localizedDescription)
+                    return
+                }
+                outcome = RouteDecision.Outcome(needsStrongModel: true, reason: "classifier failed", kind: "unclassified")
+            }
+            guard !Task.isCancelled else { return }
+            let route: SolverRoute = outcome.needsStrongModel ? .strong : .fast
+            self.route = route
+            self.routeKind = outcome.kind
+            self.routeReason = outcome.reason
+            if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
+                self.show(saved)
+                if route == .strong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
+                return
+            }
             do {
                 let solution = try await SolutionProvider.solution(
                     groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,
                     onPartial: { [weak self] content in self?.received(content) }
                 )
                 guard !Task.isCancelled else { return }
-                show(solution)
+                self.show(solution)
                 // The stronger model's answer isn't sent to itself again.
-                if route == .strong { markSolvedByStrongerModel() } else if !isConfirmed { confirm() }
+                if route == .strong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
             } catch ExplanationProvider.Failure.missingKey {
-                state = .needsKey
+                self.state = .needsKey
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled else { return }
                 if OpenRouterClient.isCostCap(error) {
                     // Not a wrong answer, and not a reason to call the stronger model.
-                    state = .failed(error.localizedDescription)
+                    self.state = .failed(error.localizedDescription)
                     return
                 }
                 if OpenRouterClient.isTransient(error) {
                     // An outage is not a wrong answer. `-solve` retries this same request;
                     // don't spend the stronger model on a connection that failed.
                     #if DEBUG
-                    state = .failed(OpenRouterClient.networkFailurePrefix + error.localizedDescription)
+                    self.state = .failed(OpenRouterClient.networkFailurePrefix + error.localizedDescription)
                     #else
-                    state = .failed(error.localizedDescription)
+                    self.state = .failed(error.localizedDescription)
                     #endif
                     return
                 }
@@ -275,13 +283,13 @@ final class QuestionSession: SpotlightSession {
                 guard let confirmed = try? await SolutionProvider.confirmedSolution(
                     groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route
                 ) else {
-                    if !Task.isCancelled { state = .failed(error.localizedDescription) }
+                    if !Task.isCancelled { self.state = .failed(error.localizedDescription) }
                     return
                 }
                 guard !Task.isCancelled else { return }
-                show(confirmed)
-                isConfirmed = true
-                solvedByStrongerModel = true
+                self.show(confirmed)
+                self.isConfirmed = true
+                self.solvedByStrongerModel = true
             }
         }
     }
@@ -426,6 +434,14 @@ final class QuestionSession: SpotlightSession {
         // is missing, or a multiple-choice answer isn't exactly one listed
         // option: the stronger model (which sees the pages) solves it.
         if (solution.needsFigure && !images.isEmpty) || solution.parts.contains(where: { !isUsable($0) }) {
+            isConfirmed = false
+        }
+        // A fast reading answer that only points at line numbers, or that is too
+        // short to be an open answer, is replaced once by the strong model.
+        if route == .fast, !solvedByStrongerModel, solution.parts.contains(where: { part in
+            let options = ChoiceCheck.options(for: part.label, in: question.groupText, labels: partLabels)
+            return ReadingAnswerCheck.needsEscalation(answer: part.answer.text, hasOptions: !options.isEmpty)
+        }) {
             isConfirmed = false
         }
         // A sign table the app can't confirm sign by sign: dropped, and on the

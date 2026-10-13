@@ -28,8 +28,10 @@ enum PaperEvaluation {
         /// Draw it even when the solver says a drawing doesn't help.
         var draw: Bool?
         /// The paper's subject ("História A", "Filosofia"). When omitted, the PDF name is used.
+        /// A reading paper can set it here; it never forces the fast model.
         var subject: String?
-        /// The expected answer per part ("4.1": "B", "8.1": "9.0..9.2"), for `-repeat`.
+        /// The expected answer per part. A choice is "B". A number or range is "9.0..9.2".
+        /// A written answer is a phrase that must appear, or several phrases separated by " | ".
         var key: [String: String]?
     }
 
@@ -52,10 +54,14 @@ enum PaperEvaluation {
         var audioNeeded = false
         /// fast or strong: the model that solved it first.
         var route: String?
-        /// Why that route was chosen ("reading subject, illustration", "digit", …).
+        /// reading, calculation, figure_data, mixed, or unclassified.
+        var routeKind: String?
+        /// Why that route was chosen ("equation", or the classifier's sentence).
         var routeReason: String?
-        /// The subject name the route used. The solution's own subject can differ.
+        /// The subject name passed to the route. The solution's own subject can differ.
         var routeSubject: String?
+        /// "1 yes, 2 no" when the item has an answer key.
+        var keyResult: String?
         /// What this item's model calls cost, and how many there were.
         var cost = 0.0
         var calls = 0
@@ -215,9 +221,11 @@ enum PaperEvaluation {
                 "\(String(format: "%.0f", record.seconds)) s · $\(String(format: "%.4f", record.cost)) · \(record.calls) calls"
                 + " · pages \(record.pages) · figure \(record.dependsOnFigure)"
                 + " · route \(record.route ?? "-")"
-                + (record.routeReason.map { " (\($0))" } ?? "")
+                + " · kind \(record.routeKind ?? "-")"
+                + " · reason \(record.routeReason ?? "-")"
                 + " · hint \(record.routeSubject ?? "-")"
                 + " · escalated \(didEscalate(record) ? "yes" : "no")"
+                + (record.keyResult.map { " · key \($0)" } ?? "")
                 + " · needsFigure \(record.solution?.needsFigure ?? false)"
                 + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
             )
@@ -259,9 +267,9 @@ enum PaperEvaluation {
         print(String(format: "-evalPapers solve: %d items · %d calls · %d tokens · $%.4f this run · escalated %d%@",
                      records.count, runCalls, runTokens, runCost, escalated, capNote))
         for record in records {
-            let reason = record.routeReason.map { " (\($0))" } ?? ""
-            print(String(format: "  %@ p%d %@: route %@%@ hint %@ escalated %@ $%.4f (%d calls)",
-                         record.pdf, record.page ?? 0, record.label, record.route ?? "-", reason,
+            print(String(format: "  %@ p%d %@: route %@ kind %@ reason %@ hint %@ escalated %@ $%.4f (%d calls)",
+                         record.pdf, record.page ?? 0, record.label, record.route ?? "-",
+                         record.routeKind ?? "-", record.routeReason ?? "-",
                          record.routeSubject ?? "-", didEscalate(record) ? "yes" : "no", record.cost, record.calls))
         }
         fflush(stdout)
@@ -386,6 +394,11 @@ enum PaperEvaluation {
         if let value = Double(key) {
             return numbers.contains { abs($0 - value) <= max(abs(value) * 0.01, 1e-9) }
         }
+        if key.contains(" | ") {
+            let parts = key.components(separatedBy: " | ").map { squeezed($0) }.filter { !$0.isEmpty }
+            let given = squeezed(answer)
+            return !parts.isEmpty && parts.allSatisfy { given.contains($0) }
+        }
         return squeezed(answer).contains(squeezed(key))
     }
 
@@ -468,9 +481,6 @@ enum PaperEvaluation {
             passageLines: Passage.lines(of: pictured),
             subject: ExamFileSubject.resolve(explicit: item.subject, pdfName: item.pdf) ?? ""
         )
-        record.route = session.route.rawValue
-        record.routeReason = session.routeReason
-        record.routeSubject = session.routeSubject
         record.question = question.text
         record.groupText = question.groupText
         record.images = images.count
@@ -496,11 +506,22 @@ enum PaperEvaluation {
             record.audioNeeded = true
             print("solve \(item.pdf) p\(record.page ?? 0) \(item.label): \(QuestionSession.audioNeededTitle). \(QuestionSession.audioNeededDetail)")
         }
+        record.route = session.route.rawValue
+        record.routeKind = session.routeKind
+        record.routeReason = session.routeReason
+        record.routeSubject = session.routeSubject
         if case .failed(let message) = session.state { record.error = message }
         // The stronger model, when a check failed, replaces the answer.
         for _ in 0..<600 where session.isConfirming { try? await Task.sleep(for: .seconds(0.5)) }
         record.solution = session.solution
         record.strongerModel = session.solvedByStrongerModel
+        if let key = item.key, !key.isEmpty {
+            record.keyResult = key.keys.sorted().map { label in
+                let answer = session.solution?.part(label)?.answer.text ?? ""
+                let mark = isRight(answer, expected: key[label] ?? "") ? "yes" : "no"
+                return "\(label) \(mark)"
+            }.joined(separator: ", ")
+        }
         record.drawing = session.canDraw
         record.signTableProblems = session.part?.signTable.map { $0.problems() }
         record.hasContinuity = session.part?.continuity != nil

@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "20"
+    static let version = "21"
 
     static func system(language: String) -> String {
         """
@@ -121,7 +121,11 @@ enum ProblemPrompt {
         "paragraphs": the answer as a national exam grades it (a clear thesis, a \
         development using the points, a conclusion when asked, within any word \
         limit the item states), each {"text", "uses": the indices of the \
-        evidence it relies on}. Otherwise both null; never for multiple choice.
+        evidence it relies on}. Otherwise both null; never for multiple choice. \
+        "answer.text" for that written answer must itself name or quote the evidence. \
+        Do not answer only with a pointer such as "nas linhas 23 a 27", "as identified \
+        in lines 23 to 27", or "the two sensations identified there" without stating \
+        what those lines say.
         - A part that lists options ((A)–(D)): pick exactly one listed option and \
         start "answer.text" with its letter in brackets, "(B) …"; never hedge, never \
         say none fits, never name two. A "select the correct statements" part: the \
