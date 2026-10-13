@@ -123,9 +123,10 @@ enum LatexText {
 
     /// True when typesetting `latex` as written would hit that assertion.
     /// A factorial glued to `\times` (`5\times 4!\times 4!`) does not; a
-    /// comma or semicolon with a spacing command before the operator does.
+    /// comma, a relation (`\Rightarrow`, `\leq`, …) or another binary
+    /// operator, then a spacing command, then `\times` or `-`, does.
     static func wouldTripTypesetter(_ latex: String) -> Bool {
-        let left = #"(?:(?<!\\)[,;:=<>()\[\]]|\\(?:colon|cdotp|sum|int|prod|lim)(?![A-Za-z])|[+\-*]|"# + binaryOperator + #")"#
+        let left = #"(?:(?<!\\)[,;:=<>()\[\]]|\\(?:colon|cdotp|sum|int|prod|lim|Rightarrow|Leftarrow|Leftrightarrow|rightarrow|leftarrow|to|implies|iff|le|leq|ge|geq|neq|ne|approx|equiv|sim|simeq|cong|in|notin|subset|subseteq|supset|mapsto|propto|longrightarrow|Longrightarrow|Longleftrightarrow)(?![A-Za-z])|[+\-*]|"# + binaryOperator + #")"#
         let gap = #"(?:\s*"# + spacingCommand + #"\s*)+"#
         return latex.range(of: left + gap + binaryOperator, options: .regularExpression) != nil
     }

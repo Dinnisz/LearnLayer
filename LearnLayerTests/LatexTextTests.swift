@@ -62,6 +62,30 @@ struct LatexTextTests {
         #expect(!LatexText.wouldTripTypesetter(#"g\,\frac{h}{1{,}50}"#))
     }
 
+    @Test func aRelationThenSpacingThenABinaryOperatorTripsUntilNormalized() {
+        // SwiftMath asserts "Invalid space between Relation and Binary Operator"
+        // on the minus after `\Rightarrow\;`.
+        let formula = #"i^{37}=i^{36}\cdot i=i\;\Rightarrow\;-\sqrt{3}+i=2\,e^{i\frac{5\pi}{6}}"#
+        #expect(LatexText.wouldTripTypesetter(formula))
+        #expect(!LatexText.wouldTripTypesetter(LatexText.normalized(formula)))
+        // A plain space is not that assertion: the relation stays visible.
+        #expect(!LatexText.wouldTripTypesetter(#"a\Rightarrow -b"#))
+        let pairs = [
+            #"a\leq\;\times b"#,
+            #"a\geq\,-b"#,
+            #"a\approx\;+b"#,
+            #"a\in\;\cdot b"#,
+            #"a\longrightarrow\;-b"#,
+            #"a\neq\;\pm y"#,
+            #"a\to\;-b"#,
+            #"a\implies\;-b"#,
+        ]
+        for pair in pairs {
+            #expect(LatexText.wouldTripTypesetter(pair))
+            #expect(!LatexText.wouldTripTypesetter(LatexText.normalized(pair)))
+        }
+    }
+
     @Test func unsupportedCommandsBecomeOnesTheRendererReads() {
         let implies = LatexText.normalized(#"\implies"#)
         #expect(implies.contains(#"\Rightarrow"#))
