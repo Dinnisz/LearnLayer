@@ -96,4 +96,25 @@ enum VoiceCheckPlan {
     static func highlightLine(index: Int, term: String, seconds: Double) -> String {
         String(format: "highlight %d %@ %.3f", index, term, seconds)
     }
+
+    /// What the log names. A missing term is not the placeholder word "mark".
+    static func highlightLabel(term: String?, anchor: String?, index: Int) -> String {
+        if let term, !term.isEmpty { return term }
+        if let anchor, !anchor.isEmpty { return anchor }
+        return "segment \(index)"
+    }
+
+    /// LaTeX to draw under a stroke. A formula command wins. A one-line equation
+    /// in the question is used when the reply never wrote one.
+    static func backdropLatex(question: String, formulas: [String]) -> String? {
+        if let written = formulas.first(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+            return written
+        }
+        let line = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty, !line.contains("\n"), line.count < 160, line.contains("=") else { return nil }
+        return line
+            .replacingOccurrences(of: "*", with: " ")
+            .replacingOccurrences(of: "x0", with: "x_{0}")
+            .replacingOccurrences(of: "v0", with: "v_{0}")
+    }
 }

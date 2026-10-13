@@ -4,10 +4,11 @@
 //
 
 import Foundation
+import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "3"
+    static let version = "4"
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -15,7 +16,10 @@ enum VoiceTutorPrompt {
         You are a tutor talking with one student. This answer will be spoken aloud. \
         Reply with one JSON object only.
 
-        "spoken": natural conversational speech in \(language). Short sentences. \
+        "spoken": natural conversational speech in \(language). \
+        When that names a locale, keep its regional variety: pt-PT is Portuguese as spoken \
+        in Portugal, not Brazilian Portuguese; en-GB is not en-US; es-ES is not es-MX. \
+        Short sentences. \
         About two to four sentences, then offer to continue. No Markdown, no bullets, \
         and no tables. No raw LaTeX and no symbols in "spoken": say a formula in words, \
         for example "x igual a x zero mais v zero vezes t". Write numbers and units as \
@@ -136,13 +140,12 @@ enum VoiceTutorProvider {
             throw ExplanationProvider.Failure.missingKey
         }
         let model = try await model(for: context)
-        let sample = context.routingText.isEmpty ? context.transcript : context.routingText
         return try await OpenRouterClient(apiKey: apiKey, model: model).voiceTutor(
             transcript: context.transcript,
             question: context.questionText,
             page: context.pageText,
             subject: context.subject,
-            language: SolutionProvider.language(of: sample)
+            language: VoiceLocale.promptLanguage(identifier: localeIdentifier(for: context))
         )
     }
 
@@ -155,5 +158,21 @@ enum VoiceTutorProvider {
         guard !text.isEmpty else { return VoiceTutorRouting.modelID(needsStrongModel: true) }
         let outcome = try await SolutionProvider.classifiedRoute(groupText: text, images: [], subject: context.subject)
         return VoiceTutorRouting.modelID(needsStrongModel: outcome.needsStrongModel)
+    }
+
+    /// The student's words pick the language. The region is theirs (`pt-PT`, `en-GB`).
+    /// A formula with no words keeps the first preferred locale.
+    static func localeIdentifier(for context: VoiceTutorContext, preferred: [String] = Locale.preferredLanguages) -> String {
+        let detected = recognizedLanguage(context.transcript)
+            ?? recognizedLanguage(context.questionText)
+            ?? recognizedLanguage(context.pageText)
+        return VoiceLocale.identifier(detectedLanguage: detected, preferred: preferred)
+    }
+
+    /// Nil for a formula or a scrap too short to name a language.
+    private static func recognizedLanguage(_ text: String) -> String? {
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        guard letters.count >= 8 else { return nil }
+        return NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue
     }
 }

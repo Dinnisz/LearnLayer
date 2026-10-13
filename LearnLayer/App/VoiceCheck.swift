@@ -5,6 +5,7 @@
 
 #if DEBUG
 import AppKit
+import PDFKit
 import SwiftUI
 
 /// Headless voice turn. Launch with `-voiceCheck "transcript"`. The microphone
@@ -72,7 +73,7 @@ enum VoiceCheck {
         ))
         try? FileManager.default.removeItem(at: output)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        saveFrames(reply: reply, to: output)
+        saveFrames(reply: reply, question: context.questionText, to: output)
         print("frames: \(output.path)")
         fflush(stdout)
 
@@ -80,12 +81,17 @@ enum VoiceCheck {
         return 0
     }
 
-    private static func saveFrames(reply: VoiceTutorReply, to output: URL) {
+    private static func saveFrames(reply: VoiceTutorReply, question: String, to output: URL) {
         let count = reply.drawing.count
         write(orb(phase: .idle, speaking: false, level: 0, focus: nil, count: count), to: output.appendingPathComponent("orb-idle.png"))
         write(orb(phase: .listening, speaking: false, level: 0.8, focus: nil, count: count), to: output.appendingPathComponent("orb-listening.png"))
         write(orb(phase: .thinking, speaking: false, level: 0, focus: nil, count: count), to: output.appendingPathComponent("orb-thinking.png"))
         write(orb(phase: .presenting, speaking: true, level: 0.75, focus: nil, count: count), to: output.appendingPathComponent("orb-speaking.png"))
+        let formulas = reply.drawing.compactMap { command -> String? in
+            if case .formula(let latex) = command.kind { return latex }
+            return nil
+        }
+        let latex = VoiceCheckPlan.backdropLatex(question: question, formulas: formulas)
         let graphs = VoiceGraphSession()
         for (index, command) in reply.drawing.enumerated() {
             write(
@@ -97,12 +103,34 @@ enum VoiceCheck {
                     phase: .presenting, speaking: true, level: 0.75, focus: index, drawingCount: count, reduceMotion: false
                 ))
                 VoiceDrawingRow(command: command, graphs: graphs, hot: true, hotTerm: command.term)
+                backdrop(question: question, command: command, latex: latex)
             }
             .padding(18)
             .frame(width: 420, alignment: .leading)
             .background(Color.black)
             write(card, to: output.appendingPathComponent("highlight-\(index).png"))
         }
+    }
+
+    /// The formula or the question, under the stroke, so a highlight is not ink on an empty black card.
+    @ViewBuilder
+    private static func backdrop(question: String, command: VoiceDrawingCommand, latex: String?) -> some View {
+        let rowIsFormula = isFormula(command)
+        if let latex, !rowIsFormula {
+            MathView(latex: latex, fontSize: 22)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if !question.isEmpty, !rowIsFormula || latex == nil {
+            Text(verbatim: question)
+                .font(.system(size: 17))
+                .foregroundStyle(.white)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private static func isFormula(_ command: VoiceDrawingCommand) -> Bool {
+        if case .formula = command.kind { return true }
+        return false
     }
 
     private static func orb(phase: VoiceTutorPhase, speaking: Bool, level: Double, focus: Int?, count: Int) -> some View {
@@ -224,7 +252,8 @@ private final class VoiceCheckLogger {
         )
         for index in fresh {
             started.insert(index)
-            let term = drawing.indices.contains(index) ? (drawing[index].term ?? drawing[index].anchor ?? "mark") : "mark"
+            let command = drawing.indices.contains(index) ? drawing[index] : nil
+            let term = VoiceCheckPlan.highlightLabel(term: command?.term, anchor: command?.anchor, index: index)
             print(VoiceCheckPlan.highlightLine(index: index, term: term, seconds: seconds))
         }
         fflush(stdout)

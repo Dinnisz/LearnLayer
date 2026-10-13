@@ -171,7 +171,9 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
         #expect(ProblemPrompt.version != VoiceTutorPrompt.version)
         #expect(ExplanationPrompt.version != VoiceTutorPrompt.version)
-        #expect(VoiceTutorPrompt.version == "3")
+        #expect(VoiceTutorPrompt.version == "4")
+        #expect(messages.system.contains("pt-PT is Portuguese as spoken"))
+        #expect(messages.system.contains("not Brazilian Portuguese"))
         #expect(messages.system.contains("\"segment\" is the sentence"))
         #expect(messages.system.contains("\"anchor\" is a short word or phrase"))
     }
@@ -450,6 +452,25 @@ struct VoiceTutorTests {
         #expect(again.isEmpty)
         #expect(VoiceCheckPlan.highlightLine(index: 0, term: "a", seconds: 1.2) == "highlight 0 a 1.200")
         #expect(VoiceCheckPlan.rangeLine(location: 4, length: 5, seconds: 0.4) == "range 4 5 0.400")
+        #expect(VoiceCheckPlan.highlightLabel(term: nil, anchor: nil, index: 0) == "segment 0")
+        #expect(VoiceCheckPlan.highlightLabel(term: "a", anchor: "mark", index: 0) == "a")
+        #expect(VoiceCheckPlan.backdropLatex(question: "x = x0 + v0*t", formulas: []) == "x = x_{0} + v_{0} t")
+        #expect(VoiceCheckPlan.backdropLatex(question: "A long question.", formulas: ["a=v_{0}t"]) == "a=v_{0}t")
+
+        #expect(VoiceLocale.identifier(detectedLanguage: "pt", preferred: ["pt-PT", "en-GB"]) == "pt-PT")
+        #expect(VoiceLocale.identifier(detectedLanguage: "pt", preferred: ["pt-BR"]) == "pt-BR")
+        #expect(VoiceLocale.identifier(detectedLanguage: "en", preferred: ["en-GB", "pt-PT"]) == "en-GB")
+        #expect(VoiceLocale.identifier(detectedLanguage: "es", preferred: ["es-MX", "en-US"]) == "es-MX")
+        #expect(VoiceLocale.identifier(detectedLanguage: nil, preferred: ["pt-PT"]) == "pt-PT")
+        #expect(VoiceLocale.identifier(detectedLanguage: "en", preferred: ["pt-PT"]) == "en")
+        #expect(VoiceLocale.promptLanguage(identifier: "pt-PT").contains("pt-PT"))
+        #expect(VoiceLocale.speechCode(detectedLanguage: "pt", preferred: ["pt-PT"], available: ["pt-BR", "pt-PT", "en-US"]) == "pt-PT")
+        #expect(VoiceLocale.speechCode(detectedLanguage: "en", preferred: ["en-GB"], available: ["en-US", "en-GB"]) == "en-GB")
+        #expect(VoiceLocale.speechCode(detectedLanguage: "es", preferred: ["es-ES"], available: ["es-MX", "es-ES"]) == "es-ES")
+        let formula = VoiceTutorContext(
+            transcript: "x0", questionText: "x = x0 + v0*t", pageText: "", subject: "Physics", knownNeedsStrong: true
+        )
+        #expect(VoiceTutorProvider.localeIdentifier(for: formula, preferred: ["pt-PT"]) == "pt-PT")
 
         let json = """
         {"spoken":"The letter a is the coefficient.","drawing":[
@@ -462,7 +483,18 @@ struct VoiceTutorTests {
         #expect(reply.drawing[0].anchor == "letter a")
         #expect(reply.drawing[0].term == "a")
         #expect(reply.drawing[1].point == 2)
-        #expect(reply.drawing[1].anchor == "curve")
+        #expect(reply.drawing[1].anchor == nil)
+
+        let placeholder = """
+        {"spoken":"The letter a is the coefficient.","drawing":[
+          {"op":"circle","term":"a","segment":0,"anchor":"mark"},
+          {"op":"highlight","term":"z","segment":1,"anchor":"missing phrase"}
+        ]}
+        """
+        let repaired = try VoiceTutorReply.decode(from: placeholder)
+        #expect(repaired.drawing[0].anchor == "a")
+        #expect(repaired.drawing[1].anchor == nil)
+        #expect(repaired.drawing[1].segment == 1)
     }
 
     private func flags(

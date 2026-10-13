@@ -116,3 +116,46 @@ enum SpeechLocaleMatch {
         }
     }
 }
+
+/// The student's regional variety: `pt-PT` rather than `pt-BR`, `en-GB` rather
+/// than `en-US`. The voice prompt is given the identifier, and the Mac voice
+/// is chosen from the same tag.
+enum VoiceLocale {
+    /// `detectedLanguage` is a language code such as `pt`, or nil when the text
+    /// has none. The region comes from the first preferred locale of that language.
+    /// With nothing detected, the first preferred locale is used whole.
+    static func identifier(detectedLanguage: String?, preferred: [String]) -> String {
+        let detected = detectedLanguage.map { SpeechLocaleMatch.parts($0).language }?.nilIfEmpty
+        let ranked = preferred.map { SpeechLocaleMatch.parts($0) }.filter { !$0.language.isEmpty }
+        if let detected {
+            if let match = ranked.first(where: { $0.language == detected }) {
+                return tag(match)
+            }
+            return detected
+        }
+        if let first = ranked.first { return tag(first) }
+        return "en"
+    }
+
+    /// The name and the identifier, so the model cannot drop the country.
+    static func promptLanguage(identifier: String) -> String {
+        let shown = tag(SpeechLocaleMatch.parts(identifier))
+        let name = Locale(identifier: "en").localizedString(forIdentifier: shown) ?? shown
+        return "\(name) [\(shown)]"
+    }
+
+    /// An installed voice whose language and region match `preferred`.
+    static func speechCode(detectedLanguage: String?, preferred: [String], available: [String]) -> String? {
+        let want = identifier(detectedLanguage: detectedLanguage, preferred: preferred)
+        return SpeechLocaleMatch.ranked(preferred: [want], supported: available).first
+    }
+
+    private static func tag(_ parts: SpeechLocaleMatch.Parts) -> String {
+        if parts.region != nil || parts.script != nil { return parts.canonical }
+        return parts.language.isEmpty ? "en" : parts.language
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

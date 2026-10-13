@@ -136,10 +136,17 @@ final class TutorSpeaker {
         wait = nil
     }
 
-    /// A voice for the language of the sentence, or the Mac's current voice.
-    static func voice(for text: String) -> AVSpeechSynthesisVoice? {
-        if let code = NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue,
+    /// A voice for the sentence's language and the student's region, so `pt-PT`
+    /// is not read with a `pt-BR` voice. Falls back to the Mac's current voice.
+    static func voice(for text: String, preferred: [String] = Locale.preferredLanguages) -> AVSpeechSynthesisVoice? {
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        let detected = letters.count >= 8 ? NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue : nil
+        let available = AVSpeechSynthesisVoice.speechVoices().map(\.language)
+        if let code = VoiceLocale.speechCode(detectedLanguage: detected, preferred: preferred, available: available),
            let voice = AVSpeechSynthesisVoice(language: code) {
+            return voice
+        }
+        if let detected, let voice = AVSpeechSynthesisVoice(language: detected) {
             return voice
         }
         return AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())

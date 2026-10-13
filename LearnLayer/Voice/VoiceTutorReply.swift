@@ -34,7 +34,8 @@ struct VoiceTutorReply: Equatable {
         let cleaned = SpokenText.sanitize(spoken)
         guard !cleaned.isEmpty else { throw VoiceTutorDecodeError.emptySpoken }
         let raw = object["drawing"] as? [Any] ?? []
-        return VoiceTutorReply(spoken: cleaned, drawing: raw.compactMap(VoiceDrawingCommand.init(json:)))
+        let drawing = raw.compactMap(VoiceDrawingCommand.init(json:)).map { $0.repaired(in: cleaned) }
+        return VoiceTutorReply(spoken: cleaned, drawing: drawing)
     }
 }
 
@@ -67,6 +68,20 @@ struct VoiceDrawingCommand: Equatable {
         self.segment = segment
         self.anchor = anchor
         self.point = point
+    }
+
+    /// Keeps an anchor only when that word or phrase is actually in `spoken`.
+    /// A placeholder such as "mark" is dropped. When the term itself is spoken, that word replaces the anchor.
+    func repaired(in spoken: String) -> VoiceDrawingCommand {
+        guard let anchor else { return self }
+        if SpeechSync.wordRange(of: anchor, in: spoken) != nil { return self }
+        var copy = self
+        if let term, SpeechSync.wordRange(of: term, in: spoken) != nil {
+            copy.anchor = term
+        } else {
+            copy.anchor = nil
+        }
+        return copy
     }
 
     /// The symbol or the PDF word this mark points at, when it has one.
