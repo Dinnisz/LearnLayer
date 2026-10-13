@@ -315,7 +315,7 @@ struct SpaceFigureView: View {
     }
 
     /// The rectangular box around the named points and the origin.
-    static func solid(of points: [Vertex]) -> (low: Vector3, high: Vector3)? {
+    static func solid(of points: [SpaceFigure.Vertex]) -> (low: Vector3, high: Vector3)? {
         var all = points.map(\.vector)
         guard !all.isEmpty else { return nil }
         all.append(Vector3(0, 0, 0))
@@ -423,19 +423,19 @@ extension SpaceFigure {
             }
             for i in 0..<8 {
                 for bit in [1, 2, 4] where i & bit == 0 {
-                    elements.append(line(corners[i], corners[i | bit], "muted"))
+                    elements.append(line(corners[i], corners[i | bit], color: "muted"))
                 }
             }
         }
         let named = Dictionary(figure.points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
         for edge in figure.edges ?? [] {
             guard let (a, b) = Self.ends(of: edge, in: named) else { continue }
-            elements.append(line(a, b, "white"))
+            elements.append(line(a, b, color: "white"))
         }
         if let line3 = figure.line, let p = Vector3(line3.point), let d = Vector3(line3.direction),
            let box = SpaceFigureView.solid(of: figure.points),
            let (a, b) = SpaceFigureView.clip(point: p, direction: d, to: (low: box.low - Vector3(0.2, 0.2, 0.2), high: box.high + Vector3(0.2, 0.2, 0.2))) {
-            elements.append(line(a, b, "accent"))
+            elements.append(line(a, b, color: "accent"))
             let end = screen(b)
             let label = (line3.name?.isEmpty == false ? line3.name! : (line3.through ?? []).prefix(2).joined())
             if !label.isEmpty {
@@ -447,7 +447,7 @@ extension SpaceFigure {
             let polygon = SpaceFigureView.section(of: (low: box.low, high: box.high), normal: normal, point: point)
             if polygon.count >= 3 {
                 for index in polygon.indices {
-                    elements.append(line(polygon[index], polygon[(index + 1) % polygon.count], "second"))
+                    elements.append(line(polygon[index], polygon[(index + 1) % polygon.count], color: "second"))
                 }
                 if let name = plane.name, !name.isEmpty {
                     let centre = polygon.reduce(Vector3(0, 0, 0), +) * (1 / Double(polygon.count))
