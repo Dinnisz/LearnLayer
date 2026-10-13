@@ -465,6 +465,15 @@ final class QuestionSession: SpotlightSession {
         if solution.parts.contains(where: { !($0.signTable?.problems() ?? []).isEmpty }) {
             isConfirmed = false
         }
+        // The figure reading and the answer describe different curves.
+        if let figure = solution.figure, !figure.isEmpty {
+            let answers = solution.parts.map { part in
+                ([part.answer.text] + part.steps + (part.cards ?? []).compactMap(\.note)).joined(separator: "\n")
+            }.joined(separator: "\n")
+            if FigureConsistency.disagreement(figure: figure, answer: answers) != nil {
+                isConfirmed = false
+            }
+        }
         // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
         timingLevels = nil
         if let timing, let answer = solution.timing {
@@ -688,6 +697,12 @@ final class QuestionSession: SpotlightSession {
     func previousStep() {
         guard mode == .hint || mode == .solution, revealedSteps > (mode == .hint ? 0 : 1) else { return }
         revealedSteps -= 1
+    }
+
+    /// The stepped solution, stopped on the first card. The overview shows every card.
+    func showFirstStep() {
+        choose(.hint)
+        if currentStep < 1, totalSteps > 0 { nextStep() }
     }
 
     func nextStep() {

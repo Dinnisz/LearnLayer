@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "21"
+    static let version = "22"
 
     static func system(language: String) -> String {
         """
@@ -143,7 +143,11 @@ enum ProblemPrompt {
         component with its label and value, and every connection (what is wired to \
         what, gate inputs and outputs, flip-flop pins and clocks), or the axes and \
         values of a graph. Read it slowly; the student will see this transcription \
-        to check it. Then solve from your transcription. Otherwise "figure" is null.
+        to check it. The transcription and the answer must describe the same curve: \
+        if a derivative changes sign at a point, say that it crosses the axis there, \
+        not that it only touches and stays below or above. When the two would disagree, \
+        trust the algebra and correct the figure reading. Then solve from your transcription. \
+        Otherwise "figure" is null.
         - "needsFigure": true only if a part depends on a figure, diagram or graph \
         you could not see. Always false for Portuguese, French, English and \
         Philosophy, and for a written answer about a text or document. A \

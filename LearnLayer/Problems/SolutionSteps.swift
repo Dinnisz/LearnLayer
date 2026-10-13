@@ -205,10 +205,10 @@ struct SolutionOverview: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if !note.isEmpty, !compact || selected || step.title.isEmpty {
-                    // One grey line until the step is opened; then the whole
-                    // reason, with its maths typeset. A short window does not
-                    // cut that reason off while the panel still has room.
-                    NoteText(note: note, fontSize: compact ? 12 : 13, selected: selected)
+                    // One grey line in a short window until the step is opened.
+                    // A tall window shows the whole reason: the right of the
+                    // stage is empty, so the line must not end in an ellipsis.
+                    NoteText(note: note, fontSize: compact ? 12 : 13, selected: selected, expands: selected || !compact)
                 }
                 if selected, let branches = step.branches, !branches.isEmpty {
                     HStack(alignment: .top, spacing: 14) {
@@ -363,18 +363,20 @@ struct NoteText: View {
     let note: String
     var fontSize: CGFloat
     var selected: Bool
+    /// The whole note, including its maths. A short unopened step stays one line.
+    var expands = false
 
     var body: some View {
         let pieces = NoteMath.pieces(note)
-        if pieces.contains(where: \.isMath), selected {
+        if pieces.contains(where: \.isMath), expands {
             noteLine(pieces)
         } else {
             let preview = note.contains("\\") || note.contains("^{") || note.contains("_{") ? LatexText.unicode(note) : note
             Text(verbatim: preview)
                 .font(.system(size: fontSize))
-                .foregroundStyle(.white.opacity(selected ? 0.8 : 0.55))
-                .lineLimit(selected ? nil : 1)
-                .fixedSize(horizontal: false, vertical: selected)
+                .foregroundStyle(.white.opacity(expands ? 0.8 : 0.55))
+                .lineLimit(expands ? nil : 1)
+                .fixedSize(horizontal: false, vertical: expands)
         }
     }
 

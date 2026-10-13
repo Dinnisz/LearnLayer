@@ -24,6 +24,17 @@ struct ProblemSolution: Codable {
     var figure: String?
     /// Formulas the solution relies on, kept at hand beside it.
     var formulas: [Formula]?
+
+    /// Formulas a step actually names or writes. The rest stay off the stage.
+    var formulasAtHand: [Formula] {
+        let haystack = parts.map { part in
+            ([part.asks, part.hint, part.answer.text, part.answerLatex ?? ""]
+                + part.steps
+                + (part.cards ?? []).flatMap { [$0.title, $0.note ?? "", $0.latex] }
+            ).joined(separator: "\n")
+        }.joined(separator: "\n")
+        return (formulas ?? []).filter { FormulaUse.isReferenced(name: $0.name, latex: $0.latex, in: haystack) }
+    }
     /// A drawing would help: something varies (a function, motion, a field) or
     /// a student would sketch what the exam doesn't print. Decides "Draw It".
     var drawing = false

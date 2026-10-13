@@ -51,9 +51,14 @@ enum IllustrationProvider {
                     if attempt == 0 {
                         note = "Your last reply drew free-form elements, which this question can't use: reply again with the "
                             + "template that fits (function, series, geometry, unitCircle, complexPlane, inclinedPlane or timeline) "
-                            + "and \"elements\": []."
+                            + "and \"elements\": []. For a graph, use \"function\" with f in x. For a table of measurements, use \"series\"."
                         continue
                     }
+                    if let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
+                        return fallback
+                    }
+                    // A picture that parses is kept. An unreadable one is not drawn.
+                    if CompiledIllustration(reply).isDrawable { return reply }
                     var dropped = reply
                     dropped.elements = []
                     dropped.rejected = true
@@ -67,6 +72,12 @@ enum IllustrationProvider {
                 }
                 let illustration = reply.compilingTemplate(language: language)
                 if CompiledIllustration(illustration).isDrawable { return illustration }
+                if attempt == 1, let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
+                    return fallback
+                }
+            }
+            if let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
+                return fallback
             }
             throw Failure.notDrawable
         }.compilingTemplate(language: SolutionProvider.language(of: groupText))

@@ -272,18 +272,24 @@ struct TemplateWords {
     let decimalComma: Bool
     let pointOfTangency: String
     let slopeAngle: String
+    let circleName: String
+    let parabolaName: String
 
     init(language: String) {
         let language = language.lowercased()
         decimalComma = ["portug", "french", "spanish", "german", "italian"].contains { language.contains($0) }
         if language.contains("portug") {
             pointOfTangency = "a (ponto de tangência)"; slopeAngle = "inclinação θ (°)"
+            circleName = "circunferência"; parabolaName = "parábola"
         } else if language.contains("french") {
             pointOfTangency = "a (point de tangence)"; slopeAngle = "inclinaison θ (°)"
+            circleName = "cercle"; parabolaName = "parabole"
         } else if language.contains("spanish") {
             pointOfTangency = "a (punto de tangencia)"; slopeAngle = "inclinación θ (°)"
+            circleName = "circunferencia"; parabolaName = "parábola"
         } else {
             pointOfTangency = "a (point of tangency)"; slopeAngle = "slope θ (°)"
+            circleName = "circle"; parabolaName = "parabola"
         }
     }
 
@@ -509,6 +515,28 @@ struct TemplateBuilder {
             }
             value += yStep
         }
+    }
+
+    /// The parameter is a height in the figure (a point's y, a radius, a curve), so y = a is part of the drawing.
+    static func levelUses(_ name: String, template: IllustrationTemplate) -> Bool {
+        func uses(_ expression: String) -> Bool {
+            let pattern = "(?<![A-Za-z0-9_])" + NSRegularExpression.escapedPattern(for: name) + "(?![A-Za-z0-9_])"
+            return expression.range(of: pattern, options: .regularExpression) != nil
+        }
+        if (template.figurePoints ?? []).contains(where: { uses($0.y) }) { return true }
+        if (template.circles ?? []).contains(where: { uses($0.radius ?? "") }) { return true }
+        if (template.curves ?? []).contains(where: { uses($0.f) }) { return true }
+        return false
+    }
+
+    static func isParabola(_ expression: String) -> Bool {
+        let folded = expression.replacingOccurrences(of: " ", with: "")
+        return folded.contains("x^2") || folded.contains("x*x") || folded.contains("^2")
+    }
+
+    /// "1+a/2" as the student reads it.
+    static func pretty(_ expression: String) -> String {
+        expression.replacingOccurrences(of: "*", with: "").replacingOccurrences(of: "+", with: " + ")
     }
 
     /// `expression` with the name `x` replaced by `replacement` ("exp" etc. untouched).
@@ -930,6 +958,10 @@ struct TemplateBuilder {
             elements.append(.init(kind: .curve, color: "muted", curveX: wx("s"),
                                   curveY: "\(wy(height)) + 0*sqrt((\(Self.n(yHigh)) - (\(height)))*((\(height)) - (\(Self.n(yLow)))))",
                                   from: Self.n(from), to: Self.n(to)))
+            let name = Self.isParabola(curve.f) ? words.parabolaName : words.circleName
+            if Self.isParabola(curve.f) {
+                label("\(wx(Self.n(to))) + 0.2", wy(Self.substitute(curve.f, "x", with: Self.n(to))), name, counted: false)
+            }
         }
         for circle in (template.circles ?? []).prefix(3) {
             guard let centre = parsed[circle.centre] else { continue }
@@ -941,6 +973,16 @@ struct TemplateBuilder {
             }
             guard let radius else { continue }
             elements.append(.init(kind: .circle, x: wx(centre.xText), y: wy(centre.yText), r: "(\(radius))*\(Self.n(k))", color: "muted"))
+            // The name is part of the figure, on screen before the answer.
+            label("\(wx(centre.xText)) + 0.25", "\(wy("(\(centre.yText)) + (\(radius))")) + 0.32", words.circleName, counted: false)
+            if radius.contains(where: \.isLetter) {
+                label(wx(centre.xText), "\(wy(centre.yText)) - 0.42", "r = \(Self.pretty(radius))", color: "accent", visible: "revealed", counted: false)
+            }
+        }
+        if let parameter, Self.levelUses(parameter.name, template: template) {
+            let caption = "y = \(parameter.name)"
+            line(wx(Self.n(xLow)), wy(parameter.name), wx(Self.n(xHigh)), wy(parameter.name), color: "second", dashed: true)
+            label("\(wx(Self.n(xHigh))) - \(Self.n(width(of: caption) + 0.15))", "\(wy(parameter.name)) + 0.36", caption, color: "second", counted: false)
         }
         // Lines to a point the answer depends on show with it.
         let answers = Set(figurePoints.filter { $0.answer == true }.map(\.name))
