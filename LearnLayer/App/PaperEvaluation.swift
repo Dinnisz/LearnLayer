@@ -99,6 +99,8 @@ enum PaperEvaluation {
             SolutionProvider.routeOverride = SolverRoute(rawValue: arguments[index + 1])
         }
         if let index = arguments.firstIndex(of: "-costCap"), index + 1 < arguments.count {
+            // Counts earlier runs too: the total is reloaded from
+            // Application Support/LearnLayer/cost-ledger.json. Delete that file to reset it.
             OpenRouterClient.costCap = Double(arguments[index + 1])
         }
         if let index = arguments.firstIndex(of: "-templates"), index + 1 < arguments.count {
