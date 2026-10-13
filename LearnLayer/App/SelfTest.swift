@@ -19,7 +19,14 @@ enum SelfTest {
             return
         }
         guard isRequested else { return }
-        defer { DebugExit.finish() }
+        var failure: String?
+        defer {
+            if let failure {
+                print("SelfTest FAIL: \(failure)")
+                exit(EXIT_FAILURE)
+            }
+            DebugExit.finish()
+        }
         guard let sample = Bundle.main.url(forResource: "Sample", withExtension: "pdf") else {
             print("SelfTest: Sample.pdf is missing from the app bundle.")
             return
@@ -51,9 +58,24 @@ enum SelfTest {
         let proseOpenedExplanation = reader.explanation != nil
         snapshot("04-prose-click", reader: reader, to: output)
 
+        let page = reader.pdfView?.document?.page(at: 0)
+        let equationMatch = page.flatMap { EquationDetector.firstEquation(on: $0, containing: "x(t)") }
+        let equationPoint = equationMatch.map { CGPoint(x: $0.bounds.midX, y: $0.bounds.midY) } ?? CGPoint(x: 300, y: 560)
+        if let equationMatch, let pdfView = reader.pdfView, let page {
+            pdfView.go(to: equationMatch.bounds, on: page)
+            await pause(0.3)
+        }
+        NSApp.activate()
+        reader.pdfView?.window?.makeKeyAndOrderFront(nil)
+
         let clickTime = Date()
-        click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
-        await pause(0.4)
+        click(reader: reader, pointOnPage: equationPoint)
+        await pause(0.5)
+        var openedBy = reader.explanation != nil ? "click" : "none"
+        if reader.explanation == nil, let pdfView = reader.pdfView as? ReaderPDFView, let page {
+            if pdfView.openEquation(at: equationPoint, on: page) { openedBy = "direct" }
+            await pause(0.3)
+        }
         let menuOffered = reader.explanation?.session.intent == nil && reader.explanation != nil
         await pause(0.6)
         snapshot("04a-menu", reader: reader, to: output)
@@ -61,6 +83,9 @@ enum SelfTest {
         await pause(0.1)
         snapshot("04-lifting", reader: reader, to: output)
         let session = reader.explanation?.session
+        if session == nil {
+            failure = SelfTestReport.failure(explanationOpen: false, equationText: nil, visibleSteps: -1, parameter: .nan)
+        }
         // A live explanation takes a while; wait for it (up to a minute).
         for _ in 0..<120 {
             if case .loading = session?.state { await pause(0.5) } else { break }
@@ -78,11 +103,12 @@ enum SelfTest {
         await pause(1.0)
         snapshot("07-hint", reader: reader, to: output)
         session?.showAll()
-        await pause(1.0)
+        await pause(0.4)
         snapshot("08-step", reader: reader, to: output)
-        await pause(1.6)
+        // Axes take 0.6 s, then the curve draws for 2.6 s. This frame is mid-curve.
+        await pause(1.5)
         snapshot("09-animation-drawing", reader: reader, to: output)
-        await pause(2.4)
+        await pause(2.2)
         snapshot("10-animation-done", reader: reader, to: output)
         session?.setParameterValue(4)
         session?.replayCar()
@@ -95,7 +121,7 @@ enum SelfTest {
         snapshot("12-closed", reader: reader, to: output)
 
         // Clicking the same equation again should come straight from the cache.
-        click(reader: reader, pointOnPage: CGPoint(x: 300, y: 560))
+        click(reader: reader, pointOnPage: equationPoint)
         await pause(0.2)
         let intentBeforeChoosing = reader.explanation.map { "\(String(describing: $0.session.intent))" } ?? "no explanation"
         reader.explanation?.session.choose(.solve)
@@ -121,7 +147,8 @@ enum SelfTest {
         if let pdfView = reader.pdfView, let page = pdfView.document?.page(at: 0) {
             pdfView.currentSelection = page.selection(for: CGRect(x: 190, y: 548, width: 215, height: 26))
             pdfView.perform(NSSelectorFromString("explainSelection"))
-            await pause(1.5)
+            // The curve draws for about three seconds; wait until it has left the origin.
+            await pause(3.8)
             selectionExplained = reader.explanation?.equation.text ?? "nil"
             snapshot("13b-explain-step", reader: reader, to: output)
             pressEscape(reader: reader)
@@ -297,18 +324,28 @@ enum SelfTest {
             firstLoadSeconds=\(firstLoadSeconds.formatted(.number.precision(.fractionLength(1))))
             secondClickStateAfter50ms=\(secondClickState)
             explanationOpenAfterEscape=\(reader.explanation != nil)
+            openedBy=\(openedBy)
             parameter=\(session?.parameterValue ?? .nan)
             visibleSteps=\(session?.visible.count ?? -1)
 
             """
         try? report.write(to: output.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
+        if failure == nil {
+            failure = SelfTestReport.failure(
+                explanationOpen: session != nil,
+                equationText: session?.equation.text,
+                visibleSteps: session?.visible.count ?? -1,
+                parameter: session?.parameterValue ?? .nan
+            )
+        }
     }
 
     /// Without any UI: explains the sample equation twice and checks that the
     /// second time is answered at once from the cache.
     private static func checkCache(sample: URL) async -> String {
         guard let document = PDFDocument(url: sample), let page = document.page(at: 0),
-              let match = EquationDetector.equation(at: CGPoint(x: 300, y: 560), on: page)
+              let match = EquationDetector.firstEquation(on: page, containing: "x(t)")
+                  ?? EquationDetector.equation(at: CGPoint(x: 300, y: 560), on: page)
         else { return "no equation detected" }
         func makeSession() -> ExplanationSession {
             ExplanationSession(equation: Equation(
