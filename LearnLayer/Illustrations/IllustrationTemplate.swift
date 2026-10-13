@@ -349,14 +349,19 @@ struct TemplateBuilder {
         elements.append(.init(kind: .arrow, x: x, y: y, x2: x2, y2: y2, text: text, color: color, visible: visible))
     }
 
-    /// An axis: a muted arrow, its name above the end of a horizontal one and
-    /// right of the tip of a vertical one (not counted as a label).
+    /// An axis: a muted arrow, its name at the tip (above a horizontal one,
+    /// beside a vertical one). Not counted as a label.
     mutating func axis(_ x: Double, _ y: Double, _ x2: Double, _ y2: Double, name: String) {
         elements.append(.init(kind: .arrow, x: Self.n(x), y: Self.n(y), x2: Self.n(x2), y2: Self.n(y2), color: "muted"))
         guard !name.isEmpty else { return }
         if abs(y2 - y) < abs(x2 - x) {
-            // Above the stroke, with room for the type on a small picture.
-            label(Self.n(min(x2 - width(of: name), 9.9 - width(of: name))), Self.n(y + 0.62), name, color: "muted", counted: false)
+            let nameW = width(of: name)
+            let atEnd = min(max(0.12, x2 - nameW), 9.88 - nameW)
+            // Above the tip. When the axis itself is near the top, that spot is
+            // the vertical axis's name, so the letter sits under the tip instead.
+            let above = y + 0.62
+            let placeY = above <= 5.05 ? above : max(0.36, y - 0.7)
+            label(Self.n(atEnd), Self.n(placeY), name, color: "muted", counted: false)
         } else {
             // Below the tip, and inside the picture: a name at the top edge gets clipped.
             label(Self.n(x + 0.28), Self.n(min(y2 - 0.42, 5.32)), name, color: "muted", counted: false)
@@ -429,6 +434,12 @@ struct TemplateBuilder {
             if Self.agrees(pair.0, x), Self.agrees(pair.1, y) { return text }
             disagreements.append("\(text) vs \(computed)")
             return nil
+        }
+        // "g(-1) = 5/2" already states the height. A computed point that
+        // disagrees with it is not added beside the words.
+        if addingCoordinates, let stated = Self.statedValue(text), !Self.agrees(stated, y) {
+            disagreements.append("\(text) vs \(computed)")
+            return text
         }
         return addingCoordinates ? "\(text) \(computed)" : text
     }
@@ -545,6 +556,84 @@ struct TemplateBuilder {
         return expression.replacingOccurrences(of: pattern, with: "(\(replacement))", options: .regularExpression)
     }
 
+    // MARK: Which curve a mark belongs to
+
+    private struct PlottedCurve {
+        var name: String
+        var expression: Expression
+        var text: String
+    }
+
+    private static func plottedCurves(f: Expression, fText: String, g: Expression?, gText: String?) -> [PlottedCurve] {
+        var curves = [PlottedCurve(name: "f", expression: f, text: fText)]
+        if let g, let gText { curves.append(PlottedCurve(name: "g", expression: g, text: gText)) }
+        return curves
+    }
+
+    /// The letter a mark names: "g(-1) = 5/2" is g. A function word ("exp") is not one.
+    static func calledFunction(_ text: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: #"(?<![A-Za-z])([A-Za-z])\s*\("#),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              match.numberOfRanges == 2, let range = Range(match.range(at: 1), in: text) else { return nil }
+        return String(text[range])
+    }
+
+    /// The number after "=" in a mark, before a comparison: "5/2" in "g(-1) = 5/2 > 0".
+    static func statedValue(_ text: String) -> Double? {
+        guard let equals = text.range(of: "=") else { return nil }
+        var tail = text[equals.upperBound...].trimmingCharacters(in: .whitespaces)
+        if let stop = tail.range(of: #"[<>≤≥≠]"#, options: .regularExpression) {
+            tail = String(tail[..<stop.lowerBound])
+        }
+        let written = tail.trimmingCharacters(in: .whitespaces)
+        guard !written.isEmpty else { return nil }
+        return value(of: written)
+    }
+
+    /// The curve the mark is about: the one it names when that value matches,
+    /// otherwise whichever curve actually passes through the stated height.
+    private static func curve(for text: String?, at x: Double, among curves: [PlottedCurve]) -> (y: Double, text: String)? {
+        let named = text.flatMap(calledFunction)
+        let stated = text.flatMap(statedValue)
+        let values = curves.compactMap { curve -> (PlottedCurve, Double)? in
+            let y = curve.expression.evaluate(["x": x])
+            return y.isFinite ? (curve, y) : nil
+        }
+        if let stated {
+            let agreeing = values.filter { agrees($0.1, stated) }
+            if let named, let match = agreeing.first(where: { $0.0.name == named }) { return (match.1, match.0.text) }
+            if let match = agreeing.first { return (match.1, match.0.text) }
+        }
+        if let named, let match = values.first(where: { $0.0.name == named }) { return (match.1, match.0.text) }
+        if let match = values.first { return (match.1, match.0.text) }
+        return nil
+    }
+
+    static func primaryCurve(_ texts: [String], fallback: String) -> String {
+        var counts: [String: Int] = [:]
+        for text in texts { counts[text, default: 0] += 1 }
+        return counts.max { lhs, rhs in
+            if lhs.value != rhs.value { return lhs.value < rhs.value }
+            return lhs.key != fallback && rhs.key == fallback
+        }?.key ?? fallback
+    }
+
+    /// Where `expression` changes sign on [from, to], by bisection.
+    static func signChange(of expression: Expression, from low: Double, to high: Double) -> Double? {
+        guard high > low else { return nil }
+        let left = expression.evaluate(["x": low]), right = expression.evaluate(["x": high])
+        guard left.isFinite, right.isFinite, left * right < 0 else { return nil }
+        var a = low, b = high, fa = left
+        for _ in 0..<50 {
+            let mid = (a + b) / 2
+            let fm = expression.evaluate(["x": mid])
+            if !fm.isFinite { return nil }
+            if abs(fm) < 1e-7 || abs(b - a) < 1e-5 { return mid }
+            if fa * fm <= 0 { b = mid } else { a = mid; fa = fm }
+        }
+        return (a + b) / 2
+    }
+
     // MARK: Function
 
     mutating func function(_ template: IllustrationTemplate) -> Bool {
@@ -570,11 +659,23 @@ struct TemplateBuilder {
             if x < xLow { xLow = x - 0.1 * (xHigh - xLow) }
             if x > xHigh { xHigh = x + 0.1 * (xHigh - xLow) }
         }
-        // The heights: most samples (asymptotes and outliers clipped), the marks, and 0 when near.
+        // Each mark sits on the function it names, or on the one whose value
+        // matches the number in the label. The picture is that function.
+        let curves = Self.plottedCurves(f: f, fText: fText, g: g, gText: gText)
+        let placed = markXs.compactMap { x, text -> (x: Double, y: Double, text: String?, curve: String)? in
+            guard let hit = Self.curve(for: text, at: x, among: curves) else { return nil }
+            return (x, hit.y, text, hit.text)
+        }
+        let primaryText = Self.primaryCurve(placed.map(\.curve), fallback: fText)
+        let primary = curves.first { $0.text == primaryText }?.expression ?? f
+        let secondary = curves.first { $0.text != primaryText }
+        let drawSecondary = secondary != nil && (placed.isEmpty || placed.contains { $0.curve != primaryText })
+        // The heights: most samples of the curves actually drawn (outliers clipped).
         var samples: [Double] = []
+        let drawn = [primary] + (drawSecondary ? [secondary!.expression] : [])
         for index in 0...240 {
             let x = xLow + (xHigh - xLow) * Double(index) / 240
-            for curve in [f, g].compactMap({ $0 }) {
+            for curve in drawn {
                 let y = curve.evaluate(["x": x])
                 if y.isFinite { samples.append(y) }
             }
@@ -583,10 +684,7 @@ struct TemplateBuilder {
         samples.sort()
         var yLow = samples[Int(Double(samples.count - 1) * 0.04)]
         var yHigh = samples[Int(Double(samples.count - 1) * 0.96)]
-        let marks = markXs.compactMap { x, text -> (x: Double, y: Double, text: String?)? in
-            let y = f.evaluate(["x": x])
-            return y.isFinite ? (x, y, text) : nil
-        }
+        let marks = placed.filter { $0.curve == primaryText }.map { (x: $0.x, y: $0.y, text: $0.text) }
         for mark in marks { yLow = min(yLow, mark.y); yHigh = max(yHigh, mark.y) }
         // A curve that shoots far beyond the marks would flatten them: keep a
         // window about the marks instead (the rest of the curve is cut).
@@ -618,10 +716,10 @@ struct TemplateBuilder {
             "\(Self.n(bottom)) + ((\(height)) - (\(Self.n(yLow))))*\(Self.n(sy)) + 0*sqrt(((\(Self.n(yHigh))) - (\(height)))*((\(height)) - (\(Self.n(yLow)))))"
         }
         let worldX = "\(Self.n(left)) + (s - (\(Self.n(xLow))))*\(Self.n(sx))"
-        elements.append(.init(kind: .curve, color: "white", curveX: worldX, curveY: worldY(Self.substitute(fText, "x", with: "s")),
+        elements.append(.init(kind: .curve, color: "white", curveX: worldX, curveY: worldY(Self.substitute(primaryText, "x", with: "s")),
                               from: Self.n(xLow), to: Self.n(xHigh)))
-        if let gText {
-            elements.append(.init(kind: .curve, color: "second", curveX: worldX, curveY: worldY(Self.substitute(gText, "x", with: "s")),
+        if drawSecondary, let other = secondary {
+            elements.append(.init(kind: .curve, color: "second", curveX: worldX, curveY: worldY(Self.substitute(other.text, "x", with: "s")),
                                   from: Self.n(xLow), to: Self.n(xHigh)))
         }
 
@@ -630,7 +728,7 @@ struct TemplateBuilder {
         var avoid: [(Double, Double)] = []
         for index in 0...200 {
             let x = xLow + (xHigh - xLow) * Double(index) / 200
-            for curve in [f, g].compactMap({ $0 }) {
+            for curve in drawn {
                 let y = curve.evaluate(["x": x])
                 if y.isFinite, y >= yLow, y <= yHigh { avoid.append((wx(x), wy(y))) }
             }
@@ -656,13 +754,17 @@ struct TemplateBuilder {
             // Later labels keep clear of this one too.
             for step in 0...4 { avoid.append((place.0 + width(of: text) * Double(step) / 4, place.1)) }
         }
+        if let crossing = Self.signChange(of: primary, from: shown.map(\.x).min() ?? xLow, to: shown.map(\.x).max() ?? xHigh),
+           (yLow...yHigh).contains(0) {
+            point(Self.n(wx(crossing)), Self.n(wy(0)), color: "accent")
+        }
 
         if template.tangent == true {
             let start = marks.first?.x ?? (xLow + xHigh) / 2
             parameters.append(.init(name: "a", label: words.pointOfTangency, value: start, min: xLow, max: xHigh))
             let h = Self.n((xHigh - xLow) * 1e-4)
-            let fa = Self.substitute(fText, "x", with: "a")
-            let slope = "((\(Self.substitute(fText, "x", with: "a + \(h)"))) - (\(Self.substitute(fText, "x", with: "a - \(h)"))))/(2*\(h))"
+            let fa = Self.substitute(primaryText, "x", with: "a")
+            let slope = "((\(Self.substitute(primaryText, "x", with: "a + \(h)"))) - (\(Self.substitute(primaryText, "x", with: "a - \(h)"))))/(2*\(h))"
             elements.append(.init(kind: .curve, color: "accent", dashed: true, curveX: worldX,
                                   curveY: worldY("(\(fa)) + (\(slope))*(s - a)"), from: Self.n(xLow), to: Self.n(xHigh)))
             point("\(Self.n(left)) + (a - (\(Self.n(xLow))))*\(Self.n(sx))", worldY(fa))
