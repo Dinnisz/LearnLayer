@@ -82,6 +82,21 @@ struct ExplanationScript: Codable {
         var area: Area?
         /// Show a car whose position follows y, for position-against-time graphs.
         var showsCar: Bool
+        /// Points the solution computes: an endpoint value, or where the curve meets the asked level.
+        var marks: [Mark]
+        /// The 1-based step that introduces the curve. Nil shows it with every step.
+        var curveStep: Int?
+
+        /// A point on the curve, shown from `step` onward.
+        struct Mark: Codable, Equatable {
+            /// "value" for h(a) = …, "crossing" for where the curve meets the asked level.
+            var role: String
+            var x: Double
+            var y: Double
+            var label: String
+            /// 1-based card that uses this point. Nil shows it with the curve.
+            var step: Int?
+        }
 
         struct Parameter: Codable {
             var name: String
@@ -239,7 +254,7 @@ struct ExplanationScript: Codable {
         // MARK: Older format
 
         private enum CodingKeys: String, CodingKey {
-            case xLabel, yLabel, variable, expression, xMin, xMax, parameters, draggable, area, showsCar
+            case xLabel, yLabel, variable, expression, xMin, xMax, parameters, draggable, area, showsCar, marks, curveStep
             case coefficients, parameter
         }
 
@@ -254,7 +269,8 @@ struct ExplanationScript: Codable {
 
         init(
             xLabel: String, yLabel: String, variable: String, expression: String, xMin: Double, xMax: Double,
-            parameters: [Parameter], draggable: String?, area: Area?, showsCar: Bool
+            parameters: [Parameter], draggable: String?, area: Area?, showsCar: Bool,
+            marks: [Mark] = [], curveStep: Int? = nil
         ) {
             self.xLabel = xLabel
             self.yLabel = yLabel
@@ -266,6 +282,8 @@ struct ExplanationScript: Codable {
             self.draggable = draggable
             self.area = area
             self.showsCar = showsCar
+            self.marks = marks
+            self.curveStep = curveStep
         }
 
         /// Reads both the current format and the earlier polynomial one
@@ -278,6 +296,8 @@ struct ExplanationScript: Codable {
             xMax = try container.decode(Double.self, forKey: .xMax)
             showsCar = try container.decodeIfPresent(Bool.self, forKey: .showsCar) ?? false
             area = try container.decodeIfPresent(Area.self, forKey: .area)
+            marks = try container.decodeIfPresent([Mark].self, forKey: .marks) ?? []
+            curveStep = try container.decodeIfPresent(Int.self, forKey: .curveStep)
             if let expression = try container.decodeIfPresent(String.self, forKey: .expression) {
                 self.expression = expression
                 variable = try container.decodeIfPresent(String.self, forKey: .variable) ?? "x"
@@ -315,6 +335,8 @@ struct ExplanationScript: Codable {
             try container.encodeIfPresent(draggable, forKey: .draggable)
             try container.encodeIfPresent(area, forKey: .area)
             try container.encode(showsCar, forKey: .showsCar)
+            if !marks.isEmpty { try container.encode(marks, forKey: .marks) }
+            try container.encodeIfPresent(curveStep, forKey: .curveStep)
         }
     }
 

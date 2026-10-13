@@ -484,7 +484,7 @@ final class QuestionSession: SpotlightSession {
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
         // A curve the solver returned is part of the answer, shown with it.
-        if solution.graph?.isDrawable == true { showsGraph = true }
+        if graph?.isDrawable == true { showsGraph = true }
         let answer = self.part?.answer.text
         if answer != visualForAnswer {
             visualTask?.cancel()
@@ -687,6 +687,9 @@ final class QuestionSession: SpotlightSession {
         if mode == .solution { return selectedStep.map { $0 + 1 } ?? .max }
         return currentStep
     }
+
+    /// Marks on the function graph appear from the step that uses them.
+    var graphStep: Int { figureStep }
 
     /// The figure shows the answer: in the solution unless a step is picked.
     var figureRevealed: Bool {
