@@ -701,4 +701,32 @@ struct SolutionProviderRouteTests {
         #expect(!RouteDecision.subjectPushesStrong("Filosofia"))
         #expect(!RouteDecision.subjectPushesStrong("História A"))
     }
+
+    @Test func figureLabelsAreNotEquationsAndPHIsACalculation() {
+        let faults = """
+        6. A figura mostra duas falhas, identificadas por A e 2A.
+        Explique a formação da falha 2A a partir do esquema.
+        """
+        #expect(RouteDecision.hardOverride(groupText: faults) == nil)
+        #expect(RouteDecision.hardOverride(groupText: "latitude 20o N") == nil)
+        #expect(RouteDecision.hardOverride(groupText: "Resolve 2x + 5 = 11.")?.reason == "equation")
+        #expect(RouteDecision.hardOverride(groupText: "Simplifica x2 + 1.")?.reason == "equation")
+
+        let ph = """
+        5.1. Calcule o pH da solução.
+        (A) o pH da solução aumenta
+        (B) o pH da solução diminui
+        """
+        let route = RouteDecision.hardOverride(groupText: ph)
+        #expect(route?.needsStrongModel == true)
+        #expect(route?.kind == "calculation")
+        #expect(route?.reason == "calculation")
+
+        let reading = """
+        (A) determinada pelo dever
+        (B) conforme ao dever
+        """
+        #expect(RouteDecision.hardOverride(groupText: reading)?.reason == "similar options")
+        #expect(RouteDecision.hardOverride(groupText: reading)?.kind == "reading")
+    }
 }

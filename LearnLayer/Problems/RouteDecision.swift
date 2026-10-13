@@ -65,6 +65,7 @@ enum RouteDecision {
         let text = westernDigits(groupText)
         if hasEquation(text) { return Outcome(needsStrongModel: true, reason: "equation", kind: "calculation") }
         if hasUnit(text) { return Outcome(needsStrongModel: true, reason: "unit", kind: "calculation") }
+        if isCalculation(text) { return Outcome(needsStrongModel: true, reason: "calculation", kind: "calculation") }
         if isGarbled(groupText) { return Outcome(needsStrongModel: true, reason: "garbled text", kind: "unclassified") }
         if hasNearIdenticalOptions(groupText) {
             return Outcome(needsStrongModel: true, reason: "similar options", kind: "reading")
@@ -311,14 +312,21 @@ enum RouteDecision {
         return false
     }
 
+    /// A pH or pOH the student has to calculate. Similar option wording does not make it a reading item.
+    private static func isCalculation(_ text: String) -> Bool {
+        let folded = fold(text)
+        guard folded.range(of: #"\b(?:ph|poh)\b"#, options: .regularExpression) != nil else { return false }
+        return folded.range(of: #"\b(?:calcul\w*|determin\w*|compute\w*|valor|concentrac\w*)\b"#, options: .regularExpression) != nil
+    }
+
     /// 2x, x2. Not 20o / 20º / 1ª (a degree or an ordinal read by OCR), and not "1820 a".
+    /// Not a figure label "2A": coefficients are lowercase, fault and diagram labels are uppercase.
     private static func hasGluedCoefficient(_ text: String) -> Bool {
-        if let regex = try? NSRegularExpression(pattern: #"\d([A-Za-z])\b"#) {
+        if let regex = try? NSRegularExpression(pattern: #"\d([a-z])\b"#) {
             let range = NSRange(text.startIndex..., in: text)
             for match in regex.matches(in: text, range: range) {
                 guard let letterRange = Range(match.range(at: 1), in: text) else { continue }
-                let letter = text[letterRange]
-                if letter == "o" || letter == "O" { continue }
+                if text[letterRange] == "o" { continue }
                 return true
             }
         }
