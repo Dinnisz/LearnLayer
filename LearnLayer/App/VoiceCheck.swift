@@ -31,7 +31,17 @@ enum VoiceCheck {
         if let index = arguments.firstIndex(of: "-costCap"), index + 1 < arguments.count {
             OpenRouterClient.costCap = Double(arguments[index + 1])
         }
-        let captured = VoiceTutorCapture.context(transcript: transcript, reader: reader)
+        if !reader.hasDocument, let name = StudyStore.shared.lastDocumentName, let url = StudyStore.shared.documentURL(named: name) {
+            reader.open(url)
+        }
+        var captured = VoiceTutorCapture.context(transcript: transcript, reader: reader)
+        if captured.questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           captured.pageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           let page = reader.document?.page(at: 0)?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !page.isEmpty {
+            captured.pageText = page
+            if captured.subject?.isEmpty != false { captured.subject = StudyStore.shared.currentSubject }
+        }
         let planned = VoiceCheckPlan.context(
             transcript: captured.transcript,
             question: captured.questionText,
