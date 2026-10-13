@@ -150,6 +150,10 @@ final class QuestionSession: SpotlightSession {
         return text
     }
 
+    /// What the panel and the paper evaluation say when the recording is missing.
+    static let audioNeededTitle = "Audio needed"
+    static let audioNeededDetail = "This question comes from a recording I can’t hear. Paste the transcript and I’ll answer from it."
+
     /// A listening item whose recording and transcript are not in the question.
     /// Answered only after the student pastes the transcript. The questions
     /// often start at "1.", so the page heading and the paper's subject count too.

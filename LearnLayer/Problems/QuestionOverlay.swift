@@ -281,7 +281,23 @@ struct QuestionPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            switch session.state {
+            if session.needsTranscript {
+                transcriptRequest
+            } else {
+                sessionBody
+            }
+        }
+        .font(.system(size: 17))
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+        .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: session.askFocusID) { focus = .ask }
+    }
+
+    @ViewBuilder
+    private var sessionBody: some View {
+        switch session.state {
             case .loading where session.mode == .solution:
                 StreamingAnswerView(session: session, columnWidth: figureWidth)
             case .loading where session.mode != nil:
@@ -295,14 +311,7 @@ struct QuestionPanel: View {
                 Button("Try Again") { session.load() }.controlSize(.small)
             default:
                 content
-            }
         }
-        .font(.system(size: 17))
-        .foregroundStyle(.white)
-        .environment(\.colorScheme, .dark)
-        .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
-        .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: session.askFocusID) { focus = .ask }
     }
 
     private var thinking: some View {
@@ -644,7 +653,9 @@ struct QuestionPanel: View {
     /// A listening item with no recording in the paper: the student pastes the words.
     private var transcriptRequest: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("This question comes from a recording I can’t hear. Paste the transcript and I’ll answer from it.")
+            Text(LocalizedStringKey(QuestionSession.audioNeededTitle))
+                .font(.system(size: 17, weight: .semibold))
+            Text(LocalizedStringKey(QuestionSession.audioNeededDetail))
                 .font(.system(size: 15))
                 .foregroundStyle(.white.opacity(0.75))
             TextField("Paste the transcript…", text: $transcriptNote, axis: .vertical)

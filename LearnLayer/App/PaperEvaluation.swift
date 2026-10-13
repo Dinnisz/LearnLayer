@@ -46,6 +46,8 @@ enum PaperEvaluation {
         var strongerModel: Bool
         /// "Draw It" is offered (the solver's call, gated by subject).
         var drawing = false
+        /// The recording is not in the paper, so nothing was sent to a model.
+        var audioNeeded = false
         /// fast or strong: the model that solved it first.
         var route: String?
         /// The new solution layout: sign-table problems, continuity, quotes found.
@@ -101,8 +103,7 @@ enum PaperEvaluation {
             SolutionProvider.routeOverride = SolverRoute(rawValue: arguments[index + 1])
         }
         if let index = arguments.firstIndex(of: "-costCap"), index + 1 < arguments.count {
-            // Counts earlier runs too: the total is reloaded from
-            // Application Support/LearnLayer/cost-ledger.json. Delete that file to reset it.
+            // This launch only. cost-ledger.json keeps the lifetime total.
             OpenRouterClient.costCap = Double(arguments[index + 1])
         }
         if let index = arguments.firstIndex(of: "-templates"), index + 1 < arguments.count {
@@ -115,6 +116,12 @@ enum PaperEvaluation {
         } else if ProcessInfo.processInfo.arguments.contains("-solve") {
             await solve(folder: folder, output: output)
         }
+        let questionCount = lines.filter { $0.hasPrefix("- p") }.count
+        let solved = ProcessInfo.processInfo.arguments.contains("-solve")
+        print("-evalPapers: \(papers.count) papers, \(questionCount) questions"
+              + (solved ? ", solved" : ", detection only")
+              + ". Output: \(output.path)")
+        fflush(stdout)
         NSApp.terminate(nil)
     }
 
@@ -168,6 +175,9 @@ enum PaperEvaluation {
                 + " · route \(record.route ?? "-") · stronger model \(record.strongerModel) · needsFigure \(record.solution?.needsFigure ?? false)"
                 + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
             )
+            if record.audioNeeded {
+                lines.append("- **\(QuestionSession.audioNeededTitle).** \(QuestionSession.audioNeededDetail)")
+            }
             if let error = record.error { lines.append("**Error:** \(error)") }
             if let figure = record.solution?.figure, !figure.isEmpty {
                 lines.append("- figure read: \(figure.prefix(700).replacingOccurrences(of: "\n", with: " / "))")
@@ -412,6 +422,10 @@ enum PaperEvaluation {
                 continue
             }
             break
+        }
+        if session.needsTranscript {
+            record.audioNeeded = true
+            print("solve \(item.pdf) p\(record.page ?? 0) \(item.label): \(QuestionSession.audioNeededTitle). \(QuestionSession.audioNeededDetail)")
         }
         if case .failed(let message) = session.state { record.error = message }
         // The stronger model, when a check failed, replaces the answer.

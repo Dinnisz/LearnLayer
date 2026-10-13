@@ -80,4 +80,10 @@ struct ListeningQuestionTests {
         """
         #expect(QuestionSession.isListeningWithoutSource(recording))
     }
+
+    @Test func aMissingRecordingHasAnExplicitNotice() {
+        #expect(QuestionSession.audioNeededTitle == "Audio needed")
+        #expect(QuestionSession.audioNeededDetail.contains("recording"))
+        #expect(QuestionSession.audioNeededDetail.contains("transcript"))
+    }
 }
