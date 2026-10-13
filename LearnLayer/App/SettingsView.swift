@@ -9,15 +9,13 @@ struct SettingsView: View {
     @State private var key = ""
     @State private var hasKey = KeychainStore.hasOpenRouterKey
     @State private var saveFailed = false
-    @State private var voiceKey = ""
-    @State private var hasVoiceKey = KeychainStore.hasElevenLabsKey
-    @State private var voiceSaveFailed = false
     @State private var countsDownToExam = StudyStore.shared.examDate != nil
     @State private var examDate = StudyStore.shared.examDate ?? Date()
     @State private var subjectChoice = SettingsView.subjectChoice(from: StudyStore.shared.preferredSubject)
     @State private var customSubject = SettingsView.customSubject(from: StudyStore.shared.preferredSubject)
     @AppStorage(AISettings.modelKey) private var model = ""
     @AppStorage(AISettings.figureModelKey) private var figureModel = ""
+    @AppStorage(AISettings.speechModelKey) private var speechModel = ""
     @AppStorage(AISettings.elevenLabsVoiceKey) private var voiceID = ""
     @AppStorage(AISettings.talkKeyStorage) private var talkKey = TalkKey.option.rawValue
 
@@ -81,26 +79,9 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                SecureField("ElevenLabs API key", text: $voiceKey)
-                HStack {
-                    Button("Save Voice Key") {
-                        voiceSaveFailed = !KeychainStore.setElevenLabsKey(voiceKey.trimmingCharacters(in: .whitespacesAndNewlines))
-                        hasVoiceKey = KeychainStore.hasElevenLabsKey
-                        if !voiceSaveFailed { voiceKey = "" }
-                    }
-                    .disabled(voiceKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    if hasVoiceKey {
-                        Button("Remove Voice Key", role: .destructive) {
-                            KeychainStore.setElevenLabsKey(nil)
-                            hasVoiceKey = false
-                        }
-                    }
-                }
-                TextField("Voice ID", text: $voiceID, prompt: Text(verbatim: AISettings.defaultElevenLabsVoiceID))
-                Text("A premade voice from elevenlabs.io. Empty uses the default. The tutor speaks with the multilingual model.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Text(voiceStatusText)
+                TextField("Speech model", text: $speechModel, prompt: Text(verbatim: AISettings.defaultSpeechModel))
+                TextField("Voice ID", text: $voiceID, prompt: Text(verbatim: AISettings.defaultSpeechVoiceID))
+                Text("Speech uses ElevenLabs through OpenRouter. An empty model uses eleven-v4-turbo. eleven-flash-v2.5 costs less. An empty voice uses the default. Without an OpenRouter key, this Mac speaks.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -140,10 +121,5 @@ struct SettingsView: View {
     private var statusText: LocalizedStringKey {
         if saveFailed { return "The key couldn’t be saved in your Keychain." }
         return hasKey ? "A key is saved in your Keychain." : "No key saved yet."
-    }
-
-    private var voiceStatusText: LocalizedStringKey {
-        if voiceSaveFailed { return "The voice key couldn’t be saved in your Keychain." }
-        return hasVoiceKey ? "A voice key is saved in your Keychain." : "No voice key saved yet. The Mac will speak instead."
     }
 }

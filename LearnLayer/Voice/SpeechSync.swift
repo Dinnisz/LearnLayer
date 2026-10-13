@@ -11,7 +11,7 @@ nonisolated struct SpeechCue: Equatable, Sendable {
     /// UTF-16 offsets into the text that was spoken. `end` is exclusive.
     var startUTF16: Int
     var endUTF16: Int
-    /// Set when ElevenLabs returns character times. Otherwise playback uses the offsets.
+    /// Set only when a character clock was supplied. Playback uses the offsets.
     var startTime: Double?
     var endTime: Double?
 }
@@ -22,8 +22,10 @@ nonisolated struct SpeechAlignment: Equatable, Sendable {
     var endTimes: [Double]
 }
 
-/// When each mark is spoken. ElevenLabs times win; otherwise the character
-/// position, or the range `AVSpeechSynthesizer` is about to say.
+/// When each mark is spoken. A character clock wins when one was given.
+/// OpenRouter speech has none, so a mark lights when playback time reaches
+/// that mark's share of the utterance (its UTF-16 span over the whole string).
+/// The Mac voice uses the range `AVSpeechSynthesizer` is about to say.
 nonisolated enum SpeechSync {
     static func schedule(
         spoken: String,

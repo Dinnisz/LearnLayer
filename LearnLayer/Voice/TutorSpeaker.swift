@@ -8,7 +8,7 @@ import Foundation
 import NaturalLanguage
 
 /// Plays one utterance and reports how far through it we are, so the marks
-/// can appear with the words. Mute silences ElevenLabs without stopping the
+/// can appear with the words. Mute silences the paid voice without stopping the
 /// clock; the Mac voice pauses, because its synthesizer has no live volume.
 @MainActor
 final class TutorSpeaker {
@@ -33,7 +33,7 @@ final class TutorSpeaker {
         self.player = player
         guard player.play() else {
             self.player = nil
-            throw ElevenLabsClient.Failure.emptyAudio
+            throw OpenRouterSpeech.Failure.emptyAudio
         }
         isPlaying = true
         let duration = player.duration

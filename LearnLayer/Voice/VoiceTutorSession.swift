@@ -39,7 +39,7 @@ final class VoiceTutorSession {
 
     @ObservationIgnored private let listener = OnDeviceListener()
     @ObservationIgnored private let speaker = TutorSpeaker()
-    @ObservationIgnored private let voices = ElevenLabsClient()
+    @ObservationIgnored private let voices = OpenRouterSpeech()
     @ObservationIgnored private var turn: Task<Void, Never>?
     /// Bumps when a new listen starts, so a cancelled utterance cannot clear the next one.
     @ObservationIgnored private var speechGeneration = 0
@@ -184,13 +184,17 @@ final class VoiceTutorSession {
             return
         }
         phase = .thinking
+        let context = context(transcript: trimmed)
+        if KeychainStore.hasOpenRouterKey {
+            Task { await SpeechPrice.refresh() }
+        }
         do {
-            let reply = try await VoiceTutorProvider.reply(for: context(transcript: trimmed))
+            let reply = try await VoiceTutorProvider.reply(for: context)
             try Task.checkCancellation()
             self.reply = reply
             revealed = 0
             phase = .presenting
-            await speak(reply)
+            await speak(reply, languageCode: VoiceTutorProvider.localeIdentifier(for: context))
         } catch is CancellationError {
             return
         } catch {
@@ -199,20 +203,23 @@ final class VoiceTutorSession {
         }
     }
 
-    private func speak(_ reply: VoiceTutorReply) async {
+    private func speak(_ reply: VoiceTutorReply, languageCode: String) async {
         let generation = speechGeneration
-        let text = SpokenText.forSpeech(reply.spoken)
+        let model = AISettings.speechModel
+        let text = SpokenText.forSpeech(reply.spoken, model: model)
         guard !text.isEmpty else {
             startedMarks = Set(reply.drawing.indices)
             revealed = reply.drawing.count
             return
         }
         cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map { ($0.segment, $0.anchor) }, alignment: nil)
-        let voiceID = AISettings.elevenLabsVoiceID
-        let hasKey = KeychainStore.hasElevenLabsKey
+        let voiceID = AISettings.speechVoiceID
+        let hasKey = KeychainStore.hasOpenRouterKey
         var played = false
-        if SpeechPlaybackPlan.engine(hasAPIKey: hasKey, voiceID: voiceID, attemptFailed: false) == .elevenLabs {
-            played = await speakWithElevenLabs(text, voiceID: voiceID, generation: generation)
+        if SpeechPlaybackPlan.engine(hasAPIKey: hasKey, attemptFailed: false) == .openRouter {
+            played = await speakWithOpenRouter(
+                text, model: model, voiceID: voiceID, languageCode: languageCode, generation: generation
+            )
         }
         guard !Task.isCancelled, generation == speechGeneration else { return }
         if !played {
@@ -237,27 +244,30 @@ final class VoiceTutorSession {
     }
 
     /// True when the paid voice played. A request that fails before audio comes back is not billed.
-    private func speakWithElevenLabs(_ text: String, voiceID: String, generation: Int) async -> Bool {
+    /// OpenRouter returns audio without timestamps, so each mark follows its share of the utterance
+    /// as `AVAudioPlayer` advances.
+    private func speakWithOpenRouter(
+        _ text: String, model: String, voiceID: String, languageCode: String, generation: Int
+    ) async -> Bool {
         #if DEBUG
-        guard let hold = VoiceTutorSpend.reserve(text: text) else {
+        guard let hold = VoiceTutorSpend.reserve(text: text, model: model) else {
             notice = String(localized: "The cost cap would be passed by the paid voice, so this Mac is speaking.")
             return false
         }
         defer { VoiceTutorSpend.abandon(hold) }
         #endif
         do {
-            let key = KeychainStore.elevenLabsKey ?? ""
-            let speech = try await voices.synthesize(text: text, voiceID: voiceID, apiKey: key)
-            if let alignment = speech.alignment, let drawing = reply?.drawing {
-                cues = SpeechSync.schedule(spoken: text, marks: drawing.map { ($0.segment, $0.anchor) }, alignment: alignment)
-            }
+            let key = KeychainStore.openRouterKey ?? ""
+            let audio = try await voices.synthesize(
+                text: text, model: model, voiceID: voiceID, apiKey: key, languageCode: languageCode
+            )
             #if DEBUG
-            VoiceTutorSpend.record(text: text, hold: hold)
+            VoiceTutorSpend.record(text: text, model: model, hold: hold)
             #endif
             try Task.checkCancellation()
             guard generation == speechGeneration else { return true }
             speaking = true
-            try await speaker.play(mp3: speech.audio, muted: muted) { [weak self] fraction, duration in
+            try await speaker.play(mp3: audio, muted: muted) { [weak self] fraction, duration in
                 Task { @MainActor in self?.noteSpeech(fraction: fraction, duration: duration, throughUTF16: nil) }
             } onLevel: { [weak self] level in
                 Task { @MainActor in self?.level = level }
@@ -279,7 +289,7 @@ final class VoiceTutorSession {
     private func noteSpeech(fraction: Double, duration: Double, throughUTF16: Int?) {
         guard let reply else { return }
         if throughUTF16 == nil, duration <= 0 { return }
-        let length = (SpokenText.forSpeech(reply.spoken) as NSString).length
+        let length = (SpokenText.forSpeech(reply.spoken, model: AISettings.speechModel) as NSString).length
         let active = SpeechSync.active(
             cues: cues, fraction: fraction, duration: duration, spokenLength: length, throughUTF16: throughUTF16
         )

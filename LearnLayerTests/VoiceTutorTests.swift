@@ -68,12 +68,11 @@ struct VoiceTutorTests {
         #expect(VoiceTutorReply.revealedCount(commandCount: 3, fraction: -1) == 1)
     }
 
-    @Test func paidVoiceNeedsAKeyAVoiceAndASuccessfulAttempt() {
-        #expect(SpeechPlaybackPlan.engine(hasAPIKey: false, voiceID: "voice", attemptFailed: false) == .system)
-        #expect(SpeechPlaybackPlan.engine(hasAPIKey: true, voiceID: "voice", attemptFailed: false) == .elevenLabs)
-        #expect(SpeechPlaybackPlan.engine(hasAPIKey: true, voiceID: "voice", attemptFailed: true) == .system)
-        #expect(SpeechPlaybackPlan.engine(hasAPIKey: true, voiceID: "  ", attemptFailed: false) == .system)
-        #expect(SpeechPlaybackPlan.engine(hasAPIKey: false, voiceID: "", attemptFailed: true) == .system)
+    @Test func paidVoiceNeedsAnOpenRouterKeyAndASuccessfulAttempt() {
+        #expect(SpeechPlaybackPlan.engine(hasAPIKey: false, attemptFailed: false) == .system)
+        #expect(SpeechPlaybackPlan.engine(hasAPIKey: true, attemptFailed: false) == .openRouter)
+        #expect(SpeechPlaybackPlan.engine(hasAPIKey: true, attemptFailed: true) == .system)
+        #expect(SpeechPlaybackPlan.engine(hasAPIKey: false, attemptFailed: true) == .system)
     }
 
     @Test func localeFollowsTheLanguageWhenTheCountryIsMissing() {
@@ -95,15 +94,89 @@ struct VoiceTutorTests {
         #expect(VoiceTutorRouting.modelID(needsStrongModel: false) == AISettings.defaultModel)
     }
 
-    @Test func characterEstimateUsesTheMultilingualRate() {
-        #expect(ElevenLabsPrice.estimateDollars(for: "") == 0)
-        #expect(ElevenLabsPrice.characters(in: "a b") == 3)
-        #expect(ElevenLabsPrice.characters(in: "e\u{0301}") == 2)
+    @Test func characterEstimateUsesTheOpenRouterSpeechRate() throws {
+        #expect(SpeechPrice.estimateDollars(for: "") == 0)
+        #expect(SpeechPrice.characters(in: "a b") == 3)
+        #expect(SpeechPrice.characters(in: "e\u{0301}") == 2)
         let thousand = String(repeating: "a", count: 1_000)
-        #expect(abs(ElevenLabsPrice.estimateDollars(for: thousand) - 0.08) < 1e-12)
+        #expect(abs(SpeechPrice.estimateDollars(for: thousand) - 0.02) < 1e-12)
+        #expect(abs(SpeechPrice.estimateDollars(for: thousand, model: SpeechPrice.flashModel) - 0.02) < 1e-12)
+        #expect(abs(SpeechPrice.estimateDollars(for: thousand, model: "elevenlabs/eleven-v4") - 0.04) < 1e-12)
         let over = String(repeating: "b", count: 10_050)
-        #expect(ElevenLabsPrice.characters(in: over) == 10_000)
-        #expect(abs(ElevenLabsPrice.estimateDollars(for: over) - 0.8) < 1e-12)
+        #expect(SpeechPrice.characters(in: over) == 10_000)
+        #expect(abs(SpeechPrice.estimateDollars(for: over) - 0.2) < 1e-12)
+        #expect(SpeechPrice.maxCharacters(model: SpeechPrice.flashModel) == 40_000)
+        #expect(SpeechPrice.characters(in: over, model: SpeechPrice.flashModel) == 10_050)
+        #expect(SpeechPrice.maxCharacters(model: "elevenlabs/eleven-v3") == 5_000)
+        #expect(SpeechPrice.characters(in: over, model: "elevenlabs/eleven-v3") == 5_000)
+        let catalogJSON = """
+        {"data":[
+          {"id":"elevenlabs/eleven-v4","pricing":{"prompt":"0.00001"}},
+          {"id":"elevenlabs/eleven-flash-v2.5","pricing":{"character":"25"}},
+          {"id":"per-second","pricing":{"completion":"0.01"}}
+        ]}
+        """.data(using: .utf8)!
+        let catalog = SpeechPrice.rates(in: catalogJSON)
+        #expect(catalog["per-second"] == nil)
+        #expect(abs(SpeechPrice.estimateDollars(for: thousand, model: "elevenlabs/eleven-v4", catalog: catalog) - 0.01) < 1e-12)
+        #expect(abs((catalog[SpeechPrice.flashModel] ?? 0) - 25.0 / 1_000_000) < 1e-15)
+        #expect(SpeechPrice.rates(in: Data("nope".utf8)).isEmpty)
+
+        let body = OpenRouterSpeechRequest.json(
+            model: SpeechPrice.defaultModel,
+            input: "Olá",
+            voice: AISettings.defaultSpeechVoiceID,
+            responseFormat: "mp3",
+            languageCode: "pt-PT",
+            voiceSettings: nil
+        )
+        let provider = try #require(body["provider"] as? [String: Any])
+        let options = try #require(provider["options"] as? [String: Any])
+        let eleven = try #require(options["elevenlabs"] as? [String: Any])
+        #expect(body["model"] as? String == "elevenlabs/eleven-v4-turbo")
+        #expect(body["input"] as? String == "Olá")
+        #expect(body["voice"] as? String == "21m00Tcm4TlvDq8ikWAM")
+        #expect(body["response_format"] as? String == "mp3")
+        #expect(eleven["language_code"] as? String == "pt-PT")
+        #expect(eleven["voice_settings"] == nil)
+        let withSettings = OpenRouterSpeechRequest.json(
+            model: SpeechPrice.defaultModel,
+            input: "Hello",
+            voice: "voice",
+            responseFormat: "pcm",
+            languageCode: " en-GB ",
+            voiceSettings: OpenRouterSpeechRequest.VoiceSettings(
+                stability: 0.5, similarityBoost: 0.8, style: nil, useSpeakerBoost: true, speed: 1.1
+            )
+        )
+        let tuned = try #require(
+            ((withSettings["provider"] as? [String: Any])?["options"] as? [String: Any])?["elevenlabs"] as? [String: Any]
+        )
+        let settings = try #require(tuned["voice_settings"] as? [String: Any])
+        #expect(withSettings["response_format"] as? String == "pcm")
+        #expect(tuned["language_code"] as? String == "en-GB")
+        #expect(settings["similarity_boost"] as? Double == 0.8)
+        #expect(settings["use_speaker_boost"] as? Bool == true)
+        #expect(settings["stability"] as? Double == 0.5)
+        #expect(settings["speed"] == nil)
+        let slower = OpenRouterSpeechRequest.json(
+            model: "elevenlabs/eleven-flash-v2.5",
+            input: "Hello",
+            voice: "voice",
+            responseFormat: "mp3",
+            languageCode: nil,
+            voiceSettings: OpenRouterSpeechRequest.VoiceSettings(
+                stability: nil, similarityBoost: nil, style: nil, useSpeakerBoost: nil, speed: 0.9
+            )
+        )
+        let flash = try #require(
+            ((slower["provider"] as? [String: Any])?["options"] as? [String: Any])?["elevenlabs"] as? [String: Any]
+        )
+        #expect((flash["voice_settings"] as? [String: Any])?["speed"] as? Double == 0.9)
+        #expect(OpenRouterSpeechRequest.audio(from: Data([0xFF, 0xFB]), status: 200) == Data([0xFF, 0xFB]))
+        #expect(OpenRouterSpeechRequest.audio(from: Data("{".utf8), status: 200) == nil)
+        #expect(OpenRouterSpeechRequest.audio(from: Data([1, 2]), status: 401) == nil)
+        #expect(OpenRouterSpeechRequest.audio(from: Data(), status: 200) == nil)
     }
 
     #if DEBUG
@@ -128,8 +201,8 @@ struct VoiceTutorTests {
         VoiceTutorSpend.record(text: thousand, hold: again)
         #expect(OpenRouterClient.ledger.calls == 1)
         #expect(OpenRouterClient.ledger.tokens == 0)
-        #expect(abs(OpenRouterClient.ledger.cost - 0.08) < 1e-12)
-        #expect(abs(OpenRouterClient.spentThisRun - 0.08) < 1e-12)
+        #expect(abs(OpenRouterClient.ledger.cost - 0.02) < 1e-12)
+        #expect(abs(OpenRouterClient.spentThisRun - 0.02) < 1e-12)
         #expect(OpenRouterClient.callsThisRun == 1)
         #expect(!OpenRouterClient.costCapExceeded)
     }
@@ -389,6 +462,35 @@ struct VoiceTutorTests {
             cues: timed, fraction: 0, duration: duration, spokenLength: length, throughUTF16: nil
         ).isEmpty)
 
+        let played = "The slope is the acceleration."
+        let clock = SpeechSync.schedule(
+            spoken: played,
+            marks: [(segment: nil, anchor: "slope"), (segment: nil, anchor: "acceleration")],
+            alignment: nil
+        )
+        let playedLength = (played as NSString).length
+        let playback = 8.0
+        #expect(clock[0].startTime == nil)
+        #expect(clock[1].endUTF16 - clock[1].startUTF16 > clock[0].endUTF16 - clock[0].startUTF16)
+        let slopeAt = Double(clock[0].startUTF16) / Double(playedLength)
+        let accelerationAt = Double(clock[1].startUTF16) / Double(playedLength)
+        #expect(accelerationAt > slopeAt)
+        #expect(SpeechSync.active(
+            cues: clock, fraction: max(0, slopeAt - 0.01), duration: playback, spokenLength: playedLength, throughUTF16: nil
+        ).isEmpty)
+        #expect(SpeechSync.active(
+            cues: clock, fraction: slopeAt, duration: playback, spokenLength: playedLength, throughUTF16: nil
+        ) == [0])
+        #expect(SpeechSync.started(
+            cues: clock, fraction: slopeAt, duration: playback, spokenLength: playedLength, throughUTF16: nil
+        ) == [0])
+        #expect(SpeechSync.active(
+            cues: clock, fraction: accelerationAt, duration: playback, spokenLength: playedLength, throughUTF16: nil
+        ) == [1])
+        let slopeWindow = Double(clock[0].endUTF16 - clock[0].startUTF16) / Double(playedLength) * playback
+        let accelerationWindow = Double(clock[1].endUTF16 - clock[1].startUTF16) / Double(playedLength) * playback
+        #expect(accelerationWindow > slopeWindow)
+
         let early = SpeechSync.schedule(spoken: spoken, marks: [(segment: nil, anchor: nil), (segment: nil, anchor: nil)], alignment: nil)
         #expect(early[0].startUTF16 < early[1].startUTF16)
 
@@ -425,6 +527,14 @@ struct VoiceTutorTests {
         #expect(PageTerms.line(of: "acceleration", in: "speed\nacceleration is here\n") == 1)
         #expect(PageTerms.line(of: "a", in: "acceleration") == nil)
 
+        #expect(VoiceCheckPlan.voiceEngine(arguments: []) == .automatic)
+        #expect(VoiceCheckPlan.voiceEngine(arguments: ["-voiceEngine", "mac"]) == .mac)
+        #expect(VoiceCheckPlan.voiceEngine(arguments: ["-voiceEngine", "macOS"]) == .mac)
+        #expect(VoiceCheckPlan.voiceEngine(arguments: ["-voiceEngine", "system"]) == .mac)
+        #expect(VoiceCheckPlan.voiceEngine(arguments: ["-voiceEngine", "openrouter"]) == .openRouter)
+        #expect(VoiceCheckPlan.voiceEngine(arguments: ["-voiceEngine", "ElevenLabs"]) == .openRouter)
+        #expect(VoiceCheckPlan.voiceEngine(arguments: ["-voiceEngine"]) == .automatic)
+        #expect(VoiceCheckPlan.voiceEngine(arguments: ["-voiceEngine", "nope"]) == .automatic)
         #expect(VoiceCheckPlan.transcript(arguments: ["LearnLayer", "-voiceCheck", "what is a"]) == "what is a")
         #expect(VoiceCheckPlan.transcript(arguments: ["-voiceCheck"]) == nil)
         #expect(VoiceCheckPlan.transcript(arguments: ["-voiceCheck", "-costCap"]) == nil)

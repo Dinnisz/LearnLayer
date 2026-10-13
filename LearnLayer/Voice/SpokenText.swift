@@ -9,9 +9,9 @@ import Foundation
 /// `spoken`; the speaker would read the marks. This removes them. Formulas
 /// stay in the drawing commands. A second pass changes nothing.
 enum SpokenText {
-    /// Plain speech, capped at what the paid voice will accept.
-    static func forSpeech(_ text: String) -> String {
-        ElevenLabsPrice.billedText(sanitize(text))
+    /// Plain speech, capped at what the chosen speech model will accept.
+    static func forSpeech(_ text: String, model: String = SpeechPrice.defaultModel) -> String {
+        SpeechPrice.billedText(sanitize(text), model: model)
     }
 
     static func sanitize(_ text: String) -> String {

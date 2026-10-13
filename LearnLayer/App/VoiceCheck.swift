@@ -10,9 +10,10 @@ import SwiftUI
 
 /// Headless voice turn. Launch with `-voiceCheck "transcript"`. The microphone
 /// stays off. The open question is the context, or a sample formula when none
-/// is open. The model call respects `-costCap`. Speech is ElevenLabs when a
-/// key and a voice id are saved, otherwise the Mac voice. Orb and highlight
-/// frames go to `-voiceCheckDir` or the temporary VoiceCheck folder.
+/// is open. The model call respects `-costCap`. Speech is ElevenLabs through
+/// OpenRouter when that key is saved, unless `-voiceEngine mac` asks for the
+/// Mac voice. Orb and highlight frames go to `-voiceCheckDir` or the temporary
+/// VoiceCheck folder.
 enum VoiceCheck {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-voiceCheck") }
 
@@ -31,6 +32,10 @@ enum VoiceCheck {
         }
         if let index = arguments.firstIndex(of: "-costCap"), index + 1 < arguments.count {
             OpenRouterClient.costCap = Double(arguments[index + 1])
+        }
+        let engine = VoiceCheckPlan.voiceEngine(arguments: arguments)
+        if engine == .openRouter || (engine == .automatic && KeychainStore.hasOpenRouterKey) {
+            Task { await SpeechPrice.refresh() }
         }
         if !reader.hasDocument, let name = StudyStore.shared.lastDocumentName, let url = StudyStore.shared.documentURL(named: name) {
             reader.open(url)
@@ -77,7 +82,7 @@ enum VoiceCheck {
         print("frames: \(output.path)")
         fflush(stdout)
 
-        await speak(reply)
+        await speak(reply, languageCode: VoiceTutorProvider.localeIdentifier(for: context))
         return 0
     }
 
@@ -152,21 +157,33 @@ enum VoiceCheck {
         try? data.write(to: url)
     }
 
-    private static func speak(_ reply: VoiceTutorReply) async {
-        let text = SpokenText.forSpeech(reply.spoken)
+    private static func speak(_ reply: VoiceTutorReply, languageCode: String) async {
+        let model = AISettings.speechModel
+        let text = SpokenText.forSpeech(reply.spoken, model: model)
         guard !text.isEmpty else { return }
         let cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map { ($0.segment, $0.anchor) }, alignment: nil)
         let logger = VoiceCheckLogger(drawing: reply.drawing, spokenLength: (text as NSString).length)
         logger.cues = cues
-        let voiceID = AISettings.elevenLabsVoiceID
-        let hasKey = KeychainStore.hasElevenLabsKey
+        let choice = VoiceCheckPlan.voiceEngine(arguments: ProcessInfo.processInfo.arguments)
+        let hasKey = KeychainStore.hasOpenRouterKey
+        let wantsPaid: Bool
+        switch choice {
+        case .mac:
+            wantsPaid = false
+        case .openRouter:
+            wantsPaid = true
+        case .automatic:
+            wantsPaid = SpeechPlaybackPlan.engine(hasAPIKey: hasKey, attemptFailed: false) == .openRouter
+        }
         logger.speechStarted()
         var played = false
-        if SpeechPlaybackPlan.engine(hasAPIKey: hasKey, voiceID: voiceID, attemptFailed: false) == .elevenLabs {
-            played = await speakPaid(text, voiceID: voiceID, drawing: reply.drawing, logger: logger)
+        if wantsPaid {
+            played = await speakPaid(
+                text, model: model, voiceID: AISettings.speechVoiceID, languageCode: languageCode, logger: logger
+            )
         }
         if !played {
-            if hasKey {
+            if wantsPaid {
                 print("voiceCheck: paid voice unavailable, using the Mac voice")
             }
             let speaker = TutorSpeaker()
@@ -181,25 +198,23 @@ enum VoiceCheck {
     }
 
     /// True when the paid voice played. A failed request is not billed.
+    /// Marks follow playback time, because the audio has no timestamps.
     private static func speakPaid(
-        _ text: String, voiceID: String, drawing: [VoiceDrawingCommand], logger: VoiceCheckLogger
+        _ text: String, model: String, voiceID: String, languageCode: String, logger: VoiceCheckLogger
     ) async -> Bool {
-        guard let hold = VoiceTutorSpend.reserve(text: text) else {
+        guard let hold = VoiceTutorSpend.reserve(text: text, model: model) else {
             print("voiceCheck: the cost cap would be passed by the paid voice, so this Mac is speaking")
             return false
         }
         defer { VoiceTutorSpend.abandon(hold) }
         do {
-            let key = KeychainStore.elevenLabsKey ?? ""
-            let speech = try await ElevenLabsClient().synthesize(text: text, voiceID: voiceID, apiKey: key)
-            if let alignment = speech.alignment {
-                logger.cues = SpeechSync.schedule(
-                    spoken: text, marks: drawing.map { ($0.segment, $0.anchor) }, alignment: alignment
-                )
-            }
-            VoiceTutorSpend.record(text: text, hold: hold)
+            let key = KeychainStore.openRouterKey ?? ""
+            let audio = try await OpenRouterSpeech().synthesize(
+                text: text, model: model, voiceID: voiceID, apiKey: key, languageCode: languageCode
+            )
+            VoiceTutorSpend.record(text: text, model: model, hold: hold)
             let speaker = TutorSpeaker()
-            try await speaker.play(mp3: speech.audio, muted: false) { fraction, duration in
+            try await speaker.play(mp3: audio, muted: false) { fraction, duration in
                 Task { @MainActor in logger.noteClock(fraction: fraction, duration: duration) }
             }
             return true

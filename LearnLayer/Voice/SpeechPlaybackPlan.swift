@@ -5,41 +5,121 @@
 
 import Foundation
 
-/// ElevenLabs when a key and a voice id are saved and the last attempt worked.
-/// Otherwise the Mac speaks. The choice is made before any request.
+/// OpenRouter speech when that key is saved and the last attempt worked.
+/// Otherwise the Mac speaks. The voice id has a public default, so a blank
+/// Settings field still uses the paid voice. The choice is made before any request.
 enum SpeechEngine: Equatable {
-    case elevenLabs
+    case openRouter
     case system
 }
 
 enum SpeechPlaybackPlan {
-    static func engine(hasAPIKey: Bool, voiceID: String, attemptFailed: Bool) -> SpeechEngine {
-        let voice = voiceID.trimmingCharacters(in: .whitespacesAndNewlines)
-        if attemptFailed || !hasAPIKey || voice.isEmpty { return .system }
-        return .elevenLabs
+    static func engine(hasAPIKey: Bool, attemptFailed: Bool) -> SpeechEngine {
+        if attemptFailed || !hasAPIKey { return .system }
+        return .openRouter
     }
 }
 
-/// List price for `eleven_multilingual_v2`, in US dollars per 1 000 characters
-/// (ElevenLabs API pricing, October 2026). The audio response has no dollar
-/// field, so the ledger stores this estimate. The text actually sent is what
-/// is counted: Unicode scalars, including spaces and combining marks.
-enum ElevenLabsPrice {
-    static let modelID = "eleven_multilingual_v2"
-    /// The multilingual model rejects a longer request.
-    static let maxCharacters = 10_000
-    static let dollarsPerThousandCharacters = 0.08
+/// Dollars per character for ElevenLabs voices on OpenRouter. The audio
+/// response has no price, so the ledger stores this estimate. A models-API
+/// catalog overrides the table when one has been read. The text actually sent
+/// is what is counted: Unicode scalars, including spaces and combining marks.
+enum SpeechPrice {
+    /// Low latency. Half the full character rate.
+    static let defaultModel = "elevenlabs/eleven-v4-turbo"
+    /// Cheaper and still half rate. Settings can store this id.
+    static let flashModel = "elevenlabs/eleven-flash-v2.5"
+    /// Full list rate: v4, v3, Multilingual v2. Forty dollars per million characters.
+    static let fullDollarsPerCharacter = 40.0 / 1_000_000
+    /// Turbo, Flash, and the conversational models. Twenty dollars per million.
+    static let halfDollarsPerCharacter = 20.0 / 1_000_000
 
-    static func billedText(_ text: String) -> String {
-        String(text.prefix(maxCharacters))
+    private static var loadedRates: [String: Double] = [:]
+    /// Set once a models-API read has been started, so a later utterance does not wait on it.
+    static var didAttemptRefresh = false
+
+    static func modelID(_ stored: String) -> String {
+        let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? defaultModel : trimmed
     }
 
-    static func characters(in text: String) -> Int {
-        billedText(text).unicodeScalars.count
+    /// What that model will accept. A longer string is cut before it is sent.
+    static func maxCharacters(model: String) -> Int {
+        let id = model.lowercased()
+        if id.contains("flash-v2.5") || id.contains("turbo-v2.5") { return 40_000 }
+        if id.contains("flash-v2") || id.contains("turbo-v2") { return 30_000 }
+        if id.contains("v3") { return 5_000 }
+        return 10_000
     }
 
-    static func estimateDollars(for text: String) -> Double {
-        Double(characters(in: text)) * dollarsPerThousandCharacters / 1_000
+    static func billedText(_ text: String, model: String = defaultModel) -> String {
+        let scalars = text.unicodeScalars.prefix(maxCharacters(model: model))
+        return String(String.UnicodeScalarView(scalars))
+    }
+
+    static func characters(in text: String, model: String = defaultModel) -> Int {
+        billedText(text, model: model).unicodeScalars.count
+    }
+
+    /// `catalog` is dollars per character, keyed by model id. Nil uses a catalog
+    /// read from the models API when one is already in memory, then this table.
+    static func estimateDollars(for text: String, model: String = defaultModel, catalog: [String: Double]? = nil) -> Double {
+        let id = modelID(model)
+        let rate = catalog?[id] ?? cachedRate(id) ?? dollarsPerCharacter(model: id)
+        return Double(characters(in: text, model: id)) * rate
+    }
+
+    /// Rates from `GET /api/v1/models`. `pricing.prompt` or `pricing.character`
+    /// is dollars per character, or dollars per million when the number is at least 1.
+    /// Per-second models, which publish only `pricing.completion`, are skipped.
+    static func rates(in modelsJSON: Data) -> [String: Double] {
+        guard let object = try? JSONSerialization.jsonObject(with: modelsJSON) as? [String: Any],
+              let rows = object["data"] as? [[String: Any]] else { return [:] }
+        var rates: [String: Double] = [:]
+        for row in rows {
+            guard let id = row["id"] as? String, !id.isEmpty,
+                  let pricing = row["pricing"] as? [String: Any] else { continue }
+            guard let value = number(pricing["character"] ?? pricing["prompt"]), value > 0, value.isFinite else { continue }
+            rates[id] = value >= 1 ? value / 1_000_000 : value
+        }
+        return rates
+    }
+
+    /// Stores rates read from the models API. Empty leaves the fallback table.
+    static func store(catalog: [String: Double]) {
+        guard !catalog.isEmpty else { return }
+        loadedRates = catalog
+    }
+
+    /// Fallback when the models API has not been read. Turbo and Flash are half
+    /// of the full v4 rate. The temporary list-price discount is not stored here.
+    static func dollarsPerCharacter(model: String) -> Double {
+        halfRate(model) ? halfDollarsPerCharacter : fullDollarsPerCharacter
+    }
+
+    private static func halfRate(_ model: String) -> Bool {
+        let id = model.lowercased()
+        let names = [
+            "eleven-v4-turbo",
+            "eleven-flash-v2.5",
+            "eleven-flash-v2",
+            "eleven-turbo-v2.5",
+            "eleven-turbo-v2",
+            "eleven-v3-conversational",
+        ]
+        return names.contains { id.contains($0) }
+    }
+
+    private static func cachedRate(_ model: String) -> Double? {
+        loadedRates[model]
+    }
+
+    private static func number(_ value: Any?) -> Double? {
+        if let number = value as? Double { return number }
+        if let number = value as? Int { return Double(number) }
+        if let text = value as? String { return Double(text) }
+        if let number = value as? NSNumber { return number.doubleValue }
+        return nil
     }
 }
 

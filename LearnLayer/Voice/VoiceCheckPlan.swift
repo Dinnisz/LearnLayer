@@ -21,6 +21,26 @@ enum VoiceCheckPlan {
         var knownNeedsStrong: Bool?
     }
 
+    /// Which speaker `-voiceEngine` asks for. Missing or unknown stays automatic:
+    /// OpenRouter when that key exists, otherwise the Mac.
+    enum Engine: Equatable {
+        case mac
+        case openRouter
+        case automatic
+    }
+
+    static func voiceEngine(arguments: [String]) -> Engine {
+        guard let index = arguments.firstIndex(of: "-voiceEngine"), index + 1 < arguments.count else { return .automatic }
+        switch arguments[index + 1].lowercased() {
+        case "mac", "macos", "system":
+            return .mac
+        case "openrouter", "elevenlabs":
+            return .openRouter
+        default:
+            return .automatic
+        }
+    }
+
     /// The argument after `-voiceCheck`. A following flag is not a transcript.
     static func transcript(arguments: [String]) -> String? {
         guard let index = arguments.firstIndex(of: "-voiceCheck"), index + 1 < arguments.count else { return nil }

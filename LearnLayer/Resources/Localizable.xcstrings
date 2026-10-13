@@ -582,6 +582,12 @@
     },
     "Talk key" : {
 
+    },
+    "Speech model" : {
+
+    },
+    "Speech uses ElevenLabs through OpenRouter. An empty model uses eleven-v4-turbo. eleven-flash-v2.5 costs less. An empty voice uses the default. Without an OpenRouter key, this Mac speaks." : {
+
     }
   },
   "version" : "1.1"
