@@ -15,8 +15,8 @@ struct NeedsFigureTests {
 
     @Test func languageAndPhilosophyNeverDependOnAMissingFigure() {
         for subject in ["Português", "Francês", "French", "Inglês", "English", "Filosofia", "Philosophy"] {
-            let solution = solution(subject: subject, parts: prose("Comente a figure de style."))
-            #expect(solution.ignoresMissingFigure(questionText: "Comente a figure de style dominante."))
+            let diagram = solution(subject: subject, parts: prose("Comente a figure de style."))
+            #expect(diagram.ignoresMissingFigure(questionText: "Comente a figure de style dominante."))
         }
     }
 
@@ -25,20 +25,20 @@ struct NeedsFigureTests {
         {"label":"20","asks":"Explique o processo.","answer":{"text":"A erosão recua a arriba."},
          "evidence":[{"quote":"a arriba recua","point":"erosão","why":"mostra o recuo"}]}
         """
-        let solution = solution(subject: "Biologia e Geologia", parts: part)
-        #expect(solution.ignoresMissingFigure(questionText: "Com base no documento 1, explique."))
+        let diagram = solution(subject: "Biologia e Geologia", parts: part)
+        #expect(diagram.ignoresMissingFigure(questionText: "Com base no documento 1, explique."))
     }
 
     @Test func aDocumentItemThatIsNotADiagramDoesNot() {
-        let solution = solution(subject: "Biologia e Geologia", parts: prose("Explique."))
-        #expect(solution.ignoresMissingFigure(questionText: "Leia o texto e explique o processo descrito."))
-        #expect(solution.ignoresMissingFigure(questionText: "No contexto da teoria, explique.") == false)
+        let diagram = solution(subject: "Biologia e Geologia", parts: prose("Explique."))
+        #expect(diagram.ignoresMissingFigure(questionText: "Leia o texto e explique o processo descrito."))
+        #expect(diagram.ignoresMissingFigure(questionText: "No contexto da teoria, explique.") == false)
     }
 
     @Test func aDiagramTheModelCouldNotReadStillCounts() {
-        let solution = solution(subject: "Biologia e Geologia", parts: prose("Identifique."))
-        #expect(solution.ignoresMissingFigure(questionText: "Observe a figura e identifique a estrutura.") == false)
-        #expect(solution.ignoresMissingFigure(questionText: "Leia o documento e observe a figura.") == false)
+        let diagram = solution(subject: "Biologia e Geologia", parts: prose("Identifique."))
+        #expect(diagram.ignoresMissingFigure(questionText: "Observe a figura e identifique a estrutura.") == false)
+        #expect(diagram.ignoresMissingFigure(questionText: "Leia o documento e observe a figura.") == false)
         let physics = solution(
             subject: "Física e Química A",
             parts: #"{"label":"8.1","asks":"Calcule.","answer":{"text":"2,4","expression":"2.4"}}"#

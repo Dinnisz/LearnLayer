@@ -55,9 +55,17 @@ struct ProblemSolution: Codable {
         return Self.isDocumentQuestion(questionText) && !Self.isDiagramLed(questionText)
     }
 
+    /// Portuguese and English names of the same subject. "French" does not
+    /// contain "franc" (Francês / Français do), so both stems are listed.
     private static func isLanguageOrPhilosophy(_ subject: String) -> Bool {
         let name = subject.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
-        return ["portugu", "ingles", "english", "franc", "filosof", "philosoph"].contains { name.contains($0) }
+        let stems = [
+            "portugu", // Português, Portuguese
+            "ingles", "english",
+            "franc", "french",
+            "filosof", "philosoph",
+        ]
+        return stems.contains { name.contains($0) }
     }
 
     /// "o texto", "le document" — not "contexto", which only contains the letters.
