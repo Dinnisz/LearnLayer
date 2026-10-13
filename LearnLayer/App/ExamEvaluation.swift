@@ -11,6 +11,7 @@ import AppKit
 /// the student's own material, so it is read from the app's temporary
 /// directory (EvalExam.json), never from the repository. Launch with
 /// `-evalExam`; the report is written to Eval/exam-report.md, then the app quits.
+/// Keep the Mac awake for the whole run: `caffeinate -i` around the launch.
 enum ExamEvaluation {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-evalExam") }
 
@@ -38,12 +39,20 @@ enum ExamEvaluation {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory())
         let output = directory.appendingPathComponent("Eval")
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        guard let data = try? Data(contentsOf: directory.appendingPathComponent("EvalExam.json")),
-              let exam = try? JSONDecoder().decode(Exam.self, from: data),
-              let key = KeychainStore.openRouterKey
-        else {
-            try? "Missing EvalExam.json or API key.\n".write(to: output.appendingPathComponent("exam-report.md"), atomically: true, encoding: .utf8)
-            NSApp.terminate(nil)
+        let report = output.appendingPathComponent("exam-report.md")
+        let examURL = directory.appendingPathComponent("EvalExam.json")
+        let expected = #"JSON {"language", "groups": [{"name", "text", "key"}]}"#
+        guard FileManager.default.fileExists(atPath: examURL.path) else {
+            stop(EvalInputs.missingFile(command: "-evalExam", fileName: "EvalExam.json", directory: directory, expected: expected), report: report)
+            return
+        }
+        guard let data = try? Data(contentsOf: examURL),
+              let exam = try? JSONDecoder().decode(Exam.self, from: data) else {
+            stop(EvalInputs.unreadableFile(command: "-evalExam", url: examURL, expected: expected), report: report)
+            return
+        }
+        guard let key = KeychainStore.openRouterKey else {
+            stop(EvalInputs.missingAPIKey(command: "-evalExam"), report: report)
             return
         }
         var lines = ["# Exam evaluation", ""]
@@ -78,7 +87,13 @@ enum ExamEvaluation {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try? encoder.encode(saved).write(to: output.appendingPathComponent("exam-solutions.json"))
-        try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("exam-report.md"), atomically: true, encoding: .utf8)
+        try? (lines.joined(separator: "\n") + "\n").write(to: report, atomically: true, encoding: .utf8)
+        NSApp.terminate(nil)
+    }
+
+    private static func stop(_ message: String, report: URL) {
+        print(message)
+        try? (message + "\n").write(to: report, atomically: true, encoding: .utf8)
         NSApp.terminate(nil)
     }
 

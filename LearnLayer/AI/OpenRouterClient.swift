@@ -430,6 +430,20 @@ struct OpenRouterClient {
         return content
     }
 
+    /// A dropped connection or a gateway error, not a bad answer. `-solve` retries these.
+    static func isTransient(_ error: Error) -> Bool {
+        if error is CancellationError { return false }
+        if let urlError = error as? URLError { return NetworkFailure.isRetryable(urlCode: urlError.code) }
+        if case Failure.http(let status, _) = error { return NetworkFailure.isRetryable(status: status) }
+        return false
+    }
+
+    static let networkFailurePrefix = NetworkFailure.messagePrefix
+
+    static func isTransientMessage(_ message: String) -> Bool {
+        NetworkFailure.isRetryableMessage(message)
+    }
+
     /// Decodes the model's JSON, tolerating a Markdown code fence around it.
     static func script(fromContent content: String) throws -> ExplanationScript {
         try decode(ExplanationScript.self, fromContent: content)

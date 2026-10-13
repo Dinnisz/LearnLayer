@@ -353,15 +353,29 @@ enum SelfTest {
     /// Debug-only: opens real exam questions at given window widths and
     /// snapshots the stage. Reads `EvalLayout.json` and the PDFs from the
     /// app's temporary directory. Launch with `-layoutCheck`.
+    /// Keep the Mac awake for the whole run: `caffeinate -i` around the launch.
     private static func layoutCheck(reader: ReaderModel) async {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory())
         let output = directory.appendingPathComponent("Layout")
         try? FileManager.default.removeItem(at: output)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         defer { NSApp.terminate(nil) }
-        guard let data = try? Data(contentsOf: directory.appendingPathComponent("EvalLayout.json")),
+        let listURL = directory.appendingPathComponent("EvalLayout.json")
+        let expected = #"a JSON array of {"pdf", "page", "label", "width"}"#
+        guard FileManager.default.fileExists(atPath: listURL.path) else {
+            print(EvalInputs.missingFile(command: "-layoutCheck", fileName: "EvalLayout.json", directory: directory, expected: expected))
+            return
+        }
+        guard let data = try? Data(contentsOf: listURL),
               let items = try? JSONDecoder().decode([LayoutItem].self, from: data)
-        else { return }
+        else {
+            print(EvalInputs.unreadableFile(command: "-layoutCheck", url: listURL, expected: expected))
+            return
+        }
+        if items.isEmpty {
+            print("-layoutCheck: \(listURL.path) has no items. Expected \(expected).")
+            return
+        }
         await pause(1.5)
         for (index, item) in items.enumerated() {
             reader.open(directory.appendingPathComponent(item.pdf))
