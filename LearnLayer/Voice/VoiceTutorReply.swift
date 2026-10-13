@@ -32,10 +32,15 @@ struct VoiceTutorReply: Equatable {
         else { throw VoiceTutorDecodeError.unreadable }
         guard let spoken = object["spoken"] as? String else { throw VoiceTutorDecodeError.unreadable }
         let cleaned = SpokenText.sanitize(spoken)
-        guard !cleaned.isEmpty else { throw VoiceTutorDecodeError.emptySpoken }
+        let marked = SpeechMarkers.extract(cleaned)
+        guard !marked.spoken.isEmpty else { throw VoiceTutorDecodeError.emptySpoken }
         let raw = object["drawing"] as? [Any] ?? []
-        let drawing = raw.compactMap(VoiceDrawingCommand.init(json:)).map { $0.repaired(in: cleaned) }
-        return VoiceTutorReply(spoken: cleaned, drawing: drawing)
+        let drawing = raw.compactMap(VoiceDrawingCommand.init(json:)).enumerated().map { index, command in
+            var command = command.repaired(in: marked.spoken)
+            command.mentionUTF16 = marked.offsets[index]
+            return command
+        }
+        return VoiceTutorReply(spoken: marked.spoken, drawing: drawing)
     }
 }
 
@@ -53,6 +58,8 @@ struct VoiceDrawingCommand: Equatable {
     var anchor: String?
     /// An x value on a plot, when the mark is a point on the curve.
     var point: Double?
+    /// UTF-16 offset of the word `[[n]]` stood in front of, in the text that is spoken.
+    var mentionUTF16: Int?
 
     enum Kind: Equatable {
         case highlight(term: String)
@@ -63,11 +70,12 @@ struct VoiceDrawingCommand: Equatable {
         case plot(expression: String, variable: String, xMin: Double, xMax: Double)
     }
 
-    init(kind: Kind, segment: Int? = nil, anchor: String? = nil, point: Double? = nil) {
+    init(kind: Kind, segment: Int? = nil, anchor: String? = nil, point: Double? = nil, mentionUTF16: Int? = nil) {
         self.kind = kind
         self.segment = segment
         self.anchor = anchor
         self.point = point
+        self.mentionUTF16 = mentionUTF16
     }
 
     /// Keeps an anchor only when that word or phrase is actually in `spoken`.

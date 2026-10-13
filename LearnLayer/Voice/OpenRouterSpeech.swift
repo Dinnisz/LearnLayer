@@ -8,8 +8,15 @@ import Foundation
 import FoundationNetworking
 #endif
 
+/// MP3 bytes, plus character times when the body is the timestamps JSON.
+struct SpeechSynthesis: Sendable, Equatable {
+    var audio: Data
+    var alignment: SpeechAlignment?
+}
+
 /// ElevenLabs through OpenRouter. The key is the OpenRouter key, passed in
-/// and never stored here. The response is raw audio, with no character times.
+/// and never stored here. A raw audio body has no character times. A JSON body
+/// with `audio_base64` and `alignment` does, and those times are kept.
 struct OpenRouterSpeech: Sendable {
     var session: URLSession = .shared
     static let endpoint = URL(string: "https://openrouter.ai/api/v1/audio/speech")!
@@ -36,7 +43,7 @@ struct OpenRouterSpeech: Sendable {
         voiceID: String,
         apiKey: String,
         languageCode: String?
-    ) async throws -> Data {
+    ) async throws -> SpeechSynthesis {
         let voice = voiceID.trimmingCharacters(in: .whitespacesAndNewlines)
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let model = SpeechPrice.modelID(model)
@@ -59,7 +66,7 @@ struct OpenRouterSpeech: Sendable {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard let audio = OpenRouterSpeechRequest.audio(from: data, status: status) else {
+        guard let payload = OpenRouterSpeechRequest.payload(from: data, status: status, spoken: spoken) else {
             let message = OpenRouterSpeechRequest.errorText(from: data)
             #if DEBUG
             print("OpenRouter voice failed (\(status)): \(message)")
@@ -67,7 +74,7 @@ struct OpenRouterSpeech: Sendable {
             if !(200..<300).contains(status) { throw Failure.http(status, message) }
             throw Failure.emptyAudio
         }
-        return audio
+        return SpeechSynthesis(audio: payload.audio, alignment: payload.alignment)
     }
 }
 
@@ -164,9 +171,18 @@ enum OpenRouterSpeechRequest {
 
     /// Audio when the status is success and the body is not a JSON error.
     static func audio(from data: Data, status: Int) -> Data? {
+        payload(from: data, status: status, spoken: "")?.audio
+    }
+
+    /// Raw MP3, or `audio_base64` plus alignment when the body is timestamps JSON.
+    static func payload(
+        from data: Data, status: Int, spoken: String
+    ) -> (audio: Data, alignment: SpeechAlignment?)? {
         guard (200..<300).contains(status), !data.isEmpty else { return nil }
-        if data.first == UInt8(ascii: "{") { return nil }
-        return data
+        if data.first == UInt8(ascii: "{") {
+            return SpeechSync.decodeTimestamps(data, spoken: spoken)
+        }
+        return (data, nil)
     }
 
     private static func voiceSettingsJSON(_ settings: VoiceSettings?, model: String) -> [String: Any]? {

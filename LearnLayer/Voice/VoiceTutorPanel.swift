@@ -322,8 +322,9 @@ private struct SpeechStrokeOverlay: View {
                 )
             }
             ForEach(Array(boxes.enumerated()), id: \.offset) { index, box in
-                let width = max(CGFloat(box.width), 10)
-                let height = max(CGFloat(box.height), 10)
+                let glyph = strokes[index].kind == .circle
+                let width = glyph ? CGFloat(box.width) : max(CGFloat(box.width), 10)
+                let height = glyph ? CGFloat(box.height) : max(CGFloat(box.height), 10)
                 pen(strokes[index].kind)
                     .frame(width: width, height: height)
                     .position(x: CGFloat(box.x) + width / 2, y: CGFloat(box.y) + height / 2)

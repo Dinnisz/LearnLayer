@@ -261,10 +261,13 @@ nonisolated enum SpeechMarkLayout {
         for command: VoiceDrawingCommand, latex: String, text: String, fontSize: Double
     ) -> [Stroke] {
         switch command.kind {
-        case .highlight(let term):
-            return single(.underline, names: [term, command.anchor], latex: latex, text: text, fontSize: fontSize)
-        case .circle(let term):
-            return single(.circle, names: [term, command.anchor], latex: latex, text: text, fontSize: fontSize)
+        case .highlight(let term), .circle(let term):
+            if let glyph = singleGlyph(term: term, latex: latex, fontSize: fontSize) {
+                return [Stroke(kind: .circle, rect: glyph, onFormula: true)]
+            }
+            let pen: Kind
+            if case .circle = command.kind { pen = .circle } else { pen = .underline }
+            return single(pen, names: [term, command.anchor], latex: latex, text: text, fontSize: fontSize)
         case .arrow(let from, let to):
             return arrow(from: from, to: to, anchor: command.anchor, latex: latex, text: text, fontSize: fontSize)
         case .formula:
@@ -272,6 +275,29 @@ nonisolated enum SpeechMarkLayout {
         case .plot:
             return single(.circle, names: [command.anchor], latex: latex, text: text, fontSize: fontSize)
         }
+    }
+
+    /// The atom for a symbol. `a` is that letter, not the pair `ma`.
+    /// A term that is several juxtaposed atoms ("ma") still circles the last one,
+    /// which is the symbol the underline was covering.
+    private static func singleGlyph(term: String, latex: String, fontSize: Double) -> MarkRect? {
+        let name = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !latex.isEmpty, !name.contains(where: \.isWhitespace) else { return nil }
+        if let box = FormulaTerms.box(for: name, in: latex, fontSize: fontSize) { return box }
+        let letters = Array(name)
+        guard letters.count > 1, letters.allSatisfy(\.isLetter) else { return nil }
+        let atoms = FormulaTerms.atoms(in: latex, fontSize: fontSize)
+        guard letters.count <= atoms.count else { return nil }
+        for start in 0...(atoms.count - letters.count) {
+            let slice = atoms[start..<(start + letters.count)]
+            let spelled = slice.allSatisfy { $0.base.count == 1 && $0.sub == nil }
+            guard spelled else { continue }
+            let word = slice.map(\.base).joined()
+            if word.compare(name, options: .caseInsensitive) == .orderedSame {
+                return slice.last?.rect
+            }
+        }
+        return nil
     }
 
     /// A phrase or a bare segment has no single glyph. It still needs a stroke.

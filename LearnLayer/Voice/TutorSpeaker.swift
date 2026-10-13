@@ -21,7 +21,7 @@ final class TutorSpeaker {
     private(set) var isPlaying = false
 
     func play(
-        mp3 data: Data, muted: Bool, spokenLength: Int = 0,
+        mp3 data: Data, muted: Bool, spokenLength: Int = 0, decodedDuration: Double = 0,
         onFraction: @escaping @MainActor (_ fraction: Double, _ duration: Double) -> Void,
         onLevel: @escaping @MainActor (Double) -> Void = { _ in }
     ) async throws {
@@ -38,8 +38,10 @@ final class TutorSpeaker {
         isPlaying = true
         let started = Date()
         let media = SpeechClock.mediaDuration(of: data) ?? 0
+        let decoded = decodedDuration > 0.05 ? decodedDuration : SpeechFileDuration.seconds(of: data)
         let opening = SpeechClock.playbackClock(
-            reported: player.duration, media: media, elapsed: 0, characters: spokenLength, finished: false
+            reported: player.duration, media: media, decoded: decoded, elapsed: 0,
+            characters: spokenLength, finished: false
         )
         onFraction(opening.fraction, opening.duration)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -51,7 +53,8 @@ final class TutorSpeaker {
                     let wall = Date().timeIntervalSince(started)
                     let elapsed = max(current, wall)
                     let clock = SpeechClock.playbackClock(
-                        reported: file, media: media, elapsed: elapsed, characters: spokenLength, finished: false
+                        reported: file, media: media, decoded: decoded, elapsed: elapsed,
+                        characters: spokenLength, finished: false
                     )
                     onFraction(clock.fraction, clock.duration)
                     self.player?.updateMeters()
@@ -67,7 +70,8 @@ final class TutorSpeaker {
         finishWait()
         let elapsed = max(player.currentTime, Date().timeIntervalSince(started))
         let closing = SpeechClock.playbackClock(
-            reported: player.duration, media: media, elapsed: elapsed, characters: spokenLength, finished: true
+            reported: player.duration, media: media, decoded: decoded, elapsed: elapsed,
+            characters: spokenLength, finished: true
         )
         onFraction(closing.fraction, closing.duration)
     }
@@ -226,5 +230,24 @@ nonisolated final class SpeechProgressRelay: NSObject, AVSpeechSynthesizerDelega
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
         finish()
+    }
+}
+
+/// Decoded length of an audio buffer. `AVAudioPlayer.duration` is short for
+/// these MP3s, so the highlight clock uses this instead.
+enum SpeechFileDuration {
+    static func seconds(of data: Data) -> Double {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("learnlayer-speech-\(UUID().uuidString).mp3")
+        do {
+            try data.write(to: url, options: .atomic)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let file = try AVAudioFile(forReading: url)
+            let rate = file.processingFormat.sampleRate
+            guard rate > 0, file.length > 0 else { return 0 }
+            return Double(file.length) / rate
+        } catch {
+            return 0
+        }
     }
 }

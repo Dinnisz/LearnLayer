@@ -216,7 +216,9 @@ final class VoiceTutorSession {
             return
         }
         cues = SpeechSync.schedule(
-            spoken: text, marks: reply.drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term) }, alignment: nil
+            spoken: text,
+            marks: reply.drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: $0.mentionUTF16) },
+            alignment: nil
         )
         spokenLength = (text as NSString).length
         let hasKey = KeychainStore.hasOpenRouterKey
@@ -249,8 +251,8 @@ final class VoiceTutorSession {
     }
 
     /// True when the paid voice played. A request that fails before audio comes back is not billed.
-    /// OpenRouter returns audio without timestamps, so each mark follows its share of the utterance
-    /// as `AVAudioPlayer` advances.
+    /// Character times are used when the body includes them. Otherwise each mark follows
+    /// its share of the utterance, scaled to the decoded audio length.
     private func speakWithOpenRouter(
         _ text: String, selection: SpeechVoicePlan.Selection, generation: Int
     ) async -> Bool {
@@ -263,7 +265,7 @@ final class VoiceTutorSession {
         #endif
         do {
             let key = KeychainStore.openRouterKey ?? ""
-            let audio = try await voices.synthesize(
+            let synthesis = try await voices.synthesize(
                 text: text, model: selection.model, voiceID: selection.voice, apiKey: key, languageCode: selection.languageCode
             )
             #if DEBUG
@@ -273,7 +275,17 @@ final class VoiceTutorSession {
             guard generation == speechGeneration else { return true }
             speaking = true
             let spokenLength = (text as NSString).length
-            try await speaker.play(mp3: audio, muted: muted, spokenLength: spokenLength) { [weak self] fraction, duration in
+            let decoded = SpeechFileDuration.seconds(of: synthesis.audio)
+            let alignment = synthesis.alignment.map { SpeechClock.fit($0, to: decoded) }
+            let drawing = reply?.drawing ?? []
+            cues = SpeechSync.schedule(
+                spoken: text,
+                marks: drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: $0.mentionUTF16) },
+                alignment: alignment
+            )
+            try await speaker.play(
+                mp3: synthesis.audio, muted: muted, spokenLength: spokenLength, decodedDuration: decoded
+            ) { [weak self] fraction, duration in
                 self?.noteSpeech(fraction: fraction, duration: duration, throughUTF16: nil)
             } onLevel: { [weak self] level in
                 self?.level = level

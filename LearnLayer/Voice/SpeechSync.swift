@@ -22,9 +22,41 @@ nonisolated struct SpeechAlignment: Equatable, Sendable {
     var endTimes: [Double]
 }
 
-/// Playback time when the audio file has no word marks. A reported duration wins.
-/// Otherwise the utterance is about fourteen characters a second, so a mark in
-/// the middle is not logged at time zero.
+/// `[[n]]` in the spoken text, immediately before the word drawing item n means.
+/// The brackets survive Markdown cleanup. They are cut out before the audio is made,
+/// and the offset is where that word starts in the text that is actually spoken.
+enum SpeechMarkers {
+    static func extract(_ spoken: String) -> (spoken: String, offsets: [Int: Int]) {
+        guard let regex = try? NSRegularExpression(pattern: #"\[\[\s*(\d+)\s*\]\]\s*"#) else {
+            return (spoken, [:])
+        }
+        let ns = spoken as NSString
+        let matches = regex.matches(in: spoken, range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty else { return (spoken, [:]) }
+        var offsets: [Int: Int] = [:]
+        let result = NSMutableString(capacity: ns.length)
+        var cursor = 0
+        for match in matches {
+            if match.range.location > cursor {
+                result.append(ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor)))
+            }
+            if match.numberOfRanges > 1, offsets[index(ns, match)] == nil {
+                offsets[index(ns, match)] = result.length
+            }
+            cursor = match.range.location + match.range.length
+        }
+        if cursor < ns.length { result.append(ns.substring(from: cursor)) }
+        return (result as String, offsets)
+    }
+
+    private static func index(_ ns: NSString, _ match: NSTextCheckingResult) -> Int {
+        Int(ns.substring(with: match.range(at: 1))) ?? -1
+    }
+}
+
+/// Playback time when the audio file has no word marks. A decoded file length
+/// wins. The player often reports a shorter one, so each range is scaled by
+/// that ratio and still reaches the end of the audio.
 enum SpeechClock {
     static func duration(reported: Double, characters: Int) -> Double {
         if reported.isFinite, reported > 0.05 { return reported }
@@ -78,23 +110,47 @@ enum SpeechClock {
         return duration
     }
 
-    /// The clock the highlight log uses. A file that reports a short length is
-    /// scaled up to the MP3 duration, so the ranges reach the end of the audio.
+    /// The clock the highlight log uses. `decoded` is the AVAudioFile length.
+    /// Player time runs on `reported`, which is short, so a fraction of that
+    /// span is written onto `decoded`. Without a decoded length, the longer of
+    /// the player and the MP3 frame walk is the span.
     static func playbackClock(
-        reported: Double, media: Double, elapsed: Double, characters: Int, finished: Bool
+        reported: Double, media: Double, decoded: Double = 0,
+        elapsed: Double, characters: Int, finished: Bool
     ) -> (fraction: Double, duration: Double) {
-        let known = [reported, media].filter { $0.isFinite && $0 > 0.05 }
-        var duration = known.max() ?? max(0.4, Double(max(characters, 1)) / 14.0)
         let elapsed = max(0, elapsed.isFinite ? elapsed : 0)
+        let decodedDuration = positive(decoded)
+        let reportedDuration = positive(reported)
+        let mediaDuration = positive(media)
+        if decodedDuration > 0 {
+            let source = reportedDuration > 0 ? reportedDuration : decodedDuration
+            if finished { return (1, decodedDuration) }
+            let fraction = source > 0 ? min(1, elapsed / source) : 0
+            return (fraction, decodedDuration)
+        }
+        var duration = [reportedDuration, mediaDuration].max() ?? max(0.4, Double(max(characters, 1)) / 14.0)
         if finished {
             duration = max(duration, elapsed)
             return (1, duration)
         }
-        if elapsed > duration {
-            duration = elapsed
-        }
         let fraction = duration > 0 ? min(1, elapsed / duration) : 0
         return (fraction, duration)
+    }
+
+    /// Character times stretched so the last one ends at `duration`.
+    /// Alignment that already matches the file is left as it is.
+    static func fit(_ alignment: SpeechAlignment, to duration: Double) -> SpeechAlignment {
+        guard duration > 0.05, let last = alignment.endTimes.last, last > 0.05 else { return alignment }
+        let scale = duration / last
+        guard abs(scale - 1) > 0.005 else { return alignment }
+        return SpeechAlignment(
+            startTimes: alignment.startTimes.map { $0 * scale },
+            endTimes: alignment.endTimes.map { $0 * scale }
+        )
+    }
+
+    private static func positive(_ value: Double) -> Double {
+        value.isFinite && value > 0.05 ? value : 0
     }
 
     private static func mpegFrame(_ bytes: [UInt8], at index: Int) -> (size: Int, seconds: Double)? {
@@ -175,21 +231,40 @@ nonisolated enum SpeechSync {
         marks: [(segment: Int?, anchor: String?, term: String?)],
         alignment: SpeechAlignment?
     ) -> [SpeechCue] {
+        schedule(
+            spoken: spoken,
+            marks: marks.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: nil) },
+            alignment: alignment
+        )
+    }
+
+    static func schedule(
+        spoken: String,
+        marks: [(segment: Int?, anchor: String?, term: String?, mention: Int?)],
+        alignment: SpeechAlignment?
+    ) -> [SpeechCue] {
         let ns = spoken as NSString
         let length = ns.length
         let sentences = segmentRanges(in: spoken)
         let timed = alignment.flatMap { $0.startTimes.count == length && $0.endTimes.count == length ? $0 : nil }
         let count = max(marks.count, 1)
         return marks.enumerated().map { index, mark in
-            let range = mention(segment: mark.segment, anchor: mark.anchor, term: mark.term, in: spoken)
-                ?? locate((mark.segment, mark.anchor), index: index, count: marks.count, length: length, sentences: sentences, in: spoken)
+            let range: NSRange
+            if let at = mark.mention, at >= 0, at <= length {
+                let start = min(at, length)
+                let end = wordEnd(from: start, in: ns)
+                range = NSRange(location: start, length: max(0, end - start))
+            } else {
+                range = mention(segment: mark.segment, anchor: mark.anchor, term: mark.term, in: spoken)
+                    ?? locate((mark.segment, mark.anchor), index: index, count: marks.count, length: length, sentences: sentences, in: spoken)
+            }
             let start = min(range.location, max(0, length))
             let end = min(max(range.location + range.length, start + (length == 0 ? 0 : 1)), max(length, start))
             var cue = SpeechCue(index: index, startUTF16: start, endUTF16: end, startTime: nil, endTime: nil)
             if let timed, start < timed.startTimes.count, end > start {
                 cue.startTime = timed.startTimes[start]
                 cue.endTime = timed.endTimes[min(end, timed.endTimes.count) - 1]
-            } else if marks.count > 0, mark.segment == nil, mark.anchor == nil, mark.term == nil, length > 0 {
+            } else if marks.count > 0, mark.segment == nil, mark.anchor == nil, mark.term == nil, mark.mention == nil, length > 0 {
                 // No anchor: spread the marks across the utterance in order.
                 let slice = length / count
                 cue.startUTF16 = min(index * slice, length)
@@ -197,6 +272,21 @@ nonisolated enum SpeechSync {
             }
             return cue
         }
+    }
+
+    /// The end of the word that starts at `start`, or one unit when it is not a letter.
+    private static func wordEnd(from start: Int, in ns: NSString) -> Int {
+        var index = start
+        while index < ns.length {
+            guard let scalar = UnicodeScalar(ns.character(at: index)) else { break }
+            if CharacterSet.letters.contains(scalar) || CharacterSet.decimalDigits.contains(scalar) || scalar == "_" {
+                index += 1
+                continue
+            }
+            break
+        }
+        if index == start, start < ns.length { return start + 1 }
+        return index
     }
 
     /// Marks whose moment has started and not yet faded.
@@ -268,13 +358,17 @@ nonisolated enum SpeechSync {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let encoded = object["audio_base64"] as? String,
               let audio = Data(base64Encoded: encoded), !audio.isEmpty else { return nil }
-        let alignment = (object["alignment"] as? [String: Any]).flatMap { piece -> SpeechAlignment? in
-            guard let characters = piece["characters"] as? [String],
-                  let starts = numbers(piece["character_start_times_seconds"]),
-                  let ends = numbers(piece["character_end_times_seconds"]) else { return nil }
-            return self.alignment(characters: characters, starts: starts, ends: ends, spoken: spoken)
-        }
+        let alignment = alignmentObject(object["alignment"], spoken: spoken)
+            ?? alignmentObject(object["normalized_alignment"], spoken: spoken)
         return (audio, alignment)
+    }
+
+    private static func alignmentObject(_ value: Any?, spoken: String) -> SpeechAlignment? {
+        guard let piece = value as? [String: Any],
+              let characters = piece["characters"] as? [String],
+              let starts = numbers(piece["character_start_times_seconds"]),
+              let ends = numbers(piece["character_end_times_seconds"]) else { return nil }
+        return alignment(characters: characters, starts: starts, ends: ends, spoken: spoken)
     }
 
     static func segmentRanges(in spoken: String) -> [NSRange] {

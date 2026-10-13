@@ -152,7 +152,9 @@ enum VoiceCheck {
         let text = SpokenText.forSpeech(reply.spoken, model: selection.model)
         guard !text.isEmpty else { return }
         let cues = SpeechSync.schedule(
-            spoken: text, marks: reply.drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term) }, alignment: nil
+            spoken: text,
+            marks: reply.drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: $0.mentionUTF16) },
+            alignment: nil
         )
         let logger = VoiceCheckLogger(drawing: reply.drawing, spokenLength: (text as NSString).length)
         logger.cues = cues
@@ -191,7 +193,7 @@ enum VoiceCheck {
     }
 
     /// True when the paid voice played. A failed request is not billed.
-    /// Marks follow playback time, because the audio has no timestamps.
+    /// Marks follow character times when the body has them, otherwise playback scaled to the decoded length.
     private static func speakPaid(
         _ text: String, selection: SpeechVoicePlan.Selection, logger: VoiceCheckLogger
     ) async -> Bool {
@@ -202,7 +204,7 @@ enum VoiceCheck {
         defer { VoiceTutorSpend.abandon(hold) }
         do {
             let key = KeychainStore.openRouterKey ?? ""
-            let audio = try await OpenRouterSpeech().synthesize(
+            let synthesis = try await OpenRouterSpeech().synthesize(
                 text: text,
                 model: selection.model,
                 voiceID: selection.voice,
@@ -215,8 +217,13 @@ enum VoiceCheck {
                 engine: "OpenRouter/ElevenLabs", model: selection.model, voice: selection.voice, httpStatus: 200, cost: cost
             ))
             fflush(stdout)
+            let decoded = SpeechFileDuration.seconds(of: synthesis.audio)
+            let alignment = synthesis.alignment.map { SpeechClock.fit($0, to: decoded) }
+            logger.reschedule(spoken: text, alignment: alignment)
             let speaker = TutorSpeaker()
-            try await speaker.play(mp3: audio, muted: false, spokenLength: (text as NSString).length) { fraction, duration in
+            try await speaker.play(
+                mp3: synthesis.audio, muted: false, spokenLength: (text as NSString).length, decodedDuration: decoded
+            ) { fraction, duration in
                 logger.noteClock(fraction: fraction, duration: duration)
             }
             return true
@@ -243,6 +250,14 @@ private final class VoiceCheckLogger {
     init(drawing: [VoiceDrawingCommand], spokenLength: Int) {
         self.drawing = drawing
         self.spokenLength = spokenLength
+    }
+
+    func reschedule(spoken: String, alignment: SpeechAlignment?) {
+        cues = SpeechSync.schedule(
+            spoken: spoken,
+            marks: drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: $0.mentionUTF16) },
+            alignment: alignment
+        )
     }
 
     func speechStarted() {

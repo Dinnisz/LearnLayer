@@ -11,7 +11,8 @@ import Foundation
 enum SpokenText {
     /// Plain speech, capped at what the chosen speech model will accept.
     static func forSpeech(_ text: String, model: String = SpeechPrice.defaultModel) -> String {
-        SpeechPrice.billedText(sanitize(text), model: model)
+        let spoken = SpeechMarkers.extract(sanitize(text)).spoken
+        return SpeechPrice.billedText(spoken, model: model)
     }
 
     static func sanitize(_ text: String) -> String {

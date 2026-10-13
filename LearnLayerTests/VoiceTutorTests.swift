@@ -195,6 +195,13 @@ struct VoiceTutorTests {
         #expect(OpenRouterSpeechRequest.audio(from: Data("{".utf8), status: 200) == nil)
         #expect(OpenRouterSpeechRequest.audio(from: Data([1, 2]), status: 401) == nil)
         #expect(OpenRouterSpeechRequest.audio(from: Data(), status: 200) == nil)
+        let timedAudio = Data("mp3".utf8).base64EncodedString()
+        let timedBody = """
+        {"audio_base64":"\(timedAudio)","normalized_alignment":{"characters":["a"],"character_start_times_seconds":[1.5],"character_end_times_seconds":[1.8]}}
+        """.data(using: .utf8)!
+        let timedPayload = try #require(OpenRouterSpeechRequest.payload(from: timedBody, status: 200, spoken: "a"))
+        #expect(timedPayload.audio == Data("mp3".utf8))
+        #expect(timedPayload.alignment?.endTimes == [1.8])
     }
 
     #if DEBUG
@@ -262,7 +269,8 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
         #expect(ProblemPrompt.version != VoiceTutorPrompt.version)
         #expect(ExplanationPrompt.version != VoiceTutorPrompt.version)
-        #expect(VoiceTutorPrompt.version == "6")
+        #expect(VoiceTutorPrompt.version == "7")
+        #expect(messages.system.contains("[[n]]"))
         #expect(messages.system.contains("not on the first copy of the word"))
         #expect(messages.system.contains("only when the user message includes a Page section"))
         #expect(messages.system.contains("the equation on your page"))
@@ -307,6 +315,8 @@ struct VoiceTutorTests {
         #expect(SpokenText.sanitize(mixed) == "The formula is \(formula). Then we stop.")
         let once = SpokenText.sanitize(mixed + "\n- and $a^2$ plus \\frac{1}{2}")
         #expect(SpokenText.sanitize(once) == once)
+        #expect(SpokenText.sanitize("O mesmo [[1]]a aparece.") == "O mesmo [[1]]a aparece.")
+        #expect(SpokenText.forSpeech("O mesmo [[1]]a aparece.") == "O mesmo a aparece.")
         #expect(!once.contains("$"))
         #expect(!once.contains("\\"))
         #expect(!once.contains("*"))
@@ -808,6 +818,84 @@ struct VoiceTutorTests {
         let heard = SpeechClock.playbackClock(reported: 8, media: 8, elapsed: 10.4, characters: 40, finished: true)
         #expect(heard.fraction == 1)
         #expect(abs(heard.duration - 10.4) < 0.001)
+        let portugueseFile = SpeechClock.playbackClock(
+            reported: 22.46, media: 22.46, decoded: 23.62, elapsed: 22.46, characters: 400, finished: false
+        )
+        #expect(abs(portugueseFile.duration - 23.62) < 0.001)
+        #expect(abs(portugueseFile.fraction - 1) < 0.001)
+        let englishFile = SpeechClock.playbackClock(
+            reported: 26.65, media: 26.65, decoded: 30.91, elapsed: 13.325, characters: 500, finished: false
+        )
+        #expect(abs(englishFile.duration - 30.91) < 0.001)
+        #expect(abs(englishFile.fraction * englishFile.duration - 15.455) < 0.02)
+        let aligned = SpeechAlignment(startTimes: [0, 11.23], endTimes: [11.23, 22.46])
+        let fitted = SpeechClock.fit(aligned, to: 23.62)
+        #expect(abs((fitted.endTimes.last ?? 0) - 23.62) < 0.01)
+        #expect(abs((fitted.startTimes.last ?? 0) - 11.23 * 23.62 / 22.46) < 0.01)
+    }
+
+    @Test func aMarkerTimesTheSymbolNotTheArticle() throws {
+        let portuguese = """
+        {"spoken":"A aceleração é a rapidez com que a velocidade muda. O mesmo [[1]]a aparece outra vez.","drawing":[
+          {"op":"highlight","term":"força é igual","segment":0,"anchor":"a rapidez","point":null},
+          {"op":"circle","term":"a","segment":null,"anchor":"a aparece","point":null}
+        ]}
+        """
+        let portugueseReply = try VoiceTutorReply.decode(from: portuguese)
+        #expect(!portugueseReply.spoken.contains("[["))
+        #expect(portugueseReply.spoken.contains("O mesmo a aparece"))
+        let symbol = try #require(portugueseReply.drawing[1].mentionUTF16)
+        let article = try #require(SpeechSync.wordRange(of: "a", in: portugueseReply.spoken))
+        #expect(symbol > article.location)
+        let portugueseCues = SpeechSync.schedule(
+            spoken: portugueseReply.spoken,
+            marks: portugueseReply.drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: $0.mentionUTF16) },
+            alignment: nil
+        )
+        #expect(portugueseCues[1].startUTF16 == symbol)
+        let portugueseText = portugueseReply.spoken as NSString
+        let around = portugueseText.substring(with: NSRange(location: symbol - 6, length: 8))
+        #expect(around == "mesmo a ")
+
+        let english = """
+        {"spoken":"The force on a mass is the push. The same [[0]]a appears in the formula.","drawing":[
+          {"op":"circle","term":"a","segment":null,"anchor":"a mass","point":null}
+        ]}
+        """
+        let englishReply = try VoiceTutorReply.decode(from: english)
+        let englishSymbol = try #require(englishReply.drawing[0].mentionUTF16)
+        let englishArticle = try #require(SpeechSync.wordRange(of: "a", in: englishReply.spoken))
+        #expect(englishSymbol > englishArticle.location)
+        let englishCues = SpeechSync.schedule(
+            spoken: englishReply.spoken,
+            marks: [(segment: nil, anchor: "a mass", term: "a", mention: englishReply.drawing[0].mentionUTF16)],
+            alignment: nil
+        )
+        #expect(englishCues[0].startUTF16 == englishSymbol)
+        let englishText = englishReply.spoken as NSString
+        #expect(englishText.substring(with: NSRange(location: englishSymbol - 5, length: 7)) == "same a ")
+    }
+
+    @Test func aSymbolMarkCirclesTheGlyphNotTheProduct() throws {
+        let font = 22.0
+        let latex = "F = ma"
+        let letterA = try #require(FormulaTerms.box(for: "a", in: latex, fontSize: font))
+        let letterM = try #require(FormulaTerms.box(for: "m", in: latex, fontSize: font))
+        let symbol = SpeechMarkLayout.strokes(
+            for: .highlight(term: "a", anchor: "a aparece"), latex: latex, text: "F = ma", fontSize: font
+        )
+        let circled = try #require(symbol.first)
+        #expect(circled.kind == .circle)
+        #expect(circled.onFormula)
+        #expect(circled.rect == letterA)
+        #expect(!SpeechMarkLayout.intersects(circled.rect, letterM))
+        let product = SpeechMarkLayout.strokes(
+            for: .highlight(term: "ma"), latex: latex, text: "F = ma", fontSize: font
+        )
+        let productStroke = try #require(product.first)
+        #expect(productStroke.kind == .circle)
+        #expect(productStroke.rect == letterA)
+        #expect(!SpeechMarkLayout.intersects(productStroke.rect, letterM))
     }
 
     private func flags(
