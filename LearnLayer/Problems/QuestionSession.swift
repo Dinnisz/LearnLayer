@@ -115,6 +115,19 @@ final class QuestionSession: SpotlightSession {
         )
     }
 
+    /// Why `route` is fast or strong, for the evaluation log.
+    var routeReason: String {
+        SolutionProvider.routeReason(
+            dependsOnFigure: dependsOnFigure, groupText: requestText, subject: subjectHint
+        )
+    }
+
+    /// The subject name that was used to choose the route.
+    var routeSubject: String? {
+        let trimmed = subjectHint?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     /// The question relies on a figure: a printed timing diagram, or a
     /// circuit, diagram, graph or map named in its text. A rhetorical figure
     /// ("figure de style") is not one.

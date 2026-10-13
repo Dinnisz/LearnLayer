@@ -133,6 +133,8 @@ struct CostLedgerTests {
         )
         finished.page = 2
         finished.route = "fast"
+        finished.routeReason = "reading subject, illustration"
+        finished.routeSubject = "História A"
         finished.cost = 0.004
         finished.calls = 1
         var strong = PaperEvaluation.Record(
@@ -145,6 +147,8 @@ struct CostLedgerTests {
         let markdown = try String(contentsOf: output.appendingPathComponent("solutions.md"), encoding: .utf8)
         #expect(markdown.contains("stopped at the cost cap"))
         #expect(markdown.contains("HistA623.pdf"))
+        #expect(markdown.contains("route fast (reading subject, illustration)"))
+        #expect(markdown.contains("hint História A"))
         #expect(markdown.contains("escalated no"))
         #expect(!markdown.contains("escalated yes"))
         let json = try Data(contentsOf: output.appendingPathComponent("solutions.json"))

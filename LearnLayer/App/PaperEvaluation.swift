@@ -52,6 +52,10 @@ enum PaperEvaluation {
         var audioNeeded = false
         /// fast or strong: the model that solved it first.
         var route: String?
+        /// Why that route was chosen ("reading subject, illustration", "digit", …).
+        var routeReason: String?
+        /// The subject name the route used. The solution's own subject can differ.
+        var routeSubject: String?
         /// What this item's model calls cost, and how many there were.
         var cost = 0.0
         var calls = 0
@@ -210,7 +214,10 @@ enum PaperEvaluation {
             lines.append(
                 "\(String(format: "%.0f", record.seconds)) s · $\(String(format: "%.4f", record.cost)) · \(record.calls) calls"
                 + " · pages \(record.pages) · figure \(record.dependsOnFigure)"
-                + " · route \(record.route ?? "-") · escalated \(didEscalate(record) ? "yes" : "no")"
+                + " · route \(record.route ?? "-")"
+                + (record.routeReason.map { " (\($0))" } ?? "")
+                + " · hint \(record.routeSubject ?? "-")"
+                + " · escalated \(didEscalate(record) ? "yes" : "no")"
                 + " · needsFigure \(record.solution?.needsFigure ?? false)"
                 + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
             )
@@ -252,9 +259,10 @@ enum PaperEvaluation {
         print(String(format: "-evalPapers solve: %d items · %d calls · %d tokens · $%.4f this run · escalated %d%@",
                      records.count, runCalls, runTokens, runCost, escalated, capNote))
         for record in records {
-            print(String(format: "  %@ p%d %@: route %@ escalated %@ $%.4f (%d calls)",
-                         record.pdf, record.page ?? 0, record.label, record.route ?? "-",
-                         didEscalate(record) ? "yes" : "no", record.cost, record.calls))
+            let reason = record.routeReason.map { " (\($0))" } ?? ""
+            print(String(format: "  %@ p%d %@: route %@%@ hint %@ escalated %@ $%.4f (%d calls)",
+                         record.pdf, record.page ?? 0, record.label, record.route ?? "-", reason,
+                         record.routeSubject ?? "-", didEscalate(record) ? "yes" : "no", record.cost, record.calls))
         }
         fflush(stdout)
     }
@@ -461,6 +469,8 @@ enum PaperEvaluation {
             subject: ExamFileSubject.resolve(explicit: item.subject, pdfName: item.pdf) ?? ""
         )
         record.route = session.route.rawValue
+        record.routeReason = session.routeReason
+        record.routeSubject = session.routeSubject
         record.question = question.text
         record.groupText = question.groupText
         record.images = images.count

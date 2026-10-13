@@ -54,22 +54,36 @@ enum SolutionProvider {
 
     /// Which model solves a question first. The fast model when the text is
     /// positively a reading question, and for a history, philosophy or language
-    /// subject unless the text itself is a calculation. A figure, a digit, a
-    /// formula, an unreadable crop, or a math or science subject starts on the
-    /// stronger model. A fast answer that fails `ChoiceCheck` or is not valid
-    /// JSON is escalated. The model's own confidence is not.
+    /// subject (including "História A" and "Filosofia") unless the text itself
+    /// is a calculation or asks for data from a graph. A manuscript illustration
+    /// on those papers stays fast. With no subject, a figure, a digit, a formula,
+    /// or an unreadable crop starts on the stronger model. A fast answer that
+    /// fails `ChoiceCheck` or is not valid JSON is escalated. The model's own
+    /// confidence is not.
     /// `sendsMaterial` and `isMultipleChoiceWithPages` do not pick the model.
     static func route(
         dependsOnFigure: Bool, sendsMaterial _: Bool, isMultipleChoiceWithPages _: Bool,
         groupText: String = "", subject: String? = nil
     ) -> SolverRoute {
+        decision(dependsOnFigure: dependsOnFigure, groupText: groupText, subject: subject).needsStrongModel ? .strong : .fast
+    }
+
+    /// Why `route` chose the fast or the strong model. Printed by `-evalPapers`.
+    static func routeReason(
+        dependsOnFigure: Bool, groupText: String = "", subject: String? = nil
+    ) -> String {
+        decision(dependsOnFigure: dependsOnFigure, groupText: groupText, subject: subject).reason
+    }
+
+    private static func decision(
+        dependsOnFigure: Bool, groupText: String, subject: String?
+    ) -> RouteDecision.Outcome {
         #if DEBUG
-        if let routeOverride { return routeOverride }
-        #endif
-        if RouteDecision.needsStrongModel(groupText: groupText, dependsOnFigure: dependsOnFigure, subject: subject) {
-            return .strong
+        if let routeOverride {
+            return RouteDecision.Outcome(needsStrongModel: routeOverride == .strong, reason: "override \(routeOverride.rawValue)")
         }
-        return .fast
+        #endif
+        return RouteDecision.decide(groupText: groupText, dependsOnFigure: dependsOnFigure, subject: subject)
     }
 
     /// True when the fast model should not be the first to answer.

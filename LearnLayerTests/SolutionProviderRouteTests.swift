@@ -146,6 +146,48 @@ struct SolutionProviderRouteTests {
         #expect(route(essay, subject: named) == .fast)
     }
 
+    /// The Mac run of HistA623 item 1 and Fil714 item 3: the detected subjects are
+    /// the Portuguese names, and the page carries a manuscript illustration.
+    /// The exam header's decree and phase must not count as arithmetic.
+    @Test func histA623AndFil714WithAManuscriptStayFast() {
+        let history = """
+        EXAME FINAL NACIONAL DO ENSINO SECUNDÁRIO
+        Prova Escrita de História A
+        11.º Ano de Escolaridade
+        Decreto-Lei n.º 55/2018, de 6 de julho
+        Prova 623/1.ª Fase
+        1. Explica o impacto da revolução de 1820, a partir do documento n.° 2.
+        Lei n.º 46/86. O texto e/ou a imagem.
+        """
+        let historyDecision = RouteDecision.decide(groupText: history, dependsOnFigure: true, subject: "História A")
+        #expect(historyDecision.needsStrongModel == false)
+        #expect(historyDecision.reason == "reading subject, illustration")
+        #expect(route(history, figure: true, subject: "História A") == .fast)
+        #expect(SolutionProvider.routeReason(dependsOnFigure: true, groupText: history, subject: "História A") == "reading subject, illustration")
+
+        let philosophy = """
+        Prova Escrita de Filosofia
+        Decreto-Lei n.º 55/2018, de 6 de julho
+        Prova 714/1.ª Fase
+        3. Comenta a tese do autor a partir do texto.
+        """
+        let philosophyDecision = RouteDecision.decide(groupText: philosophy, dependsOnFigure: true, subject: "Filosofia")
+        #expect(philosophyDecision.needsStrongModel == false)
+        #expect(philosophyDecision.reason == "reading subject, illustration")
+        #expect(route(philosophy, figure: true, subject: "Filosofia") == .fast)
+        #expect(route("", figure: true, subject: "História A") == .fast)
+        #expect(route("", figure: true, subject: "Filosofia") == .fast)
+
+        let graph = "Determina o valor a partir do gráfico."
+        #expect(route(graph, figure: true, subject: "História A") == .strong)
+        #expect(RouteDecision.decide(groupText: graph, dependsOnFigure: true, subject: "História A").reason == "reading subject, figure data")
+        #expect(route("Calcula 2/3.", subject: "Filosofia") == .strong)
+        #expect(route("A temperatura é 20 °C.", subject: "História A") == .strong)
+        #expect(route("Explain how plants use CO₂.", subject: "Filosofia") == .strong)
+        let footnote = "Explica a revolução¹ a partir do manuscrito."
+        #expect(route(footnote, figure: true, subject: "História A") == .fast)
+    }
+
     @Test func extraPagesDoNotMakeAReadingQuestionStrong() {
         let essay = "Explain how the writer presents the theme of loneliness."
         #expect(route(essay, material: true) == .fast)
