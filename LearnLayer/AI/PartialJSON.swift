@@ -227,6 +227,180 @@ enum StreamedReply {
     }
 }
 
+/// A solution reply the model didn't quite close: a missing value becomes null,
+/// and a card object that still isn't JSON is dropped. The rest of the reply stays.
+enum SolutionJSON {
+    static func repaired(_ text: String) -> String {
+        droppingBrokenCards(fillingMissingValues(text))
+    }
+
+    /// `"latex": }` and `"latex":,` become `"latex": null`.
+    private static func fillingMissingValues(_ text: String) -> String {
+        var result = ""
+        var inString = false
+        var escaped = false
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            if inString {
+                result.append(character)
+                if escaped { escaped = false } else if character == "\\" { escaped = true } else if character == "\"" { inString = false }
+                index = text.index(after: index)
+                continue
+            }
+            if character == "\"" {
+                inString = true
+                result.append(character)
+                index = text.index(after: index)
+                continue
+            }
+            if character == ":" {
+                result.append(":")
+                var cursor = text.index(after: index)
+                var spaces = ""
+                while cursor < text.endIndex, text[cursor].isWhitespace {
+                    spaces.append(text[cursor])
+                    cursor = text.index(after: cursor)
+                }
+                if cursor == text.endIndex || ",}]".contains(text[cursor]) {
+                    result.append(" null")
+                    index = cursor
+                    continue
+                }
+                result.append(spaces)
+                index = cursor
+                continue
+            }
+            result.append(character)
+            index = text.index(after: index)
+        }
+        return result
+    }
+
+    /// Each `"cards"` array keeps only the objects that parse. A broken one is omitted.
+    private static func droppingBrokenCards(_ text: String) -> String {
+        var output = ""
+        var index = text.startIndex
+        var inString = false
+        var escaped = false
+        while index < text.endIndex {
+            let character = text[index]
+            if inString {
+                output.append(character)
+                if escaped { escaped = false } else if character == "\\" { escaped = true } else if character == "\"" { inString = false }
+                index = text.index(after: index)
+                continue
+            }
+            if character == "\"", text[index...].hasPrefix("\"cards\"") {
+                let afterKey = text.index(index, offsetBy: "\"cards\"".count)
+                var cursor = afterKey
+                while cursor < text.endIndex, text[cursor].isWhitespace { cursor = text.index(after: cursor) }
+                if cursor < text.endIndex, text[cursor] == ":" {
+                    cursor = text.index(after: cursor)
+                    while cursor < text.endIndex, text[cursor].isWhitespace { cursor = text.index(after: cursor) }
+                    if cursor < text.endIndex, text[cursor] == "[" {
+                        output.append(contentsOf: text[index..<cursor])
+                        let repaired = repairedCardArray(text, openBracket: cursor)
+                        output.append(repaired.array)
+                        index = repaired.end
+                        continue
+                    }
+                }
+            }
+            if character == "\"" { inString = true }
+            output.append(character)
+            index = text.index(after: index)
+        }
+        return output
+    }
+
+    private static func repairedCardArray(_ text: String, openBracket: String.Index) -> (array: String, end: String.Index) {
+        var kept: [String] = []
+        var index = text.index(after: openBracket)
+        while index < text.endIndex {
+            while index < text.endIndex, text[index].isWhitespace || text[index] == "," {
+                index = text.index(after: index)
+            }
+            guard index < text.endIndex else { break }
+            if text[index] == "]" {
+                return ("[" + kept.joined(separator: ",") + "]", text.index(after: index))
+            }
+            guard text[index] == "{" else { break }
+            guard let object = scanContainer(text, from: index) else {
+                return ("[" + kept.joined(separator: ",") + "]", text.endIndex)
+            }
+            if let cleaned = parsedObject(object.slice) { kept.append(cleaned) }
+            index = object.end
+        }
+        return ("[" + kept.joined(separator: ",") + "]", index)
+    }
+
+    private static func scanContainer(_ text: String, from open: String.Index) -> (slice: String, end: String.Index)? {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        var index = open
+        while index < text.endIndex {
+            let character = text[index]
+            let next = text.index(after: index)
+            if inString {
+                if escaped { escaped = false } else if character == "\\" { escaped = true } else if character == "\"" { inString = false }
+                index = next
+                continue
+            }
+            if character == "\"" { inString = true }
+            else if character == "{" { depth += 1 }
+            else if character == "}" {
+                depth -= 1
+                if depth == 0 { return (String(text[open..<next]), next) }
+            }
+            index = next
+        }
+        return nil
+    }
+
+    private static func parsedObject(_ slice: String) -> String? {
+        if isJSONObject(slice) { return slice }
+        let cleaned = removingTrailingCommas(slice)
+        return isJSONObject(cleaned) ? cleaned : nil
+    }
+
+    private static func isJSONObject(_ slice: String) -> Bool {
+        guard let data = slice.data(using: .utf8),
+              (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { return false }
+        return true
+    }
+
+    /// `{"latex":"x",}` is still that card.
+    private static func removingTrailingCommas(_ text: String) -> String {
+        var result = ""
+        var inString = false
+        var escaped = false
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            if inString {
+                result.append(character)
+                if escaped { escaped = false } else if character == "\\" { escaped = true } else if character == "\"" { inString = false }
+                index = text.index(after: index)
+                continue
+            }
+            if character == "\"" { inString = true; result.append(character); index = text.index(after: index); continue }
+            if character == "," {
+                var cursor = text.index(after: index)
+                while cursor < text.endIndex, text[cursor].isWhitespace { cursor = text.index(after: cursor) }
+                if cursor < text.endIndex, text[cursor] == "}" {
+                    index = cursor
+                    continue
+                }
+            }
+            result.append(character)
+            index = text.index(after: index)
+        }
+        return result
+    }
+}
+
 /// What has arrived of the part being solved: its answer once complete, the
 /// passages it quotes, the paragraphs written so far.
 struct StreamedPart: Equatable {
@@ -249,7 +423,11 @@ struct StreamedPart: Equatable {
         guard let root = PartialJSON.value(of: content) as? [String: Any],
               let parts = root["parts"] as? [[String: Any]], !parts.isEmpty else { return nil }
         let part = parts.first { ($0["label"] as? String) == label } ?? parts[0]
-        if let answer = part["answer"] as? [String: Any], let text = answer["text"] as? String, !text.isEmpty { answerText = text }
+        if let answer = part["answer"] as? [String: Any], let text = answer["text"] as? String, !text.isEmpty {
+            answerText = text
+        } else if let text = part["answer"] as? String, !text.isEmpty {
+            answerText = text
+        }
         if let latex = part["answerLatex"] as? String, !latex.isEmpty { answerLatex = latex }
         if let items = part["evidence"] as? [[String: Any]] {
             evidence = items.compactMap { item in

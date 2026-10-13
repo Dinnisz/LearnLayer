@@ -58,6 +58,8 @@ enum PaperEvaluation {
         var routeKind: String?
         /// Why that route was chosen ("equation", or the classifier's sentence).
         var routeReason: String?
+        /// The classifier's JSON, when that call ran.
+        var classifierJSON: String? = nil
         /// The subject name passed to the route. The solution's own subject can differ.
         var routeSubject: String?
         /// "1 yes, 2 no" when the item has an answer key.
@@ -229,6 +231,9 @@ enum PaperEvaluation {
                 + " · needsFigure \(record.solution?.needsFigure ?? false)"
                 + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
             )
+            if let json = record.classifierJSON, !json.isEmpty {
+                lines.append("- classifier: \(json.replacingOccurrences(of: "\n", with: " "))")
+            }
             if record.audioNeeded {
                 lines.append("- **\(QuestionSession.audioNeededTitle).** \(QuestionSession.audioNeededDetail)")
             }
@@ -271,6 +276,9 @@ enum PaperEvaluation {
                          record.pdf, record.page ?? 0, record.label, record.route ?? "-",
                          record.routeKind ?? "-", record.routeReason ?? "-",
                          record.routeSubject ?? "-", didEscalate(record) ? "yes" : "no", record.cost, record.calls))
+            if let json = record.classifierJSON, !json.isEmpty {
+                print("    classifier \(json.replacingOccurrences(of: "\n", with: " "))")
+            }
         }
         fflush(stdout)
     }
@@ -510,6 +518,7 @@ enum PaperEvaluation {
         record.routeKind = session.routeKind
         record.routeReason = session.routeReason
         record.routeSubject = session.routeSubject
+        record.classifierJSON = session.classifierJSON.isEmpty ? nil : session.classifierJSON
         if case .failed(let message) = session.state { record.error = message }
         // The stronger model, when a check failed, replaces the answer.
         for _ in 0..<600 where session.isConfirming { try? await Task.sleep(for: .seconds(0.5)) }

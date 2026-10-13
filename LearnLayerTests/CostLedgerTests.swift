@@ -136,6 +136,7 @@ struct CostLedgerTests {
         finished.routeKind = "reading"
         finished.routeReason = "commentary on a text"
         finished.routeSubject = "História A"
+        finished.classifierJSON = #"{"kind":"reading","needs_strong":false,"reason":"commentary on a text"}"#
         finished.keyResult = "1 yes"
         finished.cost = 0.004
         finished.calls = 1
@@ -152,6 +153,7 @@ struct CostLedgerTests {
         #expect(markdown.contains("kind reading"))
         #expect(markdown.contains("reason commentary on a text"))
         #expect(markdown.contains("hint História A"))
+        #expect(markdown.contains("classifier: {\"kind\":\"reading\",\"needs_strong\":false,\"reason\":\"commentary on a text\"}"))
         #expect(markdown.contains("key 1 yes"))
         #expect(markdown.contains("escalated no"))
         #expect(!markdown.contains("escalated yes"))

@@ -19,14 +19,18 @@ enum QuestionClassifier {
     static let timeout: TimeInterval = 20
     static let maxTokens = 180
 
-    static func classify(groupText: String, images: [Data]) async throws -> RouteDecision.Classification? {
+    /// `raw` is the model's text, kept even when the JSON cannot be read.
+    static func classify(groupText: String, images: [Data]) async throws -> (classification: RouteDecision.Classification?, raw: String) {
         #if DEBUG
-        if let mock { return await mock(groupText) }
+        if let mock {
+            let value = await mock(groupText)
+            return (value, value?.raw ?? "")
+        }
         #endif
-        if ExplanationProvider.usesMock { return nil }
-        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { return nil }
+        if ExplanationProvider.usesMock { return (nil, "") }
+        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { return (nil, "") }
         let pictures = thumbnails(for: images, text: groupText)
-        if pictures == nil { return nil }
+        if pictures == nil { return (nil, "") }
         let clipped = String(groupText.prefix(3500))
         do {
             let content = try await OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
@@ -34,10 +38,10 @@ enum QuestionClassifier {
                     system: systemPrompt, user: clipped, images: pictures ?? [],
                     schemaName: "classify", schema: schema, maxTokens: maxTokens, timeout: timeout
                 )
-            return parse(content)
+            return (parse(content), content)
         } catch {
             if OpenRouterClient.isCostCap(error) { throw error }
-            return nil
+            return (nil, "")
         }
     }
 
@@ -67,11 +71,15 @@ enum QuestionClassifier {
     Classify one exam question. Do not solve it. Reply with JSON only.
     kind is exactly one of reading, calculation, figure_data, mixed.
     reading: the student interprets, comments on, or recalls a text. A year, a line \
-    number, a coin value, "n.º", or a picture of a manuscript or painting is still reading.
+    number, a coin value, "n.º", a picture of a manuscript or painting, or true/false \
+    statements (I, II, III, IV, V) about a text are still reading.
     calculation: an equation, a numeric result to compute, or a unit to use.
     figure_data: the answer depends on values read from a graph, circuit, diagram, or table.
     mixed: both a calculation and a text.
-    needs_strong is false only when kind is reading and the text alone is enough. Otherwise true.
+    needs_strong is false for reading, including true/false statements about a text. \
+    Set needs_strong true only when the student must calculate or read values from a \
+    figure, graph, diagram, or table. If you set it true, the reason must contain \
+    the word "calculation" or "figure".
     reason is one short sentence, with no solution.
     """
 

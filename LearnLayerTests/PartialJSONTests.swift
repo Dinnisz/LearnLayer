@@ -93,4 +93,52 @@ struct PartialJSONTests {
         #expect(plain.part("1")?.answer.text == "2")
         #expect(fenced.part("1")?.answer.text == "2")
     }
+
+    @Test func aPlainStringAnswerDecodes() throws {
+        let json = #"{"subject":"Biology","parts":[{"label":"1","answer":"A mitocôndria produz ATP."}]}"#
+        let solution = try OpenRouterClient.decode(ProblemSolution.self, fromContent: json)
+        #expect(solution.part("1")?.answer.text == "A mitocôndria produz ATP.")
+        #expect(solution.part("1")?.answer.expression == nil)
+    }
+
+    @Test func aMissingLatexValueKeepsTheOtherCards() throws {
+        let json = #"{"subject":"Biology","parts":[{"label":"1","answer":{"text":"(A) osmose"},"cards":[{"title":"Keep","latex":"H_2O"},{"title":"Broken","latex":},{"title":"Also","latex":"Na+"}]}]}"#
+        let solution = try OpenRouterClient.decode(ProblemSolution.self, fromContent: json)
+        #expect(solution.part("1")?.answer.text == "(A) osmose")
+        let titles = solution.part("1")?.cards?.map(\.title) ?? []
+        #expect(titles.contains("Keep"))
+        #expect(titles.contains("Also"))
+        #expect(titles.contains("Broken"))
+    }
+
+    @Test func anUnparseableCardIsDropped() throws {
+        let json = #"{"subject":"BG","parts":[{"label":"11","answer":{"text":"(C) osmose"},"cards":[{"title":"Keep","latex":"H_2O"},{"title":"bad","latex":@@@},{"title":"Also","latex":"Na+"}]}]}"#
+        let solution = try OpenRouterClient.decode(ProblemSolution.self, fromContent: json)
+        #expect(solution.part("11")?.answer.text == "(C) osmose")
+        #expect(solution.part("11")?.cards?.map(\.title) == ["Keep", "Also"])
+    }
+
+    @Test func aCardThatIsNotAnObjectIsDropped() throws {
+        let json = #"{"subject":"BG","parts":[{"label":"1","answer":{"text":"B"},"cards":[{"title":"Keep","latex":"x"},"nope",{"title":"Also","latex":"y"}]}]}"#
+        let solution = try OpenRouterClient.decode(ProblemSolution.self, fromContent: json)
+        #expect(solution.part("1")?.cards?.map(\.title) == ["Keep", "Also"])
+    }
+
+    @Test func anUnreadableReplyKeepsTheWholeBody() {
+        let body = "{" + String(repeating: "y", count: 1800)
+        do {
+            _ = try OpenRouterClient.decode(ProblemSolution.self, fromContent: body)
+            Issue.record("expected an unreadable reply")
+        } catch let error as OpenRouterClient.Failure {
+            #expect(error.rawReply == body)
+            #expect(error.rawReply.count > 1500)
+        } catch {
+            Issue.record("unexpected \(error)")
+        }
+    }
+
+    @Test func aStreamedStringAnswerIsShown() {
+        let prefix = #"{"parts":[{"label":"1","answer":"ATP"}"#
+        #expect(StreamedPart(partialSolution: prefix, label: "1")?.answerText == "ATP")
+    }
 }

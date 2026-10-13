@@ -31,7 +31,13 @@ struct SolutionProviderRouteTests {
         let mixed = RouteDecision.Classification(kind: "mixed", needsStrong: false, reason: "both")
         #expect(RouteDecision.decide(classification: mixed).needsStrongModel == true)
         let flagged = RouteDecision.Classification(kind: "reading", needsStrong: true, reason: "unsure")
-        #expect(RouteDecision.decide(classification: flagged, subject: "Filosofia").needsStrongModel == true)
+        #expect(RouteDecision.decide(classification: flagged, subject: "Filosofia").needsStrongModel == false)
+        let statements = RouteDecision.Classification(kind: "reading", needsStrong: true, reason: "afirmações I a V sobre o texto")
+        #expect(RouteDecision.decide(classification: statements, subject: "Português").needsStrongModel == false)
+        let cited = RouteDecision.Classification(kind: "reading", needsStrong: true, reason: "a calculation is required")
+        #expect(RouteDecision.decide(classification: cited, subject: "Filosofia").needsStrongModel == true)
+        let figureReason = RouteDecision.Classification(kind: "reading", needsStrong: true, reason: "ler o gráfico")
+        #expect(RouteDecision.decide(classification: figureReason).needsStrongModel == true)
 
         #expect(RouteDecision.hardOverride(groupText: essay) == nil)
         #expect(RouteDecision.decide(classification: reading(), subject: nil).needsStrongModel == false)
@@ -44,6 +50,12 @@ struct SolutionProviderRouteTests {
         #expect(RouteDecision.hardOverride(groupText: "Simplifica x² + 1.")?.reason == "equation")
         #expect(RouteDecision.hardOverride(groupText: "Explain how plants use CO₂.")?.reason == "equation")
         #expect(RouteDecision.hardOverride(groupText: "On donne P(A) = 0,3.")?.reason == "equation")
+        #expect(RouteDecision.hardOverride(groupText: "On donne P(A).") == nil)
+        #expect(RouteDecision.hardOverride(groupText: "f(x)")?.reason == "equation")
+        #expect(RouteDecision.hardOverride(groupText: "Estuda f'(x) = 0.")?.reason == "equation")
+        #expect(RouteDecision.hardOverride(groupText: "Calcula x^2 + 1.")?.reason == "equation")
+        #expect(RouteDecision.hardOverride(groupText: "Resolve 2x.")?.reason == "equation")
+        #expect(RouteDecision.hardOverride(groupText: "Simplifica x2 + 1.")?.reason == "equation")
         #expect(RouteDecision.hardOverride(groupText: "Determine a distância, 5 km.")?.reason == "unit")
         #expect(RouteDecision.hardOverride(groupText: "Calcule a energia libertada, em kJ.")?.reason == "unit")
         #expect(RouteDecision.hardOverride(groupText: "A temperatura é 20 °C.")?.reason == "unit")
@@ -57,6 +69,9 @@ struct SolutionProviderRouteTests {
         #expect(RouteDecision.decide(classification: commentary, subject: "Matemática A").reason == "quantitative subject")
         #expect(RouteDecision.decide(classification: commentary, subject: "数学").needsStrongModel == true)
         #expect(RouteDecision.decide(classification: commentary, subject: "Física").needsStrongModel == true)
+        #expect(RouteDecision.decide(classification: commentary, subject: "Química").needsStrongModel == true)
+        #expect(RouteDecision.decide(classification: commentary, subject: "Biology and Geology").needsStrongModel == false)
+        #expect(RouteDecision.decide(classification: commentary, subject: "Biologia e Geologia").needsStrongModel == false)
         #expect(RouteDecision.decide(classification: commentary, subject: "História A").needsStrongModel == false)
         #expect(RouteDecision.decide(classification: commentary, subject: "Filosofia").needsStrongModel == false)
         #expect(RouteDecision.decide(classification: nil, subject: "History A").needsStrongModel == true)
@@ -64,7 +79,10 @@ struct SolutionProviderRouteTests {
 
     @Test func theClassifierJsonIsStrict() {
         let parsed = QuestionClassifier.parse(#"{"kind":"reading","needs_strong":false,"reason":"commentary"}"#)
-        #expect(parsed == RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary"))
+        #expect(parsed?.kind == "reading")
+        #expect(parsed?.needsStrong == false)
+        #expect(parsed?.reason == "commentary")
+        #expect(parsed?.raw == #"{"kind":"reading","needs_strong":false,"reason":"commentary"}"#)
         #expect(QuestionClassifier.parse("not json") == nil)
         #expect(QuestionClassifier.parse(#"{"kind":"essay","needs_strong":false,"reason":"x"}"#) == nil)
         #expect(QuestionClassifier.parse(#"{"kind":"reading","reason":"x"}"#) == nil)
@@ -126,5 +144,373 @@ struct SolutionProviderRouteTests {
         let given = #"{"subject":"Math","confidence":0.4,"parts":[{"label":"1"}]}"#
         let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(given.utf8))
         #expect(solution.confidence == 0.4)
+    }
+
+    /// Choice markers, plural suffixes, and a degree read as "o" are not equations.
+    /// f(x), 2x, and x^2 still are, and they never reach the classifier.
+    #if DEBUG
+    @Test func choiceMarkersAndDegreeMarksReachTheClassifier() async {
+        let calls = CallCount()
+        QuestionClassifier.mock = { _ in
+            calls.value += 1
+            return RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
+        }
+        defer { QuestionClassifier.mock = nil }
+        let samples = [
+            "g (A)",
+            "g(A)",
+            "desde que essa ação (A) seja",
+            "Estado (A)",
+            "Estado(A)",
+            "nomeadamente (A)",
+            "nomeadamente(A)",
+            "ocorre (A) (B) (C) (D)",
+            "o(s)",
+            "gráfico(s)",
+            "função(ões)",
+            "aluno(es)",
+            "carta(as)",
+            "livro(os)",
+            "20o N",
+            "latitude 20º N",
+            "Prova 623/1.ª Fase",
+            "f(s)",
+        ]
+        for sample in samples {
+            let before = calls.value
+            #expect(RouteDecision.hardOverride(groupText: sample) == nil, "counted as an equation: \(sample)")
+            let route = try? await SolutionProvider.classifiedRoute(groupText: sample, images: [], subject: "Filosofia")
+            #expect(route?.needsStrongModel == false, sample)
+            #expect(calls.value == before + 1, "classifier skipped: \(sample)")
+        }
+        let formulas = ["f(x)", "Resolve 2x + 1.", "Calcula x^2.", "Simplifica x² + 1."]
+        for formula in formulas {
+            let before = calls.value
+            #expect(RouteDecision.hardOverride(groupText: formula)?.reason == "equation", formula)
+            let route = try? await SolutionProvider.classifiedRoute(groupText: formula, images: [], subject: "Filosofia")
+            #expect(route?.reason == "equation", formula)
+            #expect(calls.value == before, "classifier ran for \(formula)")
+        }
+    }
+
+    @Test func aReadingFlagStillUsesTheFastModel() async {
+        let raw = #"{"kind":"reading","needs_strong":true,"reason":"true or false statements I to V about the text"}"#
+        QuestionClassifier.mock = { _ in
+            RouteDecision.Classification(
+                kind: "reading", needsStrong: true,
+                reason: "true or false statements I to V about the text", raw: raw
+            )
+        }
+        defer { QuestionClassifier.mock = nil }
+        let route = try? await SolutionProvider.classifiedRoute(
+            groupText: "Classifica as afirmações I, II, III, IV e V.", images: [], subject: "Português"
+        )
+        #expect(route?.needsStrongModel == false)
+        #expect(route?.kind == "reading")
+        #expect(route?.classifierJSON == raw)
+
+        let cited = #"{"kind":"reading","needs_strong":true,"reason":"needs a calculation"}"#
+        QuestionClassifier.mock = { _ in
+            RouteDecision.Classification(kind: "reading", needsStrong: true, reason: "needs a calculation", raw: cited)
+        }
+        let strong = try? await SolutionProvider.classifiedRoute(
+            groupText: "Classifica as afirmações e calcula.", images: [], subject: "Português"
+        )
+        #expect(strong?.needsStrongModel == true)
+        #expect(strong?.classifierJSON == cited)
+    }
+
+    @Test func readingWithReadableTextStaysOnTheFastModel() async {
+        let calls = CallCount()
+        QuestionClassifier.mock = { _ in
+            calls.value += 1
+            return RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
+        }
+        defer { QuestionClassifier.mock = nil }
+        let essays = [
+            "Comente a atitude do sujeito poético no excerto, fundamentando a sua resposta.",
+            "Explique, numa frase, o que é a fotossíntese.",
+            "Determine o tema principal do texto.",
+            "Name the organelle that produces ATP.",
+            "Which statement is correct? A) Paris B) Rome C) Cairo",
+            "O equilíbrio químico desloca-se no sentido previsto por Le Chatelier.",
+            "Selecione a única opção que permite obter uma afirmação correta. I e II.",
+            "Faça corresponder cada elemento da coluna A a um elemento da coluna B.",
+            "Répondez en citant l'auteur du texte.",
+        ]
+        for essay in essays {
+            #expect(RouteDecision.hardOverride(groupText: essay) == nil, essay)
+            let route = try? await SolutionProvider.classifiedRoute(groupText: essay, images: [], subject: nil)
+            #expect(route?.needsStrongModel == false, essay)
+        }
+        #expect(calls.value == essays.count)
+    }
+
+    @Test func theSameReadingStaysFastInAnyLanguage() async {
+        let essays = [
+            "Explain how the writer presents the theme of loneliness.",
+            "Explica las causas de la Revolución francesa.",
+            "Répondez à la question en vous appuyant sur le texte.",
+            "Fasse den Text in drei Sätzen zusammen.",
+            "请根据短文回答：作者的观点是什么？",
+            "اشرح الفكرة الرئيسية للنص في فقرة واحدة.",
+        ]
+        QuestionClassifier.mock = { _ in
+            RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
+        }
+        defer { QuestionClassifier.mock = nil }
+        for essay in essays {
+            #expect(RouteDecision.hardOverride(groupText: essay) == nil, essay)
+            let route = try? await SolutionProvider.classifiedRoute(groupText: essay, images: [], subject: nil)
+            #expect(route?.needsStrongModel == false, "expected fast: \(essay)")
+        }
+    }
+
+    /// An empty crop or a failed classification is strong. A figure is strong only
+    /// when the classifier calls it figure data. A reading label keeps a painting fast.
+    @Test func aFigureOrUnreadableTextStartsOnTheStrongModel() async {
+        #expect(RouteDecision.hardOverride(groupText: "") == nil)
+        #expect(RouteDecision.hardOverride(groupText: "7.") == nil)
+        #expect(RouteDecision.hardOverride(groupText: "12") == nil)
+        #expect(RouteDecision.decide(classification: nil).reason == "classifier failed")
+        let figure = RouteDecision.Classification(kind: "figure_data", needsStrong: true, reason: "read the graph")
+        #expect(RouteDecision.decide(classification: figure, subject: "História A").needsStrongModel == true)
+        QuestionClassifier.mock = { _ in
+            RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "a manuscript")
+        }
+        defer { QuestionClassifier.mock = nil }
+        let painting = try? await SolutionProvider.classifiedRoute(
+            groupText: "Describe the painting in the figure.", images: [], subject: "Philosophy"
+        )
+        #expect(painting?.needsStrongModel == false)
+        QuestionClassifier.mock = { _ in nil }
+        let unreadable = try? await SolutionProvider.classifiedRoute(groupText: "7.", images: [], subject: "Filosofia")
+        #expect(unreadable?.needsStrongModel == true)
+        #expect(unreadable?.reason == "classifier failed")
+    }
+
+    @Test func aFormulaMissingFromTheTextStillLooksLikeMath() async {
+        #expect(RouteDecision.hardOverride(groupText: "Calcule a energia libertada na reação, em kJ.")?.reason == "unit")
+        #expect(RouteDecision.hardOverride(groupText: "Determine o valor da velocidade do bloco, em m/s.")?.reason == "unit")
+        #expect(RouteDecision.hardOverride(groupText: "Explain how plants use CO₂.")?.reason == "equation")
+        let calls = CallCount()
+        QuestionClassifier.mock = { _ in
+            calls.value += 1
+            return RouteDecision.Classification(kind: "calculation", needsStrong: true, reason: "a numeric result")
+        }
+        defer { QuestionClassifier.mock = nil }
+        let prose = [
+            "Determine o afixo do número complexo z.",
+            "Estude a função f quanto à monotonia.",
+            "Calcule a constante de equilíbrio Kc à temperatura T.",
+        ]
+        for text in prose {
+            #expect(RouteDecision.hardOverride(groupText: text) == nil, text)
+            let route = try? await SolutionProvider.classifiedRoute(groupText: text, images: [], subject: nil)
+            #expect(route?.needsStrongModel == true, text)
+            #expect(route?.kind == "calculation", text)
+        }
+        #expect(calls.value == prose.count)
+        let before = calls.value
+        let unit = try? await SolutionProvider.classifiedRoute(groupText: "Calcule a energia, em kJ.", images: [], subject: nil)
+        #expect(unit?.reason == "unit")
+        #expect(calls.value == before)
+    }
+
+    /// A year, a line number, or a percent is not a calculation. A unit still is.
+    @Test func anyDigitInTheStemOrTheOptionsStartsOnTheStrongModel() async {
+        let prose = [
+            "Comente as linhas 3-5 do texto.",
+            "The army marched in 1944.",
+            "What is 2+3? A) 4 B) 5 C) 6",
+            "Nenne 3 Beispiele.",
+            "The class average rose by 12%.",
+            "Der Wert ist 3,5.",
+        ]
+        QuestionClassifier.mock = { _ in
+            RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
+        }
+        defer { QuestionClassifier.mock = nil }
+        for text in prose {
+            #expect(RouteDecision.hardOverride(groupText: text) == nil, text)
+            let route = try? await SolutionProvider.classifiedRoute(groupText: text, images: [], subject: "História A")
+            #expect(route?.needsStrongModel == false, text)
+        }
+        #expect(RouteDecision.hardOverride(groupText: "The army marched 5 km in 1944.")?.reason == "unit")
+        #expect(RouteDecision.hardOverride(groupText: "Un tren recorre 5 km en 2 h.")?.reason == "unit")
+    }
+
+    @Test func formulasAndProbabilityStartOnTheStrongModel() async {
+        let equations = [
+            "Determine o afixo do número complexo z = 1 + i.",
+            "Considere a função f, de domínio ℝ, definida por f(x) = x^2 * exp(-x).",
+            "已知 f(x)=x^{2}+1，求 f'(x)。",
+            "计算 \\int_0^1 x^2 \\, dx",
+            "احسب 2x + 3 = 11",
+            "Calcula el límite de (x^2 - 1)/(x - 1) cuando x tiende a 1.",
+            "Gegeben ist s = 1/2 at^2. Bestimme die Beschleunigung.",
+            "On donne P(A) = 0,3. Calculer P(non A).",
+            "Simplifica x² + 1.",
+        ]
+        for text in equations {
+            #expect(RouteDecision.hardOverride(groupText: text)?.reason == "equation", text)
+        }
+        let sums = ["Compute 2 - 3.", "求２＋３的值。", "احسب ٢+٣", "محاسبه کنید: ۵+۳", "मान ज्ञात कीजिए: २+३"]
+        QuestionClassifier.mock = { _ in
+            RouteDecision.Classification(kind: "calculation", needsStrong: true, reason: "a numeric result")
+        }
+        defer { QuestionClassifier.mock = nil }
+        for text in sums {
+            #expect(RouteDecision.hardOverride(groupText: text) == nil, text)
+            let route = try? await SolutionProvider.classifiedRoute(groupText: text, images: [], subject: nil)
+            #expect(route?.kind == "calculation", text)
+        }
+    }
+
+    @Test func aSubjectCanForceTheStrongModelAndNeverTheFastOne() async {
+        let calls = CallCount()
+        QuestionClassifier.mock = { _ in
+            calls.value += 1
+            return RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
+        }
+        defer { QuestionClassifier.mock = nil }
+        let quantitative = ["Mathematics", "Matemática", "数学", "Física", "Física e Química A", "MACS", "Química"]
+        for subject in quantitative {
+            let before = calls.value
+            let route = try? await SolutionProvider.classifiedRoute(groupText: "Who wrote the Principia?", images: [], subject: subject)
+            #expect(route?.needsStrongModel == true, subject)
+            #expect(route?.reason == "quantitative subject", subject)
+            #expect(calls.value == before, subject)
+        }
+        let readingSubjects = ["History", "História A", "Philosophie", "English", "Biology and Geology", "Biologie", "Geologia"]
+        for subject in readingSubjects {
+            let route = try? await SolutionProvider.classifiedRoute(groupText: "Who wrote the Principia?", images: [], subject: subject)
+            #expect(route?.needsStrongModel == false, subject)
+        }
+        #expect(calls.value == readingSubjects.count)
+        QuestionClassifier.mock = { _ in nil }
+        let history = try? await SolutionProvider.classifiedRoute(groupText: "Who wrote the Principia?", images: [], subject: "History")
+        #expect(history?.needsStrongModel == true)
+        let equation = try? await SolutionProvider.classifiedRoute(groupText: "Resolve 2x + 5 = 11.", images: [], subject: "History")
+        #expect(equation?.reason == "equation")
+    }
+
+    @Test func aReadingSubjectStaysFastWhenThePageHasYearsOrAFigure() async {
+        let history = "Explica o impacto da revolução de 1820, a partir do documento n.º 2."
+        #expect(RouteDecision.hardOverride(groupText: history) == nil)
+        #expect(RouteDecision.decide(classification: nil, subject: "História A").needsStrongModel == true)
+        QuestionClassifier.mock = { _ in
+            RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
+        }
+        defer { QuestionClassifier.mock = nil }
+        for subject in ["História A", "History A", "Filosofia", "Philosophy", "فلسفة"] {
+            let route = try? await SolutionProvider.classifiedRoute(groupText: history, images: [Data([1, 2, 3])], subject: subject)
+            #expect(route?.needsStrongModel == false, subject)
+            #expect(route?.kind == "reading", subject)
+        }
+        let empty = try? await SolutionProvider.classifiedRoute(groupText: "", images: [], subject: "Filosofia")
+        #expect(empty?.needsStrongModel == false)
+        let painting = try? await SolutionProvider.classifiedRoute(
+            groupText: "Describe the painting in the figure.", images: [], subject: "Philosophy"
+        )
+        #expect(painting?.needsStrongModel == false)
+        #expect(RouteDecision.hardOverride(groupText: "Calcula 2/3.") == nil)
+        #expect(RouteDecision.hardOverride(groupText: "Determine a distância, 5 km.")?.reason == "unit")
+        #expect(RouteDecision.hardOverride(groupText: "Calcule a energia libertada na reação, em kJ.")?.reason == "unit")
+        #expect(RouteDecision.hardOverride(groupText: "Explain how plants use CO₂.")?.reason == "equation")
+        let math = try? await SolutionProvider.classifiedRoute(groupText: history, images: [], subject: "Mathematics A")
+        #expect(math?.reason == "quantitative subject")
+        QuestionClassifier.mock = { _ in
+            RouteDecision.Classification(kind: "figure_data", needsStrong: true, reason: "read the graph")
+        }
+        let graph = try? await SolutionProvider.classifiedRoute(
+            groupText: "Determina o valor a partir do gráfico.", images: [], subject: "História A"
+        )
+        #expect(graph?.needsStrongModel == true)
+        #expect(graph?.kind == "figure_data")
+        let footnote = "Explica a revolução¹ a partir do manuscrito."
+        #expect(RouteDecision.hardOverride(groupText: footnote) == nil)
+    }
+
+    @Test func histA623AndFil714WithAManuscriptStayFast() async {
+        let history = """
+        EXAME FINAL NACIONAL DO ENSINO SECUNDÁRIO
+        Prova Escrita de História A
+        11.º Ano de Escolaridade
+        Decreto-Lei n.º 55/2018, de 6 de julho
+        Prova 623/1.ª Fase
+        1. Explica o impacto da revolução de 1820, a partir do documento n.° 2.
+        Lei n.º 46/86. O texto e/ou a imagem. nomeadamente (A)
+        latitude 20o N
+        """
+        let philosophy = """
+        Prova Escrita de Filosofia
+        Decreto-Lei n.º 55/2018, de 6 de julho
+        Prova 714/1.ª Fase
+        3. Comenta a tese do autor a partir do texto. g (A)
+        8. desde que essa ação (A) seja legítima.
+        9. O Estado (A) não pode.
+        """
+        #expect(RouteDecision.hardOverride(groupText: history) == nil)
+        #expect(RouteDecision.hardOverride(groupText: philosophy) == nil)
+        let calls = CallCount()
+        QuestionClassifier.mock = { _ in
+            calls.value += 1
+            return RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
+        }
+        defer { QuestionClassifier.mock = nil }
+        let historyRoute = try? await SolutionProvider.classifiedRoute(groupText: history, images: [Data([9])], subject: "História A")
+        #expect(historyRoute?.needsStrongModel == false)
+        #expect(historyRoute?.kind == "reading")
+        #expect(historyRoute?.reason == "commentary on a text")
+        let philosophyRoute = try? await SolutionProvider.classifiedRoute(groupText: philosophy, images: [Data([9])], subject: "Filosofia")
+        #expect(philosophyRoute?.needsStrongModel == false)
+        #expect(philosophyRoute?.kind == "reading")
+        let biology = """
+        ocorre (A) (B) (C) (D)
+        o(s) gráfico(s) função(ões)
+        11. Assinale a opção correta.
+        """
+        let biologyRoute = try? await SolutionProvider.classifiedRoute(
+            groupText: biology, images: [], subject: "Biology and Geology"
+        )
+        #expect(biologyRoute?.needsStrongModel == false)
+        #expect(calls.value == 3)
+    }
+
+    @Test func extraPagesDoNotMakeAReadingQuestionStrong() async {
+        QuestionClassifier.mock = { _ in
+            RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
+        }
+        defer { QuestionClassifier.mock = nil }
+        let essay = "Explain how the writer presents the theme of loneliness."
+        let route = try? await SolutionProvider.classifiedRoute(groupText: essay, images: [Data([0x01]), Data([0x02])], subject: "English")
+        #expect(route?.needsStrongModel == false)
+        #expect(route?.kind == "reading")
+    }
+    #endif
+
+    @Test func evalSubjectComesFromTheItemOrThePdfName() {
+        #expect(ExamFileSubject.inferred(fromFileName: "HistA623.pdf") == "History A")
+        #expect(ExamFileSubject.inferred(fromFileName: "Fil714.pdf") == "Philosophy")
+        #expect(ExamFileSubject.inferred(fromFileName: "MatA635.pdf") == "Mathematics A")
+        #expect(ExamFileSubject.inferred(fromFileName: "MACS11.pdf") == "MACS")
+        #expect(ExamFileSubject.inferred(fromFileName: "profile.pdf") == nil)
+        #expect(ExamFileSubject.resolve(explicit: "Filosofia", pdfName: "MatA635.pdf") == "Filosofia")
+        #expect(ExamFileSubject.resolve(explicit: "  ", pdfName: "HistA623.pdf") == "History A")
+        #expect(ExamFileSubject.resolve(explicit: nil, pdfName: "Fil714") == "Philosophy")
+
+        let essay = "Explica o impacto da revolução de 1820, a partir do documento n.º 2."
+        let history = ExamFileSubject.resolve(explicit: nil, pdfName: "HistA623.pdf")
+        #expect(RouteDecision.decide(classification: reading(), subject: history).needsStrongModel == false)
+        let philosophy = ExamFileSubject.resolve(explicit: nil, pdfName: "Fil714.pdf")
+        #expect(RouteDecision.decide(classification: reading(), subject: philosophy).needsStrongModel == false)
+        #expect(RouteDecision.decide(classification: nil, subject: philosophy).needsStrongModel == true)
+        let math = ExamFileSubject.resolve(explicit: nil, pdfName: "MatA635.pdf")
+        #expect(RouteDecision.decide(classification: reading(), subject: math).needsStrongModel == true)
+        #expect(RouteDecision.decide(classification: reading(), subject: math).reason == "quantitative subject")
+        let named = ExamFileSubject.resolve(explicit: "Philosophy", pdfName: "MatA635.pdf")
+        #expect(RouteDecision.decide(classification: reading(), subject: named).needsStrongModel == false)
+        #expect(RouteDecision.hardOverride(groupText: essay) == nil)
     }
 }

@@ -275,7 +275,9 @@ struct OpenRouterClient {
         do {
             return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
         } catch {
-            throw Failure.stream("ended unreadable: \(error)")
+            // decode already logged the whole reply. Asking again is the second charge;
+            // a repaired card does not reach this catch.
+            throw Failure.stream("ended unreadable")
         }
     }
 
@@ -571,13 +573,31 @@ struct OpenRouterClient {
     static func decode<T: Decodable>(_ type: T.Type, fromContent content: String) throws -> T {
         let content = ToolCallMarkup.jsonObject(in: content) ?? content
         guard let start = content.firstIndex(of: "{"), let end = content.lastIndex(of: "}") else {
-            throw Failure.unreadableReply(String(content.prefix(1500)))
+            logUnreadable(content, reason: "no JSON object")
+            throw Failure.unreadableReply(content)
         }
-        do {
-            return try JSONDecoder().decode(T.self, from: Data(content[start...end].utf8))
-        } catch {
-            throw Failure.unreadableReply("\(error)\n---\n" + String(content.prefix(1500)))
+        let slice = String(content[start...end])
+        let repaired = SolutionJSON.repaired(slice)
+        var attempts = [slice]
+        if repaired != slice { attempts.append(repaired) }
+        if let closed = PartialJSON.repaired(slice), !attempts.contains(closed) { attempts.append(closed) }
+        var lastError: Error?
+        for candidate in attempts {
+            do {
+                return try JSONDecoder().decode(T.self, from: Data(candidate.utf8))
+            } catch {
+                lastError = error
+            }
         }
+        logUnreadable(content, reason: String(describing: lastError))
+        throw Failure.unreadableReply(content)
+    }
+
+    /// The whole reply, not a prefix. A cut at 1500 hid the broken card.
+    private static func logUnreadable(_ content: String, reason: String) {
+        #if DEBUG
+        print("Unreadable solution JSON (\(reason)):\n\(content)")
+        #endif
     }
 
     private static func errorMessage(in data: Data) -> String {

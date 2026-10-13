@@ -253,10 +253,14 @@ extension ProblemSolution.Part {
         asks = try container.decodeIfPresent(String.self, forKey: .asks) ?? ""
         hint = try container.decodeIfPresent(String.self, forKey: .hint) ?? ""
         steps = try container.decodeIfPresent([String].self, forKey: .steps) ?? []
-        answer = try container.decodeIfPresent(ProblemSolution.Answer.self, forKey: .answer) ?? .init(text: "", expression: nil)
+        if let text = try? container.decodeIfPresent(String.self, forKey: .answer), let text {
+            answer = ProblemSolution.Answer(text: text, expression: nil)
+        } else {
+            answer = (try? container.decodeIfPresent(ProblemSolution.Answer.self, forKey: .answer)) ?? .init(text: "", expression: nil)
+        }
         uses = (try? container.decodeIfPresent([String].self, forKey: .uses)) ?? []
         followUps = try? container.decodeIfPresent([String].self, forKey: .followUps)
-        cards = try? container.decodeIfPresent([ProblemSolution.Card].self, forKey: .cards)
+        cards = lossyCards(from: container)
         answerLatex = try? container.decodeIfPresent(String.self, forKey: .answerLatex)
         signTable = try? container.decodeIfPresent(SignTable.self, forKey: .signTable)
         continuity = try? container.decodeIfPresent(Continuity.self, forKey: .continuity)
@@ -265,5 +269,48 @@ extension ProblemSolution.Part {
         figureTopic = try? container.decodeIfPresent(String.self, forKey: .figureTopic)
         complex = try? container.decodeIfPresent(ComplexFigure.self, forKey: .complex)
         space = try? container.decodeIfPresent(SpaceFigure.self, forKey: .space)
+    }
+
+    /// One bad card is dropped. The cards around it stay.
+    private static func lossyCards(from container: KeyedDecodingContainer<CodingKeys>) -> [ProblemSolution.Card]? {
+        guard container.contains(.cards) else { return nil }
+        if (try? container.decodeNil(forKey: .cards)) == true { return nil }
+        guard var array = try? container.nestedUnkeyedContainer(forKey: .cards) else { return nil }
+        var cards: [ProblemSolution.Card] = []
+        while !array.isAtEnd {
+            if let card = try? array.decode(ProblemSolution.Card.self) {
+                cards.append(card)
+                continue
+            }
+            guard (try? array.decode(JSONSkip.self)) != nil else { break }
+        }
+        return cards
+    }
+}
+
+/// Consumes one JSON value so a card the model mangled doesn't discard the others.
+private struct JSONSkip: Decodable {
+    init(from decoder: Decoder) throws {
+        if let keyed = try? decoder.container(keyedBy: AnyKey.self) {
+            for key in keyed.allKeys { _ = try keyed.decode(JSONSkip.self, forKey: key) }
+            return
+        }
+        if var unkeyed = try? decoder.unkeyedContainer() {
+            while !unkeyed.isAtEnd { _ = try unkeyed.decode(JSONSkip.self) }
+            return
+        }
+        let single = try decoder.singleValueContainer()
+        if single.decodeNil() { return }
+        if (try? single.decode(Bool.self)) != nil { return }
+        if (try? single.decode(Double.self)) != nil { return }
+        if (try? single.decode(String.self)) != nil { return }
+        throw DecodingError.dataCorruptedError(in: single, debugDescription: "unreadable value")
+    }
+
+    private struct AnyKey: CodingKey {
+        var stringValue: String
+        var intValue: Int?
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { self.stringValue = "\(intValue)"; self.intValue = intValue }
     }
 }

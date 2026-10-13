@@ -111,6 +111,8 @@ final class QuestionSession: SpotlightSession {
     private(set) var routeKind = "unclassified"
     /// Why `route` was chosen, for the evaluation log.
     private(set) var routeReason = "unclassified"
+    /// The classifier's JSON, when that call ran.
+    private(set) var classifierJSON = ""
 
     /// The subject name that was used to choose the route.
     var routeSubject: String? {
@@ -244,6 +246,7 @@ final class QuestionSession: SpotlightSession {
             self.route = route
             self.routeKind = outcome.kind
             self.routeReason = outcome.reason
+            self.classifierJSON = outcome.classifierJSON
             if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
                 self.show(saved)
                 if route == .strong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }

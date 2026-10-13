@@ -53,10 +53,12 @@ enum SolutionProvider {
     }
 
     /// The model that solves a question, after the cheap classifier. An obvious
-    /// equation or unit, or a math or science subject, is strong and skips the call.
-    /// A failed classification is strong. Fast only when the classifier says reading
-    /// and `needs_strong` is false. A fast answer that fails `ChoiceCheck`, quotes
-    /// lines without naming them, or is not valid JSON is escalated once.
+    /// equation or unit, or a math, physics, or chemistry subject, is strong and
+    /// skips the call. A failed classification is strong. Fast when the classifier
+    /// says reading, including a reading item it flagged `needs_strong`, unless
+    /// that reason cites a calculation or figure data. A fast answer that fails
+    /// `ChoiceCheck`, quotes lines without naming them, or is not valid JSON is
+    /// escalated once.
     static func classifiedRoute(groupText: String, images: [Data], subject: String?) async throws -> RouteDecision.Outcome {
         #if DEBUG
         if let routeOverride {
@@ -70,8 +72,10 @@ enum SolutionProvider {
         if let named, !named.isEmpty, RouteDecision.subjectPushesStrong(named) {
             return RouteDecision.Outcome(needsStrongModel: true, reason: "quantitative subject", kind: "unclassified")
         }
-        let classification = try await QuestionClassifier.classify(groupText: groupText, images: images)
-        return RouteDecision.decide(classification: classification, subject: subject)
+        let classified = try await QuestionClassifier.classify(groupText: groupText, images: images)
+        var outcome = RouteDecision.decide(classification: classified.classification, subject: subject)
+        if !classified.raw.isEmpty { outcome.classifierJSON = classified.raw }
+        return outcome
     }
 
     /// The first solution (or the saved one), from the route's model: the
