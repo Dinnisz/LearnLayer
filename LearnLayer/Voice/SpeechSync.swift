@@ -22,6 +22,35 @@ nonisolated struct SpeechAlignment: Equatable, Sendable {
     var endTimes: [Double]
 }
 
+/// Playback time when the audio file has no word marks. A reported duration wins.
+/// Otherwise the utterance is about fourteen characters a second, so a mark in
+/// the middle is not logged at time zero.
+enum SpeechClock {
+    static func duration(reported: Double, characters: Int) -> Double {
+        if reported.isFinite, reported > 0.05 { return reported }
+        return max(0.4, Double(max(characters, 1)) / 14)
+    }
+
+    static func fraction(elapsed: Double, duration: Double) -> Double {
+        guard duration > 0, elapsed.isFinite else { return 0 }
+        return min(1, max(0, elapsed / duration))
+    }
+
+    /// How many UTF-16 units have been spoken at `fraction` of the utterance.
+    static func utf16End(spokenLength: Int, fraction: Double) -> Int {
+        let fraction = min(1, max(0, fraction.isFinite ? fraction : 0))
+        let length = max(spokenLength, 0)
+        return min(length, Int((fraction * Double(length)).rounded(.down)))
+    }
+
+    /// The span spoken since `previous`. A zero fraction has length zero.
+    static func range(spokenLength: Int, fraction: Double, previous: Int) -> NSRange {
+        let end = utf16End(spokenLength: spokenLength, fraction: fraction)
+        let start = min(max(previous, 0), end)
+        return NSRange(location: start, length: end - start)
+    }
+}
+
 /// When each mark is spoken. A character clock wins when one was given.
 /// OpenRouter speech has none, so a mark lights when playback time reaches
 /// that mark's share of the utterance (its UTF-16 span over the whole string).

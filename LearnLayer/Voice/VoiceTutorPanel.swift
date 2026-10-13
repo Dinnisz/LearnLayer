@@ -285,7 +285,7 @@ struct MarkedFormula: View {
         VStack(alignment: .leading, spacing: 8) {
             if let latex, !latex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 MathView(latex: latex, fontSize: fontSize)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: true)
                     .overlay {
                         SpeechStrokeOverlay(
                             strokes: formulaStrokes,
@@ -313,17 +313,20 @@ private struct SpeechStrokeOverlay: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let scaleX = proxy.size.width / CGFloat(max(bounds.width, 1))
-            let scaleY = proxy.size.height / CGFloat(max(bounds.height, 1))
-            ForEach(Array(strokes.enumerated()), id: \.offset) { _, stroke in
-                let width = max(CGFloat(stroke.rect.width) * scaleX, 10)
-                let height = max(CGFloat(stroke.rect.height) * scaleY, 10)
-                pen(stroke.kind)
+            let boxes = strokes.map {
+                SpeechMarkLayout.placed(
+                    rect: $0.rect,
+                    bounds: bounds,
+                    proposedWidth: Double(proxy.size.width),
+                    proposedHeight: Double(proxy.size.height)
+                )
+            }
+            ForEach(Array(boxes.enumerated()), id: \.offset) { index, box in
+                let width = max(CGFloat(box.width), 10)
+                let height = max(CGFloat(box.height), 10)
+                pen(strokes[index].kind)
                     .frame(width: width, height: height)
-                    .position(
-                        x: CGFloat(stroke.rect.x + stroke.rect.width / 2) * scaleX,
-                        y: CGFloat(stroke.rect.y + stroke.rect.height / 2) * scaleY
-                    )
+                    .position(x: CGFloat(box.x) + width / 2, y: CGFloat(box.y) + height / 2)
             }
         }
         .allowsHitTesting(false)

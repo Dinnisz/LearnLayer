@@ -44,6 +44,7 @@ final class VoiceTutorSession {
     /// Bumps when a new listen starts, so a cancelled utterance cannot clear the next one.
     @ObservationIgnored private var speechGeneration = 0
     @ObservationIgnored private var cues: [SpeechCue] = []
+    @ObservationIgnored private var spokenLength = 0
 
     var isSpeaking: Bool { phase == .presenting && speaker.isPlaying }
 
@@ -205,20 +206,22 @@ final class VoiceTutorSession {
 
     private func speak(_ reply: VoiceTutorReply, languageCode: String) async {
         let generation = speechGeneration
-        let model = AISettings.speechModel
-        let text = SpokenText.forSpeech(reply.spoken, model: model)
+        let selection = SpeechVoicePlan.selection(
+            locale: languageCode, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
+        )
+        let text = SpokenText.forSpeech(reply.spoken, model: selection.model)
         guard !text.isEmpty else {
             startedMarks = Set(reply.drawing.indices)
             revealed = reply.drawing.count
             return
         }
         cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map { ($0.segment, $0.anchor) }, alignment: nil)
-        let voiceID = AISettings.speechVoiceID
+        spokenLength = (text as NSString).length
         let hasKey = KeychainStore.hasOpenRouterKey
         var played = false
         if SpeechPlaybackPlan.engine(hasAPIKey: hasKey, attemptFailed: false) == .openRouter {
             played = await speakWithOpenRouter(
-                text, model: model, voiceID: voiceID, languageCode: languageCode, generation: generation
+                text, selection: selection, generation: generation
             )
         }
         guard !Task.isCancelled, generation == speechGeneration else { return }
@@ -227,7 +230,7 @@ final class VoiceTutorSession {
                 notice = String(localized: "The paid voice isn’t available, so this Mac is speaking.")
             }
             speaking = true
-            await speaker.speakLocally(text) { _, _ in
+            await speaker.speakLocally(text, locale: languageCode) { _, _ in
             } onLevel: { [weak self] level in
                 Task { @MainActor in self?.level = level }
             } onRange: { [weak self] range in
@@ -247,10 +250,10 @@ final class VoiceTutorSession {
     /// OpenRouter returns audio without timestamps, so each mark follows its share of the utterance
     /// as `AVAudioPlayer` advances.
     private func speakWithOpenRouter(
-        _ text: String, model: String, voiceID: String, languageCode: String, generation: Int
+        _ text: String, selection: SpeechVoicePlan.Selection, generation: Int
     ) async -> Bool {
         #if DEBUG
-        guard let hold = VoiceTutorSpend.reserve(text: text, model: model) else {
+        guard let hold = VoiceTutorSpend.reserve(text: text, model: selection.model) else {
             notice = String(localized: "The cost cap would be passed by the paid voice, so this Mac is speaking.")
             return false
         }
@@ -259,18 +262,19 @@ final class VoiceTutorSession {
         do {
             let key = KeychainStore.openRouterKey ?? ""
             let audio = try await voices.synthesize(
-                text: text, model: model, voiceID: voiceID, apiKey: key, languageCode: languageCode
+                text: text, model: selection.model, voiceID: selection.voice, apiKey: key, languageCode: selection.languageCode
             )
             #if DEBUG
-            VoiceTutorSpend.record(text: text, model: model, hold: hold)
+            VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
             #endif
             try Task.checkCancellation()
             guard generation == speechGeneration else { return true }
             speaking = true
-            try await speaker.play(mp3: audio, muted: muted) { [weak self] fraction, duration in
-                Task { @MainActor in self?.noteSpeech(fraction: fraction, duration: duration, throughUTF16: nil) }
+            let spokenLength = (text as NSString).length
+            try await speaker.play(mp3: audio, muted: muted, spokenLength: spokenLength) { [weak self] fraction, duration in
+                self?.noteSpeech(fraction: fraction, duration: duration, throughUTF16: nil)
             } onLevel: { [weak self] level in
-                Task { @MainActor in self?.level = level }
+                self?.level = level
             }
             if speechGeneration == generation { speaking = false }
             return true
@@ -287,9 +291,9 @@ final class VoiceTutorSession {
     }
 
     private func noteSpeech(fraction: Double, duration: Double, throughUTF16: Int?) {
-        guard let reply else { return }
+        guard reply != nil else { return }
         if throughUTF16 == nil, duration <= 0 { return }
-        let length = (SpokenText.forSpeech(reply.spoken, model: AISettings.speechModel) as NSString).length
+        let length = spokenLength
         let active = SpeechSync.active(
             cues: cues, fraction: fraction, duration: duration, spokenLength: length, throughUTF16: throughUTF16
         )

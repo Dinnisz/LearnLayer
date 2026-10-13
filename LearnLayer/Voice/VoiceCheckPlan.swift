@@ -103,6 +103,27 @@ enum VoiceCheckPlan {
         .filter { !already.contains($0) }
     }
 
+    /// The engine that spoke. Paid speech includes the HTTP status and the character cost.
+    /// The Mac fallback has neither.
+    static func engineLine(engine: String, model: String?, voice: String, httpStatus: Int?, cost: Double?) -> String {
+        var parts = ["speech", "engine", engine]
+        if let model, !model.isEmpty {
+            parts.append("model")
+            parts.append(model)
+        }
+        parts.append("voice")
+        parts.append(voice)
+        if let httpStatus {
+            parts.append("http")
+            parts.append(String(httpStatus))
+        }
+        if let cost {
+            parts.append("cost")
+            parts.append(String(format: "%.6f", cost))
+        }
+        return parts.joined(separator: " ")
+    }
+
     static func speechStartLine() -> String { "speech start" }
 
     static func speechEndLine(seconds: Double) -> String {

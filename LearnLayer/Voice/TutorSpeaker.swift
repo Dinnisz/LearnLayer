@@ -21,9 +21,9 @@ final class TutorSpeaker {
     private(set) var isPlaying = false
 
     func play(
-        mp3 data: Data, muted: Bool,
-        onFraction: @escaping (_ fraction: Double, _ duration: Double) -> Void,
-        onLevel: @escaping (Double) -> Void = { _ in }
+        mp3 data: Data, muted: Bool, spokenLength: Int = 0,
+        onFraction: @escaping @MainActor (_ fraction: Double, _ duration: Double) -> Void,
+        onLevel: @escaping @MainActor (Double) -> Void = { _ in }
     ) async throws {
         stop()
         let player = try AVAudioPlayer(data: data)
@@ -36,15 +36,19 @@ final class TutorSpeaker {
             throw OpenRouterSpeech.Failure.emptyAudio
         }
         isPlaying = true
-        let duration = player.duration
+        let started = Date()
+        let duration = SpeechClock.duration(reported: player.duration, characters: spokenLength)
         onFraction(0, duration)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             wait = continuation
             poll = Task { [weak self] in
                 while let self, !Task.isCancelled, self.player?.isPlaying == true {
-                    let length = self.player?.duration ?? 0
+                    let file = self.player?.duration ?? 0
                     let current = self.player?.currentTime ?? 0
-                    if length > 0 { onFraction(min(1, current / length), length) }
+                    let wall = Date().timeIntervalSince(started)
+                    let elapsed = current > 0.02 ? current : wall
+                    let length = SpeechClock.duration(reported: file, characters: spokenLength)
+                    onFraction(SpeechClock.fraction(elapsed: elapsed, duration: length), length)
                     self.player?.updateMeters()
                     let decibels = Double(self.player?.averagePower(forChannel: 0) ?? -160)
                     onLevel(AudioLevel.fromDecibels(decibels))
@@ -61,6 +65,7 @@ final class TutorSpeaker {
 
     func speakLocally(
         _ text: String,
+        locale: String = "",
         onFraction: @escaping (_ fraction: Double, _ duration: Double) -> Void,
         onLevel: @escaping (Double) -> Void = { _ in },
         onRange: @escaping (NSRange) -> Void = { _ in }
@@ -76,7 +81,7 @@ final class TutorSpeaker {
         relay.onRange = onRange
         isPlaying = true
         let utterance = AVSpeechUtterance(string: spoken)
-        utterance.voice = Self.voice(for: spoken)
+        utterance.voice = Self.voice(for: spoken, locale: locale)
         onFraction(0, 0)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             wait = continuation
@@ -137,19 +142,36 @@ final class TutorSpeaker {
     }
 
     /// A voice for the sentence's language and the student's region, so `pt-PT`
-    /// is not read with a `pt-BR` voice. Falls back to the Mac's current voice.
-    static func voice(for text: String, preferred: [String] = Locale.preferredLanguages) -> AVSpeechSynthesisVoice? {
+    /// is not read with a `pt-BR` voice. Joana wins among Portugal voices.
+    /// Falls back to the Mac's current voice.
+    static func voice(for text: String, locale: String = "", preferred: [String] = Locale.preferredLanguages) -> AVSpeechSynthesisVoice? {
+        if let choice = systemVoice(for: text, locale: locale, preferred: preferred) {
+            if let voice = AVSpeechSynthesisVoice(identifier: choice.identifier) { return voice }
+            if let voice = AVSpeechSynthesisVoice(language: choice.language) { return voice }
+        }
         let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
         let detected = letters.count >= 8 ? NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue : nil
-        let available = AVSpeechSynthesisVoice.speechVoices().map(\.language)
-        if let code = VoiceLocale.speechCode(detectedLanguage: detected, preferred: preferred, available: available),
-           let voice = AVSpeechSynthesisVoice(language: code) {
-            return voice
-        }
-        if let detected, let voice = AVSpeechSynthesisVoice(language: detected) {
-            return voice
-        }
+        if let detected, let voice = AVSpeechSynthesisVoice(language: detected) { return voice }
         return AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
+    }
+
+    /// The system voice `-voiceCheck` logs, and the one playback uses.
+    static func systemVoice(
+        for text: String = "", locale: String, preferred: [String] = Locale.preferredLanguages
+    ) -> SystemVoiceChoice? {
+        let tag = resolvedLocale(for: text, locale: locale, preferred: preferred)
+        let available = AVSpeechSynthesisVoice.speechVoices().map {
+            SystemVoiceChoice(name: $0.name, language: $0.language, identifier: $0.identifier)
+        }
+        return SystemVoicePlan.pick(locale: tag, available: available)
+    }
+
+    private static func resolvedLocale(for text: String, locale: String, preferred: [String]) -> String {
+        let tag = locale.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tag.isEmpty { return tag }
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        let detected = letters.count >= 8 ? NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue : nil
+        return VoiceLocale.identifier(detectedLanguage: detected, preferred: preferred)
     }
 }
 

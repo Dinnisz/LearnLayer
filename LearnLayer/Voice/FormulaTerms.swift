@@ -226,6 +226,28 @@ nonisolated enum SpeechMarkLayout {
         var onFormula: Bool
     }
 
+    /// The glyph box inside the formula's own view. A proposed size more than
+    /// twice the formula is the card beside it, and is ignored, so a circle on
+    /// `a` is not stretched into that empty space.
+    static func placed(rect: MarkRect, bounds: MarkRect, proposedWidth: Double, proposedHeight: Double) -> MarkRect {
+        let width = fitted(proposedWidth, natural: bounds.width)
+        let height = fitted(proposedHeight, natural: bounds.height)
+        let scaleX = width / max(bounds.width, 1)
+        let scaleY = height / max(bounds.height, 1)
+        return MarkRect(
+            x: rect.x * scaleX,
+            y: rect.y * scaleY,
+            width: max(rect.width * scaleX, 1),
+            height: max(rect.height * scaleY, 1)
+        )
+    }
+
+    private static func fitted(_ proposed: Double, natural: Double) -> Double {
+        let natural = max(natural, 1)
+        if proposed > 1, proposed <= natural * 2 { return proposed }
+        return natural
+    }
+
     static func strokes(
         for command: VoiceDrawingCommand, latex: String, text: String, fontSize: Double = 22
     ) -> [Stroke] {

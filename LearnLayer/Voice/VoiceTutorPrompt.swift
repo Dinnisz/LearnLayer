@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "4"
+    static let version = "5"
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -25,7 +25,11 @@ enum VoiceTutorPrompt {
         for example "x igual a x zero mais v zero vezes t". Write numbers and units as \
         they are spoken ("twelve metres per second", not "12 m/s").
 
-        "drawing": the marks drawn on the page while you speak. \
+        Mention a page, or "your page", only when the user message includes a Page section \
+        with the page text. When it says there is no page, do not invent one and do not say \
+        "the equation on your page": talk about the question or the formula itself.
+
+        "drawing": the marks drawn while you speak. \
         Formulas and symbols go only here, never in "spoken". \
         Each item has "op" and the other fields null when they do not apply. \
         Tie every item to the moment it is mentioned: "segment" is the sentence \
@@ -66,7 +70,11 @@ enum VoiceTutorPrompt {
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         if !question.isEmpty { message += "\n\nQuestion:\n" + String(question.prefix(8_000)) }
         let page = page.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !page.isEmpty { message += "\n\nPage:\n" + String(page.prefix(6_000)) }
+        if page.isEmpty {
+            message += "\n\nPage: none. Do not refer to a page."
+        } else {
+            message += "\n\nPage:\n" + String(page.prefix(6_000))
+        }
         return message
     }
 

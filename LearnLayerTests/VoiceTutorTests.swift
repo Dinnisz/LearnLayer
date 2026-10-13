@@ -262,7 +262,10 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
         #expect(ProblemPrompt.version != VoiceTutorPrompt.version)
         #expect(ExplanationPrompt.version != VoiceTutorPrompt.version)
-        #expect(VoiceTutorPrompt.version == "4")
+        #expect(VoiceTutorPrompt.version == "5")
+        #expect(messages.system.contains("only when the user message includes a Page section"))
+        #expect(messages.system.contains("the equation on your page"))
+        #expect(messages.user.contains("Page:\nA página"))
         #expect(messages.system.contains("pt-PT is Portuguese as spoken"))
         #expect(messages.system.contains("not Brazilian Portuguese"))
         #expect(messages.system.contains("\"segment\" is the sentence"))
@@ -622,6 +625,82 @@ struct VoiceTutorTests {
         #expect(VoiceLocale.speechCode(detectedLanguage: "pt", preferred: ["pt-PT"], available: ["pt-BR", "pt-PT", "en-US"]) == "pt-PT")
         #expect(VoiceLocale.speechCode(detectedLanguage: "en", preferred: ["en-GB"], available: ["en-US", "en-GB"]) == "en-GB")
         #expect(VoiceLocale.speechCode(detectedLanguage: "es", preferred: ["es-ES"], available: ["es-MX", "es-ES"]) == "es-ES")
+
+        let portugal = SpeechVoicePlan.selection(locale: "pt-PT", storedVoice: "river", model: SpeechPrice.defaultModel)
+        #expect(portugal.voice == SpeechVoicePlan.europeanPortugueseVoice)
+        #expect(portugal.model == SpeechPrice.flashModel)
+        #expect(portugal.languageCode == "pt")
+        let brazil = SpeechVoicePlan.selection(locale: "pt-BR", storedVoice: "", model: SpeechPrice.defaultModel)
+        #expect(brazil.voice == SpeechVoicePlan.brazilianPortugueseVoice)
+        #expect(brazil.voice != portugal.voice)
+        #expect(brazil.languageCode == "pt")
+        let english = SpeechVoicePlan.selection(locale: "en-US", storedVoice: "river", model: SpeechPrice.defaultModel)
+        #expect(english.voice == AISettings.defaultSpeechVoiceID)
+        #expect(english.model == SpeechPrice.defaultModel)
+        #expect(english.languageCode == nil)
+        let chosen = SpeechVoicePlan.selection(locale: "pt-PT", storedVoice: "custom-voice", model: SpeechPrice.defaultModel)
+        #expect(chosen.voice == "custom-voice")
+        #expect(chosen.model == SpeechPrice.defaultModel)
+        let voices = [
+            SystemVoiceChoice(name: "Luciana", language: "pt-BR", identifier: "com.apple.voice.pt-BR.Luciana"),
+            SystemVoiceChoice(name: "Joana", language: "pt-PT", identifier: "com.apple.voice.pt-PT.Joana"),
+            SystemVoiceChoice(name: "Samantha", language: "en-US", identifier: "com.apple.voice.en-US.Samantha"),
+        ]
+        #expect(SystemVoicePlan.pick(locale: "pt-PT", available: voices)?.name == "Joana")
+        #expect(SystemVoicePlan.pick(locale: "pt-BR", available: voices)?.name == "Luciana")
+        #expect(SystemVoicePlan.pick(locale: "pt-BR", available: [voices[1]]) == nil)
+        #expect(SystemVoicePlan.pick(locale: "en-GB", available: voices)?.language == "en-US")
+
+        let emptyPage = VoiceTutorPrompt.user(transcript: "explica", question: "F = ma", page: "", subject: nil)
+        #expect(emptyPage.contains("Page: none. Do not refer to a page."))
+        #expect(!emptyPage.contains("Page:\n"))
+
+        #expect(SpeechClock.duration(reported: 0, characters: 140) == 10)
+        #expect(SpeechClock.duration(reported: 4, characters: 10) == 4)
+        #expect(SpeechClock.range(spokenLength: 20, fraction: 0, previous: 0).length == 0)
+        #expect(SpeechClock.range(spokenLength: 20, fraction: 0.5, previous: 0) == NSRange(location: 0, length: 10))
+        let timed = "The acceleration is the slope. The force follows mass."
+        let timedCues = SpeechSync.schedule(
+            spoken: timed, marks: [(segment: 0, anchor: "slope"), (segment: 1, anchor: "force")], alignment: nil
+        )
+        let timedDuration = SpeechClock.duration(reported: 0, characters: timed.count)
+        let timedLength = (timed as NSString).length
+        #expect(SpeechSync.started(
+            cues: timedCues, fraction: 0.05, duration: timedDuration, spokenLength: timedLength, throughUTF16: nil
+        ).isEmpty)
+        #expect(SpeechSync.started(
+            cues: timedCues, fraction: 0.5, duration: timedDuration, spokenLength: timedLength, throughUTF16: nil
+        ) == [0])
+        #expect(SpeechSync.started(
+            cues: timedCues, fraction: 1, duration: timedDuration, spokenLength: timedLength, throughUTF16: nil
+        ).contains(1))
+
+        let newton = "F = ma"
+        let font = 22.0
+        let letter = try #require(FormulaTerms.box(for: "a", in: newton, fontSize: font))
+        let formulaBounds = FormulaTerms.bounds(in: newton, fontSize: font)
+        let onTheCard = SpeechMarkLayout.placed(
+            rect: letter, bounds: formulaBounds, proposedWidth: 420, proposedHeight: 200
+        )
+        #expect(abs(onTheCard.x - letter.x) < 0.01)
+        #expect(onTheCard.x + onTheCard.width <= formulaBounds.width + 0.01)
+        #expect(onTheCard.x < 160)
+        let onTheFormula = SpeechMarkLayout.placed(
+            rect: letter, bounds: formulaBounds, proposedWidth: formulaBounds.width, proposedHeight: formulaBounds.height
+        )
+        #expect(abs(onTheFormula.x - letter.x) < 0.01)
+
+        let paid = VoiceCheckPlan.engineLine(
+            engine: "OpenRouter/ElevenLabs",
+            model: SpeechPrice.flashModel,
+            voice: SpeechVoicePlan.europeanPortugueseVoice,
+            httpStatus: 200,
+            cost: 0.02
+        )
+        #expect(paid == "speech engine OpenRouter/ElevenLabs model \(SpeechPrice.flashModel) voice \(SpeechVoicePlan.europeanPortugueseVoice) http 200 cost 0.020000")
+        #expect(VoiceCheckPlan.engineLine(
+            engine: "AVSpeech", model: nil, voice: "com.apple.voice.pt-PT.Joana", httpStatus: nil, cost: nil
+        ) == "speech engine AVSpeech voice com.apple.voice.pt-PT.Joana")
         let formula = VoiceTutorContext(
             transcript: "x0", questionText: "x = x0 + v0*t", pageText: "", subject: "Physics", knownNeedsStrong: true
         )

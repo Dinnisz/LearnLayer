@@ -20,6 +20,73 @@ enum SpeechPlaybackPlan {
     }
 }
 
+/// Which ElevenLabs voice OpenRouter should use for this locale.
+/// `language_code` is only a language (`pt`), so the accent comes from the voice.
+/// Portugal and Brazil therefore get different library voices. Every other locale
+/// keeps the configured voice, which defaults to `river`. A voice the student
+/// typed in Settings is kept for every locale.
+enum SpeechVoicePlan {
+    /// ElevenLabs library voice "Joana": European Portuguese, warm and steady.
+    /// OpenRouter takes a library voice id in `voice`.
+    static let europeanPortugueseVoice = "nJ5NFqyKb8kn9JBPmo6i"
+    /// ElevenLabs library voice "Amanda Kelly": Brazilian Portuguese, neutral accent.
+    static let brazilianPortugueseVoice = "oi8rgjIfLgJRsQ6rbZh3"
+
+    struct Selection: Equatable, Sendable {
+        var model: String
+        var voice: String
+        /// Sent only when the model accepts it. Nil on v4 and v4 Turbo.
+        var languageCode: String?
+    }
+
+    static func selection(locale: String, storedVoice: String, model: String) -> Selection {
+        let stored = storedVoice.trimmingCharacters(in: .whitespacesAndNewlines)
+        let model = SpeechPrice.modelID(model)
+        let custom = !stored.isEmpty && stored != AISettings.defaultSpeechVoiceID
+        let parts = SpeechLocaleMatch.parts(locale)
+        if !custom, parts.language == "pt", parts.region == "PT" {
+            return Selection(model: SpeechPrice.flashModel, voice: europeanPortugueseVoice, languageCode: "pt")
+        }
+        if !custom, parts.language == "pt", parts.region == "BR" {
+            return Selection(model: SpeechPrice.flashModel, voice: brazilianPortugueseVoice, languageCode: "pt")
+        }
+        let voice = stored.isEmpty ? AISettings.defaultSpeechVoiceID : stored
+        return Selection(
+            model: model,
+            voice: voice,
+            languageCode: OpenRouterSpeechRequest.languageCode(for: locale, model: model)
+        )
+    }
+}
+
+/// An installed system voice. The Mac fallback uses this so `pt-PT` is Joana
+/// when she is installed, and `pt-BR` is never a Portugal voice.
+struct SystemVoiceChoice: Equatable, Sendable {
+    var name: String
+    var language: String
+    var identifier: String
+}
+
+enum SystemVoicePlan {
+    static func pick(locale: String, available: [SystemVoiceChoice]) -> SystemVoiceChoice? {
+        let want = SpeechLocaleMatch.parts(locale)
+        guard !want.language.isEmpty else { return nil }
+        let sameLanguage = available.filter { SpeechLocaleMatch.parts($0.language).language == want.language }
+        let regional = sameLanguage.filter { SpeechLocaleMatch.parts($0.language).region == want.region }
+        let pool = regional.isEmpty ? sameLanguage : regional
+        if want.language == "pt", want.region == "PT" {
+            if let joana = pool.first(where: { $0.name.compare("Joana", options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
+                return joana
+            }
+            return pool.first { SpeechLocaleMatch.parts($0.language).region == "PT" }
+        }
+        if want.language == "pt", want.region == "BR" {
+            return pool.first { SpeechLocaleMatch.parts($0.language).region == "BR" }
+        }
+        return pool.first
+    }
+}
+
 /// Dollars per character for ElevenLabs voices on OpenRouter. The audio
 /// response has no price, so the ledger stores this estimate. A models-API
 /// catalog overrides the table when one has been read. The text actually sent

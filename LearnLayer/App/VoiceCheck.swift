@@ -146,8 +146,10 @@ enum VoiceCheck {
     }
 
     private static func speak(_ reply: VoiceTutorReply, languageCode: String) async {
-        let model = AISettings.speechModel
-        let text = SpokenText.forSpeech(reply.spoken, model: model)
+        let selection = SpeechVoicePlan.selection(
+            locale: languageCode, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
+        )
+        let text = SpokenText.forSpeech(reply.spoken, model: selection.model)
         guard !text.isEmpty else { return }
         let cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map { ($0.segment, $0.anchor) }, alignment: nil)
         let logger = VoiceCheckLogger(drawing: reply.drawing, spokenLength: (text as NSString).length)
@@ -166,16 +168,17 @@ enum VoiceCheck {
         logger.speechStarted()
         var played = false
         if wantsPaid {
-            played = await speakPaid(
-                text, model: model, voiceID: AISettings.speechVoiceID, languageCode: languageCode, logger: logger
-            )
+            played = await speakPaid(text, selection: selection, logger: logger)
         }
         if !played {
             if wantsPaid {
                 print("voiceCheck: paid voice unavailable, using the Mac voice")
             }
+            let voice = TutorSpeaker.systemVoice(for: text, locale: languageCode)?.identifier ?? languageCode
+            print(VoiceCheckPlan.engineLine(engine: "AVSpeech", model: nil, voice: voice, httpStatus: nil, cost: nil))
+            fflush(stdout)
             let speaker = TutorSpeaker()
-            await speaker.speakLocally(text) { _, _ in
+            await speaker.speakLocally(text, locale: languageCode) { _, _ in
             } onLevel: { _ in
             } onRange: { range in
                 Task { @MainActor in logger.noteRange(range) }
@@ -188,9 +191,9 @@ enum VoiceCheck {
     /// True when the paid voice played. A failed request is not billed.
     /// Marks follow playback time, because the audio has no timestamps.
     private static func speakPaid(
-        _ text: String, model: String, voiceID: String, languageCode: String, logger: VoiceCheckLogger
+        _ text: String, selection: SpeechVoicePlan.Selection, logger: VoiceCheckLogger
     ) async -> Bool {
-        guard let hold = VoiceTutorSpend.reserve(text: text, model: model) else {
+        guard let hold = VoiceTutorSpend.reserve(text: text, model: selection.model) else {
             print("voiceCheck: the cost cap would be passed by the paid voice, so this Mac is speaking")
             return false
         }
@@ -198,14 +201,26 @@ enum VoiceCheck {
         do {
             let key = KeychainStore.openRouterKey ?? ""
             let audio = try await OpenRouterSpeech().synthesize(
-                text: text, model: model, voiceID: voiceID, apiKey: key, languageCode: languageCode
+                text: text,
+                model: selection.model,
+                voiceID: selection.voice,
+                apiKey: key,
+                languageCode: selection.languageCode
             )
-            VoiceTutorSpend.record(text: text, model: model, hold: hold)
+            VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
+            let cost = SpeechPrice.estimateDollars(for: text, model: selection.model)
+            print(VoiceCheckPlan.engineLine(
+                engine: "OpenRouter/ElevenLabs", model: selection.model, voice: selection.voice, httpStatus: 200, cost: cost
+            ))
+            fflush(stdout)
             let speaker = TutorSpeaker()
-            try await speaker.play(mp3: audio, muted: false) { fraction, duration in
-                Task { @MainActor in logger.noteClock(fraction: fraction, duration: duration) }
+            try await speaker.play(mp3: audio, muted: false, spokenLength: (text as NSString).length) { fraction, duration in
+                logger.noteClock(fraction: fraction, duration: duration)
             }
             return true
+        } catch let OpenRouterSpeech.Failure.http(status, message) {
+            print("voiceCheck: OpenRouter/ElevenLabs http \(status) \(message)")
+            return false
         } catch {
             print("voiceCheck: paid voice fell back to the Mac (\(error))")
             return false
@@ -221,6 +236,7 @@ private final class VoiceCheckLogger {
     private let spokenLength: Int
     private var started: Set<Int> = []
     private var origin = Date()
+    private var cursor = 0
 
     init(drawing: [VoiceDrawingCommand], spokenLength: Int) {
         self.drawing = drawing
@@ -245,7 +261,13 @@ private final class VoiceCheckLogger {
     }
 
     func noteClock(fraction: Double, duration: Double) {
-        reportNewlyStarted(fraction: fraction, duration: duration, throughUTF16: nil, seconds: Date().timeIntervalSince(origin))
+        let seconds = max(0, fraction) * max(duration, 0)
+        let range = SpeechClock.range(spokenLength: spokenLength, fraction: fraction, previous: cursor)
+        if range.length > 0 {
+            cursor = NSMaxRange(range)
+            print(VoiceCheckPlan.rangeLine(location: range.location, length: range.length, seconds: seconds))
+        }
+        reportNewlyStarted(fraction: fraction, duration: duration, throughUTF16: nil, seconds: seconds)
     }
 
     private func reportNewlyStarted(fraction: Double, duration: Double, throughUTF16: Int?, seconds: Double) {
