@@ -74,8 +74,8 @@ enum QuestionDetector {
         (.roman, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(([IVX]+)\.(\d+))\)"#)),
         // 5.(AE2018): one of two items in alternative (national exams)
         (.alternative, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((\d{1,2})\.\(AE\d{4}\))"#)),
-        // 2.1.  8.4.  (national exams number the items of a group this way)
-        (.decimal, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((\d{1,2})\.\d{1,2}\.)(?=[ \t]|$)"#)),
+        // 2.1.  8.4.  A glued glyph still counts ("2.3.@−1, 0,"), but not "2.3.1".
+        (.decimal, QuestionText.decimalPartExpression),
         // Questão 1   Pergunta 2   Exercício 3   Question 4
         (.named, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}))\b(?![ \t]+\d)"#)),
         // (1)   1.   2)   followed by text, or alone on its line before a sentence

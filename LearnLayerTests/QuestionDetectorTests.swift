@@ -26,6 +26,25 @@ struct QuestionDetectorTests {
         #expect(labels.contains("2.2"))
     }
 
+    @Test func aGluedDecimalLabelIsStillItsOwnPart() throws {
+        let page = try #require(Self.page("""
+        GRUPO 2
+        2.1. Determine o valor de a.
+        2.2. Estude o sinal de f no intervalo ]−∞, 3[.
+        2.3.@- 6 10, ,
+        2.3.1 Isto não é um item.
+        """))
+        let questions = QuestionDetector.questions(on: page)
+        let labels = questions.map(\.label)
+        #expect(labels.contains("2.1"))
+        #expect(labels.contains("2.2"))
+        #expect(labels.contains("2.3"))
+        #expect(!labels.contains("2.3.1"))
+        let part = try #require(questions.first { $0.label == "2.3" })
+        #expect(part.groupLabels.contains("2.3"))
+        #expect(part.group == "2")
+    }
+
     private static func testPDFURL(named name: String) -> URL? {
         let here = URL(fileURLWithPath: #filePath)
         let folder = here.deletingLastPathComponent().deletingLastPathComponent()

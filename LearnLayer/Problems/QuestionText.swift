@@ -6,9 +6,24 @@
 import Foundation
 
 /// The question line shown on the stage. PDF text is kept when it reads
-/// cleanly. A broken interval (`[-1, 0]` extracted as `, 1 0- 6@ ,`) is
-/// replaced by the solver's own sentence, which was read from the page image.
+/// cleanly. A broken interval (`[-1, 0]` extracted as `, 1 0- 6@ ,` or
+/// `@- 6 10, ,`) is replaced by the solver's own sentence, which was read
+/// from the page image.
 enum QuestionText {
+    /// "2.1." / "2.3." at the start of a line. The trailing period may be
+    /// glued to the next glyph (`2.3.@- 6 10, ,`). "2.3.1" is not a part.
+    static let decimalPartExpression = try! NSRegularExpression(
+        pattern: #"(?m)^[ \t]*((\d{1,2})\.\d{1,2}\.)(?!\d)"#
+    )
+
+    /// Decimal item labels in reading order, without the trailing period ("2.3").
+    static func decimalPartLabels(in text: String) -> [String] {
+        let string = text as NSString
+        return decimalPartExpression.matches(in: text, range: NSRange(location: 0, length: string.length)).map { match in
+            String(string.substring(with: match.range(at: 1)).dropLast())
+        }
+    }
+
     static func displayed(extracted: String, asks: String?) -> String {
         guard isGarbledMath(extracted), let asks else { return extracted }
         let clean = asks.trimmingCharacters(in: .whitespacesAndNewlines)

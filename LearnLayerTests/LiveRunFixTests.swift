@@ -3,6 +3,7 @@
 //  LearnLayerTests
 //
 
+import CoreGraphics
 import Foundation
 import Testing
 @testable import LearnLayer
@@ -35,6 +36,33 @@ import Testing
         #expect(shown == "2.3. Estude a função no intervalo [-1, 0].")
         let clean = "2.2. Estude o sinal de f no intervalo ]−∞, 3[."
         #expect(QuestionText.displayed(extracted: clean, asks: "Outra frase.") == clean)
+        let glued = "2.3.@- 6 10, ,"
+        #expect(QuestionText.isGarbledMath(glued))
+        #expect(QuestionText.isGarbledMath("@- 6 10, ,"))
+        let transcribed = QuestionText.displayed(
+            extracted: glued, asks: "Mostre que a função h tem um zero no intervalo [-1, 0]."
+        )
+        #expect(transcribed == "2.3. Mostre que a função h tem um zero no intervalo [-1, 0].")
+        #expect(!transcribed.contains("@"))
+    }
+
+    @Test func aGluedPartIsStillAskedAndShown() throws {
+        let text = "2.1. Determine o valor de a.\n2.2. Estude o sinal.\n2.3.@- 6 10, ,"
+        #expect(QuestionText.decimalPartLabels(in: text) == ["2.1", "2.2", "2.3"])
+        #expect(QuestionText.decimalPartLabels(in: "2.3.1 Isto não é um item.").isEmpty)
+        let question = ExamQuestion(
+            label: "2.3", group: "2", pageIndex: 0, labelBounds: .zero, bounds: .zero,
+            text: "2.3.@- 6 10, ,", groupText: text, groupLabels: ["2.1", "2.2"]
+        )
+        let session = QuestionSession(question: question)
+        #expect(session.partLabels == ["2.1", "2.2", "2.3"])
+        let json = #"{"subject":"Matemática","parts":[{"label":"2.1","asks":"a","hint":"","answer":"1","steps":[],"uses":[]},{"label":"2.2","asks":"b","hint":"","answer":"2","steps":[],"uses":[]},{"label":"2.3","asks":"Mostre que h tem um zero em [-1, 0].","hint":"","answer":"existe","steps":[],"uses":[],"cards":[{"title":"Sinal","note":"h(-1) > 0 e h(0) < 0.","latex":"h(x)=4-exp(3*(x+1))+x/2"}]}]}"#
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8))
+        #if DEBUG
+        session.debugShow(solution)
+        #expect(session.part?.label == "2.3")
+        #expect(session.part?.asks.contains("[-1, 0]") == true)
+        #endif
     }
 
     @Test func unusedFormulasStayOffTheStage() {

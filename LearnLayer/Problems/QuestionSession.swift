@@ -213,7 +213,17 @@ final class QuestionSession: SpotlightSession {
     /// The labels the model answers. A stem ("4") whose parts (4.1, 4.2) are in
     /// the group is only their shared statement, not a part to solve.
     var partLabels: [String] {
-        question.groupLabels.filter { Self.stem($0, in: question.groupLabels) == nil }
+        var labels = question.groupLabels.filter { Self.stem($0, in: question.groupLabels) == nil }
+        // A part whose label was glued to the next glyph ("2.3.@") can be missing
+        // from the detected list while its line is still in the group text.
+        for label in QuestionText.decimalPartLabels(in: question.groupText) where !labels.contains(label) {
+            if Self.stem(label, in: labels + [label]) == nil { labels.append(label) }
+        }
+        let clicked = question.label
+        if !clicked.isEmpty, !labels.contains(clicked), Self.stem(clicked, in: labels + [clicked]) == nil {
+            labels.append(clicked)
+        }
+        return labels
     }
 
     /// "4" when `label` ("4" or "4.") numbers a group that has parts "4.1", "4.2"… in `labels`.
