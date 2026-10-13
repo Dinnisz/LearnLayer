@@ -21,6 +21,7 @@ enum NoteMath {
         markSuperscripts(chars, &math)
         markIntervals(chars, &math)
         markRelations(chars, &math)
+        markConnectors(chars, &math)
         return grouped(chars, math)
     }
 
@@ -50,6 +51,14 @@ enum NoteMath {
             case "≤": output += "\\leq "
             case "≥": output += "\\geq "
             case "≠": output += "\\neq "
+            case "⊂": output += "\\subset "
+            case "⊃": output += "\\supset "
+            case "⊆": output += "\\subseteq "
+            case "⊇": output += "\\supseteq "
+            case "∈": output += "\\in "
+            case "∉": output += "\\notin "
+            case "∪": output += "\\cup "
+            case "∩": output += "\\cap "
             case "′": output.append("'")
             default: output.append(character)
             }
@@ -133,6 +142,19 @@ enum NoteMath {
             } else {
                 index += 1
             }
+        }
+    }
+
+    /// ⊂, ∈ and the spaces around them stay in the formula, so "[−1, 0] ⊂ ]−∞, 3]"
+    /// is one piece instead of a stack of lines.
+    private static func markConnectors(_ chars: [Character], _ math: inout [Bool]) {
+        let connectors: Set<Character> = ["⊂", "⊃", "⊆", "⊇", "∈", "∉", "∪", "∩"]
+        for index in chars.indices where connectors.contains(chars[index]) {
+            math[index] = true
+            var neighbor = index - 1
+            while neighbor >= 0, chars[neighbor] == " " { math[neighbor] = true; neighbor -= 1 }
+            neighbor = index + 1
+            while neighbor < chars.count, chars[neighbor] == " " { math[neighbor] = true; neighbor += 1 }
         }
     }
 

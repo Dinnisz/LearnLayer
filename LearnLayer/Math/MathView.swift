@@ -28,6 +28,9 @@ struct MathView: View {
     var fontSize: CGFloat = 20
     /// The stage check reads the size this formula was actually drawn at.
     var reportsRenderedSize = false
+    /// Hug the formula so it can sit inside a sentence. A block formula still
+    /// shrinks to the column.
+    var inline = false
 
     var body: some View {
         #if canImport(SwiftMath)
@@ -56,7 +59,7 @@ struct MathView: View {
             WordsAndMath(pieces: pieces, fontSize: fontSize)
                 .shadow(color: .black.opacity(0.7), radius: 4)
         } else {
-            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: fontSize, reportsRenderedSize: reportsRenderedSize)
+            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: fontSize, reportsRenderedSize: reportsRenderedSize, inline: inline)
                 // With no box behind it, a soft shadow keeps it clear of the blurred page.
                 .shadow(color: .black.opacity(0.7), radius: 4)
         }
@@ -193,16 +196,19 @@ private struct MathLabel: View {
     let source: String
     let fontSize: CGFloat
     var reportsRenderedSize = false
+    var inline = false
 
     var body: some View {
         if let image = Self.render(MathView.withAccents(latex), fontSize: fontSize) {
             // Its own size, or smaller when the panel is narrower: never cut off.
+            // Inline, the image keeps that size so a sentence can flow around it.
             Image(nsImage: image)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(maxWidth: image.size.width)
+                .frame(width: inline ? image.size.width : nil, height: inline ? image.size.height : nil)
                 // Its height follows its width: a crowded column can't squeeze it.
-                .fixedSize(horizontal: false, vertical: true)
+                .fixedSize(horizontal: inline, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                     #if DEBUG
                     guard reportsRenderedSize else { return }
