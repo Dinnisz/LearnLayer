@@ -218,7 +218,7 @@ enum StageCheck {
             let nominalAnswer: CGFloat = session.part?.answerLatex.map { LatexText.isProse($0) ? 17.25 : 23 } ?? 17
             var renderedAnswer = nominalAnswer
             // A short window may shrink the panel by a few percent instead of scrolling.
-            let floor: CGFloat = Stage.isCompact(size) ? 0.97 : 1
+            let floor: CGFloat = Stage.isCompact(size) ? CGFloat(PanelFit.compactFloor) : 1
             for picked in [nil] + Array(0..<session.totalSteps).map(Optional.some) {
                 if let picked { session.select(step: picked) }
                 FitReport.last = nil

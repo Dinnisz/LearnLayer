@@ -98,7 +98,7 @@ struct QuestionOverlay: View {
                 // At its own size, never scaled: the question gives way first,
                 // and only then does the work scroll. A short window uses the
                 // compact solution instead of scaling these letters down.
-                FitToHeight(width: panelWidth, height: workHeight, floor: stage.isCompact ? 0.97 : 1, reportsFit: true, onNaturalHeight: { panelHeight = $0 }) {
+                FitToHeight(width: panelWidth, height: workHeight, floor: stage.isCompact ? CGFloat(PanelFit.compactFloor) : 1, reportsFit: true, onNaturalHeight: { panelHeight = $0 }) {
                     panel(
                         graphAtSide: stage.hasSide,
                         figureWidth: twoColumn ? min(stage.isCompact ? 190 : 520, panelWidth * (stage.isCompact ? 0.38 : 0.42)) : nil,
