@@ -48,6 +48,9 @@ final class QuestionSession: SpotlightSession {
     private(set) var showsGraph = false
     /// What the student typed about a figure the model can't read.
     private(set) var figureNote: String?
+    /// The spoken text of a listening item, pasted by the student. Until it
+    /// arrives the question is not sent to a model.
+    private(set) var transcript: String?
     private(set) var parameterValue = 0.0
     private(set) var areaEnd: Double?
     private(set) var runID = 0
@@ -136,10 +139,63 @@ final class QuestionSession: SpotlightSession {
         return folded
     }
 
-    /// The group's text, plus the measured timing diagram when there is one.
+    /// The group's text, plus the measured timing diagram when there is one,
+    /// and a listening transcript once the student has pasted it.
     private var requestText: String {
-        guard let timing else { return question.groupText }
-        return question.groupText + "\n\nFor \(question.label): " + timing.description
+        var text = question.groupText
+        if let timing { text += "\n\nFor \(question.label): " + timing.description }
+        if let transcript, !transcript.isEmpty {
+            text += "\n\nTranscript of the recording, as given by the student:\n" + transcript
+        }
+        return text
+    }
+
+    /// A listening item whose recording and transcript are not in the question.
+    /// Answered only after the student pastes the transcript.
+    var needsTranscript: Bool {
+        transcript == nil && Self.isListeningWithoutSource(question.groupText)
+    }
+
+    /// True when the question is a listening item and the spoken text is not printed.
+    static func isListeningWithoutSource(_ text: String) -> Bool {
+        let folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+            .replacingOccurrences(of: "’", with: "'")
+            .replacingOccurrences(of: "‘", with: "'")
+        guard isListeningItem(folded) else { return false }
+        return !hasSpokenSource(folded, original: text)
+    }
+
+    private static func isListeningItem(_ folded: String) -> Bool {
+        if folded.contains("compreensao do oral") || folded.contains("compreensao oral") { return true }
+        if folded.contains("listening comprehension") { return true }
+        if folded.contains("you will hear") || folded.contains("you are going to hear") { return true }
+        if folded.contains("vous allez entendre") || folded.contains("comprehension orale")
+            || folded.contains("comprehension de l'oral") || folded.contains("document sonore") {
+            return true
+        }
+        let willHear = folded.contains("vai ouvir") || folded.contains("vais ouvir") || folded.contains("ira ouvir")
+        let aboutTheRecording = folded.contains("texto") || folded.contains("vezes") || folded.contains("gravac") || folded.contains("dialogo")
+        return willHear && aboutTheRecording
+    }
+
+    /// A printed transcript or a dialogue with several speaker turns.
+    private static func hasSpokenSource(_ folded: String, original: String) -> Bool {
+        if folded.contains("transcri") || folded.contains("transcript") || folded.contains("tape script") || folded.contains("guiao") {
+            return true
+        }
+        let turns = original.components(separatedBy: "\n").filter { line in
+            line.range(of: #"^\s*[A-Z][A-Za-zÀ-ÿ'’-]{1,20}\s*:"#, options: .regularExpression) != nil
+        }
+        return turns.count >= 4
+    }
+
+    /// The student pasted the recording's words. The question is solved from those, not guessed.
+    func provideTranscript(_ note: String) {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        transcript = trimmed
+        solution = nil
+        load()
     }
 
     /// This question's part; a group answered as one part still shows that part.
@@ -173,6 +229,11 @@ final class QuestionSession: SpotlightSession {
 
     func load() {
         task?.cancel()
+        // No audio and no transcript: don't guess six answers. Ask for the words.
+        if needsTranscript {
+            state = .ready
+            return
+        }
         let route = route
         if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
             show(saved)

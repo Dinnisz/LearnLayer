@@ -264,6 +264,7 @@ struct QuestionPanel: View {
 
     @State private var attempt = ""
     @State private var figureNote = ""
+    @State private var transcriptNote = ""
     @State private var ownQuestion = ""
     @FocusState private var focus: Field?
 
@@ -331,7 +332,9 @@ struct QuestionPanel: View {
 
     @ViewBuilder
     private var work: some View {
-        if session.mode == nil {
+        if session.needsTranscript {
+            transcriptRequest
+        } else if session.mode == nil {
             ChoiceList(choices: [
                 .init(title: "Give me a hint") { session.choose(.hint) },
                 .init(title: "Let me try") { session.choose(.tryIt) },
@@ -566,6 +569,25 @@ struct QuestionPanel: View {
         .font(.system(size: 15))
         .padding(.bottom, 4)
         .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.3)).frame(height: 1) }
+    }
+
+    /// A listening item with no recording in the paper: the student pastes the words.
+    private var transcriptRequest: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("This question comes from a recording I can’t hear. Paste the transcript and I’ll answer from it.")
+                .font(.system(size: 15))
+                .foregroundStyle(.white.opacity(0.75))
+            TextField("Paste the transcript…", text: $transcriptNote, axis: .vertical)
+                .textFieldStyle(.plain)
+                .lineLimit(3...8)
+                .padding(.bottom, 4)
+                .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.4)).frame(height: 1) }
+            Button("Answer from this transcript") { session.provideTranscript(transcriptNote) }
+                .buttonStyle(.plain)
+                .font(.system(size: 14))
+                .foregroundStyle(Color.accentColor)
+                .disabled(transcriptNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
     }
 
     /// A figure the model can't read: the student describes it once.
