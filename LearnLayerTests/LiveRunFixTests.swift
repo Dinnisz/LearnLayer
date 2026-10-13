@@ -362,7 +362,9 @@ import Testing
         let text = PDFReadingOrder.reorder(glyphs)
         #expect(text.contains("Qual das"))
         #expect(!text.contains("(Q"))
-        #expect(text.contains("(B) x 033"))
+        // The option's glyphs are already in x-order, including y. The space
+        // sits between x and 0, so the line is not "(B) x 033".
+        #expect(text.contains("(B)x 03y33"))
         let inserted = PDFReadingOrder.inserting(
             [(x: 12, y: 100, text: "+"), (x: 44, y: 80, text: "+")],
             into: glyphs
@@ -444,5 +446,97 @@ import Testing
         #expect((graph?.xMax ?? 20) < 5)
         #expect(graph?.marks.contains { $0.role == "crossing" } == true)
         #expect(graph?.marks.contains { $0.role == "value" } == true)
+    }
+
+    @Test func aCancellingLineIsNotPlottedAsG() throws {
+        let json = #"""
+        {"subject":"Matemática","parts":[{"label":"2.3","asks":"Mostre que existe um zero em [-1, 0].","hint":"","answer":{"text":"existe"},"cards":[
+          {"title":"Equação","note":"f(x) = -x equivale a um zero de g.","latex":"g(x)=f(x)+x"},
+          {"title":"Esquerda","note":"","latex":"g(-1)=\\frac{5}{2}>0"},
+          {"title":"Direita","note":"","latex":"g(0)=4-e^{3}<0"},
+          {"title":"Zero","note":"","latex":"g(c)=0"}]}]}
+        """#
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8))
+        let part = try #require(solution.parts.first)
+        let model = ExplanationScript.Graph(
+            xLabel: "x", yLabel: "f(x)", variable: "x",
+            expression: "4 - exp(3*(x+1)) - x/2",
+            xMin: -20, xMax: 20, parameters: [], draggable: nil, area: nil, showsCar: false,
+            marks: [], curveStep: nil
+        )
+        let graph = try #require(FunctionPlot.graph(
+            question: "Mostre que existe um zero em [-1, 0].",
+            subject: "Matemática", part: part, model: model
+        ))
+        let left = try #require(graph.marks.first { abs($0.x + 1) < 1e-6 && $0.role == "value" })
+        let right = try #require(graph.marks.first { abs($0.x) < 1e-6 && $0.role == "value" })
+        #expect(abs(left.y - 2.5) < 0.05)
+        #expect(right.y < -10)
+        var wide = graph
+        wide.xMin = -2
+        wide.xMax = 6
+        let window = wide.yRange
+        #expect(window.lowerBound < -10)
+        #expect(window.upperBound > 2)
+        #expect(window.contains(0))
+        #expect(window.upperBound - window.lowerBound < 120)
+        let drawn = try #require(FunctionGraph.illustration(
+            question: "Mostre que existe um zero em [-1, 0].", part: part, model: model, language: "English"
+        ))
+        #expect(CompiledIllustration(drawn).isDrawable)
+        let white = drawn.elements.first { $0.kind == .curve && $0.color == "white" }
+        #expect(white?.curveY?.contains("exp") == true)
+        #expect(!drawn.elements.contains { $0.kind == .curve && $0.color == "second" })
+        let labels = drawn.elements.filter { $0.kind == .label }.compactMap(\.text)
+        #expect(labels.contains { $0.contains("5/2") || $0.contains("2.5") })
+        #expect(!labels.contains { $0.contains("3.5") })
+    }
+
+    @Test func anOptionLineGainsTheMissingOperators() {
+        // "(A) x + 3y = 0" with + and = absent, and 3 stored after y.
+        let glyphs = [
+            PDFReadingOrder.Glyph(x: 0, y: 40, character: "("),
+            PDFReadingOrder.Glyph(x: 8, y: 40, character: "A"),
+            PDFReadingOrder.Glyph(x: 16, y: 40, character: ")"),
+            PDFReadingOrder.Glyph(x: 28, y: 40, character: "x"),
+            PDFReadingOrder.Glyph(x: 82, y: 40, character: "y"),
+            PDFReadingOrder.Glyph(x: 70, y: 40, character: "3"),
+            PDFReadingOrder.Glyph(x: 140, y: 40, character: "0"),
+        ]
+        let text = PDFReadingOrder.reorder(glyphs).replacingOccurrences(of: " ", with: "")
+        #expect(text == "(A)x+3y=0")
+    }
+
+    @Test func aMixedNoteReservesALineForTheFormula() {
+        let note = "g é contínua em [−1, 0] ⊂ ]−∞, 3[, pois nesse intervalo é soma de funções contínuas."
+        let pieces = NoteMath.pieces(note).map { (text: $0.text, isMath: $0.isMath) }
+        let narrow = NoteLayout.plan(pieces: pieces, fontSize: 13, width: 150, spacing: 3, lineSpacing: 4)
+        #expect(narrow.lineCount >= 2)
+        let math = pieces.first { $0.isMath }
+        let mathHeight = NoteLayout.pieceSize(text: math?.text ?? " ", isMath: true, fontSize: 13).height
+        #expect(narrow.height > mathHeight + 4)
+        let words = narrow.places.enumerated().filter { !pieces[$0.offset].isMath }
+        let formulas = narrow.places.enumerated().filter { pieces[$0.offset].isMath }
+        #expect(!words.isEmpty)
+        #expect(!formulas.isEmpty)
+        for word in words {
+            for formula in formulas {
+                let above = word.element.y + word.element.height <= formula.element.y + 0.5
+                let below = formula.element.y + formula.element.height <= word.element.y + 0.5
+                let left = word.element.x + word.element.width <= formula.element.x + 0.5
+                let right = formula.element.x + formula.element.width <= word.element.x + 0.5
+                #expect(above || below || left || right)
+            }
+        }
+    }
+
+    @Test func aLongAnswerFitsTheShortStageWithoutScrollingTheShortOne() {
+        #expect(PanelFit.scrolls(natural: 316, available: 284) == false)
+        #expect(PanelFit.scrolls(natural: 289, available: 284) == false)
+        #expect(PanelFit.scrolls(natural: 316, available: 284, floor: 0.97))
+        let fitted = 2.03 * (PanelFit.scale(natural: 316, available: 284) / PanelFit.scale(natural: 316, available: 284, floor: 0.97))
+        #expect(fitted >= 1.15)
+        #expect(PanelFit.compactFloor < 0.97)
+        #expect(PanelFit.compactFloor <= 284.0 / 316.0)
     }
 }
