@@ -675,20 +675,17 @@ struct VoiceTutorTests {
             cues: timedCues, fraction: 1, duration: timedDuration, spokenLength: timedLength, throughUTF16: nil
         ).contains(1))
 
-        let newton = "F = ma"
-        let font = 22.0
-        let letter = try #require(FormulaTerms.box(for: "a", in: newton, fontSize: font))
         let formulaBounds = FormulaTerms.bounds(in: newton, fontSize: font)
         let onTheCard = SpeechMarkLayout.placed(
-            rect: letter, bounds: formulaBounds, proposedWidth: 420, proposedHeight: 200
+            rect: letterA, bounds: formulaBounds, proposedWidth: 420, proposedHeight: 200
         )
-        #expect(abs(onTheCard.x - letter.x) < 0.01)
+        #expect(abs(onTheCard.x - letterA.x) < 0.01)
         #expect(onTheCard.x + onTheCard.width <= formulaBounds.width + 0.01)
         #expect(onTheCard.x < 160)
         let onTheFormula = SpeechMarkLayout.placed(
-            rect: letter, bounds: formulaBounds, proposedWidth: formulaBounds.width, proposedHeight: formulaBounds.height
+            rect: letterA, bounds: formulaBounds, proposedWidth: formulaBounds.width, proposedHeight: formulaBounds.height
         )
-        #expect(abs(onTheFormula.x - letter.x) < 0.01)
+        #expect(abs(onTheFormula.x - letterA.x) < 0.01)
 
         let paid = VoiceCheckPlan.engineLine(
             engine: "OpenRouter/ElevenLabs",
