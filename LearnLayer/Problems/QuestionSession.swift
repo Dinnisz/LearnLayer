@@ -108,12 +108,32 @@ final class QuestionSession: SpotlightSession {
     }
 
     /// The question relies on a figure: a printed timing diagram, or a
-    /// circuit, diagram, graph or map named in its text.
+    /// circuit, diagram, graph or map named in its text. A rhetorical figure
+    /// ("figure de style") is not one.
     var dependsOnFigure: Bool {
         if timing != nil || isPicture { return true }
-        let text = question.groupText.lowercased()
-        return ["figura", "figure", "circuito", "circuit", "diagrama", "diagram", "esquema", "karnaugh", "gráfico", "graph"]
-            .contains { text.contains($0) }
+        return Self.mentionsPrintedFigure(question.groupText)
+    }
+
+    /// A diagram, circuit or graph the question names, after rhetorical
+    /// figures ("figura de estilo", "figure of speech") are set aside.
+    static func mentionsPrintedFigure(_ text: String) -> Bool {
+        let folded = withoutRhetoricalFigures(text)
+        let words = ["figura", "figure", "fig.", "circuito", "circuit", "diagrama", "diagram", "esquema", "karnaugh", "grafico", "graph"]
+        return words.contains { folded.contains($0) }
+    }
+
+    /// "Figura 1", not "figure de style".
+    static func mentionsFigureWord(_ text: String) -> Bool {
+        withoutRhetoricalFigures(text).range(of: #"\b(figura|figure|fig\.)\b"#, options: .regularExpression) != nil
+    }
+
+    private static func withoutRhetoricalFigures(_ text: String) -> String {
+        var folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        for phrase in ["figura de estilo", "figura de retorica", "figure de style", "figure of speech", "rhetorical figure"] {
+            folded = folded.replacingOccurrences(of: phrase, with: " ")
+        }
+        return folded
     }
 
     /// The group's text, plus the measured timing diagram when there is one.
@@ -315,6 +335,14 @@ final class QuestionSession: SpotlightSession {
         var solution = solution
         for index in solution.parts.indices {
             solution.parts[index].signTable = solution.parts[index].signTable?.realigned()
+        }
+        // A language, philosophy or text question does not depend on an unread
+        // diagram, even when the model says it does.
+        if solution.needsFigure, solution.ignoresMissingFigure(questionText: question.groupText) {
+            solution.needsFigure = false
+            #if DEBUG
+            print("needsFigure ignored for a text question (\(solution.subject)).")
+            #endif
         }
         self.solution = solution
         // Confirmed unless a check fails; a missing check is no reason to pay
@@ -928,8 +956,7 @@ final class QuestionSession: SpotlightSession {
     /// The question mentions a figure the model couldn't read.
     var needsFigure: Bool {
         guard solution?.needsFigure == true else { return false }
-        let text = question.text.lowercased()
-        return text.contains("figura") || text.contains("figure") || text.contains("fig.")
+        return Self.mentionsFigureWord(question.text)
     }
 
     func describeFigure(_ note: String) {

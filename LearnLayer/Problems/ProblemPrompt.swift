@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "16"
+    static let version = "17"
 
     static func system(language: String) -> String {
         """
@@ -137,7 +137,10 @@ enum ProblemPrompt {
         what, gate inputs and outputs, flip-flop pins and clocks), or the axes and \
         values of a graph. Read it slowly; the student will see this transcription \
         to check it. Then solve from your transcription. Otherwise "figure" is null.
-        - "needsFigure": true only if a part depends on a figure you could not see.
+        - "needsFigure": true only if a part depends on a figure, diagram or graph \
+        you could not see. Always false for Portuguese, French, English and \
+        Philosophy, and for a written answer about a text or document. A \
+        rhetorical figure ("figura de estilo", "figure of speech") is not one.
         - "timing": only when the text describes a printed timing diagram to fill \
         in. "signals": for each row to fill, its 0/1 level in every interval, in \
         order (as many levels as intervals; the first is the initial value). \

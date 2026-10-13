@@ -41,6 +41,43 @@ struct ProblemSolution: Codable {
 
     var canDraw: Bool { drawing && subjectAllowsDrawing }
 
+    /// The model said a figure is missing, but the question does not depend on
+    /// one: Portuguese, French, English or Philosophy, or a written answer from
+    /// a text that is not led by a diagram.
+    func ignoresMissingFigure(questionText: String) -> Bool {
+        if Self.isLanguageOrPhilosophy(subject) { return true }
+        let calculates = parts.contains { part in
+            part.answer.expression != nil || part.equation != nil || part.signTable != nil
+                || part.complex != nil || part.space != nil
+        }
+        if calculates { return false }
+        if parts.contains(where: { $0.evidence?.isEmpty == false || $0.paragraphs?.isEmpty == false }) { return true }
+        return Self.isDocumentQuestion(questionText) && !Self.isDiagramLed(questionText)
+    }
+
+    private static func isLanguageOrPhilosophy(_ subject: String) -> Bool {
+        let name = subject.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        return ["portugu", "ingles", "english", "franc", "filosof", "philosoph"].contains { name.contains($0) }
+    }
+
+    /// "o texto", "le document" — not "contexto", which only contains the letters.
+    private static func isDocumentQuestion(_ text: String) -> Bool {
+        let folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        let pattern = #"\b(textos?|textes?|excertos?|extraits?|documentos?|documents?|poemas?|poemes?|cantigas?|passages?|extracts?)\b"#
+        return folded.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    /// The stem sends the student to a printed diagram, so a missing figure is real.
+    private static func isDiagramLed(_ text: String) -> Bool {
+        var folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        for phrase in ["figura de estilo", "figura de retorica", "figure de style", "figure of speech", "rhetorical figure"] {
+            folded = folded.replacingOccurrences(of: phrase, with: " ")
+        }
+        if folded.contains("figura seguinte") || folded.contains("figure below") || folded.contains("figura abaixo") { return true }
+        let pattern = #"\b(observe|observa|na|da|a partir da|from the|in the|see the)\s+(?:(?:a|o|the)\s+)?(figura|figure|grafico|diagrama|diagram)\b"#
+        return folded.range(of: pattern, options: .regularExpression) != nil
+    }
+
     struct Formula: Codable {
         var name: String
         var latex: String
