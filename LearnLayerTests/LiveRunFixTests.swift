@@ -3,6 +3,7 @@
 //  LearnLayerTests
 //
 
+import CoreGraphics
 import Foundation
 import Testing
 @testable import LearnLayer

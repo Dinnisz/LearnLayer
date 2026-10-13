@@ -82,7 +82,7 @@ struct LayoutFixTests {
         #expect(rendered.contains { $0.contains("\\infty") })
         #expect(monotony.contains { !$0.isMath && $0.text.contains("em") })
         let plain = NoteMath.pieces("A resultante é a componente do peso.")
-        #expect(!plain.contains(where: \.isMath))
+        #expect(!plain.contains { $0.isMath })
     }
 
     @Test func aShortTimeAxisOpensUntilTheCurveShows() {
@@ -109,7 +109,6 @@ struct LayoutFixTests {
             parameters: graph.parameters, draggable: "a", area: nil, showsCar: true
         )
         #expect(wide.withReadableCurve().xMax == 4)
-        _ = already
     }
 
     @Test func continuityLabelsStayClearOfEachOtherAndTheAsymptote() {
