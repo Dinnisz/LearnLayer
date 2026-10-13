@@ -42,7 +42,6 @@ struct ChoiceCheckTests {
         #expect(ChoiceCheck.letters(in: "B, C e D") == Set("BCD"))
         // The conjunction "e" is not option E; a real E still counts.
         #expect(ChoiceCheck.letters(in: "B e E") == Set("BE"))
-        #expect(ChoiceCheck.letters(in: "B e E") == Set("BE"))
     }
 
     @Test func oneNamedOptionStaysUsable() {
