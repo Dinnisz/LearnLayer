@@ -196,6 +196,9 @@ struct SpaceFigureView: View {
         }
         let muted = Color.white.opacity(0.4), soft = Color.white.opacity(0.75)
         let canvas = size
+        // Names already drawn. Vertex names stay; the origin, the line and the plane step aside.
+        var occupied: [CGPoint] = axisTips(project: project, box: box)
+        var pending: [(string: String, point: CGPoint, color: Color, size: CGFloat, weight: Font.Weight)] = []
         func text(_ string: String, at point: CGPoint, color: Color, size: CGFloat = 13, weight: Font.Weight = .regular) {
             // Kept whole inside the canvas.
             let resolved = context.resolve(Text(verbatim: string).font(.system(size: size, weight: weight)).foregroundColor(color))
@@ -203,6 +206,21 @@ struct SpaceFigureView: View {
             let x = min(max(point.x, measured.width / 2 + 2), canvas.width - measured.width / 2 - 2)
             let y = min(max(point.y, measured.height / 2 + 2), canvas.height - measured.height / 2 - 2)
             context.draw(resolved, at: CGPoint(x: x, y: y), anchor: .center)
+        }
+        func place(_ string: String, at point: CGPoint, color: Color, size: CGFloat = 13, weight: Font.Weight = .regular, moves: Bool) {
+            if moves {
+                pending.append((string, point, color, size, weight))
+                return
+            }
+            text(string, at: point, color: color, size: size, weight: weight)
+            occupied.append(point)
+        }
+        func flushLabels() {
+            for item in pending {
+                let spot = clear(of: occupied, from: item.point, by: max(item.size + 10, 22))
+                text(item.string, at: spot, color: item.color, size: item.size, weight: item.weight)
+                occupied.append(spot)
+            }
         }
 
         // The axes, from the origin out past the box, named at their tips.
@@ -217,9 +235,8 @@ struct SpaceFigureView: View {
             arrowhead(from: project(Vector3(0, 0, 0)), to: project(tip), color: muted, in: &context)
             let end = project(tip), start = project(Vector3(0, 0, 0))
             let dx = end.x - start.x, dy = end.y - start.y, length = max(1, (dx * dx + dy * dy).squareRoot())
-            text(name, at: CGPoint(x: end.x + dx / length * 12, y: end.y + dy / length * 12), color: muted, size: 14)
+            place(name, at: CGPoint(x: end.x + dx / length * 12, y: end.y + dy / length * 12), color: muted, size: 14, moves: false)
         }
-        text("O", at: project(Vector3(0, 0, 0)) + CGSize(width: -10, height: 10), color: muted, size: 12)
 
         // The box the points span, so the frame reads as a solid rather than a flat patch.
         if let solid = Self.solid(of: figure.points) {
@@ -248,7 +265,7 @@ struct SpaceFigureView: View {
                 context.stroke(path, with: .color(Color.accentColor.opacity(0.5)), lineWidth: 1)
                 if let name = plane.name, !name.isEmpty {
                     let centre = polygon.reduce(Vector3(0, 0, 0), +) * (1 / Double(polygon.count))
-                    text(name, at: clear(of: axisTips(project: project, box: box), from: project(centre), by: 26), color: .accentColor, weight: .semibold)
+                    place(name, at: project(centre), color: .accentColor, weight: .semibold, moves: true)
                 }
             }
         }
@@ -272,7 +289,7 @@ struct SpaceFigureView: View {
             context.stroke(path, with: .color(.accentColor), lineWidth: 2)
             let name = (line.name?.isEmpty == false ? line.name : nil) ?? (line.through ?? []).prefix(2).joined()
             if !name.isEmpty {
-                text(name, at: clear(of: axisTips(project: project, box: box), from: project(b), by: 18), color: .accentColor, weight: .semibold)
+                place(name, at: project(b), color: .accentColor, weight: .semibold, moves: true)
             }
         }
 
@@ -284,9 +301,13 @@ struct SpaceFigureView: View {
             context.fill(Path(ellipseIn: CGRect(x: at.x - 3, y: at.y - 3, width: 6, height: 6)), with: .color(.white))
             let away = CGPoint(x: at.x - project(centre).x, y: at.y - project(centre).y)
             let length = max(1, (away.x * away.x + away.y * away.y).squareRoot())
-            let placed = clear(of: axisTips(project: project, box: box), from: CGPoint(x: at.x + away.x / length * 16, y: at.y + away.y / length * 16), by: 14)
-            text(vertex.name, at: placed, color: .white, size: 14, weight: .medium)
+            let placed = CGPoint(x: at.x + away.x / length * 16, y: at.y + away.y / length * 16)
+            place(vertex.name, at: placed, color: .white, size: 14, weight: .medium, moves: false)
         }
+        // The origin sits near a vertex (A). It moves; the vertex name does not.
+        // The line name (DH) is flushed here too, once H is already occupied.
+        place("O", at: project(Vector3(0, 0, 0)) + CGSize(width: -10, height: 10), color: muted, size: 12, moves: true)
+        flushLabels()
     }
 
     /// Screen points of the axis names, so a label can step away from them.
@@ -298,18 +319,24 @@ struct SpaceFigureView: View {
     /// `point`, moved away from `avoid` when it would sit on one of them.
     private func clear(of avoid: [CGPoint], from point: CGPoint, by gap: CGFloat) -> CGPoint {
         var place = point
-        for tip in avoid {
-            let dx = place.x - tip.x, dy = place.y - tip.y
-            let distance = (dx * dx + dy * dy).squareRoot()
-            guard distance < gap else { continue }
-            if distance < 0.5 {
-                place.x += gap
-                place.y -= gap * 0.35
-                continue
+        // A push away from one name can land on the next, so walk the list again.
+        for _ in 0..<6 {
+            var moved = false
+            for tip in avoid {
+                let dx = place.x - tip.x, dy = place.y - tip.y
+                let distance = (dx * dx + dy * dy).squareRoot()
+                guard distance < gap else { continue }
+                moved = true
+                if distance < 0.5 {
+                    place.x += gap
+                    place.y -= gap * 0.35
+                    continue
+                }
+                let push = distance
+                place.x += dx / push * (gap - distance + 4)
+                place.y += dy / push * (gap - distance + 4)
             }
-            let push = distance
-            place.x += dx / push * (gap - distance + 4)
-            place.y += dy / push * (gap - distance + 4)
+            if !moved { break }
         }
         return place
     }
@@ -462,7 +489,48 @@ extension SpaceFigure {
         }
         let origin = screen(Vector3(0, 0, 0))
         elements.append(.init(kind: .label, x: n(origin.0 - 0.35), y: n(origin.1 - 0.3), text: "O", color: "muted"))
+        elements = Self.spreadLabels(elements)
         guard !elements.isEmpty else { return nil }
         return Illustration(title: title.isEmpty ? "Figure" : title, width: 10, height: 6, duration: nil, parameters: [], elements: elements)
+    }
+
+    /// Label elements step away from vertex names and from each other. The points stay.
+    static func spreadLabels(_ elements: [Illustration.Element], gap: Double = 0.55) -> [Illustration.Element] {
+        struct Spot { var x: Double; var y: Double; var index: Int?; var fixed: Bool }
+        var spots: [Spot] = []
+        for (index, element) in elements.enumerated() {
+            guard element.kind == .label || element.kind == .point,
+                  let text = element.text, !text.isEmpty,
+                  let x = Double(element.x ?? ""), let y = Double(element.y ?? "") else { continue }
+            spots.append(Spot(x: x, y: y, index: element.kind == .label ? index : nil, fixed: element.kind != .label))
+        }
+        for _ in 0..<8 {
+            var moved = false
+            for index in spots.indices where !spots[index].fixed {
+                for other in spots.indices where other != index {
+                    let dx = spots[index].x - spots[other].x
+                    let dy = spots[index].y - spots[other].y
+                    let distance = (dx * dx + dy * dy).squareRoot()
+                    guard distance < gap else { continue }
+                    moved = true
+                    if distance < 1e-6 {
+                        spots[index].x += gap
+                        spots[index].y -= gap * 0.35
+                        continue
+                    }
+                    let push = (gap - distance) / distance
+                    spots[index].x += dx * push
+                    spots[index].y += dy * push
+                }
+            }
+            if !moved { break }
+        }
+        var result = elements
+        for spot in spots {
+            guard let index = spot.index else { continue }
+            result[index].x = String(format: "%.4f", spot.x)
+            result[index].y = String(format: "%.4f", spot.y)
+        }
+        return result
     }
 }
