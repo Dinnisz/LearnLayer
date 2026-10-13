@@ -262,7 +262,8 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
         #expect(ProblemPrompt.version != VoiceTutorPrompt.version)
         #expect(ExplanationPrompt.version != VoiceTutorPrompt.version)
-        #expect(VoiceTutorPrompt.version == "5")
+        #expect(VoiceTutorPrompt.version == "6")
+        #expect(messages.system.contains("not on the first copy of the word"))
         #expect(messages.system.contains("only when the user message includes a Page section"))
         #expect(messages.system.contains("the equation on your page"))
         #expect(messages.user.contains("Page:\nA página"))
@@ -726,6 +727,87 @@ struct VoiceTutorTests {
         #expect(repaired.drawing[0].anchor == "a")
         #expect(repaired.drawing[1].anchor == nil)
         #expect(repaired.drawing[1].segment == 1)
+    }
+
+    @Test func aSymbolMarkUsesTheMentionNotTheArticle() throws {
+        let spoken = "A força é igual à massa vezes a aceleração. O a é a aceleração."
+        let article = try #require(SpeechSync.wordRange(of: "a", in: spoken))
+        let symbol = SpeechSync.schedule(
+            spoken: spoken,
+            marks: [(segment: nil, anchor: "a", term: "a")],
+            alignment: nil
+        )
+        #expect(symbol[0].startUTF16 > article.location)
+        #expect(SpeechSync.isNamedSymbol(NSRange(location: symbol[0].startUTF16, length: 1), in: spoken))
+        let articlePhrase = SpeechSync.schedule(
+            spoken: spoken,
+            marks: [(segment: nil, anchor: "A força", term: "a")],
+            alignment: nil
+        )
+        #expect(articlePhrase[0].startUTF16 > article.location)
+        let phrase = SpeechSync.schedule(
+            spoken: spoken,
+            marks: [(segment: nil, anchor: "O a é", term: "a")],
+            alignment: nil
+        )
+        let window = try #require(SpeechSync.wordRange(of: "O a é", in: spoken))
+        #expect(phrase[0].startUTF16 >= window.location)
+        #expect(phrase[0].startUTF16 < window.location + window.length)
+        let english = "A force equals mass times acceleration. The symbol a is next."
+        let englishMark = SpeechSync.schedule(
+            spoken: english,
+            marks: [(segment: nil, anchor: "a", term: "a")],
+            alignment: nil
+        )
+        let englishArticle = try #require(SpeechSync.wordRange(of: "a", in: english))
+        #expect(englishMark[0].startUTF16 > englishArticle.location)
+    }
+
+    @Test func aPhraseAndASegmentDrawOnTheFormula() {
+        let font = 22.0
+        let latex = "F = ma"
+        let bounds = FormulaTerms.bounds(in: latex, fontSize: font)
+        let phrase = SpeechMarkLayout.strokes(
+            for: .highlight(term: "força é igual", anchor: "força é igual"),
+            latex: latex, text: latex, fontSize: font
+        )
+        #expect(phrase.count == 1)
+        #expect(phrase[0].kind == .underline)
+        #expect(phrase[0].onFormula)
+        #expect(abs(phrase[0].rect.width - bounds.width) < 0.01)
+        let segment = SpeechMarkLayout.strokes(
+            for: .highlight(term: "", segment: 0),
+            latex: latex, text: latex, fontSize: font
+        )
+        #expect(segment.count == 1)
+        #expect(segment[0].onFormula)
+        #expect(abs(segment[0].rect.width - bounds.width) < 0.01)
+        let inQuestion = SpeechMarkLayout.strokes(
+            for: .highlight(term: "força é igual", anchor: "força é igual"),
+            latex: latex, text: "A força é igual à massa.", fontSize: font
+        )
+        #expect(inQuestion.count == 1)
+        #expect(inQuestion[0].onFormula == false)
+        #expect(inQuestion[0].rect.x > 0)
+    }
+
+    @Test func timingsUseTheAudioDurationRatherThanAShortEstimate() throws {
+        var frame = Data([0xFF, 0xFB, 0x90, 0x00])
+        frame.append(Data(repeating: 0, count: 413))
+        let one = try #require(SpeechClock.mediaDuration(of: frame))
+        #expect(abs(one - 1152.0 / 44100.0) < 0.0001)
+        let two = try #require(SpeechClock.mediaDuration(of: frame + frame))
+        #expect(abs(two - one * 2) < 0.0001)
+        var tagged = Data([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+        tagged.append(frame)
+        let skipped = try #require(SpeechClock.mediaDuration(of: tagged))
+        #expect(abs(skipped - one) < 0.0001)
+        let scaled = SpeechClock.playbackClock(reported: 3, media: 8, elapsed: 4, characters: 40, finished: false)
+        #expect(abs(scaled.duration - 8) < 0.001)
+        #expect(abs(scaled.fraction - 0.5) < 0.001)
+        let heard = SpeechClock.playbackClock(reported: 8, media: 8, elapsed: 10.4, characters: 40, finished: true)
+        #expect(heard.fraction == 1)
+        #expect(abs(heard.duration - 10.4) < 0.001)
     }
 
     private func flags(

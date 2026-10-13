@@ -151,7 +151,9 @@ enum VoiceCheck {
         )
         let text = SpokenText.forSpeech(reply.spoken, model: selection.model)
         guard !text.isEmpty else { return }
-        let cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map { ($0.segment, $0.anchor) }, alignment: nil)
+        let cues = SpeechSync.schedule(
+            spoken: text, marks: reply.drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term) }, alignment: nil
+        )
         let logger = VoiceCheckLogger(drawing: reply.drawing, spokenLength: (text as NSString).length)
         logger.cues = cues
         let choice = VoiceCheckPlan.voiceEngine(arguments: ProcessInfo.processInfo.arguments)

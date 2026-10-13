@@ -251,6 +251,15 @@ nonisolated enum SpeechMarkLayout {
     static func strokes(
         for command: VoiceDrawingCommand, latex: String, text: String, fontSize: Double = 22
     ) -> [Stroke] {
+        let drawn = placedStrokes(for: command, latex: latex, text: text, fontSize: fontSize)
+        if !drawn.isEmpty { return drawn }
+        guard drawsAcrossTheFormula(command) else { return [] }
+        return formulaStroke(latex: latex, text: text, fontSize: fontSize)
+    }
+
+    private static func placedStrokes(
+        for command: VoiceDrawingCommand, latex: String, text: String, fontSize: Double
+    ) -> [Stroke] {
         switch command.kind {
         case .highlight(let term):
             return single(.underline, names: [term, command.anchor], latex: latex, text: text, fontSize: fontSize)
@@ -263,6 +272,32 @@ nonisolated enum SpeechMarkLayout {
         case .plot:
             return single(.circle, names: [command.anchor], latex: latex, text: text, fontSize: fontSize)
         }
+    }
+
+    /// A phrase or a bare segment has no single glyph. It still needs a stroke.
+    private static func drawsAcrossTheFormula(_ command: VoiceDrawingCommand) -> Bool {
+        switch command.kind {
+        case .highlight(let term), .circle(let term):
+            let name = term.trimmingCharacters(in: .whitespacesAndNewlines)
+            if name.isEmpty { return true }
+            return name.split(whereSeparator: \.isWhitespace).count > 1
+        case .formula, .plot:
+            return true
+        case .arrow:
+            return false
+        }
+    }
+
+    private static func formulaStroke(latex: String, text: String, fontSize: Double) -> [Stroke] {
+        let formula = latex.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !formula.isEmpty {
+            return [Stroke(kind: .underline, rect: FormulaTerms.bounds(in: formula, fontSize: fontSize), onFormula: true)]
+        }
+        let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !line.isEmpty {
+            return [Stroke(kind: .underline, rect: textBounds(line, fontSize: fontSize), onFormula: false)]
+        }
+        return []
     }
 
     static func intersects(_ a: MarkRect, _ b: MarkRect) -> Bool {

@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "5"
+    static let version = "6"
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -35,7 +35,12 @@ enum VoiceTutorPrompt {
         Tie every item to the moment it is mentioned: "segment" is the sentence \
         index in "spoken", starting at 0, or "anchor" is a short word or phrase \
         copied exactly from "spoken". Use at least one of them. The mark appears \
-        when that phrase is spoken, then fades.
+        when that phrase is spoken, then fades. \
+        When "term" is a short symbol that is also an ordinary word, "anchor" must \
+        be a longer phrase copied exactly from "spoken" that contains that one \
+        mention, the words around the symbol, not the bare symbol. A word such as \
+        "a" occurs as an article in many languages; the mark is timed on the \
+        occurrence inside "anchor", not on the first copy of the word.
         - "highlight": underline a word, a line, or a symbol. "term" is that text, \
         exactly ("a", "v_0", "velocity").
         - "circle": circle a symbol or a short word. "term" is what you circle \

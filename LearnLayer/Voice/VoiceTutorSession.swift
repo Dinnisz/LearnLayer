@@ -215,7 +215,9 @@ final class VoiceTutorSession {
             revealed = reply.drawing.count
             return
         }
-        cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map { ($0.segment, $0.anchor) }, alignment: nil)
+        cues = SpeechSync.schedule(
+            spoken: text, marks: reply.drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term) }, alignment: nil
+        )
         spokenLength = (text as NSString).length
         let hasKey = KeychainStore.hasOpenRouterKey
         var played = false

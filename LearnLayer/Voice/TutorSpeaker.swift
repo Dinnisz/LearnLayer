@@ -37,8 +37,11 @@ final class TutorSpeaker {
         }
         isPlaying = true
         let started = Date()
-        let duration = SpeechClock.duration(reported: player.duration, characters: spokenLength)
-        onFraction(0, duration)
+        let media = SpeechClock.mediaDuration(of: data) ?? 0
+        let opening = SpeechClock.playbackClock(
+            reported: player.duration, media: media, elapsed: 0, characters: spokenLength, finished: false
+        )
+        onFraction(opening.fraction, opening.duration)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             wait = continuation
             poll = Task { [weak self] in
@@ -46,9 +49,11 @@ final class TutorSpeaker {
                     let file = self.player?.duration ?? 0
                     let current = self.player?.currentTime ?? 0
                     let wall = Date().timeIntervalSince(started)
-                    let elapsed = current > 0.02 ? current : wall
-                    let length = SpeechClock.duration(reported: file, characters: spokenLength)
-                    onFraction(SpeechClock.fraction(elapsed: elapsed, duration: length), length)
+                    let elapsed = max(current, wall)
+                    let clock = SpeechClock.playbackClock(
+                        reported: file, media: media, elapsed: elapsed, characters: spokenLength, finished: false
+                    )
+                    onFraction(clock.fraction, clock.duration)
                     self.player?.updateMeters()
                     let decibels = Double(self.player?.averagePower(forChannel: 0) ?? -160)
                     onLevel(AudioLevel.fromDecibels(decibels))
@@ -57,10 +62,14 @@ final class TutorSpeaker {
                 guard !Task.isCancelled else { return }
                 self?.resumeWait()
             }
-            armTimeout(max(8, duration + 2))
+            armTimeout(max(8, opening.duration + 2))
         }
         finishWait()
-        onFraction(1, duration)
+        let elapsed = max(player.currentTime, Date().timeIntervalSince(started))
+        let closing = SpeechClock.playbackClock(
+            reported: player.duration, media: media, elapsed: elapsed, characters: spokenLength, finished: true
+        )
+        onFraction(closing.fraction, closing.duration)
     }
 
     func speakLocally(
