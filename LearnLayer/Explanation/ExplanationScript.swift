@@ -191,9 +191,37 @@ struct ExplanationScript: Codable {
                     }
                 }
             }
+            if let fitted = Self.fittedWindow(samples: shown, marks: marks.map(\.y)) {
+                return fitted
+            }
             if high - low < 1e-9 { return low...(low + 1) }
             let margin = (high - low) * 0.05
             return (low - (low < 0 ? margin : 0))...(high + margin)
+        }
+
+        /// Endpoint marks and the crossing of zero stay on screen. A spike
+        /// many times taller than those marks is left outside the window,
+        /// so the sign change is not drawn flat against the axis.
+        static func fittedWindow(samples: [Double], marks: [Double]) -> ClosedRange<Double>? {
+            let marks = marks.filter(\.isFinite)
+            guard let markLow = marks.min(), let markHigh = marks.max() else { return nil }
+            let markSpan = max(markHigh - markLow, 1)
+            let finite = samples.filter(\.isFinite)
+            let rawLow = finite.min() ?? markLow
+            let rawHigh = finite.max() ?? markHigh
+            guard rawHigh - rawLow > markSpan * 4 else { return nil }
+            var low = min(markLow, markHigh)
+            var high = max(markLow, markHigh)
+            if low < 0 || high > 0 || marks.contains(where: { abs($0) < 1e-9 }) {
+                low = min(low, 0)
+                high = max(high, 0)
+            }
+            let near = finite.filter { $0 >= low - markSpan && $0 <= high + markSpan }
+            if let nearLow = near.min() { low = min(low, nearLow) }
+            if let nearHigh = near.max() { high = max(high, nearHigh) }
+            if high - low < 1e-6 { high = low + 1 }
+            let pad = (high - low) * 0.08
+            return (low - pad)...(high + pad)
         }
 
         /// The window the marks actually use, when the given domain is many

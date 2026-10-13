@@ -116,7 +116,7 @@ enum FunctionGraph {
     /// `g(x) = f(x) + x` once `f` has a closed form in the same text.
     private static func sums(of bases: [Definition], in pieces: [Piece]) -> [Definition] {
         guard let regex = try? NSRegularExpression(
-            pattern: #"(?<![A-Za-z])([A-Za-z])\s*\(\s*([A-Za-z])\s*\)\s*=\s*([A-Za-z])\s*\(\s*\2\s*\)\s*([+\-])\s*([^;\n<>]+)"#
+            pattern: #"(?<![A-Za-z])([A-Za-z])\s*\(\s*([A-Za-z])\s*\)\s*=\s*([A-Za-z])\s*\(\s*\2\s*\)\s*([+\-])\s*([^;\n<>=]+)"#
         ) else { return [] }
         var found: [Definition] = []
         for piece in pieces {
@@ -131,15 +131,34 @@ enum FunctionGraph {
                 let name = String(text[nameRange])
                 let variable = String(text[variableRange]).lowercased()
                 let base = String(text[baseRange])
-                guard name != base,
-                      let baseDefinition = bases.first(where: { $0.name == base && $0.variable == variable }) else { continue }
+                guard name != base else { continue }
                 let term = formulaASCII(cut(String(text[termRange])))
-                let ascii = "(\(baseDefinition.expression))\(text[opRange])(\(term))"
-                guard let parsed = try? Expression(ascii), parsed.variables == Set([variable]) else { continue }
-                found.append(Definition(name: name, variable: variable, expression: ascii, step: piece.step))
+                let candidates = bases.filter { $0.name == base && $0.variable == variable }
+                for baseDefinition in candidates {
+                    let ascii = "(\(baseDefinition.expression))\(text[opRange])(\(term))"
+                    guard let parsed = try? Expression(ascii), parsed.variables == Set([variable]) else { continue }
+                    let built = Definition(name: name, variable: variable, expression: ascii, step: piece.step)
+                    // f(x) = −x makes g(x) = f(x) + x the zero line. The endpoints
+                    // say otherwise, so that base is not the function being added.
+                    guard agreesWithEndpoints(built, in: pieces) else { continue }
+                    found.append(built)
+                }
             }
         }
         return found
+    }
+
+    /// The written endpoints, not the curve. A sum that is identically zero
+    /// while the solution says g(−1) = 5/2 and g(0) = 4 − e³ is the wrong f.
+    private static func agreesWithEndpoints(_ definition: Definition, in pieces: [Piece]) -> Bool {
+        let samples = evaluations(of: definition.name, in: pieces)
+        guard samples.count >= 2 else { return true }
+        for sample in samples {
+            guard let y = value(definition.expression, variable: definition.variable, at: sample.x) else { return false }
+            let tolerance = max(0.15 * max(abs(sample.y), 1), 0.2)
+            if abs(y - sample.y) > tolerance { return false }
+        }
+        return true
     }
 
     private static func changesSign(_ definition: Definition, in pieces: [Piece]) -> Bool {
@@ -159,6 +178,28 @@ enum FunctionGraph {
             pieces.append(Piece(text: text, step: index + 1))
         }
         return pieces
+    }
+
+    /// The curve of a sign-changing auxiliary function, laid out by the app.
+    /// Nil when the closed form does not meet the written endpoints, so a
+    /// picture of the zero line is not offered in place of g.
+    static func illustration(
+        question: String, part: ProblemSolution.Part, model: ExplanationScript.Graph?, language: String
+    ) -> Illustration? {
+        let seeded = seeding(pieces(question: question, part: part), with: model)
+        guard let spec = spec(pieces: seeded) else { return nil }
+        let values = spec.marks.filter { $0.role == "value" }
+        guard values.contains(where: { $0.y > 0 }), values.contains(where: { $0.y < 0 }) else { return nil }
+        var template = IllustrationTemplate(kind: .function, f: spec.expression, xMin: spec.xMin, xMax: spec.xMax)
+        template.marks = values.map { IllustrationTemplate.Mark(x: format($0.x), text: $0.label) }
+        let built = template.compile(language: language)
+        guard !built.elements.isEmpty else { return nil }
+        let scene = Illustration(
+            title: spec.name, width: 10, height: 6,
+            parameters: built.parameters, elements: built.elements, template: template
+        )
+        guard CompiledIllustration(scene).isDrawable else { return nil }
+        return scene
     }
 
     /// The model's curve, named by its y label, so `g(x) = f(x) + x` can use that f.

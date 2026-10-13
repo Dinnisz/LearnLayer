@@ -219,6 +219,14 @@ extension Illustration {
                 IllustrationTemplate.Mark(x: Self.literal(mark.x), text: mark.label)
             }
         }
+        // A sum that does not compile must not wipe the drawing that was there.
+        let trial = template.compile(language: "English")
+        guard !trial.elements.isEmpty else { return self }
+        let check = Illustration(
+            title: title, width: 10, height: 6,
+            parameters: trial.parameters, elements: trial.elements, template: template
+        )
+        guard CompiledIllustration(check).isDrawable else { return self }
         var copy = self
         copy.template = template
         return copy

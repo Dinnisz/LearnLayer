@@ -570,7 +570,8 @@ final class QuestionSession: SpotlightSession {
             // figure that checked out already shows the point. A returned curve
             // covers a function, so it is not drawn a second time.
             let graphCoversFunction = solution?.graph?.isDrawable == true && (figureTopic == nil || figureTopic == .function)
-            if canDraw, part?.signTable == nil, part?.continuity == nil, !builtInFigureReady, !graphCoversFunction {
+            let drawsClosedForm = part.map { localCurve(for: $0) != nil } ?? false
+            if canDraw, part?.signTable == nil, part?.continuity == nil, !builtInFigureReady, !graphCoversFunction, !drawsClosedForm {
                 fetchIllustration()
             }
         }
@@ -618,8 +619,25 @@ final class QuestionSession: SpotlightSession {
         }
         if let table = part.signTable, table.problems().isEmpty { return .table(table) }
         if let drawing = continuityDrawing(for: part) { return .drawing(drawing) }
+        if let local = localCurve(for: part) { return .drawing(local) }
         if canDraw, let illustration, illustrationState == .ready { return .drawing(gatedDrawing(illustration, for: part)) }
         return nil
+    }
+
+    @ObservationIgnored private var localCurveCache: (key: String, drawing: CompiledIllustration?)?
+
+    /// g drawn from its closed form, with no model call. A saved template of f
+    /// and the line y = −x is not required, and a sum that does not compile
+    /// does not leave the column empty.
+    private func localCurve(for part: ProblemSolution.Part) -> CompiledIllustration? {
+        let key = part.label + "\n" + part.answer.text
+        if let cached = localCurveCache, cached.key == key { return cached.drawing }
+        let drawing = FunctionGraph.illustration(
+            question: question.groupText, part: part, model: solution?.graph,
+            language: SolutionProvider.language(of: question.groupText)
+        ).map { CompiledIllustration($0) }
+        localCurveCache = (key, drawing)
+        return drawing
     }
 
     @ObservationIgnored private var gatedCache: (scene: ObjectIdentifier, label: String, drawing: CompiledIllustration)?
