@@ -4,6 +4,9 @@
 //
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Asks an LLM on OpenRouter for the JSON of steps that explains an equation.
 struct OpenRouterClient {
@@ -119,14 +122,29 @@ struct OpenRouterClient {
 
     /// What the next call is priced at before it is sent. High enough that a
     /// run stops under `-costCap`: about 8 000 tokens of prompt, 2 000 more
-    /// per page image, and 2 500 tokens of reply. The token ceiling is not
-    /// used; a solution does not fill it.
+    /// per page image, and 5 000 tokens of reply. A solution with a page was
+    /// billed near $0.07; reserving 2 500 tokens of reply ($0.045) let the
+    /// next item start on the change.
     static func estimatedCallCost(model: String, imageCount: Int, maxTokens: Int) -> Double {
         let input = 8_000 + max(imageCount, 0) * 2_000
-        let output = min(max(maxTokens, 256), 2_500)
+        let output = min(max(maxTokens, 256), 5_000)
         return ModelPrice.estimate(
             model: model, promptTokens: input, completionTokens: output, cachedTokens: 0, totalTokens: input + output
         )
+    }
+
+    /// True when `estimate` does not fit in what this run has left, counting
+    /// calls already reserved. Sets the cap flag. Does not hold the estimate:
+    /// the call reserves for itself, and this is the check before that call starts.
+    static func exceedsCap(_ estimate: Double) -> Bool {
+        spendLock.lock()
+        defer { spendLock.unlock() }
+        guard let cap = costCap else { return false }
+        if runCost + reservedCost + estimate > cap {
+            costCapExceeded = true
+            return true
+        }
+        return false
     }
 
     /// True when `estimate` still fits under the cap, counting calls already

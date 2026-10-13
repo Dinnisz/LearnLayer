@@ -179,16 +179,30 @@ enum PaperEvaluation {
         saved = []
         var records: [Record] = []
         // A few at a time: the models answer in parallel.
-        let batchSize = listed == nil ? 4 : 1
+        // With a cap, one item at a time: the next item's reserve has to see
+        // what the previous call actually billed, not start beside it.
+        let batchSize = listed == nil && OpenRouterClient.costCap == nil ? 4 : 1
         var stoppedForCap = false
         for batch in stride(from: 0, to: items.count, by: batchSize).map({ Array(items[$0..<min($0 + batchSize, items.count)]) }) {
             if OpenRouterClient.costCapExceeded {
                 stoppedForCap = true
                 break
             }
+            var runnable: [Item] = []
+            for item in batch {
+                if OpenRouterClient.costCapExceeded { break }
+                // A page solution. Refuse the item before its task starts
+                // when this reserve does not fit in what is left.
+                let estimate = OpenRouterClient.estimatedCallCost(
+                    model: AISettings.strongModel, imageCount: 1, maxTokens: 16_000
+                )
+                if OpenRouterClient.exceedsCap(estimate) { break }
+                runnable.append(item)
+            }
+            if runnable.count < batch.count { stoppedForCap = true }
+            guard !runnable.isEmpty else { break }
             await withTaskGroup(of: Record.self) { group in
-                for item in batch {
-                    if OpenRouterClient.costCapExceeded { break }
+                for item in runnable {
                     group.addTask { @MainActor in
                         await work(item, folder: folder, output: output, drawing: !ProcessInfo.processInfo.arguments.contains("-noDraw"))
                     }

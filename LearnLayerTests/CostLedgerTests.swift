@@ -92,21 +92,38 @@ struct CostLedgerTests {
         defer { OpenRouterClient.resetLedgerForTesting(fileURL: nil) }
         OpenRouterClient.costCap = 0.24
         let sonnet = "anthropic/claude-sonnet-5.5"
-        // A solution asks for 16 000 tokens. The reservation uses 2 500 of reply,
-        // so one page image is about $0.045, above the ~$0.031 calls that were observed.
+        // A solution asks for 16 000 tokens. The reservation uses 5 000 of reply,
+        // so one page image is $0.07: a real solution was billed near that, and
+        // $0.045 left room for a second item the cap could not pay for.
         let estimate = OpenRouterClient.estimatedCallCost(model: sonnet, imageCount: 1, maxTokens: 16_000)
-        #expect(abs(estimate - 0.045) < 1e-9)
-        for _ in 0..<7 {
+        #expect(abs(estimate - 0.07) < 1e-9)
+        for _ in 0..<6 {
             let hold = OpenRouterClient.reserve(estimate: estimate)
             #expect(hold != nil)
             OpenRouterClient.record(ReportedUsage(cost: 0.031, totalTokens: 100), model: sonnet, hold: hold)
         }
-        #expect(abs(OpenRouterClient.spentThisRun - 0.217) < 1e-9)
+        #expect(abs(OpenRouterClient.spentThisRun - 0.186) < 1e-9)
         #expect(OpenRouterClient.reserve(estimate: estimate) == nil)
         #expect(OpenRouterClient.costCapExceeded)
         #expect(OpenRouterClient.spentThisRun <= 0.24)
-        #expect(OpenRouterClient.callsThisRun == 7)
+        #expect(OpenRouterClient.callsThisRun == 6)
         #expect(OpenRouterClient.isCostCap(OpenRouterClient.Failure.costCap))
+    }
+
+    @Test func theNextItemStopsWhenItsReserveExceedsWhatIsLeft() {
+        OpenRouterClient.resetLedgerForTesting(fileURL: nil)
+        defer { OpenRouterClient.resetLedgerForTesting(fileURL: nil) }
+        OpenRouterClient.costCap = 0.12
+        let sonnet = "anthropic/claude-sonnet-5.5"
+        let estimate = OpenRouterClient.estimatedCallCost(model: sonnet, imageCount: 1, maxTokens: 16_000)
+        let hold = OpenRouterClient.reserve(estimate: estimate)
+        #expect(hold != nil)
+        // The first solution was billed near this, under the estimate.
+        OpenRouterClient.record(ReportedUsage(cost: 0.069, totalTokens: 100), model: sonnet, hold: hold)
+        #expect(OpenRouterClient.exceedsCap(estimate))
+        #expect(OpenRouterClient.reserve(estimate: estimate) == nil)
+        #expect(OpenRouterClient.spentThisRun < 0.12)
+        #expect(OpenRouterClient.costCapExceeded)
     }
 
     @Test func aSecondReserveCannotPassACapThatFitsOnlyOne() {
