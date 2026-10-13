@@ -28,11 +28,53 @@ enum PDFReadingOrder {
     }
 
     private static func reorderBand(_ glyphs: [Glyph]) -> String {
-        guard isOutOfOrder(glyphs) else { return glyphs.map(\.character).joined() }
-        if isMathLine(glyphs), inversionShare(glyphs) >= 0.2 {
-            return glyphs.sorted { $0.x < $1.x }.map(\.character).joined()
+        guard isMathLine(glyphs) else {
+            guard isOutOfOrder(glyphs) else { return glyphs.map(\.character).joined() }
+            return restoringBrackets(glyphs)
         }
-        return restoringBrackets(glyphs)
+        // A short equation is sorted whenever a glyph is out of place, so a
+        // coefficient stored after its variable ("x y 3" with 3 to the left of
+        // y) is put back. A long line still needs a real jumble: one bad bound
+        // must not permute it.
+        let ordered = isOutOfOrder(glyphs) && shouldSort(glyphs) ? glyphs.sorted { $0.x < $1.x } : glyphs
+        return fillingOperators(ordered).map(\.character).joined()
+    }
+
+    /// A maths line with no + or =, and a gap wide enough to have held one.
+    /// The gap before a final 0 is "=", and the other gaps are "+".
+    private static func fillingOperators(_ glyphs: [Glyph]) -> [Glyph] {
+        let text = glyphs.map(\.character).joined()
+        if text.contains(where: { "+\u{2212}\u{2013}-=<>".contains($0) }) { return glyphs }
+        guard text.contains(where: { "xyz".contains($0) }), text.contains(where: \.isNumber) else { return glyphs }
+        let sorted = glyphs.sorted { $0.x < $1.x }
+        let items = sorted.enumerated().filter { $0.element.character != " " }
+        guard items.count >= 3 else { return glyphs }
+        var gaps: [Double] = []
+        for pair in zip(items, items.dropFirst()) {
+            gaps.append(pair.1.element.x - pair.0.element.x)
+        }
+        let typical = gaps.sorted()[gaps.count / 3]
+        let threshold = max(typical * 2.8, 16)
+        var inserted = sorted
+        for pair in zip(items, items.dropFirst()).reversed() {
+            let gap = pair.1.element.x - pair.0.element.x
+            guard gap > threshold else { continue }
+            let last = pair.1.offset == items.last?.offset
+            let sign = last && pair.1.element.character == "0" ? "=" : "+"
+            let glyph = Glyph(
+                x: (pair.0.element.x + pair.1.element.x) / 2,
+                y: pair.0.element.y,
+                character: sign
+            )
+            inserted.insert(glyph, at: pair.1.offset)
+        }
+        return inserted
+    }
+
+    private static func shouldSort(_ glyphs: [Glyph]) -> Bool {
+        let count = glyphs.filter { $0.character != " " }.count
+        if count <= 16 { return true }
+        return inversionShare(glyphs) >= 0.2
     }
 
     /// Lines from the glyphs. A line that is only operators (`+`, `=`) joins
