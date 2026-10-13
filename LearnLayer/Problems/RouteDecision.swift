@@ -11,7 +11,8 @@ import Foundation
 /// including a failed classification, is strong. An obvious equation or unit
 /// skips the classifier and is strong. Math, physics, chemistry, biology, and
 /// geology do the same. Garbled OCR and multiple-choice options that repeat
-/// each other's wording do too. A subject never forces the fast model.
+/// each other's wording do too. A comparison across two texts or excerpts
+/// does too. A subject never forces the fast model.
 enum RouteDecision {
     struct Outcome: Equatable {
         var needsStrongModel: Bool
@@ -54,12 +55,17 @@ enum RouteDecision {
         }
     }
 
-    /// LaTeX, an equation, a unit, garbled OCR, or options that repeat each other.
-    /// Nil for a year, a decree, a line number, or a manuscript. Those go to the classifier.
+    /// LaTeX, an equation, a unit, garbled OCR, options that repeat each other,
+    /// or a comparison of two texts. Nil for a year, a decree, a line number,
+    /// or a manuscript. Those go to the classifier.
     static func hardOverride(groupText: String) -> Outcome? {
+        if comparesTwoTexts(groupText) {
+            return Outcome(needsStrongModel: true, reason: "two texts", kind: "reading")
+        }
         let text = westernDigits(groupText)
         if hasEquation(text) { return Outcome(needsStrongModel: true, reason: "equation", kind: "calculation") }
         if hasUnit(text) { return Outcome(needsStrongModel: true, reason: "unit", kind: "calculation") }
+        if isCalculation(text) { return Outcome(needsStrongModel: true, reason: "calculation", kind: "calculation") }
         if isGarbled(groupText) { return Outcome(needsStrongModel: true, reason: "garbled text", kind: "unclassified") }
         if hasNearIdenticalOptions(groupText) {
             return Outcome(needsStrongModel: true, reason: "similar options", kind: "reading")
@@ -110,6 +116,20 @@ enum RouteDecision {
         return stems.contains { name.contains($0) }
     }
 
+    /// "Compare the two excerpts", "Texto A" with "Texto B", or line ranges
+    /// cited from two different works. One excerpt stays with the classifier.
+    static func comparesTwoTexts(_ text: String) -> Bool {
+        let folded = fold(text)
+        let compare = folded.range(
+            of: #"\b(?:compar\w*|contrast\w*|confront\w*|vergleich\w*|cotej\w*)\b"#,
+            options: .regularExpression
+        ) != nil
+        if hasPluralSource(folded), compare || lineRangeCount(in: folded) >= 2 { return true }
+        if compare, hasDistinctTextLabels(folded) { return true }
+        if compare, lineRangesInDifferentSources(folded) { return true }
+        return false
+    }
+
     /// "Math" / "Física" / "Biologia" / "数学" lean toward the strong model. "História" does not.
     static func subjectPushesStrong(_ subject: String) -> Bool {
         let name = fold(subject)
@@ -118,6 +138,65 @@ enum RouteDecision {
         if stems.contains(where: { name.contains($0) }) { return true }
         let native = ["数学", "物理", "化学", "生物", "幾何", "几何", "统计", "統計", "地质", "地質", "رياضيات", "فيزياء", "كيمياء", "أحياء", "جيولوجيا"]
         return native.contains { subject.contains($0) }
+    }
+
+    /// "dois excertos", "two passages", "both excerpts", "deux extraits".
+    private static func hasPluralSource(_ folded: String) -> Bool {
+        let pattern = #"\b(?:dois|duas|two|deux|zwei|both|beiden|ambos|ambas|dos)\s+(?:\w+\s+){0,3}(?:textos|excertos|excerpts|texts|passages|extraits|documents|poemas|poems|fragmentos|pasajes)\b"#
+        return folded.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    /// "Texto A" and "Texto B", or "Text 1" and "Text 2".
+    private static func hasDistinctTextLabels(_ folded: String) -> Bool {
+        let pattern = #"\b(?:texto|text|texte|excerpt|excerto|document|documento|passage|poema|poem)\s+([a-d1-4])\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
+        let range = NSRange(folded.startIndex..., in: folded)
+        var labels: Set<String> = []
+        for match in regex.matches(in: folded, range: range) {
+            guard match.numberOfRanges > 1, let label = Range(match.range(at: 1), in: folded) else { continue }
+            labels.insert(String(folded[label]))
+        }
+        return labels.count >= 2
+    }
+
+    private static func lineRangeCount(in folded: String) -> Int {
+        let pattern = #"\b(?:linhas|lines|lignes|versos|verses|lineas)\s+\d+\s*(?:a|to|–|-|—)\s*\d+\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return 0 }
+        let range = NSRange(folded.startIndex..., in: folded)
+        return regex.numberOfMatches(in: folded, range: range)
+    }
+
+    /// "(linhas 11 a 16)" after one title and "(linhas 23 a 27)" after another.
+    private static func lineRangesInDifferentSources(_ folded: String) -> Bool {
+        let pattern = #"\b(?:linhas|lines|lignes|versos|verses|lineas)\s+\d+\s*(?:a|to|–|-|—)\s*\d+\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
+        let ns = folded as NSString
+        let matches = regex.matches(in: folded, range: NSRange(location: 0, length: ns.length))
+        guard matches.count >= 2 else { return false }
+        let bags = matches.prefix(4).map { wordsBefore($0.range, in: ns) }
+        for index in bags.indices {
+            for other in bags.indices where other > index {
+                let left = bags[index].subtracting(bags[other]).subtracting(genericSourceWords)
+                let right = bags[other].subtracting(bags[index]).subtracting(genericSourceWords)
+                if left.contains(where: { $0.count >= 6 }), right.contains(where: { $0.count >= 6 }) { return true }
+            }
+        }
+        return false
+    }
+
+    /// Words that name a line or a text in general, not which text it is.
+    private static let genericSourceWords: Set<String> = [
+        "compare", "compara", "comparar", "comparez", "comparer", "comparison", "comparacao",
+        "contrast", "contraste", "excerto", "excertos", "excerpt", "excerpts", "texto", "textos",
+        "texte", "textes", "passage", "passages", "linhas", "lignes", "versos", "lineas",
+        "mesmo", "mesma", "same", "autre", "other",
+    ]
+
+    private static func wordsBefore(_ range: NSRange, in text: NSString) -> Set<String> {
+        let start = max(0, range.location - 140)
+        let slice = text.substring(with: NSRange(location: start, length: range.location - start))
+        let words = slice.split { !$0.isLetter }.map(String.init).filter { $0.count >= 6 }
+        return Set(words.suffix(14))
     }
 
     /// OCR of logic symbols: `P, P Q R R" /`. A year or "(A) (B) (C) (D)" is not this.
@@ -233,14 +312,21 @@ enum RouteDecision {
         return false
     }
 
+    /// A pH or pOH the student has to calculate. Similar option wording does not make it a reading item.
+    private static func isCalculation(_ text: String) -> Bool {
+        let folded = fold(text)
+        guard folded.range(of: #"\b(?:ph|poh)\b"#, options: .regularExpression) != nil else { return false }
+        return folded.range(of: #"\b(?:calcul\w*|determin\w*|compute\w*|valor|concentrac\w*)\b"#, options: .regularExpression) != nil
+    }
+
     /// 2x, x2. Not 20o / 20º / 1ª (a degree or an ordinal read by OCR), and not "1820 a".
+    /// Not a figure label "2A": coefficients are lowercase, fault and diagram labels are uppercase.
     private static func hasGluedCoefficient(_ text: String) -> Bool {
-        if let regex = try? NSRegularExpression(pattern: #"\d([A-Za-z])\b"#) {
+        if let regex = try? NSRegularExpression(pattern: #"\d([a-z])\b"#) {
             let range = NSRange(text.startIndex..., in: text)
             for match in regex.matches(in: text, range: range) {
                 guard let letterRange = Range(match.range(at: 1), in: text) else { continue }
-                let letter = text[letterRange]
-                if letter == "o" || letter == "O" { continue }
+                if text[letterRange] == "o" { continue }
                 return true
             }
         }

@@ -116,30 +116,19 @@ enum VisualAidProvider {
     }
 }
 
-/// A function exercise in maths, plotted by the app from the question or the
-/// solution, without a model, when the solution itself shows no curve.
+/// A function exercise, plotted by the app from the formulas in the question
+/// or the solution, when the solution itself shows no curve.
 enum FunctionPlot {
-    static func isMath(_ subject: String) -> Bool {
-        let folded = subject.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
-        return ["matemat", "math", "calculus", "calculo"].contains { folded.contains($0) }
-    }
-
-    static func mentionsFunction(_ text: String) -> Bool {
-        let lower = text.lowercased()
-        if lower.contains("função") || lower.contains("funcao") || lower.contains("function") { return true }
-        return lower.range(of: #"\bf\s*'?\s*\(\s*[a-z]\s*\)"#, options: .regularExpression) != nil
-    }
-
-    /// The curve for this part, or nil when it isn't a maths function exercise,
+    /// The curve for this part, or nil when the subject is not a function study,
     /// the solution already draws the branches, or no expression can be plotted.
     static func graph(question: String, subject: String?, part: ProblemSolution.Part?) -> ExplanationScript.Graph? {
-        guard isMath(subject ?? "") else { return nil }
+        guard FunctionGraph.accepts(subject: subject) else { return nil }
         if part?.continuity != nil { return nil }
-        let blob = [question, part?.asks, part?.topic].compactMap { $0 }.joined(separator: "\n")
-        guard mentionsFunction(blob) || part?.signTable != nil else { return nil }
-        if let found = expression(in: question) ?? expression(in: part?.asks ?? "") {
-            let (low, high) = domain(in: question, around: part?.signTable)
-            return make(expression: found.expression, variable: found.variable, xMin: low, xMax: high)
+        if let spec = FunctionGraph.spec(pieces: pieces(question: question, part: part)) {
+            return make(
+                expression: spec.expression, variable: spec.variable, xMin: spec.xMin, xMax: spec.xMax,
+                marks: spec.marks, curveStep: spec.curveStep
+            )
         }
         if let table = part?.signTable, let row = tableExpression(table) {
             return make(expression: row.expression, variable: row.variable, xMin: row.xMin, xMax: row.xMax)
@@ -152,40 +141,32 @@ enum FunctionPlot {
         return nil
     }
 
+    private static func pieces(question: String, part: ProblemSolution.Part?) -> [FunctionGraph.Piece] {
+        var pieces = [FunctionGraph.Piece(text: question, step: nil)]
+        guard let part else { return pieces }
+        for text in [part.asks, part.topic ?? "", part.hint, part.answer.text, part.answerLatex ?? ""] + part.steps {
+            pieces.append(FunctionGraph.Piece(text: text, step: nil))
+        }
+        for (index, card) in (part.cards ?? []).enumerated() {
+            let text = [card.title, card.note ?? "", card.latex].joined(separator: "\n")
+            pieces.append(FunctionGraph.Piece(text: text, step: index + 1))
+        }
+        return pieces
+    }
+
     static func make(
-        expression: String, variable: String, xMin: Double, xMax: Double, xLabel: String? = nil, yLabel: String? = nil
+        expression: String, variable: String, xMin: Double, xMax: Double, xLabel: String? = nil, yLabel: String? = nil,
+        marks: [ExplanationScript.Graph.Mark] = [], curveStep: Int? = nil
     ) -> ExplanationScript.Graph? {
         guard xMax > xMin, xMin.isFinite, xMax.isFinite else { return nil }
         let graph = ExplanationScript.Graph(
             xLabel: (xLabel?.isEmpty == false ? xLabel! : variable),
             yLabel: (yLabel?.isEmpty == false ? yLabel! : "y"),
             variable: variable, expression: expression, xMin: xMin, xMax: xMax,
-            parameters: [], draggable: nil, area: nil, showsCar: false
+            parameters: [], draggable: nil, area: nil, showsCar: false,
+            marks: marks, curveStep: curveStep
         )
         return graph.isDrawable ? graph : nil
-    }
-
-    /// "f(x) = …" up to the next clause, in ASCII, when it plots.
-    static func expression(in text: String) -> (expression: String, variable: String)? {
-        guard let regex = try? NSRegularExpression(pattern: #"f\s*\(\s*([A-Za-z])\s*\)\s*=\s*([^;\n]+)"#) else { return nil }
-        let range = NSRange(text.startIndex..., in: text)
-        guard let match = regex.firstMatch(in: text, range: range), match.numberOfRanges == 3,
-              let variableRange = Range(match.range(at: 1), in: text),
-              let expressionRange = Range(match.range(at: 2), in: text) else { return nil }
-        let variable = String(text[variableRange]).lowercased()
-        var raw = String(text[expressionRange])
-        // "1,5x" keeps its comma; ", x ∈ ℝ", " no intervalo" and a final period do not.
-        if let cut = raw.range(
-            of: #"\s+(para|se|com|onde|where|for|when|no|na|em)\b|\s*,\s*(?![0-9])|\.\s"#,
-            options: .regularExpression
-        ) {
-            raw = String(raw[..<cut.lowerBound])
-        }
-        raw = raw.trimmingCharacters(in: .whitespaces)
-        while let last = raw.last, ".,;".contains(last) { raw.removeLast() }
-        let ascii = asciiMath(raw)
-        guard let parsed = try? Expression(ascii), parsed.variables.isSubset(of: [variable]) else { return nil }
-        return (ascii, variable)
     }
 
     /// Squares and minus signs as the plotter writes them.

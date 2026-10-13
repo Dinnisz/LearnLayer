@@ -95,6 +95,7 @@ enum PaperEvaluation {
         return URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("Papers")
     }
 
+    @MainActor
     static func run() async {
         let folder = directory
         let output = folder.appendingPathComponent("out")
@@ -165,6 +166,7 @@ enum PaperEvaluation {
         }
     }
 
+    @MainActor
     private static func solve(folder: URL, output: URL) async {
         let listed = listedItems
         guard let items = listed ?? (try? Data(contentsOf: folder.appendingPathComponent("items.json")))
@@ -174,6 +176,7 @@ enum PaperEvaluation {
             return
         }
         if listed != nil { SolutionProvider.refreshesOnce = true }
+        saved = []
         var records: [Record] = []
         // A few at a time: the models answer in parallel.
         let batchSize = listed == nil ? 4 : 1
@@ -204,74 +207,57 @@ enum PaperEvaluation {
         }
     }
 
-    /// solutions.md, solutions.json, and one stdout line per finished item.
-    static func writeSolutions(_ records: [Record], to output: URL, stoppedForCap: Bool) {
-        var records = records
-        records.sort { ($0.pdf, $0.page ?? 0, $0.label) < ($1.pdf, $1.page ?? 0, $1.label) }
+    /// solutions.md and solutions.json, without the stdout summary.
+    /// Called as each item finishes, so a crash during the next snapshot
+    /// does not throw away the answers already in hand.
+    static func writeFiles(_ records: [Record], to output: URL, stoppedForCap: Bool) {
+        let sorted = records.sorted { ($0.pdf, $0.page ?? 0, $0.label) < ($1.pdf, $1.page ?? 0, $1.label) }
         let capNote = stoppedForCap ? " · stopped at the cost cap" : ""
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        try? encoder.encode(records).write(to: output.appendingPathComponent("solutions.json"))
-        let runCost = records.reduce(0.0) { $0 + $1.cost }
-        let runCalls = records.reduce(0) { $0 + $1.calls }
-        let runTokens = records.reduce(0) { $0 + $1.tokens }
-        let escalated = records.filter(didEscalate).count
-        var lines = ["# Solutions", "", "\(records.count) items · \(runCalls) calls · \(runTokens) tokens · $\(String(format: "%.4f", runCost)) this run · escalated \(escalated)\(capNote)", ""]
-        for record in records {
-            lines.append("## \(record.pdf) · p\(record.page ?? 0) · \(record.label)")
-            lines.append(
-                "\(String(format: "%.0f", record.seconds)) s · $\(String(format: "%.4f", record.cost)) · \(record.calls) calls"
-                + " · pages \(record.pages) · figure \(record.dependsOnFigure)"
-                + " · route \(record.route ?? "-")"
-                + " · kind \(record.routeKind ?? "-")"
-                + " · reason \(record.routeReason ?? "-")"
-                + " · hint \(record.routeSubject ?? "-")"
-                + " · escalated \(didEscalate(record) ? "yes" : "no")"
-                + (record.keyResult.map { " · key \($0)" } ?? "")
-                + " · needsFigure \(record.solution?.needsFigure ?? false)"
-                + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
-            )
-            if let json = record.classifierJSON, !json.isEmpty {
-                lines.append("- classifier: \(json.replacingOccurrences(of: "\n", with: " "))")
-            }
-            if record.audioNeeded {
-                lines.append("- **\(QuestionSession.audioNeededTitle).** \(QuestionSession.audioNeededDetail)")
-            }
-            if let error = record.error { lines.append("**Error:** \(error)") }
-            if let figure = record.solution?.figure, !figure.isEmpty {
-                lines.append("- figure read: \(figure.prefix(700).replacingOccurrences(of: "\n", with: " / "))")
-            }
-            for part in record.solution?.parts ?? [] {
-                lines.append("- **\(part.label)** \(part.answer.text.replacingOccurrences(of: "\n", with: " "))")
-            }
-            if let problems = record.signTableProblems {
-                lines.append("- sign table: " + (problems.isEmpty ? "all signs check out" : problems.joined(separator: "; ")))
-            }
-            if record.hasContinuity { lines.append("- continuity graph: yes") }
-            if let quotes = record.quotesFound { lines.append("- quotes found in the source: \(quotes)") }
-            if let disagreements = record.disagreements {
-                lines.append("- marks off the curve: \(disagreements.joined(separator: "; "))" + (record.resolvedAfterDrawing ? " → re-solved by the stronger model and redrawn" : ""))
-            }
-            if let illustration = record.illustration, illustration.rejected == true {
-                lines.append("- drawing: \"\(illustration.title)\", **free-form rejected twice** (Draw It says it couldn't draw)")
-            } else if let illustration = record.illustration, illustration.elements.isEmpty {
-                lines.append("- drawing: \"\(illustration.title)\", **0 elements** (the stage would show nothing)")
-            } else if let illustration = record.illustration {
-                let compiled = CompiledIllustration(illustration)
-                lines.append(
-                    "- drawing: \"\(illustration.title)\", template \(illustration.template?.kind.rawValue ?? "none")"
-                    + (illustration.template?.fitDescription.map { ", fit \($0)" } ?? "")
-                    + ", \(illustration.elements.count) elements, animated \((illustration.duration ?? 0) > 0)"
-                    + ", parameters \((illustration.parameters ?? []).map(\.name)), drawable \(compiled.isDrawable)"
-                    + (compiled.undefinedNames.isEmpty ? "" : ", undefined \(compiled.undefinedNames.sorted())")
-                )
-            }
-            lines.append("")
+        try? encoder.encode(sorted).write(to: output.appendingPathComponent("solutions.json"))
+        let runCost = sorted.reduce(0.0) { $0 + $1.cost }
+        let runCalls = sorted.reduce(0) { $0 + $1.calls }
+        let runTokens = sorted.reduce(0) { $0 + $1.tokens }
+        let escalated = sorted.filter(didEscalate).count
+        var lines = ["# Solutions", "", "\(sorted.count) items · \(runCalls) calls · \(runTokens) tokens · $\(String(format: "%.4f", runCost)) this run · escalated \(escalated)\(capNote)", ""]
+        for record in sorted {
+            lines.append(contentsOf: markdown(record))
         }
         try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("solutions.md"), atomically: true, encoding: .utf8)
+    }
+
+    /// Items written this solve. Kept in memory so a later snapshot crash
+    /// cannot lose them, and a bad decode of solutions.json cannot replace
+    /// the list with only the item that just finished.
+    @MainActor
+    private static var saved: [Record] = []
+
+    /// Merges one finished item into the in-memory list and rewrites the files.
+    @MainActor
+    static func store(_ record: Record, to output: URL) {
+        if let index = saved.firstIndex(where: { $0.pdf == record.pdf && $0.label == record.label && $0.page == record.page }) {
+            saved[index] = record
+        } else {
+            saved.append(record)
+        }
+        writeFiles(saved, to: output, stoppedForCap: OpenRouterClient.costCapExceeded)
+        print(String(format: "saved %@ p%d %@ · route %@ · $%.4f", record.pdf, record.page ?? 0, record.label, record.route ?? "-", record.cost))
+        fflush(stdout)
+    }
+
+    /// solutions.md, solutions.json, and one stdout line per finished item.
+    static func writeSolutions(_ records: [Record], to output: URL, stoppedForCap: Bool) {
+        writeFiles(records, to: output, stoppedForCap: stoppedForCap)
+        let sorted = records.sorted { ($0.pdf, $0.page ?? 0, $0.label) < ($1.pdf, $1.page ?? 0, $1.label) }
+        let capNote = stoppedForCap ? " · stopped at the cost cap" : ""
+        let runCost = sorted.reduce(0.0) { $0 + $1.cost }
+        let runCalls = sorted.reduce(0) { $0 + $1.calls }
+        let runTokens = sorted.reduce(0) { $0 + $1.tokens }
+        let escalated = sorted.filter(didEscalate).count
         print(String(format: "-evalPapers solve: %d items · %d calls · %d tokens · $%.4f this run · escalated %d%@",
-                     records.count, runCalls, runTokens, runCost, escalated, capNote))
-        for record in records {
+                     sorted.count, runCalls, runTokens, runCost, escalated, capNote))
+        for record in sorted {
             print(String(format: "  %@ p%d %@: route %@ kind %@ reason %@ hint %@ escalated %@ $%.4f (%d calls)",
                          record.pdf, record.page ?? 0, record.label, record.route ?? "-",
                          record.routeKind ?? "-", record.routeReason ?? "-",
@@ -281,6 +267,66 @@ enum PaperEvaluation {
             }
         }
         fflush(stdout)
+    }
+
+    private static func markdown(_ record: Record) -> [String] {
+        var lines: [String] = []
+        lines.append("## \(record.pdf) · p\(record.page ?? 0) · \(record.label)")
+        lines.append(
+            "\(String(format: "%.0f", record.seconds)) s · $\(String(format: "%.4f", record.cost)) · \(record.calls) calls"
+            + " · pages \(record.pages) · figure \(record.dependsOnFigure)"
+            + " · route \(record.route ?? "-")"
+            + " · kind \(record.routeKind ?? "-")"
+            + " · reason \(record.routeReason ?? "-")"
+            + " · hint \(record.routeSubject ?? "-")"
+            + " · escalated \(didEscalate(record) ? "yes" : "no")"
+            + (record.keyResult.map { " · key \($0)" } ?? "")
+            + " · needsFigure \(record.solution?.needsFigure ?? false)"
+            + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
+        )
+        if let json = record.classifierJSON, !json.isEmpty {
+            lines.append("- classifier: \(json.replacingOccurrences(of: "\n", with: " "))")
+        }
+        if record.audioNeeded {
+            lines.append("- **\(QuestionSession.audioNeededTitle).** \(QuestionSession.audioNeededDetail)")
+        }
+        if let error = record.error { lines.append("**Error:** \(error)") }
+        if let figure = record.solution?.figure, !figure.isEmpty {
+            lines.append("- figure read: \(figure.prefix(700).replacingOccurrences(of: "\n", with: " / "))")
+            let answers = (record.solution?.parts ?? []).map { part in
+                ([part.answer.text] + part.steps + (part.cards ?? []).compactMap(\.note)).joined(separator: " ")
+            }.joined(separator: " ")
+            if let clash = FigureConsistency.disagreement(figure: figure, answer: answers) {
+                lines.append("- figure disagrees with the answer: \(clash)")
+            }
+        }
+        for part in record.solution?.parts ?? [] {
+            lines.append("- **\(part.label)** \(part.answer.text.replacingOccurrences(of: "\n", with: " "))")
+        }
+        if let problems = record.signTableProblems {
+            lines.append("- sign table: " + (problems.isEmpty ? "all signs check out" : problems.joined(separator: "; ")))
+        }
+        if record.hasContinuity { lines.append("- continuity graph: yes") }
+        if let quotes = record.quotesFound { lines.append("- quotes found in the source: \(quotes)") }
+        if let disagreements = record.disagreements {
+            lines.append("- marks off the curve: \(disagreements.joined(separator: "; "))" + (record.resolvedAfterDrawing ? " → re-solved by the stronger model and redrawn" : ""))
+        }
+        if let illustration = record.illustration, illustration.rejected == true {
+            lines.append("- drawing: \"\(illustration.title)\", **free-form rejected twice** (Draw It says it couldn't draw)")
+        } else if let illustration = record.illustration, illustration.elements.isEmpty {
+            lines.append("- drawing: \"\(illustration.title)\", **0 elements** (the stage would show nothing)")
+        } else if let illustration = record.illustration {
+            let compiled = CompiledIllustration(illustration)
+            lines.append(
+                "- drawing: \"\(illustration.title)\", template \(illustration.template?.kind.rawValue ?? "none")"
+                + (illustration.template?.fitDescription.map { ", fit \($0)" } ?? "")
+                + ", \(illustration.elements.count) elements, animated \((illustration.duration ?? 0) > 0)"
+                + ", parameters \((illustration.parameters ?? []).map(\.name)), drawable \(compiled.isDrawable)"
+                + (compiled.undefinedNames.isEmpty ? "" : ", undefined \(compiled.undefinedNames.sorted())")
+            )
+        }
+        lines.append("")
+        return lines
     }
 
     /// The pictures each keyed item sends, as JPEGs in out/crops, with their
@@ -343,7 +389,7 @@ enum PaperEvaluation {
                     }
                     path = model
                 } else {
-                    let record = await work(item, folder: folder, output: output, drawing: false)
+                    let record = await work(item, folder: folder, output: output, drawing: false, persist: false)
                     for label in key.keys { answers[label] = record.solution?.part(label)?.answer.text ?? (record.error ?? "—") }
                     path = (record.route ?? "?") + (record.route == "fast" && record.strongerModel ? " → stronger" : "")
                 }
@@ -446,18 +492,21 @@ enum PaperEvaluation {
         return nil
     }
 
-    private static func work(_ item: Item, folder: URL, output: URL, drawing: Bool = true) async -> Record {
+    @MainActor
+    private static func work(_ item: Item, folder: URL, output: URL, drawing: Bool = true, persist: Bool = true) async -> Record {
         let spend = ItemSpend()
         var record = await OpenRouterClient.tracking(spend) {
-            await solveItem(item, folder: folder, output: output, drawing: drawing)
+            await solveItem(item, folder: folder, output: output, drawing: drawing, persist: persist)
         }
         record.cost = spend.cost
         record.calls = spend.calls
         record.tokens = spend.tokens
+        if persist { store(record, to: output) }
         return record
     }
 
-    private static func solveItem(_ item: Item, folder: URL, output: URL, drawing: Bool) async -> Record {
+    @MainActor
+    private static func solveItem(_ item: Item, folder: URL, output: URL, drawing: Bool, persist: Bool) async -> Record {
         let start = Date()
         var record = Record(pdf: item.pdf, label: item.label, seconds: 0, images: 0, dependsOnFigure: false, strongerModel: false)
         guard let document = PDFDocument(url: folder.appendingPathComponent(item.pdf)) else {
@@ -537,16 +586,22 @@ enum PaperEvaluation {
         if let evidence = session.part?.evidence {
             record.quotesFound = "\(session.evidenceAnswer?.located.count ?? 0)/\(evidence.count)"
         }
-        // `-stage`: the solution as the student sees it, first step and answer, at 1440 × 900.
+        record.question = QuestionText.displayed(extracted: question.text, asks: session.part?.asks)
+        // On disk before the snapshots: a render crash must not drop this answer.
+        // A repeated run (`-repeat`) must not rewrite solutions.md.
+        record.seconds = Date().timeIntervalSince(start)
+        if persist { store(record, to: output) }
+        // `-stage`: the first card, then the whole answer, at 1440 × 900.
         if ProcessInfo.processInfo.arguments.contains("-stage"), session.solution != nil {
             StageCheck.isRunning = true
-            session.choose(.solution)
             let name = "\(item.pdf.prefix(8))-p\(document.index(for: page) + 1)-\(item.label)"
-            StageCheck.snapshot(session: session, question: question.text, size: CGSize(width: 1440, height: 900),
+            let shown = record.question ?? question.text
+            session.showFirstStep()
+            StageCheck.snapshot(session: session, question: shown, size: CGSize(width: 1440, height: 900),
                                 to: output.appendingPathComponent("stage-\(name)-first.png"))
-            while session.hasMoreSolution { session.nextStep() }
+            session.choose(.solution)
             session.frozenMoment = .init(marked: 99, marking: 0, flown: 99, showsAnswer: true)
-            StageCheck.snapshot(session: session, question: question.text, size: CGSize(width: 1440, height: 900),
+            StageCheck.snapshot(session: session, question: shown, size: CGSize(width: 1440, height: 900),
                                 to: output.appendingPathComponent("stage-\(name)-answer.png"))
         }
         let viewDraws = listedItems == nil || (session.part?.signTable == nil && session.part?.continuity == nil)
@@ -577,6 +632,7 @@ enum PaperEvaluation {
 
     /// The drawing at a few moments, as the stage shows it, before and after
     /// the solution is revealed.
+    @MainActor
     static func draw(_ scene: Illustration, name: String, to output: URL) {
         guard !scene.elements.isEmpty else { return }
         let compiled = CompiledIllustration(scene)
@@ -591,18 +647,16 @@ enum PaperEvaluation {
             .frame(width: 440, height: 440 * scene.height / scene.width)
             .padding(16)
             .background(Color(white: 0.16))
-            let renderer = ImageRenderer(content: view)
-            renderer.scale = 2
-            guard let image = renderer.cgImage else { continue }
             let safe = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: " ", with: "_")
-            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
-                .write(to: output.appendingPathComponent(String(format: "%@-t%.1f-r%.0f.png", safe, time, revealed)))
+            let url = output.appendingPathComponent(String(format: "%@-t%.1f-r%.0f.png", safe, time, revealed))
+            if let png = StageCheck.png(of: view) { try? png.write(to: url) }
         }
         }
     }
 
     /// Debug: `-templates <file.json>` compiles the illustrations in the file
     /// (each with a "template") and draws them, with no model call.
+    @MainActor
     static func drawTemplates(from url: URL, language: String, to output: URL) {
         guard let data = try? Data(contentsOf: url) else { return }
         do {

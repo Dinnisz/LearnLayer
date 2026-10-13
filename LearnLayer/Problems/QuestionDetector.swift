@@ -183,7 +183,7 @@ enum QuestionDetector {
             let groupStart = min(groupStarts[item.group] ?? firstOfGroup, firstOfGroup)
             let groupEnd = (labelled.filter { $0.group != item.group && $0.mark.location > groupStart }.map(\.mark.location)
                 + alternativeHeadings.filter { $0 > groupStart }).min() ?? text.length
-            var groupText = text.substring(with: NSRange(location: groupStart, length: max(0, groupEnd - groupStart)))
+            var groupText = readingOrder(text, range: NSRange(location: groupStart, length: max(0, groupEnd - groupStart)), on: page)
             if let carried, item.group == carried.label {
                 // The statement is on the page before.
                 groupText = carried.text + "\n" + groupText
@@ -205,7 +205,7 @@ enum QuestionDetector {
                 pageIndex: pageIndex,
                 labelBounds: labelSelection.bounds(for: page),
                 bounds: block.bounds(for: page).insetBy(dx: -6, dy: -4),
-                text: TextNormalizer.normalize(withoutFooters(text.substring(with: blockRange))).trimmingCharacters(in: .whitespacesAndNewlines),
+                text: TextNormalizer.normalize(withoutFooters(readingOrder(text, range: blockRange, on: page))).trimmingCharacters(in: .whitespacesAndNewlines),
                 groupText: TextNormalizer.normalize(withoutFooters(groupText)).trimmingCharacters(in: .whitespacesAndNewlines),
                 statementBounds: statementBounds
             ))
@@ -262,6 +262,37 @@ enum QuestionDetector {
             lineStart = NSMaxRange(text.lineRange(for: NSRange(location: lineStart, length: 0)))
         }
         return mark
+    }
+
+    /// A line whose brackets were stored out of x-order (`[-1, 0]` as `]0 ,1-[`)
+    /// is written left to right. Lines without brackets stay as PDFKit stored them.
+    private static func readingOrder(_ string: NSString, range: NSRange, on page: PDFPage) -> String {
+        guard range.location >= 0, range.length >= 0, NSMaxRange(range) <= string.length else { return "" }
+        let raw = string.substring(with: range)
+        guard raw.contains(where: { "[]@".contains($0) }) else { return raw }
+        var output = ""
+        var line: [PDFReadingOrder.Glyph] = []
+        func flush() {
+            output += PDFReadingOrder.reorder(line)
+            line = []
+        }
+        var index = range.location
+        while index < NSMaxRange(range) {
+            let ch = string.substring(with: NSRange(location: index, length: 1))
+            if ch == "\n" || ch == "\r" {
+                flush()
+                output.append(ch)
+                index += 1
+                continue
+            }
+            let bounds = page.selection(for: NSRange(location: index, length: 1))?.bounds(for: page)
+            let x = (bounds?.width ?? 0) > 0 || (bounds?.height ?? 0) > 0 ? Double(bounds!.minX) : Double(index)
+            let y = Double(bounds?.midY ?? 0)
+            line.append(.init(x: x, y: y, character: ch))
+            index += 1
+        }
+        flush()
+        return output
     }
 
     private static func withoutFooters(_ text: String) -> String {

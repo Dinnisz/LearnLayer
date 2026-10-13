@@ -14,9 +14,15 @@ protocol GraphControlling: AnyObject {
     var parameterValue: Double { get }
     var areaEnd: Double? { get }
     var runID: Int { get }
+    /// The 1-based step on screen. Marks from a later step stay hidden.
+    var graphStep: Int { get }
     func setParameterValue(_ value: Double)
     func setAreaEnd(_ value: Double)
     func replayCar()
+}
+
+extension GraphControlling {
+    var graphStep: Int { .max }
 }
 
 struct CurveGraphView: View {
@@ -126,8 +132,11 @@ struct CurveGraphView: View {
                 AxesShape(plot: plot, xAxisY: mapping.point(x: graph.xMin, y: 0).y)
                     .trim(from: 0, to: axesProgress)
                     .stroke(.white, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-                CurveShape(curve: curve, xMin: graph.xMin, xMax: graph.xMax, mapping: mapping, upTo: curveProgress)
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                if showsCurve {
+                    CurveShape(curve: curve, xMin: graph.xMin, xMax: graph.xMax, mapping: mapping, upTo: curveProgress)
+                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                }
+                marks(mapping: mapping, drawn: curveProgress >= 1 || reduceMotion)
                 Text(verbatim: graph.yLabel)
                     .font(.system(size: 20, design: .serif).italic())
                     .foregroundStyle(.white)
@@ -148,6 +157,61 @@ struct CurveGraphView: View {
                 if inside, canDrag(curveProgress) { NSCursor.openHand.push() } else { NSCursor.pop() }
             }
         }
+    }
+
+    private var showsCurve: Bool {
+        guard let step = graph.curveStep else { return true }
+        return session.graphStep >= step
+    }
+
+    /// Endpoint values, the asked level, and the crossing inside the interval.
+    @ViewBuilder
+    private func marks(mapping: PlotMapping, drawn: Bool) -> some View {
+        let visible = graph.marks.filter { mark in
+            guard let step = mark.step else { return true }
+            return step <= session.graphStep
+        }
+        let crossing = visible.first { $0.role == "crossing" }
+        let values = visible.filter { $0.role == "value" }
+        ZStack(alignment: .topLeading) {
+        if let crossing {
+            if abs(crossing.y) > 1e-6 {
+                Path { path in
+                    path.move(to: mapping.point(x: graph.xMin, y: crossing.y))
+                    path.addLine(to: mapping.point(x: graph.xMax, y: crossing.y))
+                }
+                .stroke(Color.accentColor.opacity(0.85), style: StrokeStyle(lineWidth: 1.4, dash: [5, 4]))
+            }
+            if let low = values.map(\.x).min(), let high = values.map(\.x).max(), high > low {
+                let y = mapping.point(x: low, y: 0).y
+                let start = mapping.point(x: low, y: 0)
+                let end = mapping.point(x: high, y: 0)
+                Path { path in
+                    path.move(to: CGPoint(x: start.x, y: y))
+                    path.addLine(to: CGPoint(x: end.x, y: y))
+                }
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .opacity(0.9)
+            }
+        }
+        ForEach(Array(visible.enumerated()), id: \.offset) { _, mark in
+            let point = mapping.point(x: mark.x, y: mark.y)
+            ZStack {
+                Circle()
+                    .fill(mark.role == "crossing" ? Color.accentColor : Color.white)
+                    .frame(width: mark.role == "crossing" ? 11 : 8, height: mark.role == "crossing" ? 11 : 8)
+                    .position(point)
+                Text(verbatim: mark.label)
+                    .font(.system(size: 13, design: .serif))
+                    .foregroundStyle(.white)
+                    .fixedSize()
+                    .position(x: point.x, y: point.y - (mark.role == "crossing" ? -18 : 16))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(drawn ? 1 : 0)
     }
 
     /// The draggable value and, with an area, the integral it encloses.

@@ -180,7 +180,7 @@ struct QuestionOverlay: View {
         if session.showsGraph, session.graph != nil { return true }
         if let question = active.session as? QuestionSession, question.showsIllustration { return true }
         if let question = active.session as? QuestionSession, let mode = question.mode, mode != .variant,
-           !(question.solution?.formulas ?? []).isEmpty {
+           !(question.solution?.formulasAtHand ?? []).isEmpty {
             return true
         }
         return false
@@ -193,7 +193,7 @@ struct QuestionOverlay: View {
                 IllustrationPanel(session: question)
             }
             if let question = active.session as? QuestionSession, question.mode != nil, question.mode != .variant,
-               let formulas = question.solution?.formulas, !formulas.isEmpty {
+               let formulas = question.solution?.formulasAtHand, !formulas.isEmpty {
                 FormulaList(formulas: formulas)
             }
             if session.showsGraph, let graph = session.graph {
@@ -338,7 +338,7 @@ struct QuestionPanel: View {
                         }
                     }
                     // Under the figure, so the steps keep the height beside it.
-                    if let formulas = session.solution?.formulas, !formulas.isEmpty {
+                    if let formulas = session.solution?.formulasAtHand, !formulas.isEmpty {
                         FormulaList(formulas: formulas)
                     }
                 }
@@ -388,7 +388,7 @@ struct QuestionPanel: View {
             if !extrasAtSide, session.showsIllustration, figureWidth == nil {
                 IllustrationPanel(session: session)
             }
-            if !extrasAtSide, session.mode != .variant, !formulasBesideFigure, let formulas = session.solution?.formulas, !formulas.isEmpty {
+            if !extrasAtSide, session.mode != .variant, !formulasBesideFigure, let formulas = session.solution?.formulasAtHand, !formulas.isEmpty {
                 FormulaList(formulas: formulas)
             }
             if session.mode != .variant {
@@ -422,7 +422,7 @@ struct QuestionPanel: View {
             } else {
                 SolutionOverview(session: session, part: part, compact: true)
             }
-            if !extrasAtSide, let formulas = session.solution?.formulas, !formulas.isEmpty {
+            if !extrasAtSide, let formulas = session.solution?.formulasAtHand, !formulas.isEmpty {
                 FormulaList(formulas: formulas)
             }
             if !extrasAtSide, session.showsGraph, let graph = session.graph {
@@ -965,7 +965,9 @@ struct Stage {
         hasSide = wantsSide && size.width >= 1000
         sideWidth = hasSide ? min(440, size.width * 0.34) : 0
         let leftWidth = size.width - 2 * margin - (hasSide ? sideWidth + 36 : 0)
-        workWidth = min(680, leftWidth)
+        // With nothing in the right column, the steps use the window. A side
+        // column keeps the steps in a readable measure.
+        workWidth = min(hasSide ? 720 : leftWidth, leftWidth)
         let source = active.sourceFrame, sourceStatement = active.statement == nil ? CGRect.null : active.statementFrame
         // Points of body text per unit of scale, as the source frame shows it.
         let pointsPerScale = active.inkBodySize * source.width / max(1, active.ink.size.width)

@@ -272,18 +272,24 @@ struct TemplateWords {
     let decimalComma: Bool
     let pointOfTangency: String
     let slopeAngle: String
+    let circleName: String
+    let parabolaName: String
 
     init(language: String) {
         let language = language.lowercased()
         decimalComma = ["portug", "french", "spanish", "german", "italian"].contains { language.contains($0) }
         if language.contains("portug") {
             pointOfTangency = "a (ponto de tangência)"; slopeAngle = "inclinação θ (°)"
+            circleName = "circunferência"; parabolaName = "parábola"
         } else if language.contains("french") {
             pointOfTangency = "a (point de tangence)"; slopeAngle = "inclinaison θ (°)"
+            circleName = "cercle"; parabolaName = "parabole"
         } else if language.contains("spanish") {
             pointOfTangency = "a (punto de tangencia)"; slopeAngle = "inclinación θ (°)"
+            circleName = "circunferencia"; parabolaName = "parábola"
         } else {
             pointOfTangency = "a (point of tangency)"; slopeAngle = "slope θ (°)"
+            circleName = "circle"; parabolaName = "parabola"
         }
     }
 
@@ -349,21 +355,41 @@ struct TemplateBuilder {
         elements.append(.init(kind: .arrow, x: Self.n(x), y: Self.n(y), x2: Self.n(x2), y2: Self.n(y2), color: "muted"))
         guard !name.isEmpty else { return }
         if abs(y2 - y) < abs(x2 - x) {
-            label(Self.n(min(x2 - width(of: name), 9.9 - width(of: name))), Self.n(y + 0.3), name, color: "muted", counted: false)
+            // Above the stroke, with room for the type on a small picture.
+            label(Self.n(min(x2 - width(of: name), 9.9 - width(of: name))), Self.n(y + 0.62), name, color: "muted", counted: false)
         } else {
-            label(Self.n(x + 0.2), Self.n(y2 - 0.1), name, color: "muted", counted: false)
+            // Below the tip, and inside the picture: a name at the top edge gets clipped.
+            label(Self.n(x + 0.28), Self.n(min(y2 - 0.42, 5.32)), name, color: "muted", counted: false)
         }
     }
 
     /// Where a label of `text` beside the point (x, y) covers the least of
     /// `avoid` (world points of curves, other marks): above or below, right or left.
+    /// A label's box. `y` is the vertical centre (the renderer anchors text on its leading edge).
+    static func labelBox(x: Double, y: Double, text: String, charWidth: Double = 0.13, height: Double = 0.62) -> (minX: Double, maxX: Double, minY: Double, maxY: Double) {
+        let width = Double(text.count) * charWidth
+        return (x, x + width, y - height / 2, y + height / 2)
+    }
+
     func bestPlace(for text: String, at x: Double, _ y: Double, avoiding avoid: [(Double, Double)]) -> (Double, Double) {
         let w = width(of: text)
-        let candidates = [(x + 0.2, y + 0.35), (x - 0.2 - w, y + 0.35), (x + 0.2, y - 0.4), (x - 0.2 - w, y - 0.4)]
+        let height = 0.62
+        let shifts = [
+            (0.28, 0.5), (-0.28 - w, 0.5),
+            (0.28, -0.72), (-0.28 - w, -0.72),
+            (0.4, 1.15), (-0.4 - w, 1.15),
+            (0.4, -1.3), (-0.4 - w, -1.3),
+            (0.55, 0.05), (-w - 0.55, 0.05),
+        ]
+        var candidates = shifts.map { (x + $0.0, y + $0.1) }
+        // Always offer a spot forced inside the picture, so a label at the
+        // top of a small plot is moved down instead of clipped.
+        candidates.append((min(max(0.2, x), 9.7 - w), min(max(0.55, y), 5.25)))
         func cost(_ place: (Double, Double)) -> Int {
-            let box = (minX: place.0 - 0.08, maxX: place.0 + w + 0.08, minY: place.1 - 0.26, maxY: place.1 + 0.26)
-            var cost = avoid.filter { $0.0 >= box.minX && $0.0 <= box.maxX && $0.1 >= box.minY && $0.1 <= box.maxY }.count
-            if box.minX < 0.05 || box.maxX > 9.95 || box.minY < 0.05 || box.maxY > 5.95 { cost += 1000 }
+            let box = Self.labelBox(x: place.0, y: place.1, text: text, charWidth: charWidth, height: height)
+            let padded = (minX: box.minX - 0.06, maxX: box.maxX + 0.06, minY: box.minY - 0.04, maxY: box.maxY + 0.04)
+            var cost = avoid.filter { $0.0 >= padded.minX && $0.0 <= padded.maxX && $0.1 >= padded.minY && $0.1 <= padded.maxY }.count
+            if box.minX < 0.12 || box.maxX > 9.88 || box.minY < 0.22 || box.maxY > 5.72 { cost += 1000 }
             return cost
         }
         return candidates.min { cost($0) < cost($1) } ?? candidates[0]
@@ -441,16 +467,31 @@ struct TemplateBuilder {
         return (fraction < 1.5 ? 1 : fraction < 3.5 ? 2 : fraction < 7.5 ? 5 : 10) * magnitude
     }
 
-    /// Ticks with numbers along both axes of a plot.
+    /// Ticks with numbers along both axes of a plot. `clearance` is the gap
+    /// between a tick label and the axis, in world units; a small picture
+    /// needs more, or a y number sits on an x number and on the curve.
     mutating func ticks(x xRange: ClosedRange<Double>, y yRange: ClosedRange<Double>, axisX: Double, axisY: Double,
-                        wx: (Double) -> Double, wy: (Double) -> Double) {
+                        wx: (Double) -> Double, wy: (Double) -> Double, clearance: Double = 0.55) {
+        struct Box {
+            var minX, maxX, minY, maxY: Double
+            func hits(_ other: Box) -> Bool {
+                minX < other.maxX && maxX > other.minX && minY < other.maxY && maxY > other.minY
+            }
+        }
+        var occupied: [Box] = []
+        let lineHeight = 0.58
         let xStep = Self.step(for: xRange.upperBound - xRange.lowerBound)
         var value = (xRange.lowerBound / xStep).rounded(.up) * xStep
         while value <= xRange.upperBound + 1e-9 {
             if abs(value) > xStep * 1e-6 {
                 let text = words.number(value)
+                let width = width(of: text)
                 line(wx(value), axisY - 0.07, wx(value), axisY + 0.07, color: "muted")
-                label(Self.n(wx(value) - width(of: text) / 2), Self.n(axisY - 0.3), text, color: "muted", counted: false)
+                let x = min(max(0.08, wx(value) - width / 2), 9.9 - width)
+                // Under the axis, but not off the bottom of a short picture.
+                let y = max(0.36, axisY - clearance)
+                label(Self.n(x), Self.n(y), text, color: "muted", counted: false)
+                occupied.append(Box(minX: x - 0.06, maxX: x + width + 0.06, minY: y - lineHeight / 2, maxY: y + lineHeight / 2))
             }
             value += xStep
         }
@@ -459,11 +500,43 @@ struct TemplateBuilder {
         while value <= yRange.upperBound + 1e-9 {
             if abs(value) > yStep * 1e-6 {
                 let text = words.number(value)
+                let width = width(of: text)
                 line(axisX - 0.07, wy(value), axisX + 0.07, wy(value), color: "muted")
-                label(Self.n(axisX - 0.2 - width(of: text)), Self.n(wy(value)), text, color: "muted", counted: false)
+                var y = wy(value)
+                let leftEdge = max(0.08, axisX - clearance - width)
+                var box = Box(minX: leftEdge - 0.04, maxX: leftEdge + width + 0.08, minY: y - lineHeight / 2, maxY: y + lineHeight / 2)
+                if occupied.contains(where: { $0.hits(box) }) {
+                    let direction = y >= axisY ? 1.0 : -1.0
+                    y += direction * (lineHeight + 0.08)
+                    box = Box(minX: box.minX, maxX: box.maxX, minY: y - lineHeight / 2, maxY: y + lineHeight / 2)
+                }
+                label(Self.n(leftEdge), Self.n(y), text, color: "muted", counted: false)
+                occupied.append(box)
             }
             value += yStep
         }
+    }
+
+    /// The parameter is a height in the figure (a point's y, a radius, a curve), so y = a is part of the drawing.
+    static func levelUses(_ name: String, template: IllustrationTemplate) -> Bool {
+        func uses(_ expression: String) -> Bool {
+            let pattern = "(?<![A-Za-z0-9_])" + NSRegularExpression.escapedPattern(for: name) + "(?![A-Za-z0-9_])"
+            return expression.range(of: pattern, options: .regularExpression) != nil
+        }
+        if (template.figurePoints ?? []).contains(where: { uses($0.y) }) { return true }
+        if (template.circles ?? []).contains(where: { uses($0.radius ?? "") }) { return true }
+        if (template.curves ?? []).contains(where: { uses($0.f) }) { return true }
+        return false
+    }
+
+    static func isParabola(_ expression: String) -> Bool {
+        let folded = expression.replacingOccurrences(of: " ", with: "")
+        return folded.contains("x^2") || folded.contains("x*x") || folded.contains("^2")
+    }
+
+    /// "1+a/2" as the student reads it.
+    static func pretty(_ expression: String) -> String {
+        expression.replacingOccurrences(of: "*", with: "").replacingOccurrences(of: "+", with: " + ")
     }
 
     /// `expression` with the name `x` replaced by `replacement` ("exp" etc. untouched).
@@ -629,7 +702,8 @@ struct TemplateBuilder {
         }
         axis(left - 0.2, axisY, right + 0.3, axisY, name: name(template.xName, template.xUnit, fallback: "x"))
         axis(axisX, bottom - 0.2, axisX, top + 0.3, name: name(template.yName, template.yUnit, fallback: "y"))
-        ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy)
+        // Extra room so a y number clears the fit line and the x name clears the axis.
+        ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy, clearance: 0.58)
 
         if template.connect == true {
             for (a, b) in zip(points, points.dropFirst()) { line(wx(a.x), wy(a.y), wx(b.x), wy(b.y)) }
@@ -884,6 +958,10 @@ struct TemplateBuilder {
             elements.append(.init(kind: .curve, color: "muted", curveX: wx("s"),
                                   curveY: "\(wy(height)) + 0*sqrt((\(Self.n(yHigh)) - (\(height)))*((\(height)) - (\(Self.n(yLow)))))",
                                   from: Self.n(from), to: Self.n(to)))
+            let name = Self.isParabola(curve.f) ? words.parabolaName : words.circleName
+            if Self.isParabola(curve.f) {
+                label("\(wx(Self.n(to))) + 0.2", wy(Self.substitute(curve.f, "x", with: Self.n(to))), name, counted: false)
+            }
         }
         for circle in (template.circles ?? []).prefix(3) {
             guard let centre = parsed[circle.centre] else { continue }
@@ -895,6 +973,16 @@ struct TemplateBuilder {
             }
             guard let radius else { continue }
             elements.append(.init(kind: .circle, x: wx(centre.xText), y: wy(centre.yText), r: "(\(radius))*\(Self.n(k))", color: "muted"))
+            // The name is part of the figure, on screen before the answer.
+            label("\(wx(centre.xText)) + 0.25", "\(wy("(\(centre.yText)) + (\(radius))")) + 0.32", words.circleName, counted: false)
+            if radius.contains(where: \.isLetter) {
+                label(wx(centre.xText), "\(wy(centre.yText)) - 0.42", "r = \(Self.pretty(radius))", color: "accent", visible: "revealed", counted: false)
+            }
+        }
+        if let parameter, Self.levelUses(parameter.name, template: template) {
+            let caption = "y = \(parameter.name)"
+            line(wx(Self.n(xLow)), wy(parameter.name), wx(Self.n(xHigh)), wy(parameter.name), color: "second", dashed: true)
+            label("\(wx(Self.n(xHigh))) - \(Self.n(width(of: caption) + 0.15))", "\(wy(parameter.name)) + 0.36", caption, color: "second", counted: false)
         }
         // Lines to a point the answer depends on show with it.
         let answers = Set(figurePoints.filter { $0.answer == true }.map(\.name))
@@ -1043,10 +1131,13 @@ extension TemplateBuilder {
         axis(left0 - 0.2, axisY, right + 0.3, axisY, name: "x")
         axis(axisX, bottom0 - 0.2, axisX, top + 0.3, name: "y")
         ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy)
-        // A guide at the point.
-        // Broken where the x-axis numbers are, so it never crosses the point's own label.
-        if axisY - 0.55 > bottom0 - 0.1 { line(wx(a), bottom0 - 0.1, wx(a), axisY - 0.55, color: "muted", dashed: true) }
-        line(wx(a), axisY + 0.1, wx(a), top, color: "muted", dashed: true)
+        // A guide at the point, broken around the x-axis numbers (the tick "3"
+        // sits under the axis) so the dash does not strike that label.
+        let tickGap = 1.05
+        if axisY - tickGap > bottom0 + 0.05 {
+            line(wx(a), bottom0 + 0.05, wx(a), axisY - tickGap, color: "muted", dashed: true)
+        }
+        line(wx(a), axisY + 0.45, wx(a), min(top, 5.45), color: "muted", dashed: true)
         func worldY(_ height: String) -> String {
             "\(Self.n(bottom0)) + ((\(height)) - (\(Self.n(yLow))))*\(Self.n(sy)) + 0*sqrt(((\(Self.n(yHigh))) - (\(height)))*((\(height)) - (\(Self.n(yLow)))))"
         }
@@ -1063,6 +1154,41 @@ extension TemplateBuilder {
             let y = x < a ? leftBranch.evaluate(["x": x]) : rightBranch.evaluate(["x": x])
             if y.isFinite, y >= yLow, y <= yHigh { avoid.append((wx(x), wy(y))) }
         }
+        // Tick numbers, so a limit label is not laid on top of "4" or "−5".
+        let clearance = 0.55
+        let xStep = Self.step(for: xHigh - xLow)
+        var tick = (xLow / xStep).rounded(.up) * xStep
+        while tick <= xHigh + 1e-9 {
+            if abs(tick) > xStep * 1e-6 {
+                let text = words.number(tick)
+                let width = width(of: text)
+                let x = wx(tick) - width / 2
+                let y = max(0.36, axisY - clearance)
+                for step in 0...6 {
+                    let sample = x + width * Double(step) / 6
+                    avoid.append((sample, y))
+                    avoid.append((sample, y - 0.24))
+                    avoid.append((sample, y + 0.24))
+                }
+            }
+            tick += xStep
+        }
+        let yStep = Self.step(for: yHigh - yLow)
+        tick = (yLow / yStep).rounded(.up) * yStep
+        while tick <= yHigh + 1e-9 {
+            if abs(tick) > yStep * 1e-6 {
+                let text = words.number(tick)
+                let width = width(of: text)
+                let x = max(0.08, axisX - clearance - width)
+                let y = wy(tick)
+                for step in 0...4 {
+                    avoid.append((x + width * Double(step) / 4, y))
+                    avoid.append((x + width * Double(step) / 4, y - 0.22))
+                    avoid.append((x + width * Double(step) / 4, y + 0.22))
+                }
+            }
+            tick += yStep
+        }
         let pointText = c.pointText ?? words.number(a)
         for (limit, side, sign, color) in [(leftLimit, "left", "⁻", "white"), (rightLimit, "right", "⁺", "second")] where limit.isFinite {
             let closed = c.closedSide == side
@@ -1074,7 +1200,13 @@ extension TemplateBuilder {
             let text = "lim x→\(pointText)\(sign) = \(IllustrationTemplate.exactText(limit, words: words))"
             let place = bestPlace(for: text, at: wx(a), wy(limit), avoiding: avoid)
             label(Self.n(place.0), Self.n(place.1), text, color: color, visible: "revealed")
-            for step in 0...4 { avoid.append((place.0 + width(of: text) * Double(step) / 4, place.1)) }
+            let placed = Self.labelBox(x: place.0, y: place.1, text: text, charWidth: charWidth, height: 0.62)
+            for step in 0...8 {
+                let sample = placed.minX + (placed.maxX - placed.minX) * Double(step) / 8
+                avoid.append((sample, placed.minY))
+                avoid.append((sample, place.1))
+                avoid.append((sample, placed.maxY))
+            }
         }
         if let value = c.value, value.isFinite, c.closedSide == nil {
             point(Self.n(wx(a)), Self.n(wy(value)))

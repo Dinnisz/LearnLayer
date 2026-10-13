@@ -11,6 +11,7 @@ import SwiftUI
 /// Debug-only: the question stage with written-out solutions (no model
 /// call), drawn at a few window sizes and at every step, as PNGs in the
 /// temporary folder's StageCheck. Launch with `-stageCheck`.
+@MainActor
 enum StageCheck {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-stageCheck") }
     nonisolated(unsafe) static var isRunning = false
@@ -27,6 +28,7 @@ enum StageCheck {
         var page: PDFPage?
     }
 
+    @MainActor
     static func run() {
         isRunning = true
         let output = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("StageCheck")
@@ -213,19 +215,27 @@ enum StageCheck {
             session.debugShow(sample.solution, illustration: sample.illustration)
             session.choose(.solution)
             var fits: [String] = []
+            let nominalAnswer: CGFloat = session.part?.answerLatex.map { LatexText.isProse($0) ? 17.25 : 23 } ?? 17
+            var renderedAnswer = nominalAnswer
             for picked in [nil] + Array(0..<session.totalSteps).map(Optional.some) {
                 if let picked { session.select(step: picked) }
                 FitReport.last = nil
+                RenderedMath.reset()
                 snapshot(session: session, sample: sample, size: size,
                          to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(picked.map { "step\($0 + 1)" } ?? "all").png"))
                 fits.append(FitReport.describe())
+                let drawn = nominalAnswer * RenderedMath.scale * FitReport.panelScale()
+                renderedAnswer = min(renderedAnswer, drawn)
             }
-            // The answer is set at 17 pt (words) or 23 pt (a formula), never scaled.
-            let answerSize: CGFloat = session.part?.answerLatex.map { LatexText.isProse($0) ? 17.25 : 23 } ?? 17
+            // The size on screen: the nominal point size times how far the
+            // formula was squeezed to the column and how far the panel scaled.
             let question = lastQuestionPointSize
-            print(String(format: "%@ %d×%d: question %.1f pt reading, %.1f pt with the solution; answer %.1f pt (%@); %@",
-                         sample.name, Int(size.width), Int(size.height), readingSize, question, answerSize,
-                         answerSize >= 1.15 * question ? "≥ 1.15× question" : "TOO SMALL", fits.joined(separator: ", ")))
+            let answerClause = abs(renderedAnswer - nominalAnswer) < 0.4
+                ? String(format: "%.1f pt", renderedAnswer)
+                : String(format: "%.1f pt rendered (nominal %.1f)", renderedAnswer, nominalAnswer)
+            print(String(format: "%@ %d×%d: question %.1f pt reading, %.1f pt with the solution; answer %@ (%@); %@",
+                         sample.name, Int(size.width), Int(size.height), readingSize, question, answerClause,
+                         renderedAnswer >= 1.15 * question ? "≥ 1.15× question" : "TOO SMALL", fits.joined(separator: ", ")))
         }
     }
 
@@ -243,9 +253,35 @@ enum StageCheck {
         snapshot(session: session, question: sample.question, exam: sample.exam, page: sample.page, size: size, to: url)
     }
 
+    /// PNG bytes copied while the renderer still owns the image. The CGImage
+    /// ImageRenderer hands back is not safe to use after the next pool drain.
+    @MainActor
+    static func png(of view: some View, scale: CGFloat = 2) -> Data? {
+        autoreleasepool { () -> Data? in
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = scale
+            guard let image = renderer.cgImage else { return nil }
+            let width = image.width
+            let height = image.height
+            guard width > 0, height > 0 else { return nil }
+            let space = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+            guard let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else {
+                return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            guard let copy = context.makeImage() else { return nil }
+            return NSBitmapImageRep(cgImage: copy).representation(using: .png, properties: [:])
+        }
+    }
+
     /// The question is lifted from the PDF's ink when its page is given (as
     /// the reader shows it at 130 %), else written out.
+    @MainActor
     static func snapshot(session: QuestionSession, question: String, exam: ExamQuestion? = nil, page: PDFPage? = nil, size: CGSize, to url: URL) {
+        let png: Data? = autoreleasepool { () -> Data? in
         var active: ActiveQuestion
         if let exam, let page {
             let zoom: CGFloat = 1.3
@@ -280,10 +316,16 @@ enum StageCheck {
             }
             host.layoutSubtreeIfNeeded()
         }
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
         host.cacheDisplay(in: host.bounds, to: rep)
-        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        let data = rep.representation(using: .png, properties: [:])
+        window.contentView = nil
+        window.isReleasedWhenClosed = false
+        window.orderOut(nil)
         window.close()
+        return data
+        }
+        if let png { try? png.write(to: url) }
     }
 
     // MARK: Written-out solutions

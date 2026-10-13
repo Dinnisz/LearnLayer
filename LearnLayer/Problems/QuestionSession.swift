@@ -150,12 +150,23 @@ final class QuestionSession: SpotlightSession {
     }
 
     /// The group's text, plus the measured timing diagram when there is one,
-    /// and a listening transcript once the student has pasted it.
+    /// and a listening transcript once the student has pasted it. A comparison
+    /// of two texts also gets the printed lines from the pages that were sent,
+    /// so both excerpts are in the transcription and not only in a picture.
     private var requestText: String {
         var text = question.groupText
         if let timing { text += "\n\nFor \(question.label): " + timing.description }
         if let transcript, !transcript.isEmpty {
             text += "\n\nTranscript of the recording, as given by the student:\n" + transcript
+        }
+        if RouteDecision.comparesTwoTexts(question.groupText), !passageLines.isEmpty {
+            let passage = passageLines.map { line in
+                guard let number = line.number else { return line.text }
+                return "\(number)\t\(line.text)"
+            }.joined(separator: "\n")
+            if !passage.isEmpty {
+                text += "\n\nPrinted source, with the exam's line numbers:\n" + String(passage.prefix(12_000))
+            }
         }
         return text
     }
@@ -440,8 +451,8 @@ final class QuestionSession: SpotlightSession {
             isConfirmed = false
         }
         // A fast reading answer that only points at line numbers, tells the
-        // student to find the answer, or skips items the question asked for,
-        // is replaced once by the strong model.
+        // student to find the answer, says the excerpt is missing, or skips
+        // items the question asked for, is replaced once by the strong model.
         if route == .fast, !solvedByStrongerModel, solution.parts.contains(where: { part in
             let options = ChoiceCheck.options(for: part.label, in: question.groupText, labels: partLabels)
             let asked = [part.asks, question.text].filter { !$0.isEmpty }.joined(separator: "\n")
@@ -454,6 +465,15 @@ final class QuestionSession: SpotlightSession {
         if solution.parts.contains(where: { !($0.signTable?.problems() ?? []).isEmpty }) {
             isConfirmed = false
         }
+        // The figure reading and the answer describe different curves.
+        if let figure = solution.figure, !figure.isEmpty {
+            let answers = solution.parts.map { part in
+                ([part.answer.text] + part.steps + (part.cards ?? []).compactMap(\.note)).joined(separator: "\n")
+            }.joined(separator: "\n")
+            if FigureConsistency.disagreement(figure: figure, answer: answers) != nil {
+                isConfirmed = false
+            }
+        }
         // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
         timingLevels = nil
         if let timing, let answer = solution.timing {
@@ -464,7 +484,7 @@ final class QuestionSession: SpotlightSession {
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
         // A curve the solver returned is part of the answer, shown with it.
-        if solution.graph?.isDrawable == true { showsGraph = true }
+        if graph?.isDrawable == true { showsGraph = true }
         let answer = self.part?.answer.text
         if answer != visualForAnswer {
             visualTask?.cancel()
@@ -668,6 +688,9 @@ final class QuestionSession: SpotlightSession {
         return currentStep
     }
 
+    /// Marks on the function graph appear from the step that uses them.
+    var graphStep: Int { figureStep }
+
     /// The figure shows the answer: in the solution unless a step is picked.
     var figureRevealed: Bool {
         mode == .solution ? selectedStep == nil : showsAnswer
@@ -677,6 +700,12 @@ final class QuestionSession: SpotlightSession {
     func previousStep() {
         guard mode == .hint || mode == .solution, revealedSteps > (mode == .hint ? 0 : 1) else { return }
         revealedSteps -= 1
+    }
+
+    /// The stepped solution, stopped on the first card. The overview shows every card.
+    func showFirstStep() {
+        choose(.hint)
+        if currentStep < 1, totalSteps > 0 { nextStep() }
     }
 
     func nextStep() {
@@ -968,7 +997,13 @@ final class QuestionSession: SpotlightSession {
             defer { isAnsweringFollowUp = false }
             let help = try? await TextHelpProvider.help(
                 passage: self.question.text,
-                context: "Student's question: \(trimmed)\n\nThe whole exercise:\n\(self.question.groupText)",
+                context: TextHelpContext.followUp(
+                    studentQuestion: trimmed,
+                    exercise: self.question.groupText,
+                    partLabel: self.part?.label ?? "",
+                    partAsks: self.part?.asks ?? "",
+                    partAnswer: self.part?.answer.text ?? ""
+                ),
                 image: images.first
             )
             guard followUpQuestion == trimmed else { return }

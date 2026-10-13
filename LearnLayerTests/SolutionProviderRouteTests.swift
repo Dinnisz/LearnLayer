@@ -113,6 +113,10 @@ struct SolutionProviderRouteTests {
         let equation = try? await SolutionProvider.classifiedRoute(groupText: "Resolve 2x + 5 = 11.", images: [], subject: "História A")
         #expect(equation?.reason == "equation")
         #expect(calls.value == 0)
+        let port2 = "Compare o ambiente do mercado do peixe em Memorial do Convento (linhas 11 a 16) com o ambiente do mercado da Praça da Figueira em O Ano da Morte de Ricardo Reis (linhas 23 a 27), com base em duas sensações distintas captadas nos dois excertos."
+        let comparison = try? await SolutionProvider.classifiedRoute(groupText: port2, images: [], subject: "Português")
+        #expect(comparison?.reason == "two texts")
+        #expect(calls.value == 0)
         let science = try? await SolutionProvider.classifiedRoute(groupText: "Quem escreveu isto?", images: [], subject: "Mathematics A")
         #expect(science?.reason == "quantitative subject")
         #expect(calls.value == 0)
@@ -197,6 +201,68 @@ struct SolutionProviderRouteTests {
             hasOptions: false,
             question: "Explain the theme."
         ))
+    }
+
+    /// Port 2 told the student the comparison should be based on two sensations
+    /// that were not in the excerpt, and named none of them.
+    @Test func aFastAnswerThatSaysTheExcerptIsMissingEscalates() {
+        let dodge = "a comparação deve basear-se em duas sensações distintas captadas nessas linhas, que não se encontram no excerto fornecido para leitura nesta transcrição."
+        #expect(ReadingAnswerCheck.needsEscalation(answer: dodge, hasOptions: false))
+        let asked = "Compare o ambiente do mercado do peixe em Memorial do Convento (linhas 11 a 16) com o ambiente do mercado da Praça da Figueira em O Ano da Morte de Ricardo Reis (linhas 23 a 27), com base em duas sensações distintas."
+        #expect(ReadingAnswerCheck.needsEscalation(answer: dodge, hasOptions: false, question: asked))
+        let named = "No mercado do peixe as vendedeiras gritam e cheira a peixe; na Praça da Figueira ouve-se um estrondo e cheira a couve e a sangue."
+        #expect(!ReadingAnswerCheck.needsEscalation(answer: named, hasOptions: false, question: asked))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "The sensations are not in the excerpt the question names, so they cannot be listed from these lines.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "Those lines are not in the provided text, so the comparison cannot name either sensation.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "The description of the market is not available in the pages sent with this question.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "O excerto pedido não está disponível nesta transcrição, por isso as sensações ficam por identificar.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "El contraste no se encuentra en el fragmento enviado con la pregunta.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "Le passage demandé ne figure pas dans l'extrait fourni pour cette question.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "Die beschriebenen Sinneseindrücke stehen nicht im Text, der mit der Frage geschickt wurde.",
+            hasOptions: false
+        ))
+        #expect(!ReadingAnswerCheck.needsEscalation(answer: "C", hasOptions: true))
+    }
+
+    /// Comparing two excerpts, or naming pages 2 and 3, uses the strong model and both pages.
+    @Test func aComparisonAcrossTwoTextsGoesStrongAndSendsBothPages() {
+        let port2 = "Na descrição dos ambientes representados nos dois excertos, ganham relevo os estímulos sensoriais. Compare o ambiente do mercado do peixe em Memorial do Convento (linhas 11 a 16) com o ambiente do mercado da Praça da Figueira em O Ano da Morte de Ricardo Reis (linhas 23 a 27), com base em duas sensações distintas captadas pelos sentidos, relativamente a cada um desses ambientes."
+        #expect(RouteDecision.hardOverride(groupText: port2)?.needsStrongModel == true)
+        #expect(RouteDecision.hardOverride(groupText: port2)?.reason == "two texts")
+        // Item 2 is printed on PDF page 3. Memorial is on page 2.
+        #expect(PassagePages.indexesToSend(questionIndex: 2, pageCount: 16, text: port2) == [1, 2])
+        #expect(RouteDecision.hardOverride(groupText: "Compare Text A (lines 1 to 4) with Text B (lines 10 to 14).")?.reason == "two texts")
+        #expect(RouteDecision.hardOverride(groupText: "Comparez le texte A (lignes 1 à 4) avec le texte B (lignes 10 à 14).")?.reason == "two texts")
+        let oneExcerpt = "Releia o primeiro parágrafo do excerto extraído de Memorial do Convento. Explicite o dilema com o qual Baltasar se debate, tendo em conta tanto a sua condição física como a sua condição económica."
+        #expect(RouteDecision.hardOverride(groupText: oneExcerpt) == nil)
+        #expect(PassagePages.indexesToSend(questionIndex: 2, pageCount: 16, text: oneExcerpt) == [2])
+        let sameText = "No excerto compreendido entre «Ricardo Reis rodeou a praça» (linha 27) e «sombra e humidade» (linha 34), o narrador privilegia o ponto de vista de Ricardo Reis."
+        #expect(RouteDecision.hardOverride(groupText: sameText) == nil)
+        let sameExcerpt = "Compare as linhas 11 a 16 com as linhas 23 a 27 do mesmo excerto."
+        #expect(RouteDecision.hardOverride(groupText: sameExcerpt) == nil)
+        #expect(PassagePages.referencedPageNumbers(in: "Leia as páginas 2 e 3 antes de responder.") == [2, 3])
+        #expect(PassagePages.indexesToSend(questionIndex: 2, pageCount: 16, text: "Veja as páginas 2 e 3.") == [1, 2])
+        #expect(PassagePages.referencedPageNumbers(in: "Duração da Prova: 120 minutos. 14 Páginas") == [])
+        #expect(PassagePages.referencedPageNumbers(in: "linhas 11 a 16 e linhas 23 a 27") == [])
     }
 
     @Test func aReplyWithoutConfidenceStillDecodes() throws {
@@ -634,5 +700,33 @@ struct SolutionProviderRouteTests {
         #expect(RouteDecision.subjectPushesStrong("Biologie"))
         #expect(!RouteDecision.subjectPushesStrong("Filosofia"))
         #expect(!RouteDecision.subjectPushesStrong("História A"))
+    }
+
+    @Test func figureLabelsAreNotEquationsAndPHIsACalculation() {
+        let faults = """
+        6. A figura mostra duas falhas, identificadas por A e 2A.
+        Explique a formação da falha 2A a partir do esquema.
+        """
+        #expect(RouteDecision.hardOverride(groupText: faults) == nil)
+        #expect(RouteDecision.hardOverride(groupText: "latitude 20o N") == nil)
+        #expect(RouteDecision.hardOverride(groupText: "Resolve 2x + 5 = 11.")?.reason == "equation")
+        #expect(RouteDecision.hardOverride(groupText: "Simplifica x2 + 1.")?.reason == "equation")
+
+        let ph = """
+        5.1. Calcule o pH da solução.
+        (A) o pH da solução aumenta
+        (B) o pH da solução diminui
+        """
+        let route = RouteDecision.hardOverride(groupText: ph)
+        #expect(route?.needsStrongModel == true)
+        #expect(route?.kind == "calculation")
+        #expect(route?.reason == "calculation")
+
+        let reading = """
+        (A) determinada pelo dever
+        (B) conforme ao dever
+        """
+        #expect(RouteDecision.hardOverride(groupText: reading)?.reason == "similar options")
+        #expect(RouteDecision.hardOverride(groupText: reading)?.kind == "reading")
     }
 }

@@ -57,6 +57,46 @@ struct FunctionPlotTests {
         #expect(graph == nil)
     }
 
+    @Test func aBolzanoSolutionPlotsTheIntervalAndTheCrossing() {
+        let cards = #"""
+        {"label":"2.3","asks":"[-1, 0]","answer":{"text":""},"cards":[
+        {"title":"h","note":"","latex":"h(x)=4-e^{3(x+1)}+\\frac{x}{2}"},
+        {"title":"left","note":"","latex":"h(-1)=\\frac{5}{2}>0"},
+        {"title":"right","note":"","latex":"h(0)=4-e^{3}<0"},
+        {"title":"root","note":"","latex":"h(c)=0"}]}
+        """#
+        let graph = FunctionPlot.graph(question: "2.3.", subject: "Mathematik", part: part(cards))
+        #expect(graph?.isDrawable == true)
+        #expect(graph?.variable == "x")
+        #expect(graph?.expression.contains("exp") == true)
+        #expect((graph?.xMin ?? 0) <= -1)
+        #expect((graph?.xMax ?? 0) >= 0)
+        #expect(graph?.curveStep == 1)
+        let left = graph?.marks.first { $0.role == "value" && abs($0.x + 1) < 1e-6 }
+        let right = graph?.marks.first { $0.role == "value" && abs($0.x) < 1e-6 }
+        #expect(left?.label.contains("5/2") == true)
+        #expect(left?.label.contains(">") == true)
+        #expect(abs((left?.y ?? 0) - 2.5) < 1e-6)
+        #expect(left?.step == 2)
+        #expect(right?.label.contains("e^3") == true)
+        #expect(right?.label.contains("<") == true)
+        #expect((right?.y ?? 0) < 0)
+        #expect(right?.step == 3)
+        let crossing = graph?.marks.first { $0.role == "crossing" }
+        #expect(crossing?.y == 0)
+        #expect((crossing?.x ?? -2) > -1 && (crossing?.x ?? 2) < 0)
+        #expect(crossing?.step == 4)
+    }
+
+    @Test func theWordBolzanoAloneDoesNotPlot() {
+        let graph = FunctionPlot.graph(
+            question: "Use o teorema de Bolzano.",
+            subject: "Matemática A",
+            part: part(#"{"label":"1.","asks":"Justifique.","answer":{"text":"pelo teorema de Bolzano"}}"#)
+        )
+        #expect(graph == nil)
+    }
+
     @Test func dropsACurveThatDoesNotPlot() {
         let aid = VisualAid(kind: .graph, expression: "not a function", variable: "x", xMin: -1, xMax: 1)
         #expect(aid.plot == nil)

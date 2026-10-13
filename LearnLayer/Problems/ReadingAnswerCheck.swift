@@ -6,7 +6,8 @@
 import Foundation
 
 /// A fast answer that only points at lines, tells the student to do the work,
-/// or skips items an open question asked for, is sent to the strong model once.
+/// says the excerpt is missing, or skips items an open question asked for,
+/// is sent to the strong model once.
 enum ReadingAnswerCheck {
     /// `hasOptions` is a multiple-choice part. Those answers are a letter, not a paragraph.
     /// `question` is what was asked (`part.asks`, or the printed stem). Empty skips the item count.
@@ -15,6 +16,7 @@ enum ReadingAnswerCheck {
         let trimmed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
         if delegatesToTheReader(trimmed) { return true }
+        if claimsTheSourceIsMissing(trimmed) { return true }
         if citesLinesWithoutContent(trimmed) { return true }
         let words = trimmed.split { !$0.isLetter && !$0.isNumber }.filter { $0.contains(where: \.isLetter) }
         if words.count < 4 { return true }
@@ -46,6 +48,30 @@ enum ReadingAnswerCheck {
             #"\bles eleves doivent\b"#,
             #"\bder schuler soll\b"#,
             #"\bdie schulerin soll\b"#,
+            #"\bdeve basear-se\b"#,
+            #"\bdevem basear-se\b"#,
+            #"\bshould be based\b"#,
+            #"\bmust be based\b"#,
+            #"\bdebe basarse\b"#,
+            #"\bdoit se baser\b"#,
+            #"\bsoll basieren\b"#,
+        ]
+        return patterns.contains { folded.range(of: $0, options: .regularExpression) != nil }
+    }
+
+    /// "não se encontram no excerto", "not in the excerpt", "ne figure pas", "nicht im Text".
+    private static func claimsTheSourceIsMissing(_ answer: String) -> Bool {
+        let folded = fold(answer)
+        let patterns = [
+            #"\bnao se encontram? no (?:excerto|texto|documento|trecho|passage)\b"#,
+            #"\bnao esta disponivel\b"#,
+            #"\bnot in the (?:provided )?(?:excerpt|text|passage)\b"#,
+            #"\bnot available\b"#,
+            #"\bno se encuentra\b"#,
+            #"\bno esta disponible\b"#,
+            #"\bne figure pas\b"#,
+            #"\bnicht im text\b"#,
+            #"\bnicht verfugbar\b"#,
         ]
         return patterns.contains { folded.range(of: $0, options: .regularExpression) != nil }
     }

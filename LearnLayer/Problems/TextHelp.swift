@@ -24,7 +24,7 @@ extension DiskCache where Value == TextHelp {
 }
 
 enum TextHelpPrompt {
-    static let version = "2"
+    static let version = "3"
 
     static func system(language: String) -> String {
         """
@@ -42,8 +42,11 @@ enum TextHelpPrompt {
         - "followUps": three short questions the student might ask next.
         - An image of the page may come with the text: read figures, circuits and \
         tables from it.
-        - If the context contains "Student's question:", answer that question in \
-        "explanation" (and keep "asks" and "hint" about the passage).
+        - If the context contains "Student's question:", "explanation" answers ONLY \
+        that question, using the "Current part" in the context (its label, what it \
+        asks, and its answer). Do not explain a different exercise or a different \
+        part, even if the selected passage is about something else. Keep "asks" as \
+        that question.
         Write every text in \(language), keeping the passage's notation; maths in \
         Unicode, never LaTeX.
         """
@@ -72,6 +75,91 @@ enum TextHelpPrompt {
     }()
 }
 
+/// The context a follow-up sends with the page, so the reply is about the
+/// question the student just asked and the part that is open.
+enum TextHelpContext {
+    static func followUp(studentQuestion: String, exercise: String, partLabel: String, partAsks: String, partAnswer: String) -> String {
+        """
+        Student's question: \(studentQuestion)
+
+        The whole exercise:
+        \(exercise)
+
+        Current part \(partLabel): \(partAsks)
+        Its answer: \(partAnswer)
+        """
+    }
+}
+
+/// The mock file is one kinematics reply. A follow-up is answered from the
+/// question in the context, not from that file, unless the file already
+/// talks about the same thing.
+enum TextHelpMock {
+    static func studentQuestion(in context: String) -> String? {
+        guard let range = context.range(of: "Student's question:") else { return nil }
+        let rest = context[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        let line = rest.split(whereSeparator: \.isNewline).first.map(String.init)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return line.isEmpty ? nil : line
+    }
+
+    static func keyed(_ canned: TextHelp, context: String) -> TextHelp {
+        guard let question = studentQuestion(in: context) else { return canned }
+        if answers(canned, question: question) { return canned }
+        return TextHelp(
+            subject: canned.subject,
+            asks: question,
+            hint: "Stay with this question: \(question)",
+            explanation: explanation(for: question),
+            graph: nil,
+            followUps: []
+        )
+    }
+
+    static func explanation(for question: String) -> [String] {
+        let focus = distinctiveTerms(in: question).joined(separator: ", ")
+        return [
+            "The question to answer is: \(question)",
+            focus.isEmpty
+                ? "Stay with this question; do not switch to another exercise."
+                : "What matters here is \(focus), from this part of the exercise.",
+            "Nothing else on the page answers it.",
+        ]
+    }
+
+    /// Words that name what the question is about ("E_z", "axis"), not the
+    /// question words themselves.
+    static func distinctiveTerms(in question: String) -> [String] {
+        let stop: Set<String> = [
+            "why", "does", "only", "the", "on", "a", "an", "of", "to", "and", "what", "how",
+            "is", "in", "for", "this", "that", "with", "from", "do", "where", "when", "which",
+            "survive", "por", "que", "como", "para", "uma", "uns", "das", "dos", "com", "não", "nao",
+        ]
+        var terms: [String] = []
+        var token = ""
+        func flush() {
+            let key = token.lowercased()
+            if token.count >= 2, !stop.contains(key), !terms.contains(where: { $0.caseInsensitiveCompare(token) == .orderedSame }) {
+                terms.append(token)
+            }
+            token = ""
+        }
+        for character in question {
+            if character.isLetter || character.isNumber || character == "_" { token.append(character) } else { flush() }
+        }
+        flush()
+        return terms
+    }
+
+    private static func answers(_ help: TextHelp, question: String) -> Bool {
+        let terms = distinctiveTerms(in: question)
+        guard !terms.isEmpty else { return false }
+        let body = (help.explanation + [help.asks, help.hint]).joined(separator: " ")
+        let hits = terms.filter { body.localizedCaseInsensitiveContains($0) }
+        return hits.count >= min(2, terms.count)
+    }
+}
+
 enum TextHelpProvider {
     static func help(passage: String, context: String, image: Data? = nil) async throws -> TextHelp {
         let key = DiskCache<TextHelp>.key(for: (ExplanationProvider.usesMock ? "mock-" : "") + TextHelpPrompt.version, passage, context)
@@ -81,7 +169,8 @@ enum TextHelpProvider {
                 guard let url = Bundle.main.url(forResource: "MockTextHelp", withExtension: "json"),
                       let data = try? Data(contentsOf: url)
                 else { throw CocoaError(.fileReadCorruptFile) }
-                return try JSONDecoder().decode(TextHelp.self, from: data)
+                let canned = try JSONDecoder().decode(TextHelp.self, from: data)
+                return TextHelpMock.keyed(canned, context: context)
             }
             guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
             return try await OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)

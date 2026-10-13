@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if StageCheck.isRequested {
             // Snapshots must not run inside this method. RunLoop.main.run
             // nests the main run loop before launch returns and never comes back.
-            DispatchQueue.main.async { StageCheck.run() }
+            DispatchQueue.main.async { MainActor.assumeIsolated { StageCheck.run() } }
             return
         }
         if MathCheck.isRequested {

@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "7"
+    static let version = "8"
 
     static func system(language: String) -> String {
         """
@@ -21,7 +21,9 @@ enum ExplanationPrompt {
         this order, and the app shows only what they asked for:
         1. One "question" that makes them think about the most important piece. If a \
         piece of the equation answers it, put it in "answer", copied character for \
-        character from the equation text, and invite them to click it; otherwise null.
+        character from the equation text, and invite them to click it; otherwise null. \
+        The question sentence must use that same symbol, copied from the equation: \
+        write a, not α, when the equation has a.
         2. One "hint" that guides without giving the answer away.
         3. One to three "step" steps that explain, building on each other. If the \
         student selected a line of a worked solution, explain why it follows from the \

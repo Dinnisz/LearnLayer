@@ -268,13 +268,20 @@ extension ExplanationScript {
     /// graph the app can't draw.
     func checked(against equation: Equation) -> ExplanationScript {
         var script = self
+        let symbol = steps.first { $0.kind == .question }?.answer ?? graph?.draggable
         script.steps = steps.map { step in
             var step = step
+            if let text = step.text {
+                step.text = Self.aligningParameterSymbol(in: text, equation: equation.text, symbol: step.answer ?? symbol)
+            }
             step.marks = step.marks?.filter { equation.rectOnPage(of: $0.target) != nil }
             if let answer = step.answer, equation.rectOnPage(of: answer) == nil { step.answer = nil }
             return step
         }
-        if let graph, !graph.isDrawable { script.graph = nil }
+        if let graph {
+            let readable = graph.withReadableCurve()
+            script.graph = readable.isDrawable ? readable : nil
+        }
         script.symbols = symbols?.filter { equation.rectOnPage(of: $0.target) != nil }
         return script
     }

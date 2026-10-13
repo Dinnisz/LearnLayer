@@ -1,0 +1,229 @@
+//
+//  NoteMath.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// A step note is a sentence with maths inside it ("e³⁻ˣ > 1", "f' < 0 em
+/// ]−∞, 0["). The maths is split out so it can be typeset; the words stay text.
+enum NoteMath {
+    struct Piece: Equatable {
+        var isMath: Bool
+        var text: String
+    }
+
+    static func pieces(_ note: String) -> [Piece] {
+        let chars = Array(note)
+        guard !chars.isEmpty else { return [] }
+        var math = Array(repeating: false, count: chars.count)
+        markLatex(chars, &math)
+        markSuperscripts(chars, &math)
+        markIntervals(chars, &math)
+        markRelations(chars, &math)
+        return grouped(chars, math)
+    }
+
+    /// The math piece as LaTeX: superscripts become `^{}`, ∞ becomes `\infty`.
+    static func latex(_ math: String) -> String {
+        var output = ""
+        var supers = ""
+        func flushSupers() {
+            guard !supers.isEmpty else { return }
+            output += "^{" + supers + "}"
+            supers = ""
+        }
+        let superMap: [Character: Character] = [
+            "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
+            "⁺": "+", "⁻": "-", "⁼": "=", "⁽": "(", "⁾": ")", "ⁿ": "n", "ⁱ": "i", "ˣ": "x",
+        ]
+        for character in math {
+            if let mapped = superMap[character] {
+                supers.append(mapped)
+                continue
+            }
+            flushSupers()
+            switch character {
+            case "−", "–": output.append("-")
+            case "∞": output += "\\infty"
+            case "·", "×": output += "\\cdot "
+            case "≤": output += "\\leq "
+            case "≥": output += "\\geq "
+            case "≠": output += "\\neq "
+            case "′": output.append("'")
+            default: output.append(character)
+            }
+        }
+        flushSupers()
+        return output
+    }
+
+    // MARK: Finding the maths
+
+    private static func markLatex(_ chars: [Character], _ math: inout [Bool]) {
+        var index = 0
+        while index < chars.count {
+            if chars[index] == "\\" {
+                math[index] = true
+                index += 1
+                while index < chars.count, chars[index].isLetter {
+                    math[index] = true
+                    index += 1
+                }
+                if index < chars.count, chars[index] == "{" { index = markBrace(chars, &math, from: index) }
+                continue
+            }
+            if (chars[index] == "^" || chars[index] == "_"), index + 1 < chars.count, chars[index + 1] == "{" {
+                if index > 0 { math[index - 1] = true }
+                math[index] = true
+                index = markBrace(chars, &math, from: index + 1)
+                continue
+            }
+            index += 1
+        }
+    }
+
+    private static func markBrace(_ chars: [Character], _ math: inout [Bool], from start: Int) -> Int {
+        var index = start
+        var level = 0
+        while index < chars.count {
+            math[index] = true
+            if chars[index] == "{" { level += 1 }
+            if chars[index] == "}" {
+                level -= 1
+                index += 1
+                if level == 0 { break }
+                continue
+            }
+            index += 1
+        }
+        return index
+    }
+
+    private static func markSuperscripts(_ chars: [Character], _ math: inout [Bool]) {
+        for index in chars.indices where isSuperscript(chars[index]) {
+            math[index] = true
+            var base = index - 1
+            while base >= 0, isSuperscript(chars[base]) { base -= 1 }
+            if base >= 0, chars[base].isLetter || chars[base].isNumber { math[base] = true }
+        }
+    }
+
+    private static func markIntervals(_ chars: [Character], _ math: inout [Bool]) {
+        var index = 0
+        while index < chars.count {
+            let opening = chars[index]
+            let closing: Character = opening == "]" ? "[" : "]"
+            guard opening == "]" || opening == "[" else { index += 1; continue }
+            var end = index + 1
+            var ok = false
+            while end < chars.count, end < index + 24 {
+                if chars[end] == closing { ok = true; break }
+                let character = chars[end]
+                if character.isNumber || character == "," || character == " " || character == "−" || character == "-"
+                    || character == "∞" || character == ";" || character == "." {
+                    end += 1
+                    continue
+                }
+                break
+            }
+            if ok, end > index + 1 {
+                for mark in index...end { math[mark] = true }
+                index = end + 1
+            } else {
+                index += 1
+            }
+        }
+    }
+
+    private static func markRelations(_ chars: [Character], _ math: inout [Bool]) {
+        let operators: Set<Character> = ["<", ">", "=", "≤", "≥", "≠"]
+        for index in chars.indices where operators.contains(chars[index]) {
+            math[index] = true
+            expand(chars, &math, from: index, direction: -1)
+            expand(chars, &math, from: index, direction: 1)
+        }
+    }
+
+    private static func expand(_ chars: [Character], _ math: inout [Bool], from start: Int, direction: Int) {
+        var index = start + direction
+        while index >= 0, index < chars.count {
+            let character = chars[index]
+            if character == " " {
+                let next = index + direction
+                if next >= 0, next < chars.count, continues(chars[next]) {
+                    math[index] = true
+                    index = next
+                    continue
+                }
+                break
+            }
+            if character.isLetter, neighborIsLetter(chars, index, direction: direction) { break }
+            // A one-letter word ("e", "o") reached across a space stays prose.
+            // A variable glued to the relation ("x <", "f'") does not.
+            if character.isLetter, !neighborIsLetter(chars, index, direction: direction),
+               index - direction >= 0, index - direction < chars.count, chars[index - direction] == " ",
+               "eoy".contains(String(character).lowercased()) {
+                let other = index + direction
+                let glued = other >= 0 && other < chars.count
+                    && (chars[other] == "'" || chars[other] == "′" || isSuperscript(chars[other]))
+                if !glued { break }
+            }
+            if isToken(character) || character == "'" || character == "′" || isSuperscript(character)
+                || character == "{" || character == "}" || character == "^" || character == "_"
+                || character == "(" || character == ")" {
+                math[index] = true
+                index += direction
+                continue
+            }
+            break
+        }
+    }
+
+    private static func neighborIsLetter(_ chars: [Character], _ index: Int, direction: Int) -> Bool {
+        let next = index + direction
+        return next >= 0 && next < chars.count && chars[next].isLetter
+    }
+
+    private static func continues(_ character: Character) -> Bool {
+        isToken(character) || character == "'" || character == "′"
+            || character == "(" || character == ")" || character == "{" || character == "}"
+    }
+
+    private static func isToken(_ character: Character) -> Bool {
+        character.isLetter || character.isNumber || character == "−" || character == "-" || character == "+"
+            || character == "∞" || character == "/" || character == "·" || isSuperscript(character)
+    }
+
+    private static func isSuperscript(_ character: Character) -> Bool {
+        "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱˣ".contains(character)
+    }
+
+    private static func grouped(_ chars: [Character], _ math: [Bool]) -> [Piece] {
+        var pieces: [Piece] = []
+        var current = ""
+        var currentIsMath = math[0]
+        for index in chars.indices {
+            if math[index] != currentIsMath, !current.isEmpty {
+                append(current, isMath: currentIsMath, to: &pieces)
+                current = ""
+            }
+            currentIsMath = math[index]
+            current.append(chars[index])
+        }
+        append(current, isMath: currentIsMath, to: &pieces)
+        return pieces
+    }
+
+    private static func append(_ text: String, isMath: Bool, to pieces: inout [Piece]) {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        if isMath {
+            pieces.append(Piece(isMath: true, text: trimmed))
+        } else if let last = pieces.last, !last.isMath {
+            pieces[pieces.count - 1].text += text
+        } else {
+            pieces.append(Piece(isMath: false, text: text))
+        }
+    }
+}

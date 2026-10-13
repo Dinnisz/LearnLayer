@@ -159,6 +159,11 @@ struct SolutionOverview: View {
         return part.steps.map { ProblemSolution.Card(title: "", note: $0) }
     }
 
+    private var notationLanguage: String {
+        let text = session.question.groupText.isEmpty ? session.question.text : session.question.groupText
+        return SolutionProvider.language(of: text)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 6 : 14) {
             SolutionAnswer(session: session, part: part)
@@ -178,7 +183,8 @@ struct SolutionOverview: View {
 
     private func row(_ step: ProblemSolution.Card, index: Int) -> some View {
         let selected = session.selectedStep == index
-        let note = step.note.map { $0.contains("\\") || $0.contains("^{") || $0.contains("_{") ? LatexText.unicode($0) : $0 } ?? ""
+        let note = ExamNotation.trig(inProse: step.note ?? "", language: notationLanguage)
+        let formula = ExamNotation.trig(inLatex: step.latex, language: notationLanguage)
         // In a short window the formula waits until the step is opened, unless it is all the step says.
         let showsFormula = !compact || selected || step.title.isEmpty
         return HStack(alignment: .top, spacing: 10) {
@@ -193,26 +199,23 @@ struct SolutionOverview: View {
                     Text(verbatim: step.title).font(.system(size: compact ? 13 : 14, weight: .semibold))
                 }
                 // A formula that only repeats an option's letter ("(C)") says nothing.
-                if showsFormula, !step.latex.trimmingCharacters(in: .whitespaces).isEmpty,
-                   LatexText.unicode(step.latex).range(of: #"^\(?[A-Ea-e]\)?\.?$"#, options: .regularExpression) == nil {
-                    MathView(latex: step.latex, fontSize: selected ? 19 : (compact ? 16 : 17))
+                if showsFormula, !formula.trimmingCharacters(in: .whitespaces).isEmpty,
+                   LatexText.unicode(formula).range(of: #"^\(?[A-Ea-e]\)?\.?$"#, options: .regularExpression) == nil {
+                    MathView(latex: formula, fontSize: selected ? 19 : (compact ? 16 : 17))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if !note.isEmpty, !compact || selected || step.title.isEmpty {
-                    // One grey line; the whole reason once the step is opened.
-                    // A short window keeps the opened reason to a few lines.
-                    Text(verbatim: note)
-                        .font(.system(size: compact ? 12 : 13))
-                        .foregroundStyle(.white.opacity(selected ? 0.8 : 0.55))
-                        .lineLimit(compact ? (selected ? 3 : 1) : (selected ? nil : 1))
-                        .fixedSize(horizontal: false, vertical: selected && !compact)
+                    // One grey line in a short window until the step is opened.
+                    // A tall window shows the whole reason: the right of the
+                    // stage is empty, so the line must not end in an ellipsis.
+                    NoteText(note: note, fontSize: compact ? 12 : 13, selected: selected, expands: selected || !compact)
                 }
                 if selected, let branches = step.branches, !branches.isEmpty {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(branches.enumerated()), id: \.offset) { _, branch in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(verbatim: branch.title).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
-                                MathView(latex: branch.latex, fontSize: 17)
+                                MathView(latex: ExamNotation.trig(inLatex: branch.latex, language: notationLanguage), fontSize: 17)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -239,8 +242,11 @@ struct SolutionAnswer: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
             if let latex = part.answerLatex, !latex.isEmpty {
-                MathView(latex: latex, fontSize: 23)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                MathView(
+                    latex: ExamNotation.trig(inLatex: latex, language: SolutionProvider.language(of: session.question.text)),
+                    fontSize: 23, reportsRenderedSize: true
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text(verbatim: part.answer.text)
                     .font(LatexText.isProsePlain(part.answer.text)
@@ -342,5 +348,63 @@ enum FitReport {
         let scale = last.height / last.natural
         return scale >= floor ? String(format: "scaled %.2f", scale) : String(format: "SCROLLS (needs %.2f: %.0f in %.0f)", scale, last.natural, last.height)
     }
+
+    /// The scale `FitToHeight` applied. Floor 1 means the panel scrolls
+    /// instead of shrinking, so this stays 1.
+    static func panelScale(floor: CGFloat = 1) -> CGFloat {
+        guard let last, last.natural > 0, last.natural > last.height + 1 else { return 1 }
+        return max(floor, last.height / last.natural)
+    }
 }
 #endif
+
+/// A step's note: words as text, the maths inside them typeset.
+struct NoteText: View {
+    let note: String
+    var fontSize: CGFloat
+    var selected: Bool
+    /// The whole note, including its maths. A short unopened step stays one line.
+    var expands = false
+
+    var body: some View {
+        let pieces = NoteMath.pieces(note)
+        if pieces.contains(where: \.isMath), expands {
+            noteLine(pieces)
+        } else {
+            let preview = note.contains("\\") || note.contains("^{") || note.contains("_{") ? LatexText.unicode(note) : note
+            Text(verbatim: preview)
+                .font(.system(size: fontSize))
+                .foregroundStyle(.white.opacity(expands ? 0.8 : 0.55))
+                .lineLimit(expands ? nil : 1)
+                .fixedSize(horizontal: false, vertical: expands)
+        }
+    }
+
+    private func notePiece(_ piece: NoteMath.Piece) -> some View {
+        Group {
+            if piece.isMath {
+                MathView(latex: NoteMath.latex(piece.text), fontSize: fontSize + 2)
+            } else {
+                Text(verbatim: piece.text)
+                    .font(.system(size: fontSize))
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+        }
+    }
+
+    @ViewBuilder private func noteLine(_ pieces: [NoteMath.Piece]) -> some View {
+        #if canImport(SwiftMath)
+        FlowLayout(spacing: fontSize * 0.22, lineSpacing: fontSize * 0.28) {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                notePiece(piece)
+            }
+        }
+        #else
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                notePiece(piece)
+            }
+        }
+        #endif
+    }
+}

@@ -191,6 +191,20 @@ final class ReaderPDFView: PDFView {
         onExplainSelection?(equation, topLeftFrame(of: convert(bounds, from: page)), point)
     }
 
+    /// Opens the equation under a page point the same way a click does.
+    /// The self-test uses this when the scripted click misses the line.
+    func openEquation(at pointOnPage: CGPoint, on page: PDFPage) -> Bool {
+        guard let match = EquationDetector.equation(at: pointOnPage, on: page) else { return false }
+        let equation = Equation(
+            page: page, pageIndex: document?.index(for: page) ?? 0, bounds: match.bounds, text: match.text,
+            context: EquationDetector.context(around: match.bounds, on: page)
+        )
+        let frame = topLeftFrame(of: convert(match.bounds, from: page))
+        let click = topLeftFrame(of: CGRect(origin: convert(pointOnPage, from: page), size: .zero)).origin
+        onClickEquation?(equation, frame, click)
+        return true
+    }
+
     override func mouseDown(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
         if let (page, question) = examQuestion(at: location) {
