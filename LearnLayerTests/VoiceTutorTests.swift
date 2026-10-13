@@ -595,14 +595,14 @@ struct VoiceTutorTests {
         )
         #expect(kept.questionText == "x = x0 + v0*t")
         #expect(kept.knownNeedsStrong == false)
-        let spoken = "The slope is the acceleration. The letter a is next."
-        let cues = SpeechSync.schedule(spoken: spoken, marks: [(segment: nil, anchor: "acceleration"), (segment: 1, anchor: nil)], alignment: nil)
+        let sentence = "The slope is the acceleration. The letter a is next."
+        let cues = SpeechSync.schedule(spoken: sentence, marks: [(segment: nil, anchor: "acceleration"), (segment: 1, anchor: nil)], alignment: nil)
         let first = VoiceCheckPlan.newlyStarted(
-            cues: cues, spokenLength: (spoken as NSString).length, fraction: 0, duration: 0, throughUTF16: cues[0].endUTF16, already: []
+            cues: cues, spokenLength: (sentence as NSString).length, fraction: 0, duration: 0, throughUTF16: cues[0].endUTF16, already: []
         )
         #expect(first == [0])
         let again = VoiceCheckPlan.newlyStarted(
-            cues: cues, spokenLength: (spoken as NSString).length, fraction: 0, duration: 0, throughUTF16: cues[0].endUTF16, already: Set(first)
+            cues: cues, spokenLength: (sentence as NSString).length, fraction: 0, duration: 0, throughUTF16: cues[0].endUTF16, already: Set(first)
         )
         #expect(again.isEmpty)
         #expect(VoiceCheckPlan.highlightLine(index: 0, term: "a", seconds: 1.2) == "highlight 0 a 1.200")
