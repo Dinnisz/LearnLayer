@@ -217,14 +217,16 @@ enum StageCheck {
             var fits: [String] = []
             let nominalAnswer: CGFloat = session.part?.answerLatex.map { LatexText.isProse($0) ? 17.25 : 23 } ?? 17
             var renderedAnswer = nominalAnswer
+            // A short window may shrink the panel by a few percent instead of scrolling.
+            let floor: CGFloat = Stage.isCompact(size) ? 0.97 : 1
             for picked in [nil] + Array(0..<session.totalSteps).map(Optional.some) {
                 if let picked { session.select(step: picked) }
                 FitReport.last = nil
                 RenderedMath.reset()
                 snapshot(session: session, sample: sample, size: size,
                          to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(picked.map { "step\($0 + 1)" } ?? "all").png"))
-                fits.append(FitReport.describe())
-                let drawn = nominalAnswer * RenderedMath.scale * FitReport.panelScale()
+                fits.append(FitReport.describe(floor: floor))
+                let drawn = nominalAnswer * RenderedMath.scale * FitReport.panelScale(floor: floor)
                 renderedAnswer = min(renderedAnswer, drawn)
             }
             // The size on screen: the nominal point size times how far the

@@ -104,14 +104,18 @@ enum QuestionPages {
     /// Pages beyond the question's own (and the one its statement starts on)
     /// go with it: a figure, document or text it relies on.
     static func sendsMaterial(_ pages: [PDFPage], for question: ExamQuestion) -> Bool {
-        pages.count > (question.startsOnPreviousPage ? 2 : 1)
+        let baseline = 1 + ((question.startsOnPreviousPage && wantsPreviousPageImage(question)) ? 1 : 0)
+        return pages.count > baseline
     }
 
     static func pages(for question: ExamQuestion, on page: PDFPage) -> [PDFPage] {
         guard let document = page.document else { return [page] }
         let index = document.index(for: page)
         var sent = [index]
-        if question.startsOnPreviousPage, index > 0 { sent.append(index - 1) }
+        // A decimal group already carries the previous page's statement in its
+        // text. Another picture of that page is sent only when the item names
+        // a figure, a document, a text, or a page, or compares two excerpts.
+        if question.startsOnPreviousPage, index > 0, wantsPreviousPageImage(question) { sent.append(index - 1) }
         var extra: [Int] = []
         func add(_ found: Int?) {
             guard let found, !sent.contains(found), !extra.contains(found), extra.count < maxExtra else { return }
@@ -156,6 +160,33 @@ enum QuestionPages {
             }
         }
         return (sent + extra).sorted().compactMap { document.page(at: $0) }
+    }
+
+    /// "2.1" / "8.4": the items of one group, solved from one statement.
+    private static func isDecimalGroup(_ question: ExamQuestion) -> Bool {
+        (question.groupLabels + [question.label]).contains {
+            $0.range(of: #"^\d{1,2}\.\d{1,2}$"#, options: .regularExpression) != nil
+        }
+    }
+
+    /// The previous page's picture. Reading items keep it. A decimal group
+    /// keeps it only when something printed there is not already in the text.
+    private static func wantsPreviousPageImage(_ question: ExamQuestion) -> Bool {
+        guard isDecimalGroup(question) else { return true }
+        return namesOutsideMaterial(question)
+    }
+
+    /// A named figure, document, text, or page, or a comparison of two excerpts.
+    /// "gráfico" is the curve the solution draws, not a page to attach.
+    private static func namesOutsideMaterial(_ question: ExamQuestion) -> Bool {
+        let text = question.groupText.isEmpty ? question.text : question.groupText
+        if RouteDecision.comparesTwoTexts(text) { return true }
+        if !references(in: text).isEmpty { return true }
+        if !unnumberedKinds(in: text).isEmpty { return true }
+        if !PassagePages.referencedPageNumbers(in: text).isEmpty { return true }
+        let folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        let printed = ["figura", "figure", "circuito", "circuit", "diagrama", "diagram", "esquema", "documento", "document"]
+        return printed.contains { folded.contains($0) }
     }
 
     private static let groupPattern = try! NSRegularExpression(

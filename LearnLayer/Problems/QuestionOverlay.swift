@@ -98,13 +98,13 @@ struct QuestionOverlay: View {
                 // At its own size, never scaled: the question gives way first,
                 // and only then does the work scroll. A short window uses the
                 // compact solution instead of scaling these letters down.
-                FitToHeight(width: panelWidth, height: workHeight, floor: 1, reportsFit: true, onNaturalHeight: { panelHeight = $0 }) {
+                FitToHeight(width: panelWidth, height: workHeight, floor: stage.isCompact ? 0.97 : 1, reportsFit: true, onNaturalHeight: { panelHeight = $0 }) {
                     panel(
                         graphAtSide: stage.hasSide,
                         figureWidth: twoColumn ? min(stage.isCompact ? 190 : 520, panelWidth * (stage.isCompact ? 0.38 : 0.42)) : nil,
                         compact: stage.isCompact
                     )
-                    .padding(.vertical, stage.isCompact ? 2 : 4)
+                    .padding(.vertical, stage.isCompact ? 0 : 4)
                 }
                 .offset(x: stage.margin, y: workTop)
                 .opacity(isShown && arrived ? 1 : 0)
@@ -403,7 +403,7 @@ struct QuestionPanel: View {
     /// one button until it is used, so the answer and the steps fit under the question.
     @ViewBuilder
     private func compactSolution(_ part: ProblemSolution.Part) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             if let figure = session.solution?.figure, !figure.isEmpty {
                 DisclosureGroup {
                     Text(verbatim: figure).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
