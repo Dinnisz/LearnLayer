@@ -12,6 +12,14 @@ struct OpenRouterClient {
 
     private static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
 
+    /// Some providers drop `response_format` on a stream and the model then
+    /// writes a tool call (`<invoke name="respond">`) instead of JSON. Say so
+    /// in the request, and read that markup back when it happens anyway.
+    private static let jsonOnlyRule = """
+    Reply with one JSON object only. No Markdown fence, no prose before or after it, and no tool call. \
+    Never write <invoke>, <parameter>, <function_calls>, or <function_call>. The first character of the reply is {.
+    """
+
     enum Failure: LocalizedError {
         case http(status: Int, message: String)
         case emptyReply(String)
@@ -92,8 +100,11 @@ struct OpenRouterClient {
     }
 
     /// The same, streamed: `onContent` gets the reply so far as it arrives
-    /// (see `PartialJSON`). Throws `Failure.stream` when the stream breaks or
-    /// ends unreadable, so the caller can ask again without streaming.
+    /// (see `PartialJSON`). A tool-call reply is read back as JSON when it
+    /// carries the object, and rejected as soon as it doesn't, so the caller
+    /// does not pay for a second request it could have used. Throws
+    /// `Failure.stream` when the stream breaks or ends unreadable, so the
+    /// caller can ask again without streaming.
     func streamedSolution(
         groupText: String, labels: [String] = [], figureNote: String?, images: [Data] = [], language: String,
         onContent: @escaping (String) -> Void
@@ -198,25 +209,19 @@ struct OpenRouterClient {
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("LearnLayer", forHTTPHeaderField: "X-Title")
+        var instructions = system + "\n\n" + Self.jsonOnlyRule
         var body: [String: Any] = [
             "model": model,
             "temperature": 0.3,
             "usage": ["include": true],
             // Room for the whole JSON; a cut-off reply can't be read at all.
             "max_tokens": maxTokens,
-            "messages": [
-                ["role": "system", "content": system],
-                ["role": "user", "content": userContent],
-            ],
         ]
         if Self.looseSchemas.contains(schemaName) {
             // Too big to enforce: describe it instead, and ask for JSON.
             let described = (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys]))
                 .flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            body["messages"] = [
-                ["role": "system", "content": system + "\n\nReply with one JSON object only, matching this JSON schema:\n" + described],
-                ["role": "user", "content": userContent],
-            ]
+            instructions += "\n\nMatch this JSON schema:\n" + described
             body["response_format"] = ["type": "json_object"]
         } else {
             body["response_format"] = [
@@ -224,6 +229,10 @@ struct OpenRouterClient {
                 "json_schema": ["name": schemaName, "strict": true, "schema": schema],
             ]
         }
+        body["messages"] = [
+            ["role": "system", "content": instructions],
+            ["role": "user", "content": userContent],
+        ]
         if Self.reasoningRequired.contains(model) {
             // This model must think first: cap that, so the answer itself
             // keeps most of the token budget.
@@ -284,6 +293,7 @@ struct OpenRouterClient {
             let error: ErrorBody?
         }
         var content = "", cost: Double?, tokens = 0, finish: String?, done = false
+        var toolCallSettled = false
         do {
             for try await line in bytes.lines {
                 guard line.hasPrefix("data:") else { continue }
@@ -291,9 +301,22 @@ struct OpenRouterClient {
                 if payload == "[DONE]" { done = true; break }
                 guard let chunk = try? JSONDecoder().decode(Chunk.self, from: Data(payload.utf8)) else { continue }
                 if let error = chunk.error { throw Failure.stream("error mid-stream: \(error.message)") }
-                if let piece = chunk.choices?.first?.delta?.content, !piece.isEmpty {
+                if let piece = chunk.choices?.first?.delta?.content, !piece.isEmpty, !toolCallSettled {
                     content += piece
-                    onContent(content)
+                    switch StreamedReply.event(for: content) {
+                    case .forward:
+                        onContent(content)
+                    case .hold:
+                        break
+                    case .json(let json):
+                        // The whole answer is in. Keep reading so the usage chunk still arrives.
+                        content = json
+                        toolCallSettled = true
+                        onContent(content)
+                    case .reject:
+                        // Stop the body here. Waiting it out, then asking again, is the double charge.
+                        throw Failure.stream("tool-call markup instead of JSON")
+                    }
                 }
                 if let reason = chunk.choices?.first?.finish_reason { finish = reason }
                 if let usage = chunk.usage { cost = usage.cost; tokens = usage.total_tokens ?? 0 }
@@ -303,8 +326,16 @@ struct OpenRouterClient {
         } catch {
             throw Failure.stream("broke off: \(error.localizedDescription)")
         }
-        if finish == "length" { throw Failure.cutOff(maxTokens) }
-        guard done || finish != nil else { throw Failure.stream("ended before the reply was finished") }
+        if !toolCallSettled, case .json(let json) = StreamedReply.event(for: content) {
+            content = json
+            toolCallSettled = true
+        } else if !toolCallSettled, StreamedReply.event(for: content) == .hold {
+            // A tool call cut off by the token limit is the usual cut-off, not a second request for the same format.
+            if finish == "length" { throw Failure.cutOff(maxTokens) }
+            throw Failure.stream("tool-call markup instead of JSON")
+        }
+        if finish == "length", !toolCallSettled { throw Failure.cutOff(maxTokens) }
+        guard done || finish != nil || toolCallSettled else { throw Failure.stream("ended before the reply was finished") }
         guard !content.isEmpty else { throw Failure.stream("empty") }
         #if DEBUG
         Self.ledger.calls += 1
@@ -369,6 +400,7 @@ struct OpenRouterClient {
     }
 
     static func decode<T: Decodable>(_ type: T.Type, fromContent content: String) throws -> T {
+        let content = ToolCallMarkup.jsonObject(in: content) ?? content
         guard let start = content.firstIndex(of: "{"), let end = content.lastIndex(of: "}") else {
             throw Failure.unreadableReply(String(content.prefix(1500)))
         }
