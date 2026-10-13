@@ -46,5 +46,38 @@ struct ListeningQuestionTests {
         #expect(QuestionSession.isListeningWithoutSource(passage) == false)
         let narrative = "No fim da história ele vai ouvir a verdade."
         #expect(QuestionSession.isListeningWithoutSource(narrative) == false)
+        let poem = """
+        1. The speaker of the poem is
+        (A) a child
+        (B) a teacher
+        """
+        #expect(QuestionSession.isListeningWithoutSource(poem, subject: "English") == false)
+    }
+
+    @Test func theSubjectOrThePageHeadingNamesTheListeningPaper() {
+        let questionsOnly = """
+        1. The speaker is calling to
+        (A) cancel a booking
+        (B) change a date
+        2. What time is the train?
+        (A) six
+        (B) eight
+        """
+        #expect(QuestionSession.isListeningWithoutSource(questionsOnly, subject: "English listening"))
+        #expect(QuestionSession.isListeningWithoutSource("English listening\n" + questionsOnly))
+        #expect(QuestionSession.isListeningWithoutSource("Listening\n" + questionsOnly))
+        #expect(QuestionSession.isListeningWithoutSource("Compreensão oral\n1. Qual é o tema?"))
+    }
+
+    @Test func anInstructionToPlayAudioIsListening() {
+        #expect(QuestionSession.isListeningWithoutSource("Listen to the conversation.\n1. Where are they?"))
+        #expect(QuestionSession.isListeningWithoutSource("You will listen to a text.\n1. What?"))
+        let recording = """
+        The recording is played twice.
+        1. Choose.
+        (A) yes
+        (B) no
+        """
+        #expect(QuestionSession.isListeningWithoutSource(recording))
     }
 }

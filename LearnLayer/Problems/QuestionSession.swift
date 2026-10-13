@@ -151,42 +151,18 @@ final class QuestionSession: SpotlightSession {
     }
 
     /// A listening item whose recording and transcript are not in the question.
-    /// Answered only after the student pastes the transcript.
+    /// Answered only after the student pastes the transcript. The questions
+    /// often start at "1.", so the page heading and the paper's subject count too.
     var needsTranscript: Bool {
-        transcript == nil && Self.isListeningWithoutSource(question.groupText)
+        guard transcript == nil else { return false }
+        let page = passageLines.map(\.text).joined(separator: "\n")
+        let text = page.isEmpty ? question.groupText : question.groupText + "\n" + page
+        return Self.isListeningWithoutSource(text, subject: StudyStore.shared.currentSubject)
     }
 
     /// True when the question is a listening item and the spoken text is not printed.
-    static func isListeningWithoutSource(_ text: String) -> Bool {
-        let folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
-            .replacingOccurrences(of: "’", with: "'")
-            .replacingOccurrences(of: "‘", with: "'")
-        guard isListeningItem(folded) else { return false }
-        return !hasSpokenSource(folded, original: text)
-    }
-
-    private static func isListeningItem(_ folded: String) -> Bool {
-        if folded.contains("compreensao do oral") || folded.contains("compreensao oral") { return true }
-        if folded.contains("listening comprehension") { return true }
-        if folded.contains("you will hear") || folded.contains("you are going to hear") { return true }
-        if folded.contains("vous allez entendre") || folded.contains("comprehension orale")
-            || folded.contains("comprehension de l'oral") || folded.contains("document sonore") {
-            return true
-        }
-        let willHear = folded.contains("vai ouvir") || folded.contains("vais ouvir") || folded.contains("ira ouvir")
-        let aboutTheRecording = folded.contains("texto") || folded.contains("vezes") || folded.contains("gravac") || folded.contains("dialogo")
-        return willHear && aboutTheRecording
-    }
-
-    /// A printed transcript or a dialogue with several speaker turns.
-    private static func hasSpokenSource(_ folded: String, original: String) -> Bool {
-        if folded.contains("transcri") || folded.contains("transcript") || folded.contains("tape script") || folded.contains("guiao") {
-            return true
-        }
-        let turns = original.components(separatedBy: "\n").filter { line in
-            line.range(of: #"^\s*[A-Z][A-Za-zÀ-ÿ'’-]{1,20}\s*:"#, options: .regularExpression) != nil
-        }
-        return turns.count >= 4
+    static func isListeningWithoutSource(_ text: String, subject: String? = nil) -> Bool {
+        ListeningDetection.isWithoutSource(text, subject: subject)
     }
 
     /// The student pasted the recording's words. The question is solved from those, not guessed.
