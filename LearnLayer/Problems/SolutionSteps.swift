@@ -206,8 +206,10 @@ struct SolutionOverview: View {
                 if showsFormula, !formula.trimmingCharacters(in: .whitespaces).isEmpty,
                    !formulaRepeats(formula, note: note),
                    LatexText.unicode(formula).range(of: #"^\(?[A-Ea-e]\)?\.?$"#, options: .regularExpression) == nil {
-                    MathView(latex: formula, fontSize: selected ? 19 : (compact ? 16 : 17))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    let formulaSize: CGFloat = selected ? 19 : (compact ? 16 : 17)
+                    let reserved = NoteLayout.pieceSize(text: formula, isMath: true, fontSize: Double(formulaSize))
+                    MathView(latex: formula, fontSize: formulaSize)
+                        .frame(maxWidth: .infinity, minHeight: CGFloat(reserved.height), alignment: .leading)
                 }
                 if !note.isEmpty, !compact || selected || step.title.isEmpty {
                     // One grey line in a short window until the step is opened.
@@ -416,7 +418,11 @@ struct NoteText: View {
 
     @ViewBuilder private func noteLine(_ pieces: [NoteMath.Piece]) -> some View {
         #if canImport(SwiftMath)
-        FlowLayout(spacing: fontSize * 0.22, lineSpacing: fontSize * 0.28) {
+        let sizes = pieces.map { piece -> CGSize in
+            let size = NoteLayout.pieceSize(text: piece.text, isMath: piece.isMath, fontSize: Double(fontSize))
+            return CGSize(width: size.width, height: size.height)
+        }
+        MeasuredNoteFlow(sizes: sizes, spacing: fontSize * 0.22, lineSpacing: fontSize * 0.28) {
             ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
                 notePiece(piece)
             }
@@ -428,5 +434,50 @@ struct NoteText: View {
             }
         }
         #endif
+    }
+}
+
+/// A note's lines. Each piece keeps the larger of the type-size estimate and
+/// the size the view reports, so a formula image that reports no height still
+/// holds its line and the next step starts below the note.
+struct MeasuredNoteFlow: Layout {
+    var sizes: [CGSize]
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    private func measured(_ subviews: Subviews, width: CGFloat?) -> [CGSize] {
+        var result = sizes
+        for (index, subview) in subviews.enumerated() where index < result.count {
+            let proposed = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            let loose = subview.sizeThatFits(.unspecified)
+            for candidate in [proposed, loose]
+            where candidate.width > 1 && candidate.width < 2000 && candidate.height > 1 && candidate.height < 400 {
+                result[index].width = max(result[index].width, candidate.width)
+                result[index].height = max(result[index].height, candidate.height)
+            }
+        }
+        return result
+    }
+
+    private func arranged(_ subviews: Subviews, width: CGFloat) -> NoteLayout.Plan {
+        let sizes = measured(subviews, width: width.isFinite ? width : nil).map { (width: Double($0.width), height: Double($0.height)) }
+        return NoteLayout.plan(sizes: sizes, width: Double(width), spacing: Double(spacing), lineSpacing: Double(lineSpacing))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .greatestFiniteMagnitude
+        let plan = arranged(subviews, width: width)
+        return CGSize(width: min(width, plan.width), height: plan.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let plan = arranged(subviews, width: bounds.width)
+        for (index, place) in plan.places.enumerated() where index < subviews.count {
+            subviews[index].place(
+                at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: place.width, height: place.height)
+            )
+        }
     }
 }
