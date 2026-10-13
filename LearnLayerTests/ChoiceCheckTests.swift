@@ -34,11 +34,21 @@ struct ChoiceCheckTests {
 
     @Test func twoLettersAreRejected() {
         #expect(!ChoiceCheck.isUsable("(B) e (C)", options: options))
-        // "B e C" names two options, but letters(in:) only reads a letter at
-        // the start of the answer, so isUsable currently treats it as B.
-        withKnownIssue("ChoiceCheck.letters misses a second bare letter ('B e C')") {
-            #expect(!ChoiceCheck.isUsable("B e C", options: options))
-        }
+        #expect(!ChoiceCheck.isUsable("B e C", options: options))
+        #expect(!ChoiceCheck.isUsable("B, C", options: options))
+        #expect(!ChoiceCheck.isUsable("B and C", options: options))
+        #expect(!ChoiceCheck.isUsable("b e c", options: options))
+        #expect(ChoiceCheck.letters(in: "B e C") == Set("BC"))
+        #expect(ChoiceCheck.letters(in: "B, C e D") == Set("BCD"))
+        // The conjunction "e" is not option E; a real E still counts.
+        #expect(ChoiceCheck.letters(in: "B e E") == Set("BE"))
+        #expect(ChoiceCheck.letters(in: "B e E") == Set("BE"))
+    }
+
+    @Test func oneNamedOptionStaysUsable() {
+        #expect(ChoiceCheck.isUsable("Opção B", options: options))
+        #expect(ChoiceCheck.isUsable("B, que está correta", options: options))
+        #expect(ChoiceCheck.letters(in: "B e") == Set("B"))
     }
 
     @Test func aLetterOutsideTheOptionsIsRejected() {
