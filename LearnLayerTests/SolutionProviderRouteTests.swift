@@ -136,6 +136,69 @@ struct SolutionProviderRouteTests {
         #expect(!ReadingAnswerCheck.needsEscalation(answer: "The writer presents loneliness as a chosen exile.", hasOptions: false))
     }
 
+    /// Port 2 named the lines and was long enough to pass the line check, but
+    /// told the student to identify and compare instead of naming the sensations.
+    @Test func aFastAnswerThatTellsTheStudentToWorkEscalates() {
+        let identify = "O aluno deve identificar as sensações do sujeito nas linhas 23 a 27 e o modo como elas se transformam no final do excerto."
+        #expect(ReadingAnswerCheck.needsEscalation(answer: identify, hasOptions: false))
+        let compare = "Deve comparar-se o que surge nas linhas 23 a 27 com o que o sujeito sente depois, ao longo de todo o excerto apresentado."
+        #expect(ReadingAnswerCheck.needsEscalation(answer: compare, hasOptions: false))
+        let named = "Devem comparar-se o alívio de chegar a casa e a angústia do silêncio, nas linhas 23 a 27."
+        #expect(!ReadingAnswerCheck.needsEscalation(answer: named, hasOptions: false))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "The student should look at the contrast between arriving home and the anguish of silence.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "You should identify the two feelings in lines 23 to 27 and how they change by the end.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "El alumno debe señalar el contraste entre el alivio y la angustia a lo largo del texto.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "L'élève doit relever le contraste entre le soulagement et l'angoisse dans l'extrait.",
+            hasOptions: false
+        ))
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "Der Schüler soll den Gegensatz zwischen Erleichterung und Angst im Text nennen.",
+            hasOptions: false
+        ))
+        #expect(!ReadingAnswerCheck.needsEscalation(answer: "C", hasOptions: true))
+    }
+
+    /// An open question that asks for two sensations, or three examples, needs that many named items.
+    @Test func anOpenQuestionThatAsksForItemsNeedsThatMany() {
+        let sensations = "Identifica duas sensações presentes nas linhas 23 a 27."
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "O texto apresenta duas sensações.",
+            hasOptions: false,
+            question: sensations
+        ))
+        #expect(!ReadingAnswerCheck.needsEscalation(
+            answer: "O alívio de chegar a casa e a angústia do silêncio.",
+            hasOptions: false,
+            question: sensations
+        ))
+        let imagery = "Give three examples of imagery."
+        #expect(ReadingAnswerCheck.needsEscalation(
+            answer: "The poem uses imagery.",
+            hasOptions: false,
+            question: imagery
+        ))
+        #expect(!ReadingAnswerCheck.needsEscalation(
+            answer: "The cold, the house, and the silence.",
+            hasOptions: false,
+            question: imagery
+        ))
+        #expect(!ReadingAnswerCheck.needsEscalation(
+            answer: "The writer presents loneliness as a chosen exile.",
+            hasOptions: false,
+            question: "Explain the theme."
+        ))
+    }
+
     @Test func aReplyWithoutConfidenceStillDecodes() throws {
         let missing = #"{"subject":"History","parts":[{"label":"1","asks":"Who?"}]}"#
         let omitted = try JSONDecoder().decode(ProblemSolution.self, from: Data(missing.utf8))

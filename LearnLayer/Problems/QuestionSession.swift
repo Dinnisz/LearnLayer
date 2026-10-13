@@ -439,11 +439,13 @@ final class QuestionSession: SpotlightSession {
         if (solution.needsFigure && !images.isEmpty) || solution.parts.contains(where: { !isUsable($0) }) {
             isConfirmed = false
         }
-        // A fast reading answer that only points at line numbers, or that is too
-        // short to be an open answer, is replaced once by the strong model.
+        // A fast reading answer that only points at line numbers, tells the
+        // student to find the answer, or skips items the question asked for,
+        // is replaced once by the strong model.
         if route == .fast, !solvedByStrongerModel, solution.parts.contains(where: { part in
             let options = ChoiceCheck.options(for: part.label, in: question.groupText, labels: partLabels)
-            return ReadingAnswerCheck.needsEscalation(answer: part.answer.text, hasOptions: !options.isEmpty)
+            let asked = [part.asks, question.text].filter { !$0.isEmpty }.joined(separator: "\n")
+            return ReadingAnswerCheck.needsEscalation(answer: part.answer.text, hasOptions: !options.isEmpty, question: asked)
         }) {
             isConfirmed = false
         }
