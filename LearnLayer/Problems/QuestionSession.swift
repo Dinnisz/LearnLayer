@@ -106,7 +106,7 @@ final class QuestionSession: SpotlightSession {
             dependsOnFigure: dependsOnFigure, sendsMaterial: sendsMaterial,
             isMultipleChoiceWithPages: !images.isEmpty
                 && partLabels.contains { !ChoiceCheck.options(for: $0, in: requestText, labels: partLabels).isEmpty },
-            groupText: requestText
+            groupText: requestText, subject: StudyStore.shared.currentSubject
         )
     }
 
@@ -417,6 +417,10 @@ final class QuestionSession: SpotlightSession {
             let expected = Dictionary(answer.signals.map { ($0.name, $0.levels) }, uniquingKeysWith: { first, _ in first })
             timingLevels = simulated ?? expected
             isConfirmed = simulated != nil && timing.rowsToFill.allSatisfy { simulated?[$0.name] == expected[$0.name] }
+        }
+        // The fast model says it guessed. The stronger model answers instead.
+        if SolutionProvider.shouldEscalate(route: route, confidence: solution.confidence) {
+            isConfirmed = false
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
         // A curve the solver returned is part of the answer, shown with it.
