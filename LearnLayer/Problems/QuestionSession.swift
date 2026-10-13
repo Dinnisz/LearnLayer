@@ -150,12 +150,23 @@ final class QuestionSession: SpotlightSession {
     }
 
     /// The group's text, plus the measured timing diagram when there is one,
-    /// and a listening transcript once the student has pasted it.
+    /// and a listening transcript once the student has pasted it. A comparison
+    /// of two texts also gets the printed lines from the pages that were sent,
+    /// so both excerpts are in the transcription and not only in a picture.
     private var requestText: String {
         var text = question.groupText
         if let timing { text += "\n\nFor \(question.label): " + timing.description }
         if let transcript, !transcript.isEmpty {
             text += "\n\nTranscript of the recording, as given by the student:\n" + transcript
+        }
+        if RouteDecision.comparesTwoTexts(question.groupText), !passageLines.isEmpty {
+            let passage = passageLines.map { line in
+                guard let number = line.number else { return line.text }
+                return "\(number)\t\(line.text)"
+            }.joined(separator: "\n")
+            if !passage.isEmpty {
+                text += "\n\nPrinted source, with the exam's line numbers:\n" + String(passage.prefix(12_000))
+            }
         }
         return text
     }
@@ -440,8 +451,8 @@ final class QuestionSession: SpotlightSession {
             isConfirmed = false
         }
         // A fast reading answer that only points at line numbers, tells the
-        // student to find the answer, or skips items the question asked for,
-        // is replaced once by the strong model.
+        // student to find the answer, says the excerpt is missing, or skips
+        // items the question asked for, is replaced once by the strong model.
         if route == .fast, !solvedByStrongerModel, solution.parts.contains(where: { part in
             let options = ChoiceCheck.options(for: part.label, in: question.groupText, labels: partLabels)
             let asked = [part.asks, question.text].filter { !$0.isEmpty }.joined(separator: "\n")

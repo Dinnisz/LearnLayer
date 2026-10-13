@@ -41,6 +41,9 @@ enum QuestionPages {
     static func region(of sent: PDFPage, for question: ExamQuestion, questionPage: PDFPage) -> CGRect {
         let media = sent.bounds(for: .mediaBox)
         let text = question.groupText.isEmpty ? question.text : question.groupText
+        // A comparison prints one excerpt above the item and the other on the
+        // page before. Cropping to the item drops the excerpt on this page.
+        if RouteDecision.comparesTwoTexts(text) { return media }
         let named = Set(references(in: text))
         let bands = captionBands(on: sent)
         var region: CGRect?
@@ -116,6 +119,9 @@ enum QuestionPages {
         }
 
         let text = question.groupText.isEmpty ? question.text : question.groupText
+        for found in PassagePages.extraIndexes(questionIndex: index, pageCount: document.pageCount, text: text) {
+            add(found)
+        }
         let captioned = (0..<document.pageCount).map { captions(on: document.page(at: $0)) }
         for reference in references(in: text) {
             // Already on a page being sent.

@@ -57,8 +57,9 @@ enum SolutionProvider {
     /// chemistry, biology, or geology subject is strong and skips the call.
     /// A failed classification is strong. Fast when the classifier
     /// says reading, including a reading item it flagged `needs_strong`, unless
-    /// that reason cites a calculation or figure data. A fast answer that fails
-    /// `ChoiceCheck`, quotes lines without naming them, or is not valid JSON is
+    /// that reason cites a calculation or figure data. A comparison of two texts
+    /// skips the classifier. A fast answer that fails `ChoiceCheck`, quotes lines
+    /// without naming them, says the excerpt is missing, or is not valid JSON is
     /// escalated once.
     static func classifiedRoute(groupText: String, images: [Data], subject: String?) async throws -> RouteDecision.Outcome {
         #if DEBUG
