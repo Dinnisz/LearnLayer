@@ -11,6 +11,7 @@ import SwiftUI
 /// Debug-only: the question stage with written-out solutions (no model
 /// call), drawn at a few window sizes and at every step, as PNGs in the
 /// temporary folder's StageCheck. Launch with `-stageCheck`.
+@MainActor
 enum StageCheck {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-stageCheck") }
     nonisolated(unsafe) static var isRunning = false
@@ -27,6 +28,7 @@ enum StageCheck {
         var page: PDFPage?
     }
 
+    @MainActor
     static func run() {
         isRunning = true
         let output = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("StageCheck")
@@ -251,9 +253,35 @@ enum StageCheck {
         snapshot(session: session, question: sample.question, exam: sample.exam, page: sample.page, size: size, to: url)
     }
 
+    /// PNG bytes copied while the renderer still owns the image. The CGImage
+    /// ImageRenderer hands back is not safe to use after the next pool drain.
+    @MainActor
+    static func png(of view: some View, scale: CGFloat = 2) -> Data? {
+        autoreleasepool { () -> Data? in
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = scale
+            guard let image = renderer.cgImage else { return nil }
+            let width = image.width
+            let height = image.height
+            guard width > 0, height > 0 else { return nil }
+            let space = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+            guard let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else {
+                return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+            }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            guard let copy = context.makeImage() else { return nil }
+            return NSBitmapImageRep(cgImage: copy).representation(using: .png, properties: [:])
+        }
+    }
+
     /// The question is lifted from the PDF's ink when its page is given (as
     /// the reader shows it at 130 %), else written out.
+    @MainActor
     static func snapshot(session: QuestionSession, question: String, exam: ExamQuestion? = nil, page: PDFPage? = nil, size: CGSize, to url: URL) {
+        let png: Data? = autoreleasepool { () -> Data? in
         var active: ActiveQuestion
         if let exam, let page {
             let zoom: CGFloat = 1.3
@@ -288,10 +316,16 @@ enum StageCheck {
             }
             host.layoutSubtreeIfNeeded()
         }
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
         host.cacheDisplay(in: host.bounds, to: rep)
-        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        let data = rep.representation(using: .png, properties: [:])
+        window.contentView = nil
+        window.isReleasedWhenClosed = false
+        window.orderOut(nil)
         window.close()
+        return data
+        }
+        if let png { try? png.write(to: url) }
     }
 
     // MARK: Written-out solutions
