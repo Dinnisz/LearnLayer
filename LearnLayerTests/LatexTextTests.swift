@@ -62,6 +62,37 @@ struct LatexTextTests {
         #expect(!LatexText.wouldTripTypesetter(#"g\,\frac{h}{1{,}50}"#))
     }
 
+    @Test func unsupportedCommandsBecomeOnesTheRendererReads() {
+        let implies = LatexText.normalized(#"\implies"#)
+        #expect(implies.contains(#"\Rightarrow"#))
+        let greater = LatexText.normalized(#"\geqslant"#)
+        #expect(greater.contains(#"\geq"#))
+        #expect(!greater.contains("geqslant"))
+        let arrow = LatexText.normalized(#"\xrightarrow{2}"#)
+        #expect(arrow.contains(#"\longrightarrow"#))
+        #expect(!arrow.contains("stackrel"))
+        #expect(LatexText.normalized(#"\:"#).contains(#"\;"#))
+        let modulus = LatexText.normalized(#"\pmod{5}"#)
+        #expect(modulus.contains("mod"))
+        #expect(modulus.contains("5"))
+        let table = LatexText.normalized(#"\begin{array}{cc}1&2\end{array}"#)
+        #expect(!table.contains("begin{array}"))
+        let rowBreak = LatexText.normalized(#"x=1 \\ y=2"#)
+        #expect(!rowBreak.contains(#"\;"#))
+        #expect(rowBreak.contains("\\\\"))
+    }
+
+    @Test func unicodeKeepsEveryDigitWhenAMarkWouldFuseWithIt() {
+        func digits(_ text: String) -> String {
+            String(text.compactMap { character -> Character? in
+                character.isASCII && character.isNumber ? character : nil
+            }.sorted())
+        }
+        #expect(digits(LatexText.unicode(#"\overline{10}"#)) == digits(#"\overline{10}"#))
+        #expect(digits(LatexText.unicode(#"\vec{10}"#)) == digits(#"\vec{10}"#))
+        #expect(digits(LatexText.unicode(#"\overrightarrow{12}"#)) == digits(#"\overrightarrow{12}"#))
+    }
+
     @Test func proseIsDetectedWhenTheWordsCarryTheContent() {
         let latex = #"\text{A função é contínua à esquerda e crescente no intervalo dado.}"#
         #expect(LatexText.isProse(latex))

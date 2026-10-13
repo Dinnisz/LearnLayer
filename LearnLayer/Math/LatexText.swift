@@ -12,7 +12,8 @@ enum LatexText {
     /// \dfrac as \frac, \frac92 as \frac{9}{2}, "\ " as a space.
     static func normalized(_ latex: String) -> String {
         var text = latex
-        text = text.replacingOccurrences(of: #"\\[td]frac(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\(?:tfrac|dfrac|cfrac|nicefrac|sfrac|flatfrac)(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\(?:dbinom|tbinom)(?![A-Za-z])"#, with: #"\\binom"#, options: .regularExpression)
         // \frac92, \frac1{x}, \frac{x}2: a single digit or letter without braces.
         let token = #"(\{(?:[^{}]|\{[^{}]*\})*\}|\\[A-Za-z]+|[0-9A-Za-z])"#
         text = text.replacingOccurrences(of: #"\\frac\s*"# + token + #"\s*"# + token, with: #"\\frac{$1}{$2}"#, options: .regularExpression)
@@ -20,21 +21,87 @@ enum LatexText {
         text = text.replacingOccurrences(of: #"\\frac\{\{((?:[^{}]|\{[^{}]*\})*)\}\}\{"#, with: #"\\frac{$1}{"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"(\\frac\{(?:[^{}]|\{[^{}]*\})*\})\{\{((?:[^{}]|\{[^{}]*\})*)\}\}"#, with: "$1{$2}", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\frac\{\\([A-Za-z]+)\}"#, with: #"\\frac{\\$1}"#, options: .regularExpression)
-        // "\ " spacing, and \! which only tightens.
-        text = text.replacingOccurrences(of: #"\\ "#, with: #"\\; "#, options: .regularExpression)
+        // "\ " spacing, and \! which only tightens. A row break is "\\ ",
+        // and that second backslash must stay a break.
+        text = text.replacingOccurrences(of: #"(?<!\\)\\ "#, with: #"\\; "#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\!"#, with: "", options: .regularExpression)
         // Commands the renderer lacks, as ones it has: upright names, arrows, symbols.
         text = text.replacingOccurrences(of: #"\\operatorname\*?\{"#, with: #"\\mathrm{"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(sen|tg|cotg|sgn|arcsen|arctg)(?![A-Za-z])"#, with: #"\\mathrm{$1}"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\bmod(?![A-Za-z])"#, with: #"\\;\\mathrm{mod}\\;"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\[Bb]igg?[lr]?(?![A-Za-z])"#, with: "", options: .regularExpression)
-        text = text.replacingOccurrences(of: #"\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}"#, with: #"\\stackrel{$1}{\\longrightarrow}"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}"#, with: #"\\longrightarrow^{$1}"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\xleftarrow\{((?:[^{}]|\{[^{}]*\})*)\}"#, with: #"\\longleftarrow^{$1}"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\xrightarrow(?![A-Za-z{])"#, with: #"\\longrightarrow"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\xleftarrow(?![A-Za-z{])"#, with: #"\\longleftarrow"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\overrightarrow(?![A-Za-z])"#, with: #"\\vec"#, options: .regularExpression)
         for (command, symbol) in [("therefore", "∴"), ("rightleftharpoons", "⇌"), ("checkmark", "✓"), ("dots", "…")] {
             text = text.replacingOccurrences(of: #"\\"# + command + #"(?![A-Za-z])"#, with: #"\\text{"# + symbol + "}", options: .regularExpression)
         }
-        // After the rewrites above, which can insert spacing of their own.
-        return avoidingTypesetterAssertion(text)
+        // Commands the renderer rejects, written as ones it accepts.
+        // Before the spacing pass: a rewritten "\:" can sit in front of \times.
+        return avoidingTypesetterAssertion(rewritingUnsupportedCommands(text))
+    }
+
+    /// One brace group, with a single level of braces inside it.
+    private static let braceGroup = #"(?:[^{}]|\{[^{}]*\})*"#
+
+    /// `\begin{array}`, `\implies`, `\geqslant`, `\pmod` and the rest of the
+    /// commands SwiftMath 1.7.3 does not parse. The inner maths stays.
+    private static func rewritingUnsupportedCommands(_ latex: String) -> String {
+        var text = latex
+        let inner = braceGroup
+        func replace(_ pattern: String, _ replacement: String) {
+            text = text.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+        }
+        // Dropping the environment leaves "&" and "\\" , which build a table.
+        replace(#"\\begin\{array\}\{"# + inner + #"\}"#, "")
+        replace(#"\\end\{array\}"#, "")
+        replace(#"\\hline(?![A-Za-z])"#, "")
+        replace(#"\\begin\{align\*?\}"#, #"\\begin{aligned}"#)
+        replace(#"\\end\{align\*?\}"#, #"\\end{aligned}"#)
+        replace(#"\\begin\{equation\*?\}"#, "")
+        replace(#"\\end\{equation\*?\}"#, "")
+        replace(#"\\begin\{gather\*\}"#, #"\\begin{gather}"#)
+        replace(#"\\end\{gather\*\}"#, #"\\end{gather}"#)
+        replace(#"\\geqslant(?![A-Za-z])"#, #"\\geq"#)
+        replace(#"\\geqq(?![A-Za-z])"#, #"\\geq"#)
+        replace(#"\\leqslant(?![A-Za-z])"#, #"\\leq"#)
+        replace(#"\\leqq(?![A-Za-z])"#, #"\\leq"#)
+        replace(#"\\varnothing(?![A-Za-z])"#, #"\\emptyset"#)
+        replace(#"\\implies(?![A-Za-z])"#, #"\\Rightarrow"#)
+        replace(#"\\impliedby(?![A-Za-z])"#, #"\\Leftarrow"#)
+        replace(#"\\[lr]Vert(?![A-Za-z])"#, #"\\|"#)
+        replace(#"\\[lr]vert(?![A-Za-z])"#, "|")
+        replace(#"\\(?:stackrel|overset)\{("# + inner + #")\}\{("# + inner + #")\}"#, "$2^{$1}")
+        replace(#"\\underset\{("# + inner + #")\}\{("# + inner + #")\}"#, "$2_{$1}")
+        replace(#"\\(?:underbrace|overbrace)\{("# + inner + #")\}"#, "$1")
+        replace(#"\\(?:boxed|cancel|bcancel|xcancel|sout|phantom|hphantom|vphantom|smash|mathclap|mathllap|mathrlap)\{("# + inner + #")\}"#, "$1")
+        replace(#"\\cancelto\{("# + inner + #")\}\{("# + inner + #")\}"#, "$2 ($1)")
+        replace(#"\\pmod\{("# + inner + #")\}"#, #"(\\mathrm{mod}\\ $1)"#)
+        replace(#"\\pod\{("# + inner + #")\}"#, "($1)")
+        replace(#"\\mod(?![A-Za-z])"#, #"\\;\\mathrm{mod}"#)
+        replace(#"\\(?:boldsymbol|pmb)\{"#, #"\\mathbf{"#)
+        replace(#"\\bm\{"#, #"\\mathbf{"#)
+        replace(#"\\(?:textrm|textup|textnormal|mbox)\{"#, #"\\text{"#)
+        replace(#"\\(?:ce|pu)\{("# + inner + #")\}"#, #"\\mathrm{$1}"#)
+        replace(#"\\(?:SI|qty)\{("# + inner + #")\}\{("# + inner + #")\}"#, #"$1\\,\\mathrm{$2}"#)
+        replace(#"\\num\{("# + inner + #")\}"#, "$1")
+        replace(#"\\prescript\{("# + inner + #")\}\{("# + inner + #")\}\{("# + inner + #")\}"#, "^{$1}_{$2}$3")
+        replace(#"\\substack\{("# + inner + #")\}"#, #"\\begin{matrix}$1\\end{matrix}"#)
+        replace(#"\\(?:tag|label)\{"# + inner + #"\}"#, "")
+        replace(#"\\(?:nonumber|notag|allowbreak|nobreak|linebreak)(?![A-Za-z])"#, "")
+        replace(#"\\newline(?![A-Za-z])"#, #"\\\\"#)
+        replace(#"\\middle(?![A-Za-z])"#, "")
+        replace(#"\\:"#, #"\\;"#)
+        replace(#"\\not\\in(?![A-Za-z])"#, #"\\notin"#)
+        replace(#"\\not\\eq(?![A-Za-z])"#, #"\\neq"#)
+        replace(#"\\not="#, #"\\neq"#)
+        replace(#"\\not(?![A-Za-z])"#, #"\\neg"#)
+        replace(#"\\because(?![A-Za-z])"#, #"\\text{because}"#)
+        replace(#"\\(?:hspace|vspace|kern|mkern|hskip|vskip)\*?(?:\s*\{[^{}]*\}|\s*[+-]?[0-9.]+\s*(?:pt|em|mu|mm|cm|ex|in|pc)?)"#, "")
+        replace(#"\\DeclareMathOperator\*?\{"# + inner + #"\}\{"# + inner + #"\}"#, "")
+        return text
     }
 
     /// Binary operators the renderer spaces against the atom before them.
@@ -168,7 +235,8 @@ enum LatexText {
         text = text.replacingOccurrences(of: #"\\(?:color|textcolor)\{[^{}]*\}"#, with: "", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:text|textbf|textit|mathrm|mathbf|mathit)\{([^{}]*)\}"#, with: "$1", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\operatorname\*?\{([^{}]*)\}"#, with: "$1 ", options: .regularExpression)
-        // \overline{BC} → B̅C̅, \vec{v} → v⃗
+        // \overline{BC} → B¯C¯, \vec{v} → v→. A combining mark would fuse with
+        // the digit under it, so the fallback would lose that digit.
         text = combining(#"\\overline\{([^{}]*)\}"#, mark: "\u{0305}", eachCharacter: true, in: text)
         text = combining(#"\\(?:overrightarrow|vec)\{([^{}]*)\}"#, mark: "\u{20D7}", eachCharacter: false, in: text)
         text = text.replacingOccurrences(of: #"\\(?:overrightarrow|vec)\s*([A-Za-z])"#, with: "$1\u{20D7}", options: .regularExpression)
@@ -219,10 +287,26 @@ enum LatexText {
         text = text.replacingOccurrences(of: "[{}$]", with: "", options: .regularExpression)
         // A minus, not a hyphen in a word ("debate-se").
         text = text.replacingOccurrences(of: #"(?<!\p{L})-"#, with: "−", options: .regularExpression)
-        return text.components(separatedBy: "\n")
+        let lines = text.components(separatedBy: "\n")
             .map { $0.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
+        return withoutFusedMarks(lines)
+    }
+
+    /// Combining overline and vector arrows sit on the character before them,
+    /// so "1" + overline is one grapheme and is no longer a digit. A spacing
+    /// macron and a spacing arrow keep every character.
+    private static func withoutFusedMarks(_ text: String) -> String {
+        var result = ""
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x0305: result.append("\u{00AF}")
+            case 0x20D7: result.append("\u{2192}")
+            default: result.append(String(scalar))
+            }
+        }
+        return result
     }
 
     /// ⟦…⟧ (a numerator or root) loses its marks when it is one term; ⟪…⟫ (a
