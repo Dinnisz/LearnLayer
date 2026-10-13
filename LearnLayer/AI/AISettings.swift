@@ -12,6 +12,9 @@ enum AISettings {
     static let strongModel = "anthropic/claude-sonnet-5.5"
     static let modelKey = "openRouterModel"
     static let figureModelKey = "openRouterFigureModel"
+    static let elevenLabsVoiceKey = "elevenLabsVoiceID"
+    /// Rachel, a public premade ElevenLabs voice. Not a secret; Settings replaces it.
+    static let defaultElevenLabsVoiceID = "21m00Tcm4TlvDq8ikWAM"
 
     /// The model for questions that rely on a figure (circuits, diagrams):
     /// it must read images well. Changeable in Settings.
@@ -24,6 +27,12 @@ enum AISettings {
     static var model: String {
         let stored = UserDefaults.standard.string(forKey: modelKey)?.trimmingCharacters(in: .whitespaces) ?? ""
         return stored.isEmpty ? defaultModel : stored
+    }
+
+    /// The voice ElevenLabs speaks with. Empty in Settings keeps the public default.
+    static var elevenLabsVoiceID: String {
+        let stored = UserDefaults.standard.string(forKey: elevenLabsVoiceKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return stored.isEmpty ? defaultElevenLabsVoiceID : stored
     }
 
     /// The student's own language, so explanations read naturally even before

@@ -18,6 +18,7 @@ struct QuestionOverlay: View {
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.voiceTutor) private var voiceTutor
     @State private var isShown = false
     /// How tall the similar question drawn in place of the original is.
     @State private var variantHeight: CGFloat = 0
@@ -706,6 +707,7 @@ struct QuestionPanel: View {
 
     @ViewBuilder
     private var footerButtons: some View {
+        if voiceTutor != nil { Button("Talk") { voiceTutor?.toggleFromButton() } }
         if compact, focus != .ask { Button("Ask") { focus = .ask } }
         if session.mode != .hint { Button("Hint") { session.choose(.hint) } }
         if session.mode != .tryIt { Button("Let me try") { session.choose(.tryIt) } }

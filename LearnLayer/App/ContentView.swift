@@ -3,12 +3,16 @@
 //  LearnLayer
 //
 
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
     @State private var reader = ReaderModel()
+    @State private var voice = VoiceTutorSession()
     @State private var escapeMonitor: Any?
+    @State private var talkMonitor: Any?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         PDFReaderView(model: reader)
@@ -48,9 +52,27 @@ struct ContentView: View {
                     .id(question.id)
                 }
             }
+            .overlay(alignment: .bottomTrailing) {
+                VoiceTutorPanel(session: voice)
+                    .padding(24)
+                    .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45), value: voice.phase)
+            }
             .frame(minWidth: 480, minHeight: 360)
             .navigationTitle(reader.title)
             .focusedSceneValue(\.reader, reader)
+            .focusedSceneValue(\.voiceTutor, voice)
+            .environment(\.voiceTutor, voice)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(action: voice.toggleFromButton) {
+                        Image(systemName: voice.phase == .listening ? "mic.fill" : "mic")
+                    }
+                    .disabled(!reader.hasDocument)
+                    .help("Hold Option-M to talk to the tutor")
+                    .accessibilityLabel("Talk")
+                    .foregroundStyle(voice.phase == .listening ? Color.accentColor : Color.primary)
+                }
+            }
             .fileImporter(
                 isPresented: $reader.isImporterPresented,
                 allowedContentTypes: [.pdf]
@@ -64,7 +86,9 @@ struct ContentView: View {
                 Text("Make sure it’s a valid PDF.")
             }
             .onAppear {
+                voice.reader = reader
                 installEscapeMonitor()
+                installTalkMonitor()
                 NotchPillController.shared.island.reader = reader
             }
             .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenStudy)) { note in
@@ -82,7 +106,10 @@ struct ContentView: View {
                 // The island's "Ask about selection" acts on the window where text was selected.
                 if reader.selectionEnd != nil { NotchPillController.shared.island.reader = reader }
             }
-            .onDisappear(perform: removeEscapeMonitor)
+            .onDisappear {
+                removeEscapeMonitor()
+                removeTalkMonitor()
+            }
             #if DEBUG
             .task { await SelfTest.runIfRequested(reader: reader) }
             #endif
@@ -90,8 +117,9 @@ struct ContentView: View {
 
     /// `Esc` closes whatever explanation is open in this window.
     private func installEscapeMonitor() {
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [reader] event in
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [reader, voice] event in
             guard event.keyCode == 53, event.window === reader.pdfView?.window else { return event }
+            if voice.dismissFromEscape() { return nil }
             if let question = reader.question {
                 // A similar question steps back to the original first.
                 if let session = question.session as? QuestionSession, session.mode == .variant {
@@ -110,6 +138,25 @@ struct ContentView: View {
     private func removeEscapeMonitor() {
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
+    }
+
+    /// Hold Option-M to talk. A text field keeps the character the key would type.
+    private func installTalkMonitor() {
+        talkMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [reader, voice] event in
+            guard event.window === reader.pdfView?.window else { return event }
+            let optionDown = event.type == .keyDown && event.keyCode == 46 && event.modifierFlags.contains(.option)
+                && !event.modifierFlags.contains(.command) && !event.modifierFlags.contains(.control)
+            let release = event.type == .keyUp && event.keyCode == 46
+            guard optionDown || release else { return event }
+            if optionDown, event.window?.firstResponder is NSTextView { return event }
+            let consumed = voice.handleTalkKey(down: event.type == .keyDown, isRepeat: event.isARepeat)
+            return consumed ? nil : event
+        }
+    }
+
+    private func removeTalkMonitor() {
+        if let talkMonitor { NSEvent.removeMonitor(talkMonitor) }
+        talkMonitor = nil
     }
 }
 

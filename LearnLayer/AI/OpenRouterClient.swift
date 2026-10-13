@@ -312,6 +312,21 @@ struct OpenRouterClient {
         return try Self.decode(Illustration.self, fromContent: content)
     }
 
+    /// A spoken explanation and the marks to draw while it is said.
+    /// The caller picks Haiku or Sonnet with `VoiceTutorRouting`.
+    func voiceTutor(transcript: String, question: String, page: String, subject: String?, language: String) async throws -> VoiceTutorReply {
+        let (content, _) = try await complete(
+            system: VoiceTutorPrompt.system(language: language),
+            user: VoiceTutorPrompt.user(transcript: transcript, question: question, page: page, subject: subject),
+            schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: 1200
+        )
+        do {
+            return try VoiceTutorReply.decode(from: content)
+        } catch {
+            throw Failure.unreadableReply(content)
+        }
+    }
+
     /// Whether a graph or a diagram would make this explanation clearer. A short call to the fast model.
     func visualAid(groupText: String, subject: String, part: ProblemSolution.Part, language: String) async throws -> VisualAid {
         let (content, _) = try await complete(

@@ -489,6 +489,78 @@
     },
     "Zoom to Fit" : {
 
+    },
+    "A premade voice from elevenlabs.io. Empty uses the default. The tutor speaks with the multilingual model." : {
+
+    },
+    "A voice key is saved in your Keychain." : {
+
+    },
+    "Done" : {
+
+    },
+    "ElevenLabs API key" : {
+
+    },
+    "Hold Option-M to talk to the tutor" : {
+
+    },
+    "I didn’t catch that. Try again." : {
+
+    },
+    "LearnLayer needs speech recognition. Allow it in System Settings › Privacy & Security › Speech Recognition." : {
+
+    },
+    "LearnLayer needs the microphone. Allow it in System Settings › Privacy & Security › Microphone." : {
+
+    },
+    "Listening…" : {
+
+    },
+    "Mute" : {
+
+    },
+    "No microphone was found." : {
+
+    },
+    "No voice key saved yet. The Mac will speak instead." : {
+
+    },
+    "Remove Voice Key" : {
+
+    },
+    "Save Voice Key" : {
+
+    },
+    "Skip" : {
+
+    },
+    "Speech recognition isn’t available for your language on this Mac." : {
+
+    },
+    "Talk" : {
+
+    },
+    "Talk to the Tutor" : {
+
+    },
+    "The cost cap would be passed by the paid voice, so this Mac is speaking." : {
+
+    },
+    "The paid voice isn’t available, so this Mac is speaking." : {
+
+    },
+    "The tutor’s reply couldn’t be read. Try again." : {
+
+    },
+    "The voice key couldn’t be saved in your Keychain." : {
+
+    },
+    "Unmute" : {
+
+    },
+    "Voice ID" : {
+
     }
   },
   "version" : "1.1"
