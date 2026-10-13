@@ -1038,7 +1038,7 @@ final class QuestionSession: SpotlightSession {
         if case .table = solutionFigure { return nil }
         // A curve read from the formulas, with the endpoints and the crossing,
         // beats a model graph whose window hides them in a corner.
-        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part),
+        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part, model: solution?.graph),
            local.marks.contains(where: { $0.role == "value" || $0.role == "crossing" }) {
             return local.fittedToMarks()
         }

@@ -139,6 +139,9 @@ struct CurveGraphView: View {
                 AxesShape(plot: plot, xAxisY: mapping.point(x: graph.xMin, y: 0).y)
                     .trim(from: 0, to: axesProgress)
                     .stroke(.white, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                tickMarks(mapping: mapping)
+                    .stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                    .opacity(axesProgress)
                 if showsCurve {
                     CurveShape(curve: curve, xMin: graph.xMin, xMax: graph.xMax, mapping: mapping, upTo: curveProgress)
                         .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
@@ -164,6 +167,36 @@ struct CurveGraphView: View {
                 if inside, canDrag(curveProgress) { NSCursor.openHand.push() } else { NSCursor.pop() }
             }
         }
+    }
+
+    private func tickMarks(mapping: PlotMapping) -> Path {
+        func step(for span: Double) -> Double {
+            guard span > 0, span.isFinite else { return 1 }
+            let raw = span / 4
+            let magnitude = pow(10, floor(log10(max(raw, 1e-12))))
+            let fraction = raw / magnitude
+            return (fraction < 1.5 ? 1 : fraction < 3.5 ? 2 : fraction < 7.5 ? 5 : 10) * magnitude
+        }
+        var path = Path()
+        let xStep = step(for: graph.xMax - graph.xMin)
+        let yStep = step(for: yRange.upperBound - yRange.lowerBound)
+        let axisY = mapping.point(x: graph.xMin, y: 0).y
+        let axisX = mapping.point(x: graph.xMin, y: 0).x
+        var x = (graph.xMin / xStep).rounded(.up) * xStep
+        while x <= graph.xMax + 1e-9 {
+            let at = mapping.point(x: x, y: 0)
+            path.move(to: CGPoint(x: at.x, y: axisY - 4))
+            path.addLine(to: CGPoint(x: at.x, y: axisY + 4))
+            x += xStep
+        }
+        var y = (yRange.lowerBound / yStep).rounded(.up) * yStep
+        while y <= yRange.upperBound + 1e-9 {
+            let at = mapping.point(x: graph.xMin, y: y)
+            path.move(to: CGPoint(x: axisX - 4, y: at.y))
+            path.addLine(to: CGPoint(x: axisX + 4, y: at.y))
+            y += yStep
+        }
+        return path
     }
 
     private var showsCurve: Bool {

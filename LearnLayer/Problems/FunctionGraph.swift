@@ -95,14 +95,88 @@ enum FunctionGraph {
                 found.append(Definition(name: name, variable: variable, expression: ascii, step: piece.step))
             }
         }
+        let summed = sums(of: found, in: pieces)
+        let summedNames = Set(summed.map(\.name))
+        found.append(contentsOf: summed)
         let scored = found.map { item -> (Definition, Int) in
             let uses = evaluations(of: item.name, in: pieces).count
             return (item, uses)
         }
         return scored.max { lhs, rhs in
+            // g(x) = f(x) + x, with opposite signs at the ends, is the curve the
+            // theorem is about. A picture of f, or of the line y = −x, is not.
+            let leftSum = summedNames.contains(lhs.0.name) && changesSign(lhs.0, in: pieces)
+            let rightSum = summedNames.contains(rhs.0.name) && changesSign(rhs.0, in: pieces)
+            if leftSum != rightSum { return rightSum }
             if lhs.1 != rhs.1 { return lhs.1 < rhs.1 }
             return lhs.0.expression.count < rhs.0.expression.count
         }?.0
+    }
+
+    /// `g(x) = f(x) + x` once `f` has a closed form in the same text.
+    private static func sums(of bases: [Definition], in pieces: [Piece]) -> [Definition] {
+        guard let regex = try? NSRegularExpression(
+            pattern: #"(?<![A-Za-z])([A-Za-z])\s*\(\s*([A-Za-z])\s*\)\s*=\s*([A-Za-z])\s*\(\s*\2\s*\)\s*([+\-])\s*([^;\n<>]+)"#
+        ) else { return [] }
+        var found: [Definition] = []
+        for piece in pieces {
+            let text = piece.text
+            for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                guard match.numberOfRanges == 6,
+                      let nameRange = Range(match.range(at: 1), in: text),
+                      let variableRange = Range(match.range(at: 2), in: text),
+                      let baseRange = Range(match.range(at: 3), in: text),
+                      let opRange = Range(match.range(at: 4), in: text),
+                      let termRange = Range(match.range(at: 5), in: text) else { continue }
+                let name = String(text[nameRange])
+                let variable = String(text[variableRange]).lowercased()
+                let base = String(text[baseRange])
+                guard name != base,
+                      let baseDefinition = bases.first(where: { $0.name == base && $0.variable == variable }) else { continue }
+                let term = formulaASCII(cut(String(text[termRange])))
+                let ascii = "(\(baseDefinition.expression))\(text[opRange])(\(term))"
+                guard let parsed = try? Expression(ascii), parsed.variables == Set([variable]) else { continue }
+                found.append(Definition(name: name, variable: variable, expression: ascii, step: piece.step))
+            }
+        }
+        return found
+    }
+
+    private static func changesSign(_ definition: Definition, in pieces: [Piece]) -> Bool {
+        let samples = evaluations(of: definition.name, in: pieces)
+        return samples.contains { $0.y > 0 } && samples.contains { $0.y < 0 }
+    }
+
+    /// The question and one part, in the order a curve is read from them.
+    static func pieces(question: String, part: ProblemSolution.Part?) -> [Piece] {
+        var pieces = [Piece(text: question, step: nil)]
+        guard let part else { return pieces }
+        for text in [part.asks, part.topic ?? "", part.hint, part.answer.text, part.answerLatex ?? ""] + part.steps {
+            pieces.append(Piece(text: text, step: nil))
+        }
+        for (index, card) in (part.cards ?? []).enumerated() {
+            let text = [card.title, card.note ?? "", card.latex].joined(separator: "\n")
+            pieces.append(Piece(text: text, step: index + 1))
+        }
+        return pieces
+    }
+
+    /// The model's curve, named by its y label, so `g(x) = f(x) + x` can use that f.
+    static func seeding(_ pieces: [Piece], with graph: ExplanationScript.Graph?) -> [Piece] {
+        guard let graph, let name = plottedName(graph.yLabel),
+              let parsed = graph.parsed, parsed.variables == Set([graph.variable]) else { return pieces }
+        var copy = pieces
+        copy.append(Piece(text: "\(name)(\(graph.variable))=\(graph.expression)", step: nil))
+        return copy
+    }
+
+    /// "f(x)" or "f" — the function a graph's vertical axis names.
+    static func plottedName(_ label: String) -> String? {
+        let trimmed = label.trimmingCharacters(in: .whitespaces)
+        guard let regex = try? NSRegularExpression(pattern: #"^([A-Za-z])(?:\s*\(\s*[A-Za-z]\s*\))?$"#),
+              let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+              match.numberOfRanges == 2, let range = Range(match.range(at: 1), in: trimmed) else { return nil }
+        return String(trimmed[range])
     }
 
     // MARK: Endpoint values
@@ -335,6 +409,19 @@ enum FunctionGraph {
     /// LaTeX reduced to the ASCII the expression parser reads.
     static func formulaASCII(_ text: String) -> String {
         var text = flatten(text)
+        let superscripts: [Character: Character] = [
+            "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
+        ]
+        var expanded = ""
+        for character in text {
+            if let digit = superscripts[character] {
+                expanded.append("^")
+                expanded.append(digit)
+            } else {
+                expanded.append(character)
+            }
+        }
+        text = expanded
         text = text.replacingOccurrences(of: #"e\s*\^\s*\{([^{}]*)\}"#, with: "exp($1)", options: .regularExpression)
         text = text.replacingOccurrences(of: #"e\s*\^\s*(\d+)"#, with: "exp($1)", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\^\s*\{([^{}]*)\}"#, with: "^($1)", options: .regularExpression)
@@ -372,6 +459,11 @@ enum FunctionGraph {
 
     private static func cut(_ raw: String) -> String {
         var raw = raw.trimmingCharacters(in: .whitespaces)
+        // "4 - exp(...)" is the formula. "4 - exp(...), para x" is prose after it.
+        // A function name is not the prose that ends the formula.
+        for name in ["exp", "sin", "cos", "tan", "ln", "log", "sqrt", "abs", "sinh", "cosh", "tanh", "asin", "acos", "atan", "floor", "sign"] {
+            raw = raw.replacingOccurrences(of: " \(name)", with: name)
+        }
         if let stop = raw.range(of: #"\\(?:quad|iff|text|implies)|\\\\|\s+[A-Za-zÀ-ÿ]{2,}"#, options: .regularExpression) {
             raw = String(raw[..<stop.lowerBound])
         }

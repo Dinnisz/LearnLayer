@@ -195,6 +195,50 @@ extension Illustration {
         })
     }
 
+    /// The solution applies the theorem to an auxiliary function, `g(x) = f(x) + x`,
+    /// while the drawing still shows f and the line y = −x. Plot g itself:
+    /// its signed endpoints and the crossing. A template that already draws
+    /// that sum is left as the model wrote it.
+    func plottingAuxiliarySum(using part: ProblemSolution.Part) -> Illustration {
+        guard var template, template.kind == .function, let fText = template.f, !fText.isEmpty else { return self }
+        var pieces = FunctionGraph.pieces(question: "", part: part)
+        pieces.append(FunctionGraph.Piece(text: "f(x)=\(fText)", step: nil))
+        guard let spec = FunctionGraph.spec(pieces: pieces), spec.name != "f" || !Self.sameCurve(spec.expression, fText) else { return self }
+        if Self.sameCurve(spec.expression, fText) { return self }
+        if let other = template.g, Self.sameCurve(spec.expression, other) { return self }
+        template.f = spec.expression
+        template.g = nil
+        template.xMin = spec.xMin
+        template.xMax = spec.xMax
+        // Endpoint values only. A crossing label "g = 0" sits a hair off zero
+        // and is reported as a mark off the curve; the compiler already dots
+        // the sign change between those ends.
+        let marks = spec.marks.filter { $0.role == "value" }
+        if !marks.isEmpty {
+            template.marks = marks.map { mark in
+                IllustrationTemplate.Mark(x: Self.literal(mark.x), text: mark.label)
+            }
+        }
+        var copy = self
+        copy.template = template
+        return copy
+    }
+
+    private static func sameCurve(_ left: String, _ right: String) -> Bool {
+        guard let a = try? Expression(left), let b = try? Expression(right) else { return false }
+        for x in [-1.0, -0.5, 0, 0.5, 1] {
+            let ya = a.evaluate(["x": x]), yb = b.evaluate(["x": x])
+            guard ya.isFinite, yb.isFinite else { return false }
+            if abs(ya - yb) > max(0.02 * max(abs(ya), abs(yb)), 1e-6) { return false }
+        }
+        return true
+    }
+
+    private static func literal(_ value: Double) -> String {
+        if abs(value - value.rounded()) < 1e-9 { return String(Int(value.rounded())) }
+        return String(format: "%g", value)
+    }
+
     /// With a template, its elements as the app lays them out (none when its
     /// data doesn't compile); otherwise unchanged.
     func compilingTemplate(language: String) -> Illustration {

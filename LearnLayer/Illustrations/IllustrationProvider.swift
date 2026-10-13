@@ -85,6 +85,6 @@ enum IllustrationProvider {
                 return fallback
             }
             throw Failure.notDrawable
-        }.compilingTemplate(language: SolutionProvider.language(of: groupText))
+        }.plottingAuxiliarySum(using: part).compilingTemplate(language: SolutionProvider.language(of: groupText))
     }
 }

@@ -121,10 +121,11 @@ enum VisualAidProvider {
 enum FunctionPlot {
     /// The curve for this part, or nil when the subject is not a function study,
     /// the solution already draws the branches, or no expression can be plotted.
-    static func graph(question: String, subject: String?, part: ProblemSolution.Part?) -> ExplanationScript.Graph? {
+    static func graph(question: String, subject: String?, part: ProblemSolution.Part?, model: ExplanationScript.Graph? = nil) -> ExplanationScript.Graph? {
         guard FunctionGraph.accepts(subject: subject) else { return nil }
         if part?.continuity != nil { return nil }
-        if let spec = FunctionGraph.spec(pieces: pieces(question: question, part: part)) {
+        let seeded = FunctionGraph.seeding(FunctionGraph.pieces(question: question, part: part), with: model)
+        if let spec = FunctionGraph.spec(pieces: seeded) {
             return make(
                 expression: spec.expression, variable: spec.variable, xMin: spec.xMin, xMax: spec.xMax,
                 xLabel: spec.variable, yLabel: "\(spec.name)(\(spec.variable))",
@@ -140,19 +141,6 @@ enum FunctionPlot {
             return make(expression: expression, variable: variable, xMin: low, xMax: high)
         }
         return nil
-    }
-
-    private static func pieces(question: String, part: ProblemSolution.Part?) -> [FunctionGraph.Piece] {
-        var pieces = [FunctionGraph.Piece(text: question, step: nil)]
-        guard let part else { return pieces }
-        for text in [part.asks, part.topic ?? "", part.hint, part.answer.text, part.answerLatex ?? ""] + part.steps {
-            pieces.append(FunctionGraph.Piece(text: text, step: nil))
-        }
-        for (index, card) in (part.cards ?? []).enumerated() {
-            let text = [card.title, card.note ?? "", card.latex].joined(separator: "\n")
-            pieces.append(FunctionGraph.Piece(text: text, step: index + 1))
-        }
-        return pieces
     }
 
     static func make(
