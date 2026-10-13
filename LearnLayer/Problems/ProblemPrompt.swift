@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "17"
+    static let version = "18"
 
     static func system(language: String) -> String {
         """
@@ -41,6 +41,9 @@ enum ProblemPrompt {
         earlier parts it relies on.
         - Be careful with absolute values and signs: fields above and below a plane \
         differ in sign; inside and outside a body are different cases.
+        - A probability and the probability of its complement add to 1. The \
+        complement is 1 minus that event; check the two sum to 1 before writing \
+        the number. Do not subtract some other probability that appears in the question.
         - "checks": physical checks the app evaluates numerically, so mistakes are \
         caught. Give several:
           • "derivative": E = −dV/dz style relations between your answers;
