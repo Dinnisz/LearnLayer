@@ -128,7 +128,7 @@ final class QuestionSession: SpotlightSession {
 
     /// "Figura 1", not "figure de style".
     static func mentionsFigureWord(_ text: String) -> Bool {
-        withoutRhetoricalFigures(text).range(of: #"\b(figura|figure|fig\.)\b"#, options: .regularExpression) != nil
+        withoutRhetoricalFigures(text).range(of: #"\b(figura|figure)\b|\bfig\."#, options: .regularExpression) != nil
     }
 
     private static func withoutRhetoricalFigures(_ text: String) -> String {

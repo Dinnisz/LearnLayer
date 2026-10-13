@@ -51,6 +51,7 @@ struct NeedsFigureTests {
         #expect(QuestionSession.mentionsFigureWord("Comente a figura de estilo.") == false)
         #expect(QuestionSession.mentionsPrintedFigure("Comente a figure de style.") == false)
         #expect(QuestionSession.mentionsFigureWord("Observe a Figura 2 e a figure of speech.") == true)
+        #expect(QuestionSession.mentionsFigureWord("See fig. 2.") == true)
         #expect(QuestionSession.mentionsPrintedFigure("O circuito da figura está incompleto.") == true)
     }
 }
