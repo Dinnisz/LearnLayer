@@ -13,6 +13,24 @@ struct VoiceTutorPanel: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var graphs = VoiceGraphSession()
+    @State private var anchors: [String: CGFloat] = [:]
+
+    private var mascot: MascotFrame {
+        VoiceMascot.frame(
+            phase: session.phase,
+            speaking: session.speaking,
+            level: session.level,
+            revealed: session.revealed,
+            drawingCount: session.reply?.drawing.count ?? 0,
+            reduceMotion: reduceMotion
+        )
+    }
+
+    /// How far the orb travels from its rest to the mark it is explaining.
+    private var glideY: CGFloat {
+        guard case .mark(let index) = mascot.aim, let mark = anchors["m\(index)"], let rest = anchors["orb"] else { return 0 }
+        return min(max(0, mark - rest), 240)
+    }
 
     var body: some View {
         if session.phase != .idle {
@@ -21,6 +39,8 @@ struct VoiceTutorPanel: View {
                 content
                 controls
             }
+            .coordinateSpace(name: "voiceTurn")
+            .onPreferenceChange(VoiceAnchorKey.self) { anchors = $0 }
             .padding(18)
             .frame(maxWidth: 420, alignment: .leading)
             .background { chrome }
@@ -61,8 +81,9 @@ struct VoiceTutorPanel: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
                 if let reply = session.reply {
-                    ForEach(Array(reply.drawing.prefix(session.revealed).enumerated()), id: \.offset) { _, command in
+                    ForEach(Array(reply.drawing.prefix(session.revealed).enumerated()), id: \.offset) { index, command in
                         VoiceDrawingRow(command: command, graphs: graphs)
+                            .background { VoiceAnchor(id: "m\(index)") }
                     }
                     if !reply.spoken.isEmpty {
                         Text(verbatim: reply.spoken)
@@ -85,10 +106,19 @@ struct VoiceTutorPanel: View {
 
     private var header: some View {
         HStack {
-            Image(systemName: session.phase == .listening ? "mic.fill" : "mic")
-                .foregroundStyle(Color.accentColor)
+            Color.clear
+                .frame(width: 28, height: 28)
+                .background { VoiceAnchor(id: "orb") }
+                .overlay {
+                    VoiceMascotView(frame: mascot)
+                        .offset(y: glideY)
+                        .animation(mascot.animates ? .spring(duration: 0.45) : nil, value: glideY)
+                        .allowsHitTesting(false)
+                }
             Group {
-                if session.phase == .listening {
+                if session.phase == .listening, session.holdingTalk {
+                    Text("Release to send")
+                } else if session.phase == .listening {
                     Text("Listening…")
                 } else {
                     Text("Talk")
@@ -132,6 +162,25 @@ struct VoiceTutorPanel: View {
         RoundedRectangle(cornerRadius: 16, style: .continuous)
             .fill(reduceTransparency ? AnyShapeStyle(Color.black) : AnyShapeStyle(Color.black.opacity(0.88)))
             .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
+    }
+}
+
+/// The vertical centre of a mark, or of the orb at rest, in the voice panel.
+nonisolated struct VoiceAnchorKey: PreferenceKey {
+    static var defaultValue: [String: CGFloat] = [:]
+
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
+private struct VoiceAnchor: View {
+    var id: String
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear.preference(key: VoiceAnchorKey.self, value: [id: proxy.frame(in: .named("voiceTurn")).midY])
+        }
     }
 }
 

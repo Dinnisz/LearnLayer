@@ -236,4 +236,123 @@ struct VoiceTutorTests {
             try VoiceTutorReply.decode(from: #"{"spoken":"** **","drawing":[]}"#)
         }
     }
+
+    @Test func holdOptionStartsAndReleaseSends() {
+        let down = flags(code: 58, option: true)
+        #expect(PushToTalk.decision(key: .option, event: down, holding: false, listening: false, textInput: false) == .begin)
+        let right = flags(code: 61, option: true)
+        #expect(PushToTalk.decision(key: .option, event: right, holding: false, listening: false, textInput: false) == .begin)
+        let held = flags(code: 58, option: true)
+        #expect(PushToTalk.decision(key: .option, event: held, holding: true, listening: true, textInput: false) == .sustain)
+        let up = flags(code: 58, option: false)
+        #expect(PushToTalk.decision(key: .option, event: up, holding: true, listening: true, textInput: false) == .end)
+        let idleUp = flags(code: 58, option: false)
+        #expect(PushToTalk.decision(key: .option, event: idleUp, holding: false, listening: false, textInput: false) == .ignore)
+        let lost = TalkKeyEvent(kind: .flagsChanged, keyCode: 0, option: false, function: false, command: false, control: false, isRepeat: false)
+        #expect(PushToTalk.decision(key: .option, event: lost, holding: true, listening: true, textInput: false) == .end)
+    }
+
+    @Test func fnIsTheOtherTalkKeyAndACharacterIsNot() {
+        let fn = flags(code: 63, function: true)
+        #expect(PushToTalk.decision(key: .option, event: fn, holding: false, listening: false, textInput: false) == .ignore)
+        #expect(PushToTalk.decision(key: .function, event: fn, holding: false, listening: false, textInput: false) == .begin)
+        let fnUp = flags(code: 63, function: false)
+        #expect(PushToTalk.decision(key: .function, event: fnUp, holding: true, listening: true, textInput: false) == .end)
+        let typed = TalkKeyEvent(kind: .keyDown, keyCode: 46, option: true, function: false, command: false, control: false, isRepeat: false)
+        #expect(PushToTalk.decision(key: .option, event: typed, holding: false, listening: false, textInput: false) == .ignore)
+        let shift = flags(code: 56, option: true)
+        #expect(PushToTalk.decision(key: .option, event: shift, holding: true, listening: true, textInput: false) == .ignore)
+    }
+
+    @Test func chordsTextFieldsAndTheButtonDoNotDoubleStart() {
+        let chord = flags(code: 58, option: true, command: true)
+        #expect(PushToTalk.decision(key: .option, event: chord, holding: false, listening: false, textInput: false) == .pass)
+        let field = flags(code: 61, option: true)
+        #expect(PushToTalk.decision(key: .option, event: field, holding: false, listening: false, textInput: true) == .pass)
+        let release = flags(code: 58, option: false)
+        #expect(PushToTalk.decision(key: .option, event: release, holding: true, listening: true, textInput: true) == .end)
+        let adopt = flags(code: 58, option: true)
+        #expect(PushToTalk.decision(key: .option, event: adopt, holding: false, listening: true, textInput: false) == .adopt)
+        #expect(TalkKey.resolved(nil) == .option)
+        #expect(TalkKey.resolved("function") == .function)
+        #expect(TalkKey.resolved("wake") == .option)
+        #expect(AISettings.talkKey(stored: nil) == .option)
+        #expect(AISettings.talkKey(stored: "nope") == .option)
+        #expect(TalkKey.allCases == [.option, .function])
+    }
+
+    @Test func mascotFollowsThePhaseTheLevelAndTheMark() {
+        let idle = VoiceMascot.frame(phase: .idle, speaking: false, level: 0.9, revealed: 2, drawingCount: 3, reduceMotion: false)
+        #expect(idle.presence == .idle)
+        #expect(idle.motion == .breathe)
+        #expect(idle.aim == .rest)
+        #expect(idle.animates)
+
+        let listening = VoiceMascot.frame(phase: .listening, speaking: false, level: 1.4, revealed: 0, drawingCount: 0, reduceMotion: false)
+        #expect(listening.presence == .listening)
+        #expect(listening.motion == .pulse(level: 1))
+        #expect(listening.level == 1)
+
+        let quiet = VoiceMascot.frame(phase: .listening, speaking: false, level: -3, revealed: 0, drawingCount: 0, reduceMotion: false)
+        #expect(quiet.motion == .pulse(level: 0))
+
+        let thinking = VoiceMascot.frame(phase: .thinking, speaking: false, level: 0.2, revealed: 1, drawingCount: 2, reduceMotion: false)
+        #expect(thinking.presence == .thinking)
+        #expect(thinking.motion == .swirl)
+        #expect(thinking.aim == .rest)
+
+        let speaking = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.4, revealed: 2, drawingCount: 3, reduceMotion: false)
+        #expect(speaking.presence == .speaking)
+        #expect(speaking.motion == .speak(level: 0.4))
+        #expect(speaking.aim == .mark(1))
+
+        let after = VoiceMascot.frame(phase: .presenting, speaking: false, level: 0.4, revealed: 3, drawingCount: 3, reduceMotion: false)
+        #expect(after.presence == .idle)
+        #expect(after.motion == .breathe)
+        #expect(after.aim == .mark(2))
+
+        let failed = VoiceMascot.frame(phase: .failed, speaking: true, level: 1, revealed: 1, drawingCount: 1, reduceMotion: false)
+        #expect(failed.presence == .idle)
+        #expect(failed.aim == .rest)
+
+        let none = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.5, revealed: 0, drawingCount: 2, reduceMotion: false)
+        #expect(none.aim == .rest)
+        let overflow = VoiceMascot.frame(phase: .presenting, speaking: true, level: .nan, revealed: 9, drawingCount: 2, reduceMotion: false)
+        #expect(overflow.level == 0)
+        #expect(overflow.aim == .mark(1))
+
+        let still = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.5, revealed: 1, drawingCount: 2, reduceMotion: true)
+        #expect(still.motion == .still)
+        #expect(still.presence == .speaking)
+        #expect(still.aim == .mark(0))
+        #expect(!still.animates)
+    }
+
+    @Test func levelsStayInRange() {
+        #expect(AudioLevel.normalized(rms: 0) == 0)
+        #expect(AudioLevel.normalized(rms: -1) == 0)
+        #expect(AudioLevel.normalized(rms: .nan) == 0)
+        #expect(abs(AudioLevel.normalized(rms: 0.1) - 0.6) < 1e-12)
+        #expect(AudioLevel.normalized(rms: 2) == 1)
+        #expect(AudioLevel.rms([]) == 0)
+        #expect(AudioLevel.rms([0, 0]) == 0)
+        #expect(abs(AudioLevel.rms([1, -1, 1, -1]) - 1) < 1e-12)
+        #expect(AudioLevel.fromDecibels(-160) == 0)
+        #expect(AudioLevel.fromDecibels(-50) == 0)
+        #expect(abs(AudioLevel.fromDecibels(-25) - 0.5) < 1e-12)
+        #expect(AudioLevel.fromDecibels(3) == 1)
+        #expect(AudioLevel.fromDecibels(.nan) == 0)
+        #expect(AudioLevel.speechEnergy("") == 0)
+        #expect(AudioLevel.speechEnergy("pst") == 0)
+        #expect(AudioLevel.speechEnergy("aaaa") == 1)
+        #expect(AudioLevel.speechEnergy("ae") == 1)
+        let half = AudioLevel.speechEnergy("ab")
+        #expect(abs(half - 0.5) < 1e-12)
+    }
+
+    private func flags(
+        code: UInt16, option: Bool = false, function: Bool = false, command: Bool = false, control: Bool = false
+    ) -> TalkKeyEvent {
+        TalkKeyEvent(kind: .flagsChanged, keyCode: code, option: option, function: function, command: command, control: control, isRepeat: false)
+    }
 }

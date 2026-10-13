@@ -41,13 +41,14 @@ final class OnDeviceListener {
     private var tapInstalled = false
     private var latest = ""
     private var finishWait: CheckedContinuation<Void, Never>?
+    private var levelHandler: (Double) -> Void = { _ in }
 
     /// Invalidates a start that is still asking for permission.
     func invalidate() {
         sessionID += 1
     }
 
-    func start(onPartial: @escaping (String) -> Void) async throws {
+    func start(onPartial: @escaping (String) -> Void, onLevel: @escaping (Double) -> Void = { _ in }) async throws {
         sessionID += 1
         let id = sessionID
         latest = ""
@@ -72,7 +73,14 @@ final class OnDeviceListener {
             self.request = nil
             throw VoiceTutorFailure.noMicrophone
         }
-        let forwarder = SpeechBufferForwarder(request)
+        levelHandler = onLevel
+        let session = id
+        let forwarder = SpeechBufferForwarder(request) { [weak self] level in
+            Task { @MainActor in
+                guard let self, session == self.sessionID else { return }
+                self.levelHandler(level)
+            }
+        }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             forwarder.append(buffer)
         }
@@ -189,12 +197,36 @@ final class OnDeviceListener {
 /// The audio tap is not on the main actor. `append` is safe from that thread.
 nonisolated final class SpeechBufferForwarder: @unchecked Sendable {
     private let request: SFSpeechAudioBufferRecognitionRequest
+    private let onLevel: @Sendable (Double) -> Void
+    private let lock = NSLock()
+    private var lastLevelAt = 0.0
 
-    init(_ request: SFSpeechAudioBufferRecognitionRequest) {
+    init(_ request: SFSpeechAudioBufferRecognitionRequest, onLevel: @escaping @Sendable (Double) -> Void) {
         self.request = request
+        self.onLevel = onLevel
     }
 
     func append(_ buffer: AVAudioPCMBuffer) {
         request.append(buffer)
+        let level = AudioLevel.normalized(rms: Self.rms(buffer))
+        let now = CFAbsoluteTimeGetCurrent()
+        lock.lock()
+        let due = now - lastLevelAt >= 0.05
+        if due { lastLevelAt = now }
+        lock.unlock()
+        if due { onLevel(level) }
+    }
+
+    private static func rms(_ buffer: AVAudioPCMBuffer) -> Double {
+        guard let channel = buffer.floatChannelData?.pointee else { return 0 }
+        let count = Int(buffer.frameLength)
+        guard count > 0 else { return 0 }
+        var sum = 0.0
+        for index in 0..<count {
+            let sample = Double(channel[index])
+            guard sample.isFinite else { continue }
+            sum += sample * sample
+        }
+        return (sum / Double(count)).squareRoot()
     }
 }

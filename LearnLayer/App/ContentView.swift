@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var voice = VoiceTutorSession()
     @State private var escapeMonitor: Any?
     @State private var talkMonitor: Any?
+    @AppStorage(AISettings.talkKeyStorage) private var talkKeyRaw = TalkKey.option.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -68,7 +69,7 @@ struct ContentView: View {
                         Image(systemName: voice.phase == .listening ? "mic.fill" : "mic")
                     }
                     .disabled(!reader.hasDocument)
-                    .help("Hold Option-M to talk to the tutor")
+                    .help(talkHelp)
                     .accessibilityLabel("Talk")
                     .foregroundStyle(voice.phase == .listening ? Color.accentColor : Color.primary)
                 }
@@ -140,18 +141,27 @@ struct ContentView: View {
         escapeMonitor = nil
     }
 
-    /// Hold Option-M to talk. A text field keeps the character the key would type.
+    /// Hold Option or Fn (Settings). A text field keeps the modifier for typing.
     private func installTalkMonitor() {
-        talkMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [reader, voice] event in
+        talkMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [reader, voice] event in
             guard event.window === reader.pdfView?.window else { return event }
-            let optionDown = event.type == .keyDown && event.keyCode == 46 && event.modifierFlags.contains(.option)
-                && !event.modifierFlags.contains(.command) && !event.modifierFlags.contains(.control)
-            let release = event.type == .keyUp && event.keyCode == 46
-            guard optionDown || release else { return event }
-            if optionDown, event.window?.firstResponder is NSTextView { return event }
-            let consumed = voice.handleTalkKey(down: event.type == .keyDown, isRepeat: event.isARepeat)
-            return consumed ? nil : event
+            let talk = TalkKeyEvent(
+                kind: .flagsChanged,
+                keyCode: event.keyCode,
+                option: event.modifierFlags.contains(.option),
+                function: event.modifierFlags.contains(.function),
+                command: event.modifierFlags.contains(.command),
+                control: event.modifierFlags.contains(.control),
+                isRepeat: event.isARepeat
+            )
+            let textInput = event.window?.firstResponder is NSTextView
+            _ = voice.handleTalk(talk, textInput: textInput)
+            return event
         }
+    }
+
+    private var talkHelp: LocalizedStringKey {
+        talkKeyRaw == TalkKey.function.rawValue ? "Hold Fn to talk to the tutor" : "Hold Option to talk to the tutor"
     }
 
     private func removeTalkMonitor() {

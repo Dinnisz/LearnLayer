@@ -28,6 +28,8 @@ final class VoiceTutorSession {
     private(set) var errorMessage: String?
     private(set) var holdingTalk = false
     private(set) var speaking = false
+    /// 0...1. The microphone while listening, the voice while speaking.
+    private(set) var level: Double = 0
 
     @ObservationIgnored private let listener = OnDeviceListener()
     @ObservationIgnored private let speaker = TutorSpeaker()
@@ -47,20 +49,30 @@ final class VoiceTutorSession {
         }
     }
 
-    /// Hold Option-M. A key repeat does nothing. Releasing sends the question.
-    func handleTalkKey(down: Bool, isRepeat: Bool) -> Bool {
-        guard reader?.hasDocument == true else { return false }
-        if down {
-            if isRepeat || holdingTalk { return true }
-            if phase == .listening { return true }
+    /// Hold the key from Settings. A repeat does nothing. Releasing sends.
+    /// Returns the decision so the key monitor can leave unrelated keys alone.
+    func handleTalk(_ event: TalkKeyEvent, textInput: Bool) -> PushToTalk.Decision {
+        guard reader?.hasDocument == true else { return .ignore }
+        let decision = PushToTalk.decision(
+            key: AISettings.talkKey,
+            event: event,
+            holding: holdingTalk,
+            listening: phase == .listening,
+            textInput: textInput
+        )
+        switch decision {
+        case .begin:
             holdingTalk = true
             beginListening()
-            return true
+        case .adopt:
+            holdingTalk = true
+        case .end:
+            holdingTalk = false
+            endListeningAndRespond()
+        case .sustain, .ignore, .pass:
+            break
         }
-        guard holdingTalk else { return false }
-        holdingTalk = false
-        endListeningAndRespond()
-        return true
+        return decision
     }
 
     /// True when a turn was open and is now closed.
@@ -84,6 +96,7 @@ final class VoiceTutorSession {
         muted = false
         notice = nil
         errorMessage = nil
+        level = 0
         phase = .idle
     }
 
@@ -95,6 +108,7 @@ final class VoiceTutorSession {
     func skip() {
         speaker.stop()
         speaking = false
+        level = 0
         if let reply { revealed = reply.drawing.count }
         notice = nil
     }
@@ -111,6 +125,7 @@ final class VoiceTutorSession {
         muted = false
         notice = nil
         errorMessage = nil
+        level = 0
         phase = .listening
         turn = Task { [weak self] in
             guard let self else { return }
@@ -119,6 +134,8 @@ final class VoiceTutorSession {
             do {
                 try await self.listener.start { [weak self] text in
                     self?.partial = text
+                } onLevel: { [weak self] level in
+                    self?.level = level
                 }
             } catch {
                 guard !Task.isCancelled, self.phase == .listening else { return }
@@ -129,6 +146,7 @@ final class VoiceTutorSession {
 
     private func endListeningAndRespond() {
         guard phase == .listening else { return }
+        level = 0
         phase = .thinking
         turn?.cancel()
         turn = Task { [weak self] in
@@ -182,11 +200,14 @@ final class VoiceTutorSession {
             speaking = true
             await speaker.speakLocally(text) { [weak self] fraction in
                 Task { @MainActor in self?.noteFraction(fraction) }
+            } onLevel: { [weak self] level in
+                Task { @MainActor in self?.level = level }
             }
             guard generation == speechGeneration else { return }
             speaking = false
         }
         guard !Task.isCancelled, generation == speechGeneration else { return }
+        level = 0
         revealed = reply.drawing.count
     }
 
@@ -210,6 +231,8 @@ final class VoiceTutorSession {
             speaking = true
             try await speaker.play(mp3: data, muted: muted) { [weak self] fraction in
                 Task { @MainActor in self?.noteFraction(fraction) }
+            } onLevel: { [weak self] level in
+                Task { @MainActor in self?.level = level }
             }
             if speechGeneration == generation { speaking = false }
             return true
@@ -234,6 +257,7 @@ final class VoiceTutorSession {
     private func fail(_ error: Error) {
         speaker.stop()
         speaking = false
+        level = 0
         errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         if errorMessage?.isEmpty != false {
             errorMessage = String(localized: "The tutor’s reply couldn’t be read. Try again.")
@@ -263,10 +287,3 @@ final class VoiceTutorSession {
     }
 }
 
-enum VoiceTutorPhase: Equatable {
-    case idle
-    case listening
-    case thinking
-    case presenting
-    case failed
-}

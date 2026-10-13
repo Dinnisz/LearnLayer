@@ -561,6 +561,27 @@
     },
     "Voice ID" : {
 
+    },
+    "Fn" : {
+
+    },
+    "Hold Fn to talk to the tutor" : {
+
+    },
+    "Hold Option to talk to the tutor" : {
+
+    },
+    "Hold the key to talk, then release to send. The microphone button does the same." : {
+
+    },
+    "Option" : {
+
+    },
+    "Release to send" : {
+
+    },
+    "Talk key" : {
+
     }
   },
   "version" : "1.1"

@@ -20,10 +20,13 @@ final class TutorSpeaker {
     private var wait: CheckedContinuation<Void, Never>?
     private(set) var isPlaying = false
 
-    func play(mp3 data: Data, muted: Bool, onFraction: @escaping (Double) -> Void) async throws {
+    func play(
+        mp3 data: Data, muted: Bool, onFraction: @escaping (Double) -> Void, onLevel: @escaping (Double) -> Void = { _ in }
+    ) async throws {
         stop()
         let player = try AVAudioPlayer(data: data)
         player.volume = muted ? 0 : 1
+        player.isMeteringEnabled = true
         player.prepareToPlay()
         self.player = player
         guard player.play() else {
@@ -40,6 +43,9 @@ final class TutorSpeaker {
                     let length = self.player?.duration ?? 0
                     let current = self.player?.currentTime ?? 0
                     if length > 0 { onFraction(min(1, current / length)) }
+                    self.player?.updateMeters()
+                    let decibels = Double(self.player?.averagePower(forChannel: 0) ?? -160)
+                    onLevel(AudioLevel.fromDecibels(decibels))
                     try? await Task.sleep(for: .milliseconds(50))
                 }
                 guard !Task.isCancelled else { return }
@@ -51,7 +57,9 @@ final class TutorSpeaker {
         onFraction(1)
     }
 
-    func speakLocally(_ text: String, onFraction: @escaping (Double) -> Void) async {
+    func speakLocally(
+        _ text: String, onFraction: @escaping (Double) -> Void, onLevel: @escaping (Double) -> Void = { _ in }
+    ) async {
         let spoken = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !spoken.isEmpty else { return }
         stop()
@@ -59,6 +67,7 @@ final class TutorSpeaker {
         self.synthesizer = synthesizer
         relay.reset()
         relay.onFraction = onFraction
+        relay.onLevel = onLevel
         isPlaying = true
         let utterance = AVSpeechUtterance(string: spoken)
         utterance.voice = Self.voice(for: spoken)
@@ -134,6 +143,7 @@ final class TutorSpeaker {
 /// Delegate callbacks are not on the main actor. The closures hop back.
 nonisolated final class SpeechProgressRelay: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     var onFraction: (Double) -> Void = { _ in }
+    var onLevel: (Double) -> Void = { _ in }
     var onFinish: () -> Void = {}
     private let lock = NSLock()
     private var didFinish = false
@@ -159,6 +169,9 @@ nonisolated final class SpeechProgressRelay: NSObject, AVSpeechSynthesizerDelega
         guard total > 0 else { return }
         let end = min(total, characterRange.location + characterRange.length)
         onFraction(Double(end) / Double(total))
+        let string = utterance.speechString as NSString
+        guard characterRange.location != NSNotFound, NSMaxRange(characterRange) <= string.length else { return }
+        onLevel(AudioLevel.speechEnergy(string.substring(with: characterRange)))
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {

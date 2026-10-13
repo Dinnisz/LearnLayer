@@ -13,6 +13,8 @@ enum AISettings {
     static let modelKey = "openRouterModel"
     static let figureModelKey = "openRouterFigureModel"
     static let elevenLabsVoiceKey = "elevenLabsVoiceID"
+    /// `TalkKey.rawValue`. Empty or unknown keeps Option.
+    static let talkKeyStorage = "voiceTalkKey"
     /// Rachel, a public premade ElevenLabs voice. Not a secret; Settings replaces it.
     static let defaultElevenLabsVoiceID = "21m00Tcm4TlvDq8ikWAM"
 
@@ -27,6 +29,15 @@ enum AISettings {
     static var model: String {
         let stored = UserDefaults.standard.string(forKey: modelKey)?.trimmingCharacters(in: .whitespaces) ?? ""
         return stored.isEmpty ? defaultModel : stored
+    }
+
+    /// Hold this key to talk. The microphone button is the other way in.
+    static var talkKey: TalkKey {
+        talkKey(stored: UserDefaults.standard.string(forKey: talkKeyStorage))
+    }
+
+    static func talkKey(stored: String?) -> TalkKey {
+        TalkKey.resolved(stored)
     }
 
     /// The voice ElevenLabs speaks with. Empty in Settings keeps the public default.

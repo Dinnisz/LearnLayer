@@ -34,7 +34,6 @@ struct ReaderCommands: Commands {
                 .disabled(reader?.hasDocument != true)
             Divider()
             Button("Talk to the Tutor") { voiceTutor?.toggleFromButton() }
-                .keyboardShortcut("m", modifiers: [.option])
                 .disabled(voiceTutor == nil || reader?.hasDocument != true)
         }
     }
