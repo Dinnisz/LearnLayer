@@ -36,6 +36,11 @@ enum IllustrationProvider {
     }
 
     static func illustration(groupText: String, part: ProblemSolution.Part, figure: String?) async throws -> Illustration {
+        // A space figure is drawn by the app: an oblique box, the labelled
+        // vertices and the line. A flat template would pile points that differ only in depth.
+        if let drawn = part.space?.projectedIllustration(title: part.topic ?? part.asks) {
+            return drawn
+        }
         // Laid out again on every read, so a saved template follows the app's layout.
         try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label, answer: part.answer.text)) {
             if ExplanationProvider.usesMock, let sample = Illustration.loadSamples().first { return sample }

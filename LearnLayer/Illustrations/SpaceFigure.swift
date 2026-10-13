@@ -53,15 +53,28 @@ struct SpaceFigure: Codable, Equatable {
         let named = Dictionary(figure.points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
         let scale = max(1, figure.points.map { $0.vector.length }.max() ?? 1)
         figure.edges = edges?.filter { Self.ends(of: $0, in: named) != nil }
-        if let line {
-            let ok: Bool = {
-                guard let p = Vector3(line.point), let d = Vector3(line.direction), d.length > 1e-9 else { return false }
-                return (line.through ?? []).allSatisfy { name in
-                    guard let q = named[name] else { return false }
-                    return (q - p).cross(d).length <= 1e-6 * scale * d.length + 1e-9
+        if var line = figure.line {
+            let known = (line.through ?? []).compactMap { named[$0] }
+            if known.count >= 2, (known[1] - known[0]).length > 1e-9 {
+                // The named points are the line. A direction that misses them
+                // is replaced by the segment they actually determine.
+                let a = known[0], b = known[1]
+                line.point = [a.x, a.y, a.z]
+                line.direction = [b.x - a.x, b.y - a.y, b.z - a.z]
+                if line.name == nil || line.name?.isEmpty == true {
+                    line.name = (line.through ?? []).prefix(2).joined()
                 }
-            }()
-            if !ok { figure.line = nil }
+                figure.line = line
+            } else {
+                let ok: Bool = {
+                    guard let p = Vector3(line.point), let d = Vector3(line.direction), d.length > 1e-9 else { return false }
+                    return (line.through ?? []).allSatisfy { name in
+                        guard let q = named[name] else { return false }
+                        return (q - p).cross(d).length <= 1e-6 * scale * d.length + 1e-9
+                    }
+                }()
+                if !ok { figure.line = nil }
+            }
         }
         if let plane {
             let ok: Bool = {
@@ -113,9 +126,9 @@ struct SpaceFigureView: View {
     var step = Int.max
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Turn about z and tilt, in radians; textbook view by default.
-    @State private var yaw = 0.42
-    @State private var pitch = 0.36
+    /// Turn about z and tilt, in radians. Open enough that a face isn't drawn edge-on.
+    @State private var yaw = 0.62
+    @State private var pitch = 0.48
     @State private var dragStart: (yaw: Double, pitch: Double)?
 
     private static let yawRange = 0.05...0.95
@@ -208,6 +221,21 @@ struct SpaceFigureView: View {
         }
         text("O", at: project(Vector3(0, 0, 0)) + CGSize(width: -10, height: 10), color: muted, size: 12)
 
+        // The box the points span, so the frame reads as a solid rather than a flat patch.
+        if let solid = Self.solid(of: figure.points) {
+            let corners = (0..<8).map { i in
+                Vector3(i & 1 == 0 ? solid.low.x : solid.high.x, i & 2 == 0 ? solid.low.y : solid.high.y, i & 4 == 0 ? solid.low.z : solid.high.z)
+            }
+            for i in 0..<8 {
+                for bit in [1, 2, 4] where i & bit == 0 {
+                    var path = Path()
+                    path.move(to: project(corners[i]))
+                    path.addLine(to: project(corners[i | bit]))
+                    context.stroke(path, with: .color(muted), lineWidth: 1)
+                }
+            }
+        }
+
         // The plane: where it cuts the box, shaded.
         if let plane = figure.plane, shows(plane.step), let n = Vector3(plane.normal), let p = Vector3(plane.point) {
             let polygon = Self.section(of: box, normal: n, point: p)
@@ -219,8 +247,8 @@ struct SpaceFigureView: View {
                 context.fill(path, with: .color(Color.accentColor.opacity(0.16)))
                 context.stroke(path, with: .color(Color.accentColor.opacity(0.5)), lineWidth: 1)
                 if let name = plane.name, !name.isEmpty {
-                    let top = polygon.max { project($0).y > project($1).y } ?? polygon[0]
-                    text(name, at: project(top) + CGSize(width: 0, height: 14), color: .accentColor, weight: .semibold)
+                    let centre = polygon.reduce(Vector3(0, 0, 0), +) * (1 / Double(polygon.count))
+                    text(name, at: clear(of: axisTips(project: project, box: box), from: project(centre), by: 26), color: .accentColor, weight: .semibold)
                 }
             }
         }
@@ -242,8 +270,9 @@ struct SpaceFigureView: View {
             path.move(to: project(a))
             path.addLine(to: project(b))
             context.stroke(path, with: .color(.accentColor), lineWidth: 2)
-            if let name = line.name, !name.isEmpty {
-                text(name, at: project(b) + CGSize(width: 12, height: -10), color: .accentColor, weight: .semibold)
+            let name = (line.name?.isEmpty == false ? line.name : nil) ?? (line.through ?? []).prefix(2).joined()
+            if !name.isEmpty {
+                text(name, at: clear(of: axisTips(project: project, box: box), from: project(b), by: 18), color: .accentColor, weight: .semibold)
             }
         }
 
@@ -255,8 +284,48 @@ struct SpaceFigureView: View {
             context.fill(Path(ellipseIn: CGRect(x: at.x - 3, y: at.y - 3, width: 6, height: 6)), with: .color(.white))
             let away = CGPoint(x: at.x - project(centre).x, y: at.y - project(centre).y)
             let length = max(1, (away.x * away.x + away.y * away.y).squareRoot())
-            text(vertex.name, at: CGPoint(x: at.x + away.x / length * 13, y: at.y + away.y / length * 13), color: .white, size: 14, weight: .medium)
+            let placed = clear(of: axisTips(project: project, box: box), from: CGPoint(x: at.x + away.x / length * 16, y: at.y + away.y / length * 16), by: 14)
+            text(vertex.name, at: placed, color: .white, size: 14, weight: .medium)
         }
+    }
+
+    /// Screen points of the axis names, so a label can step away from them.
+    private func axisTips(project: (Vector3) -> CGPoint, box: (low: Vector3, high: Vector3)) -> [CGPoint] {
+        let reachX = max(box.high.x, 1), reachY = max(box.high.y, 1), reachZ = max(box.high.z, 1)
+        return [project(Vector3(reachX, 0, 0)), project(Vector3(0, reachY, 0)), project(Vector3(0, 0, reachZ)), project(Vector3(0, 0, 0))]
+    }
+
+    /// `point`, moved away from `avoid` when it would sit on one of them.
+    private func clear(of avoid: [CGPoint], from point: CGPoint, by gap: CGFloat) -> CGPoint {
+        var place = point
+        for tip in avoid {
+            let dx = place.x - tip.x, dy = place.y - tip.y
+            let distance = (dx * dx + dy * dy).squareRoot()
+            guard distance < gap else { continue }
+            if distance < 0.5 {
+                place.x += gap
+                place.y -= gap * 0.35
+                continue
+            }
+            let push = distance
+            place.x += dx / push * (gap - distance + 4)
+            place.y += dy / push * (gap - distance + 4)
+        }
+        return place
+    }
+
+    /// The rectangular box around the named points and the origin.
+    static func solid(of points: [Vertex]) -> (low: Vector3, high: Vector3)? {
+        var all = points.map(\.vector)
+        guard !all.isEmpty else { return nil }
+        all.append(Vector3(0, 0, 0))
+        var low = Vector3(.infinity, .infinity, .infinity), high = Vector3(-.infinity, -.infinity, -.infinity)
+        for p in all {
+            low = Vector3(min(low.x, p.x), min(low.y, p.y), min(low.z, p.z))
+            high = Vector3(max(high.x, p.x), max(high.y, p.y), max(high.z, p.z))
+        }
+        guard high.x - low.x > 1e-6 || high.y - low.y > 1e-6 || high.z - low.z > 1e-6 else { return nil }
+        return (low, high)
     }
 
     private func arrowhead(from a: CGPoint, to b: CGPoint, color: Color, in context: inout GraphicsContext) {
@@ -314,4 +383,86 @@ struct SpaceFigureView: View {
 
 private extension CGPoint {
     static func + (point: CGPoint, offset: CGSize) -> CGPoint { CGPoint(x: point.x + offset.width, y: point.y + offset.height) }
+}
+
+extension SpaceFigure {
+    /// Oblique Oxyz: the box, every named vertex, the line and where the plane cuts the box.
+    /// A flat plot of the same points piles up vertices that differ only in depth.
+    func projectedIllustration(title: String) -> Illustration? {
+        guard let figure = validated() else { return nil }
+        let yaw = 0.62, pitch = 0.48
+        let right = Vector3(-sin(yaw), cos(yaw), 0)
+        let up = Vector3(-cos(yaw) * sin(pitch), -sin(yaw) * sin(pitch), cos(pitch))
+        func project(_ p: Vector3) -> (Double, Double) { (p.dot(right), p.dot(up)) }
+        var cloud: [Vector3] = figure.points.map(\.vector) + [Vector3(0, 0, 0)]
+        if let solid = SpaceFigureView.solid(of: figure.points) {
+            for i in 0..<8 {
+                cloud.append(Vector3(i & 1 == 0 ? solid.low.x : solid.high.x, i & 2 == 0 ? solid.low.y : solid.high.y, i & 4 == 0 ? solid.low.z : solid.high.z))
+            }
+        }
+        let flat = cloud.map(project)
+        guard let minU = flat.map(\.0).min(), let maxU = flat.map(\.0).max(),
+              let minV = flat.map(\.1).min(), let maxV = flat.map(\.1).max() else { return nil }
+        let spanU = max(maxU - minU, 1e-6), spanV = max(maxV - minV, 1e-6)
+        let scale = min(7.6 / spanU, 4.4 / spanV)
+        let originU = 5 - (minU + maxU) / 2 * scale
+        let originV = 3 - (minV + maxV) / 2 * scale
+        func screen(_ p: Vector3) -> (Double, Double) {
+            let (u, v) = project(p)
+            return (originU + u * scale, originV + v * scale)
+        }
+        func n(_ value: Double) -> String { String(format: "%.4f", value) }
+        func line(_ a: Vector3, _ b: Vector3, color: String) -> Illustration.Element {
+            let p = screen(a), q = screen(b)
+            return .init(kind: .line, x: n(p.0), y: n(p.1), x2: n(q.0), y2: n(q.1), color: color)
+        }
+        var elements: [Illustration.Element] = []
+        if let solid = SpaceFigureView.solid(of: figure.points) {
+            let corners = (0..<8).map { i in
+                Vector3(i & 1 == 0 ? solid.low.x : solid.high.x, i & 2 == 0 ? solid.low.y : solid.high.y, i & 4 == 0 ? solid.low.z : solid.high.z)
+            }
+            for i in 0..<8 {
+                for bit in [1, 2, 4] where i & bit == 0 {
+                    elements.append(line(corners[i], corners[i | bit], "muted"))
+                }
+            }
+        }
+        let named = Dictionary(figure.points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
+        for edge in figure.edges ?? [] {
+            guard let (a, b) = Self.ends(of: edge, in: named) else { continue }
+            elements.append(line(a, b, "white"))
+        }
+        if let line3 = figure.line, let p = Vector3(line3.point), let d = Vector3(line3.direction),
+           let box = SpaceFigureView.solid(of: figure.points),
+           let (a, b) = SpaceFigureView.clip(point: p, direction: d, to: (low: box.low - Vector3(0.2, 0.2, 0.2), high: box.high + Vector3(0.2, 0.2, 0.2))) {
+            elements.append(line(a, b, "accent"))
+            let end = screen(b)
+            let label = (line3.name?.isEmpty == false ? line3.name! : (line3.through ?? []).prefix(2).joined())
+            if !label.isEmpty {
+                elements.append(.init(kind: .label, x: n(end.0 + 0.15), y: n(end.1 + 0.25), text: label, color: "accent"))
+            }
+        }
+        if let plane = figure.plane, let normal = Vector3(plane.normal), let point = Vector3(plane.point),
+           let box = SpaceFigureView.solid(of: figure.points) {
+            let polygon = SpaceFigureView.section(of: (low: box.low, high: box.high), normal: normal, point: point)
+            if polygon.count >= 3 {
+                for index in polygon.indices {
+                    elements.append(line(polygon[index], polygon[(index + 1) % polygon.count], "second"))
+                }
+                if let name = plane.name, !name.isEmpty {
+                    let centre = polygon.reduce(Vector3(0, 0, 0), +) * (1 / Double(polygon.count))
+                    let at = screen(centre)
+                    elements.append(.init(kind: .label, x: n(at.0 + 0.2), y: n(at.1 - 0.35), text: name, color: "second"))
+                }
+            }
+        }
+        for vertex in figure.points {
+            let at = screen(vertex.vector)
+            elements.append(.init(kind: .point, x: n(at.0), y: n(at.1), text: vertex.name, color: "white"))
+        }
+        let origin = screen(Vector3(0, 0, 0))
+        elements.append(.init(kind: .label, x: n(origin.0 - 0.35), y: n(origin.1 - 0.3), text: "O", color: "muted"))
+        guard !elements.isEmpty else { return nil }
+        return Illustration(title: title.isEmpty ? "Figure" : title, width: 10, height: 6, duration: nil, parameters: [], elements: elements)
+    }
 }
