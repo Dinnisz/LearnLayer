@@ -25,6 +25,16 @@ struct ProblemSolution: Codable {
     /// Formulas the solution relies on, kept at hand beside it.
     var formulas: [Formula]?
 
+    /// Formulas a step of this part actually names or writes. A formula that
+    /// only another part of the group uses stays off this part's stage.
+    func formulas(for part: Part) -> [Formula] {
+        let haystack = ([part.asks, part.hint, part.answer.text, part.answerLatex ?? ""]
+            + part.steps
+            + (part.cards ?? []).flatMap { [$0.title, $0.note ?? "", $0.latex] }
+        ).joined(separator: "\n")
+        return (formulas ?? []).filter { FormulaUse.isReferenced(name: $0.name, latex: $0.latex, in: haystack) }
+    }
+
     /// Formulas a step actually names or writes. The rest stay off the stage.
     var formulasAtHand: [Formula] {
         let haystack = parts.map { part in

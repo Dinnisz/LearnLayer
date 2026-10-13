@@ -16,14 +16,9 @@ enum FormulaUse {
         if words.contains(where: { hay.contains($0) }) { return true }
         let chunk = compact(latex)
         let body = compact(haystack)
-        if chunk.count >= 4, body.contains(chunk) { return true }
-        guard chunk.count >= 8 else { return false }
-        var index = chunk.startIndex
-        while let end = chunk.index(index, offsetBy: 8, limitedBy: chunk.endIndex) {
-            if body.contains(chunk[index..<end]) { return true }
-            index = chunk.index(after: index)
-        }
-        return false
+        // The whole formula, not an 8-character slice: a slice of one identity
+        // shows up inside unrelated algebra and pulls that identity on stage.
+        return chunk.count >= 4 && body.contains(chunk)
     }
 
     /// Structural TeX, dropped so two different formulas don't match on `\frac`.
