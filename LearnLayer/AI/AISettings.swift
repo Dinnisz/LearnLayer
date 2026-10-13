@@ -20,8 +20,8 @@ enum AISettings {
     /// Low-latency ElevenLabs model on OpenRouter. Flash is the cheaper option.
     static let defaultSpeechModel = SpeechPrice.defaultModel
     static let flashSpeechModel = SpeechPrice.flashModel
-    /// Rachel, a public premade ElevenLabs voice. Not a secret; Settings replaces it.
-    static let defaultSpeechVoiceID = "21m00Tcm4TlvDq8ikWAM"
+    /// `river` is the models-API premade voice that is relaxed and gender-neutral, so the tutor stays calm, clear, and mid-pitch.
+    static let defaultSpeechVoiceID = "river"
 
     /// The model for questions that rely on a figure (circuits, diagrams):
     /// it must read images well. Changeable in Settings.

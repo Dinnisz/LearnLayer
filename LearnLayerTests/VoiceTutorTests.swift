@@ -135,7 +135,7 @@ struct VoiceTutorTests {
         let eleven = try #require(options["elevenlabs"] as? [String: Any])
         #expect(body["model"] as? String == "elevenlabs/eleven-v4-turbo")
         #expect(body["input"] as? String == "Olá")
-        #expect(body["voice"] as? String == "21m00Tcm4TlvDq8ikWAM")
+        #expect(body["voice"] as? String == "river")
         #expect(body["response_format"] as? String == "mp3")
         #expect(eleven["language_code"] as? String == "pt-PT")
         #expect(eleven["voice_settings"] == nil)
