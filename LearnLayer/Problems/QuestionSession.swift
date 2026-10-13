@@ -979,7 +979,13 @@ final class QuestionSession: SpotlightSession {
             defer { isAnsweringFollowUp = false }
             let help = try? await TextHelpProvider.help(
                 passage: self.question.text,
-                context: "Student's question: \(trimmed)\n\nThe whole exercise:\n\(self.question.groupText)",
+                context: TextHelpContext.followUp(
+                    studentQuestion: trimmed,
+                    exercise: self.question.groupText,
+                    partLabel: self.part?.label ?? "",
+                    partAsks: self.part?.asks ?? "",
+                    partAnswer: self.part?.answer.text ?? ""
+                ),
                 image: images.first
             )
             guard followUpQuestion == trimmed else { return }
