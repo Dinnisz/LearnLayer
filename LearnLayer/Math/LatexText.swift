@@ -23,10 +23,6 @@ enum LatexText {
         // "\ " spacing, and \! which only tightens.
         text = text.replacingOccurrences(of: #"\\ "#, with: #"\\; "#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\!"#, with: "", options: .regularExpression)
-        // A space command just before a sign ("x=3:\; -\frac92") hides from the
-        // renderer that the sign follows a relation, and trips it (an
-        // assertion in debug builds): the sign keeps its own spacing instead.
-        text = text.replacingOccurrences(of: #"\\(?:[;,:]|quad|qquad)\s*([-+])"#, with: " $1", options: .regularExpression)
         // Commands the renderer lacks, as ones it has: upright names, arrows, symbols.
         text = text.replacingOccurrences(of: #"\\operatorname\*?\{"#, with: #"\\mathrm{"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(sen|tg|cotg|sgn|arcsen|arctg)(?![A-Za-z])"#, with: #"\\mathrm{$1}"#, options: .regularExpression)
@@ -37,7 +33,34 @@ enum LatexText {
         for (command, symbol) in [("therefore", "∴"), ("rightleftharpoons", "⇌"), ("checkmark", "✓"), ("dots", "…")] {
             text = text.replacingOccurrences(of: #"\\"# + command + #"(?![A-Za-z])"#, with: #"\\text{"# + symbol + "}", options: .regularExpression)
         }
-        return text
+        // After the rewrites above, which can insert spacing of their own.
+        return avoidingTypesetterAssertion(text)
+    }
+
+    /// Binary operators the renderer spaces against the atom before them.
+    private static let binaryOperator = #"(?:[+\-*]|\\(?:times|cdot|div|pm|mp|ast|star|circ|bullet|wedge|vee|land|lor|cap|cup|oplus|ominus|otimes|odot|oslash|setminus|amalg|wr|uplus|sqcap|sqcup|dagger|ddagger)(?![A-Za-z]))"#
+    /// `\,` `\:` `\>` `\;` `\!` `\ ` `\quad` `\qquad`. The renderer skips these
+    /// and still pairs the atoms on either side.
+    private static let spacingCommand = #"(?:\\(?:[,;:!>]| |qquad|quad)\s*)"#
+
+    /// A spacing command hides the atom before a binary operator, so the
+    /// operator is not reclassified and the typesetter asserts (SwiftMath
+    /// 1.7.3, `MTTypesetter.swift:810`): punctuation, a relation, an open
+    /// delimiter, a large operator or another binary operator, then `\times`
+    /// and the rest. `4!\times` does not: `!` is a close delimiter, and that
+    /// pair has a spacing. `4!,\,\times` does: the comma is punctuation and
+    /// `\,` hides it. The operator keeps its own spacing instead.
+    static func avoidingTypesetterAssertion(_ latex: String) -> String {
+        latex.replacingOccurrences(of: spacingCommand + #"+(?="# + binaryOperator + #")"#, with: " ", options: .regularExpression)
+    }
+
+    /// True when typesetting `latex` as written would hit that assertion.
+    /// A factorial glued to `\times` (`5\times 4!\times 4!`) does not; a
+    /// comma or semicolon with a spacing command before the operator does.
+    static func wouldTripTypesetter(_ latex: String) -> Bool {
+        let left = #"(?:(?<!\\)[,;:=<>()\[\]]|\\(?:colon|cdotp|sum|int|prod|lim)(?![A-Za-z])|[+\-*]|"# + binaryOperator + #")"#
+        let gap = #"(?:\s*"# + spacingCommand + #"\s*)+"#
+        return latex.range(of: left + gap + binaryOperator, options: .regularExpression) != nil
     }
 
     /// The cells of a \begin{array}…\end{array} (a sign or variation table),
