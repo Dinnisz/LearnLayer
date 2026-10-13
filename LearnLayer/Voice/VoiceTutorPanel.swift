@@ -26,6 +26,14 @@ struct VoiceTutorPanel: View {
         )
     }
 
+    /// The formula the marks should land on, when the reply wrote one.
+    private func formulaLatex(in reply: VoiceTutorReply) -> String? {
+        reply.drawing.compactMap { command -> String? in
+            if case .formula(let latex) = command.kind { return latex }
+            return nil
+        }.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
     /// The symbol being said right now, so a formula can ring that glyph.
     private var hotTerm: String? {
         guard let focus = session.focusMark, session.activeMarks.contains(focus),
@@ -94,7 +102,9 @@ struct VoiceTutorPanel: View {
                                 command: command,
                                 graphs: graphs,
                                 hot: session.activeMarks.contains(index),
-                                hotTerm: hotTerm
+                                hotTerm: hotTerm,
+                                canvasLatex: formulaLatex(in: reply),
+                                canvasText: reply.spoken
                             )
                             .background { VoiceAnchor(id: "m\(index)") }
                             .opacity(session.activeMarks.contains(index) ? 1 : 0.42)
@@ -206,24 +216,24 @@ struct VoiceDrawingRow: View {
     let graphs: VoiceGraphSession
     var hot = false
     var hotTerm: String?
+    /// The formula on screen. Symbol marks are drawn on its glyphs, not on a separate line.
+    var canvasLatex: String? = nil
+    /// Question or spoken line, used when the target is a word rather than a symbol.
+    var canvasText: String? = nil
 
     var body: some View {
+        let strokes = SpeechMarkLayout.strokes(
+            for: command, latex: canvasLatex ?? "", text: canvasText ?? "", fontSize: 22
+        )
         switch command.kind {
-        case .highlight(let term):
-            PenWord(text: term, mark: .underline)
-        case .circle(let term):
-            PenWord(text: term, mark: .circle)
-        case .arrow(let from, let to):
-            HStack(spacing: 8) {
-                PenWord(text: from, mark: .underline)
-                HandDrawnArrow()
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
-                    .frame(width: 64, height: 22)
-                PenWord(text: to, mark: .circle)
+        case .highlight, .circle, .arrow:
+            if strokes.isEmpty {
+                detached
+            } else {
+                MarkedFormula(latex: canvasLatex, text: canvasText ?? "", strokes: strokes)
             }
         case .formula(let latex):
-            MathView(latex: latex, fontSize: 22)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            MarkedFormula(latex: latex, text: "", strokes: strokes)
                 .overlay { FormulaTermMark(latex: latex, term: hotTerm, fontSize: 22) }
         case .plot(let expression, let variable, let xMin, let xMax):
             if let graph = FunctionPlot.make(expression: expression, variable: variable, xMin: xMin, xMax: xMax) {
@@ -237,6 +247,98 @@ struct VoiceDrawingRow: View {
                     }
             } else {
                 MathView(latex: expression, fontSize: 20)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var detached: some View {
+        switch command.kind {
+        case .highlight(let term):
+            PenWord(text: term, mark: .underline)
+        case .circle(let term):
+            PenWord(text: term, mark: .circle)
+        case .arrow(let from, let to):
+            HStack(spacing: 8) {
+                PenWord(text: from, mark: .underline)
+                HandDrawnArrow()
+                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                    .frame(width: 64, height: 22)
+                PenWord(text: to, mark: .circle)
+            }
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// The formula, or the question line, with each stroke sitting on its glyph.
+struct MarkedFormula: View {
+    var latex: String?
+    var text: String
+    var strokes: [SpeechMarkLayout.Stroke]
+    var fontSize: Double = 22
+
+    var body: some View {
+        let formulaStrokes = strokes.filter(\.onFormula)
+        let textStrokes = strokes.filter { !$0.onFormula }
+        VStack(alignment: .leading, spacing: 8) {
+            if let latex, !latex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                MathView(latex: latex, fontSize: fontSize)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay {
+                        SpeechStrokeOverlay(
+                            strokes: formulaStrokes,
+                            bounds: FormulaTerms.bounds(in: latex, fontSize: fontSize)
+                        )
+                    }
+            }
+            if !text.isEmpty, !textStrokes.isEmpty {
+                Text(verbatim: text)
+                    .font(.system(size: 17))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .overlay {
+                        SpeechStrokeOverlay(strokes: textStrokes, bounds: SpeechMarkLayout.textBounds(text, fontSize: 17))
+                    }
+            }
+        }
+    }
+}
+
+/// Scales layout boxes onto the view and draws the pen there.
+private struct SpeechStrokeOverlay: View {
+    var strokes: [SpeechMarkLayout.Stroke]
+    var bounds: MarkRect
+
+    var body: some View {
+        GeometryReader { proxy in
+            let scaleX = proxy.size.width / CGFloat(max(bounds.width, 1))
+            let scaleY = proxy.size.height / CGFloat(max(bounds.height, 1))
+            ForEach(Array(strokes.enumerated()), id: \.offset) { _, stroke in
+                let width = max(CGFloat(stroke.rect.width) * scaleX, 10)
+                let height = max(CGFloat(stroke.rect.height) * scaleY, 10)
+                pen(stroke.kind)
+                    .frame(width: width, height: height)
+                    .position(
+                        x: CGFloat(stroke.rect.x + stroke.rect.width / 2) * scaleX,
+                        y: CGFloat(stroke.rect.y + stroke.rect.height / 2) * scaleY
+                    )
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func pen(_ kind: SpeechMarkLayout.Kind) -> some View {
+        let style = StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
+        return Group {
+            switch kind {
+            case .circle:
+                HandDrawnCircle().stroke(Color.accentColor, style: style)
+            case .underline:
+                HandDrawnUnderline().stroke(Color.accentColor, style: style)
+            case .arrow:
+                HandDrawnArrow().stroke(Color.accentColor, style: style)
             }
         }
     }

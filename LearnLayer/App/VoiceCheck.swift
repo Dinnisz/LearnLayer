@@ -103,38 +103,26 @@ enum VoiceCheck {
                 orb(phase: .presenting, speaking: true, level: 0.75, focus: index, count: count),
                 to: output.appendingPathComponent("orb-mark-\(index).png")
             )
+            let strokes = SpeechMarkLayout.strokes(for: command, latex: latex ?? "", text: question, fontSize: 22)
             let card = VStack(alignment: .leading, spacing: 12) {
                 VoiceMascotView(frame: VoiceMascot.frame(
                     phase: .presenting, speaking: true, level: 0.75, focus: index, drawingCount: count, reduceMotion: false
                 ))
-                VoiceDrawingRow(command: command, graphs: graphs, hot: true, hotTerm: command.term)
-                backdrop(question: question, command: command, latex: latex)
+                if isPlot(command) {
+                    VoiceDrawingRow(command: command, graphs: graphs, hot: true, hotTerm: command.term)
+                }
+                MarkedFormula(latex: latex, text: question, strokes: strokes)
             }
             .padding(18)
             .frame(width: 420, alignment: .leading)
+            .foregroundStyle(.white)
             .background(Color.black)
             write(card, to: output.appendingPathComponent("highlight-\(index).png"))
         }
     }
 
-    /// The formula or the question, under the stroke, so a highlight is not ink on an empty black card.
-    @ViewBuilder
-    private static func backdrop(question: String, command: VoiceDrawingCommand, latex: String?) -> some View {
-        let rowIsFormula = isFormula(command)
-        if let latex, !rowIsFormula {
-            MathView(latex: latex, fontSize: 22)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if !question.isEmpty, !rowIsFormula || latex == nil {
-            Text(verbatim: question)
-                .font(.system(size: 17))
-                .foregroundStyle(.white)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private static func isFormula(_ command: VoiceDrawingCommand) -> Bool {
-        if case .formula = command.kind { return true }
+    private static func isPlot(_ command: VoiceDrawingCommand) -> Bool {
+        if case .plot = command.kind { return true }
         return false
     }
 

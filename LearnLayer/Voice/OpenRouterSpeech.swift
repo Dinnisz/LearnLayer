@@ -14,10 +14,18 @@ struct OpenRouterSpeech: Sendable {
     var session: URLSession = .shared
     static let endpoint = URL(string: "https://openrouter.ai/api/v1/audio/speech")!
 
-    enum Failure: Error {
+    enum Failure: Error, CustomStringConvertible {
         case missingCredentials
-        case http(Int)
+        case http(Int, String)
         case emptyAudio
+
+        var description: String {
+            switch self {
+            case .missingCredentials: return "missing credentials"
+            case .http(let status, let body): return "http(\(status)) \(body)"
+            case .emptyAudio: return "empty audio"
+            }
+        }
     }
 
     /// MP3 bytes. PCM is a valid request format, and AVAudioPlayer needs a
@@ -52,10 +60,11 @@ struct OpenRouterSpeech: Sendable {
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard let audio = OpenRouterSpeechRequest.audio(from: data, status: status) else {
+            let message = OpenRouterSpeechRequest.errorText(from: data)
             #if DEBUG
-            print("OpenRouter voice failed (\(status)).")
+            print("OpenRouter voice failed (\(status)): \(message)")
             #endif
-            if !(200..<300).contains(status) { throw Failure.http(status) }
+            if !(200..<300).contains(status) { throw Failure.http(status, message) }
             throw Failure.emptyAudio
         }
         return audio
@@ -100,7 +109,32 @@ enum OpenRouterSpeechRequest {
     }
 
     /// `language_code` and `voice_settings` sit under `provider.options.elevenlabs`.
-    /// v4 and v4 Turbo reject `speed`, so that field is left out for them.
+    /// Only Flash v2.5 and Turbo v2.5 accept `language_code`; v4 and v4 Turbo
+    /// return HTTP 400 when it is sent. The value is the ISO 639-1 language,
+    /// so `pt-PT` becomes `pt`. v4 and v4 Turbo also reject `speed`.
+    static func languageCode(for locale: String?, model: String) -> String? {
+        let id = model.lowercased()
+        guard id.contains("flash-v2.5") || id.contains("turbo-v2.5") else { return nil }
+        let trimmed = locale?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let language = SpeechLocaleMatch.parts(trimmed).language
+        guard language.count == 2 else { return nil }
+        return language
+    }
+
+    /// A short message from a JSON error body, for the log when speech is refused.
+    static func errorText(from data: Data) -> String {
+        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            if let error = object["error"] as? [String: Any], let message = error["message"] as? String, !message.isEmpty {
+                return String(message.prefix(500))
+            }
+            if let message = object["message"] as? String, !message.isEmpty {
+                return String(message.prefix(500))
+            }
+        }
+        let text = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return String(text.prefix(500))
+    }
+
     static func json(
         model: String,
         input: String,
@@ -116,8 +150,9 @@ enum OpenRouterSpeechRequest {
             "response_format": responseFormat,
         ]
         var eleven: [String: Any] = [:]
-        let language = languageCode?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !language.isEmpty { eleven["language_code"] = language }
+        if let language = Self.languageCode(for: languageCode, model: model) {
+            eleven["language_code"] = language
+        }
         if let settings = voiceSettingsJSON(voiceSettings, model: model) {
             eleven["voice_settings"] = settings
         }

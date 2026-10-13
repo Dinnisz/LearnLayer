@@ -210,6 +210,119 @@ nonisolated enum FormulaTerms {
     }
 }
 
+/// Where a spoken mark sits on the formula or the question line.
+/// The stroke rect is the glyph's box, so it intersects that symbol and not a neighbour.
+nonisolated enum SpeechMarkLayout {
+    enum Kind: Equatable, Sendable {
+        case circle
+        case underline
+        case arrow
+    }
+
+    struct Stroke: Equatable, Sendable {
+        var kind: Kind
+        var rect: MarkRect
+        /// True when `rect` uses the formula's coordinates. False uses the question line.
+        var onFormula: Bool
+    }
+
+    static func strokes(
+        for command: VoiceDrawingCommand, latex: String, text: String, fontSize: Double = 22
+    ) -> [Stroke] {
+        switch command.kind {
+        case .highlight(let term):
+            return single(.underline, names: [term, command.anchor], latex: latex, text: text, fontSize: fontSize)
+        case .circle(let term):
+            return single(.circle, names: [term, command.anchor], latex: latex, text: text, fontSize: fontSize)
+        case .arrow(let from, let to):
+            return arrow(from: from, to: to, anchor: command.anchor, latex: latex, text: text, fontSize: fontSize)
+        case .formula:
+            return single(.circle, names: [command.anchor], latex: latex, text: text, fontSize: fontSize)
+        case .plot:
+            return single(.circle, names: [command.anchor], latex: latex, text: text, fontSize: fontSize)
+        }
+    }
+
+    static func intersects(_ a: MarkRect, _ b: MarkRect) -> Bool {
+        a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    }
+
+    /// The line that holds word glyphs, in the same space as `strokes` that are not on the formula.
+    static func textBounds(_ text: String, fontSize: Double) -> MarkRect {
+        let width = characterWidth(fontSize) * Double(max((text as NSString).length, 1))
+        return MarkRect(x: 0, y: 0, width: width, height: fontSize * 1.25)
+    }
+
+    private static func single(
+        _ kind: Kind, names: [String?], latex: String, text: String, fontSize: Double
+    ) -> [Stroke] {
+        guard let placed = place(names, latex: latex, text: text, fontSize: fontSize) else { return [] }
+        return [Stroke(kind: kind, rect: placed.rect, onFormula: placed.onFormula)]
+    }
+
+    private static func arrow(
+        from: String, to: String, anchor: String?, latex: String, text: String, fontSize: Double
+    ) -> [Stroke] {
+        guard let start = place([from, anchor], latex: latex, text: text, fontSize: fontSize),
+              let end = place([to], latex: latex, text: text, fontSize: fontSize),
+              start.onFormula == end.onFormula else {
+            return single(.circle, names: [to, from, anchor], latex: latex, text: text, fontSize: fontSize)
+        }
+        let left = min(start.rect.x + start.rect.width, end.rect.x)
+        let right = max(start.rect.x, end.rect.x)
+        let span = MarkRect(
+            x: left,
+            y: min(start.rect.y, end.rect.y) + fontSize * 0.25,
+            width: max(right - left, fontSize * 0.4),
+            height: fontSize * 0.5
+        )
+        return [
+            Stroke(kind: .underline, rect: start.rect, onFormula: start.onFormula),
+            Stroke(kind: .arrow, rect: span, onFormula: start.onFormula),
+            Stroke(kind: .circle, rect: end.rect, onFormula: end.onFormula),
+        ]
+    }
+
+    private static func place(
+        _ names: [String?], latex: String, text: String, fontSize: Double
+    ) -> (rect: MarkRect, onFormula: Bool)? {
+        let candidates = names.compactMap { name -> String? in
+            let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        if !latex.isEmpty {
+            for name in candidates {
+                if let box = FormulaTerms.box(for: name, in: latex, fontSize: fontSize) {
+                    return (box, true)
+                }
+            }
+        }
+        if !text.isEmpty {
+            for name in candidates {
+                if let box = textGlyph(of: name, in: text, fontSize: fontSize) {
+                    return (box, false)
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func textGlyph(of term: String, in text: String, fontSize: Double) -> MarkRect? {
+        guard let range = SpeechSync.wordRange(of: term, in: text), range.length > 0 else { return nil }
+        let width = characterWidth(fontSize)
+        return MarkRect(
+            x: Double(range.location) * width,
+            y: 0,
+            width: Double(range.length) * width,
+            height: fontSize
+        )
+    }
+
+    private static func characterWidth(_ fontSize: Double) -> Double {
+        fontSize * 0.52
+    }
+}
+
 /// A point on a curve the app can evaluate, in the same box space as the graph view.
 enum PlotTerms {
     static func box(

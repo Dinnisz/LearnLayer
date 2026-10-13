@@ -130,19 +130,23 @@ struct VoiceTutorTests {
             languageCode: "pt-PT",
             voiceSettings: nil
         )
-        let provider = try #require(body["provider"] as? [String: Any])
-        let options = try #require(provider["options"] as? [String: Any])
-        let eleven = try #require(options["elevenlabs"] as? [String: Any])
-        #expect(body["model"] as? String == "elevenlabs/eleven-v4-turbo")
-        #expect(body["input"] as? String == "Olá")
-        #expect(body["voice"] as? String == "river")
-        #expect(body["response_format"] as? String == "mp3")
-        #expect(eleven["language_code"] as? String == "pt-PT")
-        #expect(eleven["voice_settings"] == nil)
+        let encoded = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
+        let object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        let json = try #require(String(data: encoded, encoding: .utf8))
+        #expect(object["model"] as? String == "elevenlabs/eleven-v4-turbo")
+        #expect(object["input"] as? String == "Olá")
+        #expect(object["voice"] as? String == "river")
+        #expect(object["response_format"] as? String == "mp3")
+        #expect(object["provider"] == nil)
+        #expect(object["speed"] == nil)
+        #expect(!json.contains("language_code"))
+        #expect(OpenRouterSpeechRequest.languageCode(for: "pt-PT", model: SpeechPrice.defaultModel) == nil)
+        #expect(OpenRouterSpeechRequest.languageCode(for: "pt-PT", model: SpeechPrice.flashModel) == "pt")
+        #expect(OpenRouterSpeechRequest.languageCode(for: " en-GB ", model: SpeechPrice.flashModel) == "en")
         let withSettings = OpenRouterSpeechRequest.json(
             model: SpeechPrice.defaultModel,
             input: "Hello",
-            voice: "voice",
+            voice: "river",
             responseFormat: "pcm",
             languageCode: " en-GB ",
             voiceSettings: OpenRouterSpeechRequest.VoiceSettings(
@@ -154,11 +158,25 @@ struct VoiceTutorTests {
         )
         let settings = try #require(tuned["voice_settings"] as? [String: Any])
         #expect(withSettings["response_format"] as? String == "pcm")
-        #expect(tuned["language_code"] as? String == "en-GB")
+        #expect(tuned["language_code"] == nil)
         #expect(settings["similarity_boost"] as? Double == 0.8)
         #expect(settings["use_speaker_boost"] as? Bool == true)
         #expect(settings["stability"] as? Double == 0.5)
         #expect(settings["speed"] == nil)
+        let regional = OpenRouterSpeechRequest.json(
+            model: SpeechPrice.flashModel,
+            input: "Olá",
+            voice: "river",
+            responseFormat: "mp3",
+            languageCode: "pt-PT",
+            voiceSettings: nil
+        )
+        let flashLanguage = try #require(
+            ((regional["provider"] as? [String: Any])?["options"] as? [String: Any])?["elevenlabs"] as? [String: Any]
+        )
+        #expect(flashLanguage["language_code"] as? String == "pt")
+        let refused = Data(#"{"error":{"code":400,"message":"language_code is not supported"}}"#.utf8)
+        #expect(OpenRouterSpeechRequest.errorText(from: refused) == "language_code is not supported")
         let slower = OpenRouterSpeechRequest.json(
             model: "elevenlabs/eleven-flash-v2.5",
             input: "Hello",
@@ -514,6 +532,33 @@ struct VoiceTutorTests {
         #expect(v == same)
         #expect(FormulaTerms.box(for: "v_{0}", in: latex, fontSize: 20) == v)
         #expect(FormulaTerms.box(for: "z", in: latex, fontSize: 20) == nil)
+        let newton = "F = ma"
+        let font = 22.0
+        let letterA = try #require(FormulaTerms.box(for: "a", in: newton, fontSize: font))
+        let letterF = try #require(FormulaTerms.box(for: "F", in: newton, fontSize: font))
+        let circled = SpeechMarkLayout.strokes(
+            for: .circle(term: "a", anchor: "a"), latex: newton, text: "F = ma", fontSize: font
+        )
+        #expect(circled.count == 1)
+        #expect(circled[0].onFormula)
+        #expect(SpeechMarkLayout.intersects(circled[0].rect, letterA))
+        #expect(!SpeechMarkLayout.intersects(circled[0].rect, letterF))
+        let pointed = SpeechMarkLayout.strokes(
+            for: .arrow(from: "F", to: "a", anchor: "força"), latex: newton, text: "a força", fontSize: font
+        )
+        let underlined = try #require(pointed.first { $0.kind == .underline })
+        let ring = try #require(pointed.first { $0.kind == .circle })
+        #expect(SpeechMarkLayout.intersects(underlined.rect, letterF))
+        #expect(SpeechMarkLayout.intersects(ring.rect, letterA))
+        #expect(!SpeechMarkLayout.intersects(ring.rect, letterF))
+        let spoken = SpeechMarkLayout.strokes(
+            for: .highlight(term: "força", anchor: "força"), latex: newton, text: "quanto maior for a força", fontSize: font
+        )
+        #expect(spoken.count == 1)
+        #expect(spoken[0].onFormula == false)
+        #expect(spoken[0].rect.x > 0)
+        #expect(SpeechMarkLayout.intersects(spoken[0].rect, spoken[0].rect))
+
         #expect(FormulaTerms.box(for: "a", in: "\\alpha", fontSize: 20) == nil)
         #expect(FormulaTerms.box(for: "alpha", in: "\\alpha", fontSize: 20) != nil)
         #expect(FormulaTerms.key("v_{0}").base == "v")
