@@ -18,9 +18,12 @@ enum SelfTest {
             await layoutCheck(reader: reader)
             return
         }
-        guard isRequested,
-              let sample = Bundle.main.url(forResource: "Sample", withExtension: "pdf")
-        else { return }
+        guard isRequested else { return }
+        defer { DebugExit.finish() }
+        guard let sample = Bundle.main.url(forResource: "Sample", withExtension: "pdf") else {
+            print("SelfTest: Sample.pdf is missing from the app bundle.")
+            return
+        }
         let output = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("SelfTest")
         try? FileManager.default.removeItem(at: output)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -299,7 +302,6 @@ enum SelfTest {
 
             """
         try? report.write(to: output.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
-        NSApp.terminate(nil)
     }
 
     /// Without any UI: explains the sample equation twice and checks that the
@@ -350,6 +352,26 @@ enum SelfTest {
         var show: String?
     }
 
+    /// Why `-layoutCheck` cannot start, when `EvalLayout.json` is missing,
+    /// unreadable or empty. Nil when there are items to open.
+    static func missingLayoutInput() -> String? {
+        let directory = URL(fileURLWithPath: NSTemporaryDirectory())
+        let listURL = directory.appendingPathComponent("EvalLayout.json")
+        let expected = #"a JSON array of {"pdf", "page", "label", "width"}"#
+        guard FileManager.default.fileExists(atPath: listURL.path) else {
+            return EvalInputs.missingFile(command: "-layoutCheck", fileName: "EvalLayout.json", directory: directory, expected: expected)
+        }
+        guard let data = try? Data(contentsOf: listURL),
+              let items = try? JSONDecoder().decode([LayoutItem].self, from: data)
+        else {
+            return EvalInputs.unreadableFile(command: "-layoutCheck", url: listURL, expected: expected)
+        }
+        if items.isEmpty {
+            return "-layoutCheck: \(listURL.path) has no items. Expected \(expected)."
+        }
+        return nil
+    }
+
     /// Debug-only: opens real exam questions at given window widths and
     /// snapshots the stage. Reads `EvalLayout.json` and the PDFs from the
     /// app's temporary directory. Launch with `-layoutCheck`.
@@ -359,23 +381,14 @@ enum SelfTest {
         let output = directory.appendingPathComponent("Layout")
         try? FileManager.default.removeItem(at: output)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        defer { NSApp.terminate(nil) }
-        let listURL = directory.appendingPathComponent("EvalLayout.json")
-        let expected = #"a JSON array of {"pdf", "page", "label", "width"}"#
-        guard FileManager.default.fileExists(atPath: listURL.path) else {
-            print(EvalInputs.missingFile(command: "-layoutCheck", fileName: "EvalLayout.json", directory: directory, expected: expected))
+        defer { DebugExit.finish() }
+        if let message = missingLayoutInput() {
+            print(message)
             return
         }
-        guard let data = try? Data(contentsOf: listURL),
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent("EvalLayout.json")),
               let items = try? JSONDecoder().decode([LayoutItem].self, from: data)
-        else {
-            print(EvalInputs.unreadableFile(command: "-layoutCheck", url: listURL, expected: expected))
-            return
-        }
-        if items.isEmpty {
-            print("-layoutCheck: \(listURL.path) has no items. Expected \(expected).")
-            return
-        }
+        else { return }
         await pause(1.5)
         for (index, item) in items.enumerated() {
             reader.open(directory.appendingPathComponent(item.pdf))

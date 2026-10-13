@@ -8,8 +8,16 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
+        // Before any window: a missing layout file must print and exit.
+        // Waiting for the view's task leaves the process with no output.
+        if ProcessInfo.processInfo.arguments.contains("-layoutCheck"),
+           let message = SelfTest.missingLayoutInput() {
+            DebugExit.finish(message)
+        }
         if StageCheck.isRequested {
-            StageCheck.run()
+            // Snapshots must not run inside this method. RunLoop.main.run
+            // nests the main run loop before launch returns and never comes back.
+            DispatchQueue.main.async { StageCheck.run() }
             return
         }
         if MathCheck.isRequested {
@@ -48,5 +56,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DataMigration.moveOutOfSandboxContainerIfNeeded()
         NotchPillController.shared.show()
         AnywhereController.shared.startIfAllowed()
+    }
+
+    /// A path after `-evalDir` is not a document. Opening it blocks on a panel
+    /// before `-selfTest` or `-stageCheck` can run.
+    func application(_ sender: NSApplication, openFile filename: String) -> Bool {
+        #if DEBUG
+        if DebugLaunch.ignoresDocuments { return true }
+        #endif
+        return false
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        #if DEBUG
+        if DebugLaunch.ignoresDocuments { return }
+        #endif
     }
 }

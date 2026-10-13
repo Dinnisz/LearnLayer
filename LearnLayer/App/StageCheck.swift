@@ -44,7 +44,7 @@ enum StageCheck {
         }
         textSamples(to: output)
         print("StageCheck: \(output.path)")
-        NSApp.terminate(nil)
+        DebugExit.finish()
     }
 
     /// Saved answers, from `<-evalDir>/stagecheck/*.json` (kept with the exam
@@ -270,9 +270,14 @@ enum StageCheck {
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.contentView = host
         host.layoutSubtreeIfNeeded()
-        // A few passes, so measured heights settle.
+        // A few passes, so measured heights settle. `run(until:)` from
+        // applicationDidFinishLaunching never returns; this loop is bounded
+        // and only runs after launch has returned to the main run loop.
         for _ in 0..<6 {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+            let until = Date().addingTimeInterval(0.12)
+            while Date() < until {
+                RunLoop.main.run(mode: .default, before: until)
+            }
             host.layoutSubtreeIfNeeded()
         }
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
