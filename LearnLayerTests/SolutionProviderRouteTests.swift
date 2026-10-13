@@ -70,8 +70,9 @@ struct SolutionProviderRouteTests {
         #expect(RouteDecision.decide(classification: commentary, subject: "数学").needsStrongModel == true)
         #expect(RouteDecision.decide(classification: commentary, subject: "Física").needsStrongModel == true)
         #expect(RouteDecision.decide(classification: commentary, subject: "Química").needsStrongModel == true)
-        #expect(RouteDecision.decide(classification: commentary, subject: "Biology and Geology").needsStrongModel == false)
-        #expect(RouteDecision.decide(classification: commentary, subject: "Biologia e Geologia").needsStrongModel == false)
+        #expect(RouteDecision.decide(classification: commentary, subject: "Biology and Geology").needsStrongModel == true)
+        #expect(RouteDecision.decide(classification: commentary, subject: "Biologia e Geologia").reason == "quantitative subject")
+        #expect(RouteDecision.decide(classification: commentary, subject: "Geologia").needsStrongModel == true)
         #expect(RouteDecision.decide(classification: commentary, subject: "História A").needsStrongModel == false)
         #expect(RouteDecision.decide(classification: commentary, subject: "Filosofia").needsStrongModel == false)
         #expect(RouteDecision.decide(classification: nil, subject: "History A").needsStrongModel == true)
@@ -180,15 +181,15 @@ struct SolutionProviderRouteTests {
             let before = calls.value
             #expect(RouteDecision.hardOverride(groupText: sample) == nil, "counted as an equation: \(sample)")
             let route = try? await SolutionProvider.classifiedRoute(groupText: sample, images: [], subject: "Filosofia")
-            #expect(route?.needsStrongModel == false, sample)
+            #expect(route?.needsStrongModel == false, "\(sample)")
             #expect(calls.value == before + 1, "classifier skipped: \(sample)")
         }
         let formulas = ["f(x)", "Resolve 2x + 1.", "Calcula x^2.", "Simplifica x² + 1."]
         for formula in formulas {
             let before = calls.value
-            #expect(RouteDecision.hardOverride(groupText: formula)?.reason == "equation", formula)
+            #expect(RouteDecision.hardOverride(groupText: formula)?.reason == "equation", "\(formula)")
             let route = try? await SolutionProvider.classifiedRoute(groupText: formula, images: [], subject: "Filosofia")
-            #expect(route?.reason == "equation", formula)
+            #expect(route?.reason == "equation", "\(formula)")
             #expect(calls.value == before, "classifier ran for \(formula)")
         }
     }
@@ -239,9 +240,9 @@ struct SolutionProviderRouteTests {
             "Répondez en citant l'auteur du texte.",
         ]
         for essay in essays {
-            #expect(RouteDecision.hardOverride(groupText: essay) == nil, essay)
+            #expect(RouteDecision.hardOverride(groupText: essay) == nil, "\(essay)")
             let route = try? await SolutionProvider.classifiedRoute(groupText: essay, images: [], subject: nil)
-            #expect(route?.needsStrongModel == false, essay)
+            #expect(route?.needsStrongModel == false, "\(essay)")
         }
         #expect(calls.value == essays.count)
     }
@@ -260,7 +261,7 @@ struct SolutionProviderRouteTests {
         }
         defer { QuestionClassifier.mock = nil }
         for essay in essays {
-            #expect(RouteDecision.hardOverride(groupText: essay) == nil, essay)
+            #expect(RouteDecision.hardOverride(groupText: essay) == nil, "\(essay)")
             let route = try? await SolutionProvider.classifiedRoute(groupText: essay, images: [], subject: nil)
             #expect(route?.needsStrongModel == false, "expected fast: \(essay)")
         }
@@ -305,10 +306,10 @@ struct SolutionProviderRouteTests {
             "Calcule a constante de equilíbrio Kc à temperatura T.",
         ]
         for text in prose {
-            #expect(RouteDecision.hardOverride(groupText: text) == nil, text)
+            #expect(RouteDecision.hardOverride(groupText: text) == nil, "\(text)")
             let route = try? await SolutionProvider.classifiedRoute(groupText: text, images: [], subject: nil)
-            #expect(route?.needsStrongModel == true, text)
-            #expect(route?.kind == "calculation", text)
+            #expect(route?.needsStrongModel == true, "\(text)")
+            #expect(route?.kind == "calculation", "\(text)")
         }
         #expect(calls.value == prose.count)
         let before = calls.value
@@ -332,9 +333,9 @@ struct SolutionProviderRouteTests {
         }
         defer { QuestionClassifier.mock = nil }
         for text in prose {
-            #expect(RouteDecision.hardOverride(groupText: text) == nil, text)
+            #expect(RouteDecision.hardOverride(groupText: text) == nil, "\(text)")
             let route = try? await SolutionProvider.classifiedRoute(groupText: text, images: [], subject: "História A")
-            #expect(route?.needsStrongModel == false, text)
+            #expect(route?.needsStrongModel == false, "\(text)")
         }
         #expect(RouteDecision.hardOverride(groupText: "The army marched 5 km in 1944.")?.reason == "unit")
         #expect(RouteDecision.hardOverride(groupText: "Un tren recorre 5 km en 2 h.")?.reason == "unit")
@@ -353,7 +354,7 @@ struct SolutionProviderRouteTests {
             "Simplifica x² + 1.",
         ]
         for text in equations {
-            #expect(RouteDecision.hardOverride(groupText: text)?.reason == "equation", text)
+            #expect(RouteDecision.hardOverride(groupText: text)?.reason == "equation", "\(text)")
         }
         let sums = ["Compute 2 - 3.", "求２＋３的值。", "احسب ٢+٣", "محاسبه کنید: ۵+۳", "मान ज्ञात कीजिए: २+३"]
         QuestionClassifier.mock = { _ in
@@ -361,9 +362,9 @@ struct SolutionProviderRouteTests {
         }
         defer { QuestionClassifier.mock = nil }
         for text in sums {
-            #expect(RouteDecision.hardOverride(groupText: text) == nil, text)
+            #expect(RouteDecision.hardOverride(groupText: text) == nil, "\(text)")
             let route = try? await SolutionProvider.classifiedRoute(groupText: text, images: [], subject: nil)
-            #expect(route?.kind == "calculation", text)
+            #expect(route?.kind == "calculation", "\(text)")
         }
     }
 
@@ -374,18 +375,18 @@ struct SolutionProviderRouteTests {
             return RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
         }
         defer { QuestionClassifier.mock = nil }
-        let quantitative = ["Mathematics", "Matemática", "数学", "Física", "Física e Química A", "MACS", "Química"]
+        let quantitative = ["Mathematics", "Matemática", "数学", "Física", "Física e Química A", "MACS", "Química", "Biology and Geology", "Biologia e Geologia", "Biologie", "Geologia"]
         for subject in quantitative {
             let before = calls.value
             let route = try? await SolutionProvider.classifiedRoute(groupText: "Who wrote the Principia?", images: [], subject: subject)
-            #expect(route?.needsStrongModel == true, subject)
-            #expect(route?.reason == "quantitative subject", subject)
-            #expect(calls.value == before, subject)
+            #expect(route?.needsStrongModel == true, "\(subject)")
+            #expect(route?.reason == "quantitative subject", "\(subject)")
+            #expect(calls.value == before, "\(subject)")
         }
-        let readingSubjects = ["History", "História A", "Philosophie", "English", "Biology and Geology", "Biologie", "Geologia"]
+        let readingSubjects = ["History", "História A", "Philosophie", "English"]
         for subject in readingSubjects {
             let route = try? await SolutionProvider.classifiedRoute(groupText: "Who wrote the Principia?", images: [], subject: subject)
-            #expect(route?.needsStrongModel == false, subject)
+            #expect(route?.needsStrongModel == false, "\(subject)")
         }
         #expect(calls.value == readingSubjects.count)
         QuestionClassifier.mock = { _ in nil }
@@ -405,8 +406,8 @@ struct SolutionProviderRouteTests {
         defer { QuestionClassifier.mock = nil }
         for subject in ["História A", "History A", "Filosofia", "Philosophy", "فلسفة"] {
             let route = try? await SolutionProvider.classifiedRoute(groupText: history, images: [Data([1, 2, 3])], subject: subject)
-            #expect(route?.needsStrongModel == false, subject)
-            #expect(route?.kind == "reading", subject)
+            #expect(route?.needsStrongModel == false, "\(subject)")
+            #expect(route?.kind == "reading", "\(subject)")
         }
         let empty = try? await SolutionProvider.classifiedRoute(groupText: "", images: [], subject: "Filosofia")
         #expect(empty?.needsStrongModel == false)
@@ -474,8 +475,9 @@ struct SolutionProviderRouteTests {
         let biologyRoute = try? await SolutionProvider.classifiedRoute(
             groupText: biology, images: [], subject: "Biology and Geology"
         )
-        #expect(biologyRoute?.needsStrongModel == false)
-        #expect(calls.value == 3)
+        #expect(biologyRoute?.needsStrongModel == true)
+        #expect(biologyRoute?.reason == "quantitative subject")
+        #expect(calls.value == 2)
     }
 
     @Test func extraPagesDoNotMakeAReadingQuestionStrong() async {
@@ -487,6 +489,32 @@ struct SolutionProviderRouteTests {
         let route = try? await SolutionProvider.classifiedRoute(groupText: essay, images: [Data([0x01]), Data([0x02])], subject: "English")
         #expect(route?.needsStrongModel == false)
         #expect(route?.kind == "reading")
+    }
+
+    @Test func garbledSymbolsAndSimilarChoicesSkipTheClassifier() async {
+        let calls = CallCount()
+        QuestionClassifier.mock = { _ in
+            calls.value += 1
+            return RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
+        }
+        defer { QuestionClassifier.mock = nil }
+        let fil3 = #"P, P Q R R" /"#
+        let symbols = try? await SolutionProvider.classifiedRoute(groupText: fil3, images: [], subject: "Filosofia")
+        #expect(symbols?.needsStrongModel == true)
+        #expect(symbols?.reason == "garbled text")
+        let fil8 = """
+        (A) determinada pelo dever
+        (B) conforme ao dever
+        """
+        let choices = try? await SolutionProvider.classifiedRoute(groupText: fil8, images: [], subject: "Filosofia")
+        #expect(choices?.needsStrongModel == true)
+        #expect(choices?.reason == "similar options")
+        #expect(calls.value == 0)
+        let biology = try? await SolutionProvider.classifiedRoute(
+            groupText: "Name the organelle that produces ATP.", images: [], subject: "Biology and Geology"
+        )
+        #expect(biology?.reason == "quantitative subject")
+        #expect(calls.value == 0)
     }
     #endif
 
@@ -512,5 +540,36 @@ struct SolutionProviderRouteTests {
         let named = ExamFileSubject.resolve(explicit: "Philosophy", pdfName: "MatA635.pdf")
         #expect(RouteDecision.decide(classification: reading(), subject: named).needsStrongModel == false)
         #expect(RouteDecision.hardOverride(groupText: essay) == nil)
+    }
+
+    @Test func garbledLogicSymbolsAndNearIdenticalOptionsGoStrong() {
+        let fil3 = #"P, P Q R R" /"#
+        #expect(RouteDecision.hardOverride(groupText: fil3)?.needsStrongModel == true)
+        #expect(RouteDecision.hardOverride(groupText: fil3)?.reason == "garbled text")
+        let wrapped = "3. Selecione a fórmula lógica.\n(A) \(fil3)\n(B) o texto apresenta a tese do autor sobre a moral"
+        #expect(RouteDecision.hardOverride(groupText: wrapped)?.reason == "garbled text")
+
+        let fil8 = """
+        (A) determinada pelo dever
+        (B) conforme ao dever
+        """
+        #expect(RouteDecision.hardOverride(groupText: fil8)?.needsStrongModel == true)
+        #expect(RouteDecision.hardOverride(groupText: fil8)?.reason == "similar options")
+        #expect(fil8.contains("determinada pelo dever"))
+        #expect(fil8.contains("conforme ao dever"))
+
+        let distinct = """
+        (A) o alívio de chegar a casa
+        (B) a angústia do silêncio
+        """
+        #expect(RouteDecision.hardOverride(groupText: distinct) == nil)
+        #expect(RouteDecision.hardOverride(groupText: "desde que essa ação (A) seja") == nil)
+        #expect(RouteDecision.hardOverride(groupText: "ocorre (A) (B) (C) (D)") == nil)
+        #expect(RouteDecision.decide(classification: reading(), subject: "Biology and Geology").reason == "quantitative subject")
+        #expect(RouteDecision.decide(classification: reading(), subject: "Biologia e Geologia").needsStrongModel == true)
+        #expect(RouteDecision.subjectPushesStrong("Geologia"))
+        #expect(RouteDecision.subjectPushesStrong("Biologie"))
+        #expect(!RouteDecision.subjectPushesStrong("Filosofia"))
+        #expect(!RouteDecision.subjectPushesStrong("História A"))
     }
 }

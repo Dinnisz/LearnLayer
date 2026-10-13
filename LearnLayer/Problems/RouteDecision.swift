@@ -9,8 +9,9 @@ import Foundation
 /// it says the item is reading. `needs_strong` on a reading item still stays
 /// fast unless the reason cites a calculation or figure data. Anything else,
 /// including a failed classification, is strong. An obvious equation or unit
-/// skips the classifier and is strong. Math, physics, or chemistry does the
-/// same. Biology and geology do not. A subject never forces the fast model.
+/// skips the classifier and is strong. Math, physics, chemistry, biology, and
+/// geology do the same. Garbled OCR and multiple-choice options that repeat
+/// each other's wording do too. A subject never forces the fast model.
 enum RouteDecision {
     struct Outcome: Equatable {
         var needsStrongModel: Bool
@@ -53,12 +54,16 @@ enum RouteDecision {
         }
     }
 
-    /// LaTeX, an equation with a variable, or a unit. Nil for a year, a decree,
-    /// a line number, or a manuscript. Those go to the classifier.
+    /// LaTeX, an equation, a unit, garbled OCR, or options that repeat each other.
+    /// Nil for a year, a decree, a line number, or a manuscript. Those go to the classifier.
     static func hardOverride(groupText: String) -> Outcome? {
         let text = westernDigits(groupText)
         if hasEquation(text) { return Outcome(needsStrongModel: true, reason: "equation", kind: "calculation") }
         if hasUnit(text) { return Outcome(needsStrongModel: true, reason: "unit", kind: "calculation") }
+        if isGarbled(groupText) { return Outcome(needsStrongModel: true, reason: "garbled text", kind: "unclassified") }
+        if hasNearIdenticalOptions(groupText) {
+            return Outcome(needsStrongModel: true, reason: "similar options", kind: "reading")
+        }
         return nil
     }
 
@@ -105,15 +110,96 @@ enum RouteDecision {
         return stems.contains { name.contains($0) }
     }
 
-    /// "Math" / "Física" / "数学" lean toward the strong model. "História" does not.
-    /// Biology and geology are left to the classifier.
+    /// "Math" / "Física" / "Biologia" / "数学" lean toward the strong model. "História" does not.
     static func subjectPushesStrong(_ subject: String) -> Bool {
         let name = fold(subject)
         if name.contains("macs") { return true }
-        let stems = ["math", "matem", "phys", "fisic", "chem", "quim", "calc", "algebr", "geometr", "statist"]
+        let stems = ["math", "matem", "phys", "fisic", "chem", "quim", "calc", "algebr", "geometr", "statist", "biolog", "geolog"]
         if stems.contains(where: { name.contains($0) }) { return true }
-        let native = ["数学", "物理", "化学", "幾何", "几何", "统计", "統計", "رياضيات", "فيزياء", "كيمياء"]
+        let native = ["数学", "物理", "化学", "生物", "幾何", "几何", "统计", "統計", "地质", "地質", "رياضيات", "فيزياء", "كيمياء", "أحياء", "جيولوجيا"]
         return native.contains { subject.contains($0) }
+    }
+
+    /// OCR of logic symbols: `P, P Q R R" /`. A year or "(A) (B) (C) (D)" is not this.
+    private static func isGarbled(_ text: String) -> Bool {
+        if containsSymbolSoup(text) { return true }
+        return text.split(whereSeparator: \.isNewline).contains { isLowLetterRatio(String($0)) }
+    }
+
+    /// Four or more isolated letters with a quote or a slash in the same run.
+    private static func containsSymbolSoup(_ text: String) -> Bool {
+        let pattern = #"(?:(?<![A-Za-z])[A-Za-z](?![A-Za-z])[\s,;:."“”«»'/\\]*){4,}"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
+        let range = NSRange(text.startIndex..., in: text)
+        for match in regex.matches(in: text, range: range) {
+            guard let span = Range(match.range, in: text) else { continue }
+            let piece = text[span]
+            if piece.contains(where: { "\"“”«»/\\".contains($0) }) { return true }
+        }
+        return false
+    }
+
+    /// A line of punctuation with almost no words, and not a decree or a year.
+    private static func isLowLetterRatio(_ segment: String) -> Bool {
+        let compact = segment.filter { !$0.isWhitespace }
+        guard compact.count >= 8 else { return false }
+        if segment.split(whereSeparator: { !$0.isLetter }).contains(where: { $0.count >= 5 }) { return false }
+        let letters = compact.filter(\.isLetter).count
+        let digits = compact.filter(\.isNumber).count
+        guard letters >= 2, Double(digits) / Double(compact.count) < 0.4 else { return false }
+        guard Double(letters) / Double(compact.count) < 0.45 else { return false }
+        return compact.contains { "\"“”'«»/\\|*_=^~`".contains($0) }
+    }
+
+    /// "(A) determinada pelo dever" and "(B) conforme ao dever" share most of their words.
+    private static func hasNearIdenticalOptions(_ text: String) -> Bool {
+        let options = optionTexts(text)
+        guard options.count >= 2 else { return false }
+        let bags = options.map { Set(contentWords($0)) }
+        for index in bags.indices {
+            for other in bags.indices where other > index {
+                let left = bags[index], right = bags[other]
+                guard left.count >= 2, right.count >= 2 else { continue }
+                let shared = left.intersection(right)
+                guard shared.contains(where: { $0.count >= 4 }) else { continue }
+                let overlap = Double(shared.count) / Double(min(left.count, right.count))
+                if overlap >= 0.5 { return true }
+            }
+        }
+        return false
+    }
+
+    /// Bodies of options that start a line: "(A) …" or "A) …".
+    private static func optionTexts(_ text: String) -> [String] {
+        var bodies: [String] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.range(of: #"^\(?[A-H]\)"#, options: .regularExpression) != nil else { continue }
+            bodies.append(contentsOf: splitOptionLine(trimmed))
+        }
+        return bodies
+    }
+
+    private static func splitOptionLine(_ line: String) -> [String] {
+        let pattern = #"(?:^|\s)\(?([A-H])\)\s*"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let ns = line as NSString
+        let matches = regex.matches(in: line, range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty else { return [] }
+        var bodies: [String] = []
+        for (index, match) in matches.enumerated() {
+            let start = match.range.location + match.range.length
+            let end = index + 1 < matches.count ? matches[index + 1].range.location : ns.length
+            guard end >= start else { continue }
+            let body = ns.substring(with: NSRange(location: start, length: end - start))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !body.isEmpty { bodies.append(body) }
+        }
+        return bodies
+    }
+
+    private static func contentWords(_ text: String) -> [String] {
+        fold(text).split { !$0.isLetter }.map(String.init).filter { $0.count >= 4 }
     }
 
     private static func hasEquation(_ text: String) -> Bool {

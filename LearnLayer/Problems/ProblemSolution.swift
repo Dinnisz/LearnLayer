@@ -253,14 +253,14 @@ extension ProblemSolution.Part {
         asks = try container.decodeIfPresent(String.self, forKey: .asks) ?? ""
         hint = try container.decodeIfPresent(String.self, forKey: .hint) ?? ""
         steps = try container.decodeIfPresent([String].self, forKey: .steps) ?? []
-        if let text = try? container.decodeIfPresent(String.self, forKey: .answer), let text {
+        if let text = try? container.decodeIfPresent(String.self, forKey: .answer) {
             answer = ProblemSolution.Answer(text: text, expression: nil)
         } else {
             answer = (try? container.decodeIfPresent(ProblemSolution.Answer.self, forKey: .answer)) ?? .init(text: "", expression: nil)
         }
         uses = (try? container.decodeIfPresent([String].self, forKey: .uses)) ?? []
         followUps = try? container.decodeIfPresent([String].self, forKey: .followUps)
-        cards = lossyCards(from: container)
+        cards = Self.lossyCards(from: container)
         answerLatex = try? container.decodeIfPresent(String.self, forKey: .answerLatex)
         signTable = try? container.decodeIfPresent(SignTable.self, forKey: .signTable)
         continuity = try? container.decodeIfPresent(Continuity.self, forKey: .continuity)

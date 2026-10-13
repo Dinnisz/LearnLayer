@@ -53,8 +53,9 @@ enum SolutionProvider {
     }
 
     /// The model that solves a question, after the cheap classifier. An obvious
-    /// equation or unit, or a math, physics, or chemistry subject, is strong and
-    /// skips the call. A failed classification is strong. Fast when the classifier
+    /// equation or unit, garbled text, near-identical choices, or a math, physics,
+    /// chemistry, biology, or geology subject is strong and skips the call.
+    /// A failed classification is strong. Fast when the classifier
     /// says reading, including a reading item it flagged `needs_strong`, unless
     /// that reason cites a calculation or figure data. A fast answer that fails
     /// `ChoiceCheck`, quotes lines without naming them, or is not valid JSON is
