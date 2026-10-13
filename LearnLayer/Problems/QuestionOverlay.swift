@@ -18,7 +18,6 @@ struct QuestionOverlay: View {
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.voiceTutor) private var voiceTutor
     @State private var isShown = false
     /// How tall the similar question drawn in place of the original is.
     @State private var variantHeight: CGFloat = 0
@@ -272,6 +271,7 @@ struct QuestionPanel: View {
     /// waits until that step is opened, so the solution fits without scrolling.
     var compact = false
 
+    @Environment(\.voiceTutor) private var voiceTutor
     @State private var attempt = ""
     @State private var figureNote = ""
     @State private var transcriptNote = ""
