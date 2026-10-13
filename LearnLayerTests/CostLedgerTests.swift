@@ -84,6 +84,78 @@ struct CostLedgerTests {
         OpenRouterClient.record(ReportedUsage(cost: 0.001, totalTokens: 10), model: haiku)
         #expect(abs(OpenRouterClient.ledger.cost - 5.001) < 1e-9)
         #expect(abs(OpenRouterClient.spentThisRun - 0.001) < 1e-9)
+        #expect(!OpenRouterClient.costCapExceeded)
+    }
+
+    @Test func reserveRefusesTheCallThatWouldPassTheCap() {
+        OpenRouterClient.resetLedgerForTesting(fileURL: nil)
+        defer { OpenRouterClient.resetLedgerForTesting(fileURL: nil) }
+        OpenRouterClient.costCap = 0.24
+        let sonnet = "anthropic/claude-sonnet-5.5"
+        // A solution asks for 16 000 tokens. The reservation uses 2 500 of reply,
+        // so one page image is about $0.045, above the ~$0.031 calls that were observed.
+        let estimate = OpenRouterClient.estimatedCallCost(model: sonnet, imageCount: 1, maxTokens: 16_000)
+        #expect(abs(estimate - 0.045) < 1e-9)
+        for _ in 0..<7 {
+            let hold = OpenRouterClient.reserve(estimate: estimate)
+            #expect(hold != nil)
+            OpenRouterClient.record(ReportedUsage(cost: 0.031, totalTokens: 100), model: sonnet, hold: hold)
+        }
+        #expect(abs(OpenRouterClient.spentThisRun - 0.217) < 1e-9)
+        #expect(OpenRouterClient.reserve(estimate: estimate) == nil)
+        #expect(OpenRouterClient.costCapExceeded)
+        #expect(OpenRouterClient.spentThisRun <= 0.24)
+        #expect(OpenRouterClient.callsThisRun == 7)
+        #expect(OpenRouterClient.isCostCap(OpenRouterClient.Failure.costCap))
+    }
+
+    @Test func aSecondReserveCannotPassACapThatFitsOnlyOne() {
+        OpenRouterClient.resetLedgerForTesting(fileURL: nil)
+        defer { OpenRouterClient.resetLedgerForTesting(fileURL: nil) }
+        OpenRouterClient.costCap = 0.05
+        let first = OpenRouterClient.reserve(estimate: 0.04)
+        let second = OpenRouterClient.reserve(estimate: 0.04)
+        #expect(first != nil)
+        #expect(second == nil)
+        #expect(OpenRouterClient.costCapExceeded)
+        #expect(OpenRouterClient.spentThisRun == 0)
+        OpenRouterClient.abandon(first)
+        // The refused call never left, so its budget is free again.
+        #expect(OpenRouterClient.reserve(estimate: 0.04) != nil)
+    }
+
+    @Test func stoppingAtTheCapWritesEveryFinishedItem() throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("learnlayer-solutions-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: output) }
+        var finished = PaperEvaluation.Record(
+            pdf: "HistA623.pdf", label: "1", seconds: 2, images: 1, dependsOnFigure: true, strongerModel: false
+        )
+        finished.page = 2
+        finished.route = "fast"
+        finished.cost = 0.004
+        finished.calls = 1
+        var strong = PaperEvaluation.Record(
+            pdf: "MatA635.pdf", label: "7", seconds: 8, images: 1, dependsOnFigure: false, strongerModel: true
+        )
+        strong.route = "strong"
+        strong.cost = 0.031
+        strong.calls = 1
+        PaperEvaluation.writeSolutions([finished, strong], to: output, stoppedForCap: true)
+        let markdown = try String(contentsOf: output.appendingPathComponent("solutions.md"), encoding: .utf8)
+        #expect(markdown.contains("stopped at the cost cap"))
+        #expect(markdown.contains("HistA623.pdf"))
+        #expect(markdown.contains("escalated no"))
+        #expect(!markdown.contains("escalated yes"))
+        let json = try Data(contentsOf: output.appendingPathComponent("solutions.json"))
+        let decoded = try JSONDecoder().decode([PaperEvaluation.Record].self, from: json)
+        #expect(decoded.count == 2)
+        let items = try JSONDecoder().decode(
+            [PaperEvaluation.Item].self,
+            from: Data(#"[{"pdf":"HistA623.pdf","label":"1"},{"pdf":"Fil714.pdf","label":"3","subject":"Filosofia"}]"#.utf8)
+        )
+        #expect(items[0].subject == nil)
+        #expect(items[1].subject == "Filosofia")
     }
     #endif
 

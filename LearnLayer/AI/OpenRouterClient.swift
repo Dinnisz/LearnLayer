@@ -27,6 +27,8 @@ struct OpenRouterClient {
         case cutOff(Int)
         /// A streamed reply that broke off or ended unreadable.
         case stream(String)
+        /// `-costCap` would be passed by this call. Nothing was sent.
+        case costCap
 
         var errorDescription: String? {
             switch self {
@@ -40,6 +42,8 @@ struct OpenRouterClient {
                 String(localized: "The explanation was too long and got cut off. Try again.")
             case .stream:
                 String(localized: "The explanation came back in a form LearnLayer can’t read.")
+            case .costCap:
+                String(localized: "The cost cap would be passed by the next call.")
             }
         }
 
@@ -50,8 +54,31 @@ struct OpenRouterClient {
             case .emptyReply(let raw), .unreadableReply(let raw): raw
             case .cutOff(let tokens): "cut off at \(tokens) tokens"
             case .stream(let reason): "stream: \(reason)"
+            case .costCap: "cost cap"
             }
         }
+    }
+
+    /// One allowed call's reservation. Settling it twice does nothing the second time.
+    /// Available in release builds so `stream` can take `nil` when no cap is set.
+    final class CallHold: @unchecked Sendable {
+        private let lock = NSLock()
+        private var estimate: Double?
+        /// No reservation, used when `-costCap` is not set.
+        init() {}
+        fileprivate init(estimate: Double) { self.estimate = estimate }
+        fileprivate func takeEstimate() -> Double? {
+            lock.lock()
+            defer { lock.unlock() }
+            let value = estimate
+            estimate = nil
+            return value
+        }
+    }
+
+    static func isCostCap(_ error: Error) -> Bool {
+        if case Failure.costCap = error { return true }
+        return false
     }
 
     func explanation(equation: String, context: String, history: String, language: String) async throws -> ExplanationScript {
@@ -77,6 +104,12 @@ struct OpenRouterClient {
     @TaskLocal static var itemSpend: ItemSpend?
     /// `-costCap <dollars>`: this launch stops once its own spend passes it.
     static var costCap: Double?
+    /// Set when a call was refused, or when a finished call still landed over the cap.
+    /// The evaluation writes its report and then exits. `record` does not exit by itself.
+    private(set) static var costCapExceeded = false
+    /// Estimates held by calls that have been allowed and not yet billed.
+    private static var reservedCost = 0.0
+    private static let spendLock = NSLock()
     /// Tests point this at a temporary file. A unit test otherwise keeps the total in memory.
     static var ledgerFileOverride: URL?
     private static var ledgerStorage = CostLedger()
@@ -84,39 +117,84 @@ struct OpenRouterClient {
     private static var runCost = 0.0
     private static var runCalls = 0
 
+    /// What the next call is priced at before it is sent. High enough that a
+    /// run stops under `-costCap`: about 8 000 tokens of prompt, 2 000 more
+    /// per page image, and 2 500 tokens of reply. The token ceiling is not
+    /// used; a solution does not fill it.
+    static func estimatedCallCost(model: String, imageCount: Int, maxTokens: Int) -> Double {
+        let input = 8_000 + max(imageCount, 0) * 2_000
+        let output = min(max(maxTokens, 256), 2_500)
+        return ModelPrice.estimate(
+            model: model, promptTokens: input, completionTokens: output, cachedTokens: 0, totalTokens: input + output
+        )
+    }
+
+    /// True when `estimate` still fits under the cap, counting calls already
+    /// in flight. The estimate stays reserved until `record` or `abandon`.
+    static func reserve(estimate: Double) -> CallHold? {
+        spendLock.lock()
+        defer { spendLock.unlock() }
+        guard let cap = costCap else { return CallHold() }
+        if runCost + reservedCost + estimate > cap {
+            costCapExceeded = true
+            return nil
+        }
+        reservedCost += estimate
+        return CallHold(estimate: estimate)
+    }
+
+    /// The call was not billed (it failed before a reply). Drops its reservation.
+    static func abandon(_ hold: CallHold?) {
+        guard let estimate = hold?.takeEstimate() else { return }
+        spendLock.lock()
+        reservedCost = max(0, reservedCost - estimate)
+        spendLock.unlock()
+    }
+
     /// Adds one reply. A missing cost is priced from the token counts, never added as zero.
-    static func record(_ usage: ReportedUsage, model: String) {
+    /// Does not exit: the caller writes what already finished, then stops.
+    static func record(_ usage: ReportedUsage, model: String, hold: CallHold? = nil) {
         loadLedgerIfNeeded()
         let billed = usage.billed(for: model)
+        let released = hold?.takeEstimate() ?? 0
+        spendLock.lock()
+        reservedCost = max(0, reservedCost - released)
         ledgerStorage.add(cost: billed, tokens: usage.billedTokens)
         runCost += billed
         runCalls += 1
+        if let cap = costCap, runCost > cap { costCapExceeded = true }
+        let snapshot = ledgerStorage
+        let url = ledgerFileURL
+        spendLock.unlock()
         itemSpend?.add(cost: billed, tokens: usage.billedTokens)
-        if let url = ledgerFileURL {
-            ledgerStorage.save(to: url)
-        }
-        if let cap = costCap, runCost > cap {
-            let kept = ledgerFileURL?.path ?? "memory"
-            print("Cost cap passed: $\(runCost) > $\(cap) after \(runCalls) calls this run. Lifetime total $\(ledgerStorage.cost) is kept in \(kept).")
-            exit(3)
+        if let url {
+            snapshot.save(to: url)
         }
     }
 
     static func resetLedgerForTesting(fileURL: URL?) {
+        spendLock.lock()
         ledgerFileOverride = fileURL
         ledgerStorage = CostLedger()
         ledgerLoaded = false
         runCost = 0
         runCalls = 0
+        reservedCost = 0
         costCap = nil
+        costCapExceeded = false
+        spendLock.unlock()
         if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
     }
 
     static func dropLedgerMemoryForTesting() {
+        spendLock.lock()
         ledgerStorage = CostLedger()
         ledgerLoaded = false
         runCost = 0
         runCalls = 0
+        reservedCost = 0
+        costCapExceeded = false
+        spendLock.unlock()
     }
 
     /// Runs `body` while `record` adds this item's own spend.
@@ -322,10 +400,18 @@ struct OpenRouterClient {
             // delay and eats the token budget.
             body["reasoning"] = ["enabled": false]
         }
+        #if DEBUG
+        let estimate = Self.estimatedCallCost(model: model, imageCount: images.count, maxTokens: maxTokens)
+        guard let hold = Self.reserve(estimate: estimate) else { throw Failure.costCap }
+        defer { Self.abandon(hold) }
+        #else
+        let hold: CallHold? = nil
+        #endif
+
         if let onContent {
             body["stream"] = true
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            return try await stream(request, maxTokens: maxTokens, onContent: onContent)
+            return try await stream(request, maxTokens: maxTokens, hold: hold, onContent: onContent)
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
@@ -337,7 +423,7 @@ struct OpenRouterClient {
         let usage = ReportedUsage(responseBody: data)
         #if DEBUG
         // A cut-off reply was still billed, so it counts before the throw.
-        Self.record(usage, model: model)
+        Self.record(usage, model: model, hold: hold)
         #endif
         if Self.finishReason(in: data) == "length" {
             throw Failure.cutOff(maxTokens)
@@ -348,7 +434,7 @@ struct OpenRouterClient {
     /// Reads a streamed reply (server-sent events): each `data:` line carries
     /// a piece of the content; comments (": OPENROUTER PROCESSING") keep the
     /// connection alive; the last chunk carries the usage.
-    private func stream(_ request: URLRequest, maxTokens: Int, onContent: (String) -> Void) async throws -> (content: String, cost: Double?) {
+    private func stream(_ request: URLRequest, maxTokens: Int, hold: CallHold?, onContent: (String) -> Void) async throws -> (content: String, cost: Double?) {
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
@@ -373,7 +459,7 @@ struct OpenRouterClient {
         // A stream that breaks or is rejected was still billed. Count it on the way out.
         defer {
             #if DEBUG
-            Self.record(running, model: model)
+            Self.record(running, model: model, hold: hold)
             #endif
         }
         do {

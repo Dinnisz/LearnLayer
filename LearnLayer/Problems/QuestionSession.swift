@@ -242,6 +242,11 @@ final class QuestionSession: SpotlightSession {
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled else { return }
+                if OpenRouterClient.isCostCap(error) {
+                    // Not a wrong answer, and not a reason to call the stronger model.
+                    state = .failed(error.localizedDescription)
+                    return
+                }
                 if OpenRouterClient.isTransient(error) {
                     // An outage is not a wrong answer. `-solve` retries this same request;
                     // don't spend the stronger model on a connection that failed.

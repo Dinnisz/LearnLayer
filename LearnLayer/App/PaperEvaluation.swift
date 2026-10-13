@@ -27,6 +27,8 @@ enum PaperEvaluation {
         var page: Int?
         /// Draw it even when the solver says a drawing doesn't help.
         var draw: Bool?
+        /// The paper's subject ("História A", "Filosofia"). When omitted, the PDF name is used.
+        var subject: String?
         /// The expected answer per part ("4.1": "B", "8.1": "9.0..9.2"), for `-repeat`.
         var key: [String: String]?
     }
@@ -163,17 +165,38 @@ enum PaperEvaluation {
         var records: [Record] = []
         // A few at a time: the models answer in parallel.
         let batchSize = listed == nil ? 4 : 1
+        var stoppedForCap = false
         for batch in stride(from: 0, to: items.count, by: batchSize).map({ Array(items[$0..<min($0 + batchSize, items.count)]) }) {
+            if OpenRouterClient.costCapExceeded {
+                stoppedForCap = true
+                break
+            }
             await withTaskGroup(of: Record.self) { group in
                 for item in batch {
+                    if OpenRouterClient.costCapExceeded { break }
                     group.addTask { @MainActor in
                         await work(item, folder: folder, output: output, drawing: !ProcessInfo.processInfo.arguments.contains("-noDraw"))
                     }
                 }
                 for await record in group { records.append(record) }
             }
+            if OpenRouterClient.costCapExceeded { stoppedForCap = true; break }
         }
+        writeSolutions(records, to: output, stoppedForCap: stoppedForCap)
+        if stoppedForCap {
+            let cap = OpenRouterClient.costCap ?? 0
+            print(String(format: "Cost cap reached: $%.4f of $%.4f after %d calls. Finished items are in %@.",
+                         OpenRouterClient.spentThisRun, cap, OpenRouterClient.callsThisRun, output.path))
+            fflush(stdout)
+            exit(3)
+        }
+    }
+
+    /// solutions.md, solutions.json, and one stdout line per finished item.
+    static func writeSolutions(_ records: [Record], to output: URL, stoppedForCap: Bool) {
+        var records = records
         records.sort { ($0.pdf, $0.page ?? 0, $0.label) < ($1.pdf, $1.page ?? 0, $1.label) }
+        let capNote = stoppedForCap ? " · stopped at the cost cap" : ""
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try? encoder.encode(records).write(to: output.appendingPathComponent("solutions.json"))
@@ -181,7 +204,7 @@ enum PaperEvaluation {
         let runCalls = records.reduce(0) { $0 + $1.calls }
         let runTokens = records.reduce(0) { $0 + $1.tokens }
         let escalated = records.filter(didEscalate).count
-        var lines = ["# Solutions", "", "\(records.count) items · \(runCalls) calls · \(runTokens) tokens · $\(String(format: "%.4f", runCost)) this run · escalated \(escalated)", ""]
+        var lines = ["# Solutions", "", "\(records.count) items · \(runCalls) calls · \(runTokens) tokens · $\(String(format: "%.4f", runCost)) this run · escalated \(escalated)\(capNote)", ""]
         for record in records {
             lines.append("## \(record.pdf) · p\(record.page ?? 0) · \(record.label)")
             lines.append(
@@ -226,8 +249,8 @@ enum PaperEvaluation {
             lines.append("")
         }
         try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("solutions.md"), atomically: true, encoding: .utf8)
-        print(String(format: "-evalPapers solve: %d items · %d calls · %d tokens · $%.4f this run · escalated %d",
-                     records.count, runCalls, runTokens, runCost, escalated))
+        print(String(format: "-evalPapers solve: %d items · %d calls · %d tokens · $%.4f this run · escalated %d%@",
+                     records.count, runCalls, runTokens, runCost, escalated, capNote))
         for record in records {
             print(String(format: "  %@ p%d %@: route %@ escalated %@ $%.4f (%d calls)",
                          record.pdf, record.page ?? 0, record.label, record.route ?? "-",
@@ -435,7 +458,7 @@ enum PaperEvaluation {
             question: question, images: images, timing: TimingDetector.diagram(on: page, near: question.bounds),
             sendsMaterial: QuestionPages.sendsMaterial(pictured, for: question),
             passageLines: Passage.lines(of: pictured),
-            subject: StudyStore.shared.subjects[item.pdf] ?? ""
+            subject: ExamFileSubject.resolve(explicit: item.subject, pdfName: item.pdf) ?? ""
         )
         record.route = session.route.rawValue
         record.question = question.text
