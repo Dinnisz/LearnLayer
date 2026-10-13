@@ -20,10 +20,17 @@ struct VoiceTutorPanel: View {
             phase: session.phase,
             speaking: session.speaking,
             level: session.level,
-            revealed: session.revealed,
+            focus: session.focusMark,
             drawingCount: session.reply?.drawing.count ?? 0,
             reduceMotion: reduceMotion
         )
+    }
+
+    /// The symbol being said right now, so a formula can ring that glyph.
+    private var hotTerm: String? {
+        guard let focus = session.focusMark, session.activeMarks.contains(focus),
+              let reply = session.reply, reply.drawing.indices.contains(focus) else { return nil }
+        return reply.drawing[focus].term
     }
 
     /// How far the orb travels from its rest to the mark it is explaining.
@@ -81,9 +88,18 @@ struct VoiceTutorPanel: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
                 if let reply = session.reply {
-                    ForEach(Array(reply.drawing.prefix(session.revealed).enumerated()), id: \.offset) { index, command in
-                        VoiceDrawingRow(command: command, graphs: graphs)
+                    ForEach(Array(reply.drawing.enumerated()), id: \.offset) { index, command in
+                        if session.startedMarks.contains(index) {
+                            VoiceDrawingRow(
+                                command: command,
+                                graphs: graphs,
+                                hot: session.activeMarks.contains(index),
+                                hotTerm: hotTerm
+                            )
                             .background { VoiceAnchor(id: "m\(index)") }
+                            .opacity(session.activeMarks.contains(index) ? 1 : 0.42)
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: session.activeMarks.contains(index))
+                        }
                     }
                     if !reply.spoken.isEmpty {
                         Text(verbatim: reply.spoken)
@@ -188,9 +204,11 @@ private struct VoiceAnchor: View {
 struct VoiceDrawingRow: View {
     let command: VoiceDrawingCommand
     let graphs: VoiceGraphSession
+    var hot = false
+    var hotTerm: String?
 
     var body: some View {
-        switch command {
+        switch command.kind {
         case .highlight(let term):
             PenWord(text: term, mark: .underline)
         case .circle(let term):
@@ -206,14 +224,67 @@ struct VoiceDrawingRow: View {
         case .formula(let latex):
             MathView(latex: latex, fontSize: 22)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay { FormulaTermMark(latex: latex, term: hotTerm, fontSize: 22) }
         case .plot(let expression, let variable, let xMin, let xMax):
             if let graph = FunctionPlot.make(expression: expression, variable: variable, xMin: xMin, xMax: xMax) {
                 CurveGraphView(graph: graph, session: graphs)
                     .frame(height: 220)
+                    .overlay {
+                        PlotPointMark(
+                            expression: expression, variable: variable, xMin: xMin, xMax: xMax,
+                            point: hot ? command.point : nil
+                        )
+                    }
             } else {
                 MathView(latex: expression, fontSize: 20)
             }
         }
+    }
+}
+
+/// A ring on the symbol inside the typeset formula. It fades with `term`.
+private struct FormulaTermMark: View {
+    var latex: String
+    var term: String?
+    var fontSize: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let term, let box = FormulaTerms.box(for: term, in: latex, fontSize: fontSize) {
+                let bounds = FormulaTerms.bounds(in: latex, fontSize: fontSize)
+                let scaleX = proxy.size.width / CGFloat(max(bounds.width, 1))
+                let scaleY = proxy.size.height / CGFloat(max(bounds.height, 1))
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .stroke(Color.accentColor, lineWidth: 1.5)
+                    .frame(width: CGFloat(box.width) * scaleX, height: CGFloat(box.height) * scaleY)
+                    .position(x: CGFloat(box.x + box.width / 2) * scaleX, y: CGFloat(box.y + box.height / 2) * scaleY)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// A dot on the curve at the x value the tutor is naming.
+private struct PlotPointMark: View {
+    var expression: String
+    var variable: String
+    var xMin: Double
+    var xMax: Double
+    var point: Double?
+
+    var body: some View {
+        GeometryReader { proxy in
+            if let point, let box = PlotTerms.box(
+                x: point, expression: expression, variable: variable, xMin: xMin, xMax: xMax,
+                width: Double(proxy.size.width), height: Double(proxy.size.height)
+            ) {
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: box.width, height: box.height)
+                    .position(x: box.x + box.width / 2, y: box.y + box.height / 2)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

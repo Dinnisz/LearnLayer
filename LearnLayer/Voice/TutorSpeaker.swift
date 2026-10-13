@@ -21,7 +21,9 @@ final class TutorSpeaker {
     private(set) var isPlaying = false
 
     func play(
-        mp3 data: Data, muted: Bool, onFraction: @escaping (Double) -> Void, onLevel: @escaping (Double) -> Void = { _ in }
+        mp3 data: Data, muted: Bool,
+        onFraction: @escaping (_ fraction: Double, _ duration: Double) -> Void,
+        onLevel: @escaping (Double) -> Void = { _ in }
     ) async throws {
         stop()
         let player = try AVAudioPlayer(data: data)
@@ -34,15 +36,15 @@ final class TutorSpeaker {
             throw ElevenLabsClient.Failure.emptyAudio
         }
         isPlaying = true
-        onFraction(0)
         let duration = player.duration
+        onFraction(0, duration)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             wait = continuation
             poll = Task { [weak self] in
                 while let self, !Task.isCancelled, self.player?.isPlaying == true {
                     let length = self.player?.duration ?? 0
                     let current = self.player?.currentTime ?? 0
-                    if length > 0 { onFraction(min(1, current / length)) }
+                    if length > 0 { onFraction(min(1, current / length), length) }
                     self.player?.updateMeters()
                     let decibels = Double(self.player?.averagePower(forChannel: 0) ?? -160)
                     onLevel(AudioLevel.fromDecibels(decibels))
@@ -54,11 +56,14 @@ final class TutorSpeaker {
             armTimeout(max(8, duration + 2))
         }
         finishWait()
-        onFraction(1)
+        onFraction(1, duration)
     }
 
     func speakLocally(
-        _ text: String, onFraction: @escaping (Double) -> Void, onLevel: @escaping (Double) -> Void = { _ in }
+        _ text: String,
+        onFraction: @escaping (_ fraction: Double, _ duration: Double) -> Void,
+        onLevel: @escaping (Double) -> Void = { _ in },
+        onRange: @escaping (NSRange) -> Void = { _ in }
     ) async {
         let spoken = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !spoken.isEmpty else { return }
@@ -66,12 +71,13 @@ final class TutorSpeaker {
         let synthesizer = AVSpeechSynthesizer()
         self.synthesizer = synthesizer
         relay.reset()
-        relay.onFraction = onFraction
+        relay.onFraction = { fraction in onFraction(fraction, 0) }
         relay.onLevel = onLevel
+        relay.onRange = onRange
         isPlaying = true
         let utterance = AVSpeechUtterance(string: spoken)
         utterance.voice = Self.voice(for: spoken)
-        onFraction(0)
+        onFraction(0, 0)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             wait = continuation
             relay.onFinish = { [weak self] in
@@ -82,7 +88,7 @@ final class TutorSpeaker {
             armTimeout(max(8, Double(spoken.count) / 12))
         }
         finishWait()
-        onFraction(1)
+        onFraction(1, 0)
     }
 
     func setMuted(_ muted: Bool) {
@@ -144,6 +150,7 @@ final class TutorSpeaker {
 nonisolated final class SpeechProgressRelay: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     var onFraction: (Double) -> Void = { _ in }
     var onLevel: (Double) -> Void = { _ in }
+    var onRange: (NSRange) -> Void = { _ in }
     var onFinish: () -> Void = {}
     private let lock = NSLock()
     private var didFinish = false
@@ -169,6 +176,7 @@ nonisolated final class SpeechProgressRelay: NSObject, AVSpeechSynthesizerDelega
         guard total > 0 else { return }
         let end = min(total, characterRange.location + characterRange.length)
         onFraction(Double(end) / Double(total))
+        onRange(characterRange)
         let string = utterance.speechString as NSString
         guard characterRange.location != NSNotFound, NSMaxRange(characterRange) <= string.length else { return }
         onLevel(AudioLevel.speechEnergy(string.substring(with: characterRange)))

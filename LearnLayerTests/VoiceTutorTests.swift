@@ -171,7 +171,9 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
         #expect(ProblemPrompt.version == "21")
         #expect(ExplanationPrompt.version == "7")
-        #expect(VoiceTutorPrompt.version == "2")
+        #expect(VoiceTutorPrompt.version == "3")
+        #expect(messages.system.contains("\"segment\" is the sentence"))
+        #expect(messages.system.contains("\"anchor\" is a short word or phrase"))
     }
 
     @Test func spokenTextDropsMarkdownAndLatexBeforeSpeech() {
@@ -282,46 +284,46 @@ struct VoiceTutorTests {
     }
 
     @Test func mascotFollowsThePhaseTheLevelAndTheMark() {
-        let idle = VoiceMascot.frame(phase: .idle, speaking: false, level: 0.9, revealed: 2, drawingCount: 3, reduceMotion: false)
+        let idle = VoiceMascot.frame(phase: .idle, speaking: false, level: 0.9, focus: 1, drawingCount: 3, reduceMotion: false)
         #expect(idle.presence == .idle)
         #expect(idle.motion == .breathe)
         #expect(idle.aim == .rest)
         #expect(idle.animates)
 
-        let listening = VoiceMascot.frame(phase: .listening, speaking: false, level: 1.4, revealed: 0, drawingCount: 0, reduceMotion: false)
+        let listening = VoiceMascot.frame(phase: .listening, speaking: false, level: 1.4, focus: nil, drawingCount: 0, reduceMotion: false)
         #expect(listening.presence == .listening)
         #expect(listening.motion == .pulse(level: 1))
         #expect(listening.level == 1)
 
-        let quiet = VoiceMascot.frame(phase: .listening, speaking: false, level: -3, revealed: 0, drawingCount: 0, reduceMotion: false)
+        let quiet = VoiceMascot.frame(phase: .listening, speaking: false, level: -3, focus: nil, drawingCount: 0, reduceMotion: false)
         #expect(quiet.motion == .pulse(level: 0))
 
-        let thinking = VoiceMascot.frame(phase: .thinking, speaking: false, level: 0.2, revealed: 1, drawingCount: 2, reduceMotion: false)
+        let thinking = VoiceMascot.frame(phase: .thinking, speaking: false, level: 0.2, focus: 0, drawingCount: 2, reduceMotion: false)
         #expect(thinking.presence == .thinking)
         #expect(thinking.motion == .swirl)
         #expect(thinking.aim == .rest)
 
-        let speaking = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.4, revealed: 2, drawingCount: 3, reduceMotion: false)
+        let speaking = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.4, focus: 1, drawingCount: 3, reduceMotion: false)
         #expect(speaking.presence == .speaking)
         #expect(speaking.motion == .speak(level: 0.4))
         #expect(speaking.aim == .mark(1))
 
-        let after = VoiceMascot.frame(phase: .presenting, speaking: false, level: 0.4, revealed: 3, drawingCount: 3, reduceMotion: false)
+        let after = VoiceMascot.frame(phase: .presenting, speaking: false, level: 0.4, focus: 2, drawingCount: 3, reduceMotion: false)
         #expect(after.presence == .idle)
         #expect(after.motion == .breathe)
         #expect(after.aim == .mark(2))
 
-        let failed = VoiceMascot.frame(phase: .failed, speaking: true, level: 1, revealed: 1, drawingCount: 1, reduceMotion: false)
+        let failed = VoiceMascot.frame(phase: .failed, speaking: true, level: 1, focus: 0, drawingCount: 1, reduceMotion: false)
         #expect(failed.presence == .idle)
         #expect(failed.aim == .rest)
 
-        let none = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.5, revealed: 0, drawingCount: 2, reduceMotion: false)
+        let none = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.5, focus: nil, drawingCount: 2, reduceMotion: false)
         #expect(none.aim == .rest)
-        let overflow = VoiceMascot.frame(phase: .presenting, speaking: true, level: .nan, revealed: 9, drawingCount: 2, reduceMotion: false)
+        let overflow = VoiceMascot.frame(phase: .presenting, speaking: true, level: .nan, focus: 9, drawingCount: 2, reduceMotion: false)
         #expect(overflow.level == 0)
         #expect(overflow.aim == .mark(1))
 
-        let still = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.5, revealed: 1, drawingCount: 2, reduceMotion: true)
+        let still = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.5, focus: 0, drawingCount: 2, reduceMotion: true)
         #expect(still.motion == .still)
         #expect(still.presence == .speaking)
         #expect(still.aim == .mark(0))
@@ -348,6 +350,91 @@ struct VoiceTutorTests {
         #expect(AudioLevel.speechEnergy("ae") == 1)
         let half = AudioLevel.speechEnergy("ab")
         #expect(abs(half - 0.5) < 1e-12)
+    }
+
+    @Test func marksFireOnThePhraseAndThenFade() {
+        let spoken = "The slope is the acceleration. The letter a is next."
+        let marks: [(segment: Int?, anchor: String?)] = [(segment: nil, anchor: "acceleration"), (segment: 1, anchor: nil)]
+        let cues = SpeechSync.schedule(spoken: spoken, marks: marks, alignment: nil)
+        #expect(cues.count == 2)
+        #expect(cues[0].startTime == nil)
+        #expect(cues[0].startUTF16 < cues[1].startUTF16)
+        #expect(cues[0].endUTF16 <= cues[1].startUTF16)
+
+        let length = (spoken as NSString).length
+        let letter = SpeechSync.schedule(spoken: spoken, marks: [(segment: nil, anchor: "a")], alignment: nil)
+        #expect(letter[0].startUTF16 > cues[0].startUTF16)
+        #expect(SpeechSync.wordRange(of: "a", in: "acceleration") == nil)
+
+        let through = letter[0].endUTF16
+        #expect(SpeechSync.active(cues: letter, fraction: 0, duration: 0, spokenLength: length, throughUTF16: through) == [0])
+        #expect(SpeechSync.active(cues: letter, fraction: 0, duration: 0, spokenLength: length, throughUTF16: through + 40).isEmpty)
+        #expect(SpeechSync.started(cues: letter, fraction: 0, duration: 0, spokenLength: length, throughUTF16: through + 40) == [0])
+        #expect(SpeechSync.active(cues: letter, fraction: 0, duration: 0, spokenLength: length, throughUTF16: 0).isEmpty)
+
+        let characters = spoken.map { String($0) }
+        let starts = characters.indices.map { Double($0) * 0.1 }
+        let ends = starts.map { $0 + 0.1 }
+        let alignment = SpeechSync.alignment(characters: characters, starts: starts, ends: ends, spoken: spoken)
+        let timed = SpeechSync.schedule(spoken: spoken, marks: [(segment: nil, anchor: "acceleration")], alignment: alignment)
+        let start = try #require(timed[0].startTime)
+        let duration = Double(characters.count) * 0.1
+        let fraction = (start + 0.02) / duration
+        #expect(SpeechSync.active(
+            cues: timed, fraction: fraction, duration: duration, spokenLength: length, throughUTF16: nil
+        ) == [0])
+        #expect(SpeechSync.active(
+            cues: timed, fraction: 0, duration: duration, spokenLength: length, throughUTF16: nil
+        ).isEmpty)
+
+        let early = SpeechSync.schedule(spoken: spoken, marks: [(segment: nil, anchor: nil), (segment: nil, anchor: nil)], alignment: nil)
+        #expect(early[0].startUTF16 < early[1].startUTF16)
+
+        let audio = Data("mp3".utf8).base64EncodedString()
+        let payload = """
+        {"audio_base64":"\(audio)","alignment":{"characters":["a"],"character_start_times_seconds":[0.2],"character_end_times_seconds":[0.5]}}
+        """.data(using: .utf8)!
+        let decoded = try #require(SpeechSync.decodeTimestamps(payload, spoken: "a"))
+        #expect(decoded.audio == Data("mp3".utf8))
+        #expect(decoded.alignment?.startTimes == [0.2])
+        let mismatched = try #require(SpeechSync.decodeTimestamps(payload, spoken: "ab"))
+        #expect(mismatched.alignment == nil)
+    }
+
+    @Test func symbolsInAFormulaAndPointsOnACurveCanBeFound() throws {
+        let latex = "a=v_{0}t"
+        let a = try #require(FormulaTerms.box(for: "a", in: latex, fontSize: 20))
+        let v = try #require(FormulaTerms.box(for: "v0", in: latex, fontSize: 20))
+        let same = try #require(FormulaTerms.box(for: "v_0", in: latex, fontSize: 20))
+        #expect(a.x < v.x)
+        #expect(v == same)
+        #expect(FormulaTerms.box(for: "v_{0}", in: latex, fontSize: 20) == v)
+        #expect(FormulaTerms.box(for: "z", in: latex, fontSize: 20) == nil)
+        #expect(FormulaTerms.box(for: "a", in: "\\alpha", fontSize: 20) == nil)
+        #expect(FormulaTerms.box(for: "alpha", in: "\\alpha", fontSize: 20) != nil)
+        #expect(FormulaTerms.key("v_{0}").base == "v")
+        #expect(FormulaTerms.key("v_{0}").sub == "0")
+
+        let origin = try #require(PlotTerms.box(x: 0, expression: "2*t", variable: "t", xMin: 0, xMax: 5, width: 200, height: 120))
+        let later = try #require(PlotTerms.box(x: 2, expression: "2*t", variable: "t", xMin: 0, xMax: 5, width: 200, height: 120))
+        #expect(origin.x < later.x)
+        #expect(PlotTerms.box(x: 2, expression: "nope(", variable: "t", xMin: 0, xMax: 5, width: 200, height: 120) == nil)
+
+        #expect(PageTerms.line(of: "acceleration", in: "speed\nacceleration is here\n") == 1)
+        #expect(PageTerms.line(of: "a", in: "acceleration") == nil)
+
+        let json = """
+        {"spoken":"The letter a is the coefficient.","drawing":[
+          {"op":"circle","term":"a","segment":0,"anchor":"letter a","point":null},
+          {"op":"plot","expression":"2*t","variable":"t","xMin":0,"xMax":5,"point":2,"segment":null,"anchor":"curve"}
+        ]}
+        """
+        let reply = try VoiceTutorReply.decode(from: json)
+        #expect(reply.drawing[0].segment == 0)
+        #expect(reply.drawing[0].anchor == "letter a")
+        #expect(reply.drawing[0].term == "a")
+        #expect(reply.drawing[1].point == 2)
+        #expect(reply.drawing[1].anchor == "curve")
     }
 
     private func flags(

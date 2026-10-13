@@ -16,14 +16,14 @@ struct ElevenLabsClient: Sendable {
         case emptyAudio
     }
 
-    /// MP3 bytes for `text`, using the multilingual model.
-    func synthesize(text: String, voiceID: String, apiKey: String) async throws -> Data {
+    /// MP3 bytes for `text`, plus character times when the timestamps endpoint sends them.
+    func synthesize(text: String, voiceID: String, apiKey: String) async throws -> TimestampedSpeech {
         let voice = voiceID.trimmingCharacters(in: .whitespacesAndNewlines)
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !voice.isEmpty, !key.isEmpty else { throw Failure.missingCredentials }
         let spoken = ElevenLabsPrice.billedText(text)
         guard !spoken.isEmpty else { throw Failure.emptyAudio }
-        guard var components = URLComponents(string: "https://api.elevenlabs.io/v1/text-to-speech/\(voice)") else {
+        guard var components = URLComponents(string: "https://api.elevenlabs.io/v1/text-to-speech/\(voice)/with-timestamps") else {
             throw Failure.badURL
         }
         components.queryItems = [URLQueryItem(name: "output_format", value: "mp3_44100_128")]
@@ -32,7 +32,7 @@ struct ElevenLabsClient: Sendable {
         request.httpMethod = "POST"
         request.setValue(key, forHTTPHeaderField: "xi-api-key")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("audio/mpeg", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "text": spoken,
             "model_id": ElevenLabsPrice.modelID,
@@ -45,7 +45,17 @@ struct ElevenLabsClient: Sendable {
             #endif
             throw Failure.http(status)
         }
-        guard !data.isEmpty else { throw Failure.emptyAudio }
-        return data
+        if let timed = SpeechSync.decodeTimestamps(data, spoken: spoken) {
+            return TimestampedSpeech(audio: timed.audio, alignment: timed.alignment)
+        }
+        // An older response is the MP3 itself. The marks then follow character position.
+        guard !data.isEmpty, (data.first ?? 0) != UInt8(ascii: "{") else { throw Failure.emptyAudio }
+        return TimestampedSpeech(audio: data, alignment: nil)
     }
+}
+
+/// Audio from ElevenLabs, and the character clock when the timestamps endpoint provided one.
+struct TimestampedSpeech: Equatable, Sendable {
+    var audio: Data
+    var alignment: SpeechAlignment?
 }

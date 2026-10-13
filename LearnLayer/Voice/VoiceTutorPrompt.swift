@@ -7,7 +7,7 @@ import Foundation
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "2"
+    static let version = "3"
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -21,16 +21,24 @@ enum VoiceTutorPrompt {
         for example "x igual a x zero mais v zero vezes t". Write numbers and units as \
         they are spoken ("twelve metres per second", not "12 m/s").
 
-        "drawing": the marks drawn on the page while you speak, in that order. \
+        "drawing": the marks drawn on the page while you speak. \
         Formulas and symbols go only here, never in "spoken". \
-        Each item has "op" and the other fields null when they do not apply:
-        - "highlight": underline a word or short phrase. "term" is that text.
-        - "circle": circle a symbol or a short word. "term" is what you circle.
+        Each item has "op" and the other fields null when they do not apply. \
+        Tie every item to the moment it is mentioned: "segment" is the sentence \
+        index in "spoken", starting at 0, or "anchor" is a short word or phrase \
+        copied exactly from "spoken". Use at least one of them. The mark appears \
+        when that phrase is spoken, then fades.
+        - "highlight": underline a word, a line, or a symbol. "term" is that text, \
+        exactly ("a", "v_0", "velocity").
+        - "circle": circle a symbol or a short word. "term" is what you circle \
+        ("a", "v0").
         - "arrow": point from one short label to another. "from" and "to".
-        - "formula": write a formula. "latex" is LaTeX.
+        - "formula": write a formula. "latex" is LaTeX. A later highlight's "term" \
+        names a symbol inside it.
         - "plot": a single curve the app can draw. "expression" is ASCII \
         (+ - * / ^, sqrt, abs, ln, exp, sin, cos, pi) with every constant already \
-        substituted, so the only name is "variable". "xMin" and "xMax" are the interval.
+        substituted, so the only name is "variable". "xMin" and "xMax" are the interval. \
+        "point" is the x value to mark on the curve, or null.
 
         At most four marks. If the student can work this out, do not give the finished \
         answer: ask one short question, or give one hint, and draw the mark that goes \
@@ -70,7 +78,7 @@ enum VoiceTutorPrompt {
                 "items": [
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["op", "term", "from", "to", "latex", "expression", "variable", "xMin", "xMax"],
+                    "required": ["op", "term", "from", "to", "latex", "expression", "variable", "xMin", "xMax", "segment", "anchor", "point"],
                     "properties": [
                         "op": ["type": "string", "enum": ["highlight", "circle", "arrow", "formula", "plot"]],
                         "term": ["type": ["string", "null"]],
@@ -81,6 +89,9 @@ enum VoiceTutorPrompt {
                         "variable": ["type": ["string", "null"]],
                         "xMin": ["type": ["number", "null"]],
                         "xMax": ["type": ["number", "null"]],
+                        "segment": ["type": ["integer", "null"]],
+                        "anchor": ["type": ["string", "null"]],
+                        "point": ["type": ["number", "null"]],
                     ],
                 ],
             ],

@@ -43,42 +43,92 @@ enum VoiceTutorDecodeError: Error, Equatable {
     case emptySpoken
 }
 
-/// A mark the app already knows how to draw: underline, circle, arrow, formula, curve.
-enum VoiceDrawingCommand: Equatable {
-    case highlight(term: String)
-    case circle(term: String)
-    case arrow(from: String, to: String)
-    case formula(latex: String)
-    /// `expression` is ASCII the plotter can read, with one `variable`.
-    case plot(expression: String, variable: String, xMin: Double, xMax: Double)
+/// A mark the app already knows how to draw, tied to the phrase that mentions it.
+struct VoiceDrawingCommand: Equatable {
+    var kind: Kind
+    /// Sentence index in `spoken`, from 0. Nil when `anchor` names the phrase instead.
+    var segment: Int?
+    /// A word or phrase copied from `spoken`. The mark lights up when it is said.
+    var anchor: String?
+    /// An x value on a plot, when the mark is a point on the curve.
+    var point: Double?
+
+    enum Kind: Equatable {
+        case highlight(term: String)
+        case circle(term: String)
+        case arrow(from: String, to: String)
+        case formula(latex: String)
+        /// `expression` is ASCII the plotter can read, with one `variable`.
+        case plot(expression: String, variable: String, xMin: Double, xMax: Double)
+    }
+
+    init(kind: Kind, segment: Int? = nil, anchor: String? = nil, point: Double? = nil) {
+        self.kind = kind
+        self.segment = segment
+        self.anchor = anchor
+        self.point = point
+    }
+
+    /// The symbol or the PDF word this mark points at, when it has one.
+    var term: String? {
+        switch kind {
+        case .highlight(let term), .circle(let term): return term
+        default: return nil
+        }
+    }
+
+    static func highlight(term: String, segment: Int? = nil, anchor: String? = nil) -> Self {
+        Self(kind: .highlight(term: term), segment: segment, anchor: anchor, point: nil)
+    }
+
+    static func circle(term: String, segment: Int? = nil, anchor: String? = nil) -> Self {
+        Self(kind: .circle(term: term), segment: segment, anchor: anchor, point: nil)
+    }
+
+    static func arrow(from: String, to: String, segment: Int? = nil, anchor: String? = nil) -> Self {
+        Self(kind: .arrow(from: from, to: to), segment: segment, anchor: anchor, point: nil)
+    }
+
+    static func formula(latex: String, segment: Int? = nil, anchor: String? = nil) -> Self {
+        Self(kind: .formula(latex: latex), segment: segment, anchor: anchor, point: nil)
+    }
+
+    static func plot(
+        expression: String, variable: String, xMin: Double, xMax: Double, segment: Int? = nil, anchor: String? = nil, point: Double? = nil
+    ) -> Self {
+        Self(kind: .plot(expression: expression, variable: variable, xMin: xMin, xMax: xMax), segment: segment, anchor: anchor, point: point)
+    }
 
     /// `op`, `type`, or `kind`. Unknown names and empty targets are nil.
     init?(json: Any) {
         guard let object = json as? [String: Any] else { return nil }
         let name = (Self.string(object["op"]) ?? Self.string(object["type"]) ?? Self.string(object["kind"]) ?? "")
             .lowercased()
+        let segment = Self.int(object["segment"])
+        let anchor = Self.string(object["anchor"])
+        let point = Self.number(object["point"])
         switch name {
         case "highlight", "underline":
             guard let term = Self.string(object["term"]) else { return nil }
-            self = .highlight(term: term)
+            self = .highlight(term: term, segment: segment, anchor: anchor)
         case "circle":
             guard let term = Self.string(object["term"]) else { return nil }
-            self = .circle(term: term)
+            self = .circle(term: term, segment: segment, anchor: anchor)
         case "arrow":
             guard let from = Self.string(object["from"]), let to = Self.string(object["to"]) else { return nil }
-            self = .arrow(from: from, to: to)
+            self = .arrow(from: from, to: to, segment: segment, anchor: anchor)
         case "formula", "write":
             guard let latex = Self.string(object["latex"]) ?? Self.string(object["formula"]) ?? Self.string(object["text"]) else {
                 return nil
             }
-            self = .formula(latex: latex)
+            self = .formula(latex: latex, segment: segment, anchor: anchor)
         case "plot", "graph", "function":
             guard let expression = Self.string(object["expression"]) else { return nil }
             let variable = Self.string(object["variable"]) ?? "x"
             let xMin = Self.number(object["xMin"]) ?? -5
             let xMax = Self.number(object["xMax"]) ?? 5
             guard xMin.isFinite, xMax.isFinite, xMax > xMin else { return nil }
-            self = .plot(expression: expression, variable: variable, xMin: xMin, xMax: xMax)
+            self = .plot(expression: expression, variable: variable, xMin: xMin, xMax: xMax, segment: segment, anchor: anchor, point: point)
         default:
             return nil
         }
@@ -88,6 +138,13 @@ enum VoiceDrawingCommand: Equatable {
         guard let raw = value as? String else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func int(_ value: Any?) -> Int? {
+        if let value = value as? Int { return value >= 0 ? value : nil }
+        if let value = value as? Double, value.isFinite, value >= 0 { return Int(value) }
+        if let value = value as? NSNumber, value.doubleValue.isFinite, value.doubleValue >= 0 { return value.intValue }
+        return nil
     }
 
     private static func number(_ value: Any?) -> Double? {

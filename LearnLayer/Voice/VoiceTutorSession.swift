@@ -23,6 +23,12 @@ final class VoiceTutorSession {
     private(set) var partial = ""
     private(set) var reply: VoiceTutorReply?
     private(set) var revealed = 0
+    /// Marks whose phrase has already started. A faded mark stays here.
+    private(set) var startedMarks: Set<Int> = []
+    /// Marks lit right now, while their phrase is being said.
+    private(set) var activeMarks: [Int] = []
+    /// The mark the orb is pointing at.
+    private(set) var focusMark: Int?
     private(set) var muted = false
     private(set) var notice: String?
     private(set) var errorMessage: String?
@@ -37,6 +43,7 @@ final class VoiceTutorSession {
     @ObservationIgnored private var turn: Task<Void, Never>?
     /// Bumps when a new listen starts, so a cancelled utterance cannot clear the next one.
     @ObservationIgnored private var speechGeneration = 0
+    @ObservationIgnored private var cues: [SpeechCue] = []
 
     var isSpeaking: Bool { phase == .presenting && speaker.isPlaying }
 
@@ -93,6 +100,10 @@ final class VoiceTutorSession {
         partial = ""
         reply = nil
         revealed = 0
+        startedMarks = []
+        activeMarks = []
+        focusMark = nil
+        cues = []
         muted = false
         notice = nil
         errorMessage = nil
@@ -109,7 +120,12 @@ final class VoiceTutorSession {
         speaker.stop()
         speaking = false
         level = 0
-        if let reply { revealed = reply.drawing.count }
+        if let reply {
+            revealed = reply.drawing.count
+            startedMarks = Set(reply.drawing.indices)
+            activeMarks = []
+            focusMark = reply.drawing.indices.last
+        }
         notice = nil
     }
 
@@ -122,6 +138,10 @@ final class VoiceTutorSession {
         partial = ""
         reply = nil
         revealed = 0
+        startedMarks = []
+        activeMarks = []
+        focusMark = nil
+        cues = []
         muted = false
         notice = nil
         errorMessage = nil
@@ -168,7 +188,7 @@ final class VoiceTutorSession {
             let reply = try await VoiceTutorProvider.reply(for: context(transcript: trimmed))
             try Task.checkCancellation()
             self.reply = reply
-            revealed = VoiceTutorReply.revealedCount(commandCount: reply.drawing.count, fraction: 0)
+            revealed = 0
             phase = .presenting
             await speak(reply)
         } catch is CancellationError {
@@ -183,9 +203,11 @@ final class VoiceTutorSession {
         let generation = speechGeneration
         let text = SpokenText.forSpeech(reply.spoken)
         guard !text.isEmpty else {
+            startedMarks = Set(reply.drawing.indices)
             revealed = reply.drawing.count
             return
         }
+        cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map { ($0.segment, $0.anchor) }, alignment: nil)
         let voiceID = AISettings.elevenLabsVoiceID
         let hasKey = KeychainStore.hasElevenLabsKey
         var played = false
@@ -198,16 +220,19 @@ final class VoiceTutorSession {
                 notice = String(localized: "The paid voice isn’t available, so this Mac is speaking.")
             }
             speaking = true
-            await speaker.speakLocally(text) { [weak self] fraction in
-                Task { @MainActor in self?.noteFraction(fraction) }
+            await speaker.speakLocally(text) { _, _ in
             } onLevel: { [weak self] level in
                 Task { @MainActor in self?.level = level }
+            } onRange: { [weak self] range in
+                Task { @MainActor in self?.noteSpeech(fraction: 0, duration: 0, throughUTF16: NSMaxRange(range)) }
             }
             guard generation == speechGeneration else { return }
             speaking = false
         }
         guard !Task.isCancelled, generation == speechGeneration else { return }
         level = 0
+        activeMarks = []
+        startedMarks = Set(reply.drawing.indices)
         revealed = reply.drawing.count
     }
 
@@ -222,15 +247,18 @@ final class VoiceTutorSession {
         #endif
         do {
             let key = KeychainStore.elevenLabsKey ?? ""
-            let data = try await voices.synthesize(text: text, voiceID: voiceID, apiKey: key)
+            let speech = try await voices.synthesize(text: text, voiceID: voiceID, apiKey: key)
+            if let alignment = speech.alignment, let drawing = reply?.drawing {
+                cues = SpeechSync.schedule(spoken: text, marks: drawing.map { ($0.segment, $0.anchor) }, alignment: alignment)
+            }
             #if DEBUG
             VoiceTutorSpend.record(text: text, hold: hold)
             #endif
             try Task.checkCancellation()
             guard generation == speechGeneration else { return true }
             speaking = true
-            try await speaker.play(mp3: data, muted: muted) { [weak self] fraction in
-                Task { @MainActor in self?.noteFraction(fraction) }
+            try await speaker.play(mp3: speech.audio, muted: muted) { [weak self] fraction, duration in
+                Task { @MainActor in self?.noteSpeech(fraction: fraction, duration: duration, throughUTF16: nil) }
             } onLevel: { [weak self] level in
                 Task { @MainActor in self?.level = level }
             }
@@ -248,10 +276,21 @@ final class VoiceTutorSession {
         }
     }
 
-    private func noteFraction(_ fraction: Double) {
+    private func noteSpeech(fraction: Double, duration: Double, throughUTF16: Int?) {
         guard let reply else { return }
-        let count = VoiceTutorReply.revealedCount(commandCount: reply.drawing.count, fraction: fraction)
-        if count > revealed { revealed = count }
+        if throughUTF16 == nil, duration <= 0 { return }
+        let length = (SpokenText.forSpeech(reply.spoken) as NSString).length
+        let active = SpeechSync.active(
+            cues: cues, fraction: fraction, duration: duration, spokenLength: length, throughUTF16: throughUTF16
+        )
+        activeMarks = active
+        if let focus = active.last { focusMark = focus }
+        for index in SpeechSync.started(
+            cues: cues, fraction: fraction, duration: duration, spokenLength: length, throughUTF16: throughUTF16
+        ) {
+            startedMarks.insert(index)
+        }
+        revealed = startedMarks.count
     }
 
     private func fail(_ error: Error) {

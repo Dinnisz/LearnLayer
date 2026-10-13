@@ -51,7 +51,7 @@ enum VoiceMascot {
         phase: VoiceTutorPhase,
         speaking: Bool,
         level: Double,
-        revealed: Int,
+        focus: Int?,
         drawingCount: Int,
         reduceMotion: Bool
     ) -> MascotFrame {
@@ -68,7 +68,7 @@ enum VoiceMascot {
             case .speaking: motion = .speak(level: level)
             }
         }
-        let aim = aim(phase: phase, revealed: revealed, drawingCount: drawingCount)
+        let aim = aim(phase: phase, focus: focus, drawingCount: drawingCount)
         return MascotFrame(presence: presence, level: level, motion: motion, aim: aim, animates: !reduceMotion)
     }
 
@@ -81,9 +81,9 @@ enum VoiceMascot {
         }
     }
 
-    /// The newest mark on screen, once the answer is being shown.
-    static func aim(phase: VoiceTutorPhase, revealed: Int, drawingCount: Int) -> MascotAim {
-        guard phase == .presenting, drawingCount > 0, revealed > 0 else { return .rest }
-        return .mark(min(revealed, drawingCount) - 1)
+    /// The mark whose phrase is being spoken.
+    static func aim(phase: VoiceTutorPhase, focus: Int?, drawingCount: Int) -> MascotAim {
+        guard phase == .presenting, drawingCount > 0, let focus, focus >= 0 else { return .rest }
+        return .mark(min(focus, drawingCount - 1))
     }
 }
