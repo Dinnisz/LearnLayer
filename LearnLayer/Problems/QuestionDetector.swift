@@ -264,35 +264,47 @@ enum QuestionDetector {
         return mark
     }
 
-    /// A line whose brackets were stored out of x-order (`[-1, 0]` as `]0 ,1-[`)
-    /// is written left to right. Lines without brackets stay as PDFKit stored them.
+    /// Glyphs in x-order, with operators that sat on their own baseline or in
+    /// a gap put back into the equation, and a stem clause that was stored
+    /// after the options put back in front of them.
     private static func readingOrder(_ string: NSString, range: NSRange, on page: PDFPage) -> String {
         guard range.location >= 0, range.length >= 0, NSMaxRange(range) <= string.length else { return "" }
-        let raw = string.substring(with: range)
-        guard raw.contains(where: { "[]@".contains($0) }) else { return raw }
-        var output = ""
-        var line: [PDFReadingOrder.Glyph] = []
-        func flush() {
-            output += PDFReadingOrder.reorder(line)
-            line = []
-        }
+        var glyphs: [PDFReadingOrder.Glyph] = []
         var index = range.location
         while index < NSMaxRange(range) {
             let ch = string.substring(with: NSRange(location: index, length: 1))
             if ch == "\n" || ch == "\r" {
-                flush()
-                output.append(ch)
+                glyphs.append(.init(x: 0, y: 0, character: "\n"))
                 index += 1
                 continue
             }
             let bounds = page.selection(for: NSRange(location: index, length: 1))?.bounds(for: page)
-            let x = (bounds?.width ?? 0) > 0 || (bounds?.height ?? 0) > 0 ? Double(bounds!.minX) : Double(index)
-            let y = Double(bounds?.midY ?? 0)
-            line.append(.init(x: x, y: y, character: ch))
+            let placed = (bounds?.width ?? 0) > 0 || (bounds?.height ?? 0) > 0
+            let x = placed ? Double(bounds!.minX) : Double(index)
+            let y = placed ? Double(bounds!.midY) : 0
+            glyphs.append(.init(x: x, y: y, character: ch))
             index += 1
         }
-        flush()
-        return output
+        glyphs = PDFReadingOrder.inserting(operators(among: glyphs, on: page), into: glyphs)
+        return PDFReadingOrder.stemBeforeOptions(PDFReadingOrder.assemble(glyphs))
+    }
+
+    /// Operators whose glyph is missing from the string but still selectable in the gap.
+    private static func operators(among glyphs: [PDFReadingOrder.Glyph], on page: PDFPage) -> [(x: Double, y: Double, text: String)] {
+        let placed = glyphs.filter { $0.character != "\n" && $0.character != "\r" }
+        let ordered = placed.sorted { $0.x < $1.x }
+        var found: [(x: Double, y: Double, text: String)] = []
+        for pair in zip(ordered, ordered.dropFirst()) {
+            guard abs(pair.0.y - pair.1.y) < 4 else { continue }
+            let gap = pair.1.x - pair.0.x
+            guard gap > 7 else { continue }
+            let x = (pair.0.x + pair.1.x) / 2
+            let y = (pair.0.y + pair.1.y) / 2
+            let rect = CGRect(x: x - 3, y: y - 5, width: 6, height: 10)
+            guard let raw = page.selection(for: rect)?.string, let text = PDFReadingOrder.operatorText(raw) else { continue }
+            found.append((x, y, text))
+        }
+        return found
     }
 
     private static func withoutFooters(_ text: String) -> String {
