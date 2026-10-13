@@ -134,4 +134,106 @@ struct VoiceTutorTests {
         #expect(!OpenRouterClient.costCapExceeded)
     }
     #endif
+
+    @Test func voiceRequestsUseTheSpokenPrompt() {
+        let messages = OpenRouterClient.voiceTutorRequest(
+            transcript: "explica isto",
+            question: "x = x0 + v0*t",
+            page: "A página",
+            subject: "Física",
+            language: "Portuguese"
+        )
+        let written = ProblemPrompt.system(language: "Portuguese")
+        let explanation = ExplanationPrompt.system(language: "Portuguese")
+        #expect(messages.system == VoiceTutorPrompt.system(language: "Portuguese"))
+        #expect(messages.user == VoiceTutorPrompt.user(
+            transcript: "explica isto", question: "x = x0 + v0*t", page: "A página", subject: "Física"
+        ))
+        #expect(messages == VoiceTutorPrompt.request(
+            transcript: "explica isto", question: "x = x0 + v0*t", page: "A página", subject: "Física", language: "Portuguese"
+        ))
+        #expect(messages.system != written)
+        #expect(messages.system != explanation)
+        #expect(messages.system.contains("This answer will be spoken aloud."))
+        #expect(messages.user.contains("This answer will be spoken aloud."))
+        #expect(messages.system.contains("natural conversational speech in Portuguese"))
+        #expect(messages.system.contains("Short sentences."))
+        #expect(messages.system.contains("two to four sentences, then offer to continue"))
+        #expect(messages.system.contains("No Markdown, no bullets, and no tables."))
+        #expect(messages.system.contains("No raw LaTeX and no symbols in \"spoken\""))
+        #expect(messages.system.contains("x igual a x zero mais v zero vezes t"))
+        #expect(messages.system.contains("twelve metres per second"))
+        #expect(messages.system.contains("Formulas and symbols go only here"))
+        #expect(messages.user.contains("explica isto"))
+        #expect(!written.contains("spoken aloud"))
+        #expect(!explanation.contains("spoken aloud"))
+        #expect(!written.contains("x igual a x zero mais v zero vezes t"))
+        #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
+        #expect(ProblemPrompt.version == "21")
+        #expect(ExplanationPrompt.version == "7")
+        #expect(VoiceTutorPrompt.version == "2")
+    }
+
+    @Test func spokenTextDropsMarkdownAndLatexBeforeSpeech() {
+        let formula = "x igual a x zero mais v zero vezes t"
+        #expect(SpokenText.sanitize(formula) == formula)
+        #expect(SpokenText.sanitize("The slope is the acceleration.") == "The slope is the acceleration.")
+        #expect(SpokenText.sanitize("isn't twelve metres per second.") == "isn't twelve metres per second.")
+        #expect(SpokenText.sanitize("**Listen**: the slope is the acceleration.") == "Listen: the slope is the acceleration.")
+        #expect(SpokenText.sanitize("_one_ idea and __two__ more") == "one idea and two more")
+
+        let listed = """
+        # Title
+
+        - first idea
+        - second idea
+        """
+        #expect(SpokenText.sanitize(listed) == "Title first idea second idea")
+
+        let table = """
+        | speed | time |
+        | --- | --- |
+        | twelve | three |
+        """
+        #expect(SpokenText.sanitize(table) == "speed time twelve three")
+        #expect(SpokenText.sanitize("See [the notes](https://example.com/a).") == "See the notes.")
+        #expect(SpokenText.sanitize("the value is $x^2$ now") == "the value is now")
+        #expect(SpokenText.sanitize("$x^2$") == "")
+        #expect(SpokenText.sanitize("the value \\frac{1}{2} here") == "the value here")
+        #expect(SpokenText.sanitize("\\sqrt{\\frac{1}{2}}") == "")
+        #expect(SpokenText.sanitize("\\(x = x_0 + v_0 t\\) metres") == "metres")
+        #expect(SpokenText.sanitize("```\nx^2\n``` then stop") == "then stop")
+
+        let mixed = "The formula is \(formula). **Then** we stop."
+        #expect(SpokenText.sanitize(mixed) == "The formula is \(formula). Then we stop.")
+        let once = SpokenText.sanitize(mixed + "\n- and $a^2$ plus \\frac{1}{2}")
+        #expect(SpokenText.sanitize(once) == once)
+        #expect(!once.contains("$"))
+        #expect(!once.contains("\\"))
+        #expect(!once.contains("*"))
+        #expect(once.contains(formula))
+
+        let noisy = String(repeating: "**hi** ", count: 5_000)
+        let spoken = SpokenText.forSpeech(noisy)
+        #expect(spoken.unicodeScalars.count == 10_000)
+        #expect(!spoken.contains("*"))
+        #expect(SpokenText.forSpeech(spoken) == spoken)
+    }
+
+    @Test func decodeSanitizesSpokenAndKeepsDrawingLatex() throws {
+        let json = """
+        {"spoken":" See **this** $x^2$. ","drawing":[
+          {"op":"formula","latex":"$x^2$"}
+        ]}
+        """
+        let reply = try VoiceTutorReply.decode(from: json)
+        #expect(reply.spoken == "See this.")
+        #expect(reply.drawing == [.formula(latex: "$x^2$")])
+        #expect(throws: VoiceTutorDecodeError.emptySpoken) {
+            try VoiceTutorReply.decode(from: #"{"spoken":" $x^2$ ","drawing":[]}"#)
+        }
+        #expect(throws: VoiceTutorDecodeError.emptySpoken) {
+            try VoiceTutorReply.decode(from: #"{"spoken":"** **","drawing":[]}"#)
+        }
+    }
 }

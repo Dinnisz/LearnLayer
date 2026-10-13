@@ -163,7 +163,11 @@ final class VoiceTutorSession {
 
     private func speak(_ reply: VoiceTutorReply) async {
         let generation = speechGeneration
-        let text = ElevenLabsPrice.billedText(reply.spoken)
+        let text = SpokenText.forSpeech(reply.spoken)
+        guard !text.isEmpty else {
+            revealed = reply.drawing.count
+            return
+        }
         let voiceID = AISettings.elevenLabsVoiceID
         let hasKey = KeychainStore.hasElevenLabsKey
         var played = false

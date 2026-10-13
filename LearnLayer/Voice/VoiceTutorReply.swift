@@ -31,10 +31,10 @@ struct VoiceTutorReply: Equatable {
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { throw VoiceTutorDecodeError.unreadable }
         guard let spoken = object["spoken"] as? String else { throw VoiceTutorDecodeError.unreadable }
-        let trimmed = spoken.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw VoiceTutorDecodeError.emptySpoken }
+        let cleaned = SpokenText.sanitize(spoken)
+        guard !cleaned.isEmpty else { throw VoiceTutorDecodeError.emptySpoken }
         let raw = object["drawing"] as? [Any] ?? []
-        return VoiceTutorReply(spoken: trimmed, drawing: raw.compactMap(VoiceDrawingCommand.init(json:)))
+        return VoiceTutorReply(spoken: cleaned, drawing: raw.compactMap(VoiceDrawingCommand.init(json:)))
     }
 }
 

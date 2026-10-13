@@ -312,12 +312,18 @@ struct OpenRouterClient {
         return try Self.decode(Illustration.self, fromContent: content)
     }
 
+    /// The system and user text `voiceTutor` sends. Haiku or Sonnet is told the answer will be spoken aloud.
+    static func voiceTutorRequest(transcript: String, question: String, page: String, subject: String?, language: String) -> (system: String, user: String) {
+        VoiceTutorPrompt.request(transcript: transcript, question: question, page: page, subject: subject, language: language)
+    }
+
     /// A spoken explanation and the marks to draw while it is said.
     /// The caller picks Haiku or Sonnet with `VoiceTutorRouting`.
     func voiceTutor(transcript: String, question: String, page: String, subject: String?, language: String) async throws -> VoiceTutorReply {
+        let request = Self.voiceTutorRequest(transcript: transcript, question: question, page: page, subject: subject, language: language)
         let (content, _) = try await complete(
-            system: VoiceTutorPrompt.system(language: language),
-            user: VoiceTutorPrompt.user(transcript: transcript, question: question, page: page, subject: subject),
+            system: request.system,
+            user: request.user,
             schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: 1200
         )
         do {

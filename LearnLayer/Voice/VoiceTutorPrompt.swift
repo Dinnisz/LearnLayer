@@ -7,17 +7,22 @@ import Foundation
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "1"
+    static let version = "2"
 
+    /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
         """
-        You are a tutor speaking to one student. Reply with one JSON object only.
+        You are a tutor talking with one student. This answer will be spoken aloud. \
+        Reply with one JSON object only.
 
-        "spoken": one or two short sentences they will hear, in \(language). \
-        Plain words. No Markdown, no LaTeX, no stage directions, no list. \
-        Under 400 characters.
+        "spoken": natural conversational speech in \(language). Short sentences. \
+        About two to four sentences, then offer to continue. No Markdown, no bullets, \
+        and no tables. No raw LaTeX and no symbols in "spoken": say a formula in words, \
+        for example "x igual a x zero mais v zero vezes t". Write numbers and units as \
+        they are spoken ("twelve metres per second", not "12 m/s").
 
-        "drawing": the marks you would make on the page while you speak, in that order. \
+        "drawing": the marks drawn on the page while you speak, in that order. \
+        Formulas and symbols go only here, never in "spoken". \
         Each item has "op" and the other fields null when they do not apply:
         - "highlight": underline a word or short phrase. "term" is that text.
         - "circle": circle a symbol or a short word. "term" is what you circle.
@@ -34,8 +39,16 @@ enum VoiceTutorPrompt {
         """
     }
 
+    /// The system and user text a voice turn sends. `OpenRouterClient.voiceTutor` uses this.
+    static func request(transcript: String, question: String, page: String, subject: String?, language: String) -> (system: String, user: String) {
+        (
+            system: system(language: language),
+            user: user(transcript: transcript, question: question, page: page, subject: subject)
+        )
+    }
+
     static func user(transcript: String, question: String, page: String, subject: String?) -> String {
-        var message = ""
+        var message = "This answer will be spoken aloud.\n\n"
         if let subject, !subject.isEmpty { message += "Subject: \(subject)\n\n" }
         message += "Student said:\n" + String(transcript.prefix(2_000))
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
