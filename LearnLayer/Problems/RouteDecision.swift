@@ -5,17 +5,25 @@
 
 import Foundation
 
-/// Which questions start on the fast model. The fast model is only for a
-/// question the text itself shows to be reading: a passage, a commentary,
-/// vocabulary, or a fact with no numbers. Anything uncertain is strong: no
-/// readable text, a figure, a digit, a formula, or a math or science subject.
-/// A subject name can force the strong model. It never forces the fast one.
-/// The same rules apply in any language.
+/// Which questions start on the fast model. The fast model is for reading
+/// the text itself shows, and for a history, philosophy or language paper
+/// even when the page mentions a year, "n.º" or a figure. A formula still
+/// stays on the strong model. A math or science subject forces the strong
+/// model. With no subject, anything uncertain (no text, a figure, a digit)
+/// is strong, because a formula is often only in the page image.
 enum RouteDecision {
     static func needsStrongModel(groupText: String, dependsOnFigure: Bool = false, subject: String? = nil) -> Bool {
-        if dependsOnFigure { return true }
         if let subject, subjectPushesStrong(subject) { return true }
+        // História A / Filosofia: years and cited documents are the question,
+        // not a calculation. An empty crop of such a paper is still reading.
+        if let subject, subjectIsReading(subject) { return hasRealCalculation(groupText) }
+        if dependsOnFigure { return true }
         return !isPositivelyReading(groupText)
+    }
+
+    /// An equation, a unit, or a superscript. A year or "n.º 2" is not one.
+    static func hasRealCalculation(_ groupText: String) -> Bool {
+        hasQuantitativeSignal(westernDigits(groupText))
     }
 
     /// Readable prose, with no digit and no formula. A figure is decided by
@@ -35,7 +43,12 @@ enum RouteDecision {
         if text.range(of: #"\\(?:frac|dfrac|tfrac|int|sum|lim|sqrt|binom|cdot|times|leq|geq|neq|infty)"#, options: .regularExpression) != nil {
             return true
         }
-        if text.range(of: #"[∫√π∞≤≥≠≈∈∑∏∂∇=^%°]"#, options: .regularExpression) != nil { return true }
+        if text.range(of: #"[∫√π∞≤≥≠≈∈∑∏∂∇=^°]"#, options: .regularExpression) != nil { return true }
+        // x², CO₂. A year is a decimal digit, not one of these.
+        if text.contains(where: { character in
+            guard character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first else { return false }
+            return scalar.properties.numericType == .digit
+        }) { return true }
         if text.range(of: #"[A-Za-z](?:\s*')?\s*\(\s*[A-Za-z]\s*\)"#, options: .regularExpression) != nil { return true }
         if text.range(of: #"[+×÷*/−－]\s*\d|\d\s*[+×÷*/−－]"#, options: .regularExpression) != nil { return true }
         if text.range(of: #"\bP\s*\(|\\binom\b"#, options: .regularExpression) != nil { return true }
@@ -45,10 +58,24 @@ enum RouteDecision {
         return false
     }
 
+    /// History, philosophy, and language papers. Years in the text stay on the
+    /// fast model. "Física" does not match: it has no "filosof" / "histor".
+    static func subjectIsReading(_ subject: String) -> Bool {
+        let name = subject.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        let stems = [
+            "histor", "filosof", "philosoph", "portugu", "ingles", "english", "franc", "french",
+            "lingua", "language", "literat", "espanh", "spanish", "alem", "german", "latin", "latim",
+        ]
+        if stems.contains(where: { name.contains($0) }) { return true }
+        let native = ["历史", "歷史", "哲学", "哲學", "语文", "語文", "文学", "文學", "تاريخ", "فلسفة"]
+        return native.contains { subject.contains($0) }
+    }
+
     /// "Math" / "Física" / "Biologie" / "数学" lean toward the strong model.
-    /// "History" and "Português" do not. Never enough to choose the fast model.
+    /// "History" and "Português" do not.
     static func subjectPushesStrong(_ subject: String) -> Bool {
         let name = subject.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        if name.contains("macs") { return true }
         let stems = ["math", "matem", "phys", "fisic", "chem", "quim", "calc", "algebr", "geometr", "statist", "biolog", "geolog"]
         if stems.contains(where: { name.contains($0) }) { return true }
         let native = ["数学", "物理", "化学", "生物", "幾何", "几何", "统计", "統計", "رياضيات", "فيزياء", "كيمياء", "أحياء"]

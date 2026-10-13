@@ -52,11 +52,12 @@ enum SolutionProvider {
         return DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images, route: route))
     }
 
-    /// Which model solves a question first. The fast model only when the text
-    /// is positively a reading question. A figure, a digit, a formula, an
-    /// unreadable crop, or a math or science subject starts on the stronger
-    /// model. A fast answer that fails `ChoiceCheck` or is not valid JSON is
-    /// escalated. The model's own confidence is not.
+    /// Which model solves a question first. The fast model when the text is
+    /// positively a reading question, and for a history, philosophy or language
+    /// subject unless the text itself is a calculation. A figure, a digit, a
+    /// formula, an unreadable crop, or a math or science subject starts on the
+    /// stronger model. A fast answer that fails `ChoiceCheck` or is not valid
+    /// JSON is escalated. The model's own confidence is not.
     /// `sendsMaterial` and `isMultipleChoiceWithPages` do not pick the model.
     static func route(
         dependsOnFigure: Bool, sendsMaterial _: Bool, isMultipleChoiceWithPages _: Bool,

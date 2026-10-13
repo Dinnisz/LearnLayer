@@ -100,6 +100,50 @@ struct SolutionProviderRouteTests {
         #expect(route("Explain how the writer presents the theme of loneliness.", subject: "Physics") == .strong)
         #expect(route("Explain how the writer presents the theme of loneliness.", subject: "English") == .fast)
         #expect(route("Resolve 2x + 5 = 11.", subject: "History") == .strong)
+        #expect(route("Who wrote the Principia?", subject: "MACS") == .strong)
+        #expect(route("Who wrote the Principia?", subject: "Philosophie") == .fast)
+    }
+
+    /// HistA623 / Fil714 went strong because a year, "n.º", a cited figure, or an
+    /// empty crop is not a calculation. A reading subject stays on the fast model
+    /// unless the text itself is an equation or a unit.
+    @Test func aReadingSubjectStaysFastWhenThePageHasYearsOrAFigure() {
+        let history = "Explica o impacto da revolução de 1820, a partir do documento n.º 2."
+        #expect(route(history, figure: true, subject: "História A") == .fast)
+        #expect(route(history, figure: true, subject: "History A") == .fast)
+        #expect(route(history, figure: true) == .strong)
+        #expect(route("Comente as linhas 3-5 do texto.", subject: "História A") == .fast)
+        #expect(route("The class average rose by 12%.", subject: "History") == .fast)
+        #expect(route("", subject: "Filosofia") == .fast)
+        #expect(route("", subject: "Philosophy") == .fast)
+        #expect(route("   ", subject: "فلسفة") == .fast)
+        #expect(route("Describe the painting in the figure.", figure: true, subject: "Philosophy") == .fast)
+        #expect(route("Calcula 2+3.", subject: "História A") == .strong)
+        #expect(route("Determine a distância, 5 km.", subject: "History A") == .strong)
+        #expect(route("Calcule a energia libertada na reação, em kJ.", subject: "Filosofia") == .strong)
+        #expect(route("Explain how plants use CO₂.", subject: "Philosophy") == .strong)
+        #expect(route("Who wrote the Principia?", subject: "Mathematics A") == .strong)
+    }
+
+    @Test func evalSubjectComesFromTheItemOrThePdfName() {
+        #expect(ExamFileSubject.inferred(fromFileName: "HistA623.pdf") == "History A")
+        #expect(ExamFileSubject.inferred(fromFileName: "Fil714.pdf") == "Philosophy")
+        #expect(ExamFileSubject.inferred(fromFileName: "MatA635.pdf") == "Mathematics A")
+        #expect(ExamFileSubject.inferred(fromFileName: "MACS11.pdf") == "MACS")
+        #expect(ExamFileSubject.inferred(fromFileName: "profile.pdf") == nil)
+        #expect(ExamFileSubject.resolve(explicit: "Filosofia", pdfName: "MatA635.pdf") == "Filosofia")
+        #expect(ExamFileSubject.resolve(explicit: "  ", pdfName: "HistA623.pdf") == "History A")
+        #expect(ExamFileSubject.resolve(explicit: nil, pdfName: "Fil714") == "Philosophy")
+
+        let essay = "Explica o impacto da revolução de 1820, a partir do documento n.º 2."
+        let history = ExamFileSubject.resolve(explicit: nil, pdfName: "HistA623.pdf")
+        #expect(route(essay, figure: true, subject: history) == .fast)
+        let philosophy = ExamFileSubject.resolve(explicit: nil, pdfName: "Fil714.pdf")
+        #expect(route("", subject: philosophy) == .fast)
+        let math = ExamFileSubject.resolve(explicit: nil, pdfName: "MatA635.pdf")
+        #expect(route(essay, subject: math) == .strong)
+        let named = ExamFileSubject.resolve(explicit: "Philosophy", pdfName: "MatA635.pdf")
+        #expect(route(essay, subject: named) == .fast)
     }
 
     @Test func extraPagesDoNotMakeAReadingQuestionStrong() {
