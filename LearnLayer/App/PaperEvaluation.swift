@@ -66,6 +66,13 @@ enum PaperEvaluation {
         var error: String?
     }
 
+    /// The fast model answered first and the stronger model replaced it.
+    /// A question that started on the strong model is not an escalation, even
+    /// when that one call is recorded as the stronger model.
+    private static func didEscalate(_ record: Record) -> Bool {
+        record.route == "fast" && record.strongerModel
+    }
+
     private static var directory: URL {
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "-evalDir"), index + 1 < arguments.count {
@@ -173,14 +180,14 @@ enum PaperEvaluation {
         let runCost = records.reduce(0.0) { $0 + $1.cost }
         let runCalls = records.reduce(0) { $0 + $1.calls }
         let runTokens = records.reduce(0) { $0 + $1.tokens }
-        let escalated = records.filter(\.strongerModel).count
+        let escalated = records.filter(didEscalate).count
         var lines = ["# Solutions", "", "\(records.count) items · \(runCalls) calls · \(runTokens) tokens · $\(String(format: "%.4f", runCost)) this run · escalated \(escalated)", ""]
         for record in records {
             lines.append("## \(record.pdf) · p\(record.page ?? 0) · \(record.label)")
             lines.append(
                 "\(String(format: "%.0f", record.seconds)) s · $\(String(format: "%.4f", record.cost)) · \(record.calls) calls"
                 + " · pages \(record.pages) · figure \(record.dependsOnFigure)"
-                + " · route \(record.route ?? "-") · escalated \(record.strongerModel ? "yes" : "no")"
+                + " · route \(record.route ?? "-") · escalated \(didEscalate(record) ? "yes" : "no")"
                 + " · needsFigure \(record.solution?.needsFigure ?? false)"
                 + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
             )
@@ -224,7 +231,7 @@ enum PaperEvaluation {
         for record in records {
             print(String(format: "  %@ p%d %@: route %@ escalated %@ $%.4f (%d calls)",
                          record.pdf, record.page ?? 0, record.label, record.route ?? "-",
-                         record.strongerModel ? "yes" : "no", record.cost, record.calls))
+                         didEscalate(record) ? "yes" : "no", record.cost, record.calls))
         }
         fflush(stdout)
     }
@@ -427,7 +434,8 @@ enum PaperEvaluation {
         let session = QuestionSession(
             question: question, images: images, timing: TimingDetector.diagram(on: page, near: question.bounds),
             sendsMaterial: QuestionPages.sendsMaterial(pictured, for: question),
-            passageLines: Passage.lines(of: pictured)
+            passageLines: Passage.lines(of: pictured),
+            subject: StudyStore.shared.subjects[item.pdf] ?? ""
         )
         record.route = session.route.rawValue
         record.question = question.text
