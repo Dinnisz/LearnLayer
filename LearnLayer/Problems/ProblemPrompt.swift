@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "19"
+    static let version = "20"
 
     static func system(language: String) -> String {
         """
@@ -154,8 +154,6 @@ enum ProblemPrompt {
         ^ XOR, ' after a name for NOT. The app simulates this circuit to check \
         your levels, so read the figure carefully. Otherwise null.
         - "subject": the subject in one or two words, in \(language).
-        - "confidence": a number from 0 to 1, how sure you are that every part \
-        is right. Use below 0.6 when a step was a guess.
         - "drawing": true when a picture beside the steps would help, even if the \
         exam already prints a figure, whenever the drawing adds the solution: \
         complex numbers on the plane (z and its power), points and lines in an \
@@ -355,11 +353,10 @@ enum ProblemPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "figure", "parts", "checks", "graph", "needsFigure", "timing", "formulas", "drawing", "confidence"],
+            "required": ["subject", "figure", "parts", "checks", "graph", "needsFigure", "timing", "formulas", "drawing"],
             "properties": [
                 "figure": ["type": ["string", "null"]],
                 "subject": ["type": "string"],
-                "confidence": ["type": ["number", "null"]],
                 "parts": ["type": "array", "items": part],
                 "checks": ["type": "array", "items": check],
                 "graph": graph,

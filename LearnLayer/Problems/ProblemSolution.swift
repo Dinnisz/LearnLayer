@@ -27,8 +27,8 @@ struct ProblemSolution: Codable {
     /// A drawing would help: something varies (a function, motion, a field) or
     /// a student would sketch what the exam doesn't print. Decides "Draw It".
     var drawing = false
-    /// How sure the model is, from 0 to 1. Below 0.6 on the fast route, the
-    /// stronger model answers instead. Nil when the reply didn't say.
+    /// Kept so a reply that still includes it can be read. It does not choose
+    /// the model and it does not escalate.
     var confidence: Double? = nil
 
     /// Languages, literature and philosophy are never drawn, whatever the model says.
