@@ -36,3 +36,19 @@ struct CostLedger: Codable, Equatable {
         self.tokens += tokens
     }
 }
+
+/// One exam item's model spend, filled in from whichever task is solving it.
+final class ItemSpend: @unchecked Sendable {
+    private let lock = NSLock()
+    private(set) var cost = 0.0
+    private(set) var calls = 0
+    private(set) var tokens = 0
+
+    func add(cost: Double, tokens: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        self.cost += cost
+        calls += 1
+        self.tokens += tokens
+    }
+}

@@ -50,6 +50,10 @@ enum PaperEvaluation {
         var audioNeeded = false
         /// fast or strong: the model that solved it first.
         var route: String?
+        /// What this item's model calls cost, and how many there were.
+        var cost = 0.0
+        var calls = 0
+        var tokens = 0
         /// The new solution layout: sign-table problems, continuity, quotes found.
         var signTableProblems: [String]?
         var hasContinuity = false
@@ -166,13 +170,18 @@ enum PaperEvaluation {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try? encoder.encode(records).write(to: output.appendingPathComponent("solutions.json"))
-        let spent = OpenRouterClient.ledger
-        var lines = ["# Solutions", "", "\(records.count) items · \(spent.calls) calls · \(spent.tokens) tokens · $\(String(format: "%.4f", spent.cost))", ""]
+        let runCost = records.reduce(0.0) { $0 + $1.cost }
+        let runCalls = records.reduce(0) { $0 + $1.calls }
+        let runTokens = records.reduce(0) { $0 + $1.tokens }
+        let escalated = records.filter(\.strongerModel).count
+        var lines = ["# Solutions", "", "\(records.count) items · \(runCalls) calls · \(runTokens) tokens · $\(String(format: "%.4f", runCost)) this run · escalated \(escalated)", ""]
         for record in records {
             lines.append("## \(record.pdf) · p\(record.page ?? 0) · \(record.label)")
             lines.append(
-                "\(String(format: "%.0f", record.seconds)) s · pages \(record.pages) · figure \(record.dependsOnFigure)"
-                + " · route \(record.route ?? "-") · stronger model \(record.strongerModel) · needsFigure \(record.solution?.needsFigure ?? false)"
+                "\(String(format: "%.0f", record.seconds)) s · $\(String(format: "%.4f", record.cost)) · \(record.calls) calls"
+                + " · pages \(record.pages) · figure \(record.dependsOnFigure)"
+                + " · route \(record.route ?? "-") · escalated \(record.strongerModel ? "yes" : "no")"
+                + " · needsFigure \(record.solution?.needsFigure ?? false)"
                 + " · subject \(record.solution?.subject ?? "-") · drawing \(record.drawing)"
             )
             if record.audioNeeded {
@@ -210,6 +219,14 @@ enum PaperEvaluation {
             lines.append("")
         }
         try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("solutions.md"), atomically: true, encoding: .utf8)
+        print(String(format: "-evalPapers solve: %d items · %d calls · %d tokens · $%.4f this run · escalated %d",
+                     records.count, runCalls, runTokens, runCost, escalated))
+        for record in records {
+            print(String(format: "  %@ p%d %@: route %@ escalated %@ $%.4f (%d calls)",
+                         record.pdf, record.page ?? 0, record.label, record.route ?? "-",
+                         record.strongerModel ? "yes" : "no", record.cost, record.calls))
+        }
+        fflush(stdout)
     }
 
     /// The pictures each keyed item sends, as JPEGs in out/crops, with their
@@ -371,6 +388,17 @@ enum PaperEvaluation {
     }
 
     private static func work(_ item: Item, folder: URL, output: URL, drawing: Bool = true) async -> Record {
+        let spend = ItemSpend()
+        var record = await OpenRouterClient.tracking(spend) {
+            await solveItem(item, folder: folder, output: output, drawing: drawing)
+        }
+        record.cost = spend.cost
+        record.calls = spend.calls
+        record.tokens = spend.tokens
+        return record
+    }
+
+    private static func solveItem(_ item: Item, folder: URL, output: URL, drawing: Bool) async -> Record {
         let start = Date()
         var record = Record(pdf: item.pdf, label: item.label, seconds: 0, images: 0, dependsOnFigure: false, strongerModel: false)
         guard let document = PDFDocument(url: folder.appendingPathComponent(item.pdf)) else {

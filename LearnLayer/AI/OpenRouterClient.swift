@@ -70,6 +70,11 @@ struct OpenRouterClient {
     }
     /// What this launch has spent. `-costCap` compares this, not `ledger`.
     static var spentThisRun: Double { runCost }
+    /// Calls recorded in this launch.
+    static var callsThisRun: Int { runCalls }
+    /// The paper evaluation's current item, so a parallel batch can still
+    /// say what each question cost.
+    @TaskLocal static var itemSpend: ItemSpend?
     /// `-costCap <dollars>`: this launch stops once its own spend passes it.
     static var costCap: Double?
     /// Tests point this at a temporary file. A unit test otherwise keeps the total in memory.
@@ -86,6 +91,7 @@ struct OpenRouterClient {
         ledgerStorage.add(cost: billed, tokens: usage.billedTokens)
         runCost += billed
         runCalls += 1
+        itemSpend?.add(cost: billed, tokens: usage.billedTokens)
         if let url = ledgerFileURL {
             ledgerStorage.save(to: url)
         }
@@ -111,6 +117,11 @@ struct OpenRouterClient {
         ledgerLoaded = false
         runCost = 0
         runCalls = 0
+    }
+
+    /// Runs `body` while `record` adds this item's own spend.
+    static func tracking<T>(_ spend: ItemSpend, _ body: () async -> T) async -> T {
+        await $itemSpend.withValue(spend) { await body() }
     }
 
     private static var ledgerFileURL: URL? {
