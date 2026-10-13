@@ -204,6 +204,7 @@ struct SolutionOverview: View {
                 }
                 // A formula that only repeats an option's letter ("(C)") says nothing.
                 if showsFormula, !formula.trimmingCharacters(in: .whitespaces).isEmpty,
+                   !formulaRepeats(formula, note: note),
                    LatexText.unicode(formula).range(of: #"^\(?[A-Ea-e]\)?\.?$"#, options: .regularExpression) == nil {
                     MathView(latex: formula, fontSize: selected ? 19 : (compact ? 16 : 17))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -233,6 +234,20 @@ struct SolutionOverview: View {
         .contentShape(Rectangle())
         .onTapGesture { session.select(step: index) }
     }
+
+    /// The formula is the same sentence as the note (accented words, an interval).
+    /// Drawing both piles one on the other. A real equation stays.
+    private func formulaRepeats(_ formula: String, note: String) -> Bool {
+        guard !note.isEmpty else { return false }
+        let plain = LatexText.unicode(formula)
+        let words = LatexText.isProse(formula)
+            || LatexText.accentedTextPieces(MathView.withAccents(formula)) != nil
+            || (plain.range(of: #"\p{L}{4,}"#, options: .regularExpression) != nil
+                && plain.contains { "[]".contains($0) }
+                && !plain.contains("="))
+        guard words else { return false }
+        return NoteMath.sameSentence(plain, LatexText.unicode(note))
+    }
 }
 
 /// The final answer, and a word when it couldn't be fully checked.
@@ -246,11 +261,14 @@ struct SolutionAnswer: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
             if let latex = part.answerLatex, !latex.isEmpty {
-                MathView(
-                    latex: ExamNotation.trig(inLatex: latex, language: SolutionProvider.language(of: session.question.text)),
-                    fontSize: 23, reportsRenderedSize: true
-                )
-                .frame(maxWidth: .infinity, alignment: .leading)
+                let shown = ExamNotation.trig(inLatex: latex, language: SolutionProvider.language(of: session.question.text))
+                let clauses = AnswerLines.clauses(shown)
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(clauses.enumerated()), id: \.offset) { _, clause in
+                        MathView(latex: clause, fontSize: 23, reportsRenderedSize: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
             } else {
                 Text(verbatim: part.answer.text)
                     .font(LatexText.isProsePlain(part.answer.text)

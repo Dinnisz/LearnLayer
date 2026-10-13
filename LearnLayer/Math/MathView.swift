@@ -51,8 +51,8 @@ struct MathView: View {
             Text(verbatim: LatexText.unicode(latex))
                 .font(.system(size: fontSize * 0.75))
                 .foregroundStyle(.white)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: inline, vertical: true)
+                .frame(maxWidth: inline ? nil : .infinity, alignment: .leading)
                 .onAppear { report(scale: 1) }
         } else if let pieces = LatexText.accentedTextPieces(MathView.withAccents(latex)) {
             // Accented words in a text font, the maths between them typeset.
@@ -212,7 +212,9 @@ private struct MathLabel: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                     #if DEBUG
                     guard reportsRenderedSize else { return }
-                    RenderedMath.scale = width / max(image.size.width, 1)
+                    let next = width / max(image.size.width, 1)
+                    guard width > 1, next.isFinite else { return }
+                    RenderedMath.scale = min(RenderedMath.scale, next)
                     #endif
                 }
         } else {

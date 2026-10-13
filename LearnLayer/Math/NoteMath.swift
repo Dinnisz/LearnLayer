@@ -234,7 +234,51 @@ enum NoteMath {
             current.append(chars[index])
         }
         append(current, isMath: currentIsMath, to: &pieces)
-        return pieces
+        return absorbPunctuation(pieces)
+    }
+
+    /// The formula says the same thing as the note once short glue words
+    /// ("é", "em") are ignored, so the two are not drawn on top of each other.
+    static func sameSentence(_ formula: String, _ note: String) -> Bool {
+        let left = reduced(formula)
+        let right = reduced(note)
+        guard left.count >= 8 else { return false }
+        return right.range(of: left, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+
+    /// Whitespace and words of one or two letters dropped, so "g é contínua em"
+    /// and "g contínua em" compare as the same phrase.
+    private static func reduced(_ text: String) -> String {
+        let stripped = text.replacingOccurrences(of: #"\b\p{L}{1,2}\b"#, with: "", options: .regularExpression)
+        return stripped.filter { !$0.isWhitespace }
+    }
+
+    /// A comma or a period is not its own line. ", pois…" stays with the
+    /// formula it follows, and a sentence's final "." does not wrap alone.
+    private static func absorbPunctuation(_ pieces: [Piece]) -> [Piece] {
+        var result: [Piece] = []
+        for piece in pieces {
+            let trimmed = piece.text.trimmingCharacters(in: .whitespaces)
+            if !result.isEmpty, !trimmed.isEmpty, trimmed.allSatisfy({ ".,;:".contains($0) }) {
+                result[result.count - 1].text += trimmed
+                continue
+            }
+            guard !piece.isMath, let last = result.indices.last else {
+                result.append(piece)
+                continue
+            }
+            let lead = piece.text.prefix { ".,;:".contains($0) || $0 == " " }
+            guard lead.contains(where: { ".,;:".contains($0) }) else {
+                result.append(piece)
+                continue
+            }
+            result[last].text += lead.filter { ".,;:".contains($0) }
+            let rest = String(piece.text.dropFirst(lead.count))
+            if !rest.trimmingCharacters(in: .whitespaces).isEmpty {
+                result.append(Piece(isMath: false, text: rest))
+            }
+        }
+        return result
     }
 
     private static func append(_ text: String, isMath: Bool, to pieces: inout [Piece]) {
