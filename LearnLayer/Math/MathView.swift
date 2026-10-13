@@ -13,9 +13,21 @@ import SwiftMath
 /// A typeset LaTeX formula in white, with \color{accent}{…} in the system
 /// accent blue and \color{second}{…} in a soft white. Until the SwiftMath
 /// package is added, it falls back to the LaTeX source as plain text.
+#if DEBUG
+/// How far the last measured formula was squeezed to fit its column.
+/// 1 means it was drawn at the size it was asked for.
+enum RenderedMath {
+    nonisolated(unsafe) static var scale: CGFloat = 1
+
+    static func reset() { scale = 1 }
+}
+#endif
+
 struct MathView: View {
     let latex: String
     var fontSize: CGFloat = 20
+    /// The stage check reads the size this formula was actually drawn at.
+    var reportsRenderedSize = false
 
     var body: some View {
         #if canImport(SwiftMath)
@@ -38,12 +50,13 @@ struct MathView: View {
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .onAppear { report(scale: 1) }
         } else if let pieces = LatexText.accentedTextPieces(MathView.withAccents(latex)) {
             // Accented words in a text font, the maths between them typeset.
             WordsAndMath(pieces: pieces, fontSize: fontSize)
                 .shadow(color: .black.opacity(0.7), radius: 4)
         } else {
-            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: fontSize)
+            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: fontSize, reportsRenderedSize: reportsRenderedSize)
                 // With no box behind it, a soft shadow keeps it clear of the blurred page.
                 .shadow(color: .black.opacity(0.7), radius: 4)
         }
@@ -52,6 +65,13 @@ struct MathView: View {
             .font(.system(size: fontSize * 0.8, design: .monospaced))
             .foregroundStyle(.white)
             .fixedSize(horizontal: false, vertical: true)
+        #endif
+    }
+
+    private func report(scale: CGFloat) {
+        #if DEBUG
+        guard reportsRenderedSize else { return }
+        RenderedMath.scale = scale
         #endif
     }
 
@@ -109,7 +129,10 @@ private struct WordsAndMath: View {
                             .fixedSize()
                     }
                 } else {
-                    MathLabel(latex: MathView.resolvingColors(LatexText.normalized(piece.content)), source: piece.content, fontSize: fontSize)
+                    MathLabel(
+                        latex: MathView.resolvingColors(LatexText.normalized(piece.content)),
+                        source: piece.content, fontSize: fontSize, reportsRenderedSize: false
+                    )
                 }
             }
         }
@@ -169,6 +192,7 @@ private struct MathLabel: View {
     /// The solver's own LaTeX, for the readable fallback.
     let source: String
     let fontSize: CGFloat
+    var reportsRenderedSize = false
 
     var body: some View {
         if let image = Self.render(MathView.withAccents(latex), fontSize: fontSize) {
@@ -179,6 +203,12 @@ private struct MathLabel: View {
                 .frame(maxWidth: image.size.width)
                 // Its height follows its width: a crowded column can't squeeze it.
                 .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                    #if DEBUG
+                    guard reportsRenderedSize else { return }
+                    RenderedMath.scale = width / max(image.size.width, 1)
+                    #endif
+                }
         } else {
             // LaTeX the renderer can't read: readable Unicode, never code.
             Text(verbatim: LatexText.unicode(source))

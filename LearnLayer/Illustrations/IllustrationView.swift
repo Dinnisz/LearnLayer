@@ -253,15 +253,19 @@ struct IllustrationRenderer {
         size: CGFloat = 12, anchor: UnitPoint = .center
     ) {
         guard let text, !text.isEmpty else { return }
-        let resolved = context.resolve(Text(verbatim: text).font(.system(size: size, weight: .medium)).foregroundStyle(color(name)))
+        // 14 pt when a world unit is about 46 px. A small stage keeps the same
+        // proportion, so a tick does not cover its neighbour.
+        let fitted = min(size, max(9, size * scale / 46))
+        let resolved = context.resolve(Text(verbatim: text).font(.system(size: fitted, weight: .medium)).foregroundStyle(color(name)))
         let measured = resolved.measure(in: CGSize(width: size * 40, height: size * 4))
         let target = CGPoint(x: point.x + offset.width, y: point.y + offset.height)
         var frame = CGRect(
             x: target.x - measured.width * anchor.x, y: target.y - measured.height * anchor.y,
             width: measured.width, height: measured.height
         )
-        frame.origin.x = min(max(2, frame.minX), max(2, self.size.width - frame.width - 2))
-        frame.origin.y = min(max(2, frame.minY), max(2, self.size.height - frame.height - 2))
+        let inset: CGFloat = 4
+        frame.origin.x = min(max(inset, frame.minX), max(inset, self.size.width - frame.width - inset))
+        frame.origin.y = min(max(inset, frame.minY), max(inset, self.size.height - frame.height - inset))
         let start = frame.origin.y
         for attempt in 1...8 where placed.rects.contains(where: { $0.insetBy(dx: -2, dy: -1).intersects(frame) }) {
             let step = (frame.height + 2) * CGFloat((attempt + 1) / 2)

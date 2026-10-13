@@ -213,19 +213,27 @@ enum StageCheck {
             session.debugShow(sample.solution, illustration: sample.illustration)
             session.choose(.solution)
             var fits: [String] = []
+            let nominalAnswer: CGFloat = session.part?.answerLatex.map { LatexText.isProse($0) ? 17.25 : 23 } ?? 17
+            var renderedAnswer = nominalAnswer
             for picked in [nil] + Array(0..<session.totalSteps).map(Optional.some) {
                 if let picked { session.select(step: picked) }
                 FitReport.last = nil
+                RenderedMath.reset()
                 snapshot(session: session, sample: sample, size: size,
                          to: output.appendingPathComponent("\(sample.name)-\(Int(size.width))-\(picked.map { "step\($0 + 1)" } ?? "all").png"))
                 fits.append(FitReport.describe())
+                let drawn = nominalAnswer * RenderedMath.scale * FitReport.panelScale()
+                renderedAnswer = min(renderedAnswer, drawn)
             }
-            // The answer is set at 17 pt (words) or 23 pt (a formula), never scaled.
-            let answerSize: CGFloat = session.part?.answerLatex.map { LatexText.isProse($0) ? 17.25 : 23 } ?? 17
+            // The size on screen: the nominal point size times how far the
+            // formula was squeezed to the column and how far the panel scaled.
             let question = lastQuestionPointSize
-            print(String(format: "%@ %d×%d: question %.1f pt reading, %.1f pt with the solution; answer %.1f pt (%@); %@",
-                         sample.name, Int(size.width), Int(size.height), readingSize, question, answerSize,
-                         answerSize >= 1.15 * question ? "≥ 1.15× question" : "TOO SMALL", fits.joined(separator: ", ")))
+            let answerClause = abs(renderedAnswer - nominalAnswer) < 0.4
+                ? String(format: "%.1f pt", renderedAnswer)
+                : String(format: "%.1f pt rendered (nominal %.1f)", renderedAnswer, nominalAnswer)
+            print(String(format: "%@ %d×%d: question %.1f pt reading, %.1f pt with the solution; answer %@ (%@); %@",
+                         sample.name, Int(size.width), Int(size.height), readingSize, question, answerClause,
+                         renderedAnswer >= 1.15 * question ? "≥ 1.15× question" : "TOO SMALL", fits.joined(separator: ", ")))
         }
     }
 

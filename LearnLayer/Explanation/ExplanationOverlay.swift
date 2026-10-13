@@ -136,7 +136,7 @@ struct ExplanationOverlay: View {
             Image(nsImage: explanation.backdrop)
                 .resizable()
                 .blur(radius: 3, opaque: true)
-                .overlay(Color.black.opacity(0.62))
+                .overlay(Color.black.opacity(0.84))
         }
     }
 
