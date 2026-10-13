@@ -15,12 +15,24 @@ enum PDFReadingOrder {
         var character: String
     }
 
-    /// The line as stored, unless glyphs sit to the left of earlier ones, in
-    /// which case the whole line is sorted left to right. A bracket run and an
-    /// equation whose operators were stored out of order are the same case.
+    /// The line as stored. Two baselines in one stored line are kept apart:
+    /// sorting them together zips the question into the options
+    /// ("(QAu) al3 dxa"). A maths line is sorted only when it is actually
+    /// jumbled, so one bad bound does not permute "(B) x + 3y = 33".
+    /// Readable prose keeps its order. A backwards interval inside a sentence
+    /// is still turned around.
     static func reorder(_ glyphs: [Glyph]) -> String {
+        let bands = baselines(of: glyphs.filter { $0.character != "\n" && $0.character != "\r" })
+        guard !bands.isEmpty else { return glyphs.map(\.character).joined() }
+        return bands.map(reorderBand).joined(separator: bands.count > 1 ? "\n" : "")
+    }
+
+    private static func reorderBand(_ glyphs: [Glyph]) -> String {
         guard isOutOfOrder(glyphs) else { return glyphs.map(\.character).joined() }
-        return glyphs.sorted { $0.x < $1.x }.map(\.character).joined()
+        if isMathLine(glyphs), inversionShare(glyphs) >= 0.2 {
+            return glyphs.sorted { $0.x < $1.x }.map(\.character).joined()
+        }
+        return restoringBrackets(glyphs)
     }
 
     /// Lines from the glyphs. A line that is only operators (`+`, `=`) joins
@@ -54,7 +66,19 @@ enum PDFReadingOrder {
             guard let text, !text.isEmpty else { continue }
             let occupied = result.contains { abs($0.x - item.x) < 1.2 && abs($0.y - item.y) < 3 && $0.character == text }
             if occupied { continue }
-            result.append(Glyph(x: item.x, y: item.y, character: text))
+            let glyph = Glyph(x: item.x, y: item.y, character: text)
+            // Into the gap, by x, without moving the glyphs already there.
+            // Never between two letters: a bad bound must not split a word.
+            if let index = result.firstIndex(where: { abs($0.y - item.y) < 4 && $0.x > item.x && $0.character != "\n" && $0.character != "\r" }) {
+                let previous = index > 0 ? result[index - 1].character : ""
+                if !splitsAWord(previous, result[index].character) {
+                    result.insert(glyph, at: index)
+                }
+            } else if let index = result.lastIndex(where: { abs($0.y - item.y) < 4 && $0.character != "\n" && $0.character != "\r" }) {
+                result.insert(glyph, at: index + 1)
+            } else {
+                result.append(glyph)
+            }
         }
         return result
     }
@@ -94,6 +118,98 @@ enum PDFReadingOrder {
         let chars = glyphs.map(\.character).joined().filter { !$0.isWhitespace }
         guard !chars.isEmpty else { return false }
         return chars.allSatisfy { "+\u{2212}\u{2013}-=\u{2260}\u{2248}<>\u{2264}\u{2265}\u{00D7}\u{00B7}".contains($0) }
+    }
+
+    /// Glyphs that share a baseline. A sign that sits a little off the line
+    /// (`+` drawn on its own baseline) joins the nearest line.
+    private static func baselines(of glyphs: [Glyph]) -> [[Glyph]] {
+        struct Item { var glyph: Glyph; var index: Int }
+        let signs = "+\u{2212}\u{2013}-=\u{2260}\u{2248}<>\u{2264}\u{2265}\u{00D7}\u{00B7}"
+        func isSign(_ glyph: Glyph) -> Bool {
+            glyph.character.count == 1 && glyph.character.first.map { signs.contains($0) } == true
+        }
+        var bands: [[Item]] = []
+        var bandY: [Double] = []
+        var loose: [Item] = []
+        for (index, glyph) in glyphs.enumerated() {
+            if isSign(glyph) {
+                loose.append(Item(glyph: glyph, index: index))
+                continue
+            }
+            if let found = bandY.firstIndex(where: { abs($0 - glyph.y) < 4 }) {
+                bands[found].append(Item(glyph: glyph, index: index))
+            } else {
+                bands.append([Item(glyph: glyph, index: index)])
+                bandY.append(glyph.y)
+            }
+        }
+        if bands.isEmpty { return glyphs.isEmpty ? [] : [glyphs] }
+        for item in loose {
+            guard let nearest = bandY.enumerated().min(by: { abs($0.element - item.glyph.y) < abs($1.element - item.glyph.y) }) else { continue }
+            if abs(bandY[nearest.offset] - item.glyph.y) < 14 {
+                let place = bands[nearest.offset].firstIndex { $0.index > item.index } ?? bands[nearest.offset].endIndex
+                bands[nearest.offset].insert(item, at: place)
+            } else {
+                bands.append([item])
+                bandY.append(item.glyph.y)
+            }
+        }
+        return bands.map { $0.map(\.glyph) }
+    }
+
+    /// Share of pairs whose x goes backwards. A reversed equation is near 1.
+    /// One glyph with a bad bound is near 0 and must not reorder the line.
+    private static func inversionShare(_ glyphs: [Glyph]) -> Double {
+        let items = glyphs.filter { $0.character != " " }
+        guard items.count >= 2 else { return 0 }
+        var inversions = 0
+        var pairs = 0
+        for index in items.indices {
+            for later in items.indices where later > index {
+                pairs += 1
+                if items[later].x + 0.4 < items[index].x { inversions += 1 }
+            }
+        }
+        return Double(inversions) / Double(max(pairs, 1))
+    }
+
+    private static func splitsAWord(_ previous: String, _ next: String) -> Bool {
+        guard let left = previous.first, let right = next.first else { return false }
+        return left.isLetter && right.isLetter
+    }
+
+    /// An equation or a bracket run: no word of three letters, and a digit or a sign.
+    /// "Qual das equações" is prose and is not sorted. "x+3y=0" is.
+    private static func isMathLine(_ glyphs: [Glyph]) -> Bool {
+        let text = glyphs.map(\.character).joined()
+        if text.range(of: #"\p{L}{3,}"#, options: .regularExpression) != nil { return false }
+        return text.contains { character in
+            character.isNumber || "+\u{2212}\u{2013}-=<>[]()".contains(character)
+        }
+    }
+
+    /// A backwards interval inside a sentence (" ]0 ,1-[ ") is sorted on its own.
+    /// The words around it stay in the order the string stored them.
+    private static func restoringBrackets(_ glyphs: [Glyph]) -> String {
+        var glyphs = glyphs
+        var index = 0
+        while index < glyphs.count {
+            guard isBracketCharacter(glyphs[index].character) else { index += 1; continue }
+            var end = index
+            while end < glyphs.count, isBracketCharacter(glyphs[end].character) { end += 1 }
+            let span = Array(glyphs[index..<end])
+            if span.contains(where: { $0.character == "[" || $0.character == "]" }), isOutOfOrder(span) {
+                let sorted = span.sorted { $0.x < $1.x }
+                for (offset, glyph) in sorted.enumerated() { glyphs[index + offset] = glyph }
+            }
+            index = end
+        }
+        return glyphs.map(\.character).joined()
+    }
+
+    private static func isBracketCharacter(_ character: String) -> Bool {
+        guard let scalar = character.first, character.count == 1 else { return false }
+        return "[]()0123456789,.; \u{2212}-+∞".contains(scalar)
     }
 
     /// A glyph sits to the left of one that was stored before it.
