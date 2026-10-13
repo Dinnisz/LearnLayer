@@ -27,6 +27,9 @@ struct ProblemSolution: Codable {
     /// A drawing would help: something varies (a function, motion, a field) or
     /// a student would sketch what the exam doesn't print. Decides "Draw It".
     var drawing = false
+    /// How sure the model is, from 0 to 1. Below 0.6 on the fast route, the
+    /// stronger model answers instead. Nil when the reply didn't say.
+    var confidence: Double? = nil
 
     /// Languages, literature and philosophy are never drawn, whatever the model says.
     var subjectAllowsDrawing: Bool {
@@ -217,7 +220,7 @@ struct ProblemSolution: Codable {
 extension ProblemSolution {
     // In the order the reply is written (see ProblemPrompt).
     private enum CodingKeys: String, CodingKey {
-        case subject, figure, parts, checks, graph, needsFigure, timing, formulas, drawing
+        case subject, figure, parts, checks, graph, needsFigure, timing, formulas, drawing, confidence
     }
 
     init(from decoder: Decoder) throws {
@@ -231,6 +234,7 @@ extension ProblemSolution {
         figure = try? container.decodeIfPresent(String.self, forKey: .figure)
         formulas = try? container.decodeIfPresent([Formula].self, forKey: .formulas)
         drawing = (try? container.decodeIfPresent(Bool.self, forKey: .drawing)) ?? false
+        confidence = try? container.decodeIfPresent(Double.self, forKey: .confidence)
     }
 }
 
