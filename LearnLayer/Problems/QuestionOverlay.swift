@@ -33,7 +33,8 @@ struct QuestionOverlay: View {
     var body: some View {
         GeometryReader { geometry in
             // The solution with its figure takes the whole width: figure left, steps right.
-            let twoColumn = solutionWithFigure && geometry.size.width >= 720
+            // A short window does the same, or the figure stacked on the steps scrolls.
+            let twoColumn = solutionWithFigure && (geometry.size.width >= 720 || Stage.isCompact(geometry.size))
             let stage = Stage(
                 active: active, size: geometry.size, hasSide: hasSideContent && !twoColumn, arrived: arrived,
                 phase: phase, panelHeight: panelHeight
@@ -41,8 +42,8 @@ struct QuestionOverlay: View {
             let panelWidth = twoColumn ? geometry.size.width - 2 * stage.margin : stage.workWidth
             let practising = (active.session as? QuestionSession)?.mode == .variant
             // Under the question (or the similar question drawn in its place).
-            let workTop = (practising ? stage.question.minY + variantHeight : stage.question.maxY) + Stage.gap
-            let workHeight = max(160, geometry.size.height - workTop - 16)
+            let workTop = (practising ? stage.question.minY + variantHeight : stage.question.maxY) + stage.gap
+            let workHeight = max(stage.isCompact ? 80 : 160, geometry.size.height - workTop - (stage.isCompact ? 8 : 16))
             ZStack(alignment: .topLeading) {
                 backdrop
                     .opacity(isShown ? 1 : 0)
@@ -95,10 +96,15 @@ struct QuestionOverlay: View {
                 }
 
                 // At its own size, never scaled: the question gives way first,
-                // and only then does the work scroll.
+                // and only then does the work scroll. A short window uses the
+                // compact solution instead of scaling these letters down.
                 FitToHeight(width: panelWidth, height: workHeight, floor: 1, reportsFit: true, onNaturalHeight: { panelHeight = $0 }) {
-                    panel(graphAtSide: stage.hasSide, figureWidth: twoColumn ? min(520, panelWidth * 0.42) : nil)
-                        .padding(.vertical, 4)
+                    panel(
+                        graphAtSide: stage.hasSide,
+                        figureWidth: twoColumn ? min(stage.isCompact ? 190 : 520, panelWidth * (stage.isCompact ? 0.38 : 0.42)) : nil,
+                        compact: stage.isCompact
+                    )
+                    .padding(.vertical, stage.isCompact ? 2 : 4)
                 }
                 .offset(x: stage.margin, y: workTop)
                 .opacity(isShown && arrived ? 1 : 0)
@@ -229,9 +235,9 @@ struct QuestionOverlay: View {
     }
 
     @ViewBuilder
-    private func panel(graphAtSide: Bool, figureWidth: CGFloat?) -> some View {
+    private func panel(graphAtSide: Bool, figureWidth: CGFloat?, compact: Bool) -> some View {
         if let question = active.session as? QuestionSession {
-            QuestionPanel(session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth)
+            QuestionPanel(session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth, compact: compact)
         } else if let selection = active.session as? SelectionSession {
             SelectionPanel(session: selection)
         }
@@ -261,6 +267,9 @@ struct QuestionPanel: View {
     var extrasAtSide = false
     /// The solution's figure goes in a left column this wide, the steps beside it.
     var figureWidth: CGFloat?
+    /// A short window: the figure sits beside the steps, and a step's formula
+    /// waits until that step is opened, so the solution fits without scrolling.
+    var compact = false
 
     @State private var attempt = ""
     @State private var figureNote = ""
@@ -304,7 +313,9 @@ struct QuestionPanel: View {
 
     @ViewBuilder
     private var content: some View {
-        if let figureWidth, session.mode == .solution, session.evidenceAnswer == nil {
+        if compact, session.mode == .solution, session.evidenceAnswer == nil, let part = session.part {
+            compactSolution(part)
+        } else if let figureWidth, session.mode == .solution, session.evidenceAnswer == nil {
             HStack(alignment: .top, spacing: 32) {
                 VStack(alignment: .leading, spacing: 24) {
                     if let figure = session.solutionFigure {
@@ -370,9 +381,68 @@ struct QuestionPanel: View {
             if session.mode != .variant {
                 figure
                 suggestions
+                if !compact || focus == .ask { askField }
+            }
+            footer
+        }
+    }
+
+    /// The solution in a short window: figure beside the steps, the ask field
+    /// one button until it is used, so the answer and the steps fit under the question.
+    @ViewBuilder
+    private func compactSolution(_ part: ProblemSolution.Part) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let figure = session.solution?.figure, !figure.isEmpty {
+                DisclosureGroup {
+                    Text(verbatim: figure).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                } label: {
+                    Text("How I read the figure").font(.system(size: 14)).foregroundStyle(.white.opacity(0.6))
+                }
+            }
+            dependencies(of: part)
+            if let figureWidth {
+                HStack(alignment: .top, spacing: 12) {
+                    compactFigure(width: figureWidth)
+                    SolutionOverview(session: session, part: part, compact: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                SolutionOverview(session: session, part: part, compact: true)
+            }
+            if !extrasAtSide, let formulas = session.solution?.formulas, !formulas.isEmpty {
+                FormulaList(formulas: formulas)
+            }
+            if !extrasAtSide, session.showsGraph, let graph = session.graph {
+                CurveGraphView(graph: graph, session: session)
+                    .frame(height: 150)
+            }
+            figure
+            if focus == .ask {
+                suggestions
                 askField
             }
             footer
+        }
+    }
+
+    @ViewBuilder
+    private func compactFigure(width: CGFloat) -> some View {
+        if let figure = session.solutionFigure {
+            switch figure {
+            case .table(let table):
+                FittedBox(maxWidth: width, maxHeight: 200) {
+                    SignTableView(table: table)
+                }
+            case .drawing, .space:
+                SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
+                    .frame(maxWidth: width, maxHeight: 200, alignment: .topLeading)
+            }
+        } else {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Drawing…").foregroundStyle(.white.opacity(0.6))
+            }
+            .frame(width: width, alignment: .leading)
         }
     }
 
@@ -519,7 +589,7 @@ struct QuestionPanel: View {
                     .frame(width: 300)
             }
         }
-        SolutionOverview(session: session, part: part)
+        SolutionOverview(session: session, part: part, compact: compact)
     }
 
     /// The student's question and its answer.
@@ -585,29 +655,43 @@ struct QuestionPanel: View {
 
     /// The other options, small, so the student can switch.
     private var footer: some View {
-        HStack(spacing: 14) {
-            if session.mode != .hint { Button("Hint") { session.choose(.hint) } }
-            if session.mode != .tryIt { Button("Let me try") { session.choose(.tryIt) } }
-            if session.mode != .solution {
-                Button(session.explains ? "Explain" : "Solution") { session.choose(.solution) }
-            }
-            if session.canPractiseVariant, session.mode != .variant {
-                Button("Try a Similar One") { session.tryVariant() }
-            }
-            if session.canDraw {
-                Button(session.showsIllustration ? "Hide Drawing" : "Draw It") { session.toggleIllustration() }
-            }
-            if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Show the graph") { session.toggleGraph() } }
-            if session.canDrawTiming {
-                Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }
-            }
-            if !session.solvedByStrongerModel, !session.isConfirming {
-                Button("Explain Better") { session.solveWithStrongerModel() }
+        Group {
+            if compact {
+                #if canImport(SwiftMath)
+                FlowLayout(spacing: 8, lineSpacing: 4) { footerButtons }
+                #else
+                HStack(spacing: 8) { footerButtons }
+                #endif
+            } else {
+                HStack(spacing: 14) { footerButtons }
             }
         }
         .buttonStyle(.plain)
-        .font(.system(size: 13))
+        .font(.system(size: compact ? 12 : 13))
         .foregroundStyle(.white.opacity(0.55))
+    }
+
+    @ViewBuilder
+    private var footerButtons: some View {
+        if compact, focus != .ask { Button("Ask") { focus = .ask } }
+        if session.mode != .hint { Button("Hint") { session.choose(.hint) } }
+        if session.mode != .tryIt { Button("Let me try") { session.choose(.tryIt) } }
+        if session.mode != .solution {
+            Button(session.explains ? "Explain" : "Solution") { session.choose(.solution) }
+        }
+        if session.canPractiseVariant, session.mode != .variant {
+            Button("Try a Similar One") { session.tryVariant() }
+        }
+        if session.canDraw {
+            Button(session.showsIllustration ? "Hide Drawing" : "Draw It") { session.toggleIllustration() }
+        }
+        if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Show the graph") { session.toggleGraph() } }
+        if session.canDrawTiming {
+            Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }
+        }
+        if !session.solvedByStrongerModel, !session.isConfirming {
+            Button("Explain Better") { session.solveWithStrongerModel() }
+        }
     }
 }
 
@@ -773,6 +857,29 @@ struct VariantStage: View {
     }
 }
 
+/// Scales its content down until it fits a box, keeping the top left in place.
+/// A sign table is drawn at its own size; in a short window that size is wider
+/// than the column beside the steps.
+private struct FittedBox<Content: View>: View {
+    let maxWidth: CGFloat
+    let maxHeight: CGFloat
+    @ViewBuilder var content: Content
+
+    @State private var natural = CGSize(width: 1, height: 1)
+
+    private var scale: CGFloat {
+        min(1, maxWidth / max(natural.width, 1), maxHeight / max(natural.height, 1))
+    }
+
+    var body: some View {
+        content
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { natural = $0 }
+            .scaleEffect(scale, anchor: .topLeading)
+            .frame(width: max(1, natural.width * scale), height: max(1, natural.height * scale), alignment: .topLeading)
+    }
+}
+
 /// Where everything goes on the dimmed page, the same for every click: the
 /// question (and its figure, as one picture) at the top left, with its group
 /// statement right above it; the work under it; a right column for graphs and
@@ -789,10 +896,15 @@ struct Stage {
     static let readingSize: CGFloat = 17
     static let compactSize: CGFloat = 14
     static let smallestSize: CGFloat = 11
-    /// Between the question and the work under it.
-    static let gap: CGFloat = 16
+    /// At this height and below, the solution uses the compact layout.
+    static let compactWindowHeight: CGFloat = 420
 
-    let margin: CGFloat = 28
+    static func isCompact(_ size: CGSize) -> Bool { size.height <= compactWindowHeight }
+
+    /// Between the question and the work under it. Shorter when the window is.
+    let gap: CGFloat
+    let margin: CGFloat
+    let isCompact: Bool
     /// The lifted question (with its group statement) where it is drawn now.
     let question: CGRect
     /// Where the question's part and its group statement are drawn now.
@@ -808,7 +920,13 @@ struct Stage {
 
     /// `panelHeight`: the work's own height, which the compact question makes room for.
     init(active: ActiveQuestion, size: CGSize, hasSide wantsSide: Bool, arrived: Bool, phase: Phase = .reading, panelHeight: CGFloat = 0) {
-        top = margin + active.topInset
+        let compact = Self.isCompact(size)
+        let edge: CGFloat = compact ? 12 : 28
+        let spacing: CGFloat = compact ? 8 : 16
+        isCompact = compact
+        margin = edge
+        gap = spacing
+        top = edge + active.topInset
         hasSide = wantsSide && size.width >= 1000
         sideWidth = hasSide ? min(440, size.width * 0.34) : 0
         let leftWidth = size.width - 2 * margin - (hasSide ? sideWidth + 36 : 0)
@@ -839,13 +957,13 @@ struct Stage {
         case .compact:
             scale = min(Self.compactSize / max(1, pointsPerScale), fits, available * 0.3 / max(1, height))
             // Room for the work under it, down to the smallest readable size.
-            let room = (available - 2 * margin - Self.gap - panelHeight) / max(1, height)
+            let room = (available - 2 * edge - spacing - panelHeight) / max(1, height)
             let smallest = min(scale, Self.smallestSize / max(1, pointsPerScale))
             if panelHeight > 0 { scale = max(smallest, min(scale, room)) }
         }
         questionPointSize = pointsPerScale * scale
         // The ink has a small margin around the text; let the text, not it, line up.
-        let origin = CGPoint(x: margin - 6, y: top)
+        let origin = CGPoint(x: edge - 6, y: top)
         if sourceStatement.isNull {
             statement = .null
             block = CGRect(origin: origin, size: CGSize(width: source.width * scale, height: source.height * scale))

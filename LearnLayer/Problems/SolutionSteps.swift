@@ -149,6 +149,8 @@ struct SolutionSteps: View {
 struct SolutionOverview: View {
     let session: QuestionSession
     let part: ProblemSolution.Part
+    /// A short window: a step shows its title until it is opened.
+    var compact = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -158,14 +160,14 @@ struct SolutionOverview: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: compact ? 6 : 14) {
             SolutionAnswer(session: session, part: part)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                .padding(.horizontal, compact ? 10 : 14)
+                .padding(.vertical, compact ? 2 : 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: compact ? 1 : 4) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     row(step, index: index)
                 }
@@ -177,6 +179,8 @@ struct SolutionOverview: View {
     private func row(_ step: ProblemSolution.Card, index: Int) -> some View {
         let selected = session.selectedStep == index
         let note = step.note.map { $0.contains("\\") || $0.contains("^{") || $0.contains("_{") ? LatexText.unicode($0) : $0 } ?? ""
+        // In a short window the formula waits until the step is opened, unless it is all the step says.
+        let showsFormula = !compact || selected || step.title.isEmpty
         return HStack(alignment: .top, spacing: 10) {
             Text(verbatim: "\(index + 1)")
                 .font(.system(size: 12, weight: .semibold).monospacedDigit())
@@ -186,21 +190,22 @@ struct SolutionOverview: View {
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 4) {
                 if !step.title.isEmpty {
-                    Text(verbatim: step.title).font(.system(size: 14, weight: .semibold))
+                    Text(verbatim: step.title).font(.system(size: compact ? 13 : 14, weight: .semibold))
                 }
                 // A formula that only repeats an option's letter ("(C)") says nothing.
-                if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty,
+                if showsFormula, !step.latex.trimmingCharacters(in: .whitespaces).isEmpty,
                    LatexText.unicode(step.latex).range(of: #"^\(?[A-Ea-e]\)?\.?$"#, options: .regularExpression) == nil {
-                    MathView(latex: step.latex, fontSize: selected ? 19 : 17)
+                    MathView(latex: step.latex, fontSize: selected ? 19 : (compact ? 16 : 17))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if !note.isEmpty {
+                if !note.isEmpty, !compact || selected || step.title.isEmpty {
                     // One grey line; the whole reason once the step is opened.
+                    // A short window keeps the opened reason to a few lines.
                     Text(verbatim: note)
-                        .font(.system(size: 13))
+                        .font(.system(size: compact ? 12 : 13))
                         .foregroundStyle(.white.opacity(selected ? 0.8 : 0.55))
-                        .lineLimit(selected ? nil : 1)
-                        .fixedSize(horizontal: false, vertical: selected)
+                        .lineLimit(compact ? (selected ? 3 : 1) : (selected ? nil : 1))
+                        .fixedSize(horizontal: false, vertical: selected && !compact)
                 }
                 if selected, let branches = step.branches, !branches.isEmpty {
                     HStack(alignment: .top, spacing: 14) {
@@ -215,8 +220,8 @@ struct SolutionOverview: View {
                 }
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
+        .padding(.horizontal, compact ? 4 : 6)
+        .padding(.vertical, compact ? 1 : 5)
         .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(selected ? 0.07 : 0)))
         .contentShape(Rectangle())
         .onTapGesture { session.select(step: index) }
