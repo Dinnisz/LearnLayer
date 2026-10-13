@@ -52,12 +52,12 @@ enum SolutionProvider {
         return DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images, route: route))
     }
 
-    /// Which model solves a question first. The fast model for a choice, a
-    /// reading or a short fact. The stronger model for a calculation, a
-    /// probability, or a figure that is the whole problem. A wrong or unsure
-    /// fast answer is escalated (`shouldEscalate`, `ChoiceCheck`).
-    /// `sendsMaterial` and `isMultipleChoiceWithPages` do not pick the model:
-    /// extra pages and choices go to whichever route the question itself selects.
+    /// Which model solves a question first. The fast model only when the text
+    /// is positively a reading question. A figure, a digit, a formula, an
+    /// unreadable crop, or a math or science subject starts on the stronger
+    /// model. A fast answer that fails `ChoiceCheck` or is not valid JSON is
+    /// escalated. The model's own confidence is not.
+    /// `sendsMaterial` and `isMultipleChoiceWithPages` do not pick the model.
     static func route(
         dependsOnFigure: Bool, sendsMaterial _: Bool, isMultipleChoiceWithPages _: Bool,
         groupText: String = "", subject: String? = nil
@@ -74,13 +74,6 @@ enum SolutionProvider {
     /// True when the fast model should not be the first to answer.
     static func needsStrongModel(_ text: String, dependsOnFigure: Bool = false, subject: String? = nil) -> Bool {
         RouteDecision.needsStrongModel(groupText: text, dependsOnFigure: dependsOnFigure, subject: subject)
-    }
-
-    /// The fast model's own confidence is too low to keep. A missing value is
-    /// not low. The stronger model is not sent to itself again.
-    static func shouldEscalate(route: SolverRoute, confidence: Double?) -> Bool {
-        guard route == .fast, let confidence else { return false }
-        return confidence < 0.6
     }
 
     /// The first solution (or the saved one), from the route's model: the

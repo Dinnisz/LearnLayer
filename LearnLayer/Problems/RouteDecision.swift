@@ -5,67 +5,104 @@
 
 import Foundation
 
-/// Which questions start on the fast model. The decision reads the question
-/// itself: formulas, LaTeX, equations, units, probability notation, or a
-/// figure with no readable text. An essay or a choice with none of those
-/// stays on the fast model. A subject name is only a hint, and only together
-/// with a quantity, so the same rules apply to an exam in any language.
+/// Which questions start on the fast model. The fast model is only for a
+/// question the text itself shows to be reading: a passage, a commentary,
+/// vocabulary, or a fact with no numbers. Anything uncertain is strong: no
+/// readable text, a figure, a digit, a formula, or a math or science subject.
+/// A subject name can force the strong model. It never forces the fast one.
+/// The same rules apply in any language.
 enum RouteDecision {
     static func needsStrongModel(groupText: String, dependsOnFigure: Bool = false, subject: String? = nil) -> Bool {
-        let text = westernDigits(groupText)
-        if hasQuantitativeSignal(text) { return true }
-        if let subject, subjectLeansQuantitative(subject), hasMildQuantity(text) { return true }
-        // A figure with no readable question is treated as a diagram problem.
-        // A figure beside an essay or a choice that isn't a calculation is not.
-        if dependsOnFigure, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
-        return false
+        if dependsOnFigure { return true }
+        if let subject, subjectPushesStrong(subject) { return true }
+        return !isPositivelyReading(groupText)
     }
 
-    /// Formulas, equations, measured values, or probability notation.
-    /// The symbols are the same in a Portuguese, American, or Arabic paper.
+    /// Readable prose, with no digit and no formula. A figure is decided by
+    /// the caller. A short label, an empty crop, or a lone variable is not
+    /// reading: the formula is often only in the page image.
+    static func isPositivelyReading(_ groupText: String) -> Bool {
+        let text = westernDigits(groupText).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isReadable(text) else { return false }
+        if hasDigit(text) { return false }
+        if hasQuantitativeSignal(text) { return false }
+        if hasLoneVariable(text) { return false }
+        return true
+    }
+
+    /// Formulas, equations, units, or probability notation.
     static func hasQuantitativeSignal(_ text: String) -> Bool {
         if text.range(of: #"\\(?:frac|dfrac|tfrac|int|sum|lim|sqrt|binom|cdot|times|leq|geq|neq|infty)"#, options: .regularExpression) != nil {
             return true
         }
-        if text.range(of: #"[∫√π∞≤≥≠≈∈∑∏∂∇²³⁰¹⁴⁵⁶⁷⁸⁹]"#, options: .regularExpression) != nil { return true }
-        if text.range(of: #"[A-Za-z](?:\s*')?\s*\(\s*[A-Za-z]\s*\)\s*="#, options: .regularExpression) != nil { return true }
-        if text.range(of: #"[A-Za-z0-9]\s*\^\s*\{?\s*-?\d"#, options: .regularExpression) != nil { return true }
-        if text.range(of: #"[+×÷*/^]\s*[^\n]{0,24}="#, options: .regularExpression) != nil { return true }
-        if text.range(of: #"=\s*[^\n]{0,40}[+×÷*/^]"#, options: .regularExpression) != nil { return true }
-        // 2+3, or a spaced subtraction "2 - 3". A tight range "3-5" is not a sum.
-        // A real minus sign (−, －) counts even without spaces.
-        if text.range(of: #"\d\s*[+×÷*−－]\s*\d"#, options: .regularExpression) != nil { return true }
-        if text.range(of: #"\d\s+-\s+\d"#, options: .regularExpression) != nil { return true }
+        if text.range(of: #"[∫√π∞≤≥≠≈∈∑∏∂∇=^%°]"#, options: .regularExpression) != nil { return true }
+        if text.range(of: #"[A-Za-z](?:\s*')?\s*\(\s*[A-Za-z]\s*\)"#, options: .regularExpression) != nil { return true }
+        if text.range(of: #"[+×÷*/−－]\s*\d|\d\s*[+×÷*/−－]"#, options: .regularExpression) != nil { return true }
         if text.range(of: #"\bP\s*\(|\\binom\b"#, options: .regularExpression) != nil { return true }
         if text.range(of: #"\b(?:Kc|Ka|Kb|Kw|Kp|pH|pOH)\b"#, options: .regularExpression) != nil { return true }
         if text.range(of: #"\b(?:kJ|MJ|kWh|m/s|km/h|kg|mol|kPa|MPa|Hz)\b"#, options: .regularExpression) != nil { return true }
-        if measurementCount(text) >= 2 { return true }
+        if text.range(of: #"\d+(?:[.,]\d+)?\s*(?:km|cm|mm|dm|m|s|h|g|L|°C)\b"#, options: .regularExpression) != nil { return true }
         return false
     }
 
-    /// A decimal, a percent, or a number written next to a unit. Years (1066, 1945) do not count.
-    static func hasMildQuantity(_ text: String) -> Bool {
-        if text.range(of: #"\d+[.,]\d+"#, options: .regularExpression) != nil { return true }
-        if text.range(of: #"\d+\s*%"#, options: .regularExpression) != nil { return true }
-        return measurementCount(text) >= 1
-    }
-
-    /// "Math" / "Física" / "AP Calculus" lean quantitative. "History" does not.
-    /// Never enough on its own.
-    static func subjectLeansQuantitative(_ subject: String) -> Bool {
+    /// "Math" / "Física" / "Biologie" / "数学" lean toward the strong model.
+    /// "History" and "Português" do not. Never enough to choose the fast model.
+    static func subjectPushesStrong(_ subject: String) -> Bool {
         let name = subject.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
-        let stems = ["math", "matem", "phys", "fisic", "chem", "quim", "calc", "algebr", "geometr", "statist"]
-        return stems.contains { name.contains($0) }
+        let stems = ["math", "matem", "phys", "fisic", "chem", "quim", "calc", "algebr", "geometr", "statist", "biolog", "geolog"]
+        if stems.contains(where: { name.contains($0) }) { return true }
+        let native = ["数学", "物理", "化学", "生物", "幾何", "几何", "统计", "統計", "رياضيات", "فيزياء", "كيمياء", "أحياء"]
+        return native.contains { subject.contains($0) }
     }
 
-    private static func measurementCount(_ text: String) -> Int {
-        guard let regex = try? NSRegularExpression(pattern: #"\d+(?:[.,]\d+)?\s*(?:km|cm|mm|dm|m|s|h|g|L|°C)\b"#) else { return 0 }
-        return regex.numberOfMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length))
+    /// A lowercase Latin letter used as a variable ("z", "f"), not a one-letter
+    /// word ("a", "o") and not an elided article ("l'"). An accented neighbour
+    /// ("ón", "Ré", "Sä") is part of the word. Uppercase letters are labels
+    /// ("coluna B", "I e II", "A)").
+    private static func hasLoneVariable(_ text: String) -> Bool {
+        let words: Set<Character> = ["a", "e", "i", "o", "u", "y"]
+        let characters = Array(text)
+        for index in characters.indices {
+            let character = characters[index]
+            guard character.isASCII, character.isLowercase, character.isLetter else { continue }
+            if words.contains(character) { continue }
+            let previous = index > characters.startIndex ? characters[characters.index(before: index)] : nil
+            let nextIndex = characters.index(after: index)
+            let next = nextIndex < characters.endIndex ? characters[nextIndex] : nil
+            if previous?.isLetter == true || next?.isLetter == true { continue }
+            if next == "'" || next == "’" || next == ")" || next == "]" { continue }
+            if previous == "(" || previous == "[" { continue }
+            return true
+        }
+        return false
+    }
+
+    private static func hasDigit(_ text: String) -> Bool {
+        text.contains { character in
+            guard character.unicodeScalars.count == 1, let scalar = character.unicodeScalars.first else { return false }
+            switch scalar.properties.numericType {
+            case .decimal, .digit: return true
+            default: return false
+            }
+        }
+    }
+
+    /// A full sentence. Six letters is a short question in Chinese or Arabic;
+    /// a Latin stub that short ("Calcule") is not yet a reading question.
+    private static func isReadable(_ text: String) -> Bool {
+        var letters = 0
+        var nonASCII = 0
+        for character in text where character.isLetter {
+            letters += 1
+            if let scalar = character.unicodeScalars.first, scalar.value > 127 { nonASCII += 1 }
+        }
+        let minimum = letters > 0 && nonASCII * 2 >= letters ? 6 : 12
+        return letters >= minimum
     }
 
     /// Any decimal digit (Arabic-Indic, Persian, Devanagari, fullwidth, …) as
     /// ASCII, and fullwidth operators as ASCII, so `٢+٣` and `２＋３` are `2+3`.
-    /// Superscripts stay superscripts: they are not decimal digits.
+    /// Superscripts and subscripts stay, and `hasDigit` still sees them.
     private static func westernDigits(_ text: String) -> String {
         var result = ""
         for character in text {

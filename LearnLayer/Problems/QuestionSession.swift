@@ -71,9 +71,13 @@ final class QuestionSession: SpotlightSession {
     /// where a text answer's quotes are looked for.
     let passageLines: [PassageLine]
 
+    /// The paper's subject, captured when the session is made so a batch of
+    /// papers does not share one global name. Empty when this paper has none.
+    private let subjectHint: String?
+
     init(
         question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false,
-        sendsMaterial: Bool = false, passageLines: [PassageLine] = []
+        sendsMaterial: Bool = false, passageLines: [PassageLine] = [], subject: String? = nil
     ) {
         self.question = question
         self.images = images
@@ -83,6 +87,7 @@ final class QuestionSession: SpotlightSession {
         self.passageLines = passageLines.isEmpty
             ? question.groupText.components(separatedBy: "\n").map { PassageLine(number: nil, text: $0) }
             : passageLines
+        self.subjectHint = subject ?? StudyStore.shared.currentSubject
     }
 
     /// A text answer with its quotes found in the source; nil when the part
@@ -106,7 +111,7 @@ final class QuestionSession: SpotlightSession {
             dependsOnFigure: dependsOnFigure, sendsMaterial: sendsMaterial,
             isMultipleChoiceWithPages: !images.isEmpty
                 && partLabels.contains { !ChoiceCheck.options(for: $0, in: requestText, labels: partLabels).isEmpty },
-            groupText: requestText, subject: StudyStore.shared.currentSubject
+            groupText: requestText, subject: subjectHint
         )
     }
 
@@ -417,10 +422,6 @@ final class QuestionSession: SpotlightSession {
             let expected = Dictionary(answer.signals.map { ($0.name, $0.levels) }, uniquingKeysWith: { first, _ in first })
             timingLevels = simulated ?? expected
             isConfirmed = simulated != nil && timing.rowsToFill.allSatisfy { simulated?[$0.name] == expected[$0.name] }
-        }
-        // The fast model says it guessed. The stronger model answers instead.
-        if SolutionProvider.shouldEscalate(route: route, confidence: solution.confidence) {
-            isConfirmed = false
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
         // A curve the solver returned is part of the answer, shown with it.
