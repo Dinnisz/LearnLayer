@@ -287,10 +287,36 @@ nonisolated enum SpeechMarkLayout {
         if let circled = circleForMention(command, latex: latex, fontSize: fontSize) {
             return [circled]
         }
+        return marks(for: command, latex: latex, text: text, fontSize: fontSize)
+    }
+
+    private static func marks(
+        for command: VoiceDrawingCommand, latex: String, text: String, fontSize: Double
+    ) -> [Stroke] {
         let drawn = placedStrokes(for: command, latex: latex, text: text, fontSize: fontSize)
+        if marksTheFormula(command, latex: latex) {
+            let onFormula = drawn.filter(\.onFormula)
+            return onFormula.isEmpty ? formulaStroke(latex: latex, text: "", fontSize: fontSize) : onFormula
+        }
         if !drawn.isEmpty { return drawn }
         guard command.mentioned != nil || drawsAcrossTheFormula(command) else { return [] }
         return formulaStroke(latex: latex, text: text, fontSize: fontSize)
+    }
+
+    /// A marker on an article ("[[0]]o a") or in front of a phrase or a formula means
+    /// the formula, so it is drawn there and never on a lone word of the caption.
+    /// A marked word that is a glyph has already been ringed.
+    private static func marksTheFormula(_ command: VoiceDrawingCommand, latex: String) -> Bool {
+        guard let word = command.mentioned, !latex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        if SpeechSync.isArticle(word) { return true }
+        switch command.kind {
+        case .formula:
+            return true
+        case .highlight(let term), .circle(let term):
+            return term.split(whereSeparator: \.isWhitespace).count > 1
+        case .arrow, .plot:
+            return false
+        }
     }
 
     /// The word after `[[n]]`. A single formula glyph is circled, even when the

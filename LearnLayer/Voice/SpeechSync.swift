@@ -73,6 +73,40 @@ enum SpeechMarkers {
         }
     }
 
+    /// The bare repeats of each item, every one given to a single item: of the items
+    /// whose symbol it is, the one said most recently before it. Two marks on `a`
+    /// therefore never light on the same later "a". `symbols` are the words each item
+    /// can be said again as; `mentions` are its `[[n]]` offsets.
+    static func repeats(symbols: [Int: [String]], mentions: [Int: [Int]], in spoken: String) -> [Int: [Int]] {
+        let taken = Set(mentions.values.joined())
+        let spans = taken.map { SpeechSync.mentionRange(at: $0, in: spoken) }
+        var claims: [Int: Set<Int>] = [:]
+        for (item, words) in symbols {
+            guard let first = mentions[item]?.min() else { continue }
+            for word in words {
+                for at in laterMentions(of: word, after: first, in: spoken, taken: taken)
+                where !spans.contains(where: { NSLocationInRange(at, $0) }) {
+                    claims[at, default: []].insert(item)
+                }
+            }
+        }
+        var said = mentions.mapValues { $0.sorted() }
+        var owned: [Int: [Int]] = [:]
+        for at in claims.keys.sorted() {
+            let items = claims[at, default: []]
+            let owner = items.max { left, right in
+                let leftLast = said[left]?.last { $0 < at } ?? -1
+                let rightLast = said[right]?.last { $0 < at } ?? -1
+                return leftLast == rightLast ? left > right : leftLast < rightLast
+            }
+            guard let owner else { continue }
+            owned[owner, default: []].append(at)
+            said[owner, default: []].append(at)
+            said[owner]?.sort()
+        }
+        return owned
+    }
+
     /// `a`, `F`, `v0`, `x_0`: one letter, then digits or a subscript.
     static func isShortSymbol(_ word: String) -> Bool {
         let characters = Array(word)
@@ -502,7 +536,7 @@ nonisolated enum SpeechSync {
         for (index, mark) in marks.enumerated() {
             let said = mark.mentions.filter { $0 >= 0 && $0 <= length }
             var ranges: [NSRange] = said.map { at in
-                let end = wordEnd(from: at, in: ns)
+                let end = mentionEnd(from: at, in: ns)
                 return NSRange(location: at, length: max(0, end - at))
             }
             if ranges.isEmpty {
@@ -529,6 +563,41 @@ nonisolated enum SpeechSync {
         }
         return cues
     }
+
+    /// The words a mention at `start` covers.
+    static func mentionRange(at start: Int, in spoken: String) -> NSRange {
+        let ns = spoken as NSString
+        guard start >= 0, start < ns.length else { return NSRange(location: max(0, start), length: 0) }
+        return NSRange(location: start, length: mentionEnd(from: start, in: ns) - start)
+    }
+
+    /// The end of the mention at `start`. An article is never said on its own:
+    /// "o a" runs through the word after it. A bare "a" is left alone, since it is
+    /// also the symbol.
+    private static func mentionEnd(from start: Int, in ns: NSString) -> Int {
+        let end = wordEnd(from: start, in: ns)
+        let word = ns.substring(with: NSRange(location: start, length: end - start))
+        guard isArticle(word), word.lowercased() != "a" else { return end }
+        var next = end
+        while next < ns.length, let scalar = UnicodeScalar(ns.character(at: next)),
+              CharacterSet.whitespaces.contains(scalar) {
+            next += 1
+        }
+        guard next > end, next < ns.length, let scalar = UnicodeScalar(ns.character(at: next)),
+              CharacterSet.letters.contains(scalar) || CharacterSet.decimalDigits.contains(scalar) else { return end }
+        return wordEnd(from: next, in: ns)
+    }
+
+    /// Articles in the tutor's languages. After a marker they mean the phrase, not a symbol.
+    static func isArticle(_ word: String) -> Bool {
+        articles.contains(word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    private static let articles: Set<String> = [
+        "o", "a", "os", "as", "um", "uma", "uns", "umas",
+        "the", "an",
+        "el", "la", "los", "las", "un", "una",
+    ]
 
     /// The end of the word that starts at `start`, or one unit when it is not a letter.
     private static func wordEnd(from start: Int, in ns: NSString) -> Int {

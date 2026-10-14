@@ -40,23 +40,28 @@ struct VoiceTutorReply: Equatable {
         let marked = SpeechMarkers.extract(SpokenText.sanitize(spoken))
         guard !marked.spoken.isEmpty else { throw VoiceTutorDecodeError.emptySpoken }
         let raw = object["drawing"] as? [Any] ?? []
-        let alreadyMarked = Set(marked.mentions.values.joined())
-        let drawing = raw.compactMap(VoiceDrawingCommand.init(json:)).enumerated().map { index, command in
+        var drawing = raw.compactMap(VoiceDrawingCommand.init(json:)).enumerated().map { index, command in
             var command = command.repaired(in: marked.spoken)
             if let at = marked.offsets[index] {
                 command.mentionUTF16 = at
                 command.mentioned = SpeechSync.word(at: at, in: marked.spoken)
-                var mentions = marked.mentions[index] ?? [at]
-                var symbols: [String] = []
-                for word in [command.mentioned, command.term].compactMap({ $0 }) where !symbols.contains(word) {
-                    symbols.append(word)
-                }
-                for word in symbols {
-                    mentions += SpeechMarkers.laterMentions(of: word, after: at, in: marked.spoken, taken: alreadyMarked)
-                }
-                command.mentionsUTF16 = Array(Set(mentions)).sorted()
             }
             return command
+        }
+        var symbols: [Int: [String]] = [:]
+        for (index, command) in drawing.enumerated() where command.mentionUTF16 != nil {
+            let mentioned = command.mentioned.flatMap { word in
+                SpeechSync.isArticle(word) && word.lowercased() != "a" ? nil : word
+            }
+            for word in [mentioned, command.term].compactMap({ $0 }) where symbols[index]?.contains(word) != true {
+                symbols[index, default: []].append(word)
+            }
+        }
+        let repeats = SpeechMarkers.repeats(symbols: symbols, mentions: marked.mentions, in: marked.spoken)
+        for index in drawing.indices {
+            guard let at = drawing[index].mentionUTF16 else { continue }
+            let said = (marked.mentions[index] ?? [at]) + (repeats[index] ?? [])
+            drawing[index].mentionsUTF16 = Array(Set(said)).sorted()
         }
         return VoiceTutorReply(
             spoken: marked.spoken, drawing: drawing, modelSpoken: spoken, markerCount: markerCount

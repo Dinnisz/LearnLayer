@@ -245,6 +245,51 @@ struct VoiceFlowTests {
         #expect((said as NSString).substring(with: NSRange(location: underlined[0].location, length: underlined[0].length)) == "velocidade")
     }
 
+    private let kinematics = "x(t) = x_{0} + v_{0} t + \\frac{1}{2} a t^{2}"
+
+    private var twoMarksOnAReply: String {
+        """
+        {"spoken":"Na equação da tua página, [[0]]o a é a aceleração. O [[1]]a diz quanto a velocidade muda, e esse mesmo a fica constante. Se o [[2]]a dobra, a curva sobe mais depressa. Quando o a é zero, a velocidade não muda.","drawing":[
+          {"op":"formula","term":null,"latex":"\(kinematics.replacingOccurrences(of: "\\", with: "\\\\"))","segment":0,"anchor":null,"point":null},
+          {"op":"circle","term":"a","segment":null,"anchor":null,"point":null},
+          {"op":"highlight","term":"a","segment":null,"anchor":null,"point":null}
+        ]}
+        """
+    }
+
+    @Test func eachSpokenMentionLightsOneMarkInTheOrderTheyAreSaid() throws {
+        let reply = try VoiceTutorReply.decode(from: twoMarksOnAReply)
+        let spoken = reply.spoken as NSString
+        let first = try #require(reply.drawing[1].mentionUTF16)
+        let second = try #require(reply.drawing[2].mentionUTF16)
+        let same = spoken.range(of: "esse mesmo a").location + "esse mesmo ".count
+        let last = spoken.range(of: "Quando o a").location + "Quando o ".count
+        #expect(reply.drawing[1].mentionsUTF16 == [first, same])
+        #expect(reply.drawing[2].mentionsUTF16 == [second, last])
+        #expect(reply.drawing[0].mentionsUTF16 == [reply.drawing[0].mentionUTF16].compactMap { $0 })
+
+        let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        #expect(Set(cues.map(\.startUTF16)).count == cues.count)
+        #expect(cues.filter { $0.startUTF16 == last }.map(\.index) == [2])
+        #expect(cues.filter { $0.startUTF16 == same }.map(\.index) == [1])
+        func lit(through unit: Int) -> [Int] {
+            SpeechSync.activeCues(
+                cues: cues, fraction: 0, duration: 0, spokenLength: spoken.length, throughUTF16: unit
+            ).map(\.index)
+        }
+        #expect(lit(through: last + 1) == [2])
+        #expect(lit(through: same + 1) == [1])
+
+        let owned = SpeechMarkers.repeats(
+            symbols: [1: ["a"], 2: ["a"]], mentions: [1: [first], 2: [second]], in: reply.spoken
+        )
+        #expect(owned == [1: [same], 2: [last]])
+        let swapped = SpeechMarkers.repeats(
+            symbols: [2: ["a"], 1: ["a"]], mentions: [2: [first], 1: [second]], in: reply.spoken
+        )
+        #expect(swapped == [2: [same], 1: [last]])
+    }
+
     @Test func aSecondFormulaAndTheLatestPlotEachAppearOnce() {
         let drawing: [VoiceDrawingCommand] = [
             VoiceDrawingCommand(kind: .formula(latex: "F = ma"), segment: 0),
