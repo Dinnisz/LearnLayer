@@ -13,7 +13,7 @@ struct PremadeFigure: Codable, Equatable {
 
     enum Kind: String {
         case functionGraph, inclinedPlane, simpleCircuit, box, triangle, motionGraph, vectors
-        case sineCosine, integralArea, parabola, circle, unitCircle, electricField, magneticField, lenzLaw
+        case sineCosine, integralArea, parabola, circle, unitCircle
         case projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart
     }
 

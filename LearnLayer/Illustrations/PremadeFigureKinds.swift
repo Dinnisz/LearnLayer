@@ -7,7 +7,7 @@ import Foundation
 
 extension PremadeFigure {
     enum ExtendedKind: String {
-        case sineCosine, integralArea, parabola, circle, unitCircle, electricField, magneticField, lenzLaw
+        case sineCosine, integralArea, parabola, circle, unitCircle
         case projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart
     }
 
@@ -19,9 +19,6 @@ extension PremadeFigure {
         case .parabola: return compileParabola(title: title, language: language)
         case .circle: return compileCircle(title: title, language: language)
         case .unitCircle: return compileUnitCircle(title: title, language: language)
-        case .electricField: return compileElectricField(title: title)
-        case .magneticField: return compileMagneticField(title: title, language: language)
-        case .lenzLaw: return compileLenzLaw(title: title, language: language)
         case .projectile: return compileProjectile(title: title, language: language)
         case .wave: return compileWave(title: title, language: language)
         case .lens: return compileLens(title: title, language: language)
@@ -255,8 +252,13 @@ extension PremadeFigure {
             .init(kind: .arrow, x: String(objectX), y: String(axisY + objectH), x2: String(lensX), y2: String(axisY), color: "accent", dashed: true),
         ]
         if converging, atFocus {
-            elements.append(.init(kind: .arrow, x: String(lensX), y: String(axisY + objectH), x2: "8.8", y2: String(axisY + objectH), color: "accent"))
-            elements.append(.init(kind: .arrow, x: String(lensX), y: String(axisY), x2: "8.8", y2: String(axisY), color: "accent"))
+            let topY = axisY + objectH
+            let exitX = 8.8
+            let slope = -objectH / doDist
+            let exitCentralY = axisY + (exitX - lensX) * slope
+            let exitTopY = topY + (exitX - lensX) * slope
+            elements.append(.init(kind: .arrow, x: String(lensX), y: String(axisY), x2: String(exitX), y2: String(exitCentralY), color: "accent"))
+            elements.append(.init(kind: .arrow, x: String(lensX), y: String(topY), x2: String(exitX), y2: String(exitTopY), color: "accent"))
             elements.append(.init(kind: .label, x: "7.6", y: String(axisY - 0.55), text: "imagem no infinito", color: "second", anchor: "center"))
         } else {
             let di = converging ? 1 / (1 / f - 1 / doDist) : 1 / (1 / (-f) - 1 / doDist)
@@ -311,8 +313,12 @@ extension PremadeFigure {
         }
         elements.append(.init(kind: .label, x: String(left - 0.9), y: String(top - row), text: formatCoeff(root, w), color: "accent", anchor: "center"))
         elements.append(.init(kind: .line, x: String(left - 1.15), y: String(top - row * 0.35), x2: String(left + Double(numbers.count) * col), y2: String(top - row * 0.35), color: "muted"))
-        for (index, value) in division.work.enumerated() where index > 0 {
-            elements.append(.init(kind: .label, x: String(left + Double(index) * col), y: String(top - row), text: formatCoeff(value, w), color: "muted", anchor: "center"))
+        for index in 1..<numbers.count {
+            let product = division.bottom[index - 1] * root
+            elements.append(.init(
+                kind: .label, x: String(left + Double(index) * col), y: String(top - row),
+                text: formatCoeff(product, w), color: "muted", anchor: "center"
+            ))
         }
         for (index, value) in division.bottom.enumerated() {
             elements.append(.init(kind: .label, x: String(left + Double(index) * col), y: String(top - 2 * row), text: formatCoeff(value, w), anchor: "center"))

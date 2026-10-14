@@ -19,7 +19,7 @@ enum IllustrationPrompt {
         - "premade" OR "template": for common figures you may reply with "premade" \
         {"type", "params"} only — functionGraph, inclinedPlane, simpleCircuit, box \
         (a cube or prism), triangle, motionGraph (v–t or s–t), vectors, sineCosine, \
-        integralArea, parabola, circle, unitCircle, electricField, magneticField, lenzLaw, \
+        integralArea, parabola, circle, unitCircle, \
         projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart — and \
         "elements": [], "template": null. Unknown types are ignored; use "template" \
         or free-form instead.

@@ -186,7 +186,7 @@ extension SpaceFigure {
             }
             elements.append(.init(
                 kind: .line, x: n(stroke.from.x), y: n(stroke.from.y), x2: n(stroke.to.x), y2: n(stroke.to.y),
-                color: color, dashed: stroke.dashed ? true : nil
+                color: color, dashed: nil
             ))
         }
         for dot in drawing.dots {

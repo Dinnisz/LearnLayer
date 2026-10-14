@@ -34,7 +34,7 @@ import Testing
 
     @Test func electronConfigParsesSpacedSubshells() {
         let shells = PremadeFigure.parseElectronConfig("1s2 2s2 2p4")
-        #expect(shells.map { ($0.n, $0.kind, $0.electrons) } == [(1, "s", 2), (2, "s", 2), (2, "p", 4)])
+        #expect(shells.map { "\($0.n)\($0.kind)\($0.electrons)" } == ["1s2", "2s2", "2p4"])
     }
 
     @Test func ruffiniProductsAlignUnderTrailingCoefficients() throws {
@@ -48,19 +48,4 @@ import Testing
         #expect(abs(productOneX - minusSixX) < 1e-9)
     }
 
-    @Test func electricFieldKeepsOppositeCharges() {
-        let figure = PremadeFigure(
-            type: "electricField",
-            params: ["charges": .array([
-                .object(["x": .number(3), "y": .number(3), "q": .number(1)]),
-                .object(["x": .number(7), "y": .number(3), "q": .number(-1)]),
-            ])]
-        )
-        let scene = figure.compile(title: "t", language: "English")
-        let charges = scene?.elements.filter { $0.kind == .charge } ?? []
-        #expect(charges.count == 2)
-        let signs = charges.compactMap { Double($0.q ?? "") }
-        #expect(signs.contains(where: { $0 > 0 }))
-        #expect(signs.contains(where: { $0 < 0 }))
-    }
 }

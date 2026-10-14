@@ -117,12 +117,7 @@ import Testing
         let samples: [PremadeFigure] = [
             PremadeFigure(type: "sineCosine", params: ["amplitude": .number(2), "period": .number(6.28)]),
             PremadeFigure(type: "unitCircle", params: ["angle": .number(1.57)]),
-            PremadeFigure(type: "electricField", params: [
-                "charges": .array([
-                    .object(["x": .number(3), "y": .number(3), "q": .number(1)]),
-                    .object(["x": .number(7), "y": .number(3), "q": .number(-1)]),
-                ]),
-            ]),
+            PremadeFigure(type: "lens", params: ["converging": .bool(true), "focal": .number(2)]),
             PremadeFigure(type: "statsChart", params: ["bins": .array([.number(2), .number(5), .number(3)])]),
             PremadeFigure(type: "equationSteps", params: [
                 "steps": .array([
