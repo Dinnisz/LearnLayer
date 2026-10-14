@@ -157,6 +157,7 @@ nonisolated enum PenRing {
     static func ring(around glyph: MarkRect, own: InkMask? = nil) -> MarkRect {
         guard glyph.width > 0, glyph.height > 0 else { return glyph }
         let ink = inkPoints(of: glyph, own: own)
+        let hull = convexHull(of: ink.points)
         let pixel = 0.5 * 2.0.squareRoot() / ink.scale
         let inset = lineWidth / 2 + margin + pixel
         let centreX = glyph.x + glyph.width / 2
@@ -169,7 +170,7 @@ nonisolated enum PenRing {
                 let x = centreX + shiftX, y = centreY + shiftY
                 for ratio in ratios {
                     var reach = 0.0
-                    for point in ink.points {
+                    for point in hull {
                         let dx = point.x - x, dy = (point.y - y) / ratio
                         reach = max(reach, dx * dx + dy * dy)
                     }
@@ -301,8 +302,9 @@ nonisolated enum PenRing {
         func needed(_ mask: InkMask, direction: Double) -> Double {
             let squares = inkSquares(of: mask, within: window)
             guard !squares.isEmpty else { return 0 }
+            let reach = clearance + lineWidth / 2
             var shift = 0.0
-            while shift < limit, nearest(ring, squares: squares, offsetX: direction * shift) - lineWidth / 2 < clearance {
+            while shift < limit, nearest(ring, squares: squares, offsetX: direction * shift, below: reach) < reach {
                 shift += 0.25
             }
             return min(shift, limit)
@@ -343,20 +345,38 @@ nonisolated enum PenRing {
         return squares
     }
 
-    private static func nearest(_ ring: MarkRect, squares: [MarkRect], offsetX: Double) -> Double {
+    /// The least distance from the loop's centre line to the squares moved `offsetX`.
+    /// Stops early, with some distance under `below`, once one is that close.
+    private static func nearest(_ ring: MarkRect, squares: [MarkRect], offsetX: Double, below: Double = -1) -> Double {
         let loop = points(in: ring)
-        var nearest = Double.infinity
+        var samples: [(x: Double, y: Double)] = []
         for (start, end) in zip(loop, loop.dropFirst()) {
-            for step in 0...8 {
+            for step in 0..<8 {
                 let fraction = Double(step) / 8
-                let x = start.x + (end.x - start.x) * fraction
-                let y = start.y + (end.y - start.y) * fraction
-                for square in squares {
-                    let dx = max(0, square.x + offsetX - x, x - square.x - offsetX - square.width)
-                    let dy = max(0, square.y - y, y - square.y - square.height)
-                    nearest = min(nearest, (dx * dx + dy * dy).squareRoot())
-                }
+                samples.append((start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction))
             }
+        }
+        if let last = loop.last { samples.append(last) }
+        let minX = samples.map(\.x).min() ?? 0, maxX = samples.map(\.x).max() ?? 0
+        let minY = samples.map(\.y).min() ?? 0, maxY = samples.map(\.y).max() ?? 0
+        // No point of the loop is nearer a square than the loop's bounds are.
+        let ordered = squares.map { square -> (bound: Double, x: Double, square: MarkRect) in
+            let x = square.x + offsetX
+            let dx = max(0, x - maxX, minX - x - square.width)
+            let dy = max(0, square.y - maxY, minY - square.y - square.height)
+            return ((dx * dx + dy * dy).squareRoot(), x, square)
+        }
+        .sorted { $0.bound < $1.bound }
+        var nearest = Double.infinity
+        for entry in ordered {
+            if entry.bound >= nearest { break }
+            let square = entry.square
+            for point in samples {
+                let dx = max(0, entry.x - point.x, point.x - entry.x - square.width)
+                let dy = max(0, square.y - point.y, point.y - square.y - square.height)
+                nearest = min(nearest, (dx * dx + dy * dy).squareRoot())
+            }
+            if nearest < below { return nearest }
         }
         return nearest
     }
@@ -388,13 +408,18 @@ nonisolated enum PenRing {
         return count
     }
 
-    /// The centres of the glyph's ink pixels, or a grid over its box.
+    /// The centres of the glyph's edge ink pixels, or a grid over its box.
     private static func inkPoints(of glyph: MarkRect, own: InkMask?) -> (points: [(x: Double, y: Double)], scale: Double) {
         if let own {
             let size = 1 / own.scale
+            func ink(_ row: Int, _ column: Int) -> Bool {
+                row >= 0 && column >= 0 && row < own.height && column < own.width && own.bits[row * own.width + column]
+            }
+            // Only the edge: the ink nearest anything outside it is always on its edge.
             var points: [(x: Double, y: Double)] = []
             for row in 0..<own.height {
                 for column in 0..<own.width where own.bits[row * own.width + column] {
+                    guard !(ink(row - 1, column) && ink(row + 1, column) && ink(row, column - 1) && ink(row, column + 1)) else { continue }
                     points.append(((Double(column) + 0.5) * size, (Double(row) + 0.5) * size))
                 }
             }
@@ -410,6 +435,27 @@ nonisolated enum PenRing {
             }
         }
         return (points, scale)
+    }
+
+    /// The corners of the smallest convex outline round the points. The farthest any
+    /// point reaches in any stretched direction is reached at one of these.
+    private static func convexHull(of points: [(x: Double, y: Double)]) -> [(x: Double, y: Double)] {
+        let sorted = points.sorted { $0.x != $1.x ? $0.x < $1.x : $0.y < $1.y }
+        guard sorted.count > 2 else { return sorted }
+        func cross(_ o: (x: Double, y: Double), _ a: (x: Double, y: Double), _ b: (x: Double, y: Double)) -> Double {
+            (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+        }
+        var lower: [(x: Double, y: Double)] = []
+        for point in sorted {
+            while lower.count >= 2, cross(lower[lower.count - 2], lower[lower.count - 1], point) <= 0 { lower.removeLast() }
+            lower.append(point)
+        }
+        var upper: [(x: Double, y: Double)] = []
+        for point in sorted.reversed() {
+            while upper.count >= 2, cross(upper[upper.count - 2], upper[upper.count - 1], point) <= 0 { upper.removeLast() }
+            upper.append(point)
+        }
+        return Array(lower.dropLast() + upper.dropLast())
     }
 
     /// 0, then ±step, ±2·step, … up to `limit`, so the nearest offsets are tried first.
