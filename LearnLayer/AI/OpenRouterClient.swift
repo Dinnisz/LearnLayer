@@ -389,17 +389,11 @@ struct OpenRouterClient {
         system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int,
         timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
-        // With a picture of the page, the message carries the text and the image.
-        let userContent: Any = images.isEmpty ? user : (
-            [["type": "text", "text": user]]
-                + images.map { ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + $0.base64EncodedString()]] }
-        ) as [[String: Any]]
         var request = URLRequest(url: Self.endpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("LearnLayer", forHTTPHeaderField: "X-Title")
-        var instructions = system + "\n\n" + Self.jsonOnlyRule
         var body: [String: Any] = [
             "model": model,
             "temperature": 0.3,
@@ -411,18 +405,23 @@ struct OpenRouterClient {
             // Too big to enforce: describe it instead, and ask for JSON.
             let described = (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys]))
                 .flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            instructions += "\n\nMatch this JSON schema:\n" + described
             body["response_format"] = ["type": "json_object"]
+            body["messages"] = [
+                ["role": "system", "content": OpenRouterMessages.systemContent(
+                    system: system + "\n\nMatch this JSON schema:\n" + described, model: model, jsonOnlyRule: Self.jsonOnlyRule
+                )],
+                ["role": "user", "content": OpenRouterMessages.userContent(text: user, images: images)],
+            ]
         } else {
             body["response_format"] = [
                 "type": "json_schema",
                 "json_schema": ["name": schemaName, "strict": true, "schema": schema],
             ]
+            body["messages"] = [
+                ["role": "system", "content": OpenRouterMessages.systemContent(system: system, model: model, jsonOnlyRule: Self.jsonOnlyRule)],
+                ["role": "user", "content": OpenRouterMessages.userContent(text: user, images: images)],
+            ]
         }
-        body["messages"] = [
-            ["role": "system", "content": instructions],
-            ["role": "user", "content": userContent],
-        ]
         if Self.reasoningRequired.contains(model) {
             // This model must think first: cap that, so the answer itself
             // keeps most of the token budget.

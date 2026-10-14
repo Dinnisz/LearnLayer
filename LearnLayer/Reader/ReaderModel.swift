@@ -78,7 +78,7 @@ final class ReaderModel {
         let pages = QuestionPages.pages(for: examQuestion, on: block.page)
         let session = QuestionSession(
             question: examQuestion,
-            images: QuestionPages.images(for: examQuestion, on: block.page, pages: pages),
+            images: QuestionImageCache.modelImages(for: examQuestion, on: block.page, pages: pages),
             timing: TimingDetector.diagram(on: block.page, near: examQuestion.bounds),
             sendsMaterial: QuestionPages.sendsMaterial(pages, for: examQuestion),
             passageLines: Passage.lines(of: pages)

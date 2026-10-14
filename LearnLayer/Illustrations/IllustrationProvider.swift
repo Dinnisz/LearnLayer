@@ -75,7 +75,7 @@ enum IllustrationProvider {
                         + "the table's points and \"fit\" (\"linear\" or \"throughOrigin\"), and \"elements\": []."
                     continue
                 }
-                let illustration = reply.compilingTemplate(language: language)
+                let illustration = reply.applyingPremadeFigure(language: language).compilingTemplate(language: language)
                 if CompiledIllustration(illustration).isDrawable { return illustration }
                 if attempt == 1, let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
                     return fallback

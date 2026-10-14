@@ -45,7 +45,7 @@ enum SolutionProvider {
                 for: prefix, modelName, stageQuestion(groupText), figureNote ?? ""
             )
         }
-        let imagesKey = images.isEmpty ? "" : DiskCache<ProblemSolution>.key(for: images.map { String($0.count) }.joined(separator: ","))
+        let imagesKey = QuestionImageCache.digest(images)
         return DiskCache<ProblemSolution>.key(for: prefix + route.rawValue, groupText, figureNote ?? "", imagesKey)
     }
 

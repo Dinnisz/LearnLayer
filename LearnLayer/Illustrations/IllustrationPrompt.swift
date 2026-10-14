@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "7"
+    static let version = "8"
 
     static func system(language: String) -> String {
         """
@@ -16,6 +16,11 @@ enum IllustrationPrompt {
         question: the physical situation, the circuit, the forces, the motion, the \
         field, the state machine. Not the algebra. The app draws it from your JSON \
         in white on a dark page, with one blue accent. Rules:
+        - "premade" OR "template": for common figures you may reply with "premade" \
+        {"type", "params"} only — functionGraph, inclinedPlane, simpleCircuit, box \
+        (a cube or prism), triangle, motionGraph (v–t or s–t), vectors — and \
+        "elements": [], "template": null. Unknown types are ignored; use "template" \
+        or free-form instead.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \
         out itself, so you give only the facts, taken from the verified solution, \
@@ -190,12 +195,18 @@ enum IllustrationPrompt {
         ])
     }()
 
+    private static let premade: [String: Any] = object([
+        "type": ["type": "string"],
+        "params": ["type": "object"],
+    ])
+
     static let schema: [String: Any] = [
         "type": "object",
         "additionalProperties": false,
         "required": ["title", "width", "height", "duration", "parameters", "elements", "template"],
         "properties": [
             "template": ["anyOf": [template, ["type": "null"]]],
+            "premade": ["anyOf": [premade, ["type": "null"]]],
             "title": ["type": "string"],
             "width": ["type": "number"],
             "height": ["type": "number"],

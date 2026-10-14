@@ -520,7 +520,7 @@ enum PaperEvaluation {
             guard let page = document.page(at: index),
                   let question = QuestionDetector.questions(on: page).first(where: { $0.label == item.label }) else { continue }
             let pictured = QuestionPages.pages(for: question, on: page)
-            return (question, page, QuestionPages.images(for: question, on: page, pages: pictured),
+            return (question, page, QuestionImageCache.modelImages(for: question, on: page, pages: pictured),
                     pictured.map { document.index(for: $0) + 1 })
         }
         return nil
@@ -564,7 +564,7 @@ enum PaperEvaluation {
         record.page = document.index(for: page) + 1
         // The same pictures as a click in the reader.
         let pictured = QuestionPages.pages(for: question, on: page)
-        let images = QuestionPages.images(for: question, on: page, pages: pictured)
+        let images = QuestionImageCache.modelImages(for: question, on: page, pages: pictured)
         record.pages = pictured.map { document.index(for: $0) + 1 }
         let session = QuestionSession(
             question: question, images: images, timing: TimingDetector.diagram(on: page, near: question.bounds),
