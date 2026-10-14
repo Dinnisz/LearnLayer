@@ -59,7 +59,14 @@ struct ExplanationOverlay: View {
                     .contentShape(Rectangle())
                     .onTapGesture(perform: onRequestClose)
 
-                if showsSteps, session.showsGraph, let graph = session.script?.graph {
+                if showsSteps, session.showsPremadeFigure, let compiled = session.compiledFigure {
+                    let frame = graphFrame(in: geometry.size)
+                    IllustrationView(scene: compiled, revealed: true)
+                        .frame(width: frame.width, height: frame.height)
+                        .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
+                        .position(x: frame.midX, y: frame.midY)
+                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                } else if showsSteps, session.showsGraph, session.usesInteractiveGraph, let graph = session.script?.graph {
                     let frame = graphFrame(in: geometry.size)
                     CurveGraphView(graph: graph, session: session)
                         .frame(width: frame.width, height: frame.height)

@@ -25,6 +25,8 @@ struct Illustration: Codable {
     var template: IllustrationTemplate?
     /// A verified premade figure (`type` + `params`); the app draws it locally.
     var premade: PremadeFigure?
+    /// The model needs a free-form picture and no premade or template fit.
+    var needsFigure: Bool?
     /// The model drew free-form what must come as a template, twice: not drawn.
     var rejected: Bool?
     /// Marks whose coordinates as written aren't on the curve: the solution may be wrong.
@@ -151,7 +153,7 @@ final class CompiledIllustration {
 // A template the app can't read is dropped, not the whole drawing.
 extension Illustration {
     private enum CodingKeys: String, CodingKey {
-        case title, width, height, duration, parameters, elements, template, premade, rejected, disagreements
+        case title, width, height, duration, parameters, elements, template, premade, needsFigure, rejected, disagreements
     }
 
     init(from decoder: Decoder) throws {
@@ -164,6 +166,7 @@ extension Illustration {
         elements = try container.decodeIfPresent([Element].self, forKey: .elements) ?? []
         template = try? container.decodeIfPresent(IllustrationTemplate.self, forKey: .template)
         premade = try? container.decodeIfPresent(PremadeFigure.self, forKey: .premade)
+        needsFigure = try? container.decodeIfPresent(Bool.self, forKey: .needsFigure)
         rejected = try? container.decodeIfPresent(Bool.self, forKey: .rejected)
         disagreements = try? container.decodeIfPresent([String].self, forKey: .disagreements)
     }

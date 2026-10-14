@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "9"
+    static let version = "10"
 
     static func system(language: String) -> String {
         """
@@ -22,7 +22,8 @@ enum IllustrationPrompt {
         integralArea, parabola, circle, unitCircle, \
         projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart — and \
         "elements": [], "template": null. Unknown types are ignored; use "template" \
-        or free-form instead.
+        or free-form instead. Set "needsFigure": true only when you must draw \
+        free-form elements and no premade or template fits.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \
         out itself, so you give only the facts, taken from the verified solution, \
@@ -205,10 +206,11 @@ enum IllustrationPrompt {
     static let schema: [String: Any] = [
         "type": "object",
         "additionalProperties": false,
-        "required": ["title", "width", "height", "duration", "parameters", "elements", "template"],
+        "required": ["title", "width", "height", "duration", "parameters", "elements", "template", "needsFigure"],
         "properties": [
             "template": ["anyOf": [template, ["type": "null"]]],
             "premade": ["anyOf": [premade, ["type": "null"]]],
+            "needsFigure": ["type": ["boolean", "null"]],
             "title": ["type": "string"],
             "width": ["type": "number"],
             "height": ["type": "number"],

@@ -89,24 +89,21 @@ enum IllustrationProvider {
             var note: String?
             for attempt in 0..<2 {
                 let reply = try await client.illustration(groupText: groupText, part: part, figure: figure, language: language, note: note)
-                // A wrong figure is worse than none: free-form is only for
-                // circuits, charges and state machines. Asked once more, then dropped.
-                if reply.template == nil, !reply.elements.isEmpty, !reply.isAllowedFreeForm {
+                let prepared = FigureRenderingPolicy.prepare(
+                    reply, language: language, userRequestedFigure: true,
+                    modelNeedsFigure: reply.needsFigure == true || part.figureTopic != nil
+                )
+                if prepared.outcome == .withheld, !reply.elements.isEmpty, !reply.isAllowedFreeForm {
                     if attempt == 0 {
-                        note = "Your last reply drew free-form elements, which this question can't use: reply again with the "
-                            + "template that fits (function, series, geometry, unitCircle, complexPlane, inclinedPlane or timeline) "
-                            + "and \"elements\": []. For a graph, use \"function\" with f in x. For a table of measurements, use \"series\"."
+                        note = "Your last reply drew free-form elements, which this question can't use: reply again with "
+                            + "\"premade\" {\"type\", \"params\"} or the template that fits (function, series, geometry, …) "
+                            + "and \"elements\": []. For a graph, use premade \"functionGraph\" or template \"function\" with f in x."
                         continue
                     }
                     if let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
                         return fallback
                     }
-                    // A picture that parses is kept. An unreadable one is not drawn.
-                    if CompiledIllustration(reply).isDrawable { return reply }
-                    var dropped = reply
-                    dropped.elements = []
-                    dropped.rejected = true
-                    return dropped
+                    return prepared.illustration
                 }
                 // A table of measurements is drawn as the data and its fit, not the apparatus.
                 if attempt == 0, reply.template?.kind != .series, hasDataTable(groupText) {
@@ -114,8 +111,7 @@ enum IllustrationProvider {
                         + "the table's points and \"fit\" (\"linear\" or \"throughOrigin\"), and \"elements\": []."
                     continue
                 }
-                let illustration = reply.applyingPremadeFigure(language: language).compilingTemplate(language: language)
-                if CompiledIllustration(illustration).isDrawable { return illustration }
+                if CompiledIllustration(prepared.illustration).isDrawable { return prepared.illustration }
                 if attempt == 1, let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
                     return fallback
                 }

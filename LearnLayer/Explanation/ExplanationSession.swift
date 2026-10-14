@@ -221,8 +221,33 @@ final class ExplanationSession: GraphControlling {
         return Array(Set(answers + marked))
     }
 
+    /// A premade figure compiled on the device (study menu or model params).
+    var compiledFigure: CompiledIllustration? {
+        guard case .ready = state else { return nil }
+        let language = AISettings.studentLanguage
+        let asked = studyAction != nil || intent == .graph
+        return ExplanationFigure.compiled(
+            script: script, studyAction: studyAction, equationText: equation.text,
+            language: language, userRequestedFigure: asked
+        )
+    }
+
+    /// Draggable graph with car or parameters, when no premade covers it.
+    var usesInteractiveGraph: Bool {
+        guard compiledFigure == nil, let graph = script?.graph, graph.isDrawable else { return false }
+        return graph.showsCar || graph.draggableParameter != nil
+    }
+
+    var showsPremadeFigure: Bool {
+        guard compiledFigure != nil else { return false }
+        if studyAction != nil { return true }
+        if intent == .graph { return true }
+        return steps.contains { $0.showsGraph == true || $0.kind == .animation }
+    }
+
     var showsGraph: Bool {
-        guard let graph = script?.graph, graph.isDrawable else { return false }
+        if showsPremadeFigure { return true }
+        guard usesInteractiveGraph else { return false }
         return steps.contains { $0.showsGraph == true || $0.kind == .animation }
     }
 

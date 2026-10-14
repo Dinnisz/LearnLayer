@@ -25,6 +25,10 @@ struct ExplanationScript: Codable {
     var symbols: [Symbol]?
     /// The equation solved line by line, like a worked solution on paper.
     var solving: [SolvingLine]?
+    /// Numeric params for a premade figure the app draws locally.
+    var premade: PremadeFigure?
+    /// True when a free-form picture is needed and no premade applies.
+    var needsFigure: Bool?
 
     struct SolvingLine: Codable, Hashable {
         /// The equation at this point, in Unicode ("2x = 4").

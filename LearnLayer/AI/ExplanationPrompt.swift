@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "10"
+    static let version = "11"
 
     static func system(language: String) -> String {
         """
@@ -61,6 +61,10 @@ enum ExplanationPrompt {
         - "symbols": every symbol or term a student might not know, with "target" \
         copied exactly from the equation text and "meaning" in two to five words in \
         \(language) ("acceleration", "initial position"). Shown when they point at it.
+        - "premade": when a common figure fits (functionGraph, integralArea, \
+        equationSteps, parabola, sineCosine, …), reply with {"type", "params"} only \
+        and leave "graph" null — the app draws it locally. Use "needsFigure": true \
+        only when a free-form sketch is required and no premade applies.
         - "solving": when the equation can be solved for an unknown, simplified or \
         rearranged, solve it line by line like a worked solution on paper: the first \
         line is the equation as given, each next line is the whole equation after one \
@@ -168,8 +172,14 @@ enum ExplanationPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "equation", "steps", "graph", "checks", "symbols", "solving"],
+            "required": ["subject", "equation", "steps", "graph", "checks", "symbols", "solving", "premade", "needsFigure"],
             "properties": [
+                "premade": ["anyOf": [
+                    ["type": "object", "additionalProperties": false, "required": ["type", "params"],
+                     "properties": ["type": ["type": "string"], "params": ["type": "object"]]],
+                    ["type": "null"],
+                ]],
+                "needsFigure": ["type": ["boolean", "null"]],
                 "solving": ["type": "array", "items": [
                     "type": "object",
                     "additionalProperties": false,
