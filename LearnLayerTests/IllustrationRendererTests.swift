@@ -50,6 +50,20 @@ import Testing
             question: question, part: solution.parts[0], model: nil, language: "Portuguese (Portugal)"
         ))
         expectClear(scene, "2.3")
+        // Each mark beside its own point, whichever way it had to go round it.
+        for size in Self.sizes {
+            let placer = drawn(scene, size: size).placer
+            let marks = placer.labels.sorted { $0.width > $1.width }.prefix(2)
+            let owners = marks.map { mark in
+                placer.dots.indices.min { mark.distance(to: (x: placer.dots[$0].midX, y: placer.dots[$0].midY)) < mark.distance(to: (x: placer.dots[$1].midX, y: placer.dots[$1].midY)) }
+            }
+            #expect(Set(owners.compactMap { $0 }).count == 2, "at \(Int(size.width)) both marks sit by one point")
+            for (mark, owner) in zip(marks, owners) {
+                guard let owner else { continue }
+                let distance = mark.distance(to: (x: placer.dots[owner].midX, y: placer.dots[owner].midY))
+                #expect(distance <= 16, "at \(Int(size.width)) a mark is \(distance) from its point")
+            }
+        }
     }
 
     @Test func theFittedSeriesIsDrawnClear() throws {

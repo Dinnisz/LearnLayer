@@ -361,8 +361,10 @@ struct IllustrationRenderer {
     /// already drawn, the dots and the strokes (its own element's aside).
     /// A pinned label (an axis's numbers and name) stays where it is
     /// written, or within half a line of it when that spot touches
-    /// something; one `beside` a point goes round it at that distance. A
-    /// label with no clear spot on one line tries two.
+    /// something. One `beside` a point goes round it at that distance; a
+    /// label written by a dot (a template's mark) is that dot's, and may go
+    /// round it too, staying nearer it than any other. A label with no
+    /// clear spot on one line tries two.
     private func label(
         _ text: String?, at point: CGPoint, offset: CGSize, in context: inout GraphicsContext, color name: String?,
         size: CGFloat = 12, anchor: UnitPoint = .center, pinned: Bool = false, beside gap: CGFloat? = nil
@@ -376,26 +378,38 @@ struct IllustrationRenderer {
             if let own = room.dots[owner] { local.dots.removeSubrange(own) }
         }
         let step = max(3, Double(fitted) * 0.35), reach = Double(fitted) * 5
-        let owner: LabelPlacer.Point? = gap.map { _ in (x: Double(point.x), y: Double(point.y)) }
-        func placed(_ lines: String) -> (text: GraphicsContext.ResolvedText, box: LabelPlacer.Rect, cost: Int) {
-            let resolved = resolvedLabel(lines, color: name, size: size, in: context)
+        let oneLine = resolvedLabel(text, color: name, size: size, in: context)
+        let owner: LabelPlacer.Point?
+        if gap != nil {
+            owner = (x: Double(point.x), y: Double(point.y))
+        } else if pinned {
+            owner = nil
+        } else {
+            let written = Self.box(oneLine.size, at: target, anchor: anchor)
+            owner = local.dots.map { (x: $0.midX, y: $0.midY) }
+                .filter { written.distance(to: $0) <= 3 * written.height }
+                .min { written.distance(to: $0) < written.distance(to: $1) }
+        }
+        func placed(_ resolved: (text: GraphicsContext.ResolvedText, size: CGSize)) -> (text: GraphicsContext.ResolvedText, box: LabelPlacer.Rect, cost: Int) {
             let requested = Self.box(resolved.size, at: target, anchor: anchor)
             var trial = local
             let box: LabelPlacer.Rect
             if pinned {
                 box = trial.nudge(requested, step: 1, reach: Double(fitted) * 0.5)
-            } else if let gap, let owner {
-                box = trial.place(LabelPlacer.beside(
-                    owner, width: requested.width, height: requested.height, gap: Double(gap), step: step, reach: reach, yUp: false
-                ), for: owner)
             } else {
-                box = trial.place(LabelPlacer.around(requested, step: step, reach: reach))
+                var candidates = gap == nil ? LabelPlacer.around(requested, step: step, reach: reach) : []
+                if let owner {
+                    candidates += LabelPlacer.beside(
+                        owner, width: requested.width, height: requested.height, gap: Double(gap ?? 7), step: step, reach: reach, yUp: false
+                    )
+                }
+                box = trial.place(candidates, for: owner)
             }
             return (resolved.text, box, local.cost(of: box, owner: owner))
         }
-        var chosen = placed(text)
+        var chosen = placed(oneLine)
         if !pinned, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
-            let wrapped = placed(lines.0 + "\n" + lines.1)
+            let wrapped = placed(resolvedLabel(lines.0 + "\n" + lines.1, color: name, size: size, in: context))
             if wrapped.cost < chosen.cost { chosen = wrapped }
         }
         room.placer.labels.append(chosen.box)
