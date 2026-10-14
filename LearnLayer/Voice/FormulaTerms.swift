@@ -68,11 +68,52 @@ nonisolated enum FormulaTerms {
         "Σ": "Sigma", "τ": "tau", "φ": "phi", "Φ": "Phi", "χ": "chi", "ψ": "psi", "Ψ": "Psi", "ω": "omega", "Ω": "Omega",
     ]
 
-    /// The LaTeX name of a Greek letter written `ω`, `omega`, or `varphi`; nil for anything else.
+    /// The LaTeX name of a Greek letter written `ω`, `omega`, `varphi`, or as it is
+    /// said ("ómega", "teta", "alfa"); nil for anything else. A said name is lower case.
     static func greekName(of base: String) -> String? {
         if base.count == 1, let first = base.first, let name = greekLetters[first] { return name }
         let plain = base.hasPrefix("var") ? String(base.dropFirst(3)) : base
-        return greekLetters.values.contains(plain) ? plain : nil
+        if greekLetters.values.contains(plain) { return plain }
+        let folded = plain.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        if let said = saidGreek[folded] { return said }
+        return greekLetters.values.contains(folded) ? folded : nil
+    }
+
+    /// Greek letters as Portuguese, Spanish and English speech spells them.
+    private static let saidGreek: [String: String] = [
+        "alfa": "alpha", "gama": "gamma", "teta": "theta", "tita": "theta", "capa": "kappa", "lamda": "lambda",
+        "mi": "mu", "miu": "mu", "ni": "nu", "niu": "nu", "csi": "xi", "ksi": "xi", "ro": "rho", "fi": "phi",
+        "qui": "chi", "ji": "chi", "ipsilon": "upsilon",
+    ]
+
+    /// The atoms one symbol stands for, in order: `a`, `v_0`, `ω` is one atom; `Δt`
+    /// is the Δ and the t written together, at the place they are written together,
+    /// not the first Δ. Nil when the formula has no such symbol.
+    static func symbolAtoms(for term: String, in latex: String) -> [Int]? {
+        if let index = atomIndex(for: term, in: latex) { return [index] }
+        let name = cleaned(term)
+        let atoms = atoms(in: latex)
+        var letters: [String] = []
+        var rest = Substring(name)
+        while let first = rest.first {
+            if let greek = greekLetters.values.sorted(by: { $0.count > $1.count }).first(where: { rest.hasPrefix($0) }) {
+                letters.append(greek)
+                rest = rest.dropFirst(greek.count)
+            } else {
+                letters.append(greekLetters[first] ?? String(first))
+                rest = rest.dropFirst()
+            }
+        }
+        guard letters.count > 1, letters.count <= atoms.count else { return nil }
+        for start in 0...(atoms.count - letters.count) {
+            let slice = atoms[start..<(start + letters.count)]
+            guard slice.allSatisfy({ $0.sub == nil }) else { continue }
+            let matches = zip(slice, letters).allSatisfy { atom, letter in
+                (greekName(of: atom.base) ?? atom.base) == letter
+            }
+            if matches { return Array(start..<(start + letters.count)) }
+        }
+        return nil
     }
 
     /// The single character a symbol shows: `\Delta` is `Δ`, `a` is `a`. Nil for a longer name.
@@ -352,7 +393,7 @@ nonisolated enum SpeechMarkLayout {
             return stroke
         }
         guard litOnAPlainWord(command, latex: latex) else { return drawn }
-        let kept = drawn.filter { !($0.onFormula && $0.kind == .circle && $0.atoms.count == 1) }
+        let kept = drawn.filter { !($0.onFormula && $0.kind == .circle && !$0.atoms.isEmpty) }
         if kept.isEmpty, command.mentioned != nil { return formulaStroke(latex: latex, text: "", fontSize: fontSize) }
         return kept
     }
@@ -409,9 +450,40 @@ nonisolated enum SpeechMarkLayout {
         _ command: VoiceDrawingCommand, latex: String, fontSize: Double
     ) -> Stroke? {
         let word = command.mentioned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !word.isEmpty, !latex.isEmpty, let index = FormulaTerms.atomIndex(for: word, in: latex) else { return nil }
-        let glyph = FormulaTerms.atoms(in: latex, fontSize: fontSize)[index].rect
-        return Stroke(kind: .circle, rect: glyph, onFormula: true, atoms: [index])
+        guard !word.isEmpty, !latex.isEmpty else { return nil }
+        let atoms = FormulaTerms.atoms(in: latex, fontSize: fontSize)
+        if let run = greekRun(naming: word, term: command.term, latex: latex) {
+            return Stroke(kind: .circle, rect: union(run.map { atoms[$0].rect }), onFormula: true, atoms: run)
+        }
+        guard let index = FormulaTerms.atomIndex(for: word, in: latex) else { return nil }
+        return Stroke(kind: .circle, rect: atoms[index].rect, onFormula: true, atoms: [index])
+    }
+
+    /// The atoms of a symbol written as a Greek letter and more, such as `Δt`, when
+    /// `word` says it: the symbol itself, or its Greek letter ("delta"). It is the
+    /// place the whole symbol is written, so "delta" of `Δt` is not the Δ of `Δx`.
+    private static func greekRun(naming word: String, term: String?, latex: String) -> [Int]? {
+        let atoms = FormulaTerms.atoms(in: latex)
+        for symbol in [word, term].compactMap({ $0 }) {
+            guard let run = FormulaTerms.symbolAtoms(for: symbol, in: latex), run.count > 1,
+                  run.contains(where: { FormulaTerms.greekName(of: atoms[$0].base) != nil }) else { continue }
+            if symbol == word { return run }
+            let spaced = word.replacingOccurrences(of: " ", with: "")
+            if spaced == symbol.replacingOccurrences(of: " ", with: "") { return run }
+            if let said = FormulaTerms.greekName(of: word),
+               said.lowercased() == FormulaTerms.greekName(of: atoms[run[0]].base)?.lowercased() { return run }
+        }
+        return nil
+    }
+
+    static func union(_ rects: [MarkRect]) -> MarkRect {
+        guard let first = rects.first else { return MarkRect(x: 0, y: 0, width: 0, height: 0) }
+        var minX = first.x, minY = first.y, maxX = first.x + first.width, maxY = first.y + first.height
+        for rect in rects.dropFirst() {
+            minX = min(minX, rect.x); minY = min(minY, rect.y)
+            maxX = max(maxX, rect.x + rect.width); maxY = max(maxY, rect.y + rect.height)
+        }
+        return MarkRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
     private static func placedStrokes(
@@ -420,7 +492,7 @@ nonisolated enum SpeechMarkLayout {
         switch command.kind {
         case .highlight(let term), .circle(let term):
             if let glyph = singleGlyph(term: term, latex: latex, fontSize: fontSize) {
-                return [Stroke(kind: .circle, rect: glyph.rect, onFormula: true, atoms: [glyph.index])]
+                return [Stroke(kind: .circle, rect: glyph.rect, onFormula: true, atoms: glyph.atoms)]
             }
             let pen: Kind
             if case .circle = command.kind { pen = .circle } else { pen = .underline }
@@ -434,14 +506,18 @@ nonisolated enum SpeechMarkLayout {
         }
     }
 
-    /// The atom for a symbol. `a` is that letter, not the pair `ma`.
+    /// The atoms for a symbol. `a` is that letter, not the pair `ma`.
     /// A term that is several juxtaposed atoms ("ma") still circles the last one,
-    /// which is the symbol the underline was covering.
-    private static func singleGlyph(term: String, latex: String, fontSize: Double) -> (rect: MarkRect, index: Int)? {
+    /// which is the symbol the underline was covering; a Greek letter written with
+    /// more (`Δt`) is one symbol, and is circled whole.
+    private static func singleGlyph(term: String, latex: String, fontSize: Double) -> (rect: MarkRect, atoms: [Int])? {
         let name = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !latex.isEmpty, !name.contains(where: \.isWhitespace) else { return nil }
         let atoms = FormulaTerms.atoms(in: latex, fontSize: fontSize)
-        if let index = FormulaTerms.atomIndex(for: name, in: latex) { return (atoms[index].rect, index) }
+        if let index = FormulaTerms.atomIndex(for: name, in: latex) { return (atoms[index].rect, [index]) }
+        if let run = greekRun(naming: name, term: nil, latex: latex) {
+            return (union(run.map { atoms[$0].rect }), run)
+        }
         let letters = Array(name)
         guard letters.count > 1, letters.allSatisfy(\.isLetter) else { return nil }
         guard letters.count <= atoms.count else { return nil }
@@ -451,7 +527,7 @@ nonisolated enum SpeechMarkLayout {
             guard slice.allSatisfy({ $0.sub == nil }), !shown.contains(nil) else { continue }
             let word = String(shown.compactMap { $0 })
             if word.compare(name, options: .caseInsensitive) == .orderedSame, let last = slice.last {
-                return (last.rect, start + letters.count - 1)
+                return (last.rect, [start + letters.count - 1])
             }
         }
         return nil
