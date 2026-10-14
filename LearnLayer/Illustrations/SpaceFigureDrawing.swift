@@ -49,6 +49,13 @@ extension SpaceFigure {
         var textSize: Double
         /// The Oxyz axes, named at their tips.
         var axes = true
+
+        /// A view of this size, in points: names at 14 pt in a full-size
+        /// figure, down to 9 pt in a small one, as small as the stage's notes,
+        /// so they keep their proportion to the box.
+        static func view(width: Double, height: Double) -> Frame {
+            Frame(width: width, height: height, yUp: false, textSize: min(14, max(9, width * 0.034)))
+        }
     }
 
     /// The validated figure at `yaw` and `pitch`. `measure` gives a name's
@@ -122,7 +129,12 @@ extension SpaceFigure {
             bounds: .init(minX: 0.15 * text, minY: 0.15 * text, maxX: frame.width - 0.15 * text, maxY: frame.height - 0.15 * text),
             padding: 0.12 * text
         )
-        for stroke in drawing.strokes { placer.strokes.append((stroke.from, stroke.to)) }
+        for stroke in drawing.strokes {
+            switch stroke.role {
+            case .axis, .frame, .plane: placer.faintStrokes.append((stroke.from, stroke.to))
+            case .edge, .line: placer.strokes.append((stroke.from, stroke.to))
+            }
+        }
         let dotSize = 0.5 * text
         placer.dots = drawing.dots.map { LabelPlacer.Rect(centreX: $0.at.x, centreY: $0.at.y, width: dotSize, height: dotSize) }
         // The runs past the named points are kept clear of where they can be.

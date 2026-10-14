@@ -17,10 +17,9 @@ struct SpaceFigureDrawingTests {
         plane: .init(name: nil, normal: [1, 3, 0], point: [6, 9, 0], through: ["G"], step: nil)
     )
 
-    /// The stage's full-size and smallest figure, in view points.
+    /// The stage's full-size figure, its 480-point one, and smaller still.
     private static let frames: [SpaceFigure.Frame] = [
-        .init(width: 420, height: 365, yUp: false, textSize: 14),
-        .init(width: 190, height: 165, yUp: false, textSize: 10),
+        .view(width: 420, height: 365), .view(width: 190, height: 165), .view(width: 175, height: 152),
     ]
 
     /// A name's size as SF Pro sets it, near enough: 0.62 em a letter, 1.2 em a line.
@@ -47,14 +46,30 @@ struct SpaceFigureDrawingTests {
         }
     }
 
-    /// Wherever the student turns it, no name covers another, a dot or a stroke.
-    @Test func noNameCoversAnotherADotOrAStrokeAtAnyTurn() throws {
+    /// As the stage opens it, no name covers another, a dot or any line.
+    @Test func noNameCoversAnotherADotOrALine() throws {
         let checked = try #require(figure.validated())
         for frame in Self.frames {
-            for yaw in stride(from: 0.05, through: 0.95, by: 0.15) {
-                for pitch in stride(from: 0.12, through: 0.75, by: 0.21) {
+            let drawing = checked.drawing(yaw: SpaceFigure.stillYaw, pitch: SpaceFigure.stillPitch, in: frame, measure: Self.measure(frame))
+            Self.expectClear(drawing, frame: frame, turn: "the still turn")
+        }
+    }
+
+    /// Wherever the student turns it, a name keeps by its dot and clear of
+    /// the others, the dots, the edges and the line; it may cross an axis or
+    /// the plane's outline rather than stray from its dot.
+    @Test func everyNameStaysByItsDotAndClearAtAnyTurn() throws {
+        let checked = try #require(figure.validated())
+        for frame in Self.frames {
+            for yaw in stride(from: 0.05, through: 0.95, by: 0.1) {
+                for pitch in stride(from: 0.12, through: 0.75, by: 0.09) {
                     let drawing = checked.drawing(yaw: yaw, pitch: pitch, in: frame, measure: Self.measure(frame))
-                    Self.expectClear(drawing, frame: frame, turn: "yaw \(yaw), pitch \(pitch)")
+                    let turn = "yaw \(yaw), pitch \(pitch), width \(frame.width)"
+                    Self.expectClear(drawing, frame: frame, turn: turn, crossing: [.axis, .plane, .frame])
+                    for dot in drawing.dots {
+                        guard let box = drawing.name(dot.name)?.box else { continue }
+                        #expect(box.distance(to: dot.at) <= 2 * frame.textSize, "\(dot.name) strays from its dot at \(turn)")
+                    }
                 }
             }
         }
@@ -111,7 +126,11 @@ struct SpaceFigureDrawingTests {
 
     // MARK: Helpers
 
-    private static func expectClear(_ drawing: SpaceFigure.Drawing, frame: SpaceFigure.Frame, turn: String) {
+    /// Every name inside the picture, covering no other name, no dot and no
+    /// stroke but those in `crossing`.
+    private static func expectClear(
+        _ drawing: SpaceFigure.Drawing, frame: SpaceFigure.Frame, turn: String, crossing: Set<SpaceFigure.Drawing.Role> = []
+    ) {
         let dotSize = 0.5 * frame.textSize
         for (index, name) in drawing.names.enumerated() {
             #expect(name.box.minX >= 0 && name.box.maxX <= frame.width && name.box.minY >= 0 && name.box.maxY <= frame.height,
@@ -123,7 +142,7 @@ struct SpaceFigureDrawingTests {
                 let square = LabelPlacer.Rect(centreX: dot.at.x, centreY: dot.at.y, width: dotSize, height: dotSize)
                 #expect(!name.box.intersects(square), "\(name.text) covers \(dot.name) at \(turn)")
             }
-            let struck = drawing.strokes.filter { name.box.crosses($0.from, $0.to) }
+            let struck = drawing.strokes.filter { !crossing.contains($0.role) && name.box.crosses($0.from, $0.to) }
             #expect(struck.isEmpty, "\(name.text) is struck by \(struck.map(\.role)) at \(turn)")
         }
     }

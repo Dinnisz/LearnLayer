@@ -41,12 +41,9 @@ struct SpaceFigureView: View {
         .help(Text("Drag to turn the figure"))
     }
 
-    /// A name's font size: 14 pt in a full-size figure, smaller in a small
-    /// one so the names keep their proportion to the box.
-    static func textSize(width: Double) -> Double { min(14, max(10, width * 0.034)) }
-
     private func draw(in context: inout GraphicsContext, size: CGSize) {
-        let textSize = Self.textSize(width: Double(size.width))
+        let frame = SpaceFigure.Frame.view(width: Double(size.width), height: Double(size.height))
+        let textSize = frame.textSize
         let muted = Color.white.opacity(0.4), soft = Color.white.opacity(0.75)
         func resolved(_ string: String, _ role: SpaceFigure.Drawing.NameRole) -> GraphicsContext.ResolvedText {
             let style: (font: Font, color: Color) = switch role {
@@ -57,7 +54,6 @@ struct SpaceFigureView: View {
             }
             return context.resolve(Text(verbatim: string).font(style.font).foregroundColor(style.color))
         }
-        let frame = SpaceFigure.Frame(width: Double(size.width), height: Double(size.height), yUp: false, textSize: textSize)
         let drawing = figure.drawing(yaw: yaw, pitch: pitch, in: frame, step: step) { string, role in
             let measured = resolved(string, role).measure(in: CGSize(width: 400, height: 100))
             return (Double(measured.width), Double(measured.height))
