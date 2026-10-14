@@ -832,6 +832,26 @@ struct VoiceTutorTests {
         let fitted = SpeechClock.fit(aligned, to: 23.62)
         #expect(abs((fitted.endTimes.last ?? 0) - 23.62) < 0.01)
         #expect(abs((fitted.startTimes.last ?? 0) - 11.23 * 23.62 / 22.46) < 0.01)
+        let framesLonger = SpeechClock.playbackClock(
+            reported: 18.99, media: 20.76, decoded: 18.99, elapsed: 18.99, characters: 300, finished: false
+        )
+        #expect(abs(framesLonger.duration - 20.76) < 0.001)
+        #expect(abs(framesLonger.fraction - 1) < 0.001)
+        let playerLonger = SpeechClock.playbackClock(
+            reported: 20.76, media: 18.99, decoded: 18.99, elapsed: 10.38, characters: 300, finished: false
+        )
+        #expect(abs(playerLonger.duration - 20.76) < 0.001)
+        #expect(abs(playerLonger.fraction * playerLonger.duration - 10.38) < 0.02)
+        let portugueseScaled = SpeechClock.scale([4.31, 18.99], to: 20.76)
+        #expect(abs((portugueseScaled.last ?? 0) - 20.76) < 0.001)
+        let englishScaled = SpeechClock.scale([4.0, 19.33], to: 21.58)
+        #expect(abs((englishScaled.last ?? 0) - 21.58) < 0.001)
+        let alreadyClose = SpeechClock.scale([4.0, 20.50], to: 20.76)
+        #expect(abs((alreadyClose.last ?? 0) - 20.50) < 0.001)
+        let tail = [Float](repeating: 0.2, count: 100) + [Float](repeating: 0, count: 50)
+        #expect(abs(SpeechClock.trailingSilence(tail, sampleRate: 100) - 0.5) < 0.001)
+        let endLine = VoiceCheckPlan.rangeEndLine(seconds: 18.99, audio: 20.76, trailingSilence: 1.77)
+        #expect(endLine == "range end 18.990 audible 18.990 audio 20.760")
     }
 
     @Test func aMarkerTimesTheSymbolNotTheArticle() throws {
@@ -844,6 +864,11 @@ struct VoiceTutorTests {
         let portugueseReply = try VoiceTutorReply.decode(from: portuguese)
         #expect(!portugueseReply.spoken.contains("[["))
         #expect(portugueseReply.spoken.contains("O mesmo a aparece"))
+        #expect(portugueseReply.markerCount == 1)
+        #expect(portugueseReply.modelSpoken.contains("[[1]]"))
+        let portugueseRaw = VoiceCheckPlan.rawSpokenLine(markers: portugueseReply.markerCount, text: portugueseReply.modelSpoken)
+        #expect(portugueseRaw.hasPrefix("markers 1\nspoken raw:"))
+        #expect(portugueseRaw.contains("[[1]]a"))
         let symbol = try #require(portugueseReply.drawing[1].mentionUTF16)
         let article = try #require(SpeechSync.wordRange(of: "a", in: portugueseReply.spoken))
         #expect(symbol > article.location)
@@ -863,6 +888,8 @@ struct VoiceTutorTests {
         ]}
         """
         let englishReply = try VoiceTutorReply.decode(from: english)
+        #expect(englishReply.markerCount == 1)
+        #expect(englishReply.modelSpoken.contains("[[0]]"))
         let englishSymbol = try #require(englishReply.drawing[0].mentionUTF16)
         let englishArticle = try #require(SpeechSync.wordRange(of: "a", in: englishReply.spoken))
         #expect(englishSymbol > englishArticle.location)

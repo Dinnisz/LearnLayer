@@ -70,6 +70,7 @@ enum VoiceCheck {
             fputs("voiceCheck: \(error)\n", stderr)
             return 1
         }
+        print(VoiceCheckPlan.rawSpokenLine(markers: reply.markerCount, text: reply.modelSpoken))
         print(reply.spoken)
         fflush(stdout)
 
@@ -217,7 +218,9 @@ enum VoiceCheck {
                 engine: "OpenRouter/ElevenLabs", model: selection.model, voice: selection.voice, httpStatus: 200, cost: cost
             ))
             fflush(stdout)
-            let decoded = SpeechFileDuration.seconds(of: synthesis.audio)
+            let measured = await SpeechFileDuration.measure(synthesis.audio)
+            logger.noteAudio(seconds: measured.seconds, trailingSilence: measured.trailingSilence)
+            let decoded = measured.seconds
             let alignment = synthesis.alignment.map { SpeechClock.fit($0, to: decoded) }
             logger.reschedule(spoken: text, alignment: alignment)
             let speaker = TutorSpeaker()
@@ -237,7 +240,7 @@ enum VoiceCheck {
     }
 }
 
-/// Prints when speech starts, when each range is about to be said, and when a mark lights up.
+/// Buffers range and highlight times, then prints them fitted to the audio length.
 @MainActor
 private final class VoiceCheckLogger {
     var cues: [SpeechCue] = []
@@ -246,6 +249,9 @@ private final class VoiceCheckLogger {
     private var started: Set<Int> = []
     private var origin = Date()
     private var cursor = 0
+    private var audioEnd = 0.0
+    private var trailing = 0.0
+    private var events: [LoggedSpeech] = []
 
     init(drawing: [VoiceDrawingCommand], spokenLength: Int) {
         self.drawing = drawing
@@ -260,6 +266,12 @@ private final class VoiceCheckLogger {
         )
     }
 
+    /// File length, including the quiet tail. The printed ranges are fitted to this.
+    func noteAudio(seconds: Double, trailingSilence: Double) {
+        if seconds.isFinite, seconds > audioEnd { audioEnd = seconds }
+        if trailingSilence.isFinite, trailingSilence > trailing { trailing = trailingSilence }
+    }
+
     func speechStarted() {
         origin = Date()
         print(VoiceCheckPlan.speechStartLine())
@@ -267,27 +279,63 @@ private final class VoiceCheckLogger {
     }
 
     func speechEnded() {
+        if audioEnd > 0.05 {
+            print(VoiceCheckPlan.audioLine(seconds: audioEnd))
+            print(VoiceCheckPlan.trailingSilenceLine(seconds: trailing))
+        }
+        let rangeTimes = events.compactMap { event -> Double? in
+            event.isRange ? event.seconds : nil
+        }
+        let fitted = SpeechClock.scale(rangeTimes, to: audioEnd)
+        let factor: Double
+        if let raw = rangeTimes.max(), let done = fitted.max(), raw > 0.05 {
+            factor = done / raw
+        } else {
+            factor = 1
+        }
+        var lastRange = 0.0
+        var sawRange = false
+        for event in events {
+            let seconds = event.seconds * factor
+            print(event.line(at: seconds))
+            if event.isRange {
+                lastRange = max(lastRange, seconds)
+                sawRange = true
+            }
+        }
+        if sawRange, audioEnd > 0.05 {
+            print(VoiceCheckPlan.rangeEndLine(seconds: lastRange, audio: audioEnd, trailingSilence: trailing))
+        }
         print(VoiceCheckPlan.speechEndLine(seconds: Date().timeIntervalSince(origin)))
         fflush(stdout)
     }
 
     func noteRange(_ range: NSRange) {
         let seconds = Date().timeIntervalSince(origin)
-        print(VoiceCheckPlan.rangeLine(location: range.location, length: range.length, seconds: seconds))
-        reportNewlyStarted(fraction: 0, duration: 0, throughUTF16: NSMaxRange(range), seconds: seconds)
+        events.append(LoggedSpeech(
+            isRange: true,
+            seconds: seconds,
+            line: { VoiceCheckPlan.rangeLine(location: range.location, length: range.length, seconds: $0) }
+        ))
+        recordHighlights(fraction: 0, duration: 0, throughUTF16: NSMaxRange(range), seconds: seconds)
     }
 
     func noteClock(fraction: Double, duration: Double) {
+        if duration.isFinite, duration > audioEnd { audioEnd = duration }
         let seconds = max(0, fraction) * max(duration, 0)
         let range = SpeechClock.range(spokenLength: spokenLength, fraction: fraction, previous: cursor)
         if range.length > 0 {
             cursor = NSMaxRange(range)
-            print(VoiceCheckPlan.rangeLine(location: range.location, length: range.length, seconds: seconds))
+            events.append(LoggedSpeech(
+                isRange: true,
+                seconds: seconds,
+                line: { VoiceCheckPlan.rangeLine(location: range.location, length: range.length, seconds: $0) }
+            ))
         }
-        reportNewlyStarted(fraction: fraction, duration: duration, throughUTF16: nil, seconds: seconds)
+        recordHighlights(fraction: fraction, duration: duration, throughUTF16: nil, seconds: seconds)
     }
 
-    private func reportNewlyStarted(fraction: Double, duration: Double, throughUTF16: Int?, seconds: Double) {
+    private func recordHighlights(fraction: Double, duration: Double, throughUTF16: Int?, seconds: Double) {
         let fresh = VoiceCheckPlan.newlyStarted(
             cues: cues, spokenLength: spokenLength, fraction: fraction, duration: duration,
             throughUTF16: throughUTF16, already: started
@@ -296,9 +344,19 @@ private final class VoiceCheckLogger {
             started.insert(index)
             let command = drawing.indices.contains(index) ? drawing[index] : nil
             let term = VoiceCheckPlan.highlightLabel(term: command?.term, anchor: command?.anchor, index: index)
-            print(VoiceCheckPlan.highlightLine(index: index, term: term, seconds: seconds))
+            events.append(LoggedSpeech(
+                isRange: false,
+                seconds: seconds,
+                line: { VoiceCheckPlan.highlightLine(index: index, term: term, seconds: $0) }
+            ))
         }
-        fflush(stdout)
     }
+}
+
+/// One range or highlight, printed after its time is fitted to the audio.
+private struct LoggedSpeech {
+    var isRange: Bool
+    var seconds: Double
+    var line: (Double) -> String
 }
 #endif

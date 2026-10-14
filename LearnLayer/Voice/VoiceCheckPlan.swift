@@ -124,6 +124,27 @@ enum VoiceCheckPlan {
         return parts.joined(separator: " ")
     }
 
+    /// The model text before `[[n]]` is removed, and how many of those tokens it contained.
+    static func rawSpokenLine(markers: Int, text: String) -> String {
+        "markers \(markers)\nspoken raw: \(text)"
+    }
+
+    static func trailingSilenceLine(seconds: Double) -> String {
+        String(format: "trailing silence %.3f", seconds)
+    }
+
+    /// File length the range log was fitted to, silence included.
+    static func audioLine(seconds: Double) -> String {
+        String(format: "audio %.3f", seconds)
+    }
+
+    /// Last range time, the end of the audible samples, and the file length.
+    static func rangeEndLine(seconds: Double, audio: Double, trailingSilence: Double) -> String {
+        let silence = trailingSilence.isFinite && trailingSilence > 0 ? trailingSilence : 0
+        let audible = max(0, audio - silence)
+        return String(format: "range end %.3f audible %.3f audio %.3f", seconds, audible, audio)
+    }
+
     static func speechStartLine() -> String { "speech start" }
 
     static func speechEndLine(seconds: Double) -> String {

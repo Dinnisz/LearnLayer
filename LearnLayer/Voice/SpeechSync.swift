@@ -26,13 +26,13 @@ nonisolated struct SpeechAlignment: Equatable, Sendable {
 /// The brackets survive Markdown cleanup. They are cut out before the audio is made,
 /// and the offset is where that word starts in the text that is actually spoken.
 enum SpeechMarkers {
-    static func extract(_ spoken: String) -> (spoken: String, offsets: [Int: Int]) {
+    static func extract(_ spoken: String) -> (spoken: String, offsets: [Int: Int], count: Int) {
         guard let regex = try? NSRegularExpression(pattern: #"\[\[\s*(\d+)\s*\]\]\s*"#) else {
-            return (spoken, [:])
+            return (spoken, [:], 0)
         }
         let ns = spoken as NSString
         let matches = regex.matches(in: spoken, range: NSRange(location: 0, length: ns.length))
-        guard !matches.isEmpty else { return (spoken, [:]) }
+        guard !matches.isEmpty else { return (spoken, [:], 0) }
         var offsets: [Int: Int] = [:]
         let result = NSMutableString(capacity: ns.length)
         var cursor = 0
@@ -46,7 +46,7 @@ enum SpeechMarkers {
             cursor = match.range.location + match.range.length
         }
         if cursor < ns.length { result.append(ns.substring(from: cursor)) }
-        return (result as String, offsets)
+        return (result as String, offsets, matches.count)
     }
 
     private static func index(_ ns: NSString, _ match: NSTextCheckingResult) -> Int {
@@ -110,10 +110,11 @@ enum SpeechClock {
         return duration
     }
 
-    /// The clock the highlight log uses. `decoded` is the AVAudioFile length.
-    /// Player time runs on `reported`, which is short, so a fraction of that
-    /// span is written onto `decoded`. Without a decoded length, the longer of
-    /// the player and the MP3 frame walk is the span.
+    /// The clock the highlight log uses. The span is the longest of the player,
+    /// the MP3 frame walk, and the decoded file, so a short header cannot end
+    /// the log early. Trailing silence stays inside that span. Player time is
+    /// the fraction when the player has a duration. Without any of those, the
+    /// longer of the player and the frame walk is the span.
     static func playbackClock(
         reported: Double, media: Double, decoded: Double = 0,
         elapsed: Double, characters: Int, finished: Bool
@@ -123,10 +124,11 @@ enum SpeechClock {
         let reportedDuration = positive(reported)
         let mediaDuration = positive(media)
         if decodedDuration > 0 {
-            let source = reportedDuration > 0 ? reportedDuration : decodedDuration
-            if finished { return (1, decodedDuration) }
+            let timeline = max(decodedDuration, mediaDuration, reportedDuration)
+            let source = reportedDuration > 0 ? reportedDuration : timeline
+            if finished { return (1, max(timeline, elapsed)) }
             let fraction = source > 0 ? min(1, elapsed / source) : 0
-            return (fraction, decodedDuration)
+            return (fraction, timeline)
         }
         var duration = [reportedDuration, mediaDuration].max() ?? max(0.4, Double(max(characters, 1)) / 14.0)
         if finished {
@@ -135,6 +137,27 @@ enum SpeechClock {
         }
         let fraction = duration > 0 ? min(1, elapsed / duration) : 0
         return (fraction, duration)
+    }
+
+    /// Stretch logged range times so the last one lands on `duration`.
+    /// A last range already within 0.3s of that end is left as it is.
+    /// `duration` includes any quiet tail; the clock does not stop on the last audible sample.
+    static func scale(_ seconds: [Double], to duration: Double) -> [Double] {
+        guard duration.isFinite, duration > 0.05, let last = seconds.max(), last > 0.05 else { return seconds }
+        guard duration - last > 0.3 else { return seconds }
+        let factor = duration / last
+        return seconds.map { $0 * factor }
+    }
+
+    /// Seconds of quiet at the end of a decoded buffer. The file length still
+    /// includes this tail; the clock must not stop at the last audible sample.
+    static func trailingSilence(_ samples: [Float], sampleRate: Double, threshold: Float = 0.01) -> Double {
+        guard sampleRate > 0, !samples.isEmpty else { return 0 }
+        var end = samples.count
+        while end > 0, abs(samples[end - 1]) < threshold {
+            end -= 1
+        }
+        return Double(samples.count - end) / sampleRate
     }
 
     /// Character times stretched so the last one ends at `duration`.

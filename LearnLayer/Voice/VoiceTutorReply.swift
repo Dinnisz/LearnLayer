@@ -7,8 +7,13 @@ import Foundation
 
 /// What the tutor says, and the marks drawn while it is said.
 struct VoiceTutorReply: Equatable {
+    /// What is spoken. Marker tokens have been removed.
     var spoken: String
     var drawing: [VoiceDrawingCommand]
+    /// The model's `spoken` string, markers included.
+    var modelSpoken: String = ""
+    /// How many `[[n]]` tokens were in `modelSpoken` after Markdown cleanup.
+    var markerCount: Int = 0
 
     /// How many marks are on screen at `fraction` of the utterance (0...1).
     /// The first mark is there as speech starts; the rest arrive in order.
@@ -31,8 +36,8 @@ struct VoiceTutorReply: Equatable {
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { throw VoiceTutorDecodeError.unreadable }
         guard let spoken = object["spoken"] as? String else { throw VoiceTutorDecodeError.unreadable }
-        let cleaned = SpokenText.sanitize(spoken)
-        let marked = SpeechMarkers.extract(cleaned)
+        let markerCount = SpeechMarkers.extract(spoken).count
+        let marked = SpeechMarkers.extract(SpokenText.sanitize(spoken))
         guard !marked.spoken.isEmpty else { throw VoiceTutorDecodeError.emptySpoken }
         let raw = object["drawing"] as? [Any] ?? []
         let drawing = raw.compactMap(VoiceDrawingCommand.init(json:)).enumerated().map { index, command in
@@ -40,7 +45,9 @@ struct VoiceTutorReply: Equatable {
             command.mentionUTF16 = marked.offsets[index]
             return command
         }
-        return VoiceTutorReply(spoken: marked.spoken, drawing: drawing)
+        return VoiceTutorReply(
+            spoken: marked.spoken, drawing: drawing, modelSpoken: spoken, markerCount: markerCount
+        )
     }
 }
 

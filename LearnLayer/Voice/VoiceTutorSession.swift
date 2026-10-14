@@ -275,7 +275,7 @@ final class VoiceTutorSession {
             guard generation == speechGeneration else { return true }
             speaking = true
             let spokenLength = (text as NSString).length
-            let decoded = SpeechFileDuration.seconds(of: synthesis.audio)
+            let decoded = await SpeechFileDuration.measure(synthesis.audio).seconds
             let alignment = synthesis.alignment.map { SpeechClock.fit($0, to: decoded) }
             let drawing = reply?.drawing ?? []
             cues = SpeechSync.schedule(

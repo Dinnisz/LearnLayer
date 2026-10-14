@@ -38,7 +38,7 @@ final class TutorSpeaker {
         isPlaying = true
         let started = Date()
         let media = SpeechClock.mediaDuration(of: data) ?? 0
-        let decoded = decodedDuration > 0.05 ? decodedDuration : SpeechFileDuration.seconds(of: data)
+        let decoded = decodedDuration > 0.05 ? decodedDuration : await SpeechFileDuration.measure(data).seconds
         let opening = SpeechClock.playbackClock(
             reported: player.duration, media: media, decoded: decoded, elapsed: 0,
             characters: spokenLength, finished: false
@@ -233,21 +233,59 @@ nonisolated final class SpeechProgressRelay: NSObject, AVSpeechSynthesizerDelega
     }
 }
 
-/// Decoded length of an audio buffer. `AVAudioPlayer.duration` is short for
-/// these MP3s, so the highlight clock uses this instead.
+/// Length of an audio buffer. The longest of the decoded PCM, a precise asset
+/// duration, and the MP3 frame walk wins. Quiet samples at the end are counted
+/// in `seconds` and also reported as `trailingSilence`; they are not trimmed.
 enum SpeechFileDuration {
-    static func seconds(of data: Data) -> Double {
+    struct Measure: Equatable, Sendable {
+        var seconds: Double
+        var trailingSilence: Double
+    }
+
+    static func measure(_ data: Data) async -> Measure {
+        let empty = Measure(seconds: 0, trailingSilence: 0)
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("learnlayer-speech-\(UUID().uuidString).mp3")
         do {
             try data.write(to: url, options: .atomic)
-            defer { try? FileManager.default.removeItem(at: url) }
-            let file = try AVAudioFile(forReading: url)
-            let rate = file.processingFormat.sampleRate
-            guard rate > 0, file.length > 0 else { return 0 }
-            return Double(file.length) / rate
         } catch {
-            return 0
+            return empty
         }
+        defer { try? FileManager.default.removeItem(at: url) }
+        let decoded = decodedLength(at: url)
+        let asset = await assetLength(at: url)
+        let frames = SpeechClock.mediaDuration(of: data) ?? 0
+        let seconds = [decoded.seconds, asset, frames].max() ?? 0
+        return Measure(seconds: seconds, trailingSilence: decoded.trailingSilence)
+    }
+
+    private static func decodedLength(at url: URL) -> Measure {
+        let empty = Measure(seconds: 0, trailingSilence: 0)
+        guard let file = try? AVAudioFile(forReading: url) else { return empty }
+        let rate = file.processingFormat.sampleRate
+        guard rate > 0, file.length > 0 else { return empty }
+        let seconds = Double(file.length) / rate
+        return Measure(seconds: seconds, trailingSilence: silence(in: file, sampleRate: rate))
+    }
+
+    /// Precise duration. The MP3 header often omits the quiet tail.
+    private static func assetLength(at url: URL) async -> Double {
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        guard let time = try? await asset.load(.duration) else { return 0 }
+        let seconds = time.seconds
+        guard seconds.isFinite, seconds > 0 else { return 0 }
+        return seconds
+    }
+
+    private static func silence(in file: AVAudioFile, sampleRate: Double) -> Double {
+        guard file.length > 0, file.length <= Int64(AVAudioFrameCount.max) else { return 0 }
+        let capacity = AVAudioFrameCount(file.length)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: capacity) else { return 0 }
+        do { try file.read(into: buffer) } catch { return 0 }
+        guard let channel = buffer.floatChannelData?.pointee else { return 0 }
+        let count = Int(buffer.frameLength)
+        guard count > 0 else { return 0 }
+        let samples = Array(UnsafeBufferPointer(start: channel, count: count))
+        return SpeechClock.trailingSilence(samples, sampleRate: sampleRate)
     }
 }
