@@ -917,4 +917,53 @@ import Testing
             #expect(Bool(false))
         }
     }
+    /// The 2.3 notes as they were read on stage: gaps around the formulas,
+    /// step 3 split at the approximation, step 4's first word cut to "C…".
+    @Test func theLiveNotesKeepTheFormulasBesideTheWords() {
+        let defining = "significa que f(x) = −x. Define-se g(x) = f(x) + x e procura-se"
+        let defined = NoteMath.pieces(defining)
+        #expect(defined.contains { $0.isMath && $0.text.contains("f(x)") && $0.text.contains("−x") })
+        #expect(defined.contains { $0.isMath && $0.text.contains("g(x)") && $0.text.contains("f(x)") && $0.text.contains("+ x") })
+        #expect(defined.contains { !$0.isMath && $0.text.contains("significa") })
+        #expect(defined.contains { !$0.isMath && $0.text.contains("Define-se") })
+        #expect(defined.contains { !$0.isMath && $0.text.contains("procura-se") })
+        for formula in defined where formula.isMath {
+            let estimate = NoteLayout.pieceSize(text: formula.text, isMath: true, fontSize: 13).width
+            let image = max(12, estimate * 0.45)
+            let placed = NoteLayout.placedSize(
+                estimateWidth: estimate, estimateHeight: 20, reportedHeights: [18],
+                idealWidth: image, containerWidth: 520
+            )
+            #expect(abs(placed.width - image) < 1e-6)
+        }
+        // A measurement of the whole line is the spare room, and stays out.
+        let spare = NoteLayout.placedSize(
+            estimateWidth: 70, estimateHeight: 18, reportedHeights: [22], idealWidth: 500, containerWidth: 520
+        )
+        #expect(spare.width == 70)
+
+        let used = "Usa-se e³ > 4 (e³ ≈ 20,09), pois e > 2"
+        let pieces = NoteMath.pieces(used)
+        let joined = pieces.map(\.text).joined()
+        #expect(joined.contains("20,09"))
+        #expect(joined.contains("pois"))
+        #expect(pieces.contains { $0.isMath && $0.text.contains("e³ > 4") && $0.text.contains("≈") && $0.text.contains("20,09") })
+        #expect(pieces.contains { !$0.isMath && $0.text.contains("Usa-se") })
+        #expect(pieces.contains { !$0.isMath && $0.text.contains("pois") })
+        #expect(pieces.contains { $0.isMath && $0.text.contains("e > 2") && !$0.text.contains("³") })
+
+        let conclusion = "Como g(0) < 0 < g(−1), o teorema de Bolzano garante um zero."
+        let ending = NoteMath.pieces(conclusion)
+        let word = ending.first { !$0.isMath && $0.text.contains("Como") }
+        #expect(word != nil)
+        let estimate = NoteLayout.pieceSize(text: word?.text ?? "Como", isMath: false, fontSize: 13).width
+        let ideal = estimate + 28
+        let placed = NoteLayout.placedSize(
+            estimateWidth: estimate, estimateHeight: 16, reportedHeights: [16],
+            idealWidth: ideal, containerWidth: 520
+        )
+        #expect(placed.width == ideal)
+        #expect(placed.width > 13 * 2)
+        #expect(ending.contains { $0.isMath && $0.text.contains("g(0)") && $0.text.contains("g(−1)") })
+    }
 }

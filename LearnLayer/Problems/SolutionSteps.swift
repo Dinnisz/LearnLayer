@@ -412,6 +412,7 @@ struct NoteText: View {
                 Text(verbatim: piece.text)
                     .font(.system(size: fontSize))
                     .foregroundStyle(.white.opacity(0.8))
+                    .fixedSize(horizontal: true, vertical: true)
             }
         }
     }
@@ -454,7 +455,9 @@ struct MeasuredNoteFlow: Layout {
             let placed = NoteLayout.placedSize(
                 estimateWidth: Double(estimate.width),
                 estimateHeight: Double(estimate.height),
-                reportedHeights: [Double(proposed.height), Double(loose.height)]
+                reportedHeights: [Double(proposed.height), Double(loose.height)],
+                idealWidth: Double(loose.width),
+                containerWidth: width.map { Double($0) }
             )
             result[index] = CGSize(width: placed.width, height: placed.height)
         }

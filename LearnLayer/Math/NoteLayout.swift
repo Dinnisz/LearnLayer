@@ -25,16 +25,28 @@ enum NoteLayout {
         var places: [Place]
     }
 
-    /// The slot a piece is placed in. The width stays the type-size estimate:
-    /// a formula view that reports the spare room up to the next word
-    /// ("que      f(x)") is what opens the gap. The height still grows to
-    /// whatever the view reports, so the next step starts below the line.
-    static func placedSize(estimateWidth: Double, estimateHeight: Double, reportedHeights: [Double]) -> (width: Double, height: Double) {
+    /// The slot a piece is placed in. `idealWidth` is the view's own width
+    /// (`sizeThatFits(.unspecified)`): the formula image, or the word. A view
+    /// that was offered the whole line and reports that spare room is ignored,
+    /// so "que      f(x)" does not open. A word wider than the type-size
+    /// estimate keeps its own width, so it is not clipped to "C…". The height
+    /// still grows to whatever the view reports, so the next step starts below.
+    static func placedSize(
+        estimateWidth: Double, estimateHeight: Double, reportedHeights: [Double],
+        idealWidth: Double? = nil, containerWidth: Double? = nil
+    ) -> (width: Double, height: Double) {
         var height = estimateHeight
         for value in reportedHeights where value > 1 && value < 400 {
             height = max(height, value)
         }
-        return (estimateWidth, height)
+        var width = estimateWidth
+        if let ideal = idealWidth, ideal > 1, ideal.isFinite {
+            let fillsTheLine = containerWidth.map { $0 > 80 && ideal > $0 * 0.92 } ?? false
+            if !fillsTheLine, ideal < 500 {
+                width = ideal
+            }
+        }
+        return (width, height)
     }
 
     /// Width and height of one piece at `fontSize`, in points.

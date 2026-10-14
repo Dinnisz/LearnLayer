@@ -60,6 +60,8 @@ enum NoteMath {
             case "∪": output += "\\cup "
             case "∩": output += "\\cap "
             case "′": output.append("'")
+            case "≈": output += "\\approx "
+            case "≃": output += "\\simeq "
             default: output.append(character)
             }
         }
@@ -164,7 +166,7 @@ enum NoteMath {
     }
 
     private static func markRelations(_ chars: [Character], _ math: inout [Bool]) {
-        let operators: Set<Character> = ["<", ">", "=", "≤", "≥", "≠"]
+        let operators: Set<Character> = ["<", ">", "=", "≤", "≥", "≠", "≈", "≃"]
         for index in chars.indices where operators.contains(chars[index]) {
             math[index] = true
             expand(chars, &math, from: index, direction: -1)
@@ -179,6 +181,16 @@ enum NoteMath {
             if character == " " {
                 let next = index + direction
                 if next >= 0, next < chars.count, continues(chars[next]) {
+                    math[index] = true
+                    index = next
+                    continue
+                }
+                break
+            }
+            // "20,09" is one number. A comma before a word stays with the sentence.
+            if character == "," {
+                let next = index + direction
+                if next >= 0, next < chars.count, chars[next].isNumber {
                     math[index] = true
                     index = next
                     continue
