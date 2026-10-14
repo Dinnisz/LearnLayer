@@ -512,4 +512,110 @@ import Testing
             #expect(figure("resistorNetwork", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
+
+    // MARK: Pulleys
+
+    @Test func pulleyAccelerationAndTensionSatisfyNewtonsLaws() throws {
+        // Atwood: 2 kg and 3 kg.
+        let atwood = PremadeFigure.PulleySystem(onTable: false, m1: 2, m2: 3, g: 9.8)
+        #expect(abs(atwood.acceleration - 1.96) < 1e-12 && abs(atwood.tension - 23.52) < 1e-12 && atwood.direction == 1)
+        // The heavier mass: m₂g − T = m₂a. The lighter: T − m₁g = m₁a.
+        #expect(abs(3 * 9.8 - atwood.tension - 3 * atwood.acceleration) < 1e-12)
+        #expect(abs(atwood.tension - 2 * 9.8 - 2 * atwood.acceleration) < 1e-12)
+        #expect(atwood.tension > 2 * 9.8 && atwood.tension < 3 * 9.8, "T lies between the two weights")
+        // Swapped, the other mass goes down; equal masses stay put with T = mg.
+        let swapped = PremadeFigure.PulleySystem(onTable: false, m1: 3, m2: 2, g: 9.8)
+        #expect(swapped.direction == -1 && abs(swapped.acceleration - atwood.acceleration) < 1e-12 && abs(swapped.tension - atwood.tension) < 1e-12)
+        let balanced = PremadeFigure.PulleySystem(onTable: false, m1: 4, m2: 4, g: 9.8)
+        #expect(balanced.direction == 0 && balanced.acceleration == 0 && abs(balanced.tension - 4 * 9.8) < 1e-12)
+        // A block on a smooth table pulled by a hanging mass: a = m₂g/(m₁ + m₂), T = m₁a.
+        let table = PremadeFigure.PulleySystem(onTable: true, m1: 2, m2: 3, g: 9.8)
+        #expect(abs(table.acceleration - 5.88) < 1e-12 && abs(table.tension - 11.76) < 1e-12)
+        #expect(abs(table.tension - 2 * table.acceleration) < 1e-12 && abs(3 * 9.8 - table.tension - 3 * table.acceleration) < 1e-12)
+        #expect(table.acceleration < 9.8, "never faster than free fall")
+    }
+
+    @Test func atwoodRopesKeepTheirTotalLengthAndTheHeavierMassGoesDown() throws {
+        let built = try scene("atwood", #"{"kind": "atwood", "m1": 2, "m2": 3}"#)
+        let compiled = CompiledIllustration(built)
+        let ropes = built.elements.filter { $0.kind == .line && $0.color == "white" && $0.x == $0.x2 && ($0.y2 != $0.y) }
+            .sorted { (compiled.value($0.x, [:]) ?? 0) < (compiled.value($1.x, [:]) ?? 0) }
+        #expect(ropes.count == 2)
+        func length(_ rope: Illustration.Element, _ t: Double) throws -> Double {
+            let values = AnimatedFigureCheck.values(at: t)
+            return abs(try #require(compiled.value(rope.y, values)) - (try #require(compiled.value(rope.y2, values))))
+        }
+        let start = Teach.start(2)
+        var totals: [Double] = []
+        var tops: [(Double, Double)] = []
+        for index in 0...40 {
+            let t = start + 3.5 * Double(index) / 40
+            totals.append(try length(ropes[0], t) + length(ropes[1], t))
+            let values = AnimatedFigureCheck.values(at: t)
+            tops.append((try #require(compiled.value(ropes[0].y2, values)), try #require(compiled.value(ropes[1].y2, values))))
+        }
+        for total in totals { #expect(abs(total - totals[0]) < 1e-3, "the rope does not stretch") }
+        // m₂ (right, 3 kg) goes down and m₁ (left, 2 kg) goes up, by the same distance each instant.
+        #expect(tops.last!.1 < tops.first!.1 - 0.5 && tops.last!.0 > tops.first!.0 + 0.5)
+        for (left, right) in tops { #expect(abs((left - tops[0].0) + (right - tops[0].1)) < 1e-3) }
+        // The distance grows as t²: after half of the time a quarter of the way (constant acceleration from rest).
+        let halfway = tops[20].1, quarter = tops[0].1 - (tops[0].1 - tops[40].1) / 4
+        #expect(abs(halfway - quarter) < 1e-3)
+        // Forces and labels never collide, at any moment.
+        for index in 0...100 {
+            let t = (built.duration ?? 0) * Double(index) / 100
+            #expect(AnimatedFigureCheck.overlapProblems(built, at: t).isEmpty, "t = \(t): \(AnimatedFigureCheck.overlapProblems(built, at: t).prefix(2))")
+            #expect(AnimatedFigureCheck.boundsProblems(built, at: t).isEmpty, "t = \(t): \(AnimatedFigureCheck.boundsProblems(built, at: t).prefix(2))")
+        }
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("a = (m₂ − m₁)g/(m₁ + m₂) = 1,96 m/s²") && labels.contains("T = 2m₁m₂g/(m₁ + m₂) = 23,5 N"), "\(labels)")
+        #expect(labels.contains("m₁ = 2 kg  ·  m₂ = 3 kg") && labels.contains("P₁") && labels.contains("P₂") && labels.contains("T"))
+        // The weight arrows are in proportion to the weights, and T is between them.
+        let weights = built.elements.filter { $0.kind == .arrow && $0.color != "white" }
+        let tensions = built.elements.filter { $0.kind == .arrow && $0.color == "white" }
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        func size(_ arrow: Illustration.Element) -> Double { abs((compiled.value(arrow.y2, values) ?? 0) - (compiled.value(arrow.y, values) ?? 0)) }
+        #expect(weights.count == 2 && tensions.count == 2)
+        let small = size(weights[0]), big = size(weights[1])
+        #expect(abs(big / small - 1.5) < 1e-2, "3 kg weighs 1.5 times 2 kg")
+        #expect(abs(size(tensions[0]) / small - 23.52 / 19.6) < 1e-2)
+        // Equal masses: nothing moves, so one step fewer and no motion at all.
+        let balanced = try scene("atwood", #"{"kind": "atwood", "m1": 4, "m2": 4}"#)
+        #expect(balanced.stepPlayback?.stepCount == 4)
+        #expect(AnimatedFigureCheck.finalLabels(balanced).contains { $0.contains("a = 0") })
+    }
+
+    @Test func blockOnTableIsPulledByTheHangingMass() throws {
+        let built = try scene("atwood", #"{"kind": "table", "m1": 2, "m2": 3}"#)
+        let compiled = CompiledIllustration(built)
+        let blocks = built.elements.filter { $0.kind == .rect }
+        let block = try #require(blocks.first { $0.color == "accent" }), hanging = try #require(blocks.first { $0.color == "second" })
+        let start = Teach.start(2)
+        let before = AnimatedFigureCheck.values(at: start - 0.1), after = AnimatedFigureCheck.values(at: start + 3.5)
+        // The block moves right along the table as far as the hanging mass drops.
+        let slid = try #require(compiled.value(block.x, after)) - (try #require(compiled.value(block.x, before)))
+        let dropped = try #require(compiled.value(hanging.y, before)) - (try #require(compiled.value(hanging.y, after)))
+        #expect(slid > 0.5 && abs(slid - dropped) < 1e-3, "the string is taut: \(slid) vs \(dropped)")
+        // The block stays on the table top.
+        #expect(abs((compiled.value(block.y, before) ?? 0) - (compiled.value(block.y, after) ?? 1)) < 1e-9)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains { $0.contains("a = m₂g/(m₁ + m₂) = 5,88 m/s²") }, "\(labels)")
+        #expect(labels.contains("T = m₁m₂g/(m₁ + m₂) = 11,8 N"), "\(labels)")
+        for index in 0...100 {
+            let t = (built.duration ?? 0) * Double(index) / 100
+            #expect(AnimatedFigureCheck.overlapProblems(built, at: t).isEmpty, "t = \(t)")
+            #expect(AnimatedFigureCheck.boundsProblems(built, at: t).isEmpty, "t = \(t): \(AnimatedFigureCheck.boundsProblems(built, at: t).prefix(2))")
+        }
+    }
+
+    @Test func pulleySlidersAndRefusals() throws {
+        let base = figure("atwood", #"{"kind": "atwood", "m1": 2, "m2": 3}"#)
+        #expect(base.needsParameterRecompile)
+        let moved = try #require(base.mergingParameters(["m1": 5, "m2": 1]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(moved).contains("a = (m₂ − m₁)g/(m₁ + m₂) = 6,53 m/s²"), "\(AnimatedFigureCheck.finalLabels(moved))")
+        for json in [#"{"kind": "atwood", "m1": 2}"#, #"{"kind": "spiral", "m1": 2, "m2": 3}"#, #"{"kind": "atwood", "m1": 0, "m2": 3}"#,
+                     #"{"kind": "table", "m1": 2, "m2": -3}"#, #"{"kind": "atwood", "m1": 2, "m2": 3, "g": 0}"#] {
+            #expect(figure("atwood", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
 }

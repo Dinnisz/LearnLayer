@@ -15,7 +15,7 @@ extension PremadeFigure {
         // Mathematics
         case modulus, bolzano, sequenceTerms, argandPlane, space3D, solids, probabilityTree, vennDiagram
         // Physics
-        case freeBody, circularMotion, energyBars, collision, springOscillator, resistorNetwork
+        case freeBody, circularMotion, energyBars, collision, springOscillator, resistorNetwork, atwood
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -36,6 +36,7 @@ extension PremadeFigure {
         case .collision: scene = compileCollision(title: title, language: language)
         case .springOscillator: scene = compileSpringOscillator(title: title, language: language)
         case .resistorNetwork: scene = compileResistorNetwork(title: title, language: language)
+        case .atwood: scene = compilePulley(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -61,11 +62,12 @@ extension PremadeFigure {
         "collision {m1, m2 in kg, v1, v2 in m/s with v1 > v2 (block 1 on the left catches block 2), e restitution 0…1 or kind \"elastic\"|\"inelastic\"} — a one-dimensional collision before and after, with momentum and kinetic energy;",
         "springOscillator {m kg, k N/m, A m amplitude} — a mass on a spring released from x = A: simple harmonic motion with ω = √(k/m), T, f, vmax, amax and the x–t graph;",
         "resistorNetwork {kind \"series\"|\"parallel\", V the source in volts, R [10, 20, 30] (2 or 3 resistances in ohms)} — a circuit with moving current: equivalent resistance, current and voltage of each resistor;",
+        "atwood {kind \"atwood\" (two masses over a pulley) | \"table\" (m1 on a smooth table pulled by the hanging m2), m1, m2 in kg} — pulley systems: forces on each mass, a and T from Newton's laws;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -118,6 +120,9 @@ extension PremadeFigure {
         sample("resistorNetwork", #"{"kind": "parallel", "V": 12, "R": [10, 20, 30]}"#),
         sample("resistorNetwork", #"{"kind": "parallel", "V": 9, "R": [6, 3]}"#),
         sample("resistorNetwork", #"{"kind": "series", "V": 6, "R": [4, 8]}"#),
+        sample("atwood", #"{"kind": "atwood", "m1": 2, "m2": 3}"#),
+        sample("atwood", #"{"kind": "atwood", "m1": 4, "m2": 4}"#),
+        sample("atwood", #"{"kind": "table", "m1": 2, "m2": 3}"#),
     ]
 }
 

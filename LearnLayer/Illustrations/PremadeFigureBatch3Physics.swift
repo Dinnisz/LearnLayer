@@ -615,3 +615,139 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 1.0), parameters: parameters)
     }
 }
+
+// MARK: - Pulleys: Atwood's machine and a block pulled over a table
+
+extension PremadeFigure {
+    struct PulleySystem: Equatable {
+        /// False: two masses hang over a pulley. True: m₁ on a smooth table pulled by the hanging m₂.
+        var onTable: Bool
+        var m1: Double
+        var m2: Double
+        var g: Double
+
+        /// The size of the acceleration. For the hanging pair the heavier mass goes down.
+        var acceleration: Double {
+            onTable ? m2 * g / (m1 + m2) : abs(m2 - m1) * g / (m1 + m2)
+        }
+        /// The tension in the string, from Newton's second law on either mass.
+        var tension: Double {
+            onTable ? m1 * m2 * g / (m1 + m2) : 2 * m1 * m2 * g / (m1 + m2)
+        }
+        /// +1 when m₂ goes down, −1 when m₁ does, 0 when nothing moves.
+        var direction: Double {
+            if onTable { return 1 }
+            return m2 > m1 ? 1 : (m1 > m2 ? -1 : 0)
+        }
+    }
+
+    func pulleySystem() -> PulleySystem? {
+        let kind = textParam("kind") ?? "atwood"
+        guard kind == "atwood" || kind == "table", let m1 = numberParam("m1"), let m2 = numberParam("m2") else { return nil }
+        let g = numberParam("g") ?? 9.8
+        guard (0.01...1e3).contains(m1), (0.01...1e3).contains(m2), g > 0, g <= 30 else { return nil }
+        return PulleySystem(onTable: kind == "table", m1: m1, m2: m2, g: g)
+    }
+
+    func compilePulley(title: String, language: String) -> Illustration? {
+        guard let system = pulleySystem() else { return nil }
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double) -> String { canvas.number(value, digits: 3) }
+        let steps = system.acceleration > 1e-9 ? 4 : 3
+        let motion = Teach.start(2), travel = 3.5
+        let after = Anim.ramp(motion, motion + travel)
+        let drop = system.onTable ? 0.9 : 0.75
+        // Constant acceleration from rest: the distance grows with the square of the time.
+        let distance = "\(Anim.n(drop))*\(after)*\(after)"
+        let sign = system.direction
+
+        // Words first.
+        canvas.label("m₁ = \(n(system.m1)) kg  ·  m₂ = \(n(system.m2)) kg", 0.5, 4.9, anchor: "leading", color: "muted")
+        if system.onTable {
+            canvas.caption("m₂g − T = m₂a  e  T = m₁a  ⇒  a = m₂g/(m₁ + m₂) = \(n(system.acceleration)) m/s²", row: 0, color: "white", visible: Anim.after(motion))
+            canvas.caption("T = m₁m₂g/(m₁ + m₂) = \(n(system.tension)) N", row: 1, color: "accent", visible: Anim.after(Teach.start(1)))
+        } else {
+            let line = system.acceleration > 1e-9
+                ? "a = (m₂ − m₁)g/(m₁ + m₂) = \(n(system.acceleration)) m/s²"
+                : canvas.say("m₁ = m₂: a = 0, o sistema fica em equilíbrio", "m₁ = m₂: a = 0, the system stays in balance")
+            canvas.caption(line, row: 0, color: "white", visible: Anim.after(motion))
+            canvas.caption("T = 2m₁m₂g/(m₁ + m₂) = \(n(system.tension)) N", row: 1, color: "accent", visible: Anim.after(Teach.start(1)))
+        }
+
+        // Arrows share one scale, so that P and T can be compared; the heavier pull wins.
+        let strongest = max(system.m1 * system.g, system.m2 * system.g, system.tension)
+        let unit = (system.onTable ? 0.55 : 0.6) / strongest
+        let shown1 = Anim.after(Teach.start(0)), forces = Anim.after(Teach.start(1))
+        func box(centreX: String, top: String, width: Double, height: Double, name: String, color: String) {
+            canvas.elements.append(.init(kind: .rect, x: "(\(centreX)) - \(Anim.n(width / 2))", y: "(\(top)) - \(Anim.n(height))", w: Anim.n(width), h: Anim.n(height),
+                                         text: name, color: color, visible: shown1))
+        }
+        func vertical(_ x: String, from y: String, to y2: String, color: String, dashed: Bool = false, visible: String? = nil) {
+            canvas.elements.append(.init(kind: .line, x: x, y: y, x2: x, y2: y2, color: color, dashed: dashed ? true : nil, visible: visible ?? shown1))
+        }
+        if !system.onTable {
+            let pulley = Point2D(x: 5.0, y: 4.5), radius = 0.35
+            let width1 = min(0.6, 0.3 + 0.04 * system.m1), width2 = min(0.6, 0.3 + 0.04 * system.m2)
+            let height1 = min(0.7, 0.35 + 0.06 * system.m1), height2 = min(0.7, 0.35 + 0.06 * system.m2)
+            let left = pulley.x - radius, right = pulley.x + radius
+            canvas.line(4.3, 4.95, 5.7, 4.95, color: "muted", visible: shown1)
+            canvas.line(pulley.x, 4.95, pulley.x, pulley.y, color: "muted", visible: shown1)
+            canvas.ring(pulley.x, pulley.y, radius: radius, color: "white", visible: shown1)
+            canvas.dot(pulley.x, pulley.y, color: "white", visible: shown1)
+            let start = 3.2
+            // m₂ goes down by `distance` when it is the heavier, m₁ goes up by as much, and the other way round.
+            let top1 = "\(Anim.n(start)) + \(Anim.lit(sign))*(\(distance))", top2 = "\(Anim.n(start)) - \(Anim.lit(sign))*(\(distance))"
+            vertical(Anim.n(left), from: Anim.n(pulley.y), to: top1, color: "white")
+            vertical(Anim.n(right), from: Anim.n(pulley.y), to: top2, color: "white")
+            box(centreX: Anim.n(left), top: top1, width: width1, height: height1, name: "m₁", color: "accent")
+            box(centreX: Anim.n(right), top: top2, width: width2, height: height2, name: "m₂", color: "second")
+            // Forces on each mass, from its centre: T up, its weight down.
+            for (index, (x, top, height, mass, color)) in [(left, top1, height1, system.m1, "accent"), (right, top2, height2, system.m2, "second")].enumerated() {
+                let centre = "(\(top)) - \(Anim.n(height / 2))"
+                let outward = index == 0 ? -1.0 : 1.0
+                let anchor = index == 0 ? "trailing" : "leading"
+                let sub = Self.subscripted(index + 1)
+                canvas.arrow(Anim.n(x), centre, Anim.n(x), "(\(centre)) + \(Anim.n(unit * system.tension))", color: "white", visible: forces)
+                canvas.arrow(Anim.n(x), centre, Anim.n(x), "(\(centre)) - \(Anim.n(unit * mass * system.g))", color: color, visible: forces)
+                canvas.movingLabel("T", "\(Anim.n(x + outward * 0.15))", "(\(centre)) + \(Anim.n(unit * system.tension + 0.15))", anchor: anchor, color: "white", visible: forces)
+                canvas.movingLabel("P\(sub)", "\(Anim.n(x + outward * 0.15))", "(\(centre)) - \(Anim.n(unit * mass * system.g + 0.15))", anchor: anchor, color: color, visible: forces)
+            }
+        } else {
+            let tableTop = 3.4
+            let blockWidth = min(0.75, 0.35 + 0.05 * system.m1), blockHeight = min(0.6, 0.3 + 0.05 * system.m1)
+            let hangWidth = min(0.7, 0.35 + 0.05 * system.m2), hangHeight = min(0.6, 0.3 + 0.05 * system.m2)
+            let ropeY = tableTop + blockHeight / 2
+            let pulley = Point2D(x: 6.1, y: ropeY - 0.3)
+            canvas.line(0.9, tableTop, 6.1, tableTop, color: "muted", visible: shown1)
+            canvas.line(1.1, tableTop, 1.1, 1.7, color: "muted", visible: shown1)
+            canvas.line(5.8, tableTop, 5.8, 1.7, color: "muted", visible: shown1)
+            canvas.ring(pulley.x, pulley.y, radius: 0.3, color: "white", visible: shown1)
+            canvas.dot(pulley.x, pulley.y, color: "white", visible: shown1)
+            let blockCentre = "3.3 + \(distance)"
+            let hangTop = "\(Anim.n(pulley.y - 0.4)) - (\(distance))"
+            canvas.elements.append(.init(kind: .line, x: "(\(blockCentre)) + \(Anim.n(blockWidth / 2))", y: Anim.n(ropeY), x2: Anim.n(pulley.x), y2: Anim.n(ropeY),
+                                         color: "white", visible: shown1))
+            vertical(Anim.n(pulley.x + 0.3), from: Anim.n(pulley.y), to: hangTop, color: "white")
+            box(centreX: blockCentre, top: Anim.n(tableTop + blockHeight), width: blockWidth, height: blockHeight, name: "m₁", color: "accent")
+            box(centreX: Anim.n(pulley.x + 0.3), top: hangTop, width: hangWidth, height: hangHeight, name: "m₂", color: "second")
+            // The block feels T alone along the table (its weight and the table cancel); the hanging mass feels T and P₂.
+            let blockMid = Anim.n(tableTop + blockHeight / 2)
+            canvas.arrow(blockCentre, blockMid, "(\(blockCentre)) + \(Anim.n(unit * system.tension))", blockMid, color: "white", visible: forces)
+            canvas.movingLabel("T", "(\(blockCentre)) + \(Anim.n(unit * system.tension + 0.2))", "\(Anim.n(tableTop + blockHeight / 2 + 0.3))", anchor: "leading", color: "white", visible: forces)
+            let hangCentre = "(\(hangTop)) - \(Anim.n(hangHeight / 2))"
+            let hangX = Anim.n(pulley.x + 0.3)
+            canvas.arrow(hangX, hangCentre, hangX, "(\(hangCentre)) + \(Anim.n(unit * system.tension))", color: "white", visible: forces)
+            canvas.arrow(hangX, hangCentre, hangX, "(\(hangCentre)) - \(Anim.n(unit * system.m2 * system.g))", color: "second", visible: forces)
+            canvas.movingLabel("T", "\(Anim.n(pulley.x + 0.45))", "(\(hangCentre)) + \(Anim.n(unit * system.tension + 0.15))", anchor: "leading", color: "white", visible: forces)
+            canvas.movingLabel("P₂", "\(Anim.n(pulley.x + 0.45))", "(\(hangCentre)) - \(Anim.n(unit * system.m2 * system.g + 0.15))", anchor: "leading", color: "second", visible: forces)
+        }
+        var boundaries = [0, Teach.start(0) + 0.95, Teach.start(1) + 0.95, motion + 0.2]
+        if steps == 4 { boundaries.append(motion + travel + 0.05) }
+        canvas.recordSteps(boundaries)
+        let parameters = [
+            Self.slider("m1", label: "m₁ (kg)", value: system.m1, min: min(0.5, system.m1), max: max(8, system.m1)),
+            Self.slider("m2", label: "m₂ (kg)", value: system.m2, min: min(0.5, system.m2), max: max(8, system.m2)),
+        ]
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: motion + travel + 1.0), parameters: parameters)
+    }
+}
