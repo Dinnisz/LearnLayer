@@ -399,11 +399,13 @@ nonisolated enum PenRing {
             let squares = inkSquares(of: mask, within: window)
             guard !squares.isEmpty else { return 0 }
             let reach = clearance + lineWidth / 2
-            let floor = fixed.map { min(glyphGap, inkGap(mask, to: $0, upTo: glyphGap)) }
+            let moving = edgeSquares(of: mask)
+            let still = fixed.map(edgeSquares(of:)) ?? []
+            let floor = min(glyphGap, gap(moving, offsetX: 0, to: still, upTo: glyphGap))
             var shift = 0.0
             while shift < limit, nearest(ring, squares: squares, offsetX: direction * shift, below: reach) < reach {
                 let next = shift + 0.25
-                if let fixed, let floor, inkGap(mask, offsetX: direction * next, to: fixed, upTo: glyphGap) < floor { break }
+                if gap(moving, offsetX: direction * next, to: still, upTo: glyphGap) < floor { break }
                 shift = next
             }
             return min(shift, limit)
@@ -414,8 +416,11 @@ nonisolated enum PenRing {
     /// The least gap, in points, between the ink of `moved`, shifted `offsetX`, and
     /// the ink of `fixed`, or `limit` when none is closer than that.
     static func inkGap(_ moved: InkMask, offsetX: Double = 0, to fixed: InkMask, upTo limit: Double) -> Double {
-        let a = edgeSquares(of: moved).map { MarkRect(x: $0.x + offsetX, y: $0.y, width: $0.width, height: $0.height) }
-        let b = edgeSquares(of: fixed)
+        gap(edgeSquares(of: moved), offsetX: offsetX, to: edgeSquares(of: fixed), upTo: limit)
+    }
+
+    private static func gap(_ moved: [MarkRect], offsetX: Double, to b: [MarkRect], upTo limit: Double) -> Double {
+        let a = moved.map { MarkRect(x: $0.x + offsetX, y: $0.y, width: $0.width, height: $0.height) }
         guard let boxA = bounds(of: a), let boxB = bounds(of: b) else { return limit }
         func near(_ square: MarkRect, _ box: MarkRect) -> Bool {
             square.x < box.x + box.width + limit && box.x < square.x + square.width + limit
@@ -444,11 +449,14 @@ nonisolated enum PenRing {
             width: own.width, height: own.height, scale: own.scale,
             bits: zip(own.bits, parts.middle.bits).map { $0 || $1 }
         )
-        func glyphs(_ mask: InkMask, offset: Double) -> [(mask: InkMask, offset: Double)] {
-            components(of: mask).map { component in
-                var bits = [Bool](repeating: false, count: mask.bits.count)
-                for index in component { bits[index] = true }
-                return (InkMask(width: mask.width, height: mask.height, scale: mask.scale, bits: bits), offset)
+        func glyphs(_ mask: InkMask, offset: Double) -> [(squares: [MarkRect], offset: Double)] {
+            let edges = Set(edgeIndices(of: mask))
+            let size = 1 / mask.scale
+            return components(of: mask).map { component in
+                let squares = component.filter { edges.contains($0) }.map { index in
+                    MarkRect(x: Double(index % mask.width) * size, y: Double(index / mask.width) * size, width: size, height: size)
+                }
+                return (squares, offset)
             }
         }
         let left = glyphs(parts.left, offset: -spread.left * fraction)
@@ -458,8 +466,8 @@ nonisolated enum PenRing {
         for (moving, others) in [(left, still + right), (right, still)] {
             for a in moving {
                 for b in others {
-                    let before = inkGap(a.mask, to: b.mask, upTo: limit)
-                    let after = inkGap(a.mask, offsetX: a.offset - b.offset, to: b.mask, upTo: limit)
+                    let before = gap(a.squares, offsetX: 0, to: b.squares, upTo: limit)
+                    let after = gap(a.squares, offsetX: a.offset - b.offset, to: b.squares, upTo: limit)
                     pairs.append((before, after))
                 }
             }
@@ -471,17 +479,23 @@ nonisolated enum PenRing {
     /// always between two of these.
     private static func edgeSquares(of mask: InkMask) -> [MarkRect] {
         let size = 1 / mask.scale
+        return edgeIndices(of: mask).map { index in
+            MarkRect(x: Double(index % mask.width) * size, y: Double(index / mask.width) * size, width: size, height: size)
+        }
+    }
+
+    private static func edgeIndices(of mask: InkMask) -> [Int] {
         func ink(_ row: Int, _ column: Int) -> Bool {
             row >= 0 && column >= 0 && row < mask.height && column < mask.width && mask.bits[row * mask.width + column]
         }
-        var squares: [MarkRect] = []
+        var indices: [Int] = []
         for row in 0..<mask.height {
             for column in 0..<mask.width where mask.bits[row * mask.width + column] {
                 guard !(ink(row - 1, column) && ink(row + 1, column) && ink(row, column - 1) && ink(row, column + 1)) else { continue }
-                squares.append(MarkRect(x: Double(column) * size, y: Double(row) * size, width: size, height: size))
+                indices.append(row * mask.width + column)
             }
         }
-        return squares
+        return indices
     }
 
     private static func bounds(of squares: [MarkRect]) -> MarkRect? {
