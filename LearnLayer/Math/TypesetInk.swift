@@ -20,7 +20,7 @@ enum TypesetInk {
         var others: InkMask
         /// The formula image, in points.
         var size: CGSize
-        /// The rect to give `HandDrawnCircle` so its loop stays off the neighbours.
+        /// The rect to give `HandDrawnCircle` so its loop keeps `PenRing.clearance` off the neighbours.
         var ring: MarkRect
     }
 
@@ -60,6 +60,7 @@ enum TypesetInk {
               let pixels = pixels(of: image) else { return nil }
         var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
         var others = [Bool](repeating: false, count: pixels.width * pixels.height)
+        var own = others
         for row in 0..<pixels.height {
             for column in 0..<pixels.width {
                 let at = (row * pixels.width + column) * 4
@@ -69,6 +70,7 @@ enum TypesetInk {
                 if red * 10 > alpha * 6, green * 10 < alpha * 4, blue * 10 < alpha * 4 {
                     minX = min(minX, column); maxX = max(maxX, column)
                     minY = min(minY, row); maxY = max(maxY, row)
+                    own[row * pixels.width + column] = true
                 } else {
                     others[row * pixels.width + column] = true
                 }
@@ -82,7 +84,9 @@ enum TypesetInk {
             height: Double(maxY - minY + 1) / Double(scale)
         )
         let mask = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: others)
-        let glyph = Glyph(ink: ink, others: mask, size: size, ring: PenRing.rect(around: ink, avoiding: mask))
+        let symbol = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: own)
+        let ring = PenRing.rect(around: ink, own: symbol, avoiding: mask)
+        let glyph = Glyph(ink: ink, others: mask, size: size, ring: ring)
         glyphs[key] = glyph
         return glyph
     }

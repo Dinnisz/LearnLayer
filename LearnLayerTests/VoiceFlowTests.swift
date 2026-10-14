@@ -159,21 +159,71 @@ struct VoiceFlowTests {
         let a = MarkRect(x: 13.4, y: 8, width: 8.6, height: 8)
         let mask = InkMask(boxes: [m], width: 30, height: 24)
         let ring = PenRing.rect(around: a, avoiding: mask)
+        let reach = PenRing.lineWidth / 2 + PenRing.clearance
         for point in PenRing.points(in: ring) {
-            let insideRows = point.y > m.y - 1.7 && point.y < m.y + m.height + 1.7
-            #expect(!insideRows || point.x >= m.x + m.width + 1.7, "loop at \(point.x), \(point.y)")
+            let insideRows = point.y > m.y - reach && point.y < m.y + m.height + reach
+            #expect(!insideRows || point.x >= m.x + m.width + reach, "loop at \(point.x), \(point.y)")
         }
-        let centreX = a.x + a.width / 2
-        let centreY = a.y + a.height / 2
-        #expect(ring.x < centreX && centreX < ring.x + ring.width)
-        #expect(ring.y < centreY && centreY < ring.y + ring.height)
+        #expect(PenRing.gap(of: ring, to: mask) >= PenRing.clearance)
+        #expect(PenRing.encloses(ring, x: a.x + a.width / 2, y: a.y + a.height / 2))
         let loop = PenRing.points(in: ring)
-        #expect((loop.map(\.x).min() ?? 0) < a.x + 1.5)
+        #expect((loop.map(\.x).min() ?? 0) < m.x + m.width + reach + 1)
         #expect((loop.map(\.x).max() ?? 0) > a.x + a.width)
 
         let open = PenRing.rect(around: a, avoiding: InkMask(boxes: [], width: 30, height: 24))
         #expect(open == a)
         #expect(PenRing.rect(around: a, avoiding: nil) == a)
+    }
+
+    @Test func aTightRingIsAnEllipseThatKeepsItsClearance() throws {
+        let scale = 3.0
+        let width = 48, height = 26
+        func mask(_ painted: (Double, Double) -> Bool) -> InkMask {
+            var bits = [Bool](repeating: false, count: width * height * 9)
+            for row in 0..<(height * 3) {
+                for column in 0..<(width * 3) {
+                    bits[row * width * 3 + column] = painted((Double(column) + 0.5) / scale, (Double(row) + 0.5) / scale)
+                }
+            }
+            return InkMask(width: width * 3, height: height * 3, scale: scale, bits: bits)
+        }
+        func italicM(_ x: Double, _ y: Double) -> Bool {
+            guard y >= 8, y <= 18 else { return false }
+            let slant = (18 - y) * 0.2
+            let left = 9 + slant, right = 23.6 + slant
+            guard x >= left, x <= right else { return false }
+            let stems = [left, left + 6.6, right - 1.4]
+            return stems.contains { x >= $0 && x <= $0 + 1.4 } || (y <= 9.6 && x <= right)
+        }
+        func roundA(_ x: Double, _ y: Double) -> Bool {
+            let dx = (x - 30) / 5.4, dy = (y - 13.2) / 5
+            let r = dx * dx + dy * dy
+            return (r <= 1 && r >= 0.55) || (x >= 34 && x <= 35.4 && y >= 8.4 && y <= 18.2)
+        }
+        let others = mask(italicM)
+        let own = mask(roundA)
+        let glyph = MarkRect(x: 24.6, y: 8.2, width: 10.8, height: 10)
+        let letterM = MarkRect(x: 9, y: 8, width: 16.6, height: 10)
+        #expect(PenRing.gap(of: glyph, to: others) < PenRing.clearance)
+
+        let ring = PenRing.rect(around: glyph, own: own, avoiding: others)
+        #expect(ring != glyph)
+        #expect(PenRing.gap(of: ring, to: others) >= PenRing.clearance)
+        #expect(PenRing.gap(of: ring, to: others, within: letterM) >= 1)
+        let shape = PenRing.ellipse(of: ring)
+        #expect(shape.radiusY > shape.radiusX)
+        #expect(PenRing.encloses(ring, x: glyph.x + glyph.width / 2, y: glyph.y + glyph.height / 2))
+        let loop = PenRing.points(in: ring)
+        let nearestM = 23.6 + 10 * 0.2
+        #expect((loop.map(\.x).min() ?? 0) < nearestM + PenRing.lineWidth / 2 + PenRing.clearance + 1)
+        #expect((loop.map(\.x).max() ?? 0) > glyph.x + glyph.width)
+        #expect((loop.map(\.y).min() ?? 0) < glyph.y)
+        #expect((loop.map(\.y).max() ?? 0) > glyph.y + glyph.height)
+
+        let roomy = PenRing.rect(around: glyph, own: own, avoiding: mask { _, _ in false })
+        #expect(roomy == glyph)
+        #expect(PenRing.gap(of: roomy, to: mask { _, _ in false }) == .infinity)
+        #expect(VoiceCheckPlan.ringLine(frame: "highlight-3.png", symbol: "a", gap: 1.6) == "ring highlight-3.png a gap 1.60")
     }
 
     @Test func theOrbSitsAboveTheStrokeAndStaysHomeWithReduceMotion() {

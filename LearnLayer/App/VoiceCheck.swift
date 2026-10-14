@@ -132,6 +132,16 @@ enum VoiceCheck {
             .foregroundStyle(.white)
             .background(Color.black)
             write(card, to: output.appendingPathComponent(name))
+            for formula in VoiceCanvasPlan.formulas(drawing: reply.drawing, presented: latex, started: Set(0...index)) {
+                let marks = VoiceCanvasPlan.marks(
+                    on: formula, drawing: reply.drawing, presented: latex, spoken: reply.spoken, active: [index], fontSize: 22
+                )
+                for atom in VoiceCanvasPlan.tintedAtoms(marks) {
+                    guard let glyph = TypesetInk.glyph(atom: atom, in: formula, fontSize: 22) else { continue }
+                    let symbol = FormulaTerms.atoms(in: formula)[atom].base
+                    print(VoiceCheckPlan.ringLine(frame: name, symbol: symbol, gap: PenRing.gap(of: glyph.ring, to: glyph.others)))
+                }
+            }
         }
     }
 

@@ -24,10 +24,11 @@ struct TypesetInkTests {
         for point in PenRing.points(in: glyph.ring) {
             #expect(!pen.contains(x: point.x, y: point.y), "the ring touches other ink at \(point.x), \(point.y)")
         }
-        let centreX = glyph.ink.x + glyph.ink.width / 2
-        let centreY = glyph.ink.y + glyph.ink.height / 2
-        #expect(glyph.ring.x < centreX && centreX < glyph.ring.x + glyph.ring.width)
-        #expect(glyph.ring.y < centreY && centreY < glyph.ring.y + glyph.ring.height)
+        let toM = PenRing.gap(of: glyph.ring, to: glyph.others, within: letterM.ink)
+        #expect(toM >= 1, "the ring is \(toM) pt from the m")
+        let toAny = PenRing.gap(of: glyph.ring, to: glyph.others)
+        #expect(toAny >= PenRing.clearance, "the ring is \(toAny) pt from other ink")
+        #expect(PenRing.encloses(glyph.ring, x: glyph.ink.x + glyph.ink.width / 2, y: glyph.ink.y + glyph.ink.height / 2))
 
         #expect(TypesetInk.tint(atom: a, in: latex, fontSize: 22, color: MathView.accentHex)?.size == size)
         #expect(TypesetInk.marked(atom: a, in: latex, color: "#FF0000") == "F = m\\textcolor{#FF0000}{a}")

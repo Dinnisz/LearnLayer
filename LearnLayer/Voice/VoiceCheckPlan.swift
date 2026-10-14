@@ -125,6 +125,12 @@ enum VoiceCheckPlan {
         "pauses \(pauses) anchored \(anchors) of \(breaks)"
     }
 
+    /// The least gap, in points, between a ring's stroke and the other glyphs in a saved frame.
+    static func ringLine(frame: String, symbol: String, gap: Double) -> String {
+        let shown = gap.isFinite ? String(format: "%.2f", gap) : "none"
+        return "ring \(frame) \(symbol) gap \(shown)"
+    }
+
     /// The engine that spoke. Paid speech includes the HTTP status and the character cost.
     /// The Mac fallback has neither.
     static func engineLine(engine: String, model: String?, voice: String, httpStatus: Int?, cost: Double?) -> String {
