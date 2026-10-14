@@ -592,3 +592,80 @@ extension PremadeFigureBatch3MathTests {
         }
     }
 }
+
+// MARK: - Probability tree
+
+extension PremadeFigureBatch3MathTests {
+    private static let treeJSON = #"{"events1": ["A", "B"], "p1": [0.3, 0.7], "events2": ["R", "V"], "p2": [[0.5, 0.5], [0.2, 0.8]], "highlight": ["A,R", "B,R"]}"#
+
+    @Test func treeEndsMultiplyAlongTheBranchAndAddUpToOne() {
+        let leaves = PremadeFigure.treeLeaves(first: [0.3, 0.7], second: [[0.5, 0.5], [0.2, 0.8]])
+        #expect(leaves.count == 4)
+        for (value, wanted) in zip(leaves, [0.15, 0.15, 0.14, 0.56]) { #expect(abs(value - wanted) < 1e-12) }
+        #expect(abs(leaves.reduce(0, +) - 1) < 1e-12)
+        // Total probability of R: P(A)P(R|A) + P(B)P(R|B).
+        #expect(abs(leaves[0] + leaves[2] - 0.29) < 1e-12)
+        let three = PremadeFigure.treeLeaves(first: [0.2, 0.5, 0.3], second: [[0.6, 0.4], [0.6, 0.4], [0.6, 0.4]])
+        #expect(three.count == 6 && abs(three.reduce(0, +) - 1) < 1e-12)
+    }
+
+    @Test func treeWritesTheProductOnEveryEnd() throws {
+        let built = try scene("probabilityTree", Self.treeJSON)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        for text in ["A∩R: 0,3·0,5 = 0,15", "A∩V: 0,3·0,5 = 0,15", "B∩R: 0,7·0,2 = 0,14", "B∩V: 0,7·0,8 = 0,56"] {
+            #expect(labels.contains(text), "\(text) missing in \(labels)")
+        }
+        #expect(labels.contains("P(A∩R) + P(B∩R) = 0,15 + 0,14 = 0,29"), "\(labels)")
+        for branch in ["0,3", "0,7", "0,5", "0,2", "0,8"] { #expect(labels.contains(branch)) }
+        // Structure: 2 first-stage branches and 4 second-stage branches; each first node sits midway between its ends.
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        let lines = built.elements.filter { $0.kind == .line }
+        #expect(lines.count == 6)
+        let rings = built.elements.filter { $0.kind == .circle }
+        #expect(rings.count == 6)
+        func y(_ text: String) -> [Double] {
+            rings.filter { $0.text == text }.compactMap { compiled.value($0.y, values) }
+        }
+        let a = try #require(y("A").first), b = try #require(y("B").first)
+        let ends = rings.filter { $0.text == "R" || $0.text == "V" }.compactMap { compiled.value($0.y, values) }
+        #expect(ends.count == 4)
+        #expect(abs(a - (ends[0] + ends[1]) / 2) < 1e-3 && abs(b - (ends[2] + ends[3]) / 2) < 1e-3)
+        #expect(abs((ends[0] - ends[1]) - (ends[1] - ends[2])) < 1e-3, "the ends are evenly spaced")
+        // The ends that are added are drawn in the accent colour.
+        let accented = built.elements.filter { $0.kind == .circle && $0.color == "accent" && ($0.text == "R" || $0.text == "V") }
+        #expect(accented.count == 2 && accented.allSatisfy { $0.text == "R" })
+    }
+
+    @Test func treeSliderSetsTheFirstProbabilityAndTheComplement() throws {
+        let tree = figure("probabilityTree", Self.treeJSON)
+        #expect(tree.needsParameterRecompile)
+        let moved = try #require(tree.mergingParameters(["p": 0.4]).compile(title: "t", language: AnimatedFigureCheck.language))
+        let labels = AnimatedFigureCheck.finalLabels(moved)
+        #expect(labels.contains("A∩R: 0,4·0,5 = 0,2") && labels.contains("B∩V: 0,6·0,8 = 0,48"), "\(labels)")
+        #expect(labels.contains("P(A∩R) + P(B∩R) = 0,2 + 0,12 = 0,32"), "\(labels)")
+        #expect(moved.parameters?.first { $0.name == "p" }?.value == 0.4)
+        // Three branches at the first stage: no single slider, the figure still draws.
+        let three = try scene("probabilityTree", #"{"events1": ["X", "Y", "Z"], "p1": [0.2, 0.5, 0.3], "events2": ["S", "N"], "p2": [0.6, 0.4]}"#)
+        #expect(three.parameters == nil || three.parameters?.isEmpty == true)
+        #expect(AnimatedFigureCheck.finalLabels(three).contains("Y∩N: 0,5·0,4 = 0,2"))
+        #expect(AnimatedFigureCheck.finalLabels(three).contains("A soma dos ramos finais é 1"))
+    }
+
+    @Test func treeRefusesProbabilitiesThatAreNotOnes() {
+        let base = #""events1": ["A", "B"], "events2": ["R", "V"]"#
+        for json in [
+            "{\(base), \"p1\": [0.3, 0.6], \"p2\": [0.5, 0.5]}",                           // first stage adds to 0.9
+            "{\(base), \"p1\": [0.3, 0.7], \"p2\": [[0.5, 0.5], [0.2, 0.7]]}",              // second row adds to 0.9
+            "{\(base), \"p1\": [1.3, -0.3], \"p2\": [0.5, 0.5]}",                           // not probabilities
+            "{\(base), \"p1\": [0.3, 0.7], \"p2\": [[0.5, 0.5]]}",                          // a row missing
+            #"{"events1": ["A", "A"], "p1": [0.5, 0.5], "events2": ["R", "V"], "p2": [0.5, 0.5]}"#,
+            #"{"events1": ["Alpha", "B"], "p1": [0.5, 0.5], "events2": ["R", "V"], "p2": [0.5, 0.5]}"#,
+            #"{"events1": ["A"], "p1": [1], "events2": ["R", "V"], "p2": [0.5, 0.5]}"#,
+            "{\(base), \"p1\": [0.3, 0.7], \"p2\": [0.5, 0.5], \"highlight\": [\"A,Q\"]}",
+            "{\(base), \"p1\": [0.3, 0.7], \"p2\": [0.5, 0.5], \"highlight\": \"A,R\"}",
+        ] {
+            #expect(figure("probabilityTree", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
+}

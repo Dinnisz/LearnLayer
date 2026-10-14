@@ -1023,3 +1023,106 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
     }
 }
+
+// MARK: - Probability tree
+
+extension PremadeFigure {
+    /// The probability of every end of a two-stage tree, first stage by first stage: p(i)·p(j | i).
+    static func treeLeaves(first: [Double], second: [[Double]]) -> [Double] {
+        var leaves: [Double] = []
+        for (index, p) in first.enumerated() {
+            for q in second[index] { leaves.append(p * q) }
+        }
+        return leaves
+    }
+
+    private static func isDistribution(_ values: [Double]) -> Bool {
+        values.allSatisfy { $0 >= 0 && $0 <= 1 } && abs(values.reduce(0, +) - 1) < 1e-6
+    }
+
+    func compileProbabilityTree(title: String, language: String) -> Illustration? {
+        guard let names1 = stringsParam("events1"), let names2 = stringsParam("events2"), let first = numbersParam("p1"),
+              (2...3).contains(names1.count), (2...3).contains(names2.count),
+              Set(names1).count == names1.count, Set(names2).count == names2.count,
+              (names1 + names2).allSatisfy({ $0.count <= 3 }), first.count == names1.count,
+              let second = matrixParam("p2", rows: names1.count, columns: names2.count),
+              Self.isDistribution(first), second.allSatisfy(Self.isDistribution) else { return nil }
+        var marked: [(Int, Int)] = []
+        if let highlight = stringsParam("highlight") {
+            for entry in highlight {
+                let pair = entry.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                guard pair.count == 2, let i = names1.firstIndex(of: pair[0]), let j = names2.firstIndex(of: pair[1]),
+                      !marked.contains(where: { $0 == (i, j) }) else { return nil }
+                marked.append((i, j))
+            }
+        } else if params["highlight"] != nil {
+            return nil
+        }
+        let leaves = Self.treeLeaves(first: first, second: second)
+        var canvas = FigureCanvas(language: language)
+        let n1 = names1.count, n2 = names2.count
+        let steps = marked.isEmpty ? 3 : 4
+        func p(_ value: Double) -> String { canvas.number(value, digits: 3) }
+
+        // Words first.
+        canvas.caption(canvas.say("Probabilidade de um ramo = produto das probabilidades ao longo dele",
+                                  "Probability of a branch = product of the probabilities along it"),
+                       row: 0, color: "white", visible: Anim.after(Teach.start(2)))
+        if marked.isEmpty {
+            canvas.caption(canvas.say("A soma dos ramos finais é 1", "The end branches add up to 1"), row: 1, color: "accent",
+                           visible: Anim.after(Teach.start(2) + 0.6))
+        } else {
+            let terms = marked.map { leaves[$0.0 * n2 + $0.1] }
+            let names = marked.map { "P(\(names1[$0.0])∩\(names2[$0.1]))" }
+            let sum = terms.reduce(0, +)
+            let line = names.joined(separator: " + ") + " = " + terms.map(p).joined(separator: " + ") + " = " + p(sum)
+            canvas.caption(line, row: 1, color: "accent", visible: Anim.after(Teach.start(3)))
+        }
+
+        // Layout: the root on the left, the first stage in the middle, the ends on the right.
+        let rootX = 0.9, firstX = 2.9, leafX = 5.1
+        let leafCount = n1 * n2
+        let gap = min(1.25, 3.7 / Double(max(leafCount - 1, 1)))
+        let top = 3.0 + gap * Double(leafCount - 1) / 2
+        func leafY(_ i: Int, _ j: Int) -> Double { top - gap * Double(i * n2 + j) }
+        func nodeY(_ i: Int) -> Double { (leafY(i, 0) + leafY(i, n2 - 1)) / 2 }
+        let rootY = 3.0
+        canvas.dot(rootX, rootY, color: "white")
+
+        // Step 1: the first stage and its probabilities.
+        let shown1 = Anim.after(Teach.start(0) + 0.6)
+        for i in 0..<n1 {
+            canvas.growingLine(Point2D(x: rootX, y: rootY), Point2D(x: firstX - 0.3, y: nodeY(i)), start: Teach.start(0), end: Teach.start(0) + 0.6, color: "white")
+            canvas.ring(firstX, nodeY(i), radius: 0.3, text: names1[i], color: "accent", visible: shown1)
+            let above = nodeY(i) >= rootY
+            canvas.label(p(first[i]), (rootX + firstX) / 2 - 0.2, (rootY + nodeY(i)) / 2 + (above ? 0.25 : -0.25), anchor: "center",
+                         color: "muted", visible: shown1)
+        }
+        // Step 2: the second stage, with probabilities given the first outcome.
+        let shown2 = Anim.after(Teach.start(1) + 0.6)
+        for i in 0..<n1 {
+            for j in 0..<n2 {
+                let color = marked.contains(where: { $0 == (i, j) }) ? "accent" : "white"
+                canvas.growingLine(Point2D(x: firstX + 0.3, y: nodeY(i)), Point2D(x: leafX - 0.3, y: leafY(i, j)),
+                                   start: Teach.start(1), end: Teach.start(1) + 0.6, color: color)
+                let above = leafY(i, j) >= nodeY(i)
+                canvas.label(p(second[i][j]), (firstX + leafX) / 2, (nodeY(i) + leafY(i, j)) / 2 + (above ? 0.25 : -0.25), anchor: "center",
+                             color: "muted", visible: shown2)
+                canvas.ring(leafX, leafY(i, j), radius: 0.3, text: names2[j], color: color, visible: shown2)
+            }
+        }
+        // Step 3: the probability of every end branch, as a product.
+        let shown3 = Anim.after(Teach.start(2))
+        for i in 0..<n1 {
+            for j in 0..<n2 {
+                let color = marked.contains(where: { $0 == (i, j) }) ? "accent" : "white"
+                let text = "\(names1[i])∩\(names2[j]): \(p(first[i]))·\(p(second[i][j])) = \(p(first[i] * second[i][j]))"
+                canvas.label(text, leafX + 0.45, leafY(i, j), anchor: "leading", color: color, visible: shown3)
+            }
+        }
+        canvas.recordSteps(Teach.boundaries(steps: steps))
+        var parameters: [Illustration.Parameter] = []
+        if n1 == 2 { parameters.append(Self.slider("p", label: "P(\(names1[0]))", value: first[0], min: 0.05, max: 0.95)) }
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
+    }
+}
