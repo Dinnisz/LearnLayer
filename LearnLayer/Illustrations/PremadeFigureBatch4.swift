@@ -20,6 +20,8 @@ extension PremadeFigure {
     enum Batch4Kind: String, CaseIterable {
         // Logic
         case truthTable, logicGates
+        // Programming
+        case flowchart, arrayLoop, recursionTree
     }
 
     func compileBatch4(title: String, language: String) -> Illustration? {
@@ -28,6 +30,9 @@ extension PremadeFigure {
         switch kind {
         case .truthTable: scene = compileTruthTable(title: title, language: language)
         case .logicGates: scene = compileLogicGates(title: title, language: language)
+        case .flowchart: scene = compileFlowchart(title: title, language: language)
+        case .arrayLoop: scene = compileArrayLoop(title: title, language: language)
+        case .recursionTree: scene = compileRecursionTree(title: title, language: language)
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
         guard let scene, CompiledIllustration(scene).isDrawable, !scene.elements.isEmpty else { return nil }
@@ -39,7 +44,20 @@ extension PremadeFigure {
     static let batch4IntegerSliders: Set<String> = [
         "truthTable.law", "truthTable.connective",
         "logicGates.gate", "logicGates.inputs",
+        "flowchart.n", "flowchart.a", "flowchart.b", "flowchart.program",
+        "arrayLoop.length", "arrayLoop.k", "arrayLoop.target",
+        "recursionTree.n",
     ]
+
+    /// Slider values as the figure should read them: choosing another flowchart program starts it from its own
+    /// default inputs, not from the numbers of the program it replaces.
+    func adjustingBatch4(_ values: [String: Double], params: inout [String: PremadeValue]) -> [String: Double] {
+        guard type == "flowchart", let asked = values["program"] else { return values }
+        let current = choiceIndex("program", keys: Self.flowchartPrograms) ?? 0
+        guard Int(asked.rounded()) != current else { return values }
+        for key in ["n", "a", "b"] { params.removeValue(forKey: key) }
+        return values.filter { !["n", "a", "b"].contains($0.key) }
+    }
 
     /// Applies one slider of a batch 4 figure; false when the key is not one of theirs.
     func mergeBatch4Parameter(_ key: String, _ value: Double, into params: inout [String: PremadeValue]) -> Bool {
@@ -100,5 +118,15 @@ extension PremadeFigure {
         sample("logicGates", #"{"expression": "!(p & q) | r", "inputs": 5}"#),
         sample("logicGates", #"{"gate": "xor", "inputs": 2}"#),
         sample("logicGates", #"{"gate": "nand", "inputs": 3}"#),
+        sample("flowchart", #"{"program": "sum", "n": 4}"#),
+        sample("flowchart", #"{"program": "factorial", "n": 4}"#),
+        sample("flowchart", #"{"program": "gcd", "a": 48, "b": 18}"#),
+        sample("flowchart", #"{"program": "parity", "n": 7}"#),
+        sample("arrayLoop", #"{"task": "sum", "values": [4, 7, 2, 9, 5]}"#),
+        sample("arrayLoop", #"{"task": "max", "values": [4, 7, 2, 9, 5]}"#),
+        sample("arrayLoop", #"{"task": "count", "values": [4, 7, 2, 9, 5, 6], "k": 5}"#),
+        sample("arrayLoop", #"{"task": "search", "values": [4, 7, 2, 9, 5], "target": 9}"#),
+        sample("recursionTree", #"{"function": "fibonacci", "n": 5}"#),
+        sample("recursionTree", #"{"function": "factorial", "n": 4}"#),
     ]
 }

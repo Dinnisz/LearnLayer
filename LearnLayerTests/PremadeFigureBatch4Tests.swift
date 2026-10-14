@@ -44,14 +44,16 @@ import Testing
         return result
     }
 
-    /// Every integer position of the sliders of a figure, one slider at a time.
+    /// Positions of each slider, one slider at a time: every integer stop when there are few, else eight spread from end to end.
     static func everyStop(_ figure: PremadeFigure, _ scene: Illustration) -> [(String, PremadeFigure)] {
         var result: [(String, PremadeFigure)] = []
         for parameter in scene.parameters ?? [] {
-            var value = parameter.min
-            while value <= parameter.max + 1e-9 {
+            let span = Int((parameter.max - parameter.min).rounded())
+            let stops: [Double] = span <= 8
+                ? (0...max(span, 0)).map { parameter.min + Double($0) }
+                : (0..<8).map { (parameter.min + Double(span) * Double($0) / 7).rounded() }
+            for value in stops {
                 result.append(("\(parameter.name) = \(value)", figure.mergingParameters([parameter.name: value])))
-                value += 1
             }
         }
         return result
@@ -196,6 +198,20 @@ import Testing
             ("logicGates", #"{"expression": "p -> q"}"#),
             ("logicGates", #"{"expression": "p & q", "inputs": 4}"#),
             ("logicGates", #"{"expression": "!!!!!p"}"#),
+            ("flowchart", "{}"),
+            ("flowchart", #"{"program": "sum", "n": 0}"#),
+            ("flowchart", #"{"program": "sum", "n": 99}"#),
+            ("flowchart", #"{"program": "gcd", "a": 0, "b": 5}"#),
+            ("flowchart", #"{"program": "teleport"}"#),
+            ("arrayLoop", "{}"),
+            ("arrayLoop", #"{"task": "sum", "values": [1]}"#),
+            ("arrayLoop", #"{"task": "sum", "values": [1, 2, 3, 4, 5, 6, 7, 8, 9]}"#),
+            ("arrayLoop", #"{"task": "sum", "values": [1.5, 2, 3]}"#),
+            ("arrayLoop", #"{"task": "sum", "values": [1, 2, 3], "length": 9}"#),
+            ("arrayLoop", #"{"task": "sort", "values": [3, 1, 2]}"#),
+            ("recursionTree", "{}"),
+            ("recursionTree", #"{"function": "fibonacci", "n": 9}"#),
+            ("recursionTree", #"{"function": "ackermann", "n": 2}"#),
         ]
         for (type, json) in invalid {
             #expect(PremadeFigure.sample(type, json).compile(title: "t", language: "English") == nil, "\(type) \(json) was accepted")

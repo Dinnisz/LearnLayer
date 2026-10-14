@@ -80,7 +80,13 @@ enum IllustrationPrompt {
         row by row, then called tautology, contradiction or contingency; logicGates \
         {expression with ¬ ∧ ∨ ⊕ ⊼ ⊽ only (no → or ↔), or gate \
         "and"|"or"|"xor"|"not"|"nand"|"nor", inputs the binary number of the input row} \
-        — IEC symbols, the signal level by level. Use the figure that matches the question; \
+        — IEC symbols, the signal level by level. Programming: flowchart {program \
+        "sum"|"factorial"|"gcd"|"parity", n (or a and b for gcd)} — step-by-step \
+        execution with a variable table; arrayLoop {task "sum"|"max"|"count"|"search", \
+        values 2…8 integers, k for count, target for search, length optional} — a loop \
+        over an array with its trace table; recursionTree {function "fibonacci" (n \
+        2…5)|"factorial" (n 1…6)} — the calls and their returns. Use the figure that \
+        matches the question; \
         otherwise a template or free-form as before.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \

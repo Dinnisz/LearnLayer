@@ -13,7 +13,7 @@ extension PremadeFigure {
         "orbitalDiagram", "signTable", "variationTable", "taylorPolynomials",
         "seriesPartialSums", "riemannSums", "limitApproach",
         "motionScene", "verticalThrow", "inclinedBlock",
-        "truthTable", "logicGates",
+        "truthTable", "logicGates", "flowchart", "arrayLoop", "recursionTree",
     ]
 
     var supportsInteractiveSteps: Bool { Self.interactiveStepTypes.contains(type) }
@@ -28,7 +28,7 @@ extension PremadeFigure {
              "motionScene", "verticalThrow", "inclinedBlock",
              "lensRays", "mirrorRays", "refraction", "prismDispersion", "doubleSlit",
              "parallelPlates", "lorentzForce", "rcCircuitCurve", "acSignal",
-             "truthTable", "logicGates":
+             "truthTable", "logicGates", "flowchart", "arrayLoop", "recursionTree":
             return true
         default:
             return false
@@ -66,6 +66,7 @@ extension PremadeFigure {
     /// Applies slider values from the illustration view onto JSON params.
     func mergingParameters(_ values: [String: Double]) -> PremadeFigure {
         var next = params
+        let values = adjustingBatch4(values, params: &next)
         for (key, value) in values {
             if mergeBatch4Parameter(key, value, into: &next) { continue }
             switch (type, key) {
