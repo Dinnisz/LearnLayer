@@ -284,7 +284,8 @@ extension PremadeFigure {
         } else {
             soundness = canvas.say("Solidez: as premissas são verdadeiras?", "Sound only if the premises are true")
         }
-        canvas.label(soundness, 2.85, 1.0, anchor: "center", color: "white", visible: verdictAt, claim: false)
+        // Two lines above the verdict caption (row 1, y = 0.5), a full label height plus clear space away, so the two never touch.
+        canvas.label(soundness, 2.85, 1.25, anchor: "center", color: "white", visible: verdictAt, claim: false)
 
         var parameters: [Illustration.Parameter] = []
         if let formChoice {
