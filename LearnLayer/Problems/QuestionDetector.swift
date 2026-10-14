@@ -286,7 +286,10 @@ enum QuestionDetector {
             index += 1
         }
         glyphs = PDFReadingOrder.inserting(operators(among: glyphs, on: page), into: glyphs)
-        return PDFReadingOrder.stemBeforeOptions(PDFReadingOrder.assemble(glyphs))
+        let assembled = PDFReadingOrder.stemBeforeOptions(PDFReadingOrder.assemble(glyphs))
+        let decoded = PDFContentText.glyphs(on: page)
+        guard !decoded.isEmpty else { return assembled }
+        return PDFReadingOrder.restoringOptions(in: assembled, glyphs: decoded)
     }
 
     /// Operators whose glyph is missing from the string but still selectable in the gap.
