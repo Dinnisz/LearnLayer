@@ -446,7 +446,7 @@ nonisolated enum PenRing {
     /// radical, leaves no room for its ring, the glyph moves up or down off it, the
     /// least it can, one pixel row at a time up to `limit`. Returns that move in points
     /// (down is positive) and the sideways spread that goes with it, or nil when no
-    /// move gives the ring `glyphGap` from all other ink without bringing the glyph
+    /// move gives the ring `clearance` from all other ink without bringing the glyph
     /// closer to any of it.
     static func lift(
         ring: MarkRect, own: InkMask, parts: Parts, limit: Double = PenRing.maximumLift
@@ -463,7 +463,7 @@ nonisolated enum PenRing {
                 let lifted = MarkRect(x: ring.x, y: ring.y + lift, width: ring.width, height: ring.height)
                 let outer = outerBounds(of: lifted)
                 let near = MarkRect(x: outer.x - 3, y: outer.y - 3, width: outer.width + 6, height: outer.height + 6)
-                guard gap(of: lifted, to: parts.middle, within: near) >= glyphGap else { continue }
+                guard gap(of: lifted, to: parts.middle, within: near) >= clearance else { continue }
                 guard gap(ownEdges, offsetX: 0, offsetY: lift, to: othersEdges, upTo: glyphGap) >= floor else { continue }
                 let moved = shifted(own, rows: rowsMoved)
                 let fixed = InkMask(
@@ -471,7 +471,7 @@ nonisolated enum PenRing {
                     bits: zip(moved.bits, parts.middle.bits).map { $0 || $1 }
                 )
                 let aside = PenRing.spread(ring: lifted, left: parts.left, right: parts.right, fixed: fixed)
-                if gap(of: lifted, left: parts.left, middle: parts.middle, right: parts.right, spread: aside) >= glyphGap {
+                if gap(of: lifted, left: parts.left, middle: parts.middle, right: parts.right, spread: aside) >= clearance {
                     return (lift, aside)
                 }
             }

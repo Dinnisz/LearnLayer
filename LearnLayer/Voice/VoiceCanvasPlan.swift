@@ -105,19 +105,26 @@ enum VoiceCanvasPlan {
     /// underline keeps its colour, so no mark carries two styles.
     static func tintedAtoms(_ marks: [Mark]) -> [Int] {
         var atoms: [Int] = []
-        for mark in marks where mark.stroke.kind == .circle && mark.stroke.atoms.count == 1 {
-            if !atoms.contains(mark.stroke.atoms[0]) { atoms.append(mark.stroke.atoms[0]) }
-        }
+        for atom in ringedSymbols(marks).joined() where !atoms.contains(atom) { atoms.append(atom) }
         return atoms
     }
 
+    /// Each ringed symbol once, as its atoms: one atom, or several written as one (`Δt`).
+    static func ringedSymbols(_ marks: [Mark]) -> [[Int]] {
+        var symbols: [[Int]] = []
+        for mark in marks where mark.stroke.kind == .circle && !mark.stroke.atoms.isEmpty {
+            if !symbols.contains(mark.stroke.atoms) { symbols.append(mark.stroke.atoms) }
+        }
+        return symbols
+    }
+
     /// Where a stroke is drawn, in view points, on a formula shown `scale` times its
-    /// typeset size. `measured` is a typeset atom's ink and the ring that clears all
+    /// typeset size. `measured` is a typeset symbol's ink and the ring that clears all
     /// other ink, nil when only a tint fits. A glyph's ring comes only from there:
     /// nil when there is none. Other strokes stretch the LaTeX estimate over the view.
     static func placement(
         of stroke: SpeechMarkLayout.Stroke,
-        measured: (Int) -> (ink: MarkRect, ring: MarkRect?)?,
+        measured: ([Int]) -> (ink: MarkRect, ring: MarkRect?)?,
         estimate bounds: MarkRect,
         viewWidth: Double,
         viewHeight: Double,
@@ -128,10 +135,10 @@ enum VoiceCanvasPlan {
             MarkRect(x: rect.x * scale, y: rect.y * scale, width: rect.width * scale, height: rect.height * scale)
         }
         switch stroke.kind {
-        case .circle where stroke.atoms.count == 1:
-            return measured(stroke.atoms[0])?.ring.map(scaled)
+        case .circle where !stroke.atoms.isEmpty:
+            return measured(stroke.atoms)?.ring.map(scaled)
         case .arrow where stroke.atoms.count == 2:
-            if let start = measured(stroke.atoms[0]), let end = measured(stroke.atoms[1]) {
+            if let start = measured([stroke.atoms[0]]), let end = measured([stroke.atoms[1]]) {
                 return scaled(SpeechMarkLayout.arrowSpan(from: start.ink, to: end.ink, fontSize: fontSize))
             }
         default:

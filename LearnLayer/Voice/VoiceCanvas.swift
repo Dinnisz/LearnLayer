@@ -101,29 +101,27 @@ private struct VoiceFormula: View {
     let fontSize: Double
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The glyph whose neighbours last moved aside, so they can slide back.
-    @State private var spreadAtom: Int?
-    /// The glyph whose neighbours are aside right now, as animated.
-    @State private var openAtom: Int?
+    /// The symbol whose neighbours last moved aside, so they can slide back.
+    @State private var spreadSymbol: [Int]?
+    /// The symbol whose neighbours are aside right now, as animated.
+    @State private var openSymbol: [Int]?
 
-    /// The ringed glyph whose ring needs the neighbours to move aside.
-    private var crowded: Int? {
-        marks.lazy
-            .filter { $0.stroke.kind == .circle && $0.stroke.atoms.count == 1 }
-            .map { $0.stroke.atoms[0] }
-            .first { TypesetInk.layers(atom: $0, in: latex, fontSize: fontSize) != nil }
+    /// The ringed symbol whose ring needs the neighbours to move aside.
+    private var crowded: [Int]? {
+        VoiceCanvasPlan.ringedSymbols(marks)
+            .first { TypesetInk.layers(atoms: $0, in: latex, fontSize: fontSize) != nil }
     }
 
     var body: some View {
         let crowded = self.crowded
-        let atom = crowded ?? spreadAtom
-        let layers = atom.flatMap { TypesetInk.layers(atom: $0, in: latex, fontSize: fontSize) }
+        let atom = crowded ?? spreadSymbol
+        let layers = atom.flatMap { TypesetInk.layers(atoms: $0, in: latex, fontSize: fontSize) }
         MathView(latex: latex, fontSize: fontSize)
             .fixedSize(horizontal: true, vertical: true)
             .opacity(layers == nil ? 1 : 0)
             .animation(nil, value: layers == nil)
             .overlay {
-                if let atom, let layers, let glyph = TypesetInk.glyph(atom: atom, in: latex, fontSize: fontSize) {
+                if let atom, let layers, let glyph = TypesetInk.glyph(atoms: atom, in: latex, fontSize: fontSize) {
                     GeometryReader { proxy in
                         spread(layers, of: glyph, open: isOpen(atom, crowded: crowded), in: proxy.size)
                     }
@@ -141,14 +139,14 @@ private struct VoiceFormula: View {
     }
 
     /// Still frames and Reduce Motion show the spacing at once, with no slide.
-    private func isOpen(_ atom: Int, crowded: Int?) -> Bool {
-        if !traces || reduceMotion { return crowded == atom }
-        return openAtom == atom
+    private func isOpen(_ symbol: [Int], crowded: [Int]?) -> Bool {
+        if !traces || reduceMotion { return crowded == symbol }
+        return openSymbol == symbol
     }
 
-    private func open(_ atom: Int?) {
-        if let atom { spreadAtom = atom }
-        openAtom = atom
+    private func open(_ symbol: [Int]?) {
+        if let symbol { spreadSymbol = symbol }
+        openSymbol = symbol
     }
 
     /// The formula once per part, each masked to it: the sides moved apart, and the
@@ -181,19 +179,20 @@ private struct VoiceFormula: View {
     }
 
     /// How far a tinted symbol has moved down off its bar, in view points, so the tint stays on it.
-    private func tintLift(_ atom: Int, scale: Double) -> Double {
-        guard let glyph = TypesetInk.glyph(atom: atom, in: latex, fontSize: fontSize), glyph.lift != 0,
-              isOpen(atom, crowded: crowded) else { return 0 }
+    private func tintLift(_ symbol: [Int], scale: Double) -> Double {
+        guard let glyph = TypesetInk.glyph(atoms: symbol, in: latex, fontSize: fontSize), glyph.lift != 0,
+              isOpen(symbol, crowded: crowded) else { return 0 }
         return glyph.lift * scale
     }
 
     private func ink(in size: CGSize) -> some View {
         let scale = viewScale(size)
         let bounds = FormulaTerms.bounds(in: latex, fontSize: fontSize)
-        var glyphs: [Int: (ink: MarkRect, ring: MarkRect?)] = [:]
-        for atom in marks.flatMap(\.stroke.atoms) where glyphs[atom] == nil {
-            if let glyph = TypesetInk.glyph(atom: atom, in: latex, fontSize: fontSize) {
-                glyphs[atom] = (glyph.ink, glyph.drawnRing)
+        var glyphs: [[Int]: (ink: MarkRect, ring: MarkRect?)] = [:]
+        let symbols = VoiceCanvasPlan.ringedSymbols(marks) + marks.flatMap(\.stroke.atoms).map { [$0] }
+        for symbol in symbols where glyphs[symbol] == nil {
+            if let glyph = TypesetInk.glyph(atoms: symbol, in: latex, fontSize: fontSize) {
+                glyphs[symbol] = (glyph.ink, glyph.drawnRing)
             }
         }
         let placed = marks.map { mark in
@@ -203,9 +202,9 @@ private struct VoiceFormula: View {
             )
         }
         var tinted: [(image: NSImage, lift: Double)] = []
-        for atom in VoiceCanvasPlan.tintedAtoms(marks) {
-            guard let image = TypesetInk.tint(atom: atom, in: latex, fontSize: fontSize, color: MathView.accentHex) else { continue }
-            tinted.append((image, tintLift(atom, scale: scale)))
+        for symbol in VoiceCanvasPlan.ringedSymbols(marks) {
+            guard let image = TypesetInk.tint(atoms: symbol, in: latex, fontSize: fontSize, color: MathView.accentHex) else { continue }
+            tinted.append((image, tintLift(symbol, scale: scale)))
         }
         return ZStack(alignment: .topLeading) {
             ForEach(Array(tinted.enumerated()), id: \.offset) { _, tint in
@@ -220,14 +219,14 @@ private struct VoiceFormula: View {
                     let glyph = mark.stroke.kind == .circle
                     let width = glyph ? box.width : max(box.width, 10)
                     let height = glyph ? box.height : max(box.height, 10)
-                    PenStroke(kind: mark.stroke.kind, traces: traces)
+                    PenStroke(kind: mark.stroke.kind, traces: traces, lineWidth: PenRing.lineWidth * scale)
                         .frame(width: CGFloat(width), height: CGFloat(height))
                         .position(x: CGFloat(box.x + width / 2), y: CGFloat(box.y + height / 2))
                         .transition(.opacity)
                 }
             }
             if let orb, let perch, let at = marks.firstIndex(of: perch),
-               let over = perchArea(perch, placed: placed[at], ink: perch.stroke.atoms.first.flatMap { glyphs[$0]?.ink }, scale: scale) {
+               let over = perchArea(perch, placed: placed[at], ink: perch.stroke.atoms.isEmpty ? nil : glyphs[perch.stroke.atoms]?.ink, scale: scale) {
                 let spot = VoiceCanvasPlan.perch(over: over, viewWidth: Double(size.width))
                 VoiceMascotView(frame: orb)
                     .orbGeometry(orbSpace)
@@ -250,20 +249,23 @@ private struct VoiceFormula: View {
 private struct PenStroke: View {
     let kind: SpeechMarkLayout.Kind
     let traces: Bool
+    /// The pen in view points: `PenRing.lineWidth` at the formula's scale, so a ring's gap is the one measured.
+    var lineWidth = PenRing.lineWidth
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var progress: CGFloat
 
-    init(kind: SpeechMarkLayout.Kind, traces: Bool) {
+    init(kind: SpeechMarkLayout.Kind, traces: Bool, lineWidth: Double = PenRing.lineWidth) {
         self.kind = kind
         self.traces = traces
+        self.lineWidth = lineWidth
         _progress = State(initialValue: traces ? 0 : 1)
     }
 
     var body: some View {
         shape
             .trim(from: 0, to: reduceMotion ? 1 : progress)
-            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: PenRing.lineWidth, lineCap: .round, lineJoin: .round))
+            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: CGFloat(lineWidth), lineCap: .round, lineJoin: .round))
             .opacity(reduceMotion ? progress : 1)
             .onAppear {
                 guard progress < 1 else { return }

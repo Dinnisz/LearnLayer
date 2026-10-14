@@ -72,7 +72,7 @@ enum VoiceCheck {
         }
         print(VoiceCheckPlan.rawSpokenLine(markers: reply.markerCount, text: reply.modelSpoken))
         print(reply.spoken)
-        let scheduled = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        let scheduled = SpeechSync.schedule(spoken: reply.spoken, drawing: reply.drawing, alignment: nil)
         print(VoiceCheckPlan.markersCuedLine(cues: scheduled, markerOffsets: reply.markerOffsets))
         fflush(stdout)
 
@@ -98,7 +98,7 @@ enum VoiceCheck {
         let graphs = VoiceGraphSession()
         let latex = reply.presentedFormula(question: question)
         print(VoiceCheckPlan.formulaLine(latex))
-        let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        let cues = SpeechSync.schedule(spoken: reply.spoken, drawing: reply.drawing, alignment: nil)
         var said: [Int: Int] = [:]
         for cue in cues.sorted(by: { $0.startUTF16 < $1.startUTF16 }) {
             let index = cue.index
@@ -139,17 +139,18 @@ enum VoiceCheck {
                 let marks = VoiceCanvasPlan.marks(
                     on: formula, drawing: reply.drawing, presented: latex, spoken: reply.spoken, active: [index], fontSize: 22
                 )
-                for atom in VoiceCanvasPlan.tintedAtoms(marks) {
-                    let symbol = FormulaTerms.atoms(in: formula)[atom].base
-                    guard let glyph = TypesetInk.glyph(atom: atom, in: formula, fontSize: 22) else {
-                        let reason = TypesetInk.failure(atom: atom, in: formula, fontSize: 22)
+                let atoms = FormulaTerms.atoms(in: formula)
+                for group in VoiceCanvasPlan.ringedSymbols(marks) {
+                    let symbol = group.map { atoms[$0].base }.joined()
+                    guard let glyph = TypesetInk.glyph(atoms: group, in: formula, fontSize: 22) else {
+                        let reason = TypesetInk.failure(atoms: group, in: formula, fontSize: 22)
                         print(VoiceCheckPlan.unmeasuredRingLine(frame: name, symbol: symbol, reason: reason))
                         continue
                     }
                     print(VoiceCheckPlan.ringLine(
                         frame: name, symbol: symbol, gap: glyph.gap, aspect: PenRing.aspect(of: glyph.ring),
                         encloses: PenRing.encloses(glyph.ring, ink: glyph.own), spread: glyph.spread, lift: glyph.lift,
-                        ringed: glyph.ringed
+                        ringed: glyph.ringed, nearest: glyph.nearest
                     ))
                 }
             }
@@ -181,7 +182,7 @@ enum VoiceCheck {
         )
         let text = SpokenText.forSpeech(reply.spoken, model: selection.model)
         guard !text.isEmpty else { return }
-        let cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        let cues = SpeechSync.schedule(spoken: text, drawing: reply.drawing, alignment: nil)
         let logger = VoiceCheckLogger(drawing: reply.drawing, spokenLength: (text as NSString).length)
         logger.cues = cues
         let choice = VoiceCheckPlan.voiceEngine(arguments: ProcessInfo.processInfo.arguments)
@@ -296,7 +297,7 @@ private final class VoiceCheckLogger {
     }
 
     func reschedule(spoken: String, alignment: SpeechAlignment?) {
-        cues = SpeechSync.schedule(spoken: spoken, marks: drawing.map(\.cueMark), alignment: alignment)
+        cues = SpeechSync.schedule(spoken: spoken, drawing: drawing, alignment: alignment)
     }
 
     /// File length, including the quiet tail. The printed ranges are fitted to this.

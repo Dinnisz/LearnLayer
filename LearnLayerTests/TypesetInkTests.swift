@@ -59,7 +59,7 @@ struct TypesetInkTests {
                 Issue.record("\(label) is not measured: \(reason)")
                 continue
             }
-            expectCleanRingOrTintOnly(glyph, atom: atom, in: item.latex, label: label)
+            expectCleanRingOrTintOnly(glyph, atoms: [atom], in: item.latex, label: label)
         }
 
         let fraction = "\\omega = \\frac{2\\pi}{T}"
@@ -71,42 +71,66 @@ struct TypesetInkTests {
         let radical = "d = \\sqrt{x^{2} + y^{2}}"
         let y = try #require(FormulaTerms.atomIndex(for: "y", in: radical))
         let underTheRule = TypesetInk.glyph(atom: y, in: radical, fontSize: 22)
-        #expect(underTheRule?.keepsScript == false, "the superscript stays outside the colour under a radical")
+        #expect(underTheRule?.keepsScript == false, "the base and the superscript are coloured apart under a radical")
         #expect(TypesetInk.marked(atom: y, in: radical, color: "#FF0000", keepingScript: false)
-            == "d = \\sqrt{x^{2} + \\textcolor{#FF0000}{y}^{2}}")
+            == "d = \\sqrt{x^{2} + \\textcolor{#FF0000}{y}^{\\textcolor{#FF0000}{2}}}")
+        if let underTheRule {
+            let xAtom = try #require(FormulaTerms.atomIndex(for: "x", in: radical))
+            let x = try #require(TypesetInk.glyph(atom: xAtom, in: radical, fontSize: 22))
+            #expect(underTheRule.ink.height > x.ink.height * 0.9, "the y is measured with its square")
+        }
         #expect(TypesetInk.marked(atom: 0, in: radical, color: "#FF0000", keepingScript: false) == nil)
     }
 
-    /// Either a round ring round all of the symbol, `PenRing.glyphGap` clear of every
+    /// Either a round ring round all of the symbol, `PenRing.clearance` clear of every
     /// other glyph, bar, and bracket once the neighbours have moved; or no ring and no
     /// spread, only the tint.
-    private func expectCleanRingOrTintOnly(_ glyph: TypesetInk.Glyph, atom: Int, in latex: String, label: String) {
+    private func expectCleanRingOrTintOnly(_ glyph: TypesetInk.Glyph, atoms: [Int], in latex: String, label: String) {
         let aspect = PenRing.aspect(of: glyph.ring)
         let encloses = PenRing.encloses(glyph.ring, ink: glyph.own, margin: 1)
         print(VoiceCheckPlan.ringLine(
             frame: "test", symbol: label, gap: glyph.gap, aspect: aspect, encloses: encloses, spread: glyph.spread,
-            lift: glyph.lift, ringed: glyph.ringed
+            lift: glyph.lift, ringed: glyph.ringed, nearest: glyph.nearest
         ))
         #expect(glyph.own.bits.contains(true), "\(label): no ink")
-        #expect(TypesetInk.tint(atom: atom, in: latex, fontSize: 22, color: MathView.accentHex) != nil, "\(label): no tint")
+        #expect(TypesetInk.tint(atoms: atoms, in: latex, fontSize: 22, color: MathView.accentHex) != nil, "\(label): no tint")
         guard glyph.ringed else {
             #expect(glyph.spread.isNone, "\(label): a tint alone moves nothing")
             #expect(glyph.drawnRing == nil)
-            #expect(TypesetInk.layers(atom: atom, in: latex, fontSize: 22) == nil)
+            #expect(TypesetInk.layers(atoms: atoms, in: latex, fontSize: 22) == nil)
             return
         }
         #expect(glyph.drawnRing == glyph.liftedRing)
         #expect(encloses, "\(label): the ring cuts the glyph")
         #expect(aspect <= PenRing.maximumAspect, "\(label): aspect \(aspect)")
-        #expect(glyph.gap >= PenRing.glyphGap, "\(label): the ring is \(glyph.gap) pt from other ink")
+        #expect(glyph.gap >= PenRing.clearance, "\(label): the ring is \(glyph.gap) pt from other ink")
         #expect(glyph.spread.left <= PenRing.maximumSpread && glyph.spread.right <= PenRing.maximumSpread)
         expectWholeGlyphsMoveApart(own: glyph.own, parts: glyph.parts, spread: glyph.spread)
         let standing = PenRing.inkGap(glyph.own, to: glyph.others, upTo: 3)
         let moved = PenRing.inkGap(glyph.own, offsetY: glyph.lift, to: glyph.others, upTo: 3)
         #expect(moved >= min(PenRing.glyphGap, standing), "\(label): the lifted symbol is \(moved) pt from other ink")
         if glyph.moves {
-            #expect(TypesetInk.layers(atom: atom, in: latex, fontSize: 22) != nil, "\(label): no layers to move")
+            #expect(TypesetInk.layers(atoms: atoms, in: latex, fontSize: 22) != nil, "\(label): no layers to move")
         }
+    }
+
+    @Test func aSymbolOfTwoGlyphsIsMeasuredAndRingedAsOne() throws {
+        let latex = "v = \\frac{\\Delta x}{\\Delta t}"
+        let run = try #require(FormulaTerms.symbolAtoms(for: "Δt", in: latex))
+        #expect(run == [3, 4])
+        #expect(TypesetInk.marked(atoms: run, in: latex, color: "#FF0000")
+            == "v = \\frac{\\Delta x}{\\textcolor{#FF0000}{\\Delta t}}")
+        #expect(TypesetInk.marked(atoms: [2, 4], in: latex, color: "#FF0000") == nil, "only atoms written together")
+        guard let glyph = TypesetInk.glyph(atoms: run, in: latex, fontSize: 22) else {
+            Issue.record("Δt is not measured: \(TypesetInk.failure(atoms: run, in: latex, fontSize: 22) ?? "unknown")")
+            return
+        }
+        let delta = try #require(TypesetInk.glyph(atom: 3, in: latex, fontSize: 22))
+        let t = try #require(TypesetInk.glyph(atom: 4, in: latex, fontSize: 22))
+        let numerator = try #require(TypesetInk.glyph(atom: 1, in: latex, fontSize: 22))
+        #expect(glyph.ink.x <= delta.ink.x + 0.01 && glyph.ink.x + glyph.ink.width >= t.ink.x + t.ink.width - 0.01)
+        #expect(glyph.ink.y > numerator.ink.y + numerator.ink.height, "the denominator's Δ, under the bar")
+        expectCleanRingOrTintOnly(glyph, atoms: run, in: latex, label: "Δt in \(latex)")
     }
 
     /// A round ring around every ink pixel of the glyph, clear of the rest of the

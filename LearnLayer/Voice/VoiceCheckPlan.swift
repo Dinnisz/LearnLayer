@@ -129,12 +129,17 @@ enum VoiceCheckPlan {
     /// then the ring's aspect, its margin inside, and how far the neighbours moved aside.
     /// `lift` is how far the symbol moved off a bar over or under it, down positive.
     /// `ringed` false is a glyph only tinted, because no ring fits clear of the other ink.
+    /// A stroke over other ink has no gap: it "crosses". `nearest` is the part of the
+    /// other ink closest to the ring, logged when the glyph is only tinted.
     static func ringLine(
         frame: String, symbol: String, gap: Double,
-        aspect: Double? = nil, encloses: Bool? = nil, spread: PenRing.Spread? = nil, lift: Double = 0, ringed: Bool? = nil
+        aspect: Double? = nil, encloses: Bool? = nil, spread: PenRing.Spread? = nil, lift: Double = 0, ringed: Bool? = nil,
+        nearest: String? = nil
     ) -> String {
-        let shown = gap.isFinite ? String(format: "%.2f", gap) : "none"
+        let crosses = gap <= -PenRing.lineWidth / 2 + 1e-6
+        let shown = crosses ? "crosses" : gap.isFinite ? String(format: "%.2f", gap) : "none"
         var line = "ring \(frame) \(symbol) gap \(shown)"
+        if ringed == false, let nearest { line += " at \(nearest)" }
         if let aspect { line += String(format: " aspect %.2f", aspect) }
         if let encloses { line += encloses ? " encloses" : " cuts" }
         if let spread { line += String(format: " spread %.2f/%.2f", spread.left, spread.right) }
