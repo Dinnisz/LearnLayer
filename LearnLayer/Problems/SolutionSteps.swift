@@ -448,13 +448,23 @@ struct MeasuredNoteFlow: Layout {
     private func measured(_ subviews: Subviews, width: CGFloat?) -> [CGSize] {
         var result = sizes
         for (index, subview) in subviews.enumerated() where index < result.count {
+            let estimate = result[index]
             let proposed = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
             let loose = subview.sizeThatFits(.unspecified)
+            var tight = estimate.width
+            var height = estimate.height
             for candidate in [proposed, loose]
             where candidate.width > 1 && candidate.width < 2000 && candidate.height > 1 && candidate.height < 400 {
-                result[index].width = max(result[index].width, candidate.width)
-                result[index].height = max(result[index].height, candidate.height)
+                height = max(height, candidate.height)
+                // A formula view that stretches toward the whole line leaves a
+                // hole before the next word ("significa      f(x)"). Keep a
+                // width near the type-size estimate.
+                let fillsTheLine = width.map { $0 < 1500 && candidate.width > $0 * 0.85 } ?? false
+                if !fillsTheLine, candidate.width <= estimate.width * 1.35 {
+                    tight = max(tight, candidate.width)
+                }
             }
+            result[index] = CGSize(width: tight, height: height)
         }
         return result
     }
