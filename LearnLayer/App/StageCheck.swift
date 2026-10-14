@@ -396,7 +396,39 @@ enum StageCheck {
              "xName": "h/1,50", "yName": "d", "yUnit": "m", "connect": false, "fit": "linear"}
             """#.utf8))
         ).compilingTemplate(language: "Portuguese (Portugal)")
+        // The notes the live 2.3 answer wrote, and the 4.1 figure a live reply
+        // sent with only D, H and G of the box.
+        let bolzano = decode(#"""
+        {"subject": "Matemática A", "drawing": false, "needsFigure": false, "checks": [], "parts": [{
+          "label": "2.3", "topic": "Teorema de Bolzano", "asks": "Mostrar que existe um ponto do gráfico de f, com abcissa em ]−1, 0[, cuja ordenada é simétrica da abcissa.",
+          "hint": "Escreva a condição como um zero de uma função.", "steps": [], "uses": [],
+          "answer": {"text": "Pelo teorema de Bolzano, g(x) = f(x) + x tem um zero em ]−1, 0[, logo f(x) = −x para algum x desse intervalo.", "expression": null},
+          "answerLatex": "\\exists\\, c\\in\\,]-1,0[:\\ f(c)=-c",
+          "cards": [
+            {"title": "A condição", "note": "A ordenada ser simétrica da abcissa significa f(x) = −x. Define-se g(x) = f(x) + x e procura-se um zero de g em ]−1, 0[.", "latex": "g(x)=4-e^{3-x}(x+1)-\\frac{x^2}{2}+x"},
+            {"title": "Continuidade", "note": "g é contínua em [−1, 0], por ser a soma de funções contínuas.", "latex": "g(-1)=\\frac{5}{2}>0"},
+            {"title": "Sinal em 0", "note": "Usa-se e³ > 4 (e³ ≈ 20,09), pois e > 2.", "latex": "g(0)=4-e^{3}<0"},
+            {"title": "Conclusão", "note": "Como g(0) < 0 < g(−1), o teorema de Bolzano garante um zero de g em ]−1, 0[.", "latex": "g(c)=0"}
+          ]}]}
+        """#)
+        let box = decode(#"""
+        {"subject": "Matemática A", "drawing": false, "needsFigure": false, "checks": [], "parts": [{
+          "label": "4.1", "topic": "Geometria no espaço", "asks": "Escolher a equação do plano perpendicular à reta DH que passa em G.",
+          "hint": "O vetor diretor de DH é um vetor normal ao plano.", "steps": [], "uses": [],
+          "answer": {"text": "(B) x + 3y − 33 = 0", "expression": null},
+          "answerLatex": "x+3y-33=0",
+          "space": {"points": [{"name": "D", "x": 3, "y": 0, "z": 4}, {"name": "H", "x": 6, "y": 9, "z": 4}, {"name": "G", "x": 6, "y": 9, "z": 0}],
+                    "line": {"point": [2, -3, 4], "direction": [1, 3, 0], "through": ["D", "H"]},
+                    "plane": {"normal": [1, 3, 0], "point": [6, 9, 0], "through": ["G"], "step": 2}},
+          "cards": [
+            {"title": "Vetor normal", "note": "O plano é perpendicular a DH, por isso o vetor diretor (1, 3, 0) é normal ao plano.", "latex": "x+3y+d=0"},
+            {"title": "Passa em G", "note": "Substituindo G(6, 9, 0) obtém-se 6 + 27 + d = 0, logo d = −33.", "latex": "x+3y-33=0"},
+            {"title": "Opção", "note": "É a equação da opção (B).", "latex": "\\text{(B)}"}
+          ]}]}
+        """#)
         return [
+            Sample(name: "mat-2.3", question: "2.3. Mostre que existe, pelo menos, um ponto do gráfico da função f, de abcissa pertencente ao intervalo ]−1, 0[, cuja ordenada é simétrica da abcissa.", solution: bolzano),
+            Sample(name: "mat-4.1", question: "4. Na Figura 2, está representado, em referencial o.n. Oxyz, o paralelepípedo retângulo [ABCDEFGH]. O ponto A pertence ao eixo Ox, o ponto B pertence ao eixo Oy, C(0, 6, 4) e G(6, 9, 0). A reta DH é definida por (x, y, z) = (2, −3, 4) + k(1, 3, 0), k ∈ ℝ.\n4.1. Qual das equações seguintes define o plano perpendicular à reta DH e que passa no ponto G?\n(A) 3x − y − 9 = 0   (B) x + 3y − 33 = 0   (C) 6x − 2y + 27 = 0   (D) 2x + 6y + 15 = 0", solution: box),
             Sample(name: "mat-2.1", question: "2.1. Averigue se a função f é contínua em x = 3.", solution: continuity),
             Sample(name: "mat-2.2", question: "2.2. Estude, no intervalo ]−∞, 3], a função f quanto à monotonia e quanto à existência de extremos relativos.", solution: monotony),
             Sample(name: "fqa-8.1", question: "8.1. Determine o módulo da aceleração gravítica nas condições em que Galileu realizou a experiência, a partir da equação da reta de ajuste.", solution: data, illustration: fit),

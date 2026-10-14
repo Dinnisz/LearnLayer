@@ -64,3 +64,35 @@ jobs:
             -derivedDataPath derivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY=-
+
+      # The stage at four window sizes, drawn from the built-in samples, so a
+      # layout can be looked at without a Mac. Never fails the build.
+      - name: Stage check
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          app="$(find derivedData/Build/Products -maxdepth 3 -name LearnLayer.app -type d | head -1)"
+          echo "App: $app"
+          mkdir -p stagecheck-out
+          "$app/Contents/MacOS/LearnLayer" -stageCheck > stagecheck-out/stagecheck.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 600); do
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 1
+          done
+          kill "$pid" 2>/dev/null || true
+          wait "$pid"; echo "Exit: $?"
+          cat stagecheck-out/stagecheck.log
+          dir="$(sed -n 's/^StageCheck: //p' stagecheck-out/stagecheck.log | tail -1)"
+          [ -n "$dir" ] || dir="${TMPDIR%/}/StageCheck"
+          [ -d "$dir" ] && cp -R "$dir"/. stagecheck-out/
+          ls stagecheck-out | head -200
+
+      - name: Upload stage check
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stagecheck
+          path: stagecheck-out
+          if-no-files-found: warn
+          retention-days: 7
