@@ -128,6 +128,98 @@ import Testing
         }
     }
 
+    /// The sample as it is, and with each slider alone at both ends and all of them at both ends: the scenes a student can reach.
+    private func scenesAtSliderExtremes(_ figure: PremadeFigure) -> [(name: String, scene: Illustration)] {
+        var result: [(name: String, scene: Illustration)] = []
+        guard let base = AnimatedFigureCheck.scene(figure) else { return result }
+        result.append(("\(figure.type)", base))
+        let sliders = base.parameters ?? []
+        guard !sliders.isEmpty else { return result }
+        var settings: [[String: Double]] = [
+            Dictionary(uniqueKeysWithValues: sliders.map { ($0.name, $0.min) }),
+            Dictionary(uniqueKeysWithValues: sliders.map { ($0.name, $0.max) }),
+        ]
+        for slider in sliders {
+            var low = Dictionary(uniqueKeysWithValues: sliders.map { ($0.name, $0.value) })
+            var high = low
+            low[slider.name] = slider.min
+            high[slider.name] = slider.max
+            settings += [low, high]
+        }
+        for values in settings {
+            if let scene = figure.mergingParameters(values).compile(title: "t", language: AnimatedFigureCheck.language) {
+                result.append(("\(figure.type) \(values.sorted { $0.key < $1.key })", scene))
+            }
+        }
+        return result
+    }
+
+    /// What the figure plots at `time`: its curves, and the short coloured segments a polyline is made of (not ticks or dashed guides).
+    private func plottedPaths(_ scene: Illustration, at time: Double) -> [[Point2D]] {
+        let compiled = CompiledIllustration(scene)
+        let values = AnimatedFigureCheck.values(at: time)
+        var paths: [[Point2D]] = []
+        for element in scene.elements {
+            if let visible = element.visible {
+                guard let value = compiled.value(visible, values), value.isFinite, value > 0 else { continue }
+            }
+            switch element.kind {
+            case .curve:
+                let points = AnimatedFigureCheck.curvePoints(element, scene, at: time, samples: 240)
+                if points.count > 1 { paths.append(points) }
+            case .line:
+                guard element.color != "muted", element.dashed != true,
+                      let x = compiled.value(element.x, values), let y = compiled.value(element.y, values),
+                      let x2 = compiled.value(element.x2, values), let y2 = compiled.value(element.y2, values),
+                      hypot(x2 - x, y2 - y) <= 0.2 else { continue }
+                paths.append([Point2D(x: x, y: y), Point2D(x: x2, y: y2)])
+            default:
+                break
+            }
+        }
+        return paths
+    }
+
+    /// True when the path passes through the box. A jump between two far apart samples (an asymptote) is not a stroke.
+    private func path(_ points: [Point2D], touches box: LabelBoard.Box) -> Bool {
+        for index in 1..<points.count {
+            let a = points[index - 1], b = points[index]
+            let length = hypot(b.x - a.x, b.y - a.y)
+            if length > 0.5 { continue }
+            let steps = max(1, Int((length / 0.02).rounded(.up)))
+            for step in 0...steps {
+                let x = a.x + (b.x - a.x) * Double(step) / Double(steps), y = a.y + (b.y - a.y) * Double(step) / Double(steps)
+                if x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY { return true }
+            }
+        }
+        return false
+    }
+
+    @Test func labelsNeverTouchPlottedCurvesAtTheEndOrAtTheSliderExtremes() {
+        var checked = 0
+        for figure in PremadeFigure.batch3Gallery {
+            for (name, scene) in scenesAtSliderExtremes(figure) {
+                let time = 0.95 * (scene.duration ?? 0)
+                let paths = plottedPaths(scene, at: time)
+                guard !paths.isEmpty else { continue }
+                checked += 1
+                let compiled = CompiledIllustration(scene)
+                let values = AnimatedFigureCheck.values(at: time)
+                for element in scene.elements where element.kind == .label {
+                    if let visible = element.visible, (compiled.value(visible, values) ?? 0) <= 0 { continue }
+                    guard let box = AnimatedFigureCheck.labelBox(element, compiled, values) else { continue }
+                    // The text itself is about 0.3 tall; the box the labels reserve for each other is taller.
+                    let middle = (box.minY + box.maxY) / 2
+                    let text = LabelBoard.Box(minX: box.minX, maxX: box.maxX, minY: middle - 0.15, maxY: middle + 0.15)
+                    for points in paths {
+                        #expect(!path(points, touches: text), "\(name): “\(element.text ?? "")” touches a plotted curve")
+                    }
+                }
+            }
+        }
+        #expect(checked > 0)
+    }
+
     @Test func invalidBatch3FigureFallsBackToTheModelsOwnDrawing() {
         let free = Illustration(title: "t", width: 10, height: 6, parameters: [], elements: [.init(kind: .point, x: "1", y: "1")])
         var withBadPremade = free

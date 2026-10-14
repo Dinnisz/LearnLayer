@@ -672,4 +672,86 @@ import Testing
             #expect(figure("punnettSquare", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
+
+    // MARK: Layout: Lewis circles and Punnett lists
+
+    @Test func lewisCirclesStandApartAndLonePairsKeepClear() throws {
+        for molecule in PremadeFigure.lewisMolecules {
+            let built = try scene("lewisStructure", #"{"molecule": "\#(molecule.formula)"}"#)
+            let compiled = CompiledIllustration(built)
+            let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+            func shown(_ element: Illustration.Element) -> Bool { (compiled.value(element.visible, values) ?? 1) > 0 }
+            let circles = built.elements.filter { $0.kind == .circle && shown($0) }.compactMap { element -> (x: Double, y: Double, r: Double)? in
+                guard let x = compiled.value(element.x, values), let y = compiled.value(element.y, values), let r = compiled.value(element.r, values) else { return nil }
+                return (x, y, r)
+            }
+            #expect(circles.count == molecule.atoms.count, "\(molecule.formula): one circle per atom")
+            for first in circles.indices {
+                for second in circles.indices where second > first {
+                    let gap = hypot(circles[first].x - circles[second].x, circles[first].y - circles[second].y) - circles[first].r - circles[second].r
+                    #expect(gap >= -1e-6, "\(molecule.formula): circles \(first) and \(second) overlap by \(-gap)")
+                }
+                // Clear of the captions above and below.
+                #expect(circles[first].y + circles[first].r <= 5.2 && circles[first].y - circles[first].r >= 0.8, "\(molecule.formula): circle \(first) reaches a caption")
+            }
+            // Every lone-pair dot lies well between its atom's symbol and its circle's outline.
+            let dots = built.elements.filter { $0.kind == .point && shown($0) }.compactMap { element -> Point2D? in
+                guard let x = compiled.value(element.x, values), let y = compiled.value(element.y, values) else { return nil }
+                return Point2D(x: x, y: y)
+            }
+            for dot in dots {
+                guard let own = circles.min(by: { hypot($0.x - dot.x, $0.y - dot.y) < hypot($1.x - dot.x, $1.y - dot.y) }) else { continue }
+                let distance = hypot(own.x - dot.x, own.y - dot.y)
+                #expect(distance >= 0.35, "\(molecule.formula): a lone pair touches its symbol (\(distance))")
+                #expect(own.r - distance >= 0.15, "\(molecule.formula): a lone pair touches the circle (\(own.r - distance))")
+            }
+        }
+    }
+
+    @Test func punnettListsStandOnePerLineClearOfTheGrid() throws {
+        let samples = [#"{"parent1": "AaBb", "parent2": "AaBb"}"#, #"{"parent1": "Aa", "parent2": "Aa"}"#, #"{"parent1": "Aa", "parent2": "aa"}"#, #"{"parent1": "AaBb", "parent2": "aabb"}"#]
+        for json in samples {
+            let built = try scene("punnettSquare", json)
+            let compiled = CompiledIllustration(built)
+            let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+            let grid = built.elements.filter { $0.kind == .line }
+            let right = grid.compactMap { compiled.value($0.x, values) }.max() ?? 0
+            // Everything of the lists: the entries (a fraction and a genotype or class) and their titles.
+            var lists: [(text: String, box: LabelBoard.Box, x: Double, y: Double)] = []
+            for element in built.elements where element.kind == .label {
+                guard let text = element.text, (compiled.value(element.visible, values) ?? 1) > 0, let box = AnimatedFigureCheck.labelBox(element, compiled, values),
+                      let x = compiled.value(element.x, values), let y = compiled.value(element.y, values) else { continue }
+                if text.range(of: #"^\d+(/\d+)? "#, options: .regularExpression) != nil || ["Genótipos", "Fenótipos"].contains(text) { lists.append((text, box, x, y)) }
+            }
+            #expect(!lists.isEmpty, "\(json)")
+            for first in lists.indices {
+                #expect(lists[first].box.minX > right + 0.2, "\(json): “\(lists[first].text)” is too close to the grid (\(lists[first].box.minX) vs \(right))")
+                for second in lists.indices where second > first {
+                    let a = lists[first].box, b = lists[second].box
+                    let shrunk = LabelBoard.Box(minX: b.minX + 0.02, maxX: b.maxX - 0.02, minY: b.minY + 0.02, maxY: b.maxY - 0.02)
+                    #expect(!a.overlaps(shrunk), "\(json): “\(lists[first].text)” and “\(lists[second].text)” overlap")
+                }
+            }
+        }
+        // The dihybrid cross: one genotype and one phenotype a line, each list in order from the top.
+        let built = try scene("punnettSquare", #"{"parent1": "AaBb", "parent2": "AaBb"}"#)
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        // "1/16 aabb" is both a genotype and a class, so each list is read from its own side of the picture.
+        func column(_ texts: [String], from low: Double, to high: Double) throws -> [(x: Double, y: Double)] {
+            try texts.map { text in
+                let element = try #require(built.elements.first { element in
+                    guard element.kind == .label, element.text == text, let x = compiled.value(element.x, values) else { return false }
+                    return x >= low && x < high
+                }, "\(text) missing")
+                return (try #require(compiled.value(element.x, values)), try #require(compiled.value(element.y, values)))
+            }
+        }
+        for (texts, low, high) in [(["1/16 AABB", "1/8 AABb", "1/16 AAbb", "1/8 AaBB", "1/4 AaBb", "1/8 Aabb", "1/16 aaBB", "1/8 aaBb", "1/16 aabb"], 6.0, 8.0),
+                                   (["9/16 A_B_", "3/16 A_bb", "3/16 aaB_", "1/16 aabb"], 8.0, 10.0)] {
+            let spots = try column(texts, from: low, to: high)
+            #expect(Set(spots.map(\.x)).count == 1, "one column: \(spots)")
+            for index in 1..<spots.count { #expect(spots[index - 1].y - spots[index].y >= 0.46, "one result a line, in order: \(texts[index])") }
+        }
+    }
 }

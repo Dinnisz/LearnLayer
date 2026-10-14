@@ -493,11 +493,16 @@ struct FigureCanvas {
     }
 
     /// Axes through zero where it lies in the frame, with a few numbered ticks.
-    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true) {
+    /// With `xNameBeyond`, the name of the x axis stands past the arrow's tip instead of above the axis, for curves that end at the right edge.
+    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true, xNameBeyond: Bool = false) {
         let ay = frame.axisY, ax = frame.axisX
         arrow(frame.left, ay, frame.right + 0.2, ay, color: "muted")
         arrow(ax, frame.bottom, ax, frame.top + 0.2, color: "muted")
-        label(xName, frame.right + 0.1, ay + 0.3, anchor: "trailing", color: "white")
+        if xNameBeyond {
+            label(xName, frame.right + 0.3, ay, anchor: "leading", color: "white")
+        } else {
+            label(xName, frame.right + 0.1, ay + 0.3, anchor: "trailing", color: "white")
+        }
         label(yName, ax + 0.18, frame.top - 0.05, anchor: "leading", color: "white")
         guard ticks else { return }
         let xStep = TemplateBuilder.step(for: frame.xHigh - frame.xLow)

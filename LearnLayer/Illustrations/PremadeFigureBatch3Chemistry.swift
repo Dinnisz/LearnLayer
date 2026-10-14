@@ -90,7 +90,7 @@ extension PremadeFigure {
                           atoms: [atom("C", 0, 0, 0), atom("H", -1, 0, 0), atom("H", 1, 0, 0), atom("H", 0, 1, 0), atom("H", 0, -1, 0)],
                           bonds: [bond(0, 1), bond(0, 2), bond(0, 3), bond(0, 4)]),
             LewisMolecule(formula: "CCl₄", namePT: "tetraclorometano", nameEN: "carbon tetrachloride",
-                          atoms: [atom("C", 0, 0, 0), atom("Cl", -1.15, 0, 3), atom("Cl", 1.15, 0, 3), atom("Cl", 0, 1.15, 3), atom("Cl", 0, -1.15, 3)],
+                          atoms: [atom("C", 0, 0, 0), atom("Cl", -0.8, 0.8, 3), atom("Cl", 0.8, 0.8, 3), atom("Cl", -0.8, -0.8, 3), atom("Cl", 0.8, -0.8, 3)],
                           bonds: [bond(0, 1), bond(0, 2), bond(0, 3), bond(0, 4)]),
             LewisMolecule(formula: "CO₂", namePT: "dióxido de carbono", nameEN: "carbon dioxide",
                           atoms: [atom("O", -1.2, 0, 2, 3), atom("C", 0, 0, 0), atom("O", 1.2, 0, 2, 3)], bonds: [bond(0, 1, 2), bond(1, 2, 2)]),
@@ -160,6 +160,11 @@ extension PremadeFigure {
         return taken.sorted()
     }
 
+    /// The octet circle round an atom (a duet for hydrogen), in world units; the lone pairs sit well inside it.
+    static func lewisRingRadius(of symbol: String) -> Double { symbol == "H" ? 0.5 : 0.8 }
+    /// How far from its atom the two dots of a lone pair sit: clear of the symbol and of the circle.
+    static let lewisPairDistance = 0.5
+
     func compileLewisStructure(title: String, language: String) -> Illustration? {
         guard let name = textParam("molecule") ?? textParam("formula"), let molecule = Self.lewisMolecule(named: name) else { return nil }
         var canvas = FigureCanvas(language: language)
@@ -197,12 +202,17 @@ extension PremadeFigure {
         }
         canvas.caption("\(molecule.formula): " + canvas.say(molecule.namePT, molecule.nameEN), row: 1, color: "white", visible: Anim.after(Teach.start(0)))
 
-        // Layout: the sketch scaled to the room, but never larger than a bond of 1.7.
+        // Layout: the sketch scaled to the room (a bond never longer than 2), so that every atom's octet circle stays inside
+        // the picture, clear of the captions, and no two circles overlap.
         let xs = molecule.atoms.map(\.x), ys = molecule.atoms.map(\.y)
-        let spanX = max((xs.max() ?? 0) - (xs.min() ?? 0), 0.4), spanY = max((ys.max() ?? 0) - (ys.min() ?? 0), 0.4)
-        let scale = min(1.7, (6.0 - 1.4) / spanX, (3.2 - 1.2) / max(spanY, 0.4))
-        let centre = Point2D(x: 5.0, y: 3.1)
         let midX = ((xs.max() ?? 0) + (xs.min() ?? 0)) / 2, midY = ((ys.max() ?? 0) + (ys.min() ?? 0)) / 2
+        var scale = 2.0
+        for atom in molecule.atoms {
+            let radius = Self.lewisRingRadius(of: atom.symbol)
+            if abs(atom.x - midX) > 1e-9 { scale = min(scale, (4.6 - radius) / abs(atom.x - midX)) }
+            if abs(atom.y - midY) > 1e-9 { scale = min(scale, (2.1 - radius) / abs(atom.y - midY)) }
+        }
+        let centre = Point2D(x: 5.0, y: 3.0)
         func place(_ atom: LewisAtom) -> Point2D { Point2D(x: centre.x + scale * (atom.x - midX), y: centre.y + scale * (atom.y - midY)) }
         let spots = molecule.atoms.map(place)
 
@@ -234,8 +244,8 @@ extension PremadeFigure {
             for (slot, degrees) in angles.enumerated() {
                 let radians = degrees * Double.pi / 180
                 let visible = kept.contains(slot) ? pairs : converting
-                let cx = spots[index].x + 0.45 * cos(radians), cy = spots[index].y + 0.45 * sin(radians)
-                let sx = -sin(radians) * 0.09, sy = cos(radians) * 0.09
+                let cx = spots[index].x + Self.lewisPairDistance * cos(radians), cy = spots[index].y + Self.lewisPairDistance * sin(radians)
+                let sx = -sin(radians) * 0.1, sy = cos(radians) * 0.1
                 canvas.dot(cx + sx, cy + sy, color: "second", visible: visible)
                 canvas.dot(cx - sx, cy - sy, color: "second", visible: visible)
             }
@@ -249,7 +259,7 @@ extension PremadeFigure {
         // The octet of every atom (a duet for hydrogen), drawn once the structure is complete.
         for (index, atom) in molecule.atoms.enumerated() {
             let exception = molecule.formula == "BF₃" && atom.symbol == "B"
-            canvas.ring(spots[index].x, spots[index].y, radius: atom.symbol == "H" ? 0.5 : 0.62, color: exception ? "second" : "accent",
+            canvas.ring(spots[index].x, spots[index].y, radius: Self.lewisRingRadius(of: atom.symbol), color: exception ? "second" : "accent",
                         dashed: true, visible: Anim.after(Teach.start(3) + 0.5))
         }
         canvas.recordSteps(Teach.boundaries(steps: steps))
@@ -347,39 +357,69 @@ extension PremadeFigure {
 
         // The picture: energy up, reaction coordinate to the right, the reactants' level at height 0.
         let top = max(activation, 0) * 1.12, bottom = min(deltaH, 0) - 0.18 * (top - min(deltaH, 0))
-        let frame = PremadeFrame(xLow: 0, xHigh: 1, yLow: bottom, yHigh: top, left: 1.6, right: 8.6, bottom: 1.5, top: 4.9)
+        let frame = PremadeFrame(xLow: 0, xHigh: 1, yLow: bottom, yHigh: top, left: 1.6, right: 8.6, bottom: 1.5, top: 4.65)
         canvas.arrow(frame.left, frame.bottom, frame.right + 0.5, frame.bottom, color: "muted")
         canvas.arrow(frame.left, frame.bottom, frame.left, frame.top + 0.3, color: "muted")
         canvas.label(canvas.say("coordenada de reação", "reaction coordinate"), frame.right + 0.4, frame.bottom - 0.3, anchor: "trailing", color: "muted")
         canvas.label(canvas.say("energia (kJ/mol)", "energy (kJ/mol)"), frame.left + 0.15, frame.top + 0.25, anchor: "leading", color: "muted")
         let curve = PlottedFunction(Self.profileExpression(deltaH: deltaH, bump: profile.bumpHeight))
         if let curve { canvas.plot(curve, in: frame, from: 0, to: 1, color: "white", start: Teach.start(0), end: Teach.start(0) + 1.0) }
+        // Everything drawn as a line, sampled, so that the labels of the barriers can keep clear of it.
+        var drawn: [Point2D] = (0...200).map { Point2D(x: frame.x(Double($0) / 200), y: frame.y(profile.energy(at: Double($0) / 200))) }
+        func remember(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) {
+            let steps = max(2, Int(hypot(x2 - x1, y2 - y1) / 0.05))
+            for step in 0...steps { drawn.append(Point2D(x: x1 + (x2 - x1) * Double(step) / Double(steps), y: y1 + (y2 - y1) * Double(step) / Double(steps))) }
+        }
+        /// The first spot whose text stays 0.1 clear of every line, and of the other labels; the first spot if none does.
+        func placeLabel(_ text: String, color: String, visible: String, leading: Bool, spots: [(x: Double, y: Double)]) {
+            let width = Double(text.count) * 0.14
+            for spot in spots {
+                let minX = leading ? spot.x : spot.x - width
+                let near = drawn.contains { $0.x > minX - 0.1 && $0.x < minX + width + 0.1 && abs($0.y - spot.y) < 0.17 + 0.1 }
+                if near { continue }
+                if canvas.label(text, spot.x, spot.y, anchor: leading ? "leading" : "trailing", color: color, visible: visible) { return }
+            }
+            if let first = spots.first { canvas.label(text, first.x, first.y, anchor: leading ? "leading" : "trailing", color: color, visible: visible, claim: false) }
+        }
         // The two levels.
         let levels = Anim.after(Teach.start(1))
         canvas.line(frame.left, frame.y(0), frame.x(0.5), frame.y(0), color: "muted", dashed: true, visible: levels)
         canvas.line(frame.x(0.5), frame.y(deltaH), frame.right, frame.y(deltaH), color: "muted", dashed: true, visible: levels)
+        remember(frame.left, frame.y(0), frame.x(0.5), frame.y(0))
+        remember(frame.x(0.5), frame.y(deltaH), frame.right, frame.y(deltaH))
         canvas.label(canvas.say("reagentes", "reactants"), frame.x(0.1), frame.y(0) + 0.28, anchor: "center", color: "white", visible: levels)
         canvas.label(canvas.say("produtos", "products"), frame.x(0.9), frame.y(deltaH) + (deltaH >= 0 ? 0.28 : -0.28), anchor: "center", color: "white", visible: levels)
         // The activation energy, from the reactants' level to the top of the peak, comes with the levels.
         let eaX = frame.x(0.3)
         canvas.line(eaX, frame.y(activation), frame.x(0.5), frame.y(activation), color: "muted", dashed: true, visible: Anim.after(Teach.start(2)))
         canvas.growingArrow(Point2D(x: eaX, y: frame.y(0)), Point2D(x: eaX, y: frame.y(activation)), start: Teach.start(2), color: "accent")
-        canvas.label("Ea = \(n(activation)) kJ/mol", eaX - 0.12, frame.y(activation / 2), anchor: "trailing", color: "accent", visible: Anim.after(Teach.start(2) + 0.8))
+        remember(eaX, frame.y(0), eaX, frame.y(activation))
+        remember(eaX, frame.y(activation), frame.x(0.5), frame.y(activation))
         // The enthalpy change, from the reactants level to the products level.
         let dhX = frame.x(0.78)
         if abs(deltaH) > 1e-9 {
             canvas.growingArrow(Point2D(x: dhX, y: frame.y(0)), Point2D(x: dhX, y: frame.y(deltaH)), start: Teach.start(3), color: "second")
+            remember(dhX, frame.y(0), dhX, frame.y(deltaH))
             canvas.label("ΔH = \(n(deltaH)) kJ/mol", dhX + 0.12, frame.y(deltaH / 2), anchor: "leading", color: "second", visible: Anim.after(Teach.start(3) + 0.8))
         } else {
             canvas.label("ΔH = 0", dhX + 0.12, frame.y(0) + 0.28, anchor: "leading", color: "second", visible: Anim.after(Teach.start(3)))
         }
+        // Ea: above the dashed line of the peak, to the right of the arrow's tip, else beside the arrow.
+        let eaText = "Ea = \(n(activation)) kJ/mol"
+        placeLabel(eaText, color: "accent", visible: Anim.after(Teach.start(2) + 0.8), leading: true,
+                   spots: [(eaX + 0.3, frame.y(activation) + 0.33), (eaX + 0.3, frame.y(activation) + 0.5), (eaX + 0.3, frame.y(activation) - 0.5)])
         // A catalyst opens a lower peak between the same two levels.
         if let lowCurve, let catalysed, let lowFunction = PlottedFunction(Self.profileExpression(deltaH: deltaH, bump: lowCurve.bumpHeight)) {
             canvas.plot(lowFunction, in: frame, from: 0, to: 1, color: "accent", dashed: true, start: Teach.start(4), end: Teach.start(4) + 1.0)
             let lowX = frame.x(0.62)
             canvas.line(frame.x(0.5), frame.y(catalysed), lowX, frame.y(catalysed), color: "accent", dashed: true, visible: Anim.after(Teach.start(4)))
             canvas.growingArrow(Point2D(x: lowX, y: frame.y(0)), Point2D(x: lowX, y: frame.y(catalysed)), start: Teach.start(4), color: "accent")
-            canvas.label("Ea = \(n(catalysed))", lowX + 0.12, frame.y(catalysed / 2), anchor: "leading", color: "accent", visible: Anim.after(Teach.start(4) + 0.8))
+            for step in 0...200 { drawn.append(Point2D(x: frame.x(Double(step) / 200), y: frame.y(lowCurve.energy(at: Double(step) / 200)))) }
+            remember(frame.x(0.5), frame.y(catalysed), lowX, frame.y(catalysed))
+            remember(lowX, frame.y(0), lowX, frame.y(catalysed))
+            // To the right of the arrow, as high as there is room, clear of both curves.
+            placeLabel("Ea = \(n(catalysed))", color: "accent", visible: Anim.after(Teach.start(4) + 0.8), leading: true,
+                       spots: [0.8, 0.65, 0.5, 0.35, 0.2].map { (lowX + 0.25, frame.y(catalysed * $0)) })
         }
         canvas.recordSteps(Teach.boundaries(steps: steps, grow: 1.1))
         var parameters: [Illustration.Parameter] = []
@@ -484,13 +524,14 @@ extension PremadeFigure {
         // Step 1: where the titration starts.
         let start = Anim.after(Teach.start(0))
         canvas.dot(frame.x(0), frame.y(initial), color: "white", visible: start)
-        canvas.labelBeside("pH₀ = \(n(initial, 3))", frame.x(0), frame.y(initial), color: "white", visible: start)
         // Step 2: the curve, from many small steps of the exact pH, laid out by length along it.
         let raw = (0...400).map { Point2D(x: frame.x(2 * equivalence * Double($0) / 400), y: frame.y(titration.pH(addingBase: 2 * equivalence * Double($0) / 400))) }
         let curve = PlaneGeometry.resample(raw, spacing: 0.08)
         let speed = 6.0
         canvas.growingPolyline(curve, start: Teach.start(1), speed: speed, color: "white")
         let curveEnd = Teach.start(1) + Self.length(of: curve) / speed
+        // The label of the start is placed once the curve is on the board, so that it keeps off it.
+        canvas.labelBeside("pH₀ = \(n(initial, 3))", frame.x(0), frame.y(initial), color: "white", visible: start)
         // Step 3: the equivalence point, where the pH climbs fastest.
         let marked = Anim.after(max(Teach.start(2), curveEnd + 0.1))
         canvas.line(frame.x(equivalence), frame.axisY, frame.x(equivalence), frame.y(atEquivalence), color: "accent", dashed: true, visible: marked)
@@ -1018,8 +1059,9 @@ extension PremadeFigure {
                        row: 0, color: "white", visible: Anim.after(Teach.start(0)))
 
         // The grid: the first parent's gametes down the side, the second's across the top.
-        let cellWidth = size == 2 ? 1.4 : 1.15, cellHeight = size == 2 ? 1.0 : 0.72
-        let left = 2.1, top = 3.9
+        // A 4 × 4 grid is kept low and to the left, so that the two lists of results (one result a line) stand clear of it.
+        let cellWidth = size == 2 ? 1.4 : 1.1, cellHeight = size == 2 ? 1.0 : 0.6
+        let left = size == 2 ? 2.1 : 1.7, top = size == 2 ? 3.9 : 4.35
         func centre(_ row: Int, _ column: Int) -> Point2D {
             Point2D(x: left + cellWidth * (Double(column) + 0.5), y: top - cellHeight * (Double(row) + 0.5))
         }
@@ -1047,26 +1089,29 @@ extension PremadeFigure {
         let genotypes = square.genotypeCounts, phenotypes = square.phenotypeCounts
         let cellsEnd = Teach.start(1) + delay * Double(total)
         let genotypesAt = cellsEnd + 0.4, phenotypesAt = genotypesAt + 1.3
-        // The lists at the right: one column when short, two when long, a row every 0.47 so that no two touch.
-        func list(_ entries: [(String, Int)], title: String, titleY: Double, firstRow: Double, rows: Int, at when: Double, color: (String) -> String) {
-            canvas.label(title, 7.0, titleY, anchor: "leading", color: "muted", visible: Anim.after(when))
+        // The lists at the right, a row every 0.48 so that no two touch. A short cross has them in one block; the 4 × 4 grid has
+        // the genotypes in one column and the phenotypes in another, each result on a line, in the order of the genotypes.
+        let tall = size > 2
+        let genotypeX = tall ? 6.5 : 7.0, phenotypeX = tall ? 8.3 : 7.0, rowStep = tall ? 0.48 : 0.47
+        func list(_ entries: [(String, Int)], title: String, x: Double, titleY: Double, firstRow: Double, rows: Int, at when: Double, color: (String) -> String) {
+            canvas.label(title, x, titleY, anchor: "leading", color: "muted", visible: Anim.after(when))
             for (index, entry) in entries.enumerated() {
                 let column = index / rows, row = index % rows
-                canvas.label("\(Self.fraction(entry.1, of: total)) \(entry.0)", 7.0 + 1.55 * Double(column), firstRow - 0.47 * Double(row), anchor: "leading",
+                canvas.label("\(Self.fraction(entry.1, of: total)) \(entry.0)", x + 1.55 * Double(column), firstRow - rowStep * Double(row), anchor: "leading",
                              color: color(entry.0), visible: Anim.after(when))
             }
         }
-        list(genotypes.map { ($0.genotype, $0.count) }, title: canvas.say("Genótipos", "Genotypes"), titleY: 4.62, firstRow: 4.12,
-             rows: genotypes.count > 5 ? 5 : max(genotypes.count, 1), at: genotypesAt, color: { _ in "white" })
+        list(genotypes.map { ($0.genotype, $0.count) }, title: canvas.say("Genótipos", "Genotypes"), x: genotypeX, titleY: tall ? 4.93 : 4.62, firstRow: tall ? 4.42 : 4.12,
+             rows: tall ? max(genotypes.count, 1) : (genotypes.count > 5 ? 5 : max(genotypes.count, 1)), at: genotypesAt, color: { _ in "white" })
         // A class with every gene dominant is blue, every gene recessive orange, the others grey.
         func color(_ phenotype: String) -> String {
             let genes = phenotype.count / 2, dominant = phenotype.filter { $0 == "_" }.count
             return dominant == genes ? "accent" : (dominant == 0 ? "second" : "muted")
         }
         let genotypeRows = genotypes.count > 5 ? 5 : genotypes.count
-        let phenotypeTitle = 4.12 - 0.47 * Double(genotypeRows - 1) - 0.55
-        list(phenotypes.map { ($0.phenotype, $0.count) }, title: canvas.say("Fenótipos", "Phenotypes"), titleY: phenotypeTitle, firstRow: phenotypeTitle - 0.5,
-             rows: phenotypes.count > 3 ? 2 : max(phenotypes.count, 1), at: phenotypesAt, color: color)
+        let phenotypeTitle = tall ? 4.93 : 4.12 - 0.47 * Double(genotypeRows - 1) - 0.55
+        list(phenotypes.map { ($0.phenotype, $0.count) }, title: canvas.say("Fenótipos", "Phenotypes"), x: phenotypeX, titleY: phenotypeTitle, firstRow: tall ? 4.42 : phenotypeTitle - 0.5,
+             rows: tall ? max(phenotypes.count, 1) : (phenotypes.count > 3 ? 2 : max(phenotypes.count, 1)), at: phenotypesAt, color: color)
         for row in 0..<size {
             for column in 0..<size {
                 let cellClass = square.phenotype(of: square.cells[row][column])

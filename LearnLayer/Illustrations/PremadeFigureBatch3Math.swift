@@ -1163,7 +1163,7 @@ extension PremadeFigure {
     static func vennCircles(sets: Int) -> [VennCircle] {
         sets == 2
             ? [VennCircle(x: 3.9, y: 3.0, r: 1.5), VennCircle(x: 6.1, y: 3.0, r: 1.5)]
-            : [VennCircle(x: 4.15, y: 3.5, r: 1.2), VennCircle(x: 5.85, y: 3.5, r: 1.2), VennCircle(x: 5.0, y: 2.2, r: 1.2)]
+            : [VennCircle(x: 4.25, y: 3.5, r: 1.25), VennCircle(x: 5.75, y: 3.5, r: 1.25), VennCircle(x: 5.0, y: 2.25, r: 1.25)]
     }
 
     static func vennMask(_ circles: [VennCircle], _ x: Double, _ y: Double) -> Int {
@@ -1191,8 +1191,16 @@ extension PremadeFigure {
         var spots: [Int: Point2D] = [:]
         for (mask, entry) in sums where entry.n > 0 {
             let centre = Point2D(x: entry.x / entry.n, y: entry.y / entry.n)
-            // A crescent's centre of mass may lie outside it: then the nearest point of the region.
-            if vennMask(circles, centre.x, centre.y) == mask {
+            if mask != 0, let inside = samples[mask] {
+                // Inside a circle, away from every outline: the number must not touch one. Up to 0.45 clear counts the same,
+                // and among those the point nearest the centre of mass wins.
+                func score(_ point: Point2D) -> Double {
+                    let clear = circles.map { abs(hypot(point.x - $0.x, point.y - $0.y) - $0.r) }.min() ?? 0.45
+                    return min(clear, 0.45) - 0.01 * point.distance(to: centre)
+                }
+                spots[mask] = inside.max { score($0) < score($1) }
+            } else if vennMask(circles, centre.x, centre.y) == mask {
+                // Outside every circle: the centre of mass.
                 spots[mask] = centre
             } else if let nearest = samples[mask]?.min(by: { $0.distance(to: centre) < $1.distance(to: centre) }) {
                 spots[mask] = nearest
