@@ -10,11 +10,12 @@ import Testing
         try #require(AnimatedFigureCheck.scene(figure(type, json)))
     }
 
-    /// Arrows at `time` (default: the end): colour, tail, tip.
+    /// The arrows drawn at `time` (default: the end): colour, tail, tip.
     private func arrows(_ built: Illustration, at time: Double? = nil) -> [(color: String, from: Point2D, to: Point2D)] {
         let compiled = CompiledIllustration(built)
         let values = AnimatedFigureCheck.values(at: time ?? 0.95 * (built.duration ?? 0))
         return built.elements.compactMap { element in
+            if let visible = element.visible, (compiled.value(visible, values) ?? 0) <= 0 { return nil }
             guard element.kind == .arrow, let x = compiled.value(element.x, values), let y = compiled.value(element.y, values),
                   let x2 = compiled.value(element.x2, values), let y2 = compiled.value(element.y2, values) else { return nil }
             return (element.color ?? "white", Point2D(x: x, y: y), Point2D(x: x2, y: y2))
@@ -245,6 +246,93 @@ import Testing
         #expect(AnimatedFigureCheck.finalLabels(english).contains("KE") && AnimatedFigureCheck.finalLabels(english).contains("PE"))
         for json in [#"{"h": 0}"#, #"{"m": -1, "h": 5}"#, #"{"h": 5, "v0": -3}"#, #"{"h": 5, "g": 0}"#] {
             #expect(figure("energyBars", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
+
+    // MARK: Collision
+
+    @Test func collisionConservesMomentumAndFollowsRestitution() throws {
+        // 2 kg at 3 m/s hits 1 kg at rest.
+        let elastic = PremadeFigure.Collision(m1: 2, m2: 1, v1: 3, v2: 0, restitution: 1)
+        #expect(abs(elastic.v1After - 1) < 1e-12 && abs(elastic.v2After - 4) < 1e-12)
+        #expect(abs(elastic.momentumAfter - elastic.momentumBefore) < 1e-12 && abs(elastic.kineticAfter - elastic.kineticBefore) < 1e-12)
+        let inelastic = PremadeFigure.Collision(m1: 2, m2: 1, v1: 3, v2: 0, restitution: 0)
+        #expect(abs(inelastic.v1After - 2) < 1e-12 && abs(inelastic.v2After - 2) < 1e-12, "they move together")
+        #expect(abs(inelastic.momentumAfter - 6) < 1e-12 && abs(inelastic.kineticAfter - 6) < 1e-12 && inelastic.kineticBefore == 9)
+        // Kinetic energy lost is ½·μ·(1 − e²)·(v₁ − v₂)², with μ the reduced mass.
+        for e in [0.0, 0.25, 0.5, 0.9, 1.0] {
+            let hit = PremadeFigure.Collision(m1: 3, m2: 5, v1: 4, v2: -2, restitution: e)
+            #expect(abs(hit.momentumAfter - hit.momentumBefore) < 1e-12, "e = \(e)")
+            #expect(abs((hit.v2After - hit.v1After) + e * (hit.v2 - hit.v1)) < 1e-12, "Newton's law of restitution")
+            let reduced = hit.m1 * hit.m2 / (hit.m1 + hit.m2)
+            #expect(abs((hit.kineticBefore - hit.kineticAfter) - 0.5 * reduced * (1 - e * e) * 36) < 1e-9)
+        }
+        // Equal masses, elastic: the velocities are exchanged.
+        let swap = PremadeFigure.Collision(m1: 1, m2: 1, v1: 3, v2: 1, restitution: 1)
+        #expect(abs(swap.v1After - 1) < 1e-12 && abs(swap.v2After - 3) < 1e-12)
+    }
+
+    @Test func collisionBlocksTouchAtContactAndSeparateByTheRestitution() throws {
+        let built = try scene("collision", #"{"m1": 1, "m2": 1, "v1": 3, "v2": 1, "e": 0.5}"#)
+        let compiled = CompiledIllustration(built)
+        let blocks = built.elements.filter { $0.kind == .rect }
+        let first = try #require(blocks.first { $0.color == "accent" }), second = try #require(blocks.first { $0.color == "second" })
+        func rightFaceOfFirst(_ t: Double) throws -> Double {
+            try #require(compiled.value(first.x, AnimatedFigureCheck.values(at: t))) + (try #require(compiled.value(first.w, AnimatedFigureCheck.values(at: t))))
+        }
+        func leftFaceOfSecond(_ t: Double) throws -> Double { try #require(compiled.value(second.x, AnimatedFigureCheck.values(at: t))) }
+        func gap(_ t: Double) throws -> Double { try leftFaceOfSecond(t) - rightFaceOfFirst(t) }
+        let wait = 0.9, contact = 0.9 + 2.2
+        // Closing at v₁ − v₂ = 2: the gap shrinks until the contact time, where it is zero.
+        #expect(try gap(0) > 0.5 && abs(try gap(contact)) < 1e-6)
+        let closing = (try gap(wait + 0.5) - gap(wait + 1.5)) / 1.0
+        #expect(closing > 0)
+        // After contact the separation speed is e times the closing speed (restitution 0.5).
+        let separating = (try gap(contact + 1.5) - gap(contact + 0.5)) / 1.0
+        #expect(abs(separating / closing - 0.5) < 1e-6, "separating \(separating), closing \(closing)")
+        // Momentum, read off the picture (speed scale k cancels): m₁·ẋ₁ + m₂·ẋ₂ is the same before and after.
+        func speed(_ block: Illustration.Element, from t: Double) throws -> Double {
+            (try #require(compiled.value(block.x, AnimatedFigureCheck.values(at: t + 0.5))) - (try #require(compiled.value(block.x, AnimatedFigureCheck.values(at: t))))) / 0.5
+        }
+        let pBefore = try speed(first, from: wait + 0.2) + speed(second, from: wait + 0.2)
+        let pAfter = try speed(first, from: contact + 0.4) + speed(second, from: contact + 0.4)
+        #expect(abs(pBefore - pAfter) < 1e-6, "equal masses: the sum of the velocities is conserved")
+        // The ratio of the speeds is the ratio of the velocities: v₁ : v₂ = 3 : 1 before.
+        #expect(abs(try speed(first, from: wait + 0.2) / speed(second, from: wait + 0.2) - 3) < 1e-6)
+        // Nothing leaves the picture at any time.
+        for index in 0...80 {
+            let problems = AnimatedFigureCheck.boundsProblems(built, at: (built.duration ?? 0) * Double(index) / 80)
+            #expect(problems.isEmpty, "\(problems.prefix(2))")
+        }
+    }
+
+    @Test func collisionWritesBeforeAndAfter() throws {
+        let built = try scene("collision", #"{"m1": 2, "m2": 1, "v1": 3, "v2": 0, "kind": "elastic"}"#)
+        let before = AnimatedFigureCheck.labels(built, at: 1.5)
+        #expect(before.contains("Antes: p = m₁v₁ + m₂v₂ = 2·3 + 1·0 = 6 kg·m/s"), "\(before)")
+        #expect(before.contains("Ec = ½m₁v₁² + ½m₂v₂² = 9 J"))
+        #expect(before.contains("v₁") && !before.contains("v₂"), "a block at rest has no velocity arrow: \(before)")
+        let after = AnimatedFigureCheck.finalLabels(built)
+        #expect(after.contains("Depois: p′ = 2·1 + 1·4 = 6 kg·m/s (conservada)"), "\(after)")
+        #expect(after.contains("Ec′ = 9 J: conserva-se (elástica)"), "\(after)")
+        #expect(after.contains("v₁′") && after.contains("v₂′"))
+        let sticky = AnimatedFigureCheck.finalLabels(try scene("collision", #"{"m1": 2, "m2": 3, "v1": 4, "v2": -1, "kind": "inelastic"}"#))
+        #expect(sticky.contains("Depois: p′ = 2·1 + 3·1 = 5 kg·m/s (conservada)") && sticky.contains("Ec′ = 2,5 J: perdem-se 15 J (inelástica)"), "\(sticky)")
+        // Arrow lengths follow the speeds: v₂′ = 4 is 4/1 of v₁′ = 1.
+        let arrows = arrows(built)
+        let lengths = arrows.map { abs($0.to.x - $0.from.x) }.sorted()
+        #expect(lengths.count == 2 && abs(lengths[1] / lengths[0] - 4) < 1e-6)
+    }
+
+    @Test func collisionSlidersAndRefusals() throws {
+        let base = figure("collision", #"{"m1": 2, "m2": 1, "v1": 3, "v2": 0, "kind": "elastic"}"#)
+        #expect(base.needsParameterRecompile)
+        let moved = try #require(base.mergingParameters(["e": 0, "m1": 1, "m2": 1, "v1": 2]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(moved).contains("Ec′ = 1 J: perdem-se 1 J (inelástica)"), "\(AnimatedFigureCheck.finalLabels(moved))")
+        #expect(moved.parameters?.map(\.name) == ["m1", "m2", "e", "v1"])
+        for json in [#"{"m1": 2, "m2": 1, "v1": 0, "v2": 1}"#, #"{"m1": -1, "m2": 1, "v1": 3}"#, #"{"m1": 2, "m2": 1, "v1": 3, "e": 1.5}"#,
+                     #"{"m1": 2, "m2": 1, "v1": 3, "kind": "sticky"}"#, #"{"m1": 2, "m2": 1}"#] {
+            #expect(figure("collision", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
 }

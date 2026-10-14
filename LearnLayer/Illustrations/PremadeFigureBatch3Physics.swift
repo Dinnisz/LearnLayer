@@ -272,3 +272,131 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: motionEnd + 1.0), parameters: parameters)
     }
 }
+
+// MARK: - Collision before and after
+
+extension PremadeFigure {
+    struct Collision: Equatable {
+        var m1: Double
+        var m2: Double
+        var v1: Double
+        var v2: Double
+        /// Coefficient of restitution: 1 elastic, 0 perfectly inelastic.
+        var restitution: Double
+
+        /// The velocities after the collision, from momentum conservation and v₂′ − v₁′ = −e(v₂ − v₁).
+        var v1After: Double { ((m1 - restitution * m2) * v1 + (1 + restitution) * m2 * v2) / (m1 + m2) }
+        var v2After: Double { ((m2 - restitution * m1) * v2 + (1 + restitution) * m1 * v1) / (m1 + m2) }
+        var momentumBefore: Double { m1 * v1 + m2 * v2 }
+        var momentumAfter: Double { m1 * v1After + m2 * v2After }
+        var kineticBefore: Double { 0.5 * m1 * v1 * v1 + 0.5 * m2 * v2 * v2 }
+        var kineticAfter: Double { 0.5 * m1 * v1After * v1After + 0.5 * m2 * v2After * v2After }
+    }
+
+    func collision() -> Collision? {
+        guard let m1 = numberParam("m1"), let m2 = numberParam("m2"), let v1 = numberParam("v1") else { return nil }
+        let v2 = numberParam("v2") ?? 0
+        var restitution = 1.0
+        if let given = numberParam("e") {
+            restitution = given
+        } else if let kind = textParam("kind") {
+            switch kind {
+            case "elastic": restitution = 1
+            case "inelastic": restitution = 0
+            default: return nil
+            }
+        }
+        // Block 1 is on the left and must be catching up with block 2.
+        guard (0.01...1e3).contains(m1), (0.01...1e3).contains(m2), abs(v1) <= 100, abs(v2) <= 100, v1 > v2,
+              (0...1).contains(restitution) else { return nil }
+        return Collision(m1: m1, m2: m2, v1: v1, v2: v2, restitution: restitution)
+    }
+
+    func compileCollision(title: String, language: String) -> Illustration? {
+        guard let hit = collision() else { return nil }
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double) -> String { canvas.number(value, digits: 3) }
+        let after1 = hit.v1After, after2 = hit.v2After
+
+        // Timing: the blocks wait, then travel for `approach` seconds to touch at the contact time, then separate (or not).
+        let wait = 0.9, approach = 2.2, tail = 2.4
+        let contact = wait + approach, end = contact + tail
+        let kindText: String
+        if abs(hit.restitution - 1) < 1e-9 {
+            kindText = canvas.say("elástica", "elastic")
+        } else if hit.restitution < 1e-9 {
+            kindText = canvas.say("inelástica", "perfectly inelastic")
+        } else {
+            kindText = canvas.say("parcial, e = \(n(hit.restitution))", "partial, e = \(n(hit.restitution))")
+        }
+
+        // Words first: momentum above, energy below; the "after" lines replace the "before" ones.
+        canvas.caption(canvas.say("Antes: p = m₁v₁ + m₂v₂ = \(n(hit.m1))·\(n(hit.v1)) + \(n(hit.m2))·\(n(hit.v2)) = \(n(hit.momentumBefore)) kg·m/s",
+                                  "Before: p = m₁v₁ + m₂v₂ = \(n(hit.m1))·\(n(hit.v1)) + \(n(hit.m2))·\(n(hit.v2)) = \(n(hit.momentumBefore)) kg·m/s"),
+                       row: 0, color: "white", visible: Anim.window(0.3, contact))
+        canvas.caption(canvas.say("Depois: p′ = \(n(hit.m1))·\(n(after1)) + \(n(hit.m2))·\(n(after2)) = \(n(hit.momentumAfter)) kg·m/s (conservada)",
+                                  "After: p′ = \(n(hit.m1))·\(n(after1)) + \(n(hit.m2))·\(n(after2)) = \(n(hit.momentumAfter)) kg·m/s (conserved)"),
+                       row: 0, color: "white", visible: Anim.after(contact), claim: false)
+        canvas.caption("Ec = ½m₁v₁² + ½m₂v₂² = \(n(hit.kineticBefore)) J", row: 1, color: "accent", visible: Anim.window(0.3, contact))
+        let lost = hit.kineticBefore - hit.kineticAfter
+        let energyAfter = lost < 1e-9 * max(1, hit.kineticBefore)
+            ? canvas.say("Ec′ = \(n(hit.kineticAfter)) J: conserva-se (\(kindText))", "KE′ = \(n(hit.kineticAfter)) J: conserved (\(kindText))")
+            : canvas.say("Ec′ = \(n(hit.kineticAfter)) J: perdem-se \(n(lost)) J (\(kindText))", "KE′ = \(n(hit.kineticAfter)) J: \(n(lost)) J lost (\(kindText))")
+        canvas.caption(energyAfter, row: 1, color: "accent", visible: Anim.after(contact), claim: false)
+
+        // Block sizes grow with the mass; both sit on the floor, and meet at the contact point.
+        let floor = 2.2
+        let width1 = min(1.6, max(0.7, 0.6 + 0.1 * hit.m1)), width2 = min(1.6, max(0.7, 0.6 + 0.1 * hit.m2))
+        let height1 = min(1.1, max(0.6, 0.5 + 0.06 * hit.m1)), height2 = min(1.1, max(0.6, 0.5 + 0.06 * hit.m2))
+        let lower = 1.9, upper = 8.1
+        let meeting = (lower + width1 + upper - width2) / 2
+        // The picture's speed scale k: world units per (m/s · s), as large as keeps both blocks inside [lower, upper] all the time.
+        var scale = 0.6
+        func limit(_ base: Double, _ coefficient: Double) {
+            if coefficient > 1e-12 { scale = min(scale, (upper - base) / coefficient) }
+            if coefficient < -1e-12 { scale = min(scale, (lower - base) / coefficient) }
+        }
+        // Positions of the right face of block 1 and the left face of block 2 at the start and at the end.
+        limit(meeting, -hit.v1 * approach); limit(meeting - width1, -hit.v1 * approach); limit(meeting - width1, hit.v1After * tail)
+        limit(meeting, -hit.v2 * approach); limit(meeting + width2, -hit.v2 * approach); limit(meeting + width2, hit.v2After * tail)
+        limit(meeting, hit.v2After * tail)
+        limit(meeting, hit.v1After * tail)
+        scale = max(scale, 0.01)
+        let u = "((t-\(Anim.lit(wait))+abs(t-\(Anim.lit(wait))))/2)"
+        let capped = "((\(u)+\(Anim.n(approach + tail))-abs(\(u)-\(Anim.n(approach + tail))))/2)"
+        let before = "((\(capped)+\(Anim.n(approach))-abs(\(capped)-\(Anim.n(approach))))/2)"
+        let afterContact = "((\(capped)-\(Anim.n(approach))+abs(\(capped)-\(Anim.n(approach))))/2)"
+        func face(_ v: Double, _ vAfter: Double) -> String {
+            "\(Anim.n(meeting)) + \(Anim.lit(scale))*(\(Anim.lit(v))*(\(before)-\(Anim.n(approach))) + \(Anim.lit(vAfter))*\(afterContact))"
+        }
+        let right1 = face(hit.v1, after1), left2 = face(hit.v2, after2)
+        canvas.line(0.7, floor, 9.3, floor, color: "muted")
+        canvas.elements.append(.init(kind: .rect, x: "(\(right1)) - \(Anim.n(width1))", y: Anim.n(floor), w: Anim.n(width1), h: Anim.n(height1), text: "m₁", color: "accent"))
+        canvas.elements.append(.init(kind: .rect, x: left2, y: Anim.n(floor), w: Anim.n(width2), h: Anim.n(height2), text: "m₂", color: "second"))
+
+        // Velocity arrows over each block, at two heights so that their names never meet; a velocity of zero draws none.
+        let arrowLength = 0.2
+        func velocityArrow(centre: String, y: Double, speed: Double, name: String, color: String, visible: String) {
+            guard abs(speed) > 1e-9 else { return }
+            let length = max(-1.0, min(1.0, arrowLength * speed))
+            canvas.arrow(centre, Anim.n(y), "(\(centre)) + \(Anim.lit(length))", Anim.n(y), color: color, visible: visible)
+            let reach = length + (length > 0 ? 0.32 : -0.32)
+            canvas.movingLabel(name, "(\(centre)) + \(Anim.lit(reach))", Anim.n(y), color: color, visible: visible)
+        }
+        let centre1 = "(\(right1)) - \(Anim.n(width1 / 2))", centre2 = "(\(left2)) + \(Anim.n(width2 / 2))"
+        let row1 = 3.7, row2 = 4.4
+        let beforeShown = Anim.window(0.3, contact), afterShown = Anim.after(contact)
+        velocityArrow(centre: centre1, y: row1, speed: hit.v1, name: "v₁", color: "accent", visible: beforeShown)
+        velocityArrow(centre: centre2, y: row2, speed: hit.v2, name: "v₂", color: "second", visible: beforeShown)
+        velocityArrow(centre: centre1, y: row1, speed: after1, name: "v₁′", color: "accent", visible: afterShown)
+        velocityArrow(centre: centre2, y: row2, speed: after2, name: "v₂′", color: "second", visible: afterShown)
+        canvas.recordSteps([0, 0.6, contact + 0.3, end + 0.1])
+        let parameters = [
+            Self.slider("m1", label: "m₁ (kg)", value: hit.m1, min: min(0.5, hit.m1), max: max(5, hit.m1)),
+            Self.slider("m2", label: "m₂ (kg)", value: hit.m2, min: min(0.5, hit.m2), max: max(5, hit.m2)),
+            Self.slider("e", label: "e", value: hit.restitution, min: 0, max: 1),
+            Self.slider("v1", label: "v₁ (m/s)", value: hit.v1, min: min(hit.v2 + 0.5, hit.v1), max: max(8, hit.v1)),
+        ]
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.8), parameters: parameters)
+    }
+}
