@@ -819,7 +819,7 @@ import Testing
     }
 
     @Test func anIntervalChainStaysOnePieceAndTheConstantStaysInTheFormula() {
-        let placed = NoteLayout.placedSize(estimateWidth: 70, estimateHeight: 18, reportedHeights: [40, 900])
+        let placed = NoteLayout.placedSize(estimate: (70, 18), reported: (0, 40))
         #expect(placed.width == 70)
         #expect(placed.height == 40)
         let chain = NoteMath.pieces("Em [−1,0] ⊂ ]−∞,3] a função é contínua.")
@@ -998,20 +998,17 @@ import Testing
         #expect(defined.contains { !$0.isMath && $0.text.contains("significa") })
         #expect(defined.contains { !$0.isMath && $0.text.contains("Define-se") })
         #expect(defined.contains { !$0.isMath && $0.text.contains("procura-se") })
+        // Each formula gets the width its image reports: no gap after it.
         for formula in defined where formula.isMath {
-            let estimate = NoteLayout.pieceSize(text: formula.text, isMath: true, fontSize: 13).width
-            let image = max(12, estimate * 0.45)
-            let placed = NoteLayout.placedSize(
-                estimateWidth: estimate, estimateHeight: 20, reportedHeights: [18],
-                idealWidth: image, containerWidth: 520
-            )
+            let estimate = NoteLayout.pieceSize(text: formula.text, isMath: true, fontSize: 13)
+            let image = max(12, estimate.width * 0.45)
+            let placed = NoteLayout.placedSize(estimate: estimate, reported: (image, 18), containerWidth: 520)
             #expect(abs(placed.width - image) < 1e-6)
+            #expect(placed.height == 18)
         }
-        // A measurement of the whole line is the spare room, and stays out.
-        let spare = NoteLayout.placedSize(
-            estimateWidth: 70, estimateHeight: 18, reportedHeights: [22], idealWidth: 500, containerWidth: 520
-        )
-        #expect(spare.width == 70)
+        // Wider than the line, a formula shrinks to it instead of running off.
+        let wide = NoteLayout.placedSize(estimate: (70, 18), reported: (640, 22), containerWidth: 520)
+        #expect(wide.width == 520)
 
         // Step 3 reads as written: the approximation is its own aside, whole,
         // and 20,09 keeps its decimal comma ("20, 09" is a list).
@@ -1022,18 +1019,15 @@ import Testing
         #expect(NoteMath.latex("(e³ ≈ 20,09),").contains("20{,}09"))
         #expect(LatexText.normalized(NoteMath.latex("(e³ ≈ 20,09)")).contains(#"20\decimalcomma 09"#))
 
+        // A word is placed at its own width, so "Como" is never cut to "C…".
         let conclusion = "Como g(0) < 0 < g(−1), o teorema de Bolzano garante um zero."
         let ending = NoteMath.pieces(conclusion)
-        let word = ending.first { !$0.isMath && $0.text.contains("Como") }
-        #expect(word != nil)
-        let estimate = NoteLayout.pieceSize(text: word?.text ?? "Como", isMath: false, fontSize: 13).width
-        let ideal = estimate + 28
-        let placed = NoteLayout.placedSize(
-            estimateWidth: estimate, estimateHeight: 16, reportedHeights: [16],
-            idealWidth: ideal, containerWidth: 520
-        )
+        let first = NoteLayout.items(ending).first
+        #expect(first == [NoteMath.Piece(isMath: false, text: "Como")])
+        let estimate = NoteLayout.pieceSize(text: "Como", isMath: false, fontSize: 13)
+        let ideal = estimate.width + 28
+        let placed = NoteLayout.placedSize(estimate: estimate, reported: (ideal, 16), containerWidth: 520)
         #expect(placed.width == ideal)
-        #expect(placed.width > 13 * 2)
         #expect(ending.contains { $0.isMath && $0.text.contains("g(0)") && $0.text.contains("g(−1)") })
     }
     /// `-stage` re-renders must hit the saved answer when only the drawing changed.

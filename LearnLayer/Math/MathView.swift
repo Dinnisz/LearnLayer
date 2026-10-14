@@ -28,8 +28,8 @@ struct MathView: View {
     var fontSize: CGFloat = 20
     /// The stage check reads the size this formula was actually drawn at.
     var reportsRenderedSize = false
-    /// Hug the formula so it can sit inside a sentence. A block formula still
-    /// shrinks to the column.
+    /// Hug a formula that is all words so it can sit inside a sentence.
+    /// A typeset formula always hugs its image and shrinks to the column.
     var inline = false
 
     var body: some View {
@@ -59,7 +59,7 @@ struct MathView: View {
             WordsAndMath(pieces: pieces, fontSize: fontSize)
                 .shadow(color: .black.opacity(0.7), radius: 4)
         } else {
-            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: fontSize, reportsRenderedSize: reportsRenderedSize, inline: inline)
+            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: fontSize, reportsRenderedSize: reportsRenderedSize)
                 // With no box behind it, a soft shadow keeps it clear of the blurred page.
                 .shadow(color: .black.opacity(0.7), radius: 4)
         }
@@ -116,7 +116,7 @@ struct MathView: View {
 
 #if canImport(SwiftMath)
 /// Words and formulas in one wrapping line: each word a piece of text, each
-/// stretch of maths an image, centred on a shared line.
+/// stretch of maths an image, on a shared baseline.
 private struct WordsAndMath: View {
     let pieces: [(isText: Bool, content: String)]
     let fontSize: CGFloat
@@ -143,48 +143,53 @@ private struct WordsAndMath: View {
 }
 
 /// Views left to right, wrapping to a new line when the width runs out;
-/// each line's views centred on one another.
+/// each line's views on one baseline. Each view gets the size it reports,
+/// no wider than the line: a word is never cut to "C…", a formula shrinks
+/// to the line, and no view is given room it doesn't draw.
 struct FlowLayout: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
+    /// Each view's size from its type size, for a view that reports none.
+    var estimates: [CGSize] = []
 
-    private func lines(_ proposal: ProposedViewSize, _ subviews: Subviews) -> [[(index: Int, size: CGSize)]] {
-        let width = proposal.width ?? .infinity
-        var lines: [[(index: Int, size: CGSize)]] = [[]]
-        var used: CGFloat = 0
+    private func plan(_ width: CGFloat?, _ subviews: Subviews) -> NoteLayout.Plan {
+        let limit = width.flatMap { $0.isFinite && $0 > 1 ? Double($0) : nil }
+        var sizes: [(width: Double, height: Double)] = []
+        var baselines: [Double] = []
         for (index, subview) in subviews.enumerated() {
-            var size = subview.sizeThatFits(.unspecified)
-            if size.width > width {
-                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            var reported = subview.sizeThatFits(.unspecified)
+            if let limit, Double(reported.width) > limit {
+                reported = subview.sizeThatFits(ProposedViewSize(width: CGFloat(limit), height: nil))
             }
-            if !lines[lines.count - 1].isEmpty, used + spacing + size.width > width {
-                lines.append([])
-                used = 0
-            }
-            used += (lines[lines.count - 1].isEmpty ? 0 : spacing) + size.width
-            lines[lines.count - 1].append((index, size))
+            let estimate = index < estimates.count ? estimates[index] : .zero
+            let size = NoteLayout.placedSize(
+                estimate: (Double(estimate.width), Double(estimate.height)),
+                reported: (Double(reported.width), Double(reported.height)),
+                containerWidth: limit
+            )
+            sizes.append(size)
+            let proposal = ProposedViewSize(width: CGFloat(size.width), height: CGFloat(size.height))
+            baselines.append(Double(subview.dimensions(in: proposal)[VerticalAlignment.firstTextBaseline]))
         }
-        return lines
+        return NoteLayout.plan(
+            sizes: sizes, width: limit ?? .infinity, spacing: Double(spacing), lineSpacing: Double(lineSpacing),
+            baselines: baselines
+        )
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let lines = lines(proposal, subviews)
-        let width = lines.map { line in line.reduce(0) { $0 + $1.size.width } + spacing * CGFloat(max(0, line.count - 1)) }.max() ?? 0
-        let height = lines.reduce(0) { $0 + ($1.map(\.size.height).max() ?? 0) } + lineSpacing * CGFloat(max(0, lines.count - 1))
-        return CGSize(width: width, height: height)
+        let plan = plan(proposal.width, subviews)
+        return CGSize(width: min(proposal.width ?? .infinity, CGFloat(plan.width)), height: CGFloat(plan.height))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for line in lines(ProposedViewSize(width: bounds.width, height: nil), subviews) {
-            let height = line.map(\.size.height).max() ?? 0
-            var x = bounds.minX
-            for item in line {
-                subviews[item.index].place(at: CGPoint(x: x, y: y + height / 2), anchor: .leading,
-                                           proposal: ProposedViewSize(item.size))
-                x += item.size.width + spacing
-            }
-            y += height + lineSpacing
+        let plan = plan(bounds.width, subviews)
+        for (index, place) in plan.places.enumerated() where index < subviews.count {
+            subviews[index].place(
+                at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: place.width, height: place.height)
+            )
         }
     }
 }
@@ -214,19 +219,22 @@ private struct MathLabel: View {
     let source: String
     let fontSize: CGFloat
     var reportsRenderedSize = false
-    var inline = false
 
     var body: some View {
-        if let image = Self.render(MathView.withAccents(latex), fontSize: fontSize) {
-            // Its own size, or smaller when the panel is narrower: never cut off.
-            // Inline, the image keeps that size so a sentence can flow around it.
+        if let typeset = Self.render(MathView.withAccents(latex), fontSize: fontSize) {
+            let image = typeset.image
+            let baseline = typeset.baseline / max(image.size.height, 1)
+            // Its own size, or smaller when the panel or the line is narrower:
+            // never cut off, never wider than drawn.
             Image(nsImage: image)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(maxWidth: image.size.width)
-                .frame(width: inline ? image.size.width : nil, height: inline ? image.size.height : nil)
                 // Its height follows its width: a crowded column can't squeeze it.
-                .fixedSize(horizontal: inline, vertical: true)
+                .fixedSize(horizontal: false, vertical: true)
+                // Inside a sentence it sits on the words' baseline, not centred on them.
+                .alignmentGuide(.firstTextBaseline) { $0.height * baseline }
+                .alignmentGuide(.lastTextBaseline) { $0.height * baseline }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                     #if DEBUG
                     guard reportsRenderedSize else { return }
@@ -244,17 +252,46 @@ private struct MathLabel: View {
         }
     }
 
-    private static var cache: [String: NSImage] = [:]
+    struct Typeset {
+        let image: NSImage
+        /// From the top of the image down to the formula's baseline.
+        let baseline: CGFloat
+    }
 
-    static func render(_ latex: String, fontSize: CGFloat) -> NSImage? {
+    private static var cache: [String: Typeset] = [:]
+
+    /// Typeset as `MTMathImage` does, through the label that keeps the
+    /// display list, so the baseline is known.
+    static func render(_ latex: String, fontSize: CGFloat) -> Typeset? {
         let key = "\(fontSize)|\(latex)"
         if let cached = cache[key] { return cached }
         MathSymbols.register()
-        let math = MTMathImage(latex: latex, fontSize: fontSize, textColor: .white, labelMode: .display, textAlignment: .center)
-        let (error, image) = math.asImage()
-        guard error == nil, let image else { return nil }
-        cache[key] = image
-        return image
+        let label = MTMathUILabel(frame: .zero)
+        label.fontSize = fontSize
+        label.textColor = .white
+        label.labelMode = .display
+        label.textAlignment = .center
+        label.latex = latex
+        guard label.error == nil, label.mathList != nil else { return nil }
+        let size = label.fittingSize
+        guard size.width > 0, size.height > 0 else { return nil }
+        label.frame = CGRect(origin: .zero, size: size)
+        label.layout()
+        guard let display = label.displayList else { return nil }
+        let image = NSImage(size: size, flipped: false) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            context.saveGState()
+            display.draw(context)
+            context.restoreGState()
+            return true
+        }
+        // The label puts the baseline `descent` above the bottom, and centres
+        // a formula shorter than half the type size.
+        let inked = max(display.ascent + display.descent, fontSize / 2)
+        let fromBottom = (size.height - inked) / 2 + display.descent
+        let typeset = Typeset(image: image, baseline: size.height - fromBottom)
+        cache[key] = typeset
+        return typeset
     }
 }
 #endif

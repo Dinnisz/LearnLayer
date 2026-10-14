@@ -417,72 +417,38 @@ struct NoteText: View {
         }
     }
 
-    @ViewBuilder private func noteLine(_ pieces: [NoteMath.Piece]) -> some View {
-        #if canImport(SwiftMath)
-        let sizes = pieces.map { piece -> CGSize in
-            let size = NoteLayout.pieceSize(text: piece.text, isMath: piece.isMath, fontSize: Double(fontSize))
-            return CGSize(width: size.width, height: size.height)
+    /// A word, a formula, or a formula with the punctuation glued to it.
+    @ViewBuilder private func noteItem(_ item: [NoteMath.Piece]) -> some View {
+        if item.count == 1, let piece = item.first {
+            notePiece(piece)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                ForEach(Array(item.enumerated()), id: \.offset) { _, piece in
+                    notePiece(piece)
+                }
+            }
         }
-        MeasuredNoteFlow(sizes: sizes, spacing: fontSize * 0.22, lineSpacing: fontSize * 0.28) {
-            ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
-                notePiece(piece)
+    }
+
+    @ViewBuilder private func noteLine(_ pieces: [NoteMath.Piece]) -> some View {
+        let items = NoteLayout.items(pieces)
+        #if canImport(SwiftMath)
+        let estimates = items.map { item -> CGSize in
+            let sizes = item.map { NoteLayout.pieceSize(text: $0.text, isMath: $0.isMath, fontSize: Double(fontSize)) }
+            return CGSize(width: sizes.reduce(0) { $0 + $1.width }, height: sizes.map(\.height).max() ?? 0)
+        }
+        // The spacing is the note's word space.
+        FlowLayout(spacing: fontSize * 0.26, lineSpacing: fontSize * 0.28, estimates: estimates) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                noteItem(item)
             }
         }
         #else
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
-                notePiece(piece)
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                noteItem(item)
             }
         }
         #endif
-    }
-}
-
-/// A note's lines. The width stays the type-size estimate, so a formula view
-/// that reports the spare room before the next word does not open a gap. The
-/// height still grows to what the view reports, so the next step starts below.
-struct MeasuredNoteFlow: Layout {
-    var sizes: [CGSize]
-    var spacing: CGFloat
-    var lineSpacing: CGFloat
-
-    private func measured(_ subviews: Subviews, width: CGFloat?) -> [CGSize] {
-        var result = sizes
-        for (index, subview) in subviews.enumerated() where index < result.count {
-            let estimate = result[index]
-            let proposed = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            let loose = subview.sizeThatFits(.unspecified)
-            let placed = NoteLayout.placedSize(
-                estimateWidth: Double(estimate.width),
-                estimateHeight: Double(estimate.height),
-                reportedHeights: [Double(proposed.height), Double(loose.height)],
-                idealWidth: Double(loose.width),
-                containerWidth: width.map { Double($0) }
-            )
-            result[index] = CGSize(width: placed.width, height: placed.height)
-        }
-        return result
-    }
-
-    private func arranged(_ subviews: Subviews, width: CGFloat) -> NoteLayout.Plan {
-        let sizes = measured(subviews, width: width.isFinite ? width : nil).map { (width: Double($0.width), height: Double($0.height)) }
-        return NoteLayout.plan(sizes: sizes, width: Double(width), spacing: Double(spacing), lineSpacing: Double(lineSpacing))
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? .greatestFiniteMagnitude
-        let plan = arranged(subviews, width: width)
-        return CGSize(width: min(width, plan.width), height: plan.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let plan = arranged(subviews, width: bounds.width)
-        for (index, place) in plan.places.enumerated() where index < subviews.count {
-            subviews[index].place(
-                at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y),
-                anchor: .topLeading,
-                proposal: ProposedViewSize(width: place.width, height: place.height)
-            )
-        }
     }
 }

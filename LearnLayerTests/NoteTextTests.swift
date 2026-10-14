@@ -83,4 +83,36 @@ import Testing
             }
         }
     }
+
+    /// A line wraps only at the note's spaces: "]0, 3[:" and "f(3)." move as one.
+    @Test func itemsBreakOnlyAtSpaces() {
+        let items = NoteLayout.items(NoteMath.pieces("em ]0, 3[: f decresce, como f(3)."))
+        let texts = items.map { $0.map(\.text).joined() }
+        #expect(texts == ["em", "]0, 3[:", "f", "decresce,", "como", "f(3)."])
+        #expect(items[1].map(\.isMath) == [true, false])
+    }
+
+    /// Words and formulas on one baseline: a fraction opens the line, and
+    /// the word beside it sits level with the formula's baseline.
+    @Test func aLineSharesOneBaseline() {
+        let sizes: [(width: Double, height: Double)] = [(40, 16), (60, 40), (30, 16)]
+        let plan = NoteLayout.plan(sizes: sizes, width: 500, spacing: 3, lineSpacing: 4, baselines: [12, 26, 12])
+        #expect(plan.lineCount == 1)
+        #expect(plan.height == 26 + 14)
+        let baselines = zip(plan.places, [12.0, 26, 12]).map { $0.y + $1 }
+        #expect(baselines.allSatisfy { abs($0 - 26) < 1e-9 })
+        #expect(plan.places[1].x == 43)
+        // Two lines: the second starts below the first's deepest descent.
+        let wrapped = NoteLayout.plan(sizes: sizes, width: 105, spacing: 3, lineSpacing: 4, baselines: [12, 26, 12])
+        #expect(wrapped.lineCount == 2)
+        #expect(wrapped.places[2].y == 40 + 4)
+        #expect(wrapped.places[2].x == 0)
+    }
+
+    /// The reported size wins; the estimate only stands in for nothing.
+    @Test func anItemIsPlacedAtItsOwnSize() {
+        #expect(NoteLayout.placedSize(estimate: (70, 18), reported: (33, 15)) == (33, 15))
+        #expect(NoteLayout.placedSize(estimate: (70, 18), reported: (0, 0)) == (70, 18))
+        #expect(NoteLayout.placedSize(estimate: (70, 18), reported: (900, 20), containerWidth: 300) == (300, 20))
+    }
 }
