@@ -927,13 +927,65 @@ import Testing
         for name in ["A", "B", "C", "E", "F"] {
             #expect(namedNames.contains(name))
         }
+        // D, H and G fix the box by themselves; a line through none of them changes nothing.
         let loose = SpaceFigure(
             points: figure.points,
             edges: nil,
             line: .init(name: nil, point: [0, 0, 1], direction: [0, 0, 1], through: nil, step: nil),
             plane: nil
         )
-        #expect(loose.validated()?.points.contains { $0.name == "A" } != true)
+        #expect(Set(loose.validated()?.points.map(\.name) ?? []) == Set(expected.keys))
+    }
+
+    /// The box is completed from whichever corners and DH line the reply
+    /// sends, by one rule: the corners fix B, A and the edges BG and BC up to
+    /// what the right angles settle. Data that fits no box, or a family of
+    /// boxes, is drawn as sent.
+    @Test func aBoxIsCompletedFromAnyCornersThatFixIt() {
+        let truth: [String: Vector3] = [
+            "A": Vector3(3, 0, 0), "B": Vector3(0, 6, 0), "C": Vector3(0, 6, 4), "D": Vector3(3, 0, 4),
+            "E": Vector3(9, 3, 4), "F": Vector3(9, 3, 0), "G": Vector3(6, 9, 0), "H": Vector3(6, 9, 4),
+        ]
+        func corners(_ names: [String]) -> [SpaceFigure.Vertex] {
+            names.map { .init(name: $0, x: truth[$0]!.x, y: truth[$0]!.y, z: truth[$0]!.z) }
+        }
+        func drawn(_ names: [String], _ line: SpaceFigure.Line?) -> [String: Vector3] {
+            let figure = SpaceFigure(points: corners(names), edges: nil, line: line, plane: nil).validated()
+            return Dictionary(figure?.points.map { ($0.name, $0.vector) } ?? [], uniquingKeysWith: { first, _ in first })
+        }
+        func isTheBox(_ points: [String: Vector3]) -> Bool {
+            truth.allSatisfy { name, point in points[name].map { ($0 - point).length < 1e-6 } ?? false }
+        }
+        let dh = SpaceFigure.Line(name: nil, point: [2, -3, 4], direction: [1, 3, 0], through: ["D", "H"], step: nil)
+        let vertical = SpaceFigure.Line(name: nil, point: [0, 0, 1], direction: [0, 0, 1], through: ["D", "H"], step: nil)
+
+        #expect(isTheBox(drawn(["B", "C", "G"], dh)))
+        #expect(isTheBox(drawn(["C", "G"], nil)))
+        #expect(isTheBox(drawn(["C", "G"], dh)))
+        #expect(isTheBox(drawn(["D", "H", "G"], nil)))
+        // DH ⟂ BC, and BC is vertical here: a vertical DH fits no box.
+        #expect(Set(drawn(["B", "C", "G"], vertical).keys) == ["B", "C", "G"])
+        // G and H leave the box free to turn about GH.
+        #expect(Set(drawn(["G", "H"], nil).keys) == ["G", "H"])
+        // A, D, G, H with AD ∦ GH is no box under this naming.
+        let skew = SpaceFigure(
+            points: [
+                .init(name: "A", x: 6, y: 0, z: 0), .init(name: "D", x: 6, y: 0, z: 4),
+                .init(name: "G", x: 2, y: 5, z: 1), .init(name: "H", x: 2, y: 5, z: 6),
+            ],
+            edges: nil, line: nil, plane: nil
+        )
+        #expect(Set(skew.validated()?.points.map(\.name) ?? []) == ["A", "D", "G", "H"])
+    }
+
+    /// Several boxes can hold the same corners; the even one is the exam's.
+    @Test func twoBoxesThroughTheSameCornersPickTheEvenOne() {
+        let given: [String: Vector3] = ["D": Vector3(3, 0, 4), "H": Vector3(6, 9, 4), "G": Vector3(6, 9, 0)]
+        let box = BoxCompletion.complete(given)
+        #expect(abs((box?["B"]?.y ?? 0) - 6) < 1e-6)
+        #expect(abs((box?["A"]?.x ?? 0) - 3) < 1e-6)
+        let random: [String: Vector3] = ["A": Vector3(2, 0, 0), "B": Vector3(0, 5, 0)]
+        #expect(BoxCompletion.complete(random) == nil)
     }
 
     /// The 2.3 notes as they were read on stage: gaps around the formulas,

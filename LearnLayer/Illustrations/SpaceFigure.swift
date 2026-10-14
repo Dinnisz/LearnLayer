@@ -95,138 +95,32 @@ struct SpaceFigure: Codable, Equatable {
         return figure
     }
 
-    /// A, B, C, G fix a rectangular box with A on Ox and B on Oy. The other
-    /// four corners are named D, E, F, H when the line DH, if there is one,
-    /// runs along the edge that naming gives. A corner the model already
-    /// placed is kept.
+    /// A rectangular box named by some of A…H is completed from the corners
+    /// the reply gives, and from a line named through D and H when either of
+    /// them is missing. A corner the model already placed is kept. Corners that
+    /// fit no box, or more than one shape of box, are left as sent.
     func fillingRectangularBox() -> SpaceFigure {
         let named = Dictionary(points.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        if ["A", "D", "E", "F", "H"].allSatisfy({ named[$0] != nil }) { return self }
-        if let c = named["C"], let g = named["G"],
-           let anchors = Self.anchors(of: c, and: g, existingA: named["A"], existingB: named["B"]) {
-            return assembled(anchors: anchors, c: c, g: g, named: named)
+        let names = BoxCompletion.corners.map(\.name)
+        guard names.contains(where: { named[$0] == nil }) else { return self }
+        var given: [String: Vector3] = [:]
+        for name in names { if let vertex = named[name] { given[name] = vertex.vector } }
+        var edgeDH: Vector3?
+        if let line, given["D"] == nil || given["H"] == nil,
+           Set(line.through ?? []).isSuperset(of: ["D", "H"]) || line.name == "DH" {
+            guard let direction = Vector3(line.direction), direction.length > 1e-9 else { return self }
+            edgeDH = direction
         }
-        // The live 4.1 reply named only D, H and G. H sits above G and D above A,
-        // which fixes A on Ox; B is the right angle on Oy nearer G. A line that
-        // names D and H is that edge; its direction is filled in from the points
-        // before the parallel check, the same way validation does afterwards.
-        if named["C"] == nil, let d = named["D"], let h = named["H"], let g = named["G"] {
-            var candidate = self
-            if var line = candidate.line {
-                let through = line.through ?? []
-                if through.contains("D"), through.contains("H") {
-                    line.point = [d.x, d.y, d.z]
-                    line.direction = [h.x - d.x, h.y - d.y, h.z - d.z]
-                    candidate.line = line
-                }
-            }
-            if let found = Self.boxFromTopEdge(d: d, h: h, g: g, line: candidate.line) {
-                return candidate.assembled(anchors: found.anchors, c: found.c, g: found.g, named: named)
-            }
+        guard let corners = BoxCompletion.complete(given, edgeDH: edgeDH) else { return self }
+        let built = BoxCompletion.corners.map { corner -> Vertex in
+            if let existing = named[corner.name] { return existing }
+            let p = corners[corner.name]!
+            return Vertex(name: corner.name, x: p.x, y: p.y, z: p.z)
         }
-        return self
-    }
-
-    /// B, A, G, C and the four corners above them, keeping a corner already placed.
-    private func assembled(
-        anchors: (a: Vertex, b: Vertex), c: Vertex, g: Vertex, named: [String: Vertex]
-    ) -> SpaceFigure {
-        let b = anchors.b.vector
-        let u = anchors.a.vector - b
-        let v = g.vector - b
-        let w = c.vector - b
-        let dh = v - u
-        if let direction = line.flatMap({ Vector3($0.direction) }), direction.length > 1e-6, dh.length > 1e-6 {
-            let parallel = dh.cross(direction).length <= 1e-3 * dh.length * direction.length
-            if !parallel { return self }
-        }
-        func corner(_ name: String, _ point: Vector3) -> Vertex {
-            if let existing = named[name] { return existing }
-            return Vertex(name: name, x: point.x, y: point.y, z: point.z)
-        }
-        let built = [
-            corner("B", b), corner("A", b + u), corner("G", b + v), corner("C", b + w),
-            corner("F", b + u + v), corner("D", b + u + w), corner("H", b + v + w), corner("E", b + u + v + w),
-        ]
-        let builtNames = Set(built.map(\.name))
         var figure = self
-        figure.points = built + points.filter { !builtNames.contains($0.name) }
-        if (figure.edges ?? []).count < 8 {
-            figure.edges = ["BA", "AF", "FG", "GB", "CD", "DE", "EH", "HC", "BC", "AD", "FE", "GH"]
-        }
+        figure.points = built + points.filter { !names.contains($0.name) }
+        if (figure.edges ?? []).count < 8 { figure.edges = BoxCompletion.edges }
         return figure
-    }
-
-    /// D, H and G of the rectangular naming: GH upright, so A = D − (H − G) is on Ox.
-    private static func boxFromTopEdge(d: Vertex, h: Vertex, g: Vertex, line: Line?) -> (anchors: (a: Vertex, b: Vertex), c: Vertex, g: Vertex)? {
-        let w = h.vector - g.vector
-        guard w.length > 1e-3 else { return nil }
-        if let direction = line.flatMap({ Vector3($0.direction) }), direction.length > 1e-6 {
-            let along = h.vector - d.vector
-            if along.length > 1e-6, along.cross(direction).length > 1e-3 * along.length * direction.length {
-                return nil
-            }
-        }
-        let aVec = d.vector - w
-        guard abs(aVec.y) < 1e-2, abs(aVec.z) < 1e-2, abs(aVec.x) > 1e-3 else { return nil }
-        guard abs(g.x) > 1e-6 else { return nil }
-        // (A − B) · (G − B) = 0 with B on Oy. Two intersections; B is the one nearer G.
-        let sum = g.y
-        let product = aVec.x * g.x
-        let discriminant = sum * sum - 4 * product
-        guard discriminant >= -1e-6 else { return nil }
-        let root = max(0, discriminant).squareRoot()
-        var fitted: [Double] = []
-        for bY in [(sum - root) / 2, (sum + root) / 2] where abs(bY) > 1e-3 {
-            let b = Vector3(0, bY, 0)
-            let u = Vector3(aVec.x, 0, 0) - b
-            let v = g.vector - b
-            let scale = max(u.length, v.length, w.length, 1)
-            let tolerance = 1e-3 * scale * scale
-            guard u.length > 1e-3, v.length > 1e-3 else { continue }
-            guard abs(u.dot(v)) <= tolerance, abs(u.dot(w)) <= tolerance, abs(v.dot(w)) <= tolerance else { continue }
-            fitted.append(bY)
-        }
-        guard let bY = fitted.min(by: { abs($0 - g.y) < abs($1 - g.y) }) else { return nil }
-        let b = Vector3(0, bY, 0)
-        let a = Vertex(name: "A", x: aVec.x, y: 0, z: 0)
-        let c = Vertex(name: "C", x: b.x + w.x, y: b.y + w.y, z: b.z + w.z)
-        return (anchors: (a: a, b: Vertex(name: "B", x: 0, y: bY, z: 0)), c: c, g: g)
-    }
-
-    /// A on Ox and B on Oy, with BA, BG and BC pairwise perpendicular.
-    private static func anchors(
-        of c: Vertex, and g: Vertex, existingA: Vertex?, existingB: Vertex?
-    ) -> (a: Vertex, b: Vertex)? {
-        func perpendicular(_ a: Vertex, _ b: Vertex) -> Bool {
-            let ba = a.vector - b.vector
-            let bg = g.vector - b.vector
-            let bc = c.vector - b.vector
-            let scale = max(ba.length, bg.length, bc.length, 1)
-            let tolerance = 1e-4 * scale * scale
-            return ba.length > 1e-3 && bg.length > 1e-3 && bc.length > 1e-3
-                && abs(ba.dot(bg)) < tolerance && abs(ba.dot(bc)) < tolerance && abs(bg.dot(bc)) < tolerance
-        }
-        if let a = existingA, let b = existingB,
-           abs(a.y) < 1e-3, abs(a.z) < 1e-3, abs(b.x) < 1e-3, abs(b.z) < 1e-3, perpendicular(a, b) {
-            return (a, b)
-        }
-        let k = -g.x * c.x - g.z * c.z
-        let sum = g.y + c.y
-        let product = g.y * c.y - k
-        let discriminant = sum * sum - 4 * product
-        guard discriminant >= -1e-6, abs(g.x) > 1e-6 else { return nil }
-        let root = max(0, discriminant).squareRoot()
-        for bY in [(sum - root) / 2, (sum + root) / 2] where abs(bY) > 1e-3 {
-            let aX = bY * (g.y - bY) / g.x
-            guard abs(aX) > 1e-3 else { continue }
-            if let existingB, abs(existingB.x) > 1e-3 || abs(existingB.z) > 1e-3 || abs(existingB.y - bY) > 1e-2 { continue }
-            if let existingA, abs(existingA.y) > 1e-3 || abs(existingA.z) > 1e-3 || abs(existingA.x - aX) > 1e-2 { continue }
-            let a = existingA ?? Vertex(name: "A", x: aX, y: 0, z: 0)
-            let b = existingB ?? Vertex(name: "B", x: 0, y: bY, z: 0)
-            if perpendicular(a, b) { return (a, b) }
-        }
-        return nil
     }
 
     /// The origin's label, one gap out from `anchor` (A) on the side opposite the box.
@@ -242,25 +136,6 @@ struct SpaceFigure: Codable, Equatable {
         guard parts.count == 2, let a = named[parts[0]], let b = named[parts[1]] else { return nil }
         return (a, b)
     }
-}
-
-struct Vector3: Equatable {
-    var x, y, z: Double
-
-    init(_ x: Double, _ y: Double, _ z: Double) { self.x = x; self.y = y; self.z = z }
-
-    init?(_ values: [Double]) {
-        guard values.count == 3, values.allSatisfy(\.isFinite) else { return nil }
-        self.init(values[0], values[1], values[2])
-    }
-
-    static func + (a: Vector3, b: Vector3) -> Vector3 { Vector3(a.x + b.x, a.y + b.y, a.z + b.z) }
-    static func - (a: Vector3, b: Vector3) -> Vector3 { Vector3(a.x - b.x, a.y - b.y, a.z - b.z) }
-    static func * (a: Vector3, k: Double) -> Vector3 { Vector3(a.x * k, a.y * k, a.z * k) }
-    func dot(_ b: Vector3) -> Double { x * b.x + y * b.y + z * b.z }
-    func cross(_ b: Vector3) -> Vector3 { Vector3(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x) }
-    var length: Double { dot(self).squareRoot() }
-    subscript(axis: Int) -> Double { axis == 0 ? x : axis == 1 ? y : z }
 }
 
 /// The figure drawn in perspective-free 3D (orthographic, as textbooks draw
