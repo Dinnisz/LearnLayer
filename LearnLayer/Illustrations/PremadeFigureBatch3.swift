@@ -13,7 +13,7 @@ import Foundation
 extension PremadeFigure {
     enum Batch3Kind: String, CaseIterable {
         // Mathematics
-        case modulus, bolzano, sequenceTerms, argandPlane, space3D, solids, probabilityTree
+        case modulus, bolzano, sequenceTerms, argandPlane, space3D, solids, probabilityTree, vennDiagram
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -27,6 +27,7 @@ extension PremadeFigure {
         case .space3D: scene = compileSpace3D(title: title, language: language)
         case .solids: scene = compileSolids(title: title, language: language)
         case .probabilityTree: scene = compileProbabilityTree(title: title, language: language)
+        case .vennDiagram: scene = compileVennDiagram(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -45,11 +46,12 @@ extension PremadeFigure {
         "space3D {mode \"vectors\" (u [x, y, z], v [x, y, z], operation \"sum\"|\"cross\"|\"dot\") | \"plane\" (a, b, c, d for ax + by + cz = d)} — vectors and planes in space, cabinet projection;",
         "solids {kind \"prism\" (a, b, h) | \"pyramid\" (a the square base, h) | \"cylinder\" (r, h) | \"cone\" (r, h) | \"sphere\" (r)} — the solid, its measures, volume and total area;",
         "probabilityTree {events1 [\"A\", \"B\"] (2…3 names of at most 3 letters), p1 [0.3, 0.7], events2 [\"R\", \"V\"], p2 [[0.5, 0.5], [0.2, 0.8]] (probabilities of the second stage given each first outcome; one flat list if independent), highlight [\"A,R\", \"B,R\"] optional ends to add up} — a two-stage tree with the product on every end branch;",
+        "vennDiagram {sets 2|3, A, B, AB (and C, AC, BC, ABC for three sets) are the sizes of each set and of the overlaps (not of the regions), U the universe size, measure \"count\"|\"probability\"} — a Venn diagram with the number in every region and the inclusion–exclusion count;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -83,6 +85,9 @@ extension PremadeFigure {
         sample("solids", #"{"kind": "sphere", "r": 3}"#),
         sample("probabilityTree", #"{"events1": ["A", "B"], "p1": [0.3, 0.7], "events2": ["R", "V"], "p2": [[0.5, 0.5], [0.2, 0.8]], "highlight": ["A,R", "B,R"]}"#),
         sample("probabilityTree", #"{"events1": ["X", "Y", "Z"], "p1": [0.2, 0.5, 0.3], "events2": ["S", "N"], "p2": [0.6, 0.4]}"#),
+        sample("vennDiagram", #"{"sets": 2, "A": 12, "B": 8, "AB": 3, "U": 20}"#),
+        sample("vennDiagram", #"{"sets": 3, "A": 10, "B": 8, "C": 6, "AB": 4, "AC": 3, "BC": 2, "ABC": 1, "U": 20}"#),
+        sample("vennDiagram", #"{"sets": 2, "A": 0.5, "B": 0.4, "AB": 0.2, "measure": "probability"}"#),
     ]
 }
 

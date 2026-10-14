@@ -669,3 +669,81 @@ extension PremadeFigureBatch3MathTests {
         }
     }
 }
+
+// MARK: - Venn diagram
+
+extension PremadeFigureBatch3MathTests {
+    @Test func vennRegionsFollowInclusionExclusion() throws {
+        let two = try #require(PremadeFigure.vennRegions(sets: 2, a: 12, b: 8, ab: 3, universe: 20))
+        #expect(two == [1: 9, 2: 5, 3: 3, 0: 3])
+        #expect(two[1]! + two[2]! + two[3]! == 12 + 8 - 3, "|A ∪ B| = |A| + |B| − |A ∩ B|")
+        #expect(two.values.reduce(0, +) == 20, "the regions add up to the universe")
+        let three = try #require(PremadeFigure.vennRegions(sets: 3, a: 10, b: 8, c: 6, ab: 4, ac: 3, bc: 2, abc: 1, universe: 20))
+        #expect(three == [1: 4, 2: 3, 4: 2, 3: 3, 5: 2, 6: 1, 7: 1, 0: 4])
+        let union = three.filter { $0.key != 0 }.values.reduce(0, +)
+        #expect(union == 10 + 8 + 6 - 4 - 3 - 2 + 1, "three-set inclusion–exclusion")
+        // Each set is the sum of the regions inside it.
+        #expect(three[1]! + three[3]! + three[5]! + three[7]! == 10)
+        #expect(three[2]! + three[3]! + three[6]! + three[7]! == 8)
+        #expect(three[4]! + three[5]! + three[6]! + three[7]! == 6)
+        // Impossible numbers: an intersection bigger than a set, or a union bigger than the universe.
+        #expect(PremadeFigure.vennRegions(sets: 2, a: 5, b: 8, ab: 6, universe: nil) == nil)
+        #expect(PremadeFigure.vennRegions(sets: 2, a: 12, b: 8, ab: 3, universe: 15) == nil)
+        #expect(PremadeFigure.vennRegions(sets: 3, a: 10, b: 8, c: 6, ab: 1, ac: 3, bc: 2, abc: 2, universe: nil) == nil)
+        let probabilities = try #require(PremadeFigure.vennRegions(sets: 2, a: 0.5, b: 0.4, ab: 0.2, universe: 1))
+        #expect(abs(probabilities[0]! - 0.3) < 1e-12)
+    }
+
+    @Test func vennLabelsSitInsideTheirOwnRegions() {
+        for sets in [2, 3] {
+            let circles = PremadeFigure.vennCircles(sets: sets)
+            let spots = PremadeFigure.vennLabelSpots(circles, universe: (0.6, 9.4, 0.95, 5.05))
+            #expect(spots.count == 1 << sets, "every region of \(sets) sets has a spot")
+            for (mask, spot) in spots { #expect(PremadeFigure.vennMask(circles, spot.x, spot.y) == mask, "mask \(mask)") }
+        }
+    }
+
+    @Test func vennDiagramWritesEveryRegionAndTheCount() throws {
+        let two = try scene("vennDiagram", #"{"sets": 2, "A": 12, "B": 8, "AB": 3, "U": 20}"#)
+        let labels = AnimatedFigureCheck.finalLabels(two)
+        #expect(labels.contains("|A∪B| = |A| + |B| − |A∩B|"), "\(labels)")
+        #expect(labels.contains("= 12 + 8 − 3 = 17  ·  fora: 20 − 17 = 3"), "\(labels)")
+        for text in ["9", "5", "3", "fora: 3"] { #expect(labels.contains(text), "\(text) missing in \(labels)") }
+        // The numbers stand where they belong: 9 in A only, 5 in B only, 3 in the lens.
+        let compiled = CompiledIllustration(two)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (two.duration ?? 0))
+        let circles = PremadeFigure.vennCircles(sets: 2)
+        for label in two.elements where label.kind == .label {
+            guard let text = label.text, ["9", "5", "3"].contains(text), let x = compiled.value(label.x, values), let y = compiled.value(label.y, values) else { continue }
+            let mask = PremadeFigure.vennMask(circles, x, y)
+            #expect(mask == (text == "9" ? 1 : text == "5" ? 2 : 3), "\(text) is in region \(mask)")
+        }
+        let three = try scene("vennDiagram", #"{"sets": 3, "A": 10, "B": 8, "C": 6, "AB": 4, "AC": 3, "BC": 2, "ABC": 1, "U": 20}"#)
+        let threeLabels = AnimatedFigureCheck.finalLabels(three)
+        #expect(threeLabels.contains("= 10 + 8 + 6 − 4 − 3 − 2 + 1 = 16  ·  fora: 20 − 16 = 4"), "\(threeLabels)")
+        #expect(three.elements.filter { $0.kind == .curve }.count == 3)
+        // Probabilities: P(A∪B) and the rest of the sample space.
+        let probability = try scene("vennDiagram", #"{"sets": 2, "A": 0.5, "B": 0.4, "AB": 0.2, "measure": "probability"}"#)
+        let chances = AnimatedFigureCheck.finalLabels(probability)
+        #expect(chances.contains("P(A∪B) = P(A) + P(B) − P(A∩B)"), "\(chances)")
+        #expect(chances.contains("= 0,5 + 0,4 − 0,2 = 0,7  ·  fora: 1 − 0,7 = 0,3"), "\(chances)")
+        #expect(chances.contains("0,3") && chances.contains("0,2") && chances.contains("fora: 0,3"))
+    }
+
+    @Test func vennSliderMovesTheOverlapAndKeepsCountsWhole() throws {
+        let base = figure("vennDiagram", #"{"sets": 2, "A": 12, "B": 8, "AB": 3, "U": 20}"#)
+        #expect(base.needsParameterRecompile)
+        let moved = try #require(base.mergingParameters(["AB": 5.4]).compile(title: "t", language: AnimatedFigureCheck.language))
+        let labels = AnimatedFigureCheck.finalLabels(moved)
+        #expect(labels.contains("= 12 + 8 − 5 = 15  ·  fora: 20 − 15 = 5"), "\(labels)")
+        #expect(moved.parameters?.first { $0.name == "AB" }?.value == 5)
+        // Every setting of the slider is a possible diagram.
+        let slider = try #require(moved.parameters?.first)
+        #expect(slider.min == 0 && slider.max == 8)
+        for json in [#"{"sets": 2, "A": 5, "B": 8, "AB": 6}"#, #"{"sets": 3, "A": 5, "B": 8, "AB": 2}"#, #"{"sets": 4, "A": 5, "B": 8, "AB": 2}"#,
+                     #"{"sets": 2, "A": 5, "B": 8, "AB": 2, "U": 9}"#, #"{"sets": 2, "A": 0.5, "B": 0.4, "AB": 0.2, "U": 2, "measure": "probability"}"#,
+                     #"{"sets": 2, "A": 5, "B": 8, "AB": 2, "measure": "odds"}"#] {
+            #expect(figure("vennDiagram", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
+}

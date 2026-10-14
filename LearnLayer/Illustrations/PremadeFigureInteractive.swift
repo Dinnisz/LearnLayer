@@ -87,6 +87,10 @@ extension PremadeFigure {
                 let first = max(0.05, min(0.95, value))
                 next["p1"] = .array([.number(first), .number(1 - first)])
                 next.removeValue(forKey: "p")
+            case ("vennDiagram", "AB"), ("vennDiagram", "ABC"):
+                // Counts are whole numbers; probabilities are not.
+                let probability = params["measure"]?.string == "probability"
+                next[key] = .number(probability ? value : value.rounded())
             case _ where Self.batch3IntegerParams["\(type).\(key)"] != nil:
                 let range = Self.batch3IntegerParams["\(type).\(key)"] ?? 0...1
                 next[key] = .number(Double(max(range.lowerBound, min(range.upperBound, Int(value.rounded())))))

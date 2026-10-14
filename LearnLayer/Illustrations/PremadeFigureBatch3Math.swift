@@ -1126,3 +1126,153 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
     }
 }
+
+// MARK: - Venn diagram
+
+extension PremadeFigure {
+    /// The value in every region of a Venn diagram of two or three sets. Keys are masks:
+    /// bit 0 is A, bit 1 is B, bit 2 is C; 0 is outside all of them (present only when the universe is known).
+    /// Nil when some region would be negative: the numbers cannot belong to sets.
+    static func vennRegions(sets: Int, a: Double, b: Double, c: Double = 0, ab: Double, ac: Double = 0, bc: Double = 0,
+                            abc: Double = 0, universe: Double?) -> [Int: Double]? {
+        var regions: [Int: Double] = [:]
+        if sets == 2 {
+            regions = [1: a - ab, 2: b - ab, 3: ab]
+        } else if sets == 3 {
+            regions = [7: abc, 3: ab - abc, 5: ac - abc, 6: bc - abc,
+                       1: a - ab - ac + abc, 2: b - ab - bc + abc, 4: c - ac - bc + abc]
+        } else {
+            return nil
+        }
+        guard regions.values.allSatisfy({ $0 >= -1e-9 && $0.isFinite }) else { return nil }
+        regions = regions.mapValues { max($0, 0) }
+        if let universe {
+            let inside = regions.values.reduce(0, +)
+            guard universe - inside >= -1e-9 else { return nil }
+            regions[0] = max(universe - inside, 0)
+        }
+        return regions
+    }
+
+    struct VennCircle {
+        var x: Double
+        var y: Double
+        var r: Double
+
+        func contains(_ px: Double, _ py: Double) -> Bool { hypot(px - x, py - y) <= r }
+    }
+
+    static func vennCircles(sets: Int) -> [VennCircle] {
+        sets == 2
+            ? [VennCircle(x: 3.9, y: 3.0, r: 1.5), VennCircle(x: 6.1, y: 3.0, r: 1.5)]
+            : [VennCircle(x: 4.15, y: 3.5, r: 1.2), VennCircle(x: 5.85, y: 3.5, r: 1.2), VennCircle(x: 5.0, y: 2.2, r: 1.2)]
+    }
+
+    static func vennMask(_ circles: [VennCircle], _ x: Double, _ y: Double) -> Int {
+        circles.enumerated().reduce(0) { $0 | (circles[$1.offset].contains(x, y) ? 1 << $1.offset : 0) }
+    }
+
+    /// A point inside each region, near its centre of mass, by sampling the universe.
+    static func vennLabelSpots(_ circles: [VennCircle], universe: PictureBox) -> [Int: Point2D] {
+        var sums: [Int: (x: Double, y: Double, n: Double)] = [:]
+        var samples: [Int: [Point2D]] = [:]
+        let step = 0.04
+        var y = universe.minY + step / 2
+        while y < universe.maxY {
+            var x = universe.minX + step / 2
+            while x < universe.maxX {
+                let mask = vennMask(circles, x, y)
+                var entry = sums[mask] ?? (0, 0, 0)
+                entry.x += x; entry.y += y; entry.n += 1
+                sums[mask] = entry
+                samples[mask, default: []].append(Point2D(x: x, y: y))
+                x += step
+            }
+            y += step
+        }
+        var spots: [Int: Point2D] = [:]
+        for (mask, entry) in sums where entry.n > 0 {
+            let centre = Point2D(x: entry.x / entry.n, y: entry.y / entry.n)
+            // A crescent's centre of mass may lie outside it: then the nearest point of the region.
+            if vennMask(circles, centre.x, centre.y) == mask {
+                spots[mask] = centre
+            } else if let nearest = samples[mask]?.min(by: { $0.distance(to: centre) < $1.distance(to: centre) }) {
+                spots[mask] = nearest
+            }
+        }
+        return spots
+    }
+
+    func compileVennDiagram(title: String, language: String) -> Illustration? {
+        let sets = Int(numberParam("sets") ?? (params["C"] != nil ? 3 : 2))
+        guard sets == 2 || sets == 3, let a = numberParam("A"), let b = numberParam("B"), let ab = numberParam("AB") else { return nil }
+        let probability = (textParam("measure") ?? "count") == "probability"
+        guard ["count", "probability"].contains(textParam("measure") ?? "count") else { return nil }
+        let c = sets == 3 ? numberParam("C") : 0, ac = sets == 3 ? numberParam("AC") : 0
+        let bc = sets == 3 ? numberParam("BC") : 0, abc = sets == 3 ? numberParam("ABC") : 0
+        guard let c, let ac, let bc, let abc else { return nil }
+        let universe = numberParam("U")
+        if probability, let universe, abs(universe - 1) > 1e-9 { return nil }
+        guard [a, b, c, ab, ac, bc, abc].allSatisfy({ $0 >= 0 && $0 <= 1e6 }),
+              let regions = Self.vennRegions(sets: sets, a: a, b: b, c: c, ab: ab, ac: ac, bc: bc, abc: abc,
+                                             universe: probability ? (universe ?? 1) : universe) else { return nil }
+        let circles = Self.vennCircles(sets: sets)
+        let room: PictureBox = (0.6, 9.4, 0.95, 5.05)
+        let spots = Self.vennLabelSpots(circles, universe: room)
+        var canvas = FigureCanvas(language: language)
+        let steps = 3
+        let names = ["A", "B", "C"]
+        func value(_ x: Double) -> String { canvas.number(x, digits: 3) }
+        func size(_ name: String) -> String { probability ? "P(\(name))" : "|\(name)|" }
+
+        // Words first.
+        let union = a + b + c - ab - ac - bc + abc
+        let symbolic: String, numeric: String
+        if sets == 2 {
+            symbolic = "\(size("A∪B")) = \(size("A")) + \(size("B")) − \(size("A∩B"))"
+            numeric = "= \(value(a)) + \(value(b)) − \(value(ab)) = \(value(union))"
+        } else {
+            symbolic = "\(size("A∪B∪C")) = \(size("A")) + \(size("B")) + \(size("C")) − \(size("A∩B")) − \(size("A∩C")) − \(size("B∩C")) + \(size("A∩B∩C"))"
+            numeric = "= \(value(a)) + \(value(b)) + \(value(c)) − \(value(ab)) − \(value(ac)) − \(value(bc)) + \(value(abc)) = \(value(union))"
+        }
+        var outside = ""
+        if let rest = regions[0], let total = probability ? 1.0 : universe {
+            outside = canvas.say("  ·  fora: \(value(total)) − \(value(union)) = \(value(rest))", "  ·  outside: \(value(total)) − \(value(union)) = \(value(rest))")
+        }
+        canvas.caption(symbolic, row: 0, color: "white", visible: Anim.after(Teach.start(2)))
+        canvas.caption(numeric + outside, row: 1, color: "accent", visible: Anim.after(Teach.start(2)))
+
+        // Step 1: the universe and the sets.
+        canvas.box(room.minX, room.minY, width: room.maxX - room.minX, height: room.maxY - room.minY, color: "muted", visible: Anim.after(0.2))
+        canvas.label(canvas.say("U", "U"), room.minX + 0.25, room.maxY - 0.25, anchor: "center", color: "muted", visible: Anim.after(0.2))
+        let colors = ["accent", "second", "white"]
+        for (index, circle) in circles.enumerated() {
+            let start = Teach.start(0) + 0.4 * Double(index)
+            canvas.curve(x: "\(Anim.n(circle.x)) + \(Anim.n(circle.r))*cos(s)", y: "\(Anim.n(circle.y)) + \(Anim.n(circle.r))*sin(s)",
+                         from: "0", to: "\(Anim.n(2 * Double.pi))*\(Anim.ramp(start, start + 0.8))", color: colors[index])
+            let spotX = sets == 2 ? circle.x + (index == 0 ? -1.1 : 1.1) : (index == 2 ? circle.x + 1.5 : circle.x + (index == 0 ? -1.0 : 1.0))
+            let spotY = index == 2 ? circle.y - circle.r + 0.1 : circle.y + circle.r + 0.2
+            canvas.label(names[index], spotX, spotY, anchor: "center", color: colors[index], visible: Anim.after(start + 0.4))
+        }
+        // Step 2: the number in each region.
+        for (rank, mask) in regions.keys.sorted().enumerated() {
+            guard let spot = spots[mask] else { continue }
+            let shown = Anim.after(Teach.start(1) + 0.15 * Double(rank))
+            let text = mask == 0 ? canvas.say("fora: ", "outside: ") + value(regions[mask] ?? 0) : value(regions[mask] ?? 0)
+            let color = mask == 0 ? "muted" : (mask.nonzeroBitCount >= 2 ? "accent" : "white")
+            if mask == 0 {
+                canvas.label(text, room.maxX - 0.2, room.minY + 0.35, anchor: "trailing", color: color, visible: shown)
+            } else {
+                canvas.label(text, spot.x, spot.y, anchor: "center", color: color, visible: shown)
+            }
+        }
+        canvas.recordSteps(Teach.boundaries(steps: steps, grow: 1.1))
+        var parameters: [Illustration.Parameter] = []
+        let upper = sets == 2 ? min(a, b) : min(ab, ac, bc)
+        let name = sets == 2 ? "AB" : "ABC"
+        let current = sets == 2 ? ab : abc
+        parameters.append(Self.slider(name, label: probability ? "P(\(sets == 2 ? "A∩B" : "A∩B∩C"))" : "|\(sets == 2 ? "A∩B" : "A∩B∩C")|",
+                                      value: current, min: 0, max: max(upper, current)))
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps, grow: 1.1) + 0.8), parameters: parameters)
+    }
+}
