@@ -49,6 +49,7 @@ struct MascotPreviewScene: View {
             }
             trail(sample.trail)
             VoiceMascotView(frame: mascotFrame(sample), isVisible: true, blend: sample.morph)
+                .opacity(sample.bodyOpacity)
                 .position(x: sample.center.x, y: sample.center.y)
             if sample.highlight == .circleSymbol {
                 stroke(MascotPreview.circlePath, progress: sample.stroke, width: MascotPreview.circleStrokeWidth)

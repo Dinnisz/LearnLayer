@@ -147,12 +147,43 @@ nonisolated enum MascotShapes {
         if weights.arrow > 0.999 { return arrowOutline }
         let detail = penDetail(weights.pen)
         let fit = ringFit(orb: weights.orb)
-        return (0..<samples).map { index in
+        let blended = (0..<samples).map { index in
             let angle = outlineAngle(index)
             let penRadius = penEllipseRadius(at: angle) * (1 - detail) + penRadii[index] * detail
             let radius = weights.orb * orbRadii[index] + weights.pen * penRadius + weights.arrow * arrowRadii[index]
             return MascotPoint(x: cos(angle) * radius * fit, y: sin(angle) * radius * fit)
         }
+        return settledInRing(blended, orb: weights.orb)
+    }
+
+    /// Centres an in-between outline's bounds on the ring and keeps it inside, so the
+    /// leaf neither sits off to one side nor touches the ring. Both ease out toward
+    /// the settled shapes, which are drawn as they are.
+    static func settledInRing(_ outline: [MascotPoint], orb: Double) -> [MascotPoint] {
+        guard let first = outline.first else { return outline }
+        let away = min(orb, 1 - orb)
+        let centring = smoothstep(away / 0.12)
+        var minX = first.x, maxX = first.x, minY = first.y, maxY = first.y
+        for point in outline {
+            minX = min(minX, point.x)
+            maxX = max(maxX, point.x)
+            minY = min(minY, point.y)
+            maxY = max(maxY, point.y)
+        }
+        let shiftX = (minX + maxX) / 2 * centring, shiftY = (minY + maxY) / 2 * centring
+        let moved = outline.map { MascotPoint(x: $0.x - shiftX, y: $0.y - shiftY) }
+        let reach = moved.map { hypot($0.x, $0.y) }.max() ?? 0
+        let limit = 1 - clearOfRing * smoothstep(away / 0.05)
+        let scale = reach > limit ? limit / reach : 1
+        return moved.map { MascotPoint(x: $0.x * scale, y: $0.y * scale) }
+    }
+
+    /// How far inside the ring an in-between outline stays at the most, as a share of the radius.
+    static let clearOfRing = 0.045
+
+    private static func smoothstep(_ value: Double) -> Double {
+        let t = min(1, max(0, value))
+        return t * t * (3 - 2 * t)
     }
 
     /// How much of the ring the in-between shape fills. It dips to `ringFill` halfway
@@ -726,8 +757,64 @@ nonisolated enum MascotPreview {
             return MascotPoint(x: center.x + offset.x * VoiceMascot.reach, y: center.y + offset.y * VoiceMascot.reach)
         }
 
+        /// How opaque the body is. Where the pen would cover a glyph it fades, so the formula
+        /// stays readable under it; the nib stays on the stroke either way.
+        var bodyOpacity: Double {
+            guard beat == .underline || beat == .circle || beat == .circleHold else { return 1 }
+            let covered = MascotPreview.glyphCoverage(of: self)
+            return 1 - (1 - MascotPreview.coveredOpacity) * min(1, covered / MascotPreview.fadeCoverage)
+        }
+
         /// Blue only after the ring has closed, so the stroke is what you see first.
         var symbolBlue: Bool { highlight == .circleSymbol && stroke >= 0.999 }
+    }
+
+    /// Opacity of the pen body over the formula, at its most covering.
+    static let coveredOpacity = 0.3
+
+    /// The share of the formula's glyph area under the body at which it is fully faded.
+    static let fadeCoverage = 0.03
+
+    /// The pen's outline in stage points, as the view draws it.
+    static func bodyOutline(of sample: FrameSample) -> [MascotPoint] {
+        MascotShapes.covering(sample.morph).map {
+            MascotPoint(x: sample.center.x + $0.x * VoiceMascot.reach, y: sample.center.y + $0.y * VoiceMascot.reach)
+        }
+    }
+
+    /// The share, 0...1, of a grid of points over the glyphs that the body covers.
+    static func glyphCoverage(of sample: FrameSample) -> Double {
+        let outline = bodyOutline(of: sample)
+        guard outline.count > 2 else { return 0 }
+        let steps = 6
+        var covered = 0, total = 0
+        for glyph in glyphs {
+            let rect = glyph.rect
+            for column in 0..<steps {
+                for row in 0..<steps {
+                    let point = MascotPoint(
+                        x: rect.x + rect.width * (Double(column) + 0.5) / Double(steps),
+                        y: rect.y + rect.height * (Double(row) + 0.5) / Double(steps)
+                    )
+                    total += 1
+                    if contains(outline, point) { covered += 1 }
+                }
+            }
+        }
+        return total > 0 ? Double(covered) / Double(total) : 0
+    }
+
+    private static func contains(_ polygon: [MascotPoint], _ point: MascotPoint) -> Bool {
+        var inside = false
+        var previous = polygon[polygon.count - 1]
+        for current in polygon {
+            if (current.y > point.y) != (previous.y > point.y),
+               point.x < (previous.x - current.x) * (point.y - current.y) / (previous.y - current.y) + current.x {
+                inside.toggle()
+            }
+            previous = current
+        }
+        return inside
     }
 
     /// One still per beat, at a moment that shows that beat. Names are the PNG stems.

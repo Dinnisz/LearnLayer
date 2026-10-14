@@ -313,6 +313,26 @@ struct MascotMotionTests {
         }
     }
 
+    @Test func thePenBodyNeverHidesAGlyphWhileItUnderlinesAndCircles() throws {
+        var faded = 0
+        for kind in [MascotPreview.Kind.underline, .circle] {
+            for step in 0...40 {
+                let fraction = 0.02 + 0.96 * Double(step) / 40
+                let sample = MascotPreview.sample(at: MascotPreview.time(of: kind, fraction: fraction))
+                let coverage = MascotPreview.glyphCoverage(of: sample)
+                if coverage >= MascotPreview.fadeCoverage {
+                    faded += 1
+                    #expect(sample.bodyOpacity <= 0.35, "\(kind) \(fraction): the body covers \(coverage) of the glyphs, so it fades")
+                }
+                #expect(coverage * sample.bodyOpacity <= 0.04, "\(kind) \(fraction): little of the formula is hidden")
+                if coverage == 0 { #expect(sample.bodyOpacity == 1, "\(kind) \(fraction): clear of the glyphs, so opaque") }
+            }
+        }
+        #expect(faded > 0, "the pen does pass over the formula, so the check is not vacuous")
+        let rest = MascotPreview.sample(at: MascotPreview.time(of: .rest, fraction: 0.5))
+        #expect(rest.bodyOpacity == 1)
+    }
+
     @Test func thePreviewPassUnderlinesThenCirclesAndReturnsHome() throws {
         #expect(MascotPreview.beats.map(\.kind) == [
             .rest, .glide, .becomePen, .approach, .underline, .circle, .circleHold, .becomeOrb, .returnHome,
