@@ -7,31 +7,36 @@ import Testing
 /// `PenRing.glyphGap` of a glyph it moves away from, unless it started closer.
 func expectWholeGlyphsMoveApart(own: InkMask, parts: PenRing.Parts, spread: PenRing.Spread) {
     let width = own.width
+    var cuts: [String] = []
     for index in own.bits.indices {
         let row = index / width, column = index % width
         let side = parts.side(row: row, column: column)
-        if own.bits[index] || parts.middle.bits[index] { #expect(side == 0, "fixed ink cut away at \(column), \(row)") }
-        if parts.left.bits[index] { #expect(side == -1, "a left glyph cut at \(column), \(row)") }
-        if parts.right.bits[index] { #expect(side == 1, "a right glyph cut at \(column), \(row)") }
+        if own.bits[index] || parts.middle.bits[index], side != 0 { cuts.append("fixed ink at \(column), \(row)") }
+        if parts.left.bits[index], side != -1 { cuts.append("a left glyph at \(column), \(row)") }
+        if parts.right.bits[index], side != 1 { cuts.append("a right glyph at \(column), \(row)") }
     }
     // The blank between moved glyphs and their faint edges move with them, so their spacing holds.
     for row in 0..<own.height {
         let line = (row * width)..<((row + 1) * width)
         let fixed: [Int] = line.filter { own.bits[$0] || parts.middle.bits[$0] }.map { $0 - row * width }
         if parts.leftCut != nil, let last = line.last(where: { parts.left.bits[$0] }).map({ $0 - row * width }) {
-            for column in 0...last { #expect(parts.side(row: row, column: column) == -1, "left part cut at \(column), \(row)") }
-            if (fixed.min() ?? width) >= last + 3 { #expect(parts.side(row: row, column: last + 1) == -1) }
+            let through = (fixed.min() ?? width) >= last + 3 ? last + 1 : last
+            if let column = (0...through).first(where: { parts.side(row: row, column: $0) != -1 }) {
+                cuts.append("the left part at \(column), \(row)")
+            }
         }
         if parts.rightCut != nil, let first = line.first(where: { parts.right.bits[$0] }).map({ $0 - row * width }) {
-            for column in first..<width { #expect(parts.side(row: row, column: column) == 1, "right part cut at \(column), \(row)") }
-            if (fixed.max() ?? -1) <= first - 3 { #expect(parts.side(row: row, column: first - 1) == 1) }
+            let from = (fixed.max() ?? -1) <= first - 3 ? first - 1 : first
+            if let column = (from..<width).first(where: { parts.side(row: row, column: $0) != 1 }) {
+                cuts.append("the right part at \(column), \(row)")
+            }
         }
     }
+    #expect(cuts.isEmpty, "the cut goes through \(cuts.prefix(5))")
     for fraction in [0.25, 0.5, 0.75, 1] {
-        for pair in PenRing.glyphGaps(own: own, parts: parts, spread: spread, fraction: fraction) {
-            let floor: Double = min(PenRing.glyphGap, pair.before)
-            #expect(pair.after >= floor - 1e-9, "two glyphs \(pair.before) pt apart come to \(pair.after) pt at \(fraction)")
-        }
+        let closing = PenRing.glyphGaps(own: own, parts: parts, spread: spread, fraction: fraction)
+            .filter { $0.after < min(PenRing.glyphGap, $0.before) - 1e-9 }
+        #expect(closing.isEmpty, "glyphs close in at \(fraction): \(closing.prefix(5))")
     }
 }
 
