@@ -382,3 +382,18 @@ struct VoiceDrawingCommand: Equatable {
         return nil
     }
 }
+
+extension SpeechSync {
+    /// The cues of a reply's marks: only where the speech marks one with `[[n]]`. A
+    /// mark without a marker is never lit by its segment, anchor or term, so an
+    /// opening sentence lights nothing. Cue indices stay positions in `drawing`.
+    static func schedule(spoken: String, drawing: [VoiceDrawingCommand], alignment: SpeechAlignment?) -> [SpeechCue] {
+        let marked = drawing.indices.filter { !drawing[$0].cueMark.mentions.isEmpty }
+        let cues = schedule(spoken: spoken, marks: marked.map { drawing[$0].cueMark }, alignment: alignment)
+        return cues.map { cue in
+            var cue = cue
+            cue.index = marked[cue.index]
+            return cue
+        }
+    }
+}

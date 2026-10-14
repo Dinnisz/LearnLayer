@@ -223,7 +223,7 @@ final class VoiceTutorSession {
             revealed = reply.drawing.count
             return
         }
-        cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        cues = SpeechSync.schedule(spoken: text, drawing: reply.drawing, alignment: nil)
         spokenLength = (text as NSString).length
         let hasKey = KeychainStore.hasOpenRouterKey
         var played = false
@@ -285,7 +285,7 @@ final class VoiceTutorSession {
             let alignment = synthesis.alignment.map { SpeechClock.fit($0, to: decoded) }
                 ?? measured.pauses.flatMap { SpeechClock.pauseAlignment(spoken: text, pauses: $0)?.alignment }
             let drawing = reply?.drawing ?? []
-            cues = SpeechSync.schedule(spoken: text, marks: drawing.map(\.cueMark), alignment: alignment)
+            cues = SpeechSync.schedule(spoken: text, drawing: drawing, alignment: alignment)
             try await speaker.play(
                 mp3: synthesis.audio, muted: muted, spokenLength: spokenLength, decodedDuration: decoded
             ) { [weak self] fraction, duration in
