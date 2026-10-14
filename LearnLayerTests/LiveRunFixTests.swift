@@ -916,7 +916,26 @@ import Testing
         } else {
             #expect(Bool(false))
         }
+        // The paid reply can name DH and still send a direction off that edge.
+        let namedLine = SpaceFigure(
+            points: figure.points,
+            edges: nil,
+            line: .init(name: nil, point: [0, 0, 1], direction: [0, 0, 1], through: ["D", "H"], step: nil),
+            plane: nil
+        )
+        let namedNames = Set(namedLine.validated()?.points.map(\.name) ?? [])
+        for name in ["A", "B", "C", "E", "F"] {
+            #expect(namedNames.contains(name))
+        }
+        let loose = SpaceFigure(
+            points: figure.points,
+            edges: nil,
+            line: .init(name: nil, point: [0, 0, 1], direction: [0, 0, 1], through: nil, step: nil),
+            plane: nil
+        )
+        #expect(loose.validated()?.points.contains { $0.name == "A" } != true)
     }
+
     /// The 2.3 notes as they were read on stage: gaps around the formulas,
     /// step 3 split at the approximation, step 4's first word cut to "C…".
     @Test func theLiveNotesKeepTheFormulasBesideTheWords() {

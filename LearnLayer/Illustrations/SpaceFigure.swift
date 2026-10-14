@@ -107,10 +107,22 @@ struct SpaceFigure: Codable, Equatable {
             return assembled(anchors: anchors, c: c, g: g, named: named)
         }
         // The live 4.1 reply named only D, H and G. H sits above G and D above A,
-        // which fixes A on Ox; B is the right angle on Oy nearer G.
-        if named["C"] == nil, let d = named["D"], let h = named["H"], let g = named["G"],
-           let found = Self.boxFromTopEdge(d: d, h: h, g: g, line: line) {
-            return assembled(anchors: found.anchors, c: found.c, g: found.g, named: named)
+        // which fixes A on Ox; B is the right angle on Oy nearer G. A line that
+        // names D and H is that edge; its direction is filled in from the points
+        // before the parallel check, the same way validation does afterwards.
+        if named["C"] == nil, let d = named["D"], let h = named["H"], let g = named["G"] {
+            var candidate = self
+            if var line = candidate.line {
+                let through = line.through ?? []
+                if through.contains("D"), through.contains("H") {
+                    line.point = [d.x, d.y, d.z]
+                    line.direction = [h.x - d.x, h.y - d.y, h.z - d.z]
+                    candidate.line = line
+                }
+            }
+            if let found = Self.boxFromTopEdge(d: d, h: h, g: g, line: candidate.line) {
+                return candidate.assembled(anchors: found.anchors, c: found.c, g: found.g, named: named)
+            }
         }
         return self
     }
