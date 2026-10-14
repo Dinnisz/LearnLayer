@@ -100,15 +100,77 @@ private struct VoiceFormula: View {
     let traces: Bool
     let fontSize: Double
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The glyph whose neighbours last moved aside, so they can slide back.
+    @State private var spreadAtom: Int?
+    /// The glyph whose neighbours are aside right now, as animated.
+    @State private var openAtom: Int?
+
+    /// The ringed glyph whose ring needs the neighbours to move aside.
+    private var crowded: Int? {
+        marks.lazy
+            .filter { $0.stroke.kind == .circle && $0.stroke.atoms.count == 1 }
+            .map { $0.stroke.atoms[0] }
+            .first { TypesetInk.layers(atom: $0, in: latex, fontSize: fontSize) != nil }
+    }
+
     var body: some View {
+        let crowded = self.crowded
+        let atom = crowded ?? spreadAtom
+        let layers = atom.flatMap { TypesetInk.layers(atom: $0, in: latex, fontSize: fontSize) }
         MathView(latex: latex, fontSize: fontSize)
             .fixedSize(horizontal: true, vertical: true)
+            .opacity(layers == nil ? 1 : 0)
+            .animation(nil, value: layers == nil)
+            .overlay {
+                if let atom, let layers, let glyph = TypesetInk.glyph(atom: atom, in: latex, fontSize: fontSize) {
+                    GeometryReader { proxy in
+                        spread(layers, by: glyph.spread, open: isOpen(atom, crowded: crowded), in: proxy.size)
+                    }
+                    .transition(.identity)
+                }
+            }
             .overlay {
                 GeometryReader { proxy in
                     ink(in: proxy.size)
                 }
             }
             .padding(.top, band)
+            .onAppear { open(crowded) }
+            .onChange(of: crowded) { _, next in open(next) }
+    }
+
+    /// Still frames and Reduce Motion show the spacing at once, with no slide.
+    private func isOpen(_ atom: Int, crowded: Int?) -> Bool {
+        if !traces || reduceMotion { return crowded == atom }
+        return openAtom == atom
+    }
+
+    private func open(_ atom: Int?) {
+        if let atom { spreadAtom = atom }
+        openAtom = atom
+    }
+
+    /// The formula three times, each masked to one part, the sides moved apart.
+    private func spread(_ layers: TypesetInk.Layers, by spread: PenRing.Spread, open: Bool, in size: CGSize) -> some View {
+        let natural = TypesetInk.size(of: latex, fontSize: fontSize)
+        let scale = natural.map { Double(size.width) / max(Double($0.width), 1) } ?? 1
+        let parts: [(image: NSImage, offset: Double)] = [
+            (layers.left, open ? -spread.left * scale : 0),
+            (layers.middle, 0),
+            (layers.right, open ? spread.right * scale : 0),
+        ]
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                MathView(latex: latex, fontSize: fontSize)
+                    .fixedSize(horizontal: true, vertical: true)
+                    .frame(width: size.width, height: size.height)
+                    .mask { Image(nsImage: part.image).resizable() }
+                    .offset(x: CGFloat(part.offset))
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .animation(traces && !reduceMotion ? .spring(response: 0.35, dampingFraction: 0.85) : nil, value: open)
     }
 
     private func ink(in size: CGSize) -> some View {
