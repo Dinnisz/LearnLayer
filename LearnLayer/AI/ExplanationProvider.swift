@@ -23,13 +23,15 @@ enum ExplanationProvider {
             || (arguments.contains("-selfTest") && !arguments.contains("-liveExplanation"))
     }
 
-    static func script(for equation: Equation, model: String) async throws -> ExplanationScript {
-        try await script(equationText: equation.text, context: equation.context, model: model)
+    static func script(for equation: Equation, studyAction: EquationStudyAction? = nil, model: String) async throws -> ExplanationScript {
+        try await script(equationText: equation.text, context: equation.context, studyAction: studyAction, model: model)
     }
 
     /// Already explained before? Returns at once without a request.
-    static func cachedScript(for equation: Equation, model: String) -> ExplanationScript? {
-        ExplanationCache.shared.cachedScript(for: cacheKey(equationText: equation.text, context: equation.context, model: model))
+    static func cachedScript(for equation: Equation, studyAction: EquationStudyAction? = nil, model: String) -> ExplanationScript? {
+        ExplanationCache.shared.cachedScript(for: cacheKey(
+            equationText: equation.text, context: equation.context, studyAction: studyAction, model: model
+        ))
     }
 
     /// Starts fetching quietly while the pointer rests on an equation, so the
@@ -39,8 +41,9 @@ enum ExplanationProvider {
         Task { _ = try? await script(equationText: equationText, context: context, model: AISettings.model) }
     }
 
-    static func script(equationText: String, context: String, model: String) async throws -> ExplanationScript {
-        let key = cacheKey(equationText: equationText, context: context, model: model)
+    static func script(equationText: String, context: String, studyAction: EquationStudyAction? = nil, model: String) async throws -> ExplanationScript {
+        let parsed = studyAction == nil ? nil : ParsedStandaloneMath.parse(equationText)
+        let key = cacheKey(equationText: equationText, context: context, studyAction: studyAction, model: model)
         if usesMock {
             // Through the cache too, so tests cover it; mock entries have their own keys.
             return try await ExplanationCache.shared.script(for: key) {
@@ -55,13 +58,17 @@ enum ExplanationProvider {
         let history = store.recentHistory(subject: store.currentSubject)
         return try await ExplanationCache.shared.script(for: key) {
             try await OpenRouterClient(apiKey: apiKey, model: model)
-                .explanation(equation: equationText, context: context, history: history, language: language)
+                .explanation(
+                    equation: equationText, context: context, history: history, language: language,
+                    study: studyAction, parsed: parsed
+                )
         }
     }
 
-    private static func cacheKey(equationText: String, context: String, model: String) -> String {
+    private static func cacheKey(equationText: String, context: String, studyAction: EquationStudyAction?, model: String) -> String {
         ExplanationCache.key(
-            for: (usesMock ? "mock-" : "") + ExplanationPrompt.version, model, AISettings.studentLanguage, equationText, context
+            for: (usesMock ? "mock-" : "") + ExplanationPrompt.version, model, AISettings.studentLanguage,
+            studyAction?.rawValue ?? "", equationText, context
         )
     }
 }

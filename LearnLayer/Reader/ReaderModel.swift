@@ -57,7 +57,7 @@ final class ReaderModel {
         finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
         let session = ExplanationSession(equation: equation, intent: intent)
-        session.load()
+        if intent != nil { session.load() }
         explanation = ActiveExplanation(
             equation: equation,
             session: session,

@@ -173,8 +173,10 @@ enum QuestionDetector {
         var questions: [ExamQuestion] = []
         for (index, item) in labelled.enumerated() {
             let start = item.mark.location
-            let nextBoundary = (labelled.dropFirst(index + 1).map(\.mark.location) + headings.map(\.range.location) + alternativeHeadings)
-                .filter { $0 > start }.min() ?? text.length
+            let nextBoundary = partEnd(
+                at: index, in: labelled, text: text,
+                headings: headings.map(\.range.location), alternativeHeadings: alternativeHeadings
+            )
             let blockRange = NSRange(location: start, length: nextBoundary - start)
             guard let block = page.selection(for: blockRange), let labelSelection = page.selection(for: item.mark.labelRange) else { continue }
 
@@ -219,6 +221,44 @@ enum QuestionDetector {
             question.startsOnPreviousPage = carried.map { $0.label == question.group } ?? false
             return question
         }
+    }
+
+    /// Where this part's own text ends: the next sibling label or question
+    /// number in the raw text, even when that label was not kept as a mark.
+    private static func partEnd(
+        at index: Int, in labelled: [(mark: Mark, label: String, group: String)],
+        text: NSString, headings: [Int], alternativeHeadings: [Int]
+    ) -> Int {
+        let item = labelled[index]
+        let start = item.mark.location
+        let fromLabel = NSMaxRange(item.mark.labelRange)
+        var ends = labelled.dropFirst(index + 1).map(\.mark.location)
+            + headings + alternativeHeadings
+        ends.append(contentsOf: scannedPartBoundaries(after: fromLabel, kind: item.mark.kind, in: text))
+        return ends.filter { $0 > start }.min() ?? text.length
+    }
+
+    private static let subSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?[a-h]\))[ \t]+"#)
+    private static let topSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(\d{1,2})[\.\)])(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu}))"#)
+
+    private static func scannedPartBoundaries(after location: Int, kind: Kind, in text: NSString) -> [Int] {
+        guard location < text.length else { return [] }
+        let range = NSRange(location: location, length: text.length - location)
+        let raw = text as String
+        var found: [Int] = []
+        if kind == .sub {
+            found += subSiblingPattern.matches(in: raw, range: range).map(\.range.location)
+        }
+        if kind == .sub || kind == .decimal {
+            found += QuestionText.decimalPartExpression.matches(in: raw, range: range).map(\.range.location)
+        }
+        if kind == .sub || kind == .decimal || kind == .top {
+            found += topSiblingPattern.matches(in: raw, range: range).map(\.range.location)
+            found += patterns.filter { $0.0 == .roman || $0.0 == .named || $0.0 == .alternative }.flatMap { _, pattern in
+                pattern.matches(in: raw, range: range).map(\.range.location)
+            }
+        }
+        return found
     }
 
     /// A numbered list inside a statement ("Procedimento: 1. Marcaram-se…")

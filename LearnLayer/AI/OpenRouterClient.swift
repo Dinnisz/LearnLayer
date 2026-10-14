@@ -84,8 +84,13 @@ struct OpenRouterClient {
         return false
     }
 
-    func explanation(equation: String, context: String, history: String, language: String) async throws -> ExplanationScript {
-        try await explanationWithUsage(equation: equation, context: context, history: history, language: language).script
+    func explanation(
+        equation: String, context: String, history: String, language: String,
+        study: EquationStudyAction? = nil, parsed: ParsedStandaloneMath? = nil
+    ) async throws -> ExplanationScript {
+        try await explanationWithUsage(
+            equation: equation, context: context, history: history, language: language, study: study, parsed: parsed
+        ).script
     }
 
     /// Models that refuse to answer without thinking first; for them the
@@ -250,11 +255,12 @@ struct OpenRouterClient {
 
     /// The script plus what OpenRouter reports it cost, in US dollars (used by the evaluation).
     func explanationWithUsage(
-        equation: String, context: String, history: String, language: String
+        equation: String, context: String, history: String, language: String,
+        study: EquationStudyAction? = nil, parsed: ParsedStandaloneMath? = nil
     ) async throws -> (script: ExplanationScript, cost: Double?) {
         let (content, cost) = try await complete(
             system: ExplanationPrompt.system(language: language),
-            user: ExplanationPrompt.user(equation: equation, context: context, history: history),
+            user: ExplanationPrompt.user(equation: equation, context: context, history: history, study: study, parsed: parsed),
             schemaName: "explanation", schema: ExplanationPrompt.schema
         )
         return (try Self.script(fromContent: content), cost)

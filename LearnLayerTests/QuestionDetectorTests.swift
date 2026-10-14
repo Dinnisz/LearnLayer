@@ -26,6 +26,36 @@ struct QuestionDetectorTests {
         #expect(labels.contains("2.2"))
     }
 
+    @Test func subPartBStopsBeforeSiblingC() throws {
+        let longB = String(repeating: "texto ", count: 20)
+        let longC = String(repeating: "outro ", count: 20)
+        let page = try #require(Self.page("""
+        1. Enunciado comum da primeira questão com dados partilhados por todas as alíneas.
+        (a) Primeira alínea com texto suficientemente longo para ser reconhecida como parte.
+        (b) \(longB)
+        (c) \(longC)
+        """))
+        let questions = QuestionDetector.questions(on: page)
+        let partB = try #require(questions.first { $0.label.hasSuffix("(b)") })
+        #expect(!partB.text.contains("(c)"))
+        #expect(!partB.text.contains("outro"))
+        #expect(partB.groupText.contains("Enunciado comum"))
+    }
+
+    @Test func subPartBStopsBeforeNextQuestionNumber() throws {
+        let longB = String(repeating: "linha ", count: 20)
+        let page = try #require(Self.page("""
+        2. Texto partilhado do grupo dois com enunciado para o modelo.
+        (b) \(longB)
+        3. Terceira questão que não deve entrar na alínea b.
+        """))
+        let questions = QuestionDetector.questions(on: page)
+        let partB = try #require(questions.first { $0.label.hasSuffix("(b)") })
+        #expect(!partB.text.contains("Terceira questão"))
+        #expect(!partB.text.contains("3."))
+        #expect(partB.groupText.contains("Texto partilhado"))
+    }
+
     @Test func aGluedDecimalLabelIsStillItsOwnPart() throws {
         let page = try #require(Self.page("""
         GRUPO 2

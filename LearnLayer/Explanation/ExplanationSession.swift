@@ -36,6 +36,8 @@ final class ExplanationSession: GraphControlling {
     let equation: Equation
     /// Nil while the student is still choosing; the answer is already loading.
     private(set) var intent: Intent?
+    /// A function-study task chosen from the Portuguese menu, when any.
+    private(set) var studyAction: EquationStudyAction?
     private(set) var state = State.loading
     private(set) var script: ExplanationScript?
     /// The model that wrote the script on show.
@@ -62,35 +64,37 @@ final class ExplanationSession: GraphControlling {
     init(equation: Equation, intent: Intent? = nil) {
         self.equation = equation
         self.intent = intent
+        state = intent == nil ? .ready : .loading
     }
 
     // MARK: Loading
 
     /// Loads the explanation; `model` asks a specific model (for "Explain better").
     func load(model: String? = nil) {
+        guard intent != nil || studyAction != nil else { return }
         loadTask?.cancel()
         let model = model ?? AISettings.model
         // Explained before: show it at once, without a request. If the
         // default model's maths didn't check out, its stronger retry was saved too.
-        if let cached = ExplanationProvider.cachedScript(for: equation, model: model) {
+        if let cached = ExplanationProvider.cachedScript(for: equation, studyAction: studyAction, model: model) {
             if Verifier.passes(cached) {
                 show(cached.checked(against: equation), model: model, verified: true)
                 return
             }
             if model != AISettings.strongModel,
-               let retried = ExplanationProvider.cachedScript(for: equation, model: AISettings.strongModel) {
+               let retried = ExplanationProvider.cachedScript(for: equation, studyAction: studyAction, model: AISettings.strongModel) {
                 show(retried.checked(against: equation), model: AISettings.strongModel, verified: Verifier.passes(retried))
                 return
             }
         }
         state = .loading
-        loadTask = Task { [equation] in
+        loadTask = Task { [equation, studyAction] in
             do {
-                var script = try await ExplanationProvider.script(for: equation, model: model)
+                var script = try await ExplanationProvider.script(for: equation, studyAction: studyAction, model: model)
                 var usedModel = model
                 // Wrong maths is worse than slow maths: retry once on the stronger model.
                 if !Verifier.passes(script), model != AISettings.strongModel {
-                    script = try await ExplanationProvider.script(for: equation, model: AISettings.strongModel)
+                    script = try await ExplanationProvider.script(for: equation, studyAction: studyAction, model: AISettings.strongModel)
                     usedModel = AISettings.strongModel
                 }
                 guard !Task.isCancelled else { return }
@@ -131,7 +135,26 @@ final class ExplanationSession: GraphControlling {
     func choose(_ intent: Intent) {
         guard self.intent == nil else { return }
         self.intent = intent
-        applyIntent()
+        if script == nil {
+            state = .loading
+            load()
+        } else {
+            applyIntent()
+        }
+    }
+
+    /// Portuguese study menu beside a clicked function or equation.
+    func chooseStudy(_ action: EquationStudyAction, parsed: ParsedStandaloneMath?) {
+        guard intent == nil else { return }
+        if action.requiresFunction, parsed == nil {
+            studyAction = nil
+            intent = .solve
+        } else {
+            studyAction = action
+            intent = .solve
+        }
+        state = .loading
+        load()
     }
 
     /// Shows the steps that fit the chosen intent (nothing until both the

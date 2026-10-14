@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "9"
+    static let version = "10"
 
     static func system(language: String) -> String {
         """
@@ -75,7 +75,7 @@ enum ExplanationPrompt {
         """
     }
 
-    static func user(equation: String, context: String, history: String) -> String {
+    static func user(equation: String, context: String, history: String, study: EquationStudyAction?, parsed: ParsedStandaloneMath?) -> String {
         var message = """
         Equation (read from the PDF's text, so spacing or symbols may be slightly off):
         \(equation)
@@ -83,6 +83,9 @@ enum ExplanationPrompt {
         Text around it on the page:
         \(context)
         """
+        if let study {
+            message += "\n\n" + study.promptAddendum(parsed: parsed)
+        }
         if !history.isEmpty {
             message += "\n\nWhat the student studied recently (last result of each review):\n" + history
         }
