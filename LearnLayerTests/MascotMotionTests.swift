@@ -290,7 +290,7 @@ struct MascotMotionTests {
             let weight = Double(step) / 8
             let blend = MascotMorph(orb: 1 - weight, pen: weight, arrow: 0)
             let outer = MascotShapes.covering(blend).map { hypotenuse($0.x, $0.y) }.max() ?? 0
-            #expect(outer > 0.9, "the shape keeps reaching the ring")
+            #expect(outer > 0.75, "the shape still fills most of the ring")
             let radius = MascotShapes.bodyRadius(orbRadius: 26, shapeRadius: 38, halo: 9, morph: blend)
             #expect(radius + 1e-9 >= previousRadius, "the size does not shrink mid-morph")
             previousRadius = radius
@@ -311,33 +311,86 @@ struct MascotMotionTests {
         #expect(peaks == 2, "the halfway shape is an oval")
     }
 
-    @Test func thePenKeepsItsWidthWhileDrawing() {
+    @Test func thePenKeepsItsWidthAndTiltWhileDrawing() {
         let minimumAcross = 0.5
         let minimumAlong = 1.5
         let resting = MascotShapes.breadth(MascotShapes.penOutline, along: MascotShapes.tip(of: .pen))
         #expect(resting.across >= minimumAcross, "the barrel keeps its width")
         #expect(resting.along >= minimumAlong, "and its length")
-        let moments = [
-            MascotPreview.time(of: .underline, fraction: 0.2),
-            MascotPreview.time(of: .underline, fraction: 0.7),
-            MascotPreview.time(of: .circle, fraction: 0.25),
-            MascotPreview.time(of: .circle, fraction: 0.75),
-            MascotPreview.time(of: .circleHold, fraction: 0.5),
-        ]
-        for time in moments {
-            let sample = MascotPreview.sample(at: time)
-            #expect(sample.shape == .pen)
-            let turned = MascotShapes.penOutline.map { MascotShapes.rotated($0, by: sample.penTurn) }
-            let axis = MascotShapes.tip(of: .pen, turnedBy: sample.penTurn)
-            let size = MascotShapes.breadth(turned, along: axis)
-            #expect(size.across >= minimumAcross, "the pen stays wide while it draws")
-            #expect(size.along >= minimumAlong, "and stays long")
+        let nib = MascotShapes.tip(of: .pen)
+        #expect(nib.x < 0 && nib.y > 0, "the nib is the lower left corner")
+    }
+
+    @Test func theNibIsOnTheStrokeAndTheBodyIsAboveItWhileWriting() throws {
+        for kind in [MascotPreview.Kind.underline, .circle] {
+            for step in 0...20 {
+                let fraction = 0.02 + 0.96 * Double(step) / 20
+                let sample = MascotPreview.sample(at: MascotPreview.time(of: kind, fraction: fraction))
+                #expect(sample.beat == kind)
+                let stroke = try #require(MascotPreview.strokePoint(of: kind, fraction: fraction))
+                let nib = try #require(sample.nib)
+                #expect(sample.shape == .pen)
+                #expect(hypotenuse(nib.x - stroke.x, nib.y - stroke.y) < 1, "\(kind) \(fraction): the nib is on the stroke point")
+                #expect(sample.center.y < stroke.y, "\(kind) \(fraction): the body is above the stroke")
+                #expect(sample.center.x > stroke.x, "\(kind) \(fraction): and to the right, behind the nib")
+            }
         }
+        let held = MascotPreview.sample(at: MascotPreview.time(of: .circleHold, fraction: 0.5))
+        let end = try #require(MascotPreview.circlePath.last)
+        let heldNib = try #require(held.nib)
+        #expect(hypotenuse(heldNib.x - end.x, heldNib.y - end.y) < 1)
+        #expect(held.center.y < end.y)
+    }
+
+    @Test func theMorphingShapeIsCentredAndInsideItsRing() {
+        for (from, to) in [(MascotShape.orb, MascotShape.pen), (.pen, .orb)] {
+            var morph = SmoothMorph(.settled(on: from))
+            let goal = MascotMorph.settled(on: to)
+            for _ in 0..<90 {
+                morph.advance(toward: goal, dt: 1.0 / 60)
+                let weights = morph.value
+                guard weights.orb > 0.04, weights.orb < 0.96 else { continue }
+                let outline = MascotShapes.covering(weights)
+                let xs = outline.map(\.x), ys = outline.map(\.y)
+                let middle = MascotPoint(
+                    x: ((xs.min() ?? 0) + (xs.max() ?? 0)) / 2,
+                    y: ((ys.min() ?? 0) + (ys.max() ?? 0)) / 2
+                )
+                #expect(abs(middle.x) < 0.06 && abs(middle.y) < 0.06, "\(from) to \(to): centred in its ring, got \(middle)")
+                let outer = outline.map { hypotenuse($0.x, $0.y) }.max() ?? 0
+                #expect(outer <= 0.96, "\(from) to \(to): clear of the ring, reaches \(outer)")
+                let centroid = MascotPoint(
+                    x: xs.reduce(0, +) / Double(xs.count),
+                    y: ys.reduce(0, +) / Double(ys.count)
+                )
+                #expect(hypotenuse(centroid.x, centroid.y) < 0.06, "the mass is centred too")
+            }
+        }
+    }
+
+    @Test func thePenBodyNeverHidesAGlyphWhileItUnderlinesAndCircles() throws {
+        var faded = 0
+        for kind in [MascotPreview.Kind.underline, .circle] {
+            for step in 0...40 {
+                let fraction = 0.02 + 0.96 * Double(step) / 40
+                let sample = MascotPreview.sample(at: MascotPreview.time(of: kind, fraction: fraction))
+                let coverage = MascotPreview.glyphCoverage(of: sample)
+                if coverage >= MascotPreview.fadeCoverage {
+                    faded += 1
+                    #expect(sample.bodyOpacity <= 0.35, "\(kind) \(fraction): the body covers \(coverage) of the glyphs, so it fades")
+                }
+                #expect(coverage * sample.bodyOpacity <= 0.04, "\(kind) \(fraction): little of the formula is hidden")
+                if coverage == 0 { #expect(sample.bodyOpacity == 1, "\(kind) \(fraction): clear of the glyphs, so opaque") }
+            }
+        }
+        #expect(faded > 0, "the pen does pass over the formula, so the check is not vacuous")
+        let rest = MascotPreview.sample(at: MascotPreview.time(of: .rest, fraction: 0.5))
+        #expect(rest.bodyOpacity == 1)
     }
 
     @Test func thePreviewPassUnderlinesThenCirclesAndReturnsHome() throws {
         #expect(MascotPreview.beats.map(\.kind) == [
-            .rest, .glide, .becomePen, .underline, .circle, .circleHold, .becomeOrb, .returnHome,
+            .rest, .glide, .becomePen, .approach, .underline, .circle, .circleHold, .becomeOrb, .returnHome,
         ])
         #expect(MascotPreview.beats.first { $0.kind == .circleHold }?.seconds == 1)
         #expect(MascotPreview.stills.map(\.name) == [
@@ -380,32 +433,15 @@ struct MascotMotionTests {
         #expect(line.stroke > 0.2 && line.stroke < 0.9)
         #expect(MascotPreview.underlinePath.count == 2)
         #expect(MascotPreview.underlinePath[0].y == MascotPreview.underlinePath[1].y, "one straight stroke")
-        let nib = MascotPreview.underlinePath[0]
+        let lineStart = MascotPreview.underlinePath[0]
         let anchor = MascotPreview.lineAnchor
-        #expect(anchor.x > nib.x + 16, "the pen's body is to the right of its tip")
-        #expect(anchor.y < nib.y - 26, "and above it, off the formula")
-        #expect(line.penTurn == MascotShapes.turn(along: MascotPreview.underlinePath, nib: nib))
-        #expect(MascotShapes.ringCenter(of: MascotPreview.underlinePath) == nil)
-        let tip = MascotShapes.tip(of: .pen, turnedBy: line.penTurn)
-        let outline = MascotShapes.penOutline.map { MascotShapes.rotated($0, by: line.penTurn) }
-        for step in 0...10 {
-            let fraction = MascotKinematics.ease(Double(step) / 10)
-            let from = MascotPreview.underlinePath[0]
-            let to = MascotPreview.underlinePath[MascotPreview.underlinePath.count - 1]
-            let at = MascotPoint(x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction)
-            for point in outline {
-                let world = MascotPoint(
-                    x: at.x + (point.x - tip.x) * VoiceMascot.reach,
-                    y: at.y + (point.y - tip.y) * VoiceMascot.reach
-                )
-                let hits = MascotPreview.glyphs.contains { glyph in
-                    let rect = glyph.rect
-                    return world.x > rect.x && world.x < rect.x + rect.width
-                        && world.y > rect.y && world.y < rect.y + rect.height
-                }
-                #expect(!hits, "the barrel stays off the glyphs")
-            }
-        }
+        #expect(anchor.x > lineStart.x + 16, "the pen's body is to the right of its tip")
+        #expect(anchor.y < lineStart.y - 26, "and above it, like a hand writing")
+        let settling = MascotPreview.sample(at: MascotPreview.time(of: .approach, fraction: 0.5))
+        #expect(settling.shape == .pen)
+        #expect(settling.highlight == nil)
+        let landed = MascotPreview.sample(at: MascotPreview.time(of: .approach, fraction: 1) - 1.0 / 60)
+        #expect(hypotenuse(landed.center.x - anchor.x, landed.center.y - anchor.y) < 6, "the pen has settled before it writes")
         let formulaLeft = MascotPreview.glyphs.map(\.rect.x).min() ?? 0
         let formulaRight = MascotPreview.glyphs.map { $0.rect.x + $0.rect.width }.max() ?? 0
         for step in 0...20 {
@@ -427,30 +463,7 @@ struct MascotMotionTests {
         #expect(ring.stroke > 0.2 && ring.stroke < 0.9)
         #expect(MascotPreview.circleStrokeWidth >= 4)
 
-        let ringCenter = try #require(MascotShapes.ringCenter(of: MascotPreview.circlePath))
-        for fraction in [0.0, 0.25, 0.5, 0.75, 1.0] {
-            let moment = fraction == 1
-                ? MascotPreview.time(of: .circle, fraction: 1) - 1.0 / 60
-                : MascotPreview.time(of: .circle, fraction: fraction)
-            let tracing = MascotPreview.sample(at: moment)
-            let offset = MascotShapes.tip(of: .pen, turnedBy: tracing.penTurn)
-            let nibPoint = MascotPoint(
-                x: tracing.center.x + offset.x * VoiceMascot.reach,
-                y: tracing.center.y + offset.y * VoiceMascot.reach
-            )
-            let body = hypotenuse(tracing.center.x - ringCenter.x, tracing.center.y - ringCenter.y)
-            let tipDistance = hypotenuse(nibPoint.x - ringCenter.x, nibPoint.y - ringCenter.y)
-            #expect(body > tipDistance + 12, "the barrel stays outside the circle")
-        }
-
         let held = MascotPreview.sample(at: MascotPreview.time(of: .circleHold, fraction: 0.5))
-        let heldOffset = MascotShapes.tip(of: .pen, turnedBy: held.penTurn)
-        let heldNib = MascotPoint(
-            x: held.center.x + heldOffset.x * VoiceMascot.reach,
-            y: held.center.y + heldOffset.y * VoiceMascot.reach
-        )
-        #expect(hypotenuse(held.center.x - ringCenter.x, held.center.y - ringCenter.y)
-            > hypotenuse(heldNib.x - ringCenter.x, heldNib.y - ringCenter.y) + 12)
         #expect(held.beat == .circleHold)
         #expect(held.highlight == .circleSymbol)
         #expect(held.stroke == 1)

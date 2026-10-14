@@ -49,6 +49,7 @@ struct MascotPreviewScene: View {
             }
             trail(sample.trail)
             VoiceMascotView(frame: mascotFrame(sample), isVisible: true, blend: sample.morph)
+                .opacity(sample.bodyOpacity)
                 .position(x: sample.center.x, y: sample.center.y)
             if sample.highlight == .circleSymbol {
                 stroke(MascotPreview.circlePath, progress: sample.stroke, width: MascotPreview.circleStrokeWidth)
@@ -96,8 +97,8 @@ struct MascotPreviewScene: View {
     private func mascotFrame(_ sample: MascotPreview.FrameSample) -> MascotFrame {
         let resting = sample.beat == .rest || sample.beat == .returnHome
         // Gliding used to aim at the mark, which draws a pointer instead of eyes.
-        let eyes = resting || sample.beat == .glide || sample.beat == .becomePen || sample.beat == .becomeOrb
-        var frame = VoiceMascot.demoFrame(
+        let eyes = resting || sample.beat == .glide || sample.beat == .becomePen || sample.beat == .approach || sample.beat == .becomeOrb
+        return VoiceMascot.demoFrame(
             presence: eyes ? .idle : .speaking,
             expression: resting ? .happy : .focused,
             transient: nil,
@@ -106,8 +107,6 @@ struct MascotPreviewScene: View {
             writing: sample.beat == .underline || sample.beat == .circle || sample.beat == .circleHold,
             shape: sample.shape
         )
-        frame.penTurn = sample.penTurn
-        return frame
     }
 }
 

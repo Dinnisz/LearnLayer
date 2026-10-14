@@ -58,9 +58,6 @@ struct MascotFrame: Equatable {
     var animates: Bool
     /// What the body is shaped like: an orb, or a pen or an arrow while it draws or points.
     var shape: MascotShape = .orb
-    /// Extra rotation of the pen, on top of its resting tilt. A ring sets this so the
-    /// barrel points outward and stays off the symbol.
-    var penTurn: Double = 0
 }
 
 enum VoiceMascot {
