@@ -108,8 +108,9 @@ extension PremadeFigure {
         canvas.line(frameAT.xText(tau), frameAT.bottom, frameAT.xText(tau), frameAT.top, color: "second", dashed: true)
 
         let mode = Self.motionRegimeCaption(acceleration: a, portuguese: canvas.portuguese)
-        canvas.label(mode, 2.75, 1.25, color: "white", visible: Anim.after(0.4), claim: false)
-        canvas.caption(mode, row: 1, color: "white", visible: Anim.after(0.4), claim: false)
+        if !canvas.labelBeside(mode, 2.75, 1.25, color: "white", visible: Anim.after(0.4)) {
+            canvas.caption(mode, row: 1, color: "white", visible: Anim.after(0.4))
+        }
 
         let parameters = [
             Self.slider("v0", label: "v₀", value: v0, min: -8, max: 12),

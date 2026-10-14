@@ -406,6 +406,12 @@ struct FigureCanvas {
     /// A number with the language's decimal mark.
     func number(_ value: Double, digits: Int = 3) -> String { words.number(value, digits: digits) }
 
+    /// A whole number without scientific notation (e.g. 230, not 2,30×10²).
+    func integer(_ value: Double) -> String {
+        let text = String(format: "%.0f", value.rounded())
+        return words.decimalComma ? text.replacingOccurrences(of: ".", with: ",") : text
+    }
+
     /// Items in a row, split by "; " where the decimal mark is a comma so the two cannot be confused.
     func list(_ items: [String]) -> String { items.joined(separator: words.decimalComma ? "; " : ", ") }
 

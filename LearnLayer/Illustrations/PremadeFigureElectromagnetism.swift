@@ -504,29 +504,30 @@ extension PremadeFigure {
         var canvas = FigureCanvas(language: language)
         canvas.axes(frame, xName: "t", yName: "u")
         canvas.line(frame.left, frame.y(top), frame.right, frame.y(top), color: "muted", dashed: true)
-        canvas.label(v0 == nil ? "V₀" : "V₀ = \(canvas.number(top)) V", frame.left + 0.15, frame.y(top) + 0.3, anchor: "leading", color: "muted", claim: false)
+        let supply = v0 == nil ? "V₀" : "V₀ = \(canvas.number(top)) V"
+        canvas.labelBeside(supply, frame.right - 0.05, frame.y(top), color: "muted")
         let charging = PlottedFunction("\(Anim.n(top))*(1-exp(-x/\(Anim.n(unit))))")
         let discharging = PlottedFunction("\(Anim.n(top))*exp(-x/\(Anim.n(unit)))")
         var end = 1.0
-        func mark(_ fraction: Double, color: String, labelOffset: Double) {
+        func mark(_ fraction: Double, color: String, labelSide: Double) {
             let x = frame.x(unit), y = frame.y(fraction * top)
             canvas.line(x, frame.axisY, x, y, color: color, dashed: true, visible: Anim.after(end))
             canvas.elements.append(.init(kind: .point, x: Anim.n(x), y: Anim.n(y), color: color, visible: Anim.after(end)))
             let text = v0 == nil ? "\(canvas.number(fraction, digits: 2)) V₀" : "\(canvas.number(fraction * top, digits: 3)) V"
-            canvas.label(text, x + 0.2, y + labelOffset, anchor: "leading", color: color, visible: Anim.after(end), claim: false)
+            canvas.labelBeside(text, x + labelSide, y, color: color, visible: Anim.after(end))
         }
         if mode != "discharge", let charging {
             canvas.plot(charging, in: frame, from: 0, to: frame.xHigh, color: "white", start: 0.5, end: 2.5)
             end = 2.6
-            mark(1 - exp(-1.0), color: "accent", labelOffset: -0.35)
+            mark(1 - exp(-1.0), color: "accent", labelSide: -0.55)
         }
         if mode != "charge", let discharging {
             let begin = mode == "both" ? 2.6 : 0.5
             canvas.plot(discharging, in: frame, from: 0, to: frame.xHigh, color: "white", start: begin, end: begin + 2.0)
             end = begin + 2.1
-            mark(exp(-1.0), color: "second", labelOffset: 0.35)
+            mark(exp(-1.0), color: "second", labelSide: 0.55)
         }
-        canvas.label("τ = RC", frame.x(unit), frame.axisY - 0.62, anchor: "center", color: "white", visible: Anim.after(2.6))
+        canvas.labelBeside("τ = RC", frame.x(unit), frame.axisY - 0.85, color: "white", visible: Anim.after(2.6))
         var tauText = "τ = RC"
         if let tau { tauText += " = \(canvas.number(tau)) s" }
         canvas.caption(tauText, row: 0, color: "white", visible: Anim.after(0.3))
@@ -565,10 +566,9 @@ extension PremadeFigure {
             canvas.line(frame.left, frame.y(sign * peak), right, frame.y(sign * peak), color: "accent", dashed: true, visible: Anim.after(3.0))
             canvas.line(frame.left, frame.y(sign * rms), right, frame.y(sign * rms), color: "second", dashed: true, visible: Anim.after(3.4))
         }
-        canvas.label("Vp = \(canvas.number(peak)) V", right - 0.05, frame.y(peak) + 0.27, anchor: "trailing", color: "accent", visible: Anim.after(3.0), claim: false)
+        canvas.labelBeside("Vp = \(canvas.number(peak)) V", frame.right - 0.05, frame.y(peak), color: "accent", visible: Anim.after(3.0))
         let rmsName = canvas.say("Vef", "Vrms")
-        let rmsShown = canvas.number(rms.rounded(), digits: 0)
-        canvas.label("\(rmsName) = Vp/√2 = \(rmsShown) V", right - 0.05, frame.y(rms) + 0.27, anchor: "trailing", color: "second", visible: Anim.after(3.4), claim: false)
+        canvas.labelBeside("\(rmsName) = Vp/√2 = \(canvas.integer(rms)) V", frame.left + 0.05, frame.y(rms), color: "second", visible: Anim.after(3.4))
         // One period, between two successive peaks.
         let bracketY = frame.y(1.22 * peak)
         let firstPeak = 0.25 * shownPeriod
