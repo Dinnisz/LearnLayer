@@ -96,31 +96,48 @@ struct SpaceFigure: Codable, Equatable {
     }
 
     /// A rectangular box named by some of A…H is completed from the corners
-    /// the reply gives, and from a line named through D and H when either of
-    /// them is missing. A corner the model already placed is kept. Corners that
-    /// fit no box, or more than one shape of box, are left as sent.
+    /// the reply gives, and from a line named through D and H. When the model
+    /// lists all eight letters but misplaced one, the trusted D–H–G (and C)
+    /// anchors from the exam still determine the solid.
     func fillingRectangularBox() -> SpaceFigure {
         let named = Dictionary(points.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        let names = BoxCompletion.corners.map(\.name)
-        guard names.contains(where: { named[$0] == nil }) else { return self }
-        var given: [String: Vector3] = [:]
-        for name in names { if let vertex = named[name] { given[name] = vertex.vector } }
+        let cornerNames = Set(BoxCompletion.corners.map(\.name))
+        guard cornerNames.contains(where: { named[$0] != nil }) else { return self }
         var edgeDH: Vector3?
-        if let line, given["D"] == nil || given["H"] == nil,
-           Set(line.through ?? []).isSuperset(of: ["D", "H"]) || line.name == "DH" {
-            guard let direction = Vector3(line.direction), direction.length > 1e-9 else { return self }
-            edgeDH = direction
+        if let line, Set(line.through ?? []).isSuperset(of: ["D", "H"]) || line.name == "DH",
+           let direction = Vector3(line.direction), direction.length > 1e-9 {
+            if named["D"] == nil || named["H"] == nil {
+                edgeDH = direction
+            } else if let d = named["D"], let h = named["H"] {
+                let dh = h.vector - d.vector
+                if dh.length > 1e-9,
+                   dh.cross(direction).length <= 1e-6 * max(dh.length, direction.length) * direction.length {
+                    edgeDH = direction
+                }
+            }
         }
-        guard let corners = BoxCompletion.complete(given, edgeDH: edgeDH) else { return self }
-        // Every corner from the box the data fixes; a stray model vertex (e.g. E
-        // beside A) must not override the projection.
+        var given: [String: Vector3] = [:]
+        for name in BoxCompletion.corners.map(\.name) {
+            if let vertex = named[name] { given[name] = vertex.vector }
+        }
+        var anchor: [String: Vector3]?
+        if named["D"] != nil, named["H"] != nil, named["G"] != nil {
+            anchor = [
+                "D": named["D"]!.vector,
+                "H": named["H"]!.vector,
+                "G": named["G"]!.vector,
+            ]
+            if let c = named["C"] { anchor!["C"] = c.vector }
+        }
+        guard let corners = (anchor.flatMap { BoxCompletion.complete($0, edgeDH: edgeDH) })
+            ?? BoxCompletion.complete(given, edgeDH: edgeDH) else { return self }
         let built = BoxCompletion.corners.map { corner -> Vertex in
             let p = corners[corner.name]!
             return Vertex(name: corner.name, x: p.x, y: p.y, z: p.z)
         }
         var figure = self
-        figure.points = built + points.filter { !names.contains($0.name) }
-        if (figure.edges ?? []).count < 8 { figure.edges = BoxCompletion.edges }
+        figure.points = built + points.filter { !cornerNames.contains($0.name) }
+        figure.edges = BoxCompletion.edges
         return figure
     }
 

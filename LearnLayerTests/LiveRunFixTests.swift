@@ -868,6 +868,27 @@ import Testing
 
     /// The live 4.1 reply named only D, H and G, so the stage drew those three
     /// inside the grey bounding box and had no A for the origin label.
+    @Test func misplacedModelVerticesAreReplacedByBoxCompletion() {
+        let figure = SpaceFigure(
+            points: [
+                .init(name: "A", x: 2, y: 0, z: 0), .init(name: "B", x: 0, y: 6, z: 0),
+                .init(name: "C", x: 0, y: 6, z: 4), .init(name: "D", x: 3, y: 0, z: 4),
+                .init(name: "E", x: 1, y: 0, z: 0), .init(name: "F", x: 9, y: 3, z: 0),
+                .init(name: "G", x: 6, y: 9, z: 0), .init(name: "H", x: 6, y: 9, z: 4),
+            ],
+            edges: ["BA", "AF"],
+            line: .init(name: nil, point: [2, -3, 4], direction: [1, 3, 0], through: ["D", "H"], step: nil),
+            plane: nil
+        )
+        let checked = try? figure.validated()
+        let e = checked?.points.first { $0.name == "E" }
+        #expect(e != nil)
+        #expect(abs((e?.x ?? 0) - 9) < 1e-5)
+        #expect(abs((e?.y ?? 0) - 3) < 1e-5)
+        #expect(abs((e?.z ?? 0) - 4) < 1e-5)
+        #expect((checked?.edges?.count ?? 0) == 12)
+    }
+
     @Test func aBoxNamedByDHGStillDrawsEveryVertexAndOneOrigin() {
         let figure = SpaceFigure(
             points: [
