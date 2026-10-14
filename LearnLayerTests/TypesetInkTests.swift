@@ -95,7 +95,7 @@ struct TypesetInkTests {
             #expect(TypesetInk.layers(atom: atom, in: latex, fontSize: 22) == nil)
             return
         }
-        #expect(glyph.drawnRing == glyph.ring)
+        #expect(glyph.drawnRing == glyph.liftedRing)
         #expect(encloses, "\(label): the ring cuts the glyph")
         #expect(aspect <= PenRing.maximumAspect, "\(label): aspect \(aspect)")
         #expect(glyph.gap >= PenRing.glyphGap, "\(label): the ring is \(glyph.gap) pt from other ink")
