@@ -49,8 +49,15 @@ struct TypesetInkTests {
         #expect(glyph.gap >= PenRing.clearance, "the ring is \(glyph.gap) pt from other ink")
         #expect(!glyph.spread.isNone)
         #expect(glyph.spread.left <= PenRing.maximumSpread && glyph.spread.right <= PenRing.maximumSpread)
-        let covered = zip(zip(glyph.left.bits, glyph.middle.bits), glyph.right.bits).map { $0.0 || $0.1 || $1 }
+        let leftOrMiddle: [Bool] = zip(glyph.left.bits, glyph.middle.bits).map { $0 || $1 }
+        let covered: [Bool] = zip(leftOrMiddle, glyph.right.bits).map { $0 || $1 }
         #expect(covered == glyph.others.bits)
+        #expect(glyph.parts.leftCut != nil || glyph.spread.left == 0)
+        #expect(glyph.parts.rightCut != nil || glyph.spread.right == 0)
+        expectWholeGlyphsMoveApart(own: glyph.own, parts: glyph.parts, spread: glyph.spread)
+        let gaps = PenRing.glyphGaps(own: glyph.own, parts: glyph.parts, spread: glyph.spread)
+        let closest: Double = gaps.map(\.after).min() ?? .infinity
+        #expect(closest >= PenRing.glyphGap, "after the spread two glyphs are \(closest) pt apart")
         #expect(TypesetInk.layers(atom: atom, in: latex, fontSize: 22) != nil)
     }
 

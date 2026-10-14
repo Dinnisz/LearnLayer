@@ -20,10 +20,12 @@ enum TypesetInk {
         var own: InkMask
         /// Every other glyph, rule and script.
         var others: InkMask
-        /// `others` split into whole glyphs left of the symbol, ink that straddles it, and glyphs right of it.
-        var left: InkMask
-        var middle: InkMask
-        var right: InkMask
+        /// `others` split into whole glyphs left of the symbol, ink that straddles it, and
+        /// glyphs right of it, with where to cut the image between them.
+        var parts: PenRing.Parts
+        var left: InkMask { parts.left }
+        var middle: InkMask { parts.middle }
+        var right: InkMask { parts.right }
         /// The formula image, in points.
         var size: CGSize
         /// The rect to give `HandDrawnCircle`: a round loop around all of the symbol's ink.
@@ -39,7 +41,8 @@ enum TypesetInk {
 
     /// What the formula is drawn as while a ring needs room: three masks over the
     /// typeset image, the left neighbours, the symbol with anything over it, and
-    /// the right neighbours. Together they cover every pixel once.
+    /// the right neighbours. Together they cover every pixel once, and each cuts the
+    /// image only through the blank between glyphs.
     struct Layers {
         var left: NSImage
         var middle: NSImage
@@ -108,40 +111,37 @@ enum TypesetInk {
         let mask = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: others)
         let symbol = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: own)
         let ring = PenRing.ring(around: ink, own: symbol)
-        let parts = PenRing.split(mask, around: ink)
-        let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right)
-        let glyph = Glyph(
-            ink: ink, own: symbol, others: mask, left: parts.left, middle: parts.middle, right: parts.right,
-            size: size, ring: ring, spread: spread
+        let parts = PenRing.split(mask, own: symbol, around: ink)
+        let fixed = InkMask(
+            width: pixels.width, height: pixels.height, scale: Double(scale),
+            bits: zip(own, parts.middle.bits).map { $0 || $1 }
         )
+        let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
+        let glyph = Glyph(ink: ink, own: symbol, others: mask, parts: parts, size: size, ring: ring, spread: spread)
         glyphs[key] = glyph
         return glyph
     }
 
     /// The masks that move the neighbours of atom `atom` aside. Nil when its ring
-    /// already has room. The faint edge pixels of a neighbour go with it.
+    /// already has room.
     static func layers(atom: Int, in latex: String, fontSize: CGFloat) -> Layers? {
         let key = "\(fontSize)|\(atom)|\(latex)"
         if let cached = layerCache[key] { return cached }
         guard let glyph = glyph(atom: atom, in: latex, fontSize: fontSize), !glyph.spread.isNone else { return nil }
-        let edge = 1 / Double(scale)
-        let left = glyph.left.dilated(by: edge).bits
-        let right = glyph.right.dilated(by: edge).bits
-        var leftBits = [Bool](repeating: false, count: left.count)
+        let width = glyph.own.width, height = glyph.own.height
+        var leftBits = [Bool](repeating: false, count: width * height)
         var rightBits = leftBits
         var middleBits = leftBits
-        for index in left.indices {
-            if glyph.own.bits[index] {
-                middleBits[index] = true
-            } else if left[index] {
-                leftBits[index] = true
-            } else if right[index] {
-                rightBits[index] = true
-            } else {
-                middleBits[index] = true
+        for row in 0..<height {
+            for column in 0..<width {
+                let index = row * width + column
+                switch glyph.parts.side(row: row, column: column) {
+                case -1 where glyph.spread.left > 0: leftBits[index] = true
+                case 1 where glyph.spread.right > 0: rightBits[index] = true
+                default: middleBits[index] = true
+                }
             }
         }
-        let width = glyph.own.width, height = glyph.own.height
         guard let leftImage = maskImage(leftBits, width: width, height: height, size: glyph.size),
               let middleImage = maskImage(middleBits, width: width, height: height, size: glyph.size),
               let rightImage = maskImage(rightBits, width: width, height: height, size: glyph.size) else { return nil }

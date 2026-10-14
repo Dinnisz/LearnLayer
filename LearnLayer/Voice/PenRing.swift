@@ -241,36 +241,37 @@ nonisolated enum PenRing {
 
     /// The other ink in three parts: whole glyphs left of `glyph`, whole glyphs right
     /// of it, and anything that straddles it, such as a bar drawn over it, which stays put.
-    static func split(_ others: InkMask, around glyph: MarkRect) -> (left: InkMask, middle: InkMask, right: InkMask) {
+    struct Parts: Equatable, Sendable {
+        var left: InkMask
+        var middle: InkMask
+        var right: InkMask
+        /// Per row of the mask, the first column that does not move left. Nil when
+        /// no line through the gaps keeps the left glyphs whole; they then stay put.
+        var leftCut: [Int]?
+        /// Per row, the first column that moves right. Nil like `leftCut`.
+        var rightCut: [Int]?
+
+        /// The part a pixel of the formula image belongs to: -1 left, 0 middle, 1 right.
+        /// Every pixel of a glyph, its faint edge too, goes with the glyph.
+        func side(row: Int, column: Int) -> Int {
+            if let leftCut, leftCut.indices.contains(row), column < leftCut[row] { return -1 }
+            if let rightCut, rightCut.indices.contains(row), column >= rightCut[row] { return 1 }
+            return 0
+        }
+    }
+
+    /// `others` split around the glyph, with the lines that cut the formula image
+    /// between the parts through the blank between glyphs. `own` is the glyph's ink;
+    /// without it the glyph's box stands in.
+    static func split(_ others: InkMask, own: InkMask? = nil, around glyph: MarkRect) -> Parts {
         let width = others.width, height = others.height
         var left = [Bool](repeating: false, count: others.bits.count)
         var right = left
         var middle = left
-        var seen = left
         let centre = glyph.x + glyph.width / 2
-        for start in others.bits.indices where others.bits[start] && !seen[start] {
-            var component: [Int] = []
-            var queue = [start]
-            seen[start] = true
-            var minColumn = Int.max, maxColumn = Int.min
-            while let index = queue.popLast() {
-                component.append(index)
-                let row = index / width, column = index % width
-                minColumn = min(minColumn, column)
-                maxColumn = max(maxColumn, column)
-                for dy in -1...1 {
-                    for dx in -1...1 {
-                        let r = row + dy, c = column + dx
-                        guard r >= 0, r < height, c >= 0, c < width else { continue }
-                        let next = r * width + c
-                        if others.bits[next], !seen[next] {
-                            seen[next] = true
-                            queue.append(next)
-                        }
-                    }
-                }
-            }
-            let low = Double(minColumn) / others.scale, high = Double(maxColumn + 1) / others.scale
+        for component in components(of: others) {
+            let columns = component.map { $0 % width }
+            let low = Double(columns.min() ?? 0) / others.scale, high = Double((columns.max() ?? 0) + 1) / others.scale
             let middleX = (low + high) / 2
             if middleX < centre, high < glyph.x + glyph.width * 0.75 {
                 for index in component { left[index] = true }
@@ -280,18 +281,113 @@ nonisolated enum PenRing {
                 for index in component { middle[index] = true }
             }
         }
-        return (
-            InkMask(width: width, height: height, scale: others.scale, bits: left),
-            InkMask(width: width, height: height, scale: others.scale, bits: middle),
-            InkMask(width: width, height: height, scale: others.scale, bits: right)
-        )
+        var symbol = [Bool](repeating: false, count: others.bits.count)
+        if let own, own.width == width, own.height == height {
+            symbol = own.bits
+        } else {
+            let x0 = max(0, Int((glyph.x * others.scale).rounded(.down)))
+            let x1 = min(width, Int(((glyph.x + glyph.width) * others.scale).rounded(.up)))
+            let y0 = max(0, Int((glyph.y * others.scale).rounded(.down)))
+            let y1 = min(height, Int(((glyph.y + glyph.height) * others.scale).rounded(.up)))
+            for row in y0..<max(y0, y1) {
+                for column in x0..<max(x0, x1) { symbol[row * width + column] = true }
+            }
+        }
+        let still: [Bool] = zip(symbol, middle).map { $0 || $1 }
+        let fixedForLeft: [Bool] = zip(still, right).map { $0 || $1 }
+        let fixedForRight: [Bool] = zip(still, left).map { $0 || $1 }
+        let leftCut = cut(moving: left, from: fixedForLeft, width: width, height: height, towardsLeft: true)
+        let rightCut = cut(moving: right, from: fixedForRight, width: width, height: height, towardsLeft: false)
+        if leftCut == nil {
+            for index in left.indices where left[index] { middle[index] = true; left[index] = false }
+        }
+        if rightCut == nil {
+            for index in right.indices where right[index] { middle[index] = true; right[index] = false }
+        }
+        func mask(_ bits: [Bool]) -> InkMask { InkMask(width: width, height: height, scale: others.scale, bits: bits) }
+        return Parts(left: mask(left), middle: mask(middle), right: mask(right), leftCut: leftCut, rightCut: rightCut)
     }
+
+    /// Per row, a column between the moving ink and the fixed ink, in the middle of
+    /// the blank between them. Nil when in some row fixed ink lies on the moving side.
+    private static func cut(moving: [Bool], from fixed: [Bool], width: Int, height: Int, towardsLeft: Bool) -> [Int]? {
+        guard moving.contains(true) else { return nil }
+        var bounds: [(low: Int, high: Int)?] = []
+        for row in 0..<height {
+            var movingEdge: Int?, fixedEdge: Int?
+            for column in 0..<width {
+                let index = row * width + column
+                if moving[index] {
+                    movingEdge = towardsLeft ? column : (movingEdge ?? column)
+                }
+                if fixed[index] {
+                    fixedEdge = towardsLeft ? (fixedEdge ?? column) : column
+                }
+            }
+            // The cut is a column boundary: on the left side, columns before it move.
+            let low: Int, high: Int
+            if towardsLeft {
+                low = movingEdge.map { $0 + 1 } ?? 0
+                high = fixedEdge ?? width
+            } else {
+                low = fixedEdge.map { $0 + 1 } ?? 0
+                high = movingEdge ?? width
+            }
+            guard low <= high else { return nil }
+            bounds.append(movingEdge == nil && fixedEdge == nil ? nil : (low, high))
+        }
+        let known = bounds.compactMap { $0 }
+        let lows = known.map(\.low).max() ?? 0, highs = known.map(\.high).min() ?? width
+        let middle = (lows + highs) / 2
+        return bounds.map { bound in
+            guard var bound else { return middle }
+            if bound.high - bound.low >= 2 {
+                bound.low += 1
+                bound.high -= 1
+            }
+            return min(max(middle, bound.low), bound.high)
+        }
+    }
+
+    /// Each glyph of `mask`: its connected ink, as indices into the mask.
+    static func components(of mask: InkMask) -> [[Int]] {
+        let width = mask.width, height = mask.height
+        var seen = [Bool](repeating: false, count: mask.bits.count)
+        var found: [[Int]] = []
+        for start in mask.bits.indices where mask.bits[start] && !seen[start] {
+            var component: [Int] = []
+            var queue = [start]
+            seen[start] = true
+            while let index = queue.popLast() {
+                component.append(index)
+                let row = index / width, column = index % width
+                for dy in -1...1 {
+                    for dx in -1...1 {
+                        let r = row + dy, c = column + dx
+                        guard r >= 0, r < height, c >= 0, c < width else { continue }
+                        let next = r * width + c
+                        if mask.bits[next], !seen[next] {
+                            seen[next] = true
+                            queue.append(next)
+                        }
+                    }
+                }
+            }
+            found.append(component)
+        }
+        return found
+    }
+
+    /// The least gap between moved neighbours and the glyphs that stay, in points.
+    static let glyphGap = 1.0
 
     /// How far the left and the right neighbours must move, in quarter points up to
     /// `limit`, so the ring keeps `clearance` from them. Ink that straddles the glyph
-    /// does not move and is not counted.
+    /// does not move. `fixed` is the ink that stays put, the glyph's own included: a
+    /// side stops short rather than ever pass within `glyphGap` of it on the way,
+    /// unless it started closer and only moves away.
     static func spread(
-        ring: MarkRect, left: InkMask, right: InkMask,
+        ring: MarkRect, left: InkMask, right: InkMask, fixed: InkMask? = nil,
         clearance: Double = PenRing.clearance, limit: Double = PenRing.maximumSpread
     ) -> Spread {
         let near = outerBounds(of: ring)
@@ -303,13 +399,99 @@ nonisolated enum PenRing {
             let squares = inkSquares(of: mask, within: window)
             guard !squares.isEmpty else { return 0 }
             let reach = clearance + lineWidth / 2
+            let floor = fixed.map { min(glyphGap, inkGap(mask, to: $0, upTo: glyphGap)) }
             var shift = 0.0
             while shift < limit, nearest(ring, squares: squares, offsetX: direction * shift, below: reach) < reach {
-                shift += 0.25
+                let next = shift + 0.25
+                if let fixed, let floor, inkGap(mask, offsetX: direction * next, to: fixed, upTo: glyphGap) < floor { break }
+                shift = next
             }
             return min(shift, limit)
         }
         return Spread(left: needed(left, direction: -1), right: needed(right, direction: 1))
+    }
+
+    /// The least gap, in points, between the ink of `moved`, shifted `offsetX`, and
+    /// the ink of `fixed`, or `limit` when none is closer than that.
+    static func inkGap(_ moved: InkMask, offsetX: Double = 0, to fixed: InkMask, upTo limit: Double) -> Double {
+        let a = edgeSquares(of: moved).map { MarkRect(x: $0.x + offsetX, y: $0.y, width: $0.width, height: $0.height) }
+        let b = edgeSquares(of: fixed)
+        guard let boxA = bounds(of: a), let boxB = bounds(of: b) else { return limit }
+        func near(_ square: MarkRect, _ box: MarkRect) -> Bool {
+            square.x < box.x + box.width + limit && box.x < square.x + square.width + limit
+                && square.y < box.y + box.height + limit && box.y < square.y + square.height + limit
+        }
+        let nearA = a.filter { near($0, boxB) }, nearB = b.filter { near($0, boxA) }
+        var least = limit
+        for p in nearA {
+            for q in nearB {
+                let dx = max(0, q.x - p.x - p.width, p.x - q.x - q.width)
+                let dy = max(0, q.y - p.y - p.height, p.y - q.y - q.height)
+                least = min(least, (dx * dx + dy * dy).squareRoot())
+            }
+        }
+        return least
+    }
+
+    /// Every pair of glyphs that move apart, one of them moved: a glyph of a moving
+    /// side and a glyph that stays (the symbol and the ink over it), or one of each
+    /// side. The gaps are in points, before and with the sides moved `fraction` of
+    /// the way, capped at `limit`. Glyphs that move together keep their gap.
+    static func glyphGaps(
+        own: InkMask, parts: Parts, spread: Spread, fraction: Double = 1, upTo limit: Double = 3
+    ) -> [(before: Double, after: Double)] {
+        let fixed = InkMask(
+            width: own.width, height: own.height, scale: own.scale,
+            bits: zip(own.bits, parts.middle.bits).map { $0 || $1 }
+        )
+        func glyphs(_ mask: InkMask, offset: Double) -> [(mask: InkMask, offset: Double)] {
+            components(of: mask).map { component in
+                var bits = [Bool](repeating: false, count: mask.bits.count)
+                for index in component { bits[index] = true }
+                return (InkMask(width: mask.width, height: mask.height, scale: mask.scale, bits: bits), offset)
+            }
+        }
+        let left = glyphs(parts.left, offset: -spread.left * fraction)
+        let still = glyphs(fixed, offset: 0)
+        let right = glyphs(parts.right, offset: spread.right * fraction)
+        var pairs: [(before: Double, after: Double)] = []
+        for (moving, others) in [(left, still + right), (right, still)] {
+            for a in moving {
+                for b in others {
+                    let before = inkGap(a.mask, to: b.mask, upTo: limit)
+                    let after = inkGap(a.mask, offsetX: a.offset - b.offset, to: b.mask, upTo: limit)
+                    pairs.append((before, after))
+                }
+            }
+        }
+        return pairs
+    }
+
+    /// The squares of the pixels on the edge of the ink: the gap between two inks is
+    /// always between two of these.
+    private static func edgeSquares(of mask: InkMask) -> [MarkRect] {
+        let size = 1 / mask.scale
+        func ink(_ row: Int, _ column: Int) -> Bool {
+            row >= 0 && column >= 0 && row < mask.height && column < mask.width && mask.bits[row * mask.width + column]
+        }
+        var squares: [MarkRect] = []
+        for row in 0..<mask.height {
+            for column in 0..<mask.width where mask.bits[row * mask.width + column] {
+                guard !(ink(row - 1, column) && ink(row + 1, column) && ink(row, column - 1) && ink(row, column + 1)) else { continue }
+                squares.append(MarkRect(x: Double(column) * size, y: Double(row) * size, width: size, height: size))
+            }
+        }
+        return squares
+    }
+
+    private static func bounds(of squares: [MarkRect]) -> MarkRect? {
+        guard let first = squares.first else { return nil }
+        var minX = first.x, minY = first.y, maxX = first.x + first.width, maxY = first.y + first.height
+        for square in squares {
+            minX = min(minX, square.x); minY = min(minY, square.y)
+            maxX = max(maxX, square.x + square.width); maxY = max(maxY, square.y + square.height)
+        }
+        return MarkRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
     /// The least distance, in points, from the edge of the loop drawn for `ring` to

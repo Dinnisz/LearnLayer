@@ -2,6 +2,39 @@ import Foundation
 import Testing
 @testable import LearnLayer
 
+/// The neighbours of a ringed glyph move as whole glyphs: the image is cut only
+/// between glyphs, and on the way out no moved glyph comes within
+/// `PenRing.glyphGap` of a glyph it moves away from, unless it started closer.
+func expectWholeGlyphsMoveApart(own: InkMask, parts: PenRing.Parts, spread: PenRing.Spread) {
+    let width = own.width
+    for index in own.bits.indices {
+        let row = index / width, column = index % width
+        let side = parts.side(row: row, column: column)
+        if own.bits[index] || parts.middle.bits[index] { #expect(side == 0, "fixed ink cut away at \(column), \(row)") }
+        if parts.left.bits[index] { #expect(side == -1, "a left glyph cut at \(column), \(row)") }
+        if parts.right.bits[index] { #expect(side == 1, "a right glyph cut at \(column), \(row)") }
+    }
+    // The blank between moved glyphs and their faint edges move with them, so their spacing holds.
+    for row in 0..<own.height {
+        let line = (row * width)..<((row + 1) * width)
+        let fixed: [Int] = line.filter { own.bits[$0] || parts.middle.bits[$0] }.map { $0 - row * width }
+        if parts.leftCut != nil, let last = line.last(where: { parts.left.bits[$0] }).map({ $0 - row * width }) {
+            for column in 0...last { #expect(parts.side(row: row, column: column) == -1, "left part cut at \(column), \(row)") }
+            if (fixed.min() ?? width) >= last + 3 { #expect(parts.side(row: row, column: last + 1) == -1) }
+        }
+        if parts.rightCut != nil, let first = line.first(where: { parts.right.bits[$0] }).map({ $0 - row * width }) {
+            for column in first..<width { #expect(parts.side(row: row, column: column) == 1, "right part cut at \(column), \(row)") }
+            if (fixed.max() ?? -1) <= first - 3 { #expect(parts.side(row: row, column: first - 1) == 1) }
+        }
+    }
+    for fraction in [0.25, 0.5, 0.75, 1] {
+        for pair in PenRing.glyphGaps(own: own, parts: parts, spread: spread, fraction: fraction) {
+            let floor: Double = min(PenRing.glyphGap, pair.before)
+            #expect(pair.after >= floor - 1e-9, "two glyphs \(pair.before) pt apart come to \(pair.after) pt at \(fraction)")
+        }
+    }
+}
+
 /// The voice turn from the spoken words to the strokes: every mention lights its
 /// mark, a mark stays long enough to be seen, the pauses in the audio time the
 /// words, a ring keeps off the next glyph, and the orb sits above the ink.
@@ -424,10 +457,18 @@ struct VoiceFlowTests {
         #expect(PenRing.encloses(ring, ink: own), "the ring cuts the glyph")
         #expect(PenRing.encloses(ring, ink: own, margin: 1))
         #expect(PenRing.aspect(of: ring) <= PenRing.maximumAspect)
-        let parts = PenRing.split(others, around: glyph)
-        #expect(parts.left.bits.filter { $0 }.count + parts.middle.bits.filter { $0 }.count
-            + parts.right.bits.filter { $0 }.count == others.bits.filter { $0 }.count)
-        let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right)
+        let parts = PenRing.split(others, own: own, around: glyph)
+        let leftCount: Int = parts.left.bits.filter { $0 }.count
+        let middleCount: Int = parts.middle.bits.filter { $0 }.count
+        let rightCount: Int = parts.right.bits.filter { $0 }.count
+        let otherCount: Int = others.bits.filter { $0 }.count
+        #expect(leftCount + middleCount + rightCount == otherCount)
+        let fixed = InkMask(
+            width: own.width, height: own.height, scale: own.scale,
+            bits: zip(own.bits, parts.middle.bits).map { $0 || $1 }
+        )
+        let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
+        expectWholeGlyphsMoveApart(own: own, parts: parts, spread: spread)
         #expect((spread.left > 0) == spreads.left, "left \(spread.left)")
         #expect((spread.right > 0) == spreads.right, "right \(spread.right)")
         #expect(spread.left <= 6 && spread.right <= 6, "spread \(spread.left)/\(spread.right)")
@@ -446,12 +487,25 @@ struct VoiceFlowTests {
             let stems = [left, left + 6.6, right - 1.4]
             return stems.contains { x >= $0 && x <= $0 + 1.4 } || (y <= 9.6 && x <= right)
         }
-        let others = Self.inkMask(width: 48, height: 26, italicM)
-        let own = Self.inkMask(width: 48, height: 26, Self.roundA(atX: 30, y: 13.2))
+        func equals(_ x: Double, _ y: Double) -> Bool {
+            x >= 2 && x <= 7 && ((y >= 11.5 && y <= 12.3) || (y >= 14 && y <= 14.8))
+        }
+        let others = Self.inkMask(width: 48, height: 26) { italicM($0, $1) || equals($0, $1) }
+        let own = Self.inkMask(width: 48, height: 26, Self.roundA(atX: 31, y: 13.2))
         let spread = expectRoundRing(own: own, others: others, spreads: (true, false))
         let ring = PenRing.ring(around: Self.box(of: own), own: own)
         let letterM = MarkRect(x: 9, y: 8, width: 16.6, height: 10)
         #expect(PenRing.gap(of: ring, to: others, within: letterM, offsetX: -spread.left) >= 1)
+        let parts = PenRing.split(others, own: own, around: Self.box(of: own))
+        let equalsSign = Self.inkMask(width: 48, height: 26, equals)
+        #expect(zip(equalsSign.bits, parts.left.bits).allSatisfy { !$0 || $1 }, "the = moves with the m")
+
+        // An m that touches the a cannot be cut free of it, so it stays put.
+        let touching = Self.inkMask(width: 48, height: 26, Self.roundA(atX: 30, y: 13.2))
+        let stuck = PenRing.split(others, own: touching, around: Self.box(of: touching))
+        #expect(stuck.leftCut == nil)
+        #expect(!stuck.left.bits.contains(true))
+        #expect(PenRing.spread(ring: ring, left: stuck.left, right: stuck.right) == .none)
 
         let alone = Self.inkMask(width: 48, height: 26) { _, _ in false }
         let roomy = PenRing.split(alone, around: Self.box(of: own))

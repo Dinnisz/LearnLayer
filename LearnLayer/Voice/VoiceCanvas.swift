@@ -165,7 +165,7 @@ private struct VoiceFormula: View {
                 MathView(latex: latex, fontSize: fontSize)
                     .fixedSize(horizontal: true, vertical: true)
                     .frame(width: size.width, height: size.height)
-                    .mask { Image(nsImage: part.image).resizable() }
+                    .mask { Image(nsImage: part.image).resizable().interpolation(.none) }
                     .offset(x: CGFloat(part.offset))
             }
         }
