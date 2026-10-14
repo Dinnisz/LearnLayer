@@ -28,6 +28,8 @@ extension GraphControlling {
 struct CurveGraphView: View {
     let graph: ExplanationScript.Graph
     let session: any GraphControlling
+    /// An x value lit on the curve, once the curve has reached it.
+    var spotlight: Double?
     /// Parsed once; evaluating it is cheap enough for every frame.
     private let expression: Expression?
     private let yRange: ClosedRange<Double>
@@ -40,11 +42,25 @@ struct CurveGraphView: View {
     private let axesDuration = 0.6
     private let curveDuration = 2.6
 
-    init(graph: ExplanationScript.Graph, session: any GraphControlling) {
+    init(graph: ExplanationScript.Graph, session: any GraphControlling, spotlight: Double? = nil) {
         self.graph = graph
         self.session = session
+        self.spotlight = spotlight
         expression = graph.parsed
         yRange = graph.yRange
+    }
+
+    /// The plot inside the drawing area, with room above for the y label and to the right for the x label.
+    static func plotRect(in size: CGSize) -> CGRect {
+        CGRect(x: 14, y: 32, width: size.width - 52, height: size.height - 42)
+    }
+
+    /// Where `x` sits on the curve, in the drawing area the axes use.
+    static func spotlightPoint(graph: ExplanationScript.Graph, x: Double, parameter: Double, size: CGSize) -> CGPoint? {
+        guard x.isFinite, x >= graph.xMin, x <= graph.xMax else { return nil }
+        let y = graph.y(at: x, parameter: parameter, expression: graph.parsed)
+        guard y.isFinite else { return nil }
+        return PlotMapping(graph: graph, yRange: graph.yRange, plot: plotRect(in: size)).point(x: x, y: y)
     }
 
     private var parameterValue: Double { session.parameterValue }
@@ -119,8 +135,7 @@ struct CurveGraphView: View {
 
     private func plot(axesProgress: Double, curveProgress: Double) -> some View {
         GeometryReader { geometry in
-            // Room above for the y label and arrow, to the right for the x label.
-            let plot = CGRect(x: 14, y: 32, width: geometry.size.width - 52, height: geometry.size.height - 42)
+            let plot = Self.plotRect(in: geometry.size)
             let mapping = PlotMapping(graph: graph, yRange: yRange, plot: plot)
             let curve = Curve(graph: graph, expression: expression, parameterValue: parameterValue)
             ZStack(alignment: .topLeading) {
@@ -137,6 +152,14 @@ struct CurveGraphView: View {
                         .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 }
                 marks(mapping: mapping, drawn: curveProgress >= 1 || reduceMotion)
+                if let x = spotlight, curveProgress >= (x - graph.xMin) / (graph.xMax - graph.xMin),
+                   let point = Self.spotlightPoint(graph: graph, x: x, parameter: parameterValue, size: geometry.size) {
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 11, height: 11)
+                        .position(point)
+                        .transition(.opacity)
+                }
                 Text(verbatim: graph.yLabel)
                     .font(.system(size: 20, design: .serif).italic())
                     .foregroundStyle(.white)

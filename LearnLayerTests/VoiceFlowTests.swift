@@ -1,0 +1,270 @@
+import Foundation
+import Testing
+@testable import LearnLayer
+
+/// The voice turn from the spoken words to the strokes: every mention lights its
+/// mark, a mark stays long enough to be seen, the pauses in the audio time the
+/// words, a ring keeps off the next glyph, and the orb sits above the ink.
+@Suite @MainActor
+struct VoiceFlowTests {
+    private let newtonReply = """
+    {"spoken":"A força é o [[0]]F, e a aceleração é o [[1]]a. Se a massa duplica, esse mesmo a fica a metade.","drawing":[
+      {"op":"formula","term":null,"from":null,"to":null,"latex":"F = ma","expression":null,"variable":null,"xMin":null,"xMax":null,"segment":0,"anchor":null,"point":null},
+      {"op":"circle","term":"a","from":null,"to":null,"latex":null,"expression":null,"variable":null,"xMin":null,"xMax":null,"segment":null,"anchor":null,"point":null}
+    ]}
+    """
+
+    @Test func aSymbolSaidAgainLightsAgain() throws {
+        let reply = try VoiceTutorReply.decode(from: newtonReply)
+        let spoken = reply.spoken as NSString
+        let mentions = reply.drawing[1].mentionsUTF16
+        #expect(mentions.count == 2)
+        let first = try #require(reply.drawing[1].mentionUTF16)
+        #expect(mentions.first == first)
+        let again = try #require(mentions.last)
+        #expect(spoken.substring(with: NSRange(location: again - 6, length: 7)) == "mesmo a")
+        for article in SpeechSync.wordRanges(of: "a", in: reply.spoken) where article.location != first && article.location != again {
+            #expect(!mentions.contains(article.location))
+        }
+
+        let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        let circles = cues.filter { $0.index == 1 }
+        #expect(circles.map(\.startUTF16) == [first, again])
+        #expect(circles.allSatisfy { $0.endUTF16 == $0.startUTF16 + 1 })
+
+        let length = spoken.length
+        let lit = SpeechSync.activeCues(
+            cues: cues, fraction: 0, duration: 0, spokenLength: length, throughUTF16: again + 1
+        )
+        #expect(lit.map(\.index) == [1])
+        #expect(lit.first?.startUTF16 == again)
+        let reported = VoiceCheckPlan.newlyStartedCues(
+            cues: cues, spokenLength: length, fraction: 0, duration: 0, throughUTF16: length, already: [first]
+        )
+        #expect(reported.contains { $0.index == 1 && $0.startUTF16 == again })
+        #expect(!reported.contains { $0.startUTF16 == first })
+    }
+
+    @Test func aRepeatedMarkerAndAnEnglishRepeatAreBothKept() throws {
+        let marked = SpeechMarkers.extract("o [[1]]a cresce, e esse mesmo [[1]]a fica.")
+        #expect(marked.mentions[1]?.count == 2)
+        #expect(marked.offsets[1] == marked.mentions[1]?.first)
+
+        let english = try VoiceTutorReply.decode(from: """
+        {"spoken":"The [[0]]a is the acceleration. If the mass doubles, the same a halves.","drawing":[
+          {"op":"circle","term":"a","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        #expect(english.drawing[0].mentionsUTF16.count == 2)
+
+        let article = try VoiceTutorReply.decode(from: """
+        {"spoken":"O [[0]]a cresce e a força também.","drawing":[
+          {"op":"circle","term":"a","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        #expect(article.drawing[0].mentionsUTF16.count == 1)
+
+        let named = try VoiceTutorReply.decode(from: """
+        {"spoken":"A [[0]]aceleração aparece. Esse mesmo a muda.","drawing":[
+          {"op":"circle","term":"a","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        #expect(named.drawing[0].mentionsUTF16.count == 2)
+
+        #expect(SpeechMarkers.isShortSymbol("v_0"))
+        #expect(SpeechMarkers.isShortSymbol("F"))
+        #expect(!SpeechMarkers.isShortSymbol("força"))
+    }
+
+    @Test func aMarkStaysUntilTheNextOneStarts() {
+        let cues = [
+            SpeechCue(index: 0, startUTF16: 10, endUTF16: 11, startTime: nil, endTime: nil),
+            SpeechCue(index: 1, startUTF16: 15, endUTF16: 16, startTime: nil, endTime: nil),
+            SpeechCue(index: 0, startUTF16: 60, endUTF16: 61, startTime: nil, endTime: nil),
+        ]
+        let length = 100
+        let duration = 10.0
+        func lit(_ seconds: Double) -> [Int] {
+            SpeechSync.activeCues(
+                cues: cues, fraction: seconds / duration, duration: duration, spokenLength: length, throughUTF16: nil
+            ).map(\.index)
+        }
+        #expect(lit(0.9).isEmpty)
+        #expect(lit(1.2) == [0])
+        #expect(lit(1.5) == [1])
+        #expect(lit(2.6) == [1])
+        #expect(lit(2.8).isEmpty)
+        #expect(lit(6.05) == [0])
+        #expect(lit(7.1) == [0])
+        #expect(lit(7.3).isEmpty)
+
+        func through(_ unit: Int) -> [Int] {
+            SpeechSync.activeCues(cues: cues, fraction: 0, duration: 0, spokenLength: length, throughUTF16: unit).map(\.index)
+        }
+        #expect(through(12) == [0])
+        #expect(through(15) == [1])
+        #expect(through(33) == [1])
+        #expect(through(34).isEmpty)
+
+        let twice = [
+            SpeechCue(index: 2, startUTF16: 0, endUTF16: 4, startTime: 0, endTime: 0.3),
+            SpeechCue(index: 2, startUTF16: 0, endUTF16: 6, startTime: 0, endTime: 0.4),
+        ]
+        #expect(SpeechSync.active(cues: twice, fraction: 0.15, duration: 1, spokenLength: 6, throughUTF16: nil) == [2])
+        #expect(SpeechSync.started(cues: twice, fraction: 0.15, duration: 1, spokenLength: 6, throughUTF16: nil) == [2])
+    }
+
+    @Test func pausesInTheAudioTimeTheSentences() throws {
+        let rate = 1_000.0
+        func tone(_ seconds: Double) -> [Float] {
+            (0..<Int(seconds * rate)).map { Float(0.5 * sin(Double($0) * 2 * .pi / 10)) }
+        }
+        func quiet(_ seconds: Double) -> [Float] { [Float](repeating: 0, count: Int(seconds * rate)) }
+        let samples = quiet(0.2) + tone(1.0) + quiet(0.4) + tone(1.0) + quiet(0.15) + tone(0.8) + quiet(0.3)
+        let found = try #require(SpeechClock.pauses(samples, sampleRate: rate))
+        #expect(abs(found.speechStart - 0.2) < 0.02)
+        #expect(abs(found.speechEnd - 3.55) < 0.02)
+        #expect(found.pauses.count == 2)
+        #expect(abs(found.pauses[0].start - 1.2) < 0.02)
+        #expect(abs(found.pauses[0].end - 1.6) < 0.02)
+        #expect(SpeechClock.pauses(quiet(1), sampleRate: rate) == nil)
+
+        let spoken = "First sentence here. Second one, with a comma."
+        let pauses = SpeechPauses(
+            speechStart: 0.2,
+            speechEnd: 3.55,
+            pauses: [.init(start: 1.2, end: 1.6), .init(start: 2.6, end: 2.75)]
+        )
+        let timed = try #require(SpeechClock.pauseAlignment(spoken: spoken, pauses: pauses))
+        #expect(timed.anchors == 2)
+        #expect(SpeechClock.timingBreaks(in: spoken) == 2)
+        let ns = spoken as NSString
+        let second = ns.range(of: "Second").location
+        let clause = ns.range(of: "with").location
+        #expect(abs(timed.alignment.startTimes[0] - 0.2) < 1e-9)
+        #expect(abs(timed.alignment.endTimes[second - 1] - 1.2) < 1e-9)
+        #expect(abs(timed.alignment.startTimes[second] - 1.6) < 1e-9)
+        #expect(abs(timed.alignment.startTimes[clause] - 2.75) < 1e-9)
+        #expect(abs((timed.alignment.endTimes.last ?? 0) - 3.55) < 1e-9)
+
+        let early = SpeechPauses(speechStart: 0.2, speechEnd: 3.55, pauses: [.init(start: 3.3, end: 3.5)])
+        let spread = try #require(SpeechClock.pauseAlignment(spoken: "First sentence here. Second one here.", pauses: early))
+        #expect(spread.anchors == 0)
+        #expect(abs(spread.alignment.startTimes[0] - 0.2) < 1e-9)
+        #expect(VoiceCheckPlan.pausesLine(pauses: 2, anchors: 2, breaks: 2) == "pauses 2 anchored 2 of 2")
+    }
+
+    @Test func aRingKeepsOffTheGlyphBesideIt() {
+        let m = MarkRect(x: 0, y: 4, width: 12, height: 12)
+        let a = MarkRect(x: 13.4, y: 8, width: 8.6, height: 8)
+        let mask = InkMask(boxes: [m], width: 30, height: 24)
+        let ring = PenRing.rect(around: a, avoiding: mask)
+        for point in PenRing.points(in: ring) {
+            let insideRows = point.y > m.y - 1.7 && point.y < m.y + m.height + 1.7
+            #expect(!insideRows || point.x >= m.x + m.width + 1.7, "loop at \(point.x), \(point.y)")
+        }
+        let centreX = a.x + a.width / 2
+        let centreY = a.y + a.height / 2
+        #expect(ring.x < centreX && centreX < ring.x + ring.width)
+        #expect(ring.y < centreY && centreY < ring.y + ring.height)
+        let loop = PenRing.points(in: ring)
+        #expect((loop.map(\.x).min() ?? 0) < a.x + 1.5)
+        #expect((loop.map(\.x).max() ?? 0) > a.x + a.width)
+
+        let open = PenRing.rect(around: a, avoiding: InkMask(boxes: [], width: 30, height: 24))
+        #expect(open == a)
+        #expect(PenRing.rect(around: a, avoiding: nil) == a)
+    }
+
+    @Test func theOrbSitsAboveTheStrokeAndStaysHomeWithReduceMotion() {
+        let ring = MarkRect(x: 40, y: -3, width: 16, height: 26)
+        let spot = VoiceCanvasPlan.perch(over: ring, viewWidth: 120)
+        #expect(abs(spot.x + spot.width / 2 - 48) < 1e-9)
+        #expect(spot.y + spot.height <= -3 - 2 + 1e-9)
+        #expect(spot.y >= -VoiceMascot.perchBand)
+        let low = VoiceCanvasPlan.perch(over: MarkRect(x: 40, y: 30, width: 16, height: 12), viewWidth: 120)
+        #expect(low.y + low.height <= -2 + 1e-9)
+        let edge = VoiceCanvasPlan.perch(over: MarkRect(x: 0, y: 2, width: 10, height: 20), viewWidth: 120)
+        #expect(edge.x == 0)
+        let right = VoiceCanvasPlan.perch(over: MarkRect(x: 110, y: 2, width: 10, height: 20), viewWidth: 120)
+        #expect(right.x + right.width <= 120)
+
+        let moving = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.5, focus: 1, drawingCount: 2, reduceMotion: false)
+        let still = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.5, focus: 1, drawingCount: 2, reduceMotion: true)
+        let resting = VoiceMascot.frame(phase: .presenting, speaking: true, level: 0.5, focus: nil, drawingCount: 2, reduceMotion: false)
+        #expect(VoiceMascot.travels(moving))
+        #expect(!VoiceMascot.travels(still))
+        #expect(!VoiceMascot.travels(resting))
+    }
+
+    @Test func theCanvasDrawsTheFormulaOnceAndLightsWhatIsSaid() throws {
+        let reply = try VoiceTutorReply.decode(from: newtonReply)
+        let presented = VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: "", spoken: reply.spoken)
+        #expect(presented == "F = ma")
+        #expect(VoiceCanvasPlan.formulas(drawing: reply.drawing, presented: presented, started: []).isEmpty)
+        #expect(VoiceCanvasPlan.formulas(drawing: reply.drawing, presented: presented, started: [0, 1]) == ["F = ma"])
+
+        let marks = VoiceCanvasPlan.marks(
+            on: "F = ma", drawing: reply.drawing, presented: presented, spoken: reply.spoken, active: [1], fontSize: 22
+        )
+        #expect(marks.count == 1)
+        let atom = try #require(FormulaTerms.atomIndex(for: "a", in: "F = ma"))
+        #expect(marks[0].stroke.kind == .circle)
+        #expect(marks[0].stroke.atoms == [atom])
+        #expect(VoiceCanvasPlan.perchMark(for: 1, in: marks) == marks[0])
+        #expect(VoiceCanvasPlan.perchMark(for: 0, in: marks) == nil)
+        #expect(VoiceCanvasPlan.drawsOnFormula(1, drawing: reply.drawing, presented: presented, spoken: reply.spoken, fontSize: 22))
+
+        let ink = MarkRect(x: 40, y: 2, width: 9, height: 10)
+        let ring = MarkRect(x: 41, y: 1, width: 8, height: 12)
+        let measured = VoiceCanvasPlan.placement(
+            of: marks[0].stroke, measured: { $0 == atom ? (ink, ring) : nil },
+            estimate: FormulaTerms.bounds(in: "F = ma", fontSize: 22), viewWidth: 100, viewHeight: 30, scale: 2, fontSize: 22
+        )
+        #expect(measured == MarkRect(x: 82, y: 2, width: 16, height: 24))
+        let bounds = FormulaTerms.bounds(in: "F = ma", fontSize: 22)
+        let estimated = VoiceCanvasPlan.placement(
+            of: marks[0].stroke, measured: { _ in nil }, estimate: bounds,
+            viewWidth: bounds.width, viewHeight: bounds.height, scale: 1, fontSize: 22
+        )
+        #expect(estimated == marks[0].stroke.rect)
+
+        let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        let spans = VoiceCanvasPlan.caption(
+            cues: cues.filter { $0.index == 1 }, drawing: reply.drawing, presented: presented, spoken: reply.spoken, fontSize: 22
+        )
+        #expect(spans.count == 2)
+        #expect(spans.allSatisfy { !$0.underline && $0.length == 1 })
+
+        let words = [VoiceDrawingCommand.highlight(term: "velocidade", anchor: "velocidade")]
+        let said = "A velocidade muda."
+        let wordCue = SpeechSync.schedule(spoken: said, marks: words.map(\.cueMark), alignment: nil)
+        let underlined = VoiceCanvasPlan.caption(cues: wordCue, drawing: words, presented: "F = ma", spoken: said, fontSize: 22)
+        #expect(underlined.count == 1)
+        #expect(underlined[0].underline)
+        #expect((said as NSString).substring(with: NSRange(location: underlined[0].location, length: underlined[0].length)) == "velocidade")
+    }
+
+    @Test func aSecondFormulaAndTheLatestPlotEachAppearOnce() {
+        let drawing: [VoiceDrawingCommand] = [
+            VoiceDrawingCommand(kind: .formula(latex: "F = ma"), segment: 0),
+            VoiceDrawingCommand(kind: .plot(expression: "2*t", variable: "t", xMin: 0, xMax: 5), segment: 0, point: 2),
+            VoiceDrawingCommand(kind: .formula(latex: "v = at"), segment: 1),
+            VoiceDrawingCommand(kind: .plot(expression: "t^2", variable: "t", xMin: 0, xMax: 5), segment: 1),
+        ]
+        let presented = VoiceCheckPlan.presentedFormula(drawing: drawing, question: "", spoken: "")
+        #expect(VoiceCanvasPlan.formulas(drawing: drawing, presented: presented, started: [0, 1]) == ["F = ma"])
+        #expect(VoiceCanvasPlan.formulas(drawing: drawing, presented: presented, started: [0, 1, 2]) == ["F = ma", "v = at"])
+        #expect(VoiceCanvasPlan.plot(drawing: drawing, started: [0]) == nil)
+        #expect(VoiceCanvasPlan.plot(drawing: drawing, started: [0, 1]) == 1)
+        #expect(VoiceCanvasPlan.plot(drawing: drawing, started: [0, 1, 2, 3]) == 3)
+        #expect(VoiceCanvasPlan.target(of: drawing[2], presented: presented) == "v = at")
+        #expect(VoiceCanvasPlan.target(of: drawing[1], presented: presented) == "F = ma")
+
+        let arrow = [VoiceDrawingCommand.arrow(from: "F", to: "a", anchor: "força")]
+        let marks = VoiceCanvasPlan.marks(on: "F = ma", drawing: arrow, presented: "F = ma", spoken: "a força", active: [0], fontSize: 22)
+        #expect(marks.map(\.stroke.kind) == [.underline, .arrow, .circle])
+        #expect(VoiceCanvasPlan.perchMark(for: 0, in: marks)?.stroke.kind == .arrow)
+        #expect(Set(marks.map(\.key)).count == 3)
+    }
+}

@@ -79,7 +79,7 @@ enum VoiceCheck {
         ))
         try? FileManager.default.removeItem(at: output)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        saveFrames(reply: reply, question: context.questionText, page: context.pageText, to: output)
+        saveFrames(reply: reply, question: context.questionText, to: output)
         print("frames: \(output.path)")
         fflush(stdout)
 
@@ -87,41 +87,52 @@ enum VoiceCheck {
         return 0
     }
 
-    private static func saveFrames(reply: VoiceTutorReply, question: String, page: String, to output: URL) {
+    private static func saveFrames(reply: VoiceTutorReply, question: String, to output: URL) {
         let count = reply.drawing.count
         write(orb(phase: .idle, speaking: false, level: 0, focus: nil, count: count), to: output.appendingPathComponent("orb-idle.png"))
         write(orb(phase: .listening, speaking: false, level: 0.8, focus: nil, count: count), to: output.appendingPathComponent("orb-listening.png"))
         write(orb(phase: .thinking, speaking: false, level: 0, focus: nil, count: count), to: output.appendingPathComponent("orb-thinking.png"))
         write(orb(phase: .presenting, speaking: true, level: 0.75, focus: nil, count: count), to: output.appendingPathComponent("orb-speaking.png"))
-        let source = [question, page].filter { !$0.isEmpty }.joined(separator: "\n")
-        let latex = VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: source, spoken: reply.spoken)
         let graphs = VoiceGraphSession()
-        for (index, command) in reply.drawing.enumerated() {
-            write(
-                orb(phase: .presenting, speaking: true, level: 0.75, focus: index, count: count),
-                to: output.appendingPathComponent("orb-mark-\(index).png")
+        let latex = VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: question, spoken: reply.spoken)
+        let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        var said: [Int: Int] = [:]
+        for cue in cues.sorted(by: { $0.startUTF16 < $1.startUTF16 }) {
+            let index = cue.index
+            let repeatCount = said[index, default: 0]
+            said[index] = repeatCount + 1
+            let name = repeatCount == 0 ? "highlight-\(index).png" : "highlight-\(index)-\(repeatCount).png"
+            if repeatCount == 0 {
+                write(
+                    orb(phase: .presenting, speaking: true, level: 0.75, focus: index, count: count),
+                    to: output.appendingPathComponent("orb-mark-\(index).png")
+                )
+            }
+            let frame = VoiceMascot.frame(
+                phase: .presenting, speaking: true, level: 0.75, focus: index, drawingCount: count, reduceMotion: false
             )
-            let strokes = SpeechMarkLayout.strokes(for: command, latex: latex ?? "", text: question, fontSize: 22)
+            let perched = VoiceCanvasPlan.drawsOnFormula(
+                index, drawing: reply.drawing, presented: latex, spoken: reply.spoken, fontSize: 22
+            )
             let card = VStack(alignment: .leading, spacing: 12) {
-                VoiceMascotView(frame: VoiceMascot.frame(
-                    phase: .presenting, speaking: true, level: 0.75, focus: index, drawingCount: count, reduceMotion: false
-                ))
-                if isPlot(command) {
-                    VoiceDrawingRow(command: command, graphs: graphs, hot: true, hotTerm: command.term)
-                }
-                MarkedFormula(latex: latex, text: question, strokes: strokes)
+                if !perched { VoiceMascotView(frame: frame) }
+                VoiceCanvas(
+                    reply: reply,
+                    question: question,
+                    started: Set(0...index),
+                    active: [index],
+                    cues: [cue],
+                    graphs: graphs,
+                    orb: perched ? frame : nil,
+                    traces: false
+                )
             }
             .padding(18)
             .frame(width: 420, alignment: .leading)
             .foregroundStyle(.white)
             .background(Color.black)
-            write(card, to: output.appendingPathComponent("highlight-\(index).png"))
+            write(card, to: output.appendingPathComponent(name))
         }
-    }
-
-    private static func isPlot(_ command: VoiceDrawingCommand) -> Bool {
-        if case .plot = command.kind { return true }
-        return false
     }
 
     private static func orb(phase: VoiceTutorPhase, speaking: Bool, level: Double, focus: Int?, count: Int) -> some View {
@@ -149,11 +160,7 @@ enum VoiceCheck {
         )
         let text = SpokenText.forSpeech(reply.spoken, model: selection.model)
         guard !text.isEmpty else { return }
-        let cues = SpeechSync.schedule(
-            spoken: text,
-            marks: reply.drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: $0.mentionUTF16) },
-            alignment: nil
-        )
+        let cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map(\.cueMark), alignment: nil)
         let logger = VoiceCheckLogger(drawing: reply.drawing, spokenLength: (text as NSString).length)
         logger.cues = cues
         let choice = VoiceCheckPlan.voiceEngine(arguments: ProcessInfo.processInfo.arguments)
@@ -191,7 +198,7 @@ enum VoiceCheck {
     }
 
     /// True when the paid voice played. A failed request is not billed.
-    /// Marks follow character times when the body has them, otherwise playback scaled to the decoded length.
+    /// Marks follow character times when the body has them, otherwise the pauses in the decoded audio.
     private static func speakPaid(
         _ text: String, selection: SpeechVoicePlan.Selection, logger: VoiceCheckLogger
     ) async -> Bool {
@@ -218,7 +225,15 @@ enum VoiceCheck {
             let measured = await SpeechFileDuration.measure(synthesis.audio)
             logger.noteAudio(seconds: measured.seconds, trailingSilence: measured.trailingSilence)
             let decoded = measured.seconds
-            let alignment = synthesis.alignment.map { SpeechClock.fit($0, to: decoded) }
+            var alignment = synthesis.alignment.map { SpeechClock.fit($0, to: decoded) }
+            if alignment == nil, let pauses = measured.pauses {
+                let anchored = SpeechClock.pauseAlignment(spoken: text, pauses: pauses)
+                alignment = anchored?.alignment
+                print(VoiceCheckPlan.pausesLine(
+                    pauses: pauses.pauses.count, anchors: anchored?.anchors ?? 0, breaks: SpeechClock.timingBreaks(in: text)
+                ))
+                fflush(stdout)
+            }
             logger.reschedule(spoken: text, alignment: alignment)
             let speaker = TutorSpeaker()
             try await speaker.play(
@@ -243,6 +258,7 @@ private final class VoiceCheckLogger {
     var cues: [SpeechCue] = []
     private let drawing: [VoiceDrawingCommand]
     private let spokenLength: Int
+    /// Where each reported mention starts, so a mark said twice is reported twice.
     private var started: Set<Int> = []
     private var origin = Date()
     private var cursor = 0
@@ -256,11 +272,7 @@ private final class VoiceCheckLogger {
     }
 
     func reschedule(spoken: String, alignment: SpeechAlignment?) {
-        cues = SpeechSync.schedule(
-            spoken: spoken,
-            marks: drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: $0.mentionUTF16) },
-            alignment: alignment
-        )
+        cues = SpeechSync.schedule(spoken: spoken, marks: drawing.map(\.cueMark), alignment: alignment)
     }
 
     /// File length, including the quiet tail. The printed ranges are fitted to this.
@@ -333,12 +345,13 @@ private final class VoiceCheckLogger {
     }
 
     private func recordHighlights(fraction: Double, duration: Double, throughUTF16: Int?, seconds: Double) {
-        let fresh = VoiceCheckPlan.newlyStarted(
+        let fresh = VoiceCheckPlan.newlyStartedCues(
             cues: cues, spokenLength: spokenLength, fraction: fraction, duration: duration,
             throughUTF16: throughUTF16, already: started
         )
-        for index in fresh {
-            started.insert(index)
+        for cue in fresh {
+            started.insert(cue.startUTF16)
+            let index = cue.index
             let command = drawing.indices.contains(index) ? drawing[index] : nil
             let term = VoiceCheckPlan.highlightLabel(term: command?.term, anchor: command?.anchor, index: index)
             events.append(LoggedSpeech(

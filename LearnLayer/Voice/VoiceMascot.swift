@@ -42,7 +42,7 @@ struct MascotFrame: Equatable {
     var level: Double
     var motion: MascotMotion
     var aim: MascotAim
-    /// False when Reduce Motion is on: the view draws one pose and does not travel.
+    /// False when Reduce Motion is on: the view draws one pose and stays in the header.
     var animates: Bool
 }
 
@@ -85,5 +85,24 @@ enum VoiceMascot {
     static func aim(phase: VoiceTutorPhase, focus: Int?, drawingCount: Int) -> MascotAim {
         guard phase == .presenting, drawingCount > 0, let focus, focus >= 0 else { return .rest }
         return .mark(min(focus, drawingCount - 1))
+    }
+
+    static let size = 28.0
+    /// Room kept above a formula, so the orb can sit over a symbol without covering a line.
+    static let perchBand = 38.0
+
+    /// Where the orb sits over a mark: centred above its stroke, the pointer ending
+    /// just above it. It stays above `ceiling` too, the top of the formula, so it never
+    /// covers the stroke, the glyph beneath, or a line of the formula above that glyph.
+    static func perch(over stroke: MarkRect, ceiling: Double = .infinity, gap: Double = 2) -> MarkRect {
+        let bottom = min(stroke.y, ceiling) - gap
+        return MarkRect(x: stroke.x + stroke.width / 2 - size / 2, y: bottom - size, width: size, height: size)
+    }
+
+    /// True when the orb leaves its place in the header to sit over the mark.
+    /// With Reduce Motion it stays where it is.
+    static func travels(_ frame: MascotFrame) -> Bool {
+        guard frame.animates, case .mark = frame.aim else { return false }
+        return true
     }
 }

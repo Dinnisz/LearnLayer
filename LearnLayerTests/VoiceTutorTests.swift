@@ -581,10 +581,15 @@ struct VoiceTutorTests {
         #expect(FormulaTerms.key("v_{0}").base == "v")
         #expect(FormulaTerms.key("v_{0}").sub == "0")
 
-        let origin = try #require(PlotTerms.box(x: 0, expression: "2*t", variable: "t", xMin: 0, xMax: 5, width: 200, height: 120))
-        let later = try #require(PlotTerms.box(x: 2, expression: "2*t", variable: "t", xMin: 0, xMax: 5, width: 200, height: 120))
+        let curve = try #require(FunctionPlot.make(expression: "2*t", variable: "t", xMin: 0, xMax: 5))
+        let area = CGSize(width: 300, height: 172)
+        let origin = try #require(CurveGraphView.spotlightPoint(graph: curve, x: 0, parameter: 0, size: area))
+        let later = try #require(CurveGraphView.spotlightPoint(graph: curve, x: 2, parameter: 0, size: area))
         #expect(origin.x < later.x)
-        #expect(PlotTerms.box(x: 2, expression: "nope(", variable: "t", xMin: 0, xMax: 5, width: 200, height: 120) == nil)
+        #expect(later.y < origin.y)
+        let mapping = PlotMapping(graph: curve, yRange: curve.yRange, plot: CurveGraphView.plotRect(in: area))
+        #expect(later == mapping.point(x: 2, y: 4))
+        #expect(CurveGraphView.spotlightPoint(graph: curve, x: 9, parameter: 0, size: area) == nil)
 
         #expect(PageTerms.line(of: "acceleration", in: "speed\nacceleration is here\n") == 1)
         #expect(PageTerms.line(of: "a", in: "acceleration") == nil)

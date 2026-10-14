@@ -1,0 +1,214 @@
+//
+//  VoiceCanvas.swift
+//  LearnLayer
+//
+
+import AppKit
+import SwiftUI
+
+/// The one drawing of a voice turn: each formula once, the marks being said drawn
+/// on its glyphs, the graph when the tutor plots one, and the words with the ones
+/// being said lit in blue.
+struct VoiceCanvas: View {
+    let reply: VoiceTutorReply
+    /// The question on screen. Its equation is the formula when the reply writes none.
+    var question = ""
+    let started: Set<Int>
+    let active: [Int]
+    let cues: [SpeechCue]
+    let graphs: VoiceGraphSession
+    /// The orb, when it sits over the mark it is explaining. Nil leaves it in the header.
+    var orb: MascotFrame? = nil
+    var orbSpace: Namespace.ID? = nil
+    /// Room above each formula for the orb. Zero when it never leaves the header.
+    var band: Double = VoiceMascot.perchBand
+    /// False draws each stroke whole, for still frames.
+    var traces = true
+    var fontSize = 22.0
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var presented: String? {
+        VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: question, spoken: reply.spoken)
+    }
+
+    var body: some View {
+        let presented = self.presented
+        VStack(alignment: .leading, spacing: 16) {
+            ForEach(VoiceCanvasPlan.formulas(drawing: reply.drawing, presented: presented, started: started), id: \.self) { latex in
+                let marks = VoiceCanvasPlan.marks(
+                    on: latex, drawing: reply.drawing, presented: presented, spoken: reply.spoken,
+                    active: active, fontSize: fontSize
+                )
+                VoiceFormula(
+                    latex: latex,
+                    marks: marks,
+                    perch: orb == nil ? nil : VoiceCanvasPlan.perchMark(for: active.last, in: marks),
+                    orb: orb,
+                    orbSpace: orbSpace,
+                    band: band,
+                    traces: traces,
+                    fontSize: fontSize
+                )
+            }
+            if let index = VoiceCanvasPlan.plot(drawing: reply.drawing, started: started) {
+                plot(reply.drawing[index], lit: active.contains(index))
+                    .id(index)
+            }
+            if !reply.spoken.isEmpty {
+                caption(presented: presented)
+            }
+        }
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .easeOut(duration: 0.3), value: active)
+    }
+
+    @ViewBuilder
+    private func plot(_ command: VoiceDrawingCommand, lit: Bool) -> some View {
+        if case .plot(let expression, let variable, let xMin, let xMax) = command.kind {
+            if let graph = FunctionPlot.make(expression: expression, variable: variable, xMin: xMin, xMax: xMax) {
+                CurveGraphView(graph: graph, session: graphs, spotlight: lit ? command.point : nil)
+                    .frame(height: 220)
+            } else {
+                MathView(latex: expression, fontSize: 20)
+            }
+        }
+    }
+
+    private func caption(presented: String?) -> some View {
+        let spans = VoiceCanvasPlan.caption(
+            cues: cues, drawing: reply.drawing, presented: presented, spoken: reply.spoken, fontSize: fontSize
+        )
+        var text = AttributedString(reply.spoken)
+        for span in spans {
+            guard let range = Range(NSRange(location: span.location, length: span.length), in: text) else { continue }
+            text[range].foregroundColor = Color.accentColor
+            if span.underline { text[range].underlineStyle = Text.LineStyle.single }
+        }
+        return Text(text)
+            .font(.system(size: 15))
+            .foregroundStyle(.white.opacity(0.8))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// One formula at its typeset size, with the lit strokes on its glyphs and a
+/// circled glyph tinted blue.
+private struct VoiceFormula: View {
+    let latex: String
+    let marks: [VoiceCanvasPlan.Mark]
+    let perch: VoiceCanvasPlan.Mark?
+    let orb: MascotFrame?
+    let orbSpace: Namespace.ID?
+    let band: Double
+    let traces: Bool
+    let fontSize: Double
+
+    var body: some View {
+        MathView(latex: latex, fontSize: fontSize)
+            .fixedSize(horizontal: true, vertical: true)
+            .overlay {
+                GeometryReader { proxy in
+                    ink(in: proxy.size)
+                }
+            }
+            .padding(.top, band)
+    }
+
+    private func ink(in size: CGSize) -> some View {
+        let natural = TypesetInk.size(of: latex, fontSize: fontSize)
+        let scale = natural.map { Double(size.width) / max(Double($0.width), 1) } ?? 1
+        let bounds = FormulaTerms.bounds(in: latex, fontSize: fontSize)
+        var glyphs: [Int: (ink: MarkRect, ring: MarkRect)] = [:]
+        for atom in marks.flatMap(\.stroke.atoms) where glyphs[atom] == nil {
+            if let glyph = TypesetInk.glyph(atom: atom, in: latex, fontSize: fontSize) {
+                glyphs[atom] = (glyph.ink, glyph.ring)
+            }
+        }
+        let placed = marks.map { mark in
+            VoiceCanvasPlan.placement(
+                of: mark.stroke, measured: { glyphs[$0] }, estimate: bounds,
+                viewWidth: Double(size.width), viewHeight: Double(size.height), scale: scale, fontSize: fontSize
+            )
+        }
+        let tinted = marks.compactMap { mark -> NSImage? in
+            guard mark.stroke.kind == .circle, mark.stroke.atoms.count == 1 else { return nil }
+            return TypesetInk.tint(atom: mark.stroke.atoms[0], in: latex, fontSize: fontSize, color: MathView.accentHex)
+        }
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array(tinted.enumerated()), id: \.offset) { _, image in
+                Image(nsImage: image)
+                    .resizable()
+                    .frame(width: size.width, height: size.height)
+            }
+            ForEach(Array(marks.enumerated()), id: \.element.key) { offset, mark in
+                let box = placed[offset]
+                let glyph = mark.stroke.kind == .circle
+                let width = glyph ? box.width : max(box.width, 10)
+                let height = glyph ? box.height : max(box.height, 10)
+                PenStroke(kind: mark.stroke.kind, traces: traces)
+                    .frame(width: CGFloat(width), height: CGFloat(height))
+                    .position(x: CGFloat(box.x + width / 2), y: CGFloat(box.y + height / 2))
+                    .transition(.opacity)
+            }
+            if let orb, let perch, let at = marks.firstIndex(of: perch) {
+                let spot = VoiceCanvasPlan.perch(
+                    over: VoiceCanvasPlan.covered(kind: perch.stroke.kind, placed: placed[at]),
+                    viewWidth: Double(size.width)
+                )
+                VoiceMascotView(frame: orb)
+                    .orbGeometry(orbSpace)
+                    .position(x: CGFloat(spot.x + spot.width / 2), y: CGFloat(spot.y + spot.height / 2))
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
+}
+
+/// One pen stroke, drawn as it appears, or faded in when Reduce Motion is on.
+private struct PenStroke: View {
+    let kind: SpeechMarkLayout.Kind
+    let traces: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var progress: CGFloat
+
+    init(kind: SpeechMarkLayout.Kind, traces: Bool) {
+        self.kind = kind
+        self.traces = traces
+        _progress = State(initialValue: traces ? 0 : 1)
+    }
+
+    var body: some View {
+        shape
+            .trim(from: 0, to: reduceMotion ? 1 : progress)
+            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: PenRing.lineWidth, lineCap: .round, lineJoin: .round))
+            .opacity(reduceMotion ? progress : 1)
+            .onAppear {
+                guard progress < 1 else { return }
+                withAnimation(reduceMotion ? .easeIn(duration: 0.25) : .easeOut(duration: 0.45)) {
+                    progress = 1
+                }
+            }
+    }
+
+    private var shape: AnyShape {
+        switch kind {
+        case .circle: AnyShape(HandDrawnCircle())
+        case .underline: AnyShape(HandDrawnUnderline())
+        case .arrow: AnyShape(HandDrawnArrow())
+        }
+    }
+}
+
+extension View {
+    /// The orb is one view moving between the header and the mark, when there is a namespace to match in.
+    @ViewBuilder
+    func orbGeometry(_ space: Namespace.ID?) -> some View {
+        if let space {
+            matchedGeometryEffect(id: "voiceOrb", in: space)
+        } else {
+            self
+        }
+    }
+}

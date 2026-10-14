@@ -22,11 +22,15 @@ final class VoiceTutorSession {
     private(set) var phase: VoiceTutorPhase = .idle
     private(set) var partial = ""
     private(set) var reply: VoiceTutorReply?
+    /// The question the turn was about. Its equation is drawn when the reply writes none.
+    private(set) var question = ""
     private(set) var revealed = 0
     /// Marks whose phrase has already started. A faded mark stays here.
     private(set) var startedMarks: Set<Int> = []
     /// Marks lit right now, while their phrase is being said.
     private(set) var activeMarks: [Int] = []
+    /// The mentions being said right now: each lit mark and the words of `reply.spoken` it is said on.
+    private(set) var activeCues: [SpeechCue] = []
     /// The mark the orb is pointing at.
     private(set) var focusMark: Int?
     private(set) var muted = false
@@ -103,6 +107,7 @@ final class VoiceTutorSession {
         revealed = 0
         startedMarks = []
         activeMarks = []
+        activeCues = []
         focusMark = nil
         cues = []
         muted = false
@@ -125,6 +130,7 @@ final class VoiceTutorSession {
             revealed = reply.drawing.count
             startedMarks = Set(reply.drawing.indices)
             activeMarks = []
+            activeCues = []
             focusMark = reply.drawing.indices.last
         }
         notice = nil
@@ -141,6 +147,7 @@ final class VoiceTutorSession {
         revealed = 0
         startedMarks = []
         activeMarks = []
+        activeCues = []
         focusMark = nil
         cues = []
         muted = false
@@ -186,6 +193,7 @@ final class VoiceTutorSession {
         }
         phase = .thinking
         let context = context(transcript: trimmed)
+        question = context.questionText
         if KeychainStore.hasOpenRouterKey {
             Task { await SpeechPrice.refresh() }
         }
@@ -215,11 +223,7 @@ final class VoiceTutorSession {
             revealed = reply.drawing.count
             return
         }
-        cues = SpeechSync.schedule(
-            spoken: text,
-            marks: reply.drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: $0.mentionUTF16) },
-            alignment: nil
-        )
+        cues = SpeechSync.schedule(spoken: text, marks: reply.drawing.map(\.cueMark), alignment: nil)
         spokenLength = (text as NSString).length
         let hasKey = KeychainStore.hasOpenRouterKey
         var played = false
@@ -246,13 +250,14 @@ final class VoiceTutorSession {
         guard !Task.isCancelled, generation == speechGeneration else { return }
         level = 0
         activeMarks = []
+        activeCues = []
         startedMarks = Set(reply.drawing.indices)
         revealed = reply.drawing.count
     }
 
     /// True when the paid voice played. A request that fails before audio comes back is not billed.
-    /// Character times are used when the body includes them. Otherwise each mark follows
-    /// its share of the utterance, scaled to the decoded audio length.
+    /// Character times are used when the body includes them. Otherwise the pauses in the
+    /// decoded audio pin the sentence breaks, and each mark follows its share of its sentence.
     private func speakWithOpenRouter(
         _ text: String, selection: SpeechVoicePlan.Selection, generation: Int
     ) async -> Bool {
@@ -275,14 +280,12 @@ final class VoiceTutorSession {
             guard generation == speechGeneration else { return true }
             speaking = true
             let spokenLength = (text as NSString).length
-            let decoded = await SpeechFileDuration.measure(synthesis.audio).seconds
+            let measured = await SpeechFileDuration.measure(synthesis.audio)
+            let decoded = measured.seconds
             let alignment = synthesis.alignment.map { SpeechClock.fit($0, to: decoded) }
+                ?? measured.pauses.flatMap { SpeechClock.pauseAlignment(spoken: text, pauses: $0)?.alignment }
             let drawing = reply?.drawing ?? []
-            cues = SpeechSync.schedule(
-                spoken: text,
-                marks: drawing.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mention: $0.mentionUTF16) },
-                alignment: alignment
-            )
+            cues = SpeechSync.schedule(spoken: text, marks: drawing.map(\.cueMark), alignment: alignment)
             try await speaker.play(
                 mp3: synthesis.audio, muted: muted, spokenLength: spokenLength, decodedDuration: decoded
             ) { [weak self] fraction, duration in
@@ -308,17 +311,19 @@ final class VoiceTutorSession {
         guard reply != nil else { return }
         if throughUTF16 == nil, duration <= 0 { return }
         let length = spokenLength
-        let active = SpeechSync.active(
+        let lit = SpeechSync.activeCues(
             cues: cues, fraction: fraction, duration: duration, spokenLength: length, throughUTF16: throughUTF16
         )
-        activeMarks = active
-        if let focus = active.last { focusMark = focus }
-        for index in SpeechSync.started(
+        var seen: Set<Int> = []
+        let active = lit.map(\.index).filter { seen.insert($0).inserted }
+        if active != activeMarks { activeMarks = active }
+        if lit != activeCues { activeCues = lit }
+        if let focus = active.last, focus != focusMark { focusMark = focus }
+        let reached = startedMarks.union(SpeechSync.started(
             cues: cues, fraction: fraction, duration: duration, spokenLength: length, throughUTF16: throughUTF16
-        ) {
-            startedMarks.insert(index)
-        }
-        revealed = startedMarks.count
+        ))
+        if reached != startedMarks { startedMarks = reached }
+        if revealed != reached.count { revealed = reached.count }
     }
 
     private func fail(_ error: Error) {
