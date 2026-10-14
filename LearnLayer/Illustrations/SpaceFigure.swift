@@ -50,7 +50,11 @@ struct SpaceFigure: Codable, Equatable {
     /// some of A…H is completed from the corners the data already fixes.
     func validated() -> SpaceFigure? {
         var figure = fillingRectangularBox()
-        figure.points = figure.points.filter { [$0.x, $0.y, $0.z].allSatisfy(\.isFinite) && !$0.name.isEmpty }
+        // "O" is the origin, drawn once beside A. A point of that name is a
+        // second mark, and in this projection it lands inside the box.
+        figure.points = figure.points.filter {
+            [$0.x, $0.y, $0.z].allSatisfy(\.isFinite) && !$0.name.isEmpty && $0.name != "O"
+        }
         let named = Dictionary(figure.points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
         let scale = max(1, figure.points.map { $0.vector.length }.max() ?? 1)
         figure.edges = figure.edges?.filter { Self.ends(of: $0, in: named) != nil }
@@ -159,6 +163,13 @@ struct SpaceFigure: Codable, Equatable {
             if perpendicular(a, b) { return (a, b) }
         }
         return nil
+    }
+
+    /// The origin's label, one gap out from `anchor` (A) on the side opposite the box.
+    static func originLabel(anchor: CGPoint, centre: CGPoint, gap: CGFloat) -> CGPoint {
+        let dx = anchor.x - centre.x, dy = anchor.y - centre.y
+        let length = max(1e-6, (dx * dx + dy * dy).squareRoot())
+        return CGPoint(x: anchor.x + dx / length * gap, y: anchor.y + dy / length * gap)
     }
 
     /// "AB" or "A-B" → the two points; names may be longer than a letter ("A1B1" isn't read).
@@ -375,7 +386,7 @@ struct SpaceFigureView: View {
         // The points, named away from the figure's centre and from each other.
         let centre = figure.points.isEmpty ? Vector3(0, 0, 0)
             : figure.points.map(\.vector).reduce(Vector3(0, 0, 0), +) * (1 / Double(figure.points.count))
-        for vertex in figure.points {
+        for vertex in figure.points where vertex.name != "O" {
             let at = project(vertex.vector)
             context.fill(Path(ellipseIn: CGRect(x: at.x - 3, y: at.y - 3, width: 6, height: 6)), with: .color(.white))
             occupied.append(at)
@@ -385,11 +396,16 @@ struct SpaceFigureView: View {
             place(vertex.name, at: placed, color: .white, size: 14, weight: .medium, moves: true)
         }
         flushLabels()
-        // The origin sits near a vertex (A). The line name steps off every vertex.
+        // The origin projects inside the box. Its one label sits beside A,
+        // on the side that faces away from the box.
         if let lineLabel {
             place(lineLabel.name, at: lineLabel.at, color: .accentColor, weight: .semibold, moves: true)
         }
-        place("O", at: project(Vector3(0, 0, 0)) + CGSize(width: -10, height: 10), color: muted, size: 12, moves: true)
+        let anchor = figure.points.first { $0.name == "A" }?.vector ?? Vector3(0, 0, 0)
+        let originSpot = SpaceFigure.originLabel(
+            anchor: project(anchor), centre: project(centre), gap: 18
+        )
+        place("O", at: originSpot, color: muted, size: 12, moves: true)
         flushLabels()
     }
 
@@ -573,12 +589,19 @@ extension SpaceFigure {
                 }
             }
         }
-        for vertex in figure.points {
+        for vertex in figure.points where vertex.name != "O" {
             let at = screen(vertex.vector)
             elements.append(.init(kind: .point, x: n(at.0), y: n(at.1), text: vertex.name, color: "white"))
         }
-        let origin = screen(Vector3(0, 0, 0))
-        elements.append(.init(kind: .label, x: n(origin.0 - 0.35), y: n(origin.1 - 0.3), text: "O", color: "muted"))
+        let anchor = figure.points.first { $0.name == "A" }?.vector ?? Vector3(0, 0, 0)
+        let centre = figure.points.map(\.vector).reduce(Vector3(0, 0, 0), +) * (1 / Double(max(figure.points.count, 1)))
+        let anchorS = screen(anchor), centreS = screen(centre)
+        let origin = Self.originLabel(
+            anchor: CGPoint(x: anchorS.0, y: anchorS.1),
+            centre: CGPoint(x: centreS.0, y: centreS.1),
+            gap: 0.7
+        )
+        elements.append(.init(kind: .label, x: n(origin.x), y: n(origin.y), text: "O", color: "muted"))
         elements = Self.spreadLabels(elements)
         guard !elements.isEmpty else { return nil }
         return Illustration(title: title.isEmpty ? "Figure" : title, width: 10, height: 6, duration: nil, parameters: [], elements: elements)
