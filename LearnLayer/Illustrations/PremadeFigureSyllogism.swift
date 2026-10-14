@@ -326,7 +326,7 @@ extension PremadeFigure {
             lines = written
         }
         let prefixes = ["P1: ", "P2: ", "C: "]
-        let wrapped = lines.indices.map { Self.wrapped(prefixes[$0] + lines[$0], limit: 34) }
+        let wrapped = lines.indices.map { Self.wrapped(prefixes[$0] + lines[$0], limit: Self.charLimit(width: 4.5, padding: 0.1)) }
         guard wrapped.allSatisfy({ (1...2).contains($0.count) }) else { return nil }
 
         // The right-hand column: the key to S, M and P, then the three propositions.

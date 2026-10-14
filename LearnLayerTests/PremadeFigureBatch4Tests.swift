@@ -26,8 +26,94 @@ import Testing
         for time in times {
             found += AnimatedFigureCheck.boundsProblems(scene, at: time).prefix(3).map { "\(name): \($0)" }
             found += AnimatedFigureCheck.overlapProblems(scene, at: time).prefix(3).map { "\(name): \($0)" }
+            found += fitProblems(scene, at: time).prefix(3).map { "\(name): \($0)" }
         }
         return found
+    }
+
+    // MARK: Text in boxes, and labels between boxes
+
+    /// Width of one character as it is drawn: a little more than `LabelBoard.charWidth`, which real text exceeds.
+    static let drawnCharWidth = 0.14
+    /// Clear space that text keeps from the sides of the box that holds it.
+    static let boxPadding = 0.05
+
+    struct Span: Equatable {
+        var minX: Double
+        var maxX: Double
+        var minY: Double
+        var maxY: Double
+
+        var centreX: Double { (minX + maxX) / 2 }
+        var centreY: Double { (minY + maxY) / 2 }
+
+        func contains(x: Double, y: Double) -> Bool { x > minX && x < maxX && y > minY && y < maxY }
+        func intersects(_ other: Span) -> Bool { minX < other.maxX && other.minX < maxX && minY < other.maxY && other.minY < maxY }
+    }
+
+    /// The boxes (rectangles) shown at `time`.
+    static func boxSpans(_ scene: Illustration, at time: Double) -> [Span] {
+        let compiled = CompiledIllustration(scene)
+        let values = AnimatedFigureCheck.values(at: time)
+        var result: [Span] = []
+        for element in shownElements(scene, kind: .rect, at: time) {
+            guard let x = compiled.value(element.x, values), let y = compiled.value(element.y, values),
+                  let width = compiled.value(element.w, values), let height = compiled.value(element.h, values),
+                  [x, y, width, height].allSatisfy(\.isFinite) else { continue }
+            result.append(Span(minX: min(x, x + width), maxX: max(x, x + width), minY: min(y, y + height), maxY: max(y, y + height)))
+        }
+        return result
+    }
+
+    /// The text of every label shown at `time` with the room it takes, at the width it is drawn.
+    static func labelSpans(_ scene: Illustration, at time: Double) -> [(text: String, span: Span)] {
+        let compiled = CompiledIllustration(scene)
+        let values = AnimatedFigureCheck.values(at: time)
+        var result: [(text: String, span: Span)] = []
+        for element in shownElements(scene, kind: .label, at: time) {
+            guard let text = element.text, let x = compiled.value(element.x, values), let y = compiled.value(element.y, values),
+                  x.isFinite, y.isFinite else { continue }
+            let width = Double(text.count) * drawnCharWidth
+            let anchor = element.anchor ?? "leading"
+            let minX = anchor == "trailing" ? x - width : anchor == "center" ? x - width / 2 : x
+            result.append((text, Span(minX: minX, maxX: minX + width, minY: y - LabelBoard.labelHeight / 2, maxY: y + LabelBoard.labelHeight / 2)))
+        }
+        return result
+    }
+
+    /// Two kinds of problem at `time`. Text whose middle lies inside a box must fit between the box's sides with some
+    /// padding. A label that belongs to no box but sits between two of them (one on each side, or one above and one
+    /// below) must clear both boxes and every other label outside the boxes.
+    static func fitProblems(_ scene: Illustration, at time: Double) -> [String] {
+        let boxes = boxSpans(scene, at: time)
+        let labels = labelSpans(scene, at: time)
+        var problems: [String] = []
+        var loose: [(text: String, span: Span)] = []
+        for label in labels {
+            let holders = boxes.filter { $0.contains(x: label.span.centreX, y: label.span.centreY) }
+            if holders.isEmpty {
+                loose.append(label)
+            } else if holders.allSatisfy({ label.span.minX < $0.minX + boxPadding || label.span.maxX > $0.maxX - boxPadding }) {
+                problems.append("“\(label.text)” does not fit inside its box with padding when t = \(time)")
+            }
+        }
+        var between: [(text: String, span: Span)] = []
+        for label in loose {
+            let x = label.span.centreX, y = label.span.centreY
+            let acrossRow = boxes.contains { $0.maxX <= x && $0.minY < y && y < $0.maxY } && boxes.contains { $0.minX >= x && $0.minY < y && y < $0.maxY }
+            let acrossColumn = boxes.contains { $0.maxY <= y && $0.minX < x && x < $0.maxX } && boxes.contains { $0.minY >= y && $0.minX < x && x < $0.maxX }
+            if acrossRow || acrossColumn { between.append(label) }
+        }
+        for label in between {
+            if boxes.contains(where: { $0.intersects(label.span) }) {
+                problems.append("“\(label.text)” runs into a box when t = \(time)")
+            }
+            for other in loose where other.text != label.text || other.span != label.span {
+                let shrunk = Span(minX: other.span.minX + 0.02, maxX: other.span.maxX - 0.02, minY: other.span.minY + 0.02, maxY: other.span.maxY - 0.02)
+                if label.span.intersects(shrunk) { problems.append("“\(label.text)” runs into “\(other.text)” when t = \(time)") }
+            }
+        }
+        return problems
     }
 
     /// The figure with every slider moved to its lowest, or highest, value (and each alone).
@@ -155,6 +241,50 @@ import Testing
                 #expect(found.isEmpty, "\(found.prefix(4))")
             }
         }
+    }
+
+    @Test func textFitsItsBoxAndLabelsBetweenBoxesStayClearAtTheEndAndAtTheExtremes() {
+        for language in ["Portuguese (Portugal)", "English"] {
+            for figure in PremadeFigure.batch4Gallery {
+                guard let scene = Batch4Check.compile(figure, language: language) else {
+                    Issue.record("\(figure.type) \(figure.params) did not compile in \(language)")
+                    continue
+                }
+                var variants: [(String, PremadeFigure)] = [("as given", figure)]
+                variants += Batch4Check.extremes(figure, scene)
+                for (label, variant) in variants {
+                    let name = "\(figure.type) \(figure.params) with \(label) in \(language)"
+                    guard let built = Batch4Check.compile(variant, language: language) else {
+                        // The slider extremes are checked to compile in Portuguese elsewhere.
+                        if label == "as given" { Issue.record("\(name) did not compile") }
+                        continue
+                    }
+                    let end = built.duration ?? 0
+                    for time in [0.95 * end, end] {
+                        let found = Batch4Check.fitProblems(built, at: time)
+                        #expect(found.isEmpty, "\(name): \(found.prefix(4))")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func theFitCheckSeesTextThatSpillsOutOfItsBoxAndLabelsThatTouchBoxes() {
+        var spilling = FigureCanvas(language: "English")
+        spilling.box(1, 1, width: 2, height: 1)
+        spilling.box(6, 1, width: 2, height: 1)
+        spilling.label("far too much text for this box", 2, 1.5, anchor: "center", claim: false)
+        spilling.label("a label that is much too wide for the gap", 5, 1.5, anchor: "center", claim: false)
+        let found = Batch4Check.fitProblems(spilling.illustration(title: "t", duration: 1), at: 0.5)
+        #expect(found.contains { $0.contains("far too much text") && $0.contains("does not fit") })
+        #expect(found.contains { $0.contains("a label that is much too wide") && $0.contains("runs into a box") })
+
+        var tidy = FigureCanvas(language: "English")
+        tidy.box(1, 1, width: 2, height: 1)
+        tidy.box(6, 1, width: 2, height: 1)
+        tidy.label("fits", 2, 1.5, anchor: "center", claim: false)
+        tidy.label("between", 5, 1.5, anchor: "center", claim: false)
+        #expect(Batch4Check.fitProblems(tidy.illustration(title: "t", duration: 1), at: 0.5).isEmpty)
     }
 
     @Test func slidersAreOfferedAndRecompileLocally() {

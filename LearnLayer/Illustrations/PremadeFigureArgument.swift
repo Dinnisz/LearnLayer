@@ -151,13 +151,15 @@ extension PremadeFigure {
         guard total <= 4.5 else { return nil }
 
         // The boxes of the argument, one under the other.
-        let boxLeft = 0.9, boxWidth = 4.2, lineLimit = 32
+        let boxLeft = 0.8, boxWidth = 4.3, lineLimit = Self.charLimit(width: boxWidth, padding: 0.2)
         let texts = premiseTexts + [conclusionText]
         let wrapped = texts.map { Self.wrapped($0, limit: lineLimit) }
         guard wrapped.allSatisfy({ (1...2).contains($0.count) }) else { return nil }
-        let heights = wrapped.map { Double($0.count) * 0.48 + 0.2 }
-        let gap = 0.4
-        guard heights.reduce(0, +) + gap * Double(heights.count - 1) <= 3.4 else { return nil }
+        let linePitch = 0.46
+        let heights = wrapped.map { Double($0.count) * linePitch + 0.1 }
+        // The gap holds the "+" or the arrow, so it is as tall as a line of text.
+        let gap = 0.5
+        guard heights.reduce(0, +) + gap * Double(heights.count - 1) <= 3.65 else { return nil }
         var tops: [Double] = []
         var cursor = 5.0
         for height in heights {
@@ -199,9 +201,9 @@ extension PremadeFigure {
             let appears = Anim.after(boxTimes[index])
             let height = heights[index], top = tops[index]
             canvas.box(boxLeft, top - height, width: boxWidth, height: height, color: isConclusion ? "accent" : "white", visible: appears)
-            canvas.label(tags[index], 0.5, top - height / 2, anchor: "center", color: "muted", visible: appears)
+            canvas.label(tags[index], 0.45, top - height / 2, anchor: "center", color: "muted", visible: appears)
             for (lineIndex, line) in lines.enumerated() {
-                let y = top - height / 2 + Double(lines.count - 1) * 0.24 - Double(lineIndex) * 0.48
+                let y = top - height / 2 + Double(lines.count - 1) * linePitch / 2 - Double(lineIndex) * linePitch
                 canvas.label(line, boxLeft + boxWidth / 2, y, anchor: "center", color: "white", visible: appears)
             }
             if index > 0 {

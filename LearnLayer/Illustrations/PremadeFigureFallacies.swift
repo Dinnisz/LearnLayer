@@ -101,24 +101,27 @@ extension PremadeFigure {
         let fallacy = Fallacy.all[index]
 
         // The example, in boxes one under the other (the conclusion last).
-        let boxLeft = 0.8, boxWidth = 4.4, lineLimit = 32
+        let boxLeft = 0.6, boxWidth = 4.4, linePitch = 0.46, lineLimit = Self.charLimit(width: boxWidth, padding: 0.15)
         let texts = fallacy.premises.map { canvas.say($0.pt, $0.en) } + [canvas.say(fallacy.conclusion.pt, fallacy.conclusion.en)]
         let wrapped = texts.map { Self.wrapped($0, limit: lineLimit) }
-        guard wrapped.allSatisfy({ (1...2).contains($0.count) }) else { return nil }
-        let heights = wrapped.map { Double($0.count) * 0.48 + 0.2 }
-        let gap = 0.4
-        guard heights.reduce(0, +) + gap * Double(heights.count - 1) <= 3.95 else { return nil }
+        guard wrapped.allSatisfy({ (1...3).contains($0.count) }) else { return nil }
+        let heights = wrapped.map { Double($0.count) * linePitch + 0.1 }
+        // Room between boxes for the "+" or, before the conclusion, the struck-out leap and its words.
+        let gaps = (1..<texts.count).map { $0 == texts.count - 1 ? 0.55 : 0.5 }
+        guard heights.reduce(0, +) + gaps.reduce(0, +) <= 4.6 else { return nil }
         var tops: [Double] = []
-        var cursor = 5.0
-        for height in heights {
+        var cursor = 4.95
+        for (position, height) in heights.enumerated() {
             tops.append(cursor)
-            cursor -= height + gap
+            cursor -= height + (position < gaps.count ? gaps[position] : 0)
         }
+        let arrowX = boxLeft + 0.8
+        let columnLeft = boxLeft + boxWidth + 0.4
 
         // Why it fails, on the right; for a formal fallacy, with the counterexample the truth table finds.
         let flaw = canvas.say(fallacy.flaw.pt, fallacy.flaw.en)
-        let explanation = Self.wrapped(flaw, limit: 30)
-        var counterexample: String?
+        let explanation = Self.wrapped(flaw, limit: Self.charLimit(width: 9.9 - columnLeft, padding: 0))
+        var counterexample: [String]?
         if let formal = fallacy.formal {
             var premises: [PropFormula] = []
             for text in formal.premises {
@@ -129,11 +132,12 @@ extension PremadeFigure {
             let check = ArgumentCheck(premises: premises, conclusion: conclusion)
             guard let row = check.counterexample else { return nil }
             let values = check.names.map { "\($0) = \((check.rows[row][$0] ?? false) ? canvas.say("V", "T") : canvas.say("F", "F"))" }
-            counterexample = canvas.say("Contraexemplo: ", "Counterexample: ") + canvas.list(values)
+            counterexample = Self.wrapped(canvas.say("Contraexemplo: ", "Counterexample: ") + canvas.list(values),
+                                          limit: Self.charLimit(width: 9.9 - columnLeft, padding: 0))
         }
         let step = 0.48
         let explanationTop = 4.47
-        guard explanation.count <= 7 else { return nil }
+        guard explanation.count <= 8 else { return nil }
         let counterexampleY = explanationTop - step * Double(explanation.count) - 0.2
 
         let heading = canvas.say("Falácia: ", "Fallacy: ") + canvas.say(fallacy.name.pt, fallacy.name.en)
@@ -146,14 +150,14 @@ extension PremadeFigure {
             let appears = Anim.after(boxTimes[position])
             let height = heights[position], top = tops[position]
             canvas.box(boxLeft, top - height, width: boxWidth, height: height, color: isConclusion ? "accent" : "white", visible: appears)
-            canvas.label(tags[position], 0.45, top - height / 2, anchor: "center", color: "muted", visible: appears)
+            canvas.label(tags[position], 0.35, top - height / 2, anchor: "center", color: "muted", visible: appears)
             for (lineIndex, line) in lines.enumerated() {
-                let y = top - height / 2 + Double(lines.count - 1) * 0.24 - Double(lineIndex) * 0.48
+                let y = top - height / 2 + Double(lines.count - 1) * linePitch / 2 - Double(lineIndex) * linePitch
                 canvas.label(line, boxLeft + boxWidth / 2, y, anchor: "center", color: "white", visible: appears)
             }
             if position > 0 {
                 let previousBottom = tops[position - 1] - heights[position - 1]
-                let x = boxLeft + boxWidth / 2
+                let x = arrowX
                 if isConclusion {
                     canvas.arrow(x, previousBottom, x, top, color: "muted", visible: appears)
                 } else {
@@ -167,22 +171,25 @@ extension PremadeFigure {
         let last = texts.count - 1
         let leapAt = (boxTimes.last ?? 2.4) + 1.2
         let leapFrom = tops[last - 1] - heights[last - 1], leapTo = tops[last]
-        let x = boxLeft + boxWidth / 2
+        let x = arrowX
         canvas.line(x, leapFrom, x, leapTo, color: "second", dashed: true, visible: Anim.after(leapAt))
-        canvas.label(canvas.say("✗ não se segue", "✗ does not follow"), x + 0.2, (leapFrom + leapTo) / 2, anchor: "leading", color: "second",
+        canvas.label(canvas.say("✗ não se segue", "✗ does not follow"), x + 0.25, (leapFrom + leapTo) / 2, anchor: "leading", color: "second",
                      visible: Anim.after(leapAt), claim: false)
         canvas.box(boxLeft, tops[last] - heights[last], width: boxWidth, height: heights[last], color: "second", visible: Anim.after(leapAt))
 
         let whyAt = leapAt + 1.2
-        canvas.label(canvas.say("Porque falha", "Why it fails"), 5.6, 4.95, anchor: "leading", color: "second", visible: Anim.after(whyAt))
+        canvas.label(canvas.say("Porque falha", "Why it fails"), columnLeft, 4.95, anchor: "leading", color: "second", visible: Anim.after(whyAt))
         for (lineIndex, line) in explanation.enumerated() {
-            canvas.label(line, 5.6, explanationTop - step * Double(lineIndex), anchor: "leading", color: "white", visible: Anim.after(whyAt))
+            canvas.label(line, columnLeft, explanationTop - step * Double(lineIndex), anchor: "leading", color: "white", visible: Anim.after(whyAt))
         }
         var boundaries: [Double] = [0] + boxTimes.map { $0 + 0.4 } + [leapAt + 0.4, whyAt + 0.4]
         var end = whyAt
         if let counterexample {
             let proofAt = whyAt + 1.2
-            canvas.label(counterexample, 5.6, counterexampleY, anchor: "leading", color: "accent", visible: Anim.after(proofAt))
+            for (lineIndex, line) in counterexample.enumerated() {
+                canvas.label(line, columnLeft, counterexampleY - step * Double(lineIndex), anchor: "leading", color: "accent",
+                             visible: Anim.after(proofAt))
+            }
             boundaries.append(proofAt + 0.4)
             end = proofAt
         }
@@ -273,10 +280,22 @@ extension PremadeFigure {
             .i: canvas.say("I: Existe algo que é \(subject) e é \(predicate)", "I: Something is both \(subject) and \(predicate)"),
             .o: canvas.say("O: Existe algo que é \(subject) e não é \(predicate)", "O: Something is \(subject) and is not \(predicate)"),
         ]
+        // Two columns of boxes with a gap between them wide enough for the names of the relations written across it
+        // ("subcontrárias" is the widest); the rows of boxes hug the top and the bottom, and the band between holds the rest.
+        let boxWidth = 3.7, lineLimit = Self.charLimit(width: boxWidth, padding: 0.15), pitch = 0.46
+        let leftEdge = 0.15, rightEdge = 10 - 0.15 - boxWidth
+        var mostLines = 1
+        for text in statementTexts.values { mostLines = max(mostLines, Self.wrapped(text, limit: lineLimit).count) }
+        guard mostLines <= 3 else { return nil }
+        // Each box has its lines of text and one more row for what is known of it.
+        let boxHeight = Double(mostLines + 1) * pitch + 0.1
+        let topY = 5.2 - boxHeight / 2, bottomY = 0.8 + boxHeight / 2
         let centres: [CategoricalKind: Point2D] = [
-            .a: Point2D(x: 2.15, y: 4.1), .e: Point2D(x: 7.85, y: 4.1), .i: Point2D(x: 2.15, y: 1.75), .o: Point2D(x: 7.85, y: 1.75),
+            .a: Point2D(x: leftEdge + boxWidth / 2, y: topY), .e: Point2D(x: rightEdge + boxWidth / 2, y: topY),
+            .i: Point2D(x: leftEdge + boxWidth / 2, y: bottomY), .o: Point2D(x: rightEdge + boxWidth / 2, y: bottomY),
         ]
-        let boxWidth = 3.9, boxHeight = 1.64, lineLimit = 29
+        let innerLeft = leftEdge + boxWidth, innerRight = rightEdge, middleX = 5.0
+        let upperBottom = topY - boxHeight / 2, lowerTop = bottomY + boxHeight / 2, bandY = (upperBottom + lowerTop) / 2
 
         let heading = existentialImport
             ? canvas.say("Quadrado da oposição", "Square of opposition")
@@ -295,12 +314,12 @@ extension PremadeFigure {
         for kind in CategoricalKind.allCases {
             guard let centre = centres[kind], let text = statementTexts[kind] else { return nil }
             let lines = Self.wrapped(text, limit: lineLimit)
-            guard (1...2).contains(lines.count) else { return nil }
+            guard (1...3).contains(lines.count) else { return nil }
             canvas.box(centre.x - boxWidth / 2, centre.y - boxHeight / 2, width: boxWidth, height: boxHeight,
                        color: kind == given ? "accent" : "white", visible: Anim.after(0.3))
             let rows = lines.count + 1
             for (lineIndex, line) in lines.enumerated() {
-                let y = centre.y + Double(rows - 1) * 0.24 - Double(lineIndex) * 0.48
+                let y = centre.y + Double(rows - 1) * pitch / 2 - Double(lineIndex) * pitch
                 canvas.label(line, centre.x, y, anchor: "center", color: "white", visible: Anim.after(0.3))
             }
         }
@@ -310,13 +329,17 @@ extension PremadeFigure {
             var pair: (CategoricalKind, CategoricalKind)
             var segments: [(Point2D, Point2D)]
         }
+        func segment(_ ax: Double, _ ay: Double, _ bx: Double, _ by: Double) -> (Point2D, Point2D) {
+            (Point2D(x: ax, y: ay), Point2D(x: bx, y: by))
+        }
+        let sideLeftX = 1.0, sideRightX = 9.0
         let connectors: [Connector] = [
-            Connector(pair: (.a, .o), segments: [(Point2D(x: 5.0, y: 2.925), Point2D(x: 4.1, y: 3.28)), (Point2D(x: 5.0, y: 2.925), Point2D(x: 5.9, y: 2.57))]),
-            Connector(pair: (.e, .i), segments: [(Point2D(x: 5.0, y: 2.925), Point2D(x: 5.9, y: 3.28)), (Point2D(x: 5.0, y: 2.925), Point2D(x: 4.1, y: 2.57))]),
-            Connector(pair: (.a, .e), segments: [(Point2D(x: 5.0, y: 4.1), Point2D(x: 4.1, y: 4.1)), (Point2D(x: 5.0, y: 4.1), Point2D(x: 5.9, y: 4.1))]),
-            Connector(pair: (.i, .o), segments: [(Point2D(x: 5.0, y: 1.75), Point2D(x: 4.1, y: 1.75)), (Point2D(x: 5.0, y: 1.75), Point2D(x: 5.9, y: 1.75))]),
-            Connector(pair: (.a, .i), segments: [(Point2D(x: 2.15, y: 3.28), Point2D(x: 2.15, y: 2.57))]),
-            Connector(pair: (.e, .o), segments: [(Point2D(x: 7.85, y: 3.28), Point2D(x: 7.85, y: 2.57))]),
+            Connector(pair: (.a, .o), segments: [segment(middleX, bandY, innerLeft, upperBottom), segment(middleX, bandY, innerRight, lowerTop)]),
+            Connector(pair: (.e, .i), segments: [segment(middleX, bandY, innerRight, upperBottom), segment(middleX, bandY, innerLeft, lowerTop)]),
+            Connector(pair: (.a, .e), segments: [segment(middleX, topY, innerLeft, topY), segment(middleX, topY, innerRight, topY)]),
+            Connector(pair: (.i, .o), segments: [segment(middleX, bottomY, innerLeft, bottomY), segment(middleX, bottomY, innerRight, bottomY)]),
+            Connector(pair: (.a, .i), segments: [segment(sideLeftX, upperBottom, sideLeftX, lowerTop)]),
+            Connector(pair: (.e, .o), segments: [segment(sideRightX, upperBottom, sideRightX, lowerTop)]),
         ]
         let structureAt = Anim.after(0.8)
         for connector in connectors {
@@ -324,11 +347,12 @@ extension PremadeFigure {
                 canvas.arrow(from.x, from.y, to.x, to.y, color: "muted", visible: structureAt)
             }
         }
-        canvas.label(canvas.say("contraditórias", "contradictories"), 5.0, 2.925, anchor: "center", color: "muted", visible: structureAt)
-        canvas.label(canvas.say("contrárias", "contraries"), 5.0, 4.42, anchor: "center", color: "muted", visible: structureAt)
-        canvas.label(canvas.say("subcontrárias", "subcontraries"), 5.0, 2.07, anchor: "center", color: "muted", visible: structureAt)
-        canvas.label(canvas.say("subalternas", "subalterns"), 2.25, 2.925, anchor: "leading", color: "muted", visible: structureAt)
-        canvas.label(canvas.say("subalternas", "subalterns"), 7.75, 2.925, anchor: "trailing", color: "muted", visible: structureAt)
+        // The names sit where nothing else is: across the band, or above the arrow in the gap between two boxes.
+        canvas.label(canvas.say("contraditórias", "contradictories"), middleX, bandY, anchor: "center", color: "muted", visible: structureAt)
+        canvas.label(canvas.say("contrárias", "contraries"), middleX, topY + 0.32, anchor: "center", color: "muted", visible: structureAt)
+        canvas.label(canvas.say("subcontrárias", "subcontraries"), middleX, bottomY + 0.32, anchor: "center", color: "muted", visible: structureAt)
+        canvas.label(canvas.say("subalternas", "subalterns"), sideLeftX + 0.15, bandY, anchor: "leading", color: "muted", visible: structureAt)
+        canvas.label(canvas.say("subalternas", "subalterns"), sideRightX - 0.15, bandY, anchor: "trailing", color: "muted", visible: structureAt)
 
         // The proposition taken as given, then what follows for each of the others, the strongest relation first.
         let givenAt = 1.8
@@ -337,7 +361,7 @@ extension PremadeFigure {
         // Under its words, each box says what is known of it.
         func statusY(_ kind: CategoricalKind) -> Double {
             let lines = Self.wrapped(statementTexts[kind] ?? "", limit: lineLimit)
-            return (centres[kind]?.y ?? 3) - Double(lines.count) * 0.24
+            return (centres[kind]?.y ?? 3) - Double(lines.count) * pitch / 2
         }
         canvas.label(givenWord, givenCentre.x, statusY(given), anchor: "center", color: "accent", visible: Anim.after(givenAt), claim: false)
         let priority: [SquareOfOpposition.Relation] = [.contradictory, .contrary, .subcontrary, .subalternation]

@@ -108,6 +108,13 @@ extension PremadeFigure {
         return Int(number.rounded())
     }
 
+    /// Width of one character of label text as it is drawn: more than `LabelBoard.charWidth`, which the renderer
+    /// exceeds on capitals and accents, so text wrapped to this limit stays inside the box it is meant for.
+    static let textCharWidth = 0.165
+
+    /// How many characters of label text fit in `width` world units once `padding` is kept clear on each side.
+    static func charLimit(width: Double, padding: Double) -> Int { Int((width - 2 * padding) / textCharWidth) }
+
     /// Words broken into lines of at most `limit` characters (a longer word keeps its own line).
     static func wrapped(_ text: String, limit: Int) -> [String] {
         var lines: [String] = []

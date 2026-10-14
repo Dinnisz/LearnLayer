@@ -221,10 +221,14 @@ import Testing
     @Test func sceneShowsTheNamedFormItsMarksAndItsVerdict() throws {
         let barbara = try #require(Batch4Check.compile(PremadeFigure.sample("syllogismVenn", #"{"mood": "AAA-1", "S": "gato", "M": "mamífero", "P": "animal"}"#)))
         let labels = Batch4Check.finalShown(barbara).map(\.text)
-        for text in ["Silogismo AAA-1: Barbara", "S = gato  ·  M = mamífero", "P = animal", "P1: Tudo o que é mamífero é animal",
-                     "P2: Tudo o que é gato é mamífero", "C: Tudo o que é gato é animal", "Válido: o diagrama das premissas contém a conclusão",
+        for text in ["Silogismo AAA-1: Barbara", "S = gato  ·  M = mamífero", "P = animal", "Válido: o diagrama das premissas contém a conclusão",
                      "S", "P", "M"] {
             #expect(labels.contains(text), "\(text)")
+        }
+        // Each proposition is wrapped to stay inside its box, so it is read across its lines.
+        let written = labels.joined(separator: " ")
+        for text in ["P1: Tudo o que é mamífero é animal", "P2: Tudo o que é gato é mamífero", "C: Tudo o que é gato é animal"] {
+            #expect(written.contains(text), "\(text)")
         }
         // Four shaded regions, three strokes each, and nothing else drawn as strokes in the second colour but the premises' highlight.
         let strokes = Batch4Check.shownElements(barbara, kind: .line, at: 0.95 * (barbara.duration ?? 0)).filter { $0.color == "second" }
@@ -403,7 +407,7 @@ import Testing
 
     /// The word under each box (and the given one's), by the box's letter, read from the finished picture.
     private func statuses(_ scene: Illustration) -> [String: String] {
-        let centres: [String: Point2D] = ["A": Point2D(x: 2.15, y: 4.1), "E": Point2D(x: 7.85, y: 4.1), "I": Point2D(x: 2.15, y: 1.75), "O": Point2D(x: 7.85, y: 1.75)]
+        let centres: [String: Point2D] = ["A": Point2D(x: 2.0, y: 4.35), "E": Point2D(x: 8.0, y: 4.35), "I": Point2D(x: 2.0, y: 1.65), "O": Point2D(x: 8.0, y: 1.65)]
         var result: [String: String] = [:]
         let words = ["verdadeira", "falsa", "indeterminada", "dada verdadeira", "dada falsa"]
         for label in Batch4Check.finalShown(scene) where words.contains(label.text) {
@@ -416,9 +420,15 @@ import Testing
         let a = try #require(Batch4Check.compile(PremadeFigure.sample("squareOfOpposition", #"{"S": "gato", "P": "preto", "given": "A", "value": true}"#)))
         #expect(statuses(a) == ["A": "dada verdadeira", "E": "falsa", "I": "verdadeira", "O": "falsa"])
         let labels = Batch4Check.finalShown(a).map(\.text)
-        for text in ["Quadrado da oposição", "A: Tudo o que é gato é preto", "E: Nada do que é gato é preto", "contraditórias", "contrárias", "subcontrárias",
+        for text in ["Quadrado da oposição", "contraditórias", "contrárias", "subcontrárias",
                      "Dada A verdadeira: E falsa, I verdadeira, O falsa"] {
             #expect(labels.contains(text), "\(text)")
+        }
+        // The statements are broken into lines to stay inside their boxes, so they are read by joining the lines.
+        let written = labels.joined(separator: " ")
+        for text in ["A: Tudo o que é gato é preto", "E: Nada do que é gato é preto", "I: Existe algo que é gato e é preto",
+                     "O: Existe algo que é gato e não é preto"] {
+            #expect(written.contains(text), "\(text)")
         }
         #expect(labels.filter { $0 == "subalternas" }.count == 2)
         let i = try #require(Batch4Check.compile(PremadeFigure.sample("squareOfOpposition", #"{"S": "gato", "P": "preto", "given": "I", "value": false}"#)))
@@ -445,7 +455,7 @@ import Testing
     }
 
     private func statuses(scene: Illustration, at time: Double) -> [String: String] {
-        let centres: [String: Point2D] = ["A": Point2D(x: 2.15, y: 4.1), "E": Point2D(x: 7.85, y: 4.1), "I": Point2D(x: 2.15, y: 1.75), "O": Point2D(x: 7.85, y: 1.75)]
+        let centres: [String: Point2D] = ["A": Point2D(x: 2.0, y: 4.35), "E": Point2D(x: 8.0, y: 4.35), "I": Point2D(x: 2.0, y: 1.65), "O": Point2D(x: 8.0, y: 1.65)]
         var result: [String: String] = [:]
         let words = ["verdadeira", "falsa", "indeterminada", "dada verdadeira", "dada falsa"]
         for label in Batch4Check.shownLabels(scene, at: time) where words.contains(label.text) {
