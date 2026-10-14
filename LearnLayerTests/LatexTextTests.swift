@@ -122,4 +122,55 @@ struct LatexTextTests {
         #expect(LatexText.isProse(latex))
         #expect(!LatexText.isProse(#"\frac{9}{2}"#))
     }
+
+    /// The renderer reads only ASCII outside its commands: θ, ½, → and ³
+    /// were dropped from "sen θ = h/1,50" and "d = ½ a t²".
+    @Test func symbolsBecomeTheCommandsThatDrawThem() {
+        #expect(LatexText.normalized("d = ½ a t²") == #"d = \frac{1}{2} a t^{2}"#)
+        #expect(LatexText.normalized("sen θ = h") == #"sen \theta  = h"#)
+        #expect(LatexText.normalized("e³⁻ˣ → 1, x₁ ≤ ∞") == #"e^{3-x} \to  1, x_{1} \leq  \infty "#)
+        #expect(LatexText.normalized(#"x \in ℝ"#).contains(#"\mathbb{R}"#))
+        for sample in ["d = ½ a t²", "sen θ = h/1,50", "e³⁻ˣ → 1", "f′(x) ≥ 0", "x ∈ ]−1, 0[", "α + β = 90°"] {
+            let drawable = LatexText.normalized(sample).unicodeScalars.allSatisfy(\.isASCII)
+            #expect(drawable, "\(sample)")
+        }
+        #expect(LatexText.normalized(#"x\dots"#) == #"x\ldots"#)
+    }
+
+    /// 9{,}1 and 1{,}50 are decimals: no space after the comma, as TeX sets them.
+    @Test func aBracedCommaIsADecimalComma() {
+        #expect(LatexText.normalized(#"g\approx 9{,}1"#) == #"g\approx 9\decimalcomma 1"#)
+        #expect(LatexText.normalized(#"\frac{h}{1{,}50}"#) == #"\frac{h}{1\decimalcomma 50}"#)
+        #expect(LatexText.normalized("(1, 3, 0)") == "(1, 3, 0)")
+        #expect(LatexText.unicode(#"20\decimalcomma 09"#) == "20,09")
+    }
+
+    /// "]−1, 0[" was set as "] − 1, 0[": the renderer takes "]" for a closing
+    /// bracket and the minus after it for a subtraction.
+    @Test func anIntervalOpenOnEitherSideIsOneGroup() {
+        #expect(LatexText.normalized("]-1,0[") == #"\left]-1,0\right["#)
+        #expect(LatexText.normalized(#"]-\infty,0]"#) == #"\left]-\infty,0\right]"#)
+        #expect(LatexText.normalized(#"[0,3]\cup]4,5["#) == #"[0,3]\cup\left]4,5\right["#)
+        #expect(LatexText.normalized(#"\exists c\in]-1,0[:\ f(c)=-c"#) == #"\exists c\in\left]-1,0\right[:\; f(c)=-c"#)
+        #expect(LatexText.normalized("[0,3]") == "[0,3]")
+        #expect(LatexText.normalized(#"\left[0,1\right]"#) == #"\left[0,1\right]"#)
+        #expect(LatexText.normalized("[x]") == "[x]")
+    }
+
+    /// sen and tg are operators like \sin: "g sen θ", not "gsenθ".
+    @Test func functionNamesStayOperators() {
+        #expect(LatexText.normalized(#"a=g\mathrm{sen}\theta"#) == #"a=g\sen \theta"#)
+        #expect(LatexText.normalized(#"\operatorname{tg}x"#) == #"\tg x"#)
+        #expect(LatexText.normalized(#"\mathrm{m}"#) == #"\mathrm{m}"#)
+        #expect(LatexText.unicode(#"g\sen \theta"#).contains("sen θ"))
+    }
+
+    /// The renderer drops "'": f'(x) is set as f^{\prime}(x), as TeX does.
+    @Test func aPrimeIsASuperscriptPrime() {
+        #expect(LatexText.normalized("f'(x)") == #"f^{\prime}(x)"#)
+        #expect(LatexText.normalized("f''(x)") == #"f^{\prime\prime}(x)"#)
+        #expect(LatexText.normalized("f′(x)") == #"f^{\prime}(x)"#)
+        #expect(LatexText.normalized(#"\text{d'água}"#) == #"\text{d'água}"#)
+        #expect(LatexText.normalized(#"\'e"#) == #"\'e"#)
+    }
 }

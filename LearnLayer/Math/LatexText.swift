@@ -11,7 +11,7 @@ enum LatexText {
     /// Shorthand the renderer doesn't read, in the form it does: \tfrac and
     /// \dfrac as \frac, \frac92 as \frac{9}{2}, "\ " as a space.
     static func normalized(_ latex: String) -> String {
-        var text = latex
+        var text = commandsForSymbols(latex)
         text = text.replacingOccurrences(of: #"\\(?:tfrac|dfrac|cfrac|nicefrac|sfrac|flatfrac)(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:dbinom|tbinom)(?![A-Za-z])"#, with: #"\\binom"#, options: .regularExpression)
         // \frac92, \frac1{x}, \frac{x}2: a single digit or letter without braces.
@@ -26,16 +26,31 @@ enum LatexText {
         text = text.replacingOccurrences(of: #"(?<!\\)\\ "#, with: #"\\; "#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\!"#, with: "", options: .regularExpression)
         // Commands the renderer lacks, as ones it has: upright names, arrows, symbols.
+        // A function name written upright is still an operator: "g sen θ", not "gsenθ".
+        text = text.replacingOccurrences(
+            of: #"\\(?:operatorname\*?|mathrm)\{(sen|sin|cos|tg|tan|cotg|cot|sgn|arcsen|arcsin|arccos|arctg|arctan|ln|log|exp)\}"#,
+            with: #"\\$1 "#, options: .regularExpression
+        )
         text = text.replacingOccurrences(of: #"\\operatorname\*?\{"#, with: #"\\mathrm{"#, options: .regularExpression)
-        text = text.replacingOccurrences(of: #"\\(sen|tg|cotg|sgn|arcsen|arctg)(?![A-Za-z])"#, with: #"\\mathrm{$1}"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\bmod(?![A-Za-z])"#, with: #"\\;\\mathrm{mod}\\;"#, options: .regularExpression)
+        // TeX reads a braced comma as an ordinary symbol: 20{,}09 has no space
+        // after the comma. The renderer flattens braces, so it gets a number
+        // comma that fuses with the digits around it.
+        text = text.replacingOccurrences(of: #"([0-9])\s*\{,\}\s*(?=[0-9])"#, with: #"$1\\decimalcomma "#, options: .regularExpression)
+        text = groupingIntervals(text)
         text = text.replacingOccurrences(of: #"\\[Bb]igg?[lr]?(?![A-Za-z])"#, with: "", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}"#, with: #"\\longrightarrow^{$1}"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\xleftarrow\{((?:[^{}]|\{[^{}]*\})*)\}"#, with: #"\\longleftarrow^{$1}"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\xrightarrow(?![A-Za-z{])"#, with: #"\\longrightarrow"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\xleftarrow(?![A-Za-z{])"#, with: #"\\longleftarrow"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\overrightarrow(?![A-Za-z])"#, with: #"\\vec"#, options: .regularExpression)
-        for (command, symbol) in [("therefore", "∴"), ("rightleftharpoons", "⇌"), ("checkmark", "✓"), ("dots", "…")] {
+        text = text.replacingOccurrences(of: #"\\dots(?![A-Za-z])"#, with: #"\\ldots"#, options: .regularExpression)
+        // The renderer drops "'"; TeX reads f' as f^{\prime}. An apostrophe
+        // inside a word (\text{d'água}) or an accent (\'e) stays.
+        for (marks, primes) in [("'''", #"\\prime\\prime\\prime"#), ("''", #"\\prime\\prime"#), ("'", #"\\prime"#)] {
+            text = text.replacingOccurrences(of: #"(?<![\\'])"# + marks + #"(?![\p{L}'])"#, with: "^{" + primes + "}", options: .regularExpression)
+        }
+        for (command, symbol) in [("therefore", "∴"), ("rightleftharpoons", "⇌"), ("checkmark", "✓")] {
             text = text.replacingOccurrences(of: #"\\"# + command + #"(?![A-Za-z])"#, with: #"\\text{"# + symbol + "}", options: .regularExpression)
         }
         // Commands the renderer rejects, written as ones it accepts.
@@ -45,6 +60,99 @@ enum LatexText {
 
     /// One brace group, with a single level of braces inside it.
     private static let braceGroup = #"(?:[^{}]|\{[^{}]*\})*"#
+
+    /// Symbols as the commands that draw them. The renderer reads only ASCII
+    /// outside its own commands and silently drops θ, ½, → or ³.
+    static let symbolCommands: [Character: String] = [
+        "α": #"\alpha"#, "β": #"\beta"#, "γ": #"\gamma"#, "δ": #"\delta"#, "ε": #"\varepsilon"#, "ϵ": #"\epsilon"#,
+        "ζ": #"\zeta"#, "η": #"\eta"#, "θ": #"\theta"#, "ϑ": #"\vartheta"#, "ι": #"\iota"#, "κ": #"\kappa"#,
+        "λ": #"\lambda"#, "μ": #"\mu"#, "ν": #"\nu"#, "ξ": #"\xi"#, "π": #"\pi"#, "ρ": #"\rho"#, "σ": #"\sigma"#,
+        "ς": #"\varsigma"#, "τ": #"\tau"#, "υ": #"\upsilon"#, "φ": #"\varphi"#, "ϕ": #"\phi"#, "χ": #"\chi"#,
+        "ψ": #"\psi"#, "ω": #"\omega"#, "Γ": #"\Gamma"#, "Δ": #"\Delta"#, "Θ": #"\Theta"#, "Λ": #"\Lambda"#,
+        "Ξ": #"\Xi"#, "Π": #"\Pi"#, "Σ": #"\Sigma"#, "Υ": #"\Upsilon"#, "Φ": #"\Phi"#, "Ψ": #"\Psi"#, "Ω": #"\Omega"#,
+        "∞": #"\infty"#, "≤": #"\leq"#, "≥": #"\geq"#, "≠": #"\neq"#, "≈": #"\approx"#, "≃": #"\simeq"#,
+        "≡": #"\equiv"#, "→": #"\to"#, "←": #"\leftarrow"#, "↔": #"\leftrightarrow"#, "⇒": #"\Rightarrow"#,
+        "⇔": #"\Leftrightarrow"#, "∈": #"\in"#, "∉": #"\notin"#, "⊂": #"\subset"#, "⊃": #"\supset"#,
+        "⊆": #"\subseteq"#, "⊇": #"\supseteq"#, "∪": #"\cup"#, "∩": #"\cap"#, "∧": #"\wedge"#, "∨": #"\vee"#,
+        "¬": #"\neg"#, "±": #"\pm"#, "∓": #"\mp"#, "×": #"\times"#, "÷": #"\div"#, "·": #"\cdot"#, "∘": #"\circ"#,
+        "∀": #"\forall"#, "∃": #"\exists"#, "∅": #"\emptyset"#, "∂": #"\partial"#, "∇": #"\nabla"#,
+        "∑": #"\sum"#, "∏": #"\prod"#, "∫": #"\int"#, "…": #"\ldots"#, "⋯": #"\cdots"#,
+        "↘": #"\searrow"#, "↗": #"\nearrow"#, "ℝ": #"\mathbb{R}"#, "ℕ": #"\mathbb{N}"#, "ℤ": #"\mathbb{Z}"#,
+        "ℚ": #"\mathbb{Q}"#, "ℂ": #"\mathbb{C}"#, "°": #"^{\circ}"#, "−": "-", "–": "-", "′": "'", "″": "''",
+        "½": #"\frac{1}{2}"#, "⅓": #"\frac{1}{3}"#, "⅔": #"\frac{2}{3}"#, "¼": #"\frac{1}{4}"#, "¾": #"\frac{3}{4}"#,
+        "⅕": #"\frac{1}{5}"#, "⅙": #"\frac{1}{6}"#, "⅛": #"\frac{1}{8}"#,
+    ]
+
+    /// Superscript and subscript characters, as what they raise or lower.
+    static let raised: [Character: Character] = [
+        "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
+        "⁺": "+", "⁻": "-", "⁼": "=", "⁽": "(", "⁾": ")", "ⁿ": "n", "ⁱ": "i", "ˣ": "x", "ʸ": "y", "ᶻ": "z",
+        "ᵃ": "a", "ᵇ": "b", "ᶜ": "c", "ᵈ": "d", "ᵉ": "e", "ᶠ": "f", "ᵍ": "g", "ʰ": "h", "ʲ": "j", "ᵏ": "k",
+        "ˡ": "l", "ᵐ": "m", "ᵒ": "o", "ᵖ": "p", "ʳ": "r", "ˢ": "s", "ᵗ": "t", "ᵘ": "u", "ᵛ": "v", "ʷ": "w",
+    ]
+    static let lowered: [Character: Character] = [
+        "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9",
+        "₊": "+", "₋": "-", "₌": "=", "₍": "(", "₎": ")", "ₐ": "a", "ₑ": "e", "ₒ": "o", "ₓ": "x", "ₕ": "h",
+        "ₖ": "k", "ₗ": "l", "ₘ": "m", "ₙ": "n", "ₚ": "p", "ₛ": "s", "ₜ": "t", "ᵢ": "i", "ⱼ": "j",
+    ]
+
+    /// θ, →, ½ and the rest as commands; a run of ³⁻ˣ as ^{3-x}, of ₁₂ as _{12}.
+    static func commandsForSymbols(_ latex: String) -> String {
+        var output = ""
+        var script: (mark: Character, text: String)?
+        func flush() {
+            if let script { output += "\(script.mark){\(script.text)}" }
+            script = nil
+        }
+        for character in latex {
+            for (mark, map) in [(Character("^"), raised), (Character("_"), lowered)] {
+                guard let plain = map[character] else { continue }
+                if script?.mark != mark { flush(); script = (mark, "") }
+                script?.text.append(plain)
+            }
+            if raised[character] != nil || lowered[character] != nil { continue }
+            flush()
+            if let command = symbolCommands[character] {
+                output += command
+                // "\theta x", not "\thetax".
+                if command.last?.isLetter == true { output += " " }
+            } else {
+                output.append(character)
+            }
+        }
+        flush()
+        return output
+    }
+
+    /// An interval that opens with "]" or closes with "[" ("]−1, 0[", "[0, 3[").
+    /// The renderer takes "]" for a closing bracket and spaces the minus after
+    /// it as a subtraction ("] − 1, 0["). \left and \right make the pair one
+    /// group, as TeX does. Intervals are read left to right, so the "]" that
+    /// closes "[0, 3]" is not taken for the opening of the next one.
+    static func groupingIntervals(_ latex: String) -> String {
+        let side = #"(?:[^\[\]{},;]|\{(?:[^{}]|\{[^{}]*\})*\})+"#
+        let pattern = #"(?<!\\left)(?<!\\right)([\[\]])("# + side + #"[,;]"# + side + #")([\[\]])"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return latex }
+        let string = latex as NSString
+        var result = ""
+        var last = 0
+        for match in regex.matches(in: latex, range: NSRange(location: 0, length: string.length)) {
+            let open = string.substring(with: match.range(at: 1))
+            let inner = string.substring(with: match.range(at: 2))
+            let close = string.substring(with: match.range(at: 3))
+            result += string.substring(with: NSRange(location: last, length: match.range.location - last))
+            let sides = inner.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "," || $0 == ";" })
+            let filled = sides.count == 2 && sides.allSatisfy { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            if filled, open == "]" || close == "[" {
+                result += #"\left"# + open + inner + #"\right"# + close
+            } else {
+                result += string.substring(with: match.range)
+            }
+            last = NSMaxRange(match.range)
+        }
+        result += string.substring(from: last)
+        return result
+    }
 
     /// `\begin{array}`, `\implies`, `\geqslant`, `\pmod` and the rest of the
     /// commands SwiftMath 1.7.3 does not parse. The inner maths stays.
@@ -265,6 +373,7 @@ enum LatexText {
             ("\\lvert", "|"), ("\\rvert", "|"), ("\\mid", "|"), ("\\mathbb{R}", "ℝ"), ("\\mathbb{N}", "ℕ"), ("\\mathbb{Z}", "ℤ"),
             ("\\mathbb{C}", "ℂ"),
         ]
+        text = text.replacingOccurrences(of: #"\\decimalcomma\s*|\{,\}"#, with: ",", options: .regularExpression)
         // Longest first, so \neq isn't read as \ne then "q".
         for (command, symbol) in symbols.sorted(by: { $0.0.count > $1.0.count }) {
             text = text.replacingOccurrences(of: NSRegularExpression.escapedPattern(for: command) + (command.last?.isLetter == true ? "(?![A-Za-z])" : ""),

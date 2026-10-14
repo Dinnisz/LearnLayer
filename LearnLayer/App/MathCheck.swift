@@ -112,6 +112,7 @@ enum MathCheck {
         // returning an error. Count those as not rendering; normalization
         // removes the spacing that trips it.
         if LatexText.wouldTripTypesetter(latex) { return false }
+        MathSymbols.register()
         let math = MTMathImage(latex: MathView.resolvingColors(latex), fontSize: 20, textColor: .white, labelMode: .display, textAlignment: .center)
         let (error, image) = math.asImage()
         return error == nil && image != nil

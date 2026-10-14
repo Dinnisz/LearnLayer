@@ -189,6 +189,24 @@ struct FlowLayout: Layout {
     }
 }
 
+/// Commands TeX has and SwiftMath 1.7.3 lacks, registered before anything is parsed.
+enum MathSymbols {
+    private static let registered: Void = {
+        // `\decimalcomma` (from 20{,}09): a comma that is part of the number,
+        // so the digits fuse around it with no space after it.
+        if let comma = MTMathAtomFactory.atom(forCharacter: ",") {
+            comma.type = .number
+            MTMathAtomFactory.add(latexSymbol: "decimalcomma", value: comma)
+        }
+        // Portuguese function names, spaced as operators like \sin.
+        for name in ["sen", "tg", "cotg", "sgn", "arcsen", "arctg"] {
+            MTMathAtomFactory.add(latexSymbol: name, value: MTMathAtomFactory.operatorWithName(name, limits: false))
+        }
+    }()
+
+    static func register() { _ = registered }
+}
+
 /// The formula drawn once into an image, which SwiftUI can size exactly.
 private struct MathLabel: View {
     let latex: String
@@ -231,6 +249,7 @@ private struct MathLabel: View {
     static func render(_ latex: String, fontSize: CGFloat) -> NSImage? {
         let key = "\(fontSize)|\(latex)"
         if let cached = cache[key] { return cached }
+        MathSymbols.register()
         let math = MTMathImage(latex: latex, fontSize: fontSize, textColor: .white, labelMode: .display, textAlignment: .center)
         let (error, image) = math.asImage()
         guard error == nil, let image else { return nil }
