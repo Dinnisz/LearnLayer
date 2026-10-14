@@ -102,8 +102,23 @@ struct SpaceFigure: Codable, Equatable {
     func fillingRectangularBox() -> SpaceFigure {
         let named = Dictionary(points.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         if ["A", "D", "E", "F", "H"].allSatisfy({ named[$0] != nil }) { return self }
-        guard let c = named["C"], let g = named["G"] else { return self }
-        guard let anchors = Self.anchors(of: c, and: g, existingA: named["A"], existingB: named["B"]) else { return self }
+        if let c = named["C"], let g = named["G"],
+           let anchors = Self.anchors(of: c, and: g, existingA: named["A"], existingB: named["B"]) {
+            return assembled(anchors: anchors, c: c, g: g, named: named)
+        }
+        // The live 4.1 reply named only D, H and G. H sits above G and D above A,
+        // which fixes A on Ox; B is the right angle on Oy nearer G.
+        if named["C"] == nil, let d = named["D"], let h = named["H"], let g = named["G"],
+           let found = Self.boxFromTopEdge(d: d, h: h, g: g, line: line) {
+            return assembled(anchors: found.anchors, c: found.c, g: found.g, named: named)
+        }
+        return self
+    }
+
+    /// B, A, G, C and the four corners above them, keeping a corner already placed.
+    private func assembled(
+        anchors: (a: Vertex, b: Vertex), c: Vertex, g: Vertex, named: [String: Vertex]
+    ) -> SpaceFigure {
         let b = anchors.b.vector
         let u = anchors.a.vector - b
         let v = g.vector - b
@@ -117,17 +132,54 @@ struct SpaceFigure: Codable, Equatable {
             if let existing = named[name] { return existing }
             return Vertex(name: name, x: point.x, y: point.y, z: point.z)
         }
-        var figure = self
         let built = [
             corner("B", b), corner("A", b + u), corner("G", b + v), corner("C", b + w),
             corner("F", b + u + v), corner("D", b + u + w), corner("H", b + v + w), corner("E", b + u + v + w),
         ]
         let builtNames = Set(built.map(\.name))
+        var figure = self
         figure.points = built + points.filter { !builtNames.contains($0.name) }
         if (figure.edges ?? []).count < 8 {
             figure.edges = ["BA", "AF", "FG", "GB", "CD", "DE", "EH", "HC", "BC", "AD", "FE", "GH"]
         }
         return figure
+    }
+
+    /// D, H and G of the rectangular naming: GH upright, so A = D − (H − G) is on Ox.
+    private static func boxFromTopEdge(d: Vertex, h: Vertex, g: Vertex, line: Line?) -> (anchors: (a: Vertex, b: Vertex), c: Vertex, g: Vertex)? {
+        let w = h.vector - g.vector
+        guard w.length > 1e-3 else { return nil }
+        if let direction = line.flatMap({ Vector3($0.direction) }), direction.length > 1e-6 {
+            let along = h.vector - d.vector
+            if along.length > 1e-6, along.cross(direction).length > 1e-3 * along.length * direction.length {
+                return nil
+            }
+        }
+        let aVec = d.vector - w
+        guard abs(aVec.y) < 1e-2, abs(aVec.z) < 1e-2, abs(aVec.x) > 1e-3 else { return nil }
+        guard abs(g.x) > 1e-6 else { return nil }
+        // (A − B) · (G − B) = 0 with B on Oy. Two intersections; B is the one nearer G.
+        let sum = g.y
+        let product = aVec.x * g.x
+        let discriminant = sum * sum - 4 * product
+        guard discriminant >= -1e-6 else { return nil }
+        let root = max(0, discriminant).squareRoot()
+        var fitted: [Double] = []
+        for bY in [(sum - root) / 2, (sum + root) / 2] where abs(bY) > 1e-3 {
+            let b = Vector3(0, bY, 0)
+            let u = Vector3(aVec.x, 0, 0) - b
+            let v = g.vector - b
+            let scale = max(u.length, v.length, w.length, 1)
+            let tolerance = 1e-3 * scale * scale
+            guard u.length > 1e-3, v.length > 1e-3 else { continue }
+            guard abs(u.dot(v)) <= tolerance, abs(u.dot(w)) <= tolerance, abs(v.dot(w)) <= tolerance else { continue }
+            fitted.append(bY)
+        }
+        guard let bY = fitted.min(by: { abs($0 - g.y) < abs($1 - g.y) }) else { return nil }
+        let b = Vector3(0, bY, 0)
+        let a = Vertex(name: "A", x: aVec.x, y: 0, z: 0)
+        let c = Vertex(name: "C", x: b.x + w.x, y: b.y + w.y, z: b.z + w.z)
+        return (anchors: (a: a, b: Vertex(name: "B", x: 0, y: bY, z: 0)), c: c, g: g)
     }
 
     /// A on Ox and B on Oy, with BA, BG and BC pairwise perpendicular.

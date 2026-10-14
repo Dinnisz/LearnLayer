@@ -865,4 +865,56 @@ import Testing
             #expect(Bool(false))
         }
     }
+
+    /// The live 4.1 reply named only D, H and G, so the stage drew those three
+    /// inside the grey bounding box and had no A for the origin label.
+    @Test func aBoxNamedByDHGStillDrawsEveryVertexAndOneOrigin() {
+        let figure = SpaceFigure(
+            points: [
+                .init(name: "D", x: 3, y: 0, z: 4),
+                .init(name: "H", x: 6, y: 9, z: 4),
+                .init(name: "G", x: 6, y: 9, z: 0),
+            ],
+            edges: nil,
+            line: .init(name: nil, point: [2, -3, 4], direction: [1, 3, 0], through: ["D", "H"], step: nil),
+            plane: nil
+        )
+        let checked = figure.validated()
+        func at(_ name: String) -> Vector3? {
+            checked?.points.first { $0.name == name }.map(\.vector)
+        }
+        let expected: [String: Vector3] = [
+            "A": Vector3(3, 0, 0), "B": Vector3(0, 6, 0), "C": Vector3(0, 6, 4), "D": Vector3(3, 0, 4),
+            "E": Vector3(9, 3, 4), "F": Vector3(9, 3, 0), "G": Vector3(6, 9, 0), "H": Vector3(6, 9, 4),
+        ]
+        for (name, point) in expected {
+            guard let got = at(name) else { #expect(Bool(false)); continue }
+            #expect(abs(got.x - point.x) < 1e-6)
+            #expect(abs(got.y - point.y) < 1e-6)
+            #expect(abs(got.z - point.z) < 1e-6)
+        }
+        #expect(checked?.points.contains { $0.name == "O" } != true)
+        #expect((checked?.edges?.count ?? 0) >= 12)
+        let drawn = figure.projectedIllustration(title: "4.1")
+        let labels = drawn?.elements.filter { $0.kind == .label || $0.kind == .point }.compactMap(\.text) ?? []
+        for name in ["A", "B", "C", "D", "E", "F", "G", "H"] {
+            #expect(labels.contains(name))
+        }
+        let origins = drawn?.elements.filter { $0.text == "O" } ?? []
+        #expect(origins.count == 1)
+        #expect(origins.first?.kind == .label)
+        func spot(_ name: String) -> (Double, Double)? {
+            guard let element = drawn?.elements.first(where: { $0.text == name }),
+                  let x = Double(element.x ?? ""), let y = Double(element.y ?? "") else { return nil }
+            return (x, y)
+        }
+        if let origin = spot("O"), let a = spot("A") {
+            let dx = origin.0 - a.0, dy = origin.1 - a.1
+            let distance = (dx * dx + dy * dy).squareRoot()
+            #expect(distance >= 0.5)
+            #expect(distance < 1.2)
+        } else {
+            #expect(Bool(false))
+        }
+    }
 }
