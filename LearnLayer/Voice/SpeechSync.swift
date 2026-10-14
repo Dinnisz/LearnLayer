@@ -26,32 +26,98 @@ nonisolated struct SpeechAlignment: Equatable, Sendable {
 /// The brackets survive Markdown cleanup. They are cut out before the audio is made,
 /// and the offset is where that word starts in the text that is actually spoken.
 enum SpeechMarkers {
-    static func extract(_ spoken: String) -> (spoken: String, offsets: [Int: Int], count: Int) {
+    /// `offsets` is the first token for each item; `mentions` is every token, in order.
+    static func extract(_ spoken: String) -> (spoken: String, offsets: [Int: Int], count: Int, mentions: [Int: [Int]]) {
         guard let regex = try? NSRegularExpression(pattern: #"\[\[\s*(\d+)\s*\]\]\s*"#) else {
-            return (spoken, [:], 0)
+            return (spoken, [:], 0, [:])
         }
         let ns = spoken as NSString
         let matches = regex.matches(in: spoken, range: NSRange(location: 0, length: ns.length))
-        guard !matches.isEmpty else { return (spoken, [:], 0) }
+        guard !matches.isEmpty else { return (spoken, [:], 0, [:]) }
         var offsets: [Int: Int] = [:]
+        var mentions: [Int: [Int]] = [:]
         let result = NSMutableString(capacity: ns.length)
         var cursor = 0
         for match in matches {
             if match.range.location > cursor {
                 result.append(ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor)))
             }
-            if match.numberOfRanges > 1, offsets[index(ns, match)] == nil {
-                offsets[index(ns, match)] = result.length
+            if match.numberOfRanges > 1 {
+                let item = index(ns, match)
+                if offsets[item] == nil { offsets[item] = result.length }
+                if mentions[item]?.last != result.length { mentions[item, default: []].append(result.length) }
             }
             cursor = match.range.location + match.range.length
         }
         if cursor < ns.length { result.append(ns.substring(from: cursor)) }
-        return (result as String, offsets, matches.count)
+        return (result as String, offsets, matches.count, mentions)
+    }
+
+    /// Later places where the glyph a marker stood on is said again without a marker:
+    /// "o [[1]]a … esse mesmo a". Only a short symbol counts. A letter that is also a
+    /// word ("a", "o", "e", "y") counts only after a word that introduces a symbol.
+    static func laterMentions(of word: String, after offset: Int, in spoken: String, taken: Set<Int> = []) -> [Int] {
+        let symbol = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isShortSymbol(symbol) else { return [] }
+        let ns = spoken as NSString
+        let ambiguous = commonWords.contains(symbol.lowercased())
+        return SpeechSync.wordRanges(of: symbol, in: spoken).compactMap { range -> Int? in
+            guard range.location > offset, !taken.contains(range.location) else { return nil }
+            guard ns.substring(with: range) == symbol else { return nil }
+            if ambiguous {
+                guard let before = previousWord(before: range.location, in: ns),
+                      symbolLeads.contains(before.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil))
+                else { return nil }
+            }
+            return range.location
+        }
+    }
+
+    /// `a`, `F`, `v0`, `x_0`: one letter, then digits or a subscript.
+    static func isShortSymbol(_ word: String) -> Bool {
+        let characters = Array(word)
+        guard let first = characters.first, first.isLetter, characters.count <= 4 else { return false }
+        return characters.dropFirst().allSatisfy { $0.isNumber || $0 == "_" }
+    }
+
+    /// Letters that are also words in the tutor's languages.
+    private static let commonWords: Set<String> = ["a", "o", "e", "y", "i", "u", "à", "é"]
+
+    /// Words after which such a letter is the symbol: "o a", "the a", "esse mesmo a", "the letter a".
+    private static let symbolLeads: Set<String> = [
+        "o", "the", "same", "mesmo", "mesma", "esse", "este", "this",
+        "letra", "letter", "simbolo", "symbol", "variavel", "variable",
+    ]
+
+    private static func previousWord(before location: Int, in ns: NSString) -> String? {
+        var end = location
+        while end > 0, let scalar = UnicodeScalar(ns.character(at: end - 1)),
+              CharacterSet.whitespacesAndNewlines.contains(scalar) {
+            end -= 1
+        }
+        var start = end
+        while start > 0, let scalar = UnicodeScalar(ns.character(at: start - 1)), CharacterSet.letters.contains(scalar) {
+            start -= 1
+        }
+        guard start < end else { return nil }
+        return ns.substring(with: NSRange(location: start, length: end - start))
     }
 
     private static func index(_ ns: NSString, _ match: NSTextCheckingResult) -> Int {
         Int(ns.substring(with: match.range(at: 1))) ?? -1
     }
+}
+
+/// Seconds in a decoded voice: where speech starts and ends, and the quiet stretches between.
+nonisolated struct SpeechPauses: Equatable, Sendable {
+    struct Pause: Equatable, Sendable {
+        var start: Double
+        var end: Double
+    }
+
+    var speechStart: Double
+    var speechEnd: Double
+    var pauses: [Pause]
 }
 
 /// Playback time when the audio file has no word marks. A decoded file length
@@ -160,6 +226,154 @@ enum SpeechClock {
         return Double(samples.count - end) / sampleRate
     }
 
+    /// Where the voice starts and stops in a decoded buffer, and the quiet stretches between.
+    static func pauses(
+        _ samples: [Float], sampleRate: Double, window: Double = 0.01, minimum: Double = 0.12
+    ) -> SpeechPauses? {
+        guard sampleRate > 0, window > 0 else { return nil }
+        let size = max(1, Int((sampleRate * window).rounded()))
+        guard samples.count >= size else { return nil }
+        var levels: [Float] = []
+        levels.reserveCapacity(samples.count / size + 1)
+        var index = 0
+        while index < samples.count {
+            let end = min(samples.count, index + size)
+            var sum: Float = 0
+            for sample in samples[index..<end] { sum += sample * sample }
+            levels.append((sum / Float(end - index)).squareRoot())
+            index = end
+        }
+        guard let peak = levels.max(), peak > 0 else { return nil }
+        let threshold = max(0.002, peak * 0.05)
+        guard let first = levels.firstIndex(where: { $0 >= threshold }),
+              let last = levels.lastIndex(where: { $0 >= threshold }) else { return nil }
+        let seconds = Double(size) / sampleRate
+        var quiet: [SpeechPauses.Pause] = []
+        var run: Int?
+        for position in first...last {
+            if levels[position] < threshold {
+                if run == nil { run = position }
+            } else if let opened = run {
+                let pause = SpeechPauses.Pause(start: Double(opened) * seconds, end: Double(position) * seconds)
+                if pause.end - pause.start >= minimum { quiet.append(pause) }
+                run = nil
+            }
+        }
+        return SpeechPauses(speechStart: Double(first) * seconds, speechEnd: Double(last + 1) * seconds, pauses: quiet)
+    }
+
+    /// Character times read from the audio: each sentence break sits in one of the
+    /// longest pauses, a comma in a shorter one when their counts agree, and the
+    /// words between are spread over the speech that is left. `anchors` is how many
+    /// breaks were pinned. When none line up, the characters are spread over the
+    /// speech alone, without the silence before and after it. Nil for empty text or no speech.
+    static func pauseAlignment(spoken: String, pauses found: SpeechPauses) -> (alignment: SpeechAlignment, anchors: Int)? {
+        let ns = spoken as NSString
+        let length = ns.length
+        let start = found.speechStart
+        let end = found.speechEnd
+        guard length > 0, end > start, start.isFinite, end.isFinite else { return nil }
+        let sentences = SpeechSync.segmentRanges(in: spoken)
+        let breaks = sentences.dropFirst().map(\.location)
+        var used: Set<Int> = []
+        var pieces: [(from: Int, to: Int, start: Double, end: Double)] = []
+        var anchors = 0
+        if !breaks.isEmpty, let pinned = pin(breaks, length: length, span: (start, end), pauses: found.pauses) {
+            used = Set(pinned.map(\.index))
+            anchors = breaks.count
+            var from = 0
+            var opening = start
+            for (offset, pause) in zip(breaks, pinned) {
+                pieces.append((from, offset, opening, pause.pause.start))
+                from = offset
+                opening = pause.pause.end
+            }
+            pieces.append((from, length, opening, end))
+        } else {
+            pieces = [(0, length, start, end)]
+        }
+        var refined: [(from: Int, to: Int, start: Double, end: Double)] = []
+        for piece in pieces {
+            let commas = clauseBreaks(in: ns, from: piece.from, to: piece.to)
+            let inside = found.pauses.enumerated().filter { item in
+                !used.contains(item.offset) && item.element.start > piece.start && item.element.end < piece.end
+            }
+            guard !commas.isEmpty, inside.count == commas.count,
+                  let pinned = pin(commas, length: piece.to - piece.from, base: piece.from, span: (piece.start, piece.end),
+                                   pauses: inside.map(\.element)) else {
+                refined.append(piece)
+                continue
+            }
+            anchors += commas.count
+            var from = piece.from
+            var opening = piece.start
+            for (offset, pause) in zip(commas, pinned) {
+                refined.append((from, offset, opening, pause.pause.start))
+                from = offset
+                opening = pause.pause.end
+            }
+            refined.append((from, piece.to, opening, piece.end))
+        }
+        var starts = [Double](repeating: 0, count: length)
+        var ends = [Double](repeating: 0, count: length)
+        for piece in refined where piece.to > piece.from {
+            let units = Double(piece.to - piece.from)
+            let span = max(0, piece.end - piece.start)
+            for unit in piece.from..<piece.to {
+                starts[unit] = piece.start + Double(unit - piece.from) / units * span
+                ends[unit] = piece.start + Double(unit - piece.from + 1) / units * span
+            }
+        }
+        return (SpeechAlignment(startTimes: starts, endTimes: ends), anchors)
+    }
+
+    /// The longest pauses, one per break and in time order, when each lies near
+    /// where the characters alone would put that break.
+    private static func pin(
+        _ breaks: [Int], length: Int, base: Int = 0, span: (Double, Double), pauses: [SpeechPauses.Pause]
+    ) -> [(index: Int, pause: SpeechPauses.Pause)]? {
+        guard !breaks.isEmpty, pauses.count >= breaks.count, length > 0 else { return nil }
+        let chosen = pauses.enumerated()
+            .sorted { ($0.element.end - $0.element.start) > ($1.element.end - $1.element.start) }
+            .prefix(breaks.count)
+            .sorted { $0.element.start < $1.element.start }
+        let total = span.1 - span.0
+        let slack = total * 0.15 + 0.4
+        for (offset, item) in zip(breaks, chosen) {
+            let expected = span.0 + Double(offset - base) / Double(length) * total
+            let middle = (item.element.start + item.element.end) / 2
+            if abs(middle - expected) > slack { return nil }
+        }
+        return chosen.map { ($0.offset, $0.element) }
+    }
+
+    /// Sentence and clause breaks `pauseAlignment` tries to pin.
+    static func timingBreaks(in spoken: String) -> Int {
+        let ns = spoken as NSString
+        return max(0, SpeechSync.segmentRanges(in: spoken).count - 1) + clauseBreaks(in: ns, from: 0, to: ns.length).count
+    }
+
+    /// Where a clause starts after a comma, a semicolon or a colon.
+    private static func clauseBreaks(in ns: NSString, from: Int, to: Int) -> [Int] {
+        var breaks: [Int] = []
+        var index = from
+        while index < to {
+            let unit = ns.character(at: index)
+            if unit == 44 || unit == 59 || unit == 58 {
+                var next = index + 1
+                while next < to, let scalar = UnicodeScalar(ns.character(at: next)),
+                      CharacterSet.whitespacesAndNewlines.contains(scalar) {
+                    next += 1
+                }
+                if next < to, next > index + 1 { breaks.append(next) }
+                index = next
+                continue
+            }
+            index += 1
+        }
+        return breaks
+    }
+
     /// Character times stretched so the last one ends at `duration`.
     /// Alignment that already matches the file is left as it is.
     static func fit(_ alignment: SpeechAlignment, to duration: Double) -> SpeechAlignment {
@@ -266,35 +480,54 @@ nonisolated enum SpeechSync {
         marks: [(segment: Int?, anchor: String?, term: String?, mention: Int?)],
         alignment: SpeechAlignment?
     ) -> [SpeechCue] {
+        schedule(
+            spoken: spoken,
+            marks: marks.map { (segment: $0.segment, anchor: $0.anchor, term: $0.term, mentions: $0.mention.map { [$0] } ?? []) },
+            alignment: alignment
+        )
+    }
+
+    /// One cue for each place a mark is said, so a symbol said twice lights twice.
+    static func schedule(
+        spoken: String,
+        marks: [(segment: Int?, anchor: String?, term: String?, mentions: [Int])],
+        alignment: SpeechAlignment?
+    ) -> [SpeechCue] {
         let ns = spoken as NSString
         let length = ns.length
         let sentences = segmentRanges(in: spoken)
         let timed = alignment.flatMap { $0.startTimes.count == length && $0.endTimes.count == length ? $0 : nil }
         let count = max(marks.count, 1)
-        return marks.enumerated().map { index, mark in
-            let range: NSRange
-            if let at = mark.mention, at >= 0, at <= length {
-                let start = min(at, length)
-                let end = wordEnd(from: start, in: ns)
-                range = NSRange(location: start, length: max(0, end - start))
-            } else {
-                range = mention(segment: mark.segment, anchor: mark.anchor, term: mark.term, in: spoken)
-                    ?? locate((mark.segment, mark.anchor), index: index, count: marks.count, length: length, sentences: sentences, in: spoken)
+        var cues: [SpeechCue] = []
+        for (index, mark) in marks.enumerated() {
+            let said = mark.mentions.filter { $0 >= 0 && $0 <= length }
+            var ranges: [NSRange] = said.map { at in
+                let end = wordEnd(from: at, in: ns)
+                return NSRange(location: at, length: max(0, end - at))
             }
-            let start = min(range.location, max(0, length))
-            let end = min(max(range.location + range.length, start + (length == 0 ? 0 : 1)), max(length, start))
-            var cue = SpeechCue(index: index, startUTF16: start, endUTF16: end, startTime: nil, endTime: nil)
-            if let timed, start < timed.startTimes.count, end > start {
-                cue.startTime = timed.startTimes[start]
-                cue.endTime = timed.endTimes[min(end, timed.endTimes.count) - 1]
-            } else if marks.count > 0, mark.segment == nil, mark.anchor == nil, mark.term == nil, mark.mention == nil, length > 0 {
-                // No anchor: spread the marks across the utterance in order.
-                let slice = length / count
-                cue.startUTF16 = min(index * slice, length)
-                cue.endUTF16 = min(index == count - 1 ? length : (index + 1) * slice, length)
+            if ranges.isEmpty {
+                ranges = [
+                    mention(segment: mark.segment, anchor: mark.anchor, term: mark.term, in: spoken)
+                        ?? locate((mark.segment, mark.anchor), index: index, count: marks.count, length: length, sentences: sentences, in: spoken),
+                ]
             }
-            return cue
+            for range in ranges {
+                let start = min(range.location, max(0, length))
+                let end = min(max(range.location + range.length, start + (length == 0 ? 0 : 1)), max(length, start))
+                var cue = SpeechCue(index: index, startUTF16: start, endUTF16: end, startTime: nil, endTime: nil)
+                if let timed, start < timed.startTimes.count, end > start {
+                    cue.startTime = timed.startTimes[start]
+                    cue.endTime = timed.endTimes[min(end, timed.endTimes.count) - 1]
+                } else if mark.segment == nil, mark.anchor == nil, mark.term == nil, said.isEmpty, length > 0 {
+                    // No anchor: spread the marks across the utterance in order.
+                    let slice = length / count
+                    cue.startUTF16 = min(index * slice, length)
+                    cue.endUTF16 = min(index == count - 1 ? length : (index + 1) * slice, length)
+                }
+                cues.append(cue)
+            }
         }
+        return cues
     }
 
     /// The end of the word that starts at `start`, or one unit when it is not a letter.
@@ -312,7 +545,7 @@ nonisolated enum SpeechSync {
         return index
     }
 
-    /// Marks whose moment has started and not yet faded.
+    /// Marks whose moment has started and not yet faded, each once, in the order they are said.
     /// `throughUTF16` is the end of the range the Mac voice is about to say.
     /// Without it, `fraction` of `duration` is the clock (player time, or an estimate).
     static func active(
@@ -324,20 +557,57 @@ nonisolated enum SpeechSync {
         holdSeconds: Double = 0.6,
         holdCharacters: Int = 12
     ) -> [Int] {
+        var seen: Set<Int> = []
+        return activeCues(
+            cues: cues, fraction: fraction, duration: duration, spokenLength: spokenLength,
+            throughUTF16: throughUTF16, holdSeconds: holdSeconds, holdCharacters: holdCharacters
+        )
+        .map(\.index)
+        .filter { seen.insert($0).inserted }
+    }
+
+    /// The cues lit right now. A mark stays at least `minimumSeconds` so a pen
+    /// stroke can be seen, and gives way when the next mark starts.
+    static func activeCues(
+        cues: [SpeechCue],
+        fraction: Double,
+        duration: Double,
+        spokenLength: Int,
+        throughUTF16: Int?,
+        holdSeconds: Double = 0.6,
+        holdCharacters: Int = 12,
+        minimumSeconds: Double = 1.2,
+        minimumCharacters: Int = 18
+    ) -> [SpeechCue] {
         let fraction = min(1, max(0, fraction.isFinite ? fraction : 0))
         let length = max(spokenLength, 1)
-        return cues.filter { cue in
-            if let through = throughUTF16 {
-                return through >= cue.startUTF16 && through <= cue.endUTF16 + holdCharacters
+        let span = max(duration, 0)
+        if let through = throughUTF16 {
+            let starts = cues.map(\.startUTF16)
+            return cues.filter { cue in
+                guard through >= cue.startUTF16 else { return false }
+                let limit = max(cue.endUTF16 + holdCharacters, cue.startUTF16 + minimumCharacters)
+                if let next = starts.filter({ $0 > cue.startUTF16 }).min(), next <= limit {
+                    return through < next
+                }
+                return through <= limit
             }
-            let start = cue.startTime ?? Double(cue.startUTF16) / Double(length) * max(duration, 0)
-            let end = cue.endTime ?? Double(cue.endUTF16) / Double(length) * max(duration, 0)
-            let time = cue.startTime == nil ? fraction * max(duration, 0) : fraction * max(duration, 0)
-            let clock = time
-            return clock >= start && clock <= end + holdSeconds
+            .sorted { $0.startUTF16 < $1.startUTF16 }
+        }
+        func start(_ cue: SpeechCue) -> Double { cue.startTime ?? Double(cue.startUTF16) / Double(length) * span }
+        func end(_ cue: SpeechCue) -> Double { cue.endTime ?? Double(cue.endUTF16) / Double(length) * span }
+        let clock = fraction * span
+        let starts = cues.map(start)
+        return cues.filter { cue in
+            let opening = start(cue)
+            guard clock >= opening else { return false }
+            let limit = max(end(cue) + holdSeconds, opening + minimumSeconds)
+            if let next = starts.filter({ $0 > opening }).min(), next <= limit {
+                return clock < next
+            }
+            return clock <= limit
         }
         .sorted { $0.startUTF16 < $1.startUTF16 }
-        .map(\.index)
     }
 
     /// Marks that have already been reached, including ones that have faded.
@@ -348,6 +618,20 @@ nonisolated enum SpeechSync {
         spokenLength: Int,
         throughUTF16: Int?
     ) -> [Int] {
+        var seen: Set<Int> = []
+        return startedCues(cues: cues, fraction: fraction, duration: duration, spokenLength: spokenLength, throughUTF16: throughUTF16)
+            .map(\.index)
+            .filter { seen.insert($0).inserted }
+    }
+
+    /// Cues whose moment has been reached.
+    static func startedCues(
+        cues: [SpeechCue],
+        fraction: Double,
+        duration: Double,
+        spokenLength: Int,
+        throughUTF16: Int?
+    ) -> [SpeechCue] {
         let fraction = min(1, max(0, fraction.isFinite ? fraction : 0))
         let length = max(spokenLength, 1)
         return cues.filter { cue in
@@ -355,7 +639,6 @@ nonisolated enum SpeechSync {
             let start = cue.startTime ?? Double(cue.startUTF16) / Double(length) * max(duration, 0)
             return fraction * max(duration, 0) >= start
         }
-        .map(\.index)
     }
 
     /// Character times from the timestamps payload, mapped onto `spoken`.

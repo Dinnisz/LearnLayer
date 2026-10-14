@@ -240,6 +240,8 @@ enum SpeechFileDuration {
     struct Measure: Equatable, Sendable {
         var seconds: Double
         var trailingSilence: Double
+        /// Where the voice speaks and pauses, from the decoded samples.
+        var pauses: SpeechPauses? = nil
     }
 
     static func measure(_ data: Data) async -> Measure {
@@ -256,7 +258,7 @@ enum SpeechFileDuration {
         let asset = await assetLength(at: url)
         let frames = SpeechClock.mediaDuration(of: data) ?? 0
         let seconds = [decoded.seconds, asset, frames].max() ?? 0
-        return Measure(seconds: seconds, trailingSilence: decoded.trailingSilence)
+        return Measure(seconds: seconds, trailingSilence: decoded.trailingSilence, pauses: decoded.pauses)
     }
 
     private static func decodedLength(at url: URL) -> Measure {
@@ -265,7 +267,12 @@ enum SpeechFileDuration {
         let rate = file.processingFormat.sampleRate
         guard rate > 0, file.length > 0 else { return empty }
         let seconds = Double(file.length) / rate
-        return Measure(seconds: seconds, trailingSilence: silence(in: file, sampleRate: rate))
+        let samples = firstChannel(of: file)
+        return Measure(
+            seconds: seconds,
+            trailingSilence: SpeechClock.trailingSilence(samples, sampleRate: rate),
+            pauses: SpeechClock.pauses(samples, sampleRate: rate)
+        )
     }
 
     /// Precise duration. The MP3 header often omits the quiet tail.
@@ -277,15 +284,14 @@ enum SpeechFileDuration {
         return seconds
     }
 
-    private static func silence(in file: AVAudioFile, sampleRate: Double) -> Double {
-        guard file.length > 0, file.length <= Int64(AVAudioFrameCount.max) else { return 0 }
+    private static func firstChannel(of file: AVAudioFile) -> [Float] {
+        guard file.length > 0, file.length <= Int64(AVAudioFrameCount.max) else { return [] }
         let capacity = AVAudioFrameCount(file.length)
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: capacity) else { return 0 }
-        do { try file.read(into: buffer) } catch { return 0 }
-        guard let channel = buffer.floatChannelData?.pointee else { return 0 }
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: capacity) else { return [] }
+        do { try file.read(into: buffer) } catch { return [] }
+        guard let channel = buffer.floatChannelData?.pointee else { return [] }
         let count = Int(buffer.frameLength)
-        guard count > 0 else { return 0 }
-        let samples = Array(UnsafeBufferPointer(start: channel, count: count))
-        return SpeechClock.trailingSilence(samples, sampleRate: sampleRate)
+        guard count > 0 else { return [] }
+        return Array(UnsafeBufferPointer(start: channel, count: count))
     }
 }

@@ -103,6 +103,28 @@ enum VoiceCheckPlan {
         .filter { !already.contains($0) }
     }
 
+    /// Mentions just reached, by where they start in the spoken text. A mark said
+    /// twice is reported twice.
+    static func newlyStartedCues(
+        cues: [SpeechCue],
+        spokenLength: Int,
+        fraction: Double,
+        duration: Double,
+        throughUTF16: Int?,
+        already: Set<Int>
+    ) -> [SpeechCue] {
+        SpeechSync.startedCues(
+            cues: cues, fraction: fraction, duration: duration, spokenLength: spokenLength, throughUTF16: throughUTF16
+        )
+        .filter { !already.contains($0.startUTF16) }
+        .sorted { $0.startUTF16 < $1.startUTF16 }
+    }
+
+    /// How the paid voice was timed: pauses found, and how many breaks were pinned to them.
+    static func pausesLine(pauses: Int, anchors: Int, breaks: Int) -> String {
+        "pauses \(pauses) anchored \(anchors) of \(breaks)"
+    }
+
     /// The engine that spoke. Paid speech includes the HTTP status and the character cost.
     /// The Mac fallback has neither.
     static func engineLine(engine: String, model: String?, voice: String, httpStatus: Int?, cost: Double?) -> String {

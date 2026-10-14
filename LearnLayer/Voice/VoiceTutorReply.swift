@@ -40,11 +40,21 @@ struct VoiceTutorReply: Equatable {
         let marked = SpeechMarkers.extract(SpokenText.sanitize(spoken))
         guard !marked.spoken.isEmpty else { throw VoiceTutorDecodeError.emptySpoken }
         let raw = object["drawing"] as? [Any] ?? []
+        let alreadyMarked = Set(marked.mentions.values.joined())
         let drawing = raw.compactMap(VoiceDrawingCommand.init(json:)).enumerated().map { index, command in
             var command = command.repaired(in: marked.spoken)
             if let at = marked.offsets[index] {
                 command.mentionUTF16 = at
                 command.mentioned = SpeechSync.word(at: at, in: marked.spoken)
+                var mentions = marked.mentions[index] ?? [at]
+                var symbols: [String] = []
+                for word in [command.mentioned, command.term].compactMap({ $0 }) where !symbols.contains(word) {
+                    symbols.append(word)
+                }
+                for word in symbols {
+                    mentions += SpeechMarkers.laterMentions(of: word, after: at, in: marked.spoken, taken: alreadyMarked)
+                }
+                command.mentionsUTF16 = Array(Set(mentions)).sorted()
             }
             return command
         }
@@ -72,6 +82,8 @@ struct VoiceDrawingCommand: Equatable {
     var mentionUTF16: Int?
     /// That word, so a marker on "aceleração" or on "a" can choose the glyph.
     var mentioned: String?
+    /// Every place the item is said: each `[[n]]`, and a marked glyph said again later.
+    var mentionsUTF16: [Int] = []
 
     enum Kind: Equatable {
         case highlight(term: String)
@@ -103,6 +115,12 @@ struct VoiceDrawingCommand: Equatable {
             copy.anchor = nil
         }
         return copy
+    }
+
+    /// What `SpeechSync.schedule` times this mark from.
+    var cueMark: (segment: Int?, anchor: String?, term: String?, mentions: [Int]) {
+        let said = mentionsUTF16.isEmpty ? (mentionUTF16.map { [$0] } ?? []) : mentionsUTF16
+        return (segment: segment, anchor: anchor, term: term, mentions: said)
     }
 
     /// The symbol or the PDF word this mark points at, when it has one.
