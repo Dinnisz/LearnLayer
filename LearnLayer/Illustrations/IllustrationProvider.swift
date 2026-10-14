@@ -19,13 +19,44 @@ enum IllustrationProvider {
         var errorDescription: String? { String(localized: "Couldn’t draw this one.") }
     }
 
+    /// `-stage` re-renders must not pay again when a drawing was saved before.
+    static var stageReusesSavedDrawing: Bool {
+        ProcessInfo.processInfo.arguments.contains("-stage")
+    }
+
+    private static let legacyPromptVersions = ["7", "6"]
+
     /// Keyed by the answer too: a corrected solution gets a new drawing.
-    static func key(groupText: String, label: String, answer: String = "") -> String {
-        DiskCache<Illustration>.key(for: IllustrationPrompt.version, groupText, label, answer)
+    static func key(groupText: String, label: String, answer: String = "", promptVersion: String = IllustrationPrompt.version) -> String {
+        if stageReusesSavedDrawing {
+            return DiskCache<Illustration>.key(
+                for: "stage-illustration", SolutionProvider.stageQuestion(groupText), label, answer
+            )
+        }
+        return DiskCache<Illustration>.key(for: promptVersion, groupText, label, answer)
     }
 
     static func cached(groupText: String, part: ProblemSolution.Part) -> Illustration? {
-        DiskCache<Illustration>.illustrations.cachedScript(for: key(groupText: groupText, label: part.label, answer: part.answer.text))
+        stored(groupText: groupText, part: part)
+    }
+
+    /// Seeds a drawing saved by a previous `-solve` for `-stage` reuse.
+    static func seedStageCache(groupText: String, part: ProblemSolution.Part, illustration: Illustration) {
+        let primary = key(groupText: groupText, label: part.label, answer: part.answer.text)
+        DiskCache<Illustration>.illustrations.store(illustration, for: primary)
+    }
+
+    private static func stored(groupText: String, part: ProblemSolution.Part) -> Illustration? {
+        let primary = key(groupText: groupText, label: part.label, answer: part.answer.text)
+        if let saved = DiskCache<Illustration>.illustrations.cachedScript(for: primary) { return saved }
+        guard stageReusesSavedDrawing else { return nil }
+        for version in legacyPromptVersions {
+            let legacy = DiskCache<Illustration>.key(for: version, groupText, part.label, part.answer.text)
+            guard legacy != primary, let saved = DiskCache<Illustration>.illustrations.cachedScript(for: legacy) else { continue }
+            DiskCache<Illustration>.illustrations.store(saved, for: primary)
+            return saved
+        }
+        return nil
     }
 
     /// Three or more lines of numbers only ("0,10 0,47"): a table of measurements.
@@ -41,12 +72,15 @@ enum IllustrationProvider {
         if let drawn = part.space?.projectedIllustration(title: part.topic ?? part.asks) {
             return drawn
         }
+        let language = SolutionProvider.language(of: groupText)
+        if let saved = stored(groupText: groupText, part: part) {
+            return finish(saved, part: part, language: language)
+        }
         // Laid out again on every read, so a saved template follows the app's layout.
-        return try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label, answer: part.answer.text)) {
+        let fetched = try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label, answer: part.answer.text)) {
             if ExplanationProvider.usesMock, let sample = Illustration.loadSamples().first { return sample }
             guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
             let client = OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
-            let language = SolutionProvider.language(of: groupText)
             var note: String?
             for attempt in 0..<2 {
                 let reply = try await client.illustration(groupText: groupText, part: part, figure: figure, language: language, note: note)
@@ -85,6 +119,14 @@ enum IllustrationProvider {
                 return fallback
             }
             throw Failure.notDrawable
-        }.plottingAuxiliarySum(using: part).compilingTemplate(language: SolutionProvider.language(of: groupText))
+        }
+        return finish(fetched, part: part, language: language)
+    }
+
+    private static func finish(_ illustration: Illustration, part: ProblemSolution.Part, language: String) -> Illustration {
+        if stageReusesSavedDrawing {
+            return illustration.compilingTemplate(language: language)
+        }
+        return illustration.plottingAuxiliarySum(using: part).compilingTemplate(language: language)
     }
 }

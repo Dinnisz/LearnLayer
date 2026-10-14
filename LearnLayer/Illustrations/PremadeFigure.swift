@@ -146,7 +146,7 @@ struct PremadeFigure: Codable, Equatable {
             elements.append(element)
         }
         guard !elements.isEmpty else { return nil }
-        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: elements)
+        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: fitToCanvas(elements))
     }
 
     private func compileBox(title: String) -> Illustration? {
@@ -159,8 +159,9 @@ struct PremadeFigure: Codable, Equatable {
         }
         guard points.count >= 4 else { return nil }
         let edges = params["edges"]?.asArray?.compactMap { $0.string } ?? []
+        let showOrigin = params["showOrigin"]?.bool ?? false
         let figure = SpaceFigure(points: points, edges: edges.isEmpty ? nil : edges, line: nil, plane: nil)
-        return figure.projectedIllustration(title: title)
+        return figure.projectedIllustration(title: title, labelOrigin: showOrigin)
     }
 
     private func compileTriangle(title: String, language: String) -> Illustration? {
@@ -184,9 +185,30 @@ struct PremadeFigure: Codable, Equatable {
 
     private func compileMotion(title: String, language: String) -> Illustration? {
         if let expression = params["v"]?.string ?? params["f"]?.string {
-            var template = IllustrationTemplate(kind: .function, f: expression, xMin: params["tMin"]?.number ?? 0, xMax: params["tMax"]?.number ?? 10)
+            let tMin = params["tMin"]?.number ?? 0
+            let tMax = params["tMax"]?.number ?? 10
+            guard tMax > tMin else { return nil }
+            let asX = expression.replacingOccurrences(of: "t", with: "x")
+            if let curve = try? Expression(asX), curve.variables.isSubset(of: ["x"]) {
+                var template = IllustrationTemplate(kind: .function, f: asX, xMin: tMin, xMax: tMax)
+                template.xName = params["tName"]?.string ?? "t"
+                template.yName = params["vName"]?.string ?? "v"
+                return templateScene(template, title: title, language: language)
+            }
+            guard let sampled = try? Expression(asX) else { return nil }
+            var samples: [IllustrationTemplate.Point] = []
+            for index in 0...24 {
+                let t = tMin + (tMax - tMin) * Double(index) / 24
+                let v = sampled.evaluate(["x": t])
+                guard v.isFinite else { continue }
+                samples.append(.init(x: t, y: v, text: nil, answer: false))
+            }
+            guard samples.count >= 2 else { return nil }
+            var template = IllustrationTemplate(kind: .series)
+            template.points = samples
             template.xName = params["tName"]?.string ?? "t"
             template.yName = params["vName"]?.string ?? "v"
+            template.connect = true
             return templateScene(template, title: title, language: language)
         }
         guard let samples = params["points"]?.asArray, samples.count >= 2 else { return nil }
@@ -203,16 +225,76 @@ struct PremadeFigure: Codable, Equatable {
     }
 
     private func compileVectors(title: String) -> Illustration? {
-        guard let arrows = params["vectors"]?.asArray, !arrows.isEmpty else { return nil }
-        var elements: [Illustration.Element] = []
-        for entry in arrows {
+        guard let entries = params["vectors"]?.asArray, !entries.isEmpty else { return nil }
+        struct Arrow { var x, y, x2, y2: Double; var text: String? }
+        var arrows: [Arrow] = []
+        var minX = Double.infinity, minY = Double.infinity, maxX = -Double.infinity, maxY = -Double.infinity
+        for entry in entries {
             guard case .object(let object) = entry,
                   let x = object["x"]?.number, let y = object["y"]?.number,
                   let x2 = object["x2"]?.number, let y2 = object["y2"]?.number else { return nil }
-            let label = object["text"]?.string
-            elements.append(Illustration.Element(kind: .arrow, x: String(x), y: String(y), x2: String(x2), y2: String(y2), text: label))
+            minX = min(minX, x, x2); minY = min(minY, y, y2)
+            maxX = max(maxX, x, x2); maxY = max(maxY, y, y2)
+            arrows.append(.init(x: x, y: y, x2: x2, y2: y2, text: object["text"]?.string))
         }
-        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: elements)
+        let margin = 0.9
+        let spanX = max(maxX - minX, 0.5), spanY = max(maxY - minY, 0.5)
+        let scale = min((10 - 2 * margin) / spanX, (6 - 2 * margin) / spanY)
+        let padX = margin + (10 - 2 * margin - spanX * scale) / 2
+        let padY = margin + (6 - 2 * margin - spanY * scale) / 2
+        func mapX(_ v: Double) -> String { String(format: "%.4f", (v - minX) * scale + padX) }
+        func mapY(_ v: Double) -> String { String(format: "%.4f", (v - minY) * scale + padY) }
+        var elements: [Illustration.Element] = []
+        for arrow in arrows {
+            elements.append(.init(kind: .arrow, x: mapX(arrow.x), y: mapY(arrow.y), x2: mapX(arrow.x2), y2: mapY(arrow.y2)))
+            if let text = arrow.text {
+                let dx = arrow.x2 - arrow.x, dy = arrow.y2 - arrow.y
+                let length = max(hypot(dx, dy), 1e-6)
+                let labelX = arrow.x2 - dx / length * 0.35 + (-dy / length) * 0.35
+                let labelY = arrow.y2 - dy / length * 0.35 + (dx / length) * 0.35
+                elements.append(.init(kind: .label, x: mapX(labelX), y: mapY(labelY), text: text, anchor: "center"))
+            }
+        }
+        let ox = mapX(minX), oy = mapY(minY)
+        let axisX2 = mapX(maxX + spanX * 0.12)
+        let axisY2 = mapY(maxY + spanY * 0.12)
+        var framed: [Illustration.Element] = [
+            .init(kind: .arrow, x: ox, y: oy, x2: axisX2, y2: oy, color: "muted"),
+            .init(kind: .arrow, x: ox, y: oy, x2: ox, y2: axisY2, color: "muted"),
+            .init(kind: .label, x: axisX2, y: oy, text: "x", color: "muted", anchor: "leading"),
+            .init(kind: .label, x: ox, y: axisY2, text: "y", color: "muted", anchor: "center"),
+        ]
+        framed += elements
+        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: framed)
+    }
+
+    /// Uniform scale and centre free-form elements in the 10 × 6 world.
+    private func fitToCanvas(_ elements: [Illustration.Element], margin: Double = 0.9) -> [Illustration.Element] {
+        var xs: [Double] = [], ys: [Double] = []
+        for element in elements {
+            for pair in [(element.x, element.y), (element.x2, element.y2)] {
+                if let x = Double(pair.0 ?? ""), let y = Double(pair.1 ?? "") { xs.append(x); ys.append(y) }
+            }
+        }
+        guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return elements }
+        let spanX = max(maxX - minX, 0.2), spanY = max(maxY - minY, 0.2)
+        let scale = min((10 - 2 * margin) / spanX, (6 - 2 * margin) / spanY)
+        let padX = margin + (10 - 2 * margin - spanX * scale) / 2
+        let padY = margin + (6 - 2 * margin - spanY * scale) / 2
+        func mapX(_ value: String?) -> String? {
+            guard let text = value, let number = Double(text) else { return value }
+            return String(format: "%.4f", (number - minX) * scale + padX)
+        }
+        func mapY(_ value: String?) -> String? {
+            guard let text = value, let number = Double(text) else { return value }
+            return String(format: "%.4f", (number - minY) * scale + padY)
+        }
+        return elements.map { element in
+            var copy = element
+            copy.x = mapX(element.x); copy.y = mapY(element.y)
+            copy.x2 = mapX(element.x2); copy.y2 = mapY(element.y2)
+            return copy
+        }
     }
 
     private func templateScene(_ template: IllustrationTemplate, title: String, language: String) -> Illustration? {

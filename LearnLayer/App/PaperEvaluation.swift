@@ -155,6 +155,17 @@ enum PaperEvaluation {
 
     /// Seeds the disk cache from a previous `-solve`, so `-stage` re-renders
     /// without calling the model again.
+    private static func preloadStageIllustrations(output: URL) {
+        guard let data = try? Data(contentsOf: output.appendingPathComponent("solutions.json")),
+              let records = try? JSONDecoder().decode([Record].self, from: data) else { return }
+        for record in records {
+            guard let illustration = record.illustration, let groupText = record.groupText,
+                  let solution = record.solution,
+                  let part = solution.parts.first(where: { $0.label == record.label }) else { continue }
+            IllustrationProvider.seedStageCache(groupText: groupText, part: part, illustration: illustration)
+        }
+    }
+
     private static func preloadStageSolutions(output: URL) {
         guard let data = try? Data(contentsOf: output.appendingPathComponent("solutions.json")),
               let records = try? JSONDecoder().decode([Record].self, from: data) else { return }
@@ -194,6 +205,7 @@ enum PaperEvaluation {
         }
         if ProcessInfo.processInfo.arguments.contains("-stage") {
             preloadStageSolutions(output: output)
+            preloadStageIllustrations(output: output)
         }
         if listed != nil, !ProcessInfo.processInfo.arguments.contains("-stage") { SolutionProvider.refreshesOnce = true }
         saved = []

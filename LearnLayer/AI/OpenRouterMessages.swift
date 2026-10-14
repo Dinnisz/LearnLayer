@@ -14,7 +14,7 @@ enum OpenRouterMessages {
     }
 
     static func systemContent(system: String, model: String, jsonOnlyRule: String) -> Any {
-        guard cachesSystemPrompt(model) else {
+        guard cachesSystemPrompt(model: model) else {
             return system + "\n\n" + jsonOnlyRule
         }
         return [

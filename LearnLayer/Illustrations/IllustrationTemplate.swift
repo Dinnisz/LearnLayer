@@ -517,7 +517,8 @@ struct TemplateBuilder {
     /// between a tick label and the axis, in world units; a small picture
     /// needs more, or a y number sits on an x number and on the curve.
     mutating func ticks(x xRange: ClosedRange<Double>, y yRange: ClosedRange<Double>, axisX: Double, axisY: Double,
-                        wx: (Double) -> Double, wy: (Double) -> Double, clearance: Double = 0.55) {
+                        wx: (Double) -> Double, wy: (Double) -> Double, clearance: Double = 0.55,
+                        curveY: ((Double) -> Double)? = nil) {
         struct Box {
             var minX, maxX, minY, maxY: Double
             func hits(_ other: Box) -> Bool {
@@ -546,6 +547,21 @@ struct TemplateBuilder {
         value = (yRange.lowerBound / yStep).rounded(.up) * yStep
         while value <= yRange.upperBound + 1e-9 {
             if abs(value) > yStep * 1e-6 {
+                if let curveY {
+                    let span = xRange.upperBound - xRange.lowerBound
+                    var crosses = false
+                    if span > 0 {
+                        for index in 0...40 {
+                            let x = xRange.lowerBound + span * Double(index) / 40
+                            let y = curveY(x)
+                            if y.isFinite, abs(y - value) < yStep * 0.22 { crosses = true; break }
+                        }
+                    }
+                    if crosses {
+                        value += yStep
+                        continue
+                    }
+                }
                 let text = words.number(value)
                 let width = width(of: text)
                 line(axisX - 0.07, wy(value), axisX + 0.07, wy(value), color: "muted")
@@ -746,7 +762,8 @@ struct TemplateBuilder {
         let axisX = (xLow...xHigh).contains(0) ? wx(0) : left
         axis(left - 0.2, axisY, right + 0.3, axisY, name: "x")
         axis(axisX, bottom - 0.2, axisX, top + 0.3, name: "y")
-        ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy)
+        let curveAtX = { (x: Double) in primary.evaluate(["x": x]) }
+        ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy, curveY: curveAtX)
 
         /// World y of a height expression, NaN (a gap) outside the plot.
         func worldY(_ height: String) -> String {
@@ -1010,6 +1027,13 @@ struct TemplateBuilder {
                 direction = ("0", "-1"); size = Self.n(weight); weightAsked = force.asked == true
             case "normal":
                 direction = out; size = "\(Self.n(weight))*\(c)"
+            case "friction":
+                switch template.motion {
+                case "up": direction = ("-\(c)", "-\(s)")
+                case "down": direction = up
+                default: direction = ("-\(c)", "-\(s)")
+                }
+                size = "0.9"
             default:
                 switch force.direction {
                 case "up-the-plane": direction = up
@@ -1021,22 +1045,34 @@ struct TemplateBuilder {
                     direction = (Self.n(cos(a)), Self.n(sin(a)))
                 default: continue
                 }
-                if force.kind == "friction" { size = "0.9" }
             }
-            arrow(p.0, p.1, "\(p.0) + (\(direction.0))*(\(size))", "\(p.1) + (\(direction.1))*(\(size))", text: force.text,
-                  color: force.asked == true ? "accent" : nil, visible: force.asked == true ? "revealed" : nil)
+            let tipX = "\(p.0) + (\(direction.0))*(\(size))"
+            let tipY = "\(p.1) + (\(direction.1))*(\(size))"
+            arrow(p.0, p.1, tipX, tipY, text: nil, color: force.asked == true ? "accent" : nil, visible: force.asked == true ? "revealed" : nil)
+            if let text = force.text {
+                label(
+                    "(\(p.0))+(\(direction.0))*(\(size))*0.55+(\(out.0))*0.35",
+                    "(\(p.1))+(\(direction.1))*(\(size))*0.55+(\(out.1))*0.35",
+                    text, color: force.asked == true ? "accent" : nil, visible: force.asked == true ? "revealed" : nil, counted: false
+                )
+            }
         }
         if template.components == true {
             // The weight's components, always along and across the slope.
             let visible = weightAsked ? "revealed" : nil
-            arrow(p.0, p.1, "\(p.0) - \(c)*\(Self.n(weight))*\(s)", "\(p.1) - \(s)*\(Self.n(weight))*\(s)", text: "P∥", color: "muted", visible: visible)
-            arrow(p.0, p.1, "\(p.0) + \(s)*\(Self.n(weight))*\(c)", "\(p.1) - \(c)*\(Self.n(weight))*\(c)", text: "P⊥", color: "muted", visible: visible)
+            let parallelX = "\(p.0) - \(c)*\(Self.n(weight))*\(s)", parallelY = "\(p.1) - \(s)*\(Self.n(weight))*\(s)"
+            let normalX = "\(p.0) + \(s)*\(Self.n(weight))*\(c)", normalY = "\(p.1) - \(c)*\(Self.n(weight))*\(c)"
+            arrow(p.0, p.1, parallelX, parallelY, text: nil, color: "muted", visible: visible)
+            arrow(p.0, p.1, normalX, normalY, text: nil, color: "muted", visible: visible)
+            label("((\(p.0))+(\(parallelX)))*0.5+(\(out.0))*0.45", "((\(p.1))+(\(parallelY)))*0.5+(\(out.1))*0.45", "P∥", color: "muted", visible: visible, counted: false)
+            label("((\(p.0))+(\(normalX)))*0.5+(\(out.0))*0.45", "((\(p.1))+(\(normalY)))*0.5+(\(out.1))*0.45", "P⊥", color: "muted", visible: visible, counted: false)
         }
         if let motion = template.motion, motion == "up" || motion == "down" {
-            // Above the slope, low down, clear of the block and its forces.
+            // Parallel to the slope, lifted above the surface.
             let from = motion == "up" ? 0.6 : 1.9, to = motion == "up" ? 1.9 : 0.6
-            let a = at(Self.n(from), "0.35"), b = at(Self.n(to), "0.35")
-            arrow(a.0, a.1, b.0, b.1, text: "v", color: "muted")
+            let a = at(Self.n(from), "0.62"), b = at(Self.n(to), "0.62")
+            arrow(a.0, a.1, b.0, b.1, text: nil, color: "muted")
+            label("((\(a.0))+(\(b.0)))*0.5+(\(out.0))*0.35", "((\(a.1))+(\(b.1)))*0.5+(\(out.1))*0.35", "v", color: "muted", counted: false)
         }
         return true
     }

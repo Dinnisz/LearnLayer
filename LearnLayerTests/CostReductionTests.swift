@@ -38,6 +38,17 @@ import Testing
         #expect(key != otherPrompt)
     }
 
+    @Test func stageIllustrationKeyIgnoresPromptVersion() {
+        let text = "2.3. Continuity of g."
+        let answer = "g is continuous"
+        let stage = IllustrationProvider.key(groupText: text, label: "2.3", answer: answer)
+        let otherVersion = IllustrationProvider.key(
+            groupText: text, label: "2.3", answer: answer, promptVersion: "0"
+        )
+        #expect(stage == otherVersion)
+        #expect(stage != IllustrationProvider.key(groupText: text + " extra", label: "2.3", answer: answer))
+    }
+
     @Test func anthropicSystemPromptGetsCacheControl() throws {
         let model = "anthropic/claude-sonnet-5.5"
         let content = OpenRouterMessages.systemContent(system: "STATIC", model: model, jsonOnlyRule: "JSON")

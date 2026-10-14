@@ -166,8 +166,14 @@ extension SpaceFigure {
 
     /// Oblique Oxyz: the box, every named vertex, the line and where the plane cuts the box.
     /// A flat plot of the same points piles up vertices that differ only in depth.
-    func projectedIllustration(title: String) -> Illustration? {
-        guard let drawing = stillDrawing() else { return nil }
+    func projectedIllustration(title: String, labelOrigin: Bool = true) -> Illustration? {
+        guard let figure = validated() else { return nil }
+        let text = 14.0 / 46
+        let frame = Frame(width: 10, height: 6, yUp: true, textSize: text, axes: false)
+        let drawing = figure.drawing(
+            yaw: Self.stillYaw, pitch: Self.stillPitch, in: frame, labelOrigin: labelOrigin,
+            measure: { string, _ in (Double(string.count) * 0.62 * text + 0.06, 1.25 * text) }
+        )
         func n(_ value: Double) -> String { String(format: "%.4f", value) }
         var elements: [Illustration.Element] = []
         for stroke in drawing.strokes {
@@ -178,7 +184,10 @@ extension SpaceFigure {
             case .line: color = "accent"
             case .plane: color = "second"
             }
-            elements.append(.init(kind: .line, x: n(stroke.from.x), y: n(stroke.from.y), x2: n(stroke.to.x), y2: n(stroke.to.y), color: color))
+            elements.append(.init(
+                kind: .line, x: n(stroke.from.x), y: n(stroke.from.y), x2: n(stroke.to.x), y2: n(stroke.to.y),
+                color: color, dashed: stroke.hidden ? true : nil
+            ))
         }
         for dot in drawing.dots {
             elements.append(.init(kind: .point, x: n(dot.at.x), y: n(dot.at.y), color: "white"))

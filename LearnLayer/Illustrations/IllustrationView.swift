@@ -574,7 +574,7 @@ struct IllustrationRenderer {
             return (resolved.text, box, local.cost(of: box, owner: owner))
         }
         var chosen = placed(oneLine)
-        if !pinned, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
+        if !pinned, named == nil, text.count > 28, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
             let wrapped = placed(resolvedLabel(lines.0 + "\n" + lines.1, color: name, size: size, in: context))
             if wrapped.cost < chosen.cost { chosen = wrapped }
         }
