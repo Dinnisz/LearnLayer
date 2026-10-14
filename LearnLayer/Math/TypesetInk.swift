@@ -224,18 +224,25 @@ enum TypesetInk {
             let ring = MarkRect(x: placed.ring.x, y: baseRing.y, width: baseRing.width, height: baseRing.height)
             return (ring, placed.spread, placed.clear)
         }
+        func inkEnclosed(ring: MarkRect, own: InkMask) -> Bool {
+            PenRing.encloses(ring, ink: own, margin: PenRing.margin)
+        }
         var (ring, spread, clear) = settle(lift: 0)
-        let encloses = PenRing.encloses(baseRing, ink: symbol)
+        let encloses = inkEnclosed(ring: baseRing, own: symbol)
         var ringed = clear >= PenRing.ringGap && encloses
         var lift = 0.0
         if !ringed, encloses, let lifted = PenRing.lift(ring: baseRing, own: symbol, parts: parts) {
             lift = lifted.lift
-            parts = PenRing.peelThinMiddle(parts, around: ink)
+            let rows = Int((lift * symbol.scale).rounded())
+            let movedOwn = PenRing.shifted(symbol, rows: rows)
+            let movedInk = MarkRect(x: ink.x, y: ink.y + lift, width: ink.width, height: ink.height)
+            parts = PenRing.peelThinMiddle(PenRing.split(mask, own: movedOwn, around: movedInk), around: movedInk)
             let settled = settle(lift: lift)
             ring = settled.ring
             spread = settled.spread
             clear = settled.clear
-            ringed = clear >= PenRing.ringGap
+            let drawn = MarkRect(x: ring.x, y: ring.y + lift, width: ring.width, height: ring.height)
+            ringed = clear >= PenRing.ringGap && inkEnclosed(ring: drawn, own: movedOwn)
         }
         if !ringed { spread = .none }
         let glyph = Glyph(

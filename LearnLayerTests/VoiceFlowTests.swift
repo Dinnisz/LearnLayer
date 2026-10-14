@@ -472,7 +472,10 @@ struct VoiceFlowTests {
             width: own.width, height: own.height, scale: own.scale,
             bits: zip(own.bits, parts.middle.bits).map { $0 || $1 }
         )
-        let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
+        var spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
+        spread = PenRing.refineSpread(
+            ring: ring, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread
+        )
         expectWholeGlyphsMoveApart(own: own, parts: parts, spread: spread)
         #expect((spread.left > 0) == spreads.left, "left \(spread.left)")
         #expect((spread.right > 0) == spreads.right, "right \(spread.right)")
@@ -978,6 +981,11 @@ struct VoiceFlowTests {
         )
         #expect(placed.spread.right > 0.5, "the = moves right with the ring, spread \(placed.spread.right)")
         #expect(placed.clear >= PenRing.ringGap, "the ring is \(placed.clear) pt from all ink")
+        let stored = MarkRect(x: placed.ring.x, y: ring.y, width: ring.width, height: ring.height)
+        let drawn = MarkRect(x: stored.x, y: stored.y, width: stored.width, height: stored.height)
+        let toEquals = PenRing.gap(of: drawn, to: equalsMask, offsetX: placed.spread.right)
+        #expect(toEquals >= PenRing.ringGap, "the stroked ring clears the = by \(toEquals) pt")
+        #expect(placed.ring.x != ring.x || placed.spread.right > 0, "the ring nudges or spreads away from the =")
     }
 
     @Test func liftedGlyphRingCountsPlusOnTheLeft() throws {

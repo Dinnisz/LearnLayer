@@ -81,6 +81,8 @@ nonisolated struct InkMask: Equatable, Sendable {
 /// The loop a teacher draws around one symbol. `HandDrawnCircle` strokes these points.
 nonisolated enum PenRing {
     static let lineWidth = 2.2
+    /// Extra clearance past the stroke centre line for antialiased ink at `TypesetInk.scale`.
+    static let strokeFringe = 0.5 / 3.0
 
     /// A loop a little larger than `rect`, wobbling, that does not quite close on itself.
     static func points(in rect: MarkRect, samples: Int = 72) -> [(x: Double, y: Double)] {
@@ -621,7 +623,7 @@ nonisolated enum PenRing {
                 if gap(
                     of: lifted, left: parts.left, middle: parts.middle, right: parts.right, spread: aside,
                     middleBand: band
-                ) >= clearance {
+                ) >= ringGap {
                     return (lift, aside)
                 }
             }
@@ -745,7 +747,7 @@ nonisolated enum PenRing {
             MarkRect(x: $0.x - offsetX, y: $0.y, width: $0.width, height: $0.height)
         })
         guard !squares.isEmpty else { return .infinity }
-        return nearest(ring, squares: squares, offsetX: offsetX) - lineWidth / 2
+        return strokeClearance(ring: ring, squares: squares, offsetX: offsetX)
     }
 
     private static func inkSquares(of mask: InkMask, within: MarkRect?) -> [MarkRect] {
@@ -764,49 +766,48 @@ nonisolated enum PenRing {
     /// The least distance from the loop's centre line to the squares moved `offsetX`.
     /// Stops early, with some distance under `below`, once one is that close.
     private static func nearest(_ ring: MarkRect, squares: [MarkRect], offsetX: Double, below: Double = -1) -> Double {
+        let clearance = strokeClearance(ring: ring, squares: squares, offsetX: offsetX)
+        if below >= 0, clearance < below { return clearance + lineWidth / 2 + strokeFringe }
+        return clearance + lineWidth / 2 + strokeFringe
+    }
+
+    /// Gap from the outer edge of the stroked loop to the ink squares, including antialias.
+    private static func strokeClearance(ring: MarkRect, squares: [MarkRect], offsetX: Double) -> Double {
         let loop = points(in: ring)
-        var samples: [(x: Double, y: Double)] = []
-        for (start, end) in zip(loop, loop.dropFirst()) {
-            for step in 0..<8 {
-                let fraction = Double(step) / 8
-                samples.append((start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction))
-            }
-        }
-        if let last = loop.last { samples.append(last) }
-        let minX = samples.map(\.x).min() ?? 0, maxX = samples.map(\.x).max() ?? 0
-        let minY = samples.map(\.y).min() ?? 0, maxY = samples.map(\.y).max() ?? 0
-        // No point of the loop is nearer a square than the loop's bounds are.
-        let ordered = squares.map { square -> (bound: Double, x: Double, square: MarkRect) in
-            let x = square.x + offsetX
-            let dx = max(0, x - maxX, minX - x - square.width)
-            let dy = max(0, square.y - maxY, minY - square.y - square.height)
-            return ((dx * dx + dy * dy).squareRoot(), x, square)
-        }
-        .sorted { $0.bound < $1.bound }
+        guard !loop.isEmpty, !squares.isEmpty else { return .infinity }
+        let half = lineWidth / 2 + strokeFringe
         var nearest = Double.infinity
-        for entry in ordered {
-            if entry.bound >= nearest { break }
-            let square = entry.square
-            for point in samples {
-                let dx = max(0, entry.x - point.x, point.x - entry.x - square.width)
-                let dy = max(0, square.y - point.y, point.y - square.y - square.height)
-                nearest = min(nearest, (dx * dx + dy * dy).squareRoot())
+        for square in squares {
+            let x0 = square.x + offsetX, x1 = x0 + square.width
+            let y0 = square.y, y1 = y0 + square.height
+            let probes: [(x: Double, y: Double)] = [
+                ((x0 + x1) / 2, (y0 + y1) / 2),
+                (x0, y0), (x1, y0), (x0, y1), (x1, y1),
+            ]
+            for point in probes {
+                nearest = min(nearest, distance(from: point, to: loop))
             }
-            if nearest < below { return nearest }
+            if nearest <= half { return 0 }
         }
-        return nearest
+        return max(0, nearest - half)
     }
 
     private static func distance(from point: (x: Double, y: Double), to loop: [(x: Double, y: Double)]) -> Double {
         var nearest = Double.infinity
         for (start, end) in zip(loop, loop.dropFirst()) {
-            let ex = end.x - start.x, ey = end.y - start.y
-            let length = ex * ex + ey * ey
-            let t = length > 0 ? min(1, max(0, ((point.x - start.x) * ex + (point.y - start.y) * ey) / length)) : 0
-            let dx = start.x + t * ex - point.x, dy = start.y + t * ey - point.y
-            nearest = min(nearest, (dx * dx + dy * dy).squareRoot())
+            nearest = min(nearest, distance(from: point, toSegmentFrom: start, to: end))
         }
         return nearest
+    }
+
+    private static func distance(
+        from point: (x: Double, y: Double), toSegmentFrom start: (x: Double, y: Double), to end: (x: Double, y: Double)
+    ) -> Double {
+        let ex = end.x - start.x, ey = end.y - start.y
+        let length = ex * ex + ey * ey
+        let t = length > 0 ? min(1, max(0, ((point.x - start.x) * ex + (point.y - start.y) * ey) / length)) : 0
+        let dx = start.x + t * ex - point.x, dy = start.y + t * ey - point.y
+        return (dx * dx + dy * dy).squareRoot()
     }
 
     /// How many times the closed loop winds round `point`. The pen's overlap winds twice.
