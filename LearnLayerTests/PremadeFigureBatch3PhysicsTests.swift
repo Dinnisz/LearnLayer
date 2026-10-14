@@ -423,4 +423,93 @@ import Testing
             #expect(figure("springOscillator", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
+
+    // MARK: Resistor networks
+
+    @Test func seriesAndParallelResistorsObeyKirchhoff() throws {
+        let series = PremadeFigure.ResistorNetwork(parallel: false, emf: 12, resistances: [10, 20, 30])
+        #expect(series.equivalent == 60 && abs(series.current - 0.2) < 1e-12)
+        #expect(series.branchCurrents == [series.current, series.current, series.current], "the same current everywhere in series")
+        #expect(abs(series.voltages.reduce(0, +) - 12) < 1e-12, "KVL: the voltages add up to ε")
+        for (voltage, resistance) in zip(series.voltages, series.resistances) { #expect(abs(voltage - series.current * resistance) < 1e-12) }
+        let parallel = PremadeFigure.ResistorNetwork(parallel: true, emf: 12, resistances: [10, 20, 30])
+        #expect(abs(parallel.equivalent - 60.0 / 11.0) < 1e-12, "1/Req = 1/10 + 1/20 + 1/30 = 11/60")
+        #expect(parallel.voltages == [12, 12, 12], "the same voltage across every branch")
+        #expect(abs(parallel.branchCurrents.reduce(0, +) - parallel.current) < 1e-12, "KCL: the branch currents add up to I")
+        #expect(abs(parallel.branchCurrents[0] - 1.2) < 1e-12 && abs(parallel.branchCurrents[2] - 0.4) < 1e-12)
+        // Two equal resistors: R/2 in parallel, 2R in series. In parallel Req is below the smallest R.
+        #expect(PremadeFigure.ResistorNetwork(parallel: true, emf: 1, resistances: [8, 8]).equivalent == 4)
+        #expect(PremadeFigure.ResistorNetwork(parallel: false, emf: 1, resistances: [8, 8]).equivalent == 16)
+        #expect(PremadeFigure.ResistorNetwork(parallel: true, emf: 1, resistances: [6, 3]).equivalent == 2)
+        #expect(parallel.equivalent < 10 && series.equivalent > 30)
+    }
+
+    @Test func seriesCircuitDrawsItsPartsAndWritesTheNumbers() throws {
+        let built = try scene("resistorNetwork", #"{"kind": "series", "V": 12, "R": [10, 20, 30]}"#)
+        let parts = built.elements.filter { $0.kind == .component }
+        #expect(parts.filter { $0.component == "resistor" }.count == 3 && parts.filter { $0.component == "battery" }.count == 1)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        for text in ["R₁ = 10 Ω", "R₂ = 20 Ω", "R₃ = 30 Ω", "U₁ = 2 V", "U₂ = 4 V", "U₃ = 6 V", "I = 0,2 A", "ε = 12 V"] {
+            #expect(labels.contains(text), "\(text) missing in \(labels)")
+        }
+        #expect(labels.contains("Req = R₁ + R₂ + R₃ = 10 + 20 + 30 = 60 Ω"), "\(labels)")
+        #expect(labels.contains("I = ε/Req = 12/60 = 0,2 A  ·  ΣU = 12 V = ε"), "\(labels)")
+        // The resistors sit on the top wire in the order R₁, R₂, R₃; the loop is closed (no gap along the top).
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        let resistors = try parts.filter { $0.component == "resistor" }.map { (try #require(compiled.value($0.x, values)), try #require(compiled.value($0.x2, values))) }
+        #expect(resistors.map(\.0) == resistors.map(\.0).sorted())
+        let top = built.elements.filter { $0.kind == .line || $0.kind == .component }.compactMap { element -> (Double, Double)? in
+            guard (compiled.value(element.visible, values) ?? 1) > 0, let y = compiled.value(element.y, values), let y2 = compiled.value(element.y2, values), abs(y - 4.2) < 1e-6, abs(y2 - 4.2) < 1e-6,
+                  let x = compiled.value(element.x, values), let x2 = compiled.value(element.x2, values) else { return nil }
+            return (min(x, x2), max(x, x2))
+        }.sorted { $0.0 < $1.0 }
+        for index in 1..<top.count { #expect(abs(top[index].0 - top[index - 1].1) < 1e-6, "the wire is continuous") }
+        // The current is the same in every wire; before the resistors are drawn there is a plain wire in their place.
+        let early = AnimatedFigureCheck.values(at: Teach.start(0) + 0.3)
+        let plain = built.elements.filter { $0.kind == .line && (compiled.value($0.visible, early) ?? 0) > 0 }
+        #expect(plain.count >= 5)
+        #expect(built.elements.filter { $0.component == "resistor" }.allSatisfy { (compiled.value($0.visible, early) ?? 0) <= 0 })
+    }
+
+    @Test func parallelCircuitShowsWhatEachRailCarries() throws {
+        let built = try scene("resistorNetwork", #"{"kind": "parallel", "V": 12, "R": [10, 20, 30]}"#)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        for text in ["R₁ = 10 Ω", "I₁ = 1,2 A", "I₂ = 0,6 A", "I₃ = 0,4 A", "ε = 12 V"] { #expect(labels.contains(text), "\(text) missing in \(labels)") }
+        #expect(labels.contains("1/Req = 1/R₁ + 1/R₂ + 1/R₃ = 1/10 + 1/20 + 1/30  ⇒  Req = 5,45 Ω"), "\(labels)")
+        #expect(labels.contains("I = ε/Req = 2,2 A = I₁ + I₂ + I₃ = 1,2 + 0,6 + 0,4 A"), "\(labels)")
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        // The three resistors are branches between the two rails, side by side.
+        let resistors = built.elements.filter { $0.component == "resistor" }
+        #expect(resistors.count == 3)
+        for resistor in resistors {
+            let x = try #require(compiled.value(resistor.x, values)), x2 = try #require(compiled.value(resistor.x2, values))
+            #expect(abs(x - x2) < 1e-9, "vertical")
+            #expect(abs((compiled.value(resistor.y, values) ?? 0) - 4.2) < 1e-9 && abs((compiled.value(resistor.y2, values) ?? 0) - 1.8) < 1e-9)
+        }
+        // The current in the top rail falls by each branch's share: I, then I − I₁, then I − I₁ − I₂.
+        let rails = built.elements.filter { $0.kind == .line && abs((compiled.value($0.y, values) ?? 0) - 4.2) < 1e-6 && abs((compiled.value($0.y2, values) ?? 0) - 4.2) < 1e-6 }
+            .sorted { (compiled.value($0.x, values) ?? 0) < (compiled.value($1.x, values) ?? 0) }
+        let carried = rails.compactMap { compiled.value($0.current, values) }
+        #expect(carried.count == 3)
+        for (value, wanted) in zip(carried, [2.2, 1.0, 0.4]) { #expect(abs(value - wanted) < 1e-6, "\(carried)") }
+        // Two branches also work.
+        #expect(AnimatedFigureCheck.finalLabels(try scene("resistorNetwork", #"{"kind": "parallel", "V": 9, "R": [6, 3]}"#)).contains { $0.contains("Req = 2 Ω") })
+    }
+
+    @Test func resistorSlidersRewriteTheNumbers() throws {
+        let base = figure("resistorNetwork", #"{"kind": "series", "V": 12, "R": [10, 20, 30]}"#)
+        #expect(base.needsParameterRecompile)
+        let moved = try #require(base.mergingParameters(["V": 24, "R1": 20, "R2": 20, "R3": 20]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(moved).contains("Req = R₁ + R₂ + R₃ = 20 + 20 + 20 = 60 Ω"))
+        #expect(AnimatedFigureCheck.finalLabels(moved).contains("I = 0,4 A"))
+        #expect(moved.parameters?.map(\.name) == ["V", "R1", "R2", "R3"])
+        let two = try scene("resistorNetwork", #"{"kind": "series", "V": 6, "R": [4, 8]}"#)
+        #expect(two.parameters?.map(\.name) == ["V", "R1", "R2"])
+        for json in [#"{"kind": "series", "R": [10]}"#, #"{"kind": "mixed", "R": [10, 20]}"#, #"{"kind": "series", "R": [10, 0]}"#,
+                     #"{"kind": "series", "R": [10, 20, 30, 40]}"#, #"{"kind": "series", "V": -5, "R": [10, 20]}"#, #"{"kind": "parallel"}"#] {
+            #expect(figure("resistorNetwork", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
 }

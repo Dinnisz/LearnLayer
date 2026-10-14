@@ -15,7 +15,7 @@ extension PremadeFigure {
         // Mathematics
         case modulus, bolzano, sequenceTerms, argandPlane, space3D, solids, probabilityTree, vennDiagram
         // Physics
-        case freeBody, circularMotion, energyBars, collision, springOscillator
+        case freeBody, circularMotion, energyBars, collision, springOscillator, resistorNetwork
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -35,6 +35,7 @@ extension PremadeFigure {
         case .energyBars: scene = compileEnergyBars(title: title, language: language)
         case .collision: scene = compileCollision(title: title, language: language)
         case .springOscillator: scene = compileSpringOscillator(title: title, language: language)
+        case .resistorNetwork: scene = compileResistorNetwork(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -59,11 +60,12 @@ extension PremadeFigure {
         "energyBars {m kg, h m the starting height, v0 m/s upward speed (0 to drop it)} — kinetic, potential and mechanical energy as bars while a body falls or is thrown;",
         "collision {m1, m2 in kg, v1, v2 in m/s with v1 > v2 (block 1 on the left catches block 2), e restitution 0…1 or kind \"elastic\"|\"inelastic\"} — a one-dimensional collision before and after, with momentum and kinetic energy;",
         "springOscillator {m kg, k N/m, A m amplitude} — a mass on a spring released from x = A: simple harmonic motion with ω = √(k/m), T, f, vmax, amax and the x–t graph;",
+        "resistorNetwork {kind \"series\"|\"parallel\", V the source in volts, R [10, 20, 30] (2 or 3 resistances in ohms)} — a circuit with moving current: equivalent resistance, current and voltage of each resistor;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -112,6 +114,10 @@ extension PremadeFigure {
         sample("collision", #"{"m1": 1, "m2": 1, "v1": 3, "v2": 1, "e": 0.5}"#),
         sample("springOscillator", #"{"m": 0.5, "k": 20, "A": 0.2}"#),
         sample("springOscillator", #"{"m": 2, "k": 8, "A": 0.4}"#),
+        sample("resistorNetwork", #"{"kind": "series", "V": 12, "R": [10, 20, 30]}"#),
+        sample("resistorNetwork", #"{"kind": "parallel", "V": 12, "R": [10, 20, 30]}"#),
+        sample("resistorNetwork", #"{"kind": "parallel", "V": 9, "R": [6, 3]}"#),
+        sample("resistorNetwork", #"{"kind": "series", "V": 6, "R": [4, 8]}"#),
     ]
 }
 

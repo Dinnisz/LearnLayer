@@ -487,3 +487,131 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: oscillationEnd + 1.2), parameters: parameters)
     }
 }
+
+// MARK: - Resistors in series or in parallel
+
+extension PremadeFigure {
+    struct ResistorNetwork: Equatable {
+        var parallel: Bool
+        var emf: Double
+        var resistances: [Double]
+
+        var equivalent: Double {
+            parallel ? 1 / resistances.reduce(0) { $0 + 1 / $1 } : resistances.reduce(0, +)
+        }
+        /// The current the source delivers.
+        var current: Double { emf / equivalent }
+        /// The current in each resistor: the same in series, ε/Rᵢ in parallel.
+        var branchCurrents: [Double] { parallel ? resistances.map { emf / $0 } : resistances.map { _ in current } }
+        /// The voltage across each resistor: the same ε in parallel, I·Rᵢ in series.
+        var voltages: [Double] { parallel ? resistances.map { _ in emf } : resistances.map { current * $0 } }
+    }
+
+    func resistorNetwork() -> ResistorNetwork? {
+        let kind = textParam("kind") ?? "series"
+        guard kind == "series" || kind == "parallel", let emf = numberParam("V") ?? numberParam("emf") ?? Optional(12.0),
+              (0.001...1e4).contains(emf) else { return nil }
+        var resistances: [Double] = []
+        if let first = numberParam("R1"), let second = numberParam("R2") {
+            resistances = [first, second] + (numberParam("R3").map { [$0] } ?? [])
+        } else if let list = numbersParam("R") {
+            // A slider moves one resistor at a time: it overrides the list.
+            resistances = list.enumerated().map { numberParam("R\($0.offset + 1)") ?? $0.element }
+        } else {
+            return nil
+        }
+        guard (2...3).contains(resistances.count), resistances.allSatisfy({ (0.01...1e6).contains($0) }) else { return nil }
+        return ResistorNetwork(parallel: kind == "parallel", emf: emf, resistances: resistances)
+    }
+
+    func compileResistorNetwork(title: String, language: String) -> Illustration? {
+        guard let network = resistorNetwork() else { return nil }
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double) -> String { canvas.number(value, digits: 3) }
+        let count = network.resistances.count
+        let names = (1...count).map { "R" + Self.subscripted($0) }
+        let steps = 4
+        let drawn = Teach.start(1), solved = Teach.start(2), shown = Teach.start(3)
+        let currents = network.branchCurrents, voltages = network.voltages
+
+        // Words first.
+        if network.parallel {
+            let reciprocal = network.resistances.map { "1/\(n($0))" }.joined(separator: " + ")
+            canvas.caption("1/Req = \(names.map { "1/\($0)" }.joined(separator: " + ")) = \(reciprocal)  ⇒  Req = \(n(network.equivalent)) Ω",
+                           row: 0, color: "white", visible: Anim.after(solved))
+            let sum = currents.map { n($0) }.joined(separator: " + ")
+            canvas.caption("I = ε/Req = \(n(network.current)) A = " + (0..<count).map { "I" + Self.subscripted($0 + 1) }.joined(separator: " + ") + " = \(sum) A",
+                           row: 1, color: "accent", visible: Anim.after(shown))
+        } else {
+            canvas.caption("Req = \(names.joined(separator: " + ")) = \(network.resistances.map { n($0) }.joined(separator: " + ")) = \(n(network.equivalent)) Ω",
+                           row: 0, color: "white", visible: Anim.after(solved))
+            canvas.caption("I = ε/Req = \(n(network.emf))/\(n(network.equivalent)) = \(n(network.current)) A  ·  ΣU = \(n(voltages.reduce(0, +))) V = ε",
+                           row: 1, color: "accent", visible: Anim.after(shown))
+        }
+
+        // The loop: the source on the left, wires round, the resistors in their place.
+        let top = 4.2, bottom = 1.8, left = 1.4, right = 8.6
+        let flowing = { (value: Double) in "\(Anim.n(value))*\(Anim.ramp(shown, shown + 0.3))" }
+        func wire(_ x: Double, _ y: Double, _ x2: Double, _ y2: Double, current: Double, visible: String? = nil) {
+            canvas.elements.append(.init(kind: .line, x: Anim.n(x), y: Anim.n(y), x2: Anim.n(x2), y2: Anim.n(y2), current: flowing(current),
+                                         visible: visible ?? Anim.after(Teach.start(0))))
+        }
+        func part(_ name: String, _ x: Double, _ y: Double, _ x2: Double, _ y2: Double, current: Double, visible: String? = nil) {
+            canvas.elements.append(.init(kind: .component, x: Anim.n(x), y: Anim.n(y), x2: Anim.n(x2), y2: Anim.n(y2), color: nil,
+                                         component: name, current: flowing(current), visible: visible))
+        }
+        // The wires and the source come first; where a resistor will go, a plain wire stands until it is drawn.
+        let first = Teach.start(0)
+        let wired = Anim.after(first)
+        let beforeResistors = Anim.window(first, drawn)
+        part("battery", left, bottom, left, top, current: network.current, visible: wired)
+        canvas.label("ε = \(n(network.emf)) V", left - 0.15, 3.0, anchor: "trailing", color: "white", visible: wired)
+        var resistorMiddles: [Double] = []
+        if network.parallel {
+            let xs = count == 2 ? [4.4, 6.8] : [3.6, 5.5, 7.4]
+            resistorMiddles = xs
+            // What each stretch of the rails carries: everything, then what the branches before it did not take.
+            var carried = network.current
+            var previousX = left
+            for (index, x) in xs.enumerated() {
+                wire(previousX, top, x, top, current: carried)
+                wire(x, bottom, previousX, bottom, current: carried)
+                carried -= currents[index]
+                previousX = x
+            }
+            for (index, x) in xs.enumerated() {
+                wire(x, top, x, bottom, current: currents[index], visible: beforeResistors)
+                part("resistor", x, top, x, bottom, current: currents[index], visible: Anim.after(drawn))
+                canvas.dot(x, top, color: "white", visible: wired)
+                canvas.dot(x, bottom, color: "white", visible: wired)
+                canvas.label("\(names[index]) = \(n(network.resistances[index])) Ω", x - 0.35, 3.45, anchor: "trailing", color: "white", visible: Anim.after(drawn))
+                canvas.label("I\(Self.subscripted(index + 1)) = \(n(currents[index])) A", x - 0.35, 2.75, anchor: "trailing", color: "accent", visible: Anim.after(shown))
+            }
+        } else {
+            let length = 1.4
+            let gap = (right - left - Double(count) * length) / Double(count + 1)
+            var x = left
+            for index in 0..<count {
+                let start = left + gap * Double(index + 1) + length * Double(index), end = start + length
+                wire(x, top, start, top, current: network.current)
+                wire(start, top, end, top, current: network.current, visible: beforeResistors)
+                part("resistor", start, top, end, top, current: network.current, visible: Anim.after(drawn))
+                canvas.label("\(names[index]) = \(n(network.resistances[index])) Ω", (start + end) / 2, top + 0.55, anchor: "center", color: "white", visible: Anim.after(drawn))
+                canvas.label("U\(Self.subscripted(index + 1)) = \(n(voltages[index])) V", (start + end) / 2, top - 0.55, anchor: "center", color: "accent", visible: Anim.after(shown))
+                resistorMiddles.append((start + end) / 2)
+                x = end
+            }
+            wire(x, top, right, top, current: network.current)
+            wire(right, top, right, bottom, current: network.current)
+            wire(right, bottom, left, bottom, current: network.current)
+            canvas.label("I = \(n(network.current)) A", right - 0.15, 3.0, anchor: "trailing", color: "accent", visible: Anim.after(shown))
+        }
+        _ = resistorMiddles
+        canvas.recordSteps(Teach.boundaries(steps: steps))
+        var parameters = [Self.slider("V", label: "ε (V)", value: network.emf, min: min(1, network.emf), max: max(24, network.emf))]
+        for (index, value) in network.resistances.enumerated() {
+            parameters.append(Self.slider("R\(index + 1)", label: "R\(Self.subscripted(index + 1)) (Ω)", value: value, min: min(5, value), max: max(60, value)))
+        }
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 1.0), parameters: parameters)
+    }
+}
