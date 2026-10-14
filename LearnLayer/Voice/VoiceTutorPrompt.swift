@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "10"
+    static let version = "11"
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -46,6 +46,9 @@ enum VoiceTutorPrompt {
         op is circle: "the [[0]]a is how quickly", "o [[0]]a". \
         Never put [[n]] on the word that names the symbol ("[[0]]acceleration", "[[0]]aceleração"). \
         Say the name, then mark the letter: "a aceleração, o [[0]]a". \
+        Each time you say that symbol again later, write the same [[n]] before it again, \
+        so its mark comes back on that word: "o [[1]]a … esse mesmo [[1]]a", \
+        "the [[0]]F … that same [[0]]F". \
         "term" for a circle or a highlight of a symbol is that one glyph ("a", "v_0"), \
         not the neighbouring letters ("ma") and not the name ("acceleration", "aceleração").
         - "highlight": underline a word, a line, or a symbol. "term" is that text, \
