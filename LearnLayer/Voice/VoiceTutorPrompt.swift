@@ -160,24 +160,33 @@ struct VoiceTutorContext: Equatable {
 
 enum VoiceTutorProvider {
     static func reply(for context: VoiceTutorContext) async throws -> VoiceTutorReply {
+        let reply: VoiceTutorReply
         if ExplanationProvider.usesMock {
-            return VoiceTutorReply(
+            reply = VoiceTutorReply(
                 spoken: "The letter a is the coefficient.",
                 drawing: [.circle(term: "a")]
             )
+        } else {
+            guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else {
+                throw ExplanationProvider.Failure.missingKey
+            }
+            let model = try await model(for: context)
+            reply = try await OpenRouterClient(apiKey: apiKey, model: model).voiceTutor(
+                transcript: context.transcript,
+                question: context.questionText,
+                page: context.pageText,
+                subject: context.subject,
+                language: VoiceLocale.promptLanguage(identifier: localeIdentifier(for: context))
+            )
         }
-        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else {
-            throw ExplanationProvider.Failure.missingKey
-        }
-        let model = try await model(for: context)
-        let reply = try await OpenRouterClient(apiKey: apiKey, model: model).voiceTutor(
-            transcript: context.transcript,
-            question: context.questionText,
-            page: context.pageText,
-            subject: context.subject,
-            language: VoiceLocale.promptLanguage(identifier: localeIdentifier(for: context))
-        )
-        return reply.namingTheFormula(asked: context.transcript + "\n" + context.questionText)
+        return completed(reply, for: context)
+    }
+
+    /// The formula a symbol answer is drawn on, from the page or the question when
+    /// the reply writes none, and the underline on the first "fórmula".
+    static func completed(_ reply: VoiceTutorReply, for context: VoiceTutorContext) -> VoiceTutorReply {
+        reply.holdingTheSymbol(question: context.questionText, page: context.pageText)
+            .namingTheFormula(asked: context.transcript + "\n" + context.questionText)
     }
 
     static func model(for context: VoiceTutorContext) async throws -> String {

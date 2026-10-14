@@ -30,7 +30,7 @@ struct VoiceCanvas: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var presented: String? {
-        VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: question, spoken: reply.spoken)
+        reply.presentedFormula(question: question)
     }
 
     var body: some View {

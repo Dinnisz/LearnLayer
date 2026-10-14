@@ -1016,6 +1016,23 @@ struct VoiceTutorTests {
         #expect(formulaStrokes.first?.rect == letterA)
     }
 
+    @Test func aSymbolAnswerKeepsThePageFormulaWhenTheReplyWritesNone() throws {
+        let reply = try VoiceTutorReply.decode(from: """
+        {"spoken":"Na tua página, o [[0]]a é a aceleração do carro. Queres que vejamos o termo com [[1]]a na fórmula?","drawing":[
+          {"op":"circle","term":"a","segment":null,"anchor":null,"point":null},
+          {"op":"highlight","term":"a","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        let context = VoiceTutorContext(
+            transcript: "o que significa a letra a", questionText: "",
+            pageText: "A car speeds up with a constant acceleration a.\nx(t) = x₀ + v₀t + ½at²\nWhen a is positive",
+            subject: "Física", knownNeedsStrong: true
+        )
+        let completed = VoiceTutorProvider.completed(reply, for: context)
+        #expect(completed.presentedFormula(question: context.questionText) == "x(t) = x_{0} + v_{0} t + \\frac{1}{2} a t^{2}")
+        #expect(completed.drawing == reply.drawing)
+    }
+
     @Test func aPortugueseAnswerWithAFormulaAlwaysDrawsIt() throws {
         let localized = """
         {"spoken":"A [[0]]força é igual à massa vezes a [[1]]a.","drawing":[

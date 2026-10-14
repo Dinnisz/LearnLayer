@@ -317,6 +317,70 @@ struct VoiceFlowTests {
         #expect(marked.namingTheFormula(asked: asked) == marked)
     }
 
+    static let samplePage = """
+    2.3  Uniformly accelerated motion
+    A car starts from position x₀ with initial velocity v₀ and speeds up with a constant
+    acceleration a. Its position at time t is given by the equation below. The term in t² is
+    what makes the graph of position against time a parabola rather than a straight line.
+    x(t) = x₀ + v₀t + ½at²
+    When a is positive the car speeds up and the curve bends upwards; when a is negative it
+    slows down and the curve bends the other way. Doubling a doubles the extra distance
+    covered at every instant.
+    """
+
+    @Test func explainingASymbolDrawsTheFormulaThatHoldsIt() throws {
+        let reply = try VoiceTutorReply.decode(from: """
+        {"spoken":"Na tua página, o [[0]]a é a aceleração do carro. Diz-nos com que rapidez a velocidade muda em cada segundo. Quando o [[0]]a é positivo, o carro acelera e a curva sobe. Quando é negativo, o carro trava. Queres que vejamos o que acontece ao termo com [[1]]a na fórmula?","drawing":[
+          {"op":"circle","term":"a","segment":null,"anchor":null,"point":null},
+          {"op":"highlight","term":"a","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        #expect(reply.presentedFormula(question: "") == nil)
+
+        let drawn = reply.holdingTheSymbol(question: "", page: Self.samplePage)
+            .namingTheFormula(asked: "o que significa a letra a\n")
+        #expect(drawn.contextFormula == kinematics)
+        #expect(drawn.drawing == reply.drawing)
+        let presented = try #require(drawn.presentedFormula(question: ""))
+        #expect(presented == kinematics)
+        #expect(VoiceCheckPlan.formulaLine(presented) == "formula \(kinematics)")
+        #expect(VoiceCheckPlan.formulaLine(nil) == "formula none")
+        let cues = SpeechSync.schedule(spoken: drawn.spoken, marks: drawn.drawing.map(\.cueMark), alignment: nil)
+        #expect(cues.count == 3)
+        let letterA = try #require(FormulaTerms.atomIndex(for: "a", in: kinematics))
+        for (index, cue) in zip([0, 0, 1], cues.sorted { $0.startUTF16 < $1.startUTF16 }) {
+            #expect(cue.index == index)
+            #expect(VoiceCanvasPlan.formulas(drawing: drawn.drawing, presented: presented, started: [cue.index]) == [kinematics])
+            let marks = VoiceCanvasPlan.marks(
+                on: kinematics, drawing: drawn.drawing, presented: presented, spoken: drawn.spoken, active: [cue.index], fontSize: 22
+            )
+            #expect(marks.count == 1)
+            #expect(marks.first?.stroke.kind == .circle)
+            #expect(marks.first?.stroke.atoms == [letterA])
+        }
+
+        let fromQuestion = reply.holdingTheSymbol(question: "x(t) = x₀ + v₀t + ½at²", page: "")
+        #expect(fromQuestion.presentedFormula(question: "x(t) = x₀ + v₀t + ½at²") == kinematics)
+        let runOn = Self.samplePage.replacingOccurrences(of: "line.\nx(t)", with: "line. x(t)")
+            .replacingOccurrences(of: "at²\nWhen", with: "at² When")
+        #expect(reply.holdingTheSymbol(question: "", page: runOn).contextFormula == kinematics)
+        #expect(reply.holdingTheSymbol(question: "", page: "No formula on this page.").contextFormula == nil)
+        #expect(reply.holdingTheSymbol(question: "", page: "Newton: F = m·g").contextFormula == nil)
+
+        let written = try VoiceTutorReply.decode(from: """
+        {"spoken":"O [[0]]a é a aceleração.","drawing":[
+          {"op":"circle","term":"a","segment":null,"anchor":null,"point":null},
+          {"op":"formula","term":null,"latex":"v = v_0 + a t","segment":0,"anchor":null,"point":null}
+        ]}
+        """).holdingTheSymbol(question: "", page: Self.samplePage)
+        #expect(written.contextFormula == nil)
+        #expect(written.presentedFormula(question: "") == "v = v_0 + a t")
+
+        #expect(VoiceCheckPlan.writtenEquations(in: "Se v = v₀ − 9.8t, então\ns = ½gt² quando cai") == [
+            "v = v_{0} - 9.8 t", "s = \\frac{1}{2} g t^{2}",
+        ])
+    }
+
     @Test func aRingKeepsOffTheGlyphBesideIt() {
         let m = MarkRect(x: 0, y: 4, width: 12, height: 12)
         let a = MarkRect(x: 13.4, y: 8, width: 8.6, height: 8)

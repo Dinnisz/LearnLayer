@@ -96,7 +96,8 @@ enum VoiceCheck {
         write(orb(phase: .thinking, speaking: false, level: 0, focus: nil, count: count), to: output.appendingPathComponent("orb-thinking.png"))
         write(orb(phase: .presenting, speaking: true, level: 0.75, focus: nil, count: count), to: output.appendingPathComponent("orb-speaking.png"))
         let graphs = VoiceGraphSession()
-        let latex = VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: question, spoken: reply.spoken)
+        let latex = reply.presentedFormula(question: question)
+        print(VoiceCheckPlan.formulaLine(latex))
         let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
         var said: [Int: Int] = [:]
         for cue in cues.sorted(by: { $0.startUTF16 < $1.startUTF16 }) {

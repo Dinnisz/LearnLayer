@@ -16,6 +16,30 @@ struct VoiceTutorReply: Equatable {
     var markerCount: Int = 0
     /// Where each `[[n]]` stood in `spoken`. Every one of them has a cue.
     var markerOffsets: [Int] = []
+    /// The formula on the page or in the question that holds the symbol explained,
+    /// drawn when the reply writes no formula of its own.
+    var contextFormula: String?
+
+    /// The formula the marks are drawn on, with `question` as the open question.
+    func presentedFormula(question: String) -> String? {
+        VoiceCheckPlan.presentedFormula(drawing: drawing, question: question, spoken: spoken, context: contextFormula)
+    }
+
+    /// Keeps the formula that holds the explained symbol when the reply writes none:
+    /// "o que significa a letra a" draws x(t) = x₀ + v₀t + ½at² from the page.
+    func holdingTheSymbol(question: String, page: String) -> VoiceTutorReply {
+        guard VoiceCheckPlan.writtenFormula(drawing) == nil else { return self }
+        var symbols: [String] = []
+        for command in drawing {
+            let mentioned = command.mentioned.flatMap { SpeechSync.isArticle($0) && $0.lowercased() != "a" ? nil : $0 }
+            var names = [command.term, mentioned]
+            if case .arrow(let from, let to) = command.kind { names += [from, to] }
+            for name in names.compactMap({ $0 }) where !symbols.contains(name) { symbols.append(name) }
+        }
+        var copy = self
+        copy.contextFormula = VoiceCheckPlan.contextFormula(symbols: symbols, question: question, page: page)
+        return copy
+    }
 
     /// How many marks are on screen at `fraction` of the utterance (0...1).
     /// The first mark is there as speech starts; the rest arrive in order.
@@ -81,8 +105,7 @@ struct VoiceTutorReply: Equatable {
     /// the model put no marker there. A formula mark without a marker is moved to
     /// that word; otherwise one is added. Unchanged when a marker already underlines it.
     func namingTheFormula(asked: String) -> VoiceTutorReply {
-        let latex = VoiceCheckPlan.presentedFormula(drawing: drawing, question: asked, spoken: spoken)
-            ?? VoiceCheckPlan.inlineEquation(in: asked)
+        let latex = presentedFormula(question: asked) ?? VoiceCheckPlan.inlineEquation(in: asked)
         guard let latex, Self.formulaWord(in: asked) != nil || VoiceCheckPlan.inlineEquation(in: asked) != nil,
               let at = Self.formulaWord(in: spoken) else { return self }
         let underlined = drawing.contains { command in

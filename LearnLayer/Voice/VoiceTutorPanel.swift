@@ -32,7 +32,7 @@ struct VoiceTutorPanel: View {
     /// when the mark has nothing on a formula, it stays in the header.
     private var perched: Bool {
         guard VoiceMascot.travels(mascot), let reply = session.reply, let lit = session.activeMarks.last else { return false }
-        let presented = VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: session.question, spoken: reply.spoken)
+        let presented = reply.presentedFormula(question: session.question)
         return VoiceCanvasPlan.drawsOnFormula(lit, drawing: reply.drawing, presented: presented, spoken: reply.spoken, fontSize: fontSize)
     }
 

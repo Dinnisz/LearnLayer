@@ -205,7 +205,19 @@ enum VoiceCheckPlan {
 
     /// The formula on the voice-check card. A parsed formula wins, then an equation
     /// written as a mark, then one in the question or the spoken answer.
-    static func presentedFormula(drawing: [VoiceDrawingCommand], question: String, spoken: String) -> String? {
+    /// `context` is the formula from the page or the question that holds the symbol
+    /// the answer explains, used when the reply writes none.
+    static func presentedFormula(
+        drawing: [VoiceDrawingCommand], question: String, spoken: String, context: String? = nil
+    ) -> String? {
+        if let written = writtenFormula(drawing) { return written }
+        if let found = equation(in: question) { return found }
+        if let context = context?.trimmingCharacters(in: .whitespacesAndNewlines), !context.isEmpty { return context }
+        return equation(in: spoken)
+    }
+
+    /// The formula the reply itself writes, as a formula mark or an equation term.
+    static func writtenFormula(_ drawing: [VoiceDrawingCommand]) -> String? {
         var formulas: [String] = []
         for command in drawing {
             if case .formula(let latex) = command.kind {
@@ -214,10 +226,93 @@ enum VoiceCheckPlan {
                 formulas.append(equation)
             }
         }
-        if let written = backdropLatex(question: "", formulas: formulas) { return written }
-        if let found = equation(in: question) { return found }
-        return equation(in: spoken)
+        return backdropLatex(question: "", formulas: formulas)
     }
+
+    /// The first equation in the question, then on the page, that holds one of
+    /// `symbols`. Nil when none does.
+    static func contextFormula(symbols: [String], question: String, page: String) -> String? {
+        let symbols = symbols.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !symbols.isEmpty else { return nil }
+        for text in [question, page] {
+            for latex in writtenEquations(in: text) where symbols.contains(where: { FormulaTerms.atomIndex(for: $0, in: latex) != nil }) {
+                return latex
+            }
+        }
+        return nil
+    }
+
+    /// Equations in page or question text, as LaTeX, in order. PDF text keeps
+    /// subscripts, superscripts and fractions as Unicode: "x(t) = x₀ + v₀t + ½at²"
+    /// is `x(t) = x_{0} + v_{0} t + \frac{1}{2} a t^{2}`. A sentence that only
+    /// contains "=" is not one.
+    static func writtenEquations(in text: String) -> [String] {
+        var found: [String] = []
+        for line in text.components(separatedBy: .newlines) {
+            guard let equals = line.firstIndex(of: "=") else { continue }
+            let before = String(line[..<equals])
+            guard let name = before.range(of: #"(?<![\p{L}\p{N}])[A-Za-z][0-9₀-₉]*(\([A-Za-z]\))?\s*$"#, options: .regularExpression) else { continue }
+            let left = before[name].trimmingCharacters(in: .whitespaces)
+            var right = String(line[line.index(after: equals)...])
+            if let end = right.range(of: #"[,;:?!]|\.(\s|$)"#, options: .regularExpression) {
+                right = String(right[..<end.lowerBound])
+            }
+            let tokens = right.split(whereSeparator: \.isWhitespace).map(String.init).prefix { token in
+                !(token.count >= 3 && token.allSatisfy(\.isLetter) && !mathWords.contains(token.lowercased()))
+            }
+            guard !tokens.isEmpty else { continue }
+            found.append(mathLatex(left + " = " + tokens.joined(separator: " ")))
+        }
+        return found
+    }
+
+    /// Unicode math as LaTeX, each single-letter factor apart so its glyph can be marked.
+    private static func mathLatex(_ text: String) -> String {
+        var out = ""
+        let characters = Array(text)
+        var index = 0
+        func spaced() {
+            if let last = out.last, last.isLetter || last.isNumber || last == "}" { out += " " }
+        }
+        while index < characters.count {
+            let character = characters[index]
+            if character.isLetter, character.isASCII {
+                var end = index
+                while end < characters.count, characters[end].isLetter, characters[end].isASCII { end += 1 }
+                let run = String(characters[index..<end])
+                spaced()
+                out += mathWords.contains(run.lowercased()) ? "\\" + run + " " : run.map(String.init).joined(separator: " ")
+                index = end
+                continue
+            }
+            if subscripts[character] != nil || superscripts[character] != nil {
+                let lowered = subscripts[character] != nil
+                let map = lowered ? subscripts : superscripts
+                var digits = ""
+                while index < characters.count, let digit = map[characters[index]] {
+                    digits.append(digit)
+                    index += 1
+                }
+                out += (lowered ? "_{" : "^{") + digits + "}"
+                continue
+            }
+            switch character {
+            case "½": spaced(); out += "\\frac{1}{2} "
+            case "¼": spaced(); out += "\\frac{1}{4} "
+            case "¾": spaced(); out += "\\frac{3}{4} "
+            case "⅓": spaced(); out += "\\frac{1}{3} "
+            case "−", "–": out += "-"
+            case "·", "×": out += " \\cdot "
+            default: out.append(character)
+            }
+            index += 1
+        }
+        return out.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    private static let subscripts: [Character: Character] = Dictionary(uniqueKeysWithValues: zip("₀₁₂₃₄₅₆₇₈₉", "0123456789"))
+    private static let superscripts: [Character: Character] = Dictionary(uniqueKeysWithValues: zip("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789"))
 
     /// A short equation, including one line inside a longer question.
     /// A Portuguese sentence that merely mentions a formula is not one.
@@ -266,6 +361,11 @@ enum VoiceCheckPlan {
     }
 
     private static let mathWords: Set<String> = ["sin", "cos", "tan", "exp", "log", "sqrt", "abs"]
+
+    /// `formula <latex>`, or `formula none` when the canvas draws no formula.
+    static func formulaLine(_ latex: String?) -> String {
+        "formula " + (latex ?? "none")
+    }
 
     /// `markers cued C of N`: how many `[[n]]` offsets start a cue.
     static func markersCuedLine(cues: [SpeechCue], markerOffsets: [Int]) -> String {
