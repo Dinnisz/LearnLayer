@@ -470,3 +470,125 @@ extension PremadeFigureBatch3MathTests {
         }
     }
 }
+
+// MARK: - Solids
+
+extension PremadeFigureBatch3MathTests {
+    /// The lines of a scene at the end of its animation: colour, dashed, and length in world units.
+    private func lines(_ built: Illustration) -> [(color: String, dashed: Bool, length: Double)] {
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        return built.elements.compactMap { element in
+            guard element.kind == .line, let x = compiled.value(element.x, values), let y = compiled.value(element.y, values),
+                  let x2 = compiled.value(element.x2, values), let y2 = compiled.value(element.y2, values) else { return nil }
+            return (element.color ?? "white", element.dashed == true, hypot(x2 - x, y2 - y))
+        }
+    }
+
+    @Test func solidMeasuresAreRight() throws {
+        let box = try #require(PremadeFigure.solidMeasures(kind: "prism", a: 2, b: 3, h: 4, r: nil))
+        #expect(box.volume == 24 && box.total == 52 && box.lateral == 40)
+        let pyramid = try #require(PremadeFigure.solidMeasures(kind: "pyramid", a: 4, b: nil, h: 3, r: nil))
+        #expect(abs((pyramid.slant ?? 0) - 13.0.squareRoot()) < 1e-12)
+        #expect(abs(pyramid.volume - 16) < 1e-12)
+        #expect(abs((pyramid.lateral ?? 0) - 4 * (4 * 13.0.squareRoot() / 2)) < 1e-12, "four triangles of base a and height s")
+        #expect(abs(pyramid.total - (16 + 8 * 13.0.squareRoot())) < 1e-12)
+        let cylinder = try #require(PremadeFigure.solidMeasures(kind: "cylinder", a: nil, b: nil, h: 5, r: 2))
+        #expect(abs(cylinder.volume - 20 * Double.pi) < 1e-9 && abs(cylinder.total - 28 * Double.pi) < 1e-9)
+        #expect(abs((cylinder.lateral ?? 0) - 20 * Double.pi) < 1e-9)
+        let cone = try #require(PremadeFigure.solidMeasures(kind: "cone", a: nil, b: nil, h: 4, r: 3))
+        #expect(cone.slant == 5 && abs(cone.volume - 12 * Double.pi) < 1e-9 && abs(cone.total - 24 * Double.pi) < 1e-9)
+        #expect(abs((cone.lateral ?? 0) - 15 * Double.pi) < 1e-9)
+        let sphere = try #require(PremadeFigure.solidMeasures(kind: "sphere", a: nil, b: nil, h: nil, r: 3))
+        #expect(abs(sphere.volume - 36 * Double.pi) < 1e-9 && abs(sphere.total - 36 * Double.pi) < 1e-9)
+        // A cone is a third of the cylinder on the same base and height.
+        let same = try #require(PremadeFigure.solidMeasures(kind: "cylinder", a: nil, b: nil, h: 4, r: 3))
+        #expect(abs(same.volume - 3 * cone.volume) < 1e-9)
+        #expect(PremadeFigure.solidMeasures(kind: "cone", a: nil, b: nil, h: 0, r: 3) == nil)
+        #expect(PremadeFigure.solidMeasures(kind: "torus", a: 1, b: 1, h: 1, r: 1) == nil)
+    }
+
+    @Test func prismIsDrawnWithItsHiddenEdgesDashed() throws {
+        let built = try scene("solids", #"{"kind": "prism", "a": 3, "b": 2, "h": 4}"#)
+        let drawn = lines(built)
+        let solid = drawn.filter { $0.color == "white" && !$0.dashed }, hidden = drawn.filter { $0.color == "muted" && $0.dashed }
+        #expect(solid.count == 9 && hidden.count == 3, "a box shows 9 edges and hides 3")
+        // Width : height of the front face is a : h, and the receding edge is b·√(0.45² + 0.3²) long.
+        #expect(abs(solid[0].length / solid[1].length - 3.0 / 4.0) < 1e-3)
+        #expect(abs(hidden[0].length / solid[0].length - 2 * (0.45 * 0.45 + 0.3 * 0.3).squareRoot() / 3) < 1e-3)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("Volume V = a·b·h = 3·2·4 = 24"), "\(labels)")
+        #expect(labels.contains("Área total: Aₜ = 2(ab + ah + bh) = 52"), "\(labels)")
+        for name in ["a", "b", "h"] { #expect(labels.contains(name), "\(name) missing in \(labels)") }
+        // A square-based prism may give only a.
+        let square = try scene("solids", #"{"kind": "prism", "a": 2, "h": 5}"#)
+        #expect(AnimatedFigureCheck.finalLabels(square).contains("Volume V = a·b·h = 2·2·5 = 20"))
+    }
+
+    @Test func pyramidShowsItsHeightAndSlantHeight() throws {
+        let built = try scene("solids", #"{"kind": "pyramid", "a": 4, "h": 3}"#)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("Volume V = a²·h/3 = 4²·3/3 = 16"), "\(labels)")
+        #expect(labels.contains { $0.contains("s = √(h² + (a/2)²) = 3,606") && $0.contains("Área total: a² + 2as = 44,84") }, "\(labels)")
+        for name in ["a", "h", "s"] { #expect(labels.contains(name), "\(name) missing in \(labels)") }
+        // Four visible edges to the apex are drawn (three seen, one hidden), and the height and slant height are dashed.
+        let drawn = lines(built)
+        #expect(drawn.filter { $0.color == "white" && !$0.dashed }.count == 2 + 3)
+        #expect(drawn.filter { $0.dashed && $0.color == "muted" }.count == 3, "two hidden base edges and the hidden edge to the apex")
+        #expect(drawn.filter { $0.dashed && ($0.color == "second" || $0.color == "accent") }.count == 2)
+    }
+
+    @Test func cylinderAndConeKeepTheirProportions() throws {
+        let cylinder = try scene("solids", #"{"kind": "cylinder", "r": 2, "h": 5}"#)
+        let time = 0.95 * (cylinder.duration ?? 0)
+        let ellipses = cylinder.elements.filter { $0.kind == .curve }
+        #expect(ellipses.count == 3, "top, front of the base, hidden back of the base")
+        // The top ellipse is the one that reaches highest.
+        let top = try #require(ellipses.max { (AnimatedFigureCheck.curvePoints($0, cylinder, at: time).map(\.y).max() ?? 0) < (AnimatedFigureCheck.curvePoints($1, cylinder, at: time).map(\.y).max() ?? 0) })
+        let points = AnimatedFigureCheck.curvePoints(top, cylinder, at: time)
+        let width = (points.map(\.x).max() ?? 0) - (points.map(\.x).min() ?? 0)
+        let heightOfEllipse = (points.map(\.y).max() ?? 0) - (points.map(\.y).min() ?? 0)
+        #expect(abs(heightOfEllipse / width - 0.3) < 1e-2, "a circle seen from the side is a flattened ellipse")
+        // Side lines: h = 5 against a diameter of 4.
+        let sides = lines(cylinder).filter { $0.color == "white" && !$0.dashed }
+        #expect(sides.count == 2 && abs(sides[0].length / width - 5.0 / 4.0) < 1e-2)
+        let labels = AnimatedFigureCheck.finalLabels(cylinder)
+        #expect(labels.contains { $0.contains("V = π·r²·h = π·2²·5 = 62,83") }, "\(labels)")
+        #expect(labels.contains("Área total: Aₜ = 2πr(r + h) = 87,96"), "\(labels)")
+        let cone = try scene("solids", #"{"kind": "cone", "r": 3, "h": 4}"#)
+        let coneLabels = AnimatedFigureCheck.finalLabels(cone)
+        #expect(coneLabels.contains { $0.contains("g = √(r² + h²) = 5") && $0.contains("πr(r + g) = 75,4") }, "\(coneLabels)")
+        #expect(coneLabels.contains("Volume V = π·r²·h/3 = 37,7"))
+        for name in ["r", "h", "g"] { #expect(coneLabels.contains(name)) }
+        // The slant sides meet at the apex above the centre of the base.
+        let solidSides = lines(cone).filter { $0.color == "white" && !$0.dashed }
+        #expect(solidSides.count == 2 && abs(solidSides[0].length - solidSides[1].length) < 1e-6)
+    }
+
+    @Test func sphereHasRadiusAndEquator() throws {
+        let built = try scene("solids", #"{"kind": "sphere", "r": 3}"#)
+        let time = 0.95 * (built.duration ?? 0)
+        let curves = built.elements.filter { $0.kind == .curve }
+        #expect(curves.count == 3)
+        let circle = AnimatedFigureCheck.curvePoints(curves[0], built, at: time, samples: 120)
+        let centre = Point2D(x: ((circle.map(\.x).max() ?? 0) + (circle.map(\.x).min() ?? 0)) / 2, y: ((circle.map(\.y).max() ?? 0) + (circle.map(\.y).min() ?? 0)) / 2)
+        let radius = ((circle.map(\.x).max() ?? 0) - (circle.map(\.x).min() ?? 0)) / 2
+        for point in circle { #expect(abs(hypot(point.x - centre.x, point.y - centre.y) - radius) < 1e-3, "a sphere is round") }
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains { $0.contains("V = 4πr³/3 = 4π·3³/3 = 113,1") }, "\(labels)")
+        #expect(labels.contains { $0.contains("A = 4πr² = 113,1") })
+        #expect(labels.contains("r"))
+    }
+
+    @Test func solidSlidersAndRefusals() throws {
+        let cone = figure("solids", #"{"kind": "cone", "r": 3, "h": 4}"#)
+        #expect(cone.needsParameterRecompile)
+        let moved = try #require(cone.mergingParameters(["r": 1, "h": 6]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(moved).contains { $0.contains("g = √(r² + h²) = 6,083") })
+        #expect(moved.parameters?.map(\.name) == ["r", "h"])
+        for json in [#"{"kind": "prism", "a": 3, "b": 2}"#, #"{"kind": "cone", "r": -1, "h": 2}"#, #"{"kind": "sphere"}"#,
+                     #"{"kind": "torus", "r": 1}"#, #"{"kind": "pyramid", "a": 0, "h": 2}"#] {
+            #expect(figure("solids", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
+}

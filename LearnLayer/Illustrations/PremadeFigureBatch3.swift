@@ -13,7 +13,7 @@ import Foundation
 extension PremadeFigure {
     enum Batch3Kind: String, CaseIterable {
         // Mathematics
-        case modulus, bolzano, sequenceTerms, argandPlane, space3D
+        case modulus, bolzano, sequenceTerms, argandPlane, space3D, solids
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -25,6 +25,7 @@ extension PremadeFigure {
         case .sequenceTerms: scene = compileSequenceTerms(title: title, language: language)
         case .argandPlane: scene = compileArgandPlane(title: title, language: language)
         case .space3D: scene = compileSpace3D(title: title, language: language)
+        case .solids: scene = compileSolids(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -41,11 +42,12 @@ extension PremadeFigure {
         "sequenceTerms {kind \"arithmetic\" (u1, d) | \"geometric\" (u1, r) | \"general\" (u in n), count 4…16} — the terms one by one, with the limit when it converges;",
         "argandPlane {operation \"polar\" (re, im: modulus, argument, conjugate) | \"add\" | \"multiply\" (also re2, im2)} — complex numbers as vectors in the Argand plane;",
         "space3D {mode \"vectors\" (u [x, y, z], v [x, y, z], operation \"sum\"|\"cross\"|\"dot\") | \"plane\" (a, b, c, d for ax + by + cz = d)} — vectors and planes in space, cabinet projection;",
+        "solids {kind \"prism\" (a, b, h) | \"pyramid\" (a the square base, h) | \"cylinder\" (r, h) | \"cone\" (r, h) | \"sphere\" (r)} — the solid, its measures, volume and total area;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -72,6 +74,11 @@ extension PremadeFigure {
         sample("space3D", #"{"mode": "vectors", "operation": "dot", "u": [2, 2, 0], "v": [0, 2, 2]}"#),
         sample("space3D", #"{"mode": "plane", "a": 2, "b": 1, "c": -1, "d": 6}"#),
         sample("space3D", #"{"mode": "plane", "a": 1, "b": 1, "c": 1, "d": 0}"#),
+        sample("solids", #"{"kind": "prism", "a": 3, "b": 2, "h": 4}"#),
+        sample("solids", #"{"kind": "pyramid", "a": 4, "h": 3}"#),
+        sample("solids", #"{"kind": "cylinder", "r": 2, "h": 5}"#),
+        sample("solids", #"{"kind": "cone", "r": 3, "h": 4}"#),
+        sample("solids", #"{"kind": "sphere", "r": 3}"#),
     ]
 }
 

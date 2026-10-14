@@ -823,3 +823,203 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
     }
 }
+
+// MARK: - Solids
+
+extension PremadeFigure {
+    struct SolidMeasures: Equatable {
+        var volume: Double
+        var total: Double
+        var lateral: Double?
+        /// The slant height of a pyramid or the generatrix of a cone.
+        var slant: Double?
+    }
+
+    /// Volume and surface areas of the solids an exam asks for. Nil when a measure is missing or not positive.
+    static func solidMeasures(kind: String, a: Double?, b: Double?, h: Double?, r: Double?) -> SolidMeasures? {
+        func ok(_ value: Double?) -> Double? {
+            guard let value, value.isFinite, value > 0, value <= 1e3 else { return nil }
+            return value
+        }
+        switch kind {
+        case "prism":
+            guard let a = ok(a), let b = ok(b), let h = ok(h) else { return nil }
+            return SolidMeasures(volume: a * b * h, total: 2 * (a * b + a * h + b * h), lateral: 2 * h * (a + b), slant: nil)
+        case "pyramid":
+            guard let a = ok(a), let h = ok(h) else { return nil }
+            let slant = (h * h + a * a / 4).squareRoot()
+            return SolidMeasures(volume: a * a * h / 3, total: a * a + 2 * a * slant, lateral: 2 * a * slant, slant: slant)
+        case "cylinder":
+            guard let r = ok(r), let h = ok(h) else { return nil }
+            return SolidMeasures(volume: Double.pi * r * r * h, total: 2 * Double.pi * r * (r + h), lateral: 2 * Double.pi * r * h, slant: nil)
+        case "cone":
+            guard let r = ok(r), let h = ok(h) else { return nil }
+            let slant = (r * r + h * h).squareRoot()
+            return SolidMeasures(volume: Double.pi * r * r * h / 3, total: Double.pi * r * (r + slant), lateral: Double.pi * r * slant, slant: slant)
+        case "sphere":
+            guard let r = ok(r) else { return nil }
+            return SolidMeasures(volume: 4 * Double.pi * r * r * r / 3, total: 4 * Double.pi * r * r, lateral: nil, slant: nil)
+        default:
+            return nil
+        }
+    }
+
+    /// Where a point of a sketch lands in the picture: one scale for both directions.
+    private struct SketchFrame {
+        let scale: Double
+        let offset: Point2D
+
+        init(points: [Point2D], minX: Double = 1.3, maxX: Double = 8.7, minY: Double = 1.55, maxY: Double = 4.85) {
+            let xs = points.map(\.x), ys = points.map(\.y)
+            let low = Point2D(x: xs.min() ?? 0, y: ys.min() ?? 0), high = Point2D(x: xs.max() ?? 1, y: ys.max() ?? 1)
+            scale = min((maxX - minX) / max(high.x - low.x, 1e-6), (maxY - minY) / max(high.y - low.y, 1e-6))
+            offset = Point2D(x: (minX + maxX) / 2 - scale * (low.x + high.x) / 2, y: (minY + maxY) / 2 - scale * (low.y + high.y) / 2)
+        }
+
+        func callAsFunction(_ p: Point2D) -> Point2D { Point2D(x: offset.x + scale * p.x, y: offset.y + scale * p.y) }
+    }
+
+    /// The oblique view of a box: width to the right, height up, depth going up and to the right.
+    private static func oblique(_ x: Double, _ y: Double, _ z: Double) -> Point2D { Point2D(x: x + 0.45 * y, y: z + 0.3 * y) }
+
+    func compileSolids(title: String, language: String) -> Illustration? {
+        let kind = textParam("kind") ?? "prism"
+        let a = numberParam("a"), b = numberParam("b") ?? (kind == "prism" ? numberParam("a") : nil), h = numberParam("h"), r = numberParam("r")
+        guard let measures = Self.solidMeasures(kind: kind, a: a, b: b, h: h, r: r) else { return nil }
+        var canvas = FigureCanvas(language: language)
+        let steps = 4
+        let number = { (value: Double) in canvas.number(value, digits: 4) }
+
+        // Words first.
+        var volumeText = "", areaText = ""
+        let areaName = canvas.say("Área total: ", "Total area: ")
+        switch kind {
+        case "prism":
+            volumeText = "Volume V = a·b·h = \(number(a ?? 0))·\(number(b ?? 0))·\(number(h ?? 0)) = \(number(measures.volume))"
+            areaText = areaName + "Aₜ = 2(ab + ah + bh) = \(number(measures.total))"
+        case "pyramid":
+            volumeText = "Volume V = a²·h/3 = \(number(a ?? 0))²·\(number(h ?? 0))/3 = \(number(measures.volume))"
+            areaText = "s = √(h² + (a/2)²) = \(number(measures.slant ?? 0)) ⇒ " + areaName + "a² + 2as = \(number(measures.total))"
+        case "cylinder":
+            volumeText = "Volume V = π·r²·h = π·\(number(r ?? 0))²·\(number(h ?? 0)) = \(number(measures.volume))"
+            areaText = areaName + "Aₜ = 2πr(r + h) = \(number(measures.total))"
+        case "cone":
+            volumeText = "Volume V = π·r²·h/3 = \(number(measures.volume))"
+            areaText = "g = √(r² + h²) = \(number(measures.slant ?? 0)) ⇒ " + areaName + "πr(r + g) = \(number(measures.total))"
+        default:
+            volumeText = "Volume V = 4πr³/3 = 4π·\(number(r ?? 0))³/3 = \(number(measures.volume))"
+            areaText = canvas.say("Área da superfície: ", "Surface area: ") + "A = 4πr² = \(number(measures.total))"
+        }
+        canvas.caption(volumeText, row: 0, color: "white", visible: Anim.after(Teach.start(2)))
+        canvas.caption(areaText, row: 1, color: "accent", visible: Anim.after(Teach.start(3)))
+
+        let shape = Teach.start(0), shapeEnd = shape + 0.9
+        let measured = Anim.after(Teach.start(1))
+        func edge(_ p: Point2D, _ q: Point2D, hidden: Bool = false) {
+            canvas.growingLine(p, q, start: shape, end: shapeEnd, color: hidden ? "muted" : "white", dashed: hidden)
+        }
+        func helper(_ p: Point2D, _ q: Point2D, color: String = "second") {
+            canvas.line(p.x, p.y, q.x, q.y, color: color, dashed: true, visible: measured)
+        }
+        func arcCurve(centre: Point2D, rx: Double, ry: Double, from: Double, to: Double, hidden: Bool, start: Double) {
+            let sweep = Anim.ramp(start, start + 0.9)
+            canvas.curve(x: "\(Anim.n(centre.x)) + \(Anim.n(rx))*cos(s)", y: "\(Anim.n(centre.y)) + \(Anim.n(ry))*sin(s)",
+                         from: Anim.n(from), to: "\(Anim.n(from)) + \(Anim.lit(to - from))*\(sweep)",
+                         color: hidden ? "muted" : "white", dashed: hidden)
+        }
+        func name(_ text: String, _ p: Point2D, color: String = "second") {
+            canvas.label(text, p.x, p.y, anchor: "center", color: color, visible: measured)
+        }
+        let pi = Double.pi
+
+        switch kind {
+        case "prism", "pyramid":
+            let width = a ?? 1, depth = kind == "prism" ? (b ?? 1) : (a ?? 1), height = h ?? 1
+            let o = Self.oblique
+            var corners: [Point2D] = [
+                o(0, 0, 0), o(width, 0, 0), o(width, 0, height), o(0, 0, height),
+                o(0, depth, 0), o(width, depth, 0), o(width, depth, height), o(0, depth, height),
+            ]
+            let apex = o(width / 2, depth / 2, height)
+            if kind == "pyramid" { corners.append(apex) }
+            let frame = SketchFrame(points: corners)
+            let v = corners.map { frame($0) }
+            if kind == "prism" {
+                for (from, to) in [(0, 1), (1, 2), (2, 3), (3, 0), (3, 7), (2, 6), (7, 6), (1, 5), (5, 6)] { edge(v[from], v[to]) }
+                for (from, to) in [(0, 4), (4, 5), (4, 7)] { edge(v[from], v[to], hidden: true) }
+                name("a", Point2D(x: (v[0].x + v[1].x) / 2, y: v[0].y - 0.3), color: "accent")
+                name("h", Point2D(x: v[0].x - 0.25, y: (v[0].y + v[3].y) / 2), color: "accent")
+                name("b", Point2D(x: (v[1].x + v[5].x) / 2 + 0.25, y: (v[1].y + v[5].y) / 2 - 0.12), color: "accent")
+            } else {
+                let top = frame(apex)
+                for (from, to) in [(0, 1), (1, 5)] { edge(v[from], v[to]) }
+                for (from, to) in [(0, 4), (4, 5)] { edge(v[from], v[to], hidden: true) }
+                for index in [0, 1, 5] { edge(v[index], top) }
+                edge(v[4], top, hidden: true)
+                // The height drops from the apex to the centre of the base; the slant height to the middle of a base edge.
+                let centre = frame(o(width / 2, depth / 2, 0)), middle = frame(o(width / 2, 0, 0))
+                helper(top, centre)
+                helper(top, middle, color: "accent")
+                canvas.dot(centre.x, centre.y, color: "second", visible: measured)
+                name("h", Point2D(x: top.x + 0.2, y: (top.y + centre.y) / 2 + 0.15))
+                name("s", Point2D(x: (top.x + middle.x) / 2 - 0.22, y: (top.y + middle.y) / 2 - 0.05), color: "accent")
+                name("a", Point2D(x: (v[0].x + v[1].x) / 2, y: v[0].y - 0.3), color: "accent")
+            }
+        case "cylinder", "cone":
+            let radius = r ?? 1, height = h ?? 1
+            let squash = 0.3
+            let apex = Point2D(x: 0, y: height)
+            var key: [Point2D] = [Point2D(x: -radius, y: -squash * radius), Point2D(x: radius, y: squash * radius + (kind == "cylinder" ? height : 0))]
+            key += [Point2D(x: radius, y: -squash * radius), Point2D(x: -radius, y: (kind == "cylinder" ? height : 0) + squash * radius), apex]
+            let frame = SketchFrame(points: key)
+            let scale = frame.scale
+            let bottom = frame(Point2D(x: 0, y: 0)), up = frame(apex)
+            let rx = scale * radius, ry = scale * squash * radius
+            // Base: its front half is seen, its back half is hidden.
+            arcCurve(centre: bottom, rx: rx, ry: ry, from: pi, to: 2 * pi, hidden: false, start: shape)
+            arcCurve(centre: bottom, rx: rx, ry: ry, from: 0, to: pi, hidden: true, start: shape)
+            if kind == "cylinder" {
+                arcCurve(centre: up, rx: rx, ry: ry, from: 0, to: 2 * pi, hidden: false, start: shape)
+                edge(Point2D(x: bottom.x - rx, y: bottom.y), Point2D(x: up.x - rx, y: up.y))
+                edge(Point2D(x: bottom.x + rx, y: bottom.y), Point2D(x: up.x + rx, y: up.y))
+                helper(up, Point2D(x: up.x + rx, y: up.y))
+                helper(up, bottom, color: "accent")
+                name("r", Point2D(x: up.x + rx / 2, y: up.y + 0.22))
+                name("h", Point2D(x: bottom.x - 0.25, y: (bottom.y + up.y) / 2), color: "accent")
+                canvas.dot(up.x, up.y, color: "second", visible: measured)
+            } else {
+                edge(Point2D(x: bottom.x - rx, y: bottom.y), up)
+                edge(Point2D(x: bottom.x + rx, y: bottom.y), up)
+                helper(up, bottom, color: "accent")
+                helper(bottom, Point2D(x: bottom.x + rx, y: bottom.y))
+                canvas.dot(bottom.x, bottom.y, color: "second", visible: measured)
+                name("h", Point2D(x: bottom.x - 0.25, y: (bottom.y + up.y) / 2), color: "accent")
+                name("r", Point2D(x: bottom.x + rx / 2, y: bottom.y - 0.24))
+                name("g", Point2D(x: (bottom.x + rx + up.x) / 2 + 0.25, y: (bottom.y + up.y) / 2 + 0.05), color: "white")
+            }
+        default:
+            let radius = r ?? 1
+            let frame = SketchFrame(points: [Point2D(x: -radius, y: -radius), Point2D(x: radius, y: radius)], minX: 3.2, maxX: 6.8)
+            let centre = frame(Point2D(x: 0, y: 0)), size = frame.scale * radius
+            arcCurve(centre: centre, rx: size, ry: size, from: 0, to: 2 * pi, hidden: false, start: shape)
+            arcCurve(centre: centre, rx: size, ry: 0.3 * size, from: pi, to: 2 * pi, hidden: false, start: shape)
+            arcCurve(centre: centre, rx: size, ry: 0.3 * size, from: 0, to: pi, hidden: true, start: shape)
+            helper(centre, Point2D(x: centre.x + size, y: centre.y))
+            canvas.dot(centre.x, centre.y, color: "second", visible: measured)
+            name("r", Point2D(x: centre.x + size / 2, y: centre.y + 0.25))
+        }
+        canvas.recordSteps(Teach.boundaries(steps: steps))
+        var parameters: [Illustration.Parameter] = []
+        func add(_ name: String, _ value: Double?) {
+            guard let value else { return }
+            parameters.append(Self.slider(name, label: name, value: value, min: min(1, value), max: max(6, value)))
+        }
+        switch kind {
+        case "prism": add("a", a); add("b", b); add("h", h)
+        case "pyramid": add("a", a); add("h", h)
+        case "cylinder", "cone": add("r", r); add("h", h)
+        default: add("r", r)
+        }
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
+    }
+}
