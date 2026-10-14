@@ -157,6 +157,16 @@ struct LatexTextTests {
         #expect(LatexText.normalized("[x]") == "[x]")
     }
 
+    /// `\n` in `\nexists` is not a row break; it must stay one symbol before `\lim`.
+    @Test func nexistsIsNotSplitBeforeLim() {
+        let latex = #"\nexists \lim_{x\to3} f(x)"#
+        #expect(LatexText.normalized(latex).contains(#"\text{∄}"#))
+        let plain = LatexText.unicode(latex)
+        #expect(plain.contains("∄"))
+        #expect(!plain.contains("nexistslim"))
+        #expect(plain.contains("lim"))
+    }
+
     /// sen and tg are operators like \sin: "g sen θ", not "gsenθ".
     @Test func functionNamesStayOperators() {
         #expect(LatexText.normalized(#"a=g\mathrm{sen}\theta"#) == #"a=g\sen \theta"#)
