@@ -11,7 +11,7 @@ import SwiftUI
 /// Debug-only: draws scenes off screen at a few moments, as PNGs, so the
 /// drawings can be checked without taking over the screen. Draws the sample
 /// scenes, or `Scenes.json` from the app's temporary directory when present.
-/// Launch with `-illustrationCheck`.
+/// Launch with `-illustrationCheck`, with `-premadeGallery` to draw the animated premade figures.
 enum IllustrationCheck {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-illustrationCheck") }
 
@@ -54,6 +54,12 @@ enum IllustrationCheck {
                 } catch {
                     report += "\(item.pdf) \(item.label): failed \(error)\n"
                 }
+            }
+        }
+        // `-premadeGallery` draws one sample of every animated premade type (and its variants) instead.
+        if ProcessInfo.processInfo.arguments.contains("-premadeGallery") {
+            scenes = PremadeFigure.animatedGallery.compactMap { figure in
+                figure.compile(title: figure.type, language: "Portuguese (Portugal)")
             }
         }
         for (index, scene) in scenes.enumerated() {
