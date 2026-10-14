@@ -11,7 +11,7 @@ enum LatexText {
     /// Shorthand the renderer doesn't read, in the form it does: \tfrac and
     /// \dfrac as \frac, \frac92 as \frac{9}{2}, "\ " as a space.
     static func normalized(_ latex: String) -> String {
-        var text = commandsForSymbols(latex)
+        var text = commandsForSymbols(trimStrayTrailingBackslash(latex))
         text = text.replacingOccurrences(of: #"\\(?:tfrac|dfrac|cfrac|nicefrac|sfrac|flatfrac)(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:dbinom|tbinom)(?![A-Za-z])"#, with: #"\\binom"#, options: .regularExpression)
         // \frac92, \frac1{x}, \frac{x}2: a single digit or letter without braces.
@@ -55,7 +55,24 @@ enum LatexText {
         }
         // Commands the renderer rejects, written as ones it accepts.
         // Before the spacing pass: a rewritten "\:" can sit in front of \times.
-        return avoidingTypesetterAssertion(rewritingUnsupportedCommands(text))
+        return avoidingTypesetterAssertion(rewritingUnsupportedCommands(dropTrailingLoneBackslash(text)))
+    }
+
+    /// Solver lines sometimes end with a stray `\`; trim that without touching
+    /// TeX row breaks (`\\ `) or trailing spaces the renderer needs.
+    private static func trimStrayTrailingBackslash(_ text: String) -> String {
+        var trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return dropTrailingLoneBackslash(trimmed)
+    }
+
+    private static func dropTrailingLoneBackslash(_ text: String) -> String {
+        var trimmed = text
+        while trimmed.hasSuffix("\\") {
+            let dropOne = trimmed.dropLast()
+            if dropOne.hasSuffix("\\") { break }
+            trimmed = String(dropOne)
+        }
+        return trimmed
     }
 
     /// One brace group, with a single level of braces inside it.

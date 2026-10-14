@@ -172,6 +172,10 @@ struct LatexTextTests {
         #expect(LatexText.normalized("f′(x)") == #"f^{\prime}(x)"#)
         #expect(LatexText.normalized(#"\text{d'água}"#) == #"\text{d'água}"#)
         #expect(LatexText.normalized(#"\'e"#) == #"\'e"#)
+        let answer = LatexText.normalized(#"g(0)=4-3e^{3}<0 \Rightarrow c\in]-1,0["#)
+        #expect(answer.contains(#"\Rightarrow"#))
+        #expect(!answer.hasSuffix("\\"))
+        #expect(!LatexText.normalized(#"g(0)=4-3e^{3}<0\"#).hasSuffix("\\"))
     }
 
     /// Every formula the stage check draws typesets: `9{,}1` once threw
