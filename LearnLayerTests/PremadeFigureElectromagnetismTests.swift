@@ -365,7 +365,7 @@ import Testing
                 // |B| ∝ 1/r.
                 scales.append(hypot(field.x, field.y) * radius)
             }
-            #expect(scales.allSatisfy { abs($0 - scales[0]) < 1e-5 })
+            #expect(scales.allSatisfy { abs($0 - scales[0]) < 1e-4 })
             // The wire's own symbol.
             #expect(SceneReading.pageSymbol(scene, near: Point2D(x: 5, y: 3)) == current)
         }

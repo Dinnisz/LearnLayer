@@ -482,8 +482,8 @@ struct FigureCanvas {
 
     /// A line of words for a result: row 0 above the picture, row 1 below it.
     @discardableResult
-    mutating func caption(_ text: String, row: Int = 0, color: String? = "white", visible: String? = nil) -> Bool {
-        label(text, 5.3, row == 0 ? 5.5 : 0.5, anchor: "center", color: color, visible: visible)
+    mutating func caption(_ text: String, row: Int = 0, color: String? = "white", visible: String? = nil, claim: Bool = true) -> Bool {
+        label(text, 5.3, row == 0 ? 5.5 : 0.5, anchor: "center", color: color, visible: visible, claim: claim)
     }
 
     /// Axes through zero where it lies in the frame, with a few numbered ticks.

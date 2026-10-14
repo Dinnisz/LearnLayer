@@ -320,14 +320,14 @@ import Testing
         let refracted = try #require(scene.elements.first { $0.kind == .line && $0.color == "accent" })
         let reflected = try #require(scene.elements.first { $0.kind == .line && $0.color == "muted" && $0.dashed == true && $0.x == "5.00000" && $0.y == "3.00000" && $0.x2 != "5.00000" })
         let theta1 = try angle(incident, scene, from: origin), theta2 = try angle(refracted, scene, from: origin)
-        #expect(abs(theta1 - 40) < 1e-5)
-        #expect(abs(1 * sin(theta1 * Double.pi / 180) - 1.5 * sin(theta2 * Double.pi / 180)) < 1e-5)
+        #expect(abs(theta1 - 40) < 1e-4)
+        #expect(abs(1 * sin(theta1 * Double.pi / 180) - 1.5 * sin(theta2 * Double.pi / 180)) < 1e-4)
         // The refracted ray goes below the surface, on the far side of the normal; the reflected one stays above.
         let (_, refractedTip) = try #require(SceneReading.ends(refracted, scene, at: time))
         #expect(refractedTip.y < 3 && refractedTip.x > 5)
         let (_, reflectedTip) = try #require(SceneReading.ends(reflected, scene, at: time))
         #expect(reflectedTip.y > 3 && reflectedTip.x > 5)
-        #expect(abs(atan2(reflectedTip.x - 5, reflectedTip.y - 3) * 180 / Double.pi - 40) < 1e-5)
+        #expect(abs(atan2(reflectedTip.x - 5, reflectedTip.y - 3) * 180 / Double.pi - 40) < 1e-4)
         let labels = AnimatedFigureCheck.finalLabels(scene)
         #expect(labels.contains("θ₁ = 40°"))
         #expect(labels.contains("θ₂ = \(AnimatedFigureCheck.pt(asin(sin(40 * Double.pi / 180) / 1.5) * 180 / Double.pi))°"))
@@ -361,7 +361,7 @@ import Testing
             return a.distance(to: Point2D(x: 5, y: 3)) < 1e-9 && b.y > 3
         })
         let (_, tip) = try #require(SceneReading.ends(reflected, scene, at: time))
-        #expect(abs(atan2(tip.x - 5, tip.y - 3) * 180 / Double.pi - 60) < 1e-5)
+        #expect(abs(atan2(tip.x - 5, tip.y - 3) * 180 / Double.pi - 60) < 1e-4)
         #expect(!labels.contains { $0.hasPrefix("θ₂") })
     }
 

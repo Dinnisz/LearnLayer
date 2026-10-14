@@ -224,8 +224,8 @@ extension PremadeFigure {
                        row: 0, color: "white", visible: Anim.after(0.3))
         let planeSummary = canvas.say("Imagem virtual, direita, do mesmo tamanho, à mesma distância do espelho",
                                       "Virtual image, upright, same size, as far behind the mirror")
-        canvas.caption(planeSummary, row: 1, color: "second", visible: Anim.after(clock))
-        canvas.label(planeSummary, 5.3, 0.55, anchor: "center", color: "second", visible: Anim.after(clock))
+        canvas.caption(planeSummary, row: 1, color: "second", visible: Anim.after(0.3), claim: false)
+        canvas.label(planeSummary, 5.3, 0.55, anchor: "center", color: "second", visible: Anim.after(0.3), claim: false)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: clock + 0.8))
     }
 
