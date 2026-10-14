@@ -70,8 +70,20 @@ struct LabelPlacerTests {
         #expect(abs(right[0].minX - 5.2) < 1e-9)
     }
 
+    @Test func aPointsNameStaysNearerItsOwnDotThanAnyOther() {
+        var placer = LabelPlacer(bounds: picture)
+        let own = (x: 5.0, y: 3.0)
+        // Just above the first spot, where a name would read as this dot's.
+        placer.dots = [Rect(centreX: 5.9, centreY: 3.7, width: 0.2, height: 0.2)]
+        let candidates = LabelPlacer.beside(own, width: 1.2, height: 0.4, gap: 0.2, step: 0.2, reach: 2, yUp: true)
+        let box = placer.place(candidates, for: own)
+        #expect(box.maxX < 5, "it goes to the free side")
+        #expect(box.distance(to: (x: 5.9, y: 3.7)) > box.distance(to: own))
+    }
+
     @Test func aSegmentCrossesABoxOnlyWhereItPassesThrough() {
         let box = Rect(minX: 1, minY: 1, maxX: 2, maxY: 2)
+        #expect(abs((box.entry((0, 1.5), (3, 1.5)) ?? 0) - 1.0 / 3) < 1e-9)
         #expect(box.crosses((0, 0), (3, 3)))
         #expect(box.crosses((1.5, 1.5), (5, 5)), "an end inside")
         #expect(!box.crosses((0, 2.5), (3, 2.5)))
@@ -234,12 +246,6 @@ struct LabelPlacerTests {
 
 @MainActor
 private extension LabelPlacer.Rect {
-    /// How far the box is from a point (0 inside it).
-    func distance(to point: (Double, Double)) -> Double {
-        let dx = max(minX - point.0, 0, point.0 - maxX), dy = max(minY - point.1, 0, point.1 - maxY)
-        return (dx * dx + dy * dy).squareRoot()
-    }
-
     /// How far the box is from a segment, by its samples.
     func distance(to a: (Double, Double), _ b: (Double, Double)) -> Double {
         (0...100).map { index in

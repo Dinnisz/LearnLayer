@@ -406,7 +406,7 @@ struct TemplateBuilder {
         let candidates = LabelPlacer.beside(
             (x: x, y: y), width: width(of: text), height: 0.62, gap: 0.2, step: 0.15, reach: 4.5, towards: towards, yUp: true
         )
-        let box = placer.place(candidates)
+        let box = placer.place(candidates, for: (x: x, y: y))
         return (box.minX, box.midY)
     }
 

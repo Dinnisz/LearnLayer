@@ -48,21 +48,31 @@ struct LabelPlacer {
             x >= minX && x <= maxX && y >= minY && y <= maxY
         }
 
-        /// The segment a–b passes through the box (Liang–Barsky clipping).
-        func crosses(_ a: (Double, Double), _ b: (Double, Double)) -> Bool {
-            if max(a.0, b.0) < minX || min(a.0, b.0) > maxX || max(a.1, b.1) < minY || min(a.1, b.1) > maxY { return false }
+        /// How far `point` is from the box: 0 inside it.
+        func distance(to point: (x: Double, y: Double)) -> Double {
+            let dx = Swift.max(minX - point.x, 0, point.x - maxX), dy = Swift.max(minY - point.y, 0, point.y - maxY)
+            return (dx * dx + dy * dy).squareRoot()
+        }
+
+        /// The segment a–b passes through the box.
+        func crosses(_ a: (Double, Double), _ b: (Double, Double)) -> Bool { entry(a, b) != nil }
+
+        /// How far along a–b (0 at a, 1 at b) the segment first meets the box;
+        /// nil when it misses it (Liang–Barsky clipping).
+        func entry(_ a: (Double, Double), _ b: (Double, Double)) -> Double? {
+            if max(a.0, b.0) < minX || min(a.0, b.0) > maxX || max(a.1, b.1) < minY || min(a.1, b.1) > maxY { return nil }
             var low = 0.0, high = 1.0
             let dx = b.0 - a.0, dy = b.1 - a.1
             for (p, q) in [(-dx, a.0 - minX), (dx, maxX - a.0), (-dy, a.1 - minY), (dy, maxY - a.1)] {
                 if abs(p) < 1e-12 {
-                    if q < 0 { return false }
+                    if q < 0 { return nil }
                     continue
                 }
                 let t = q / p
                 if p < 0 { low = max(low, t) } else { high = min(high, t) }
-                if low > high { return false }
+                if low > high { return nil }
             }
-            return true
+            return low
         }
 
         /// Moved the least to lie inside `bounds` (its top-left corner when it is bigger).
@@ -100,8 +110,10 @@ struct LabelPlacer {
     }
 
     /// What a box covers: a label or a dot outweighs any number of strokes.
-    /// Counting stops once it reaches `limit`, which is all a comparison needs.
-    func cost(of box: Rect, limit: Int = .max) -> Int {
+    /// The name of the point `owner` also pays for lying nearer another dot,
+    /// where it would be read as that one's. Counting stops once it reaches
+    /// `limit`, which is all a comparison needs.
+    func cost(of box: Rect, limit: Int = .max, owner: Point? = nil) -> Int {
         let padded = box.padded(padding)
         var cost = 0
         for label in labels where label.intersects(padded) {
@@ -112,6 +124,13 @@ struct LabelPlacer {
             cost += 10_000
             if cost >= limit { return cost }
         }
+        if let owner {
+            let own = box.distance(to: owner)
+            if dots.contains(where: { box.distance(to: (x: $0.midX, y: $0.midY)) < own - 1e-9 }) {
+                cost += 5_000
+                if cost >= limit { return cost }
+            }
+        }
         for stroke in strokes where padded.crosses(stroke.0, stroke.1) {
             cost += 1
             if cost >= limit { return cost }
@@ -121,12 +140,13 @@ struct LabelPlacer {
 
     /// The first clear box in `candidates`, each kept inside the picture;
     /// else the one covering least, the earlier on a tie. It is then taken.
+    /// `owner` is the point the label names, when it names one.
     @discardableResult
-    mutating func place(_ candidates: [Rect]) -> Rect {
+    mutating func place(_ candidates: [Rect], for owner: Point? = nil) -> Rect {
         var best: (box: Rect, cost: Int)?
         for candidate in candidates {
             let box = candidate.kept(inside: bounds)
-            let cost = cost(of: box, limit: best?.cost ?? .max)
+            let cost = cost(of: box, limit: best?.cost ?? .max, owner: owner)
             if cost == 0 { best = (box, 0); break }
             if best == nil || cost < best!.cost { best = (box, cost) }
         }

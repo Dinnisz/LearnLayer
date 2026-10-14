@@ -332,9 +332,10 @@ struct IllustrationRenderer {
         if pinned {
             box = local.pin(requested)
         } else if let gap {
+            let owner = (x: Double(point.x), y: Double(point.y))
             box = local.place(LabelPlacer.beside(
-                (x: Double(point.x), y: Double(point.y)), width: width, height: height, gap: Double(gap), step: step, reach: reach, yUp: false
-            ))
+                owner, width: width, height: height, gap: Double(gap), step: step, reach: reach, yUp: false
+            ), for: owner)
         } else {
             box = local.place(LabelPlacer.around(requested, step: step, reach: reach))
         }
