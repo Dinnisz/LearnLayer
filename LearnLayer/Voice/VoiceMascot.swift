@@ -153,6 +153,20 @@ enum VoiceMascot {
     /// How far from the centre the nib of a pen or the point of an arrow is.
     static let reach = size / 2 * 0.9
 
+    /// The orb's radius as a share of the body's half-width, before it is smoothed. The
+    /// level is the raw microphone or voice level, which is jumpy, and each presence has
+    /// its own size, so the view eases this value instead of drawing it as it comes.
+    static func radiusFactor(presence: MascotPresence, level: Double, breathe: Double) -> Double {
+        let level = min(1, max(0, level.isFinite ? level : 0))
+        let breathe = breathe.isFinite ? breathe : 0
+        switch presence {
+        case .idle: return 0.62 + 0.08 * (breathe * 0.5 + 0.5)
+        case .listening: return 0.48 + 0.4 * level
+        case .thinking: return 0.56 + 0.04 * sin(breathe)
+        case .speaking: return 0.46 + 0.34 * level
+        }
+    }
+
     /// How big the body is drawn: smaller when it is idle and has nothing to point at.
     static func bodyScale(for frame: MascotFrame) -> Double {
         let resting = frame.presence == .idle && frame.aim == .rest && !frame.writing

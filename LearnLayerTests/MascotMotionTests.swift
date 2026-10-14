@@ -110,6 +110,61 @@ struct MascotMotionTests {
         #expect(MascotMorph.settled(on: .pen).isShaped)
     }
 
+    @Test func theLastStretchOfAMorphHasNoPop() {
+        func gap(_ a: [MascotPoint], _ b: [MascotPoint]) -> Double {
+            zip(a, b).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
+        }
+        for shape in [MascotShape.orb, .pen, .arrow] {
+            let exact = MascotShapes.outline(shape)
+            var last = MascotShapes.covering(.settled(on: .orb))
+            var steps: [Double] = []
+            // Walk from 0.85 to the full weight of `shape` in small steps.
+            for step in 0...150 {
+                let weight = 0.85 + 0.15 * Double(step) / 150
+                let rest = 1 - weight
+                let morph = shape == .orb
+                    ? MascotMorph(orb: weight, pen: rest, arrow: 0)
+                    : (shape == .pen ? MascotMorph(orb: rest, pen: weight, arrow: 0) : MascotMorph(orb: rest, pen: 0, arrow: weight))
+                let now = MascotShapes.covering(morph)
+                if step > 0 { steps.append(gap(last, now)) }
+                last = now
+            }
+            #expect((steps.max() ?? 0) < 0.06, "\(shape) arrives without a jump")
+            #expect(gap(last, exact) < 1e-9, "\(shape) ends on its exact outline")
+        }
+        #expect(MascotShapes.settleSnap(0.5) == 0)
+        #expect(MascotShapes.settleSnap(0.999) > 0.999)
+    }
+
+    @Test func theBodySizeFollowsTheVoiceWithoutJumping() {
+        func frame(_ presence: MascotPresence, level: Double) -> MascotFrame {
+            VoiceMascot.demoFrame(presence: presence, expression: .happy, transient: nil, aim: .rest, level: level)
+        }
+        let state = MascotBodyState()
+        var time = 1000.0
+        _ = state.advance(frame: frame(.idle, level: 0), time: time)
+        var last = state.advance(frame: frame(.idle, level: 0), time: time + 1.0 / 60).radiusFactor
+        // Idle to a loud listening frame: the size glides, with no frame-to-frame jump.
+        var biggest = 0.0
+        for index in 0..<120 {
+            time += 1.0 / 60
+            let level = index.isMultiple(of: 2) ? 1.0 : 0.0
+            let look = state.advance(frame: frame(.listening, level: level), time: time)
+            biggest = max(biggest, abs(look.radiusFactor - last))
+            last = look.radiusFactor
+        }
+        #expect(biggest < 0.05, "a jittery level does not make the orb jump")
+        #expect(VoiceMascot.radiusFactor(presence: .listening, level: .nan, breathe: 0) == 0.48)
+        #expect(VoiceMascot.radiusFactor(presence: .speaking, level: 9, breathe: 0) == 0.8)
+
+        let floating = MascotBodyState()
+        _ = floating.advance(frame: frame(.idle, level: 0), time: 5)
+        _ = floating.advance(frame: frame(.thinking, level: 0), time: 5.02)
+        let look = floating.advance(frame: frame(.thinking, level: 0), time: 5.04)
+        #expect(look.idle > 0.8 && look.idle < 1, "the float fades out instead of snapping")
+        #expect(look.thinking > 0 && look.thinking < 0.2, "the glow fades in")
+    }
+
     @Test func theNibAndThePointAreWhereTheyShouldBe() {
         let pen = MascotShapes.tip(of: .pen)
         #expect(pen.x < 0 && pen.y > 0, "the nib is to the lower left")

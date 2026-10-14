@@ -177,12 +177,28 @@ nonisolated enum MascotShapes {
         if weights.pen > 0.999 { return penOutline }
         if weights.arrow > 0.999 { return arrowOutline }
         let detail = penDetail(weights.pen)
-        return (0..<samples).map { index in
+        let radial: [MascotPoint] = (0..<samples).map { index in
             let angle = outlineAngle(index)
             let penRadius = penEllipseRadius(at: angle) * (1 - detail) + penRadii[index] * detail
             let radius = weights.orb * orbRadii[index] + weights.pen * penRadius + weights.arrow * arrowRadii[index]
             return MascotPoint(x: cos(angle) * radius, y: sin(angle) * radius)
         }
+        // Sampling by angle rounds off a thin nib and the corners of the arrow, so the
+        // last stretch of a morph eases onto the exact outline instead of popping to it.
+        let weighted: [(MascotShape, Double)] = [(.orb, weights.orb), (.pen, weights.pen), (.arrow, weights.arrow)]
+        let dominant = weighted.max { $0.1 < $1.1 } ?? (.orb, weights.orb)
+        let snap = settleSnap(dominant.1)
+        guard snap > 0 else { return radial }
+        let exact = outline(dominant.0)
+        return zip(radial, exact).map { rebuilt, target in
+            MascotPoint(x: rebuilt.x + (target.x - rebuilt.x) * snap, y: rebuilt.y + (target.y - rebuilt.y) * snap)
+        }
+    }
+
+    /// 0 until a shape is 90% of the body, then eases to 1 where `covering` returns its outline.
+    static func settleSnap(_ weight: Double) -> Double {
+        let t = min(1, max(0, (weight - 0.9) / 0.099))
+        return t * t * (3 - 2 * t)
     }
 
     /// 0 while the pen is still becoming an oval, 1 once the nib and barrel should read.

@@ -9,6 +9,11 @@ import SwiftUI
 struct MascotLook: Equatable {
     var morph: MascotMorph
     var scale: Double
+    /// The orb's radius as a share of the body's half-width, eased.
+    var radiusFactor: Double
+    /// 0...1 how much the body is idle (floating) and how much it is thinking (glowing).
+    var idle: Double
+    var thinking: Double
     /// 0...1 how green and how orange the body is.
     var good: Double
     var bad: Double
@@ -22,6 +27,9 @@ struct MascotLook: Equatable {
 final class MascotBodyState {
     private var shape = SmoothMorph(.settled(on: .orb))
     private var scale = SmoothValue(1)
+    private var radiusFactor = SmoothValue(0.7)
+    private var idle = SmoothValue(0)
+    private var thinking = SmoothValue(0)
     private var good = SmoothValue(0)
     private var bad = SmoothValue(0)
     private var lastTime: Double?
@@ -32,6 +40,10 @@ final class MascotBodyState {
     func advance(frame: MascotFrame, time: Double, blend: MascotMorph? = nil) -> MascotLook {
         let morphGoal = (blend ?? MascotMorph.settled(on: frame.shape)).normalized
         let scaleGoal = VoiceMascot.bodyScale(for: frame)
+        let breathe = frame.animates ? sin(time * 1.7) : 0
+        let radiusGoal = VoiceMascot.radiusFactor(presence: frame.presence, level: frame.level, breathe: breathe)
+        let idleGoal = frame.presence == .idle ? 1.0 : 0.0
+        let thinkingGoal = frame.presence == .thinking ? 1.0 : 0.0
         let goodGoal = frame.transient == .correct ? 1.0 : 0.0
         let badGoal = frame.transient == .wrong ? 1.0 : 0.0
         if frame.transient != cue {
@@ -44,6 +56,9 @@ final class MascotBodyState {
             primed = true
             shape = SmoothMorph(morphGoal)
             scale = SmoothValue(scaleGoal)
+            radiusFactor = SmoothValue(radiusGoal)
+            idle = SmoothValue(idleGoal)
+            thinking = SmoothValue(thinkingGoal)
             good = SmoothValue(goodGoal)
             bad = SmoothValue(badGoal)
         } else if dt > 0 {
@@ -53,12 +68,19 @@ final class MascotBodyState {
                 shape.advance(toward: morphGoal, dt: dt)
             }
             scale.advance(toward: scaleGoal, smoothTime: 0.4, dt: dt)
+            // The voice level jitters and each presence has its own size: ease both.
+            radiusFactor.advance(toward: radiusGoal, smoothTime: 0.14, dt: dt)
+            idle.advance(toward: idleGoal, smoothTime: 0.3, dt: dt)
+            thinking.advance(toward: thinkingGoal, smoothTime: 0.25, dt: dt)
             good.advance(toward: goodGoal, smoothTime: 0.08, dt: dt)
             bad.advance(toward: badGoal, smoothTime: 0.08, dt: dt)
         }
         return MascotLook(
             morph: shape.value,
             scale: scale.value,
+            radiusFactor: radiusFactor.value,
+            idle: min(1, max(0, idle.value)),
+            thinking: min(1, max(0, thinking.value)),
             good: min(1, max(0, good.value)),
             bad: min(1, max(0, bad.value)),
             cueAge: frame.transient != nil && frame.animates ? max(0, time - cueStart) : nil
@@ -101,11 +123,10 @@ struct VoiceMascotView: View {
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         let maxRadius = CGFloat(VoiceMascot.size / 2)
         let animates = frame.animates
-        let breathe = animates ? CGFloat(sin(time * 1.7)) : 0
-        let floatY = frame.presence == .idle && animates ? CGFloat(sin(time * 0.9)) * 1.5 * unit : 0
+        let floatY = animates ? CGFloat(sin(time * 0.9) * look.idle) * 1.5 * unit : 0
         let shifted = CGPoint(x: center.x, y: center.y + floatY)
         let scale = CGFloat(look.scale)
-        let orbRadius = maxRadius * radiusScale(breathe: breathe) * scale
+        let orbRadius = maxRadius * CGFloat(look.radiusFactor) * scale
         let shapeRadius = maxRadius * 0.9 * scale
         let orbWeight = CGFloat(look.morph.orb)
         let halo = maxRadius * 0.22 * scale
@@ -120,10 +141,11 @@ struct VoiceMascotView: View {
         let shake = age.map { CGFloat(MascotKinematics.shake(age: $0)) * unit } ?? 0
         let coreCenter = CGPoint(x: shifted.x + shake, y: shifted.y - hop)
 
-        if frame.presence == .thinking, orbWeight > 0.01 {
+        let glowMix = CGFloat(look.thinking) * orbWeight
+        if glowMix > 0.01 {
             let glow = radius * (1.35 + 0.08 * CGFloat(sin(time * 2.4)))
             let glowRect = CGRect(x: coreCenter.x - glow, y: coreCenter.y - glow, width: glow * 2, height: glow * 2)
-            context.fill(Path(ellipseIn: glowRect), with: .color(Color.accentColor.opacity(0.18 * Double(orbWeight))))
+            context.fill(Path(ellipseIn: glowRect), with: .color(Color.accentColor.opacity(0.18 * Double(glowMix))))
             for index in 0..<4 {
                 let angle = time * 1.8 + Double(index) * .pi / 2
                 let orbit = radius * 1.55
@@ -131,7 +153,7 @@ struct VoiceMascotView: View {
                 let side = 4 * unit
                 context.fill(
                     Path(ellipseIn: CGRect(x: dot.x - side / 2, y: dot.y - side / 2, width: side, height: side)),
-                    with: .color(Color.accentColor.opacity(0.85 * Double(orbWeight)))
+                    with: .color(Color.accentColor.opacity(0.85 * Double(glowMix)))
                 )
             }
         }
@@ -368,19 +390,6 @@ struct VoiceMascotView: View {
             arrow, with: .color(.white.opacity(0.9)),
             style: StrokeStyle(lineWidth: 1.3 * unit, lineCap: .round, lineJoin: .round)
         )
-    }
-
-    private func radiusScale(breathe: CGFloat) -> CGFloat {
-        switch frame.presence {
-        case .idle:
-            return 0.62 + 0.08 * (breathe * 0.5 + 0.5)
-        case .listening:
-            return 0.48 + 0.4 * frame.level
-        case .thinking:
-            return 0.56 + 0.04 * CGFloat(sin(breathe))
-        case .speaking:
-            return 0.46 + 0.34 * frame.level
-        }
     }
 }
 
