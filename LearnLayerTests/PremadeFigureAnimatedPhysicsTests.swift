@@ -35,7 +35,7 @@ import Testing
         let labels = AnimatedFigureCheck.finalLabels(scene)
         #expect(labels.contains("MRUA") || labels.contains("MRU"))
         let compiled = CompiledIllustration(scene)
-        let x0 = 0, v0 = 3.0, a = 1.2, tMax = 4.0
+        let x0 = 0.0, v0 = 3.0, a = 1.2, tMax = 4.0
         let xEnd = PremadeFigure.kinematicPosition(x0: x0, v0: v0, a: a, t: tMax)
         var xLow = min(x0, xEnd) - 0.4
         var xHigh = max(x0, xEnd) + 0.4
@@ -61,7 +61,7 @@ import Testing
         ] {
             let scene = try #require(AnimatedFigureCheck.scene(figure(type, json)))
             #expect(CompiledIllustration(scene).isDrawable)
-            #expect(AnimatedFigureCheck.finalLabels(scene).contains(where: { $0.contains(snippet) }), type)
+            #expect(AnimatedFigureCheck.finalLabels(scene).contains(where: { $0.contains(snippet) }), Comment(rawValue: type))
             #expect((scene.duration ?? 0) > 0)
         }
         #expect(PremadeFigure.sample("motionScene", #"{"v0": 200, "a": 0}"#).compile(title: "t", language: "English") == nil)
