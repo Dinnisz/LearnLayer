@@ -297,7 +297,7 @@ private final class VoiceCheckLogger {
         var sawRange = false
         for event in events {
             let seconds = event.seconds * factor
-            print(event.line(at: seconds))
+            print(event.line(seconds))
             if event.isRange {
                 lastRange = max(lastRange, seconds)
                 sawRange = true
