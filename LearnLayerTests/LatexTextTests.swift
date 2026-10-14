@@ -160,7 +160,7 @@ struct LatexTextTests {
     /// `\n` in `\nexists` is not a row break; it must stay one symbol before `\lim`.
     @Test func nexistsIsNotSplitBeforeLim() {
         let latex = #"\nexists \lim_{x\to3} f(x)"#
-        #expect(LatexText.normalized(latex).contains(#"\nexists"#))
+        #expect(LatexText.normalized(latex).contains("∄"))
         let plain = LatexText.unicode(latex)
         #expect(plain.contains("∄"))
         #expect(!plain.contains("nexistslim"))

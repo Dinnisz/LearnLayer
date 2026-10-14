@@ -212,6 +212,8 @@ enum MathSymbols {
         for name in ["sen", "tg", "cotg", "sgn", "arcsen", "arctg"] {
             MTMathAtomFactory.add(latexSymbol: name, value: MTMathAtomFactory.operatorWithName(name, limits: false))
         }
+        // SwiftMath 1.7.3 rejects the `\n` prefix when tokenising `\nexists`; register the symbol.
+        MTMathAtomFactory.add(latexSymbol: "nexists", value: MTMathAtom(type: .ordinary, value: "\u{2204}"))
     }()
 
     static func register() { _ = registered }

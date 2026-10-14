@@ -125,6 +125,8 @@ struct IllustrationRenderer {
         var dots: [Int: Range<Int>] = [:]
         /// Axis tick numbers (pinned labels without a named dot), by element index.
         var tickBoxes: [Int: LabelPlacer.Rect] = [:]
+        /// Tick boxes padded for collision (drawn size is `tickBoxes`).
+        var tickObstacles: [Int: LabelPlacer.Rect] = [:]
         var hiddenTicks: Set<Int> = []
         /// The element being drawn.
         var current: Int?
@@ -421,9 +423,12 @@ struct IllustrationRenderer {
         return text.unicodeScalars.allSatisfy { allowed.contains($0) }
     }
 
+    private static let tickInkPadding = 5.0
+
     /// Axis tick numbers sit in the placer before marks are placed.
     private func seedTickObstacles(in context: GraphicsContext) {
         room.tickBoxes.removeAll()
+        room.tickObstacles.removeAll()
         room.hiddenTicks.removeAll()
         for (index, element) in scene.elements.enumerated() {
             guard isPlotTickNumber(element) else { continue }
@@ -431,22 +436,27 @@ struct IllustrationRenderer {
             guard let p = start(of: element), let text = element.text, !text.isEmpty else { continue }
             let resolved = resolvedLabel(text, color: element.color, size: 14, in: context)
             let box = Self.box(resolved.size, at: p, anchor: Self.anchor(of: element)).kept(inside: labelBounds)
+            let obstacle = box.padded(Self.tickInkPadding)
             room.tickBoxes[index] = box
-            room.placer.labels.append(box)
+            room.tickObstacles[index] = obstacle
+            room.placer.labels.append(obstacle)
         }
     }
 
     private func hideTick(_ index: Int) {
-        guard let box = room.tickBoxes[index], !room.hiddenTicks.contains(index) else { return }
+        guard room.tickBoxes[index] != nil, !room.hiddenTicks.contains(index) else { return }
         room.hiddenTicks.insert(index)
-        if let spot = room.placer.labels.firstIndex(of: box) {
-            room.placer.labels.remove(at: spot)
+        if let obstacle = room.tickObstacles[index] {
+            room.placer.labels.removeAll { $0 == obstacle }
         }
     }
 
     private func hideTicks(conflictingWith box: LabelPlacer.Rect) {
+        let probe = box.padded(2)
         for index in room.tickBoxes.keys where !room.hiddenTicks.contains(index) {
-            guard let tick = room.tickBoxes[index], tick.intersects(box.padded(2)) else { continue }
+            guard let tick = room.tickBoxes[index] else { continue }
+            let ink = room.tickObstacles[index] ?? tick.padded(Self.tickInkPadding)
+            guard ink.intersects(probe) || tick.intersects(probe) else { continue }
             hideTick(index)
         }
     }
@@ -499,6 +509,7 @@ struct IllustrationRenderer {
                 working.labels = room.placer.labels
                 let cost = working.cost(of: trial, owner: owner)
                 if cost == 0, trial.distance(to: owner) <= markReach {
+                    hideTicks(conflictingWith: trial)
                     return trial
                 }
                 if cost < bestCost, trial.distance(to: owner) <= markReach {

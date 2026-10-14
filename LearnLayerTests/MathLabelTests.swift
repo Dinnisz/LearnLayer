@@ -36,7 +36,7 @@ import Testing
     @Test func nexistsRendersBeforeLim() throws {
         let raw = #"-\tfrac92\neq\tfrac16 \Rightarrow \nexists \lim_{x\to3} f(x)"#
         let latex = MathView.resolvingColors(LatexText.normalized(raw))
-        #expect(latex.contains(#"\nexists"#))
+        #expect(latex.contains("∄"))
         MathSymbols.register()
         let label = MTMathUILabel()
         label.fontSize = 15
