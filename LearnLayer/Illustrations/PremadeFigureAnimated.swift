@@ -366,9 +366,11 @@ struct LabelBoard {
         return Box(minX: minX, maxX: minX + width, minY: y - labelHeight / 2, maxY: y + labelHeight / 2)
     }
 
-    func isFree(_ box: Box, avoidingStrokes: Bool = false) -> Bool {
+    /// `clearance` keeps the box that far from every label already placed (axis tick numbers included), not just off them.
+    func isFree(_ box: Box, avoidingStrokes: Bool = false, clearance: Double = 0) -> Bool {
         guard box.minX >= Self.room.minX, box.maxX <= Self.room.maxX, box.minY >= Self.room.minY, box.maxY <= Self.room.maxY else { return false }
-        if boxes.contains(where: { $0.overlaps(box) }) { return false }
+        let apart = Box(minX: box.minX - clearance, maxX: box.maxX + clearance, minY: box.minY - clearance, maxY: box.maxY + clearance)
+        if boxes.contains(where: { $0.overlaps(apart) }) { return false }
         return !avoidingStrokes || !strokes.contains { $0.overlaps(box) }
     }
 
@@ -457,10 +459,10 @@ struct FigureCanvas {
     /// Text at an exact spot. With `claim`, it is dropped when it would cover another label.
     @discardableResult
     mutating func label(_ text: String, _ x: Double, _ y: Double, anchor: String = "center", color: String? = "white",
-                        visible: String? = nil, claim: Bool = true, avoidStrokes: Bool = false) -> Bool {
+                        visible: String? = nil, claim: Bool = true, avoidStrokes: Bool = false, clearance: Double = 0) -> Bool {
         if claim {
             let box = LabelBoard.box(text, x: x, y: y, anchor: anchor)
-            guard board.isFree(box, avoidingStrokes: avoidStrokes) else { return false }
+            guard board.isFree(box, avoidingStrokes: avoidStrokes, clearance: clearance) else { return false }
             board.reserve(box)
         }
         elements.append(.init(kind: .label, x: Anim.n(x), y: Anim.n(y), text: text, color: color, visible: visible, anchor: anchor))
@@ -474,12 +476,13 @@ struct FigureCanvas {
 
     /// Text beside a point: to its right, else to its left, nudged up or down until nothing is in the way.
     @discardableResult
-    mutating func labelBeside(_ text: String, _ x: Double, _ y: Double, color: String? = "white", visible: String? = nil) -> Bool {
+    mutating func labelBeside(_ text: String, _ x: Double, _ y: Double, color: String? = "white", visible: String? = nil,
+                              clearance: Double = 0) -> Bool {
         for avoid in [true, false] {
             for gap in [0.14, 0.5] {
                 for dy in [0.3, -0.3, 0.72, -0.72, 0.0, 1.1, -1.1, 1.6, -1.6] {
-                    if label(text, x + gap, y + dy, anchor: "leading", color: color, visible: visible, avoidStrokes: avoid) { return true }
-                    if label(text, x - gap, y + dy, anchor: "trailing", color: color, visible: visible, avoidStrokes: avoid) { return true }
+                    if label(text, x + gap, y + dy, anchor: "leading", color: color, visible: visible, avoidStrokes: avoid, clearance: avoid ? clearance : 0) { return true }
+                    if label(text, x - gap, y + dy, anchor: "trailing", color: color, visible: visible, avoidStrokes: avoid, clearance: avoid ? clearance : 0) { return true }
                 }
             }
         }

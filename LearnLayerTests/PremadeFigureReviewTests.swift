@@ -119,6 +119,23 @@ import Testing
         }
     }
 
+    @Test func tangentPointLabelKeepsClearOfAxisTickNumbers() throws {
+        for json in [#"{"f": "x^2/2", "a": 1}"#, #"{"f": "x^2/2", "a": 1, "xMin": -1, "xMax": 3}"#] {
+            let scene = try #require(PremadeFigure.sample("tangentLine", json).compile(title: "t", language: "English"))
+            let point = try #require(labels(scene).first { $0.text == "P" })
+            let pointBox = LabelBoard.box("P", x: try #require(Double(point.x ?? "")), y: try #require(Double(point.y ?? "")),
+                                          anchor: point.anchor ?? "leading")
+            let ticks = labels(scene).filter { $0.color == "muted" && $0.text != "P" && $0.anchor != nil }
+            #expect(!ticks.isEmpty)
+            for tick in ticks {
+                let box = LabelBoard.box(tick.text ?? "", x: try #require(Double(tick.x ?? "")), y: try #require(Double(tick.y ?? "")),
+                                         anchor: tick.anchor ?? "leading")
+                let apart = LabelBoard.Box(minX: box.minX - 0.1, maxX: box.maxX + 0.1, minY: box.minY - 0.1, maxY: box.maxY + 0.1)
+                #expect(!pointBox.overlaps(apart), "P crowds tick “\(tick.text ?? "")” in \(json)")
+            }
+        }
+    }
+
     // MARK: Integral area
 
     @Test func integralStripsTouchAndCoverTheCurveSpan() throws {
@@ -144,5 +161,27 @@ import Testing
         let heights = scene.elements.filter { $0.kind == .rect }.compactMap { Double($0.h ?? "") }
         #expect(heights.contains { $0 > 0 })
         #expect(heights.contains { $0 < 0 })
+    }
+    @Test func integralEndpointLabelsStayOffTheCurve() throws {
+        for json in [#"{"f": "x^2", "a": 0, "b": 2}"#] {
+            let scene = try #require(PremadeFigure.sample("integralArea", json).compile(title: "t", language: "English"))
+            let compiled = CompiledIllustration(scene)
+            let curve = try #require(scene.elements.first { $0.kind == .curve && $0.color == "white" })
+            let from = try #require(compiled.value(curve.from, ["revealed": 1, "t": 0]))
+            let to = try #require(compiled.value(curve.to, ["revealed": 1, "t": 0]))
+            let samples: [(Double, Double)] = (0...400).compactMap { step in
+                let values = ["s": from + (to - from) * Double(step) / 400, "revealed": 1, "t": 0]
+                guard let x = compiled.value(curve.curveX, values), let y = compiled.value(curve.curveY, values),
+                      x.isFinite, y.isFinite else { return nil }
+                return (x, y)
+            }
+            let endpoints = labels(scene).filter { ($0.text ?? "").hasPrefix("a (") || ($0.text ?? "").hasPrefix("b (") }
+            #expect(!endpoints.isEmpty)
+            for label in endpoints {
+                let box = try #require(TemplateBuilder.labelBox(of: label))
+                let hit = samples.first { $0.0 > box.minX - 0.03 && $0.0 < box.maxX + 0.03 && $0.1 > box.minY - 0.03 && $0.1 < box.maxY + 0.03 }
+                #expect(hit == nil, "“\(label.text ?? "")” touches the curve at \(String(describing: hit)) in \(json)")
+            }
+        }
     }
 }

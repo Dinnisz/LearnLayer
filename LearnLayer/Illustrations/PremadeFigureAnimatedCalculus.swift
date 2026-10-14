@@ -211,7 +211,8 @@ extension PremadeFigure {
         let shown = Anim.after(end)
         canvas.line(frame.x(low), frame.y(fa + slope * (low - a)), frame.x(high), frame.y(fa + slope * (high - a)), color: "accent", visible: shown)
         canvas.dot(frame.x(a), frame.y(fa), color: "accent")
-        canvas.labelBeside("P", frame.x(a), frame.y(fa) - 0.35, color: "accent")
+        // Clear of the axis tick numbers (a "1" beside the "P" reads as "1 P"), above the point first.
+        canvas.labelBeside("P", frame.x(a), frame.y(fa), color: "accent", clearance: 0.2)
         canvas.caption(canvas.say("declive da tangente: f′(\(canvas.number(a))) = \(canvas.number(slope))",
                                   "tangent slope: f′(\(canvas.number(a))) = \(canvas.number(slope))"),
                        row: 0, color: "accent", visible: Anim.after(end + 0.3))

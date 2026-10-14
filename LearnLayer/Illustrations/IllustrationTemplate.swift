@@ -404,6 +404,9 @@ struct TemplateBuilder {
     /// Tick numbers already on the picture; marks must not cover them.
     func plotObstacles(axisX: Double, axisY: Double) -> [LabelPlacer.Rect] { tickObstacles }
 
+    /// Extra room a mark label keeps from curves and other labels, beyond the placer's padding: text is drawn wider than its estimate.
+    static let markHalo = 0.07
+
     /// The nearest clear spot for a mark beside its point, trying several bearings.
     func placeMark(
         _ text: String, at x: Double, _ y: Double, axisX: Double, axisY: Double, in room: inout LabelPlacer,
@@ -426,7 +429,7 @@ struct TemplateBuilder {
             ).map { $0.kept(inside: Self.labelBounds) }
             for box in candidates {
                 guard box.distance(to: owner) <= 0.65 else { continue }
-                let cost = room.cost(of: box, owner: owner)
+                let cost = room.cost(of: box.padded(Self.markHalo), owner: owner)
                 if best == nil || cost < best!.cost || (cost == best!.cost && box.distance(to: owner) < best!.box.distance(to: owner)) {
                     best = (box, cost)
                 }
