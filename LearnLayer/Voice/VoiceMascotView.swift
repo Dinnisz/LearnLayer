@@ -183,11 +183,12 @@ struct VoiceMascotView: View {
     ) {
         let body: Path
         if look.morph.isShaped {
-            // A pen in the hand wobbles a little. While it traces a ring, `penTurn`
-            // swings the barrel out past the stroke.
+            // A pen in the hand wobbles a little, about its nib so the nib stays on the ink.
             let jiggle = frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0
+            let nib = MascotShapes.tip(of: .pen)
             let outline = MascotShapes.covering(look.morph).map { point in
-                MascotShapes.rotated(point, by: frame.penTurn + jiggle)
+                let turned = MascotShapes.rotated(MascotPoint(x: point.x - nib.x, y: point.y - nib.y), by: jiggle)
+                return MascotPoint(x: turned.x + nib.x, y: turned.y + nib.y)
             }
             var path = Path()
             for (index, point) in outline.enumerated() {
@@ -205,9 +206,15 @@ struct VoiceMascotView: View {
 
         if look.morph.pen > 0.05 {
             // A light band across the barrel, leaning with the pen, away from the nib.
-            let lean = MascotShapes.penTilt + frame.penTurn + (frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0)
-            let left = MascotShapes.rotated(MascotPoint(x: -0.22, y: -0.50), by: lean)
-            let right = MascotShapes.rotated(MascotPoint(x: 0.22, y: -0.50), by: lean)
+            let wobble = frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0
+            let nib = MascotShapes.tip(of: .pen)
+            func onBarrel(_ x: Double) -> MascotPoint {
+                let leaned = MascotShapes.rotated(MascotPoint(x: x, y: -0.50), by: MascotShapes.penTilt)
+                let turned = MascotShapes.rotated(MascotPoint(x: leaned.x - nib.x, y: leaned.y - nib.y), by: wobble)
+                return MascotPoint(x: turned.x + nib.x, y: turned.y + nib.y)
+            }
+            let left = onBarrel(-0.22)
+            let right = onBarrel(0.22)
             var cut = Path()
             cut.move(to: CGPoint(x: center.x + CGFloat(left.x) * radius, y: center.y + CGFloat(left.y) * radius))
             cut.addLine(to: CGPoint(x: center.x + CGFloat(right.x) * radius, y: center.y + CGFloat(right.y) * radius))
