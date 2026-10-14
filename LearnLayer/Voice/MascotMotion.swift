@@ -57,8 +57,9 @@ nonisolated struct MascotMorph: Equatable, Sendable {
 /// Unit coordinates: radius 1 around the centre, y growing downward.
 nonisolated enum MascotShapes {
     static let samples = 64
-    /// The pen leans this far (clockwise), its nib to the lower left.
-    static let penTilt = Double.pi / 6
+    /// The pen leans this far, nib to the lower left. The barrel then sits up and to
+    /// the right of the stroke, above the formula rather than across it.
+    static let penTilt = 32 * Double.pi / 180
 
     static func tip(of shape: MascotShape) -> MascotPoint {
         switch shape {
@@ -77,9 +78,16 @@ nonisolated enum MascotShapes {
     }()
 
     static let penOutline: [MascotPoint] = {
+        // A narrow nib reaches the stroke. The barrel is at the far end, so once the
+        // pen is tilted the thick part is up and to the right and the formula stays readable.
         let body = [
-            MascotPoint(x: 0, y: -0.95), MascotPoint(x: 0.22, y: -0.95), MascotPoint(x: 0.22, y: 0.35),
-            MascotPoint(x: 0, y: 0.95), MascotPoint(x: -0.22, y: 0.35), MascotPoint(x: -0.22, y: -0.95),
+            MascotPoint(x: 0, y: 0.95),
+            MascotPoint(x: 0.045, y: 0.72), MascotPoint(x: 0.04, y: 0.05),
+            MascotPoint(x: 0.18, y: -0.18), MascotPoint(x: 0.28, y: -0.50),
+            MascotPoint(x: 0.20, y: -0.82), MascotPoint(x: 0.08, y: -0.96),
+            MascotPoint(x: -0.08, y: -0.96), MascotPoint(x: -0.20, y: -0.82),
+            MascotPoint(x: -0.28, y: -0.50), MascotPoint(x: -0.18, y: -0.18),
+            MascotPoint(x: -0.04, y: 0.05), MascotPoint(x: -0.045, y: 0.72),
         ]
         return MascotShapes.resample(body.map { MascotShapes.rotated($0, by: MascotShapes.penTilt) }, count: MascotShapes.samples)
     }()
@@ -468,6 +476,8 @@ nonisolated enum MascotPreview {
         case becomePen
         case underline
         case circle
+        /// The closed ring and the blue symbol, held before the body leaves.
+        case circleHold
         case becomeOrb
         case returnHome
     }
@@ -483,7 +493,8 @@ nonisolated enum MascotPreview {
         Beat(kind: .glide, seconds: 2.05),
         Beat(kind: .becomePen, seconds: 1.2),
         Beat(kind: .underline, seconds: 1.6),
-        Beat(kind: .circle, seconds: 1.35),
+        Beat(kind: .circle, seconds: 1.25),
+        Beat(kind: .circleHold, seconds: 1),
         Beat(kind: .becomeOrb, seconds: 1.2),
         Beat(kind: .returnHome, seconds: 2.75),
     ]
@@ -523,9 +534,16 @@ nonisolated enum MascotPreview {
         OrbAim.plan(kind: .underline, placed: formulaRect, ink: nil, spot: formulaRect).path
     }
 
+    /// A ring with a visible gap around the symbol. The pen follows this same path.
     static var circlePath: [MascotPoint] {
-        OrbAim.plan(kind: .circle, placed: symbolRect, ink: nil, spot: symbolRect).path
+        let rect = symbolRect
+        let pad = 8.0
+        let placed = MarkRect(x: rect.x - pad, y: rect.y - pad, width: rect.width + pad * 2, height: rect.height + pad * 2)
+        return OrbAim.plan(kind: .circle, placed: placed, ink: nil, spot: placed).path
     }
+
+    /// Points. Thick enough to read as a circle, not a hairline on the glyph.
+    static let circleStrokeWidth = 4.5
 
     /// Where the pen's centre sits when its nib is on the start of the underline.
     static var lineAnchor: MascotPoint {
@@ -549,7 +567,8 @@ nonisolated enum MascotPreview {
         var stroke: Double
         var trail: [MascotPoint]
 
-        var symbolBlue: Bool { highlight == .circleSymbol }
+        /// Blue only after the ring has closed, so the stroke is what you see first.
+        var symbolBlue: Bool { highlight == .circleSymbol && stroke >= 0.999 }
     }
 
     /// One still per beat, at a moment that shows that beat. Names are the PNG stems.
@@ -560,8 +579,9 @@ nonisolated enum MascotPreview {
             ("02-morph-pen", time(of: .becomePen, fraction: 0.45)),
             ("03-underline", time(of: .underline, fraction: 0.55)),
             ("04-circle", time(of: .circle, fraction: 0.55)),
-            ("05-morph-orb", time(of: .becomeOrb, fraction: 0.45)),
-            ("06-return", time(of: .returnHome, fraction: 0.45)),
+            ("05-circled", time(of: .circleHold, fraction: 0.45)),
+            ("06-morph-orb", time(of: .becomeOrb, fraction: 0.45)),
+            ("07-return", time(of: .returnHome, fraction: 0.45)),
         ]
     }
 
@@ -606,6 +626,7 @@ nonisolated enum MascotPreview {
         case .becomePen: return "Morphing into a pen"
         case .underline: return "Underlining the formula"
         case .circle: return "Circling a symbol"
+        case .circleHold: return "The symbol, circled"
         case .becomeOrb: return "Morphing back into an orb"
         case .returnHome: return "Returning to the corner"
         }
@@ -650,6 +671,9 @@ nonisolated enum MascotPreview {
         case .circle:
             let tip = point(on: circlePath, fraction: MascotKinematics.ease(progress(moment)))
             return Goal(point: center(placing: .pen, on: tip), shape: .pen, drawing: true)
+        case .circleHold:
+            let tip = circlePath.last ?? lineAnchor
+            return Goal(point: center(placing: .pen, on: tip), shape: .pen, drawing: false)
         case .becomeOrb:
             let tip = circlePath.last ?? lineAnchor
             return Goal(point: center(placing: .pen, on: tip), shape: .orb, drawing: false)
@@ -677,10 +701,15 @@ nonisolated enum MascotPreview {
         let highlight: HighlightStyle?
         switch moment.kind {
         case .underline: highlight = .underlineFormula
-        case .circle: highlight = .circleSymbol
+        case .circle, .circleHold: highlight = .circleSymbol
         default: highlight = nil
         }
-        let drawing = moment.kind == .underline || moment.kind == .circle
+        let stroke: Double
+        switch moment.kind {
+        case .underline, .circle: stroke = MascotKinematics.ease(progress(moment))
+        case .circleHold: stroke = 1
+        default: stroke = 0
+        }
         return FrameSample(
             time: time,
             beat: moment.kind,
@@ -688,7 +717,7 @@ nonisolated enum MascotPreview {
             morph: morph,
             center: center,
             highlight: highlight,
-            stroke: drawing ? MascotKinematics.ease(progress(moment)) : 0,
+            stroke: stroke,
             trail: trail
         )
     }

@@ -179,7 +179,7 @@ struct MascotMotionTests {
             phase: .idle, speaking: false, level: 0, focus: nil, drawingCount: 0, reduceMotion: false, transient: .correct
         )
         #expect(VoiceMascot.bodyScale(for: cheering) == 1)
-        #expect(VoiceMascot.size > 28 * 1.4, "about one and a half times the old body")
+        #expect(VoiceMascot.size >= 80, "about twice the previous body")
         #expect(VoiceMascot.perchBand >= VoiceMascot.size + 8)
     }
 
@@ -231,10 +231,11 @@ struct MascotMotionTests {
 
     @Test func thePreviewPassUnderlinesThenCirclesAndReturnsHome() {
         #expect(MascotPreview.beats.map(\.kind) == [
-            .rest, .glide, .becomePen, .underline, .circle, .becomeOrb, .returnHome,
+            .rest, .glide, .becomePen, .underline, .circle, .circleHold, .becomeOrb, .returnHome,
         ])
+        #expect(MascotPreview.beats.first { $0.kind == .circleHold }?.seconds == 1)
         #expect(MascotPreview.stills.map(\.name) == [
-            "00-corner", "01-glide", "02-morph-pen", "03-underline", "04-circle", "05-morph-orb", "06-return",
+            "00-corner", "01-glide", "02-morph-pen", "03-underline", "04-circle", "05-circled", "06-morph-orb", "07-return",
         ])
         let times = MascotPreview.stills.map(\.time)
         #expect(times == times.sorted())
@@ -269,12 +270,24 @@ struct MascotMotionTests {
         #expect(line.shape == .pen)
         #expect(!line.symbolBlue)
         #expect(line.stroke > 0.2 && line.stroke < 0.9)
+        let nib = MascotPreview.underlinePath[0]
+        let anchor = MascotPreview.lineAnchor
+        #expect(anchor.x > nib.x + 16, "the pen's body is to the right of its tip")
+        #expect(anchor.y < nib.y - 26, "and above it, off the formula")
 
         let ring = MascotPreview.sample(at: MascotPreview.time(of: .circle, fraction: 0.55))
         #expect(ring.highlight == .circleSymbol)
-        #expect(ring.symbolBlue)
+        #expect(!ring.symbolBlue, "the symbol waits until the circle closes")
         #expect(ring.shape == .pen)
         #expect(ring.stroke > 0.2 && ring.stroke < 0.9)
+        #expect(MascotPreview.circleStrokeWidth >= 4)
+
+        let held = MascotPreview.sample(at: MascotPreview.time(of: .circleHold, fraction: 0.5))
+        #expect(held.beat == .circleHold)
+        #expect(held.highlight == .circleSymbol)
+        #expect(held.stroke == 1)
+        #expect(held.symbolBlue)
+        #expect(held.shape == .pen)
 
         var seen: [String] = []
         var cursor = 0.0

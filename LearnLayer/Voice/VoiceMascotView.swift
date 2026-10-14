@@ -197,10 +197,10 @@ struct VoiceMascotView: View {
         if look.bad > 0.001 { context.fill(body, with: .color(Color.orange.opacity(0.92 * look.bad))) }
 
         if look.morph.pen > 0.05 {
-            // The cut across the pen just above its nib, leaning with the pen.
+            // A light band across the barrel, leaning with the pen, away from the nib.
             let lean = MascotShapes.penTilt + (frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0)
-            let left = MascotShapes.rotated(MascotPoint(x: -0.22, y: 0.35), by: lean)
-            let right = MascotShapes.rotated(MascotPoint(x: 0.22, y: 0.35), by: lean)
+            let left = MascotShapes.rotated(MascotPoint(x: -0.22, y: -0.50), by: lean)
+            let right = MascotShapes.rotated(MascotPoint(x: 0.22, y: -0.50), by: lean)
             var cut = Path()
             cut.move(to: CGPoint(x: center.x + CGFloat(left.x) * radius, y: center.y + CGFloat(left.y) * radius))
             cut.addLine(to: CGPoint(x: center.x + CGFloat(right.x) * radius, y: center.y + CGFloat(right.y) * radius))

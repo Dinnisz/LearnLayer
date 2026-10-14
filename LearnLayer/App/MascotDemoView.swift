@@ -45,22 +45,14 @@ struct MascotPreviewScene: View {
                 .position(x: MascotPreview.stageWidth / 2, y: 36)
             formula(sample)
             if sample.highlight == .underlineFormula {
-                stroke(MascotPreview.underlinePath, progress: sample.stroke)
-            }
-            if sample.highlight == .circleSymbol {
-                HandDrawnCircle()
-                    .trim(from: 0, to: sample.stroke)
-                    .stroke(
-                        Color.accentColor,
-                        style: StrokeStyle(lineWidth: PenRing.lineWidth, lineCap: .round, lineJoin: .round)
-                    )
-                    .frame(width: MascotPreview.symbolRect.width, height: MascotPreview.symbolRect.height)
-                    .position(x: MascotPreview.symbolRect.x + MascotPreview.symbolRect.width / 2,
-                              y: MascotPreview.symbolRect.y + MascotPreview.symbolRect.height / 2)
+                stroke(MascotPreview.underlinePath, progress: sample.stroke, width: PenRing.lineWidth)
             }
             trail(sample.trail)
             VoiceMascotView(frame: mascotFrame(sample), isVisible: true, blend: sample.morph)
                 .position(x: sample.center.x, y: sample.center.y)
+            if sample.highlight == .circleSymbol {
+                stroke(MascotPreview.circlePath, progress: sample.stroke, width: MascotPreview.circleStrokeWidth)
+            }
         }
         .frame(width: MascotPreview.stageWidth, height: MascotPreview.stageHeight)
     }
@@ -77,11 +69,12 @@ struct MascotPreviewScene: View {
         .frame(width: MascotPreview.stageWidth, height: MascotPreview.stageHeight)
     }
 
-    private func stroke(_ points: [MascotPoint], progress: Double) -> some View {
+    private func stroke(_ points: [MascotPoint], progress: Double, width: Double) -> some View {
         PreviewStroke(points: points)
             .trim(from: 0, to: progress)
-            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: PenRing.lineWidth, lineCap: .round, lineJoin: .round))
+            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             .frame(width: MascotPreview.stageWidth, height: MascotPreview.stageHeight)
+            .allowsHitTesting(false)
     }
 
     private func trail(_ points: [MascotPoint]) -> some View {
@@ -108,7 +101,7 @@ struct MascotPreviewScene: View {
             transient: nil,
             aim: resting ? .rest : .mark(0),
             level: resting ? 0.25 : 0.45,
-            writing: sample.beat == .underline || sample.beat == .circle,
+            writing: sample.beat == .underline || sample.beat == .circle || sample.beat == .circleHold,
             shape: sample.shape
         )
     }

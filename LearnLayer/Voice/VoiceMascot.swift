@@ -142,10 +142,11 @@ enum VoiceMascot {
         }
     }
 
-    /// The body's side, in points. A pen or an arrow fits inside it too.
-    static let size = 42.0
+    /// The body's side, in points. About twice the previous 42pt body, at rest and
+    /// while it is a pen or an arrow. A pen or an arrow fits inside it too.
+    static let size = 84.0
     /// Room kept above a formula, so the orb can sit over a symbol without covering a line.
-    static let perchBand = 58.0
+    static let perchBand = size + 16
     /// How far from the centre the nib of a pen or the point of an arrow is.
     static let reach = size / 2 * 0.9
 
