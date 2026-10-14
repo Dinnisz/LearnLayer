@@ -388,6 +388,13 @@ extension NoteMath {
                     run.multiplies = false
                     continue
                 }
+                // "1,0 s": a unit letter after a number belongs to it, and is no more maths than the number.
+                let after = kind(next + 1)
+                if run.end == atomStart + 1, tokens[atomStart].kind == .number, !Token.wordLetters.contains(letter.text),
+                   after == nil || after == .space || after == .punct || after == .close {
+                    run.end = next + 1
+                    run.multiplies = false
+                }
                 break
             }
             return run

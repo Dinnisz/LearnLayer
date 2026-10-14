@@ -66,6 +66,7 @@ import Testing
         #expect(formulas("da tábua, P sen θ, e sen θ = h/1,50.") == ["P sen θ,", "sen θ = h/1,50."])
         #expect(formulas("A aceleração é 9,8 m/s² e a massa 2 kg.") == ["9,8 m/s²"])
         #expect(formulas("Distância em 1,0 s").isEmpty)
+        #expect(formulas("com t = 1,0 s, logo") == ["t = 1,0 s,"])
         #expect(formulas("A resultante é a componente do peso.").isEmpty)
     }
 
