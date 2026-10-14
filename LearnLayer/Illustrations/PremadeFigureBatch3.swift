@@ -17,7 +17,7 @@ extension PremadeFigure {
         // Physics
         case freeBody, circularMotion, energyBars, collision, springOscillator, resistorNetwork, atwood
         // Chemistry and biology
-        case lewisStructure
+        case lewisStructure, reactionProfile
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -40,6 +40,7 @@ extension PremadeFigure {
         case .resistorNetwork: scene = compileResistorNetwork(title: title, language: language)
         case .atwood: scene = compilePulley(title: title, language: language)
         case .lewisStructure: scene = compileLewisStructure(title: title, language: language)
+        case .reactionProfile: scene = compileReactionProfile(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -67,11 +68,12 @@ extension PremadeFigure {
         "resistorNetwork {kind \"series\"|\"parallel\", V the source in volts, R [10, 20, 30] (2 or 3 resistances in ohms)} — a circuit with moving current: equivalent resistance, current and voltage of each resistor;",
         "atwood {kind \"atwood\" (two masses over a pulley) | \"table\" (m1 on a smooth table pulled by the hanging m2), m1, m2 in kg} — pulley systems: forces on each mass, a and T from Newton's laws;",
         "lewisStructure {molecule: H2, F2, Cl2, O2, N2, HF, HCl, H2O, H2S, NH3, PH3, CH4, CCl4, CO2, HCN, CH2O, C2H4, C2H2 or BF3} — the Lewis structure built step by step: valence electrons, single bonds, lone pairs, multiple bonds and octets;",
+        "reactionProfile {Ea activation energy and deltaH enthalpy change in kJ/mol (Ea above both levels), catalystEa optional lower activation energy} — the energy profile of a reaction: reactants, products, Ea, ΔH, exo- or endothermic, and the effect of a catalyst;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood", "reactionProfile",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -136,6 +138,9 @@ extension PremadeFigure {
         sample("lewisStructure", #"{"molecule": "HCN"}"#),
         sample("lewisStructure", #"{"molecule": "BF3"}"#),
         sample("lewisStructure", #"{"molecule": "CCl4"}"#),
+        sample("reactionProfile", #"{"Ea": 100, "deltaH": -60}"#),
+        sample("reactionProfile", #"{"Ea": 120, "deltaH": 40}"#),
+        sample("reactionProfile", #"{"Ea": 100, "deltaH": -60, "catalystEa": 60}"#),
     ]
 }
 

@@ -135,4 +135,86 @@ import Testing
         let english = try #require(figure("lewisStructure", #"{"molecule": "H2O"}"#).compile(title: "t", language: "English"))
         #expect(AnimatedFigureCheck.finalLabels(english).contains("H₂O: water"))
     }
+
+    // MARK: Reaction energy profile
+
+    @Test func reactionProfileCurveHasTheGivenPeakAndEnds() {
+        for (deltaH, activation) in [(-60.0, 100.0), (40.0, 120.0), (0.0, 80.0), (-100.0, 90.0), (50.0, 70.0)] {
+            let profile = PremadeFigure.ReactionProfile(deltaH: deltaH, activation: activation)
+            let samples = (0...1000).map { profile.energy(at: Double($0) / 1000) }
+            #expect(abs((samples.max() ?? 0) - activation) < 1e-2, "peak of \(deltaH), \(activation): \(samples.max() ?? 0)")
+            #expect(abs(samples[0]) < 1e-2, "starts at the reactants' level")
+            #expect(abs(samples[1000] - deltaH) < 1e-2, "ends at the products' level")
+            // One hill: it goes up to the peak and comes down, never dipping below both levels.
+            let peakIndex = samples.indices.max { samples[$0] < samples[$1] } ?? 0
+            #expect((0..<peakIndex).allSatisfy { samples[$0] <= samples[$0 + 1] + 1e-9 || samples[$0] < 1e-6 + max(0, min(deltaH, 0))})
+            #expect(samples.min() ?? 0 >= min(0, deltaH) - 1e-2)
+            #expect(abs(profile.reverseActivation - (activation - deltaH)) < 1e-12)
+        }
+        #expect(PremadeFigure.ReactionProfile(deltaH: -60, activation: 100).exothermic && !PremadeFigure.ReactionProfile(deltaH: 40, activation: 100).exothermic)
+        // The expression the renderer draws agrees with the Swift function.
+        let profile = PremadeFigure.ReactionProfile(deltaH: -60, activation: 100)
+        let drawn = PlottedFunction(PremadeFigure.profileExpression(deltaH: -60, bump: profile.bumpHeight))
+        for x in stride(from: 0.0, through: 1.0, by: 0.05) { #expect(abs((drawn?.value(x) ?? .nan) - profile.energy(at: x)) < 1e-3) }
+    }
+
+    @Test func reactionProfileDrawsLevelsBarriersAndTheCatalystEffect() throws {
+        let built = try scene("reactionProfile", #"{"Ea": 100, "deltaH": -60, "catalystEa": 60}"#)
+        let time = 0.95 * (built.duration ?? 0)
+        let curves = built.elements.filter { $0.kind == .curve }
+        #expect(curves.count == 2)
+        let plain = try #require(curves.first { $0.color == "white" }), lowered = try #require(curves.first { $0.color == "accent" })
+        let plainPoints = AnimatedFigureCheck.curvePoints(plain, built, at: time, samples: 400)
+        let loweredPoints = AnimatedFigureCheck.curvePoints(lowered, built, at: time, samples: 400)
+        let start = try #require(plainPoints.first), finish = try #require(plainPoints.last)
+        // World heights above the reactants' level, in proportion to energies: peak 100, products −60, catalysed peak 60.
+        let scale = ((plainPoints.map(\.y).max() ?? 0) - start.y) / 100
+        #expect(scale > 0.01)
+        #expect(abs((finish.y - start.y) / scale + 60) < 0.5, "the products lie 60 below the reactants")
+        #expect(abs(((loweredPoints.map(\.y).max() ?? 0) - start.y) / scale - 60) < 0.5, "the catalysed peak is 60 above")
+        // A catalyst does not change where the reaction starts or ends (ΔH is the same).
+        #expect(abs((loweredPoints.first?.y ?? 0) - start.y) < 1e-2 && abs((loweredPoints.last?.y ?? 0) - finish.y) < 1e-2)
+        // The arrows: Ea runs from the reactants' level to the peak, ΔH down to the products, the catalysed Ea to its lower peak.
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: time)
+        let arrows = try built.elements.filter { $0.kind == .arrow && $0.color != "muted" }.map { arrow -> (color: String, rise: Double) in
+            let y = try #require(compiled.value(arrow.y, values)), y2 = try #require(compiled.value(arrow.y2, values))
+            return (arrow.color ?? "", (y2 - y) / scale)
+        }
+        #expect(arrows.count == 3)
+        #expect(abs(arrows[0].rise - 100) < 0.5 && abs(arrows[1].rise + 60) < 0.5 && abs(arrows[2].rise - 60) < 0.5, "\(arrows)")
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        for text in ["Ea = 100 kJ/mol", "ΔH = −60 kJ/mol", "Ea = 60", "reagentes", "produtos"] { #expect(labels.contains(text), "\(text) missing in \(labels)") }
+        #expect(labels.contains { $0.contains("Com catalisador") && $0.contains("ΔH não muda") })
+        // The explanations come with their steps.
+        let barrier = AnimatedFigureCheck.labels(built, at: Teach.start(2) + 0.9)
+        #expect(barrier.contains("Ea (direta) = 100 kJ/mol  ·  Ea (inversa) = Ea − ΔH = 160 kJ/mol"), "\(barrier)")
+        #expect(AnimatedFigureCheck.labels(built, at: Teach.start(3) + 0.9).contains { $0.contains("exotérmica") })
+        let endothermic = AnimatedFigureCheck.finalLabels(try scene("reactionProfile", #"{"Ea": 120, "deltaH": 40}"#))
+        #expect(endothermic.contains { $0.contains("ΔH = 40 kJ/mol > 0: endotérmica") }, "\(endothermic)")
+    }
+
+    @Test func reactionProfileSlidersStayValidAtEveryCorner() throws {
+        let base = figure("reactionProfile", #"{"Ea": 100, "deltaH": -60}"#)
+        #expect(base.needsParameterRecompile)
+        let built = try #require(base.compile(title: "t", language: AnimatedFigureCheck.language))
+        let ea = try #require(built.parameters?.first { $0.name == "Ea" }), dh = try #require(built.parameters?.first { $0.name == "deltaH" })
+        #expect(ea.min - dh.max >= 20, "the lowest peak still stands above the highest products")
+        for activation in [ea.min, ea.max] {
+            for enthalpy in [dh.min, dh.max] {
+                #expect(base.mergingParameters(["Ea": activation, "deltaH": enthalpy]).compile(title: "t", language: "English") != nil, "\(activation), \(enthalpy)")
+            }
+        }
+        // With a catalyst the one slider keeps its peak between the reactants' and the plain peak.
+        let catalysed = try #require(figure("reactionProfile", #"{"Ea": 100, "deltaH": -60, "catalystEa": 60}"#).compile(title: "t", language: "English"))
+        let slider = try #require(catalysed.parameters?.first)
+        #expect(catalysed.parameters?.count == 1 && slider.name == "catalystEa" && slider.min >= 10 && slider.max <= 90)
+        // Ea below ΔH + 20 offers no sliders (their corners would be impossible), but still draws.
+        let tight = try #require(figure("reactionProfile", #"{"Ea": 40, "deltaH": -20}"#).compile(title: "t", language: "English"))
+        #expect(tight.parameters == nil || tight.parameters?.isEmpty == true)
+        for json in [#"{"Ea": 100}"#, #"{"deltaH": -60}"#, #"{"Ea": 30, "deltaH": 40}"#, #"{"Ea": -5, "deltaH": -1}"#, #"{"Ea": 50, "deltaH": 45}"#,
+                     #"{"Ea": 100, "deltaH": -60, "catalystEa": 120}"#, #"{"Ea": 100, "deltaH": 40, "catalystEa": 30}"#] {
+            #expect(figure("reactionProfile", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
 }
