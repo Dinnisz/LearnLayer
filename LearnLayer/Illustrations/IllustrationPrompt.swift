@@ -56,10 +56,12 @@ enum IllustrationPrompt {
         true to remove the root}, hashTable {size, keys integers, chaining}, graph {nodes \
         ["A", "B"], edges [{from, to, weight}], algorithm "bfs"|"dfs"|"dijkstra", source, \
         directed}, complexityChart {} (default growth curves). Physics scenes (animated, \
-        pt-PT labels): motionScene {x0, v0, a, tMax optional} — car on a road with x(t), \
-        v(t), a(t) graphs and a synced time cursor; verticalThrow {v0, g optional} — ball \
-        thrown upward with velocity and g arrows and a v(t) graph; inclinedBlock {angle in \
-        degrees, mu friction} — weight P, normal N and friction Fa, then slide with \
+        pt-PT labels; the mascot sphere glides in and becomes the object): motionScene \
+        {x0, v0, a, tMax optional} — a car drives along a road with x(t), v(t), a(t) graphs \
+        drawn in sync with a time cursor; verticalThrow {v0, g optional} — a ball thrown \
+        upward with velocity and g arrows and y(t), v(t) graphs; inclinedBlock {angle in \
+        degrees, mu friction} — a block on the slope and a free-body diagram with weight P, \
+        normal N and friction Fa, then the slide with \
         a = g(sinθ − μcosθ) or rest if a ≤ 0. Use the figure that matches the question; \
         otherwise a template or free-form as before.
         - "template" FIRST: whenever the question is about one of these, you MUST \
