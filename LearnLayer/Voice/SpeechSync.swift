@@ -421,6 +421,15 @@ nonisolated enum SpeechSync {
         return ranges.filter { $0.length > 0 }
     }
 
+    /// The word that starts at a marker offset. Accented letters stay in the word.
+    static func word(at utf16: Int, in spoken: String) -> String? {
+        let ns = spoken as NSString
+        guard utf16 >= 0, utf16 < ns.length else { return nil }
+        let end = wordEnd(from: utf16, in: ns)
+        guard end > utf16 else { return nil }
+        return ns.substring(with: NSRange(location: utf16, length: end - utf16))
+    }
+
     /// A whole word or phrase. "a" does not match inside "acceleration".
     static func wordRange(of term: String, in text: String) -> NSRange? {
         wordRanges(of: term, in: text).first

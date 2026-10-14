@@ -42,7 +42,10 @@ struct VoiceTutorReply: Equatable {
         let raw = object["drawing"] as? [Any] ?? []
         let drawing = raw.compactMap(VoiceDrawingCommand.init(json:)).enumerated().map { index, command in
             var command = command.repaired(in: marked.spoken)
-            command.mentionUTF16 = marked.offsets[index]
+            if let at = marked.offsets[index] {
+                command.mentionUTF16 = at
+                command.mentioned = SpeechSync.word(at: at, in: marked.spoken)
+            }
             return command
         }
         return VoiceTutorReply(
@@ -67,6 +70,8 @@ struct VoiceDrawingCommand: Equatable {
     var point: Double?
     /// UTF-16 offset of the word `[[n]]` stood in front of, in the text that is spoken.
     var mentionUTF16: Int?
+    /// That word, so a marker on "aceleração" or on "a" can choose the glyph.
+    var mentioned: String?
 
     enum Kind: Equatable {
         case highlight(term: String)
@@ -83,6 +88,7 @@ struct VoiceDrawingCommand: Equatable {
         self.anchor = anchor
         self.point = point
         self.mentionUTF16 = mentionUTF16
+        self.mentioned = nil
     }
 
     /// Keeps an anchor only when that word or phrase is actually in `spoken`.

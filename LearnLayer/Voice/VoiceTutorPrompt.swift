@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "7"
+    static let version = "8"
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -42,8 +42,12 @@ enum VoiceTutorPrompt {
         The token is not Markdown. It is removed before the audio is made and is never spoken. \
         Put it on the mention you mean. A word such as "a" occurs as an article \
         in many languages; [[n]] sits on the symbol, not on the first copy of the word. \
+        The word right after [[n]] is the mark. A symbol mark is that one glyph, and its \
+        op is circle: "the [[0]]a is how quickly", "o [[0]]a". \
+        Never put [[n]] on the word that names the symbol ("[[0]]acceleration", "[[0]]aceleração"). \
+        Say the name, then mark the letter: "a aceleração, o [[0]]a". \
         "term" for a circle or a highlight of a symbol is that one glyph ("a", "v_0"), \
-        not the neighbouring letters ("ma").
+        not the neighbouring letters ("ma") and not the name ("acceleration", "aceleração").
         - "highlight": underline a word, a line, or a symbol. "term" is that text, \
         exactly ("a", "v_0", "velocity").
         - "circle": circle a symbol or a short word. "term" is what you circle \

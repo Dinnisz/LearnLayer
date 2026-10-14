@@ -251,10 +251,47 @@ nonisolated enum SpeechMarkLayout {
     static func strokes(
         for command: VoiceDrawingCommand, latex: String, text: String, fontSize: Double = 22
     ) -> [Stroke] {
+        if let circled = circleForMention(command, latex: latex, fontSize: fontSize) {
+            return [circled]
+        }
         let drawn = placedStrokes(for: command, latex: latex, text: text, fontSize: fontSize)
         if !drawn.isEmpty { return drawn }
-        guard drawsAcrossTheFormula(command) else { return [] }
+        guard command.mentioned != nil || drawsAcrossTheFormula(command) else { return [] }
         return formulaStroke(latex: latex, text: text, fontSize: fontSize)
+    }
+
+    /// The word after `[[n]]`. A single formula glyph is circled, even when the
+    /// command asked for a phrase underline. A word that names a glyph
+    /// ("acceleration", "aceleração") circles that glyph when it is in the formula.
+    private static func circleForMention(
+        _ command: VoiceDrawingCommand, latex: String, fontSize: Double
+    ) -> Stroke? {
+        let word = command.mentioned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !word.isEmpty, !latex.isEmpty else { return nil }
+        let symbol: String
+        if FormulaTerms.box(for: word, in: latex, fontSize: fontSize) != nil {
+            symbol = word
+        } else if let named = namedSymbol(word), FormulaTerms.box(for: named, in: latex, fontSize: fontSize) != nil {
+            symbol = named
+        } else {
+            return nil
+        }
+        guard let glyph = FormulaTerms.box(for: symbol, in: latex, fontSize: fontSize) else { return nil }
+        return Stroke(kind: .circle, rect: glyph, onFormula: true)
+    }
+
+    /// A spoken name of a letter. The letter is used only when the formula contains it.
+    private static func namedSymbol(_ word: String) -> String? {
+        let folded = word.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        let names = [
+            "acceleration": "a", "aceleracao": "a",
+            "mass": "m", "massa": "m",
+            "force": "F", "forca": "F",
+            "velocity": "v", "velocidade": "v",
+            "time": "t", "tempo": "t",
+            "position": "x", "posicao": "x",
+        ]
+        return names[folded]
     }
 
     private static func placedStrokes(

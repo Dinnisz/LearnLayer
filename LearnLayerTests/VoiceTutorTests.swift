@@ -269,7 +269,9 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
         #expect(ProblemPrompt.version != VoiceTutorPrompt.version)
         #expect(ExplanationPrompt.version != VoiceTutorPrompt.version)
-        #expect(VoiceTutorPrompt.version == "7")
+        #expect(VoiceTutorPrompt.version == "8")
+        #expect(messages.system.contains("Never put [[n]] on the word that names the symbol"))
+        #expect(messages.system.contains("the [[0]]a is how quickly"))
         #expect(messages.system.contains("[[n]]"))
         #expect(messages.system.contains("not on the first copy of the word"))
         #expect(messages.system.contains("only when the user message includes a Page section"))
@@ -923,6 +925,83 @@ struct VoiceTutorTests {
         #expect(productStroke.kind == .circle)
         #expect(productStroke.rect == letterA)
         #expect(!SpeechMarkLayout.intersects(productStroke.rect, letterM))
+    }
+
+    @Test func aMarkerOnTheSymbolsNameCirclesThatGlyph() throws {
+        let portuguese = """
+        {"spoken":"A [[0]]aceleração é a rapidez com que a velocidade muda.","drawing":[
+          {"op":"highlight","term":"aceleração","segment":0,"anchor":"aceleração","point":null}
+        ]}
+        """
+        let portugueseReply = try VoiceTutorReply.decode(from: portuguese)
+        #expect(portugueseReply.drawing[0].mentioned == "aceleração")
+        let font = 22.0
+        let latex = "F = ma"
+        let letterA = try #require(FormulaTerms.box(for: "a", in: latex, fontSize: font))
+        let named = SpeechMarkLayout.strokes(
+            for: portugueseReply.drawing[0], latex: latex, text: latex, fontSize: font
+        )
+        let namedStroke = try #require(named.first)
+        #expect(namedStroke.kind == .circle)
+        #expect(namedStroke.onFormula)
+        #expect(namedStroke.rect == letterA)
+        let english = """
+        {"spoken":"The [[0]]acceleration is how quickly the speed changes.","drawing":[
+          {"op":"highlight","term":"acceleration","segment":null,"anchor":"acceleration","point":null}
+        ]}
+        """
+        let englishReply = try VoiceTutorReply.decode(from: english)
+        #expect(englishReply.drawing[0].mentioned == "acceleration")
+        let englishMark = SpeechMarkLayout.strokes(
+            for: englishReply.drawing[0], latex: latex, text: latex, fontSize: font
+        )
+        #expect(englishMark.first?.kind == .circle)
+        #expect(englishMark.first?.rect == letterA)
+        let unknown = """
+        {"spoken":"A [[0]]rapidez muda.","drawing":[
+          {"op":"highlight","term":"rapidez","segment":null,"anchor":"rapidez","point":null}
+        ]}
+        """
+        let unknownReply = try VoiceTutorReply.decode(from: unknown)
+        let bounds = FormulaTerms.bounds(in: latex, fontSize: font)
+        let fallback = SpeechMarkLayout.strokes(
+            for: unknownReply.drawing[0], latex: latex, text: latex, fontSize: font
+        )
+        let underline = try #require(fallback.first)
+        #expect(underline.kind == .underline)
+        #expect(underline.onFormula)
+        #expect(abs(underline.rect.width - bounds.width) < 0.01)
+    }
+
+    @Test func aMarkerBeforeASingleSymbolCirclesThatGlyph() throws {
+        let spoken = """
+        {"spoken":"The [[0]]a is how quickly the speed changes.","drawing":[
+          {"op":"highlight","term":"a is how quickly","segment":null,"anchor":"a is how quickly","point":null}
+        ]}
+        """
+        let reply = try VoiceTutorReply.decode(from: spoken)
+        #expect(reply.drawing[0].mentioned == "a")
+        let font = 22.0
+        let latex = "F = ma"
+        let letterA = try #require(FormulaTerms.box(for: "a", in: latex, fontSize: font))
+        let bounds = FormulaTerms.bounds(in: latex, fontSize: font)
+        let strokes = SpeechMarkLayout.strokes(for: reply.drawing[0], latex: latex, text: latex, fontSize: font)
+        let circled = try #require(strokes.first)
+        #expect(circled.kind == .circle)
+        #expect(circled.rect == letterA)
+        #expect(abs(circled.rect.width - bounds.width) > 1)
+        let formula = """
+        {"spoken":"The [[0]]a is how quickly.","drawing":[
+          {"op":"formula","latex":"F = ma","segment":0,"anchor":null,"point":null}
+        ]}
+        """
+        let formulaReply = try VoiceTutorReply.decode(from: formula)
+        #expect(formulaReply.drawing[0].mentioned == "a")
+        let formulaStrokes = SpeechMarkLayout.strokes(
+            for: formulaReply.drawing[0], latex: latex, text: latex, fontSize: font
+        )
+        #expect(formulaStrokes.first?.kind == .circle)
+        #expect(formulaStrokes.first?.rect == letterA)
     }
 
     private func flags(
