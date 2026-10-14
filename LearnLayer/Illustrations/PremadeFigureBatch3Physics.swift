@@ -400,3 +400,90 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.8), parameters: parameters)
     }
 }
+
+// MARK: - Mass on a spring
+
+extension PremadeFigure {
+    struct Oscillator: Equatable {
+        var mass: Double
+        var stiffness: Double
+        var amplitude: Double
+
+        var omega: Double { (stiffness / mass).squareRoot() }
+        var period: Double { 2 * Double.pi / omega }
+        var frequency: Double { 1 / period }
+        var maxSpeed: Double { amplitude * omega }
+        var maxAcceleration: Double { amplitude * omega * omega }
+        /// ½kA², which is also ½mv²ₘₐₓ and the potential energy at the turning points.
+        var energy: Double { 0.5 * stiffness * amplitude * amplitude }
+        /// x(t) = A cos ωt: released from rest at x = A.
+        func position(at time: Double) -> Double { amplitude * cos(omega * time) }
+        func velocity(at time: Double) -> Double { -amplitude * omega * sin(omega * time) }
+    }
+
+    /// The seconds one period of the oscillator takes on the screen: slower oscillators look slower, within reason.
+    static func screenPeriod(_ period: Double) -> Double { min(4, max(1.5, 1.2 + 0.7 * period)) }
+
+    func oscillator() -> Oscillator? {
+        let mass = numberParam("m") ?? 0.5, stiffness = numberParam("k") ?? 20, amplitude = numberParam("A") ?? 0.2
+        guard (0.001...1e3).contains(mass), (0.01...1e5).contains(stiffness), (0.001...100).contains(amplitude) else { return nil }
+        return Oscillator(mass: mass, stiffness: stiffness, amplitude: amplitude)
+    }
+
+    func compileSpringOscillator(title: String, language: String) -> Illustration? {
+        guard let motion = oscillator() else { return nil }
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double) -> String { canvas.number(value, digits: 3) }
+        let steps = 4
+        let pull = Teach.start(1), release = Teach.start(2)
+        let screenPeriod = Self.screenPeriod(motion.period)
+        let oscillationEnd = release + 2 * screenPeriod
+
+        // Words first.
+        canvas.caption("ω = √(k/m) = \(n(motion.omega)) rad/s  ·  T = 2π/ω = \(n(motion.period)) s  ·  f = 1/T = \(n(motion.frequency)) Hz",
+                       row: 0, color: "white", visible: Anim.after(release))
+        let top = canvas.say("vmáx", "vmax")
+        canvas.caption("x(t) = A·cos ωt  ·  \(top) = Aω = \(n(motion.maxSpeed)) m/s  ·  aₘₐₓ = Aω² = \(n(motion.maxAcceleration)) m/s²",
+                       row: 1, color: "accent", visible: Anim.after(Teach.start(3)))
+
+        // The block on its spring: the picture's amplitude grows with A, within the room there is.
+        let equilibrium = 3.1, wall = 0.9, floor = 2.6
+        let visual = 0.5 + 0.9 * min(1, max(0, (motion.amplitude - 0.05) / 0.45))
+        canvas.line(wall, floor, 4.95, floor, color: "muted")
+        canvas.line(wall, 2.3, wall, 3.9, color: "white")
+        canvas.line(equilibrium, 2.3, equilibrium, 3.9, color: "muted", dashed: true, visible: Anim.after(Teach.start(0)))
+        canvas.label("0", equilibrium, 2.1, anchor: "center", color: "muted", visible: Anim.after(Teach.start(0)))
+        for (name, sign) in [("−A", -1.0), ("+A", 1.0)] {
+            canvas.line(equilibrium + sign * visual, 2.3, equilibrium + sign * visual, 3.9, color: "muted", dashed: true, visible: Anim.after(pull + 0.8))
+            canvas.label(name, equilibrium + sign * visual, 2.1, anchor: "center", color: "muted", visible: Anim.after(pull + 0.8))
+        }
+        let osc = "((t-\(Anim.lit(release))+abs(t-\(Anim.lit(release))))/2)"
+        let phase = "2*pi*\(osc)/\(Anim.n(screenPeriod))"
+        let centre = "\(Anim.n(equilibrium)) + \(Anim.n(visual))*\(Anim.ramp(pull, pull + 0.8))*cos(\(phase))"
+        canvas.elements.append(.init(kind: .rect, x: "(\(centre)) - 0.4", y: Anim.n(floor), w: "0.8", h: "0.8", text: "m", color: "accent"))
+        canvas.elements.append(.init(kind: .spring, x: Anim.n(wall), y: "3.0", x2: "(\(centre)) - 0.4", y2: "3.0", color: "white"))
+
+        // The graph of x against t over two periods, drawn as the block moves.
+        let frame = PremadeFrame(xLow: 0, xHigh: 2 * motion.period, yLow: -1.3 * motion.amplitude, yHigh: 1.3 * motion.amplitude,
+                                 left: 5.7, right: 9.4, bottom: 2.0, top: 4.4)
+        canvas.axes(frame, xName: "t (s)", yName: "x (m)")
+        let head = "\(Anim.n(2 * motion.period))*\(Anim.clamp01("(\(osc)/\(Anim.n(2 * screenPeriod)))"))"
+        let wave = "\(Anim.n(motion.amplitude))*cos(2*pi*s/\(Anim.n(motion.period)))"
+        canvas.curve(x: frame.xText("s"), y: frame.yText(wave), from: "0", to: head, color: "accent", visible: Anim.after(release))
+        let headWave = "\(Anim.n(motion.amplitude))*cos(2*pi*(\(head))/\(Anim.n(motion.period)))"
+        canvas.elements.append(.init(kind: .point, x: frame.xText(head), y: frame.yText(headWave), color: "white", visible: Anim.after(release)))
+        canvas.line(frame.xText(head), frame.axisY, frame.xText(head), frame.yText(headWave), color: "muted", dashed: true, visible: Anim.after(release))
+        // One period is marked once the block has been round once.
+        let periodMarked = Anim.after(release + screenPeriod)
+        let bracketY = frame.y(-1.15 * motion.amplitude)
+        canvas.arrow(frame.x(0), bracketY, frame.x(motion.period), bracketY, color: "second", visible: periodMarked)
+        canvas.label("T = \(n(motion.period)) s", frame.x(motion.period / 2), bracketY - 0.28, anchor: "center", color: "second", visible: periodMarked)
+        canvas.recordSteps([0, Teach.start(0) + 0.95, pull + 0.95, oscillationEnd + 0.1, oscillationEnd + 0.6])
+        let parameters = [
+            Self.slider("m", label: "m (kg)", value: motion.mass, min: min(0.1, motion.mass), max: max(5, motion.mass)),
+            Self.slider("k", label: "k (N/m)", value: motion.stiffness, min: min(5, motion.stiffness), max: max(200, motion.stiffness)),
+            Self.slider("A", label: "A (m)", value: motion.amplitude, min: min(0.05, motion.amplitude), max: max(0.5, motion.amplitude)),
+        ]
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: oscillationEnd + 1.2), parameters: parameters)
+    }
+}

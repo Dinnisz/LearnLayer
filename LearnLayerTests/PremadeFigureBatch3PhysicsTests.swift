@@ -335,4 +335,92 @@ import Testing
             #expect(figure("collision", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
+
+    // MARK: Spring oscillator
+
+    @Test func oscillatorFollowsSimpleHarmonicMotion() throws {
+        let motion = try #require(figure("springOscillator", #"{"m": 0.5, "k": 20, "A": 0.2}"#).oscillator())
+        #expect(abs(motion.omega - 40.0.squareRoot()) < 1e-12)
+        #expect(abs(motion.period - 2 * Double.pi / 40.0.squareRoot()) < 1e-12 && abs(motion.period - 2 * Double.pi * (0.5 / 20.0).squareRoot()) < 1e-12)
+        #expect(abs(motion.frequency * motion.period - 1) < 1e-12)
+        #expect(abs(motion.maxSpeed - 0.2 * 40.0.squareRoot()) < 1e-12 && abs(motion.maxAcceleration - 0.2 * 40) < 1e-12)
+        // Released from rest at x = A: back at A after one period, at −A after half, passing 0 at a quarter.
+        #expect(abs(motion.position(at: 0) - 0.2) < 1e-12 && abs(motion.position(at: motion.period) - 0.2) < 1e-12)
+        #expect(abs(motion.position(at: motion.period / 2) + 0.2) < 1e-12 && abs(motion.position(at: motion.period / 4)) < 1e-12)
+        #expect(abs(abs(motion.velocity(at: motion.period / 4)) - motion.maxSpeed) < 1e-12, "fastest through the centre")
+        // Energy: ½kA² = ½mv²max, and ½mv² + ½kx² is constant.
+        #expect(abs(motion.energy - 0.5 * 0.5 * motion.maxSpeed * motion.maxSpeed) < 1e-12)
+        for fraction in stride(from: 0.0, through: 2.0, by: 0.13) {
+            let t = motion.period * fraction
+            let total = 0.5 * 0.5 * pow(motion.velocity(at: t), 2) + 0.5 * 20 * pow(motion.position(at: t), 2)
+            #expect(abs(total - motion.energy) < 1e-12)
+            // a = −ω²x
+            let acceleration = -motion.maxAcceleration * cos(motion.omega * t)
+            #expect(abs(acceleration + motion.omega * motion.omega * motion.position(at: t)) < 1e-9)
+        }
+        // A stiffer spring makes the period shorter; a heavier mass longer; the amplitude does not matter.
+        let stiff = try #require(figure("springOscillator", #"{"m": 0.5, "k": 80, "A": 0.2}"#).oscillator())
+        let heavy = try #require(figure("springOscillator", #"{"m": 2, "k": 20, "A": 0.2}"#).oscillator())
+        let wide = try #require(figure("springOscillator", #"{"m": 0.5, "k": 20, "A": 0.4}"#).oscillator())
+        #expect(abs(stiff.period - motion.period / 2) < 1e-12 && abs(heavy.period - 2 * motion.period) < 1e-12 && wide.period == motion.period)
+    }
+
+    @Test func springBlockAndGraphKeepTheSamePeriod() throws {
+        let built = try scene("springOscillator", #"{"m": 0.5, "k": 20, "A": 0.2}"#)
+        let compiled = CompiledIllustration(built)
+        let motion = try #require(figure("springOscillator", #"{"m": 0.5, "k": 20, "A": 0.2}"#).oscillator())
+        let screenPeriod = PremadeFigure.screenPeriod(motion.period)
+        let release = Teach.start(2)
+        let block = try #require(built.elements.first { $0.kind == .rect && $0.color == "accent" })
+        func centre(_ t: Double) throws -> Double {
+            let values = AnimatedFigureCheck.values(at: t)
+            return try #require(compiled.value(block.x, values)) + 0.4
+        }
+        // The block moves as a cosine in the period it is given: the extremes and the centre are where they should be.
+        let right = try centre(release), left = try centre(release + screenPeriod / 2), mid = try centre(release + screenPeriod / 4)
+        #expect(abs(try centre(release + screenPeriod) - right) < 1e-6, "back at +A after one screen period")
+        #expect(abs(mid - (right + left) / 2) < 1e-6, "through the equilibrium after a quarter")
+        #expect(right > left)
+        let equilibrium = try #require(built.elements.first { $0.kind == .line && $0.dashed == true && $0.color == "muted" })
+        #expect(abs((compiled.value(equilibrium.x, [:]) ?? -1) - mid) < 1e-6, "the dashed line marks x = 0")
+        // The spring runs from the wall to the face of the block, always.
+        let spring = try #require(built.elements.first { $0.kind == .spring })
+        for time in [release, release + 0.7, release + 1.9, release + 3.3] {
+            let values = AnimatedFigureCheck.values(at: time)
+            #expect(abs((compiled.value(spring.x2, values) ?? -9) - (try centre(time) - 0.4)) < 1e-6)
+            #expect((compiled.value(spring.x2, values) ?? 0) > (compiled.value(spring.x, values) ?? 9) + 0.3, "the spring never has to vanish")
+        }
+        // The graph: two periods, a cosine starting at its peak, symmetric about the t axis.
+        let wave = try #require(built.elements.first { $0.kind == .curve })
+        let points = AnimatedFigureCheck.curvePoints(wave, built, at: 0.95 * (built.duration ?? 0), samples: 400)
+        let axis = try #require(built.elements.first { $0.kind == .arrow }.flatMap { Double($0.y ?? "") })
+        let highest = points.map(\.y).max() ?? 0, lowest = points.map(\.y).min() ?? 0
+        #expect(abs((highest - axis) + (lowest - axis)) < 1e-2, "peaks and troughs are equally far from the axis")
+        let peaks = points.indices.filter { index in
+            let y = points[index].y
+            return y > highest - 1e-2 * (highest - lowest) && (index == 0 || y >= points[index - 1].y) && (index == points.count - 1 || y > points[index + 1].y - 1e-9)
+        }
+        let columns = peaks.map { points[$0].x }
+        var distinct: [Double] = []
+        for x in columns where distinct.last.map({ abs($0 - x) > 0.3 }) ?? true { distinct.append(x) }
+        #expect(distinct.count == 3, "peaks at t = 0, T and 2T: \(distinct)")
+        if distinct.count == 3 { #expect(abs((distinct[1] - distinct[0]) - (distinct[2] - distinct[1])) < 0.05) }
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("ω = √(k/m) = 6,32 rad/s  ·  T = 2π/ω = 0,993 s  ·  f = 1/T = 1,01 Hz"), "\(labels)")
+        #expect(labels.contains { $0.contains("vmáx = Aω = 1,26 m/s") && $0.contains("aₘₐₓ = Aω² = 8 m/s²") }, "\(labels)")
+        #expect(labels.contains("T = 0,993 s") && labels.contains("+A") && labels.contains("−A"))
+    }
+
+    @Test func springSlidersAndRefusals() throws {
+        let base = figure("springOscillator", #"{"m": 0.5, "k": 20, "A": 0.2}"#)
+        #expect(base.needsParameterRecompile)
+        let heavier = try #require(base.mergingParameters(["m": 2, "k": 20, "A": 0.2]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(heavier).contains { $0.contains("T = 2π/ω = 1,99 s") }, "\(AnimatedFigureCheck.finalLabels(heavier))")
+        // A slower oscillator also looks slower on the screen.
+        #expect(PremadeFigure.screenPeriod(3) > PremadeFigure.screenPeriod(0.3))
+        #expect(PremadeFigure.screenPeriod(100) == 4 && PremadeFigure.screenPeriod(0.01) == 1.5)
+        for json in [#"{"m": 0}"#, #"{"k": -5}"#, #"{"A": 0}"#, #"{"m": 0.5, "k": 20, "A": 500}"#] {
+            #expect(figure("springOscillator", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
 }
