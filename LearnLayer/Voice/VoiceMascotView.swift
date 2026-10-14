@@ -76,20 +76,26 @@ struct VoiceMascotView: View {
         )
         context.stroke(Path(ellipseIn: ring), with: .color(Color.white.opacity(0.38)), lineWidth: 1.25)
 
-        let face = FaceLayout(radius: radius, center: coreCenter)
-        drawEyes(in: &context, layout: face, time: time)
-
-        switch frame.presence {
-        case .listening:
-            drawMouthBars(in: &context, layout: face, time: time, style: .equalizer)
-        case .speaking:
-            drawMouthBars(in: &context, layout: face, time: time, style: .voice)
-        case .idle, .thinking:
-            break
+        let innerIcon = showsInnerIcon
+        let face = FaceLayout(radius: radius, center: coreCenter, centered: innerIcon)
+        if showsEyes {
+            drawEyes(in: &context, layout: face, time: time)
         }
-
-        if frame.writing {
-            drawWritingStroke(in: &context, layout: face, time: time)
+        if innerIcon {
+            if frame.writing {
+                drawWritingStroke(in: &context, layout: face, time: time)
+            } else if case .mark = frame.aim {
+                drawPointingIcon(in: &context, layout: face, time: time)
+            } else {
+                switch frame.presence {
+                case .listening:
+                    drawMouthBars(in: &context, layout: face, time: time, style: .equalizer)
+                case .speaking:
+                    drawMouthBars(in: &context, layout: face, time: time, style: .voice)
+                case .idle, .thinking:
+                    break
+                }
+            }
         }
 
         if case .mark = frame.aim {
@@ -106,27 +112,42 @@ struct VoiceMascotView: View {
         return Color.accentColor.opacity(0.92)
     }
 
-    /// Upper eyes and lower mouth/bars, scaled for the 28pt orb.
+    /// Eyes only when no equaliser, bars, pointer, or writing stroke fills the orb.
+    private var showsInnerIcon: Bool {
+        if frame.writing { return true }
+        if case .mark = frame.aim { return true }
+        switch frame.presence {
+        case .listening, .speaking: return true
+        case .idle, .thinking: return false
+        }
+    }
+
+    private var showsEyes: Bool { !showsInnerIcon }
+
+    /// Eyes in the upper band, or centred icons when the face is covered.
     private struct FaceLayout {
         let center: CGPoint
         let radius: CGFloat
         let eyeY: CGFloat
         let eyeSpacing: CGFloat
-        /// Baseline the bars sit on (lower face).
         let mouthBaselineY: CGFloat
         let maxBarHeight: CGFloat
 
-        init(radius: CGFloat, center: CGPoint) {
+        init(radius: CGFloat, center: CGPoint, centered: Bool) {
             self.center = center
             self.radius = radius
-            eyeY = center.y - radius * 0.30
-            eyeSpacing = radius * 0.34
-            mouthBaselineY = center.y + radius * 0.34
-            maxBarHeight = radius * 0.22
+            if centered {
+                eyeY = center.y
+                eyeSpacing = radius * 0.34
+                mouthBaselineY = center.y + radius * 0.18
+                maxBarHeight = radius * 0.42
+            } else {
+                eyeY = center.y - radius * 0.22
+                eyeSpacing = radius * 0.34
+                mouthBaselineY = center.y + radius * 0.34
+                maxBarHeight = radius * 0.22
+            }
         }
-
-        var eyeCeiling: CGFloat { eyeY + 3 }
-        var mouthFloor: CGFloat { mouthBaselineY + 2 }
     }
 
     private enum MouthBarStyle {
@@ -155,12 +176,11 @@ struct VoiceMascotView: View {
             let h = layout.maxBarHeight * (style == .equalizer
                 ? (0.35 + CGFloat(level) * 0.65 * wave)
                 : (0.3 + CGFloat(level) * 0.55 * (0.45 + 0.55 * wave)))
-            let clamped = min(h, layout.mouthBaselineY - layout.eyeCeiling - 1)
-            guard clamped > 0.5 else { continue }
+            let half = h / 2
             let x = layout.center.x + offset * spread
             var bar = Path()
-            bar.move(to: CGPoint(x: x, y: layout.mouthBaselineY - clamped))
-            bar.addLine(to: CGPoint(x: x, y: layout.mouthBaselineY))
+            bar.move(to: CGPoint(x: x, y: layout.center.y - half))
+            bar.addLine(to: CGPoint(x: x, y: layout.center.y + half))
             let opacity = style == .equalizer ? 0.78 : 0.9
             context.stroke(
                 bar, with: .color(.white.opacity(opacity)),
@@ -170,17 +190,31 @@ struct VoiceMascotView: View {
     }
 
     private func drawWritingStroke(in context: inout GraphicsContext, layout: FaceLayout, time: TimeInterval) {
-        let y0 = layout.mouthBaselineY - 1
         var stroke = Path()
-        stroke.move(to: CGPoint(x: layout.center.x - layout.radius * 0.45, y: y0))
+        stroke.move(to: CGPoint(x: layout.center.x - layout.radius * 0.4, y: layout.center.y + layout.radius * 0.05))
         stroke.addQuadCurve(
-            to: CGPoint(x: layout.center.x + layout.radius * 0.55, y: y0 + layout.radius * 0.12),
-            control: CGPoint(x: layout.center.x, y: y0 + layout.radius * 0.28)
+            to: CGPoint(x: layout.center.x + layout.radius * 0.42, y: layout.center.y + layout.radius * 0.08),
+            control: CGPoint(x: layout.center.x, y: layout.center.y - layout.radius * 0.2)
         )
         context.stroke(
             stroke,
             with: .color(Color.white.opacity(0.82)),
             style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [2.5, 2], dashPhase: time * 12)
+        )
+    }
+
+    private func drawPointingIcon(in context: inout GraphicsContext, layout: FaceLayout, time: TimeInterval) {
+        let pulse = frame.animates ? CGFloat(sin(time * 3)) * 0.06 : 0
+        let tip = CGPoint(x: layout.center.x, y: layout.center.y + layout.radius * (0.22 + pulse))
+        var arrow = Path()
+        arrow.move(to: CGPoint(x: layout.center.x, y: layout.center.y - layout.radius * 0.18))
+        arrow.addLine(to: tip)
+        arrow.move(to: CGPoint(x: layout.center.x - 3.2, y: layout.center.y + layout.radius * 0.08))
+        arrow.addLine(to: tip)
+        arrow.addLine(to: CGPoint(x: layout.center.x + 3.2, y: layout.center.y + layout.radius * 0.08))
+        context.stroke(
+            arrow, with: .color(.white.opacity(0.9)),
+            style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round)
         )
     }
 
