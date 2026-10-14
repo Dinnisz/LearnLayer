@@ -19,6 +19,8 @@ extension SpaceFigure {
             var from: Point
             var to: Point
             var role: Role
+            /// Hidden edges of a solid (dashed in the flat illustration).
+            var dashed = false
         }
 
         enum NameRole { case axis, vertex, line, plane, origin }
@@ -80,8 +82,9 @@ extension SpaceFigure {
         }
 
         var drawing = Drawing()
-        func stroke(_ a: Vector3, _ b: Vector3, _ role: Drawing.Role) {
-            drawing.strokes.append(.init(from: project(a), to: project(b), role: role))
+        let forward = right.cross(up)
+        func stroke(_ a: Vector3, _ b: Vector3, _ role: Drawing.Role, dashed: Bool = false) {
+            drawing.strokes.append(.init(from: project(a), to: project(b), role: role, dashed: dashed))
         }
         let text = frame.textSize
         if frame.axes {
@@ -93,9 +96,14 @@ extension SpaceFigure {
         // The box the points span, when the figure does not name the solid's own edges.
         if (edges ?? []).count < 8, let solid = Self.solid(of: points) {
             let corners = Self.corners(of: solid)
+            let flat = corners.map { project($0) }
+            let depths = corners.map { $0.dot(forward) }
+            let hidden = Self.hiddenCornerIndex(projected: flat, depths: depths)
             for i in 0..<8 {
                 for bit in [1, 2, 4] where i & bit == 0 {
-                    stroke(corners[i], corners[i | bit], .frame)
+                    let other = i | bit
+                    let dashed = hidden.map { $0 == i || $0 == other } ?? false
+                    stroke(corners[i], corners[other], .frame, dashed: dashed)
                 }
             }
         }
@@ -359,5 +367,59 @@ extension SpaceFigure {
     private static func difference(_ a: Double, _ b: Double) -> Double {
         let d = abs((a - b).truncatingRemainder(dividingBy: 360))
         return min(d, 360 - d)
+    }
+
+    /// Convex hull (2D), counter-clockwise, no repeated closing point.
+    static func convexHull(_ points: [Drawing.Point]) -> [Drawing.Point] {
+        guard points.count >= 3 else { return points }
+        let sorted = points.sorted { $0.x < $1.x || ($0.x == $1.x && $0.y < $1.y) }
+        func cross(_ o: Drawing.Point, _ a: Drawing.Point, _ b: Drawing.Point) -> Double {
+            (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+        }
+        var lower: [Drawing.Point] = []
+        for p in sorted {
+            while lower.count >= 2, cross(lower[lower.count - 2], lower[lower.count - 1], p) <= 0 { lower.removeLast() }
+            lower.append(p)
+        }
+        var upper: [Drawing.Point] = []
+        for p in sorted.reversed() {
+            while upper.count >= 2, cross(upper[upper.count - 2], upper[upper.count - 1], p) <= 0 { upper.removeLast() }
+            upper.append(p)
+        }
+        lower.removeLast()
+        upper.removeLast()
+        return lower + upper
+    }
+
+    /// A vertex on the hull boundary (within `epsilon` of an edge).
+    static func onHullBoundary(_ point: Drawing.Point, hull: [Drawing.Point], epsilon: Double = 1e-4) -> Bool {
+        guard hull.count >= 3 else { return true }
+        for index in hull.indices {
+            let a = hull[index], b = hull[(index + 1) % hull.count]
+            let dx = b.x - a.x, dy = b.y - a.y
+            let length = (dx * dx + dy * dy).squareRoot()
+            guard length > 1e-9 else { continue }
+            let t = ((point.x - a.x) * dx + (point.y - a.y) * dy) / (length * length)
+            guard t >= -epsilon, t <= 1 + epsilon else { continue }
+            let px = a.x + dx * t, py = a.y + dy * t
+            if ((point.x - px) * (point.x - px) + (point.y - py) * (point.y - py)).squareRoot() <= epsilon * max(length, 1) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Corner strictly inside the projection hull and farthest along the view; nil when none.
+    static func hiddenCornerIndex(projected: [Drawing.Point], depths: [Double]) -> Int? {
+        guard projected.count == depths.count, projected.count >= 4 else { return nil }
+        let hull = convexHull(projected)
+        guard hull.count >= 3 else { return nil }
+        var best: (index: Int, depth: Double)?
+        for index in projected.indices {
+            guard !onHullBoundary(projected[index], hull: hull) else { continue }
+            let depth = depths[index]
+            if best == nil || depth > best!.depth { best = (index, depth) }
+        }
+        return best?.index
     }
 }

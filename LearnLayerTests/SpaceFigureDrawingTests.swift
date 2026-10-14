@@ -119,6 +119,31 @@ struct SpaceFigureDrawingTests {
         }
     }
 
+    @Test func cabinetCubeDashesThreeEdgesAtOneVertex() throws {
+        let points: [SpaceFigure.Vertex] = [
+            .init(name: "A", x: 0, y: 0, z: 0), .init(name: "B", x: 1, y: 0, z: 0),
+            .init(name: "C", x: 1, y: 1, z: 0), .init(name: "D", x: 0, y: 1, z: 0),
+            .init(name: "E", x: 0, y: 0, z: 1), .init(name: "F", x: 1, y: 0, z: 1),
+            .init(name: "G", x: 1, y: 1, z: 1), .init(name: "H", x: 0, y: 1, z: 1),
+        ]
+        let figure = SpaceFigure(points: points, edges: nil, line: nil, plane: nil)
+        let frame = SpaceFigure.Frame(width: 10, height: 6, yUp: true, textSize: 14.0 / 46)
+        let drawing = figure.drawing(yaw: SpaceFigure.stillYaw, pitch: SpaceFigure.stillPitch, in: frame, measure: Self.measure(frame))
+        let dashed = drawing.strokes.filter { $0.role == .frame && $0.dashed }
+        #expect(dashed.count == 3)
+        var hits: [String: Int] = [:]
+        for stroke in dashed {
+            for key in [Self.pointKey(stroke.from), Self.pointKey(stroke.to)] {
+                hits[key, default: 0] += 1
+            }
+        }
+        #expect(hits.values.contains(3))
+    }
+
+    private static func pointKey(_ point: SpaceFigure.Drawing.Point) -> String {
+        String(format: "%.2f,%.2f", point.x, point.y)
+    }
+
     @Test func theStillPictureDrawsTheLayoutAsLaidOut() throws {
         let drawing = try #require(figure.stillDrawing())
         let illustration = try #require(figure.projectedIllustration(title: "4.1"))

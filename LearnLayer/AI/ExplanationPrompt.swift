@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "8"
+    static let version = "9"
 
     static func system(language: String) -> String {
         """
@@ -68,6 +68,7 @@ enum ExplanationPrompt {
         "Divide by 2"). End with the unknown alone ("x = 2"). 2–10 lines, Unicode \
         maths. Empty when there is nothing to solve (e.g. a definition).
         - "equation": the equation as you understood it.
+        - \(ExplanationStepTemplate.promptSummary)
         - "subject": the school subject in one or two words, in \(language).
         - If told what the student studied recently, build on it: skip what they \
         clearly know, lean on what they found hard.

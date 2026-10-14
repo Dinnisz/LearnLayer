@@ -13,6 +13,8 @@ struct PremadeFigure: Codable, Equatable {
 
     enum Kind: String {
         case functionGraph, inclinedPlane, simpleCircuit, box, triangle, motionGraph, vectors
+        case sineCosine, integralArea, parabola, circle, unitCircle, electricField, magneticField, lenzLaw
+        case projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart
     }
 
     enum PremadeValue: Codable, Equatable {
@@ -80,16 +82,19 @@ struct PremadeFigure: Codable, Equatable {
     }
 
     func compile(title: String, language: String) -> Illustration? {
-        guard let kind = Kind(rawValue: type) else { return nil }
-        switch kind {
-        case .functionGraph: return compileFunction(title: title, language: language)
-        case .inclinedPlane: return compileInclinedPlane(title: title, language: language)
-        case .simpleCircuit: return compileCircuit(title: title)
-        case .box: return compileBox(title: title)
-        case .triangle: return compileTriangle(title: title, language: language)
-        case .motionGraph: return compileMotion(title: title, language: language)
-        case .vectors: return compileVectors(title: title)
+        if let kind = Kind(rawValue: type) {
+            switch kind {
+            case .functionGraph: return compileFunction(title: title, language: language)
+            case .inclinedPlane: return compileInclinedPlane(title: title, language: language)
+            case .simpleCircuit: return compileCircuit(title: title)
+            case .box: return compileBox(title: title)
+            case .triangle: return compileTriangle(title: title, language: language)
+            case .motionGraph: return compileMotion(title: title, language: language)
+            case .vectors: return compileVectors(title: title)
+            default: return compileExtended(title: title, language: language)
+            }
         }
+        return compileExtended(title: title, language: language)
     }
 
     /// World coordinates stay inside the scene's box with a little margin.

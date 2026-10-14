@@ -312,10 +312,9 @@ enum StageCheck {
         // applicationDidFinishLaunching never returns; this loop is bounded
         // and only runs after launch has returned to the main run loop.
         for _ in 0..<6 {
-            let until = Date().addingTimeInterval(0.12)
-            while Date() < until {
-                RunLoop.main.run(mode: .default, before: until)
-            }
+            host.layoutSubtreeIfNeeded()
+            // Never pump RunLoop.main from @MainActor code: Release builds can deadlock at 0% CPU.
+            Thread.sleep(forTimeInterval: 0.12)
             host.layoutSubtreeIfNeeded()
         }
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }

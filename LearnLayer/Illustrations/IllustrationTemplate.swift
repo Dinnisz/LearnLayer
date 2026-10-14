@@ -401,6 +401,14 @@ struct TemplateBuilder {
         return placer
     }
 
+    /// Keeps named marks off the axis lines and tick numbers already drawn.
+    func plotObstacles(axisX: Double, axisY: Double) -> [LabelPlacer.Rect] {
+        var rects = tickObstacles
+        rects.append(LabelPlacer.Rect(minX: axisX - 0.22, minY: Self.labelBounds.minY, maxX: axisX + 0.22, maxY: Self.labelBounds.maxY))
+        rects.append(LabelPlacer.Rect(minX: Self.labelBounds.minX, minY: axisY - 0.22, maxX: Self.labelBounds.maxX, maxY: axisY + 0.22))
+        return rects
+    }
+
     /// Where a label of `text` beside the point (x, y) goes: the nearest spot
     /// that covers no label, dot or stroke in `placer`, which then holds it.
     /// Returns the label's leading edge and vertical centre.
@@ -562,12 +570,15 @@ struct TemplateBuilder {
                     let span = xRange.upperBound - xRange.lowerBound
                     if span > 0 {
                         var hitsInk = false
+                        let bandMin = leftEdge - 0.15, bandMax = leftEdge + width + 0.2
                         for index in 0...80 {
                             let x = xRange.lowerBound + span * Double(index) / 80
+                            let sx = wx(x)
+                            guard sx >= bandMin, sx <= bandMax else { continue }
                             let height = curveY(x)
                             guard height.isFinite, abs(height - value) < yStep * 0.08 else { continue }
-                            let sx = wx(x), sy = wy(height)
-                            if sx + 0.05 >= box.minX, abs(sy - y) <= lineHeight * 0.55 { hitsInk = true; break }
+                            let sy = wy(height)
+                            if abs(sy - y) <= lineHeight * 0.55 { hitsInk = true; break }
                         }
                         if hitsInk {
                             value += yStep
@@ -804,15 +815,16 @@ struct TemplateBuilder {
         // both labels read as naming the same point.
         if let crossing, shown.count < 2 { dots.append((wx(crossing), wy(0))) }
         var room = placer(strokes: strokes, dots: dots)
-        room.labels.append(contentsOf: tickObstacles)
+        room.labels.append(contentsOf: plotObstacles(axisX: axisX, axisY: axisY))
         for mark in shown {
             point(Self.n(wx(mark.x)), Self.n(wy(mark.y)))
             // The numbers are the app's: the curve's own point.
             guard let text = markText(mark.text, x: mark.x, y: mark.y, addingCoordinates: true) else { continue }
-            let place = bestPlace(for: text, at: wx(mark.x), wy(mark.y), in: &room)
+            var towards: Double? = abs(wx(mark.x) - axisX) < 0.35 ? 0 : nil
+            let place = bestPlace(for: text, at: wx(mark.x), wy(mark.y), in: &room, towards: towards)
             label(Self.n(place.0), Self.n(place.1), text, color: "accent", visible: "revealed", naming: (wx(mark.x), wy(mark.y)))
         }
-        if let crossing {
+        if let crossing, shown.count < 2 {
             point(Self.n(wx(crossing)), Self.n(wy(0)), color: "accent")
         }
 
@@ -885,6 +897,7 @@ struct TemplateBuilder {
         }
         if let fitEnds { strokes.append([fitEnds.from, fitEnds.to]) }
         var room = placer(strokes: strokes, dots: points.map { (wx($0.x), wy($0.y)) })
+        room.labels.append(contentsOf: plotObstacles(axisX: axisX, axisY: axisY))
         for point in points {
             let visible = point.answer == true ? "revealed" : nil
             self.point(Self.n(wx(point.x)), Self.n(wy(point.y)), color: "white", visible: visible)
@@ -1352,6 +1365,7 @@ extension TemplateBuilder {
         })
         let ends = [leftLimit, rightLimit, c.value ?? .nan].filter { $0.isFinite && $0 >= yLow && $0 <= yHigh }
         var room = placer(strokes: strokes, dots: ends.map { (wx(a), wy($0)) })
+        room.labels.append(contentsOf: plotObstacles(axisX: axisX, axisY: axisY))
         let pointText = c.pointText ?? words.number(a)
         for (limit, side, sign, color) in [(leftLimit, "left", "⁻", "white"), (rightLimit, "right", "⁺", "second")] where limit.isFinite {
             let closed = c.closedSide == side

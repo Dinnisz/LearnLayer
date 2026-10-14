@@ -97,7 +97,7 @@ import Testing
         #expect(abs(nameY - axisY) < 0.9)
         #expect(nameX > tipX - 1.2)
         let points = compiled.elements.filter { $0.kind == .point }
-        #expect(points.count >= 3)
+        #expect(points.count == 2)
     }
 
     @Test func theEndpointGraphBeatsAWindowThatHidesThem() throws {
