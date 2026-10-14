@@ -45,13 +45,47 @@ nonisolated enum FormulaTerms {
         return atoms(in: latex, fontSize: fontSize)[index].rect
     }
 
-    /// Position of that symbol in `atoms(in:)`.
+    /// Position of that symbol in `atoms(in:)`. A Greek letter is the same symbol
+    /// written `ω` or `\omega`; `Δ` and `δ` are told apart when both are there.
     static func atomIndex(for term: String, in latex: String) -> Int? {
         let want = key(term)
         guard !want.base.isEmpty else { return nil }
-        return atoms(in: latex).firstIndex { atom in
-            atom.base.lowercased() == want.base && atom.sub == want.sub
+        let atoms = atoms(in: latex)
+        let exact = greekName(of: cleaned(term).split(separator: "_").first.map(String.init) ?? "")
+        if let exact, let index = atoms.firstIndex(where: { greekName(of: $0.base) == exact && $0.sub == want.sub }) {
+            return index
         }
+        return atoms.firstIndex { atom in
+            (greekName(of: atom.base) ?? atom.base).lowercased() == want.base && atom.sub == want.sub
+        }
+    }
+
+    /// Greek letters as the model and the page write them, and as LaTeX names them.
+    static let greekLetters: [Character: String] = [
+        "α": "alpha", "β": "beta", "γ": "gamma", "Γ": "Gamma", "δ": "delta", "Δ": "Delta", "ε": "epsilon",
+        "ζ": "zeta", "η": "eta", "θ": "theta", "Θ": "Theta", "ι": "iota", "κ": "kappa", "λ": "lambda",
+        "Λ": "Lambda", "μ": "mu", "ν": "nu", "ξ": "xi", "π": "pi", "Π": "Pi", "ρ": "rho", "σ": "sigma",
+        "Σ": "Sigma", "τ": "tau", "φ": "phi", "Φ": "Phi", "χ": "chi", "ψ": "psi", "Ψ": "Psi", "ω": "omega", "Ω": "Omega",
+    ]
+
+    /// The LaTeX name of a Greek letter written `ω`, `omega`, or `varphi`; nil for anything else.
+    static func greekName(of base: String) -> String? {
+        if base.count == 1, let first = base.first, let name = greekLetters[first] { return name }
+        let plain = base.hasPrefix("var") ? String(base.dropFirst(3)) : base
+        return greekLetters.values.contains(plain) ? plain : nil
+    }
+
+    /// The single character a symbol shows: `\Delta` is `Δ`, `a` is `a`. Nil for a longer name.
+    static func glyphCharacter(of base: String) -> Character? {
+        if base.count == 1 { return base.first }
+        guard let name = greekName(of: base) else { return nil }
+        return greekLetters.first { $0.value == name }?.key
+    }
+
+    private static func cleaned(_ term: String) -> String {
+        var text = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        for mark in ["$", "\\", "{", "}", " "] { text = text.replacingOccurrences(of: mark, with: "") }
+        return text
     }
 
     static func key(_ term: String) -> (base: String, sub: String?) {
@@ -65,8 +99,9 @@ nonisolated enum FormulaTerms {
         if let mark = text.firstIndex(of: "_") {
             let base = String(text[..<mark])
             let sub = String(text[text.index(after: mark)...])
-            return (base.lowercased(), sub.isEmpty ? nil : sub)
+            return ((greekName(of: base) ?? base).lowercased(), sub.isEmpty ? nil : sub)
         }
+        if let name = greekName(of: text) { return (name.lowercased(), nil) }
         let scalars = Array(text)
         if let digit = scalars.firstIndex(where: \.isNumber), digit > 0, scalars[digit...].allSatisfy(\.isNumber) {
             return (String(scalars[..<digit]).lowercased(), String(scalars[digit...]))
@@ -118,6 +153,20 @@ nonisolated enum FormulaTerms {
                     atoms.append(contentsOf: bottom.atoms)
                     cursor += max(top.width, bottom.width) + fontSize * 0.15
                     height = max(height, fontSize * 1.7)
+                    continue
+                }
+                if wrappers.contains(command) {
+                    if command == "sqrt", index < source.endIndex, source[index] == "[" {
+                        while index < source.endIndex, source[index] != "]" { index = source.index(after: index) }
+                        if index < source.endIndex { index = source.index(after: index) }
+                    }
+                    let lead = command == "sqrt" ? fontSize * 0.7 : 0
+                    let innerAt = groupOffset(index)
+                    let group = readGroup(&index, source)
+                    let inner = layout(group, offset: innerAt, fontSize: fontSize, x: cursor + lead, y: y)
+                    atoms.append(contentsOf: inner.atoms)
+                    cursor += lead + inner.width + fontSize * 0.08
+                    height = max(height, inner.height + (command == "sqrt" ? fontSize * 0.2 : 0))
                     continue
                 }
                 if command.isEmpty || ["left", "right", "big", "Big"].contains(command) {
@@ -187,6 +236,12 @@ nonisolated enum FormulaTerms {
         let width = fontSize * 0.62 * Double(max(base.count, 1)) * (base.count > 2 ? 0.5 : 1)
         return FormulaAtom(base: base, sub: nil, sup: nil, rect: MarkRect(x: x, y: y, width: width, height: fontSize))
     }
+
+    /// Commands drawn round or over their argument: the symbols are the ones inside.
+    private static let wrappers: Set<String> = [
+        "sqrt", "overline", "underline", "vec", "hat", "bar", "dot", "ddot", "tilde", "widehat", "widetilde",
+        "mathrm", "mathbf", "mathit", "mathsf", "boldsymbol", "operatorname",
+    ]
 
     private static func attachScripts(to atom: inout FormulaAtom, index: inout String.Index, source: String, fontSize: Double) {
         if index < source.endIndex, source[index] == "_" {
@@ -282,18 +337,38 @@ nonisolated enum SpeechMarkLayout {
     }
 
     /// One style per thing: a single glyph is ringed (and tinted on screen), never
-    /// underlined; a whole formula or a phrase gets one underline.
+    /// underlined; a whole formula or a phrase gets one underline. Only a cue on the
+    /// symbol itself rings it: a mark lit on a plain word ("position", "força") does
+    /// not ring a glyph, even when its term is one.
     static func strokes(
         for command: VoiceDrawingCommand, latex: String, text: String, fontSize: Double = 22
     ) -> [Stroke] {
         if let circled = circleForMention(command, latex: latex, fontSize: fontSize) {
             return [circled]
         }
-        return marks(for: command, latex: latex, text: text, fontSize: fontSize).map { stroke in
+        let drawn = marks(for: command, latex: latex, text: text, fontSize: fontSize).map { stroke in
             var stroke = stroke
             if stroke.onFormula, stroke.atoms.count == 1, stroke.kind == .underline { stroke.kind = .circle }
             return stroke
         }
+        guard litOnAPlainWord(command, latex: latex) else { return drawn }
+        let kept = drawn.filter { !($0.onFormula && $0.kind == .circle && $0.atoms.count == 1) }
+        if kept.isEmpty, command.mentioned != nil { return formulaStroke(latex: latex, text: "", fontSize: fontSize) }
+        return kept
+    }
+
+    /// True when a circle or highlight is lit on a word that is not a symbol of the
+    /// formula: the word after its `[[n]]`, or else the first word of its anchor.
+    private static func litOnAPlainWord(_ command: VoiceDrawingCommand, latex: String) -> Bool {
+        switch command.kind {
+        case .highlight, .circle: break
+        default: return false
+        }
+        guard !latex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        let anchorWord = command.anchor?.split(whereSeparator: \.isWhitespace).first.map(String.init)
+        guard let word = (command.mentioned ?? anchorWord)?.trimmingCharacters(in: .punctuationCharacters),
+              !word.isEmpty else { return false }
+        return FormulaTerms.atomIndex(for: word, in: latex) == nil
     }
 
     private static func marks(
@@ -328,38 +403,15 @@ nonisolated enum SpeechMarkLayout {
     }
 
     /// The word after `[[n]]`. A single formula glyph is circled, even when the
-    /// command asked for a phrase underline. A word that names a glyph
-    /// ("acceleration", "aceleração") circles that glyph when it is in the formula.
+    /// command asked for a phrase underline. A word that only names a glyph
+    /// ("acceleration", "aceleração") is not the glyph, and circles nothing.
     private static func circleForMention(
         _ command: VoiceDrawingCommand, latex: String, fontSize: Double
     ) -> Stroke? {
         let word = command.mentioned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !word.isEmpty, !latex.isEmpty else { return nil }
-        let symbol: String
-        if FormulaTerms.atomIndex(for: word, in: latex) != nil {
-            symbol = word
-        } else if let named = namedSymbol(word), FormulaTerms.atomIndex(for: named, in: latex) != nil {
-            symbol = named
-        } else {
-            return nil
-        }
-        guard let index = FormulaTerms.atomIndex(for: symbol, in: latex) else { return nil }
+        guard !word.isEmpty, !latex.isEmpty, let index = FormulaTerms.atomIndex(for: word, in: latex) else { return nil }
         let glyph = FormulaTerms.atoms(in: latex, fontSize: fontSize)[index].rect
         return Stroke(kind: .circle, rect: glyph, onFormula: true, atoms: [index])
-    }
-
-    /// A spoken name of a letter. The letter is used only when the formula contains it.
-    private static func namedSymbol(_ word: String) -> String? {
-        let folded = word.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
-        let names = [
-            "acceleration": "a", "aceleracao": "a",
-            "mass": "m", "massa": "m",
-            "force": "F", "forca": "F",
-            "velocity": "v", "velocidade": "v",
-            "time": "t", "tempo": "t",
-            "position": "x", "posicao": "x",
-        ]
-        return names[folded]
     }
 
     private static func placedStrokes(
@@ -395,9 +447,9 @@ nonisolated enum SpeechMarkLayout {
         guard letters.count <= atoms.count else { return nil }
         for start in 0...(atoms.count - letters.count) {
             let slice = atoms[start..<(start + letters.count)]
-            let spelled = slice.allSatisfy { $0.base.count == 1 && $0.sub == nil }
-            guard spelled else { continue }
-            let word = slice.map(\.base).joined()
+            let shown = slice.map { FormulaTerms.glyphCharacter(of: $0.base) }
+            guard slice.allSatisfy({ $0.sub == nil }), !shown.contains(nil) else { continue }
+            let word = String(shown.compactMap { $0 })
             if word.compare(name, options: .caseInsensitive) == .orderedSame, let last = slice.last {
                 return (last.rect, start + letters.count - 1)
             }
