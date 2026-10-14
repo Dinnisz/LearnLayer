@@ -451,7 +451,19 @@ enum VoiceTutorCapture {
             questionText = equation.text
             if !equation.context.isEmpty { questionText += "\n" + equation.context }
         }
-        var page = reader?.pdfView?.currentPage?.string ?? ""
+        var page = ""
+        var questionLabel: String?
+        var workContext: String?
+        if let session = question {
+            questionLabel = session.question.label
+            page = VoiceTutorWorkContext.pageText(question: session.question, document: reader?.document)
+            workContext = VoiceTutorWorkContext.workContext(session: session)
+            if page.isEmpty {
+                page = reader?.pdfView?.currentPage?.string ?? ""
+            }
+        } else {
+            page = reader?.pdfView?.currentPage?.string ?? ""
+        }
         if let selection = reader?.pdfView?.currentSelection?.string, !selection.isEmpty {
             page = selection + "\n" + page
         }
@@ -460,6 +472,8 @@ enum VoiceTutorCapture {
             questionText: questionText,
             pageText: page,
             subject: question?.routeSubject ?? StudyStore.shared.currentSubject,
+            questionLabel: questionLabel,
+            workContext: workContext,
             knownNeedsStrong: question.map { $0.route == .strong }
         )
     }

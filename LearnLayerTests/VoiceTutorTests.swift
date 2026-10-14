@@ -241,6 +241,44 @@ struct VoiceTutorTests {
         #expect(OpenRouterClient.estimatedVoiceTutorCallCost(model: strong, maxTokens: VoiceTutorPrompt.continuationMaxTokens) < 0.05)
     }
 
+    @Test func tutorRequestIncludesSolutionAndFigureContext() throws {
+        let json = """
+        {"subject":"Mat","parts":[{"label":"2.1","asks":"Calcule y","hint":"Usa a derivada","steps":["Separa variáveis"],"answer":{"text":"y = e^t"},"uses":[]}],"checks":[],"needsFigure":false}
+        """
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8))
+        let work = VoiceTutorWorkContext.build(
+            label: "2.1",
+            groupLabels: ["2", "2.1"],
+            solution: solution,
+            part: solution.parts.first,
+            solutionFigure: nil,
+            illustration: nil,
+            timing: nil,
+            groupFigure: "Circuito da figura 1",
+            figureNote: nil
+        )
+        #expect(work.contains("Alínea (question label): 2.1"))
+        #expect(work.contains("Step 1: Separa variáveis"))
+        #expect(work.contains("Circuito da figura 1"))
+        let user = VoiceTutorPrompt.user(
+            transcript: "explica a alínea 2.1",
+            question: "Grupo 2 do exame",
+            page: "Page 3:\nEnunciado da alínea 2.1",
+            subject: "Mat",
+            questionLabel: "2.1",
+            workContext: work
+        )
+        #expect(user.contains("Alínea (question label): 2.1"))
+        #expect(user.contains("Work shown on screen"))
+        #expect(user.contains("Separa variáveis"))
+        let messages = OpenRouterClient.voiceTutorRequest(
+            transcript: "x", question: "q", page: "p", subject: "s", language: "pt-PT",
+            questionLabel: "2.1", workContext: "Figure on screen: sign table for x."
+        )
+        #expect(messages.user.contains("Work shown on screen"))
+        #expect(messages.user.contains("sign table"))
+    }
+
     @Test func voiceRequestsUseTheSpokenPrompt() {
         let messages = OpenRouterClient.voiceTutorRequest(
             transcript: "explica isto",
@@ -294,6 +332,7 @@ struct VoiceTutorTests {
         #expect(messages.system.contains("not on the first copy of the word"))
         #expect(messages.system.contains("only when the user message includes a Page section"))
         #expect(messages.system.contains("the equation on your page"))
+        #expect(messages.system.contains("Work shown on screen"))
         #expect(messages.user.contains("Page:\nA página"))
         #expect(messages.system.contains("Never reply in English"))
         #expect(messages.system.contains("\"segment\" is the sentence"))

@@ -40,29 +40,34 @@ enum VoiceCheck {
         if !reader.hasDocument, let name = StudyStore.shared.lastDocumentName, let url = StudyStore.shared.documentURL(named: name) {
             reader.open(url)
         }
-        var captured = VoiceTutorCapture.context(transcript: transcript, reader: reader)
-        if captured.questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           captured.pageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        var context = VoiceTutorCapture.context(transcript: transcript, reader: reader)
+        if context.questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           context.pageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
            let page = reader.document?.page(at: 0)?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
            !page.isEmpty {
-            captured.pageText = page
-            if captured.subject?.isEmpty != false { captured.subject = StudyStore.shared.currentSubject }
+            context.pageText = page
+            if context.subject?.isEmpty != false { context.subject = StudyStore.shared.currentSubject }
         }
-        let planned = VoiceCheckPlan.context(
-            transcript: captured.transcript,
-            question: captured.questionText,
-            page: captured.pageText,
-            subject: captured.subject,
-            knownNeedsStrong: captured.knownNeedsStrong,
-            useSampleIfEmpty: true
-        )
-        let context = VoiceTutorContext(
-            transcript: planned.transcript,
-            questionText: planned.questionText,
-            pageText: planned.pageText,
-            subject: planned.subject,
-            knownNeedsStrong: planned.knownNeedsStrong
-        )
+        if context.questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           context.pageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let planned = VoiceCheckPlan.context(
+                transcript: context.transcript,
+                question: context.questionText,
+                page: context.pageText,
+                subject: context.subject,
+                knownNeedsStrong: context.knownNeedsStrong,
+                useSampleIfEmpty: true
+            )
+            context = VoiceTutorContext(
+                transcript: planned.transcript,
+                questionText: planned.questionText,
+                pageText: planned.pageText,
+                subject: planned.subject,
+                questionLabel: context.questionLabel,
+                workContext: context.workContext,
+                knownNeedsStrong: planned.knownNeedsStrong
+            )
+        }
         let reply: VoiceTutorReply
         do {
             reply = try await VoiceTutorProvider.reply(for: context)

@@ -57,7 +57,10 @@ enum VoiceTutorPrompt {
 
         Mention a page, or "your page", only when the user message includes a Page section \
         with the page text. When it says there is no page, do not invent one and do not say \
-        "the equation on your page": talk about the question or the formula itself.
+        "the equation on your page": talk about the question or the formula itself. \
+        When the user message includes "Alínea" and "Work shown on screen", that alínea and \
+        its solution steps and figures are already in the message: refer to them; do not claim \
+        the page lacks that item.
 
         "drawing": the marks drawn while you speak. \
         Formulas and symbols go only here, never in "spoken". \
@@ -111,17 +114,28 @@ enum VoiceTutorPrompt {
     }
 
     /// The system and user text a voice turn sends. `OpenRouterClient.voiceTutor` uses this.
-    static func request(transcript: String, question: String, page: String, subject: String?, language: String) -> (system: String, user: String) {
+    static func request(
+        transcript: String, question: String, page: String, subject: String?, language: String,
+        questionLabel: String? = nil, workContext: String? = nil
+    ) -> (system: String, user: String) {
         (
             system: system(language: language),
-            user: user(transcript: transcript, question: question, page: page, subject: subject)
+            user: user(
+                transcript: transcript, question: question, page: page, subject: subject,
+                questionLabel: questionLabel, workContext: workContext
+            )
         )
     }
 
-    static func user(transcript: String, question: String, page: String, subject: String?) -> String {
+    static func user(
+        transcript: String, question: String, page: String, subject: String?,
+        questionLabel: String? = nil, workContext: String? = nil
+    ) -> String {
         var message = "This answer will be spoken aloud.\n\n"
         if let subject, !subject.isEmpty { message += "Subject: \(subject)\n\n" }
         message += "Student said:\n" + String(transcript.prefix(2_000))
+        let label = questionLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !label.isEmpty { message += "\n\nAlínea (question label): \(label)" }
         let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
         if !question.isEmpty { message += "\n\nQuestion:\n" + String(question.prefix(8_000)) }
         let page = page.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -129,6 +143,11 @@ enum VoiceTutorPrompt {
             message += "\n\nPage: none. Do not refer to a page."
         } else {
             message += "\n\nPage:\n" + String(page.prefix(6_000))
+        }
+        let work = workContext?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !work.isEmpty {
+            message += "\n\nWork shown on screen (solution steps and figures the tutor can refer to):\n"
+            message += String(work.prefix(10_000))
         }
         return message
     }
@@ -181,6 +200,10 @@ struct VoiceTutorContext: Equatable {
     var questionText: String
     var pageText: String
     var subject: String?
+    /// Printed label (2.1, I.3…) when an exam question is open.
+    var questionLabel: String?
+    /// Solution steps and figures visible in the exercise panel.
+    var workContext: String?
     /// Set when a question is already open, so the turn does not classify it again.
     var knownNeedsStrong: Bool?
 
@@ -209,7 +232,9 @@ enum VoiceTutorProvider {
                 question: context.questionText,
                 page: context.pageText,
                 subject: context.subject,
-                language: VoiceLocale.promptLanguage(identifier: tutorLocale)
+                language: VoiceLocale.promptLanguage(identifier: tutorLocale),
+                questionLabel: context.questionLabel,
+                workContext: context.workContext
             )
         }
         return completed(reply, for: context)

@@ -322,14 +322,26 @@ struct OpenRouterClient {
     }
 
     /// The system and user text `voiceTutor` sends. Haiku or Sonnet is told the answer will be spoken aloud.
-    static func voiceTutorRequest(transcript: String, question: String, page: String, subject: String?, language: String) -> (system: String, user: String) {
-        VoiceTutorPrompt.request(transcript: transcript, question: question, page: page, subject: subject, language: language)
+    static func voiceTutorRequest(
+        transcript: String, question: String, page: String, subject: String?, language: String,
+        questionLabel: String? = nil, workContext: String? = nil
+    ) -> (system: String, user: String) {
+        VoiceTutorPrompt.request(
+            transcript: transcript, question: question, page: page, subject: subject, language: language,
+            questionLabel: questionLabel, workContext: workContext
+        )
     }
 
     /// A spoken explanation and the marks to draw while it is said.
     /// The caller picks Haiku or Sonnet with `VoiceTutorRouting`.
-    func voiceTutor(transcript: String, question: String, page: String, subject: String?, language: String) async throws -> VoiceTutorReply {
-        let request = Self.voiceTutorRequest(transcript: transcript, question: question, page: page, subject: subject, language: language)
+    func voiceTutor(
+        transcript: String, question: String, page: String, subject: String?, language: String,
+        questionLabel: String? = nil, workContext: String? = nil
+    ) async throws -> VoiceTutorReply {
+        let request = Self.voiceTutorRequest(
+            transcript: transcript, question: question, page: page, subject: subject, language: language,
+            questionLabel: questionLabel, workContext: workContext
+        )
         var lastContent = ""
         var accumulated: VoiceTutorReply?
 
