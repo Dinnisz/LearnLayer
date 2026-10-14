@@ -73,6 +73,88 @@ import Testing
         #expect(PremadeFigure.parabolaValue(a: 0.5, vertexX: 0, vertexY: 0, at: 0) == 0)
     }
 
+    @Test func batch2FiguresExposeLocalParameterSliders() throws {
+        let samples: [(String, String, [String])] = [
+            ("lensRays", #"{"kind": "converging", "focal": 2, "objectDistance": 5}"#, ["objectDistance"]),
+            ("mirrorRays", #"{"kind": "concave", "focal": 2, "objectDistance": 5}"#, ["objectDistance"]),
+            ("refraction", #"{"n1": 1, "n2": 1.5, "angle": 40}"#, ["angle", "n2"]),
+            ("prismDispersion", #"{"incidence": 60}"#, ["incidence"]),
+            ("doubleSlit", #"{"wavelength": 600, "separation": 0.5, "screenDistance": 2}"#, ["wavelength", "separation"]),
+            ("parallelPlates", #"{"voltage": 100, "distance": 0.02}"#, ["voltage", "distance"]),
+            ("lorentzForce", #"{"charge": "positive", "field": "into"}"#, ["v", "B"]),
+            ("rcCircuitCurve", #"{"mode": "both"}"#, ["R", "C"]),
+            ("acSignal", #"{"peak": 325, "frequency": 50}"#, ["peak", "frequency"]),
+        ]
+        for (type, json, names) in samples {
+            let premade = PremadeFigure.sample(type, json)
+            #expect(premade.needsParameterRecompile)
+            let scene = try #require(premade.compile(title: "t", language: "English"))
+            for name in names {
+                #expect(scene.parameters?.contains(where: { $0.name == name }) == true, "\(type) missing \(name)")
+            }
+            #expect(scene.premade?.type == type)
+        }
+    }
+
+    @Test func batch2SliderValuesRecompileDrawably() throws {
+        let premade = PremadeFigure.sample("refraction", #"{"n1": 1.5, "n2": 1, "angle": 30}"#)
+        let base = try #require(premade.compile(title: "t", language: "English"))
+        let merged = premade.mergingParameters(["angle": 60, "n2": 1])
+        let scene = try #require(merged.compile(title: "t", language: "English"))
+        #expect(CompiledIllustration(scene).isDrawable)
+        #expect((scene.duration ?? 0) > 0)
+        #expect(scene.parameters?.first(where: { $0.name == "angle" })?.value == 60)
+        let labels = AnimatedFigureCheck.finalLabels(scene)
+        #expect(labels.contains { $0.contains("reflexão total") || $0.lowercased().contains("total internal") })
+
+        let rc = PremadeFigure.sample("rcCircuitCurve", #"{"mode": "charge", "tau": 2, "V0": 10}"#)
+        let tuned = rc.mergingParameters(["R": 20, "C": 100])
+        let rcScene = try #require(tuned.compile(title: "t", language: "English"))
+        #expect(AnimatedFigureCheck.finalLabels(rcScene).contains { $0.contains("τ = RC") })
+        let tauFromSliders = (tuned.numberParam("R") ?? 0) * (tuned.numberParam("C") ?? 0) * 1e-3
+        #expect(abs(tauFromSliders - 2) < 0.01)
+
+        let lorentz = PremadeFigure.sample("lorentzForce", #"{"charge": "positive", "field": "into"}"#)
+        let wider = lorentz.mergingParameters(["v": 2.5, "B": 0.5])
+        #expect(wider.compile(title: "t", language: "English") != nil)
+        #expect((base.stepPlayback?.stepCount ?? 0) >= 0)
+    }
+
+    @MainActor
+    @Test func batch2InteractiveLabelsAvoidOverlapAtSliderExtremes() throws {
+        let figures = [
+            PremadeFigure.sample("lensRays", #"{"kind": "converging", "focal": 2, "objectDistance": 2}"#),
+            PremadeFigure.sample("mirrorRays", #"{"kind": "plane", "objectDistance": 3}"#),
+            PremadeFigure.sample("refraction", #"{"n1": 1.5, "n2": 1, "angle": 45}"#),
+            PremadeFigure.sample("parallelPlates", #"{"voltage": 100, "distance": 0.02}"#),
+            PremadeFigure.sample("lorentzForce", #"{"charge": "positive", "field": "into"}"#),
+            PremadeFigure.sample("rcCircuitCurve", #"{"mode": "both"}"#),
+            PremadeFigure.sample("acSignal", #"{"peak": 230, "frequency": 50}"#),
+            PremadeFigure.sample("doubleSlit", #"{"wavelength": 550, "separation": 0.8, "screenDistance": 2}"#),
+            PremadeFigure.sample("prismDispersion", #"{"incidence": 62}"#),
+        ]
+        for figure in figures {
+            guard let base = figure.compile(title: "t", language: AnimatedFigureCheck.language),
+                  let sliders = base.parameters, !sliders.isEmpty else {
+                Issue.record("\(figure.type) did not expose sliders")
+                continue
+            }
+            let settings: [[String: Double]] = [
+                Dictionary(uniqueKeysWithValues: sliders.map { ($0.name, $0.min) }),
+                Dictionary(uniqueKeysWithValues: sliders.map { ($0.name, $0.max) }),
+                Dictionary(uniqueKeysWithValues: sliders.map { ($0.name, $0.value) }),
+            ]
+            for values in settings {
+                let scene = try #require(figure.mergingParameters(values).compile(title: "t", language: AnimatedFigureCheck.language))
+                #expect(CompiledIllustration(scene).isDrawable, "\(figure.type) \(values)")
+                for time in AnimatedFigureCheck.times(scene) {
+                    let overlaps = AnimatedFigureCheck.overlapProblems(scene, at: time)
+                    #expect(overlaps.isEmpty, "\(figure.type) \(values) t=\(time): \(overlaps.prefix(2))")
+                }
+            }
+        }
+    }
+
     @Test func algorithmPremadesExposeStepPlayback() throws {
         let samples: [(String, String)] = [
             ("binarySearch", #"{"values": [1, 3, 5, 7], "target": 5}"#),

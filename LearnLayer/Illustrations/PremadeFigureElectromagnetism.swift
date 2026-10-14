@@ -263,7 +263,11 @@ extension PremadeFigure {
         canvas.caption("E = V/d = \(canvas.number(voltage))/\(canvas.number(gap)) = \(canvas.number(field)) V/m", row: 0, color: "white", visible: Anim.after(0.3))
         canvas.caption(canvas.say("Campo uniforme: F = qE constante, movimento uniformemente acelerado",
                                   "Uniform field: F = qE is constant, so the motion is uniformly accelerated"), row: 1, color: "white", visible: Anim.after(0.3))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: 5.4))
+        let parameters = [
+            Self.slider("voltage", label: "V", value: voltage, min: 20, max: 300),
+            Self.slider("distance", label: "d", value: gap, min: 0.01, max: 0.05),
+        ]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: 5.4), parameters: parameters))
     }
 
     // MARK: Magnetic field
@@ -400,11 +404,15 @@ extension PremadeFigure {
         let chargeKind = textParam("charge") ?? "positive"
         let fieldKind = textParam("field") ?? "into"
         guard ["positive", "negative"].contains(chargeKind), ["into", "out"].contains(fieldKind) else { return nil }
+        let speed = numberParam("v") ?? 1.5
+        let fieldStrength = numberParam("B") ?? 1
+        guard speed > 0, speed <= 4, fieldStrength > 0.2, fieldStrength <= 3 else { return nil }
         let into = fieldKind == "into"
         // F = q v × B: a positive charge in a field into the page turns counter-clockwise.
         let spin = Self.lorentzSpin(positive: chargeKind == "positive", into: into)
         var canvas = FigureCanvas(language: language)
-        let cx = 5.0, cy = 3.0, radius = 1.5
+        let cx = 5.0, cy = 3.0
+        let radius = min(2.2, max(0.75, 1.5 * speed / fieldStrength))
         for column in 0..<8 {
             for row in 0..<4 {
                 let x = 1.0 + 1.1 * Double(column), y = 1.35 + 1.1 * Double(row)
@@ -431,7 +439,11 @@ extension PremadeFigure {
                        : canvas.say("B para fora da página (•)", "B out of the page (•)"), row: 0, color: "white", visible: Anim.after(0.3))
         canvas.caption(canvas.say("F = q v × B é ⟂ a v: trajetória circular, r = mv/(|q|B)",
                                   "F = q v × B is ⟂ v: a circular path, r = mv/(|q|B)"), row: 1, color: "white", visible: Anim.after(0.3))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: 6.0))
+        let parameters = [
+            Self.slider("v", label: "v", value: speed, min: 0.5, max: 3),
+            Self.slider("B", label: "B", value: fieldStrength, min: 0.3, max: 2.5),
+        ]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: 6.0), parameters: parameters))
     }
 
     /// +1 for counter-clockwise, −1 for clockwise.
@@ -496,10 +508,21 @@ extension PremadeFigure {
     func compileRCCurve(title: String, language: String) -> Illustration? {
         let mode = textParam("mode") ?? "both"
         guard ["charge", "discharge", "both"].contains(mode) else { return nil }
-        let tau = numberParam("tau"), v0 = numberParam("V0")
-        if let tau, tau <= 0 { return nil }
+        let v0 = numberParam("V0")
         if let v0, v0 <= 0 { return nil }
-        let unit = tau ?? 1, top = v0 ?? 1
+        let resistance = numberParam("R") ?? 10          // kΩ
+        let capacitance: Double
+        if let explicit = numberParam("C") {
+            capacitance = explicit
+        } else if let fixedTau = numberParam("tau"), params["R"] == nil, params["C"] == nil {
+            capacitance = fixedTau / (resistance * 1e-3)
+        } else {
+            capacitance = 100
+        }
+        guard resistance > 0, capacitance > 0 else { return nil }
+        let tau = numberParam("tau") ?? (resistance * capacitance * 1e-3)
+        if tau <= 0 { return nil }
+        let unit = tau, top = v0 ?? 1
         let frame = Self.rcFrame(tau: tau, v0: v0)
         var canvas = FigureCanvas(language: language)
         canvas.axes(frame, xName: "t", yName: "u")
@@ -528,12 +551,15 @@ extension PremadeFigure {
             mark(exp(-1.0), color: "second", labelSide: 0.55)
         }
         canvas.labelBeside("τ = RC", frame.x(unit), frame.axisY - 0.85, color: "white", visible: Anim.after(2.6))
-        var tauText = "τ = RC"
-        if let tau { tauText += " = \(canvas.number(tau)) s" }
+        let tauText = "τ = RC = \(canvas.number(resistance)) kΩ × \(canvas.number(capacitance)) μF = \(canvas.number(tau)) s"
         canvas.caption(tauText, row: 0, color: "white", visible: Anim.after(0.3))
         canvas.caption(canvas.say("Em t = τ: carga a 63 %, descarga a 37 % de V₀", "At t = τ: 63 % charged, 37 % left when discharging"),
                        row: 1, color: "white", visible: Anim.after(end))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6))
+        let parameters = [
+            Self.slider("R", label: "R (kΩ)", value: resistance, min: 1, max: 50),
+            Self.slider("C", label: "C (μF)", value: capacitance, min: 10, max: 500),
+        ]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6), parameters: parameters))
     }
 
     // MARK: AC signal
@@ -576,6 +602,11 @@ extension PremadeFigure {
         canvas.label("T = \(canvas.number(shownPeriod)) \(unit)", frame.x(firstPeak + shownPeriod / 2), bracketY + 0.3, anchor: "center", color: "white", visible: Anim.after(3.8))
         canvas.caption(canvas.say("f = 1/T = \(canvas.number(1 / period)) Hz · valor eficaz = valor de pico/√2",
                                   "f = 1/T = \(canvas.number(1 / period)) Hz · RMS = peak/√2"), row: 1, color: "white", visible: Anim.after(3.8))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: 4.4))
+        let frequency = 1 / period
+        let parameters = [
+            Self.slider("peak", label: "Vp", value: peak, min: 50, max: 400),
+            Self.slider("frequency", label: "f (Hz)", value: frequency, min: 0.1, max: 100),
+        ]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: 4.4), parameters: parameters))
     }
 }

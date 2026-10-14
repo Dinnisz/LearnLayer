@@ -38,6 +38,7 @@ extension PremadeFigure {
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
         guard let scene, CompiledIllustration(scene).isDrawable, !scene.elements.isEmpty else { return nil }
+        if scene.parameters?.isEmpty == false { return tagged(scene) }
         return scene
     }
 

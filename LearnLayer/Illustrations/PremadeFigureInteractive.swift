@@ -24,7 +24,9 @@ extension PremadeFigure {
         switch type {
         case "functionGraph", "parabola", "projectile", "wave", "lens", "tangentLine",
              "riemannSums", "seriesPartialSums", "limitApproach",
-             "motionScene", "verticalThrow", "inclinedBlock":
+             "motionScene", "verticalThrow", "inclinedBlock",
+             "lensRays", "mirrorRays", "refraction", "prismDispersion", "doubleSlit",
+             "parallelPlates", "lorentzForce", "rcCircuitCurve", "acSignal":
             return true
         default:
             return false
@@ -70,6 +72,18 @@ extension PremadeFigure {
                 next["count"] = .number(Double(max(3, min(24, Int(value.rounded())))))
             case ("functionGraph", "scale"):
                 next["scale"] = .number(value)
+            case ("refraction", "angle"):
+                next["angle"] = .number(max(5, min(89, value)))
+            case ("refraction", "n2"):
+                next["n2"] = .number(max(1, min(4, value)))
+            case ("prismDispersion", "incidence"):
+                next["incidence"] = .number(max(56, min(75, value)))
+            case ("rcCircuitCurve", "R"), ("rcCircuitCurve", "C"):
+                next[key] = .number(value)
+                next.removeValue(forKey: "tau")
+            case ("acSignal", "frequency"):
+                next["frequency"] = .number(max(1, value))
+                next.removeValue(forKey: "period")
             default:
                 next[key] = .number(value)
             }

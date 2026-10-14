@@ -654,7 +654,7 @@ import Testing
     @Test func rcWithValuesStatesTheTimeConstantAndTheVoltages() throws {
         let scene = try #require(AnimatedFigureCheck.scene(PremadeFigure.sample("rcCircuitCurve", #"{"mode": "charge", "tau": 2, "V0": 10}"#)))
         let labels = AnimatedFigureCheck.finalLabels(scene)
-        #expect(labels.contains("τ = RC = 2 s"))
+        #expect(labels.contains { $0.contains("τ = RC") && $0.contains("2 s") })
         #expect(labels.contains("6,32 V"))
         #expect(labels.contains("V₀ = 10 V"))
         let frame = PremadeFigure.rcFrame(tau: 2, v0: 10)

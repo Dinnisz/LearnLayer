@@ -127,7 +127,9 @@ extension PremadeFigure {
         if let di = image.distance { numbers += " · dᵢ = \(canvas.number(di)) \(unit)" } else { numbers += " · dᵢ → ∞" }
         canvas.caption(numbers, row: 0, color: "white", visible: Anim.after(0.3))
         canvas.caption(imageSentence(image, canvas), row: 1, color: "second", visible: Anim.after(clock))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: clock + 0.8))
+        let dMin = max(magnitude * 0.55, 0.5), dMax = magnitude * 4
+        let parameters = [Self.slider("objectDistance", label: "d₀", value: distance, min: dMin, max: dMax)]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: clock + 0.8), parameters: parameters))
     }
 
     // MARK: Mirrors
@@ -191,7 +193,9 @@ extension PremadeFigure {
         if let di = image.distance { numbers += " · dᵢ = \(canvas.number(di)) \(unit)" } else { numbers += " · dᵢ → ∞" }
         canvas.caption(numbers, row: 0, color: "white", visible: Anim.after(0.3))
         canvas.caption(imageSentence(image, canvas), row: 1, color: "second", visible: Anim.after(clock))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: clock + 0.8))
+        let dMin = max(magnitude * 0.55, 0.5), dMax = magnitude * 4
+        let parameters = [Self.slider("objectDistance", label: "d₀", value: distance, min: dMin, max: dMax)]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: clock + 0.8), parameters: parameters))
     }
 
     private func compilePlaneMirror(title: String, language: String, distance: Double, height: Double) -> Illustration? {
@@ -233,7 +237,8 @@ extension PremadeFigure {
         if !placedSummary {
             canvas.label(planeSummary, 0.22, 0.55, anchor: "leading", color: "second", visible: summaryVisible, claim: false)
         }
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: clock + 0.8))
+        let parameters = [Self.slider("objectDistance", label: "d₀", value: distance, min: 0.5, max: 5)]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: clock + 0.8), parameters: parameters))
     }
 
     // MARK: Refraction
@@ -287,7 +292,11 @@ extension PremadeFigure {
                            row: 0, color: "white", visible: Anim.after(1.5))
         }
         canvas.caption(canvas.say("n₁ sen θ₁ = n₂ sen θ₂", "n₁ sin θ₁ = n₂ sin θ₂"), row: 1, color: "white", visible: Anim.after(0.3))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6))
+        let parameters = [
+            Self.slider("angle", label: "θ₁", value: degrees, min: 10, max: 85),
+            Self.slider("n2", label: "n₂", value: n2, min: 1, max: 4),
+        ]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6), parameters: parameters))
     }
 
     // MARK: Prism
@@ -336,7 +345,8 @@ extension PremadeFigure {
                        row: 0, color: "white", visible: Anim.after(0.3))
         canvas.caption(canvas.say("Violeta (n maior) desvia-se mais do que o vermelho", "Violet (larger n) is deviated more than red"),
                        row: 1, color: "white", visible: Anim.after(3.2))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: 4.0))
+        let parameters = [Self.slider("incidence", label: "θᵢ", value: degrees, min: 56, max: 75)]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: 4.0), parameters: parameters))
     }
 
     // MARK: Double slit
@@ -379,7 +389,11 @@ extension PremadeFigure {
         canvas.label("m", 9.2, 4.95, anchor: "center", color: "muted", visible: Anim.after(3.4))
         let setup = "λ = \(canvas.number(wavelength)) nm · d = \(canvas.number(separation)) mm · L = \(canvas.number(screen)) m"
         canvas.caption("\(setup) → Δy = λL/d = \(canvas.number(spacingMillimetres)) mm", row: 1, color: "white", visible: Anim.after(0.3))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: 4.0))
+        let parameters = [
+            Self.slider("wavelength", label: "λ (nm)", value: wavelength, min: 400, max: 700),
+            Self.slider("separation", label: "d (mm)", value: separation, min: 0.2, max: 2),
+        ]
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: 4.0), parameters: parameters))
     }
 
     // MARK: Electromagnetic spectrum
