@@ -110,3 +110,84 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
     }
 }
+
+// MARK: - Uniform circular motion
+
+extension PremadeFigure {
+    struct CircularMotion: Equatable {
+        var radius: Double
+        var speed: Double
+
+        var angularSpeed: Double { speed / radius }
+        var period: Double { 2 * Double.pi * radius / speed }
+        var frequency: Double { speed / (2 * Double.pi * radius) }
+        /// Centripetal acceleration v²/r, which is also ω²r.
+        var centripetal: Double { speed * speed / radius }
+    }
+
+    /// The radius, and the speed given directly, or through the period or the angular speed.
+    func circularMotion() -> CircularMotion? {
+        guard let r = numberParam("r") ?? numberParam("radius"), r > 0.05, r <= 1e3 else { return nil }
+        let v: Double
+        if let speed = numberParam("v") {
+            v = speed
+        } else if let period = numberParam("T"), period > 0 {
+            v = 2 * Double.pi * r / period
+        } else if let omega = numberParam("omega"), omega > 0 {
+            v = omega * r
+        } else {
+            return nil
+        }
+        guard v > 0.05, v <= 1e4 else { return nil }
+        return CircularMotion(radius: r, speed: v)
+    }
+
+    func compileCircularMotion(title: String, language: String) -> Illustration? {
+        guard let motion = circularMotion() else { return nil }
+        let mass = numberParam("m")
+        if let mass, mass <= 0 || mass > 1e6 { return nil }
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double) -> String { canvas.number(value, digits: 3) }
+        let steps = 3
+
+        // Words first.
+        canvas.caption("v = ωr  ·  ω = v/r = \(n(motion.angularSpeed)) rad/s  ·  T = 2πr/v = \(n(motion.period)) s",
+                       row: 0, color: "white", visible: Anim.after(Teach.start(1)))
+        var force = ""
+        if let mass { force = "  ·  F = m·aₙ = \(n(mass * motion.centripetal)) N" }
+        canvas.caption(canvas.say("aₙ = v²/r = \(n(motion.centripetal)) m/s², para o centro\(force)", "aₙ = v²/r = \(n(motion.centripetal)) m/s², towards the centre\(force)"),
+                       row: 1, color: "accent", visible: Anim.after(Teach.start(2)))
+
+        // The picture is drawn in proportion to nothing but the order of size: a bigger r, v or aₙ gives a bigger circle or arrow.
+        let centre = Point2D(x: 4.6, y: 3.0)
+        let radius = min(1.5, max(0.8, 0.55 + 0.25 * motion.radius))
+        let velocityLength = min(0.8, max(0.5, 0.45 + 0.08 * motion.speed))
+        let accelerationLength = max(0.35, min(0.4 + 0.9 * motion.centripetal / (motion.centripetal + 10), 0.6 * radius))
+        let start = Teach.start(1)
+        let elapsed = "((t-\(Anim.lit(start))+abs(t-\(Anim.lit(start))))/2)"
+        let angle = "1.4*\(elapsed)"
+        let px = "\(Anim.n(centre.x)) + \(Anim.n(radius))*cos(\(angle))", py = "\(Anim.n(centre.y)) + \(Anim.n(radius))*sin(\(angle))"
+        canvas.ring(centre.x, centre.y, radius: radius, color: "muted", dashed: true, visible: Anim.after(Teach.start(0)))
+        canvas.dot(centre.x, centre.y, color: "white", visible: Anim.after(Teach.start(0)))
+        canvas.line(centre.x, centre.y, px, py, color: "muted", dashed: true, visible: Anim.after(Teach.start(0)))
+        canvas.elements.append(.init(kind: .point, x: px, y: py, color: "accent", visible: Anim.after(Teach.start(0))))
+        // Counter-clockwise: v is tangent, aₙ points at the centre.
+        let vx = "-\(Anim.n(velocityLength))*sin(\(angle))", vy = "\(Anim.n(velocityLength))*cos(\(angle))"
+        canvas.arrow(px, py, "(\(px)) + \(vx)", "(\(py)) + \(vy)", color: "second", visible: Anim.after(start))
+        canvas.movingLabel("v", "(\(px)) + \(Anim.n(velocityLength + 0.3))*(-sin(\(angle)))", "(\(py)) + \(Anim.n(velocityLength + 0.3))*cos(\(angle))",
+                           color: "second", visible: Anim.after(start))
+        let second = Teach.start(2)
+        let ax = "-\(Anim.n(accelerationLength))*cos(\(angle))", ay = "-\(Anim.n(accelerationLength))*sin(\(angle))"
+        canvas.arrow(px, py, "(\(px)) + \(ax)", "(\(py)) + \(ay)", color: "accent", visible: Anim.after(second))
+        // The name of aₙ sits beside the middle of its arrow, on the side v points to, clear of the centre.
+        let half = Anim.n(accelerationLength / 2)
+        canvas.movingLabel("aₙ", "(\(px)) - \(half)*cos(\(angle)) - 0.32*sin(\(angle))", "(\(py)) - \(half)*sin(\(angle)) + 0.32*cos(\(angle))",
+                           color: "accent", visible: Anim.after(second))
+        canvas.recordSteps(Teach.boundaries(steps: steps))
+        let parameters = [
+            Self.slider("r", label: "r (m)", value: motion.radius, min: min(0.5, motion.radius), max: max(5, motion.radius)),
+            Self.slider("v", label: "v (m/s)", value: motion.speed, min: min(1, motion.speed), max: max(10, motion.speed)),
+        ]
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 4.0), parameters: parameters)
+    }
+}

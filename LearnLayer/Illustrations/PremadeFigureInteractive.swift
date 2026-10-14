@@ -87,6 +87,12 @@ extension PremadeFigure {
                 let first = max(0.05, min(0.95, value))
                 next["p1"] = .array([.number(first), .number(1 - first)])
                 next.removeValue(forKey: "p")
+            case ("circularMotion", "r"), ("circularMotion", "v"):
+                // The sliders give r and v, so a period or an angular speed given before no longer applies.
+                next[key] = .number(value)
+                next.removeValue(forKey: "T")
+                next.removeValue(forKey: "omega")
+                if key == "r" { next.removeValue(forKey: "radius") }
             case ("vennDiagram", "AB"), ("vennDiagram", "ABC"):
                 // Counts are whole numbers; probabilities are not.
                 let probability = params["measure"]?.string == "probability"

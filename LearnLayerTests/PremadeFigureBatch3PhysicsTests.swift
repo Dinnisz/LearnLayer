@@ -96,4 +96,83 @@ import Testing
             #expect(figure("freeBody", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
+
+    // MARK: Circular motion
+
+    @Test func circularMotionQuantitiesAreConsistent() throws {
+        let motion = try #require(figure("circularMotion", #"{"r": 2, "v": 4}"#).circularMotion())
+        #expect(motion.angularSpeed == 2 && abs(motion.period - Double.pi) < 1e-12)
+        #expect(motion.centripetal == 8 && abs(motion.centripetal - motion.angularSpeed * motion.angularSpeed * motion.radius) < 1e-12)
+        #expect(abs(motion.frequency * motion.period - 1) < 1e-12)
+        // The same motion given by its period, or by ω.
+        let byPeriod = try #require(figure("circularMotion", #"{"r": 2, "T": 3.141592653589793}"#).circularMotion())
+        #expect(abs(byPeriod.speed - 4) < 1e-12)
+        let byOmega = try #require(figure("circularMotion", #"{"r": 2, "omega": 2}"#).circularMotion())
+        #expect(abs(byOmega.speed - 4) < 1e-12)
+        #expect(figure("circularMotion", #"{"r": 2}"#).circularMotion() == nil)
+        #expect(figure("circularMotion", #"{"r": -2, "v": 1}"#).circularMotion() == nil)
+    }
+
+    @Test func circularMotionKeepsRadiusAndDirectionsAtEveryMoment() throws {
+        let built = try scene("circularMotion", #"{"r": 2, "v": 4, "m": 1.5}"#)
+        let compiled = CompiledIllustration(built)
+        let ring = try #require(built.elements.first { $0.kind == .circle })
+        let centreX = try #require(compiled.value(ring.x, [:])), centreY = try #require(compiled.value(ring.y, [:]))
+        let radius = try #require(compiled.value(ring.r, [:]))
+        let velocity = try #require(built.elements.first { $0.kind == .arrow && $0.color == "second" })
+        let acceleration = try #require(built.elements.first { $0.kind == .arrow && $0.color == "accent" })
+        let duration = built.duration ?? 0
+        var previousAngle: Double?
+        var step: Double?
+        for index in 0...120 {
+            let time = Teach.start(2) + 0.6 + (duration - Teach.start(2) - 0.6) * Double(index) / 120
+            let values = AnimatedFigureCheck.values(at: time)
+            func point(_ element: Illustration.Element) throws -> (tail: Point2D, tip: Point2D) {
+                (Point2D(x: try #require(compiled.value(element.x, values)), y: try #require(compiled.value(element.y, values))),
+                 Point2D(x: try #require(compiled.value(element.x2, values)), y: try #require(compiled.value(element.y2, values))))
+            }
+            let v = try point(velocity), a = try point(acceleration)
+            // The particle stays on the circle.
+            let rx = v.tail.x - centreX, ry = v.tail.y - centreY
+            #expect(abs(hypot(rx, ry) - radius) < 1e-3, "t = \(time)")
+            // v is tangent (perpendicular to the radius), aₙ points at the centre (opposite the radius).
+            let vx = v.tip.x - v.tail.x, vy = v.tip.y - v.tail.y
+            #expect(abs(vx * rx + vy * ry) < 1e-3, "v ⟂ r at t = \(time)")
+            let ax = a.tip.x - a.tail.x, ay = a.tip.y - a.tail.y
+            #expect(abs(ax * ry - ay * rx) < 1e-3 && ax * rx + ay * ry < 0, "aₙ towards the centre at t = \(time)")
+            // v is counter-clockwise: r × v > 0, and the particle turns by the same angle every instant.
+            #expect(rx * vy - ry * vx > 0)
+            let angle = atan2(ry, rx)
+            if let previousAngle {
+                var turned = angle - previousAngle
+                if turned < -Double.pi { turned += 2 * Double.pi }
+                if let step { #expect(abs(turned - step) < 1e-3, "uniform angular speed at t = \(time)") } else { step = turned }
+            }
+            previousAngle = angle
+            // The labels v and aₙ travel with their arrows and never cover each other or the words.
+            #expect(AnimatedFigureCheck.overlapProblems(built, at: time).isEmpty, "\(AnimatedFigureCheck.overlapProblems(built, at: time).prefix(2))")
+            #expect(AnimatedFigureCheck.boundsProblems(built, at: time).isEmpty, "\(AnimatedFigureCheck.boundsProblems(built, at: time).prefix(2))")
+        }
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("v = ωr  ·  ω = v/r = 2 rad/s  ·  T = 2πr/v = 3,14 s"), "\(labels)")
+        #expect(labels.contains("aₙ = v²/r = 8 m/s², para o centro  ·  F = m·aₙ = 12 N"), "\(labels)")
+    }
+
+    @Test func circularMotionSlidersAndRefusals() throws {
+        let byPeriod = figure("circularMotion", #"{"r": 0.8, "T": 2}"#)
+        #expect(byPeriod.needsParameterRecompile)
+        // The speed slider replaces the period that was given.
+        let faster = try #require(byPeriod.mergingParameters(["r": 0.8, "v": 5]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(faster).contains { $0.contains("ω = v/r = 6,25 rad/s") }, "\(AnimatedFigureCheck.finalLabels(faster))")
+        #expect(byPeriod.mergingParameters(["v": 5]).params["T"] == nil)
+        // The picture grows with r: a bigger circle for a bigger radius.
+        let small = try scene("circularMotion", #"{"r": 1, "v": 3}"#), big = try scene("circularMotion", #"{"r": 4, "v": 3}"#)
+        func ringRadius(_ built: Illustration) -> Double {
+            CompiledIllustration(built).value(built.elements.first { $0.kind == .circle }?.r, [:]) ?? 0
+        }
+        #expect(ringRadius(big) > ringRadius(small))
+        for json in [#"{"r": 2}"#, #"{"v": 3}"#, #"{"r": 0, "v": 3}"#, #"{"r": 2, "v": -1}"#, #"{"r": 2, "v": 3, "m": -1}"#, #"{"r": 2, "T": 0}"#] {
+            #expect(figure("circularMotion", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
 }
