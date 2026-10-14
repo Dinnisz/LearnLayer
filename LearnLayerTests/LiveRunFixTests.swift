@@ -966,4 +966,43 @@ import Testing
         #expect(placed.width > 13 * 2)
         #expect(ending.contains { $0.isMath && $0.text.contains("g(0)") && $0.text.contains("g(−1)") })
     }
+    /// `-stage` re-renders must hit the saved answer when only the drawing changed.
+    @Test func aStageRenderReusesTheSavedAnswer() {
+        let question = "4.1. Qual das equações define o plano perpendicular à reta DH?"
+        let spaced = "4.1.  Qual das equações\ndefine o plano perpendicular à reta DH?"
+        let images = [Data(repeating: 1, count: 120_000), Data(repeating: 2, count: 80_000)]
+        let otherImages = [Data(repeating: 1, count: 120_400)]
+        let stage = SolutionProvider.cacheIdentity(
+            groupText: question, figureNote: nil, images: images, route: .strong,
+            model: "anthropic/claude-sonnet-5.5", promptVersion: "22", renderingOnly: true
+        )
+        let same = SolutionProvider.cacheIdentity(
+            groupText: spaced, figureNote: nil, images: otherImages, route: .strong,
+            model: "anthropic/claude-sonnet-5.5", promptVersion: "22", renderingOnly: true
+        )
+        #expect(stage == same)
+        let otherModel = SolutionProvider.cacheIdentity(
+            groupText: question, figureNote: nil, images: images, route: .strong,
+            model: "anthropic/claude-haiku-5.5", promptVersion: "22", renderingOnly: true
+        )
+        let otherPrompt = SolutionProvider.cacheIdentity(
+            groupText: question, figureNote: nil, images: images, route: .strong,
+            model: "anthropic/claude-sonnet-5.5", promptVersion: "21", renderingOnly: true
+        )
+        let otherQuestion = SolutionProvider.cacheIdentity(
+            groupText: question + " 4.2.", figureNote: nil, images: images, route: .strong,
+            model: "anthropic/claude-sonnet-5.5", promptVersion: "22", renderingOnly: true
+        )
+        #expect(stage != otherModel)
+        #expect(stage != otherPrompt)
+        #expect(stage != otherQuestion)
+        let legacy = SolutionProvider.cacheIdentity(
+            groupText: question, figureNote: nil, images: images, route: .strong, renderingOnly: false
+        )
+        let legacyOtherImages = SolutionProvider.cacheIdentity(
+            groupText: question, figureNote: nil, images: otherImages, route: .strong, renderingOnly: false
+        )
+        #expect(legacy != legacyOtherImages)
+        #expect(legacy != stage)
+    }
 }

@@ -21,11 +21,43 @@ enum SolverRoute: String {
 enum SolutionProvider {
     /// Keyed by the pages sent too, so a change to which pages go with a
     /// question isn't hidden by an answer saved before it.
+    /// `-stage` keys on the question, the model and the prompt version, so a
+    /// render-only build reuses the saved answer instead of paying again.
     static func key(for groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast) -> String {
-        DiskCache<ProblemSolution>.key(
-            for: (ExplanationProvider.usesMock ? "mock-" : "") + ProblemPrompt.version + route.rawValue, groupText, figureNote ?? "",
-            images.isEmpty ? "" : DiskCache<ProblemSolution>.key(for: images.map { String($0.count) }.joined(separator: ","))
-        )
+        cacheIdentity(groupText: groupText, figureNote: figureNote, images: images, route: route, renderingOnly: stageReusesSavedAnswer)
+    }
+
+    /// True while a `-stage` re-render should hit an answer saved before this build.
+    static var stageReusesSavedAnswer: Bool {
+        ProcessInfo.processInfo.arguments.contains("-stage")
+    }
+
+    /// `renderingOnly` drops the page-image sizes. Those change when only the
+    /// drawing code changes, and they were what made `-stage` miss the cache.
+    static func cacheIdentity(
+        groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast,
+        model: String? = nil, promptVersion: String = ProblemPrompt.version, renderingOnly: Bool
+    ) -> String {
+        let prefix = (ExplanationProvider.usesMock ? "mock-" : "") + promptVersion
+        if renderingOnly {
+            let modelName = model ?? modelName(route: route, hasImages: !images.isEmpty)
+            return DiskCache<ProblemSolution>.key(
+                for: prefix, modelName, stageQuestion(groupText), figureNote ?? ""
+            )
+        }
+        let imagesKey = images.isEmpty ? "" : DiskCache<ProblemSolution>.key(for: images.map { String($0.count) }.joined(separator: ","))
+        return DiskCache<ProblemSolution>.key(for: prefix + route.rawValue, groupText, figureNote ?? "", imagesKey)
+    }
+
+    /// The model `route` actually calls. A figure page uses the figure model.
+    static func modelName(route: SolverRoute, hasImages: Bool) -> String {
+        if route == .fast { return AISettings.defaultModel }
+        return hasImages ? AISettings.figureModel : AISettings.strongModel
+    }
+
+    /// Whitespace the extractor inserts is not a different question.
+    static func stageQuestion(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     #if DEBUG
@@ -49,7 +81,16 @@ enum SolutionProvider {
         if bypassCache { return nil }
         if refreshesOnce, !refreshed.contains(key(for: groupText, figureNote: figureNote, images: images, route: route)) { return nil }
         #endif
-        return DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images, route: route))
+        let primary = key(for: groupText, figureNote: figureNote, images: images, route: route)
+        if let saved = DiskCache<ProblemSolution>.solutions.cachedScript(for: primary) { return saved }
+        // An answer saved before the stage key: same question, image sizes and all.
+        guard stageReusesSavedAnswer else { return nil }
+        let legacy = cacheIdentity(
+            groupText: groupText, figureNote: figureNote, images: images, route: route, renderingOnly: false
+        )
+        guard legacy != primary, let saved = DiskCache<ProblemSolution>.solutions.cachedScript(for: legacy) else { return nil }
+        DiskCache<ProblemSolution>.solutions.store(saved, for: primary)
+        return saved
     }
 
     /// The model that solves a question, after the cheap classifier. An obvious
