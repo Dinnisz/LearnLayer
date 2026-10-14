@@ -115,6 +115,12 @@ enum IllustrationProvider {
                     continue
                 }
                 let illustration = reply.applyingPremadeFigure(language: language).compilingTemplate(language: language)
+                // A premade figure the app cannot draw (unknown type, invalid params) is asked for once more, in another form.
+                if attempt == 0, reply.premade != nil, reply.template == nil, illustration.elements.isEmpty {
+                    note = "Your \"premade\" figure could not be drawn (unknown type or invalid params). Reply again with a "
+                        + "\"template\" or, where it is allowed, free-form elements, and \"premade\": null."
+                    continue
+                }
                 if CompiledIllustration(illustration).isDrawable { return illustration }
                 if attempt == 1, let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
                     return fallback
