@@ -281,13 +281,19 @@ nonisolated enum SpeechMarkLayout {
         return natural
     }
 
+    /// One style per thing: a single glyph is ringed (and tinted on screen), never
+    /// underlined; a whole formula or a phrase gets one underline.
     static func strokes(
         for command: VoiceDrawingCommand, latex: String, text: String, fontSize: Double = 22
     ) -> [Stroke] {
         if let circled = circleForMention(command, latex: latex, fontSize: fontSize) {
             return [circled]
         }
-        return marks(for: command, latex: latex, text: text, fontSize: fontSize)
+        return marks(for: command, latex: latex, text: text, fontSize: fontSize).map { stroke in
+            var stroke = stroke
+            if stroke.onFormula, stroke.atoms.count == 1, stroke.kind == .underline { stroke.kind = .circle }
+            return stroke
+        }
     }
 
     private static func marks(

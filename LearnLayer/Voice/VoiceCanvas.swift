@@ -8,7 +8,8 @@ import SwiftUI
 
 /// The one drawing of a voice turn: each formula once, the marks being said drawn
 /// on its glyphs, the graph when the tutor plots one, and the words with the ones
-/// being said lit in blue.
+/// being said tinted blue. Each thing gets one style: a ringed, tinted glyph; an
+/// underlined formula or phrase; a tinted word.
 struct VoiceCanvas: View {
     let reply: VoiceTutorReply
     /// The question on screen. Its equation is the formula when the reply writes none.
@@ -56,7 +57,7 @@ struct VoiceCanvas: View {
                     .id(index)
             }
             if !reply.spoken.isEmpty {
-                caption(presented: presented)
+                caption
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.2) : .easeOut(duration: 0.3), value: active)
@@ -74,15 +75,11 @@ struct VoiceCanvas: View {
         }
     }
 
-    private func caption(presented: String?) -> some View {
-        let spans = VoiceCanvasPlan.caption(
-            cues: cues, drawing: reply.drawing, presented: presented, spoken: reply.spoken, fontSize: fontSize
-        )
+    private var caption: some View {
         var text = AttributedString(reply.spoken)
-        for span in spans {
+        for span in VoiceCanvasPlan.caption(cues: cues, spoken: reply.spoken) {
             guard let range = Range(NSRange(location: span.location, length: span.length), in: text) else { continue }
             text[range].foregroundColor = Color.accentColor
-            if span.underline { text[range].underlineStyle = Text.LineStyle.single }
         }
         return Text(text)
             .font(.system(size: 15))
@@ -130,9 +127,8 @@ private struct VoiceFormula: View {
                 viewWidth: Double(size.width), viewHeight: Double(size.height), scale: scale, fontSize: fontSize
             )
         }
-        let tinted = marks.compactMap { mark -> NSImage? in
-            guard mark.stroke.kind == .circle, mark.stroke.atoms.count == 1 else { return nil }
-            return TypesetInk.tint(atom: mark.stroke.atoms[0], in: latex, fontSize: fontSize, color: MathView.accentHex)
+        let tinted = VoiceCanvasPlan.tintedAtoms(marks).compactMap { atom in
+            TypesetInk.tint(atom: atom, in: latex, fontSize: fontSize, color: MathView.accentHex)
         }
         return ZStack(alignment: .topLeading) {
             ForEach(Array(tinted.enumerated()), id: \.offset) { _, image in

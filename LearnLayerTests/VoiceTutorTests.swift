@@ -566,9 +566,10 @@ struct VoiceTutorTests {
         let pointed = SpeechMarkLayout.strokes(
             for: .arrow(from: "F", to: "a", anchor: "força"), latex: newton, text: "a força", fontSize: font
         )
-        let underlined = try #require(pointed.first { $0.kind == .underline })
-        let ring = try #require(pointed.first { $0.kind == .circle })
-        #expect(SpeechMarkLayout.intersects(underlined.rect, letterF))
+        #expect(pointed.map(\.kind) == [.circle, .arrow, .circle])
+        let start = try #require(pointed.first)
+        let ring = try #require(pointed.last)
+        #expect(SpeechMarkLayout.intersects(start.rect, letterF))
         #expect(SpeechMarkLayout.intersects(ring.rect, letterA))
         #expect(!SpeechMarkLayout.intersects(ring.rect, letterF))
         let spoken = SpeechMarkLayout.strokes(

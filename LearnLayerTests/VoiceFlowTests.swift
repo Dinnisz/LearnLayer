@@ -230,19 +230,10 @@ struct VoiceFlowTests {
         #expect(estimated == marks[0].stroke.rect)
 
         let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
-        let spans = VoiceCanvasPlan.caption(
-            cues: cues.filter { $0.index == 1 }, drawing: reply.drawing, presented: presented, spoken: reply.spoken, fontSize: 22
-        )
+        let spans = VoiceCanvasPlan.caption(cues: cues.filter { $0.index == 1 }, spoken: reply.spoken)
         #expect(spans.count == 2)
-        #expect(spans.allSatisfy { !$0.underline && $0.length == 1 })
-
-        let words = [VoiceDrawingCommand.highlight(term: "velocidade", anchor: "velocidade")]
-        let said = "A velocidade muda."
-        let wordCue = SpeechSync.schedule(spoken: said, marks: words.map(\.cueMark), alignment: nil)
-        let underlined = VoiceCanvasPlan.caption(cues: wordCue, drawing: words, presented: "F = ma", spoken: said, fontSize: 22)
-        #expect(underlined.count == 1)
-        #expect(underlined[0].underline)
-        #expect((said as NSString).substring(with: NSRange(location: underlined[0].location, length: underlined[0].length)) == "velocidade")
+        #expect(spans.allSatisfy { $0.length == 1 && $0.index == 1 })
+        #expect(VoiceCanvasPlan.tintedAtoms(marks) == [atom])
     }
 
     private let kinematics = "x(t) = x_{0} + v_{0} t + \\frac{1}{2} a t^{2}"
@@ -290,6 +281,92 @@ struct VoiceFlowTests {
         #expect(swapped == [2: [same], 1: [last]])
     }
 
+    @Test func aMarkerOnAnArticleUnderlinesTheWholeFormula() throws {
+        let reply = try VoiceTutorReply.decode(from: twoMarksOnAReply)
+        let spoken = reply.spoken as NSString
+        let mark = reply.drawing[0]
+        #expect(mark.mentioned == "o")
+        let bounds = FormulaTerms.bounds(in: kinematics, fontSize: 22)
+
+        let commands = [
+            mark,
+            {
+                var phrase = VoiceDrawingCommand.highlight(term: "equação da tua página", anchor: nil)
+                phrase.mentionUTF16 = mark.mentionUTF16
+                phrase.mentioned = mark.mentioned
+                return phrase
+            }(),
+            {
+                var word = VoiceDrawingCommand.highlight(term: "aceleração", anchor: "o a")
+                word.mentionUTF16 = mark.mentionUTF16
+                word.mentioned = mark.mentioned
+                return word
+            }(),
+        ]
+        for command in commands {
+            let strokes = SpeechMarkLayout.strokes(for: command, latex: kinematics, text: reply.spoken, fontSize: 22)
+            #expect(strokes.count == 1)
+            let stroke = try #require(strokes.first)
+            #expect(stroke.kind == .underline)
+            #expect(stroke.onFormula)
+            #expect(stroke.atoms.isEmpty)
+            #expect(abs(stroke.rect.width - bounds.width) < 0.01)
+        }
+
+        let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        let cue = try #require(cues.first { $0.index == 0 })
+        #expect(spoken.substring(with: NSRange(location: cue.startUTF16, length: cue.endUTF16 - cue.startUTF16)) == "o a")
+        let span = try #require(VoiceCanvasPlan.caption(cues: [cue], spoken: reply.spoken).first)
+        #expect(spoken.substring(with: NSRange(location: span.location, length: span.length)) == "o a")
+
+        let presented = VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: "", spoken: reply.spoken)
+        #expect(presented == kinematics)
+        #expect(VoiceCanvasPlan.drawsOnFormula(0, drawing: reply.drawing, presented: presented, spoken: reply.spoken, fontSize: 22))
+        let marks = VoiceCanvasPlan.marks(
+            on: kinematics, drawing: reply.drawing, presented: presented, spoken: reply.spoken, active: [0], fontSize: 22
+        )
+        #expect(marks.map(\.stroke.kind) == [.underline])
+        #expect(VoiceCanvasPlan.tintedAtoms(marks).isEmpty)
+        let symbol = try #require(reply.drawing[1].mentionUTF16)
+        #expect(SpeechSync.mentionRange(at: symbol, in: reply.spoken).length == 1)
+    }
+
+    @Test func eachThingCarriesOneHighlightStyle() throws {
+        let commands: [VoiceDrawingCommand] = [
+            .highlight(term: "a", anchor: nil),
+            .circle(term: "a"),
+            .highlight(term: "ma"),
+            .highlight(term: "força é igual", anchor: "força é igual"),
+            .highlight(term: "", segment: 0),
+            .arrow(from: "F", to: "a", anchor: "força"),
+            VoiceDrawingCommand(kind: .formula(latex: "F = ma"), segment: 0),
+        ]
+        for command in commands {
+            for stroke in SpeechMarkLayout.strokes(for: command, latex: "F = ma", text: "a força", fontSize: 22)
+            where stroke.onFormula {
+                if stroke.kind == .underline { #expect(stroke.atoms.isEmpty, "\(command.kind) underlines a single glyph") }
+                if stroke.atoms.count == 1 { #expect(stroke.kind != .underline) }
+            }
+        }
+
+        let drawing: [VoiceDrawingCommand] = [
+            .highlight(term: "", segment: 0),
+            .circle(term: "a"),
+            .arrow(from: "F", to: "a", anchor: "força"),
+        ]
+        let marks = VoiceCanvasPlan.marks(
+            on: "F = ma", drawing: drawing, presented: "F = ma", spoken: "a força", active: [0, 1, 2], fontSize: 22
+        )
+        let rings = Set(marks.filter { $0.stroke.kind == .circle }.flatMap(\.stroke.atoms))
+        let underlined = Set(marks.filter { $0.stroke.kind == .underline }.flatMap(\.stroke.atoms))
+        let tinted = VoiceCanvasPlan.tintedAtoms(marks)
+        #expect(!tinted.isEmpty)
+        #expect(Set(tinted) == rings)
+        #expect(underlined.isEmpty)
+        #expect(marks.contains { $0.stroke.kind == .underline && $0.stroke.atoms.isEmpty })
+        #expect(Set(tinted).count == tinted.count)
+    }
+
     @Test func aSecondFormulaAndTheLatestPlotEachAppearOnce() {
         let drawing: [VoiceDrawingCommand] = [
             VoiceDrawingCommand(kind: .formula(latex: "F = ma"), segment: 0),
@@ -308,7 +385,7 @@ struct VoiceFlowTests {
 
         let arrow = [VoiceDrawingCommand.arrow(from: "F", to: "a", anchor: "força")]
         let marks = VoiceCanvasPlan.marks(on: "F = ma", drawing: arrow, presented: "F = ma", spoken: "a força", active: [0], fontSize: 22)
-        #expect(marks.map(\.stroke.kind) == [.underline, .arrow, .circle])
+        #expect(marks.map(\.stroke.kind) == [.circle, .arrow, .circle])
         #expect(VoiceCanvasPlan.perchMark(for: 0, in: marks)?.stroke.kind == .arrow)
         #expect(Set(marks.map(\.key)).count == 3)
     }

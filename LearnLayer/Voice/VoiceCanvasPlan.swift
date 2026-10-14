@@ -18,13 +18,11 @@ enum VoiceCanvasPlan {
         var key: String { "\(index).\(part)" }
     }
 
-    /// A stretch of the caption said while a mark is lit.
+    /// A stretch of the caption said while a mark is lit. It is tinted, never underlined.
     struct Span: Equatable, Sendable {
         var index: Int
         var location: Int
         var length: Int
-        /// True when the mark has nothing on a formula, so the words carry it.
-        var underline: Bool
     }
 
     /// The formulas, each once: the one the marks land on, then any other the
@@ -92,25 +90,25 @@ enum VoiceCanvasPlan {
         }
     }
 
-    /// The words lit in the caption, one span per lit mention. A plot mark is lit on
-    /// its curve, and a mark on a formula is lit on its glyph, so only the others are underlined.
-    static func caption(
-        cues: [SpeechCue], drawing: [VoiceDrawingCommand], presented: String?, spoken: String, fontSize: Double
-    ) -> [Span] {
+    /// The words lit in the caption, one span per lit mention.
+    static func caption(cues: [SpeechCue], spoken: String) -> [Span] {
         let length = (spoken as NSString).length
         return cues.compactMap { cue in
             let start = max(0, min(cue.startUTF16, length))
             let end = max(start, min(cue.endUTF16, length))
             guard end > start else { return nil }
-            var underline = true
-            if drawing.indices.contains(cue.index) {
-                if case .plot = drawing[cue.index].kind { underline = false }
-                if drawsOnFormula(cue.index, drawing: drawing, presented: presented, spoken: spoken, fontSize: fontSize) {
-                    underline = false
-                }
-            }
-            return Span(index: cue.index, location: start, length: end - start, underline: underline)
+            return Span(index: cue.index, location: start, length: end - start)
         }
+    }
+
+    /// The glyphs tinted blue: each one under a ring. A formula or a phrase under an
+    /// underline keeps its colour, so no mark carries two styles.
+    static func tintedAtoms(_ marks: [Mark]) -> [Int] {
+        var atoms: [Int] = []
+        for mark in marks where mark.stroke.kind == .circle && mark.stroke.atoms.count == 1 {
+            if !atoms.contains(mark.stroke.atoms[0]) { atoms.append(mark.stroke.atoms[0]) }
+        }
+        return atoms
     }
 
     /// Where a stroke is drawn, in view points, on a formula shown `scale` times its
@@ -131,8 +129,6 @@ enum VoiceCanvasPlan {
         switch stroke.kind {
         case .circle where stroke.atoms.count == 1:
             if let glyph = measured(stroke.atoms[0]) { return scaled(glyph.ring) }
-        case .underline where stroke.atoms.count == 1:
-            if let glyph = measured(stroke.atoms[0]) { return scaled(glyph.ink) }
         case .arrow where stroke.atoms.count == 2:
             if let start = measured(stroke.atoms[0]), let end = measured(stroke.atoms[1]) {
                 return scaled(SpeechMarkLayout.arrowSpan(from: start.ink, to: end.ink, fontSize: fontSize))
