@@ -16,7 +16,7 @@ enum FigureRenderingPolicy {
         case withheld
     }
 
-    struct Result: Equatable {
+    struct Result {
         var illustration: Illustration
         var outcome: Outcome
     }
