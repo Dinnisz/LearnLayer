@@ -151,6 +151,25 @@ struct LabelPlacerTests {
 
     // MARK: The template scenes of the stage check
 
+    @Test func revealedMarksNeverOverlapTickNumberRects() throws {
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(Self.bolzano.utf8))
+        let question = "2.3. Mostre que existe, pelo menos, um ponto do gráfico da função f, de abcissa pertencente ao intervalo ]−1, 0[, cuja ordenada é simétrica da abcissa."
+        let scene = try #require(FunctionGraph.illustration(
+            question: question, part: solution.parts[0], model: nil, language: "Portuguese (Portugal)"
+        ))
+        let ticks = scene.elements.filter { $0.kind == .label && $0.color == "muted" && $0.anchor != nil }
+        let marks = scene.elements.filter { $0.kind == .label && $0.visible == "revealed" }
+        for mark in marks {
+            guard let markBox = TemplateBuilder.labelBox(of: mark) else { continue }
+            let rect = LabelPlacer.Rect(minX: markBox.minX, minY: markBox.minY, maxX: markBox.maxX, maxY: markBox.maxY)
+            for tick in ticks {
+                guard let tickBox = TemplateBuilder.labelBox(of: tick) else { continue }
+                let other = LabelPlacer.Rect(minX: tickBox.minX, minY: tickBox.minY, maxX: tickBox.maxX, maxY: tickBox.maxY)
+                #expect(!rect.intersects(other.padded(0.02)), "\(mark.text ?? "") overlaps tick \(tick.text ?? "")")
+            }
+        }
+    }
+
     @Test func eachBolzanoMarkSitsBesideItsPointClearOfEverything() throws {
         let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(Self.bolzano.utf8))
         let question = "2.3. Mostre que existe, pelo menos, um ponto do gráfico da função f, de abcissa pertencente ao intervalo ]−1, 0[, cuja ordenada é simétrica da abcissa."

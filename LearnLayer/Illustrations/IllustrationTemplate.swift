@@ -401,12 +401,58 @@ struct TemplateBuilder {
         return placer
     }
 
-    /// Keeps named marks off the axis lines and tick numbers already drawn.
-    func plotObstacles(axisX: Double, axisY: Double) -> [LabelPlacer.Rect] {
-        var rects = tickObstacles
-        rects.append(LabelPlacer.Rect(minX: axisX - 0.22, minY: Self.labelBounds.minY, maxX: axisX + 0.22, maxY: Self.labelBounds.maxY))
-        rects.append(LabelPlacer.Rect(minX: Self.labelBounds.minX, minY: axisY - 0.22, maxX: Self.labelBounds.maxX, maxY: axisY + 0.22))
-        return rects
+    /// Tick numbers already on the picture; marks must not cover them.
+    func plotObstacles(axisX: Double, axisY: Double) -> [LabelPlacer.Rect] { tickObstacles }
+
+    /// The nearest clear spot for a mark beside its point, trying several bearings.
+    func placeMark(
+        _ text: String, at x: Double, _ y: Double, axisX: Double, axisY: Double, in room: inout LabelPlacer,
+        preferred: [Double] = []
+    ) -> (Double, Double) {
+        let owner = (x: x, y: y)
+        let width = self.width(of: text)
+        let height = 0.62
+        var bearings: [Double] = preferred
+        if abs(x - axisX) < 0.4 { bearings += [0, 90, -90] }
+        if abs(y - axisY) < 0.35 { bearings += [-90, 90, 0, 180] }
+        bearings += [45, -45, 135, -135, 180, 0]
+        var seen: Set<Int> = []
+        var best: (box: LabelPlacer.Rect, cost: Int)?
+        for bearing in bearings {
+            let key = Int((bearing * 10).rounded())
+            guard seen.insert(key).inserted else { continue }
+            let candidates = LabelPlacer.beside(
+                owner, width: width, height: height, gap: 0.2, step: 0.15, reach: 1.2, towards: bearing, yUp: true
+            ).map { $0.kept(inside: Self.labelBounds) }
+            for box in candidates {
+                guard box.distance(to: owner) <= 0.65 else { continue }
+                let cost = room.cost(of: box, owner: owner)
+                if best == nil || cost < best!.cost || (cost == best!.cost && box.distance(to: owner) < best!.box.distance(to: owner)) {
+                    best = (box, cost)
+                }
+                if cost == 0 { break }
+            }
+            if best?.cost == 0 { break }
+        }
+        let box = best?.box ?? LabelPlacer.beside(
+            owner, width: width, height: height, gap: 0.2, step: 0.15, reach: 1.2, towards: preferred.first, yUp: true
+        ).first?.kept(inside: Self.labelBounds) ?? LabelPlacer.Rect(centreX: x + 0.4, centreY: y, width: width, height: height)
+        room.labels.append(box)
+        return (box.minX, box.midY)
+    }
+
+    /// Drops axis tick numbers that would sit under a revealed mark label.
+    mutating func suppressTickLabels(under markBoxes: [LabelPlacer.Rect]) {
+        guard !markBoxes.isEmpty else { return }
+        var remove: [Int] = []
+        for index in elements.indices {
+            let element = elements[index]
+            guard element.kind == .label, element.color == "muted", element.anchor != nil else { continue }
+            guard let box = Self.labelBox(of: element) else { continue }
+            let rect = LabelPlacer.Rect(minX: box.minX, minY: box.minY, maxX: box.maxX, maxY: box.maxY)
+            if markBoxes.contains(where: { $0.intersects(rect.padded(0.04)) }) { remove.append(index) }
+        }
+        for index in remove.reversed() { elements.remove(at: index) }
     }
 
     /// Where a label of `text` beside the point (x, y) goes: the nearest spot
@@ -816,14 +862,17 @@ struct TemplateBuilder {
         if let crossing, shown.count < 2 { dots.append((wx(crossing), wy(0))) }
         var room = placer(strokes: strokes, dots: dots)
         room.labels.append(contentsOf: plotObstacles(axisX: axisX, axisY: axisY))
+        var markBoxes: [LabelPlacer.Rect] = []
         for mark in shown {
             point(Self.n(wx(mark.x)), Self.n(wy(mark.y)))
             // The numbers are the app's: the curve's own point.
             guard let text = markText(mark.text, x: mark.x, y: mark.y, addingCoordinates: true) else { continue }
-            var towards: Double? = abs(wx(mark.x) - axisX) < 0.35 ? 0 : nil
-            let place = bestPlace(for: text, at: wx(mark.x), wy(mark.y), in: &room, towards: towards)
+            let place = placeMark(text, at: wx(mark.x), wy(mark.y), axisX: axisX, axisY: axisY, in: &room)
+            let width = self.width(of: text)
+            markBoxes.append(LabelPlacer.Rect(minX: place.0, minY: place.1 - 0.31, maxX: place.0 + width, maxY: place.1 + 0.31))
             label(Self.n(place.0), Self.n(place.1), text, color: "accent", visible: "revealed", naming: (wx(mark.x), wy(mark.y)))
         }
+        suppressTickLabels(under: markBoxes)
         if let crossing, shown.count < 2 {
             point(Self.n(wx(crossing)), Self.n(wy(0)), color: "accent")
         }
@@ -964,17 +1013,21 @@ struct TemplateBuilder {
             let color = index == 0 ? "accent" : "second"
             elements.append(.init(kind: .line, x: Self.n(cx), y: Self.n(cy), x2: px, y2: py, color: color))
             point(px, py, color: color)
-            if let text = angle.text, !text.isEmpty {
+            if let text = angle.text, !text.isEmpty, index != 0 {
                 // Outside the circle, to the left of points on the left half.
                 let w = Self.n(width(of: text))
                 label("\(Self.n(cx)) + \(Self.n(r + 0.25))*cos(\(value)) - \(w)*(1 - sign(cos(\(value))))/2",
                       "\(Self.n(cy)) + \(Self.n(r + 0.25))*sin(\(value))", text, color: color)
             }
             if index == 0, template.showSinCos == true {
+                elements.append(.init(kind: .curve, color: "accent", curveX: "\(Self.n(cx)) + \(Self.n(r))*cos(s)", curveY: "\(Self.n(cy)) + \(Self.n(r))*sin(s)", from: "0", to: value))
                 elements.append(.init(kind: .line, x: px, y: Self.n(cy), x2: px, y2: py, color: "accent", dashed: true))
                 elements.append(.init(kind: .line, x: Self.n(cx), y: py, x2: px, y2: py, color: "second", dashed: true))
-                label("\(px) + 0.1", "\(Self.n(cy)) + \(Self.n(r * 0.5))*sin(\(value))", "sin", color: "accent")
-                label("\(Self.n(cx)) + \(Self.n(r * 0.5))*cos(\(value)) - 0.2", "\(py) + 0.3*sign(sin(\(value))) + 0.01", "cos", color: "second")
+                label("\(Self.n(cx)) + \(Self.n(r * 0.55))*cos(\(value)/2)", "\(Self.n(cy)) - 0.35", "cos", color: "second", anchor: "center")
+                label("\(px) + 0.22", "\(Self.n(cy)) + \(Self.n(r * 0.55))*sin(\(value)/2)", "sin", color: "accent", anchor: "leading")
+            }
+            if index == 0, let text = angle.text, !text.isEmpty {
+                label("\(Self.n(cx)) + \(Self.n(r + 0.35))*cos(\(value)/2)", "\(Self.n(cy)) + \(Self.n(r + 0.35))*sin(\(value)/2)", text, color: color, anchor: "center")
             }
             drawn += 1
         }
@@ -1376,7 +1429,10 @@ extension TemplateBuilder {
             }
             let text = "lim x→\(pointText)\(sign) = \(IllustrationTemplate.exactText(limit, words: words))"
             // The left limit's words to the left of the point, the right one's to the right.
-            let place = bestPlace(for: text, at: wx(a), wy(limit), in: &room, towards: side == "left" ? 180 : 0)
+            let place = placeMark(
+                text, at: wx(a), wy(limit), axisX: axisX, axisY: axisY, in: &room,
+                preferred: side == "left" ? [180, -135, 135] : [0, 45, -45]
+            )
             let anchorX = side == "left" ? place.0 + width(of: text) : place.0
             label(
                 Self.n(anchorX), Self.n(place.1), text, color: color, visible: "revealed",

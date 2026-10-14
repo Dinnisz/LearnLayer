@@ -93,17 +93,25 @@ extension SpaceFigure {
                 stroke(Vector3(0, 0, 0), axis == 0 ? Vector3(reach, 0, 0) : axis == 1 ? Vector3(0, reach, 0) : Vector3(0, 0, reach), .axis)
             }
         }
-        // The box the points span, when the figure does not name the solid's own edges.
-        if (edges ?? []).count < 8, let solid = Self.solid(of: points) {
-            let corners = Self.corners(of: solid)
-            let flat = corners.map { project($0) }
-            let depths = corners.map { $0.dot(forward) }
-            let hidden = Self.hiddenCornerIndex(projected: flat, depths: depths)
+        let solid = Self.solid(of: points)
+        let boxCorners = solid.map { Self.corners(of: $0) } ?? []
+        let hiddenCorner: Int? = {
+            guard !boxCorners.isEmpty else { return nil }
+            let flat = boxCorners.map { project($0) }
+            let depths = boxCorners.map { $0.dot(forward) }
+            return Self.hiddenCornerIndex(projected: flat, depths: depths)
+        }()
+        func dashedEdge(_ a: Vector3, _ b: Vector3) -> Bool {
+            guard let hiddenCorner, hiddenCorner < boxCorners.count else { return false }
+            let h = boxCorners[hiddenCorner]
+            return (a - h).length < 1e-5 || (b - h).length < 1e-5
+        }
+        // The solid's box edges (dashed where hidden); always drawn when the points span a box.
+        if solid != nil {
             for i in 0..<8 {
                 for bit in [1, 2, 4] where i & bit == 0 {
                     let other = i | bit
-                    let dashed = hidden.map { $0 == i || $0 == other } ?? false
-                    stroke(corners[i], corners[other], .frame, dashed: dashed)
+                    stroke(boxCorners[i], boxCorners[other], .frame, dashed: dashedEdge(boxCorners[i], boxCorners[other]))
                 }
             }
         }
@@ -117,7 +125,7 @@ extension SpaceFigure {
         let named = Dictionary(points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
         for edge in edges ?? [] {
             guard let (a, b) = Self.ends(of: edge, in: named) else { continue }
-            stroke(a, b, .edge)
+            stroke(a, b, .edge, dashed: dashedEdge(a, b))
         }
         // The line between its named points now; how far it runs on past them
         // is settled once the vertices are named, so it never strikes a name.

@@ -166,7 +166,9 @@ struct PremadeFigure: Codable, Equatable {
         let edges = params["edges"]?.asArray?.compactMap { $0.string } ?? []
         let showOrigin = params["showOrigin"]?.bool ?? false
         let figure = SpaceFigure(points: points, edges: edges.isEmpty ? nil : edges, line: nil, plane: nil)
-        return figure.projectedIllustration(title: title, labelOrigin: showOrigin)
+        let yaw = params["yaw"]?.number ?? 0.38
+        let pitch = params["pitch"]?.number ?? 0.52
+        return figure.projectedIllustration(title: title, labelOrigin: showOrigin, yaw: yaw, pitch: pitch)
     }
 
     private func compileTriangle(title: String, language: String) -> Illustration? {
@@ -275,7 +277,7 @@ struct PremadeFigure: Codable, Equatable {
     }
 
     /// Uniform scale and centre free-form elements in the 10 × 6 world.
-    private func fitToCanvas(_ elements: [Illustration.Element], margin: Double = 0.9) -> [Illustration.Element] {
+    func fitToCanvas(_ elements: [Illustration.Element], margin: Double = 0.9) -> [Illustration.Element] {
         var xs: [Double] = [], ys: [Double] = []
         for element in elements {
             for pair in [(element.x, element.y), (element.x2, element.y2)] {
@@ -303,7 +305,7 @@ struct PremadeFigure: Codable, Equatable {
         }
     }
 
-    private func templateScene(_ template: IllustrationTemplate, title: String, language: String) -> Illustration? {
+    func templateScene(_ template: IllustrationTemplate, title: String, language: String) -> Illustration? {
         let built = template.compile(language: language)
         guard !built.elements.isEmpty else { return nil }
         return Illustration(title: title, width: 10, height: 6, parameters: built.parameters, elements: built.elements, template: template)
