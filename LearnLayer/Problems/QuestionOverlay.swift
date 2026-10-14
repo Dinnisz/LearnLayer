@@ -177,7 +177,7 @@ struct QuestionOverlay: View {
     /// Whether the right-hand column has anything: a graph shown, or the
     /// solution's formulas once the student has started on the question.
     private var hasSideContent: Bool {
-        if session.showsGraph, session.graph != nil { return true }
+        if session.showsGraph, session.sideGraph != nil { return true }
         if let question = active.session as? QuestionSession, question.showsIllustration { return true }
         if let question = active.session as? QuestionSession, let mode = question.mode, mode != .variant,
            !question.formulasAtHand.isEmpty {
@@ -196,7 +196,7 @@ struct QuestionOverlay: View {
                !question.formulasAtHand.isEmpty {
                 FormulaList(formulas: question.formulasAtHand)
             }
-            if session.showsGraph, let graph = session.graph {
+            if session.showsGraph, let graph = session.sideGraph {
                 CurveGraphView(graph: graph, session: session)
                     .frame(height: 280)
                     .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
@@ -382,7 +382,7 @@ struct QuestionPanel: View {
             case .variant: variant
             case nil: EmptyView()
             }
-            if !extrasAtSide, session.showsGraph, let graph = session.graph {
+            if !extrasAtSide, session.showsGraph, let graph = session.sideGraph {
                 CurveGraphView(graph: graph, session: session)
                     .frame(height: 260)
                     .transition(.opacity)
@@ -428,7 +428,7 @@ struct QuestionPanel: View {
             if !extrasAtSide, !session.formulasAtHand.isEmpty {
                 FormulaList(formulas: session.formulasAtHand)
             }
-            if !extrasAtSide, session.showsGraph, let graph = session.graph {
+            if !extrasAtSide, session.showsGraph, let graph = session.sideGraph {
                 CurveGraphView(graph: graph, session: session)
                     .frame(height: 150)
             }
@@ -779,7 +779,14 @@ struct SuggestionRow: View {
 protocol SpotlightSession: GraphControlling {
     var showsGraph: Bool { get }
     var graph: ExplanationScript.Graph? { get }
+    /// The curve to draw beside the work. A session whose figure already shows
+    /// that curve returns nil here and still reports it from `graph`.
+    var sideGraph: ExplanationScript.Graph? { get }
     func cancel()
+}
+
+extension SpotlightSession {
+    var sideGraph: ExplanationScript.Graph? { graph }
 }
 
 /// The question or passage on screen, where it sits in the reader, and the dimmed page behind it.

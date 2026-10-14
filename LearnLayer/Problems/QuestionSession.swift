@@ -494,7 +494,8 @@ final class QuestionSession: SpotlightSession {
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
         // A curve the solver returned is part of the answer, shown with it.
-        if graph?.isDrawable == true { showsGraph = true }
+        // The closed-form figure already is that curve: it is not drawn again.
+        if sideGraph?.isDrawable == true { showsGraph = true }
         let answer = self.part?.answer.text
         if answer != visualForAnswer {
             visualTask?.cancel()
@@ -1048,9 +1049,9 @@ final class QuestionSession: SpotlightSession {
     }
 
     /// The solution's curve, else a maths function plotted from the question,
-    /// else the curve Haiku said would help. Nil when that curve is already the figure.
+    /// else the curve Haiku said would help. The label is the function the
+    /// formulas name (g in the fixture, h when the solution wrote h).
     var graph: ExplanationScript.Graph? {
-        if functionCurveIsOnStage { return nil }
         // The sign table is already the figure. A second curve of one of its
         // rows sits in the steps and a short stage scrolls to hold it.
         if case .table = solutionFigure { return nil }
@@ -1065,7 +1066,14 @@ final class QuestionSession: SpotlightSession {
         return visualAid?.plot
     }
 
-    var hasGraph: Bool { graph?.isDrawable == true }
+    /// The curve drawn beside the steps. Nil when that curve is already the
+    /// figure, so the closed form is not plotted a second time.
+    var sideGraph: ExplanationScript.Graph? {
+        if functionCurveIsOnStage { return nil }
+        return graph
+    }
+
+    var hasGraph: Bool { sideGraph?.isDrawable == true }
 
     /// Formulas this part's steps actually use. Another part of the group does not bring its own.
     var formulasAtHand: [ProblemSolution.Formula] {
