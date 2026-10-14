@@ -40,29 +40,45 @@ struct TypesetInkTests {
     }
 
     @Test func everySymbolIsRingedClearOfAllOtherInkOrOnlyTinted() throws {
-        let fraction = "\\omega = \\frac{2\\pi}{T}"
-        let omega = try #require(FormulaTerms.atomIndex(for: "ω", in: fraction))
-        let omegaGlyph = try #require(TypesetInk.glyph(atom: omega, in: fraction, fontSize: 22))
-        expectCleanRingOrTintOnly(omegaGlyph, atoms: [omega], in: fraction, label: "ω in ω=2π/T")
-        if omegaGlyph.ringed {
-            #expect(omegaGlyph.gap >= PenRing.clearance)
+        let cases: [(latex: String, term: String, what: String)] = [
+            ("\\omega = \\frac{2\\pi}{T}", "π", "a fraction numerator"),
+            ("\\omega = \\frac{2\\pi}{T}", "T", "a fraction denominator"),
+            ("\\omega = \\frac{2\\pi}{T}", "ω", "a Greek letter"),
+            ("v = \\frac{\\Delta x}{\\Delta t}", "Δ", "a Greek letter over a fraction bar"),
+            ("v = \\frac{\\Delta x}{\\Delta t}", "t", "a denominator next to a Greek letter"),
+            ("d = \\sqrt{x^{2} + y^{2}}", "y", "a symbol under a radical"),
+            ("x(t) = x_{0} + v_{0} t", "x", "a symbol next to a parenthesis"),
+            ("v = v_{0} + a t", "v_0", "a subscript"),
+            ("x(t) = x_{0} + v_{0} t + \\frac{1}{2} a t^{2}", "x_0", "a subscript after a parenthesis"),
+        ]
+        for item in cases {
+            let label = "\(item.what), \(item.term) in \(item.latex)"
+            let atom = try #require(FormulaTerms.atomIndex(for: item.term, in: item.latex), "\(label): no atom")
+            guard let glyph = TypesetInk.glyph(atom: atom, in: item.latex, fontSize: 22) else {
+                let reason = TypesetInk.failure(atom: atom, in: item.latex, fontSize: 22) ?? "unknown"
+                Issue.record("\(label) is not measured: \(reason)")
+                continue
+            }
+            expectCleanRingOrTintOnly(glyph, atoms: [atom], in: item.latex, label: label)
         }
+
+        let fraction = "\\omega = \\frac{2\\pi}{T}"
         let denominator = try #require(FormulaTerms.atomIndex(for: "T", in: fraction))
         let lowered = try #require(TypesetInk.glyph(atom: denominator, in: fraction, fontSize: 22))
-        expectCleanRingOrTintOnly(lowered, atoms: [denominator], in: fraction, label: "T denominator")
         #expect(lowered.ringed, "a lone denominator moves down off its bar to be ringed")
         #expect(lowered.lift > 0 && lowered.lift <= PenRing.maximumLift, "lift \(lowered.lift)")
         #expect(TypesetInk.layers(atom: denominator, in: fraction, fontSize: 22)?.own != nil)
         let radical = "d = \\sqrt{x^{2} + y^{2}}"
         let y = try #require(FormulaTerms.atomIndex(for: "y", in: radical))
-        let underTheRule = try #require(TypesetInk.glyph(atom: y, in: radical, fontSize: 22))
-        expectCleanRingOrTintOnly(underTheRule, atoms: [y], in: radical, label: "y under a radical")
-        #expect(underTheRule.keepsScript == false, "the base and the superscript are coloured apart under a radical")
+        let underTheRule = TypesetInk.glyph(atom: y, in: radical, fontSize: 22)
+        #expect(underTheRule?.keepsScript == false, "the base and the superscript are coloured apart under a radical")
         #expect(TypesetInk.marked(atom: y, in: radical, color: "#FF0000", keepingScript: false)
             == "d = \\sqrt{x^{2} + \\textcolor{#FF0000}{y}^{\\textcolor{#FF0000}{2}}}")
-        let xAtom = try #require(FormulaTerms.atomIndex(for: "x", in: radical))
-        let x = try #require(TypesetInk.glyph(atom: xAtom, in: radical, fontSize: 22))
-        #expect(underTheRule.ink.height > x.ink.height * 0.9, "the y is measured with its square")
+        if let underTheRule {
+            let xAtom = try #require(FormulaTerms.atomIndex(for: "x", in: radical))
+            let x = try #require(TypesetInk.glyph(atom: xAtom, in: radical, fontSize: 22))
+            #expect(underTheRule.ink.height > x.ink.height * 0.9, "the y is measured with its square")
+        }
         #expect(TypesetInk.marked(atom: 0, in: radical, color: "#FF0000", keepingScript: false) == nil)
     }
 
@@ -71,10 +87,7 @@ struct TypesetInkTests {
     /// spread, only the tint.
     private func expectCleanRingOrTintOnly(_ glyph: TypesetInk.Glyph, atoms: [Int], in latex: String, label: String) {
         let aspect = PenRing.aspect(of: glyph.ring)
-        let shiftedOwn = glyph.lift == 0 ? glyph.own : PenRing.shifted(
-            glyph.own, rows: Int((glyph.lift * glyph.own.scale).rounded())
-        )
-        let encloses = PenRing.encloses(glyph.liftedRing, ink: shiftedOwn, margin: 1)
+        let encloses = PenRing.encloses(glyph.ring, ink: glyph.own, margin: 1)
         print(VoiceCheckPlan.ringLine(
             frame: "test", symbol: label, gap: glyph.gap, aspect: aspect, encloses: encloses, spread: glyph.spread,
             lift: glyph.lift, ringed: glyph.ringed, nearest: glyph.nearest
