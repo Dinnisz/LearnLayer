@@ -103,7 +103,7 @@ struct TypesetInkTests {
         #expect(glyph.drawnRing == glyph.liftedRing)
         #expect(encloses, "\(label): the ring cuts the glyph")
         #expect(aspect <= PenRing.maximumAspect, "\(label): aspect \(aspect)")
-        #expect(glyph.gap >= PenRing.clearance, "\(label): the ring is \(glyph.gap) pt from other ink")
+        #expect(glyph.gap >= PenRing.ringGap, "\(label): the ring is \(glyph.gap) pt from other ink")
         #expect(glyph.spread.left <= PenRing.maximumSpread && glyph.spread.right <= PenRing.maximumSpread)
         expectWholeGlyphsMoveApart(own: glyph.own, parts: glyph.parts, spread: glyph.spread)
         let standing = PenRing.inkGap(glyph.own, to: glyph.others, upTo: 3)

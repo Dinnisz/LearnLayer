@@ -942,6 +942,76 @@ struct VoiceFlowTests {
         #expect(ring.first?.atoms.count == 1)
     }
 
+    @Test func omegaRingSpreadsLeftAwayFromEquals() throws {
+        func omega(_ x: Double, _ y: Double) -> Bool {
+            let dx = (x - 6) / 3.5, dy = (y - 14) / 3.5
+            let r = dx * dx + dy * dy
+            return r <= 1 && r >= 0.35
+        }
+        func equals(_ x: Double, _ y: Double) -> Bool {
+            (x >= 9.6 && x <= 10.6 && y >= 12.5 && y <= 15.5) || (x >= 10.6 && x <= 11.8 && y >= 13.2 && y <= 14.8)
+        }
+        func twoPi(_ x: Double, _ y: Double) -> Bool { x >= 14 && x <= 28 && y >= 11.5 && y <= 16.5 }
+        let others = Self.inkMask(width: 36, height: 28) { equals($0, $1) || twoPi($0, $1) }
+        let own = Self.inkMask(width: 36, height: 28, omega)
+        let glyph = Self.box(of: own)
+        var parts = PenRing.split(others, own: own, around: glyph)
+        parts = PenRing.peelThinMiddle(parts, around: glyph)
+        let equalsMask = Self.inkMask(width: 36, height: 28, equals)
+        #expect(zip(equalsMask.bits, parts.right.bits).contains { $0.0 && $0.1 }, "the = is peeled onto the right")
+        #expect(!zip(equalsMask.bits, parts.middle.bits).contains { $0.0 && $0.1 })
+        let ring = PenRing.ring(around: glyph, own: own)
+        let fixed = InkMask(
+            width: own.width, height: own.height, scale: own.scale,
+            bits: zip(own.bits, parts.middle.bits).map { $0 || $1 }
+        )
+        var spread = PenRing.spread(
+            ring: ring, left: parts.left, right: parts.right, fixed: fixed, clearance: PenRing.ringGap
+        )
+        spread = PenRing.refineSpread(
+            ring: ring, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread,
+            minimumClearance: PenRing.ringGap
+        )
+        let placed = PenRing.nudgeRing(
+            ring: ring, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread,
+            minimumClearance: PenRing.ringGap
+        )
+        #expect(placed.spread.right > 0.5, "the = moves right with the ring, spread \(placed.spread.right)")
+        #expect(placed.clear >= PenRing.ringGap, "the ring is \(placed.clear) pt from all ink")
+    }
+
+    @Test func liftedGlyphRingCountsPlusOnTheLeft() throws {
+        func plus(_ x: Double, _ y: Double) -> Bool {
+            (x >= 8.5 && x <= 9.8 && y >= 13 && y <= 16.5) || (x >= 7 && x <= 10.5 && y >= 14.3 && y <= 15.2)
+        }
+        func glyph(_ x: Double, _ y: Double) -> Bool { x >= 22 && x <= 26 && y >= 14.5 && y <= 22 }
+        let others = Self.inkMask(width: 36, height: 34, plus)
+        let own = Self.inkMask(width: 36, height: 34, glyph)
+        let box = Self.box(of: own)
+        var parts = PenRing.peelThinMiddle(PenRing.split(others, own: own, around: box), around: box)
+        let ring = PenRing.ring(around: box, own: own)
+        let drawn = ring
+        let fixed = InkMask(
+            width: own.width, height: own.height, scale: own.scale,
+            bits: zip(own.bits, parts.middle.bits).map { $0 || $1 }
+        )
+        var spread = PenRing.spread(
+            ring: drawn, left: parts.left, right: parts.right, fixed: fixed, clearance: PenRing.ringGap
+        )
+        spread = PenRing.refineSpread(
+            ring: drawn, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread,
+            minimumClearance: PenRing.ringGap
+        )
+        let placed = PenRing.nudgeRing(
+            ring: drawn, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread,
+            minimumClearance: PenRing.ringGap
+        )
+        let plusMask = Self.inkMask(width: 36, height: 34, plus)
+        #expect(zip(plusMask.bits, parts.left.bits).contains { $0.0 && $0.1 }, "the + is peeled onto the left")
+        let gap = PenRing.gap(of: placed.ring, left: parts.left, middle: parts.middle, right: parts.right, spread: placed.spread)
+        #expect(gap >= PenRing.ringGap && gap < 20, "the + counts in the gap, \(gap) pt with spread \(placed.spread.left)/\(placed.spread.right)")
+    }
+
     @Test func aFractionBarHoldsTheGlyphsOverAndUnderIt() throws {
         func omega(_ x: Double, _ y: Double) -> Bool {
             let dx = (x - 4) / 3, dy = (y - 13) / 3
@@ -981,7 +1051,7 @@ struct VoiceFlowTests {
             of: loweredRing, left: parts.left, middle: parts.middle, right: parts.right, spread: lifted.spread,
             middleBand: band
         )
-        #expect(clear >= PenRing.clearance, "the lowered ring is \(clear) pt from other ink")
+        #expect(clear >= PenRing.ringGap, "the lowered ring is \(clear) pt from other ink")
         let lowered = PenRing.shifted(own, rows: Int((lifted.lift * own.scale).rounded()))
         #expect(PenRing.encloses(loweredRing, ink: lowered, margin: 1))
         #expect(PenRing.inkGap(own, offsetY: lifted.lift, to: others, upTo: 3) >= PenRing.inkGap(own, to: others, upTo: 3))

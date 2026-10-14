@@ -54,19 +54,15 @@ enum TypesetInk {
         /// The least gap from the ring to other ink, with the neighbours moved aside.
         /// `-PenRing.lineWidth / 2` when the stroke crosses ink.
         var gap: Double {
-            let band = PenRing.liftMiddleBand(ring: liftedRing, middle: middle)
-            return PenRing.gap(
-                of: liftedRing, left: left, middle: middle, right: right, spread: spread, middleBand: band
-            )
+            PenRing.gap(of: liftedRing, left: left, middle: middle, right: right, spread: spread)
         }
 
         /// The part of the other ink nearest the ring: "left", "middle" (ink over,
         /// under or round the symbol, which stays put), or "right".
         var nearest: String {
-            let band = PenRing.liftMiddleBand(ring: liftedRing, middle: middle)
             let gaps = [
                 ("left", PenRing.gap(of: liftedRing, to: left, offsetX: -spread.left)),
-                ("middle", band.map { PenRing.gap(of: liftedRing, to: middle, within: $0) } ?? PenRing.gap(of: liftedRing, to: middle)),
+                ("middle", PenRing.gap(of: liftedRing, to: middle)),
                 ("right", PenRing.gap(of: liftedRing, to: right, offsetX: spread.right)),
             ]
             return gaps.min { $0.1 < $1.1 }?.0 ?? "middle"
@@ -205,32 +201,41 @@ enum TypesetInk {
         )
         let mask = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: others)
         let symbol = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: own)
-        let ring = PenRing.ring(around: ink, own: symbol)
-        let parts = PenRing.split(mask, own: symbol, around: ink)
-        let fixed = InkMask(
-            width: pixels.width, height: pixels.height, scale: Double(scale),
-            bits: zip(own, parts.middle.bits).map { $0 || $1 }
-        )
-        var band = PenRing.liftMiddleBand(ring: ring, middle: parts.middle)
-        var spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
-        spread = PenRing.refineSpread(
-            ring: ring, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread,
-            middleBand: band
-        )
-        func clearance(_ ring: MarkRect, _ spread: PenRing.Spread) -> Double {
-            PenRing.gap(of: ring, left: parts.left, middle: parts.middle, right: parts.right, spread: spread, middleBand: band)
+        let baseRing = PenRing.ring(around: ink, own: symbol)
+        var parts = PenRing.peelThinMiddle(PenRing.split(mask, own: symbol, around: ink), around: ink)
+        func settle(lift: Double) -> (ring: MarkRect, spread: PenRing.Spread, clear: Double) {
+            let drawn = MarkRect(x: baseRing.x, y: baseRing.y + lift, width: baseRing.width, height: baseRing.height)
+            let moved = lift == 0 ? symbol : PenRing.shifted(symbol, rows: Int((lift * symbol.scale).rounded()))
+            let fixed = InkMask(
+                width: pixels.width, height: pixels.height, scale: Double(scale),
+                bits: zip(moved.bits, parts.middle.bits).map { $0 || $1 }
+            )
+            var spread = PenRing.spread(
+                ring: drawn, left: parts.left, right: parts.right, fixed: fixed, clearance: PenRing.ringGap
+            )
+            spread = PenRing.refineSpread(
+                ring: drawn, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread,
+                minimumClearance: PenRing.ringGap
+            )
+            let placed = PenRing.nudgeRing(
+                ring: drawn, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread,
+                minimumClearance: PenRing.ringGap
+            )
+            let ring = MarkRect(x: placed.ring.x, y: baseRing.y, width: baseRing.width, height: baseRing.height)
+            return (ring, placed.spread, placed.clear)
         }
-        var clear = clearance(ring, spread)
-        let encloses = PenRing.encloses(ring, ink: symbol)
-        var ringed = clear >= PenRing.clearance && encloses
+        var (ring, spread, clear) = settle(lift: 0)
+        let encloses = PenRing.encloses(baseRing, ink: symbol)
+        var ringed = clear >= PenRing.ringGap && encloses
         var lift = 0.0
-        if !ringed, encloses, let lifted = PenRing.lift(ring: ring, own: symbol, parts: parts) {
+        if !ringed, encloses, let lifted = PenRing.lift(ring: baseRing, own: symbol, parts: parts) {
             lift = lifted.lift
-            spread = lifted.spread
-            let liftedRing = MarkRect(x: ring.x, y: ring.y + lift, width: ring.width, height: ring.height)
-            band = PenRing.liftMiddleBand(ring: liftedRing, middle: parts.middle)
-            clear = clearance(liftedRing, spread)
-            ringed = clear >= PenRing.clearance
+            parts = PenRing.peelThinMiddle(parts, around: ink)
+            let settled = settle(lift: lift)
+            ring = settled.ring
+            spread = settled.spread
+            clear = settled.clear
+            ringed = clear >= PenRing.ringGap
         }
         if !ringed { spread = .none }
         let glyph = Glyph(

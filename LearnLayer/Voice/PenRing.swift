@@ -126,6 +126,9 @@ nonisolated enum PenRing {
 
     /// The least gap, in points, between the edge of the stroke and other ink.
     static let clearance = 1.5
+    /// The least measured gap a drawn ring must keep, in points, once spread and lift
+    /// are settled. Slightly above `clearance` so the stroke clears antialiased edges.
+    static let ringGap = 2.0
     /// The least gap, in points, between the glyph's own ink and the inside of its stroke.
     static let margin = 1.0
     /// The most a ring may be wider than tall, or taller than wide.
@@ -351,6 +354,41 @@ nonisolated enum PenRing {
         return Parts(left: mask(left), middle: mask(middle), right: mask(right), leftCut: leftCut, rightCut: rightCut)
     }
 
+    /// Thin ink left in `middle`, such as `=`, that should move with a side but was
+    /// held by a bar. It is peeled onto `left` or `right` when it does not share
+    /// columns with a wide middle piece.
+    static func peelThinMiddle(_ parts: Parts, around glyph: MarkRect) -> Parts {
+        let width = parts.middle.width, height = parts.middle.height
+        let scale = parts.middle.scale
+        let narrow = max(0.35 * glyph.height, 0.5)
+        let centre = glyph.x + glyph.width / 2
+        func sharesColumns(_ a: (Int, Int), _ b: (Int, Int)) -> Bool { a.0 <= b.1 && b.0 <= a.1 }
+        let wide = PenRing.components(of: parts.middle).compactMap { component -> (Int, Int)? in
+            let columns = component.map { $0 % width }
+            let low = columns.min() ?? 0, high = columns.max() ?? 0
+            let pieceWidth = Double(high - low + 1) / scale
+            return pieceWidth > narrow ? (low, high) : nil
+        }
+        var middle = parts.middle.bits, left = parts.left.bits, right = parts.right.bits
+        for component in PenRing.components(of: parts.middle) {
+            let columns = component.map { $0 % width }
+            let low = columns.min() ?? 0, high = columns.max() ?? 0
+            let pieceWidth = Double(high - low + 1) / scale
+            guard pieceWidth <= narrow else { continue }
+            if wide.contains(where: { sharesColumns((low, high), $0) }) { continue }
+            let middleX = (Double(low) + Double(high + 1)) / (2 * scale)
+            for index in component {
+                middle[index] = false
+                if middleX < centre { left[index] = true } else { right[index] = true }
+            }
+        }
+        func mask(_ bits: [Bool]) -> InkMask { InkMask(width: width, height: height, scale: scale, bits: bits) }
+        return Parts(
+            left: mask(left), middle: mask(middle), right: mask(right),
+            leftCut: parts.leftCut, rightCut: parts.rightCut
+        )
+    }
+
     /// Per row, a column between the moving ink and the fixed ink, in the middle of
     /// the blank between them. Nil when in some row fixed ink lies on the moving side.
     private static func cut(moving: [Bool], from fixed: [Bool], width: Int, height: Int, towardsLeft: Bool) -> [Int]? {
@@ -499,23 +537,51 @@ nonisolated enum PenRing {
     /// Nudges `spread` until the ring keeps `clearance` from every side, or `limit`.
     static func refineSpread(
         ring: MarkRect, left: InkMask, middle: InkMask, right: InkMask, fixed: InkMask, spread: Spread,
-        middleBand: MarkRect? = nil, limit: Double = maximumSpread
+        middleBand: MarkRect? = nil, minimumClearance: Double = clearance, limit: Double = maximumSpread
     ) -> Spread {
         var spread = spread
         for _ in 0..<Int(limit * 8) {
             let clear = gap(of: ring, left: left, middle: middle, right: right, spread: spread, middleBand: middleBand)
-            if clear >= clearance { return spread }
+            if clear >= minimumClearance { return spread }
             let gl = gap(of: ring, to: left, offsetX: -spread.left)
             let gm = middleBand.map { gap(of: ring, to: middle, within: $0) } ?? gap(of: ring, to: middle)
             let gr = gap(of: ring, to: right, offsetX: spread.right)
             var next = spread
             if gl <= gm && gl <= gr && spread.left + 0.25 <= limit { next.left += 0.25 }
-            else if gr <= gm && spread.right + 0.25 <= limit { next.right += 0.25 }
-            else { break }
+            else if gr <= gm && gr <= gl && spread.right + 0.25 <= limit { next.right += 0.25 }
+            else if gm <= gl && gm <= gr {
+                if spread.left + 0.25 <= limit { next.left += 0.25 }
+                if spread.right + 0.25 <= limit { next.right += 0.25 }
+            } else { break }
             if next.left == spread.left && next.right == spread.right { break }
             spread = next
         }
         return spread
+    }
+
+    /// Shifts the ring sideways when spread alone cannot reach `minimumClearance`.
+    static func nudgeRing(
+        ring: MarkRect, left: InkMask, middle: InkMask, right: InkMask, fixed: InkMask, spread aside: Spread,
+        minimumClearance: Double = ringGap
+    ) -> (ring: MarkRect, spread: Spread, clear: Double) {
+        func scored(_ ring: MarkRect, _ spread: Spread) -> (Spread, Double) {
+            let clear = gap(of: ring, left: left, middle: middle, right: right, spread: spread)
+            return (spread, clear)
+        }
+        var bestRing = ring
+        var (bestSpread, bestClear) = scored(ring, aside)
+        for shift in outward(limit: 2.5, step: 0.25) where shift != 0 {
+            let candidate = MarkRect(x: ring.x + shift, y: ring.y, width: ring.width, height: ring.height)
+            var spread = PenRing.spread(ring: candidate, left: left, right: right, fixed: fixed)
+            spread = refineSpread(
+                ring: candidate, left: left, middle: middle, right: right, fixed: fixed, spread: spread,
+                minimumClearance: minimumClearance
+            )
+            let clear = gap(of: candidate, left: left, middle: middle, right: right, spread: spread)
+            if clear >= minimumClearance { return (candidate, spread, clear) }
+            if clear > bestClear { bestRing = candidate; bestSpread = spread; bestClear = clear }
+        }
+        return (bestRing, bestSpread, bestClear)
     }
 
     /// The most the glyph itself moves up or down off a bar that straddles it.
