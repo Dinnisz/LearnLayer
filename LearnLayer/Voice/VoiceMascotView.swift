@@ -76,38 +76,20 @@ struct VoiceMascotView: View {
         )
         context.stroke(Path(ellipseIn: ring), with: .color(Color.white.opacity(0.38)), lineWidth: 1.25)
 
-        drawEyes(in: &context, center: coreCenter, radius: radius, time: time)
+        let face = FaceLayout(radius: radius, center: coreCenter)
+        drawEyes(in: &context, layout: face, time: time)
 
-        if frame.presence == .listening {
-            drawEqualizer(in: &context, center: coreCenter, radius: radius, time: time)
-        }
-
-        if frame.presence == .speaking {
-            let height = maxRadius * (0.2 + 0.9 * frame.level)
-            for index in -2...2 {
-                let phase = time * 9 + Double(index) * 0.4
-                let x = coreCenter.x + CGFloat(index) * 3.2
-                let bar = height * (0.45 + 0.55 * abs(sin(phase)))
-                var path = Path()
-                path.move(to: CGPoint(x: x, y: coreCenter.y - bar / 2))
-                path.addLine(to: CGPoint(x: x, y: coreCenter.y + bar / 2))
-                context.stroke(path, with: .color(.white.opacity(0.88)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-            }
+        switch frame.presence {
+        case .listening:
+            drawMouthBars(in: &context, layout: face, time: time, style: .equalizer)
+        case .speaking:
+            drawMouthBars(in: &context, layout: face, time: time, style: .voice)
+        case .idle, .thinking:
+            break
         }
 
         if frame.writing {
-            var stroke = Path()
-            let start = CGPoint(x: coreCenter.x - radius * 0.6, y: coreCenter.y + radius * 0.2)
-            stroke.move(to: start)
-            stroke.addQuadCurve(
-                to: CGPoint(x: coreCenter.x + radius * 0.8, y: coreCenter.y + radius * 0.35),
-                control: CGPoint(x: coreCenter.x, y: coreCenter.y + radius * 0.9)
-            )
-            context.stroke(
-                stroke,
-                with: .color(Color.accentColor.opacity(0.75)),
-                style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [3, 2], dashPhase: time * 12)
-            )
+            drawWritingStroke(in: &context, layout: face, time: time)
         }
 
         if case .mark = frame.aim {
@@ -124,30 +106,82 @@ struct VoiceMascotView: View {
         return Color.accentColor.opacity(0.92)
     }
 
-    private func drawEyes(in context: inout GraphicsContext, center: CGPoint, radius: CGFloat, time: TimeInterval) {
+    /// Upper eyes and lower mouth/bars, scaled for the 28pt orb.
+    private struct FaceLayout {
+        let center: CGPoint
+        let radius: CGFloat
+        let eyeY: CGFloat
+        let eyeSpacing: CGFloat
+        /// Baseline the bars sit on (lower face).
+        let mouthBaselineY: CGFloat
+        let maxBarHeight: CGFloat
+
+        init(radius: CGFloat, center: CGPoint) {
+            self.center = center
+            self.radius = radius
+            eyeY = center.y - radius * 0.30
+            eyeSpacing = radius * 0.34
+            mouthBaselineY = center.y + radius * 0.34
+            maxBarHeight = radius * 0.22
+        }
+
+        var eyeCeiling: CGFloat { eyeY + 3 }
+        var mouthFloor: CGFloat { mouthBaselineY + 2 }
+    }
+
+    private enum MouthBarStyle {
+        case equalizer, voice
+    }
+
+    private func drawEyes(in context: inout GraphicsContext, layout: FaceLayout, time: TimeInterval) {
         let blink = frame.presence == .idle && sin(time * 0.55) > 0.96
-        let eyeY = center.y - radius * 0.12
-        let spacing = radius * 0.38
         for side in [-1.0, 1.0] {
-            let x = center.x + CGFloat(side) * spacing
-            let height: CGFloat = blink ? 1 : (frame.expression == .focused ? 3.2 : 4)
-            let width: CGFloat = frame.expression == .happy ? 3.6 : 3
-            let rect = CGRect(x: x - width / 2, y: eyeY - height / 2, width: width, height: height)
+            let x = layout.center.x + CGFloat(side) * layout.eyeSpacing
+            let height: CGFloat = blink ? 1 : (frame.expression == .focused ? 2.8 : 3.2)
+            let width: CGFloat = frame.expression == .happy ? 3.4 : 2.8
+            let rect = CGRect(x: x - width / 2, y: layout.eyeY - height / 2, width: width, height: height)
             context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(0.95)))
         }
     }
 
-    private func drawEqualizer(in context: inout GraphicsContext, center: CGPoint, radius: CGFloat, time: TimeInterval) {
-        for index in -2...2 {
-            let level = max(frame.level, 0.15)
-            let phase = time * 10 + Double(index) * 0.55
-            let h = radius * (0.15 + CGFloat(level) * 0.55 * abs(sin(phase)))
-            let x = center.x + CGFloat(index) * 3
+    private func drawMouthBars(in context: inout GraphicsContext, layout: FaceLayout, time: TimeInterval, style: MouthBarStyle) {
+        let level = max(frame.level, 0.12)
+        let barCount = style == .equalizer ? 5 : 5
+        let spread = style == .equalizer ? 2.6 : 2.8
+        for index in 0..<barCount {
+            let offset = CGFloat(index - barCount / 2)
+            let phase = time * (style == .equalizer ? 10 : 9) + Double(index) * 0.45
+            let wave = abs(sin(phase))
+            let h = layout.maxBarHeight * (style == .equalizer
+                ? (0.35 + CGFloat(level) * 0.65 * wave)
+                : (0.3 + CGFloat(level) * 0.55 * (0.45 + 0.55 * wave)))
+            let clamped = min(h, layout.mouthBaselineY - layout.eyeCeiling - 1)
+            guard clamped > 0.5 else { continue }
+            let x = layout.center.x + offset * spread
             var bar = Path()
-            bar.move(to: CGPoint(x: x, y: center.y + radius * 0.55 - h))
-            bar.addLine(to: CGPoint(x: x, y: center.y + radius * 0.55))
-            context.stroke(bar, with: .color(.white.opacity(0.75)), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+            bar.move(to: CGPoint(x: x, y: layout.mouthBaselineY - clamped))
+            bar.addLine(to: CGPoint(x: x, y: layout.mouthBaselineY))
+            let opacity = style == .equalizer ? 0.78 : 0.9
+            context.stroke(
+                bar, with: .color(.white.opacity(opacity)),
+                style: StrokeStyle(lineWidth: style == .equalizer ? 1.0 : 1.1, lineCap: .round)
+            )
         }
+    }
+
+    private func drawWritingStroke(in context: inout GraphicsContext, layout: FaceLayout, time: TimeInterval) {
+        let y0 = layout.mouthBaselineY - 1
+        var stroke = Path()
+        stroke.move(to: CGPoint(x: layout.center.x - layout.radius * 0.45, y: y0))
+        stroke.addQuadCurve(
+            to: CGPoint(x: layout.center.x + layout.radius * 0.55, y: y0 + layout.radius * 0.12),
+            control: CGPoint(x: layout.center.x, y: y0 + layout.radius * 0.28)
+        )
+        context.stroke(
+            stroke,
+            with: .color(Color.white.opacity(0.82)),
+            style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [2.5, 2], dashPhase: time * 12)
+        )
     }
 
     private func radiusScale(breathe: CGFloat) -> CGFloat {
