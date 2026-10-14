@@ -378,9 +378,10 @@ struct IllustrationRenderer {
     /// Text inside the picture, in the nearest spot clear of the labels
     /// already drawn, the dots and the strokes (its own element's aside).
     /// A pinned label (an axis's numbers and name) stays where it is
-    /// written, or within half a line of it when that spot touches
-    /// something. One `beside` a point goes round it at that distance; one
-    /// `naming` a point (a template's mark) may go round that point too.
+    /// written, or within a line of it when that spot touches something
+    /// (a tick's number squeezed between its axis and a point's dot). One
+    /// `beside` a point goes round it at that distance; one `naming` a
+    /// point (a template's mark) may go round that point too.
     /// Either stays nearer its point than any other dot. A label with no
     /// clear spot on one line tries two.
     private func label(
@@ -403,7 +404,7 @@ struct IllustrationRenderer {
             var trial = local
             let box: LabelPlacer.Rect
             if pinned {
-                box = trial.nudge(requested, step: 1, reach: Double(fitted) * 0.5)
+                box = trial.nudge(requested, step: 1, reach: requested.height)
             } else {
                 var candidates = gap == nil ? LabelPlacer.around(requested, step: step, reach: reach) : []
                 if let owner {
