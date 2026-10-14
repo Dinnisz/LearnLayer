@@ -108,9 +108,9 @@ extension PremadeFigure {
         let heights = wrapped.map { Double($0.count) * linePitch + 0.1 }
         // Room between boxes for the "+" or, before the conclusion, the struck-out leap and its words.
         let gaps = (1..<texts.count).map { $0 == texts.count - 1 ? 0.55 : 0.5 }
-        guard heights.reduce(0, +) + gaps.reduce(0, +) <= 4.6 else { return nil }
+        guard heights.reduce(0, +) + gaps.reduce(0, +) <= 4.7 else { return nil }
         var tops: [Double] = []
-        var cursor = 4.95
+        var cursor = 5.0
         for (position, height) in heights.enumerated() {
             tops.append(cursor)
             cursor -= height + (position < gaps.count ? gaps[position] : 0)

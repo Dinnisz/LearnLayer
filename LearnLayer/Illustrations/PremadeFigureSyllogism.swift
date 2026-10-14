@@ -327,20 +327,20 @@ extension PremadeFigure {
         }
         let prefixes = ["P1: ", "P2: ", "C: "]
         let wrapped = lines.indices.map { Self.wrapped(prefixes[$0] + lines[$0], limit: Self.charLimit(width: 4.5, padding: 0.1)) }
-        guard wrapped.allSatisfy({ (1...2).contains($0.count) }) else { return nil }
+        guard wrapped.allSatisfy({ (1...3).contains($0.count) }) else { return nil }
 
         // The right-hand column: the key to S, M and P, then the three propositions.
         let columnLeft = 5.3, step = 0.48
         let legendLines = ["S = \(terms[0])  ·  M = \(terms[2])", "P = \(terms[1])"]
-        let legendTop = 4.95
-        var cursor = legendTop - step * Double(legendLines.count) - 0.14
+        let legendTop = 5.0, blockGap = 0.05
+        var cursor = legendTop - step * Double(legendLines.count) - blockGap
         var blocks: [(top: Double, lines: [String])] = []
         for lines in wrapped {
             blocks.append((cursor, lines))
-            cursor -= step * Double(lines.count) + 0.14
+            cursor -= step * Double(lines.count) + blockGap
         }
-        // The last line must stay clear of the verdict below.
-        guard cursor + 0.14 + step / 2 >= 0.85 else { return nil }
+        // The last line (a label's height above its centre line's bottom) must stay clear of the verdict below.
+        guard cursor + blockGap + step >= 0.98 else { return nil }
 
         let name = Syllogism.names[syllogism.mood]
         var heading = canvas.say("Silogismo \(syllogism.mood)", "Syllogism \(syllogism.mood)")
