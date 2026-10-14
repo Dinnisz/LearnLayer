@@ -224,7 +224,15 @@ extension PremadeFigure {
                        row: 0, color: "white", visible: Anim.after(0.3))
         let planeSummary = canvas.say("Imagem virtual, direita, do mesmo tamanho, à mesma distância do espelho",
                                       "Virtual image, upright, same size, as far behind the mirror")
-        canvas.caption(planeSummary, row: 1, color: "second", visible: Anim.after(0.3))
+        let summaryVisible = Anim.after(0.3)
+        let summarySeeds: [(Double, Double)] = [(0.28, 0.58), (0.28, 0.88), (8.6, 0.58), (5.0, 0.72)]
+        var placedSummary = false
+        for (sx, sy) in summarySeeds where !placedSummary {
+            placedSummary = canvas.labelBeside(planeSummary, sx, sy, color: "second", visible: summaryVisible)
+        }
+        if !placedSummary {
+            canvas.label(planeSummary, 0.22, 0.55, anchor: "leading", color: "second", visible: summaryVisible, claim: false)
+        }
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: clock + 0.8))
     }
 
