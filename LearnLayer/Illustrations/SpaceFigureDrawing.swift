@@ -95,11 +95,19 @@ extension SpaceFigure {
         }
         let solid = Self.solid(of: points)
         let boxCorners = solid.map { Self.corners(of: $0) } ?? []
+        let projectedCorners = boxCorners.map(project)
+        let cornerDepths = boxCorners.map { $0.dot(forward) }
         let hiddenCorner: Int? = {
             guard !boxCorners.isEmpty else { return nil }
-            let flat = boxCorners.map { project($0) }
-            let depths = boxCorners.map { $0.dot(forward) }
-            return Self.hiddenCornerIndex(projected: flat, depths: depths)
+            if let hidden = Self.hiddenCornerIndex(projected: projectedCorners, depths: cornerDepths) { return hidden }
+            let hull = Self.convexHull(projectedCorners)
+            guard hull.count >= 3 else { return nil }
+            var best: Int?
+            for index in projectedCorners.indices {
+                guard !Self.onHullBoundary(projectedCorners[index], hull: hull) else { continue }
+                if best == nil || cornerDepths[index] > cornerDepths[best!] { best = index }
+            }
+            return best
         }()
         func dashedEdge(_ a: Vector3, _ b: Vector3) -> Bool {
             guard let hiddenCorner, hiddenCorner < boxCorners.count else { return false }

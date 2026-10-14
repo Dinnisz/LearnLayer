@@ -450,7 +450,7 @@ struct TemplateBuilder {
             guard element.kind == .label, element.color == "muted", element.anchor != nil else { continue }
             guard let box = Self.labelBox(of: element) else { continue }
             let rect = LabelPlacer.Rect(minX: box.minX, minY: box.minY, maxX: box.maxX, maxY: box.maxY)
-            if markBoxes.contains(where: { $0.intersects(rect.padded(0.04)) }) { remove.append(index) }
+            if markBoxes.contains(where: { $0.intersects(rect.padded(0.1)) }) { remove.append(index) }
         }
         for index in remove.reversed() { elements.remove(at: index) }
     }

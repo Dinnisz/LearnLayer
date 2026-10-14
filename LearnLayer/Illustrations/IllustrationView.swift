@@ -164,6 +164,15 @@ struct IllustrationRenderer {
         return CGPoint(x: offsetX + x * scale, y: size.height - offsetY - y * scale)
     }
 
+    private func world(at view: CGPoint) -> (x: Double, y: Double) {
+        let offsetX = (size.width - scene.width * scale) / 2 + CGFloat(room.fit.dx)
+        let offsetY = (size.height - scene.height * scale) / 2 - CGFloat(room.fit.dy)
+        return (
+            x: Double((view.x - offsetX) / scale),
+            y: Double((size.height - offsetY - view.y) / scale)
+        )
+    }
+
     private func color(_ name: String?) -> Color {
         switch name {
         case "accent": .accentColor
@@ -228,8 +237,9 @@ struct IllustrationRenderer {
                     let resolved = resolvedLabel(element.text ?? "", color: element.color, size: 14, in: context)
                     context.draw(resolved.text, in: CGRect(x: CGFloat(box.minX), y: CGFloat(box.minY), width: CGFloat(box.width), height: CGFloat(box.height)))
                 } else {
+                    let namesPoint = end(of: element) != nil
                     label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14, anchor: Self.anchor(of: element),
-                          pinned: element.anchor != nil, naming: end(of: element))
+                          pinned: element.anchor != nil && !namesPoint, naming: end(of: element))
                 }
             case .curve:
                 drawCurve(element, shading: shading, style: stroke, in: &context)
@@ -311,7 +321,7 @@ struct IllustrationRenderer {
     private func anchoredLabelFit(in context: GraphicsContext) -> LabelPlacer.Fit {
         room.fit = .identity
         var boxes: [(point: LabelPlacer.Point, box: LabelPlacer.Rect)] = []
-        for element in scene.elements where element.kind == .label && element.anchor != nil {
+        for element in scene.elements where element.kind == .label && element.anchor != nil && element.x2 == nil {
             if let visible = element.visible, (number(visible) ?? 0) <= 0 { continue }
             guard let text = element.text, !text.isEmpty, let p = start(of: element) else { continue }
             let measured = resolvedLabel(text, color: element.color, size: 14, in: context).size
@@ -457,7 +467,7 @@ struct IllustrationRenderer {
         anchor: UnitPoint, local: LabelPlacer, step: Double, reach: Double
     ) -> LabelPlacer.Rect {
         let width = Double(resolved.size.width), height = Double(resolved.size.height)
-        let markReach = 16.0
+        let markReach = 20.0
         func candidates(_ reach: Double, towards: Double?) -> [LabelPlacer.Rect] {
             LabelPlacer.beside(
                 owner, width: width, height: height, gap: 7, step: step, reach: reach,
@@ -469,10 +479,18 @@ struct IllustrationRenderer {
                 box.distance(to: owner) <= markReach && !local.crossesStrokes(box, faint: true)
             }
         }
-        var towards: Double? = anchor == .trailing ? 180 : anchor == .leading ? 0 : nil
-        if Self.markSitsOnHorizontalAxis(owner, in: local) { towards = -90 }
+        var bearings: [Double] = []
+        if anchor == .trailing { bearings.append(180) }
+        if anchor == .leading { bearings.append(0) }
+        if Self.markSitsOnHorizontalAxis(owner, in: local) { bearings += [-90, 90, 135, -135] }
+        bearings += [45, -45, 135, -135, 180, 0, -90, 90]
         var span = reach
-        var ordered = nearClear(span, towards: towards)
+        var ordered: [LabelPlacer.Rect] = []
+        var towards: Double?
+        for bearing in bearings {
+            ordered = nearClear(span, towards: bearing)
+            if !ordered.isEmpty { towards = bearing; break }
+        }
         while ordered.isEmpty, span < markReach * 2 {
             span += step
             ordered = nearClear(span, towards: towards)
@@ -835,18 +853,29 @@ struct IllustrationRenderer {
                     if charges.contains(where: { hypot(x - $0.x, y - $0.y) < start * 0.8 && ($0.q * direction < 0) }) { break }
                 }
                 context.stroke(path, with: .color(.white.opacity(0.5)), style: style)
-                // An arrowhead halfway, pointing along the field.
                 if points.count > 12 {
                     let middle = points.count / 3
-                    let a = points[middle - 1], b = points[middle]
-                    let towards = direction > 0 ? b : a, away = direction > 0 ? a : b
-                    let dx = towards.x - away.x, dy = towards.y - away.y, length = max(0.001, hypot(dx, dy))
-                    let ux = dx / length, uy = dy / length
-                    context.fill(Path { head in
-                        head.move(to: towards)
-                        head.addLine(to: CGPoint(x: towards.x - ux * 7 - uy * 3.5, y: towards.y - uy * 7 + ux * 3.5))
-                        head.addLine(to: CGPoint(x: towards.x - ux * 7 + uy * 3.5, y: towards.y - uy * 7 - ux * 3.5))
-                        head.closeSubpath()
+                    let tip = points[middle]
+                    let world = world(at: tip)
+                    var ex = 0.0, ey = 0.0
+                    for charge in charges {
+                        let rx = world.x - charge.x, ry = world.y - charge.y, r2 = rx * rx + ry * ry
+                        let r3 = pow(max(r2, 1e-9), 1.5)
+                        ex += charge.q * rx / r3
+                        ey += charge.q * ry / r3
+                    }
+                    let magnitude = hypot(ex, ey)
+                    guard magnitude > 0 else { continue }
+                    let ux = ex / magnitude, uy = ey / magnitude
+                    let head = point(world.x + ux * 0.08, world.y + uy * 0.08)
+                    let tail = point(world.x - ux * 0.08, world.y - uy * 0.08)
+                    let dx = head.x - tail.x, dy = head.y - tail.y, length = max(0.001, hypot(dx, dy))
+                    let vx = dx / length, vy = dy / length
+                    context.fill(Path { path in
+                        path.move(to: head)
+                        path.addLine(to: CGPoint(x: head.x - vx * 7 - vy * 3.5, y: head.y - vy * 7 + vx * 3.5))
+                        path.addLine(to: CGPoint(x: head.x - vx * 7 + vy * 3.5, y: head.y - vy * 7 - vx * 3.5))
+                        path.closeSubpath()
                     }, with: .color(.white.opacity(0.6)))
                 }
             }

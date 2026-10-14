@@ -89,8 +89,10 @@ extension PremadeFigure {
         for root in roots { marks.append(.init(x: String(root), text: nil)) }
         template.marks = marks
         guard var scene = templateScene(template, title: title, language: language) else { return nil }
-        scene.elements.append(.init(kind: .line, x: String(vx), y: "0.5", x2: String(vx), y2: "5.5", color: "muted", dashed: true))
-        scene.elements.append(.init(kind: .label, x: String(vx + 0.2), y: "5.2", text: "axis", color: "muted", anchor: "leading"))
+        let axisX = scene.elements.first(where: { $0.kind == .point })?.x ?? String(vx)
+        let axisLabel = language.lowercased().contains("portug") ? "eixo de simetria" : "axis of symmetry"
+        scene.elements.append(.init(kind: .line, x: axisX, y: "0.5", x2: axisX, y2: "5.5", color: "muted", dashed: true))
+        scene.elements.append(.init(kind: .label, x: String((Double(axisX) ?? vx) + 0.2), y: "5.2", text: axisLabel, color: "muted", anchor: "leading"))
         return scene
     }
 
@@ -150,11 +152,14 @@ extension PremadeFigure {
             for index in 0..<7 {
                 let x = 2.2 + Double(index) * 0.85
                 elements.append(.init(kind: .circle, x: String(x), y: "3", r: "0.32", color: "white", dashed: true))
+                let top = index % 2 == 0
+                let y1 = top ? 2.68 : 3.32, y2 = top ? 3.32 : 2.68
+                elements.append(.init(kind: .arrow, x: String(x - 0.18), y: String(y1), x2: String(x + 0.18), y2: String(y2), color: "accent"))
             }
-            elements.append(.init(kind: .arrow, x: "2", y: "2.2", x2: "8", y2: "2.2", color: "accent"))
-            elements.append(.init(kind: .label, x: "5", y: "1.7", text: "I", color: "accent", anchor: "center"))
-            elements.append(.init(kind: .arrow, x: "8.3", y: "3", x2: "9.2", y2: "3", color: "second"))
-            elements.append(.init(kind: .label, x: "9.3", y: "3.35", text: "B", color: "second", anchor: "leading"))
+            elements.append(.init(kind: .label, x: "5", y: "1.55", text: "I", color: "accent", anchor: "center"))
+            elements.append(.init(kind: .arrow, x: "2.3", y: "2.35", x2: "7.7", y2: "2.35", color: "second"))
+            elements.append(.init(kind: .arrow, x: "7.7", y: "3.65", x2: "2.3", y2: "3.65", color: "second"))
+            elements.append(.init(kind: .label, x: "5", y: "2.05", text: "B", color: "second", anchor: "center"))
             elements.append(.init(kind: .label, x: "2.1", y: "3.55", text: "N", color: "muted", anchor: "center"))
             elements.append(.init(kind: .label, x: "7.9", y: "3.55", text: "S", color: "muted", anchor: "center"))
         default:
@@ -165,20 +170,25 @@ extension PremadeFigure {
 
     private func compileLenzLaw(title: String, language: String) -> Illustration? {
         let into = params["into"]?.bool ?? true
+        let magnetX = 2.35, coilX = 6.5, axisY = 3.0
         let elements: [Illustration.Element] = [
             .init(kind: .rect, x: "2", y: "2.4", w: "0.7", h: "1.2", color: "white"),
-            .init(kind: .label, x: "2.35", y: "2.7", text: "N", color: "white", anchor: "center"),
-            .init(kind: .label, x: "2.35", y: "3.3", text: "S", color: "muted", anchor: "center"),
-            .init(kind: .label, x: "2.35", y: "2.1", text: "ímã", color: "muted", anchor: "center"),
-            .init(kind: .arrow, x: into ? "3" : "3.6", y: "3", x2: into ? "4.6" : "4", y2: "3", color: "accent"),
-            .init(kind: .label, x: "3.8", y: "3.45", text: "v", color: "accent", anchor: "center"),
-            .init(kind: .circle, x: "6.5", y: "3", r: "1", color: "muted", dashed: true),
-            .init(kind: .label, x: "6.5", y: "1.75", text: "bobina", color: "muted", anchor: "center"),
-            .init(kind: .arrow, x: "6.5", y: "2.1", x2: "6.5", y2: "1.2", color: "second"),
-            .init(kind: .label, x: "6.7", y: "1.1", text: "B", color: "second", anchor: "leading"),
-            .init(kind: .arrow, x: "6.5", y: "3.95", x2: "5.7", y2: "4.55", color: "accent"),
-            .init(kind: .arrow, x: "6.5", y: "3.95", x2: "7.3", y2: "4.55", color: "accent"),
-            .init(kind: .label, x: "6.5", y: "4.75", text: "corrente induzida", color: "accent", anchor: "center"),
+            .init(kind: .label, x: String(magnetX), y: "2.7", text: "N", color: "white", anchor: "center"),
+            .init(kind: .label, x: String(magnetX), y: "3.3", text: "S", color: "muted", anchor: "center"),
+            .init(kind: .label, x: String(magnetX), y: "2.1", text: "ímã", color: "muted", anchor: "center"),
+            .init(kind: .arrow, x: into ? "3" : "3.6", y: String(axisY), x2: into ? "4.6" : "4", y2: String(axisY), color: "accent"),
+            .init(kind: .label, x: "3.8", y: String(axisY + 0.45), text: "v", color: "accent", anchor: "center"),
+            .init(kind: .arrow, x: String(magnetX + 0.4), y: String(axisY), x2: String(coilX - 1.05), y2: String(axisY), color: "second"),
+            .init(kind: .label, x: String((magnetX + coilX) / 2), y: String(axisY + 0.42), text: "B", color: "second", anchor: "center"),
+            .init(kind: .circle, x: String(coilX), y: String(axisY), r: "1", color: "muted", dashed: true),
+            .init(kind: .label, x: String(coilX), y: "1.75", text: "bobina", color: "muted", anchor: "center"),
+            .init(
+                kind: .curve, color: "accent",
+                curveX: "\(coilX) + 0.82*cos(s)", curveY: "\(axisY) + 0.82*sin(s)",
+                from: String(-Double.pi / 2), to: String(1.5 * Double.pi)
+            ),
+            .init(kind: .arrow, x: String(coilX + 0.82), y: String(axisY), x2: String(coilX), y2: String(axisY + 0.82), color: "accent"),
+            .init(kind: .label, x: String(coilX), y: "4.75", text: "corrente induzida", color: "accent", anchor: "center"),
         ]
         return Illustration(title: title, width: 10, height: 6, parameters: [], elements: elements)
     }
@@ -214,22 +224,22 @@ extension PremadeFigure {
         let crest2 = crest1 + wavelength
         scene.elements.append(.init(kind: .arrow, x: String(crest1), y: String(amplitude + 0.55), x2: String(crest2), y2: String(amplitude + 0.55), color: "accent"))
         scene.elements.append(.init(kind: .label, x: String((crest1 + crest2) / 2), y: String(amplitude + 0.85), text: "λ = \(w.number(wavelength))", color: "accent", anchor: "center"))
-        scene.elements.append(.init(kind: .arrow, x: String(crest1 + wavelength / 2 + 0.35), y: "0", x2: String(crest1 + wavelength / 2 + 0.35), y2: String(amplitude), color: "second"))
-        scene.elements.append(.init(kind: .label, x: String(crest1 + wavelength / 2 + 0.65), y: String(amplitude / 2), text: "A = \(w.number(amplitude))", color: "second", anchor: "leading"))
+        let axisY = scene.elements.first(where: { $0.kind == .arrow || $0.kind == .line })?.y ?? "1"
+        scene.elements.append(.init(kind: .arrow, x: String(crest1), y: axisY, x2: String(crest1), y2: String(amplitude), color: "second"))
+        scene.elements.append(.init(kind: .label, x: String(crest1 + 0.35), y: String(amplitude / 2), text: "A = \(w.number(amplitude))", color: "second", anchor: "leading"))
         return scene
     }
 
     private func compileLens(title: String, language: String) -> Illustration? {
         let converging = params["converging"]?.bool ?? true
         let f = params["focal"]?.number ?? 2
+        guard f > 0 else { return nil }
         let lensX = 5.0, axisY = 3.0
-        let objectX = 2.5, objectH = 1.2
-        let doDist = lensX - objectX
-        let di = converging ? 1 / (1 / f - 1 / doDist) : 1 / (1 / (-f) - 1 / doDist)
-        let imageX = lensX + di
-        let magnification = -di / doDist
-        let imageH = objectH * magnification
-        let real = converging && di > 0
+        let objectH = params["objectHeight"]?.number ?? 1.0
+        let objectDistance = params["objectDistance"]?.number ?? params["do"]?.number ?? (2 * f)
+        let objectX = lensX - objectDistance
+        let doDist = objectDistance
+        let atFocus = abs(doDist - f) < max(1e-6, 1e-4 * f)
         var elements: [Illustration.Element] = [
             .init(kind: .line, x: "1", y: String(axisY), x2: "9", y2: String(axisY), color: "muted"),
             .init(kind: .line, x: String(lensX), y: "1.2", x2: String(lensX), y2: "4.8", color: "white"),
@@ -240,14 +250,30 @@ extension PremadeFigure {
             .init(kind: .label, x: String(lensX - f), y: String(axisY - 0.35), text: "F", color: "muted", anchor: "center"),
             .init(kind: .label, x: String(lensX + f), y: String(axisY - 0.35), text: "F′", color: "muted", anchor: "center"),
             .init(kind: .line, x: String(objectX), y: String(axisY), x2: String(objectX), y2: String(axisY + objectH), color: "accent"),
-            .init(kind: .label, x: String(objectX - 0.15), y: String(axisY + objectH + 0.25), text: "objeto", color: "accent", anchor: "trailing"),
+            .init(kind: .label, x: String(objectX - 0.15), y: String(axisY + objectH + 0.22), text: "objeto", color: "accent", anchor: "trailing"),
             .init(kind: .arrow, x: String(objectX), y: String(axisY + objectH), x2: String(lensX), y2: String(axisY + objectH), color: "accent"),
             .init(kind: .arrow, x: String(objectX), y: String(axisY + objectH), x2: String(lensX), y2: String(axisY), color: "accent", dashed: true),
-            .init(kind: .arrow, x: String(lensX), y: String(axisY + objectH), x2: String(imageX), y2: String(axisY + imageH), color: "second"),
-            .init(kind: .line, x: String(imageX), y: String(axisY), x2: String(imageX), y2: String(axisY + imageH), color: "second", dashed: real ? nil : true),
         ]
-        elements.append(.init(kind: .label, x: String(imageX + 0.15), y: String(axisY + imageH + 0.2), text: "imagem", color: "second", anchor: "leading"))
-        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: elements)
+        if converging, atFocus {
+            elements.append(.init(kind: .arrow, x: String(lensX), y: String(axisY + objectH), x2: "8.8", y2: String(axisY + objectH), color: "accent"))
+            elements.append(.init(kind: .arrow, x: String(lensX), y: String(axisY), x2: "8.8", y2: String(axisY), color: "accent"))
+            elements.append(.init(kind: .label, x: "7.6", y: String(axisY - 0.55), text: "imagem no infinito", color: "second", anchor: "center"))
+        } else {
+            let di = converging ? 1 / (1 / f - 1 / doDist) : 1 / (1 / (-f) - 1 / doDist)
+            let imageX = lensX + di
+            let magnification = -di / doDist
+            let imageH = objectH * magnification
+            let real = converging && di > 0
+            elements.append(.init(kind: .arrow, x: String(lensX), y: String(axisY + objectH), x2: String(imageX), y2: String(axisY + imageH), color: "second"))
+            elements.append(.init(kind: .line, x: String(imageX), y: String(axisY), x2: String(imageX), y2: String(axisY + imageH), color: "second", dashed: real ? nil : true))
+            let labelY = min(5.35, max(axisY + 0.35, axisY + imageH + (imageH >= 0 ? 0.18 : -0.28)))
+            let labelX = imageX + (imageX > lensX ? 0.12 : -0.12)
+            elements.append(.init(
+                kind: .label, x: String(labelX), y: String(labelY), text: "imagem",
+                color: "second", anchor: imageX > lensX ? "leading" : "trailing"
+            ))
+        }
+        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: fitToCanvas(elements))
     }
 
     private func compileOrbitalDiagram(title: String, language: String) -> Illustration? {
@@ -286,7 +312,7 @@ extension PremadeFigure {
         elements.append(.init(kind: .label, x: String(left - 0.9), y: String(top - row), text: formatCoeff(root, w), color: "accent", anchor: "center"))
         elements.append(.init(kind: .line, x: String(left - 1.15), y: String(top - row * 0.35), x2: String(left + Double(numbers.count) * col), y2: String(top - row * 0.35), color: "muted"))
         for (index, value) in division.work.enumerated() where index > 0 {
-            elements.append(.init(kind: .label, x: String(left + Double(index - 1) * col), y: String(top - row), text: formatCoeff(value, w), color: "muted", anchor: "center"))
+            elements.append(.init(kind: .label, x: String(left + Double(index) * col), y: String(top - row), text: formatCoeff(value, w), color: "muted", anchor: "center"))
         }
         for (index, value) in division.bottom.enumerated() {
             elements.append(.init(kind: .label, x: String(left + Double(index) * col), y: String(top - 2 * row), text: formatCoeff(value, w), anchor: "center"))
@@ -323,15 +349,18 @@ extension PremadeFigure {
             let axisY = 3.0
             let scale = 7.0 / (max - min)
             func x(_ v: Double) -> String { String(1.5 + (v - min) * scale) }
+            let cap = 0.22
             var elements: [Illustration.Element] = [
                 .init(kind: .line, x: "1.2", y: String(axisY), x2: "9", y2: String(axisY), color: "muted"),
                 .init(kind: .line, x: x(min), y: String(axisY), x2: x(q1), y2: String(axisY), color: "white"),
                 .init(kind: .line, x: x(q3), y: String(axisY), x2: x(max), y2: String(axisY), color: "white"),
                 .init(kind: .rect, x: x(q1), y: String(axisY - 0.4), w: String((q3 - q1) * scale), h: "0.8", color: "white"),
                 .init(kind: .line, x: x(median), y: String(axisY - 0.45), x2: x(median), y2: String(axisY + 0.45), color: "accent"),
+                .init(kind: .line, x: x(min), y: String(axisY - cap), x2: x(min), y2: String(axisY + cap), color: "white"),
+                .init(kind: .line, x: x(max), y: String(axisY - cap), x2: x(max), y2: String(axisY + cap), color: "white"),
             ]
-            for (value, name) in [(min, "min"), (q1, "Q1"), (median, "med"), (q3, "Q3"), (max, "max")] {
-                elements.append(.init(kind: .label, x: x(value), y: String(axisY + 0.45), text: "\(name) \(w.number(value))", color: "muted", anchor: "center"))
+            for (value, name, lift) in [(min, "min", 0.52), (q1, "Q1", 0.72), (median, "med", 0.92), (q3, "Q3", 0.72), (max, "max", 0.52)] {
+                elements.append(.init(kind: .label, x: x(value), y: String(axisY + lift), text: "\(name) \(w.number(value))", color: "muted", anchor: "center"))
             }
             return Illustration(title: title, width: 10, height: 6, parameters: [], elements: elements)
         }
@@ -360,8 +389,23 @@ extension PremadeFigure {
     struct Subshell { var n: Int; var kind: String; var electrons: Int }
 
     static func parseElectronConfig(_ text: String) -> [Subshell] {
-        let cleaned = text.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "²", with: "2").replacingOccurrences(of: "⁴", with: "4")
-        let pattern = #"(\d+)([spd])(\d+)"#
+        let normalized = text.unicodeScalars.map { scalar -> Character in
+            switch scalar.value {
+            case 0x2070: return "0"
+            case 0x00B9: return "1"
+            case 0x00B2: return "2"
+            case 0x00B3: return "3"
+            case 0x2074: return "4"
+            case 0x2075: return "5"
+            case 0x2076: return "6"
+            case 0x2077: return "7"
+            case 0x2078: return "8"
+            case 0x2079: return "9"
+            default: return Character(scalar)
+            }
+        }
+        let cleaned = String(normalized)
+        let pattern = #"([1-7])\s*([spdf])\s*(\d{1,2})"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let range = NSRange(cleaned.startIndex..., in: cleaned)
         return regex.matches(in: cleaned, range: range).compactMap { match in

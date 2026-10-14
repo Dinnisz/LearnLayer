@@ -144,6 +144,13 @@ struct SpaceFigureDrawingTests {
         String(format: "%.2f,%.2f", point.x, point.y)
     }
 
+    @Test func theExam41ProjectionDashesThreeHiddenEdges() throws {
+        let checked = try #require(figure.validated())
+        let illustration = try #require(checked.projectedIllustration(title: "4.1"))
+        let dashed = illustration.elements.filter { $0.kind == .line && $0.dashed == true }
+        #expect(dashed.count == 3)
+    }
+
     @Test func theStillPictureDrawsTheLayoutAsLaidOut() throws {
         let drawing = try #require(figure.stillDrawing())
         let illustration = try #require(figure.projectedIllustration(title: "4.1"))
