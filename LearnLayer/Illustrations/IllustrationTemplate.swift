@@ -774,7 +774,9 @@ struct TemplateBuilder {
         var dots = shown.map { (wx($0.x), wy($0.y)) }
         let crossing = Self.signChange(of: primary, from: shown.map(\.x).min() ?? xLow, to: shown.map(\.x).max() ?? xHigh)
             .flatMap { (yLow...yHigh).contains(0) ? $0 : nil }
-        if let crossing { dots.append((wx(crossing), wy(0))) }
+        // Two endpoint marks already show the sign change; a third axis dot makes
+        // both labels read as naming the same point.
+        if let crossing, shown.count < 2 { dots.append((wx(crossing), wy(0))) }
         var room = placer(strokes: strokes, dots: dots)
         for mark in shown {
             point(Self.n(wx(mark.x)), Self.n(wy(mark.y)))

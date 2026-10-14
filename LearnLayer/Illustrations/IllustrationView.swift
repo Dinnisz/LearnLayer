@@ -123,6 +123,9 @@ struct IllustrationRenderer {
         /// Each element's own strokes and dots, which its own label may touch.
         var strokes: [Int: Range<Int>] = [:]
         var dots: [Int: Range<Int>] = [:]
+        /// Axis tick numbers (pinned labels without a named dot), by element index.
+        var tickBoxes: [Int: LabelPlacer.Rect] = [:]
+        var hiddenTicks: Set<Int> = []
         /// The element being drawn.
         var current: Int?
         /// The picture drawn smaller and shifted so its anchored labels fit.
@@ -138,6 +141,20 @@ struct IllustrationRenderer {
     private var labelBounds: LabelPlacer.Rect {
         let inset = 4.0
         return .init(minX: inset, minY: inset, maxX: max(inset, Double(size.width) - inset), maxY: max(inset, Double(size.height) - inset))
+    }
+
+    /// World points that a mark label names (x2, y2 on a label element).
+    private func namedMarkPoints() -> Set<String> {
+        var keys = Set<String>()
+        for element in scene.elements where element.kind == .label {
+            guard let x = number(element.x2), let y = number(element.y2) else { continue }
+            keys.insert(Self.worldKey(x, y))
+        }
+        return keys
+    }
+
+    private static func worldKey(_ x: Double, _ y: Double) -> String {
+        String(format: "%.6g,%.6g", x, y)
     }
 
     /// World (y up) to view (y down), centred.
@@ -165,6 +182,7 @@ struct IllustrationRenderer {
         let maxCurrent = scene.elements.compactMap { number($0.current) }.map(abs).max() ?? 0
         room.fit = anchoredLabelFit(in: context)
         prepareRoom()
+        seedTickObstacles(in: context)
         for (index, element) in scene.elements.enumerated() {
             if let visible = element.visible, (number(visible) ?? 0) <= 0 { continue }
             room.current = index
@@ -205,8 +223,14 @@ struct IllustrationRenderer {
                 label(element.text, at: mid(a, b), offset: .zero, in: &context, color: element.color)
             case .label:
                 guard let p = start(of: element) else { continue }
-                label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14, anchor: Self.anchor(of: element),
-                      pinned: element.anchor != nil, naming: end(of: element))
+                if room.hiddenTicks.contains(index) { continue }
+                if element.anchor != nil, end(of: element) == nil, let box = room.tickBoxes[index] {
+                    let resolved = resolvedLabel(element.text ?? "", color: element.color, size: 14, in: context)
+                    context.draw(resolved.text, in: CGRect(x: CGFloat(box.minX), y: CGFloat(box.minY), width: CGFloat(box.width), height: CGFloat(box.height)))
+                } else {
+                    label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14, anchor: Self.anchor(of: element),
+                          pinned: element.anchor != nil, naming: end(of: element))
+                }
             case .curve:
                 drawCurve(element, shading: shading, style: stroke, in: &context)
             case .spring:
@@ -316,12 +340,17 @@ struct IllustrationRenderer {
                 return (x: Double(c.x) + radius * cos(angle), y: Double(c.y) + radius * sin(angle))
             }
         }
+        let namedDots = namedMarkPoints()
         for (index, element) in scene.elements.enumerated() {
             if let visible = element.visible, (number(visible) ?? 0) <= 0 { continue }
             let strokeStart = placer.strokes.count, dotStart = placer.dots.count
             switch element.kind {
             case .point:
-                if let p = start(of: element) { placer.dots.append(dot(p, 4)) }
+                if let x = number(element.x), let y = number(element.y), let p = start(of: element) {
+                    let named = namedDots.contains(Self.worldKey(x, y))
+                    let labelled = !(element.text ?? "").isEmpty
+                    if named || labelled { placer.dots.append(dot(p, 4)) }
+                }
             case .charge:
                 if let p = start(of: element) { placer.dots.append(dot(p, 9)) }
             case .line, .spring, .component:
@@ -382,6 +411,100 @@ struct IllustrationRenderer {
         return LabelPlacer.Rect(minX: left, minY: top, maxX: left + width, maxY: top + height)
     }
 
+    /// Axis tick numbers sit in the placer before marks are placed.
+    private func seedTickObstacles(in context: GraphicsContext) {
+        room.tickBoxes.removeAll()
+        room.hiddenTicks.removeAll()
+        for (index, element) in scene.elements.enumerated() {
+            guard element.kind == .label, element.anchor != nil, end(of: element) == nil else { continue }
+            if let visible = element.visible, (number(visible) ?? 0) <= 0 { continue }
+            guard let p = start(of: element), let text = element.text, !text.isEmpty else { continue }
+            let resolved = resolvedLabel(text, color: element.color, size: 14, in: context)
+            let box = Self.box(resolved.size, at: p, anchor: Self.anchor(of: element)).kept(inside: labelBounds)
+            room.tickBoxes[index] = box
+            room.placer.labels.append(box)
+        }
+    }
+
+    private func hideTick(_ index: Int) {
+        guard let box = room.tickBoxes[index], !room.hiddenTicks.contains(index) else { return }
+        room.hiddenTicks.insert(index)
+        if let spot = room.placer.labels.firstIndex(of: box) {
+            room.placer.labels.remove(at: spot)
+        }
+    }
+
+    private func hideTicks(conflictingWith box: LabelPlacer.Rect) {
+        for index in room.tickBoxes.keys where !room.hiddenTicks.contains(index) {
+            guard let tick = room.tickBoxes[index], tick.intersects(box.padded(2)) else { continue }
+            hideTick(index)
+        }
+    }
+
+    /// A mark naming its dot: beside it, off ink and tick numbers, within test reach.
+    private func placeNamedMark(
+        _ resolved: (text: GraphicsContext.ResolvedText, size: CGSize), owner: LabelPlacer.Point,
+        anchor: UnitPoint, local: LabelPlacer, step: Double, reach: Double
+    ) -> LabelPlacer.Rect {
+        let width = Double(resolved.size.width), height = Double(resolved.size.height)
+        let markReach = 16.0
+        func candidates(_ reach: Double, towards: Double?) -> [LabelPlacer.Rect] {
+            LabelPlacer.beside(
+                owner, width: width, height: height, gap: 7, step: step, reach: reach,
+                towards: towards, yUp: false
+            ).map { $0.kept(inside: labelBounds) }
+        }
+        func nearClear(_ reach: Double, towards: Double?) -> [LabelPlacer.Rect] {
+            candidates(reach, towards: towards).filter { box in
+                box.distance(to: owner) <= markReach && !local.crossesStrokes(box, faint: false)
+            }
+        }
+        var towards: Double? = anchor == .trailing ? 180 : anchor == .leading ? 0 : nil
+        if Self.markSitsOnHorizontalAxis(owner, in: local) { towards = -90 }
+        var span = reach
+        var ordered = nearClear(span, towards: towards)
+        while ordered.isEmpty, span < markReach * 2 {
+            span += step
+            ordered = nearClear(span, towards: towards)
+        }
+        if ordered.isEmpty {
+            towards = nil
+            span = reach
+            ordered = nearClear(span, towards: towards)
+            while ordered.isEmpty, span < markReach * 2 {
+                span += step
+                ordered = nearClear(span, towards: towards)
+            }
+        }
+        let tries = ordered.isEmpty
+            ? candidates(span, towards: towards).filter { $0.distance(to: owner) <= markReach }
+            : ordered
+        var working = local
+        var best: LabelPlacer.Rect?
+        var bestCost = Int.max
+        for trial in tries {
+            for _ in 0..<room.tickBoxes.count + 2 {
+                working.labels = room.placer.labels
+                hideTicks(conflictingWith: trial)
+                working.labels = room.placer.labels
+                let cost = working.cost(of: trial, owner: owner)
+                if cost == 0, trial.distance(to: owner) <= markReach {
+                    return trial
+                }
+                if cost < bestCost, trial.distance(to: owner) <= markReach {
+                    best = trial
+                    bestCost = cost
+                }
+                let blockers = room.tickBoxes.filter { !room.hiddenTicks.contains($0.key) && $0.value.intersects(trial.padded(2)) }
+                guard !blockers.isEmpty else { break }
+                for index in blockers.keys { hideTick(index) }
+            }
+        }
+        if let best { return best }
+        working.labels = room.placer.labels
+        return working.place(tries.isEmpty ? candidates(markReach, towards: towards) : tries, for: owner)
+    }
+
     /// A dot on the x-axis (or any long horizontal guide): place the mark below it.
     private static func markSitsOnHorizontalAxis(_ owner: LabelPlacer.Point, in placer: LabelPlacer) -> Bool {
         let band = 7.0
@@ -425,17 +548,7 @@ struct IllustrationRenderer {
             if pinned {
                 box = trial.nudge(requested, step: 1, reach: requested.height)
             } else if named != nil, let owner {
-                // A mark names its point: only spots beside that dot, never
-                // around where the template wrote it near an axis number.
-                var towards: Double? = anchor == .trailing ? 180 : anchor == .leading ? 0 : nil
-                if Self.markSitsOnHorizontalAxis(owner, in: trial) { towards = -90 }
-                let candidates = LabelPlacer.beside(
-                    owner, width: requested.width, height: requested.height, gap: 7, step: step, reach: reach,
-                    towards: towards, yUp: false
-                ).map { $0.kept(inside: labelBounds) }
-                let clear = candidates.filter { !trial.crossesStrokes($0, faint: true) }
-                let pool = clear.isEmpty ? candidates.filter { !trial.crossesStrokes($0, faint: false) } : clear
-                box = trial.place(pool.isEmpty ? candidates : pool, for: owner)
+                box = placeNamedMark(resolved, owner: owner, anchor: anchor, local: trial, step: step, reach: reach)
             } else {
                 var candidates = gap == nil ? LabelPlacer.around(requested, step: step, reach: reach) : []
                 if let owner {
@@ -448,7 +561,7 @@ struct IllustrationRenderer {
             return (resolved.text, box, local.cost(of: box, owner: owner))
         }
         var chosen = placed(oneLine)
-        if !pinned, named == nil, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
+        if !pinned, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
             let wrapped = placed(resolvedLabel(lines.0 + "\n" + lines.1, color: name, size: size, in: context))
             if wrapped.cost < chosen.cost { chosen = wrapped }
         }
