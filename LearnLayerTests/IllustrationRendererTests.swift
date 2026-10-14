@@ -50,20 +50,7 @@ import Testing
             question: question, part: solution.parts[0], model: nil, language: "Portuguese (Portugal)"
         ))
         expectClear(scene, "2.3")
-        // Each mark beside its own point, whichever way it had to go round it.
-        for size in Self.sizes {
-            let placer = drawn(scene, size: size).placer
-            let marks = placer.labels.sorted { $0.width > $1.width }.prefix(2)
-            let owners = marks.map { mark in
-                placer.dots.indices.min { mark.distance(to: (x: placer.dots[$0].midX, y: placer.dots[$0].midY)) < mark.distance(to: (x: placer.dots[$1].midX, y: placer.dots[$1].midY)) }
-            }
-            #expect(Set(owners.compactMap { $0 }).count == 2, "at \(Int(size.width)) both marks sit by one point")
-            for (mark, owner) in zip(marks, owners) {
-                guard let owner else { continue }
-                let distance = mark.distance(to: (x: placer.dots[owner].midX, y: placer.dots[owner].midY))
-                #expect(distance <= 16, "at \(Int(size.width)) a mark is \(distance) from its point")
-            }
-        }
+        expectMarksBesideTheirPoints(scene, "2.3")
     }
 
     @Test func theFittedSeriesIsDrawnClear() throws {
@@ -81,6 +68,24 @@ import Testing
         )
         let scene = try #require(IllustrationTemplate.continuityIllustration(continuity, title: "f", language: "Portuguese (Portugal)"))
         expectClear(scene, "2.1")
+        expectMarksBesideTheirPoints(scene, "2.1")
+    }
+
+    /// The two marks (the widest labels) each beside a point of its own,
+    /// whichever way they had to go round it: an open end is a point too.
+    private func expectMarksBesideTheirPoints(_ scene: Illustration, _ name: String) {
+        for size in Self.sizes {
+            let placer = drawn(scene, size: size).placer
+            func distance(_ mark: LabelPlacer.Rect, _ dot: Int) -> Double {
+                mark.distance(to: (x: placer.dots[dot].midX, y: placer.dots[dot].midY))
+            }
+            let marks = Array(placer.labels.sorted { $0.width > $1.width }.prefix(2))
+            let owners = marks.compactMap { mark in placer.dots.indices.min { distance(mark, $0) < distance(mark, $1) } }
+            #expect(owners.count == 2 && Set(owners).count == 2, "\(name) at \(Int(size.width)): both marks sit by one point")
+            for (mark, owner) in zip(marks, owners) {
+                #expect(distance(mark, owner) <= 16, "\(name) at \(Int(size.width)): a mark is \(distance(mark, owner)) from its point")
+            }
+        }
     }
 
     private static let bolzano = #"""

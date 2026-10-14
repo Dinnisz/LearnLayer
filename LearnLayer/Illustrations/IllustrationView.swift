@@ -328,6 +328,8 @@ struct IllustrationRenderer {
                 if let c = start(of: element) {
                     let radius = (number(element.r) ?? (element.kind == .state ? 0.5 : 0)) * Double(scale)
                     if radius > 0 { placer.addStroke(ring(c, radius)) }
+                    // An open point, no bigger than a dot, marks a point as a dot does.
+                    if element.kind == .circle, radius <= 6 { placer.dots.append(dot(c, max(4, radius))) }
                 }
             default:
                 break
