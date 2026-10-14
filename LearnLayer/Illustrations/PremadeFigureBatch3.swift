@@ -15,7 +15,7 @@ extension PremadeFigure {
         // Mathematics
         case modulus, bolzano, sequenceTerms, argandPlane, space3D, solids, probabilityTree, vennDiagram
         // Physics
-        case freeBody, circularMotion
+        case freeBody, circularMotion, energyBars
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -32,6 +32,7 @@ extension PremadeFigure {
         case .vennDiagram: scene = compileVennDiagram(title: title, language: language)
         case .freeBody: scene = compileFreeBody(title: title, language: language)
         case .circularMotion: scene = compileCircularMotion(title: title, language: language)
+        case .energyBars: scene = compileEnergyBars(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -53,11 +54,12 @@ extension PremadeFigure {
         "vennDiagram {sets 2|3, A, B, AB (and C, AC, BC, ABC for three sets) are the sizes of each set and of the overlaps (not of the regions), U the universe size, measure \"count\"|\"probability\"} — a Venn diagram with the number in every region and the inclusion–exclusion count;",
         "freeBody {m kg, F N pulling at angle degrees above the floor, mu friction coefficient} — free-body diagram of a block on a floor: P, N, F, friction and the resultant;",
         "circularMotion {r in m, v in m/s (or T the period in s, or omega in rad/s), m optional in kg} — uniform circular motion: tangent velocity, centripetal acceleration, ω, T, aₙ = v²/r;",
+        "energyBars {m kg, h m the starting height, v0 m/s upward speed (0 to drop it)} — kinetic, potential and mechanical energy as bars while a body falls or is thrown;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -99,6 +101,8 @@ extension PremadeFigure {
         sample("freeBody", #"{"m": 3, "F": 0, "angle": 0, "mu": 0.3}"#),
         sample("circularMotion", #"{"r": 2, "v": 4, "m": 1.5}"#),
         sample("circularMotion", #"{"r": 0.8, "T": 2}"#),
+        sample("energyBars", #"{"m": 2, "h": 10}"#),
+        sample("energyBars", #"{"m": 1, "h": 5, "v0": 8}"#),
     ]
 }
 

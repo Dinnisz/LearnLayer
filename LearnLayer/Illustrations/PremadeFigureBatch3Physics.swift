@@ -191,3 +191,84 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 4.0), parameters: parameters)
     }
 }
+
+// MARK: - Energy bars
+
+extension PremadeFigure {
+    struct EnergyState: Equatable {
+        var height: Double
+        var speed: Double
+        var kinetic: Double
+        var potential: Double
+        var total: Double
+    }
+
+    /// A body launched straight up at `upSpeed` from `height` (0 for a body that is dropped), no air resistance.
+    static func energyState(mass: Double, height: Double, upSpeed: Double, g: Double, time: Double) -> EnergyState {
+        let y = height + upSpeed * time - 0.5 * g * time * time
+        let v = upSpeed - g * time
+        let kinetic = 0.5 * mass * v * v, potential = mass * g * y
+        return EnergyState(height: y, speed: v, kinetic: kinetic, potential: potential,
+                           total: mass * g * height + 0.5 * mass * upSpeed * upSpeed)
+    }
+
+    /// When the body reaches the ground.
+    static func timeToGround(height: Double, upSpeed: Double, g: Double) -> Double {
+        (upSpeed + (upSpeed * upSpeed + 2 * g * height).squareRoot()) / g
+    }
+
+    func compileEnergyBars(title: String, language: String) -> Illustration? {
+        let mass = numberParam("m") ?? 2, height = numberParam("h") ?? 10, launch = numberParam("v0") ?? 0
+        let g = numberParam("g") ?? 9.8
+        guard (0.001...1e4).contains(mass), (0.1...1e3).contains(height), (0...200).contains(launch), g > 0, g <= 30 else { return nil }
+        let flight = Self.timeToGround(height: height, upSpeed: launch, g: g)
+        let total = mass * g * height + 0.5 * mass * launch * launch
+        let peak = height + launch * launch / (2 * g)
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double) -> String { canvas.number(value, digits: 3) }
+
+        // Words first.
+        let formula = launch > 0
+            ? "Em = mgh + ½mv₀² = \(n(mass))·\(n(g))·\(n(height)) + ½·\(n(mass))·\(n(launch))² = \(n(total)) J"
+            : "Em = mgh = \(n(mass))·\(n(g))·\(n(height)) = \(n(total)) J"
+        canvas.caption(formula, row: 0, color: "white", visible: Anim.after(Teach.start(1)))
+        let motionStart = Teach.start(2), motionEnd = motionStart + 4.0
+        canvas.caption(canvas.say("Ec + Ep = Em em cada instante · no solo: Ec = Em = \(n(total)) J, Ep = 0",
+                                  "KE + PE = E at every moment · at the ground: KE = E = \(n(total)) J, PE = 0"),
+                       row: 1, color: "accent", visible: Anim.after(motionEnd + 0.2))
+
+        // The body on its track: ground, a ruler for the height, and the ball.
+        let ground = 1.3, top = 4.9
+        func worldY(_ y: String) -> String { "\(Anim.n(ground)) + \(Anim.n((top - ground) / peak))*(\(y))" }
+        canvas.line(1.0, ground, 3.4, ground, color: "muted")
+        canvas.line(1.7, ground, 1.7, ground + (top - ground) * height / peak, color: "muted", dashed: true, visible: Anim.after(Teach.start(0)))
+        canvas.label("h = \(n(height)) m", 1.58, ground + (top - ground) * height / peak / 2, anchor: "trailing", color: "muted", visible: Anim.after(Teach.start(0)))
+        let tau = Anim.simTime(tMax: flight, from: motionStart, to: motionEnd)
+        let y = "\(Anim.lit(height)) + \(Anim.lit(launch))*(\(tau)) - \(Anim.lit(0.5 * g))*(\(tau))*(\(tau))"
+        canvas.elements.append(.init(kind: .point, x: "2.4", y: worldY(y), text: nil, color: "white"))
+
+        // The three bars grow from the same base: Ec, Ep, and their sum Em, which does not change.
+        let barBase = ground, barMax = 3.4
+        let speedText = "(\(Anim.lit(launch)) - \(Anim.lit(g))*(\(tau)))"
+        let kineticFraction = "0.5*\(speedText)*\(speedText)/\(Anim.n(total / mass))"
+        let potentialFraction = "\(Anim.lit(g))*(\(y))/\(Anim.n(total / mass))"
+        let bars: [(name: String, x: Double, color: String, fraction: String)] = [
+            (canvas.say("Ec", "KE"), 5.0, "accent", kineticFraction),
+            (canvas.say("Ep", "PE"), 6.5, "second", potentialFraction),
+            (canvas.say("Em", "E"), 8.0, "white", "1"),
+        ]
+        canvas.line(4.6, barBase, 9.2, barBase, color: "muted", visible: Anim.after(Teach.start(1)))
+        for bar in bars {
+            canvas.elements.append(.init(kind: .rect, x: Anim.n(bar.x), y: Anim.n(barBase), w: "0.9", h: "\(Anim.n(barMax))*(\(bar.fraction))",
+                                         color: bar.color, visible: Anim.after(Teach.start(1))))
+            canvas.label(bar.name, bar.x + 0.45, barBase - 0.3, anchor: "center", color: bar.color, visible: Anim.after(Teach.start(1)))
+        }
+        canvas.recordSteps([0, Teach.start(0) + 0.95, Teach.start(1) + 0.95, motionEnd + 0.05, motionEnd + 0.4])
+        let parameters = [
+            Self.slider("h", label: "h (m)", value: height, min: min(2, height), max: max(30, height)),
+            Self.slider("v0", label: "v₀ (m/s)", value: launch, min: 0, max: max(15, launch)),
+            Self.slider("m", label: "m (kg)", value: mass, min: min(1, mass), max: max(10, mass)),
+        ]
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: motionEnd + 1.0), parameters: parameters)
+    }
+}
