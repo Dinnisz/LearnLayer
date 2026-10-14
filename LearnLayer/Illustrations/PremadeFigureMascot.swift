@@ -6,93 +6,151 @@
 import Foundation
 
 /// The mascot sphere's trip into a physics scene: it starts in a corner of the
-/// exercise screen, glides slowly to `target` (with a small hop), and its
-/// outline then morphs into the object of the scene.
+/// exercise screen, glides slowly (calm ease, a small hop) to `target`, and its
+/// outline then morphs, with a gentle spring, into the object of the scene.
 struct MascotTrip {
-    var corner = Point2D(x: 0.65, y: 5.05)
+    var corner = Point2D(x: 0.7, y: 5.0)
     var target: Point2D
-    var moveStart = 0.3, moveEnd = 3.0
-    var morphStart = 2.4, morphEnd = 3.6
-    var radius = 0.24
-    var hop = 0.35
+    var moveStart = 0.4, moveEnd = 3.6
+    var morphStart = 3.0, morphEnd = 4.6
+    var radius = 0.3
+    var hop = 0.4
 
-    var travel: String { Anim.smoothRamp(moveStart, moveEnd) }
-    var morph: String { Anim.smoothRamp(morphStart, morphEnd) }
+    var travel: String { Anim.smootherRamp(moveStart, moveEnd) }
+    var morph: String { Anim.springRamp(morphStart, morphEnd) }
 
     /// Where the sphere is on its way; it rests at `target`.
     var x: String { "\(Anim.lit(corner.x))+\(Anim.lit(target.x - corner.x))*\(travel)" }
     var y: String { "\(Anim.lit(corner.y))+\(Anim.lit(target.y - corner.y))*\(travel)+\(Anim.lit(hop))*sin(pi*\(travel))" }
 }
 
-// MARK: - Shapes
+// MARK: - Paths
 
-extension PremadeFigure {
-    /// A piecewise-linear closed or open path through `points`, as expressions in
-    /// `s` from 0 to 1 (knots by length), so it can be blended with a circle.
-    static func polylineExpressions(_ points: [Point2D]) -> (x: String, y: String) {
-        guard let start = points.first else { return ("0", "0") }
-        var kept = [start]
-        var lengths = [0.0]
-        for point in points.dropFirst() {
-            let last = kept[kept.count - 1]
-            let step = hypot(point.x - last.x, point.y - last.y)
-            if step < 1e-9 { continue }
-            kept.append(point)
-            lengths.append(lengths[lengths.count - 1] + step)
+/// A path built from straight runs and cubic Béziers, sampled densely.
+struct SmoothPath {
+    private(set) var points: [Point2D] = []
+
+    init(start: Point2D) { points = [start] }
+
+    mutating func line(to end: Point2D) { points.append(end) }
+
+    mutating func curve(to end: Point2D, _ c1: Point2D, _ c2: Point2D, steps: Int = 8) {
+        guard let start = points.last else { return }
+        for step in 1...steps {
+            let t = Double(step) / Double(steps), u = 1 - t
+            points.append(Point2D(
+                x: u * u * u * start.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * end.x,
+                y: u * u * u * start.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * end.y))
         }
-        let total = max(lengths[lengths.count - 1], 1e-9)
-        var xs = Anim.lit(start.x), ys = Anim.lit(start.y)
-        for index in 0..<(kept.count - 1) {
-            let k0 = lengths[index] / total, k1 = lengths[index + 1] / total
-            let ramp = Anim.clamp01("((s-\(Anim.lit(k0)))/\(Anim.n(max(k1 - k0, 1e-5))))")
-            let dx = kept[index + 1].x - kept[index].x, dy = kept[index + 1].y - kept[index].y
-            if abs(dx) > 1e-9 { xs += "+\(Anim.lit(dx))*\(ramp)" }
-            if abs(dy) > 1e-9 { ys += "+\(Anim.lit(dy))*\(ramp)" }
-        }
-        return ("(\(xs))", "(\(ys))")
     }
 
-    /// Side view of a car facing right, with its feet (the lowest point of the wheels) at y = 0.
-    enum CarArt {
-        static let wheelRadius = 0.15
-        static let wheelXs = [-0.34, 0.34]
-        /// Half the height of the silhouette: the car's centre above the ground.
-        static let halfHeight = 0.31
+    /// Half a circle over the top, from the left end to the right end (counter-clockwise on a bottom edge).
+    mutating func arch(centre: Point2D, radius: Double, steps: Int = 10) {
+        for step in 1...steps {
+            let angle = Double.pi * (1 - Double(step) / Double(steps))
+            points.append(Point2D(x: centre.x + radius * cos(angle), y: centre.y + radius * sin(angle)))
+        }
+    }
+}
 
-        /// Body outline, counter-clockwise from the rear bumper, with a round arch over each wheel.
+extension PremadeFigure {
+    /// `count` segments of equal length along `points` (a closed path repeats its first point at the end),
+    /// as the evenly spaced outline a `.shape` morphs from a circle into.
+    static func resampled(_ points: [Point2D], count: Int) -> [[Double]] {
+        guard points.count > 1 else { return points.map { [$0.x, $0.y] } }
+        var lengths = [0.0]
+        for index in 1..<points.count {
+            lengths.append(lengths[index - 1] + hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y))
+        }
+        let total = max(lengths[lengths.count - 1], 1e-9)
+        var result: [[Double]] = []
+        var segment = 0
+        for step in 0...count {
+            let target = total * Double(step) / Double(count)
+            while segment < points.count - 2, lengths[segment + 1] < target { segment += 1 }
+            let span = max(lengths[segment + 1] - lengths[segment], 1e-9)
+            let along = max(0, min(1, (target - lengths[segment]) / span))
+            result.append([points[segment].x + (points[segment + 1].x - points[segment].x) * along,
+                           points[segment].y + (points[segment + 1].y - points[segment].y) * along])
+        }
+        return result
+    }
+
+    /// Side view of a small hatchback facing right, feet (lowest point of the wheels) at y = 0.
+    enum CarArt {
+        /// Everything below is drawn for a 1.8-long car and scaled by this.
+        static let k = 1.25
+        static let wheelRadius = 0.2 * k
+        static let wheelXs = [-0.42 * k, 0.42 * k]
+        static let archRadius = 0.24 * k
+        static let sill = 0.2 * k
+        /// Half the height of the silhouette: the car's centre above the ground.
+        static let halfHeight = 0.41 * k
+
+        static func p(_ x: Double, _ y: Double) -> Point2D { Point2D(x: x * k, y: y * k) }
+
+        /// Body outline, counter-clockwise from the left end of the rear arch, with round arches over the wheels.
         static var outline: [Point2D] {
-            var points = [Point2D(x: -0.56, y: 0.13), Point2D(x: -0.53, y: 0.13)]
-            for centre in wheelXs {
-                for degrees in stride(from: 180.0, through: 0.0, by: -30.0) {
-                    let radians = degrees * Double.pi / 180
-                    points.append(Point2D(x: centre + 0.19 * cos(radians), y: 0.13 + 0.19 * sin(radians)))
-                }
-            }
-            points += [
-                Point2D(x: 0.56, y: 0.13), Point2D(x: 0.58, y: 0.18), Point2D(x: 0.58, y: 0.30), Point2D(x: 0.52, y: 0.36),
-                Point2D(x: 0.34, y: 0.41), Point2D(x: 0.12, y: 0.62), Point2D(x: -0.18, y: 0.62), Point2D(x: -0.38, y: 0.42),
-                Point2D(x: -0.52, y: 0.40), Point2D(x: -0.58, y: 0.34), Point2D(x: -0.58, y: 0.18),
-            ]
-            return points
+            var path = SmoothPath(start: Point2D(x: wheelXs[0] - archRadius, y: sill))
+            path.arch(centre: p(wheelXs[0], sill), radius: archRadius)
+            path.line(to: Point2D(x: wheelXs[1] - archRadius, y: sill))
+            path.arch(centre: p(wheelXs[1], sill), radius: archRadius)
+            path.line(to: Point2D(x: 0.77 * k, y: sill))
+            path.curve(to: p(0.89, 0.34), p(0.88, 0.2), p(0.89, 0.25))
+            path.curve(to: p(0.72, 0.52), p(0.89, 0.45), p(0.84, 0.50))
+            path.curve(to: p(0.36, 0.60), p(0.55, 0.54), p(0.45, 0.56))
+            path.curve(to: p(0.10, 0.80), p(0.28, 0.64), p(0.22, 0.77))
+            path.curve(to: p(-0.38, 0.76), p(-0.05, 0.84), p(-0.25, 0.84))
+            path.curve(to: p(-0.66, 0.55), p(-0.48, 0.68), p(-0.55, 0.58))
+            path.curve(to: p(-0.89, 0.40), p(-0.78, 0.54), p(-0.88, 0.52))
+            path.curve(to: Point2D(x: -0.77 * k, y: sill), p(-0.90, 0.30), p(-0.89, 0.22))
+            path.line(to: Point2D(x: wheelXs[0] - archRadius, y: sill))
+            return path.points
         }
 
         /// The outline around its centre, for the morph.
         static var centred: [Point2D] { outline.map { Point2D(x: $0.x, y: $0.y - halfHeight) } }
 
-        static let windows: [[Point2D]] = [
-            [Point2D(x: -0.34, y: 0.43), Point2D(x: -0.20, y: 0.58), Point2D(x: -0.04, y: 0.58), Point2D(x: -0.04, y: 0.43)],
-            [Point2D(x: 0.02, y: 0.43), Point2D(x: 0.02, y: 0.58), Point2D(x: 0.11, y: 0.58), Point2D(x: 0.28, y: 0.43)],
-        ]
+        /// Closed glass shapes, front and rear.
+        static var windows: [[Point2D]] {
+            var front = SmoothPath(start: p(0.04, 0.60))
+            front.line(to: p(0.04, 0.77))
+            front.curve(to: p(0.30, 0.60), p(0.14, 0.79), p(0.22, 0.72))
+            var rear = SmoothPath(start: p(-0.06, 0.60))
+            rear.line(to: p(-0.06, 0.77))
+            rear.curve(to: p(-0.47, 0.60), p(-0.20, 0.80), p(-0.37, 0.74))
+            return [front.points, rear.points]
+        }
     }
 
     /// A rounded rectangle turned by `angle`, around its centre, counter-clockwise from its lower-left corner.
-    static func rotatedBox(width: Double, height: Double, angle: Double, chamfer: Double = 0.05) -> [Point2D] {
-        let w = width / 2, h = height / 2, c = chamfer
-        let corners = c > 0
-            ? [(-w + c, -h), (w - c, -h), (w, -h + c), (w, h - c), (w - c, h), (-w + c, h), (-w, h - c), (-w, -h + c)]
-            : [(-w, -h), (w, -h), (w, h), (-w, h)]
+    static func rotatedBox(width: Double, height: Double, angle: Double, chamfer: Double = 0.07) -> [Point2D] {
+        let w = width / 2, h = height / 2
+        var local = SmoothPath(start: Point2D(x: -w + chamfer, y: -h))
+        let c = chamfer, k = 0.45 * chamfer
+        if c > 0 {
+            local.line(to: Point2D(x: w - c, y: -h))
+            local.curve(to: Point2D(x: w, y: -h + c), Point2D(x: w - k, y: -h), Point2D(x: w, y: -h + k), steps: 4)
+            local.line(to: Point2D(x: w, y: h - c))
+            local.curve(to: Point2D(x: w - c, y: h), Point2D(x: w, y: h - k), Point2D(x: w - k, y: h), steps: 4)
+            local.line(to: Point2D(x: -w + c, y: h))
+            local.curve(to: Point2D(x: -w, y: h - c), Point2D(x: -w + k, y: h), Point2D(x: -w, y: h - k), steps: 4)
+            local.line(to: Point2D(x: -w, y: -h + c))
+            local.curve(to: Point2D(x: -w + c, y: -h), Point2D(x: -w, y: -h + k), Point2D(x: -w + k, y: -h), steps: 4)
+        } else {
+            local = SmoothPath(start: Point2D(x: -w, y: -h))
+            for corner in [(w, -h), (w, h), (-w, h)] { local.line(to: Point2D(x: corner.0, y: corner.1)) }
+        }
         let turnCos = cos(angle), turnSin = sin(angle)
-        return corners.map { Point2D(x: $0.0 * turnCos - $0.1 * turnSin, y: $0.0 * turnSin + $0.1 * turnCos) }
+        return local.points.map { Point2D(x: $0.x * turnCos - $0.y * turnSin, y: $0.x * turnSin + $0.y * turnCos) }
+    }
+
+    /// Points around an ellipse, for small filled details.
+    static func ellipsePoints(centre: Point2D, rx: Double, ry: Double, count: Int = 14) -> [Point2D] {
+        (0..<count).map { index in
+            let angle = 2 * Double.pi * Double(index) / Double(count)
+            return Point2D(x: centre.x + rx * cos(angle), y: centre.y + ry * sin(angle))
+        }
     }
 
     /// The range of x(t) over [0, tMax], with room around it; an extreme inside the interval counts.
@@ -111,49 +169,67 @@ extension PremadeFigure {
 // MARK: - Drawing
 
 extension FigureCanvas {
-    /// One closed curve that is the mascot sphere at first and the outline `shape`
-    /// (around its centre) once `trip.morph` reaches 1. The centre is an expression.
-    mutating func mascotBody(trip: MascotTrip, centerX: String, centerY: String, shape: [Point2D], color: String = "accent") {
+    /// A `.shape` element: a fixed outline placed at an expression origin.
+    mutating func shapeElement(_ points: [[Double]], x: String, y: String, scaleX: String? = nil, scaleY: String? = nil,
+                               radius: String? = nil, morph: String? = nil, from: String? = nil, to: String? = nil,
+                               color: String, fill: Double? = nil, stroke: Bool = true, visible: String? = nil) {
+        elements.append(.init(kind: .shape, x: x, y: y, r: radius, w: scaleX, h: scaleY, color: color, fill: fill,
+                              stroke: stroke ? nil : false, from: from, to: to, morph: morph, points: points, visible: visible))
+    }
+
+    /// One closed shape that is the mascot sphere at first and the outline `shape`
+    /// (around its centre) once `trip.morph` reaches 1: every point of the circle
+    /// slides to its place on the outline, so the form flows from one to the other.
+    mutating func mascotBody(trip: MascotTrip, centerX: String, centerY: String, shape: [Point2D], color: String = "accent",
+                             fill: Double = 0.22) {
         guard let first = shape.first else { return }
-        let (shapeX, shapeY) = PremadeFigure.polylineExpressions(shape + [first])
-        let phase = atan2(first.y, first.x)
-        let turn = "2*pi*s+\(Anim.lit(phase))"
-        let morph = trip.morph
-        let r = Anim.lit(trip.radius)
-        curve(x: "(\(centerX))+(1-\(morph))*\(r)*cos(\(turn))+\(morph)*\(shapeX)",
-              y: "(\(centerY))+(1-\(morph))*\(r)*sin(\(turn))+\(morph)*\(shapeY)",
-              from: "0", to: "1", color: color)
+        shapeElement(PremadeFigure.resampled(shape + [first], count: 160), x: centerX, y: centerY, radius: Anim.lit(trip.radius),
+                     morph: trip.morph, color: color, fill: fill)
     }
 
-    /// An arc of a circle around an expression centre, drawn between angles `from` and `to` (radians; `to` may be an expression).
-    mutating func arc(centerX: String, centerY: String, radius: Double, shift: Point2D = Point2D(x: 0, y: 0), from: Double, to: String,
-                      color: String, visible: String? = nil) {
-        curve(x: "(\(centerX))+\(Anim.lit(shift.x))+\(Anim.lit(radius))*cos(s)",
-              y: "(\(centerY))+\(Anim.lit(shift.y))+\(Anim.lit(radius))*sin(s)",
-              from: Anim.n(from), to: to, color: color, visible: visible)
+    /// A closed shape (points around an expression origin), outlined and softly filled.
+    mutating func shape(_ points: [Point2D], originX: String, originY: String, color: String, fill: Double? = nil,
+                        stroke: Bool = true, visible: String? = nil) {
+        guard let first = points.first else { return }
+        shapeElement((points + [first]).map { [$0.x, $0.y] }, x: originX, y: originY, color: color, fill: fill, stroke: stroke,
+                     visible: visible)
     }
 
-    /// The shine on the sphere's upper left, shown until `until` (nil: always).
+    /// A flat ellipse filled in soft layers: a shadow without hard edges.
+    mutating func softShadow(centerX: String, centerY: String, halfWidth: String, halfHeight: Double, strength: Double = 0.3,
+                             visible: String? = nil) {
+        let unit = PremadeFigure.ellipsePoints(centre: Point2D(x: 0, y: 0), rx: 1, ry: 1, count: 40)
+        let closed = (unit + [unit[0]]).map { [$0.x, $0.y] }
+        for (scale, opacity) in [(1.0, strength * 0.5), (0.78, strength * 0.7), (0.55, strength)] {
+            shapeElement(closed, x: centerX, y: centerY, scaleX: "\(Anim.lit(scale))*(\(halfWidth))", scaleY: Anim.lit(scale * halfHeight),
+                         color: "shadow", fill: opacity, stroke: false, visible: visible)
+        }
+    }
+
+    /// An arc of a circle around an expression centre between two angles (radians), drawn from its start
+    /// to the fraction `progress` (an expression from 0 to 1) of its length.
+    mutating func arc(centerX: String, centerY: String, radius: Double, shift: Point2D = Point2D(x: 0, y: 0), from: Double, to: Double,
+                      progress: String = "1", color: String, visible: String? = nil) {
+        let points = (0...24).map { step -> [Double] in
+            let angle = from + (to - from) * Double(step) / 24
+            return [shift.x + radius * cos(angle), shift.y + radius * sin(angle)]
+        }
+        shapeElement(points, x: centerX, y: centerY, from: "0", to: progress, color: color, visible: visible)
+    }
+
+    /// The shine on the sphere's upper left; with `until` it draws itself back to nothing just before then.
     mutating func sphereHighlight(centerX: String, centerY: String, radius: Double, until: Double? = nil) {
         arc(centerX: centerX, centerY: centerY, radius: 0.6 * radius, shift: Point2D(x: -0.08 * radius, y: 0.08 * radius),
-            from: 1.75, to: Anim.n(3.3), color: "white", visible: until.map { "\(Anim.lit($0))-t" })
+            from: 1.75, to: 3.3, progress: until.map { "1-\(Anim.smootherRamp($0 - 0.5, $0))" } ?? "1", color: "white",
+            visible: until.map { "\(Anim.lit($0))-t" })
     }
 
     /// Shading on the lower right that draws itself between `start` and `end`: a flat sphere becomes a ball.
     mutating func sphereShading(centerX: String, centerY: String, radius: Double, start: Double, end: Double) {
-        let ramp = Anim.smoothRamp(start, end)
+        let ramp = Anim.smootherRamp(start, end)
         arc(centerX: centerX, centerY: centerY, radius: 0.82 * radius, shift: Point2D(x: -0.06 * radius, y: 0.06 * radius),
-            from: -1.5, to: "\(Anim.n(-1.5))+\(Anim.n(1.65))*\(ramp)", color: "second", visible: Anim.after(start))
+            from: -1.5, to: 0.15, progress: ramp, color: "white", visible: Anim.after(start))
         arc(centerX: centerX, centerY: centerY, radius: 0.56 * radius, shift: Point2D(x: -0.1 * radius, y: 0.1 * radius),
-            from: -1.4, to: "\(Anim.n(-1.4))+\(Anim.n(1.4))*\(ramp)", color: "muted", visible: Anim.after(start))
-    }
-
-    /// A closed polygon of lines whose corners are offsets from an expression origin.
-    mutating func polygon(_ points: [Point2D], originX: String, originY: String, color: String, visible: String? = nil) {
-        for index in points.indices {
-            let from = points[index], to = points[(index + 1) % points.count]
-            line("(\(originX))+\(Anim.lit(from.x))", "(\(originY))+\(Anim.lit(from.y))",
-                 "(\(originX))+\(Anim.lit(to.x))", "(\(originY))+\(Anim.lit(to.y))", color: color, visible: visible)
-        }
+            from: -1.4, to: 0, progress: ramp, color: "muted", visible: Anim.after(start))
     }
 }
