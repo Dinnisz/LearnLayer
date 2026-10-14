@@ -1,0 +1,104 @@
+//
+//  PremadeFigureBatch4.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// Animated premade figures for logic, programming and philosophy. Same contract as the
+/// earlier batches: the model gives `{ "type", "params" }`, the app does the logic and
+/// draws; wrong or missing params return nil so free-form runs.
+extension FigureCanvas {
+    /// Step times where the step has finished just before whatever starts the next one, so a paused step
+    /// shows exactly what that step added (the expressions are written with five decimals).
+    mutating func recordSettledSteps(_ times: [Double]) {
+        recordSteps(times.map { $0 > 0.05 ? $0 - 0.02 : $0 })
+    }
+}
+
+extension PremadeFigure {
+    enum Batch4Kind: String, CaseIterable {
+        // Logic
+        case truthTable, logicGates
+    }
+
+    func compileBatch4(title: String, language: String) -> Illustration? {
+        guard let kind = Batch4Kind(rawValue: type) else { return nil }
+        let scene: Illustration?
+        switch kind {
+        case .truthTable: scene = compileTruthTable(title: title, language: language)
+        case .logicGates: scene = compileLogicGates(title: title, language: language)
+        }
+        // A figure the renderer could not draw is not offered: free-form runs instead.
+        guard let scene, CompiledIllustration(scene).isDrawable, !scene.elements.isEmpty else { return nil }
+        if scene.parameters?.isEmpty == false { return tagged(scene) }
+        return scene
+    }
+
+    /// Sliders of batch 4 that pick an option or a count: the value is rounded, not stored as 2.37.
+    static let batch4IntegerSliders: Set<String> = [
+        "truthTable.law", "truthTable.connective",
+        "logicGates.gate", "logicGates.inputs",
+    ]
+
+    /// Applies one slider of a batch 4 figure; false when the key is not one of theirs.
+    func mergeBatch4Parameter(_ key: String, _ value: Double, into params: inout [String: PremadeValue]) -> Bool {
+        guard Batch4Kind(rawValue: type) != nil, Self.batch4IntegerSliders.contains("\(type).\(key)") else { return false }
+        params[key] = .number(value.rounded())
+        // A slider that sets the mood piece by piece replaces the "AAA-1" shorthand.
+        if type == "syllogismVenn" { params.removeValue(forKey: "mood") }
+        // A slider that picks the connective or the law replaces a written expression.
+        if type == "truthTable", key == "law" || key == "connective" {
+            params.removeValue(forKey: "expression")
+            if key == "law" { params.removeValue(forKey: "connective") } else { params.removeValue(forKey: "law") }
+        }
+        return true
+    }
+
+    // MARK: Reading params
+
+    /// The index of an option written as its name or as a number; nil when absent or not one of `keys`.
+    func choiceIndex(_ key: String, keys: [String]) -> Int? {
+        guard let value = params[key] else { return nil }
+        if case .string(let text) = value, let index = keys.firstIndex(where: { $0.lowercased() == text.lowercased() }) { return index }
+        guard let number = value.number, number.isFinite, abs(number) < 1000 else { return nil }
+        let index = Int(number.rounded())
+        return keys.indices.contains(index) ? index : nil
+    }
+
+    /// A whole number param, rounded; nil when absent or not a sensible number.
+    func integerParam(_ key: String) -> Int? {
+        guard let number = numberParam(key), abs(number) < 1_000_000 else { return nil }
+        return Int(number.rounded())
+    }
+
+    /// Words broken into lines of at most `limit` characters (a longer word keeps its own line).
+    static func wrapped(_ text: String, limit: Int) -> [String] {
+        var lines: [String] = []
+        var current = ""
+        for word in text.split(separator: " ") {
+            let next = current.isEmpty ? String(word) : current + " " + String(word)
+            if next.count > limit, !current.isEmpty {
+                lines.append(current)
+                current = String(word)
+            } else {
+                current = next
+            }
+        }
+        if !current.isEmpty { lines.append(current) }
+        return lines
+    }
+
+    /// One worked sample of every batch 4 type and its variants.
+    static let batch4Gallery: [PremadeFigure] = [
+        sample("truthTable", #"{"expression": "(p -> q) <-> (!q -> !p)"}"#),
+        sample("truthTable", #"{"expression": "p & (q | r)"}"#),
+        sample("truthTable", #"{"connective": "implies"}"#),
+        sample("truthTable", #"{"law": "deMorgan1"}"#),
+        sample("truthTable", #"{"law": "excludedMiddle"}"#),
+        sample("truthTable", #"{"law": "contradiction"}"#),
+        sample("logicGates", #"{"expression": "!(p & q) | r", "inputs": 5}"#),
+        sample("logicGates", #"{"gate": "xor", "inputs": 2}"#),
+        sample("logicGates", #"{"gate": "nand", "inputs": 3}"#),
+    ]
+}

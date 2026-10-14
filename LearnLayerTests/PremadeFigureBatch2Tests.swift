@@ -8,7 +8,7 @@ import Testing
         #expect(sampled == Set(PremadeFigure.Batch2Kind.allCases.map(\.rawValue)))
         // The debug gallery (-premadeGallery) draws these together with the earlier animated figures.
         let everything = PremadeFigure.galleryEverything
-        #expect(everything.count == PremadeFigure.animatedGallery.count + PremadeFigure.batch2Gallery.count)
+        #expect(everything.count == PremadeFigure.animatedGallery.count + PremadeFigure.batch2Gallery.count + PremadeFigure.batch4Gallery.count)
         #expect(Set(everything.map(\.type)).isSuperset(of: sampled))
     }
 

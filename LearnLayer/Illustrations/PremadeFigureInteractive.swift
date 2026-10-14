@@ -13,6 +13,7 @@ extension PremadeFigure {
         "orbitalDiagram", "signTable", "variationTable", "taylorPolynomials",
         "seriesPartialSums", "riemannSums", "limitApproach",
         "motionScene", "verticalThrow", "inclinedBlock",
+        "truthTable", "logicGates",
     ]
 
     var supportsInteractiveSteps: Bool { Self.interactiveStepTypes.contains(type) }
@@ -26,7 +27,8 @@ extension PremadeFigure {
              "riemannSums", "seriesPartialSums", "limitApproach",
              "motionScene", "verticalThrow", "inclinedBlock",
              "lensRays", "mirrorRays", "refraction", "prismDispersion", "doubleSlit",
-             "parallelPlates", "lorentzForce", "rcCircuitCurve", "acSignal":
+             "parallelPlates", "lorentzForce", "rcCircuitCurve", "acSignal",
+             "truthTable", "logicGates":
             return true
         default:
             return false
@@ -65,6 +67,7 @@ extension PremadeFigure {
     func mergingParameters(_ values: [String: Double]) -> PremadeFigure {
         var next = params
         for (key, value) in values {
+            if mergeBatch4Parameter(key, value, into: &next) { continue }
             switch (type, key) {
             case ("riemannSums", "n"):
                 next["n"] = .number(Double(max(1, min(24, Int(value.rounded())))))

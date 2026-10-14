@@ -18,7 +18,7 @@ extension PremadeFigure {
     }
 
     func compileBatch2(title: String, language: String) -> Illustration? {
-        guard let kind = Batch2Kind(rawValue: type) else { return nil }
+        guard let kind = Batch2Kind(rawValue: type) else { return compileBatch4(title: title, language: language) }
         let scene: Illustration?
         switch kind {
         case .electricFieldLines: scene = compileElectricFieldLines(title: title, language: language)
@@ -84,5 +84,5 @@ extension PremadeFigure {
     ]
 
     /// Every premade sample the debug gallery draws.
-    static var galleryEverything: [PremadeFigure] { animatedGallery + batch2Gallery }
+    static var galleryEverything: [PremadeFigure] { animatedGallery + batch2Gallery + batch4Gallery }
 }
