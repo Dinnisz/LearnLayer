@@ -94,12 +94,14 @@ struct MascotPreviewScene: View {
     }
 
     private func mascotFrame(_ sample: MascotPreview.FrameSample) -> MascotFrame {
-        let resting = sample.shape == .orb && (sample.beat == .rest || sample.beat == .returnHome)
+        let resting = sample.beat == .rest || sample.beat == .returnHome
+        // Gliding used to aim at the mark, which draws a pointer instead of eyes.
+        let eyes = resting || sample.beat == .glide || sample.beat == .becomePen || sample.beat == .becomeOrb
         var frame = VoiceMascot.demoFrame(
-            presence: resting ? .idle : .speaking,
+            presence: eyes ? .idle : .speaking,
             expression: resting ? .happy : .focused,
             transient: nil,
-            aim: resting ? .rest : .mark(0),
+            aim: eyes ? .rest : .mark(0),
             level: resting ? 0.25 : 0.45,
             writing: sample.beat == .underline || sample.beat == .circle || sample.beat == .circleHold,
             shape: sample.shape

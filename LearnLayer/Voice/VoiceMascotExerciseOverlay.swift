@@ -141,8 +141,9 @@ struct VoiceMascotExerciseOverlay: View {
         let distance = hypot(point.x - here.x, point.y - here.y)
         let following = target.isDrawing(at: now) && distance < 90
         return Goal(
-            point: point, shape: target.shape, penTurn: turn,
-            smoothTime: following ? MascotKinematics.followSmoothTime : MascotKinematics.travelSmoothTime(distance: distance)
+            point: point, shape: target.shape,
+            smoothTime: following ? MascotKinematics.followSmoothTime : MascotKinematics.travelSmoothTime(distance: distance),
+            penTurn: turn
         )
     }
 

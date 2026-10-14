@@ -57,9 +57,9 @@ nonisolated struct MascotMorph: Equatable, Sendable {
 /// Unit coordinates: radius 1 around the centre, y growing downward.
 nonisolated enum MascotShapes {
     static let samples = 64
-    /// The pen leans this far, nib to the lower left. The barrel then sits up and to
-    /// the right of the stroke, above the formula rather than across it.
-    static let penTilt = 32 * Double.pi / 180
+    /// The pen leans this far, nib to the lower left. The barrel then lies to the
+    /// right, along the stroke and under the glyphs, so it does not cover them.
+    static let penTilt = 89.5 * Double.pi / 180
 
     static func tip(of shape: MascotShape, turnedBy turn: Double = 0) -> MascotPoint {
         switch shape {
@@ -114,16 +114,19 @@ nonisolated enum MascotShapes {
     }()
 
     static let penOutline: [MascotPoint] = {
-        // A narrow nib reaches the stroke. The barrel is at the far end, so once the
-        // pen is tilted the thick part is up and to the right and the formula stays readable.
+        // After `penTilt` the nib stays on the stroke and +x hangs below it. The lip
+        // above the axis is only a hair, so the barrel stays under the glyphs.
+        let lip = 0.012
+        let belly = 0.082
         let body = [
             MascotPoint(x: 0, y: 0.95),
-            MascotPoint(x: 0.045, y: 0.72), MascotPoint(x: 0.04, y: 0.05),
-            MascotPoint(x: 0.18, y: -0.18), MascotPoint(x: 0.28, y: -0.50),
-            MascotPoint(x: 0.20, y: -0.82), MascotPoint(x: 0.08, y: -0.96),
-            MascotPoint(x: -0.08, y: -0.96), MascotPoint(x: -0.20, y: -0.82),
-            MascotPoint(x: -0.28, y: -0.50), MascotPoint(x: -0.18, y: -0.18),
-            MascotPoint(x: -0.04, y: 0.05), MascotPoint(x: -0.045, y: 0.72),
+            MascotPoint(x: lip, y: 0.78),
+            MascotPoint(x: belly * 0.55, y: 0.28),
+            MascotPoint(x: belly, y: -0.2),
+            MascotPoint(x: belly * 0.9, y: -0.92),
+            MascotPoint(x: -lip, y: -0.9),
+            MascotPoint(x: -lip, y: 0.2),
+            MascotPoint(x: 0, y: 0.78),
         ]
         return MascotShapes.resample(body.map { MascotShapes.rotated($0, by: MascotShapes.penTilt) }, count: MascotShapes.samples)
     }()
@@ -625,12 +628,23 @@ nonisolated enum MascotPreview {
         OrbAim.plan(kind: .underline, placed: formulaRect, ink: nil, spot: formulaRect).path
     }
 
-    /// A ring with a visible gap around the symbol. The pen follows this same path.
+    /// Gap kept between the glyph and the outside of the circle stroke.
+    static let symbolPadding = 6.0
+
+    /// An ellipse around the symbol: the glyph's bounds plus `symbolPadding`, with the
+    /// stroke inside that padding so it does not run into the next glyph. The pen follows it.
     static var circlePath: [MascotPoint] {
         let rect = symbolRect
-        let pad = 8.0
-        let placed = MarkRect(x: rect.x - pad, y: rect.y - pad, width: rect.width + pad * 2, height: rect.height + pad * 2)
-        return OrbAim.plan(kind: .circle, placed: placed, ink: nil, spot: placed).path
+        let radiusX = rect.width / 2 + symbolPadding - circleStrokeWidth / 2
+        let radiusY = rect.height / 2 + symbolPadding - circleStrokeWidth / 2
+        let centerX = rect.x + rect.width / 2
+        let centerY = rect.y + rect.height / 2
+        let count = 64
+        let start = -0.65 * Double.pi
+        return (0...count).map { index in
+            let angle = start + 2 * Double.pi * Double(index) / Double(count)
+            return MascotPoint(x: centerX + radiusX * cos(angle), y: centerY + radiusY * sin(angle))
+        }
     }
 
     /// Points. Thick enough to read as a circle, not a hairline on the glyph.
@@ -639,6 +653,15 @@ nonisolated enum MascotPreview {
     /// Where the pen's centre sits when its nib is on the start of the underline.
     static var lineAnchor: MascotPoint {
         center(placing: .pen, on: underlinePath[0])
+    }
+
+    /// Where the body glides and morphs: above the formula, clear of every glyph.
+    static var morphAnchor: MascotPoint {
+        let top = glyphs.map(\.rect.y).min() ?? 0
+        return MascotPoint(
+            x: underlinePath[0].x + VoiceMascot.size * 0.3,
+            y: top - VoiceMascot.size / 2 - 8
+        )
     }
 
     /// The corner the exercise overlay uses: bottom trailing, inset by the body.
@@ -758,7 +781,7 @@ nonisolated enum MascotPreview {
         case .rest:
             return Goal(point: home, shape: .orb, drawing: false)
         case .glide, .becomePen:
-            return Goal(point: lineAnchor, shape: moment.kind == .glide ? .orb : .pen, drawing: false)
+            return Goal(point: morphAnchor, shape: moment.kind == .glide ? .orb : .pen, drawing: false)
         case .underline:
             let tip = point(on: underlinePath, fraction: MascotKinematics.ease(progress(moment)))
             return Goal(point: center(placing: .pen, on: tip), shape: .pen, drawing: true)
