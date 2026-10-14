@@ -200,7 +200,7 @@ struct IllustrationRenderer {
             case .label:
                 guard let p = start(of: element) else { continue }
                 label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14, anchor: Self.anchor(of: element),
-                      pinned: element.anchor != nil)
+                      pinned: element.anchor != nil, naming: end(of: element))
             case .curve:
                 drawCurve(element, shading: shading, style: stroke, in: &context)
             case .spring:
@@ -363,13 +363,13 @@ struct IllustrationRenderer {
     /// already drawn, the dots and the strokes (its own element's aside).
     /// A pinned label (an axis's numbers and name) stays where it is
     /// written, or within half a line of it when that spot touches
-    /// something. One `beside` a point goes round it at that distance; a
-    /// label written by a dot (a template's mark) is that dot's, and may go
-    /// round it too, staying nearer it than any other. A label with no
+    /// something. One `beside` a point goes round it at that distance; one
+    /// `naming` a point (a template's mark) may go round that point too.
+    /// Either stays nearer its point than any other dot. A label with no
     /// clear spot on one line tries two.
     private func label(
         _ text: String?, at point: CGPoint, offset: CGSize, in context: inout GraphicsContext, color name: String?,
-        size: CGFloat = 12, anchor: UnitPoint = .center, pinned: Bool = false, beside gap: CGFloat? = nil
+        size: CGFloat = 12, anchor: UnitPoint = .center, pinned: Bool = false, beside gap: CGFloat? = nil, naming named: CGPoint? = nil
     ) {
         guard let text, !text.isEmpty else { return }
         let fitted = fontSize(size)
@@ -381,17 +381,7 @@ struct IllustrationRenderer {
         }
         let step = max(3, Double(fitted) * 0.35), reach = Double(fitted) * 5
         let oneLine = resolvedLabel(text, color: name, size: size, in: context)
-        let owner: LabelPlacer.Point?
-        if gap != nil {
-            owner = (x: Double(point.x), y: Double(point.y))
-        } else if pinned {
-            owner = nil
-        } else {
-            let written = Self.box(oneLine.size, at: target, anchor: anchor)
-            owner = local.dots.map { (x: $0.midX, y: $0.midY) }
-                .filter { written.distance(to: $0) <= 3 * written.height }
-                .min { written.distance(to: $0) < written.distance(to: $1) }
-        }
+        let owner: LabelPlacer.Point? = pinned ? nil : (gap != nil ? point : named).map { (x: Double($0.x), y: Double($0.y)) }
         func placed(_ resolved: (text: GraphicsContext.ResolvedText, size: CGSize)) -> (text: GraphicsContext.ResolvedText, box: LabelPlacer.Rect, cost: Int) {
             let requested = Self.box(resolved.size, at: target, anchor: anchor)
             var trial = local

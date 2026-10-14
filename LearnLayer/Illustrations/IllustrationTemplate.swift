@@ -429,13 +429,18 @@ struct TemplateBuilder {
         elements.append(.init(kind: .point, x: x, y: y, text: text, color: color, visible: visible))
     }
 
-    /// Text at (x, y), from its leading edge unless `anchor` says otherwise.
-    /// Ticks pass `counted: false`. Later labels keep clear of it.
+    /// Text at (x, y), from its leading edge unless `anchor` says otherwise,
+    /// naming the point `naming` when it is a point's. Ticks pass
+    /// `counted: false`. Later labels keep clear of it.
     mutating func label(
-        _ x: String, _ y: String, _ text: String, color: String? = nil, visible: String? = nil, counted: Bool = true, anchor: String? = nil
+        _ x: String, _ y: String, _ text: String, color: String? = nil, visible: String? = nil, counted: Bool = true, anchor: String? = nil,
+        naming point: (Double, Double)? = nil
     ) {
         if counted, !takeLabel() { return }
-        elements.append(.init(kind: .label, x: x, y: y, text: text, color: color, visible: visible, anchor: anchor))
+        elements.append(.init(
+            kind: .label, x: x, y: y, x2: point.map { Self.n($0.0) }, y2: point.map { Self.n($0.1) },
+            text: text, color: color, visible: visible, anchor: anchor
+        ))
         if let box = Self.labelBox(of: elements[elements.count - 1]) {
             taken.append(LabelPlacer.Rect(minX: box.minX, minY: box.minY, maxX: box.maxX, maxY: box.maxY))
         }
@@ -776,7 +781,7 @@ struct TemplateBuilder {
             // The numbers are the app's: the curve's own point.
             guard let text = markText(mark.text, x: mark.x, y: mark.y, addingCoordinates: true) else { continue }
             let place = bestPlace(for: text, at: wx(mark.x), wy(mark.y), in: &room)
-            label(Self.n(place.0), Self.n(place.1), text, color: "accent", visible: "revealed")
+            label(Self.n(place.0), Self.n(place.1), text, color: "accent", visible: "revealed", naming: (wx(mark.x), wy(mark.y)))
         }
         if let crossing {
             point(Self.n(wx(crossing)), Self.n(wy(0)), color: "accent")
@@ -856,7 +861,7 @@ struct TemplateBuilder {
             self.point(Self.n(wx(point.x)), Self.n(wy(point.y)), color: "white", visible: visible)
             guard let text = markText(point.text, x: point.x, y: point.y, addingCoordinates: false) else { continue }
             let place = bestPlace(for: text, at: wx(point.x), wy(point.y), in: &room)
-            label(Self.n(place.0), Self.n(place.1), text, visible: visible)
+            label(Self.n(place.0), Self.n(place.1), text, visible: visible, naming: (wx(point.x), wy(point.y)))
         }
         if let fitted, let fitEnds {
             line(fitEnds.from.0, fitEnds.from.1, fitEnds.to.0, fitEnds.to.1, color: "accent", dashed: true)
@@ -1310,7 +1315,7 @@ extension TemplateBuilder {
             let text = "lim x→\(pointText)\(sign) = \(IllustrationTemplate.exactText(limit, words: words))"
             // The left limit's words to the left of the point, the right one's to the right.
             let place = bestPlace(for: text, at: wx(a), wy(limit), in: &room, towards: side == "left" ? 180 : 0)
-            label(Self.n(place.0), Self.n(place.1), text, color: color, visible: "revealed")
+            label(Self.n(place.0), Self.n(place.1), text, color: color, visible: "revealed", naming: (wx(a), wy(limit)))
         }
         if let value = c.value, value.isFinite, c.closedSide == nil {
             point(Self.n(wx(a)), Self.n(wy(value)))

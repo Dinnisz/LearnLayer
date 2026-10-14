@@ -69,6 +69,7 @@ struct Illustration: Codable {
         var kind: Kind
         var x: String?
         var y: String?
+        /// For a label: the point it names, which it stays beside.
         var x2: String?
         var y2: String?
         var r: String?
