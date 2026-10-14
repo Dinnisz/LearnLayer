@@ -8,7 +8,13 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "13"
+    static let version = "14"
+
+    /// Added to the user message when the first reply was empty, unreadable, or a word or two.
+    static let retryNote = """
+        Your previous reply could not be spoken: "spoken" was empty or only a symbol. \
+        Answer again in full sentences of plain words, with no LaTeX in "spoken".
+        """
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -22,7 +28,9 @@ enum VoiceTutorPrompt {
         Short sentences. \
         About two to four sentences, then offer to continue. No Markdown, no bullets, \
         and no tables. No raw LaTeX and no symbols in "spoken": say a formula in words, \
-        for example "x igual a x zero mais v zero vezes t". Write numbers and units as \
+        for example "x igual a x zero mais v zero vezes t". Say Greek letters and operators \
+        as words: "delta t", "v igual a delta x sobre delta t", "omega", "pi"; never \\text, \
+        Δ, a slash or any backslash command. Write numbers and units as \
         they are spoken ("twelve metres per second", not "12 m/s").
 
         Mention a page, or "your page", only when the user message includes a Page section \

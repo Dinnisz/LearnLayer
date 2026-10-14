@@ -587,11 +587,16 @@ struct VoiceFlowTests {
         )
         #expect(measured == MarkRect(x: 82, y: 2, width: 16, height: 24))
         let bounds = FormulaTerms.bounds(in: "F = ma", fontSize: 22)
-        let estimated = VoiceCanvasPlan.placement(
+        let unmeasured = VoiceCanvasPlan.placement(
             of: marks[0].stroke, measured: { _ in nil }, estimate: bounds,
             viewWidth: bounds.width, viewHeight: bounds.height, scale: 1, fontSize: 22
         )
-        #expect(estimated == marks[0].stroke.rect)
+        #expect(unmeasured == nil, "a ring is drawn only round measured ink, never the LaTeX estimate")
+        let tintOnly = VoiceCanvasPlan.placement(
+            of: marks[0].stroke, measured: { $0 == atom ? (ink, nil) : nil }, estimate: bounds,
+            viewWidth: bounds.width, viewHeight: bounds.height, scale: 1, fontSize: 22
+        )
+        #expect(tintOnly == nil)
 
         let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
         let spans = VoiceCanvasPlan.caption(cues: cues.filter { $0.index == 1 }, spoken: reply.spoken)
@@ -752,5 +757,144 @@ struct VoiceFlowTests {
         #expect(marks.map(\.stroke.kind) == [.circle, .arrow, .circle])
         #expect(VoiceCanvasPlan.perchMark(for: 0, in: marks)?.stroke.kind == .arrow)
         #expect(Set(marks.map(\.key)).count == 3)
+    }
+
+    @Test func aReplyOfASymbolOrTwoIsAskedAgainAndNeverSpoken() async throws {
+        let bare = try VoiceTutorReply.decode(from: #"{"spoken":"x","drawing":[]}"#)
+        #expect(bare.isDegenerate)
+        #expect(VoiceTutorReply.isDegenerate("Delta t."))
+        #expect(VoiceTutorReply.isDegenerate("v = x / t"))
+        #expect(!VoiceTutorReply.isDegenerate("O delta t é o tempo."))
+
+        let wrapped = try VoiceTutorReply.decode(from: #"""
+        {"spoken":"\\text{O } [[0]]\\Delta t \\text{ é o intervalo de tempo entre as duas posições.}","drawing":[
+          {"op":"circle","term":"Δt","segment":null,"anchor":null,"point":null}
+        ]}
+        """#)
+        #expect(wrapped.spoken == "O Delta t é o intervalo de tempo entre as duas posições.")
+        #expect(!wrapped.isDegenerate)
+        #expect(wrapped.markerCount == 1)
+        #expect(SpokenText.sanitize(#"\textbf{Repara} no $\Delta x$ e no \mathrm{tempo}."#) == "Repara no e no tempo.")
+        #expect(SpokenText.sanitize("\\(x = x_0 + v_0 t\\) metres") == "metres")
+        #expect(SpokenText.sanitize("\\sqrt{\\frac{1}{2}}") == "")
+
+        let replies = [
+            #"{"spoken":"x","drawing":[]}"#,
+            #"{"spoken":"O delta t é o tempo que passa entre as duas medições.","drawing":[]}"#,
+        ]
+        var asked: [Int] = []
+        let retried = try await VoiceTutorReply.fetch { attempt in
+            asked.append(attempt)
+            return replies[attempt]
+        }
+        #expect(asked == [0, 1])
+        #expect(retried.spoken.hasPrefix("O delta t"))
+
+        var calls = 0
+        await #expect(throws: VoiceTutorDecodeError.degenerate("x")) {
+            _ = try await VoiceTutorReply.fetch { _ in
+                calls += 1
+                return replies[0]
+            }
+        }
+        #expect(calls == 2)
+        let first = try await VoiceTutorReply.fetch { _ in replies[1] }
+        #expect(!first.isDegenerate)
+    }
+
+    @Test func greekLettersAndSingleSymbolsAreRingedOnTheirOwnGlyph() throws {
+        let angular = "\\omega = \\frac{2\\pi}{T}"
+        let atoms = FormulaTerms.atoms(in: angular)
+        let omega = try #require(FormulaTerms.atomIndex(for: "ω", in: angular))
+        #expect(atoms[omega].base == "omega" || atoms[omega].base == "\\omega")
+        #expect(FormulaTerms.atomIndex(for: "omega", in: angular) == omega)
+        let pi = try #require(FormulaTerms.atomIndex(for: "π", in: angular))
+        #expect(pi != omega)
+        #expect(FormulaTerms.atomIndex(for: "T", in: angular) != nil)
+        #expect(FormulaTerms.atomIndex(for: "Δ", in: "v = \\frac{\\Delta x}{\\Delta t}") != nil)
+        #expect(FormulaTerms.atomIndex(for: "θ", in: "s = r \\theta") != nil)
+        #expect(VoiceCheckPlan.writtenEquations(in: "o que é Δt em v = Δx/Δt") == ["v = \\Delta x/\\Delta t"])
+        #expect(VoiceCheckPlan.writtenEquations(in: "e em ω = 2π/T") == ["\\omega = 2 \\pi /T"])
+        #expect(VoiceCheckPlan.writtenEquations(in: "o y em d = √(x² + y²)") == ["d = \\sqrt{x^{2} + y^{2}}"])
+        let written = "v = \\Delta x/\\Delta t"
+        #expect(FormulaTerms.atomIndex(for: "Δt", in: written) == nil, "Δt is two glyphs")
+        #expect(FormulaTerms.atomIndex(for: "Δ", in: written) != nil)
+        let radical = FormulaTerms.atoms(in: "d = \\sqrt{x^{2} + y^{2}}").map(\.base)
+        #expect(radical == ["d", "x", "y"])
+        let deltas = "\\delta E = \\Delta x"
+        let small = FormulaTerms.atomIndex(for: "δ", in: deltas)
+        let large = FormulaTerms.atomIndex(for: "Δ", in: deltas)
+        #expect(small != nil && large != nil && small != large)
+
+        let reply = try VoiceTutorReply.decode(from: """
+        {"spoken":"O [[0]]ω é a velocidade angular, e o [[1]]π vem da volta completa.","drawing":[
+          {"op":"circle","term":"ω","segment":null,"anchor":null,"point":null},
+          {"op":"circle","term":"π","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        for (index, atom) in [(0, omega), (1, pi)] {
+            let strokes = SpeechMarkLayout.strokes(for: reply.drawing[index], latex: angular, text: reply.spoken)
+            #expect(strokes.count == 1)
+            #expect(strokes.first?.kind == .circle)
+            #expect(strokes.first?.atoms == [atom])
+        }
+    }
+
+    @Test func onlyACueOnTheSymbolItselfRingsIt() throws {
+        let position = VoiceDrawingCommand.circle(term: "x", anchor: "position")
+        let strokes = SpeechMarkLayout.strokes(for: position, latex: kinematics, text: "The position changes.")
+        #expect(!strokes.contains { $0.kind == .circle && $0.onFormula }, "a plain word rang \(strokes)")
+
+        let named = try VoiceTutorReply.decode(from: """
+        {"spoken":"A [[0]]posição muda com o tempo.","drawing":[
+          {"op":"circle","term":"x","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        let underline = SpeechMarkLayout.strokes(for: named.drawing[0], latex: kinematics, text: named.spoken)
+        #expect(underline.map(\.kind) == [.underline])
+        #expect(underline.allSatisfy { $0.onFormula && $0.atoms.isEmpty })
+
+        let symbol = VoiceDrawingCommand.circle(term: "x", anchor: "x muda")
+        let ring = SpeechMarkLayout.strokes(for: symbol, latex: kinematics, text: "O x muda.")
+        #expect(ring.first?.kind == .circle)
+        #expect(ring.first?.atoms.count == 1)
+    }
+
+    @Test func aFractionBarHoldsTheGlyphsOverAndUnderIt() {
+        func omega(_ x: Double, _ y: Double) -> Bool {
+            let dx = (x - 4) / 3, dy = (y - 13) / 3
+            let r = dx * dx + dy * dy
+            return r <= 1 && r >= 0.4
+        }
+        func equals(_ x: Double, _ y: Double) -> Bool {
+            x >= 10 && x <= 15 && ((y >= 11.5 && y <= 12.3) || (y >= 14 && y <= 14.8))
+        }
+        func bar(_ x: Double, _ y: Double) -> Bool { x >= 18 && x <= 32 && y >= 12 && y <= 12.8 }
+        func twoPi(_ x: Double, _ y: Double) -> Bool { x >= 20 && x <= 30 && y >= 3 && y <= 10 && Int(x) % 3 != 0 }
+        let others = Self.inkMask(width: 36, height: 26) { omega($0, $1) || equals($0, $1) || bar($0, $1) || twoPi($0, $1) }
+        let own = Self.inkMask(width: 36, height: 26) { x, y in x >= 22 && x <= 28 && y >= 14.4 && y <= 22 && (y <= 15.4 || abs(x - 25) < 0.7) }
+        let glyph = Self.box(of: own)
+        let parts = PenRing.split(others, own: own, around: glyph)
+        let barMask = Self.inkMask(width: 36, height: 26, bar)
+        let numerator = Self.inkMask(width: 36, height: 26, twoPi)
+        let left = Self.inkMask(width: 36, height: 26) { omega($0, $1) || equals($0, $1) }
+        #expect(zip(barMask.bits, parts.middle.bits).allSatisfy { !$0 || $1 }, "the bar stays")
+        #expect(zip(numerator.bits, parts.middle.bits).allSatisfy { !$0 || $1 }, "the numerator stays on its bar")
+        #expect(zip(left.bits, parts.left.bits).allSatisfy { !$0 || $1 }, "ω = moves left")
+        #expect(!parts.right.bits.contains(true))
+
+        let ring = PenRing.ring(around: glyph, own: own)
+        let fixed = InkMask(
+            width: own.width, height: own.height, scale: own.scale,
+            bits: zip(own.bits, parts.middle.bits).map { $0 || $1 }
+        )
+        let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
+        let gap = PenRing.gap(of: ring, left: parts.left, middle: parts.middle, right: parts.right, spread: spread)
+        #expect(gap < PenRing.glyphGap, "the bar is too close for a ring, so the T is only tinted")
+        #expect(VoiceCheckPlan.ringLine(
+            frame: "circle-1.png", symbol: "T", gap: gap, aspect: 1.1, encloses: true, spread: PenRing.Spread.none, ringed: false
+        ).hasSuffix(" tint only"))
+        #expect(VoiceCheckPlan.unmeasuredRingLine(frame: "circle-1.png", symbol: "y", reason: "no such atom")
+            == "ring circle-1.png y unmeasured, no ring: no such atom")
     }
 }

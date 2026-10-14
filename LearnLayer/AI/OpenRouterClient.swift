@@ -321,15 +321,20 @@ struct OpenRouterClient {
     /// The caller picks Haiku or Sonnet with `VoiceTutorRouting`.
     func voiceTutor(transcript: String, question: String, page: String, subject: String?, language: String) async throws -> VoiceTutorReply {
         let request = Self.voiceTutorRequest(transcript: transcript, question: question, page: page, subject: subject, language: language)
-        let (content, _) = try await complete(
-            system: request.system,
-            user: request.user,
-            schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: 1200
-        )
+        var lastContent = ""
         do {
-            return try VoiceTutorReply.decode(from: content)
-        } catch {
-            throw Failure.unreadableReply(content)
+            return try await VoiceTutorReply.fetch { attempt in
+                if attempt > 0 { print("Voice reply not spoken, asking again. It was:\n\(lastContent)") }
+                let (content, _) = try await complete(
+                    system: request.system,
+                    user: attempt == 0 ? request.user : request.user + "\n\n" + VoiceTutorPrompt.retryNote,
+                    schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: 1200
+                )
+                lastContent = content
+                return content
+            }
+        } catch is VoiceTutorDecodeError {
+            throw Failure.unreadableReply(lastContent)
         }
     }
 

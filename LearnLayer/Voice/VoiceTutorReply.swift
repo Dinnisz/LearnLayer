@@ -191,9 +191,41 @@ struct VoiceTutorReply: Equatable {
     }
 }
 
+extension VoiceTutorReply {
+    /// A reply too short to be an answer, such as "x" left when the model wrote its
+    /// line in LaTeX. It is never spoken.
+    var isDegenerate: Bool {
+        Self.isDegenerate(spoken)
+    }
+
+    static func isDegenerate(_ spoken: String) -> Bool {
+        let words = spoken.split { !$0.isLetter && !$0.isNumber }.filter { $0.contains(where: \.isLetter) }
+        let letters = spoken.filter(\.isLetter).count
+        return words.count < 3 || letters < 10
+    }
+
+    /// Asks up to `attempts` times until the reply decodes to a real answer.
+    /// `request` gets the attempt number, from 0, and returns the model's content.
+    static func fetch(attempts: Int = 2, _ request: (Int) async throws -> String) async throws -> VoiceTutorReply {
+        var lastError: Error = VoiceTutorDecodeError.unreadable
+        for attempt in 0..<max(attempts, 1) {
+            let content = try await request(attempt)
+            do {
+                let reply = try decode(from: content)
+                guard !reply.isDegenerate else { throw VoiceTutorDecodeError.degenerate(reply.spoken) }
+                return reply
+            } catch let error as VoiceTutorDecodeError {
+                lastError = error
+            }
+        }
+        throw lastError
+    }
+}
+
 enum VoiceTutorDecodeError: Error, Equatable {
     case unreadable
     case emptySpoken
+    case degenerate(String)
 }
 
 /// A mark the app already knows how to draw, tied to the phrase that mentions it.

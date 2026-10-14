@@ -18,10 +18,12 @@ enum SpokenText {
     static func sanitize(_ text: String) -> String {
         var value = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         value = replace(value, #"```[\s\S]*?```"#, " ")
+        value = unwrapTextCommands(value)
         value = replace(value, #"\$\$[\s\S]*?\$\$"#, " ")
         value = replace(value, #"\\\[[\s\S]*?\\\]"#, " ")
         value = replace(value, #"\\\([\s\S]*?\\\)"#, " ")
         value = replace(value, #"\$[^$\n]*\$"#, " ")
+        value = replace(value, #"\\(\#(greekNames))(?![A-Za-z])"#, " $1 ")
         value = stripLatexCommands(value)
         value = replace(value, #"!\[[^\]]*\]\([^)]*\)"#, " ")
         value = replace(value, #"\[([^\]]*)\]\([^)]*\)"#, "$1")
@@ -32,6 +34,25 @@ enum SpokenText {
         value = replace(value, #"\s+([.,!?;:…])"#, "$1")
         return value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+
+    /// `\text{O } \Delta t \text{ é o intervalo}` is prose wrapped in LaTeX: the words are kept.
+    private static func unwrapTextCommands(_ text: String) -> String {
+        var text = text
+        let pattern = #"\\(?:text|textrm|textbf|textit|textsf|texttt|textnormal|mathrm|mathbf|mathit|mathsf|emph|mbox|operatorname)\*?\s*\{([^{}]*)\}"#
+        for _ in 0..<4 {
+            let next = replace(text, pattern, "$1")
+            if next == text { break }
+            text = next
+        }
+        return text
+    }
+
+    /// A Greek letter written as a bare command outside math is said by its name: `\Delta t` is "Delta t".
+    private static let greekNames = [
+        "alpha", "beta", "gamma", "delta", "epsilon", "varepsilon", "zeta", "eta", "theta", "vartheta", "iota", "kappa",
+        "lambda", "mu", "nu", "xi", "pi", "rho", "sigma", "tau", "upsilon", "phi", "varphi", "chi", "psi", "omega",
+        "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi", "Sigma", "Upsilon", "Phi", "Psi", "Omega",
+    ].sorted { $0.count > $1.count }.joined(separator: "|")
 
     /// `\frac{1}{2}` and `\sqrt{\frac{1}{2}}`, innermost braces first.
     private static func stripLatexCommands(_ text: String) -> String {
