@@ -592,4 +592,52 @@ import Testing
         #expect(parked == "(A)3x\(minus)y\(minus)9=0")
     }
 
+
+    @Test func aRectangularBoxDrawsEveryVertexAwayFromTheLineName() {
+        let figure = SpaceFigure(
+            points: [
+                .init(name: "B", x: 0, y: 6, z: 0),
+                .init(name: "C", x: 0, y: 6, z: 4),
+                .init(name: "G", x: 6, y: 9, z: 0),
+            ],
+            edges: nil,
+            line: .init(name: nil, point: [1, 3, 0], direction: [1, 3, 0], through: ["D", "H"], step: nil),
+            plane: .init(name: nil, normal: [1, 3, 0], point: [6, 9, 0], through: ["G"], step: nil)
+        )
+        let checked = figure.validated()
+        let names = Set(checked?.points.map(\.name) ?? [])
+        for name in ["A", "B", "C", "D", "E", "F", "G", "H"] {
+            #expect(names.contains(name))
+        }
+        func at(_ name: String) -> Vector3? {
+            checked?.points.first { $0.name == name }.map(\.vector)
+        }
+        if let d = at("D"), let h = at("H") {
+            let step = h - d
+            #expect(abs(step.z) < 1e-6)
+            #expect(abs(step.y - 3 * step.x) < 1e-6)
+        } else {
+            #expect(Bool(false))
+        }
+        let drawn = figure.projectedIllustration(title: "4.1")
+        let labels = drawn?.elements.filter { $0.kind == .label || $0.kind == .point }.compactMap(\.text) ?? []
+        for name in ["A", "B", "C", "D", "E", "F", "G", "H", "DH"] {
+            #expect(labels.contains(name))
+        }
+        func spot(_ name: String) -> (Double, Double)? {
+            guard let element = drawn?.elements.first(where: { $0.text == name }),
+                  let x = Double(element.x ?? ""), let y = Double(element.y ?? "") else { return nil }
+            return (x, y)
+        }
+        if let line = spot("DH") {
+            for name in ["B", "H", "D"] {
+                guard let vertex = spot(name) else { #expect(Bool(false)); continue }
+                let dx = vertex.0 - line.0, dy = vertex.1 - line.1
+                #expect((dx * dx + dy * dy).squareRoot() >= 0.5)
+            }
+        } else {
+            #expect(Bool(false))
+        }
+    }
+
 }

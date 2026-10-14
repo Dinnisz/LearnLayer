@@ -46,13 +46,14 @@ struct SpaceFigure: Codable, Equatable {
 
     /// Only what checks out: finite points, edges between known points, a
     /// line through the points it names, a plane holding the points it
-    /// names. Nil when nothing is left to draw.
+    /// names. Nil when nothing is left to draw. A rectangular box named by
+    /// some of A…H is completed from the corners the data already fixes.
     func validated() -> SpaceFigure? {
-        var figure = self
-        figure.points = points.filter { [$0.x, $0.y, $0.z].allSatisfy(\.isFinite) && !$0.name.isEmpty }
+        var figure = fillingRectangularBox()
+        figure.points = figure.points.filter { [$0.x, $0.y, $0.z].allSatisfy(\.isFinite) && !$0.name.isEmpty }
         let named = Dictionary(figure.points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
         let scale = max(1, figure.points.map { $0.vector.length }.max() ?? 1)
-        figure.edges = edges?.filter { Self.ends(of: $0, in: named) != nil }
+        figure.edges = figure.edges?.filter { Self.ends(of: $0, in: named) != nil }
         if var line = figure.line {
             let known = (line.through ?? []).compactMap { named[$0] }
             if known.count >= 2, (known[1] - known[0]).length > 1e-9 {
@@ -88,6 +89,76 @@ struct SpaceFigure: Codable, Equatable {
         }
         guard !figure.points.isEmpty || figure.line != nil || figure.plane != nil else { return nil }
         return figure
+    }
+
+    /// A, B, C, G fix a rectangular box with A on Ox and B on Oy. The other
+    /// four corners are named D, E, F, H when the line DH, if there is one,
+    /// runs along the edge that naming gives. A corner the model already
+    /// placed is kept.
+    func fillingRectangularBox() -> SpaceFigure {
+        let named = Dictionary(points.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        if ["A", "D", "E", "F", "H"].allSatisfy({ named[$0] != nil }) { return self }
+        guard let c = named["C"], let g = named["G"] else { return self }
+        guard let anchors = Self.anchors(of: c, and: g, existingA: named["A"], existingB: named["B"]) else { return self }
+        let b = anchors.b.vector
+        let u = anchors.a.vector - b
+        let v = g.vector - b
+        let w = c.vector - b
+        let dh = v - u
+        if let direction = line.flatMap({ Vector3($0.direction) }), direction.length > 1e-6, dh.length > 1e-6 {
+            let parallel = dh.cross(direction).length <= 1e-3 * dh.length * direction.length
+            if !parallel { return self }
+        }
+        func corner(_ name: String, _ point: Vector3) -> Vertex {
+            if let existing = named[name] { return existing }
+            return Vertex(name: name, x: point.x, y: point.y, z: point.z)
+        }
+        var figure = self
+        let built = [
+            corner("B", b), corner("A", b + u), corner("G", b + v), corner("C", b + w),
+            corner("F", b + u + v), corner("D", b + u + w), corner("H", b + v + w), corner("E", b + u + v + w),
+        ]
+        let builtNames = Set(built.map(\.name))
+        figure.points = built + points.filter { !builtNames.contains($0.name) }
+        if (figure.edges ?? []).count < 8 {
+            figure.edges = ["BA", "AF", "FG", "GB", "CD", "DE", "EH", "HC", "BC", "AD", "FE", "GH"]
+        }
+        return figure
+    }
+
+    /// A on Ox and B on Oy, with BA, BG and BC pairwise perpendicular.
+    private static func anchors(
+        of c: Vertex, and g: Vertex, existingA: Vertex?, existingB: Vertex?
+    ) -> (a: Vertex, b: Vertex)? {
+        func perpendicular(_ a: Vertex, _ b: Vertex) -> Bool {
+            let ba = a.vector - b.vector
+            let bg = g.vector - b.vector
+            let bc = c.vector - b.vector
+            let scale = max(ba.length, bg.length, bc.length, 1)
+            let tolerance = 1e-4 * scale * scale
+            return ba.length > 1e-3 && bg.length > 1e-3 && bc.length > 1e-3
+                && abs(ba.dot(bg)) < tolerance && abs(ba.dot(bc)) < tolerance && abs(bg.dot(bc)) < tolerance
+        }
+        if let a = existingA, let b = existingB,
+           abs(a.y) < 1e-3, abs(a.z) < 1e-3, abs(b.x) < 1e-3, abs(b.z) < 1e-3, perpendicular(a, b) {
+            return (a, b)
+        }
+        let k = -g.x * c.x - g.z * c.z
+        let sum = g.y + c.y
+        let product = g.y * c.y - k
+        let discriminant = sum * sum - 4 * product
+        guard discriminant >= -1e-6, abs(g.x) > 1e-6 else { return nil }
+        let root = max(0, discriminant).squareRoot()
+        for bY in [(sum - root) / 2, (sum + root) / 2] where abs(bY) > 1e-3 {
+            let aX = bY * (g.y - bY) / g.x
+            guard abs(aX) > 1e-3 else { continue }
+            if let existingB, abs(existingB.x) > 1e-3 || abs(existingB.z) > 1e-3 || abs(existingB.y - bY) > 1e-2 { continue }
+            if let existingA, abs(existingA.y) > 1e-3 || abs(existingA.z) > 1e-3 || abs(existingA.x - aX) > 1e-2 { continue }
+            let a = existingA ?? Vertex(name: "A", x: aX, y: 0, z: 0)
+            let b = existingB ?? Vertex(name: "B", x: 0, y: bY, z: 0)
+            if perpendicular(a, b) { return (a, b) }
+        }
+        return nil
     }
 
     /// "AB" or "A-B" → the two points; names may be longer than a letter ("A1B1" isn't read).
@@ -221,6 +292,7 @@ struct SpaceFigureView: View {
                 text(item.string, at: spot, color: item.color, size: item.size, weight: item.weight)
                 occupied.append(spot)
             }
+            pending.removeAll()
         }
 
         // The axes, from the origin out past the box, named at their tips.
@@ -238,8 +310,9 @@ struct SpaceFigureView: View {
             place(name, at: CGPoint(x: end.x + dx / length * 12, y: end.y + dy / length * 12), color: muted, size: 14, moves: false)
         }
 
-        // The box the points span, so the frame reads as a solid rather than a flat patch.
-        if let solid = Self.solid(of: figure.points) {
+        // The box the points span, when the figure does not already name the
+        // solid's own edges. A completed parallelepiped draws those instead.
+        if (figure.edges ?? []).count < 8, let solid = Self.solid(of: figure.points) {
             let corners = (0..<8).map { i in
                 Vector3(i & 1 == 0 ? solid.low.x : solid.high.x, i & 2 == 0 ? solid.low.y : solid.high.y, i & 4 == 0 ? solid.low.z : solid.high.z)
             }
@@ -280,7 +353,8 @@ struct SpaceFigureView: View {
             context.stroke(path, with: .color(soft), lineWidth: 1.3)
         }
 
-        // The line, across the box.
+        // The line, across the box. Its name is placed after the vertex names.
+        var lineLabel: (name: String, at: CGPoint)?
         if let line = figure.line, shows(line.step), let p = Vector3(line.point), let d = Vector3(line.direction),
            let (a, b) = Self.clip(point: p, direction: d, to: box) {
             var path = Path()
@@ -289,23 +363,32 @@ struct SpaceFigureView: View {
             context.stroke(path, with: .color(.accentColor), lineWidth: 2)
             let name = (line.name?.isEmpty == false ? line.name : nil) ?? (line.through ?? []).prefix(2).joined()
             if !name.isEmpty {
-                place(name, at: project(b), color: .accentColor, weight: .semibold, moves: true)
+                let start = project(a), end = project(b)
+                let mid = CGPoint(x: (start.x + end.x) / 2, y: (start.y + end.y) / 2)
+                let dx = end.x - start.x, dy = end.y - start.y
+                let length = max(1, (dx * dx + dy * dy).squareRoot())
+                // Beside the middle of the segment, not on the vertex the clip ends at.
+                lineLabel = (name, CGPoint(x: mid.x - dy / length * 26, y: mid.y + dx / length * 26))
             }
         }
 
-        // The points, named away from the figure's centre.
+        // The points, named away from the figure's centre and from each other.
         let centre = figure.points.isEmpty ? Vector3(0, 0, 0)
             : figure.points.map(\.vector).reduce(Vector3(0, 0, 0), +) * (1 / Double(figure.points.count))
         for vertex in figure.points {
             let at = project(vertex.vector)
             context.fill(Path(ellipseIn: CGRect(x: at.x - 3, y: at.y - 3, width: 6, height: 6)), with: .color(.white))
+            occupied.append(at)
             let away = CGPoint(x: at.x - project(centre).x, y: at.y - project(centre).y)
             let length = max(1, (away.x * away.x + away.y * away.y).squareRoot())
             let placed = CGPoint(x: at.x + away.x / length * 16, y: at.y + away.y / length * 16)
-            place(vertex.name, at: placed, color: .white, size: 14, weight: .medium, moves: false)
+            place(vertex.name, at: placed, color: .white, size: 14, weight: .medium, moves: true)
         }
-        // The origin sits near a vertex (A). It moves; the vertex name does not.
-        // The line name (DH) is flushed here too, once H is already occupied.
+        flushLabels()
+        // The origin sits near a vertex (A). The line name steps off every vertex.
+        if let lineLabel {
+            place(lineLabel.name, at: lineLabel.at, color: .accentColor, weight: .semibold, moves: true)
+        }
         place("O", at: project(Vector3(0, 0, 0)) + CGSize(width: -10, height: 10), color: muted, size: 12, moves: true)
         flushLabels()
     }
@@ -444,7 +527,7 @@ extension SpaceFigure {
             return .init(kind: .line, x: n(p.0), y: n(p.1), x2: n(q.0), y2: n(q.1), color: color)
         }
         var elements: [Illustration.Element] = []
-        if let solid = SpaceFigureView.solid(of: figure.points) {
+        if (figure.edges ?? []).count < 8, let solid = SpaceFigureView.solid(of: figure.points) {
             let corners = (0..<8).map { i in
                 Vector3(i & 1 == 0 ? solid.low.x : solid.high.x, i & 2 == 0 ? solid.low.y : solid.high.y, i & 4 == 0 ? solid.low.z : solid.high.z)
             }
@@ -463,10 +546,17 @@ extension SpaceFigure {
            let box = SpaceFigureView.solid(of: figure.points),
            let (a, b) = SpaceFigureView.clip(point: p, direction: d, to: (low: box.low - Vector3(0.2, 0.2, 0.2), high: box.high + Vector3(0.2, 0.2, 0.2))) {
             elements.append(line(a, b, color: "accent"))
-            let end = screen(b)
+            let start = screen(a), end = screen(b)
             let label = (line3.name?.isEmpty == false ? line3.name! : (line3.through ?? []).prefix(2).joined())
             if !label.isEmpty {
-                elements.append(.init(kind: .label, x: n(end.0 + 0.15), y: n(end.1 + 0.25), text: label, color: "accent"))
+                let dx = end.0 - start.0, dy = end.1 - start.1
+                let length = max(1e-6, (dx * dx + dy * dy).squareRoot())
+                elements.append(.init(
+                    kind: .label,
+                    x: n((start.0 + end.0) / 2 - dy / length * 0.45),
+                    y: n((start.1 + end.1) / 2 + dx / length * 0.45),
+                    text: label, color: "accent"
+                ))
             }
         }
         if let plane = figure.plane, let normal = Vector3(plane.normal), let point = Vector3(plane.point),
