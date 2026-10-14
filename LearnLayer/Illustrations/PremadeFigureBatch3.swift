@@ -13,7 +13,7 @@ import Foundation
 extension PremadeFigure {
     enum Batch3Kind: String, CaseIterable {
         // Mathematics
-        case modulus
+        case modulus, bolzano, sequenceTerms
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -21,6 +21,8 @@ extension PremadeFigure {
         let scene: Illustration?
         switch kind {
         case .modulus: scene = compileModulus(title: title, language: language)
+        case .bolzano: scene = compileBolzano(title: title, language: language)
+        case .sequenceTerms: scene = compileSequenceTerms(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -33,21 +35,29 @@ extension PremadeFigure {
     static let batch3PromptText: String = [
         "Mathematics and sciences, built up step by step with pt-PT labels:",
         "modulus {f in x, xMin, xMax, k optional} — graph of f, |f| with the negative part reflected, and the points where |f(x)| = k;",
+        "bolzano {f in x, a, b with f(a)·f(b) < 0, n halvings 1…6} — the intermediate value theorem with bisection of [a, b];",
+        "sequenceTerms {kind \"arithmetic\" (u1, d) | \"geometric\" (u1, r) | \"general\" (u in n), count 4…16} — the terms one by one, with the limit when it converges;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus",
+        "modulus", "bolzano", "sequenceTerms",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
-    static let batch3IntegerParams: [String: ClosedRange<Int>] = [:]
+    static let batch3IntegerParams: [String: ClosedRange<Int>] = ["bolzano.n": 1...6, "sequenceTerms.count": 4...16]
 
     /// One worked sample of every batch 3 type and its variants.
     static let batch3Gallery: [PremadeFigure] = [
         sample("modulus", #"{"f": "x-1", "xMin": -4, "xMax": 6, "k": 2}"#),
         sample("modulus", #"{"f": "x^2-4", "xMin": -4, "xMax": 4, "k": 3}"#),
         sample("modulus", #"{"f": "2*x+3", "xMin": -5, "xMax": 3}"#),
+        sample("bolzano", #"{"f": "x^3-x-2", "a": 1, "b": 2}"#),
+        sample("bolzano", #"{"f": "cos(x)-x", "a": 0, "b": 1.5, "n": 5}"#),
+        sample("sequenceTerms", #"{"kind": "arithmetic", "u1": 2, "d": 3, "count": 8}"#),
+        sample("sequenceTerms", #"{"kind": "geometric", "u1": 8, "r": 0.5, "count": 10}"#),
+        sample("sequenceTerms", #"{"kind": "general", "u": "(2*n+1)/(n+1)", "count": 12}"#),
+        sample("sequenceTerms", #"{"kind": "general", "u": "(-1)^n*n", "count": 9}"#),
     ]
 }
 

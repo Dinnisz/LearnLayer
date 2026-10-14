@@ -78,3 +78,160 @@ import Testing
         }
     }
 }
+
+// MARK: - Bolzano
+
+extension PremadeFigureBatch3MathTests {
+    @Test func bisectionKeepsTheSignChangeAndHalvesTheInterval() throws {
+        let cubic = try #require(PlottedFunction("x^3-x-2"))
+        let steps = try #require(PremadeFigure.bisection(cubic, a: 1, b: 2, count: 4))
+        #expect(steps.count == 4)
+        // Hand-worked: 1.5 → [1.5, 2]; 1.75 → [1.5, 1.75]; 1.625 → [1.5, 1.625]; 1.5625 → [1.5, 1.5625].
+        #expect(steps.map(\.mid) == [1.5, 1.75, 1.625, 1.5625])
+        #expect(steps.map(\.low) == [1.5, 1.5, 1.5, 1.5])
+        #expect(steps.map(\.high) == [2, 1.75, 1.625, 1.5625])
+        let root = 1.5213797068045676          // x³ − x − 2 = 0
+        for step in steps {
+            #expect(step.low <= root && root <= step.high)
+            #expect(cubic.value(step.low) * cubic.value(step.high) <= 0)
+        }
+        for (index, step) in steps.enumerated() { #expect(abs((step.high - step.low) - 1 / pow(2, Double(index + 1))) < 1e-12) }
+        // The theorem needs opposite signs: x² + 1 never changes sign, so there is nothing to bisect.
+        let flat = try #require(PlottedFunction("x^2+1"))
+        #expect(PremadeFigure.bisection(flat, a: -1, b: 2, count: 3) == nil)
+        // A zero found exactly stops the halving.
+        let line = try #require(PlottedFunction("x-1.5"))
+        let exact = try #require(PremadeFigure.bisection(line, a: 1, b: 2, count: 5))
+        #expect(exact.count == 1 && exact[0].mid == 1.5 && exact[0].low == exact[0].high)
+    }
+
+    @Test func bolzanoStatesTheTheoremAndTheEnclosure() throws {
+        let built = try scene("bolzano", #"{"f": "x^3-x-2", "a": 1, "b": 2, "n": 4}"#)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("f(a) = −2"), "\(labels)")
+        #expect(labels.contains("f(b) = 4"))
+        #expect(labels.contains { $0.contains("f(a)·f(b) < 0") && $0.contains("∃ c") })
+        #expect(labels.contains { $0.contains("4 bisseções") && $0.contains("[1,5; 1,5625]") }, "\(labels)")
+        // One bracket row for [a, b] and one per halving, each half as wide as the one before.
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        var widths: [Double] = []
+        for element in built.elements where element.kind == .line && element.color != "muted" && element.dashed != true {
+            guard let y1 = compiled.value(element.y, values), let y2 = compiled.value(element.y2, values), abs(y1 - y2) < 1e-9,
+                  y1 < 2.0, let x1 = compiled.value(element.x, values), let x2 = compiled.value(element.x2, values) else { continue }
+            widths.append(abs(x2 - x1))
+        }
+        #expect(widths.count == 5)
+        for index in 1..<widths.count { #expect(abs(widths[index] * 2 - widths[index - 1]) < 1e-3, "row \(index): \(widths)") }
+        // More halvings narrow the enclosure: the slider recompiles with n.
+        let base = figure("bolzano", #"{"f": "x^3-x-2", "a": 1, "b": 2, "n": 2}"#)
+        let finer = try #require(base.mergingParameters(["n": 5.4]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(finer.parameters?.first { $0.name == "n" }?.value == 5)
+        #expect(AnimatedFigureCheck.finalLabels(finer).contains { $0.contains("5 bisseções") })
+    }
+
+    @Test func bolzanoRefusesWhatTheTheoremDoesNotCover() {
+        for json in [
+            #"{"f": "x^2+1", "a": -1, "b": 2}"#,           // no sign change
+            #"{"f": "1/x", "a": -1, "b": 1}"#,             // a pole between the ends: not continuous
+            #"{"f": "x", "a": 2, "b": 1}"#,
+            #"{"f": "x", "a": -1, "b": 1, "n": 9}"#,
+            #"{"f": "x"}"#,
+        ] {
+            #expect(figure("bolzano", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
+}
+
+// MARK: - Sequence terms
+
+extension PremadeFigureBatch3MathTests {
+    private func spec(_ json: String) throws -> SequenceSpec { try #require(figure("sequenceTerms", json).sequenceSpec()) }
+
+    @Test func sequenceTermsFollowTheirFormulas() throws {
+        let arithmetic = try spec(#"{"kind": "arithmetic", "u1": 2, "d": 3}"#)
+        #expect(arithmetic.terms(5) == [2, 5, 8, 11, 14])
+        let geometric = try spec(#"{"kind": "geometric", "u1": 8, "r": 0.5}"#)
+        #expect(geometric.terms(5) == [8, 4, 2, 1, 0.5])
+        let general = try spec(#"{"kind": "general", "u": "(2*n+1)/(n+1)"}"#)
+        #expect(abs(general.term(1) - 1.5) < 1e-12 && abs(general.term(3) - 7.0 / 4.0) < 1e-12)
+        // uₙ₊₁ − uₙ is constant for the arithmetic one, uₙ₊₁/uₙ for the geometric one.
+        let a = arithmetic.terms(8), g = geometric.terms(8)
+        for index in 1..<8 {
+            #expect(abs((a[index] - a[index - 1]) - 3) < 1e-12)
+            #expect(abs(g[index] / g[index - 1] - 0.5) < 1e-12)
+        }
+    }
+
+    @Test func sequenceBehaviourIsClassifiedCorrectly() throws {
+        func behaviour(_ json: String) throws -> SequenceSpec.Behaviour { try spec(json).behaviour }
+        #expect(try behaviour(#"{"kind": "arithmetic", "u1": 2, "d": 3}"#) == .diverges(1))
+        #expect(try behaviour(#"{"kind": "arithmetic", "u1": 2, "d": -3}"#) == .diverges(-1))
+        #expect(try behaviour(#"{"kind": "arithmetic", "u1": 2, "d": 0}"#) == .converges(2))
+        #expect(try behaviour(#"{"kind": "geometric", "u1": 8, "r": 0.5}"#) == .converges(0))
+        #expect(try behaviour(#"{"kind": "geometric", "u1": 8, "r": -0.5}"#) == .converges(0))
+        #expect(try behaviour(#"{"kind": "geometric", "u1": 8, "r": 2}"#) == .diverges(1))
+        #expect(try behaviour(#"{"kind": "geometric", "u1": -8, "r": 2}"#) == .diverges(-1))
+        #expect(try behaviour(#"{"kind": "geometric", "u1": 8, "r": -1}"#) == .oscillates)
+        #expect(try behaviour(#"{"kind": "geometric", "u1": 8, "r": -2}"#) == .oscillates)
+        #expect(try behaviour(#"{"kind": "geometric", "u1": 8, "r": 1}"#) == .converges(8))
+        // Formulas in n: limits found numerically far out.
+        for (formula, limit) in [("1/n", 0.0), ("(2*n+1)/(n+1)", 2.0), ("n/(3*n+1)", 1.0 / 3.0), ("1/sqrt(n)", 0.0), ("(-1)^n/n", 0.0), ("(1+1/n)^n", M_E)] {
+            guard case .converges(let value) = try behaviour(#"{"kind": "general", "u": "\#(formula)"}"#) else {
+                Issue.record("\(formula) should converge")
+                continue
+            }
+            #expect(abs(value - limit) < 1e-3, "\(formula) → \(value)")
+        }
+        #expect(try behaviour(#"{"kind": "general", "u": "n^2"}"#) == .diverges(1))
+        #expect(try behaviour(#"{"kind": "general", "u": "-n"}"#) == .diverges(-1))
+        #expect(try behaviour(#"{"kind": "general", "u": "ln(n)"}"#) == .diverges(1))
+        #expect(try behaviour(#"{"kind": "general", "u": "(-1)^n"}"#) == .oscillates)
+        #expect(try behaviour(#"{"kind": "general", "u": "(-1)^n*n"}"#) == .oscillates)
+        #expect(try behaviour(#"{"kind": "general", "u": "sin(n)"}"#) == .oscillates)
+    }
+
+    @Test func sequenceFigureDrawsEachTermAndTheLimit() throws {
+        let built = try scene("sequenceTerms", #"{"kind": "geometric", "u1": 8, "r": 0.5, "count": 10}"#)
+        let compiled = CompiledIllustration(built)
+        let end = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        let early = AnimatedFigureCheck.values(at: 1.4 + 0.28 * 2.5)
+        let dots = built.elements.filter { $0.kind == .point && $0.color == "white" }
+        #expect(dots.count == 10)
+        // The terms appear one after the other: after 3 steps of the clock only three are shown.
+        let shownEarly = dots.filter { (compiled.value($0.visible, early) ?? -1) > 0 }
+        #expect(shownEarly.count == 3)
+        // Each dot sits above its n, and a term is half the one before: its height above the axis halves.
+        let axis = try #require(built.elements.first { $0.kind == .arrow }.flatMap { Double($0.y ?? "") })
+        let xs = dots.compactMap { compiled.value($0.x, end) }, ys = dots.compactMap { compiled.value($0.y, end) }
+        #expect(xs == xs.sorted())
+        for index in 1..<ys.count { #expect(abs((ys[index] - axis) * 2 - (ys[index - 1] - axis)) < 2e-3, "term \(index + 1)") }
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("L = 0"), "\(labels)")
+        #expect(labels.contains { $0.contains("converge para 0") && $0.contains("0,5") })
+        #expect(labels.contains { $0.contains("uₙ = 8·0,5ⁿ⁻¹") })
+        // The dashed line of the limit is at the height of 0, the x axis.
+        let limitLine = try #require(built.elements.first { $0.kind == .line && $0.color == "second" })
+        #expect(abs((compiled.value(limitLine.y, end) ?? -9) - axis) < 1e-3)
+        // A divergent one has none.
+        let rising = AnimatedFigureCheck.finalLabels(try scene("sequenceTerms", #"{"kind": "arithmetic", "u1": 2, "d": 3, "count": 8}"#))
+        #expect(!rising.contains { $0.hasPrefix("L =") })
+        #expect(rising.contains { $0.contains("crescente") && $0.contains("+∞") })
+        #expect(rising.contains { $0.contains("uₙ = 2 + (n − 1)·3") })
+        // The slider moves the ratio: with r = 1.5 the sequence now diverges.
+        let sliding = figure("sequenceTerms", #"{"kind": "geometric", "u1": 8, "r": 0.5, "count": 10}"#)
+        let grown = try #require(sliding.mergingParameters(["r": 1.5, "count": 7.2]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(grown).contains { $0.contains("diverge") })
+        #expect(grown.elements.filter { $0.kind == .point && $0.color == "white" }.count == 7)
+    }
+
+    @Test func sequenceRefusesWhatItCannotSayAnythingAbout() {
+        for json in [
+            #"{"kind": "arithmetic", "u1": 2}"#, #"{"kind": "geometric", "u1": 8}"#, #"{"kind": "general", "u": "x+1"}"#,
+            #"{"kind": "general"}"#, #"{"kind": "harmonic"}"#, #"{"kind": "arithmetic", "u1": 1, "d": 1, "count": 2}"#,
+            #"{"kind": "geometric", "u1": 1e8, "r": 1000, "count": 16}"#,
+        ] {
+            #expect(figure("sequenceTerms", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
+}
