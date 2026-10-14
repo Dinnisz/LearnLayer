@@ -107,6 +107,18 @@ struct SpaceFigureDrawingTests {
         }
     }
 
+    @Test func everyLabelledVertexLiesOnThreeEdges() throws {
+        let checked = try #require(figure.validated())
+        let frame = SpaceFigure.Frame(width: 10, height: 6, yUp: true, textSize: 14.0 / 46)
+        let drawing = checked.drawing(yaw: SpaceFigure.stillYaw, pitch: SpaceFigure.stillPitch, in: frame, measure: Self.measure(frame))
+        let edges = drawing.strokes.filter { $0.role == .edge || $0.role == .frame }
+        for name in ["A", "B", "C", "D", "E", "F", "G", "H"] {
+            let dot = try #require(drawing.dot(name))
+            let incident = edges.filter { Self.distance(from: dot, to: $0) < 0.28 }.count
+            #expect(incident >= 3, "\(name) lies on \(incident) edges, expected at least 3")
+        }
+    }
+
     @Test func theStillPictureDrawsTheLayoutAsLaidOut() throws {
         let drawing = try #require(figure.stillDrawing())
         let illustration = try #require(figure.projectedIllustration(title: "4.1"))
@@ -115,10 +127,8 @@ struct SpaceFigureDrawingTests {
         for name in drawing.names {
             let label = try #require(labels.first { $0.text == name.text })
             #expect(label.anchor == "center")
-            let expectedX = name.role == .vertex ? (drawing.dot(name.text)?.x ?? name.box.midX) : name.box.midX
-            let expectedY = name.role == .vertex ? (drawing.dot(name.text)?.y ?? name.box.midY) : name.box.midY
-            #expect(abs((Double(label.x ?? "") ?? .nan) - expectedX) < 1e-3)
-            #expect(abs((Double(label.y ?? "") ?? .nan) - expectedY) < 1e-3)
+            #expect(abs((Double(label.x ?? "") ?? .nan) - name.box.midX) < 1e-3)
+            #expect(abs((Double(label.y ?? "") ?? .nan) - name.box.midY) < 1e-3)
         }
         // The points carry no text of their own: their names are the labels.
         #expect(illustration.elements.filter { $0.kind == .point }.allSatisfy { $0.text == nil })

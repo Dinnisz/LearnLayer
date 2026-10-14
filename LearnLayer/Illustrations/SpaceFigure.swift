@@ -112,8 +112,9 @@ struct SpaceFigure: Codable, Equatable {
             edgeDH = direction
         }
         guard let corners = BoxCompletion.complete(given, edgeDH: edgeDH) else { return self }
+        // Every corner from the box the data fixes; a stray model vertex (e.g. E
+        // beside A) must not override the projection.
         let built = BoxCompletion.corners.map { corner -> Vertex in
-            if let existing = named[corner.name] { return existing }
             let p = corners[corner.name]!
             return Vertex(name: corner.name, x: p.x, y: p.y, z: p.z)
         }
@@ -174,13 +175,8 @@ extension SpaceFigure {
             case .line: color = "accent"
             case .plane: color = "second"
             }
-            // A vertex letter sits on its dot; the others stay where layout put them.
-            let at: (Double, Double)
-            if name.role == .vertex, let dot = drawing.dot(name.text) {
-                at = (dot.x, dot.y)
-            } else {
-                at = (name.box.midX, name.box.midY)
-            }
+            // Vertex letters beside their dots; axis, line and plane names as laid out.
+            let at = (name.box.midX, name.box.midY)
             elements.append(.init(kind: .label, x: n(at.0), y: n(at.1), text: name.text, color: color, anchor: "center"))
         }
         guard !elements.isEmpty else { return nil }
