@@ -185,8 +185,7 @@ struct VoiceMascotView: View {
         if look.morph.isShaped {
             // A pen in the hand wobbles a little. While it traces a ring, `penTurn`
             // swings the barrel out past the stroke.
-            // Small enough that the barrel, swung up, still clears the glyphs.
-            let jiggle = frame.animates ? sin(time * 13) * 0.02 * look.morph.pen : 0
+            let jiggle = frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0
             let outline = MascotShapes.covering(look.morph).map { point in
                 MascotShapes.rotated(point, by: frame.penTurn + jiggle)
             }
@@ -206,15 +205,15 @@ struct VoiceMascotView: View {
 
         if look.morph.pen > 0.05 {
             // A light band across the barrel, leaning with the pen, away from the nib.
-            let lean = MascotShapes.penTilt + frame.penTurn + (frame.animates ? sin(time * 13) * 0.02 * look.morph.pen : 0)
-            let left = MascotShapes.rotated(MascotPoint(x: 0.02, y: -0.45), by: lean)
-            let right = MascotShapes.rotated(MascotPoint(x: 0.065, y: -0.45), by: lean)
+            let lean = MascotShapes.penTilt + frame.penTurn + (frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0)
+            let left = MascotShapes.rotated(MascotPoint(x: -0.22, y: -0.50), by: lean)
+            let right = MascotShapes.rotated(MascotPoint(x: 0.22, y: -0.50), by: lean)
             var cut = Path()
             cut.move(to: CGPoint(x: center.x + CGFloat(left.x) * radius, y: center.y + CGFloat(left.y) * radius))
             cut.addLine(to: CGPoint(x: center.x + CGFloat(right.x) * radius, y: center.y + CGFloat(right.y) * radius))
             var penContext = context
             penContext.opacity = look.morph.pen
-            penContext.stroke(cut, with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 0.55 * unit, lineCap: .butt))
+            penContext.stroke(cut, with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.2 * unit, lineCap: .round))
         }
     }
 

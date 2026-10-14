@@ -246,6 +246,38 @@ struct MascotMotionTests {
         let mid = MascotShapes.covering(MascotMorph(orb: 0.5, pen: 0.5, arrow: 0))
         let midInner = mid.map { hypotenuse($0.x, $0.y) }.min() ?? 0
         #expect(midInner > 0.4, "a half-morphed shape does not collapse inside the ring")
+        let midRadii = mid.map { hypotenuse($0.x, $0.y) }
+        var peaks = 0
+        for index in midRadii.indices {
+            let earlier = midRadii[(index + midRadii.count - 1) % midRadii.count]
+            let later = midRadii[(index + 1) % midRadii.count]
+            if midRadii[index] > earlier + 0.01, midRadii[index] > later + 0.01 { peaks += 1 }
+        }
+        #expect(peaks == 2, "the halfway shape is an oval")
+    }
+
+    @Test func thePenKeepsItsWidthWhileDrawing() {
+        let minimumAcross = 0.5
+        let minimumAlong = 1.5
+        let resting = MascotShapes.breadth(MascotShapes.penOutline, along: MascotShapes.tip(of: .pen))
+        #expect(resting.across >= minimumAcross, "the barrel keeps its width")
+        #expect(resting.along >= minimumAlong, "and its length")
+        let moments = [
+            MascotPreview.time(of: .underline, fraction: 0.2),
+            MascotPreview.time(of: .underline, fraction: 0.7),
+            MascotPreview.time(of: .circle, fraction: 0.25),
+            MascotPreview.time(of: .circle, fraction: 0.75),
+            MascotPreview.time(of: .circleHold, fraction: 0.5),
+        ]
+        for time in moments {
+            let sample = MascotPreview.sample(at: time)
+            #expect(sample.shape == .pen)
+            let turned = MascotShapes.penOutline.map { MascotShapes.rotated($0, by: sample.penTurn) }
+            let axis = MascotShapes.tip(of: .pen, turnedBy: sample.penTurn)
+            let size = MascotShapes.breadth(turned, along: axis)
+            #expect(size.across >= minimumAcross, "the pen stays wide while it draws")
+            #expect(size.along >= minimumAlong, "and stays long")
+        }
     }
 
     @Test func thePreviewPassUnderlinesThenCirclesAndReturnsHome() throws {
@@ -291,19 +323,22 @@ struct MascotMotionTests {
         #expect(line.shape == .pen)
         #expect(!line.symbolBlue)
         #expect(line.stroke > 0.2 && line.stroke < 0.9)
+        #expect(MascotPreview.underlinePath.count == 2)
+        #expect(MascotPreview.underlinePath[0].y == MascotPreview.underlinePath[1].y, "one straight stroke")
         let nib = MascotPreview.underlinePath[0]
         let anchor = MascotPreview.lineAnchor
-        #expect(anchor.x > nib.x + 28, "the pen's body is to the right of its tip")
-        #expect(anchor.y <= nib.y, "and beside the stroke")
-        #expect(line.penTurn == 0)
-        #expect(MascotShapes.turn(along: MascotPreview.underlinePath, nib: nib) == 0)
-        let tip = MascotShapes.tip(of: .pen)
+        #expect(anchor.x > nib.x + 16, "the pen's body is to the right of its tip")
+        #expect(anchor.y < nib.y - 26, "and above it, off the formula")
+        #expect(line.penTurn == MascotShapes.turn(along: MascotPreview.underlinePath, nib: nib))
+        #expect(MascotShapes.ringCenter(of: MascotPreview.underlinePath) == nil)
+        let tip = MascotShapes.tip(of: .pen, turnedBy: line.penTurn)
+        let outline = MascotShapes.penOutline.map { MascotShapes.rotated($0, by: line.penTurn) }
         for step in 0...10 {
             let fraction = MascotKinematics.ease(Double(step) / 10)
             let from = MascotPreview.underlinePath[0]
             let to = MascotPreview.underlinePath[MascotPreview.underlinePath.count - 1]
             let at = MascotPoint(x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction)
-            for point in MascotShapes.penOutline {
+            for point in outline {
                 let world = MascotPoint(
                     x: at.x + (point.x - tip.x) * VoiceMascot.reach,
                     y: at.y + (point.y - tip.y) * VoiceMascot.reach
@@ -314,6 +349,16 @@ struct MascotMotionTests {
                         && world.y > rect.y && world.y < rect.y + rect.height
                 }
                 #expect(!hits, "the barrel stays off the glyphs")
+            }
+        }
+        let formulaLeft = MascotPreview.glyphs.map(\.rect.x).min() ?? 0
+        let formulaRight = MascotPreview.glyphs.map { $0.rect.x + $0.rect.width }.max() ?? 0
+        for step in 0...20 {
+            let gliding = MascotPreview.sample(at: MascotPreview.time(of: .glide, fraction: Double(step) / 20))
+            let overlaps = gliding.center.x + VoiceMascot.size / 2 > formulaLeft
+                && gliding.center.x - VoiceMascot.size / 2 < formulaRight
+            if overlaps {
+                #expect(gliding.center.y + VoiceMascot.size / 2 < glyphTop, "the glide stays above the formula")
             }
         }
         let circled = MascotPreview.symbolRect
