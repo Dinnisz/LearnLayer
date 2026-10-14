@@ -915,3 +915,167 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.start(3) + 2.2), parameters: parameters)
     }
 }
+
+// MARK: - Punnett square
+
+extension PremadeFigure {
+    struct PunnettSquare: Equatable {
+        /// The letters of the genes, in order (one for a monohybrid cross, two for a dihybrid one).
+        var genes: [Character]
+        var gametes1: [String]
+        var gametes2: [String]
+        /// cells[row][column]: the genotype written dominant allele first.
+        var cells: [[String]]
+
+        /// The genotypes that occur, dominant homozygous first, with how many cells have each.
+        var genotypeCounts: [(genotype: String, count: Int)] {
+            var counts: [String: Int] = [:]
+            for row in cells { for cell in row { counts[cell, default: 0] += 1 } }
+            return counts.keys.sorted { rank($0).lexicographicallyPrecedes(rank($1)) }.map { ($0, counts[$0] ?? 0) }
+        }
+
+        /// The phenotype classes (`A_B_`, `A_bb`, `aaB_`, `aabb`) with how many cells show each.
+        var phenotypeCounts: [(phenotype: String, count: Int)] {
+            var counts: [String: Int] = [:]
+            for row in cells { for cell in row { counts[phenotype(of: cell), default: 0] += 1 } }
+            return counts.keys.sorted { rank($0).lexicographicallyPrecedes(rank($1)) }.map { ($0, counts[$0] ?? 0) }
+        }
+
+        /// A genotype's class: a dominant allele present means the dominant trait (`A_`), otherwise `aa`.
+        func phenotype(of genotype: String) -> String {
+            let letters = Array(genotype)
+            var text = ""
+            var index = 0
+            while index + 1 < letters.count {
+                let pair = [letters[index], letters[index + 1]]
+                text += pair.contains(where: \.isUppercase) ? "\(pair.first(where: \.isUppercase) ?? "_")_" : "\(letters[index])\(letters[index])"
+                index += 2
+            }
+            return text
+        }
+
+        /// Sorting key: per gene, dominant homozygous (0), heterozygous (1), recessive homozygous (2); classes the same way.
+        private func rank(_ text: String) -> [Int] {
+            var result: [Int] = []
+            var letters = Array(text)
+            while letters.count >= 2 {
+                let first = letters.removeFirst(), second = letters.removeFirst()
+                if second == "_" { result.append(0) } else if first.isUppercase && second.isUppercase { result.append(0) } else if first.isUppercase != second.isUppercase { result.append(1) } else { result.append(2) }
+            }
+            return result
+        }
+    }
+
+    /// The gametes of a genotype such as "Aa" or "AaBb": one allele of every gene, in all combinations.
+    static func gametes(of genotype: String) -> [String]? {
+        let letters = Array(genotype)
+        guard letters.count == 2 || letters.count == 4, letters.allSatisfy(\.isLetter) else { return nil }
+        var result: [String] = [""]
+        var index = 0
+        while index < letters.count {
+            let pair = [letters[index], letters[index + 1]]
+            // The two alleles of a gene are the same letter, in either case.
+            guard String(pair[0]).lowercased() == String(pair[1]).lowercased() else { return nil }
+            result = result.flatMap { prefix in pair.map { prefix + String($0) } }
+            index += 2
+        }
+        return result
+    }
+
+    static func punnettSquare(parent1: String, parent2: String) -> PunnettSquare? {
+        guard let first = gametes(of: parent1), let second = gametes(of: parent2) else { return nil }
+        let genes1 = stride(from: 0, to: parent1.count, by: 2).map { Array(parent1)[$0] }
+        let genes2 = stride(from: 0, to: parent2.count, by: 2).map { Array(parent2)[$0] }
+        // The same genes, in the same order, whatever the case.
+        guard genes1.count == genes2.count, zip(genes1, genes2).allSatisfy({ String($0).lowercased() == String($1).lowercased() }) else { return nil }
+        let cells = first.map { mother in
+            second.map { father -> String in
+                var genotype = ""
+                for gene in 0..<genes1.count {
+                    let pair = [Array(mother)[gene], Array(father)[gene]]
+                    genotype += String(pair.sorted { $0.isUppercase && !$1.isUppercase })
+                }
+                return genotype
+            }
+        }
+        return PunnettSquare(genes: genes1.map { Character(String($0).lowercased()) }, gametes1: first, gametes2: second, cells: cells)
+    }
+
+    private static func fraction(_ count: Int, of total: Int) -> String {
+        func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+        let divisor = gcd(count, total)
+        let top = count / divisor, bottom = total / divisor
+        return bottom == 1 ? "\(top)" : "\(top)/\(bottom)"
+    }
+
+    func compilePunnettSquare(title: String, language: String) -> Illustration? {
+        guard let one = textParam("parent1"), let two = textParam("parent2"), let square = Self.punnettSquare(parent1: one, parent2: two) else { return nil }
+        var canvas = FigureCanvas(language: language)
+        let size = square.cells.count
+        let total = size * size
+        // Words first: the cross and its gametes; the lists of results are written at the right.
+        let gameteText1 = square.gametes1.joined(separator: " "), gameteText2 = square.gametes2.joined(separator: " ")
+        canvas.caption(canvas.say("Cruzamento \(one) × \(two)  ·  gâmetas \(gameteText1) × \(gameteText2)", "Cross \(one) × \(two)  ·  gametes \(gameteText1) × \(gameteText2)"),
+                       row: 0, color: "white", visible: Anim.after(Teach.start(0)))
+
+        // The grid: the first parent's gametes down the side, the second's across the top.
+        let cellWidth = size == 2 ? 1.4 : 1.15, cellHeight = size == 2 ? 1.0 : 0.72
+        let left = 2.1, top = 3.9
+        func centre(_ row: Int, _ column: Int) -> Point2D {
+            Point2D(x: left + cellWidth * (Double(column) + 0.5), y: top - cellHeight * (Double(row) + 0.5))
+        }
+        let bottom = top - cellHeight * Double(size), right = left + cellWidth * Double(size)
+        let frame = Anim.after(Teach.start(0))
+        for index in 0...size {
+            canvas.line(left, top - cellHeight * Double(index), right, top - cellHeight * Double(index), color: "muted", visible: frame)
+            canvas.line(left + cellWidth * Double(index), top, left + cellWidth * Double(index), bottom, color: "muted", visible: frame)
+        }
+        for (column, gamete) in square.gametes2.enumerated() {
+            canvas.label(gamete, centre(0, column).x, top + 0.35, anchor: "center", color: "second", visible: frame)
+        }
+        for (row, gamete) in square.gametes1.enumerated() {
+            canvas.label(gamete, left - 0.2, centre(row, 0).y, anchor: "trailing", color: "accent", visible: frame)
+        }
+        // Step 2: every cell gets the genotype its two gametes make, one after another.
+        let delay = min(0.3, 2.4 / Double(total))
+        for row in 0..<size {
+            for column in 0..<size {
+                let shown = Anim.after(Teach.start(1) + delay * Double(row * size + column))
+                canvas.label(square.cells[row][column], centre(row, column).x, centre(row, column).y, anchor: "center", color: "white", visible: shown)
+            }
+        }
+        // Step 3: the genotypes, counted. Step 4: the phenotypes, counted, and the cells coloured by their class.
+        let genotypes = square.genotypeCounts, phenotypes = square.phenotypeCounts
+        let cellsEnd = Teach.start(1) + delay * Double(total)
+        let genotypesAt = cellsEnd + 0.4, phenotypesAt = genotypesAt + 1.3
+        // The lists at the right: one column when short, two when long, a row every 0.47 so that no two touch.
+        func list(_ entries: [(String, Int)], title: String, titleY: Double, firstRow: Double, rows: Int, at when: Double, color: (String) -> String) {
+            canvas.label(title, 7.0, titleY, anchor: "leading", color: "muted", visible: Anim.after(when))
+            for (index, entry) in entries.enumerated() {
+                let column = index / rows, row = index % rows
+                canvas.label("\(Self.fraction(entry.1, of: total)) \(entry.0)", 7.0 + 1.55 * Double(column), firstRow - 0.47 * Double(row), anchor: "leading",
+                             color: color(entry.0), visible: Anim.after(when))
+            }
+        }
+        list(genotypes.map { ($0.genotype, $0.count) }, title: canvas.say("Genótipos", "Genotypes"), titleY: 4.62, firstRow: 4.12,
+             rows: genotypes.count > 5 ? 5 : max(genotypes.count, 1), at: genotypesAt, color: { _ in "white" })
+        // A class with every gene dominant is blue, every gene recessive orange, the others grey.
+        func color(_ phenotype: String) -> String {
+            let genes = phenotype.count / 2, dominant = phenotype.filter { $0 == "_" }.count
+            return dominant == genes ? "accent" : (dominant == 0 ? "second" : "muted")
+        }
+        let genotypeRows = genotypes.count > 5 ? 5 : genotypes.count
+        let phenotypeTitle = 4.12 - 0.47 * Double(genotypeRows - 1) - 0.55
+        list(phenotypes.map { ($0.phenotype, $0.count) }, title: canvas.say("Fenótipos", "Phenotypes"), titleY: phenotypeTitle, firstRow: phenotypeTitle - 0.5,
+             rows: phenotypes.count > 3 ? 2 : max(phenotypes.count, 1), at: phenotypesAt, color: color)
+        for row in 0..<size {
+            for column in 0..<size {
+                let class_ = square.phenotype(of: square.cells[row][column])
+                canvas.box(centre(row, column).x - cellWidth / 2 + 0.04, centre(row, column).y - cellHeight / 2 + 0.04, width: cellWidth - 0.08, height: cellHeight - 0.08,
+                           color: color(class_), visible: Anim.after(phenotypesAt))
+            }
+        }
+        canvas.recordSteps([0, Teach.start(0) + 0.1, cellsEnd + 0.15, genotypesAt + 0.1, phenotypesAt + 0.1])
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: phenotypesAt + 1.2))
+    }
+}

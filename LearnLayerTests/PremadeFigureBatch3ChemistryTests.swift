@@ -574,4 +574,103 @@ import Testing
             #expect(figure("concentrationTime", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
+
+    // MARK: Punnett square
+
+    @Test func gametesAndCrossesFollowMendel() throws {
+        #expect(PremadeFigure.gametes(of: "Aa") == ["A", "a"] && PremadeFigure.gametes(of: "AA") == ["A", "A"])
+        #expect(PremadeFigure.gametes(of: "AaBb") == ["AB", "Ab", "aB", "ab"])
+        #expect(PremadeFigure.gametes(of: "aabb") == ["ab", "ab", "ab", "ab"])
+        #expect(PremadeFigure.gametes(of: "Ab") == nil && PremadeFigure.gametes(of: "A") == nil && PremadeFigure.gametes(of: "AaBbCc") == nil && PremadeFigure.gametes(of: "A1") == nil)
+        // Aa × Aa: 1 AA : 2 Aa : 1 aa, three dominant for one recessive.
+        let monohybrid = try #require(PremadeFigure.punnettSquare(parent1: "Aa", parent2: "Aa"))
+        #expect(monohybrid.cells == [["AA", "Aa"], ["Aa", "aa"]])
+        #expect(monohybrid.genotypeCounts.map(\.genotype) == ["AA", "Aa", "aa"] && monohybrid.genotypeCounts.map(\.count) == [1, 2, 1])
+        #expect(monohybrid.phenotypeCounts.map(\.phenotype) == ["A_", "aa"] && monohybrid.phenotypeCounts.map(\.count) == [3, 1])
+        // Test cross Aa × aa: 1 : 1. AA × aa: all heterozygous.
+        let testCross = try #require(PremadeFigure.punnettSquare(parent1: "Aa", parent2: "aa"))
+        #expect(testCross.genotypeCounts.map(\.count) == [2, 2] && testCross.phenotypeCounts.map(\.count) == [2, 2])
+        let uniform = try #require(PremadeFigure.punnettSquare(parent1: "AA", parent2: "aa"))
+        #expect(uniform.genotypeCounts.map(\.genotype) == ["Aa"] && uniform.genotypeCounts.map(\.count) == [4] && uniform.phenotypeCounts.map(\.phenotype) == ["A_"])
+        // Dihybrid AaBb × AaBb: nine genotypes 1 : 2 : 1 : 2 : 4 : 2 : 1 : 2 : 1 and the classical 9 : 3 : 3 : 1.
+        let dihybrid = try #require(PremadeFigure.punnettSquare(parent1: "AaBb", parent2: "AaBb"))
+        #expect(dihybrid.cells.count == 4 && dihybrid.cells.allSatisfy { $0.count == 4 })
+        #expect(dihybrid.genotypeCounts.map(\.genotype) == ["AABB", "AABb", "AAbb", "AaBB", "AaBb", "Aabb", "aaBB", "aaBb", "aabb"])
+        #expect(dihybrid.genotypeCounts.map(\.count) == [1, 2, 1, 2, 4, 2, 1, 2, 1])
+        #expect(dihybrid.phenotypeCounts.map(\.phenotype) == ["A_B_", "A_bb", "aaB_", "aabb"] && dihybrid.phenotypeCounts.map(\.count) == [9, 3, 3, 1])
+        #expect(dihybrid.genotypeCounts.map(\.count).reduce(0, +) == 16)
+        // Every genotype has its alleles written dominant first, and the first parent supplies one allele of each gene.
+        for row in dihybrid.cells.indices {
+            for column in dihybrid.cells.indices {
+                let cell = dihybrid.cells[row][column]
+                #expect(cell.count == 4 && Array(cell)[0].lowercased() == "a" && Array(cell)[2].lowercased() == "b")
+                for gene in 0..<2 {
+                    let alleles = [Array(dihybrid.gametes1[row])[gene], Array(dihybrid.gametes2[column])[gene]]
+                    #expect(Set(alleles.map(String.init)) == Set([String(Array(cell)[2 * gene]), String(Array(cell)[2 * gene + 1])]))
+                }
+            }
+        }
+        // Different genes in the two parents cannot be crossed.
+        #expect(PremadeFigure.punnettSquare(parent1: "Aa", parent2: "Bb") == nil && PremadeFigure.punnettSquare(parent1: "Aa", parent2: "AaBb") == nil)
+        // A recessive-by-recessive cross breeds true.
+        let pure = try #require(PremadeFigure.punnettSquare(parent1: "aabb", parent2: "aabb"))
+        #expect(pure.phenotypeCounts.map(\.phenotype) == ["aabb"] && pure.phenotypeCounts.map(\.count) == [16])
+    }
+
+    @Test func punnettFigureFillsTheGridCellByCellAndCountsTheClasses() throws {
+        let built = try scene("punnettSquare", #"{"parent1": "AaBb", "parent2": "AaBb"}"#)
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("Cruzamento AaBb × AaBb  ·  gâmetas AB Ab aB ab × AB Ab aB ab"), "\(labels)")
+        // The 16 genotypes in the grid are in the right cells: positions follow the gametes (row = first parent, column = second).
+        let square = try #require(PremadeFigure.punnettSquare(parent1: "AaBb", parent2: "AaBb"))
+        let gridLines = built.elements.filter { $0.kind == .line }
+        #expect(gridLines.count == 10, "five horizontal and five vertical lines")
+        let verticals = try gridLines.filter { $0.x == $0.x2 }.map { try #require(compiled.value($0.x, values)) }.sorted()
+        let horizontals = try gridLines.filter { $0.y == $0.y2 }.map { try #require(compiled.value($0.y, values)) }.sorted(by: >)
+        #expect(verticals.count == 5 && horizontals.count == 5)
+        for row in 0..<4 {
+            for column in 0..<4 {
+                let x = (verticals[column] + verticals[column + 1]) / 2, y = (horizontals[row] + horizontals[row + 1]) / 2
+                let cell = try #require(built.elements.first { element in
+                    guard element.kind == .label, element.text == square.cells[row][column], let ex = compiled.value(element.x, values), let ey = compiled.value(element.y, values) else { return false }
+                    return abs(ex - x) < 1e-6 && abs(ey - y) < 1e-6
+                }, "\(square.cells[row][column]) is not in cell (\(row), \(column))")
+                _ = cell
+            }
+        }
+        // The cells come one after another, in reading order.
+        func shownCells(_ time: Double) -> Int {
+            let at = AnimatedFigureCheck.values(at: time)
+            return built.elements.filter { $0.kind == .label && square.cells.joined().contains($0.text ?? "#") && !(["AB", "Ab", "aB", "ab"].contains($0.text ?? "")) && (compiled.value($0.visible, at) ?? 0) > 0 }.count
+        }
+        #expect(shownCells(Teach.start(1) - 0.1) == 0 && shownCells(Teach.start(1) + 0.19 + 1.5 * 0.15) == 3 && shownCells(0.95 * (built.duration ?? 0)) == 16)
+        // The lists: every genotype and class with its fraction of the 16 cells.
+        for text in ["1/16 AABB", "1/8 AABb", "1/16 AAbb", "1/8 AaBB", "1/4 AaBb", "1/8 Aabb", "1/16 aaBB", "1/8 aaBb", "1/16 aabb", "9/16 A_B_", "3/16 A_bb", "3/16 aaB_"] {
+            #expect(labels.contains(text), "\(text) missing in \(labels)")
+        }
+        #expect(labels.contains("Genótipos") && labels.contains("Fenótipos"))
+        // Cells are coloured by class: blue where every gene shows the dominant trait (9 cells), orange for aabb (1 cell), grey for the rest.
+        let boxes = built.elements.filter { $0.kind == .rect }
+        #expect(boxes.count == 16 && boxes.filter { $0.color == "accent" }.count == 9 && boxes.filter { $0.color == "second" }.count == 1 && boxes.filter { $0.color == "muted" }.count == 6)
+        // Monohybrid: a bigger 2 × 2 grid.
+        let single = try scene("punnettSquare", #"{"parent1": "Aa", "parent2": "Aa"}"#)
+        let singleLabels = AnimatedFigureCheck.finalLabels(single)
+        for text in ["1/4 AA", "1/2 Aa", "1/4 aa", "3/4 A_", "1/4 aa"] { #expect(singleLabels.contains(text), "\(text) missing in \(singleLabels)") }
+        #expect(single.elements.filter { $0.kind == .line }.count == 6)
+        // Order of the steps: grid and gametes first, then the cells, then the genotypes, finally the phenotypes.
+        let early = AnimatedFigureCheck.labels(single, at: Teach.start(0) + 0.2)
+        #expect(early.contains("A") && early.contains("a") && !early.contains("AA") && !early.contains("Genótipos"), "\(early)")
+        #expect(single.stepPlayback?.stepCount == 5)
+        let english = try #require(figure("punnettSquare", #"{"parent1": "Aa", "parent2": "aa"}"#).compile(title: "t", language: "English"))
+        #expect(AnimatedFigureCheck.finalLabels(english).contains("Cross Aa × aa  ·  gametes A a × a a") && AnimatedFigureCheck.finalLabels(english).contains("Genotypes"))
+    }
+
+    @Test func punnettRefusesGenotypesItCannotCross() {
+        for json in [#"{"parent1": "Aa"}"#, #"{"parent1": "Aa", "parent2": "Bb"}"#, #"{"parent1": "Ab", "parent2": "Aa"}"#, #"{"parent1": "A", "parent2": "a"}"#,
+                     #"{"parent1": "AaBbCc", "parent2": "AaBbCc"}"#, #"{"parent1": "Aa", "parent2": "AaBb"}"#, #"{}"#] {
+            #expect(figure("punnettSquare", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
 }
