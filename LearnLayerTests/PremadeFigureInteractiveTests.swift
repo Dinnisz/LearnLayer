@@ -96,6 +96,7 @@ import Testing
         }
     }
 
+    @MainActor
     @Test func batch2SliderValuesRecompileDrawably() throws {
         let premade = PremadeFigure.sample("refraction", #"{"n1": 1.5, "n2": 1, "angle": 30}"#)
         let base = try #require(premade.compile(title: "t", language: "English"))

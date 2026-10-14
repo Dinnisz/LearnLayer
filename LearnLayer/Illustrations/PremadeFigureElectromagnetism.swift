@@ -404,6 +404,8 @@ extension PremadeFigure {
         let chargeKind = textParam("charge") ?? "positive"
         let fieldKind = textParam("field") ?? "into"
         guard ["positive", "negative"].contains(chargeKind), ["into", "out"].contains(fieldKind) else { return nil }
+        let speedTuned = params["v"] != nil
+        let fieldTuned = params["B"] != nil
         let speed = numberParam("v") ?? 1.5
         let fieldStrength = numberParam("B") ?? 1
         guard speed > 0, speed <= 4, fieldStrength > 0.2, fieldStrength <= 3 else { return nil }
@@ -412,7 +414,12 @@ extension PremadeFigure {
         let spin = Self.lorentzSpin(positive: chargeKind == "positive", into: into)
         var canvas = FigureCanvas(language: language)
         let cx = 5.0, cy = 3.0
-        let radius = min(2.2, max(0.75, 1.5 * speed / fieldStrength))
+        let radius: Double
+        if speedTuned || fieldTuned {
+            radius = min(2.2, max(0.75, 1.5 * speed / fieldStrength))
+        } else {
+            radius = 1.5
+        }
         for column in 0..<8 {
             for row in 0..<4 {
                 let x = 1.0 + 1.1 * Double(column), y = 1.35 + 1.1 * Double(row)
