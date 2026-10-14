@@ -1,0 +1,202 @@
+import Foundation
+import Testing
+@testable import LearnLayer
+
+/// How the mascot moves: easing with no overshoot, slow trips, morphing outlines, and
+/// the small movements of feedback.
+@Suite @MainActor
+struct MascotMotionTests {
+    private func settle(_ point: inout SmoothPoint, to goal: MascotPoint, smoothTime: Double, seconds: Double) -> [Double] {
+        var speeds: [Double] = []
+        let frames = Int(seconds * 60)
+        for _ in 0..<frames {
+            point.advance(toward: goal, smoothTime: smoothTime, dt: 1.0 / 60)
+            speeds.append(point.speed)
+        }
+        return speeds
+    }
+
+    @Test func aValueEasesToItsTargetAndNeverPassesIt() {
+        var value = SmoothValue(0)
+        var last = 0.0
+        for _ in 0..<(60 * 4) {
+            value.advance(toward: 100, smoothTime: 0.3, dt: 1.0 / 60)
+            #expect(value.value >= last - 1e-9)
+            #expect(value.value <= 100 + 1e-9)
+            last = value.value
+        }
+        #expect(abs(value.value - 100) < 0.5)
+    }
+
+    @Test func aPointSpeedsUpThenSlowsDown() {
+        var point = SmoothPoint(MascotPoint(x: 0, y: 0))
+        let speeds = settle(&point, to: MascotPoint(x: 200, y: 0), smoothTime: 0.3, seconds: 5)
+        let peak = speeds.max() ?? 0
+        #expect(peak > 0)
+        #expect(speeds[0] < peak * 0.2, "it starts gently")
+        let peakAt = speeds.firstIndex(of: peak) ?? 0
+        #expect(peakAt > 5 && peakAt < speeds.count - 5, "the fastest moment is in the middle")
+        #expect((speeds.last ?? 1) < 0.5, "it ends gently")
+        #expect(abs(point.position.x - 200) < 0.5)
+        #expect(abs(point.position.y) < 1e-9)
+    }
+
+    @Test func aTripAcrossThePageTakesMoreThanASecondAndFarerIsFasterButNotMuchLonger() {
+        func seconds(to distance: Double) -> Double {
+            var point = SmoothPoint(MascotPoint(x: 0, y: 0))
+            let smooth = MascotKinematics.travelSmoothTime(distance: distance)
+            for frame in 1...(60 * 10) {
+                point.advance(toward: MascotPoint(x: distance, y: 0), smoothTime: smooth, dt: 1.0 / 60)
+                if point.position.x >= distance * 0.95 { return Double(frame) / 60 }
+            }
+            return .infinity
+        }
+        let near = seconds(to: 80), far = seconds(to: 700)
+        #expect(far > 1.0, "much slower than a quick spring")
+        #expect(far < 4.0)
+        #expect(far < near * 2, "twice as far is not twice as long")
+        #expect(MascotKinematics.travelSmoothTime(distance: 500) > MascotKinematics.travelSmoothTime(distance: 50))
+        #expect(MascotKinematics.travelSmoothTime(distance: 1e9) <= 0.44)
+        #expect(MascotKinematics.travelSmoothTime(distance: .nan) == MascotKinematics.travelSmoothTime(distance: 0))
+        #expect(MascotKinematics.travelSmoothTime(distance: 100, returning: true) > MascotKinematics.travelSmoothTime(distance: 100))
+    }
+
+    @Test func theChaserEasesLeavesATrailAndSnapsWhenAsked() {
+        let chaser = MascotChaser()
+        let start = chaser.advance(to: MascotPoint(x: 10, y: 10), smoothTime: 0.4, now: 0, snap: false)
+        #expect(start == MascotPoint(x: 10, y: 10))
+        var now = 0.0
+        var last = 10.0
+        var trailed = false
+        for _ in 0..<(60 * 6) {
+            now += 1.0 / 60
+            let position = chaser.advance(to: MascotPoint(x: 310, y: 10), smoothTime: 0.4, now: now, snap: false)
+            #expect(position.x >= last - 1e-9)
+            #expect(position.x <= 310 + 1e-9)
+            last = position.x
+            if !chaser.trail.isEmpty { trailed = true }
+        }
+        #expect(trailed)
+        #expect(abs(last - 310) < 0.5)
+        #expect(chaser.trail.isEmpty, "the trail has faded once it has arrived")
+        let jumped = chaser.advance(to: MascotPoint(x: 0, y: 0), smoothTime: 0.4, now: now + 0.01, snap: true)
+        #expect(jumped == MascotPoint(x: 0, y: 0))
+        chaser.shift(byX: 5, y: 7)
+        #expect(chaser.position == MascotPoint(x: 5, y: 7))
+    }
+
+    @Test func theOutlinesMorphPointByPoint() {
+        #expect(MascotShapes.orbOutline.count == MascotShapes.samples)
+        #expect(MascotShapes.penOutline.count == MascotShapes.samples)
+        #expect(MascotShapes.arrowOutline.count == MascotShapes.samples)
+        for point in MascotShapes.orbOutline { #expect(abs((point.x * point.x + point.y * point.y).squareRoot() - 1) < 1e-9) }
+        for point in MascotShapes.penOutline + MascotShapes.arrowOutline {
+            #expect((point.x * point.x + point.y * point.y).squareRoot() <= 1.0 + 1e-9, "inside the orb's circle")
+        }
+        #expect(MascotShapes.morphed(.settled(on: .orb)) == MascotShapes.orbOutline)
+        #expect(MascotShapes.morphed(.settled(on: .pen)) == MascotShapes.penOutline)
+        #expect(MascotShapes.morphed(.settled(on: .arrow)) == MascotShapes.arrowOutline)
+
+        let half = MascotShapes.morphed(MascotMorph(orb: 0.5, pen: 0, arrow: 0.5))
+        for index in half.indices {
+            let expectedX = (MascotShapes.orbOutline[index].x + MascotShapes.arrowOutline[index].x) / 2
+            let expectedY = (MascotShapes.orbOutline[index].y + MascotShapes.arrowOutline[index].y) / 2
+            #expect(abs(half[index].x - expectedX) < 1e-9)
+            #expect(abs(half[index].y - expectedY) < 1e-9)
+        }
+        #expect(MascotMorph(orb: 2, pen: 0, arrow: 2).normalized == MascotMorph(orb: 0.5, pen: 0, arrow: 0.5))
+        #expect(MascotMorph(orb: 0, pen: 0, arrow: 0).normalized == MascotMorph.settled(on: .orb))
+        #expect(!MascotMorph.settled(on: .orb).isShaped)
+        #expect(MascotMorph.settled(on: .pen).isShaped)
+    }
+
+    @Test func theNibAndThePointAreWhereTheyShouldBe() {
+        let pen = MascotShapes.tip(of: .pen)
+        #expect(pen.x < 0 && pen.y > 0, "the nib is to the lower left")
+        #expect(MascotShapes.tip(of: .arrow) == MascotPoint(x: 0, y: 0.95))
+        #expect(MascotShapes.tip(of: .orb) == MascotPoint(x: 0, y: 0))
+        let nearest = MascotShapes.penOutline.map { hypotenuse($0.x - pen.x, $0.y - pen.y) }.min() ?? 1
+        #expect(nearest < 0.1, "the outline reaches the nib")
+    }
+
+    private func hypotenuse(_ x: Double, _ y: Double) -> Double { (x * x + y * y).squareRoot() }
+
+    @Test func theBodyBlinksOftenEnoughToBeNoticedAndBrieflyEnoughToBeNatural() {
+        #expect(abs(MascotKinematics.blink(at: 0.09) - 1) < 1e-9)
+        #expect(MascotKinematics.blink(at: 1) == 0)
+        #expect(abs(MascotKinematics.blink(at: 4.6 + 0.09) - 1) < 1e-6)
+        var shut = 0
+        for step in 0..<4600 where MascotKinematics.blink(at: Double(step) / 1000) > 0 { shut += 1 }
+        #expect(shut > 100 && shut < 300)
+    }
+
+    @Test func feedbackMovesOnceAndSettles() {
+        #expect(MascotKinematics.hop(age: -1) == 0)
+        #expect(MascotKinematics.hop(age: 0.225) > 3)
+        #expect(MascotKinematics.hop(age: 1.0) == 0)
+        var tallest = 0.0
+        for step in 0..<100 { tallest = max(tallest, MascotKinematics.hop(age: Double(step) / 100)) }
+        #expect(tallest <= 7 && tallest > 3, "a small hop")
+
+        var early = 0.0, late = 0.0
+        for step in 0..<30 { early = max(early, abs(MascotKinematics.shake(age: Double(step) / 100))) }
+        for step in 80..<110 { late = max(late, abs(MascotKinematics.shake(age: Double(step) / 100))) }
+        #expect(early > late, "the shake dies away")
+        #expect(early <= 3, "and is gentle")
+        #expect(MascotKinematics.shake(age: 2) == 0)
+
+        #expect(MascotKinematics.bulb(age: 0) == 0)
+        #expect(MascotKinematics.bulb(age: 0.3) == 1)
+        #expect(MascotKinematics.bulb(age: 2) == 1)
+    }
+
+    @Test func confettiIsThrownUpAndFadesOut() {
+        let fresh = MascotConfetti.particles(age: 0)
+        #expect(fresh.count == MascotConfetti.count)
+        #expect(fresh.allSatisfy { $0.x == 0 && $0.y == 0 && $0.alpha == 1 })
+        let later = MascotConfetti.particles(age: 0.6)
+        #expect(later.allSatisfy { $0.alpha < 1 && $0.alpha > 0 })
+        #expect(later.contains { $0.y < 0 }, "some pieces are still on their way up")
+        #expect(MascotConfetti.particles(age: MascotConfetti.lifetime).isEmpty)
+        #expect(MascotConfetti.particles(age: -1).isEmpty)
+        #expect(Set(fresh.map(\.tone)).count == 4)
+    }
+
+    @Test func theFrameCarriesTheShapeAndRestsSmall() {
+        let idle = VoiceMascot.frame(phase: .idle, speaking: false, level: 0, focus: nil, drawingCount: 0, reduceMotion: false)
+        #expect(idle.shape == .orb)
+        #expect(VoiceMascot.bodyScale(for: idle) == MascotKinematics.restScale)
+        let writing = VoiceMascot.frame(
+            phase: .presenting, speaking: true, level: 0.5, focus: 0, drawingCount: 1, reduceMotion: false, writing: true, shape: .pen
+        )
+        #expect(writing.shape == .pen)
+        #expect(VoiceMascot.bodyScale(for: writing) == 1)
+        let still = VoiceMascot.frame(
+            phase: .presenting, speaking: true, level: 0.5, focus: 0, drawingCount: 1, reduceMotion: true, writing: true, shape: .pen
+        )
+        #expect(still.shape == .orb, "Reduce Motion does not morph")
+        let cheering = VoiceMascot.frame(
+            phase: .idle, speaking: false, level: 0, focus: nil, drawingCount: 0, reduceMotion: false, transient: .correct
+        )
+        #expect(VoiceMascot.bodyScale(for: cheering) == 1)
+        #expect(VoiceMascot.size > 28 * 1.4, "about one and a half times the old body")
+        #expect(VoiceMascot.perchBand >= VoiceMascot.size + 8)
+    }
+
+    @Test func aTargetEasesAlongItsLine() {
+        let target = MascotTarget(
+            shape: .pen, center: MascotPoint(x: 0, y: 0),
+            path: [MascotPoint(x: 0, y: 0), MascotPoint(x: 100, y: 50)], startedAt: 10, duration: 2
+        )
+        #expect(target.tip(at: 9) == MascotPoint(x: 0, y: 0))
+        #expect(target.tip(at: 11) == MascotPoint(x: 50, y: 25))
+        #expect(target.tip(at: 13) == MascotPoint(x: 100, y: 50))
+        #expect(target.isDrawing(at: 11))
+        #expect(!target.isDrawing(at: 13))
+        let moved = target.moved(byX: -10, y: 5)
+        #expect(moved.path[0] == MascotPoint(x: -10, y: 5))
+        let still = MascotTarget(shape: .arrow, center: MascotPoint(x: 3, y: 4), path: [MascotPoint(x: 1, y: 2)], startedAt: 0, duration: 0)
+        #expect(still.tip(at: 5) == MascotPoint(x: 1, y: 2))
+        #expect(!still.isDrawing(at: 0))
+    }
+}

@@ -48,6 +48,40 @@ nonisolated enum FormulaTerms {
     /// Position of that symbol in `atoms(in:)`. A Greek letter is the same symbol
     /// written `ω` or `\omega`; `Δ` and `δ` are told apart when both are there.
     static func atomIndex(for term: String, in latex: String) -> Int? {
+        if let index = directIndex(for: term, in: latex) { return index }
+        return spokenIndex(for: term, in: latex)
+    }
+
+    /// Operators and numbers as they are said, and the atoms that write them: "integral" is
+    /// `\int`, "seno" is `\sin`, "dois" is `2`. Scripts do not matter: the integral from 0 to T
+    /// is still the integral.
+    static func spokenIndex(for term: String, in latex: String) -> Int? {
+        let word = cleaned(term).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased()
+        guard let names = spokenSymbols[word] else { return nil }
+        let atoms = atoms(in: latex)
+        for name in names {
+            if let index = atoms.firstIndex(where: { $0.base.lowercased() == name }) { return index }
+        }
+        return nil
+    }
+
+    private static let spokenSymbols: [String: [String]] = [
+        "seno": ["sin"], "sen": ["sin"], "sine": ["sin"],
+        "cosseno": ["cos"], "coseno": ["cos"], "cosine": ["cos"],
+        "tangente": ["tan"], "tangent": ["tan"],
+        "logaritmo": ["log", "ln"], "logarithm": ["log", "ln"],
+        "integral": ["int", "oint"], "somatorio": ["sum"], "sumatorio": ["sum"], "summation": ["sum"], "soma": ["sum"],
+        "limite": ["lim"], "limit": ["lim"], "infinito": ["infty"], "infinity": ["infty"],
+        "vezes": ["cdot", "times"], "times": ["times", "cdot"], "produto": ["cdot", "times"],
+        "parcial": ["partial"], "gradiente": ["nabla"], "nabla": ["nabla"],
+        "zero": ["0"], "dois": ["2"], "duas": ["2"], "two": ["2"], "dos": ["2"],
+        "tres": ["3"], "three": ["3"], "quatro": ["4"], "four": ["4"], "cuatro": ["4"],
+        "cinco": ["5"], "five": ["5"], "seis": ["6"], "six": ["6"], "sete": ["7"], "seven": ["7"], "siete": ["7"],
+        "oito": ["8"], "eight": ["8"], "ocho": ["8"], "nove": ["9"], "nine": ["9"], "nueve": ["9"],
+        "dez": ["10"], "ten": ["10"], "diez": ["10"],
+    ]
+
+    private static func directIndex(for term: String, in latex: String) -> Int? {
         let want = key(term)
         guard !want.base.isEmpty else { return nil }
         let atoms = atoms(in: latex)
