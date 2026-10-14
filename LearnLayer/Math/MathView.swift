@@ -182,8 +182,12 @@ struct FlowLayout: Layout {
         return CGSize(width: min(proposal.width ?? .infinity, CGFloat(plan.width)), height: CGFloat(plan.height))
     }
 
+    /// Placed by the plan its size was reported from. The frame it gets is
+    /// that size on the pixel grid, a hair narrower than a line that filled
+    /// the width, and planning again in it wraps the last word below the
+    /// height the parent reserved.
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let plan = plan(bounds.width, subviews)
+        let plan = plan(proposal.width, subviews)
         for (index, place) in plan.places.enumerated() where index < subviews.count {
             subviews[index].place(
                 at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y),

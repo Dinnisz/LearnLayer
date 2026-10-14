@@ -110,6 +110,20 @@ import Testing
         #expect(wrapped.places[2].x == 0)
     }
 
+    /// A full line set again a hair narrower, as its frame on the pixel grid
+    /// is, drops its last word below the height it reported: so the flow is
+    /// placed by the plan its size came from (see `FlowLayoutTests`).
+    @Test func aFullLineWrapsInAHairNarrowerWidth() {
+        let sizes: [(width: Double, height: Double)] = [(40.25, 16), (30.25, 16), (26.125, 16)]
+        let full = 40.25 + 3 + 30.25 + 3 + 26.125
+        let reported = NoteLayout.plan(sizes: sizes, width: full, spacing: 3, lineSpacing: 4)
+        #expect(reported.lineCount == 1)
+        #expect(reported.width == full)
+        let onPixels = NoteLayout.plan(sizes: sizes, width: (full * 2).rounded(.down) / 2, spacing: 3, lineSpacing: 4)
+        #expect(onPixels.lineCount == 2)
+        #expect(onPixels.height > reported.height)
+    }
+
     /// The reported size wins; the estimate only stands in for nothing.
     @Test func anItemIsPlacedAtItsOwnSize() {
         #expect(NoteLayout.placedSize(estimate: (70, 18), reported: (33, 15)) == (33, 15))
