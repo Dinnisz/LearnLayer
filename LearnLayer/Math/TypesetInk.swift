@@ -215,14 +215,6 @@ enum TypesetInk {
         if !ringed, encloses, let lifted = PenRing.lift(ring: ring, own: symbol, parts: parts) {
             (lift, spread, ringed) = (lifted.lift, lifted.spread, true)
         }
-        if ringed {
-            let drawn = MarkRect(x: ring.x, y: ring.y + lift, width: ring.width, height: ring.height)
-            if PenRing.gap(of: drawn, left: parts.left, middle: parts.middle, right: parts.right, spread: spread)
-                < PenRing.clearance {
-                ringed = false
-                lift = 0
-            }
-        }
         if !ringed { spread = .none }
         let glyph = Glyph(
             ink: ink, own: symbol, others: mask, parts: parts, size: size, ring: ring, spread: spread, ringed: ringed,

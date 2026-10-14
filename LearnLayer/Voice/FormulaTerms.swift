@@ -89,10 +89,12 @@ nonisolated enum FormulaTerms {
     /// The atoms one symbol stands for, in order: `a`, `v_0`, `ω` is one atom; `Δt`
     /// is the Δ and the t written together, at the place they are written together,
     /// not the first Δ. Nil when the formula has no such symbol.
-    /// The letter names of a symbol written as several glyphs, such as `Δt` → `Delta` and `t`.
-    static func letterParts(of term: String) -> [String] {
+    static func symbolAtoms(for term: String, in latex: String) -> [Int]? {
+        if let index = atomIndex(for: term, in: latex) { return [index] }
+        let name = cleaned(term)
+        let atoms = atoms(in: latex)
         var letters: [String] = []
-        var rest = Substring(cleaned(term))
+        var rest = Substring(name)
         while let first = rest.first {
             if let greek = greekLetters.values.sorted(by: { $0.count > $1.count }).first(where: { rest.hasPrefix($0) }) {
                 letters.append(greek)
@@ -102,13 +104,6 @@ nonisolated enum FormulaTerms {
                 rest = rest.dropFirst()
             }
         }
-        return letters
-    }
-
-    static func symbolAtoms(for term: String, in latex: String) -> [Int]? {
-        if let index = atomIndex(for: term, in: latex) { return [index] }
-        let letters = letterParts(of: term)
-        let atoms = atoms(in: latex)
         guard letters.count > 1, letters.count <= atoms.count else { return nil }
         for start in 0...(atoms.count - letters.count) {
             let slice = atoms[start..<(start + letters.count)]

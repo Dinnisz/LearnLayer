@@ -185,27 +185,8 @@ private struct VoiceFormula: View {
         return glyph.lift * scale
     }
 
-    private func ringPadding() -> VoiceCanvasPlan.RingPadding {
-        let margin = PenRing.lineWidth / 2 + 1
-        guard let size = TypesetInk.size(of: latex, fontSize: fontSize) else { return VoiceCanvasPlan.RingPadding() }
-        var pad = VoiceCanvasPlan.RingPadding()
-        for symbol in VoiceCanvasPlan.ringedSymbols(marks) {
-            guard let glyph = TypesetInk.glyph(atoms: symbol, in: latex, fontSize: fontSize),
-                  let ring = glyph.drawnRing else { continue }
-            let outer = PenRing.outerBounds(of: ring)
-            pad.left = max(pad.left, max(0, margin - outer.x))
-            pad.top = max(pad.top, max(0, margin - outer.y))
-            pad.right = max(pad.right, max(0, outer.x + outer.width + margin - size.width))
-            pad.bottom = max(pad.bottom, max(0, outer.y + outer.height + margin - size.height))
-        }
-        return pad
-    }
-
     private func ink(in size: CGSize) -> some View {
         let scale = viewScale(size)
-        let padding = ringPadding()
-        let padW = (padding.left + padding.right) * scale
-        let padH = (padding.top + padding.bottom) * scale
         let bounds = FormulaTerms.bounds(in: latex, fontSize: fontSize)
         var glyphs: [[Int]: (ink: MarkRect, ring: MarkRect?)] = [:]
         let symbols = VoiceCanvasPlan.ringedSymbols(marks) + marks.flatMap(\.stroke.atoms).map { [$0] }
@@ -217,8 +198,7 @@ private struct VoiceFormula: View {
         let placed = marks.map { mark in
             VoiceCanvasPlan.placement(
                 of: mark.stroke, measured: { glyphs[$0] }, estimate: bounds,
-                viewWidth: Double(size.width), viewHeight: Double(size.height), scale: scale, fontSize: fontSize,
-                padding: padding
+                viewWidth: Double(size.width), viewHeight: Double(size.height), scale: scale, fontSize: fontSize
             )
         }
         var tinted: [(image: NSImage, lift: Double)] = []
@@ -231,7 +211,7 @@ private struct VoiceFormula: View {
                 Image(nsImage: tint.image)
                     .resizable()
                     .frame(width: size.width, height: size.height)
-                    .offset(x: CGFloat(padding.left * scale), y: CGFloat(padding.top * scale + tint.lift))
+                    .offset(y: CGFloat(tint.lift))
                     .animation(traces && !reduceMotion ? .spring(response: 0.35, dampingFraction: 0.85) : nil, value: tint.lift)
             }
             ForEach(Array(marks.enumerated()), id: \.element.key) { offset, mark in
@@ -253,7 +233,7 @@ private struct VoiceFormula: View {
                     .position(x: CGFloat(spot.x + spot.width / 2), y: CGFloat(spot.y + spot.height / 2))
             }
         }
-        .frame(width: size.width + CGFloat(padW), height: size.height + CGFloat(padH), alignment: .topLeading)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(false)
     }
 

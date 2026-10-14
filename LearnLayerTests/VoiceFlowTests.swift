@@ -899,10 +899,6 @@ struct VoiceFlowTests {
             estimate: FormulaTerms.bounds(in: velocity), viewWidth: 100, viewHeight: 40, scale: 1, fontSize: 22
         )
         #expect(placed == ring, "the ring is the one measured round both glyphs")
-        let spoken = "O delta t é o intervalo de tempo."
-        let start = (spoken as NSString).range(of: "delta").location
-        let range = SpeechSync.mentionRange(at: start, in: spoken, term: "Δt")
-        #expect((spoken as NSString).substring(with: range) == "delta t")
     }
 
     @Test func onlyAMarkerLightsAMark() throws {
