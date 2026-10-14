@@ -246,6 +246,27 @@ enum VoiceCheckPlan {
         return line
     }
 
+    /// An equation inside a sentence ("explica a fórmula F = ma"), without the words
+    /// around it. Nil when there is none.
+    static func inlineEquation(in text: String) -> String? {
+        let pattern = #"[A-Za-z\\][A-Za-z0-9_^{}\\]*\s*=\s*[A-Za-z0-9_^{}\\.+\-*/()= ]+"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let ns = text as NSString
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            var tokens = ns.substring(with: match.range).split(whereSeparator: \.isWhitespace).map(String.init)
+            while let last = tokens.last, last.count >= 3, last.allSatisfy(\.isLetter), !mathWords.contains(last.lowercased()) {
+                tokens.removeLast()
+            }
+            while !tokens.isEmpty {
+                if let line = equationLine(tokens.joined(separator: " ")) { return rendered(line) }
+                tokens.removeLast()
+            }
+        }
+        return nil
+    }
+
+    private static let mathWords: Set<String> = ["sin", "cos", "tan", "exp", "log", "sqrt", "abs"]
+
     /// `markers cued C of N`: how many `[[n]]` offsets start a cue.
     static func markersCuedLine(cues: [SpeechCue], markerOffsets: [Int]) -> String {
         let starts = Set(cues.map(\.startUTF16))

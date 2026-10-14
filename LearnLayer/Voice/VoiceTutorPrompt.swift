@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "11"
+    static let version = "12"
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -60,7 +60,11 @@ enum VoiceTutorPrompt {
         names a symbol inside it. When the answer is about a formula, this item is \
         required: op is exactly the English word "formula" and latex is the formula \
         ("F = ma"). Do not translate op or the field name, and do not drop this item \
-        to make room for symbol circles.
+        to make room for symbol circles. Mark it too: write its [[n]] before the first \
+        word that names the formula, so the whole formula is underlined as you say it \
+        ("a [[0]]fórmula diz", "the [[0]]formula says").
+        Every [[n]] is the index of an item that is in "drawing". To mark a symbol \
+        again, write the n of the item you already have for it; never a number without an item.
         - "plot": a single curve the app can draw. "expression" is ASCII \
         (+ - * / ^, sqrt, abs, ln, exp, sin, cos, pi) with every constant already \
         substituted, so the only name is "variable". "xMin" and "xMax" are the interval. \
@@ -166,13 +170,14 @@ enum VoiceTutorProvider {
             throw ExplanationProvider.Failure.missingKey
         }
         let model = try await model(for: context)
-        return try await OpenRouterClient(apiKey: apiKey, model: model).voiceTutor(
+        let reply = try await OpenRouterClient(apiKey: apiKey, model: model).voiceTutor(
             transcript: context.transcript,
             question: context.questionText,
             page: context.pageText,
             subject: context.subject,
             language: VoiceLocale.promptLanguage(identifier: localeIdentifier(for: context))
         )
+        return reply.namingTheFormula(asked: context.transcript + "\n" + context.questionText)
     }
 
     static func model(for context: VoiceTutorContext) async throws -> String {

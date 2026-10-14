@@ -270,6 +270,53 @@ struct VoiceFlowTests {
         #expect(VoiceCheckPlan.markersCuedLine(cues: skippedCues, markerOffsets: skipped.markerOffsets) == "markers cued 4 of 4")
     }
 
+    @Test func aQuestionAboutAFormulaUnderlinesItWhenTheAnswerNamesIt() throws {
+        let asked = "explica a fórmula F = ma"
+        #expect(VoiceCheckPlan.inlineEquation(in: asked) == "F = ma")
+        #expect(VoiceCheckPlan.inlineEquation(in: "F=ma por favor") == "F=ma")
+        #expect(VoiceCheckPlan.inlineEquation(in: "explica isto") == nil)
+
+        let reply = try VoiceTutorReply.decode(from: Self.formulaAnswerReply).namingTheFormula(asked: asked)
+        let opening = try #require(VoiceTutorReply.formulaWord(in: reply.spoken))
+        #expect((reply.spoken as NSString).substring(with: NSRange(location: opening, length: 7)) == "fórmula")
+        #expect(reply.drawing.count == 4)
+        #expect(reply.drawing[0].mentionsUTF16 == [opening])
+        let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        #expect(cues.filter { $0.index == 0 }.map(\.startUTF16) == [opening])
+        let marks = VoiceCanvasPlan.marks(
+            on: "F = ma", drawing: reply.drawing, presented: "F = ma", spoken: reply.spoken, active: [0], fontSize: 22
+        )
+        #expect(marks.count == 1)
+        #expect(marks.first?.stroke.kind == .underline)
+        #expect(marks.first?.stroke.atoms.isEmpty == true)
+        #expect(reply.namingTheFormula(asked: asked) == reply)
+
+        let anchored = VoiceDrawingCommand.formula(latex: "F = ma", anchor: "A fórmula diz")
+        let anchoredStrokes = SpeechMarkLayout.strokes(for: anchored, latex: "F = ma", text: reply.spoken)
+        #expect(anchoredStrokes.map(\.kind) == [.underline])
+        #expect(anchoredStrokes.allSatisfy { $0.onFormula })
+
+        let circlesOnly = try VoiceTutorReply.decode(from: """
+        {"spoken":"Esta fórmula liga a força à massa: o [[0]]F e o [[1]]m.","drawing":[
+          {"op":"circle","term":"F","segment":null,"anchor":null,"point":null},
+          {"op":"circle","term":"m","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        let named = circlesOnly.namingTheFormula(asked: asked)
+        #expect(named.drawing.count == 3)
+        #expect(named.drawing[2].kind == .formula(latex: "F = ma"))
+        #expect(named.drawing[2].mentionsUTF16 == [VoiceTutorReply.formulaWord(in: named.spoken)].compactMap { $0 })
+        #expect(circlesOnly.namingTheFormula(asked: "o que é a força?") == circlesOnly)
+
+        let marked = try VoiceTutorReply.decode(from: """
+        {"spoken":"A [[0]]fórmula diz que a força é a massa vezes o [[1]]a.","drawing":[
+          {"op":"formula","term":null,"latex":"F = ma","segment":0,"anchor":null,"point":null},
+          {"op":"circle","term":"a","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        #expect(marked.namingTheFormula(asked: asked) == marked)
+    }
+
     @Test func aRingKeepsOffTheGlyphBesideIt() {
         let m = MarkRect(x: 0, y: 4, width: 12, height: 12)
         let a = MarkRect(x: 13.4, y: 8, width: 8.6, height: 8)

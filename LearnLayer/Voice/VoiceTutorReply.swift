@@ -76,6 +76,53 @@ struct VoiceTutorReply: Equatable {
         )
     }
 
+    /// When the student asked about a formula, the first time the answer says
+    /// "fórmula" ("formula", "equação", "equation") underlines that formula, even if
+    /// the model put no marker there. A formula mark without a marker is moved to
+    /// that word; otherwise one is added. Unchanged when a marker already underlines it.
+    func namingTheFormula(asked: String) -> VoiceTutorReply {
+        let latex = VoiceCheckPlan.presentedFormula(drawing: drawing, question: asked, spoken: spoken)
+            ?? VoiceCheckPlan.inlineEquation(in: asked)
+        guard let latex, Self.formulaWord(in: asked) != nil || VoiceCheckPlan.inlineEquation(in: asked) != nil,
+              let at = Self.formulaWord(in: spoken) else { return self }
+        let underlined = drawing.contains { command in
+            guard command.mentionUTF16 != nil, let target = VoiceCanvasPlan.target(of: command, presented: latex) else { return false }
+            return SpeechMarkLayout.strokes(for: command, latex: target, text: spoken).contains {
+                $0.onFormula && $0.kind == .underline && $0.atoms.isEmpty
+            }
+        }
+        guard !underlined else { return self }
+        var copy = self
+        var index = drawing.indices.first { index in
+            guard case .formula = drawing[index].kind else { return false }
+            return drawing[index].mentionUTF16 == nil
+        }
+        if index == nil {
+            copy.drawing.append(.formula(latex: latex))
+            index = copy.drawing.count - 1
+        }
+        guard let index else { return self }
+        copy.drawing[index].mentionUTF16 = at
+        copy.drawing[index].mentioned = SpeechSync.word(at: at, in: spoken)
+        copy.drawing[index].mentionsUTF16 = [at]
+        return copy
+    }
+
+    /// Where a word for "formula" first starts, in any of the tutor's languages.
+    static func formulaWord(in text: String) -> Int? {
+        guard let regex = try? NSRegularExpression(pattern: #"\p{L}+"#) else { return nil }
+        let ns = text as NSString
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let word = ns.substring(with: match.range).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            if formulaWords.contains(word) { return match.range.location }
+        }
+        return nil
+    }
+
+    private static let formulaWords: Set<String> = [
+        "formula", "formulas", "formulae", "equacao", "equacoes", "equation", "equations", "ecuacion", "ecuaciones",
+    ]
+
     /// Each `[[n]]` offset, keyed by the drawing item it lights. `n` is the item's index
     /// in the model's list, so an item that could not be read does not shift the
     /// rest. A marker with no item joins the item for the symbol it stands on, or,

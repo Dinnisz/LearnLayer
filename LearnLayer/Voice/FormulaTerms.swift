@@ -309,11 +309,13 @@ nonisolated enum SpeechMarkLayout {
         return formulaStroke(latex: latex, text: text, fontSize: fontSize)
     }
 
-    /// A marker on an article ("[[0]]o a") or in front of a phrase or a formula means
-    /// the formula, so it is drawn there and never on a lone word of the caption.
-    /// A marked word that is a glyph has already been ringed.
+    /// A formula mark, or a marker on an article ("[[0]]o a") or in front of a phrase,
+    /// means the formula, so it is drawn there and never on a lone word of the
+    /// caption. A marked word that is a glyph has already been ringed.
     private static func marksTheFormula(_ command: VoiceDrawingCommand, latex: String) -> Bool {
-        guard let word = command.mentioned, !latex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        guard !latex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        if case .formula = command.kind { return true }
+        guard let word = command.mentioned else { return false }
         if SpeechSync.isArticle(word) { return true }
         switch command.kind {
         case .formula:
