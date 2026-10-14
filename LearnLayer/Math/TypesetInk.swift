@@ -35,24 +35,39 @@ enum TypesetInk {
         /// False when no ring goes round the symbol `PenRing.glyphGap` clear of all other
         /// ink, for instance a fraction bar just over it. The symbol is then only tinted.
         var ringed: Bool
+        /// How far the symbol itself moves down (up when negative), in points, off a bar
+        /// that straddles it, so its ring has room. 0 when it stays.
+        var lift: Double = 0
+        /// The colour `\textcolor` was given the symbol with: around the whole atom, or
+        /// around its base with the superscript left outside.
+        var keepsScript = true
+
+        /// The ring around the symbol where it is drawn, moved with it.
+        var liftedRing: MarkRect { MarkRect(x: ring.x, y: ring.y + lift, width: ring.width, height: ring.height) }
 
         /// The ring to draw, or nil for a tint alone.
-        var drawnRing: MarkRect? { ringed ? ring : nil }
+        var drawnRing: MarkRect? { ringed ? liftedRing : nil }
+
+        /// True when drawing the ring moves ink: the neighbours aside, or the symbol off a bar.
+        var moves: Bool { !spread.isNone || lift != 0 }
 
         /// The least gap from the ring to other ink, with the neighbours moved aside.
         var gap: Double {
-            PenRing.gap(of: ring, left: left, middle: middle, right: right, spread: spread)
+            PenRing.gap(of: liftedRing, left: left, middle: middle, right: right, spread: spread)
         }
     }
 
     /// What the formula is drawn as while a ring needs room: three masks over the
     /// typeset image, the left neighbours, the symbol with anything over it, and
-    /// the right neighbours. Together they cover every pixel once, and each cuts the
-    /// image only through the blank between glyphs.
+    /// the right neighbours, and the symbol alone when it moves off a bar. Together
+    /// they cover every pixel once, and each cuts the image only through the blank
+    /// between glyphs.
     struct Layers {
         var left: NSImage
         var middle: NSImage
         var right: NSImage
+        /// The symbol alone, when it moves off a bar.
+        var own: NSImage?
     }
 
     /// Pixels per point when the formula is read back.
@@ -95,21 +110,31 @@ enum TypesetInk {
             failures[key] = drawsAsOneImage(latex) ? "not typeset" : "not one image"
             return nil
         }
-        guard let marked = marked(atom: atom, in: latex, color: probe) else {
-            failures[key] = "no such atom"
+        // `\textcolor` sets its contents uncramped, so a superscript inside a radical
+        // rises and can call for a taller radical sign. Then the superscript stays outside.
+        var found: (image: NSImage, marked: String, keepsScript: Bool)?
+        var reasons: [String] = []
+        for keepsScript in [true, false] {
+            guard let marked = marked(atom: atom, in: latex, color: probe, keepingScript: keepsScript) else { continue }
+            guard let image = render(marked, fontSize: fontSize, base: .white) else {
+                reasons.append("marked not typeset: \(marked)")
+                continue
+            }
+            guard abs(image.size.width - size.width) < 1.5, abs(image.size.height - size.height) < 1.5 else {
+                reasons.append(String(
+                    format: "marking moves the glyphs: %.1fx%.1f, not %.1fx%.1f",
+                    image.size.width, image.size.height, size.width, size.height
+                ))
+                continue
+            }
+            found = (image, marked, keepsScript)
+            break
+        }
+        guard let found else {
+            failures[key] = reasons.isEmpty ? "no such atom" : reasons.joined(separator: "; ")
             return nil
         }
-        guard let image = render(marked, fontSize: fontSize, base: .white) else {
-            failures[key] = "marked not typeset: \(marked)"
-            return nil
-        }
-        guard abs(image.size.width - size.width) < 1.5, abs(image.size.height - size.height) < 1.5 else {
-            failures[key] = String(
-                format: "marking moves the glyphs: %.1fx%.1f, not %.1fx%.1f",
-                image.size.width, image.size.height, size.width, size.height
-            )
-            return nil
-        }
+        let (image, marked, keepsScript) = found
         guard let pixels = pixels(of: image) else {
             failures[key] = "no pixels"
             return nil
@@ -152,10 +177,16 @@ enum TypesetInk {
         )
         var spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
         let clear = PenRing.gap(of: ring, left: parts.left, middle: parts.middle, right: parts.right, spread: spread)
-        let ringed = clear >= PenRing.glyphGap && PenRing.encloses(ring, ink: symbol)
+        let encloses = PenRing.encloses(ring, ink: symbol)
+        var ringed = clear >= PenRing.glyphGap && encloses
+        var lift = 0.0
+        if !ringed, encloses, let lifted = PenRing.lift(ring: ring, own: symbol, parts: parts) {
+            (lift, spread, ringed) = (lifted.lift, lifted.spread, true)
+        }
         if !ringed { spread = .none }
         let glyph = Glyph(
-            ink: ink, own: symbol, others: mask, parts: parts, size: size, ring: ring, spread: spread, ringed: ringed
+            ink: ink, own: symbol, others: mask, parts: parts, size: size, ring: ring, spread: spread, ringed: ringed,
+            lift: lift, keepsScript: keepsScript
         )
         glyphs[key] = glyph
         return glyph
@@ -166,14 +197,16 @@ enum TypesetInk {
     static func layers(atom: Int, in latex: String, fontSize: CGFloat) -> Layers? {
         let key = "\(fontSize)|\(atom)|\(latex)"
         if let cached = layerCache[key] { return cached }
-        guard let glyph = glyph(atom: atom, in: latex, fontSize: fontSize), !glyph.spread.isNone else { return nil }
+        guard let glyph = glyph(atom: atom, in: latex, fontSize: fontSize), glyph.ringed, glyph.moves else { return nil }
         let width = glyph.own.width, height = glyph.own.height
+        let ownBits = glyph.lift == 0 ? nil : ownRegion(glyph)
         var leftBits = [Bool](repeating: false, count: width * height)
         var rightBits = leftBits
         var middleBits = leftBits
         for row in 0..<height {
             for column in 0..<width {
                 let index = row * width + column
+                if ownBits?[index] == true { continue }
                 switch glyph.parts.side(row: row, column: column) {
                 case -1 where glyph.spread.left > 0: leftBits[index] = true
                 case 1 where glyph.spread.right > 0: rightBits[index] = true
@@ -184,12 +217,36 @@ enum TypesetInk {
         guard let leftImage = maskImage(leftBits, width: width, height: height, size: glyph.size),
               let middleImage = maskImage(middleBits, width: width, height: height, size: glyph.size),
               let rightImage = maskImage(rightBits, width: width, height: height, size: glyph.size) else { return nil }
-        let layers = Layers(left: leftImage, middle: middleImage, right: rightImage)
+        let ownImage = ownBits.flatMap { maskImage($0, width: width, height: height, size: glyph.size) }
+        guard ownBits == nil || ownImage != nil else { return nil }
+        let layers = Layers(left: leftImage, middle: middleImage, right: rightImage, own: ownImage)
         layerCache[key] = layers
         return layers
     }
 
     private static var layerCache: [String: Layers] = [:]
+
+    /// The pixels that move with a lifted symbol: its ink and the soft edge round it,
+    /// up to two pixels out, but never within a pixel of other ink.
+    private static func ownRegion(_ glyph: Glyph) -> [Bool] {
+        let width = glyph.own.width, height = glyph.own.height
+        func near(_ bits: [Bool], _ row: Int, _ column: Int, within reach: Int) -> Bool {
+            for dy in -reach...reach {
+                for dx in -reach...reach {
+                    let r = row + dy, c = column + dx
+                    if r >= 0, c >= 0, r < height, c < width, bits[r * width + c] { return true }
+                }
+            }
+            return false
+        }
+        var region = [Bool](repeating: false, count: width * height)
+        for row in 0..<height {
+            for column in 0..<width where near(glyph.own.bits, row, column, within: 2) {
+                region[row * width + column] = !near(glyph.others.bits, row, column, within: 1)
+            }
+        }
+        return region
+    }
 
     private static func maskImage(_ bits: [Bool], width: Int, height: Int, size: CGSize) -> NSImage? {
         guard width > 0, height > 0, bits.count == width * height else { return nil }
@@ -214,16 +271,17 @@ enum TypesetInk {
     static func tint(atom: Int, in latex: String, fontSize: CGFloat, color: String) -> NSImage? {
         let key = "\(fontSize)|\(atom)|\(color)|\(latex)"
         if let cached = tints[key] { return cached }
-        guard glyph(atom: atom, in: latex, fontSize: fontSize) != nil,
-              let marked = marked(atom: atom, in: latex, color: color),
+        guard let glyph = glyph(atom: atom, in: latex, fontSize: fontSize),
+              let marked = marked(atom: atom, in: latex, color: color, keepingScript: glyph.keepsScript),
               let image = render(marked, fontSize: fontSize, base: .clear) else { return nil }
         tints[key] = image
         return image
     }
 
     /// The LaTeX with that one atom coloured. `\textcolor` keeps the spacing before
-    /// the atom, which `\color` drops.
-    static func marked(atom: Int, in latex: String, color: String) -> String? {
+    /// the atom, which `\color` drops. With `keepingScript` false the colour goes round
+    /// the base and its subscript only, and nil when the atom has no superscript.
+    static func marked(atom: Int, in latex: String, color: String, keepingScript: Bool = true) -> String? {
         let atoms = FormulaTerms.atoms(in: latex)
         guard atoms.indices.contains(atom) else { return nil }
         let source = FormulaTerms.stripped(latex) as NSString
@@ -231,7 +289,26 @@ enum TypesetInk {
         guard span.lowerBound >= 0, span.upperBound <= source.length, !span.isEmpty else { return nil }
         let range = NSRange(location: span.lowerBound, length: span.count)
         let symbol = source.substring(with: range)
-        return source.replacingCharacters(in: range, with: "\\textcolor{\(color)}{\(symbol)}")
+        if keepingScript {
+            return source.replacingCharacters(in: range, with: "\\textcolor{\(color)}{\(symbol)}")
+        }
+        guard let caret = topLevelCaret(in: symbol) else { return nil }
+        let base = String(symbol[..<caret]), script = String(symbol[caret...])
+        return source.replacingCharacters(in: range, with: "\\textcolor{\(color)}{\(base)}\(script)")
+    }
+
+    /// Where the superscript of one atom starts, outside any braces.
+    private static func topLevelCaret(in symbol: String) -> String.Index? {
+        var depth = 0
+        for index in symbol.indices {
+            switch symbol[index] {
+            case "{": depth += 1
+            case "}": depth -= 1
+            case "^" where depth == 0 && index > symbol.startIndex: return index
+            default: break
+            }
+        }
+        return nil
     }
 
     private static func render(_ latex: String, fontSize: CGFloat, base: NSColor) -> NSImage? {
