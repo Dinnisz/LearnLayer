@@ -58,7 +58,7 @@ enum IllustrationCheck {
         }
         // `-premadeGallery` draws one sample of every animated premade type (and its variants) instead.
         if ProcessInfo.processInfo.arguments.contains("-premadeGallery") {
-            scenes = PremadeFigure.animatedGallery.compactMap { figure in
+            scenes = PremadeFigure.galleryEverything.compactMap { figure in
                 figure.compile(title: figure.type, language: "Portuguese (Portugal)")
             }
         }

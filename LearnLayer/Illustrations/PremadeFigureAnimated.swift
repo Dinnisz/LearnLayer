@@ -26,7 +26,7 @@ extension PremadeFigure {
     }
 
     func compileAnimated(title: String, language: String) -> Illustration? {
-        guard let kind = AnimatedKind(rawValue: type) else { return nil }
+        guard let kind = AnimatedKind(rawValue: type) else { return compileBatch2(title: title, language: language) }
         let scene: Illustration?
         switch kind {
         case .limitApproach: scene = compileLimitApproach(title: title, language: language)
