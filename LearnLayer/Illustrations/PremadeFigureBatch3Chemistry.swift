@@ -647,3 +647,144 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 1.0), parameters: parameters)
     }
 }
+
+// MARK: - Periodic trends
+
+extension PremadeFigure {
+    /// Measured values of the first three periods and two groups. Radius: calculated atomic radius (Clementi), pm.
+    /// Ionization: first ionization energy, kJ/mol. Electronegativity: Pauling scale (none for the noble gases).
+    enum PeriodicData {
+        static let radius: [String: Double] = [
+            "Li": 167, "Be": 112, "B": 87, "C": 67, "N": 56, "O": 48, "F": 42, "Ne": 38,
+            "Na": 190, "Mg": 145, "Al": 118, "Si": 111, "P": 98, "S": 88, "Cl": 79, "Ar": 71,
+            "K": 243, "Rb": 265, "Cs": 298, "Br": 94, "I": 115,
+        ]
+        static let ionization: [String: Double] = [
+            "Li": 520.2, "Be": 899.5, "B": 800.6, "C": 1086.5, "N": 1402.3, "O": 1313.9, "F": 1681.0, "Ne": 2080.7,
+            "Na": 495.8, "Mg": 737.7, "Al": 577.5, "Si": 786.5, "P": 1011.8, "S": 999.6, "Cl": 1251.2, "Ar": 1520.6,
+            "K": 418.8, "Rb": 403.0, "Cs": 375.7, "Br": 1139.9, "I": 1008.4,
+        ]
+        static let electronegativity: [String: Double] = [
+            "Li": 0.98, "Be": 1.57, "B": 2.04, "C": 2.55, "N": 3.04, "O": 3.44, "F": 3.98,
+            "Na": 0.93, "Mg": 1.31, "Al": 1.61, "Si": 1.90, "P": 2.19, "S": 2.58, "Cl": 3.16,
+            "K": 0.82, "Rb": 0.82, "Cs": 0.79, "Br": 2.96, "I": 2.66,
+        ]
+        static let series: [String: [String]] = [
+            "period2": ["Li", "Be", "B", "C", "N", "O", "F", "Ne"],
+            "period3": ["Na", "Mg", "Al", "Si", "P", "S", "Cl", "Ar"],
+            "group1": ["Li", "Na", "K", "Rb", "Cs"],
+            "group17": ["F", "Cl", "Br", "I"],
+        ]
+        /// The F, Cl, Br, I of group 17 are listed with F first, so the order is down the group (increasing period).
+        static let acrossPeriod: Set<String> = ["period2", "period3"]
+
+        static func values(_ property: String) -> [String: Double]? {
+            switch property {
+            case "radius": return radius
+            case "ionization": return ionization
+            case "electronegativity": return electronegativity
+            default: return nil
+            }
+        }
+    }
+
+    struct PeriodicTrend: Equatable {
+        var symbols: [String]
+        var values: [Double]
+        /// The elements where the value goes against the overall trend.
+        var exceptions: [Int]
+        var rises: Bool
+    }
+
+    /// The elements of a series that have the property, with the overall direction and the elements against it.
+    static func periodicTrend(series: String, property: String) -> PeriodicTrend? {
+        guard let symbols = PeriodicData.series[series], let table = PeriodicData.values(property) else { return nil }
+        let present = symbols.filter { table[$0] != nil }
+        let values = present.compactMap { table[$0] }
+        guard values.count >= 3, let first = values.first, let last = values.last, first != last else { return nil }
+        let rises = last > first
+        var exceptions: [Int] = []
+        for index in 1..<values.count where (rises ? values[index] < values[index - 1] : values[index] > values[index - 1]) { exceptions.append(index) }
+        return PeriodicTrend(symbols: present, values: values, exceptions: exceptions, rises: rises)
+    }
+
+    func compilePeriodicTrends(title: String, language: String) -> Illustration? {
+        let series = textParam("series") ?? "period2"
+        var property = textParam("property") ?? "ionization"
+        if property == "ionisation" { property = "ionization" }
+        guard let trend = Self.periodicTrend(series: series, property: property) else { return nil }
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double) -> String { canvas.number(value, digits: 4) }
+        let acrossPeriod = PeriodicData.acrossPeriod.contains(series)
+        let hasExceptions = !trend.exceptions.isEmpty
+        let steps = hasExceptions ? 4 : 3
+
+        // Words first.
+        let propertyName: String
+        let unit: String
+        switch property {
+        case "radius": propertyName = canvas.say("raio atómico", "atomic radius"); unit = "pm"
+        case "ionization": propertyName = canvas.say("1.ª energia de ionização", "first ionization energy"); unit = "kJ/mol"
+        default: propertyName = canvas.say("eletronegatividade (Pauling)", "electronegativity (Pauling)"); unit = ""
+        }
+        let place = acrossPeriod ? canvas.say("ao longo do período", "across the period") : canvas.say("ao longo do grupo", "down the group")
+        canvas.caption("\(propertyName[propertyName.startIndex].uppercased())\(propertyName.dropFirst()) \(place)", row: 0, color: "white", visible: Anim.after(Teach.start(0)))
+        let reason: String
+        switch (property, acrossPeriod, trend.rises) {
+        case ("radius", true, _): reason = canvas.say("diminui: a carga nuclear efetiva aumenta e atrai mais os eletrões", "decreases: the effective nuclear charge grows and pulls electrons in")
+        case ("radius", false, _): reason = canvas.say("aumenta: há mais níveis de energia ocupados", "increases: more energy levels are occupied")
+        case ("ionization", true, _): reason = canvas.say("aumenta: é mais difícil arrancar um eletrão de um átomo mais pequeno", "increases: an electron is harder to remove from a smaller atom")
+        case ("ionization", false, _): reason = canvas.say("diminui: o eletrão exterior está mais longe do núcleo", "decreases: the outer electron is farther from the nucleus")
+        case (_, true, _): reason = canvas.say("aumenta: o átomo atrai mais os eletrões da ligação", "increases: the atom pulls bonding electrons harder")
+        default: reason = canvas.say("diminui: o núcleo atrai menos os eletrões da ligação", "decreases: the nucleus pulls bonding electrons less")
+        }
+        canvas.caption(reason, row: 1, color: "accent", visible: hasExceptions ? Anim.window(Teach.start(2), Teach.start(3)) : Anim.after(Teach.start(2)))
+        if hasExceptions {
+            canvas.caption(canvas.say("Quedas (círculos): sai um eletrão p (B, Al) ou de um par (O, S)", "Dips (circles): a p electron (B, Al) or one of a pair (O, S)"),
+                           row: 1, color: "second", visible: Anim.after(Teach.start(3)), claim: false)
+        }
+
+        // The chart: a point per element, heights in proportion to the values from zero.
+        let count = trend.symbols.count
+        let top = (trend.values.max() ?? 1) * 1.15
+        let frame = PremadeFrame(xLow: 0.4, xHigh: Double(count) + 0.6, yLow: 0, yHigh: top, left: 1.7, right: 9.1, bottom: 1.6, top: 4.85)
+        canvas.arrow(frame.left, frame.bottom, frame.right + 0.2, frame.bottom, color: "muted")
+        canvas.arrow(frame.left, frame.bottom, frame.left, frame.top + 0.25, color: "muted")
+        canvas.label(unit.isEmpty ? propertyName : "\(propertyName) (\(unit))", frame.left + 0.15, frame.top + 0.1, anchor: "leading", color: "muted")
+        let tickStep = TemplateBuilder.step(for: top)
+        var tick = tickStep
+        while tick < top - tickStep * 0.1 {
+            if canvas.label(n(tick), frame.left - 0.12, frame.y(tick), anchor: "trailing", color: "muted") {
+                canvas.line(frame.left - 0.06, frame.y(tick), frame.left + 0.06, frame.y(tick), color: "muted")
+            }
+            tick += tickStep
+        }
+        for (index, symbol) in trend.symbols.enumerated() {
+            canvas.label(symbol, frame.x(Double(index + 1)), frame.bottom - 0.3, anchor: "center", color: "white", visible: Anim.after(Teach.start(0)))
+        }
+        // Step 2: the points appear one after the other, joined by a line.
+        let spacing = 0.45
+        let points = trend.values.enumerated().map { Point2D(x: frame.x(Double($0.offset + 1)), y: frame.y($0.element)) }
+        for (index, point) in points.enumerated() {
+            let when = Teach.start(1) + spacing * Double(index)
+            if index > 0 { canvas.growingLine(points[index - 1], point, start: when - spacing, end: when, color: "white") }
+            canvas.dot(point.x, point.y, color: "accent", visible: Anim.after(when))
+            canvas.label(n(trend.values[index]), point.x, point.y + 0.32, anchor: "center", color: "white", visible: Anim.after(when))
+        }
+        let drawn = Teach.start(1) + spacing * Double(count - 1)
+        // Step 3: the overall direction, from the first element to the last.
+        if let first = points.first, let last = points.last {
+            canvas.growingArrow(Point2D(x: first.x, y: frame.bottom + 0.35), Point2D(x: last.x, y: frame.bottom + 0.35), start: max(Teach.start(2), drawn + 0.2), color: "accent")
+            canvas.label(canvas.say("número atómico crescente", "increasing atomic number"), (first.x + last.x) / 2, frame.bottom + 0.68, anchor: "center", color: "accent",
+                         visible: Anim.after(max(Teach.start(2), drawn + 0.2) + 0.8), avoidStrokes: true)
+        }
+        // Step 4: the elements that go against the trend.
+        for index in trend.exceptions {
+            canvas.ring(points[index].x, points[index].y, radius: 0.2, color: "second", visible: Anim.after(max(Teach.start(3), drawn + 1.2)))
+        }
+        var boundaries: [Double] = [0, Teach.start(0) + 0.1, drawn + 0.15, max(Teach.start(2), drawn + 0.2) + 0.95]
+        if hasExceptions { boundaries.append(max(Teach.start(3), drawn + 1.2) + 0.3) }
+        canvas.recordSteps(boundaries)
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: (boundaries.last ?? 0) + 1.0))
+    }
+}

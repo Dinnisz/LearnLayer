@@ -392,4 +392,88 @@ import Testing
             #expect(figure("iceTable", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
+
+    // MARK: Periodic trends
+
+    @Test func periodicValuesAreTheMeasuredOnes() throws {
+        #expect(PremadeFigure.PeriodicData.ionization["Li"] == 520.2 && PremadeFigure.PeriodicData.ionization["Ne"] == 2080.7)
+        #expect(PremadeFigure.PeriodicData.electronegativity["F"] == 3.98 && PremadeFigure.PeriodicData.electronegativity["Cs"] == 0.79)
+        #expect(PremadeFigure.PeriodicData.radius["Cs"] == 298 && PremadeFigure.PeriodicData.radius["F"] == 42)
+        // Every element of every series has a radius and an ionization energy; the noble gases have no electronegativity.
+        for (name, symbols) in PremadeFigure.PeriodicData.series {
+            for symbol in symbols {
+                #expect(PremadeFigure.PeriodicData.radius[symbol] != nil && PremadeFigure.PeriodicData.ionization[symbol] != nil, "\(name) \(symbol)")
+            }
+        }
+        #expect(PremadeFigure.PeriodicData.electronegativity["Ne"] == nil && PremadeFigure.PeriodicData.electronegativity["Ar"] == nil)
+        // Fluorine is the most electronegative, caesium the largest atom, helium-like Ne the hardest to ionize in period 2.
+        let electronegativities = PremadeFigure.PeriodicData.electronegativity
+        #expect(electronegativities.max { $0.value < $1.value }?.key == "F")
+        #expect(PremadeFigure.PeriodicData.radius.max { $0.value < $1.value }?.key == "Cs")
+        #expect(PremadeFigure.PeriodicData.ionization.filter { PremadeFigure.PeriodicData.series["period2"]?.contains($0.key) == true }.max { $0.value < $1.value }?.key == "Ne")
+    }
+
+    @Test func periodicTrendsHaveTheTextbookDirectionsAndExceptions() throws {
+        func trend(_ series: String, _ property: String) throws -> PremadeFigure.PeriodicTrend { try #require(PremadeFigure.periodicTrend(series: series, property: property)) }
+        // Across a period: radius falls, ionization energy and electronegativity rise.
+        for series in ["period2", "period3"] {
+            #expect(try !trend(series, "radius").rises && trend(series, "ionization").rises && trend(series, "electronegativity").rises)
+            #expect(try trend(series, "radius").exceptions.isEmpty && trend(series, "electronegativity").exceptions.isEmpty)
+        }
+        // Down a group: radius grows (alkali metals and halogens), ionization energy and electronegativity fall.
+        for series in ["group1", "group17"] {
+            #expect(try trend(series, "radius").rises && !trend(series, "ionization").rises && !trend(series, "electronegativity").rises)
+            for property in ["radius", "ionization", "electronegativity"] { #expect(try trend(series, property).exceptions.isEmpty, "\(series) \(property)") }
+        }
+        // The two famous dips of the first ionization energy: B and O after Be and N in period 2, Al and S after Mg and P in period 3.
+        let period2 = try trend("period2", "ionization"), period3 = try trend("period3", "ionization")
+        #expect(period2.exceptions.map { period2.symbols[$0] } == ["B", "O"])
+        #expect(period3.exceptions.map { period3.symbols[$0] } == ["Al", "S"])
+        #expect(period2.values[2] < period2.values[1] && period2.values[5] < period2.values[4])
+        // Noble gases are left out of the electronegativity charts.
+        #expect(try trend("period2", "electronegativity").symbols == ["Li", "Be", "B", "C", "N", "O", "F"])
+        #expect(try trend("period3", "electronegativity").symbols.last == "Cl")
+        #expect(PremadeFigure.periodicTrend(series: "period9", property: "radius") == nil && PremadeFigure.periodicTrend(series: "period2", property: "mass") == nil)
+    }
+
+    @Test func periodicChartDrawsHeightsInProportionAndCirclesTheDips() throws {
+        let built = try scene("periodicTrends", #"{"series": "period2", "property": "ionization"}"#)
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        let axis = try #require(built.elements.first { $0.kind == .arrow }.flatMap { Double($0.y ?? "") })
+        let dots = try built.elements.filter { $0.kind == .point }.map { Point2D(x: try #require(compiled.value($0.x, values)), y: try #require(compiled.value($0.y, values))) }
+        let wanted = try #require(PremadeFigure.periodicTrend(series: "period2", property: "ionization")).values
+        #expect(dots.count == 8 && wanted.count == 8)
+        // Heights above the axis are proportional to the energies, and the elements are evenly spaced left to right.
+        let scale = (dots[0].y - axis) / wanted[0]
+        for (dot, value) in zip(dots, wanted) { #expect(abs((dot.y - axis) / value - scale) < 1e-3, "\(value)") }
+        for index in 1..<dots.count { #expect(abs((dots[index].x - dots[index - 1].x) - (dots[1].x - dots[0].x)) < 1e-6) }
+        // Circles are on B and O, nowhere else.
+        let rings = try built.elements.filter { $0.kind == .circle }.map { Point2D(x: try #require(compiled.value($0.x, values)), y: try #require(compiled.value($0.y, values))) }
+        #expect(rings.count == 2)
+        for ring in rings { #expect(dots.contains { $0.distance(to: ring) < 1e-6 }) }
+        #expect(rings.contains { $0.distance(to: dots[2]) < 1e-6 } && rings.contains { $0.distance(to: dots[5]) < 1e-6 })
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        for text in ["Li", "Be", "B", "C", "N", "O", "F", "Ne", "520,2", "899,5", "800,6", "1086", "1402", "1314", "2081"] { #expect(labels.contains(text), "\(text) missing in \(labels)") }
+        #expect(labels.contains("1.ª energia de ionização ao longo do período") && labels.contains("1.ª energia de ionização (kJ/mol)"), "\(labels)")
+        #expect(labels.contains { $0.hasPrefix("Quedas (círculos)") })
+        // The order of the steps: the points come one at a time.
+        let early = AnimatedFigureCheck.labels(built, at: Teach.start(1) + 0.45 * 2 + 0.1)
+        #expect(early.contains("520,2") && early.contains("899,5") && early.contains("800,6") && !early.contains("1086"), "\(early)")
+        // A chart without dips has one step fewer, and says why the value goes the way it does.
+        let radius = try scene("periodicTrends", #"{"series": "group1", "property": "radius"}"#)
+        #expect(radius.stepPlayback?.stepCount == 4 && built.stepPlayback?.stepCount == 5)
+        #expect(AnimatedFigureCheck.finalLabels(radius).contains { $0.contains("aumenta") && $0.contains("níveis de energia") })
+        #expect(AnimatedFigureCheck.finalLabels(radius).contains("Cs") && AnimatedFigureCheck.finalLabels(radius).contains("298"))
+        let english = try #require(figure("periodicTrends", #"{"series": "period3", "property": "radius"}"#).compile(title: "t", language: "English"))
+        #expect(AnimatedFigureCheck.finalLabels(english).contains { $0.contains("decreases") && $0.contains("effective nuclear charge") })
+    }
+
+    @Test func periodicTrendsRefuseWhatTheyHaveNoDataFor() {
+        for json in [#"{"series": "period4", "property": "radius"}"#, #"{"series": "period2", "property": "density"}"#, #"{"series": "halogens"}"#] {
+            #expect(figure("periodicTrends", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+        // Defaults: period 2 and the first ionization energy.
+        #expect(figure("periodicTrends", "{}").compile(title: "t", language: "English") != nil)
+    }
 }

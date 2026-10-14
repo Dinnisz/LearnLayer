@@ -115,6 +115,19 @@ import Testing
         }
     }
 
+    @Test func englishTextFitsAndDoesNotOverlapEither() {
+        // The tests above read Portuguese, the longer language; English has its own words and must fit as well.
+        for figure in PremadeFigure.batch3Gallery {
+            guard let scene = figure.compile(title: "t", language: "English") else { continue }
+            for time in AnimatedFigureCheck.times(scene) {
+                let outside = AnimatedFigureCheck.boundsProblems(scene, at: time)
+                #expect(outside.isEmpty, "\(figure.type) in English: \(outside.prefix(2))")
+                let covered = AnimatedFigureCheck.overlapProblems(scene, at: time)
+                #expect(covered.isEmpty, "\(figure.type) in English: \(covered.prefix(2))")
+            }
+        }
+    }
+
     @Test func invalidBatch3FigureFallsBackToTheModelsOwnDrawing() {
         let free = Illustration(title: "t", width: 10, height: 6, parameters: [], elements: [.init(kind: .point, x: "1", y: "1")])
         var withBadPremade = free

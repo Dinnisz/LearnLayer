@@ -17,7 +17,7 @@ extension PremadeFigure {
         // Physics
         case freeBody, circularMotion, energyBars, collision, springOscillator, resistorNetwork, atwood
         // Chemistry and biology
-        case lewisStructure, reactionProfile, titrationCurve, iceTable
+        case lewisStructure, reactionProfile, titrationCurve, iceTable, periodicTrends
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -43,6 +43,7 @@ extension PremadeFigure {
         case .reactionProfile: scene = compileReactionProfile(title: title, language: language)
         case .titrationCurve: scene = compileTitrationCurve(title: title, language: language)
         case .iceTable: scene = compileICETable(title: title, language: language)
+        case .periodicTrends: scene = compilePeriodicTrends(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -73,6 +74,7 @@ extension PremadeFigure {
         "reactionProfile {Ea activation energy and deltaH enthalpy change in kJ/mol (Ea above both levels), catalystEa optional lower activation energy} — the energy profile of a reaction: reactants, products, Ea, ΔH, exo- or endothermic, and the effect of a catalyst;",
         "titrationCurve {acid \"strong\"|\"weak\", Ca mol/L and Va mL of the acid, Cb mol/L of the strong base, pKa for a weak acid} — the pH of an acid titrated with a strong base: starting pH, equivalence point and, for a weak acid, the half-equivalence point where pH = pKa;",
         "iceTable {reactants [{name, coeff, c0}], products [{name, coeff, c0}] (1…2 species each, names of at most 6 characters, c0 initial mol/L), K the equilibrium constant Kc} — the Initial–Change–Equilibrium table solved for x, with Kc checked;",
+        "periodicTrends {series \"period2\"|\"period3\"|\"group1\"|\"group17\", property \"radius\"|\"ionization\"|\"electronegativity\"} — measured values of one period or group as a chart with the overall trend and the elements that go against it;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
@@ -150,6 +152,11 @@ extension PremadeFigure {
         sample("iceTable", #"{"reactants": [{"name": "H₂", "coeff": 1, "c0": 1}, {"name": "I₂", "coeff": 1, "c0": 1}], "products": [{"name": "HI", "coeff": 2, "c0": 0}], "K": 50}"#),
         sample("iceTable", #"{"reactants": [{"name": "HA", "coeff": 1, "c0": 0.1}], "products": [{"name": "H⁺", "coeff": 1, "c0": 0}, {"name": "A⁻", "coeff": 1, "c0": 0}], "K": 0.000018}"#),
         sample("iceTable", #"{"reactants": [{"name": "N₂", "coeff": 1, "c0": 1}, {"name": "H₂", "coeff": 3, "c0": 3}], "products": [{"name": "NH₃", "coeff": 2, "c0": 0}], "K": 0.5}"#),
+        sample("periodicTrends", #"{"series": "period2", "property": "ionization"}"#),
+        sample("periodicTrends", #"{"series": "period3", "property": "radius"}"#),
+        sample("periodicTrends", #"{"series": "group1", "property": "ionization"}"#),
+        sample("periodicTrends", #"{"series": "group17", "property": "electronegativity"}"#),
+        sample("periodicTrends", #"{"series": "period3", "property": "electronegativity"}"#),
     ]
 }
 
