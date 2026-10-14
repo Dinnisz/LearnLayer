@@ -122,8 +122,7 @@ struct LayoutFixTests {
         let elements = drawing?.elements ?? []
         #expect(!elements.isEmpty)
         let labels = elements.compactMap { element -> LabelBox? in
-            guard element.kind == .label, let text = element.text, let x = Double(element.x ?? ""), let y = Double(element.y ?? "") else { return nil }
-            let box = TemplateBuilder.labelBox(x: x, y: y, text: text, height: 0.58)
+            guard let text = element.text, let box = TemplateBuilder.labelBox(of: element, height: 0.58) else { return nil }
             return LabelBox(text: text, minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: box.maxY)
         }
         for label in labels {
@@ -181,9 +180,9 @@ struct LayoutFixTests {
             return abs(x - x2) < 0.02
         }
         let axisX = Double(vertical?.x ?? "") ?? 0
-        if let tick, let x = Double(tick.x ?? ""), let text = tick.text {
-            let right = x + Double(text.count) * 0.13
-            #expect(axisX - right >= 0.4)
+        if let tick, let box = TemplateBuilder.labelBox(of: tick) {
+            #expect(tick.anchor == "trailing")
+            #expect(axisX - box.maxX >= 0.4)
         } else {
             #expect(tick != nil)
         }

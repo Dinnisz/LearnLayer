@@ -77,4 +77,174 @@ struct LabelPlacerTests {
         #expect(!box.crosses((0, 2.5), (3, 2.5)))
         #expect(!box.crosses((0, 1.2), (0.9, 5)), "near a corner, outside")
     }
+
+    // MARK: The template scenes of the stage check
+
+    @Test func eachBolzanoMarkSitsBesideItsPointClearOfEverything() throws {
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(Self.bolzano.utf8))
+        let question = "2.3. Mostre que existe, pelo menos, um ponto do gráfico da função f, de abcissa pertencente ao intervalo ]−1, 0[, cuja ordenada é simétrica da abcissa."
+        let scene = try #require(FunctionGraph.illustration(
+            question: question, part: solution.parts[0], model: nil, language: "Portuguese (Portugal)"
+        ))
+        let marks = Self.labels(scene.elements).filter { $0.element.visible == "revealed" }
+        #expect(marks.count == 2)
+        #expect(marks.contains { $0.text.contains("5/2") })
+        #expect(marks.contains { $0.text.contains("4−e³") })
+        for mark in marks {
+            #expect(!mark.text.contains("^"), "\(mark.text) shows TeX")
+            let nearest = Self.dots(scene.elements).map { mark.box.distance(to: $0) }.min() ?? .infinity
+            #expect(nearest <= 0.6, "\(mark.text) is \(nearest) from its point")
+        }
+        Self.expectClear(scene, placed: marks)
+    }
+
+    @Test func theFitEquationSitsBesideItsLineClearOfTheAxisNames() throws {
+        let template = try JSONDecoder().decode(IllustrationTemplate.self, from: Data(Self.fit.utf8))
+        let built = template.compile(language: "Portuguese (Portugal)")
+        let scene = Illustration(title: "d", width: 10, height: 6, parameters: built.parameters, elements: built.elements)
+        let labels = Self.labels(scene.elements)
+        let equation = try #require(labels.first { $0.text.hasPrefix("d = ") })
+        #expect(equation.text.contains("4,53 · h/1,50"))
+        let fit = try #require(scene.elements.first { $0.kind == .line && $0.color == "accent" && $0.dashed == true })
+        let ends = try #require(Self.ends(of: fit))
+        #expect(equation.box.distance(to: ends.0, ends.1) <= 0.6, "the equation is far from its line")
+        Self.expectClear(scene, placed: [equation])
+    }
+
+    @Test func eachLimitSitsBesideItsEndClearOfEverything() throws {
+        let continuity = Continuity(
+            point: 3, pointText: "3",
+            left: "4 - exp(3-x)*(x+1) - x^2/2",
+            right: "(exp(x-3)-1)/(x^2-9)",
+            value: -4.5, closedSide: "left"
+        )
+        let scene = try #require(IllustrationTemplate.continuityIllustration(continuity, title: "f", language: "Portuguese (Portugal)"))
+        let limits = Self.labels(scene.elements).filter { $0.text.contains("lim") }
+        #expect(limits.count == 2)
+        let ends = scene.elements.filter { $0.kind == .point || $0.kind == .circle }
+        for limit in limits {
+            // Each end is drawn in its limit's colour.
+            let own = ends.filter { $0.color == limit.element.color }.compactMap { end -> (Double, Double)? in
+                guard let x = Double(end.x ?? ""), let y = Double(end.y ?? "") else { return nil }
+                return (x, y)
+            }
+            let nearest = own.map { limit.box.distance(to: $0) }.min() ?? .infinity
+            #expect(nearest <= 0.6, "\(limit.text) is \(nearest) from its end")
+        }
+        Self.expectClear(scene, placed: limits)
+    }
+
+    // MARK: Helpers
+
+    private struct Placed {
+        var text: String
+        var box: LabelPlacer.Rect
+        var element: Illustration.Element
+    }
+
+    /// Every label with the box the templates give it.
+    private static func labels(_ elements: [Illustration.Element]) -> [Placed] {
+        elements.compactMap { element in
+            guard let text = element.text, let box = TemplateBuilder.labelBox(of: element) else { return nil }
+            return Placed(text: text, box: .init(minX: box.minX, minY: box.minY, maxX: box.maxX, maxY: box.maxY), element: element)
+        }
+    }
+
+    private static func dots(_ elements: [Illustration.Element]) -> [(Double, Double)] {
+        elements.compactMap { element in
+            guard element.kind == .point || element.kind == .circle,
+                  let x = Double(element.x ?? ""), let y = Double(element.y ?? "") else { return nil }
+            return (x, y)
+        }
+    }
+
+    private static func ends(of element: Illustration.Element) -> ((Double, Double), (Double, Double))? {
+        guard let x = Double(element.x ?? ""), let y = Double(element.y ?? ""),
+              let x2 = Double(element.x2 ?? ""), let y2 = Double(element.y2 ?? "") else { return nil }
+        return ((x, y), (x2, y2))
+    }
+
+    /// The lines, arrows and sampled curves of a scene, as segments.
+    private static func strokes(_ scene: Illustration) -> [((Double, Double), (Double, Double))] {
+        let compiled = CompiledIllustration(scene)
+        var values = ["revealed": 1.0, "step": 100.0, "t": 0.0]
+        for parameter in scene.parameters ?? [] { values[parameter.name] = parameter.value }
+        var segments: [((Double, Double), (Double, Double))] = []
+        for element in scene.elements {
+            switch element.kind {
+            case .line, .arrow:
+                if let ends = ends(of: element) { segments.append(ends) }
+            case .curve:
+                guard let from = compiled.value(element.from, values), let to = compiled.value(element.to, values) else { continue }
+                var previous: (Double, Double)?
+                for index in 0...200 {
+                    var local = values
+                    local["s"] = from + (to - from) * Double(index) / 200
+                    guard let x = compiled.value(element.curveX, local), let y = compiled.value(element.curveY, local),
+                          x.isFinite, y.isFinite, y >= -0.5, y <= 6.5 else { previous = nil; continue }
+                    if let previous { segments.append((previous, (x, y))) }
+                    previous = (x, y)
+                }
+            default:
+                break
+            }
+        }
+        return segments
+    }
+
+    /// The placed labels lie inside the picture, cover no other label, no
+    /// dot and no stroke.
+    private static func expectClear(_ scene: Illustration, placed: [Placed]) {
+        let all = labels(scene.elements)
+        let segments = strokes(scene)
+        for label in placed {
+            let bounds = TemplateBuilder.labelBounds
+            #expect(label.box.minX >= bounds.minX - 1e-6 && label.box.maxX <= bounds.maxX + 1e-6, "\(label.text) is cut at a side")
+            #expect(label.box.minY >= bounds.minY - 1e-6 && label.box.maxY <= bounds.maxY + 1e-6, "\(label.text) is cut at the top or bottom")
+            for other in all where other.text != label.text {
+                #expect(!label.box.intersects(other.box), "\(label.text) overlaps \(other.text)")
+            }
+            for dot in dots(scene.elements) {
+                #expect(!label.box.intersects(Rect(centreX: dot.0, centreY: dot.1, width: 0.2, height: 0.2)), "\(label.text) covers a point")
+            }
+            let crossed = segments.filter { label.box.crosses($0.0, $0.1) }.count
+            #expect(crossed == 0, "\(label.text) is struck by \(crossed) strokes")
+        }
+    }
+
+    private static let bolzano = #"""
+    {"subject": "Matemática A", "drawing": false, "needsFigure": false, "checks": [], "parts": [{
+      "label": "2.3", "topic": "Teorema de Bolzano", "asks": "Mostrar que existe um ponto do gráfico de f, com abcissa em ]−1, 0[, cuja ordenada é simétrica da abcissa.",
+      "hint": "Escreva a condição como um zero de uma função.", "steps": [], "uses": [],
+      "answer": {"text": "Pelo teorema de Bolzano, g(x) = f(x) + x tem um zero em ]−1, 0[, logo f(x) = −x para algum x desse intervalo.", "expression": null},
+      "answerLatex": "\\exists\\, c\\in\\,]-1,0[:\\ f(c)=-c",
+      "cards": [
+        {"title": "A condição", "note": "A ordenada ser simétrica da abcissa significa f(x) = −x. Define-se g(x) = f(x) + x e procura-se um zero de g em ]−1, 0[.", "latex": "g(x)=4-e^{3-x}(x+1)-\\frac{x^2}{2}+x"},
+        {"title": "Continuidade", "note": "g é contínua em [−1, 0], por ser a soma de funções contínuas.", "latex": "g(-1)=\\frac{5}{2}>0"},
+        {"title": "Sinal em 0", "note": "Usa-se e³ > 4 (e³ ≈ 20,09), pois e > 2.", "latex": "g(0)=4-e^{3}<0"},
+        {"title": "Conclusão", "note": "Como g(0) < 0 < g(−1), o teorema de Bolzano garante um zero de g em ]−1, 0[.", "latex": "g(c)=0"}
+      ]}]}
+    """#
+
+    private static let fit = #"""
+    {"kind": "series", "points": [{"x": 0.10, "y": 0.47}, {"x": 0.13, "y": 0.59}, {"x": 0.18, "y": 0.77}, {"x": 0.25, "y": 1.16}, {"x": 0.31, "y": 1.40}],
+     "xName": "h/1,50", "yName": "d", "yUnit": "m", "connect": false, "fit": "linear"}
+    """#
+}
+
+@MainActor
+private extension LabelPlacer.Rect {
+    /// How far the box is from a point (0 inside it).
+    func distance(to point: (Double, Double)) -> Double {
+        let dx = max(minX - point.0, 0, point.0 - maxX), dy = max(minY - point.1, 0, point.1 - maxY)
+        return (dx * dx + dy * dy).squareRoot()
+    }
+
+    /// How far the box is from a segment, by its samples.
+    func distance(to a: (Double, Double), _ b: (Double, Double)) -> Double {
+        (0...100).map { index in
+            let t = Double(index) / 100
+            return distance(to: (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t))
+        }.min() ?? .infinity
+    }
 }
