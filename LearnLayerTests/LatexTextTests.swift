@@ -173,4 +173,24 @@ struct LatexTextTests {
         #expect(LatexText.normalized(#"\text{d'água}"#) == #"\text{d'água}"#)
         #expect(LatexText.normalized(#"\'e"#) == #"\'e"#)
     }
+
+    /// Every formula the stage check draws typesets: `9{,}1` once threw
+    /// inside SwiftMath, which restyles number atoms.
+    @Test func everyStageFormulaTypesets() {
+        #expect(MathView.typesets(#"g\approx 9{,}1"#))
+        #expect(MathView.typesets(NoteMath.latex("e³ ≈ 20,09")))
+        for sample in StageCheck.samples {
+            for part in sample.solution.parts {
+                for card in part.cards ?? [] {
+                    for piece in NoteMath.pieces(card.note ?? "") where piece.isMath {
+                        #expect(MathView.typesets(NoteMath.latex(piece.text)), "\(sample.name): \(piece.text)")
+                    }
+                    let latex = card.latex
+                    guard !latex.isEmpty, !LatexText.isProse(latex), LatexText.tableRows(latex) == nil,
+                          LatexText.accentedTextPieces(MathView.withAccents(latex)) == nil else { continue }
+                    #expect(MathView.typesets(latex), "\(sample.name): \(latex)")
+                }
+            }
+        }
+    }
 }

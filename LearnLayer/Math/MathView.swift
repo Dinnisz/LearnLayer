@@ -200,7 +200,8 @@ enum MathSymbols {
         // `\decimalcomma` (from 20{,}09): a comma that is part of the number,
         // so the digits fuse around it with no space after it.
         if let comma = MTMathAtomFactory.atom(forCharacter: ",") {
-            comma.type = .number
+            // Ordinary, not a number: SwiftMath restyles number atoms and throws on ",".
+            comma.type = .ordinary
             MTMathAtomFactory.add(latexSymbol: "decimalcomma", value: comma)
         }
         // Portuguese function names, spaced as operators like \sin.
@@ -210,6 +211,13 @@ enum MathSymbols {
     }()
 
     static func register() { _ = registered }
+}
+
+extension MathView {
+    /// The formula typesets as the note draws it, instead of falling back to text.
+    static func typesets(_ latex: String, fontSize: CGFloat = 13) -> Bool {
+        MathLabel.render(withAccents(resolvingColors(LatexText.normalized(latex))), fontSize: fontSize) != nil
+    }
 }
 
 /// The formula drawn once into an image, which SwiftUI can size exactly.
