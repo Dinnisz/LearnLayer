@@ -24,6 +24,40 @@ enum IllustrationPrompt {
         "elements": [], "template": null. Unknown types are ignored; use "template" \
         or free-form instead. Set "needsFigure": true only when you must draw \
         free-form elements and no premade or template fits.
+        - Animated premade figures: also "premade" {"type", "params"}, "elements": [], \
+        "template": null. The app computes the maths and animates it; give only numbers \
+        and short texts, never coordinates. Expressions are ASCII in x (and y), "^" for \
+        powers. Wrong or missing params make the app ignore the figure, so follow these \
+        exactly. Calculus 1: limitApproach {f, a, side "both"|"left"|"right"}, \
+        tangentLine {f, a, h the first secant's distance}, taylorPolynomials {function \
+        "exp"|"sin"|"cos"|"ln1p"|"geometric"|"atan" (Maclaurin), degrees [1, 3, 5]}, \
+        riemannSums {f, a, b, n 1…24, rule "left"|"right"|"midpoint"}, \
+        revolutionVolume {f ≥ 0, a, b} (about the x axis), signTable {factors [{name \
+        "x − 1", root, sign 1 or −1 to the right of the root, denominator true for a \
+        divisor}]}, variationTable {f, xMin, xMax, points [critical points inside]}, \
+        piecewiseFunction {pieces [{f, from, to, fromClosed, toClosed, text}]}, \
+        rationalAsymptotes {numerator, denominator, xMin, xMax}, expLog {base, or "e"}. \
+        Calculus 2: seriesPartialSums {kind "geometric" (ratio) | "harmonic" | \
+        "alternatingHarmonic" | "basel" | "pSeries" (p), or terms in n, count}, \
+        slopeField {f in x and y for y′, xMin, xMax, yMin, yMax, solutions [{x, y}]}, \
+        polarCurve {r in theta, or kind "cardioid"|"rose"|"spiral" with a, k; thetaMin, \
+        thetaMax}, parametricCurve {x, y in t, tMin, tMax}. Calculus 3: levelCurves \
+        {f in x, y, levels, xMin…yMax}, surface3D {f, xMin…yMax}, gradientField {f, \
+        start [{x, y}]}, doubleIntegralRegion {lower, upper in x, a, b, integrand in x \
+        and y or none}, cylindricalSpherical {system "cylindrical" (rho, phi°, z) | \
+        "spherical" (r, theta° from +z, phi° round z)}, vectorField2D {P, Q in x, y, seeds \
+        [{x, y}]}, characteristicsPDE {a, b for a·uₓ + b·u_y = 0, phi the initial profile \
+        in x}. Algorithms: arrayBars {values positive numbers (3…9), algorithm \
+        "bubble"|"insertion"|"merge"|"quick"}, binarySearch {values ascending, target}, \
+        linkedList {values, operation "traverse"|"insert"|"delete", index, value}, \
+        stackQueue {kind "stack"|"queue", operations ["push 5", "pop"] or ["enqueue 5", \
+        "dequeue"]}, binaryTree {values inserted in order, traversal \
+        "none"|"inorder"|"preorder"|"postorder"}, heap {values, kind "min"|"max", extract \
+        true to remove the root}, hashTable {size, keys integers, chaining}, graph {nodes \
+        ["A", "B"], edges [{from, to, weight}], algorithm "bfs"|"dfs"|"dijkstra", source, \
+        directed}, complexityChart {curves from "1", "log n", "n", "n log n", "n^2", \
+        "n^3", "2^n", nMax}. Use the figure that matches the question; otherwise a \
+        template or free-form as before.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \
         out itself, so you give only the facts, taken from the verified solution, \

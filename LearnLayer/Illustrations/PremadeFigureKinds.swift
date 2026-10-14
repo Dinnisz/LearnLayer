@@ -12,7 +12,7 @@ extension PremadeFigure {
     }
 
     func compileExtended(title: String, language: String) -> Illustration? {
-        guard let kind = ExtendedKind(rawValue: type) else { return nil }
+        guard let kind = ExtendedKind(rawValue: type) else { return compileAnimated(title: title, language: language) }
         switch kind {
         case .sineCosine: return compileSineCosine(title: title, language: language)
         case .integralArea: return compileIntegralArea(title: title, language: language)

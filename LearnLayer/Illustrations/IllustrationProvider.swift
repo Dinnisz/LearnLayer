@@ -111,6 +111,12 @@ enum IllustrationProvider {
                         + "the table's points and \"fit\" (\"linear\" or \"throughOrigin\"), and \"elements\": []."
                     continue
                 }
+                if attempt == 0, reply.premade != nil, reply.template == nil,
+                   prepared.outcome != .premade, prepared.illustration.elements.isEmpty {
+                    note = "Your \"premade\" figure could not be drawn (unknown type or invalid params). Reply again with a "
+                        + "\"template\" or, where it is allowed, free-form elements, and \"premade\": null."
+                    continue
+                }
                 if CompiledIllustration(prepared.illustration).isDrawable { return prepared.illustration }
                 if attempt == 1, let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
                     return fallback
