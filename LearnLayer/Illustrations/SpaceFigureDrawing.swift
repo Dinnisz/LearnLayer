@@ -156,10 +156,15 @@ extension SpaceFigure {
                 name(axisName, .axis, placer.place(candidates, for: stroke.to))
             }
         }
-        let centre: Drawing.Point = drawing.dots.isEmpty ? project(Vector3(0, 0, 0)) : (
-            x: drawing.dots.map(\.at.x).reduce(0, +) / Double(drawing.dots.count),
-            y: drawing.dots.map(\.at.y).reduce(0, +) / Double(drawing.dots.count)
-        )
+        let centre: Drawing.Point
+        if drawing.dots.isEmpty {
+            centre = project(Vector3(0, 0, 0))
+        } else {
+            let count = Double(drawing.dots.count)
+            let sumX = drawing.dots.map(\.at.x).reduce(0, +)
+            let sumY = drawing.dots.map(\.at.y).reduce(0, +)
+            centre = (x: sumX / count, y: sumY / count)
+        }
         /// Degrees, up being up, from the centre out through `point`.
         func away(_ point: Drawing.Point) -> Double? {
             let dx = point.x - centre.x, dy = (point.y - centre.y) * flip
@@ -205,10 +210,10 @@ extension SpaceFigure {
             }
         }
         if let plane, let planeName = plane.name, !planeName.isEmpty, !drawing.section.isEmpty {
-            let middle = (
-                x: drawing.section.map(\.x).reduce(0, +) / Double(drawing.section.count),
-                y: drawing.section.map(\.y).reduce(0, +) / Double(drawing.section.count)
-            )
+            let sectionCount = Double(drawing.section.count)
+            let middleX = drawing.section.map(\.x).reduce(0, +) / sectionCount
+            let middleY = drawing.section.map(\.y).reduce(0, +) / sectionCount
+            let middle = (x: middleX, y: middleY)
             let measured = size(planeName, .plane)
             let start = LabelPlacer.Rect(centreX: middle.x, centreY: middle.y, width: measured.width, height: measured.height)
             name(planeName, .plane, placer.place(LabelPlacer.around(start, step: 0.25 * text, reach: 3 * text)))
@@ -335,11 +340,17 @@ extension SpaceFigure {
             }
         }
         guard hits.count >= 3 else { return [] }
-        let centre = hits.reduce(Vector3(0, 0, 0), +) * (1 / Double(hits.count))
+        let hitCount = Double(hits.count)
+        let sum = hits.reduce(Vector3(0, 0, 0), +)
+        let centre = sum * (1 / hitCount)
         // Order by angle in the plane.
         let u = (abs(n.x) < 0.9 ? Vector3(1, 0, 0) : Vector3(0, 1, 0)).cross(n)
         let v = n.cross(u)
-        return hits.sorted { atan2(($0 - centre).dot(v), ($0 - centre).dot(u)) < atan2(($1 - centre).dot(v), ($1 - centre).dot(u)) }
+        return hits.sorted { lhs, rhs in
+            let left = atan2((lhs - centre).dot(v), (lhs - centre).dot(u))
+            let right = atan2((rhs - centre).dot(v), (rhs - centre).dot(u))
+            return left < right
+        }
     }
 
     private static func difference(_ a: Double, _ b: Double) -> Double {
