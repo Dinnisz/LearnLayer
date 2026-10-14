@@ -161,9 +161,26 @@ nonisolated enum MascotShapes {
         let snap = settleSnap(dominant.1)
         guard snap > 0 else { return radial }
         let exact = outline(dominant.0)
-        return zip(radial, exact).map { rebuilt, target in
+        let snapped = zip(radial, exact).map { rebuilt, target in
             MascotPoint(x: rebuilt.x + (target.x - rebuilt.x) * snap, y: rebuilt.y + (target.y - rebuilt.y) * snap)
         }
+        // The exact outline can reach the ring, so the blend toward it is held to the
+        // same clearance as the rebuilt one; the clearance closes as the shape settles.
+        return keptInside(snapped, limit: ringLimit(orb: weights.orb))
+    }
+
+    /// How far from the centre an in-between outline may reach: `clearOfRing` inside the
+    /// ring, closing to the ring itself as the orb weight nears 0 or 1.
+    static func ringLimit(orb: Double) -> Double {
+        let away = min(orb, 1 - orb)
+        return 1 - clearOfRing * smoothstep(away / 0.05)
+    }
+
+    private static func keptInside(_ outline: [MascotPoint], limit: Double) -> [MascotPoint] {
+        let reach = outline.map { hypot($0.x, $0.y) }.max() ?? 0
+        guard reach > limit else { return outline }
+        let scale = limit / reach
+        return outline.map { MascotPoint(x: $0.x * scale, y: $0.y * scale) }
     }
 
     /// 0 until a shape is 90% of the body, then eases to 1 where `covering` returns its outline.
@@ -188,10 +205,7 @@ nonisolated enum MascotShapes {
         }
         let shiftX = (minX + maxX) / 2 * centring, shiftY = (minY + maxY) / 2 * centring
         let moved = outline.map { MascotPoint(x: $0.x - shiftX, y: $0.y - shiftY) }
-        let reach = moved.map { hypot($0.x, $0.y) }.max() ?? 0
-        let limit = 1 - clearOfRing * smoothstep(away / 0.05)
-        let scale = reach > limit ? limit / reach : 1
-        return moved.map { MascotPoint(x: $0.x * scale, y: $0.y * scale) }
+        return keptInside(moved, limit: ringLimit(orb: orb))
     }
 
     /// How far inside the ring an in-between outline stays at the most, as a share of the radius.
