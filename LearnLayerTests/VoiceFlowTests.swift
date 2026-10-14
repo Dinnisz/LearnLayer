@@ -240,6 +240,36 @@ struct VoiceFlowTests {
         #expect(weights[0] > weights[2])
     }
 
+    @Test func everyMarkerLightsEvenWithoutItsItem() throws {
+        let reply = try VoiceTutorReply.decode(from: Self.formulaAnswerReply)
+        let spoken = reply.spoken as NSString
+        #expect(reply.markerCount == 4)
+        #expect(reply.markerOffsets.count == 4)
+        let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        #expect(VoiceCheckPlan.markersCuedLine(cues: cues, markerOffsets: reply.markerOffsets) == "markers cued 4 of 4")
+        let page = spoken.range(of: "o a aparece").location + 2
+        #expect(reply.markerOffsets.contains(page))
+        #expect(reply.drawing.count == 4)
+        #expect(cues.filter { $0.startUTF16 == page }.map(\.index) == [3])
+
+        let skipped = try VoiceTutorReply.decode(from: """
+        {"spoken":"A força é o [[1]]F e a massa é o [[2]]m. A [[5]]velocidade muda, e [[6]]o m fica.","drawing":[
+          {"op":"wiggle","term":"x"},
+          {"op":"circle","term":"F","segment":null,"anchor":null,"point":null},
+          {"op":"circle","term":"m","segment":null,"anchor":null,"point":null}
+        ]}
+        """)
+        let text = skipped.spoken as NSString
+        #expect(skipped.drawing.count == 3)
+        #expect(skipped.drawing[0].term == "F")
+        #expect(skipped.drawing[0].mentionUTF16 == text.range(of: "F e a").location)
+        #expect(skipped.drawing[1].mentionsUTF16 == [text.range(of: "m. A").location, text.range(of: "o m fica").location])
+        #expect(skipped.drawing[2].term == "velocidade")
+        #expect(skipped.drawing[2].mentionUTF16 == text.range(of: "velocidade").location)
+        let skippedCues = SpeechSync.schedule(spoken: skipped.spoken, marks: skipped.drawing.map(\.cueMark), alignment: nil)
+        #expect(VoiceCheckPlan.markersCuedLine(cues: skippedCues, markerOffsets: skipped.markerOffsets) == "markers cued 4 of 4")
+    }
+
     @Test func aRingKeepsOffTheGlyphBesideIt() {
         let m = MarkRect(x: 0, y: 4, width: 12, height: 12)
         let a = MarkRect(x: 13.4, y: 8, width: 8.6, height: 8)

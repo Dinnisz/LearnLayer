@@ -14,6 +14,8 @@ struct VoiceTutorReply: Equatable {
     var modelSpoken: String = ""
     /// How many `[[n]]` tokens were in `modelSpoken` after Markdown cleanup.
     var markerCount: Int = 0
+    /// Where each `[[n]]` stood in `spoken`. Every one of them has a cue.
+    var markerOffsets: [Int] = []
 
     /// How many marks are on screen at `fraction` of the utterance (0...1).
     /// The first mark is there as speech starts; the rest arrive in order.
@@ -40,13 +42,18 @@ struct VoiceTutorReply: Equatable {
         let marked = SpeechMarkers.extract(SpokenText.sanitize(spoken))
         guard !marked.spoken.isEmpty else { throw VoiceTutorDecodeError.emptySpoken }
         let raw = object["drawing"] as? [Any] ?? []
-        var drawing = raw.compactMap(VoiceDrawingCommand.init(json:)).enumerated().map { index, command in
-            var command = command.repaired(in: marked.spoken)
-            if let at = marked.offsets[index] {
-                command.mentionUTF16 = at
-                command.mentioned = SpeechSync.word(at: at, in: marked.spoken)
-            }
-            return command
+        var drawing: [VoiceDrawingCommand] = []
+        var position: [Int: Int] = [:]
+        for (index, item) in raw.enumerated() {
+            guard let command = VoiceDrawingCommand(json: item) else { continue }
+            position[index] = drawing.count
+            drawing.append(command.repaired(in: marked.spoken))
+        }
+        let markers = Self.markers(marked.mentions, position: position, drawing: &drawing, spoken: marked.spoken)
+        for (index, offsets) in markers {
+            guard let at = offsets.first else { continue }
+            drawing[index].mentionUTF16 = at
+            drawing[index].mentioned = SpeechSync.word(at: at, in: marked.spoken)
         }
         var symbols: [Int: [String]] = [:]
         for (index, command) in drawing.enumerated() where command.mentionUTF16 != nil {
@@ -57,15 +64,60 @@ struct VoiceTutorReply: Equatable {
                 symbols[index, default: []].append(word)
             }
         }
-        let repeats = SpeechMarkers.repeats(symbols: symbols, mentions: marked.mentions, in: marked.spoken)
+        let repeats = SpeechMarkers.repeats(symbols: symbols, mentions: markers, in: marked.spoken)
         for index in drawing.indices {
             guard let at = drawing[index].mentionUTF16 else { continue }
-            let said = (marked.mentions[index] ?? [at]) + (repeats[index] ?? [])
+            let said = (markers[index] ?? [at]) + (repeats[index] ?? [])
             drawing[index].mentionsUTF16 = Array(Set(said)).sorted()
         }
         return VoiceTutorReply(
-            spoken: marked.spoken, drawing: drawing, modelSpoken: spoken, markerCount: markerCount
+            spoken: marked.spoken, drawing: drawing, modelSpoken: spoken, markerCount: markerCount,
+            markerOffsets: Array(Set(marked.mentions.values.joined())).sorted()
         )
+    }
+
+    /// Each `[[n]]` offset, keyed by the drawing item it lights. `n` is the item's index
+    /// in the model's list, so an item that could not be read does not shift the
+    /// rest. A marker with no item joins the item for the symbol it stands on, or,
+    /// when there is none, becomes a highlight of that word, so every marker lights.
+    private static func markers(
+        _ mentions: [Int: [Int]], position: [Int: Int], drawing: inout [VoiceDrawingCommand], spoken: String
+    ) -> [Int: [Int]] {
+        var markers: [Int: [Int]] = [:]
+        var orphans: [Int] = []
+        for (item, offsets) in mentions {
+            if let index = position[item] {
+                markers[index, default: []] += offsets
+            } else {
+                orphans += offsets
+            }
+        }
+        for at in orphans.sorted() {
+            guard let word = markedSymbol(at: at, in: spoken) else { continue }
+            let owner = drawing.indices.first { index in
+                guard let term = drawing[index].term else { return false }
+                return term == word || (term.count > 1 && term.compare(word, options: .caseInsensitive) == .orderedSame)
+            }
+            if let owner {
+                markers[owner, default: []].append(at)
+            } else {
+                markers[drawing.count] = [at]
+                drawing.append(.highlight(term: word))
+            }
+        }
+        return markers.mapValues { Array(Set($0)).sorted() }
+    }
+
+    /// The word a marker stands on, or the word after it when that is an article
+    /// other than "a" ("o a" is the symbol a).
+    private static func markedSymbol(at offset: Int, in spoken: String) -> String? {
+        guard let word = SpeechSync.word(at: offset, in: spoken) else { return nil }
+        guard SpeechSync.isArticle(word), word.lowercased() != "a" else { return word }
+        let range = SpeechSync.mentionRange(at: offset, in: spoken)
+        let rest = (spoken as NSString).substring(with: range)
+            .dropFirst(word.count)
+            .trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? word : rest
     }
 }
 

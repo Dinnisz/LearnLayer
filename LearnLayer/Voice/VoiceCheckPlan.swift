@@ -246,6 +246,13 @@ enum VoiceCheckPlan {
         return line
     }
 
+    /// `markers cued C of N`: how many `[[n]]` offsets start a cue.
+    static func markersCuedLine(cues: [SpeechCue], markerOffsets: [Int]) -> String {
+        let starts = Set(cues.map(\.startUTF16))
+        let cued = markerOffsets.filter { starts.contains($0) }.count
+        return "markers cued \(cued) of \(markerOffsets.count)"
+    }
+
     private static func rendered(_ line: String) -> String {
         line.replacingOccurrences(of: "*", with: " ")
             .replacingOccurrences(of: "x0", with: "x_{0}")

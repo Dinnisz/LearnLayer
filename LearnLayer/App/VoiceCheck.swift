@@ -72,6 +72,8 @@ enum VoiceCheck {
         }
         print(VoiceCheckPlan.rawSpokenLine(markers: reply.markerCount, text: reply.modelSpoken))
         print(reply.spoken)
+        let scheduled = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: nil)
+        print(VoiceCheckPlan.markersCuedLine(cues: scheduled, markerOffsets: reply.markerOffsets))
         fflush(stdout)
 
         let output = URL(fileURLWithPath: VoiceCheckPlan.outputDirectory(
