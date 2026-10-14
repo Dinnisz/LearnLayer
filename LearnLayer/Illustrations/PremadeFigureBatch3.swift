@@ -1,0 +1,124 @@
+//
+//  PremadeFigureBatch3.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// Animated premade figures for mathematics, physics, chemistry and biology (batch 3).
+/// Same contract as batches 1 and 2: the model gives `{ "type", "params" }`, the app does
+/// the maths and draws; wrong or missing params return nil so free-form runs.
+/// Every figure builds up in a teaching order (`recordSteps`), writes its words in
+/// Portuguese or English through `FigureCanvas.say`, and keeps labels clear of each other.
+extension PremadeFigure {
+    enum Batch3Kind: String, CaseIterable {
+        // Mathematics
+        case modulus
+    }
+
+    func compileBatch3(title: String, language: String) -> Illustration? {
+        guard let kind = Batch3Kind(rawValue: type) else { return nil }
+        let scene: Illustration?
+        switch kind {
+        case .modulus: scene = compileModulus(title: title, language: language)
+        default: scene = nil
+        }
+        // A figure the renderer could not draw is not offered: free-form runs instead.
+        guard let scene, CompiledIllustration(scene).isDrawable, !scene.elements.isEmpty else { return nil }
+        if scene.parameters?.isEmpty == false { return tagged(scene) }
+        return scene
+    }
+
+    /// What the model is told about the batch 3 types: one clause per type, in the order of `Batch3Kind`.
+    static let batch3PromptText: String = [
+        "Mathematics and sciences, built up step by step with pt-PT labels:",
+        "modulus {f in x, xMin, xMax, k optional} — graph of f, |f| with the negative part reflected, and the points where |f(x)| = k;",
+    ].joined(separator: " ")
+
+    /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
+    static let batch3SliderTypes: Set<String> = [
+        "modulus",
+    ]
+
+    /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
+    static let batch3IntegerParams: [String: ClosedRange<Int>] = [:]
+
+    /// One worked sample of every batch 3 type and its variants.
+    static let batch3Gallery: [PremadeFigure] = [
+        sample("modulus", #"{"f": "x-1", "xMin": -4, "xMax": 6, "k": 2}"#),
+        sample("modulus", #"{"f": "x^2-4", "xMin": -4, "xMax": 4, "k": 3}"#),
+        sample("modulus", #"{"f": "2*x+3", "xMin": -5, "xMax": 3}"#),
+    ]
+}
+
+// MARK: - Teaching order
+
+/// When each teaching step starts, and the scene times at which each has finished.
+enum Teach {
+    static func start(_ step: Int, first: Double = 0.4, gap: Double = 1.2) -> Double { first + gap * Double(step) }
+
+    /// Step 0 is the page before anything is drawn; step k is complete `grow` seconds after it starts.
+    static func boundaries(steps: Int, first: Double = 0.4, gap: Double = 1.2, grow: Double = 0.9) -> [Double] {
+        [0] + (0..<steps).map { start($0, first: first, gap: gap) + min(grow, gap - 0.05) + 0.05 }
+    }
+
+    /// When the last of `steps` steps is complete.
+    static func finish(steps: Int, first: Double = 0.4, gap: Double = 1.2, grow: Double = 0.9) -> Double {
+        boundaries(steps: steps, first: first, gap: gap, grow: grow).last ?? 0
+    }
+}
+
+// MARK: - Text
+
+extension PremadeFigure {
+    private static let superscripts: [Character: Character] = [
+        "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
+    ]
+
+    /// An expression the model wrote (`x^2-4`, `2*x`) as it is printed in the exam.
+    static func prettyExpression(_ text: String, decimalComma: Bool) -> String {
+        var result = ""
+        let characters = Array(text.replacingOccurrences(of: " ", with: ""))
+        var index = 0
+        while index < characters.count {
+            let character = characters[index]
+            if character == "^" {
+                // The digits after a caret become a superscript; anything else keeps the caret.
+                var digits = ""
+                var next = index + 1
+                while next < characters.count, let mark = superscripts[characters[next]] {
+                    digits.append(mark)
+                    next += 1
+                }
+                if digits.isEmpty {
+                    result.append("^")
+                } else {
+                    result += digits
+                    index = next
+                    continue
+                }
+            } else if character == "*" {
+                result += "·"
+            } else if character == "-" {
+                result += "−"
+            } else if character == "." && decimalComma {
+                result += ","
+            } else {
+                result.append(character)
+            }
+            index += 1
+        }
+        return result
+            .replacingOccurrences(of: "sqrt(", with: "√(")
+            .replacingOccurrences(of: "pi", with: "π")
+    }
+
+    /// A complex number as written: 3 + 4i, −1 − 2i, 2i, i, −i, 5.
+    static func complexText(_ re: Double, _ im: Double, number: (Double) -> String) -> String {
+        let tiny = 1e-9
+        if abs(im) < tiny { return number(re) }
+        let imaginary: String = abs(abs(im) - 1) < tiny ? "i" : number(abs(im)) + "i"
+        if abs(re) < tiny { return (im < 0 ? "−" : "") + imaginary }
+        return number(re) + (im < 0 ? " − " : " + ") + imaginary
+    }
+}

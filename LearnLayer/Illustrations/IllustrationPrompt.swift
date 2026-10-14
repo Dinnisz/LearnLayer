@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "13"
+    static let version = "14"
 
     static func system(language: String) -> String {
         """
@@ -73,7 +73,7 @@ enum IllustrationPrompt {
         {kind "plane"|"concave"|"convex", focal, objectDistance, objectHeight, unit}, \
         refraction {n1, n2, angle of incidence in degrees}, prismDispersion {incidence \
         in degrees, 56…75}, doubleSlit {wavelength in nm, separation in mm, \
-        screenDistance in m}, emSpectrum {}. Use the figure that matches the question; \
+        screenDistance in m}, emSpectrum {}. \(PremadeFigure.batch3PromptText) Use the figure that matches the question; \
         otherwise a template or free-form as before.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \
