@@ -159,11 +159,12 @@ extension PremadeFigure {
         let lineLimit = Self.charLimit(width: boxWidth, padding: 0.25)
         let wrapped = texts.map { Self.wrapped($0, limit: lineLimit) }
         guard wrapped.allSatisfy({ (1...2).contains($0.count) && $0.allSatisfy { $0.count <= lineLimit } }) else { return nil }
-        let linePitch = 0.47
-        let heights = wrapped.map { $0.count == 1 ? 0.57 : 0.95 }
+        // Two lines sit closer than the soundness lines below, so the box keeps clear space above the first and below the last.
+        let linePitch = 0.47, boxLinePitch = 0.43
+        let heights = wrapped.map { $0.count == 1 ? 0.56 : 0.97 }
         // The gap holds the "+" or the arrow, so it is as tall as a line of text.
         let gap = 0.47
-        guard heights.reduce(0, +) + gap * Double(heights.count - 1) <= 3.45 else { return nil }
+        guard heights.reduce(0, +) + gap * Double(heights.count - 1) <= 3.46 else { return nil }
         var tops: [Double] = []
         var cursor = 5.15
         for height in heights {
@@ -210,8 +211,10 @@ extension PremadeFigure {
             canvas.box(boxLeft, top - height, width: boxWidth, height: height, color: isConclusion ? "accent" : "white", visible: appears)
             canvas.label(tags[index], 0.45, top - height / 2, anchor: "center", color: "muted", visible: appears)
             for (lineIndex, line) in lines.enumerated() {
-                let y = top - height / 2 + Double(lines.count - 1) * linePitch / 2 - Double(lineIndex) * linePitch
-                canvas.label(line, boxLeft + boxWidth / 2, y, anchor: "center", color: "white", visible: appears)
+                let y = top - height / 2 + Double(lines.count - 1) * boxLinePitch / 2 - Double(lineIndex) * boxLinePitch
+                // The first line carries the whole sentence, so the label list still reads one sentence per box.
+                canvas.label(line, boxLeft + boxWidth / 2, y, anchor: "center", color: "white", visible: appears,
+                             sentence: lineIndex == 0 && lines.count > 1 ? texts[index] : nil)
             }
             if index > 0 {
                 // A plus between the premises, an arrow down to the conclusion.

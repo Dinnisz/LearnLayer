@@ -602,6 +602,8 @@ struct IllustrationRenderer {
             case .rect:
                 if let x = number(element.x), let y = number(element.y), let w = number(element.w), let h = number(element.h) {
                     let a = point(x, y + h), b = point(x + w, y)
+                    // A band around a line of text (a highlighted table row) is that text's own frame, not something to keep clear of.
+                    if Self.isTextBand(width: abs(b.x - a.x), height: abs(b.y - a.y), fontSize: fontSize(14)) { break }
                     placer.addStroke([a, CGPoint(x: b.x, y: a.y), b, CGPoint(x: a.x, y: b.y), a].map(flat))
                 }
             case .circle:
@@ -624,6 +626,11 @@ struct IllustrationRenderer {
 
     /// 14 pt when a world unit is about 46 px. A small stage keeps the same
     /// proportion, so a tick does not cover its neighbour, down to 9 pt.
+    /// A rectangle wide and low enough that a line of text inside it cannot clear its outline: it frames the text.
+    static func isTextBand(width: CGFloat, height: CGFloat, fontSize: CGFloat) -> Bool {
+        height < fontSize * 1.9 && width > height * 2.5
+    }
+
     private func fontSize(_ size: CGFloat) -> CGFloat { min(size, max(9, size * fullScale / 46)) }
 
     /// A label's text as drawn, and its size: wrapped rather than cut when

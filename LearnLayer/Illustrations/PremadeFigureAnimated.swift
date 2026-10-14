@@ -454,16 +454,18 @@ struct FigureCanvas {
                               from: from, to: to, visible: visible))
     }
 
-    /// Text at an exact spot. With `claim`, it is dropped when it would cover another label.
+    /// Text at an exact spot. With `claim`, it is dropped when it would cover another label. `sentence` is the whole sentence
+    /// when `text` is only its first line.
     @discardableResult
     mutating func label(_ text: String, _ x: Double, _ y: Double, anchor: String = "center", color: String? = "white",
-                        visible: String? = nil, claim: Bool = true, avoidStrokes: Bool = false) -> Bool {
+                        visible: String? = nil, claim: Bool = true, avoidStrokes: Bool = false, sentence: String? = nil) -> Bool {
         if claim {
             let box = LabelBoard.box(text, x: x, y: y, anchor: anchor)
             guard board.isFree(box, avoidingStrokes: avoidStrokes) else { return false }
             board.reserve(box)
         }
-        elements.append(.init(kind: .label, x: Anim.n(x), y: Anim.n(y), text: text, color: color, visible: visible, anchor: anchor))
+        elements.append(.init(kind: .label, x: Anim.n(x), y: Anim.n(y), text: text, color: color, visible: visible, anchor: anchor,
+                              sentence: sentence))
         return true
     }
 

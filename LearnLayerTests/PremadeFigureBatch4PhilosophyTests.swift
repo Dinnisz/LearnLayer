@@ -202,6 +202,75 @@ import Testing
         }
     }
 
+    @Test func everyTableCellLiesInsideTheTableAndItsHighlight() throws {
+        for figure in everyArgumentMap {
+            for language in ["Portuguese (Portugal)", "English"] {
+                let name = "\(figure.params) in \(language)"
+                let scene = try #require(Batch4Check.compile(figure, language: language), "\(name) did not compile")
+                let labels = Batch4Check.finalShown(scene)
+                let header = labels.filter { abs($0.y - 4.95) < 0.001 }
+                let cells = labels.filter { $0.y < 4.7 && ["V", "F", "T"].contains($0.text) }
+                try #require(!header.isEmpty && !cells.isEmpty, "\(name): no truth table")
+                // The columns: a cell is under the header it shares its x with, and the table ends where the last header ends.
+                let tableMaxX = header.map { $0.x + Double($0.text.count) * PremadeFigure.textCharWidth / 2 }.max()! + 0.05
+                let tableMinX = header.map { $0.x - Double($0.text.count) * PremadeFigure.textCharWidth / 2 }.min()! - 0.05
+                let halfCell = Double(1) * PremadeFigure.textCharWidth / 2
+                for cell in cells {
+                    #expect(cell.x - halfCell >= tableMinX && cell.x + halfCell <= tableMaxX, "\(name): “\(cell.text)” at x = \(cell.x) is outside the table")
+                    #expect(header.contains { abs($0.x - cell.x) < 0.002 }, "\(name): “\(cell.text)” at x = \(cell.x) is under no header")
+                }
+                // Every cell of a highlighted row, including the conclusion's, is inside the highlight.
+                let highlights = Batch4Check.boxSpans(scene, at: 0.95 * (scene.duration ?? 0)).filter { $0.minX > 5.2 && $0.maxY - $0.minY < 0.5 }
+                #expect(!highlights.isEmpty, "\(name): no highlighted row")
+                for highlight in highlights {
+                    let row = cells.filter { $0.y > highlight.minY && $0.y < highlight.maxY }
+                    #expect(!row.isEmpty, "\(name): a highlighted row with no cells")
+                    for cell in row where cell.x > highlight.minX {
+                        #expect(cell.x + halfCell <= highlight.maxX, "\(name): “\(cell.text)” at x = \(cell.x) sticks out of the highlight ending at \(highlight.maxX)")
+                    }
+                    // The conclusion (the last column) is one of them.
+                    let last = header.map(\.x).max()!
+                    #expect(row.contains { abs($0.x - last) < 0.002 }, "\(name): the conclusion cell is not in the highlighted row")
+                }
+            }
+        }
+    }
+
+    @Test func wrappedBoxTextKeepsPaddingAboveAndBelow() throws {
+        for figure in everyArgumentMap {
+            for language in ["Portuguese (Portugal)", "English"] {
+                let name = "\(figure.params) in \(language)"
+                let scene = try #require(Batch4Check.compile(figure, language: language), "\(name) did not compile")
+                let time = 0.95 * (scene.duration ?? 0)
+                let labels = Batch4Check.shownLabels(scene, at: time)
+                for box in Batch4Check.boxSpans(scene, at: time).filter({ $0.minX < 2 }) {
+                    let inside = labels.filter { $0.x > box.minX && $0.x < box.maxX && $0.y > box.minY && $0.y < box.maxY && $0.text.count > 2 }
+                    for line in inside {
+                        #expect(line.y + LabelBoard.labelHeight / 2 <= box.maxY - 0.03, "\(name): “\(line.text)” touches the top of its box")
+                        #expect(line.y - LabelBoard.labelHeight / 2 >= box.minY + 0.03, "\(name): “\(line.text)” touches the bottom of its box")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func aWrappedSentenceIsOneLabelToReadBack() throws {
+        let scene = try #require(Batch4Check.compile(PremadeFigure.sample("argumentMap", #"{"form": "modusPonens"}"#)))
+        let sentences = scene.elements.compactMap(\.sentence)
+        #expect(sentences == ["Se chove, a rua fica molhada.", "Logo, a rua fica molhada."])
+        // Drawn in lines, one under the other.
+        let lines = Batch4Check.shownLabels(scene, at: 0.95 * (scene.duration ?? 0)).filter { "Se chove, a rua fica molhada.".contains($0.text) && $0.text.count > 5 }
+        #expect(lines.count == 2 && lines[0].y > lines[1].y)
+    }
+
+    @Test func aHighlightedTableRowIsNotSomethingForCellsToKeepClearOf() {
+        // At 46 px per unit a row highlight of 0.42 is 19 px tall around 14 pt text: a frame, so the cell inside stays put.
+        #expect(IllustrationView.isTextBand(width: 134, height: 19, fontSize: 14))
+        // A tall box or a square is an obstacle.
+        #expect(!IllustrationView.isTextBand(width: 190, height: 60, fontSize: 14))
+        #expect(!IllustrationView.isTextBand(width: 30, height: 20, fontSize: 14))
+    }
+
     @Test func theWrittenThreeVariableArgumentHasRoomBesideItsTable() throws {
         let figure = PremadeFigure.sample("argumentMap", #"{"premises": ["p -> q", "q -> r"], "conclusion": "p -> r"}"#)
         let scene = try #require(Batch4Check.compile(figure))

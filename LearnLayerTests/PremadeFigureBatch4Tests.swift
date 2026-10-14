@@ -164,9 +164,25 @@ import Testing
         return result
     }
 
+    /// Whole sentences drawn over several lines (the label of each carries the sentence), at the position of their first line.
+    static func shownSentences(_ scene: Illustration, at time: Double) -> [(text: String, x: Double, y: Double)] {
+        let compiled = CompiledIllustration(scene)
+        let values = AnimatedFigureCheck.values(at: time)
+        var result: [(text: String, x: Double, y: Double)] = []
+        for element in scene.elements where element.kind == .label {
+            if let visible = element.visible {
+                guard let shown = compiled.value(visible, values), shown.isFinite, shown > 0 else { continue }
+            }
+            guard let sentence = element.sentence, let x = compiled.value(element.x, values), let y = compiled.value(element.y, values) else { continue }
+            result.append((sentence, x, y))
+        }
+        return result
+    }
+
     /// The labels of the finished picture.
     static func finalShown(_ scene: Illustration) -> [(text: String, x: Double, y: Double)] {
-        shownLabels(scene, at: 0.95 * (scene.duration ?? 0))
+        let time = 0.95 * (scene.duration ?? 0)
+        return shownLabels(scene, at: time) + shownSentences(scene, at: time)
     }
 
     /// Elements of a kind shown at `time`, with their evaluated geometry.
