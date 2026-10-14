@@ -18,7 +18,8 @@ struct MascotDemoView: View {
         VoiceMascot.demoFrame(presence: .thinking, expression: .curious, transient: nil, aim: .rest, level: 0.3),
         VoiceMascot.demoFrame(presence: .speaking, expression: .focused, transient: nil, aim: .rest, level: 0.65),
         VoiceMascot.demoFrame(presence: .speaking, expression: .focused, transient: nil, aim: .mark(0), level: 0.5),
-        VoiceMascot.demoFrame(presence: .speaking, expression: .focused, transient: nil, aim: .mark(1), level: 0.5, writing: true),
+        VoiceMascot.demoFrame(presence: .speaking, expression: .focused, transient: nil, aim: .mark(1), level: 0.5, writing: true, shape: .pen),
+        VoiceMascot.demoFrame(presence: .speaking, expression: .focused, transient: nil, aim: .mark(0), level: 0.5, shape: .arrow),
         VoiceMascot.demoFrame(presence: .idle, expression: .happy, transient: .correct, aim: .rest, level: 0.4),
         VoiceMascot.demoFrame(presence: .idle, expression: .curious, transient: .wrong, aim: .rest, level: 0.35),
         VoiceMascot.demoFrame(presence: .thinking, expression: .curious, transient: .hint, aim: .rest, level: 0.3),
@@ -33,6 +34,7 @@ struct MascotDemoView: View {
                     .foregroundStyle(.white.opacity(0.75))
                 VoiceMascotView(frame: samples[index], isVisible: true)
                     .orbGeometry(orbSpace)
+                    .scaleEffect(2.4)
                     .frame(width: 120, height: 120)
                 Text("Auto-cycles every 2.5s")
                     .font(.system(size: 12))
@@ -49,6 +51,11 @@ struct MascotDemoView: View {
     }
 
     private func label(for frame: MascotFrame) -> String {
+        switch frame.shape {
+        case .pen: return "pen: writing and underlining"
+        case .arrow: return "arrow: pointing"
+        case .orb: break
+        }
         if frame.writing { return "writing" }
         if let transient = frame.transient {
             switch transient {
