@@ -224,7 +224,7 @@ struct IllustrationRenderer {
             case .label:
                 guard let p = start(of: element) else { continue }
                 if room.hiddenTicks.contains(index) { continue }
-                if element.anchor != nil, end(of: element) == nil, let box = room.tickBoxes[index] {
+                if isPlotTickNumber(element), let box = room.tickBoxes[index] {
                     let resolved = resolvedLabel(element.text ?? "", color: element.color, size: 14, in: context)
                     context.draw(resolved.text, in: CGRect(x: CGFloat(box.minX), y: CGFloat(box.minY), width: CGFloat(box.width), height: CGFloat(box.height)))
                 } else {
@@ -411,12 +411,22 @@ struct IllustrationRenderer {
         return LabelPlacer.Rect(minX: left, minY: top, maxX: left + width, maxY: top + height)
     }
 
+    /// Plot tick numbers (not axis names like x or h/1,50).
+    private func isPlotTickNumber(_ element: Illustration.Element) -> Bool {
+        guard element.kind == .label, element.color == "muted", element.anchor != nil else { return false }
+        guard end(of: element) == nil, let text = element.text, !text.isEmpty else { return false }
+        if element.anchor == "center" { return true }
+        guard element.anchor == "trailing" else { return false }
+        let allowed = CharacterSet(charactersIn: "0123456789.,−-+ ")
+        return text.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
+
     /// Axis tick numbers sit in the placer before marks are placed.
     private func seedTickObstacles(in context: GraphicsContext) {
         room.tickBoxes.removeAll()
         room.hiddenTicks.removeAll()
         for (index, element) in scene.elements.enumerated() {
-            guard element.kind == .label, element.anchor != nil, end(of: element) == nil else { continue }
+            guard isPlotTickNumber(element) else { continue }
             if let visible = element.visible, (number(visible) ?? 0) <= 0 { continue }
             guard let p = start(of: element), let text = element.text, !text.isEmpty else { continue }
             let resolved = resolvedLabel(text, color: element.color, size: 14, in: context)
@@ -456,7 +466,7 @@ struct IllustrationRenderer {
         }
         func nearClear(_ reach: Double, towards: Double?) -> [LabelPlacer.Rect] {
             candidates(reach, towards: towards).filter { box in
-                box.distance(to: owner) <= markReach && !local.crossesStrokes(box, faint: false)
+                box.distance(to: owner) <= markReach && !local.crossesStrokes(box, faint: true)
             }
         }
         var towards: Double? = anchor == .trailing ? 180 : anchor == .leading ? 0 : nil
@@ -500,9 +510,12 @@ struct IllustrationRenderer {
                 for index in blockers.keys { hideTick(index) }
             }
         }
-        if let best { return best }
-        working.labels = room.placer.labels
-        return working.place(tries.isEmpty ? candidates(markReach, towards: towards) : tries, for: owner)
+        let chosen = best ?? {
+            working.labels = room.placer.labels
+            return working.place(tries.isEmpty ? candidates(markReach, towards: towards) : tries, for: owner)
+        }()
+        hideTicks(conflictingWith: chosen)
+        return chosen
     }
 
     /// A dot on the x-axis (or any long horizontal guide): place the mark below it.
@@ -564,6 +577,15 @@ struct IllustrationRenderer {
         if !pinned, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
             let wrapped = placed(resolvedLabel(lines.0 + "\n" + lines.1, color: name, size: size, in: context))
             if wrapped.cost < chosen.cost { chosen = wrapped }
+        }
+        if named != nil {
+            hideTicks(conflictingWith: chosen.box)
+            var check = room.placer
+            while check.cost(of: chosen.box, owner: owner) > 0,
+                  room.tickBoxes.contains(where: { !room.hiddenTicks.contains($0.key) && $0.value.intersects(chosen.box.padded(2)) }) {
+                hideTicks(conflictingWith: chosen.box)
+                check = room.placer
+            }
         }
         room.placer.labels.append(chosen.box)
         let box = chosen.box

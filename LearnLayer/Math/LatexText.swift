@@ -12,6 +12,8 @@ enum LatexText {
     /// \dfrac as \frac, \frac92 as \frac{9}{2}, "\ " as a space.
     static func normalized(_ latex: String) -> String {
         var text = commandsForSymbols(trimStrayTrailingBackslash(latex))
+        // Before \not or row breaks: \n is not a newline here, it starts \nexists.
+        text = text.replacingOccurrences(of: #"\\nexists(?![A-Za-z])"#, with: #"\\text{∄}"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:tfrac|dfrac|cfrac|nicefrac|sfrac|flatfrac)(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:dbinom|tbinom)(?![A-Za-z])"#, with: #"\\binom"#, options: .regularExpression)
         // \frac92, \frac1{x}, \frac{x}2: a single digit or letter without braces.
@@ -219,6 +221,7 @@ enum LatexText {
         replace(#"\\newline(?![A-Za-z])"#, #"\\\\"#)
         replace(#"\\middle(?![A-Za-z])"#, "")
         replace(#"\\:"#, #"\\;"#)
+        replace(#"\\nexists(?![A-Za-z])"#, #"\\text{∄}"#)
         replace(#"\\not\\in(?![A-Za-z])"#, #"\\notin"#)
         replace(#"\\not\\eq(?![A-Za-z])"#, #"\\neq"#)
         replace(#"\\not="#, #"\\neq"#)
@@ -369,6 +372,7 @@ enum LatexText {
         text = text.replacingOccurrences(of: #"\\xrightarrow\{([^{}]*)\}"#, with: " —$1→ ", options: .regularExpression)
         // \underbrace{5}_{\text{horizontais}} → 5 (horizontais)
         text = text.replacingOccurrences(of: #"\\underbrace\{([^{}]*)\}_\{([^{}]*)\}"#, with: "$1 ($2)", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\nexists(?![A-Za-z])"#, with: "∄", options: .regularExpression)
         // \lim_{x\to3^-} → lim x→3⁻
         text = text.replacingOccurrences(of: #"\\lim_\{([^{}]*)\}"#, with: "lim[$1] ", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\[Bb]igg?[lr]?(?![A-Za-z])|\\left|\\right"#, with: "", options: .regularExpression)
