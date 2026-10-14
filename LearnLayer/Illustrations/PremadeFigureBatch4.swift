@@ -22,6 +22,8 @@ extension PremadeFigure {
         case truthTable, logicGates
         // Programming
         case flowchart, arrayLoop, recursionTree
+        // Philosophy
+        case argumentMap, syllogismVenn, fallacies, squareOfOpposition
     }
 
     func compileBatch4(title: String, language: String) -> Illustration? {
@@ -33,6 +35,10 @@ extension PremadeFigure {
         case .flowchart: scene = compileFlowchart(title: title, language: language)
         case .arrayLoop: scene = compileArrayLoop(title: title, language: language)
         case .recursionTree: scene = compileRecursionTree(title: title, language: language)
+        case .argumentMap: scene = compileArgumentMap(title: title, language: language)
+        case .syllogismVenn: scene = compileSyllogismVenn(title: title, language: language)
+        case .fallacies: scene = compileFallacies(title: title, language: language)
+        case .squareOfOpposition: scene = compileSquareOfOpposition(title: title, language: language)
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
         guard let scene, CompiledIllustration(scene).isDrawable, !scene.elements.isEmpty else { return nil }
@@ -47,6 +53,10 @@ extension PremadeFigure {
         "flowchart.n", "flowchart.a", "flowchart.b", "flowchart.program",
         "arrayLoop.length", "arrayLoop.k", "arrayLoop.target",
         "recursionTree.n",
+        "argumentMap.form",
+        "syllogismVenn.major", "syllogismVenn.minor", "syllogismVenn.conclusion", "syllogismVenn.figure",
+        "fallacies.fallacy",
+        "squareOfOpposition.given", "squareOfOpposition.value", "squareOfOpposition.existentialImport",
     ]
 
     /// Slider values as the figure should read them: choosing another flowchart program starts it from its own
@@ -63,8 +73,16 @@ extension PremadeFigure {
     func mergeBatch4Parameter(_ key: String, _ value: Double, into params: inout [String: PremadeValue]) -> Bool {
         guard Batch4Kind(rawValue: type) != nil, Self.batch4IntegerSliders.contains("\(type).\(key)") else { return false }
         params[key] = .number(value.rounded())
-        // A slider that sets the mood piece by piece replaces the "AAA-1" shorthand.
-        if type == "syllogismVenn" { params.removeValue(forKey: "mood") }
+        // A slider that sets the mood piece by piece replaces the "AAA-1" shorthand: its other pieces are kept.
+        if type == "syllogismVenn" {
+            if let text = params["mood"]?.string, let mood = Syllogism(mood: text) {
+                for (name, value) in [("major", mood.major.rawValue), ("minor", mood.minor.rawValue),
+                                      ("conclusion", mood.conclusion.rawValue), ("figure", mood.figure)] where name != key && params[name] == nil {
+                    params[name] = .number(Double(value))
+                }
+            }
+            params.removeValue(forKey: "mood")
+        }
         // A slider that picks the connective or the law replaces a written expression.
         if type == "truthTable", key == "law" || key == "connective" {
             params.removeValue(forKey: "expression")
@@ -128,5 +146,21 @@ extension PremadeFigure {
         sample("arrayLoop", #"{"task": "search", "values": [4, 7, 2, 9, 5], "target": 9}"#),
         sample("recursionTree", #"{"function": "fibonacci", "n": 5}"#),
         sample("recursionTree", #"{"function": "factorial", "n": 4}"#),
+        sample("argumentMap", #"{"form": "modusPonens"}"#),
+        sample("argumentMap", #"{"form": "affirmingConsequent"}"#),
+        sample("argumentMap", #"{"form": "validButUnsound"}"#),
+        sample("argumentMap", #"{"premises": ["p -> q", "q -> r"], "conclusion": "p -> r", "premiseTexts": ["Se estudo, aprendo.", "Se aprendo, passo."], "conclusionText": "Se estudo, passo."}"#),
+        sample("syllogismVenn", #"{"mood": "AAA-1", "S": "gato", "M": "mamífero", "P": "animal"}"#),
+        sample("syllogismVenn", #"{"mood": "EIO-1", "S": "atleta", "M": "sedentário", "P": "campeão"}"#),
+        sample("syllogismVenn", #"{"mood": "AAA-2", "S": "gato", "M": "mamífero", "P": "animal"}"#),
+        sample("syllogismVenn", #"{"mood": "AAI-3", "S": "gato", "M": "mamífero", "P": "animal"}"#),
+        sample("fallacies", #"{"fallacy": "adHominem"}"#),
+        sample("fallacies", #"{"fallacy": "strawMan"}"#),
+        sample("fallacies", #"{"fallacy": "falseDilemma"}"#),
+        sample("fallacies", #"{"fallacy": "hastyGeneralization"}"#),
+        sample("fallacies", #"{"fallacy": "affirmingConsequent"}"#),
+        sample("squareOfOpposition", #"{"S": "gato", "P": "preto", "given": "A", "value": true}"#),
+        sample("squareOfOpposition", #"{"S": "gato", "P": "preto", "given": "I", "value": false}"#),
+        sample("squareOfOpposition", #"{"S": "gato", "P": "preto", "given": "E", "value": true, "existentialImport": false}"#),
     ]
 }

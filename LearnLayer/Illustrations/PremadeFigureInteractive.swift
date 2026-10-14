@@ -14,6 +14,7 @@ extension PremadeFigure {
         "seriesPartialSums", "riemannSums", "limitApproach",
         "motionScene", "verticalThrow", "inclinedBlock",
         "truthTable", "logicGates", "flowchart", "arrayLoop", "recursionTree",
+        "argumentMap", "syllogismVenn", "fallacies", "squareOfOpposition",
     ]
 
     var supportsInteractiveSteps: Bool { Self.interactiveStepTypes.contains(type) }
@@ -28,7 +29,8 @@ extension PremadeFigure {
              "motionScene", "verticalThrow", "inclinedBlock",
              "lensRays", "mirrorRays", "refraction", "prismDispersion", "doubleSlit",
              "parallelPlates", "lorentzForce", "rcCircuitCurve", "acSignal",
-             "truthTable", "logicGates", "flowchart", "arrayLoop", "recursionTree":
+             "truthTable", "logicGates", "flowchart", "arrayLoop", "recursionTree",
+             "argumentMap", "syllogismVenn", "fallacies", "squareOfOpposition":
             return true
         default:
             return false

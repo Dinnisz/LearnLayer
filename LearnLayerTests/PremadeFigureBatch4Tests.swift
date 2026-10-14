@@ -212,6 +212,22 @@ import Testing
             ("recursionTree", "{}"),
             ("recursionTree", #"{"function": "fibonacci", "n": 9}"#),
             ("recursionTree", #"{"function": "ackermann", "n": 2}"#),
+            ("argumentMap", "{}"),
+            ("argumentMap", #"{"form": "nonsense"}"#),
+            ("argumentMap", #"{"premises": ["p -> q"], "conclusion": "q &"}"#),
+            ("argumentMap", #"{"premises": ["p", "q", "r"], "conclusion": "p"}"#),
+            ("argumentMap", #"{"premises": ["p"], "conclusion": "q", "premisesTrue": [true, false]}"#),
+            ("syllogismVenn", "{}"),
+            ("syllogismVenn", #"{"mood": "XYZ-1", "S": "a", "M": "b", "P": "c"}"#),
+            ("syllogismVenn", #"{"mood": "AAA-5", "S": "a", "M": "b", "P": "c"}"#),
+            ("syllogismVenn", #"{"mood": "AAA-1"}"#),
+            ("syllogismVenn", #"{"major": 1, "S": "a", "M": "b", "P": "c"}"#),
+            ("fallacies", "{}"),
+            ("fallacies", #"{"fallacy": "nonsense"}"#),
+            ("fallacies", #"{"fallacy": 11}"#),
+            ("squareOfOpposition", "{}"),
+            ("squareOfOpposition", #"{"S": "gato", "P": "preto", "given": "Z", "value": true}"#),
+            ("squareOfOpposition", #"{"S": "gato", "given": "A", "value": true}"#),
         ]
         for (type, json) in invalid {
             #expect(PremadeFigure.sample(type, json).compile(title: "t", language: "English") == nil, "\(type) \(json) was accepted")

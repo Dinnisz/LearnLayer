@@ -85,8 +85,20 @@ enum IllustrationPrompt {
         execution with a variable table; arrayLoop {task "sum"|"max"|"count"|"search", \
         values 2…8 integers, k for count, target for search, length optional} — a loop \
         over an array with its trace table; recursionTree {function "fibonacci" (n \
-        2…5)|"factorial" (n 1…6)} — the calls and their returns. Use the figure that \
-        matches the question; \
+        2…5)|"factorial" (n 1…6)} — the calls and their returns. Philosophy: argumentMap \
+        {form "modusPonens"|"modusTollens"|"hypotheticalSyllogism"|"disjunctiveSyllogism"|\
+        "affirmingConsequent"|"denyingAntecedent"|"validButUnsound", or premises [1…2 \
+        formulas in p, q, r], conclusion, premiseTexts, conclusionText, premisesTrue \
+        [booleans]} — the app tests validity with a truth table and shows a counterexample; \
+        syllogismVenn {mood "AAA-1" (three letters from A, E, I, O, then the figure \
+        1…4), S, M, P singular terms of at most 10 characters, no article} — Venn \
+        diagram and verdict; fallacies {fallacy "adHominem"|"strawMan"|\
+        "appealToAuthority"|"appealToPopularity"|"falseDilemma"|"slipperySlope"|\
+        "hastyGeneralization"|"circularReasoning"|"falseCause"|"affirmingConsequent"|\
+        "denyingAntecedent"}; squareOfOpposition {S, P singular terms of at most 8 \
+        characters, given "A"|"E"|"I"|"O", value true|false, existentialImport \
+        true|false} — what follows from one proposition being true or false. Use the \
+        figure that matches the question; \
         otherwise a template or free-form as before.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \
