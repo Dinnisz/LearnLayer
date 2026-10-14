@@ -1315,7 +1315,11 @@ extension TemplateBuilder {
             let text = "lim x→\(pointText)\(sign) = \(IllustrationTemplate.exactText(limit, words: words))"
             // The left limit's words to the left of the point, the right one's to the right.
             let place = bestPlace(for: text, at: wx(a), wy(limit), in: &room, towards: side == "left" ? 180 : 0)
-            label(Self.n(place.0), Self.n(place.1), text, color: color, visible: "revealed", naming: (wx(a), wy(limit)))
+            let anchorX = side == "left" ? place.0 + width(of: text) : place.0
+            label(
+                Self.n(anchorX), Self.n(place.1), text, color: color, visible: "revealed",
+                anchor: side == "left" ? "trailing" : "leading", naming: (wx(a), wy(limit))
+            )
         }
         if let value = c.value, value.isFinite, c.closedSide == nil {
             point(Self.n(wx(a)), Self.n(wy(value)))

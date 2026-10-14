@@ -408,8 +408,10 @@ struct IllustrationRenderer {
             } else if named != nil, let owner {
                 // A mark names its point: only spots beside that dot, never
                 // around where the template wrote it near an axis number.
+                let towards: Double? = anchor == .trailing ? 180 : anchor == .leading ? 0 : nil
                 let candidates = LabelPlacer.beside(
-                    owner, width: requested.width, height: requested.height, gap: 7, step: step, reach: reach, yUp: false
+                    owner, width: requested.width, height: requested.height, gap: 7, step: step, reach: reach,
+                    towards: towards, yUp: false
                 )
                 box = trial.place(candidates, for: owner)
             } else {
@@ -424,7 +426,7 @@ struct IllustrationRenderer {
             return (resolved.text, box, local.cost(of: box, owner: owner))
         }
         var chosen = placed(oneLine)
-        if !pinned, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
+        if !pinned, named == nil, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
             let wrapped = placed(resolvedLabel(lines.0 + "\n" + lines.1, color: name, size: size, in: context))
             if wrapped.cost < chosen.cost { chosen = wrapped }
         }
