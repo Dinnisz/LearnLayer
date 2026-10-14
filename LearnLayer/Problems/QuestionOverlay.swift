@@ -18,6 +18,7 @@ struct QuestionOverlay: View {
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.voiceTutor) private var voiceTutor
     @State private var isShown = false
     /// How tall the similar question drawn in place of the original is.
     @State private var variantHeight: CGFloat = 0
@@ -27,6 +28,7 @@ struct QuestionOverlay: View {
     @State private var panelHeight: CGFloat = 0
     /// The student clicked the compact question to read it whole again.
     @State private var questionExpanded = false
+    @Namespace private var tutorOrbSpace
 
     private var session: any SpotlightSession { active.session }
 
@@ -120,6 +122,12 @@ struct QuestionOverlay: View {
                     .opacity(isShown && arrived ? 1 : 0)
                     .transition(.opacity)
                 }
+
+                if let voice = voiceTutor, active.session is QuestionSession {
+                    VoiceMascotExerciseOverlay(session: voice, orbSpace: tutorOrbSpace)
+                        .opacity(isShown && arrived ? 1 : 0)
+                        .allowsHitTesting(isShown && arrived)
+                }
             }
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
             .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
@@ -153,6 +161,7 @@ struct QuestionOverlay: View {
         }
         .onChange(of: isClosing) {
             guard isClosing else { return }
+            voiceTutor?.dismiss()
             session.cancel()
             // Back to its spot on the page as it fades.
             withAnimation(.easeInOut(duration: 0.3)) {
@@ -237,7 +246,10 @@ struct QuestionOverlay: View {
     @ViewBuilder
     private func panel(graphAtSide: Bool, figureWidth: CGFloat?, compact: Bool) -> some View {
         if let question = active.session as? QuestionSession {
-            QuestionPanel(session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth, compact: compact)
+            QuestionPanel(
+                session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth, compact: compact,
+                tutorOrbSpace: tutorOrbSpace
+            )
         } else if let selection = active.session as? SelectionSession {
             SelectionPanel(session: selection)
         }
@@ -270,6 +282,7 @@ struct QuestionPanel: View {
     /// A short window: the figure sits beside the steps, and a step's formula
     /// waits until that step is opened, so the solution fits without scrolling.
     var compact = false
+    var tutorOrbSpace: Namespace.ID
 
     @Environment(\.voiceTutor) private var voiceTutor
     @State private var attempt = ""
@@ -353,6 +366,9 @@ struct QuestionPanel: View {
 
     @ViewBuilder
     private var work: some View {
+        if let voice = voiceTutor, voice.conversationActive || voice.reply != nil {
+            VoiceTutorInlineView(session: voice, orbSpace: tutorOrbSpace)
+        }
         if session.needsTranscript {
             transcriptRequest
         } else if session.mode == nil {
@@ -707,7 +723,6 @@ struct QuestionPanel: View {
 
     @ViewBuilder
     private var footerButtons: some View {
-        if voiceTutor != nil { Button("Talk") { voiceTutor?.toggleFromButton() } }
         if compact, focus != .ask { Button("Ask") { focus = .ask } }
         if session.mode != .hint { Button("Hint") { session.choose(.hint) } }
         if session.mode != .tryIt { Button("Let me try") { session.choose(.tryIt) } }

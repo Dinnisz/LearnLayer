@@ -991,4 +991,10 @@ struct VoiceFlowTests {
         #expect(VoiceCheckPlan.unmeasuredRingLine(frame: "circle-1.png", symbol: "y", reason: "no such atom")
             == "ring circle-1.png y unmeasured, no ring: no such atom")
     }
+
+    @Test func longAnswersSplitIntoLines() {
+        let text = "(a) Picard–Lindelöf; (b) 1+t ≤ y(t) ≤ 1+2t (t≥0) ⇒ lim y(t)=+∞"
+        let pieces = AnswerTextLayout.pieces(from: text)
+        #expect(pieces.count >= 2)
+    }
 }

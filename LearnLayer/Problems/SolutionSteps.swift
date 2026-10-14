@@ -241,18 +241,11 @@ struct SolutionAnswer: View {
             Text("Answer")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
-            if let latex = part.answerLatex, !latex.isEmpty {
-                MathView(
-                    latex: ExamNotation.trig(inLatex: latex, language: SolutionProvider.language(of: session.question.text)),
-                    fontSize: 23, reportsRenderedSize: true
-                )
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text(verbatim: part.answer.text)
-                    .font(LatexText.isProsePlain(part.answer.text)
-                          ? .system(size: 17, weight: .medium) : .custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            AnswerBodyView(
+                text: part.answer.text,
+                latex: part.answerLatex,
+                language: SolutionProvider.language(of: session.question.text)
+            )
             if !session.isConfirmed {
                 Label(
                     session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",

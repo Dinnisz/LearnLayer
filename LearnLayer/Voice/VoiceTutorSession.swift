@@ -37,6 +37,8 @@ final class VoiceTutorSession {
     private(set) var notice: String?
     private(set) var errorMessage: String?
     private(set) var holdingTalk = false
+    /// True after the student taps the mascot until they tap again or close the exercise.
+    private(set) var conversationActive = false
     private(set) var speaking = false
     /// 0...1. The microphone while listening, the voice while speaking.
     private(set) var level: Double = 0
@@ -49,16 +51,46 @@ final class VoiceTutorSession {
     @ObservationIgnored private var speechGeneration = 0
     @ObservationIgnored private var cues: [SpeechCue] = []
     @ObservationIgnored private var spokenLength = 0
+    @ObservationIgnored private var silenceWatch: Task<Void, Never>?
+    @ObservationIgnored private var lastPartialAt = Date.distantPast
+    @ObservationIgnored private var lastPartialText = ""
 
     var isSpeaking: Bool { phase == .presenting && speaker.isPlaying }
 
-    func toggleFromButton() {
-        switch phase {
-        case .listening:
-            endListeningAndRespond()
-        case .idle, .failed, .thinking, .presenting:
-            beginListening()
-        }
+    /// True when the orb should sit on the formula being explained, not in the corner.
+    func mascotPerchesOnCanvas(fontSize: Double, reduceMotion: Bool) -> Bool {
+        let mascot = VoiceMascot.frame(
+            phase: phase,
+            speaking: speaking,
+            level: level,
+            focus: focusMark,
+            drawingCount: reply?.drawing.count ?? 0,
+            reduceMotion: reduceMotion
+        )
+        guard VoiceMascot.travels(mascot), let reply, let lit = activeMarks.last else { return false }
+        let presented = reply.presentedFormula(question: question)
+        return VoiceCanvasPlan.drawsOnFormula(
+            lit, drawing: reply.drawing, presented: presented, spoken: reply.spoken, fontSize: fontSize
+        )
+    }
+
+    /// Tap the mascot on the exercise screen: open or close continuous Talk.
+    func mascotTapped() {
+        if conversationActive { endConversation() } else { startConversation() }
+    }
+
+    func toggleFromButton() { mascotTapped() }
+
+    func startConversation() {
+        guard reader?.hasDocument == true else { return }
+        conversationActive = true
+        errorMessage = nil
+        beginListening()
+    }
+
+    func endConversation() {
+        conversationActive = false
+        dismiss()
     }
 
     /// Hold the key from Settings. A repeat does nothing. Releasing sends.
@@ -95,7 +127,10 @@ final class VoiceTutorSession {
     }
 
     func dismiss() {
+        conversationActive = false
         holdingTalk = false
+        silenceWatch?.cancel()
+        silenceWatch = nil
         turn?.cancel()
         turn = nil
         speaker.stop()
@@ -160,10 +195,12 @@ final class VoiceTutorSession {
             _ = await self.listener.stop()
             guard !Task.isCancelled, self.phase == .listening else { return }
             do {
-                try await self.listener.start { [weak self] text in
-                    self?.partial = text
+                try await self.listener.start(
+                    localeIdentifier: VoiceTutorProvider.tutorLocale
+                ) { [weak self] text in
+                    self?.notePartial(text)
                 } onLevel: { [weak self] level in
-                    self?.level = level
+                    self?.noteLevel(level)
                 }
             } catch {
                 guard !Task.isCancelled, self.phase == .listening else { return }
@@ -188,7 +225,12 @@ final class VoiceTutorSession {
     private func respond(to transcript: String) async {
         let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            fail(VoiceTutorFailure.emptyTranscript)
+            if conversationActive {
+                notice = nil
+                beginListening()
+            } else {
+                fail(VoiceTutorFailure.emptyTranscript)
+            }
             return
         }
         phase = .thinking
@@ -208,7 +250,7 @@ final class VoiceTutorSession {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            fail(error)
+            recoverFromError(error)
         }
     }
 
@@ -253,6 +295,43 @@ final class VoiceTutorSession {
         activeCues = []
         startedMarks = Set(reply.drawing.indices)
         revealed = reply.drawing.count
+        if conversationActive { beginListening() }
+    }
+
+    private func notePartial(_ text: String) {
+        partial = text
+        if text != lastPartialText {
+            lastPartialText = text
+            lastPartialAt = Date()
+        }
+        scheduleSilenceSend()
+    }
+
+    private func noteLevel(_ level: Double) {
+        self.level = level
+        if conversationActive, speaking, level > 0.38 {
+            bargeIn()
+        }
+    }
+
+    private func bargeIn() {
+        speechGeneration += 1
+        speaker.stop()
+        speaking = false
+        level = 0
+        beginListening()
+    }
+
+    private func scheduleSilenceSend() {
+        silenceWatch?.cancel()
+        guard conversationActive, phase == .listening else { return }
+        silenceWatch = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1400))
+            guard let self, !Task.isCancelled, self.conversationActive, self.phase == .listening else { return }
+            guard !self.partial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            guard Date().timeIntervalSince(self.lastPartialAt) >= 1.2 else { return }
+            self.endListeningAndRespond()
+        }
     }
 
     /// True when the paid voice played. A request that fails before audio comes back is not billed.
@@ -327,13 +406,32 @@ final class VoiceTutorSession {
     }
 
     private func fail(_ error: Error) {
+        recoverFromError(error)
+    }
+
+    private func recoverFromError(_ error: Error) {
         speaker.stop()
         speaking = false
         level = 0
-        errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        if errorMessage?.isEmpty != false {
-            errorMessage = String(localized: "The tutor’s reply couldn’t be read. Try again.")
+        if let failure = error as? OpenRouterClient.Failure, case .cutOff = failure, conversationActive {
+            errorMessage = nil
+            notice = nil
+            phase = reply == nil ? .idle : .presenting
+            beginListening()
+            return
         }
+        let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        let cutOffPhrase = String(localized: "The explanation was too long and got cut off. Try again.")
+        if conversationActive {
+            errorMessage = nil
+            notice = (message.isEmpty || message == cutOffPhrase) ? nil : message
+            phase = reply == nil ? .idle : .presenting
+            beginListening()
+            return
+        }
+        errorMessage = message.isEmpty
+            ? String(localized: "The tutor’s reply couldn’t be read. Try again.")
+            : message
         phase = .failed
     }
 

@@ -48,32 +48,19 @@ struct ContentView: View {
                         active: question,
                         isClosing: reader.isClosingQuestion,
                         onRequestClose: reader.requestCloseQuestion,
-                        onClosed: reader.finishClosingQuestion
+                        onClosed: {
+                            voice.dismiss()
+                            reader.finishClosingQuestion()
+                        }
                     )
                     .id(question.id)
                 }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                VoiceTutorPanel(session: voice)
-                    .padding(24)
-                    .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45), value: voice.phase)
             }
             .frame(minWidth: 480, minHeight: 360)
             .navigationTitle(reader.title)
             .focusedSceneValue(\.reader, reader)
             .focusedSceneValue(\.voiceTutor, voice)
             .environment(\.voiceTutor, voice)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button(action: voice.toggleFromButton) {
-                        Image(systemName: voice.phase == .listening ? "mic.fill" : "mic")
-                    }
-                    .disabled(!reader.hasDocument)
-                    .help(talkHelp)
-                    .accessibilityLabel("Talk")
-                    .foregroundStyle(voice.phase == .listening ? Color.accentColor : Color.primary)
-                }
-            }
             .fileImporter(
                 isPresented: $reader.isImporterPresented,
                 allowedContentTypes: [.pdf]

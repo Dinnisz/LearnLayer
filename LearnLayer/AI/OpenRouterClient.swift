@@ -322,20 +322,32 @@ struct OpenRouterClient {
     func voiceTutor(transcript: String, question: String, page: String, subject: String?, language: String) async throws -> VoiceTutorReply {
         let request = Self.voiceTutorRequest(transcript: transcript, question: question, page: page, subject: subject, language: language)
         var lastContent = ""
-        do {
-            return try await VoiceTutorReply.fetch { attempt in
-                if attempt > 0 { print("Voice reply not spoken, asking again. It was:\n\(lastContent)") }
-                let (content, _) = try await complete(
-                    system: request.system,
-                    user: attempt == 0 ? request.user : request.user + "\n\n" + VoiceTutorPrompt.retryNote,
-                    schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: 1200
-                )
-                lastContent = content
-                return content
+        let tokenSteps = [8000, 8000, 6000, 4000]
+        for round in 0..<tokenSteps.count {
+            do {
+                return try await VoiceTutorReply.fetch { attempt in
+                    if attempt > 0 { print("Voice reply not spoken, asking again. It was:\n\(lastContent)") }
+                    var user = attempt == 0 ? request.user : request.user + "\n\n" + VoiceTutorPrompt.retryNote
+                    if round > 0 {
+                        user += "\n\n" + VoiceTutorPrompt.continuationNote
+                    }
+                    let (content, _) = try await complete(
+                        system: request.system,
+                        user: user,
+                        schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: tokenSteps[round]
+                    )
+                    lastContent = content
+                    return content
+                }
+            } catch Failure.cutOff {
+                continue
+            } catch is VoiceTutorDecodeError {
+                if let reply = try? VoiceTutorReply.decode(from: lastContent), !reply.spoken.isEmpty { return reply }
+                if round == tokenSteps.count - 1 { throw Failure.unreadableReply(lastContent) }
             }
-        } catch is VoiceTutorDecodeError {
-            throw Failure.unreadableReply(lastContent)
         }
+        if let reply = try? VoiceTutorReply.decode(from: lastContent), !reply.spoken.isEmpty { return reply }
+        throw Failure.unreadableReply(lastContent)
     }
 
     /// Whether a graph or a diagram would make this explanation clearer. A short call to the fast model.

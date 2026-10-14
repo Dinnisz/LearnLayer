@@ -730,6 +730,10 @@ struct VoiceTutorTests {
             transcript: "x0", questionText: "x = x0 + v0*t", pageText: "", subject: "Physics", knownNeedsStrong: true
         )
         #expect(VoiceTutorProvider.localeIdentifier(for: formula, preferred: ["pt-PT"]) == "pt-PT")
+        let english = VoiceTutorContext(
+            transcript: "I will start with item 2.1", questionText: "Problem 2", pageText: "", subject: "Math", knownNeedsStrong: true
+        )
+        #expect(VoiceTutorProvider.localeIdentifier(for: english, preferred: ["en-US"]) == VoiceTutorProvider.tutorLocale)
 
         let json = """
         {"spoken":"The letter a is the coefficient.","drawing":[
@@ -754,6 +758,12 @@ struct VoiceTutorTests {
         #expect(repaired.drawing[0].anchor == "a")
         #expect(repaired.drawing[1].anchor == nil)
         #expect(repaired.drawing[1].segment == 1)
+    }
+
+    @Test func longAnswersSplitIntoLines() {
+        let text = "(a) Picard–Lindelöf; (b) 1+t ≤ y(t) ≤ 1+2t (t≥0) ⇒ lim y(t)=+∞"
+        let pieces = AnswerTextLayout.pieces(from: text)
+        #expect(pieces.count >= 2)
     }
 
     @Test func aSymbolMarkUsesTheMentionNotTheArticle() throws {

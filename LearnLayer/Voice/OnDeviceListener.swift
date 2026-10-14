@@ -48,7 +48,11 @@ final class OnDeviceListener {
         sessionID += 1
     }
 
-    func start(onPartial: @escaping (String) -> Void, onLevel: @escaping (Double) -> Void = { _ in }) async throws {
+    func start(
+        localeIdentifier: String? = nil,
+        onPartial: @escaping (String) -> Void,
+        onLevel: @escaping (Double) -> Void = { _ in }
+    ) async throws {
         sessionID += 1
         let id = sessionID
         latest = ""
@@ -57,7 +61,8 @@ final class OnDeviceListener {
         guard speech == .authorized else { throw VoiceTutorFailure.speechDenied }
         guard await Self.microphoneAllowed() else { throw VoiceTutorFailure.microphoneDenied }
         guard id == sessionID else { return }
-        let recognizer = try Self.recognizer()
+        let preferred = localeIdentifier.map { [$0] } ?? SpeechLocaleMatch.systemPreferred()
+        let recognizer = try Self.recognizer(preferred: preferred)
         guard id == sessionID else { return }
 
         let request = SFSpeechAudioBufferRecognitionRequest()

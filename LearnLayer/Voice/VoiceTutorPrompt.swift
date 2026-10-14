@@ -16,15 +16,21 @@ enum VoiceTutorPrompt {
         Answer again in full sentences of plain words, with no LaTeX in "spoken".
         """
 
+    static let continuationNote = """
+        Your previous reply was cut off. Continue in pt-PT with at most three short \
+        sentences in "spoken", reusing the same drawing items where they still apply.
+        """
+
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
         """
         You are a tutor talking with one student. This answer will be spoken aloud. \
-        Reply with one JSON object only.
+        Reply with one JSON object only. \
+        Always write and speak European Portuguese (pt-PT) only, even when the exam \
+        or the student's words are in English or another language. Never reply in English.
 
-        "spoken": natural conversational speech in \(language). \
-        When that names a locale, keep its regional variety: pt-PT is Portuguese as spoken \
-        in Portugal, not Brazilian Portuguese; en-GB is not en-US; es-ES is not es-MX. \
+        "spoken": natural conversational speech in European Portuguese (pt-PT) only. \
+        Never use English, Brazilian Portuguese, or any other language in "spoken". \
         Short sentences. \
         About two to four sentences, then offer to continue. No Markdown, no bullets, \
         and no tables. No raw LaTeX and no symbols in "spoken": say a formula in words, \
@@ -174,7 +180,7 @@ enum VoiceTutorProvider {
         let reply: VoiceTutorReply
         if ExplanationProvider.usesMock {
             reply = VoiceTutorReply(
-                spoken: "The letter a is the coefficient.",
+                spoken: "A letra a é o coeficiente.",
                 drawing: [.circle(term: "a")]
             )
         } else {
@@ -187,7 +193,7 @@ enum VoiceTutorProvider {
                 question: context.questionText,
                 page: context.pageText,
                 subject: context.subject,
-                language: VoiceLocale.promptLanguage(identifier: localeIdentifier(for: context))
+                language: VoiceLocale.promptLanguage(identifier: tutorLocale)
             )
         }
         return completed(reply, for: context)
@@ -213,11 +219,11 @@ enum VoiceTutorProvider {
 
     /// The student's words pick the language. The region is theirs (`pt-PT`, `en-GB`).
     /// A formula with no words keeps the first preferred locale.
+    /// Talk always uses European Portuguese for speech and for the model prompt.
+    static let tutorLocale = "pt-PT"
+
     static func localeIdentifier(for context: VoiceTutorContext, preferred: [String] = Locale.preferredLanguages) -> String {
-        let detected = recognizedLanguage(context.transcript)
-            ?? recognizedLanguage(context.questionText)
-            ?? recognizedLanguage(context.pageText)
-        return VoiceLocale.identifier(detectedLanguage: detected, preferred: preferred)
+        tutorLocale
     }
 
     /// Nil for a formula or a scrap too short to name a language.
