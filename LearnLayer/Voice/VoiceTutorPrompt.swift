@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "12"
+    static let version = "13"
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -62,7 +62,10 @@ enum VoiceTutorPrompt {
         ("F = ma"). Do not translate op or the field name, and do not drop this item \
         to make room for symbol circles. Mark it too: write its [[n]] before the first \
         word that names the formula, so the whole formula is underlined as you say it \
-        ("a [[0]]fórmula diz", "the [[0]]formula says").
+        ("a [[0]]fórmula diz", "the [[0]]formula says"). \
+        Explaining a symbol or a term of a formula in the question or on the page is \
+        about that formula: include its formula item, latex copied from there, even \
+        when you never say the word formula. Then it has no marker.
         Every [[n]] is the index of an item that is in "drawing". To mark a symbol \
         again, write the n of the item you already have for it; never a number without an item.
         - "plot": a single curve the app can draw. "expression" is ASCII \
