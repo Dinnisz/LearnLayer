@@ -442,6 +442,7 @@ final class VoiceTutorSession {
 
 /// The question on screen, in the shape a voice turn sends. An empty reader
 /// leaves the question and the page blank; `-voiceCheck` fills the sample.
+/// Called when each turn is sent, from whatever question is open on the reader then.
 enum VoiceTutorCapture {
     static func context(transcript: String, reader: ReaderModel?) -> VoiceTutorContext {
         let question = reader?.question?.session as? QuestionSession

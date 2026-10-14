@@ -25,6 +25,7 @@ enum VoiceCheck {
     }
 
     private static func run(reader: ReaderModel) async -> Int32 {
+        await OpenQuestionLaunch.waitUntilFinished()
         let arguments = ProcessInfo.processInfo.arguments
         guard let transcript = VoiceCheckPlan.transcript(arguments: arguments) else {
             fputs("voiceCheck: pass the transcript after -voiceCheck.\n", stderr)

@@ -12,8 +12,38 @@ import PDFKit
 enum OpenQuestionLaunch {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-openQuestion") }
 
+    /// `-voiceCheck` waits on this before reading tutor context.
+    @MainActor private static var preparation: Task<Void, Never>?
+
+    @MainActor
+    static func waitUntilFinished() async {
+        guard isRequested else { return }
+        if preparation == nil {
+            // Another launch task will run `runIfRequested`; poll briefly.
+            for _ in 0..<50 {
+                if preparation != nil { break }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        await preparation?.value
+    }
+
+    @MainActor
     static func runIfRequested(reader: ReaderModel) async {
         guard isRequested else { return }
+        if let preparation {
+            await preparation.value
+            return
+        }
+        let task = Task { @MainActor in
+            await open(reader: reader)
+        }
+        preparation = task
+        await task.value
+    }
+
+    @MainActor
+    private static func open(reader: ReaderModel) async {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-openQuestion"), index + 2 < arguments.count else {
             fputs("openQuestion: pass -openQuestion <paper> <label>\n", stderr)
@@ -54,8 +84,30 @@ enum OpenQuestionLaunch {
             ?? NSImage(size: NSSize(width: 1, height: 1))
         let frame = pdfReader?.frameInView(of: block) ?? pdfView.convert(question.bounds, from: page)
         reader.work(on: question, block: block, statement: statement, sourceFrame: frame, backdrop: backdrop)
+        await waitUntilSessionReady(reader: reader, label: label)
         NSApp.activate()
         reader.pdfView?.window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Solution and figures load after the overlay opens; voiceCheck needs that context.
+    @MainActor
+    private static func waitUntilSessionReady(reader: ReaderModel, label: String) async {
+        for _ in 0..<600 {
+            guard let session = reader.question?.session as? QuestionSession else {
+                try? await Task.sleep(for: .milliseconds(100))
+                continue
+            }
+            guard session.question.label == label else {
+                try? await Task.sleep(for: .milliseconds(100))
+                continue
+            }
+            switch session.state {
+            case .loading:
+                try? await Task.sleep(for: .milliseconds(100))
+            case .ready, .needsKey, .failed:
+                return
+            }
+        }
     }
 
     private static func resolvePDF(named paper: String) -> URL? {

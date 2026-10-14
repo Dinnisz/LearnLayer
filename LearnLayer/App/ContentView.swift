@@ -107,9 +107,11 @@ struct ContentView: View {
                 removeTalkMonitor()
             }
             #if DEBUG
-            .task { await SelfTest.runIfRequested(reader: reader) }
-            .task { await VoiceCheck.runIfRequested(reader: reader) }
-            .task { await OpenQuestionLaunch.runIfRequested(reader: reader) }
+            .task {
+                await OpenQuestionLaunch.runIfRequested(reader: reader)
+                await SelfTest.runIfRequested(reader: reader)
+                await VoiceCheck.runIfRequested(reader: reader)
+            }
             #endif
     }
 
