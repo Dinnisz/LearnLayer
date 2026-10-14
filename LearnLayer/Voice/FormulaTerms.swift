@@ -19,27 +19,39 @@ nonisolated struct FormulaAtom: Equatable, Sendable {
     var sub: String?
     var sup: String?
     var rect: MarkRect
+    /// UTF-16 offsets of the symbol and its scripts in `FormulaTerms.stripped(latex)`.
+    var source: Range<Int> = 0..<0
 }
 
 /// Where a spoken symbol sits inside LaTeX, so a highlight can land on it.
+/// The boxes are an estimate from the LaTeX alone; the typeset ink replaces them on screen.
 nonisolated enum FormulaTerms {
     static func atoms(in latex: String, fontSize: Double = 20) -> [FormulaAtom] {
-        layout(strip(latex), fontSize: fontSize, x: 0, y: 0).atoms
+        layout(strip(latex), offset: 0, fontSize: fontSize, x: 0, y: 0).atoms
     }
 
     static func bounds(in latex: String, fontSize: Double = 20) -> MarkRect {
-        let placed = layout(strip(latex), fontSize: fontSize, x: 0, y: 0)
+        let placed = layout(strip(latex), offset: 0, fontSize: fontSize, x: 0, y: 0)
         return MarkRect(x: 0, y: 0, width: max(placed.width, fontSize), height: max(placed.height, fontSize))
     }
+
+    /// The LaTeX the atom offsets count in: without `$`, `\(` and `\)`.
+    static func stripped(_ latex: String) -> String { strip(latex) }
 
     /// The first symbol that is `term`. `v0`, `v_0`, and `v_{0}` are the same symbol.
     /// A bare `a` does not match the `a` inside `\alpha` or `v_0`.
     static func box(for term: String, in latex: String, fontSize: Double = 20) -> MarkRect? {
+        guard let index = atomIndex(for: term, in: latex) else { return nil }
+        return atoms(in: latex, fontSize: fontSize)[index].rect
+    }
+
+    /// Position of that symbol in `atoms(in:)`.
+    static func atomIndex(for term: String, in latex: String) -> Int? {
         let want = key(term)
         guard !want.base.isEmpty else { return nil }
-        return atoms(in: latex, fontSize: fontSize).first { atom in
+        return atoms(in: latex).firstIndex { atom in
             atom.base.lowercased() == want.base && atom.sub == want.sub
-        }?.rect
+        }
     }
 
     static func key(_ term: String) -> (base: String, sub: String?) {
@@ -68,11 +80,20 @@ nonisolated enum FormulaTerms {
             .replacingOccurrences(of: "\\)", with: "")
     }
 
-    private static func layout(_ source: String, fontSize: Double, x: Double, y: Double) -> (atoms: [FormulaAtom], width: Double, height: Double) {
+    private static func layout(
+        _ source: String, offset: Int, fontSize: Double, x: Double, y: Double
+    ) -> (atoms: [FormulaAtom], width: Double, height: Double) {
         var atoms: [FormulaAtom] = []
         var cursor = x
         var height = fontSize
         var index = source.startIndex
+        func at(_ position: String.Index) -> Int { offset + source.utf16.distance(from: source.startIndex, to: position) }
+        func groupOffset(_ open: String.Index) -> Int {
+            open < source.endIndex && source[open] == "{" ? at(open) + 1 : at(open)
+        }
+        func spanned(_ atom: inout FormulaAtom, from start: String.Index) {
+            atom.source = at(start)..<at(index)
+        }
         while index < source.endIndex {
             let character = source[index]
             if character.isWhitespace {
@@ -80,16 +101,19 @@ nonisolated enum FormulaTerms {
                 continue
             }
             if character == "\\" {
+                let start = index
                 let commandStart = source.index(after: index)
                 var commandEnd = commandStart
                 while commandEnd < source.endIndex, source[commandEnd].isLetter { commandEnd = source.index(after: commandEnd) }
                 let command = String(source[commandStart..<commandEnd])
                 index = commandEnd
                 if command == "frac" {
+                    let numeratorAt = groupOffset(index)
                     let numerator = readGroup(&index, source)
+                    let denominatorAt = groupOffset(index)
                     let denominator = readGroup(&index, source)
-                    let top = layout(numerator, fontSize: fontSize * 0.72, x: cursor, y: y)
-                    let bottom = layout(denominator, fontSize: fontSize * 0.72, x: cursor, y: y + fontSize * 0.85)
+                    let top = layout(numerator, offset: numeratorAt, fontSize: fontSize * 0.72, x: cursor, y: y)
+                    let bottom = layout(denominator, offset: denominatorAt, fontSize: fontSize * 0.72, x: cursor, y: y + fontSize * 0.85)
                     atoms.append(contentsOf: top.atoms)
                     atoms.append(contentsOf: bottom.atoms)
                     cursor += max(top.width, bottom.width) + fontSize * 0.15
@@ -106,14 +130,16 @@ nonisolated enum FormulaTerms {
                 }
                 var atom = atom(command, x: cursor, y: y, fontSize: fontSize)
                 attachScripts(to: &atom, index: &index, source: source, fontSize: fontSize)
+                spanned(&atom, from: start)
                 atoms.append(atom)
                 cursor += atom.rect.width + fontSize * 0.08
                 height = max(height, atom.rect.height)
                 continue
             }
             if character == "{" {
+                let innerAt = groupOffset(index)
                 let group = readGroup(&index, source)
-                let inner = layout(group, fontSize: fontSize, x: cursor, y: y)
+                let inner = layout(group, offset: innerAt, fontSize: fontSize, x: cursor, y: y)
                 atoms.append(contentsOf: inner.atoms)
                 cursor += inner.width
                 height = max(height, inner.height)
@@ -129,20 +155,24 @@ nonisolated enum FormulaTerms {
                 continue
             }
             if character.isNumber {
+                let start = index
                 var end = index
                 while end < source.endIndex, source[end].isNumber { end = source.index(after: end) }
                 var atom = atom(String(source[index..<end]), x: cursor, y: y, fontSize: fontSize)
                 index = end
                 attachScripts(to: &atom, index: &index, source: source, fontSize: fontSize)
+                spanned(&atom, from: start)
                 atoms.append(atom)
                 cursor += atom.rect.width + fontSize * 0.08
                 height = max(height, atom.rect.height)
                 continue
             }
             if character.isLetter {
+                let start = index
                 var atom = atom(String(character), x: cursor, y: y, fontSize: fontSize)
                 index = source.index(after: index)
                 attachScripts(to: &atom, index: &index, source: source, fontSize: fontSize)
+                spanned(&atom, from: start)
                 atoms.append(atom)
                 cursor += atom.rect.width + fontSize * 0.08
                 height = max(height, atom.rect.height)
@@ -224,6 +254,9 @@ nonisolated enum SpeechMarkLayout {
         var rect: MarkRect
         /// True when `rect` uses the formula's coordinates. False uses the question line.
         var onFormula: Bool
+        /// The formula atoms the stroke marks, as positions in `FormulaTerms.atoms(in:)`.
+        /// An arrow lists its start, then its end. Empty for the whole formula or a word.
+        var atoms: [Int] = []
     }
 
     /// The glyph box inside the formula's own view. A proposed size more than
@@ -269,15 +302,16 @@ nonisolated enum SpeechMarkLayout {
         let word = command.mentioned?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !word.isEmpty, !latex.isEmpty else { return nil }
         let symbol: String
-        if FormulaTerms.box(for: word, in: latex, fontSize: fontSize) != nil {
+        if FormulaTerms.atomIndex(for: word, in: latex) != nil {
             symbol = word
-        } else if let named = namedSymbol(word), FormulaTerms.box(for: named, in: latex, fontSize: fontSize) != nil {
+        } else if let named = namedSymbol(word), FormulaTerms.atomIndex(for: named, in: latex) != nil {
             symbol = named
         } else {
             return nil
         }
-        guard let glyph = FormulaTerms.box(for: symbol, in: latex, fontSize: fontSize) else { return nil }
-        return Stroke(kind: .circle, rect: glyph, onFormula: true)
+        guard let index = FormulaTerms.atomIndex(for: symbol, in: latex) else { return nil }
+        let glyph = FormulaTerms.atoms(in: latex, fontSize: fontSize)[index].rect
+        return Stroke(kind: .circle, rect: glyph, onFormula: true, atoms: [index])
     }
 
     /// A spoken name of a letter. The letter is used only when the formula contains it.
@@ -300,7 +334,7 @@ nonisolated enum SpeechMarkLayout {
         switch command.kind {
         case .highlight(let term), .circle(let term):
             if let glyph = singleGlyph(term: term, latex: latex, fontSize: fontSize) {
-                return [Stroke(kind: .circle, rect: glyph, onFormula: true)]
+                return [Stroke(kind: .circle, rect: glyph.rect, onFormula: true, atoms: [glyph.index])]
             }
             let pen: Kind
             if case .circle = command.kind { pen = .circle } else { pen = .underline }
@@ -317,21 +351,21 @@ nonisolated enum SpeechMarkLayout {
     /// The atom for a symbol. `a` is that letter, not the pair `ma`.
     /// A term that is several juxtaposed atoms ("ma") still circles the last one,
     /// which is the symbol the underline was covering.
-    private static func singleGlyph(term: String, latex: String, fontSize: Double) -> MarkRect? {
+    private static func singleGlyph(term: String, latex: String, fontSize: Double) -> (rect: MarkRect, index: Int)? {
         let name = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, !latex.isEmpty, !name.contains(where: \.isWhitespace) else { return nil }
-        if let box = FormulaTerms.box(for: name, in: latex, fontSize: fontSize) { return box }
+        let atoms = FormulaTerms.atoms(in: latex, fontSize: fontSize)
+        if let index = FormulaTerms.atomIndex(for: name, in: latex) { return (atoms[index].rect, index) }
         let letters = Array(name)
         guard letters.count > 1, letters.allSatisfy(\.isLetter) else { return nil }
-        let atoms = FormulaTerms.atoms(in: latex, fontSize: fontSize)
         guard letters.count <= atoms.count else { return nil }
         for start in 0...(atoms.count - letters.count) {
             let slice = atoms[start..<(start + letters.count)]
             let spelled = slice.allSatisfy { $0.base.count == 1 && $0.sub == nil }
             guard spelled else { continue }
             let word = slice.map(\.base).joined()
-            if word.compare(name, options: .caseInsensitive) == .orderedSame {
-                return slice.last?.rect
+            if word.compare(name, options: .caseInsensitive) == .orderedSame, let last = slice.last {
+                return (last.rect, start + letters.count - 1)
             }
         }
         return nil
@@ -377,7 +411,7 @@ nonisolated enum SpeechMarkLayout {
         _ kind: Kind, names: [String?], latex: String, text: String, fontSize: Double
     ) -> [Stroke] {
         guard let placed = place(names, latex: latex, text: text, fontSize: fontSize) else { return [] }
-        return [Stroke(kind: kind, rect: placed.rect, onFormula: placed.onFormula)]
+        return [Stroke(kind: kind, rect: placed.rect, onFormula: placed.onFormula, atoms: placed.atom.map { [$0] } ?? [])]
     }
 
     private static func arrow(
@@ -388,39 +422,45 @@ nonisolated enum SpeechMarkLayout {
               start.onFormula == end.onFormula else {
             return single(.circle, names: [to, from, anchor], latex: latex, text: text, fontSize: fontSize)
         }
-        let left = min(start.rect.x + start.rect.width, end.rect.x)
-        let right = max(start.rect.x, end.rect.x)
-        let span = MarkRect(
+        let span = arrowSpan(from: start.rect, to: end.rect, fontSize: fontSize)
+        let ends = [start.atom, end.atom].compactMap { $0 }
+        return [
+            Stroke(kind: .underline, rect: start.rect, onFormula: start.onFormula, atoms: start.atom.map { [$0] } ?? []),
+            Stroke(kind: .arrow, rect: span, onFormula: start.onFormula, atoms: ends.count == 2 ? ends : []),
+            Stroke(kind: .circle, rect: end.rect, onFormula: end.onFormula, atoms: end.atom.map { [$0] } ?? []),
+        ]
+    }
+
+    /// The arrow between two boxes on one line, from the right of `start` to the left of `end`.
+    static func arrowSpan(from start: MarkRect, to end: MarkRect, fontSize: Double) -> MarkRect {
+        let left = min(start.x + start.width, end.x)
+        let right = max(start.x, end.x)
+        return MarkRect(
             x: left,
-            y: min(start.rect.y, end.rect.y) + fontSize * 0.25,
+            y: min(start.y, end.y) + fontSize * 0.25,
             width: max(right - left, fontSize * 0.4),
             height: fontSize * 0.5
         )
-        return [
-            Stroke(kind: .underline, rect: start.rect, onFormula: start.onFormula),
-            Stroke(kind: .arrow, rect: span, onFormula: start.onFormula),
-            Stroke(kind: .circle, rect: end.rect, onFormula: end.onFormula),
-        ]
     }
 
     private static func place(
         _ names: [String?], latex: String, text: String, fontSize: Double
-    ) -> (rect: MarkRect, onFormula: Bool)? {
+    ) -> (rect: MarkRect, onFormula: Bool, atom: Int?)? {
         let candidates = names.compactMap { name -> String? in
             let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return trimmed.isEmpty ? nil : trimmed
         }
         if !latex.isEmpty {
             for name in candidates {
-                if let box = FormulaTerms.box(for: name, in: latex, fontSize: fontSize) {
-                    return (box, true)
+                if let index = FormulaTerms.atomIndex(for: name, in: latex) {
+                    return (FormulaTerms.atoms(in: latex, fontSize: fontSize)[index].rect, true, index)
                 }
             }
         }
         if !text.isEmpty {
             for name in candidates {
                 if let box = textGlyph(of: name, in: text, fontSize: fontSize) {
-                    return (box, false)
+                    return (box, false, nil)
                 }
             }
         }
@@ -440,35 +480,6 @@ nonisolated enum SpeechMarkLayout {
 
     private static func characterWidth(_ fontSize: Double) -> Double {
         fontSize * 0.52
-    }
-}
-
-/// A point on a curve the app can evaluate, in the same box space as the graph view.
-enum PlotTerms {
-    static func box(
-        x value: Double, expression: String, variable: String, xMin: Double, xMax: Double,
-        width: Double, height: Double, inset: Double = 28
-    ) -> MarkRect? {
-        guard value.isFinite, xMax > xMin, width > inset * 2, height > inset * 2 else { return nil }
-        guard let parsed = try? Expression(expression) else { return nil }
-        let yValue = parsed.evaluate([variable: value])
-        guard yValue.isFinite else { return nil }
-        var low = yValue
-        var high = yValue
-        for step in 0...20 {
-            let sample = xMin + (xMax - xMin) * Double(step) / 20
-            let y = parsed.evaluate([variable: sample])
-            guard y.isFinite else { continue }
-            low = min(low, y)
-            high = max(high, y)
-        }
-        if high <= low { high = low + 1 }
-        let plotW = width - inset * 2
-        let plotH = height - inset * 2
-        let px = inset + (value - xMin) / (xMax - xMin) * plotW
-        let py = inset + (high - yValue) / (high - low) * plotH
-        let side = 10.0
-        return MarkRect(x: px - side / 2, y: py - side / 2, width: side, height: side)
     }
 }
 

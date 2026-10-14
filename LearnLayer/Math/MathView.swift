@@ -96,13 +96,18 @@ struct MathView: View {
         LatexText.unicode(latex)
     }
 
-    /// Our colour names, as the hex colours the renderer understands.
-    static func resolvingColors(_ latex: String) -> String {
+    /// The system accent colour as the renderer writes it.
+    static var accentHex: String {
         let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
-        let hex = String(
+        return String(
             format: "#%02X%02X%02X",
             Int(accent.redComponent * 255), Int(accent.greenComponent * 255), Int(accent.blueComponent * 255)
         )
+    }
+
+    /// Our colour names, as the hex colours the renderer understands.
+    static func resolvingColors(_ latex: String) -> String {
+        let hex = accentHex
         return latex
             .replacingOccurrences(of: "\\color{accent}", with: "\\color{\(hex)}")
             .replacingOccurrences(of: "\\color{second}", with: "\\color{#B8B8B8}")
