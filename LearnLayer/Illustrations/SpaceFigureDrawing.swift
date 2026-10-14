@@ -106,8 +106,8 @@ extension SpaceFigure {
             let h = boxCorners[hiddenCorner]
             return (a - h).length < 1e-5 || (b - h).length < 1e-5
         }
-        // The solid's box edges (dashed where hidden); always drawn when the points span a box.
-        if solid != nil {
+        // The solid's box edges (dashed where hidden) when the model did not name them all.
+        if solid != nil, (edges ?? []).count < 12 {
             for i in 0..<8 {
                 for bit in [1, 2, 4] where i & bit == 0 {
                     let other = i | bit
