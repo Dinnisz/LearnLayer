@@ -24,6 +24,8 @@ struct FlowProgram {
         var run: (inout [String: Int]) -> Bool = { _ in false }
         /// For a decision: the test with the values in it ("3 ≤ 4"). For an output: what is written.
         var detail: (([String: Int]) -> String)?
+        /// The same in English, when it is not just numbers.
+        var detailEnglish: (([String: Int]) -> String)?
 
         var top: Point2D { Point2D(x: centre.x, y: centre.y + height / 2) }
         var bottom: Point2D { Point2D(x: centre.x, y: centre.y - height / 2) }
@@ -96,7 +98,8 @@ extension PremadeFigure {
 
     private static func node(_ shape: FlowProgram.Shape, _ pt: String, _ en: String, at x: Double, _ y: Double,
                              run: @escaping (inout [String: Int]) -> Bool = { _ in false },
-                             detail: (([String: Int]) -> String)? = nil) -> FlowProgram.Node {
+                             detail: (([String: Int]) -> String)? = nil,
+                             detailEnglish: (([String: Int]) -> String)? = nil) -> FlowProgram.Node {
         let longest = max(pt.count, en.count)
         let width: Double
         let height: Double
@@ -106,7 +109,8 @@ extension PremadeFigure {
         case .output: width = boxWidth(pt, minimum: 1.5); height = 0.5
         case .decision: width = max(1.9, Double(longest) * 0.13 * 2.05); height = 0.9
         }
-        return FlowProgram.Node(shape: shape, pt: pt, en: en, centre: Point2D(x: x, y: y), width: width, height: height, run: run, detail: detail)
+        return FlowProgram.Node(shape: shape, pt: pt, en: en, centre: Point2D(x: x, y: y), width: width, height: height, run: run, detail: detail,
+                                detailEnglish: detailEnglish)
     }
 
     /// A loop that runs i from 1 to n, the first line setting the accumulator `acc` and the second updating it.
@@ -195,8 +199,8 @@ extension PremadeFigure {
                 node(.decision, "n é par ?", "n even ?", at: spine, 3.85,
                      run: { values in (values["n"] ?? 0) % 2 == 0 },
                      detail: { values in "\(values["n"] ?? 0) mod 2 = \((values["n"] ?? 0) % 2)" }),
-                node(.output, "escrever par", "print even", at: 1.3, 2.4, detail: { _ in "par" }),
-                node(.output, "escrever ímpar", "print odd", at: 4.2, 2.4, detail: { _ in "ímpar" }),
+                node(.output, "escrever par", "print even", at: 1.3, 2.4, detail: { _ in "par" }, detailEnglish: { _ in "even" }),
+                node(.output, "escrever ímpar", "print odd", at: 4.2, 2.4, detail: { _ in "ímpar" }, detailEnglish: { _ in "odd" }),
                 node(.terminator, "Fim", "End", at: spine, 1.2),
             ]
             let edges: [FlowProgram.Edge] = [
@@ -319,14 +323,15 @@ extension PremadeFigure {
                 let changed = program.variables.filter { current.values[$0] != steps[index - 1].values[$0] }
                 if !changed.isEmpty { text += "  →  " + changed.map { "\($0) = \(current.values[$0] ?? 0)" }.joined(separator: ", ") }
             } else if let written = current.written {
-                text += "  →  " + written
+                text += "  →  " + (canvas.portuguese ? written : (node.detailEnglish?(current.values) ?? written))
             }
             let visible = index == steps.count - 1 ? Anim.after(times[index]) : Anim.window(times[index], times[index + 1])
             canvas.label(text, 5.3, 0.5, anchor: "center", color: "white", visible: visible, claim: false)
             canvas.label(canvas.say("Passo \(index + 1) de \(steps.count)", "Step \(index + 1) of \(steps.count)"), 7.95, 2.4,
                          anchor: "center", color: "muted", visible: visible, claim: false)
         }
-        if let index = steps.firstIndex(where: { $0.written != nil }), let written = steps[index].written {
+        if let index = steps.firstIndex(where: { $0.written != nil }), let pt = steps[index].written {
+            let written = canvas.portuguese ? pt : (program.nodes[steps[index].node].detailEnglish?(steps[index].values) ?? pt)
             canvas.box(6.6, 2.95, width: 2.7, height: 0.5, color: "accent", visible: Anim.after(times[index]))
             canvas.label(canvas.say("Saída: \(written)", "Output: \(written)"), 7.95, 3.2, anchor: "center", color: "accent",
                          visible: Anim.after(times[index]), claim: false)

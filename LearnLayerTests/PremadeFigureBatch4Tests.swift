@@ -185,6 +185,37 @@ import Testing
         }
     }
 
+    @Test func englishFiguresHaveNoPortugueseInThem() {
+        // Terms given in the params are the model's own words; everything else is the figure's, and must be English.
+        let accents = Set("áàâãçéêíóôõúü")
+        var figures = PremadeFigure.batch4Gallery.filter { !["syllogismVenn", "squareOfOpposition", "argumentMap"].contains($0.type) }
+        figures += [
+            PremadeFigure.sample("syllogismVenn", #"{"mood": "EIO-1", "S": "athlete", "M": "idler", "P": "champion"}"#),
+            PremadeFigure.sample("syllogismVenn", #"{"mood": "AAI-3", "S": "cat", "M": "mammal", "P": "animal"}"#),
+            PremadeFigure.sample("squareOfOpposition", #"{"S": "cat", "P": "black", "given": "O", "value": true}"#),
+            PremadeFigure.sample("squareOfOpposition", #"{"S": "cat", "P": "black", "given": "A", "value": false, "existentialImport": false}"#),
+        ]
+        for index in 0..<PremadeFigure.argumentForms.count { figures.append(PremadeFigure.sample("argumentMap", "{\"form\": \(index)}")) }
+        for index in 0..<11 { figures.append(PremadeFigure.sample("fallacies", "{\"fallacy\": \(index)}")) }
+        for program in PremadeFigure.flowchartPrograms { figures.append(PremadeFigure.sample("flowchart", "{\"program\": \"\(program)\"}")) }
+        for task in PremadeFigure.arrayLoopTasks { figures.append(PremadeFigure.sample("arrayLoop", "{\"task\": \"\(task)\", \"values\": [3, 8, 1, 6]}")) }
+        for figure in figures {
+            guard let scene = Batch4Check.compile(figure, language: "English") else {
+                Issue.record("\(figure.type) \(figure.params) did not compile in English")
+                continue
+            }
+            let labels = scene.elements.compactMap(\.text)
+            let sliders = (scene.parameters ?? []).compactMap(\.label)
+            for text in labels + sliders {
+                #expect(!text.contains { accents.contains($0) }, "\(figure.type) \(figure.params): “\(text)” is not English")
+            }
+            // And the English words of the Portuguese ones are not left behind.
+            for word in ["Passo", "Saída", "Início", "Logo", "Falácia", "Silogismo", "Válido", "Inválido", "Tautologia", "chamadas", "não", "verdadeira"] {
+                #expect(!labels.contains { $0.contains(word) }, "\(figure.type): “\(word)” left in English")
+            }
+        }
+    }
+
     @Test func invalidParamsFallBack() {
         let invalid: [(String, String)] = [
             ("truthTable", "{}"),
