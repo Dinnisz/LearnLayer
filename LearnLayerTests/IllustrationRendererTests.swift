@@ -16,6 +16,10 @@ import Testing
     private static let sizes = [CGSize(width: 170, height: 102), CGSize(width: 400, height: 240)]
 
     private func drawn(_ scene: Illustration, size: CGSize) -> IllustrationRenderer.LabelRoom {
+        renderer(drawing: scene, size: size).room
+    }
+
+    private func renderer(drawing scene: Illustration, size: CGSize) -> IllustrationRenderer {
         let compiled = CompiledIllustration(scene)
         var values = ["t": 0.0, "revealed": 1.0, "step": 1000.0]
         for parameter in scene.parameters ?? [] { values[parameter.name] = parameter.value }
@@ -23,7 +27,7 @@ import Testing
         let view = Canvas { context, _ in renderer.draw(in: &context) }
             .frame(width: size.width, height: size.height)
         _ = ImageRenderer(content: view).cgImage
-        return renderer.room
+        return renderer
     }
 
     private func expectClear(_ scene: Illustration, _ name: String) {
@@ -57,6 +61,27 @@ import Testing
         let template = try JSONDecoder().decode(IllustrationTemplate.self, from: Data(Self.fit.utf8))
         let built = template.compile(language: "Portuguese (Portugal)")
         expectClear(Illustration(title: "d", width: 10, height: 6, parameters: built.parameters, elements: built.elements), "8.1")
+    }
+
+    /// The fit's equation names no point, so no data point draws it away
+    /// from the line it is written beside.
+    @Test func theFitEquationStaysBesideItsLine() throws {
+        let template = try JSONDecoder().decode(IllustrationTemplate.self, from: Data(Self.fit.utf8))
+        let built = template.compile(language: "Portuguese (Portugal)")
+        let scene = Illustration(title: "d", width: 10, height: 6, parameters: built.parameters, elements: built.elements)
+        let line = try #require(built.elements.first { $0.kind == .line && $0.dashed == true })
+        let fromX = try #require(Double(line.x ?? "")), fromY = try #require(Double(line.y ?? ""))
+        let toX = try #require(Double(line.x2 ?? "")), toY = try #require(Double(line.y2 ?? ""))
+        for size in Self.sizes {
+            let drawing = renderer(drawing: scene, size: size)
+            let a = drawing.point(fromX, fromY), b = drawing.point(toX, toY)
+            let equation = try #require(drawing.room.placer.labels.max { $0.width < $1.width })
+            let gap = (0...100).map { step -> Double in
+                let t = CGFloat(step) / 100
+                return equation.distance(to: (x: Double(a.x + (b.x - a.x) * t), y: Double(a.y + (b.y - a.y) * t)))
+            }.min() ?? .infinity
+            #expect(gap <= equation.height * 1.5, "8.1 at \(Int(size.width)): the equation is \(gap) from its line")
+        }
     }
 
     @Test func theContinuityGraphIsDrawnClear() throws {

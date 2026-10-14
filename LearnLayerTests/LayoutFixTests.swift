@@ -187,6 +187,37 @@ struct LayoutFixTests {
             #expect(tick != nil)
         }
     }
+
+    @Test func aMarkNamesThePointItLabelsAndNoOtherLabelNamesOne() throws {
+        let template = try JSONDecoder().decode(IllustrationTemplate.self, from: Data(#"""
+        {"kind": "series", "points": [{"x": 0.10, "y": 0.47}, {"x": 0.13, "y": 0.59}, {"x": 0.18, "y": 0.77}, {"x": 0.25, "y": 1.16}, {"x": 0.31, "y": 1.40, "text": "P"}],
+         "xName": "h/1,50", "yName": "d", "yUnit": "m", "connect": false, "fit": "linear"}
+        """#.utf8))
+        let series = template.compile(language: "Portuguese (Portugal)").elements
+        let continuity = try #require(IllustrationTemplate.continuityIllustration(
+            Continuity(point: 3, pointText: "3", left: "4 - exp(3-x)*(x+1) - x^2/2", right: "(exp(x-3)-1)/(x^2-9)", value: -4.5, closedSide: "left"),
+            title: "f", language: "Portuguese (Portugal)"
+        )).elements
+        for elements in [series, continuity] {
+            let dots = elements.filter { $0.kind == .point || $0.kind == .circle }.compactMap { dot -> (Double, Double)? in
+                guard let x = Double(dot.x ?? ""), let y = Double(dot.y ?? "") else { return nil }
+                return (x, y)
+            }
+            for label in elements where label.kind == .label {
+                let text = label.text ?? ""
+                let marks = text == "P" || text.hasPrefix("lim")
+                if marks {
+                    let x = try #require(Double(label.x2 ?? ""), "\(text) names no point")
+                    let y = try #require(Double(label.y2 ?? ""), "\(text) names no point")
+                    #expect(dots.contains { abs($0.0 - x) < 1e-6 && abs($0.1 - y) < 1e-6 }, "\(text) names a point not drawn")
+                } else {
+                    #expect(label.x2 == nil && label.y2 == nil, "\(text) names a point it does not mark")
+                }
+            }
+        }
+        #expect(series.contains { $0.kind == .label && $0.text == "P" })
+        #expect(continuity.filter { $0.kind == .label && ($0.text ?? "").hasPrefix("lim") }.count == 2)
+    }
 }
 
 private struct LabelBox {
