@@ -32,7 +32,7 @@ import Testing
     @MainActor private func cursorXs(_ scene: Illustration) -> [Double] {
         let compiled = CompiledIllustration(scene)
         let duration = scene.duration ?? 0
-        let cursors = scene.elements.filter { $0.kind == .line && $0.color == "second" && $0.dashed == true }
+        let cursors = scene.elements.filter { $0.kind == .line && $0.color == "muted" && $0.dashed == true }
         return (0...40).flatMap { step in
             cursors.compactMap { compiled.value($0.x, AnimatedFigureCheck.values(at: duration * Double(step) / 40)) }
         }
@@ -52,13 +52,23 @@ import Testing
         let tau = PremadeFigure.easedSimTime(t: t, tMax: tMax, from: layout.playStart, to: layout.playEnd)
         let xPhys = PremadeFigure.kinematicPosition(x0: x0, v0: v0, a: a, t: tau)
         let expectedCar = layout.carLeft + (xPhys - xLow) / (xHigh - xLow) * layout.carSpan
-        let carLabel = try #require(scene.elements.first { $0.kind == .label && $0.text == "carro" })
-        let centre = try #require(compiled.value(carLabel.x, AnimatedFigureCheck.values(at: t)))
-        #expect(abs(centre - expectedCar) < 1e-3)
-        // Wheels are round: two circles, each with spokes that move as the car drives.
-        #expect(scene.elements.filter { $0.kind == .circle }.count == 2)
+        // The rear wheel is the first circle: it sits PremadeFigure.CarArt.wheelXs[0] behind the car's centre.
+        let wheel = try #require(scene.elements.first { $0.kind == .circle })
+        let wheelX = try #require(compiled.value(wheel.x, AnimatedFigureCheck.values(at: t)))
+        #expect(abs(wheelX - (expectedCar + PremadeFigure.CarArt.wheelXs[0])) < 1e-3)
+        // The first spoke turns by the distance driven over the wheel radius, clockwise.
+        let spoke = try #require(scene.elements.first { $0.kind == .line && $0.x == wheel.x })
+        let values = AnimatedFigureCheck.values(at: t)
+        let hub = (x: try #require(compiled.value(spoke.x, values)), y: try #require(compiled.value(spoke.y, values)))
+        let tip = (x: try #require(compiled.value(spoke.x2, values)), y: try #require(compiled.value(spoke.y2, values)))
+        let driven = (xPhys - x0) / (xHigh - xLow) * layout.carSpan
+        let expectedTurn = -driven / PremadeFigure.CarArt.wheelRadius
+        let turn = atan2(tip.y - hub.y, tip.x - hub.x)
+        #expect(abs(cos(turn) - cos(expectedTurn)) < 1e-3 && abs(sin(turn) - sin(expectedTurn)) < 1e-3)
+        // Wheels are round: a tyre and a rim each, with spokes that turn as the car drives.
+        #expect(scene.elements.filter { $0.kind == .circle }.count == 4)
         // The time cursors never leave the graphs, even after the clock stops at tMax.
-        for x in cursorXs(scene) { #expect(x >= 5.15 - 1e-6 && x <= 9.45 + 1e-6) }
+        for x in cursorXs(scene) { #expect(x >= 5.25 - 1e-3 && x <= 9.35 + 1e-3) }
     }
 
     @Test @MainActor func motionRangeHoldsTheTurningPoint() {
@@ -78,15 +88,15 @@ import Testing
         #expect(plots.count == 2)
         for plot in plots {
             let points = AnimatedFigureCheck.curvePoints(plot, scene, at: late)
-            #expect((points.map(\.x).max() ?? 0) > 9.35)
+            #expect((points.map(\.x).max() ?? 0) > 9.3)
         }
-        for x in cursorXs(scene) { #expect(x >= 5.2 - 1e-6 && x <= 9.4 + 1e-6) }
+        for x in cursorXs(scene) { #expect(x >= 5.25 - 1e-3 && x <= 9.35 + 1e-3) }
         let compiled = CompiledIllustration(scene)
         let ball = try #require(scene.elements.first { $0.kind == .circle && $0.color == "accent" })
         let duration = scene.duration ?? 0
         for step in 0...40 {
             let y = try #require(compiled.value(ball.y, AnimatedFigureCheck.values(at: duration * Double(step) / 40)))
-            #expect(y >= PremadeFigure.ThrowLayout.ground + 0.24 - 1e-6)
+            #expect(y >= PremadeFigure.ThrowLayout.ground + PremadeFigure.ThrowLayout.radius - 1e-3)
             #expect(y <= 5.1)
         }
     }
@@ -94,7 +104,7 @@ import Testing
     @Test @MainActor func blockSitsOnTheInclineWithItsBaseFlush() throws {
         for (angle, mu) in [(30.0, 0.2), (18.0, 0.75)] {
             let scene = try #require(AnimatedFigureCheck.scene(figure("inclinedBlock", "{\"angle\": \(angle), \"mu\": \(mu)}")))
-            let body = try #require(scene.elements.first { $0.kind == .curve && $0.color == "accent" })
+            let body = try #require(scene.elements.first { $0.kind == .shape && $0.color == "accent" })
             let (ax, ay, length) = PremadeFigure.inclineLayout(angle: angle)
             let rad = angle * Double.pi / 180
             let duration = scene.duration ?? 0
