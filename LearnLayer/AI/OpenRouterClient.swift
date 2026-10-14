@@ -129,6 +129,15 @@ struct OpenRouterClient {
         )
     }
 
+    /// Voice turns use a short prompt and a small completion budget; cap stays under \$0.05.
+    static func estimatedVoiceTutorCallCost(model: String, maxTokens: Int) -> Double {
+        let input = 2_400
+        let output = min(max(maxTokens, 128), maxTokens)
+        return ModelPrice.estimate(
+            model: model, promptTokens: input, completionTokens: output, cachedTokens: 0, totalTokens: input + output
+        )
+    }
+
     /// True when `estimate` still fits under the cap, counting calls already
     /// in flight. The estimate stays reserved until `record` or `abandon`.
     static func reserve(estimate: Double) -> CallHold? {
@@ -322,30 +331,58 @@ struct OpenRouterClient {
     func voiceTutor(transcript: String, question: String, page: String, subject: String?, language: String) async throws -> VoiceTutorReply {
         let request = Self.voiceTutorRequest(transcript: transcript, question: question, page: page, subject: subject, language: language)
         var lastContent = ""
-        let tokenSteps = [8000, 8000, 6000, 4000]
-        for round in 0..<tokenSteps.count {
+        var accumulated: VoiceTutorReply?
+
+        func absorb(_ content: String) throws -> VoiceTutorReply {
+            lastContent = content
+            let reply = try VoiceTutorReply.decode(from: content)
+            guard !reply.isDegenerate else { throw VoiceTutorDecodeError.degenerate(reply.spoken) }
+            accumulated = accumulated.map { $0.merged(with: reply) } ?? reply
+            return accumulated!
+        }
+
+        do {
+            return try await VoiceTutorReply.fetch { attempt in
+                let user = attempt == 0 ? request.user : request.user + "\n\n" + VoiceTutorPrompt.retryNote
+                let (content, _) = try await complete(
+                    system: request.system,
+                    user: user,
+                    schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema,
+                    maxTokens: VoiceTutorPrompt.initialMaxTokens
+                )
+                lastContent = content
+                return content
+            }
+        } catch Failure.cutOff {
+            if let partial = try? VoiceTutorReply.decode(from: lastContent), !partial.spoken.isEmpty {
+                accumulated = partial
+            }
+        } catch is VoiceTutorDecodeError {
+            if let partial = try? VoiceTutorReply.decode(from: lastContent), !partial.spoken.isEmpty { return partial }
+            throw Failure.unreadableReply(lastContent)
+        }
+
+        for _ in 0..<VoiceTutorPrompt.maxContinuations {
+            guard accumulated != nil || !lastContent.isEmpty else { break }
             do {
-                return try await VoiceTutorReply.fetch { attempt in
-                    if attempt > 0 { print("Voice reply not spoken, asking again. It was:\n\(lastContent)") }
-                    var user = attempt == 0 ? request.user : request.user + "\n\n" + VoiceTutorPrompt.retryNote
-                    if round > 0 {
-                        user += "\n\n" + VoiceTutorPrompt.continuationNote
-                    }
-                    let (content, _) = try await complete(
-                        system: request.system,
-                        user: user,
-                        schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: tokenSteps[round]
-                    )
-                    lastContent = content
-                    return content
-                }
+                let user = request.user + "\n\n" + VoiceTutorPrompt.continuationUser(partialJSON: lastContent)
+                let (content, _) = try await complete(
+                    system: request.system,
+                    user: user,
+                    schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema,
+                    maxTokens: VoiceTutorPrompt.continuationMaxTokens
+                )
+                return try absorb(content)
             } catch Failure.cutOff {
+                if let partial = try? VoiceTutorReply.decode(from: lastContent), !partial.spoken.isEmpty {
+                    accumulated = accumulated.map { $0.merged(with: partial) } ?? partial
+                }
                 continue
             } catch is VoiceTutorDecodeError {
-                if let reply = try? VoiceTutorReply.decode(from: lastContent), !reply.spoken.isEmpty { return reply }
-                if round == tokenSteps.count - 1 { throw Failure.unreadableReply(lastContent) }
+                if let reply = accumulated, !reply.spoken.isEmpty { return reply }
             }
         }
+        if let reply = accumulated, !reply.spoken.isEmpty { return reply }
         if let reply = try? VoiceTutorReply.decode(from: lastContent), !reply.spoken.isEmpty { return reply }
         throw Failure.unreadableReply(lastContent)
     }
@@ -453,7 +490,9 @@ struct OpenRouterClient {
             body["reasoning"] = ["enabled": false]
         }
         #if DEBUG
-        let estimate = Self.estimatedCallCost(model: model, imageCount: images.count, maxTokens: maxTokens)
+        let estimate = schemaName == "voiceTutor"
+            ? Self.estimatedVoiceTutorCallCost(model: model, maxTokens: maxTokens)
+            : Self.estimatedCallCost(model: model, imageCount: images.count, maxTokens: maxTokens)
         guard let hold = Self.reserve(estimate: estimate) else { throw Failure.costCap }
         defer { Self.abandon(hold) }
         #else

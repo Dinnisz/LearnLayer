@@ -206,6 +206,19 @@ extension VoiceTutorReply {
 
     /// Asks up to `attempts` times until the reply decodes to a real answer.
     /// `request` gets the attempt number, from 0, and returns the model's content.
+    /// Appends a continuation segment from a later model call.
+    func merged(with next: VoiceTutorReply) -> VoiceTutorReply {
+        var copy = self
+        if !next.spoken.isEmpty {
+            let gap = copy.spoken.isEmpty || copy.spoken.hasSuffix(" ") ? "" : " "
+            copy.spoken += gap + next.spoken
+            let modelGap = copy.modelSpoken.isEmpty || copy.modelSpoken.hasSuffix(" ") ? "" : " "
+            copy.modelSpoken += modelGap + next.modelSpoken
+        }
+        copy.drawing.append(contentsOf: next.drawing)
+        return copy
+    }
+
     static func fetch(attempts: Int = 2, _ request: (Int) async throws -> String) async throws -> VoiceTutorReply {
         var lastError: Error = VoiceTutorDecodeError.unreadable
         for attempt in 0..<max(attempts, 1) {

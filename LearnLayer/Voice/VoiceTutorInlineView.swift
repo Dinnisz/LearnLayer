@@ -11,6 +11,7 @@ struct VoiceTutorInlineView: View {
     var orbSpace: Namespace.ID
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mascotController) private var mascotController
     @State private var graphs = VoiceGraphSession()
 
     private let fontSize = 20.0
@@ -22,7 +23,9 @@ struct VoiceTutorInlineView: View {
             level: session.level,
             focus: session.focusMark,
             drawingCount: session.reply?.drawing.count ?? 0,
-            reduceMotion: reduceMotion
+            reduceMotion: reduceMotion,
+            transient: mascotController?.transient,
+            writing: session.speaking && !session.activeMarks.isEmpty
         )
     }
 

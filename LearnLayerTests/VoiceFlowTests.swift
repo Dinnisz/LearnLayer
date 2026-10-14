@@ -997,4 +997,11 @@ struct VoiceFlowTests {
         let pieces = AnswerTextLayout.pieces(from: text)
         #expect(pieces.count >= 2)
     }
+
+    @Test func voiceRepliesMergeForContinuation() throws {
+        let first = try VoiceTutorReply.decode(from: #"{"spoken":"Primeira frase.","drawing":[]}"#)
+        let second = try VoiceTutorReply.decode(from: #"{"spoken":"Segunda frase.","drawing":[]}"#)
+        let merged = first.merged(with: second)
+        #expect(merged.spoken == "Primeira frase. Segunda frase.")
+    }
 }

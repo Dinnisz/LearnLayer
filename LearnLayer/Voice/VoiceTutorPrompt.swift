@@ -17,9 +17,24 @@ enum VoiceTutorPrompt {
         """
 
     static let continuationNote = """
-        Your previous reply was cut off. Continue in pt-PT with at most three short \
-        sentences in "spoken", reusing the same drawing items where they still apply.
+        Your previous JSON was cut off. Continue in pt-PT: return one JSON object whose \
+        "spoken" is only the remainder (do not repeat earlier sentences) and whose \
+        "drawing" lists only new marks, if any. At most two short sentences.
         """
+
+    /// User text appended when resuming after a truncated model reply.
+    static func continuationUser(partialJSON: String) -> String {
+        """
+        \(continuationNote)
+
+        Partial JSON so far (continue from here):
+        \(String(partialJSON.suffix(4_000)))
+        """
+    }
+
+    static let initialMaxTokens = 1200
+    static let continuationMaxTokens = 800
+    static let maxContinuations = 2
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -32,7 +47,8 @@ enum VoiceTutorPrompt {
         "spoken": natural conversational speech in European Portuguese (pt-PT) only. \
         Never use English, Brazilian Portuguese, or any other language in "spoken". \
         Short sentences. \
-        About two to four sentences, then offer to continue. No Markdown, no bullets, \
+        Each turn is short: at most two to four short sentences in "spoken", then offer \
+        to continue. No Markdown, no bullets, \
         and no tables. No raw LaTeX and no symbols in "spoken": say a formula in words, \
         for example "x igual a x zero mais v zero vezes t". Say Greek letters and operators \
         as words: "delta t", "v igual a delta x sobre delta t", "omega", "pi"; never \\text, \

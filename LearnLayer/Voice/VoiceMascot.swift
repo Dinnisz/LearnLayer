@@ -37,11 +37,23 @@ enum MascotAim: Equatable {
     case mark(Int)
 }
 
+enum MascotExpression: Equatable {
+    case happy, curious, focused
+}
+
+/// Short-lived mascot reactions (correct, wrong, hint).
+enum MascotTransient: Equatable {
+    case correct, wrong, hint
+}
+
 struct MascotFrame: Equatable {
     var presence: MascotPresence
     var level: Double
     var motion: MascotMotion
     var aim: MascotAim
+    var expression: MascotExpression
+    var transient: MascotTransient?
+    var writing: Bool
     /// False when Reduce Motion is on: the view draws one pose and stays in the header.
     var animates: Bool
 }
@@ -53,7 +65,9 @@ enum VoiceMascot {
         level: Double,
         focus: Int?,
         drawingCount: Int,
-        reduceMotion: Bool
+        reduceMotion: Bool,
+        transient: MascotTransient? = nil,
+        writing: Bool = false
     ) -> MascotFrame {
         let presence = presence(phase: phase, speaking: speaking)
         let level = min(1, max(0, level.isFinite ? level : 0))
@@ -69,8 +83,34 @@ enum VoiceMascot {
             }
         }
         let aim = aim(phase: phase, focus: focus, drawingCount: drawingCount)
-        return MascotFrame(presence: presence, level: level, motion: motion, aim: aim, animates: !reduceMotion)
+        let expression = expression(for: presence, aim: aim, transient: transient)
+        return MascotFrame(
+            presence: presence, level: level, motion: motion, aim: aim, expression: expression,
+            transient: transient, writing: writing, animates: !reduceMotion
+        )
     }
+
+    #if DEBUG
+    static func demoFrame(
+        presence: MascotPresence,
+        expression: MascotExpression,
+        transient: MascotTransient?,
+        aim: MascotAim,
+        level: Double,
+        writing: Bool = false
+    ) -> MascotFrame {
+        let motion: MascotMotion = switch presence {
+        case .idle: .breathe
+        case .listening: .pulse(level: level)
+        case .thinking: .swirl
+        case .speaking: .speak(level: level)
+        }
+        return MascotFrame(
+            presence: presence, level: level, motion: motion, aim: aim, expression: expression,
+            transient: transient, writing: writing, animates: true
+        )
+    }
+    #endif
 
     static func presence(phase: VoiceTutorPhase, speaking: Bool) -> MascotPresence {
         switch phase {
@@ -85,6 +125,16 @@ enum VoiceMascot {
     static func aim(phase: VoiceTutorPhase, focus: Int?, drawingCount: Int) -> MascotAim {
         guard phase == .presenting, drawingCount > 0, let focus, focus >= 0 else { return .rest }
         return .mark(min(focus, drawingCount - 1))
+    }
+
+    static func expression(for presence: MascotPresence, aim: MascotAim, transient: MascotTransient?) -> MascotExpression {
+        if transient == .wrong { return .curious }
+        if case .mark = aim { return .focused }
+        switch presence {
+        case .idle: return .happy
+        case .listening, .thinking: return .curious
+        case .speaking: return .focused
+        }
     }
 
     static let size = 28.0

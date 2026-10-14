@@ -19,6 +19,7 @@ struct QuestionOverlay: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.voiceTutor) private var voiceTutor
+    @Environment(\.mascotController) private var mascotController
     @State private var isShown = false
     /// How tall the similar question drawn in place of the original is.
     @State private var variantHeight: CGFloat = 0
@@ -124,9 +125,10 @@ struct QuestionOverlay: View {
                 }
 
                 if let voice = voiceTutor, active.session is QuestionSession {
-                    VoiceMascotExerciseOverlay(session: voice, orbSpace: tutorOrbSpace)
+                    VoiceMascotExerciseOverlay(
+                        session: voice, orbSpace: tutorOrbSpace, isVisible: isShown && arrived
+                    )
                         .opacity(isShown && arrived ? 1 : 0)
-                        .allowsHitTesting(isShown && arrived)
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
@@ -161,6 +163,9 @@ struct QuestionOverlay: View {
         }
         .onChange(of: isClosing) {
             guard isClosing else { return }
+            if let question = active.session as? QuestionSession, question.mode == .solution, question.isConfirmed {
+                mascotController?.celebrateExam()
+            }
             voiceTutor?.dismiss()
             session.cancel()
             // Back to its spot on the page as it fades.
@@ -285,6 +290,7 @@ struct QuestionPanel: View {
     var tutorOrbSpace: Namespace.ID
 
     @Environment(\.voiceTutor) private var voiceTutor
+    @Environment(\.mascotController) private var mascotController
     @State private var attempt = ""
     @State private var figureNote = ""
     @State private var transcriptNote = ""
@@ -307,6 +313,9 @@ struct QuestionPanel: View {
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
         .fixedSize(horizontal: false, vertical: true)
         .onChange(of: session.askFocusID) { focus = .ask }
+        .onChange(of: session.mode) {
+            if session.mode == .hint { mascotController?.flash(.hint) }
+        }
     }
 
     @ViewBuilder
@@ -527,8 +536,10 @@ struct QuestionPanel: View {
             switch session.attemptResult {
             case .matches:
                 Label("That matches.", systemImage: "checkmark.circle.fill").foregroundStyle(.tint)
+                    .onAppear { mascotController?.flash(.correct) }
             case .differs:
                 Text("Not yet: it differs from the expected result.").foregroundStyle(.white.opacity(0.75))
+                    .onAppear { mascotController?.flash(.wrong) }
             case .unreadable:
                 Text("I couldn’t read that expression.").foregroundStyle(.white.opacity(0.75))
             case .checking:

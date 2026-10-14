@@ -10,10 +10,14 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @State private var reader = ReaderModel()
     @State private var voice = VoiceTutorSession()
+    @State private var mascot = MascotController()
     @State private var escapeMonitor: Any?
     @State private var talkMonitor: Any?
     @AppStorage(AISettings.talkKeyStorage) private var talkKeyRaw = TalkKey.option.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if DEBUG
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     var body: some View {
         PDFReaderView(model: reader)
@@ -61,6 +65,7 @@ struct ContentView: View {
             .focusedSceneValue(\.reader, reader)
             .focusedSceneValue(\.voiceTutor, voice)
             .environment(\.voiceTutor, voice)
+            .environment(\.mascotController, mascot)
             .fileImporter(
                 isPresented: $reader.isImporterPresented,
                 allowedContentTypes: [.pdf]
@@ -78,6 +83,9 @@ struct ContentView: View {
                 installEscapeMonitor()
                 installTalkMonitor()
                 NotchPillController.shared.island.reader = reader
+                #if DEBUG
+                if MascotDemo.isRequested { openWindow(id: "mascot-demo") }
+                #endif
             }
             .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenStudy)) { note in
                 let island = NotchPillController.shared.island
@@ -101,6 +109,7 @@ struct ContentView: View {
             #if DEBUG
             .task { await SelfTest.runIfRequested(reader: reader) }
             .task { await VoiceCheck.runIfRequested(reader: reader) }
+            .task { await OpenQuestionLaunch.runIfRequested(reader: reader) }
             #endif
     }
 

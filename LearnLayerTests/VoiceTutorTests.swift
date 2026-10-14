@@ -233,6 +233,14 @@ struct VoiceTutorTests {
     }
     #endif
 
+    @Test func voiceTutorCallEstimateStaysUnderCap() {
+        let fast = AISettings.defaultModel
+        let strong = AISettings.strongModel
+        #expect(OpenRouterClient.estimatedVoiceTutorCallCost(model: fast, maxTokens: VoiceTutorPrompt.initialMaxTokens) < 0.05)
+        #expect(OpenRouterClient.estimatedVoiceTutorCallCost(model: strong, maxTokens: VoiceTutorPrompt.initialMaxTokens) < 0.05)
+        #expect(OpenRouterClient.estimatedVoiceTutorCallCost(model: strong, maxTokens: VoiceTutorPrompt.continuationMaxTokens) < 0.05)
+    }
+
     @Test func voiceRequestsUseTheSpokenPrompt() {
         let messages = OpenRouterClient.voiceTutorRequest(
             transcript: "explica isto",
@@ -254,9 +262,10 @@ struct VoiceTutorTests {
         #expect(messages.system != explanation)
         #expect(messages.system.contains("This answer will be spoken aloud."))
         #expect(messages.user.contains("This answer will be spoken aloud."))
-        #expect(messages.system.contains("natural conversational speech in Portuguese"))
+        #expect(messages.system.contains("European Portuguese (pt-PT) only"))
+        #expect(messages.system.contains("Never use English, Brazilian Portuguese"))
         #expect(messages.system.contains("Short sentences."))
-        #expect(messages.system.contains("two to four sentences, then offer to continue"))
+        #expect(messages.system.contains("at most two to four short sentences"))
         #expect(messages.system.contains("No Markdown, no bullets, and no tables."))
         #expect(messages.system.contains("No raw LaTeX and no symbols in \"spoken\""))
         #expect(messages.system.contains("x igual a x zero mais v zero vezes t"))
@@ -286,8 +295,7 @@ struct VoiceTutorTests {
         #expect(messages.system.contains("only when the user message includes a Page section"))
         #expect(messages.system.contains("the equation on your page"))
         #expect(messages.user.contains("Page:\nA página"))
-        #expect(messages.system.contains("pt-PT is Portuguese as spoken"))
-        #expect(messages.system.contains("not Brazilian Portuguese"))
+        #expect(messages.system.contains("Never reply in English"))
         #expect(messages.system.contains("\"segment\" is the sentence"))
         #expect(messages.system.contains("\"anchor\" is a short word or phrase"))
     }
@@ -730,10 +738,10 @@ struct VoiceTutorTests {
             transcript: "x0", questionText: "x = x0 + v0*t", pageText: "", subject: "Physics", knownNeedsStrong: true
         )
         #expect(VoiceTutorProvider.localeIdentifier(for: formula, preferred: ["pt-PT"]) == "pt-PT")
-        let english = VoiceTutorContext(
+        let englishContext = VoiceTutorContext(
             transcript: "I will start with item 2.1", questionText: "Problem 2", pageText: "", subject: "Math", knownNeedsStrong: true
         )
-        #expect(VoiceTutorProvider.localeIdentifier(for: english, preferred: ["en-US"]) == VoiceTutorProvider.tutorLocale)
+        #expect(VoiceTutorProvider.localeIdentifier(for: englishContext, preferred: ["en-US"]) == VoiceTutorProvider.tutorLocale)
 
         let json = """
         {"spoken":"The letter a is the coefficient.","drawing":[

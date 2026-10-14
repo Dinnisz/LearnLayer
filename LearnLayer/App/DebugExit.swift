@@ -29,6 +29,7 @@ enum DebugLaunch {
         return arguments.contains("-selfTest") || arguments.contains("-evalDir")
             || arguments.contains("-layoutCheck") || arguments.contains("-stageCheck")
             || arguments.contains("-mathCheck") || arguments.contains("-voiceCheck")
+            || arguments.contains("-mascotDemo") || arguments.contains("-openQuestion")
     }
 }
 #endif
