@@ -31,6 +31,8 @@ final class VoiceTutorSession {
     private(set) var activeMarks: [Int] = []
     /// The mentions being said right now: each lit mark and the words of `reply.spoken` it is said on.
     private(set) var activeCues: [SpeechCue] = []
+    /// Seconds the words of each lit mark take, so its stroke is drawn over that time.
+    private(set) var markSpans: [Int: Double] = [:]
     /// The mark the orb is pointing at.
     private(set) var focusMark: Int?
     private(set) var muted = false
@@ -54,6 +56,9 @@ final class VoiceTutorSession {
     @ObservationIgnored private var silenceWatch: Task<Void, Never>?
     @ObservationIgnored private var lastPartialAt = Date.distantPast
     @ObservationIgnored private var lastPartialText = ""
+    /// The few words said while the reply is being worked out.
+    @ObservationIgnored private var filler: Task<Void, Never>?
+    @ObservationIgnored private var fillerCount = 0
 
     var isSpeaking: Bool { phase == .presenting && speaker.isPlaying }
 
@@ -131,6 +136,8 @@ final class VoiceTutorSession {
         holdingTalk = false
         silenceWatch?.cancel()
         silenceWatch = nil
+        filler?.cancel()
+        filler = nil
         turn?.cancel()
         turn = nil
         speaker.stop()
@@ -143,6 +150,7 @@ final class VoiceTutorSession {
         startedMarks = []
         activeMarks = []
         activeCues = []
+        markSpans = [:]
         focusMark = nil
         cues = []
         muted = false
@@ -166,6 +174,7 @@ final class VoiceTutorSession {
             startedMarks = Set(reply.drawing.indices)
             activeMarks = []
             activeCues = []
+            markSpans = [:]
             focusMark = reply.drawing.indices.last
         }
         notice = nil
@@ -174,6 +183,8 @@ final class VoiceTutorSession {
     private func beginListening() {
         guard reader?.hasDocument == true else { return }
         speechGeneration += 1
+        filler?.cancel()
+        filler = nil
         turn?.cancel()
         speaker.stop()
         speaking = false
@@ -183,6 +194,7 @@ final class VoiceTutorSession {
         startedMarks = []
         activeMarks = []
         activeCues = []
+        markSpans = [:]
         focusMark = nil
         cues = []
         muted = false
@@ -234,6 +246,7 @@ final class VoiceTutorSession {
             return
         }
         phase = .thinking
+        startFiller()
         let context = context(transcript: trimmed)
         question = context.questionText
         if KeychainStore.hasOpenRouterKey {
@@ -241,6 +254,8 @@ final class VoiceTutorSession {
         }
         do {
             let reply = try await VoiceTutorProvider.reply(for: context)
+            try Task.checkCancellation()
+            await finishFiller()
             try Task.checkCancellation()
             self.reply = reply
             revealed = 0
@@ -293,9 +308,29 @@ final class VoiceTutorSession {
         level = 0
         activeMarks = []
         activeCues = []
+        markSpans = [:]
         startedMarks = Set(reply.drawing.indices)
         revealed = reply.drawing.count
         if conversationActive { beginListening() }
+    }
+
+    /// Says a few words at once, so thinking is never silent. It ends by itself, and the
+    /// reply waits for it rather than cutting it off.
+    private func startFiller() {
+        guard !muted else { return }
+        let phrase = ThinkingFiller.phrase(at: fillerCount)
+        fillerCount += 1
+        filler?.cancel()
+        filler = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            await self.speaker.speakLocally(phrase, locale: ThinkingFiller.locale) { _, _ in }
+        }
+    }
+
+    private func finishFiller() async {
+        guard let filler else { return }
+        await filler.value
+        self.filler = nil
     }
 
     private func notePartial(_ text: String) {
@@ -397,6 +432,8 @@ final class VoiceTutorSession {
         let active = lit.map(\.index).filter { seen.insert($0).inserted }
         if active != activeMarks { activeMarks = active }
         if lit != activeCues { activeCues = lit }
+        let spans = HighlightTiming.spans(of: lit, duration: duration, spokenLength: length)
+        if spans != markSpans { markSpans = spans }
         if let focus = active.last, focus != focusMark { focusMark = focus }
         let reached = startedMarks.union(SpeechSync.started(
             cues: cues, fraction: fraction, duration: duration, spokenLength: length, throughUTF16: throughUTF16
