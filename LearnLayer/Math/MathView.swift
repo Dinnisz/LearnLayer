@@ -233,7 +233,7 @@ struct MathLabel: View {
     var reportsRenderedSize = false
 
     var body: some View {
-        if let typeset = Self.render(MathView.withAccents(latex), fontSize: fontSize) {
+        if let typeset = Self.render(latex, fontSize: fontSize) {
             let image = typeset.image
             let baseline = typeset.baseline / max(image.size.height, 1)
             // Its own size, or smaller when the panel or the line is narrower:
@@ -264,49 +264,10 @@ struct MathLabel: View {
         }
     }
 
-    struct Typeset {
-        let image: NSImage
-        /// From the top of the image down to the formula's baseline.
-        let baseline: CGFloat
-    }
+    typealias Typeset = MathTypesetCache.Typeset
 
-    private static var cache: [String: Typeset] = [:]
-
-    /// Typeset as `MTMathImage` does, through the label that keeps the
-    /// display list, so the baseline is known.
-    static func render(_ latex: String, fontSize: CGFloat) -> Typeset? {
-        let key = "\(fontSize)|\(latex)"
-        if let cached = cache[key] { return cached }
-        MathSymbols.register()
-        let label = MTMathUILabel(frame: .zero)
-        label.fontSize = fontSize
-        label.textColor = .white
-        label.labelMode = .display
-        label.textAlignment = .center
-        label.latex = latex
-        guard label.error == nil, label.mathList != nil else { return nil }
-        var size = label.fittingSize
-        guard size.width > 0, size.height > 0 else { return nil }
-        // The label centres a formula shorter than half the type size in a
-        // box that tall. In an image only as tall as the formula that lowers
-        // it past the bottom edge, and "x." loses its foot.
-        let contentHeight = max(size.height, fontSize / 2)
-        let bottomPad = fontSize * 0.08
-        label.frame = CGRect(origin: .zero, size: CGSize(width: size.width, height: contentHeight))
-        label.layout()
-        guard let display = label.displayList else { return nil }
-        let imageSize = CGSize(width: size.width, height: contentHeight + bottomPad)
-        let image = NSImage(size: imageSize, flipped: false) { _ in
-            guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            context.saveGState()
-            display.draw(context)
-            context.restoreGState()
-            return true
-        }
-        // Baseline from the content box only; padding is transparent below it.
-        let typeset = Typeset(image: image, baseline: contentHeight - display.descent)
-        cache[key] = typeset
-        return typeset
+    static func render(_ latex: String, fontSize: CGFloat, maxWidth: CGFloat = 0) -> Typeset? {
+        MathTypesetCache.typeset(latex: latex, fontSize: fontSize, maxWidth: maxWidth)
     }
 }
 #endif

@@ -1064,12 +1064,16 @@ struct FormulaList: View {
 struct IllustrationPanel: View {
     let session: QuestionSession
 
+    @State private var onScreen = false
+
     var body: some View {
         switch session.illustrationState {
         case .ready:
             if let illustration = session.illustration {
-                IllustrationView(scene: illustration, revealed: session.sawSolution)
+                IllustrationView(scene: illustration, revealed: session.sawSolution, playsWhenVisible: onScreen)
                     .transition(.opacity)
+                    .onAppear { onScreen = true }
+                    .onDisappear { onScreen = false }
             }
         case .empty:
             Text("Nothing worth drawing for this one.").foregroundStyle(.white.opacity(0.6))

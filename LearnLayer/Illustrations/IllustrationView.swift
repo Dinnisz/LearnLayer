@@ -14,6 +14,8 @@ struct IllustrationView: View {
     var revealed = true
     /// The solution step the student has reached; parts tied to a step show from it on.
     var step = Int.max
+    /// Animated scenes keep still while scrolled offscreen.
+    var playsWhenVisible = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var parameterValues: [String: Double] = [:]
@@ -22,10 +24,11 @@ struct IllustrationView: View {
     /// The time shown while paused.
     @State private var pausedTime: Double = 0
 
-    init(scene: CompiledIllustration, revealed: Bool = true, step: Int = .max) {
+    init(scene: CompiledIllustration, revealed: Bool = true, step: Int = .max, playsWhenVisible: Bool = true) {
         compiled = scene
         self.revealed = revealed
         self.step = step
+        self.playsWhenVisible = playsWhenVisible
     }
 
     private var scene: Illustration { compiled.scene }
@@ -36,10 +39,16 @@ struct IllustrationView: View {
             Text(verbatim: scene.title)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
-            TimelineView(.animation(paused: !isAnimated || !playing)) { timeline in
-                let time = currentTime(at: timeline.date)
-                Canvas { context, size in
-                    IllustrationRenderer(compiled: compiled, values: values(time: time), size: size, time: time).draw(in: &context)
+            Group {
+                if isAnimated {
+                    TimelineView(.animation(paused: !playing || !playsWhenVisible)) { timeline in
+                        let time = currentTime(at: timeline.date)
+                        Canvas { context, size in
+                            IllustrationRenderer(compiled: compiled, values: values(time: time), size: size, time: time).draw(in: &context)
+                        }
+                    }
+                } else {
+                    IllustrationRasterView(compiled: compiled, revealed: revealed, step: step)
                 }
             }
             .aspectRatio(scene.width / max(0.001, scene.height), contentMode: .fit)
@@ -107,6 +116,92 @@ struct IllustrationView: View {
         for parameter in scene.parameters ?? [] { values[parameter.name] = value(of: parameter) }
         return values
     }
+}
+
+/// A still illustration drawn once into a bitmap, then reused while scrolling.
+private struct IllustrationRasterView: View {
+    let compiled: CompiledIllustration
+    let revealed: Bool
+    let step: Int
+
+    @State private var image: CGImage?
+    @State private var rasterKey: Int?
+
+    private var scene: Illustration { compiled.scene }
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if let image {
+                    Image(decorative: image, scale: 1)
+                        .resizable()
+                        .scaledToFit()
+                }
+            }
+            .background {
+                RasterSizeReader { size in
+                    guard size.width > 1, size.height > 1 else { return }
+                    let key = IllustrationRasterCache.key(scene: scene, revealed: revealed, step: step, size: size)
+                    guard key != rasterKey else { return }
+                    rasterKey = key
+                    if let cached = IllustrationRasterCache.image(for: key) {
+                        image = cached
+                        return
+                    }
+                    let values = ["t": 0.0, "revealed": revealed ? 1.0 : 0.0, "step": step == .max ? 1000.0 : Double(step)]
+                    let view = Canvas { context, canvasSize in
+                        IllustrationRenderer(compiled: compiled, values: values, size: canvasSize, time: 0).draw(in: &context)
+                    }
+                    .frame(width: size.width, height: size.height)
+                    let renderer = ImageRenderer(content: view)
+                    renderer.isOpaque = false
+                    if let drawn = renderer.cgImage {
+                        IllustrationRasterCache.store(drawn, for: key)
+                        image = drawn
+                    }
+                }
+            }
+    }
+}
+
+/// Reports the laid-out size once; avoids relayout while the parent scrolls.
+private struct RasterSizeReader: View {
+    let onChange: (CGSize) -> Void
+
+    var body: some View {
+        GeometryReader { geometry in
+            Color.clear
+                .onAppear { onChange(geometry.size) }
+                .onChange(of: geometry.size) { _, size in onChange(size) }
+        }
+    }
+}
+
+private enum IllustrationRasterCache {
+    private static var images: [Int: CGImage] = [:]
+
+    static func key(scene: Illustration, revealed: Bool, step: Int, size: CGSize) -> Int {
+        var hasher = Hasher()
+        hasher.combine(scene.title)
+        hasher.combine(scene.width)
+        hasher.combine(scene.height)
+        hasher.combine(scene.elements.count)
+        for element in scene.elements.prefix(24) {
+            hasher.combine(element.kind.rawValue)
+            hasher.combine(element.x)
+            hasher.combine(element.y)
+            hasher.combine(element.color)
+        }
+        hasher.combine(revealed)
+        hasher.combine(step)
+        hasher.combine(Int(size.width.rounded()))
+        hasher.combine(Int(size.height.rounded()))
+        return hasher.finalize()
+    }
+
+    static func image(for key: Int) -> CGImage? { images[key] }
+
+    static func store(_ image: CGImage, for key: Int) { images[key] = image }
 }
 
 /// Turns a scene's elements into strokes on a canvas.

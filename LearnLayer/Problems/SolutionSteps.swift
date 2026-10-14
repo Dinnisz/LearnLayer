@@ -176,7 +176,7 @@ struct SolutionOverview: View {
                     .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
             }
-            VStack(alignment: .leading, spacing: compact ? 1 : 4) {
+            LazyVStack(alignment: .leading, spacing: compact ? 1 : 4) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     row(step, index: index)
                 }
@@ -297,16 +297,22 @@ struct SolutionFigureView: View {
     /// The step reached: labels tied to a step show from it on.
     var step: Int = .max
 
+    @State private var onScreen = false
+
     var body: some View {
-        switch figure {
-        case .table(let table):
-            SignTableView(table: table)
-                .frame(maxWidth: .infinity, alignment: .center)
-        case .drawing(let drawing):
-            IllustrationView(scene: drawing, revealed: revealed, step: step)
-        case .space(let space):
-            SpaceFigureView(figure: space, step: step)
+        Group {
+            switch figure {
+            case .table(let table):
+                SignTableView(table: table)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            case .drawing(let drawing):
+                IllustrationView(scene: drawing, revealed: revealed, step: step, playsWhenVisible: onScreen)
+            case .space(let space):
+                SpaceFigureView(figure: space, step: step)
+            }
         }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 }
 

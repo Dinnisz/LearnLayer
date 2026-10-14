@@ -67,6 +67,18 @@ import Testing
         return false
     }
 
+    @Test func typesetCacheReusesTheSameImage() {
+        MathTypesetCache.resetForTests()
+        let latex = MathView.resolvingColors(LatexText.normalized("x^2 + 1"))
+        let first = MathTypesetCache.typeset(latex: latex, fontSize: 20)
+        let second = MathTypesetCache.typeset(latex: latex, fontSize: 20)
+        #expect(first != nil)
+        #expect(second != nil)
+        #expect(first?.image === second?.image)
+        let otherWidth = MathTypesetCache.typeset(latex: latex, fontSize: 20, maxWidth: 80)
+        #expect(otherWidth?.image !== first?.image)
+    }
+
     @Test func aShortFormulaSitsOnItsBaselineInsideItsImage() throws {
         // Glyphs whose foot reaches the baseline (a plus goes a little below it),
         // then a comma below it and signs above it.
