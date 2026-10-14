@@ -290,7 +290,7 @@ extension PremadeFigure {
         } else {
             soundness = canvas.say("Solidez: as premissas são verdadeiras?", "Sound only if the premises are true")
         }
-        // One line, centred under the boxes, unless it would run into the bottom rows of the table: then two lines
+        // One line, a label height above the verdict caption (row 1, y = 0.5) and centred under the boxes, unless it would run into the bottom rows of the table: then two lines
         // in the space left of the table.
         let soundnessWidth = Double(soundness.count) * Self.textCharWidth
         let tableBottom = rowBottom(rowCount - 1)
@@ -303,7 +303,7 @@ extension PremadeFigure {
                              visible: verdictAt, claim: false)
             }
         } else {
-            canvas.label(soundness, 2.85, 1.0, anchor: "center", color: "white", visible: verdictAt, claim: false)
+            canvas.label(soundness, 2.85, 1.25, anchor: "center", color: "white", visible: verdictAt, claim: false)
         }
 
         var parameters: [Illustration.Parameter] = []
