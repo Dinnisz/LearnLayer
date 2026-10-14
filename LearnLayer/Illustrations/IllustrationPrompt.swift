@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "12"
+    static let version = "13"
 
     static func system(language: String) -> String {
         """
@@ -60,7 +60,20 @@ enum IllustrationPrompt {
         v(t), a(t) graphs and a synced time cursor; verticalThrow {v0, g optional} — ball \
         thrown upward with velocity and g arrows and a v(t) graph; inclinedBlock {angle in \
         degrees, mu friction} — weight P, normal N and friction Fa, then slide with \
-        a = g(sinθ − μcosθ) or rest if a ≤ 0. Use the figure that matches the question; \
+        a = g(sinθ − μcosθ) or rest if a ≤ 0. Electromagnetism: electricFieldLines {kind \
+        "positive"|"negative"|"dipole"|"like"|"likeNegative", q, q2 the sizes of the two \
+        charges}, equipotentials {kind, q, q2}, parallelPlates {voltage in V, distance in \
+        m, charge "positive"|"negative", positivePlate "top"|"bottom"}, magneticField {kind \
+        "wire" (current "out"|"in") | "loop" | "solenoid" (turns 4…14), axis "right"|\
+        "left"}, lorentzForce {charge "positive"|"negative", field "into"|"out"}, \
+        faradayLenz {pole "N"|"S" facing the coil, motion "approach"|"recede"}, \
+        rcCircuitCurve {mode "charge"|"discharge"|"both", tau in s, V0 in V}, acSignal \
+        {peak in V, frequency in Hz or period in s}. Optics: lensRays {kind \
+        "converging"|"diverging", focal, objectDistance, objectHeight, unit}, mirrorRays \
+        {kind "plane"|"concave"|"convex", focal, objectDistance, objectHeight, unit}, \
+        refraction {n1, n2, angle of incidence in degrees}, prismDispersion {incidence \
+        in degrees, 56…75}, doubleSlit {wavelength in nm, separation in mm, \
+        screenDistance in m}, emSpectrum {}. Use the figure that matches the question; \
         otherwise a template or free-form as before.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \

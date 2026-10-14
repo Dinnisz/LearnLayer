@@ -46,6 +46,13 @@ extension PremadeFigure {
         return tMax * smooth
     }
 
+    /// MRU vs MRUA caption text (Portuguese or English), shared by the scene and tests.
+    static func motionRegimeCaption(acceleration: Double, portuguese: Bool) -> String {
+        abs(acceleration) < 1e-6
+            ? (portuguese ? "MRU" : "uniform motion")
+            : (portuguese ? "MRUA" : "uniformly accelerated motion")
+    }
+
     private func physicsMotionParams() -> (x0: Double, v0: Double, a: Double, tMax: Double)? {
         let x0 = numberParam("x0") ?? 0
         let v0 = numberParam("v0") ?? 2
@@ -79,7 +86,7 @@ extension PremadeFigure {
         canvas.line(0.55, roadY, 4.95, roadY, color: "muted")
         canvas.line(0.55, roadY + 0.08, 4.95, roadY + 0.08, color: "muted", dashed: true)
         canvas.label(canvas.say("estrada", "road"), 2.75, roadY - 0.35, color: "muted")
-        canvas.box("\(carX)-0.22", roadY - 0.11, 0.44, 0.22, color: "accent")
+        canvas.box("\(carX)-0.22", roadY - 0.11, width: 0.44, height: 0.22, color: "accent")
         canvas.movingLabel(canvas.say("carro", "car"), carX, "\(Anim.lit(roadY + 0.35))", color: "accent")
 
         let frameXT = PremadeFrame(xLow: 0, xHigh: tMax, yLow: xLow, yHigh: xHigh, left: 5.15, right: 9.45, bottom: 4.05, top: 5.05)
@@ -100,7 +107,7 @@ extension PremadeFigure {
                     visible: Anim.after(playStart))
         canvas.line(frameAT.xText(tau), frameAT.bottom, frameAT.xText(tau), frameAT.top, color: "second", dashed: true)
 
-        let mode = abs(a) < 1e-6 ? canvas.say("MRU", "uniform motion") : canvas.say("MRUA", "uniformly accelerated motion")
+        let mode = Self.motionRegimeCaption(acceleration: a, portuguese: canvas.portuguese)
         canvas.label(mode, 2.75, 1.25, color: "white", visible: Anim.after(0.4))
 
         let parameters = [
@@ -185,7 +192,7 @@ extension PremadeFigure {
         var canvas = FigureCanvas(language: language)
         canvas.caption(canvas.say("Plano inclinado", "Inclined plane"), row: 0, color: "white", visible: Anim.after(0.2))
         canvas.line(ax, ay, bx, by, color: "muted")
-        canvas.box("\(blockCX)-0.2", "\(blockCY)-0.12", 0.4, 0.24, color: "accent")
+        canvas.box("\(blockCX)-0.2", "\(blockCY)-0.12", width: 0.4, height: 0.24, color: "accent")
 
         let showMotion = accel > 1e-6
         let forceLen = 0.75
@@ -206,10 +213,10 @@ extension PremadeFigure {
 
         let accelText = canvas.say("a = g(sinθ − μcosθ)", "a = g(sinθ − μcosθ)")
         canvas.label(accelText, 7.0, 4.85, color: "white", visible: Anim.after(3.4))
-        canvas.label(canvas.say("θ = \(number(angle, digits: 0))°", "θ = \(number(angle, digits: 0))°"), 7.0, 4.45, color: "muted",
+        canvas.label(canvas.say("θ = \(canvas.number(angle, digits: 0))°", "θ = \(canvas.number(angle, digits: 0))°"), 7.0, 4.45, color: "muted",
                      visible: Anim.after(3.4))
         if showMotion {
-            canvas.label(canvas.say("a ≈ \(number(accel)) m/s²", "a ≈ \(number(accel)) m/s²"), 7.0, 4.05, color: "accent",
+            canvas.label(canvas.say("a ≈ \(canvas.number(accel)) m/s²", "a ≈ \(canvas.number(accel)) m/s²"), 7.0, 4.05, color: "accent",
                          visible: Anim.after(playStart))
         } else {
             canvas.label(canvas.say("sem movimento (a ≤ 0)", "no motion (a ≤ 0)"), 7.0, 4.05, color: "second", visible: Anim.after(3.4))
