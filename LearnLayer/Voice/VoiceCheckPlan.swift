@@ -125,10 +125,18 @@ enum VoiceCheckPlan {
         "pauses \(pauses) anchored \(anchors) of \(breaks)"
     }
 
-    /// The least gap, in points, between a ring's stroke and the other glyphs in a saved frame.
-    static func ringLine(frame: String, symbol: String, gap: Double) -> String {
+    /// The least gap, in points, between a ring's stroke and the other glyphs in a saved frame,
+    /// then the ring's aspect, its margin inside, and how far the neighbours moved aside.
+    static func ringLine(
+        frame: String, symbol: String, gap: Double,
+        aspect: Double? = nil, encloses: Bool? = nil, spread: PenRing.Spread? = nil
+    ) -> String {
         let shown = gap.isFinite ? String(format: "%.2f", gap) : "none"
-        return "ring \(frame) \(symbol) gap \(shown)"
+        var line = "ring \(frame) \(symbol) gap \(shown)"
+        if let aspect { line += String(format: " aspect %.2f", aspect) }
+        if let encloses { line += encloses ? " encloses" : " cuts" }
+        if let spread { line += String(format: " spread %.2f/%.2f", spread.left, spread.right) }
+        return line
     }
 
     /// The engine that spoke. Paid speech includes the HTTP status and the character cost.

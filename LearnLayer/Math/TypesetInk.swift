@@ -16,12 +16,34 @@ enum TypesetInk {
     struct Glyph: Equatable {
         /// The symbol's ink, in points from the top left of the formula image.
         var ink: MarkRect
+        /// The symbol's ink pixels.
+        var own: InkMask
         /// Every other glyph, rule and script.
         var others: InkMask
+        /// `others` split into whole glyphs left of the symbol, ink that straddles it, and glyphs right of it.
+        var left: InkMask
+        var middle: InkMask
+        var right: InkMask
         /// The formula image, in points.
         var size: CGSize
-        /// The rect to give `HandDrawnCircle` so its loop keeps `PenRing.clearance` off the neighbours.
+        /// The rect to give `HandDrawnCircle`: a round loop around all of the symbol's ink.
         var ring: MarkRect
+        /// How far the neighbours move aside while the ring is drawn, so it keeps `PenRing.clearance` off them.
+        var spread: PenRing.Spread
+
+        /// The least gap from the ring to other ink, with the neighbours moved aside.
+        var gap: Double {
+            PenRing.gap(of: ring, left: left, middle: middle, right: right, spread: spread)
+        }
+    }
+
+    /// What the formula is drawn as while a ring needs room: three masks over the
+    /// typeset image, the left neighbours, the symbol with anything over it, and
+    /// the right neighbours. Together they cover every pixel once.
+    struct Layers {
+        var left: NSImage
+        var middle: NSImage
+        var right: NSImage
     }
 
     /// Pixels per point when the formula is read back.
@@ -85,10 +107,67 @@ enum TypesetInk {
         )
         let mask = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: others)
         let symbol = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: own)
-        let ring = PenRing.rect(around: ink, own: symbol, avoiding: mask)
-        let glyph = Glyph(ink: ink, others: mask, size: size, ring: ring)
+        let ring = PenRing.ring(around: ink, own: symbol)
+        let parts = PenRing.split(mask, around: ink)
+        let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right)
+        let glyph = Glyph(
+            ink: ink, own: symbol, others: mask, left: parts.left, middle: parts.middle, right: parts.right,
+            size: size, ring: ring, spread: spread
+        )
         glyphs[key] = glyph
         return glyph
+    }
+
+    /// The masks that move the neighbours of atom `atom` aside. Nil when its ring
+    /// already has room. The faint edge pixels of a neighbour go with it.
+    static func layers(atom: Int, in latex: String, fontSize: CGFloat) -> Layers? {
+        let key = "\(fontSize)|\(atom)|\(latex)"
+        if let cached = layerCache[key] { return cached }
+        guard let glyph = glyph(atom: atom, in: latex, fontSize: fontSize), !glyph.spread.isNone else { return nil }
+        let edge = 1 / Double(scale)
+        let left = glyph.left.dilated(by: edge).bits
+        let right = glyph.right.dilated(by: edge).bits
+        var leftBits = [Bool](repeating: false, count: left.count)
+        var rightBits = leftBits
+        var middleBits = leftBits
+        for index in left.indices {
+            if glyph.own.bits[index] {
+                middleBits[index] = true
+            } else if left[index] {
+                leftBits[index] = true
+            } else if right[index] {
+                rightBits[index] = true
+            } else {
+                middleBits[index] = true
+            }
+        }
+        let width = glyph.own.width, height = glyph.own.height
+        guard let leftImage = maskImage(leftBits, width: width, height: height, size: glyph.size),
+              let middleImage = maskImage(middleBits, width: width, height: height, size: glyph.size),
+              let rightImage = maskImage(rightBits, width: width, height: height, size: glyph.size) else { return nil }
+        let layers = Layers(left: leftImage, middle: middleImage, right: rightImage)
+        layerCache[key] = layers
+        return layers
+    }
+
+    private static var layerCache: [String: Layers] = [:]
+
+    private static func maskImage(_ bits: [Bool], width: Int, height: Int, size: CGSize) -> NSImage? {
+        guard width > 0, height > 0, bits.count == width * height else { return nil }
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        for index in bits.indices where bits[index] {
+            rgba[index * 4] = 255
+            rgba[index * 4 + 1] = 255
+            rgba[index * 4 + 2] = 255
+            rgba[index * 4 + 3] = 255
+        }
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData),
+              let image = CGImage(
+                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+              ) else { return nil }
+        return NSImage(cgImage: image, size: size)
     }
 
     /// Only that symbol, in `color`, where it sits in the formula. Laid over the

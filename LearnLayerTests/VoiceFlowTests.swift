@@ -381,39 +381,63 @@ struct VoiceFlowTests {
         ])
     }
 
-    @Test func aRingKeepsOffTheGlyphBesideIt() {
-        let m = MarkRect(x: 0, y: 4, width: 12, height: 12)
-        let a = MarkRect(x: 13.4, y: 8, width: 8.6, height: 8)
-        let mask = InkMask(boxes: [m], width: 30, height: 24)
-        let ring = PenRing.rect(around: a, avoiding: mask)
-        let reach = PenRing.lineWidth / 2 + PenRing.clearance
-        for point in PenRing.points(in: ring) {
-            let insideRows = point.y > m.y - reach && point.y < m.y + m.height + reach
-            #expect(!insideRows || point.x >= m.x + m.width + reach, "loop at \(point.x), \(point.y)")
+    private static func inkMask(width: Int, height: Int, _ painted: (Double, Double) -> Bool) -> InkMask {
+        let scale = 3.0
+        var bits = [Bool](repeating: false, count: width * height * 9)
+        for row in 0..<(height * 3) {
+            for column in 0..<(width * 3) {
+                bits[row * width * 3 + column] = painted((Double(column) + 0.5) / scale, (Double(row) + 0.5) / scale)
+            }
         }
-        #expect(PenRing.gap(of: ring, to: mask) >= PenRing.clearance)
-        #expect(PenRing.encloses(ring, x: a.x + a.width / 2, y: a.y + a.height / 2))
-        let loop = PenRing.points(in: ring)
-        #expect((loop.map(\.x).min() ?? 0) < m.x + m.width + reach + 1)
-        #expect((loop.map(\.x).max() ?? 0) > a.x + a.width)
-
-        let open = PenRing.rect(around: a, avoiding: InkMask(boxes: [], width: 30, height: 24))
-        #expect(open == a)
-        #expect(PenRing.rect(around: a, avoiding: nil) == a)
+        return InkMask(width: width * 3, height: height * 3, scale: scale, bits: bits)
     }
 
-    @Test func aTightRingIsAnEllipseThatKeepsItsClearance() throws {
-        let scale = 3.0
-        let width = 48, height = 26
-        func mask(_ painted: (Double, Double) -> Bool) -> InkMask {
-            var bits = [Bool](repeating: false, count: width * height * 9)
-            for row in 0..<(height * 3) {
-                for column in 0..<(width * 3) {
-                    bits[row * width * 3 + column] = painted((Double(column) + 0.5) / scale, (Double(row) + 0.5) / scale)
-                }
-            }
-            return InkMask(width: width * 3, height: height * 3, scale: scale, bits: bits)
+    /// A round `a` at (`x`, `y`): a bowl and a stem on its right.
+    private static func roundA(atX centreX: Double, y centreY: Double) -> (Double, Double) -> Bool {
+        { x, y in
+            let dx = (x - centreX) / 5.4, dy = (y - centreY) / 5
+            let r = dx * dx + dy * dy
+            return (r <= 1 && r >= 0.55) || (x >= centreX + 4 && x <= centreX + 5.4 && y >= centreY - 4.8 && y <= centreY + 5)
         }
+    }
+
+    private static func box(of mask: InkMask) -> MarkRect {
+        var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
+        for row in 0..<mask.height {
+            for column in 0..<mask.width where mask.bits[row * mask.width + column] {
+                minX = min(minX, column); maxX = max(maxX, column)
+                minY = min(minY, row); maxY = max(maxY, row)
+            }
+        }
+        let size = 1 / mask.scale
+        return MarkRect(
+            x: Double(minX) * size, y: Double(minY) * size,
+            width: Double(maxX - minX + 1) * size, height: Double(maxY - minY + 1) * size
+        )
+    }
+
+    /// The ring goes round all of the glyph's ink with a margin, stays round, and,
+    /// once the neighbours have moved aside, keeps its clearance from them.
+    private func expectRoundRing(own: InkMask, others: InkMask, spreads: (left: Bool, right: Bool)) -> PenRing.Spread {
+        let glyph = Self.box(of: own)
+        let ring = PenRing.ring(around: glyph, own: own)
+        #expect(PenRing.encloses(ring, ink: own), "the ring cuts the glyph")
+        #expect(PenRing.encloses(ring, ink: own, margin: 1))
+        #expect(PenRing.aspect(of: ring) <= PenRing.maximumAspect)
+        let parts = PenRing.split(others, around: glyph)
+        #expect(parts.left.bits.filter { $0 }.count + parts.middle.bits.filter { $0 }.count
+            + parts.right.bits.filter { $0 }.count == others.bits.filter { $0 }.count)
+        let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right)
+        #expect((spread.left > 0) == spreads.left, "left \(spread.left)")
+        #expect((spread.right > 0) == spreads.right, "right \(spread.right)")
+        #expect(spread.left <= 6 && spread.right <= 6, "spread \(spread.left)/\(spread.right)")
+        let gap = PenRing.gap(of: ring, left: parts.left, middle: parts.middle, right: parts.right, spread: spread)
+        #expect(gap >= PenRing.clearance, "the ring is \(gap) pt from other ink")
+        #expect(PenRing.gap(of: ring, to: others) < PenRing.clearance, "the neighbours were not in the way")
+        return spread
+    }
+
+    @Test func aRingInMaIsRoundAndTheMMovesAside() {
         func italicM(_ x: Double, _ y: Double) -> Bool {
             guard y >= 8, y <= 18 else { return false }
             let slant = (18 - y) * 0.2
@@ -422,35 +446,39 @@ struct VoiceFlowTests {
             let stems = [left, left + 6.6, right - 1.4]
             return stems.contains { x >= $0 && x <= $0 + 1.4 } || (y <= 9.6 && x <= right)
         }
-        func roundA(_ x: Double, _ y: Double) -> Bool {
-            let dx = (x - 30) / 5.4, dy = (y - 13.2) / 5
-            let r = dx * dx + dy * dy
-            return (r <= 1 && r >= 0.55) || (x >= 34 && x <= 35.4 && y >= 8.4 && y <= 18.2)
-        }
-        let others = mask(italicM)
-        let own = mask(roundA)
-        let glyph = MarkRect(x: 24.6, y: 8.2, width: 10.8, height: 10)
+        let others = Self.inkMask(width: 48, height: 26, italicM)
+        let own = Self.inkMask(width: 48, height: 26, Self.roundA(atX: 30, y: 13.2))
+        let spread = expectRoundRing(own: own, others: others, spreads: (true, false))
+        let ring = PenRing.ring(around: Self.box(of: own), own: own)
         let letterM = MarkRect(x: 9, y: 8, width: 16.6, height: 10)
-        #expect(PenRing.gap(of: glyph, to: others) < PenRing.clearance)
+        #expect(PenRing.gap(of: ring, to: others, within: letterM, offsetX: -spread.left) >= 1)
 
-        let ring = PenRing.rect(around: glyph, own: own, avoiding: others)
-        #expect(ring != glyph)
-        #expect(PenRing.gap(of: ring, to: others) >= PenRing.clearance)
-        #expect(PenRing.gap(of: ring, to: others, within: letterM) >= 1)
-        let shape = PenRing.ellipse(of: ring)
-        #expect(shape.radiusY > shape.radiusX)
-        #expect(PenRing.encloses(ring, x: glyph.x + glyph.width / 2, y: glyph.y + glyph.height / 2))
-        let loop = PenRing.points(in: ring)
-        let nearestM = 23.6 + 10 * 0.2
-        #expect((loop.map(\.x).min() ?? 0) < nearestM + PenRing.lineWidth / 2 + PenRing.clearance + 1)
-        #expect((loop.map(\.x).max() ?? 0) > glyph.x + glyph.width)
-        #expect((loop.map(\.y).min() ?? 0) < glyph.y)
-        #expect((loop.map(\.y).max() ?? 0) > glyph.y + glyph.height)
+        let alone = Self.inkMask(width: 48, height: 26) { _, _ in false }
+        let roomy = PenRing.split(alone, around: Self.box(of: own))
+        #expect(PenRing.spread(ring: ring, left: roomy.left, right: roomy.right) == .none)
+        #expect(PenRing.ring(around: MarkRect(x: 0, y: 0, width: 0, height: 4)) == MarkRect(x: 0, y: 0, width: 0, height: 4))
+    }
 
-        let roomy = PenRing.rect(around: glyph, own: own, avoiding: mask { _, _ in false })
-        #expect(roomy == glyph)
-        #expect(PenRing.gap(of: roomy, to: mask { _, _ in false }) == .infinity)
-        #expect(VoiceCheckPlan.ringLine(frame: "highlight-3.png", symbol: "a", gap: 1.6) == "ring highlight-3.png a gap 1.60")
+    @Test func aRingOnTheAOfHalfATSquaredIsRoundAndBothSidesMoveAside() {
+        func half(_ x: Double, _ y: Double) -> Bool {
+            let one = x >= 3.6 && x <= 4.8 && y >= 2 && y <= 9
+            let bar = x >= 1.5 && x <= 8.5 && y >= 11 && y <= 12
+            let two = x >= 2.5 && x <= 7 && y >= 14 && y <= 21 && (y <= 15 || y >= 20 || abs((x - 2.5) - (21 - y) * 0.7) < 0.8)
+            return one || bar || two
+        }
+        func tSquared(_ x: Double, _ y: Double) -> Bool {
+            let stem = x >= 24 && x <= 25.3 && y >= 9 && y <= 21
+            let cross = x >= 22.8 && x <= 27 && y >= 12 && y <= 13
+            let square = x >= 27.6 && x <= 30.4 && y >= 6 && y <= 11 && (y <= 7 || y >= 10 || x >= 29.4)
+            return stem || cross || square
+        }
+        let others = Self.inkMask(width: 36, height: 26) { half($0, $1) || tSquared($0, $1) }
+        let own = Self.inkMask(width: 36, height: 26, Self.roundA(atX: 15.5, y: 16.2))
+        let spread = expectRoundRing(own: own, others: others, spreads: (true, true))
+        #expect(VoiceCheckPlan.ringLine(frame: "highlight-1.png", symbol: "a", gap: 1.6) == "ring highlight-1.png a gap 1.60")
+        #expect(VoiceCheckPlan.ringLine(
+            frame: "highlight-1.png", symbol: "a", gap: 1.6, aspect: 1.1, encloses: true, spread: spread
+        ) == String(format: "ring highlight-1.png a gap 1.60 aspect 1.10 encloses spread %.2f/%.2f", spread.left, spread.right))
     }
 
     @Test func theOrbSitsAboveTheStrokeAndStaysHomeWithReduceMotion() {

@@ -20,19 +20,38 @@ struct TypesetInkTests {
         let letterM = try #require(TypesetInk.glyph(atom: m, in: latex, fontSize: 22))
         #expect(letterM.ink.x + letterM.ink.width <= glyph.ink.x + 0.5)
 
-        let pen = glyph.others.dilated(by: PenRing.lineWidth / 2)
-        for point in PenRing.points(in: glyph.ring) {
-            #expect(!pen.contains(x: point.x, y: point.y), "the ring touches other ink at \(point.x), \(point.y)")
-        }
-        let toM = PenRing.gap(of: glyph.ring, to: glyph.others, within: letterM.ink)
+        try expectRoundRing(glyph, atom: a, in: latex)
+        #expect(glyph.spread.left > 0, "the m moves aside")
+        #expect(glyph.spread.right == 0)
+        let toM = PenRing.gap(of: glyph.ring, to: glyph.left, within: letterM.ink, offsetX: -glyph.spread.left)
         #expect(toM >= 1, "the ring is \(toM) pt from the m")
-        let toAny = PenRing.gap(of: glyph.ring, to: glyph.others)
-        #expect(toAny >= PenRing.clearance, "the ring is \(toAny) pt from other ink")
-        #expect(PenRing.encloses(glyph.ring, x: glyph.ink.x + glyph.ink.width / 2, y: glyph.ink.y + glyph.ink.height / 2))
 
         #expect(TypesetInk.tint(atom: a, in: latex, fontSize: 22, color: MathView.accentHex)?.size == size)
         #expect(TypesetInk.marked(atom: a, in: latex, color: "#FF0000") == "F = m\\textcolor{#FF0000}{a}")
         #expect(TypesetInk.glyph(atom: 9, in: latex, fontSize: 22) == nil)
+    }
+
+    @Test func theRingOnTheAOfHalfATSquaredIsRoundAndTheNeighboursMoveAside() throws {
+        let latex = "x(t) = x_{0} + v_{0} t + \\frac{1}{2} a t^{2}"
+        let a = try #require(FormulaTerms.atomIndex(for: "a", in: latex))
+        let glyph = try #require(TypesetInk.glyph(atom: a, in: latex, fontSize: 22))
+        try expectRoundRing(glyph, atom: a, in: latex)
+        #expect(glyph.spread.right > 0, "the t moves aside")
+    }
+
+    /// A round ring around every ink pixel of the glyph, clear of the rest of the
+    /// formula once the neighbours have moved aside, and masks to move them.
+    private func expectRoundRing(_ glyph: TypesetInk.Glyph, atom: Int, in latex: String) throws {
+        #expect(glyph.own.bits.contains(true))
+        #expect(PenRing.encloses(glyph.ring, ink: glyph.own, margin: 1), "the ring cuts the glyph")
+        let aspect = PenRing.aspect(of: glyph.ring)
+        #expect(aspect <= PenRing.maximumAspect, "the ring is \(aspect) times wider than tall, or taller than wide")
+        #expect(glyph.gap >= PenRing.clearance, "the ring is \(glyph.gap) pt from other ink")
+        #expect(!glyph.spread.isNone)
+        #expect(glyph.spread.left <= PenRing.maximumSpread && glyph.spread.right <= PenRing.maximumSpread)
+        let covered = zip(zip(glyph.left.bits, glyph.middle.bits), glyph.right.bits).map { $0.0 || $0.1 || $1 }
+        #expect(covered == glyph.others.bits)
+        #expect(TypesetInk.layers(atom: atom, in: latex, fontSize: 22) != nil)
     }
 
     @Test func theCanvasDrawsOnlyTheMarkBeingSaid() throws {
