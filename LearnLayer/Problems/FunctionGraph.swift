@@ -256,7 +256,7 @@ enum FunctionGraph {
                 } else {
                     sign = y > 0 ? " > 0" : y < 0 ? " < 0" : " = 0"
                 }
-                let label = "\(name)(\(text[xRange])) = \(shown)" + sign
+                let label = "\(name)(\(display(String(text[xRange])))) = \(shown)" + sign
                 samples.append(Sample(
                     x: x, y: y, label: label, step: piece.step,
                     comparedTo: relation?.level, above: relation.map { $0.above }
@@ -481,21 +481,10 @@ enum FunctionGraph {
         return FunctionPlot.asciiMath(text)
     }
 
-    /// The value as the solution writes it: `\frac{5}{2}` is `5/2`, `e^{3}` is `e^3`.
+    /// The value as the solution writes it, in the characters a label draws:
+    /// `\frac{5}{2}` is `5/2`, `4-e^{3}` is `4−e³`.
     private static func display(_ text: String) -> String {
-        var text = flatten(text)
-        let frac = try? NSRegularExpression(pattern: #"\\(?:tfrac|dfrac|frac)\s*\{([^{}]+)\}\{([^{}]+)\}"#)
-        while let frac, let match = frac.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-              let a = Range(match.range(at: 1), in: text),
-              let b = Range(match.range(at: 2), in: text),
-              let whole = Range(match.range, in: text) {
-            text.replaceSubrange(whole, with: "\(text[a])/\(text[b])")
-        }
-        text = text.replacingOccurrences(of: "^{", with: "^")
-        text = text.replacingOccurrences(of: "{", with: "")
-        text = text.replacingOccurrences(of: "}", with: "")
-        text = text.replacingOccurrences(of: "\\", with: "")
-        return text.trimmingCharacters(in: .whitespaces)
+        LatexText.unicode(flatten(text)).trimmingCharacters(in: .whitespaces)
     }
 
     private static func cut(_ raw: String) -> String {
