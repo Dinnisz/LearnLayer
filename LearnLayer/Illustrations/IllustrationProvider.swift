@@ -26,12 +26,17 @@ enum IllustrationProvider {
 
     private static let legacyPromptVersions = ["7", "6"]
 
+    /// Cache identity for `-stage` reuse; never includes the illustration prompt version.
+    static func stageCacheKey(groupText: String, label: String, answer: String) -> String {
+        DiskCache<Illustration>.key(
+            for: "stage-illustration", SolutionProvider.stageQuestion(groupText), label, answer
+        )
+    }
+
     /// Keyed by the answer too: a corrected solution gets a new drawing.
     static func key(groupText: String, label: String, answer: String = "", promptVersion: String = IllustrationPrompt.version) -> String {
         if stageReusesSavedDrawing {
-            return DiskCache<Illustration>.key(
-                for: "stage-illustration", SolutionProvider.stageQuestion(groupText), label, answer
-            )
+            return stageCacheKey(groupText: groupText, label: label, answer: answer)
         }
         return DiskCache<Illustration>.key(for: promptVersion, groupText, label, answer)
     }
@@ -69,7 +74,7 @@ enum IllustrationProvider {
     static func illustration(groupText: String, part: ProblemSolution.Part, figure: String?) async throws -> Illustration {
         // A space figure is drawn by the app: an oblique box, the labelled
         // vertices and the line. A flat template would pile points that differ only in depth.
-        if let drawn = part.space?.projectedIllustration(title: part.topic ?? part.asks) {
+        if let drawn = part.space?.projectedIllustration(title: part.topic ?? part.asks, labelOrigin: false) {
             return drawn
         }
         let language = SolutionProvider.language(of: groupText)
@@ -124,9 +129,7 @@ enum IllustrationProvider {
     }
 
     private static func finish(_ illustration: Illustration, part: ProblemSolution.Part, language: String) -> Illustration {
-        if stageReusesSavedDrawing {
-            return illustration.compilingTemplate(language: language)
-        }
+        if stageReusesSavedDrawing { return illustration }
         return illustration.plottingAuxiliarySum(using: part).compilingTemplate(language: language)
     }
 }

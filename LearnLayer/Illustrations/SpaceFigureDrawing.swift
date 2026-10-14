@@ -19,7 +19,6 @@ extension SpaceFigure {
             var from: Point
             var to: Point
             var role: Role
-            var hidden = false
         }
 
         enum NameRole { case axis, vertex, line, plane, origin }
@@ -81,11 +80,9 @@ extension SpaceFigure {
         }
 
         var drawing = Drawing()
-        func stroke(_ a: Vector3, _ b: Vector3, _ role: Drawing.Role, hidden: Bool = false) {
-            drawing.strokes.append(.init(from: project(a), to: project(b), role: role, hidden: hidden))
+        func stroke(_ a: Vector3, _ b: Vector3, _ role: Drawing.Role) {
+            drawing.strokes.append(.init(from: project(a), to: project(b), role: role))
         }
-        let avgZ = points.isEmpty ? 0 : points.map(\.z).reduce(0, +) / Double(points.count)
-        func hiddenEdge(_ a: Vector3, _ b: Vector3) -> Bool { a.z < avgZ - 1e-6 && b.z < avgZ - 1e-6 }
         let text = frame.textSize
         if frame.axes {
             for axis in 0..<3 {
@@ -98,7 +95,7 @@ extension SpaceFigure {
             let corners = Self.corners(of: solid)
             for i in 0..<8 {
                 for bit in [1, 2, 4] where i & bit == 0 {
-                    stroke(corners[i], corners[i | bit], .frame, hidden: hiddenEdge(corners[i], corners[i | bit]))
+                    stroke(corners[i], corners[i | bit], .frame)
                 }
             }
         }
@@ -112,7 +109,7 @@ extension SpaceFigure {
         let named = Dictionary(points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
         for edge in edges ?? [] {
             guard let (a, b) = Self.ends(of: edge, in: named) else { continue }
-            stroke(a, b, .edge, hidden: hiddenEdge(a, b))
+            stroke(a, b, .edge)
         }
         // The line between its named points now; how far it runs on past them
         // is settled once the vertices are named, so it never strikes a name.

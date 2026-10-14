@@ -257,12 +257,13 @@ struct PremadeFigure: Codable, Equatable {
         }
         let ox = mapX(minX), oy = mapY(minY)
         let axisX2 = mapX(maxX + spanX * 0.12)
-        let axisY2 = mapY(maxY + spanY * 0.12)
+        let axisY2 = mapY(maxY + spanY * 0.1)
+        let yLabelY = mapY(maxY + spanY * 0.1 + 0.35 / scale)
         var framed: [Illustration.Element] = [
             .init(kind: .arrow, x: ox, y: oy, x2: axisX2, y2: oy, color: "muted"),
             .init(kind: .arrow, x: ox, y: oy, x2: ox, y2: axisY2, color: "muted"),
             .init(kind: .label, x: axisX2, y: oy, text: "x", color: "muted", anchor: "leading"),
-            .init(kind: .label, x: ox, y: axisY2, text: "y", color: "muted", anchor: "center"),
+            .init(kind: .label, x: ox, y: yLabelY, text: "y", color: "muted", anchor: "center"),
         ]
         framed += elements
         return Illustration(title: title, width: 10, height: 6, parameters: [], elements: framed)

@@ -321,6 +321,8 @@ struct TemplateBuilder {
     private var labelCount = 0
     /// The box of every label written so far, ticks included.
     private(set) var taken: [LabelPlacer.Rect] = []
+    /// X-axis tick numbers: marks must not sit on them.
+    private(set) var tickObstacles: [LabelPlacer.Rect] = []
     var disagreements: [String] = []
 
     init(words: TemplateWords) { self.words = words }
@@ -526,6 +528,7 @@ struct TemplateBuilder {
             }
         }
         var occupied: [Box] = []
+        tickObstacles.removeAll()
         let lineHeight = 0.58
         let xStep = Self.step(for: xRange.upperBound - xRange.lowerBound)
         var value = (xRange.lowerBound / xStep).rounded(.up) * xStep
@@ -539,7 +542,9 @@ struct TemplateBuilder {
                 let y = max(0.36, axisY - clearance)
                 // Centred on its tick, so a number drawn wider than estimated stays under it.
                 label(Self.n(x + width / 2), Self.n(y), text, color: "muted", counted: false, anchor: "center")
-                occupied.append(Box(minX: x - 0.06, maxX: x + width + 0.06, minY: y - lineHeight / 2, maxY: y + lineHeight / 2))
+                let box = Box(minX: x - 0.06, maxX: x + width + 0.06, minY: y - lineHeight / 2, maxY: y + lineHeight / 2)
+                occupied.append(box)
+                tickObstacles.append(LabelPlacer.Rect(minX: box.minX, minY: box.minY, maxX: box.maxX, maxY: box.maxY))
             }
             value += xStep
         }
@@ -547,27 +552,29 @@ struct TemplateBuilder {
         value = (yRange.lowerBound / yStep).rounded(.up) * yStep
         while value <= yRange.upperBound + 1e-9 {
             if abs(value) > yStep * 1e-6 {
-                if let curveY {
-                    let span = xRange.upperBound - xRange.lowerBound
-                    var crosses = false
-                    if span > 0 {
-                        for index in 0...40 {
-                            let x = xRange.lowerBound + span * Double(index) / 40
-                            let y = curveY(x)
-                            if y.isFinite, abs(y - value) < yStep * 0.22 { crosses = true; break }
-                        }
-                    }
-                    if crosses {
-                        value += yStep
-                        continue
-                    }
-                }
                 let text = words.number(value)
                 let width = width(of: text)
                 line(axisX - 0.07, wy(value), axisX + 0.07, wy(value), color: "muted")
                 var y = wy(value)
                 let leftEdge = max(0.08, axisX - clearance - width)
                 var box = Box(minX: leftEdge - 0.04, maxX: leftEdge + width + 0.08, minY: y - lineHeight / 2, maxY: y + lineHeight / 2)
+                if let curveY {
+                    let span = xRange.upperBound - xRange.lowerBound
+                    if span > 0 {
+                        var hitsInk = false
+                        for index in 0...80 {
+                            let x = xRange.lowerBound + span * Double(index) / 80
+                            let height = curveY(x)
+                            guard height.isFinite, abs(height - value) < yStep * 0.08 else { continue }
+                            let sx = wx(x), sy = wy(height)
+                            if sx + 0.05 >= box.minX, abs(sy - y) <= lineHeight * 0.55 { hitsInk = true; break }
+                        }
+                        if hitsInk {
+                            value += yStep
+                            continue
+                        }
+                    }
+                }
                 if occupied.contains(where: { $0.hits(box) }) {
                     let direction = y >= axisY ? 1.0 : -1.0
                     y += direction * (lineHeight + 0.08)
@@ -760,8 +767,10 @@ struct TemplateBuilder {
         let wy = { (y: Double) in bottom + (y - yLow) * sy }
         let axisY = (yLow...yHigh).contains(0) ? wy(0) : bottom
         let axisX = (xLow...xHigh).contains(0) ? wx(0) : left
-        axis(left - 0.2, axisY, right + 0.3, axisY, name: "x")
-        axis(axisX, bottom - 0.2, axisX, top + 0.3, name: "y")
+        let xAxis = template.xName?.isEmpty == false ? template.xName! : "x"
+        let yAxis = template.yName?.isEmpty == false ? template.yName! : "y"
+        axis(left - 0.2, axisY, right + 0.3, axisY, name: xAxis)
+        axis(axisX, bottom - 0.2, axisX, top + 0.3, name: yAxis)
         let curveAtX = { (x: Double) in primary.evaluate(["x": x]) }
         ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy, curveY: curveAtX)
 
@@ -795,6 +804,7 @@ struct TemplateBuilder {
         // both labels read as naming the same point.
         if let crossing, shown.count < 2 { dots.append((wx(crossing), wy(0))) }
         var room = placer(strokes: strokes, dots: dots)
+        room.labels.append(contentsOf: tickObstacles)
         for mark in shown {
             point(Self.n(wx(mark.x)), Self.n(wy(mark.y)))
             // The numbers are the app's: the curve's own point.
