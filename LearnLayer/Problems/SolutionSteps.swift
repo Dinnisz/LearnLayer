@@ -265,10 +265,11 @@ struct SolutionAnswer: View {
             if let latex = part.answerLatex, !latex.isEmpty {
                 let shown = ExamNotation.trig(inLatex: latex, language: SolutionProvider.language(of: session.question.text))
                 let clauses = AnswerLines.clauses(shown)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(clauses.enumerated()), id: \.offset) { _, clause in
                         MathView(latex: clause, fontSize: 23, reportsRenderedSize: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, 2)
                     }
                 }
             } else {
