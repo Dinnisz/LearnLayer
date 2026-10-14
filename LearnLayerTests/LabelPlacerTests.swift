@@ -102,6 +102,53 @@ struct LabelPlacerTests {
         #expect(!box.crosses((0, 1.2), (0.9, 5)), "near a corner, outside")
     }
 
+    @Test func aPinnedLabelStaysWhereWrittenUnlessThatSpotTouchesSomething() {
+        let written = Rect(minX: 2, minY: 2, maxX: 3, maxY: 2.5)
+        var clear = LabelPlacer(bounds: picture)
+        #expect(clear.nudge(written, step: 0.1, reach: 0.5) == written)
+        #expect(clear.labels == [written])
+        var struck = LabelPlacer(bounds: picture)
+        struck.strokes = [((x: 2.95, y: 0), (x: 2.95, y: 6))]
+        let before = struck
+        let moved = struck.nudge(written, step: 0.1, reach: 0.5)
+        #expect(before.cost(of: moved) == 0)
+        #expect(moved.maxX < 2.95, "it steps off the line, to the near side")
+        #expect(hypot(moved.midX - written.midX, moved.midY - written.midY) <= 0.1 + 1e-9, "one step away")
+        var blocked = LabelPlacer(bounds: picture)
+        blocked.strokes = [((x: 2.5, y: 0), (x: 2.5, y: 6))]
+        #expect(blocked.nudge(written, step: 0.1, reach: 0.3) == written, "too far to clear: it stays where written")
+    }
+
+    @Test func aLongLabelBreaksBeforeItsCoordinatesOrNearItsMiddle() {
+        func lines(_ text: String) -> [String]? { LabelPlacer.twoLines(text).map { [$0.0, $0.1] } }
+        #expect(lines("g(0) = 4−e³ < 0 (0; −16,1)") == ["g(0) = 4−e³ < 0", "(0; −16,1)"])
+        #expect(lines("g(−1) = 5/2 > 0 (−1; 2,5)") == ["g(−1) = 5/2 > 0", "(−1; 2,5)"])
+        #expect(lines("lim x→3⁺ = 1/6") == ["lim x→3⁺", "= 1/6"])
+        #expect(lines("mínimo") == nil)
+    }
+
+    @Test func aPictureFitsItsLabelsUntouchedWhenTheyFit() {
+        let canvas = Rect(minX: 0, minY: 0, maxX: 100, maxY: 60)
+        let inside = [(point: (x: 30.0, y: 30.0), box: Rect(minX: 20, minY: 25, maxX: 28, maxY: 35))]
+        let fit = LabelPlacer.fit(inside, picture: canvas, canvas: canvas, bounds: canvas.padded(-4))
+        #expect(fit == .identity)
+    }
+
+    /// A tick's number left of an axis near the edge, drawn larger than the
+    /// picture's proportion: the picture shrinks just enough and moves right.
+    @Test func aPictureShrinksJustEnoughForALabelThatSpillsOverItsEdge() {
+        let canvas = Rect(minX: 0, minY: 0, maxX: 100, maxY: 60)
+        let bounds = canvas.padded(-4)
+        let tick = (point: (x: 10.0, y: 30.0), box: Rect(minX: -2, minY: 26, maxX: 8, maxY: 34))
+        let fit = LabelPlacer.fit([tick], picture: canvas, canvas: canvas, bounds: bounds)
+        #expect(abs(fit.scale - 14.0 / 15) < 1e-6)
+        let centre = (x: canvas.midX, y: canvas.midY)
+        let moved = fit.apply(tick.point, centre: centre)
+        #expect(abs(moved.x - 12 - bounds.minX) < 1e-6, "its number ends at the margin, its gap to the axis kept")
+        let left = fit.apply((x: 0, y: 0), centre: centre), right = fit.apply((x: 100, y: 60), centre: centre)
+        #expect(left.x >= -1e-6 && right.x <= 100 + 1e-6 && left.y >= -1e-6 && right.y <= 60 + 1e-6, "the picture stays in view")
+    }
+
     // MARK: The template scenes of the stage check
 
     @Test func eachBolzanoMarkSitsBesideItsPointClearOfEverything() throws {

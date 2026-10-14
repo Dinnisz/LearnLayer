@@ -125,16 +125,25 @@ struct IllustrationRenderer {
         var dots: [Int: Range<Int>] = [:]
         /// The element being drawn.
         var current: Int?
+        /// The picture drawn smaller and shifted so its anchored labels fit.
+        var fit = LabelPlacer.Fit.identity
     }
 
     private var scene: Illustration { compiled.scene }
-    private var scale: CGFloat { min(size.width / scene.width, size.height / scene.height) }
+    /// View points per world unit when the picture fills the view.
+    private var fullScale: CGFloat { min(size.width / scene.width, size.height / scene.height) }
+    private var scale: CGFloat { fullScale * CGFloat(room.fit.scale) }
     private var lineWidth: CGFloat { 1.6 }
+    /// Room labels keep inside: the view less a small margin.
+    private var labelBounds: LabelPlacer.Rect {
+        let inset = 4.0
+        return .init(minX: inset, minY: inset, maxX: max(inset, Double(size.width) - inset), maxY: max(inset, Double(size.height) - inset))
+    }
 
     /// World (y up) to view (y down), centred.
     func point(_ x: Double, _ y: Double) -> CGPoint {
-        let offsetX = (size.width - scene.width * scale) / 2
-        let offsetY = (size.height - scene.height * scale) / 2
+        let offsetX = (size.width - scene.width * scale) / 2 + CGFloat(room.fit.dx)
+        let offsetY = (size.height - scene.height * scale) / 2 - CGFloat(room.fit.dy)
         return CGPoint(x: offsetX + x * scale, y: size.height - offsetY - y * scale)
     }
 
@@ -154,6 +163,7 @@ struct IllustrationRenderer {
 
     func draw(in context: inout GraphicsContext) {
         let maxCurrent = scene.elements.compactMap { number($0.current) }.map(abs).max() ?? 0
+        room.fit = anchoredLabelFit(in: context)
         prepareRoom()
         for (index, element) in scene.elements.enumerated() {
             if let visible = element.visible, (number(visible) ?? 0) <= 0 { continue }
@@ -189,9 +199,7 @@ struct IllustrationRenderer {
                 label(element.text, at: mid(a, b), offset: .zero, in: &context, color: element.color)
             case .label:
                 guard let p = start(of: element) else { continue }
-                // A label starts at its point, as text is written, unless it names another anchor.
-                let anchor: UnitPoint = element.anchor == "trailing" ? .trailing : element.anchor == "center" ? .center : .leading
-                label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14, anchor: anchor,
+                label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14, anchor: Self.anchor(of: element),
                       pinned: element.anchor != nil)
             case .curve:
                 drawCurve(element, shading: shading, style: stroke, in: &context)
@@ -255,13 +263,35 @@ struct IllustrationRenderer {
         return CGSize(width: dx / length * 14, height: dy / length * 14)
     }
 
+    /// A label starts at its point, as text is written, unless it names another anchor.
+    private static func anchor(of element: Illustration.Element) -> UnitPoint {
+        element.anchor == "trailing" ? .trailing : element.anchor == "center" ? .center : .leading
+    }
+
+    /// The fit that keeps every anchored label (a tick's number, an axis's
+    /// name) beside its point and inside the view, at the size it is drawn.
+    private func anchoredLabelFit(in context: GraphicsContext) -> LabelPlacer.Fit {
+        room.fit = .identity
+        var boxes: [(point: LabelPlacer.Point, box: LabelPlacer.Rect)] = []
+        for element in scene.elements where element.kind == .label && element.anchor != nil {
+            if let visible = element.visible, (number(visible) ?? 0) <= 0 { continue }
+            guard let text = element.text, !text.isEmpty, let p = start(of: element) else { continue }
+            let measured = resolvedLabel(text, color: element.color, size: 14, in: context).size
+            boxes.append((point: (x: Double(p.x), y: Double(p.y)), box: Self.box(measured, at: p, anchor: Self.anchor(of: element))))
+        }
+        guard !boxes.isEmpty else { return .identity }
+        let topLeft = point(0, scene.height), bottomRight = point(scene.width, 0)
+        return LabelPlacer.fit(
+            boxes,
+            picture: .init(minX: Double(topLeft.x), minY: Double(topLeft.y), maxX: Double(bottomRight.x), maxY: Double(bottomRight.y)),
+            canvas: .init(minX: 0, minY: 0, maxX: Double(size.width), maxY: Double(size.height)),
+            bounds: labelBounds
+        )
+    }
+
     /// What labels keep clear of this frame: every visible stroke and dot.
     private func prepareRoom() {
-        let inset = 4.0
-        var placer = LabelPlacer(
-            bounds: .init(minX: inset, minY: inset, maxX: max(inset, Double(size.width) - inset), maxY: max(inset, Double(size.height) - inset)),
-            padding: 2
-        )
+        var placer = LabelPlacer(bounds: labelBounds, padding: 2)
         func flat(_ p: CGPoint) -> LabelPlacer.Point { (x: Double(p.x), y: Double(p.y)) }
         func dot(_ p: CGPoint, _ radius: Double) -> LabelPlacer.Rect {
             LabelPlacer.Rect(centreX: Double(p.x), centreY: Double(p.y), width: 2 * radius, height: 2 * radius)
@@ -280,8 +310,13 @@ struct IllustrationRenderer {
                 if let p = start(of: element) { placer.dots.append(dot(p, 4)) }
             case .charge:
                 if let p = start(of: element) { placer.dots.append(dot(p, 9)) }
-            case .line, .arrow, .spring, .component:
+            case .line, .spring, .component:
                 if let a = start(of: element), let b = end(of: element) { placer.strokes.append((flat(a), flat(b))) }
+            case .arrow:
+                if let a = start(of: element), let b = end(of: element) {
+                    placer.strokes.append((flat(a), flat(b)))
+                    if let head = arrowHead(from: a, to: b) { placer.addStroke([head.left, head.tip, head.right, head.left].map(flat)) }
+                }
             case .curve:
                 for piece in curvePieces(element) { placer.addStroke(piece.map(flat)) }
             case .rect:
@@ -303,55 +338,90 @@ struct IllustrationRenderer {
         room.placer = placer
     }
 
+    /// 14 pt when a world unit is about 46 px. A small stage keeps the same
+    /// proportion, so a tick does not cover its neighbour, down to 9 pt.
+    private func fontSize(_ size: CGFloat) -> CGFloat { min(size, max(9, size * fullScale / 46)) }
+
+    /// A label's text as drawn, and its size: wrapped rather than cut when
+    /// it is wider than the picture.
+    private func resolvedLabel(
+        _ text: String, color name: String?, size: CGFloat, in context: GraphicsContext
+    ) -> (text: GraphicsContext.ResolvedText, size: CGSize) {
+        let resolved = context.resolve(Text(verbatim: text).font(.system(size: fontSize(size), weight: .medium)).foregroundStyle(color(name)))
+        return (resolved, resolved.measure(in: CGSize(width: max(24, self.size.width - 8), height: 1000)))
+    }
+
+    private static func box(_ measured: CGSize, at target: CGPoint, anchor: UnitPoint) -> LabelPlacer.Rect {
+        let width = Double(measured.width), height = Double(measured.height)
+        let left = Double(target.x) - width * Double(anchor.x), top = Double(target.y) - height * Double(anchor.y)
+        return LabelPlacer.Rect(minX: left, minY: top, maxX: left + width, maxY: top + height)
+    }
+
     /// Text inside the picture, in the nearest spot clear of the labels
     /// already drawn, the dots and the strokes (its own element's aside).
-    /// A pinned label (an axis's numbers and name) stays exactly where it is
-    /// written; one `beside` a point goes round it at that distance.
+    /// A pinned label (an axis's numbers and name) stays where it is
+    /// written, or within half a line of it when that spot touches
+    /// something; one `beside` a point goes round it at that distance. A
+    /// label with no clear spot on one line tries two.
     private func label(
         _ text: String?, at point: CGPoint, offset: CGSize, in context: inout GraphicsContext, color name: String?,
         size: CGFloat = 12, anchor: UnitPoint = .center, pinned: Bool = false, beside gap: CGFloat? = nil
     ) {
         guard let text, !text.isEmpty else { return }
-        // 14 pt when a world unit is about 46 px. A small stage keeps the same
-        // proportion, so a tick does not cover its neighbour.
-        let fitted = min(size, max(9, size * scale / 46))
-        let resolved = context.resolve(Text(verbatim: text).font(.system(size: fitted, weight: .medium)).foregroundStyle(color(name)))
-        // Wrapped rather than cut when it is wider than the picture.
-        let measured = resolved.measure(in: CGSize(width: max(24, self.size.width - 8), height: 1000))
+        let fitted = fontSize(size)
         let target = CGPoint(x: point.x + offset.width, y: point.y + offset.height)
-        let width = Double(measured.width), height = Double(measured.height)
-        let left = Double(target.x) - width * Double(anchor.x), top = Double(target.y) - height * Double(anchor.y)
-        let requested = LabelPlacer.Rect(minX: left, minY: top, maxX: left + width, maxY: top + height)
         var local = room.placer
         if let owner = room.current {
             if let own = room.strokes[owner] { local.strokes.removeSubrange(own) }
             if let own = room.dots[owner] { local.dots.removeSubrange(own) }
         }
         let step = max(3, Double(fitted) * 0.35), reach = Double(fitted) * 5
-        let box: LabelPlacer.Rect
-        if pinned {
-            box = local.pin(requested)
-        } else if let gap {
-            let owner = (x: Double(point.x), y: Double(point.y))
-            box = local.place(LabelPlacer.beside(
-                owner, width: width, height: height, gap: Double(gap), step: step, reach: reach, yUp: false
-            ), for: owner)
-        } else {
-            box = local.place(LabelPlacer.around(requested, step: step, reach: reach))
+        let owner: LabelPlacer.Point? = gap.map { _ in (x: Double(point.x), y: Double(point.y)) }
+        func placed(_ lines: String) -> (text: GraphicsContext.ResolvedText, box: LabelPlacer.Rect, cost: Int) {
+            let resolved = resolvedLabel(lines, color: name, size: size, in: context)
+            let requested = Self.box(resolved.size, at: target, anchor: anchor)
+            var trial = local
+            let box: LabelPlacer.Rect
+            if pinned {
+                box = trial.nudge(requested, step: 1, reach: Double(fitted) * 0.5)
+            } else if let gap, let owner {
+                box = trial.place(LabelPlacer.beside(
+                    owner, width: requested.width, height: requested.height, gap: Double(gap), step: step, reach: reach, yUp: false
+                ), for: owner)
+            } else {
+                box = trial.place(LabelPlacer.around(requested, step: step, reach: reach))
+            }
+            return (resolved.text, box, local.cost(of: box, owner: owner))
         }
-        room.placer.labels.append(box)
-        context.draw(resolved, in: CGRect(x: CGFloat(box.minX), y: CGFloat(box.minY), width: CGFloat(box.width), height: CGFloat(box.height)))
+        var chosen = placed(text)
+        if !pinned, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
+            let wrapped = placed(lines.0 + "\n" + lines.1)
+            if wrapped.cost < chosen.cost { chosen = wrapped }
+        }
+        room.placer.labels.append(chosen.box)
+        let box = chosen.box
+        context.draw(chosen.text, in: CGRect(x: CGFloat(box.minX), y: CGFloat(box.minY), width: CGFloat(box.width), height: CGFloat(box.height)))
+    }
+
+    /// An arrow's head: its tip and the corners of its base.
+    private func arrowHead(from a: CGPoint, to b: CGPoint) -> (tip: CGPoint, left: CGPoint, right: CGPoint)? {
+        let dx = b.x - a.x, dy = b.y - a.y, length = hypot(dx, dy)
+        guard length > 0.5 else { return nil }
+        let ux = dx / length, uy = dy / length, head = min(10, length * 0.4)
+        return (
+            b,
+            CGPoint(x: b.x - ux * head - uy * head * 0.5, y: b.y - uy * head + ux * head * 0.5),
+            CGPoint(x: b.x - ux * head + uy * head * 0.5, y: b.y - uy * head - ux * head * 0.5)
+        )
     }
 
     private func arrow(from a: CGPoint, to b: CGPoint, shading: GraphicsContext.Shading, style: StrokeStyle, in context: inout GraphicsContext) {
-        let dx = b.x - a.x, dy = b.y - a.y, length = hypot(dx, dy)
-        guard length > 0.5 else { return }
-        let ux = dx / length, uy = dy / length, head = min(10, length * 0.4)
+        guard let head = arrowHead(from: a, to: b) else { return }
         context.stroke(Path { $0.move(to: a); $0.addLine(to: b) }, with: shading, style: style)
         context.fill(Path { path in
-            path.move(to: b)
-            path.addLine(to: CGPoint(x: b.x - ux * head - uy * head * 0.5, y: b.y - uy * head + ux * head * 0.5))
-            path.addLine(to: CGPoint(x: b.x - ux * head + uy * head * 0.5, y: b.y - uy * head - ux * head * 0.5))
+            path.move(to: head.tip)
+            path.addLine(to: head.left)
+            path.addLine(to: head.right)
             path.closeSubpath()
         }, with: shading)
     }

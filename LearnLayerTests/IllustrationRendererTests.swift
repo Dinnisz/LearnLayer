@@ -1,0 +1,90 @@
+//
+//  IllustrationRendererTests.swift
+//  LearnLayerTests
+//
+
+import Foundation
+import SwiftUI
+import Testing
+@testable import LearnLayer
+
+/// The stage check's template graphs drawn by the renderer itself, at the
+/// size of a small window and of a large one: every label it places lies
+/// inside the picture and covers no other label, no dot and no line,
+/// arrowheads included.
+@Suite @MainActor struct IllustrationRendererTests {
+    private static let sizes = [CGSize(width: 170, height: 102), CGSize(width: 400, height: 240)]
+
+    private func drawn(_ scene: Illustration, size: CGSize) -> IllustrationRenderer.LabelRoom {
+        let compiled = CompiledIllustration(scene)
+        var values = ["t": 0.0, "revealed": 1.0, "step": 1000.0]
+        for parameter in scene.parameters ?? [] { values[parameter.name] = parameter.value }
+        let renderer = IllustrationRenderer(compiled: compiled, values: values, size: size, time: 0)
+        let view = Canvas { context, _ in renderer.draw(in: &context) }
+            .frame(width: size.width, height: size.height)
+        _ = ImageRenderer(content: view).cgImage
+        return renderer.room
+    }
+
+    private func expectClear(_ scene: Illustration, _ name: String) {
+        for size in Self.sizes {
+            let room = drawn(scene, size: size)
+            let placer = room.placer
+            #expect(!placer.labels.isEmpty, "\(name) at \(size.width): nothing drawn")
+            for (index, box) in placer.labels.enumerated() {
+                let context = "\(name) at \(Int(size.width)): label \(index) \(box)"
+                #expect(box.minX >= placer.bounds.minX - 1e-6 && box.maxX <= placer.bounds.maxX + 1e-6, "\(context) is cut at a side")
+                #expect(box.minY >= placer.bounds.minY - 1e-6 && box.maxY <= placer.bounds.maxY + 1e-6, "\(context) is cut at the top or bottom")
+                var others = placer
+                others.labels.remove(at: index)
+                others.padding = 0
+                #expect(others.cost(of: box) == 0, "\(context) covers something (cost \(others.cost(of: box)))")
+            }
+        }
+    }
+
+    @Test func theBolzanoGraphIsDrawnClear() throws {
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(Self.bolzano.utf8))
+        let question = "2.3. Mostre que existe, pelo menos, um ponto do gráfico da função f, de abcissa pertencente ao intervalo ]−1, 0[, cuja ordenada é simétrica da abcissa."
+        let scene = try #require(FunctionGraph.illustration(
+            question: question, part: solution.parts[0], model: nil, language: "Portuguese (Portugal)"
+        ))
+        expectClear(scene, "2.3")
+    }
+
+    @Test func theFittedSeriesIsDrawnClear() throws {
+        let template = try JSONDecoder().decode(IllustrationTemplate.self, from: Data(Self.fit.utf8))
+        let built = template.compile(language: "Portuguese (Portugal)")
+        expectClear(Illustration(title: "d", width: 10, height: 6, parameters: built.parameters, elements: built.elements), "8.1")
+    }
+
+    @Test func theContinuityGraphIsDrawnClear() throws {
+        let continuity = Continuity(
+            point: 3, pointText: "3",
+            left: "4 - exp(3-x)*(x+1) - x^2/2",
+            right: "(exp(x-3)-1)/(x^2-9)",
+            value: -4.5, closedSide: "left"
+        )
+        let scene = try #require(IllustrationTemplate.continuityIllustration(continuity, title: "f", language: "Portuguese (Portugal)"))
+        expectClear(scene, "2.1")
+    }
+
+    private static let bolzano = #"""
+    {"subject": "Matemática A", "drawing": false, "needsFigure": false, "checks": [], "parts": [{
+      "label": "2.3", "topic": "Teorema de Bolzano", "asks": "Mostrar que existe um ponto do gráfico de f, com abcissa em ]−1, 0[, cuja ordenada é simétrica da abcissa.",
+      "hint": "Escreva a condição como um zero de uma função.", "steps": [], "uses": [],
+      "answer": {"text": "Pelo teorema de Bolzano, g(x) = f(x) + x tem um zero em ]−1, 0[, logo f(x) = −x para algum x desse intervalo.", "expression": null},
+      "answerLatex": "\\exists\\, c\\in\\,]-1,0[:\\ f(c)=-c",
+      "cards": [
+        {"title": "A condição", "note": "A ordenada ser simétrica da abcissa significa f(x) = −x. Define-se g(x) = f(x) + x e procura-se um zero de g em ]−1, 0[.", "latex": "g(x)=4-e^{3-x}(x+1)-\\frac{x^2}{2}+x"},
+        {"title": "Continuidade", "note": "g é contínua em [−1, 0], por ser a soma de funções contínuas.", "latex": "g(-1)=\\frac{5}{2}>0"},
+        {"title": "Sinal em 0", "note": "Usa-se e³ > 4 (e³ ≈ 20,09), pois e > 2.", "latex": "g(0)=4-e^{3}<0"},
+        {"title": "Conclusão", "note": "Como g(0) < 0 < g(−1), o teorema de Bolzano garante um zero de g em ]−1, 0[.", "latex": "g(c)=0"}
+      ]}]}
+    """#
+
+    private static let fit = #"""
+    {"kind": "series", "points": [{"x": 0.10, "y": 0.47}, {"x": 0.13, "y": 0.59}, {"x": 0.18, "y": 0.77}, {"x": 0.25, "y": 1.16}, {"x": 0.31, "y": 1.40}],
+     "xName": "h/1,50", "yName": "d", "yUnit": "m", "connect": false, "fit": "linear"}
+    """#
+}

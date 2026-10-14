@@ -172,6 +172,123 @@ struct LabelPlacer {
         return kept
     }
 
+    /// Takes `box` where it is written, or the nearest clear spot within
+    /// `reach` when that one touches a label, a dot or a stroke; where it
+    /// is written when none is.
+    mutating func nudge(_ box: Rect, step: Double, reach: Double) -> Rect {
+        let written = box.kept(inside: bounds)
+        var taken = written
+        if cost(of: written) > 0 {
+            for candidate in Self.around(written, step: step, reach: reach).dropFirst() {
+                let moved = candidate.kept(inside: bounds)
+                if cost(of: moved) == 0 {
+                    taken = moved
+                    break
+                }
+            }
+        }
+        labels.append(taken)
+        return taken
+    }
+
+    /// A long label as two lines: before the coordinates it ends with,
+    /// "g(0) = 4−e³ < 0" over "(0; −16,1)", else at the space nearest its
+    /// middle. Nil for a single word.
+    static func twoLines(_ text: String) -> (String, String)? {
+        let words = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        guard words.count > 1 else { return nil }
+        if words.last?.hasSuffix(")") == true,
+           let open = words.lastIndex(where: { $0.hasPrefix("(") }), open > 0 {
+            return (words[..<open].joined(separator: " "), words[open...].joined(separator: " "))
+        }
+        let total = words.joined(separator: " ").count
+        var best = 1, bestImbalance = Int.max
+        for split in 1..<words.count {
+            let first = words[..<split].joined(separator: " ").count
+            let imbalance = abs(2 * first + 1 - total)
+            if imbalance < bestImbalance { (best, bestImbalance) = (split, imbalance) }
+        }
+        return (words[..<best].joined(separator: " "), words[best...].joined(separator: " "))
+    }
+
+    /// How a picture is drawn smaller and shifted so its fixed-size labels
+    /// fit: a point (x, y) of it goes to centre + scale·(point − centre) + (dx, dy).
+    struct Fit: Equatable {
+        var scale: Double
+        var dx: Double
+        var dy: Double
+
+        static let identity = Fit(scale: 1, dx: 0, dy: 0)
+
+        func apply(_ point: Point, centre: Point) -> Point {
+            (x: centre.x + scale * (point.x - centre.x) + dx, y: centre.y + scale * (point.y - centre.y) + dy)
+        }
+    }
+
+    /// The largest scale, down to `minimumScale`, and the shift that keep
+    /// every box inside `bounds` beside its point, and the picture inside
+    /// `canvas`. Each box keeps its size and its offset from its point:
+    /// text a small window draws larger than the picture's proportion (to
+    /// stay legible) can spill over the edge, and only the picture, drawn a
+    /// little smaller, makes room for it. The identity when all fits.
+    static func fit(
+        _ boxes: [(point: Point, box: Rect)], picture: Rect, canvas: Rect, bounds: Rect, minimumScale: Double = 0.7
+    ) -> Fit {
+        struct Item {
+            var at: Double, low: Double, high: Double, min: Double, max: Double
+        }
+        func items(horizontal: Bool) -> [Item] {
+            var items = boxes.map { entry -> Item in
+                let at = horizontal ? entry.point.x : entry.point.y
+                return Item(
+                    at: at,
+                    low: (horizontal ? entry.box.minX : entry.box.minY) - at,
+                    high: (horizontal ? entry.box.maxX : entry.box.maxY) - at,
+                    min: horizontal ? bounds.minX : bounds.minY, max: horizontal ? bounds.maxX : bounds.maxY
+                )
+            }
+            for edge in horizontal ? [picture.minX, picture.maxX] : [picture.minY, picture.maxY] {
+                items.append(Item(at: edge, low: 0, high: 0,
+                                  min: horizontal ? canvas.minX : canvas.minY, max: horizontal ? canvas.maxX : canvas.maxY))
+            }
+            return items
+        }
+        let horizontal = items(horizontal: true), vertical = items(horizontal: false)
+        let centre = (x: canvas.midX, y: canvas.midY)
+        func shifts(_ items: [Item], scale: Double, centre: Double) -> (low: Double, high: Double) {
+            var low = -Double.infinity, high = Double.infinity
+            for item in items {
+                let moved = centre + scale * (item.at - centre)
+                low = Swift.max(low, item.min - moved - item.low)
+                high = Swift.min(high, item.max - moved - item.high)
+            }
+            return (low, high)
+        }
+        func fits(_ scale: Double) -> Bool {
+            let x = shifts(horizontal, scale: scale, centre: centre.x), y = shifts(vertical, scale: scale, centre: centre.y)
+            return x.low <= x.high + 1e-9 && y.low <= y.high + 1e-9
+        }
+        var scale = 1.0
+        if !fits(1) {
+            var low = minimumScale, high = 1.0
+            if fits(low) {
+                for _ in 0..<40 {
+                    let middle = (low + high) / 2
+                    if fits(middle) { low = middle } else { high = middle }
+                }
+            }
+            scale = low
+        }
+        func shift(_ range: (low: Double, high: Double)) -> Double {
+            range.low <= range.high ? Swift.min(Swift.max(0, range.low), range.high) : (range.low + range.high) / 2
+        }
+        return Fit(
+            scale: scale,
+            dx: shift(shifts(horizontal, scale: scale, centre: centre.x)),
+            dy: shift(shifts(vertical, scale: scale, centre: centre.y))
+        )
+    }
+
     /// Sixteen directions, in degrees: the corners first (above right, above
     /// left, below right, below left), then the sides, then between.
     static let directions: [Double] = [45, 135, -45, -135, 0, 180, 90, -90, 22.5, 157.5, -22.5, -157.5, 67.5, 112.5, -67.5, -112.5]
