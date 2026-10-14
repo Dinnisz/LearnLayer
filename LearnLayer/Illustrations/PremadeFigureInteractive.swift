@@ -66,6 +66,12 @@ extension PremadeFigure {
         var next = params
         for (key, value) in values {
             switch (type, key) {
+            case ("tangentLine", "a"):
+                // Moving the point must not slide the window the model left implicit (a ± width).
+                let half = numberParam("width") ?? 2
+                if next["xMin"] == nil, let original = numberParam("a") { next["xMin"] = .number(original - half) }
+                if next["xMax"] == nil, let original = numberParam("a") { next["xMax"] = .number(original + half) }
+                next["a"] = .number(value)
             case ("riemannSums", "n"):
                 next["n"] = .number(Double(max(1, min(24, Int(value.rounded())))))
             case ("seriesPartialSums", "count"):

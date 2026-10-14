@@ -61,13 +61,17 @@ extension PremadeFigure {
         var strips: [Illustration.Element] = []
         let steps = 40
         for index in 0..<steps {
-            let s = a + (b - a) * (Double(index) + 0.5) / Double(steps)
-            var local: [String: Double] = ["s": s, "revealed": 1, "t": 0]
-            guard let x = compiled.value(curve.curveX, local), let y = compiled.value(curve.curveY, local),
-                  x.isFinite, y.isFinite, y > axisY else { continue }
-            let width = (b - a) / Double(steps) * 0.85
-            let sx = x - width / 2
-            strips.append(.init(kind: .rect, x: String(sx), y: String(axisY), w: String(width), h: String(y - axisY), color: "accent"))
+            // Strip edges are in scene units (the curve's own x), not maths units, so they follow the window's scale.
+            let edge = { (fraction: Double) in a + (b - a) * fraction / Double(steps) }
+            let middle: [String: Double] = ["s": edge(Double(index) + 0.5), "revealed": 1, "t": 0]
+            guard let left = compiled.value(curve.curveX, ["s": edge(Double(index)), "revealed": 1, "t": 0]),
+                  let right = compiled.value(curve.curveX, ["s": edge(Double(index + 1)), "revealed": 1, "t": 0]),
+                  let top = compiled.value(curve.curveY, middle),
+                  left.isFinite, right.isFinite, top.isFinite, right > left else { continue }
+            // Touching strips (no gaps); a curve that leaves the scene is held at its edge, and area under the axis hangs below it.
+            let y = min(max(top, 0), scene.height)
+            guard abs(y - axisY) > 1e-9 else { continue }
+            strips.append(.init(kind: .rect, x: String(left), y: String(axisY), w: String(right - left), h: String(y - axisY), color: "accent"))
         }
         scene.elements.insert(contentsOf: strips, at: 0)
         return scene
@@ -311,22 +315,21 @@ extension PremadeFigure {
         let subshells = Self.parseElectronConfig(config)
         guard !subshells.isEmpty else { return nil }
         var canvas = FigureCanvas(language: language)
-        var x = 1.0
-        let boxW = 0.55, boxH = 0.9, gap = 0.12, rowY = 3.0
+        let counts = subshells.map { Self.orbitalBoxCount($0.kind) }
+        let layout = Self.orbitalLayout(boxCounts: counts)
         var boundaries: [Double] = [0]
         var time = 0.6
-        for shell in subshells {
-            let count = shell.kind == "s" ? 1 : shell.kind == "p" ? 3 : 5
+        for (position, shell) in subshells.enumerated() {
             let shown = Anim.after(time)
-            for index in 0..<count {
-                canvas.box(x, rowY, width: boxW, height: boxH, color: "white", visible: shown)
-                let arrows = Self.orbitalArrows(in: shell, box: index)
-                canvas.label(arrows, x + boxW / 2, rowY + boxH / 2, anchor: "center", color: "white", visible: shown)
-                x += boxW + gap
+            let rowY = layout.rowY(layout.groups[position].row)
+            for index in 0..<counts[position] {
+                let x = layout.boxLeft(group: position, box: index)
+                canvas.box(x, rowY, width: layout.boxWidth, height: layout.boxHeight, color: "white", visible: shown)
+                canvas.label(Self.orbitalArrows(in: shell, box: index), x + layout.boxWidth / 2, rowY + layout.boxHeight / 2,
+                             anchor: "center", color: "white", visible: shown)
             }
-            canvas.label("\(shell.n)\(shell.kind)", x - (boxW + gap) * Double(count) / 2 + boxW / 2, rowY - 0.55,
+            canvas.label("\(shell.n)\(shell.kind)", layout.center(group: position, boxes: counts[position]), rowY - 0.45,
                          anchor: "center", color: "muted", visible: shown)
-            x += 0.25
             boundaries.append(time + 0.35)
             time += 0.75
         }
@@ -343,7 +346,12 @@ extension PremadeFigure {
         let division = Self.ruffiniDivide(coefficients: numbers, root: root)
         let w = words(language)
         var canvas = FigureCanvas(language: language)
-        let left = 2.0, top = 5.0, col = 0.85, row = 0.55
+        let left = 2.0, top = 5.0, row = 0.55
+        // Columns narrow for a long polynomial (and widen for long numbers) so nothing runs off the right edge.
+        let widest = Double((numbers + division.bottom + [division.remainder]).map { formatCoeff($0, w).count }.max() ?? 1)
+        let col = min(max(0.85, widest * LabelBoard.charWidth + 0.25), 7.4 / Double(numbers.count))
+        // Numbers wider than their column would be dropped one by one; let free-form drawing take over instead.
+        guard widest * LabelBoard.charWidth + 0.08 <= col else { return nil }
         for (index, value) in numbers.enumerated() {
             canvas.label(formatCoeff(value, w), left + Double(index) * col, top, anchor: "center", color: "white")
         }
@@ -367,6 +375,9 @@ extension PremadeFigure {
         canvas.label(formatCoeff(division.remainder, w), left + Double(division.bottom.count) * col, top - 2 * row, anchor: "center", color: "accent", visible: done)
         canvas.box(left + Double(division.bottom.count) * col - 0.35, top - 2 * row - 0.35, width: 0.7, height: 0.7, color: "accent", dashed: true, visible: done)
         boundaries.append(finish + 0.55)
+        canvas.caption(canvas.say("Resto = \(formatCoeff(division.remainder, w)): P(\(formatCoeff(root, w))) = \(formatCoeff(division.remainder, w))",
+                                  "Remainder = \(formatCoeff(division.remainder, w)): P(\(formatCoeff(root, w))) = \(formatCoeff(division.remainder, w))"),
+                       row: 1, color: "accent", visible: done)
         canvas.recordSteps(boundaries)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: finish + 1.2))
     }
@@ -376,17 +387,22 @@ extension PremadeFigure {
         var canvas = FigureCanvas(language: language)
         var boundaries: [Double] = []
         var y = 5.2
+        // Rows are 0.65 apart, tighter for a long derivation, but never closer than a label is tall.
+        let pitch = min(0.65, steps.count > 1 ? 4.7 / Double(steps.count - 1) : 0.65)
+        guard pitch >= LabelBoard.labelHeight + 0.02 else { return nil }
         let stepTime = 0.9
         for (index, entry) in steps.enumerated() {
             guard case .object(let object) = entry, let line = object["line"]?.string else { return nil }
-            let highlight = object["highlight"]?.string
+            let highlight = object["highlight"]?.string.flatMap { $0.isEmpty ? nil : $0 }
             let begin = 0.35 + stepTime * Double(index)
             let shown = Anim.after(begin)
-            canvas.label(line, 1, y, anchor: "leading", color: highlight == nil ? "white" : "accent", visible: shown)
-            if let highlight, !highlight.isEmpty {
+            // A note that would run into a long line goes after it instead of being dropped.
+            let crowded = highlight.map { 1 + Double(line.count + $0.count) * LabelBoard.charWidth + 0.5 > 8.5 } ?? false
+            canvas.label(crowded ? "\(line)   \(highlight ?? "")" : line, 1, y, anchor: "leading", color: highlight == nil ? "white" : "accent", visible: shown)
+            if let highlight, !crowded {
                 canvas.label(highlight, 8.5, y, anchor: "trailing", color: "second", visible: shown)
             }
-            y -= 0.65
+            y -= pitch
             boundaries.append(begin + 0.4)
         }
         canvas.recordSteps(boundaries)
@@ -471,10 +487,60 @@ extension PremadeFigure {
         }
     }
 
+    static func orbitalBoxCount(_ kind: String) -> Int { kind == "s" ? 1 : kind == "p" ? 3 : kind == "d" ? 5 : 7 }
+
+    /// Where each subshell's boxes sit: side by side, wrapping to a new row (and shrinking a little) so a long
+    /// configuration stays inside the 10-wide scene instead of running off the right edge.
+    struct OrbitalLayout {
+        var boxWidth: Double
+        var boxHeight: Double
+        var gap: Double
+        var groups: [(left: Double, row: Int)]
+        var rowCount: Int
+
+        func rowY(_ row: Int) -> Double {
+            switch rowCount {
+            case 1: return 3.0
+            case 2: return 3.85 - 1.7 * Double(row)
+            default: return 4.05 - 1.55 * Double(row)
+            }
+        }
+
+        func boxLeft(group: Int, box: Int) -> Double { groups[group].left + Double(box) * (boxWidth + gap) }
+
+        /// The middle of the group's boxes, where its name goes.
+        func center(group: Int, boxes: Int) -> Double {
+            groups[group].left + (Double(boxes) * boxWidth + Double(boxes - 1) * gap) / 2
+        }
+    }
+
+    static func orbitalLayout(boxCounts: [Int]) -> OrbitalLayout {
+        let left = 1.0, right = 9.4, groupGap = 0.25
+        var scale = 1.0
+        while true {
+            let width = 0.55 * scale, gap = 0.12 * scale
+            var groups: [(left: Double, row: Int)] = []
+            var x = left, row = 0
+            for count in boxCounts {
+                let span = Double(count) * width + Double(count - 1) * gap
+                if x > left, x + span > right {
+                    row += 1
+                    x = left
+                }
+                groups.append((x, row))
+                x += span + groupGap
+            }
+            if row < 3 || scale <= 0.5 {
+                return OrbitalLayout(boxWidth: width, boxHeight: row >= 2 ? 0.8 : 0.9, gap: gap, groups: groups, rowCount: min(row + 1, 3))
+            }
+            scale -= 0.1
+        }
+    }
+
     static func orbitalArrows(in shell: Subshell, box: Int) -> String {
         var remaining = shell.electrons
         var boxes: [[String]] = []
-        let count = shell.kind == "s" ? 1 : shell.kind == "p" ? 3 : 5
+        let count = orbitalBoxCount(shell.kind)
         for _ in 0..<count { boxes.append([]) }
         while remaining > 0 {
             var placed = false
