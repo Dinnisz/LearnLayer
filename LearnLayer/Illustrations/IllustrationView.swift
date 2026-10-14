@@ -273,6 +273,13 @@ struct IllustrationRenderer {
         case "accent": .accentColor
         case "second": Color(red: 1, green: 0.62, blue: 0.25)
         case "muted": .white.opacity(0.45)
+        // Spectral colours, for figures whose content is colour (a prism, the visible band).
+        case "red": Color(red: 1, green: 0.27, blue: 0.27)
+        case "orange": Color(red: 1, green: 0.58, blue: 0.2)
+        case "yellow": Color(red: 1, green: 0.9, blue: 0.25)
+        case "green": Color(red: 0.3, green: 0.85, blue: 0.4)
+        case "blue": Color(red: 0.3, green: 0.55, blue: 1)
+        case "violet": Color(red: 0.65, green: 0.4, blue: 1)
         default: .white
         }
     }
