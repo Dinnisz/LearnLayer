@@ -675,4 +675,194 @@ import Testing
             #expect(Bool(false))
         }
     }
+
+    /// The four lines PDFKit actually produced for MatA635 item 4.1, rebuilt
+    /// from the content stream (glyph names and text positions).
+    @Test func theGarbledExamOptionsRebuildInReadingOrder() {
+        let minus = "\u{2212}"
+        let shown = """
+        (A) 3x y9 0
+        (B) x 03 y+33
+        (C) 6x 02 y27
+        (D) 2x 06 y15
+        """
+        let restored = PDFReadingOrder.restoringOptions(in: shown, glyphs: Self.matA635OptionGlyphs())
+            .replacingOccurrences(of: " ", with: "")
+        #expect(restored.contains("(A)3x\(minus)y\(minus)9=0"))
+        #expect(restored.contains("(B)x+3y\(minus)33=0"))
+        #expect(restored.contains("(C)6x\(minus)2y+27=0"))
+        #expect(restored.contains("(D)2x+6y+15=0"))
+        #expect(!restored.contains("y90"))
+        #expect(!restored.contains("03y"))
+        #expect(!restored.contains("02y"))
+        #expect(!restored.contains("06y"))
+    }
+
+    /// "(A) …" from the page stream: the label, then each font's codes.
+    /// Widths are the font's thousandths; `Td` is from the line origin.
+    private static func matA635OptionGlyphs() -> [PDFReadingOrder.Glyph] {
+        let italic = PDFReadingOrder.ExamFont(first: 30, names: ["y", "x"], widths: [444, 444])
+        let symbolA = PDFReadingOrder.ExamFont(first: 30, names: ["g32", "g16"], widths: [549, 549])
+        let timesA = PDFReadingOrder.ExamFont(first: 29, names: ["zero", "nine", "three"], widths: [500, 500, 500])
+        let timesB = PDFReadingOrder.ExamFont(first: 30, names: ["zero", "three"], widths: [500, 500])
+        let symbolB = PDFReadingOrder.ExamFont(first: 29, names: ["g32", "g16", "g14"], widths: [549, 549, 549])
+        let timesC = PDFReadingOrder.ExamFont(first: 28, names: ["zero", "seven", "two", "six"], widths: [500, 500, 500, 500])
+        let symbolC = PDFReadingOrder.ExamFont(first: 29, names: ["g32", "g14", "g16"], widths: [549, 549, 549])
+        let timesD = PDFReadingOrder.ExamFont(first: 27, names: ["zero", "five", "one", "six", "two"], widths: [500, 500, 500, 500, 500])
+        let symbolD = PDFReadingOrder.ExamFont(first: 30, names: ["g32", "g14"], widths: [549, 549])
+        let label = PDFReadingOrder.ExamFont(
+            widths: [40: 333, 65: 722, 66: 667, 67: 722, 68: 722, 41: 333],
+            characters: [40: "(", 41: ")", 65: "A", 66: "B", 67: "C", 68: "D"]
+        )
+        var machine = PDFReadingOrder.TextMachine()
+        func option(_ letter: Int, _ y: Double) {
+            machine.beginText()
+            machine.setFont(label, size: 1)
+            machine.setCharacterSpacing(0)
+            machine.setMatrix(10, 0, 0, 10, 92.2, y)
+            machine.show([40, letter, 41])
+        }
+        option(65, 444.31)
+        machine.beginText()
+        machine.setFont(italic, size: 1)
+        machine.setCharacterSpacing(1.152)
+        machine.setMatrix(12, 0, 0, 12, 119.273, 444.2796)
+        machine.show([31, 30])
+        machine.setFont(timesA, size: 1)
+        machine.setCharacterSpacing(3.159)
+        machine.moveLine(tx: -0.583, ty: 0)
+        machine.show([31, 30])
+        machine.setCharacterSpacing(0)
+        machine.moveLine(tx: 5.154, ty: 0)
+        machine.show([29])
+        machine.setFont(symbolA, size: 1)
+        machine.setCharacterSpacing(1.053)
+        machine.moveLine(tx: -3.872, ty: -0.005)
+        machine.show([31, 31])
+        machine.setCharacterSpacing(0)
+        machine.moveLine(tx: 3.096, ty: -0.003)
+        machine.show([30])
+
+        option(66, 423.31)
+        machine.beginText()
+        machine.setFont(italic, size: 1)
+        machine.setCharacterSpacing(1.613)
+        machine.setMatrix(12, 0, 0, 12, 113.117, 423.2809)
+        machine.show([31, 30])
+        machine.beginText()
+        machine.setFont(timesB, size: 1)
+        machine.setCharacterSpacing(1.563)
+        machine.setMatrix(12, 0, 0, 12, 130.805, 423.2809)
+        machine.show([31, 31])
+        machine.beginText()
+        machine.setCharacterSpacing(0.958)
+        machine.setMatrix(12, 0, 0, 12, 161.555, 423.2809)
+        machine.show([31, 30])
+        machine.setFont(symbolB, size: 1)
+        machine.setCharacterSpacing(1.514)
+        machine.moveLine(tx: -3.339, ty: -0.005)
+        machine.show([31, 30])
+        machine.setCharacterSpacing(0)
+        machine.moveLine(tx: 4.021, ty: -0.003)
+        machine.show([29])
+
+        option(67, 402.31)
+        machine.beginText()
+        machine.setFont(italic, size: 1)
+        machine.setCharacterSpacing(1.632)
+        machine.setMatrix(12, 0, 0, 12, 119.273, 402.2821)
+        machine.show([31, 30])
+        machine.beginText()
+        machine.setFont(timesC, size: 1)
+        machine.setCharacterSpacing(1.576)
+        machine.setMatrix(12, 0, 0, 12, 112.273, 402.2821)
+        machine.show([31, 30])
+        machine.setCharacterSpacing(0)
+        machine.moveLine(tx: 4.156, ty: 0)
+        machine.show([30, 29])
+        machine.beginText()
+        machine.setMatrix(12, 0, 0, 12, 186.055, 402.2821)
+        machine.show([28])
+        machine.setFont(symbolC, size: 1)
+        machine.setCharacterSpacing(1.532)
+        machine.moveLine(tx: -4.867, ty: -0.005)
+        machine.show([31, 30])
+        machine.setCharacterSpacing(0)
+        machine.moveLine(tx: 4.091, ty: -0.003)
+        machine.show([29])
+
+        option(68, 381.31)
+        machine.beginText()
+        machine.setFont(italic, size: 1)
+        machine.setCharacterSpacing(1.613)
+        machine.setMatrix(12, 0, 0, 12, 119.4921, 381.2834)
+        machine.show([31, 30])
+        machine.beginText()
+        machine.setFont(timesD, size: 1)
+        machine.setCharacterSpacing(1.557)
+        machine.setMatrix(12, 0, 0, 12, 112.4921, 381.2834)
+        machine.show([31, 30])
+        machine.setCharacterSpacing(0)
+        machine.moveLine(tx: 4.042, ty: 0)
+        machine.show([29, 28])
+        machine.adjust(-971)
+        machine.show([27])
+        machine.beginText()
+        machine.setFont(symbolD, size: 1)
+        machine.setCharacterSpacing(1.514)
+        machine.setMatrix(12, 0, 0, 12, 127.8671, 381.2204)
+        machine.show([31, 31])
+        machine.setCharacterSpacing(0)
+        machine.moveLine(tx: 3.956, ty: -0.003)
+        machine.show([30])
+        return machine.glyphs
+    }
+
+    @Test func anIntervalChainStaysOnePieceAndTheConstantStaysInTheFormula() {
+        let placed = NoteLayout.placedSize(estimateWidth: 70, estimateHeight: 18, reportedHeights: [40, 900])
+        #expect(placed.width == 70)
+        #expect(placed.height == 40)
+        let chain = NoteMath.pieces("Em [−1,0] ⊂ ]−∞,3] a função é contínua.")
+        #expect(chain.contains { $0.isMath && $0.text.contains("[−1,0]") && $0.text.contains("⊂") && $0.text.contains("]−∞,3]") })
+        #expect(chain.contains { !$0.isMath && $0.text.contains("Em") })
+        #expect(chain.contains { !$0.isMath && $0.text.contains("função") })
+        let used = NoteMath.pieces("usa-se e³ > 4, pois e > 2")
+        #expect(used.contains { $0.isMath && $0.text.contains("e³") && $0.text.contains("4") })
+        #expect(used.contains { $0.isMath && $0.text.contains(">") && $0.text.contains("2") && !$0.text.contains("³") })
+        #expect(used.contains { !$0.isMath && $0.text.contains("pois") })
+        #expect(used.contains { !$0.isMath && $0.text.contains("usa-se") })
+    }
+
+    @Test func theOriginIsLabelledOnceBesideA() {
+        let figure = SpaceFigure(
+            points: [
+                .init(name: "B", x: 0, y: 6, z: 0),
+                .init(name: "C", x: 0, y: 6, z: 4),
+                .init(name: "G", x: 6, y: 9, z: 0),
+                .init(name: "O", x: 4, y: 5, z: 2),
+            ],
+            edges: nil,
+            line: .init(name: nil, point: [1, 3, 0], direction: [1, 3, 0], through: ["D", "H"], step: nil),
+            plane: nil
+        )
+        let checked = figure.validated()
+        #expect(checked?.points.contains { $0.name == "O" } != true)
+        let drawn = figure.projectedIllustration(title: "4.1")
+        let marks = drawn?.elements.filter { $0.text == "O" } ?? []
+        #expect(marks.count == 1)
+        #expect(marks.first?.kind == .label)
+        func spot(_ name: String) -> (Double, Double)? {
+            guard let element = drawn?.elements.first(where: { $0.text == name }),
+                  let x = Double(element.x ?? ""), let y = Double(element.y ?? "") else { return nil }
+            return (x, y)
+        }
+        if let origin = spot("O"), let a = spot("A") {
+            let dx = origin.0 - a.0, dy = origin.1 - a.1
+            let distance = (dx * dx + dy * dy).squareRoot()
+            #expect(distance >= 0.5)
+            #expect(distance < 1.2)
+        } else {
+            #expect(Bool(false))
+        }
+    }
 }
