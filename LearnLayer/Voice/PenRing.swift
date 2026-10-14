@@ -298,6 +298,23 @@ nonisolated enum PenRing {
                 }
             }
         }
+        // A thin neighbour, such as `=`, is not a bar over the glyph: it moves with its side.
+        // Anything still tied to a wide middle piece, such as a numerator on a fraction bar, stays.
+        let narrow = max(0.35 * glyph.height, 0.5)
+        let wideMiddle = pieces.filter {
+            $0.side == 0 && Double($0.high - $0.low + 1) / others.scale > narrow
+        }
+        func sharesColumns(_ a: (low: Int, high: Int), _ b: (low: Int, high: Int)) -> Bool {
+            a.low <= b.high && b.low <= a.high
+        }
+        for index in pieces.indices where pieces[index].side == 0 {
+            let piece = pieces[index]
+            let pieceWidth = Double(piece.high - piece.low + 1) / others.scale
+            guard pieceWidth <= narrow else { continue }
+            if wideMiddle.contains(where: { sharesColumns((piece.low, piece.high), ($0.low, $0.high)) }) { continue }
+            let middleX = (Double(piece.low) + Double(piece.high + 1)) / (2 * others.scale)
+            pieces[index].side = middleX < centre ? -1 : 1
+        }
         for piece in pieces {
             for index in piece.indices {
                 switch piece.side {
@@ -439,6 +456,68 @@ nonisolated enum PenRing {
         return Spread(left: needed(left, direction: -1), right: needed(right, direction: 1))
     }
 
+    /// The least gap from the ring to other ink once the neighbours have moved by `spread`.
+    /// Only middle ink that overlaps `middleBand` counts, so a rule above the ring does
+    /// not block a ring that sits under it with room between.
+    static func gap(
+        of ring: MarkRect, left: InkMask, middle: InkMask, right: InkMask, spread: Spread,
+        middleBand: MarkRect? = nil
+    ) -> Double {
+        let mid = middleBand.map { gap(of: ring, to: middle, within: $0) } ?? gap(of: ring, to: middle)
+        return min(
+            gap(of: ring, to: left, offsetX: -spread.left),
+            mid,
+            gap(of: ring, to: right, offsetX: spread.right)
+        )
+    }
+
+    /// The vertical band of middle ink that can block a ring around `glyph`.
+    static func middleBand(around ring: MarkRect) -> MarkRect {
+        let pad = clearance + lineWidth / 2
+        return MarkRect(x: ring.x - pad, y: ring.y - pad, width: ring.width + 2 * pad, height: ring.height + 2 * pad)
+    }
+
+    /// When middle ink sits only above the ring, such as a radical rule, ink higher up
+    /// does not block the ring under it. When ink is both above and below, every middle
+    /// pixel still counts, so a glyph walled in by bars cannot lift away.
+    static func liftMiddleBand(ring: MarkRect, middle: InkMask) -> MarkRect? {
+        let size = 1 / middle.scale
+        let top = ring.y - clearance
+        let bottom = ring.y + ring.height + clearance
+        var above = false, below = false
+        for row in 0..<middle.height {
+            let y = Double(row) * size
+            for column in 0..<middle.width where middle.bits[row * middle.width + column] {
+                if y + size <= top { above = true }
+                if y >= bottom { below = true }
+            }
+        }
+        if above && below { return nil }
+        return above ? middleBand(around: ring) : nil
+    }
+
+    /// Nudges `spread` until the ring keeps `clearance` from every side, or `limit`.
+    static func refineSpread(
+        ring: MarkRect, left: InkMask, middle: InkMask, right: InkMask, fixed: InkMask, spread: Spread,
+        middleBand: MarkRect? = nil, limit: Double = maximumSpread
+    ) -> Spread {
+        var spread = spread
+        for _ in 0..<Int(limit * 8) {
+            let clear = gap(of: ring, left: left, middle: middle, right: right, spread: spread, middleBand: middleBand)
+            if clear >= clearance { return spread }
+            let gl = gap(of: ring, to: left, offsetX: -spread.left)
+            let gm = middleBand.map { gap(of: ring, to: middle, within: $0) } ?? gap(of: ring, to: middle)
+            let gr = gap(of: ring, to: right, offsetX: spread.right)
+            var next = spread
+            if gl <= gm && gl <= gr && spread.left + 0.25 <= limit { next.left += 0.25 }
+            else if gr <= gm && spread.right + 0.25 <= limit { next.right += 0.25 }
+            else { break }
+            if next.left == spread.left && next.right == spread.right { break }
+            spread = next
+        }
+        return spread
+    }
+
     /// The most the glyph itself moves up or down off a bar that straddles it.
     static let maximumLift = 8.0
 
@@ -461,17 +540,22 @@ nonisolated enum PenRing {
                 let rowsMoved = sign * step
                 let lift = Double(rowsMoved) / own.scale
                 let lifted = MarkRect(x: ring.x, y: ring.y + lift, width: ring.width, height: ring.height)
-                let outer = outerBounds(of: lifted)
-                let near = MarkRect(x: outer.x - 3, y: outer.y - 3, width: outer.width + 6, height: outer.height + 6)
-                guard gap(of: lifted, to: parts.middle, within: near) >= clearance else { continue }
+                let band = liftMiddleBand(ring: lifted, middle: parts.middle)
                 guard gap(ownEdges, offsetX: 0, offsetY: lift, to: othersEdges, upTo: glyphGap) >= floor else { continue }
                 let moved = shifted(own, rows: rowsMoved)
                 let fixed = InkMask(
                     width: own.width, height: own.height, scale: own.scale,
                     bits: zip(moved.bits, parts.middle.bits).map { $0 || $1 }
                 )
-                let aside = PenRing.spread(ring: lifted, left: parts.left, right: parts.right, fixed: fixed)
-                if gap(of: lifted, left: parts.left, middle: parts.middle, right: parts.right, spread: aside) >= clearance {
+                var aside = PenRing.spread(ring: lifted, left: parts.left, right: parts.right, fixed: fixed)
+                aside = refineSpread(
+                    ring: lifted, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed,
+                    spread: aside, middleBand: band
+                )
+                if gap(
+                    of: lifted, left: parts.left, middle: parts.middle, right: parts.right, spread: aside,
+                    middleBand: band
+                ) >= clearance {
                     return (lift, aside)
                 }
             }
@@ -596,15 +680,6 @@ nonisolated enum PenRing {
         })
         guard !squares.isEmpty else { return .infinity }
         return nearest(ring, squares: squares, offsetX: offsetX) - lineWidth / 2
-    }
-
-    /// The gap from the ring to other ink once the neighbours have moved by `spread`.
-    static func gap(of ring: MarkRect, left: InkMask, middle: InkMask, right: InkMask, spread: Spread) -> Double {
-        min(
-            gap(of: ring, to: left, offsetX: -spread.left),
-            gap(of: ring, to: middle),
-            gap(of: ring, to: right, offsetX: spread.right)
-        )
     }
 
     private static func inkSquares(of mask: InkMask, within: MarkRect?) -> [MarkRect] {

@@ -899,6 +899,10 @@ struct VoiceFlowTests {
             estimate: FormulaTerms.bounds(in: velocity), viewWidth: 100, viewHeight: 40, scale: 1, fontSize: 22
         )
         #expect(placed == ring, "the ring is the one measured round both glyphs")
+        let spoken = "O delta t é o intervalo de tempo."
+        let start = (spoken as NSString).range(of: "delta").location
+        let range = SpeechSync.mentionRange(at: start, in: spoken, term: "Δt")
+        #expect((spoken as NSString).substring(with: range) == "delta t")
     }
 
     @Test func onlyAMarkerLightsAMark() throws {
@@ -972,7 +976,11 @@ struct VoiceFlowTests {
         let lifted = try #require(PenRing.lift(ring: ring, own: own, parts: parts), "the T moves down off the bar")
         #expect(lifted.lift > 0 && lifted.lift <= PenRing.maximumLift, "lift \(lifted.lift)")
         let loweredRing = MarkRect(x: ring.x, y: ring.y + lifted.lift, width: ring.width, height: ring.height)
-        let clear = PenRing.gap(of: loweredRing, left: parts.left, middle: parts.middle, right: parts.right, spread: lifted.spread)
+        let band = PenRing.liftMiddleBand(ring: loweredRing, middle: parts.middle)
+        let clear = PenRing.gap(
+            of: loweredRing, left: parts.left, middle: parts.middle, right: parts.right, spread: lifted.spread,
+            middleBand: band
+        )
         #expect(clear >= PenRing.clearance, "the lowered ring is \(clear) pt from other ink")
         let lowered = PenRing.shifted(own, rows: Int((lifted.lift * own.scale).rounded()))
         #expect(PenRing.encloses(loweredRing, ink: lowered, margin: 1))

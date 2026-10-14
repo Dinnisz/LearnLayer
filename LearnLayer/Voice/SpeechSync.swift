@@ -626,7 +626,7 @@ nonisolated enum SpeechSync {
         for (index, mark) in marks.enumerated() {
             let said = mark.mentions.filter { $0 >= 0 && $0 <= length }
             var ranges: [NSRange] = said.map { at in
-                let end = mentionEnd(from: at, in: ns)
+                let end = mentionEnd(from: at, in: ns, term: mark.term)
                 return NSRange(location: at, length: max(0, end - at))
             }
             if ranges.isEmpty {
@@ -655,27 +655,62 @@ nonisolated enum SpeechSync {
     }
 
     /// The words a mention at `start` covers.
-    static func mentionRange(at start: Int, in spoken: String) -> NSRange {
+    static func mentionRange(at start: Int, in spoken: String, term: String? = nil) -> NSRange {
         let ns = spoken as NSString
         guard start >= 0, start < ns.length else { return NSRange(location: max(0, start), length: 0) }
-        return NSRange(location: start, length: mentionEnd(from: start, in: ns) - start)
+        return NSRange(location: start, length: mentionEnd(from: start, in: ns, term: term) - start)
     }
 
     /// The end of the mention at `start`. An article is never said on its own:
     /// "o a" runs through the word after it. A bare "a" is left alone, since it is
-    /// also the symbol.
-    private static func mentionEnd(from start: Int, in ns: NSString) -> Int {
-        let end = wordEnd(from: start, in: ns)
+    /// also the symbol. A symbol said in several words ("delta t" for `Δt`) runs
+    /// through every word that names it.
+    private static func mentionEnd(from start: Int, in ns: NSString, term: String? = nil) -> Int {
+        var end = wordEnd(from: start, in: ns)
         let word = ns.substring(with: NSRange(location: start, length: end - start))
-        guard isArticle(word), word.lowercased() != "a" else { return end }
-        var next = end
-        while next < ns.length, let scalar = UnicodeScalar(ns.character(at: next)),
-              CharacterSet.whitespaces.contains(scalar) {
-            next += 1
+        if isArticle(word), word.lowercased() != "a" {
+            var next = end
+            while next < ns.length, let scalar = UnicodeScalar(ns.character(at: next)),
+                  CharacterSet.whitespaces.contains(scalar) {
+                next += 1
+            }
+            if next > end, next < ns.length, let scalar = UnicodeScalar(ns.character(at: next)),
+               CharacterSet.letters.contains(scalar) || CharacterSet.decimalDigits.contains(scalar) {
+                end = wordEnd(from: next, in: ns)
+            }
         }
-        guard next > end, next < ns.length, let scalar = UnicodeScalar(ns.character(at: next)),
-              CharacterSet.letters.contains(scalar) || CharacterSet.decimalDigits.contains(scalar) else { return end }
-        return wordEnd(from: next, in: ns)
+        if let term, let tail = symbolMentionEnd(from: start, firstEnd: end, term: term, in: ns) {
+            end = tail
+        }
+        return end
+    }
+
+    private static func symbolMentionEnd(from start: Int, firstEnd: Int, term: String, in ns: NSString) -> Int? {
+        let parts = FormulaTerms.letterParts(of: term)
+        guard parts.count > 1 else { return nil }
+        let first = ns.substring(with: NSRange(location: start, length: firstEnd - start))
+        guard spokenPart(first, matches: parts[0]) else { return nil }
+        var end = firstEnd
+        for part in parts.dropFirst() {
+            var next = end
+            while next < ns.length, let scalar = UnicodeScalar(ns.character(at: next)),
+                  CharacterSet.whitespaces.contains(scalar) {
+                next += 1
+            }
+            guard next < ns.length else { break }
+            let wordEnd = wordEnd(from: next, in: ns)
+            let word = ns.substring(with: NSRange(location: next, length: wordEnd - next))
+            guard spokenPart(word, matches: part) else { break }
+            end = wordEnd
+        }
+        return end > firstEnd ? end : nil
+    }
+
+    private static func spokenPart(_ word: String, matches part: String) -> Bool {
+        let folded = word.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        if folded == part.lowercased() { return true }
+        if let said = FormulaTerms.greekName(of: word), said.lowercased() == part.lowercased() { return true }
+        return false
     }
 
     /// Articles in the tutor's languages. After a marker they mean the phrase, not a symbol.
