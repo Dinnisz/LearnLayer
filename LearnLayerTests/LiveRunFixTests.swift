@@ -543,4 +543,53 @@ import Testing
         #expect(PanelFit.compactFloor <= 284.0 / 316.0)
         #expect(PanelFit.compactFloor <= 284.0 / 340.0)
     }
+
+    /// Glyph runs from MatA635 page 5 (item 4.1), positions from the PDF and
+    /// the symbol subset decoded (+, −, =). Stored out of visual order.
+    @Test func theExamOptionGlyphsReadInPlace() {
+        let minus = "\u{2212}"
+        func glyph(_ x: Double, _ y: Double, _ character: String) -> PDFReadingOrder.Glyph {
+            .init(x: x, y: y, character: character)
+        }
+        var glyphs: [PDFReadingOrder.Glyph] = []
+        // (A) 3x − y − 9 = 0
+        glyphs += [glyph(102.76, 387, ")"), glyph(95.54, 387, "A"), glyph(92.21, 387, "(")]
+        glyphs += [glyph(138.43, 385.3, "y"), glyph(119.27, 385.3, "x")]
+        glyphs += [glyph(174.12, 385.9, "0"), glyph(156.18, 385.9, "9"), glyph(112.28, 385.9, "3")]
+        glyphs += [glyph(164.81, 385.6, "="), glyph(146.88, 385.6, minus), glyph(127.66, 385.6, minus)]
+        // (B) x + 3y − 33 = 0
+        glyphs += [glyph(102.75, 408, ")"), glyph(95.53, 408, "B"), glyph(92.20, 408, "(")]
+        glyphs += [glyph(137.80, 406.3, "y"), glyph(113.12, 406.3, "x")]
+        glyphs += [glyph(179.05, 406.9, "0"), glyph(161.55, 406.9, "3"), glyph(155.56, 406.9, "3"), glyph(130.80, 406.9, "3")]
+        glyphs += [glyph(169.74, 406.6, "="), glyph(146.24, 406.6, minus), glyph(121.49, 406.6, "+")]
+        // (C) 6x − 2y + 27 = 0
+        glyphs += [glyph(102.75, 429, ")"), glyph(95.53, 429, "C"), glyph(92.20, 429, "(")]
+        glyphs += [glyph(144.18, 427.3, "y"), glyph(119.27, 427.3, "x")]
+        glyphs += [glyph(186.05, 427.9, "0"), glyph(168.15, 427.9, "7"), glyph(162.15, 427.9, "2"), glyph(137.18, 427.9, "2"), glyph(112.27, 427.9, "6")]
+        glyphs += [glyph(176.74, 427.6, "="), glyph(152.62, 427.6, "+"), glyph(127.65, 427.6, minus)]
+        // (D) 2x + 6y + 15 = 0
+        glyphs += [glyph(102.75, 450, ")"), glyph(95.53, 450, "D"), glyph(92.20, 450, "(")]
+        glyphs += [glyph(144.18, 448.3, "y"), glyph(119.49, 448.3, "x")]
+        glyphs += [glyph(184.65, 448.9, "0"), glyph(167.00, 448.9, "5"), glyph(161.00, 448.9, "1"), glyph(137.18, 448.9, "6"), glyph(112.49, 448.9, "2")]
+        glyphs += [glyph(175.34, 448.6, "="), glyph(152.62, 448.6, "+"), glyph(127.87, 448.6, "+")]
+        let lines = PDFReadingOrder.assemble(glyphs).split(separator: "\n").map { $0.replacingOccurrences(of: " ", with: "") }
+        #expect(lines.contains("(A)3x\(minus)y\(minus)9=0"))
+        #expect(lines.contains("(B)x+3y\(minus)33=0"))
+        #expect(lines.contains("(C)6x\(minus)2y+27=0"))
+        #expect(lines.contains("(D)2x+6y+15=0"))
+        // The clause PDFKit left after the options, including the space before "?".
+        let stem = "4.1. Qual das equações seguintes define o plano perpendicular à reta (A) 3x − y − 9 = 0 (B) x + 3y − 33 = 0 (C) 6x − 2y + 27 = 0 (D) 2x + 6y + 15 = 0 DH e que passa no ponto G ?"
+        let ordered = PDFReadingOrder.stemBeforeOptions(stem)
+        let stemEnd = ordered.range(of: "(A)")!
+        #expect(ordered[..<stemEnd.lowerBound].contains("passa no ponto G?"))
+        #expect(!ordered[stemEnd.lowerBound...].contains("passa no ponto"))
+        // The 0 of "= 0" landed between x and y, and the minus glyphs are in place.
+        let parked = PDFReadingOrder.assemble([
+            glyph(92, 40, "("), glyph(96, 40, "A"), glyph(100, 40, ")"),
+            glyph(112, 40, "3"), glyph(119, 40, "x"), glyph(130, 40, "0"),
+            glyph(128, 40, minus), glyph(138, 40, "y"), glyph(147, 40, minus), glyph(156, 40, "9"),
+        ]).replacingOccurrences(of: " ", with: "")
+        #expect(parked == "(A)3x\(minus)y\(minus)9=0")
+    }
+
 }

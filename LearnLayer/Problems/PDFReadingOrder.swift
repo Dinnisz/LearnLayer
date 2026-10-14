@@ -35,9 +35,40 @@ enum PDFReadingOrder {
         // A short equation is sorted whenever a glyph is out of place, so a
         // coefficient stored after its variable ("x y 3" with 3 to the left of
         // y) is put back. A long line still needs a real jumble: one bad bound
-        // must not permute it.
-        let ordered = isOutOfOrder(glyphs) && shouldSort(glyphs) ? glyphs.sorted { $0.x < $1.x } : glyphs
+        // must not permute it. A trailing 0 whose bound landed in the middle
+        // ("3x 0y") is parked at the end, with "=" in front of it.
+        let prepared = parkingStrayZero(glyphs)
+        let ordered = isOutOfOrder(prepared) && shouldSort(prepared) ? prepared.sorted { $0.x < $1.x } : prepared
         return fillingOperators(ordered).map(\.character).joined()
+    }
+
+    /// The constant 0 of "= 0" when its glyph was given a position in the
+    /// middle of the equation (before a variable, or as the leading 0 of
+    /// "03"). It moves to the right, and "=" is written in front of it when
+    /// the line has none.
+    private static func parkingStrayZero(_ glyphs: [Glyph]) -> [Glyph] {
+        let text = glyphs.map(\.character).joined()
+        if text.contains(where: { "=\u{2260}".contains($0) }) { return glyphs }
+        let order = glyphs.indices.filter { glyphs[$0].character != " " }.sorted { glyphs[$0].x < glyphs[$1].x }
+        guard let stray = order.indices.first(where: { listIndex in
+            let glyph = glyphs[order[listIndex]]
+            guard glyph.character == "0", listIndex + 1 < order.count else { return false }
+            if listIndex > 0, glyphs[order[listIndex - 1]].character.allSatisfy(\.isNumber) { return false }
+            let next = glyphs[order[listIndex + 1]].character
+            if next.contains(where: \.isLetter) { return true }
+            guard next.allSatisfy(\.isNumber) else { return false }
+            return order[(listIndex + 1)...].contains { glyphs[$0].character.contains(where: \.isLetter) }
+        }) else { return glyphs }
+        var copy = glyphs
+        let index = order[stray]
+        let maxX = copy.map(\.x).max() ?? 0
+        copy[index].x = maxX + 8
+        // "=" only when another sign is already there. A line with no signs
+        // still gets "+" and "=" from the gap pass.
+        if text.contains(where: { "+\u{2212}\u{2013}<>".contains($0) }) {
+            copy.append(Glyph(x: maxX + 4, y: copy[index].y, character: "="))
+        }
+        return copy
     }
 
     /// A maths line with no + or =, and a gap wide enough to have held one.
@@ -145,10 +176,12 @@ enum PDFReadingOrder {
         guard !stem.isEmpty, let end = stem.last, end != "?", end != ".", end != "!" else { return text }
         let after = last.range.location + last.range.length
         let rest = ns.substring(from: after)
-        guard let regex = try? NSRegularExpression(pattern: #"\s+(\p{L}{2,}(?:\s+\p{L}+)+[?.!]?)\s*$"#),
+        guard let regex = try? NSRegularExpression(pattern: #"\s+(\p{L}{1,}(?:\s+\p{L}+)+\s*[?.!]?)\s*$"#),
               let match = regex.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)),
               match.numberOfRanges == 2, let clauseRange = Range(match.range(at: 1), in: rest) else { return text }
-        let clause = String(rest[clauseRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let clause = String(rest[clauseRange])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: #"\s+([?.!])$"#, with: "$1", options: .regularExpression)
         guard !clause.hasPrefix("(") else { return text }
         let bodyEnd = rest.distance(from: rest.startIndex, to: clauseRange.lowerBound)
         let optionBody = (ns.substring(with: NSRange(location: first, length: after - first)) + String(rest.prefix(bodyEnd)))
