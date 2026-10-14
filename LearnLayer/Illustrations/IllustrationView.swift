@@ -45,6 +45,8 @@ struct IllustrationView: View {
     private var isAnimated: Bool { (scene.duration ?? 0) > 0 }
     private var stepPlayback: IllustrationStepPlayback? { scene.stepPlayback }
     private var interactiveSteps: Bool { stepPlayback != nil && (stepPlayback?.stepCount ?? 0) > 1 }
+    private var hasParameters: Bool { !(scene.parameters ?? []).isEmpty }
+    private var usesLiveCanvas: Bool { isAnimated || hasParameters }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -59,8 +61,13 @@ struct IllustrationView: View {
                             IllustrationRenderer(compiled: workingCompiled, values: values(time: time), size: size, time: time).draw(in: &context)
                         }
                     }
+                } else if usesLiveCanvas {
+                    Canvas { context, size in
+                        let time = manualTime
+                        IllustrationRenderer(compiled: workingCompiled, values: values(time: time), size: size, time: time).draw(in: &context)
+                    }
                 } else {
-                    IllustrationRasterView(compiled: compiled, revealed: revealed, step: step)
+                    IllustrationRasterView(compiled: workingCompiled, revealed: revealed, step: step)
                 }
             }
             .aspectRatio(scene.width / max(0.001, scene.height), contentMode: .fit)
@@ -140,16 +147,40 @@ struct IllustrationView: View {
         pausedTime = playback.time(atStep: stepIndex)
     }
 
+    private var manualTime: Double {
+        if steppedManually, let playback = stepPlayback { return playback.time(atStep: stepIndex) }
+        return 0
+    }
+
     private func seedEditors() {
-        guard let premade = scene.premade ?? compiled.scene.premade else { return }
-        activePremade = premade
-        if let values = premade.params["values"]?.asArray?.compactMap(\.number) {
-            valuesText = values.map { String(format: "%g", $0) }.joined(separator: ", ")
+        if let premade = scene.premade ?? compiled.scene.premade {
+            activePremade = premade
+            if let values = premade.params["values"]?.asArray?.compactMap(\.number) {
+                valuesText = values.map { String(format: "%g", $0) }.joined(separator: ", ")
+            }
+            if let target = premade.params["target"]?.number {
+                targetText = String(format: "%g", target)
+            }
         }
-        if let target = premade.params["target"]?.number {
-            targetText = String(format: "%g", target)
+        for parameter in scene.parameters ?? [] where parameterValues[parameter.name] == nil {
+            parameterValues[parameter.name] = parameter.value
         }
         if let playback = scene.stepPlayback {
+            stepIndex = min(stepIndex, max(0, playback.stepCount - 1))
+        }
+    }
+
+    private func recompileFromParameters() {
+        guard let premade = activePremade ?? scene.premade, premade.needsParameterRecompile else { return }
+        let merged = premade.mergingParameters(parameterValues)
+        guard let built = merged.recompiled(title: scene.title, language: language),
+              CompiledIllustration(built).isDrawable else { return }
+        activePremade = merged
+        activeCompiled = CompiledIllustration(built)
+        for parameter in built.parameters ?? [] {
+            parameterValues[parameter.name] = parameter.value
+        }
+        if let playback = built.stepPlayback {
             stepIndex = min(stepIndex, max(0, playback.stepCount - 1))
         }
     }
@@ -189,7 +220,13 @@ struct IllustrationView: View {
     }
 
     private func binding(for parameter: Illustration.Parameter) -> Binding<Double> {
-        Binding(get: { value(of: parameter) }, set: { parameterValues[parameter.name] = $0 })
+        Binding(
+            get: { value(of: parameter) },
+            set: {
+                parameterValues[parameter.name] = $0
+                recompileFromParameters()
+            }
+        )
     }
 
     private func values(time: Double) -> [String: Double] {

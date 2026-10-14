@@ -6,15 +6,28 @@
 import Foundation
 
 extension PremadeFigure {
-    /// Animated premades the student can step through in the illustration view.
+    /// Premades that expose step playback and/or local parameter controls.
     static let interactiveStepTypes: Set<String> = [
         "arrayBars", "binarySearch", "linkedList", "stackQueue", "hashTable",
         "binaryTree", "heap", "graph", "equationSteps", "ruffini",
+        "orbitalDiagram", "signTable", "variationTable", "taylorPolynomials",
+        "seriesPartialSums", "riemannSums", "limitApproach",
     ]
 
     var supportsInteractiveSteps: Bool { Self.interactiveStepTypes.contains(type) }
 
     var supportsCustomNumberList: Bool { type == "arrayBars" || type == "binarySearch" }
+
+    /// Sliders that require recompiling the premade (not just re-evaluating expressions).
+    var needsParameterRecompile: Bool {
+        switch type {
+        case "functionGraph", "parabola", "projectile", "wave", "lens", "tangentLine",
+             "riemannSums", "seriesPartialSums", "limitApproach":
+            return true
+        default:
+            return false
+        }
+    }
 
     /// Parses a comma- or space-separated list of positive numbers (max 12 items).
     static func parseNumberList(_ text: String, count: ClosedRange<Int> = 3...12) -> [Double]? {
@@ -44,7 +57,29 @@ extension PremadeFigure {
         return PremadeFigure(type: type, params: next)
     }
 
+    /// Applies slider values from the illustration view onto JSON params.
+    func mergingParameters(_ values: [String: Double]) -> PremadeFigure {
+        var next = params
+        for (key, value) in values {
+            switch (type, key) {
+            case ("riemannSums", "n"):
+                next["n"] = .number(Double(max(1, min(24, Int(value.rounded())))))
+            case ("seriesPartialSums", "count"):
+                next["count"] = .number(Double(max(3, min(24, Int(value.rounded())))))
+            case ("functionGraph", "scale"):
+                next["scale"] = .number(value)
+            default:
+                next[key] = .number(value)
+            }
+        }
+        return PremadeFigure(type: type, params: next)
+    }
+
     func recompiled(title: String, language: String) -> Illustration? {
         compile(title: title, language: language)
+    }
+
+    static func slider(_ name: String, label: String, value: Double, min: Double, max: Double) -> Illustration.Parameter {
+        .init(name: name, label: label, value: value, min: min, max: max)
     }
 }

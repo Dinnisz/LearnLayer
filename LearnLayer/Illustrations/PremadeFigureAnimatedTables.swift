@@ -120,7 +120,11 @@ extension PremadeFigure {
         for (column, text) in table.result.enumerated() {
             canvas.label(text, cell(column), rowY[factors.count], anchor: "center", color: "accent", visible: shown)
         }
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: resultTime + 1))
+        var boundaries: [Double] = [0]
+        for index in 0..<factors.count { boundaries.append(start + gap * Double(index + 1)) }
+        boundaries.append(resultTime + 0.4)
+        canvas.recordSteps(boundaries)
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: resultTime + 1)))
     }
 
     // MARK: Variation table
@@ -210,6 +214,10 @@ extension PremadeFigure {
             }
         }
         if !notes.isEmpty { canvas.caption(notes.joined(separator: " · "), row: 0, color: "accent", visible: Anim.after(end)) }
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6))
+        var boundaries: [Double] = [0, 0.8]
+        for index in 0..<values.count { boundaries.append(1.8 + step * Double(max(0, index))) }
+        boundaries.append(end)
+        canvas.recordSteps(boundaries)
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6)))
     }
 }

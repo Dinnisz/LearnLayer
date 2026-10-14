@@ -109,16 +109,26 @@ struct PremadeFigure: Codable, Equatable {
         return true
     }
 
+    func tagged(_ scene: Illustration?) -> Illustration? {
+        guard var scene else { return nil }
+        scene.premade = self
+        return scene
+    }
+
     private func compileFunction(title: String, language: String) -> Illustration? {
         guard let f = params["f"]?.string else { return nil }
-        var template = IllustrationTemplate(kind: .function, f: f, xMin: params["xMin"]?.number, xMax: params["xMax"]?.number)
+        let scale = numberParam("scale") ?? 1
+        let expression = abs(scale - 1) < 1e-9 ? f : "\(scale)*(\(f))"
+        var template = IllustrationTemplate(kind: .function, f: expression, xMin: params["xMin"]?.number, xMax: params["xMax"]?.number)
         if let marks = params["marks"]?.asArray {
             template.marks = marks.compactMap { entry in
                 guard case .object(let object) = entry, let x = object["x"]?.string else { return nil }
                 return IllustrationTemplate.Mark(x: x, text: object["text"]?.string)
             }
         }
-        return templateScene(template, title: title, language: language)
+        guard var scene = templateScene(template, title: title, language: language) else { return nil }
+        scene.parameters = (scene.parameters ?? []) + [.init(name: "scale", label: "k", value: scale, min: 0.25, max: 3)]
+        return scene
     }
 
     private func compileInclinedPlane(title: String, language: String) -> Illustration? {
@@ -308,7 +318,9 @@ struct PremadeFigure: Codable, Equatable {
     func templateScene(_ template: IllustrationTemplate, title: String, language: String) -> Illustration? {
         let built = template.compile(language: language)
         guard !built.elements.isEmpty else { return nil }
-        return Illustration(title: title, width: 10, height: 6, parameters: built.parameters, elements: built.elements, template: template)
+        var scene = Illustration(title: title, width: 10, height: 6, parameters: built.parameters, elements: built.elements, template: template)
+        scene.premade = self
+        return scene
     }
 }
 

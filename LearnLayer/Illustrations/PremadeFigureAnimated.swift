@@ -506,8 +506,9 @@ struct FigureCanvas {
         stepBoundaries = boundaries
     }
 
-    func illustration(title: String, duration: Double) -> Illustration {
-        var scene = Illustration(title: title, width: 10, height: 6, duration: duration, parameters: [], elements: elements)
+    func illustration(title: String, duration: Double, parameters: [Illustration.Parameter] = []) -> Illustration {
+        var scene = Illustration(title: title, width: 10, height: 6, duration: duration,
+                                 parameters: parameters.isEmpty ? nil : parameters, elements: elements)
         if !stepBoundaries.isEmpty {
             scene.stepPlayback = IllustrationStepPlayback(boundaries: stepBoundaries)
         }

@@ -94,7 +94,10 @@ extension PremadeFigure {
                            row: 0, color: "accent", visible: Anim.after(end))
         }
         canvas.caption(spec.name, row: 1, color: "white", visible: Anim.after(0.4))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1))
+        let boundaries = sums.indices.map { 0.6 + step * Double($0 + 1) }
+        let parameters = [Self.slider("count", label: "n", value: Double(count), min: 3, max: 24)]
+        canvas.recordSteps(boundaries)
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1), parameters: parameters))
     }
 
     // MARK: Slope field
@@ -243,7 +246,11 @@ extension PremadeFigure {
             canvas.line(cx, cy, tipX, tipY, color: "second", visible: Anim.after(0.6))
             canvas.dot(tipX, tipY, color: "second", visible: Anim.after(0.6))
             canvas.caption(display, row: 1, color: "accent", visible: Anim.after(0.4))
-            return canvas.illustration(title: title, duration: Anim.duration(endingAt: 5.8))
+            let parameters = [Self.slider("theta", label: "θ", value: 0, min: low, max: high)]
+            canvas.dot("\(Anim.n(cx)) + \(scale)*(1+cos(theta))*cos(theta)", "\(Anim.n(cy)) + \(scale)*(1+cos(theta))*sin(theta)",
+                         color: "second")
+            canvas.recordSteps([0, 2.4, 5.0])
+            return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: 5.8), parameters: parameters))
         }
         guard let spec = polarText(), let expression = try? Expression(spec.expression),
               expression.variables.isSubset(of: ["theta"]) else { return nil }
@@ -273,7 +280,11 @@ extension PremadeFigure {
         canvas.line(cx, cy, tipX, tipY, color: "second", visible: Anim.after(0.6))
         canvas.dot(tipX, tipY, color: "second", visible: Anim.after(0.6))
         canvas.caption(spec.display, row: 0, color: "accent", visible: Anim.after(0.4))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: 5.8))
+        let parameters = [Self.slider("theta", label: "θ", value: low, min: low, max: high)]
+        let rAtTheta = expression.text(replacing: "theta", with: "theta")
+        canvas.dot("\(Anim.n(cx)) + \(Anim.n(k))*(\(rAtTheta))*cos(theta)", "\(Anim.n(cy)) + \(Anim.n(k))*(\(rAtTheta))*sin(theta)", color: "second")
+        canvas.recordSteps([0, 2.4, 5.0])
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: 5.8), parameters: parameters))
     }
 
     // MARK: Parametric curve
@@ -302,6 +313,9 @@ extension PremadeFigure {
         let pointX = frame.xText(xExpression.text(replacing: "t", with: head)), pointY = frame.yText(yExpression.text(replacing: "t", with: head))
         canvas.dot(pointX, pointY, color: "second", visible: Anim.after(0.6))
         canvas.caption("x(t) = \(Self.pretty(xText)),  y(t) = \(Self.pretty(yText))", row: 0, color: "accent", visible: Anim.after(0.4))
-        return canvas.illustration(title: title, duration: Anim.duration(endingAt: 5.8))
+        let parameters = [Self.slider("t", label: "t", value: low, min: low, max: high)]
+        canvas.dot(frame.xText(xExpression.text(replacing: "t", with: "t")), frame.yText(yExpression.text(replacing: "t", with: "t")), color: "second")
+        canvas.recordSteps([0, 2.4, 5.0])
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: 5.8), parameters: parameters))
     }
 }

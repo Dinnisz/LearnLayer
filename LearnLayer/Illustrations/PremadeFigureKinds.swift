@@ -90,6 +90,7 @@ extension PremadeFigure {
         let axisLabel = language.lowercased().contains("portug") ? "eixo de simetria" : "axis of symmetry"
         scene.elements.append(.init(kind: .line, x: axisX, y: "0.5", x2: axisX, y2: "5.5", color: "muted", dashed: true))
         scene.elements.append(.init(kind: .label, x: String((Double(axisX) ?? vx) + 0.2), y: "5.2", text: axisLabel, color: "muted", anchor: "leading"))
+        scene.parameters = [Self.slider("a", label: "a", value: a, min: -3, max: 3)]
         return scene
     }
 
@@ -206,7 +207,12 @@ extension PremadeFigure {
             .init(x: String(range / 2), text: "hₘₐₓ = \(w.number(height))"),
             .init(x: String(range), text: "alcance = \(w.number(range))"),
         ]
-        return templateScene(template, title: title, language: language)
+        guard var scene = templateScene(template, title: title, language: language) else { return nil }
+        scene.parameters = [
+            Self.slider("v0", label: "v₀", value: v0, min: 5, max: 40),
+            Self.slider("angle", label: "θ°", value: angle, min: 10, max: 80),
+        ]
+        return scene
     }
 
     private func compileWave(title: String, language: String) -> Illustration? {
@@ -224,6 +230,11 @@ extension PremadeFigure {
         let axisY = scene.elements.first(where: { $0.kind == .arrow || $0.kind == .line })?.y ?? "1"
         scene.elements.append(.init(kind: .arrow, x: String(crest1), y: axisY, x2: String(crest1), y2: String(amplitude), color: "second"))
         scene.elements.append(.init(kind: .label, x: String(crest1 + 0.35), y: String(amplitude / 2), text: "A = \(w.number(amplitude))", color: "second", anchor: "leading"))
+        scene.parameters = [
+            Self.slider("amplitude", label: "A", value: amplitude, min: 0.2, max: 3),
+            Self.slider("wavelength", label: "λ", value: wavelength, min: 1, max: 8),
+        ]
+        scene.premade = self
         return scene
     }
 
@@ -275,28 +286,39 @@ extension PremadeFigure {
                 color: "second", anchor: imageX > lensX ? "leading" : "trailing"
             ))
         }
-        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: fitToCanvas(elements))
+        var scene = Illustration(title: title, width: 10, height: 6, parameters: [], elements: fitToCanvas(elements))
+        scene.parameters = [Self.slider("objectDistance", label: "d₀", value: objectDistance, min: max(f * 0.55, 0.5), max: f * 4)]
+        scene.premade = self
+        return scene
     }
 
     private func compileOrbitalDiagram(title: String, language: String) -> Illustration? {
         guard let config = params["config"]?.string ?? params["electrons"]?.string else { return nil }
         let subshells = Self.parseElectronConfig(config)
         guard !subshells.isEmpty else { return nil }
-        var elements: [Illustration.Element] = []
+        var canvas = FigureCanvas(language: language)
         var x = 1.0
         let boxW = 0.55, boxH = 0.9, gap = 0.12, rowY = 3.0
+        var boundaries: [Double] = [0]
+        var time = 0.6
         for shell in subshells {
             let count = shell.kind == "s" ? 1 : shell.kind == "p" ? 3 : 5
+            let shown = Anim.after(time)
             for index in 0..<count {
-                elements.append(.init(kind: .rect, x: String(x), y: String(rowY), w: String(boxW), h: String(boxH), color: "white"))
+                canvas.box(x, rowY, width: boxW, height: boxH, color: "white", visible: shown)
                 let arrows = Self.orbitalArrows(in: shell, box: index)
-                elements.append(.init(kind: .label, x: String(x + boxW / 2), y: String(rowY + boxH / 2), text: arrows, anchor: "center"))
+                canvas.label(arrows, x + boxW / 2, rowY + boxH / 2, anchor: "center", color: "white", visible: shown)
                 x += boxW + gap
             }
-            elements.append(.init(kind: .label, x: String(x - (boxW + gap) * Double(count) / 2 + boxW / 2), y: String(rowY - 0.55), text: "\(shell.n)\(shell.kind)", color: "muted", anchor: "center"))
+            canvas.label("\(shell.n)\(shell.kind)", x - (boxW + gap) * Double(count) / 2 + boxW / 2, rowY - 0.55,
+                         anchor: "center", color: "muted", visible: shown)
             x += 0.25
+            boundaries.append(time + 0.35)
+            time += 0.75
         }
-        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: elements)
+        canvas.caption(canvas.say("Enchimento orbital (regra de Hund)", "Orbital filling (Hund's rule)"), row: 0, color: "accent", visible: Anim.after(0.2))
+        canvas.recordSteps(boundaries)
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: time + 0.6)))
     }
 
     private func compileRuffini(title: String, language: String) -> Illustration? {

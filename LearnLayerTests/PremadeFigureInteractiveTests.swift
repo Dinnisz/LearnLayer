@@ -29,6 +29,41 @@ import Testing
         #expect(withPremade.stepPlayback?.stepCount == 3)
     }
 
+    @Test func riemannSumImprovesWhenNIncreases() throws {
+        let field = try #require(PlottedFunction("x^2"))
+        let coarse = try #require(PremadeFigure.riemannSum(field, a: 0, b: 1, n: 4, rule: "midpoint"))
+        let fine = try #require(PremadeFigure.riemannSum(field, a: 0, b: 1, n: 16, rule: "midpoint"))
+        let exact = try #require(PremadeFigure.integral(field, a: 0, b: 1))
+        #expect(abs(fine - exact) < abs(coarse - exact))
+        let base = PremadeFigure.sample("riemannSums", #"{"f": "x^2", "a": 0, "b": 1, "n": 4, "rule": "midpoint"}"#)
+        let scene = try #require(base.compile(title: "t", language: "English"))
+        #expect((scene.stepPlayback?.stepCount ?? 0) > 4)
+        let finer = try #require(base.mergingParameters(["n": 16]).compile(title: "t", language: "English"))
+        #expect((finer.stepPlayback?.stepCount ?? 0) > (scene.stepPlayback?.stepCount ?? 0))
+    }
+
+    @Test func signTableAndOrbitalExposeSteps() throws {
+        let sign = try #require(PremadeFigure.sample(
+            "signTable",
+            #"{"factors": [{"name": "x − 1", "root": 1, "sign": 1}, {"name": "x − 2", "root": 2, "sign": -1}]}"#
+        ).compile(title: "t", language: "English"))
+        #expect((sign.stepPlayback?.stepCount ?? 0) >= 3)
+        let orbit = try #require(PremadeFigure.sample("orbitalDiagram", #"{"config": "1s2 2p3"}"#).compile(title: "t", language: "English"))
+        #expect((orbit.duration ?? 0) > 0)
+        #expect((orbit.stepPlayback?.stepCount ?? 0) >= 2)
+    }
+
+    @Test func projectileAndParabolaParametersRecompile() throws {
+        let projectile = PremadeFigure(type: "projectile", params: ["v0": .number(20), "angle": .number(45), "g": .number(9.8)])
+        let flat = try #require(projectile.compile(title: "t", language: "English"))
+        #expect(flat.parameters?.contains(where: { $0.name == "angle" }) == true)
+        let steep = try #require(projectile.mergingParameters(["angle": 60]).compile(title: "t", language: "English"))
+        #expect(steep.elements.count == flat.elements.count)
+        let parabola = PremadeFigure(type: "parabola", params: ["a": .number(1), "vertexX": .number(0), "vertexY": .number(0)])
+        let wide = try #require(parabola.mergingParameters(["a": 0.5]).compile(title: "t", language: "English"))
+        #expect(wide.parameters?.first(where: { $0.name == "a" })?.value == 0.5)
+    }
+
     @Test func algorithmPremadesExposeStepPlayback() throws {
         let samples: [(String, String)] = [
             ("binarySearch", #"{"values": [1, 3, 5, 7], "target": 5}"#),
