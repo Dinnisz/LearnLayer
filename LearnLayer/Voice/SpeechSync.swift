@@ -296,89 +296,179 @@ enum SpeechClock {
         return SpeechPauses(speechStart: Double(first) * seconds, speechEnd: Double(last + 1) * seconds, pauses: quiet)
     }
 
-    /// Character times read from the audio: each sentence break sits in one of the
-    /// longest pauses, a comma in a shorter one when their counts agree, and the
-    /// words between are spread over the speech that is left. `anchors` is how many
-    /// breaks were pinned. When none line up, the characters are spread over the
-    /// speech alone, without the silence before and after it. Nil for empty text or no speech.
+    /// Character times read from the audio. Sentence and clause breaks are matched,
+    /// in order, to pauses: a match must keep the speaking rate between neighbouring
+    /// matches close to the rate of the whole answer, and a sentence end prefers a long
+    /// pause. Between matches the characters are spread by how long they take to say
+    /// (syllables, and letter names for a lone symbol such as "F"), over the voiced
+    /// time only. `anchors` is how many breaks were matched. Nil for empty text or no speech.
     static func pauseAlignment(spoken: String, pauses found: SpeechPauses) -> (alignment: SpeechAlignment, anchors: Int)? {
         let ns = spoken as NSString
         let length = ns.length
         let start = found.speechStart
         let end = found.speechEnd
         guard length > 0, end > start, start.isFinite, end.isFinite else { return nil }
-        let sentences = SpeechSync.segmentRanges(in: spoken)
-        let breaks = sentences.dropFirst().map(\.location)
-        var used: Set<Int> = []
-        var pieces: [(from: Int, to: Int, start: Double, end: Double)] = []
-        var anchors = 0
-        if !breaks.isEmpty, let pinned = pin(breaks, length: length, span: (start, end), pauses: found.pauses) {
-            used = Set(pinned.map(\.index))
-            anchors = breaks.count
-            var from = 0
-            var opening = start
-            for (offset, pause) in zip(breaks, pinned) {
-                pieces.append((from, offset, opening, pause.pause.start))
-                from = offset
-                opening = pause.pause.end
-            }
-            pieces.append((from, length, opening, end))
-        } else {
-            pieces = [(0, length, start, end)]
+
+        let quiet = found.pauses
+            .filter { $0.start > start && $0.end < end && $0.end > $0.start }
+            .sorted { $0.start < $1.start }
+        var pauseAt: [Double] = []
+        var silence = 0.0
+        for pause in quiet {
+            pauseAt.append(pause.start - start - silence)
+            silence += pause.end - pause.start
         }
-        var refined: [(from: Int, to: Int, start: Double, end: Double)] = []
-        for piece in pieces {
-            let commas = clauseBreaks(in: ns, from: piece.from, to: piece.to)
-            let inside = found.pauses.enumerated().filter { item in
-                !used.contains(item.offset) && item.element.start > piece.start && item.element.end < piece.end
+        let voiced = max(0.001, end - start - silence)
+
+        let weights = speechWeights(ns)
+        var before = [Double](repeating: 0, count: length + 1)
+        for unit in 0..<length { before[unit + 1] = before[unit] + weights[unit] }
+        let total = max(before[length], 0.001)
+
+        let sentenceStarts = Set(SpeechSync.segmentRanges(in: spoken).dropFirst().map(\.location))
+        let breaks = Array(sentenceStarts.union(clauseBreaks(in: ns, from: 0, to: length)))
+            .filter { $0 > 0 && $0 < length }
+            .sorted()
+        let matched = matchBreaks(
+            breaks.map { (weight: before[$0], sentence: sentenceStarts.contains($0)) },
+            pauses: zip(pauseAt, quiet).map { (voiced: $0, length: $1.end - $1.start) },
+            total: total, voiced: voiced
+        )
+
+        var knots: [(unit: Int, voiced: Double)] = [(0, 0)]
+        for (breakIndex, pauseIndex) in matched { knots.append((breaks[breakIndex], pauseAt[pauseIndex])) }
+        knots.append((length, voiced))
+        var position = [Double](repeating: 0, count: length + 1)
+        for (from, to) in zip(knots, knots.dropFirst()) where to.unit > from.unit {
+            let span = before[to.unit] - before[from.unit]
+            for unit in from.unit...to.unit {
+                let share = span > 0 ? (before[unit] - before[from.unit]) / span : Double(unit - from.unit) / Double(to.unit - from.unit)
+                position[unit] = from.voiced + share * (to.voiced - from.voiced)
             }
-            guard !commas.isEmpty, inside.count == commas.count,
-                  let pinned = pin(commas, length: piece.to - piece.from, base: piece.from, span: (piece.start, piece.end),
-                                   pauses: inside.map(\.element)) else {
-                refined.append(piece)
-                continue
+        }
+        func time(_ point: Double, afterPause: Bool) -> Double {
+            var seconds = start + point
+            for (at, pause) in zip(pauseAt, quiet) where at < point || (afterPause && at == point) {
+                seconds += pause.end - pause.start
             }
-            anchors += commas.count
-            var from = piece.from
-            var opening = piece.start
-            for (offset, pause) in zip(commas, pinned) {
-                refined.append((from, offset, opening, pause.pause.start))
-                from = offset
-                opening = pause.pause.end
-            }
-            refined.append((from, piece.to, opening, piece.end))
+            return seconds
         }
         var starts = [Double](repeating: 0, count: length)
         var ends = [Double](repeating: 0, count: length)
-        for piece in refined where piece.to > piece.from {
-            let units = Double(piece.to - piece.from)
-            let span = max(0, piece.end - piece.start)
-            for unit in piece.from..<piece.to {
-                starts[unit] = piece.start + Double(unit - piece.from) / units * span
-                ends[unit] = piece.start + Double(unit - piece.from + 1) / units * span
-            }
+        for unit in 0..<length {
+            starts[unit] = time(position[unit], afterPause: true)
+            ends[unit] = max(starts[unit], time(position[unit + 1], afterPause: false))
         }
-        return (SpeechAlignment(startTimes: starts, endTimes: ends), anchors)
+        return (SpeechAlignment(startTimes: starts, endTimes: ends), matched.count)
     }
 
-    /// The longest pauses, one per break and in time order, when each lies near
-    /// where the characters alone would put that break.
-    private static func pin(
-        _ breaks: [Int], length: Int, base: Int = 0, span: (Double, Double), pauses: [SpeechPauses.Pause]
-    ) -> [(index: Int, pause: SpeechPauses.Pause)]? {
-        guard !breaks.isEmpty, pauses.count >= breaks.count, length > 0 else { return nil }
-        let chosen = pauses.enumerated()
-            .sorted { ($0.element.end - $0.element.start) > ($1.element.end - $1.element.start) }
-            .prefix(breaks.count)
-            .sorted { $0.element.start < $1.element.start }
-        let total = span.1 - span.0
-        let slack = total * 0.15 + 0.4
-        for (offset, item) in zip(breaks, chosen) {
-            let expected = span.0 + Double(offset - base) / Double(length) * total
-            let middle = (item.element.start + item.element.end) / 2
-            if abs(middle - expected) > slack { return nil }
+    /// Breaks matched to pauses, both in order, as (break, pause) index pairs. Each
+    /// match earns a reward that grows with the pause and is larger at a sentence
+    /// end; each stretch between matches pays for straying from the overall rate.
+    private static func matchBreaks(
+        _ breaks: [(weight: Double, sentence: Bool)],
+        pauses: [(voiced: Double, length: Double)],
+        total: Double, voiced: Double
+    ) -> [(Int, Int)] {
+        guard !breaks.isEmpty, !pauses.isEmpty, total > 0, voiced > 0 else { return [] }
+        let rate = voiced / total
+        func stretch(from: (Double, Double), to: (Double, Double)) -> Double? {
+            let said = to.0 - from.0
+            let heard = to.1 - from.1
+            guard said > 0, heard > 0 else { return nil }
+            let expected = said * rate
+            let spread = 0.25 * expected + 0.25
+            let off = (heard - expected) / spread
+            return off * off
         }
-        return chosen.map { ($0.offset, $0.element) }
+        func reward(_ item: (weight: Double, sentence: Bool), _ pause: (voiced: Double, length: Double)) -> Double {
+            let skipped = 3 * max(0, pause.length - 0.15)
+            if item.sentence { return 0.6 + 3 * min(pause.length, 0.6) + skipped }
+            return 0.2 + 2.5 * min(pause.length, 0.35) + skipped
+        }
+        let origin = (0.0, 0.0)
+        var best = [[Double]](repeating: [Double](repeating: -.infinity, count: pauses.count), count: breaks.count)
+        var back = [[(Int, Int)?]](repeating: [(Int, Int)?](repeating: nil, count: pauses.count), count: breaks.count)
+        for i in breaks.indices {
+            for j in pauses.indices {
+                let here = (breaks[i].weight, pauses[j].voiced)
+                var score = stretch(from: origin, to: here).map { -$0 } ?? -.infinity
+                var from: (Int, Int)?
+                for k in 0..<i {
+                    for l in 0..<j where best[k][l] > -.infinity {
+                        guard let cost = stretch(from: (breaks[k].weight, pauses[l].voiced), to: here) else { continue }
+                        if best[k][l] - cost > score {
+                            score = best[k][l] - cost
+                            from = (k, l)
+                        }
+                    }
+                }
+                guard score > -.infinity else { continue }
+                best[i][j] = score + reward(breaks[i], pauses[j])
+                back[i][j] = from
+            }
+        }
+        var finish = stretch(from: origin, to: (total, voiced)).map { -$0 } ?? -.infinity
+        var last: (Int, Int)?
+        for i in breaks.indices {
+            for j in pauses.indices where best[i][j] > -.infinity {
+                guard let cost = stretch(from: (breaks[i].weight, pauses[j].voiced), to: (total, voiced)) else { continue }
+                if best[i][j] - cost > finish {
+                    finish = best[i][j] - cost
+                    last = (i, j)
+                }
+            }
+        }
+        var chain: [(Int, Int)] = []
+        while let pair = last {
+            chain.append(pair)
+            last = back[pair.0][pair.1]
+        }
+        return chain.reversed()
+    }
+
+    /// How long each UTF-16 unit takes to say, in rough syllables. A word's vowel
+    /// groups are its syllables; a word with no vowel ("F", "m", "x0") is said as
+    /// letter names, about one and a half syllables each. Spaces cost a little.
+    static func speechWeights(_ ns: NSString) -> [Double] {
+        let length = ns.length
+        var weights = [Double](repeating: 0, count: length)
+        var index = 0
+        while index < length {
+            guard let scalar = UnicodeScalar(ns.character(at: index)) else {
+                index += 1
+                continue
+            }
+            if CharacterSet.whitespacesAndNewlines.contains(scalar) {
+                weights[index] = 0.05
+                index += 1
+                continue
+            }
+            guard CharacterSet.alphanumerics.contains(scalar) else {
+                index += 1
+                continue
+            }
+            var end = index
+            while end < length, let next = UnicodeScalar(ns.character(at: end)), CharacterSet.alphanumerics.contains(next) {
+                end += 1
+            }
+            let word = ns.substring(with: NSRange(location: index, length: end - index))
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            var syllables = 0
+            var inVowel = false
+            var letters = 0
+            for character in word {
+                letters += 1
+                let vowel = "aeiouy".contains(character)
+                if vowel && !inVowel { syllables += 1 }
+                inVowel = vowel
+            }
+            let said = syllables > 0 ? Double(syllables) + 0.15 * Double(letters) : 1.5 * Double(letters)
+            let share = said / Double(end - index)
+            for unit in index..<end { weights[unit] = share }
+            index = end
+        }
+        return weights
     }
 
     /// Sentence and clause breaks `pauseAlignment` tries to pin.

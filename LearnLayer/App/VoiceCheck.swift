@@ -236,6 +236,9 @@ enum VoiceCheck {
             logger.noteAudio(seconds: measured.seconds, trailingSilence: measured.trailingSilence)
             let decoded = measured.seconds
             var alignment = synthesis.alignment.map { SpeechClock.fit($0, to: decoded) }
+            if alignment != nil {
+                print("timing character alignment from the voice")
+            }
             if alignment == nil, let pauses = measured.pauses {
                 let anchored = SpeechClock.pauseAlignment(spoken: text, pauses: pauses)
                 alignment = anchored?.alignment

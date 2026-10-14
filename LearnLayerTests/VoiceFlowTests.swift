@@ -154,6 +154,92 @@ struct VoiceFlowTests {
         #expect(VoiceCheckPlan.pausesLine(pauses: 2, anchors: 2, breaks: 2) == "pauses 2 anchored 2 of 2")
     }
 
+    static let formulaAnswerRaw = "A fórmula diz que a força resultante sobre um corpo é igual à massa vezes a aceleração. [[1]]F é a força total, [[2]]m é a massa e [[3]]a é a aceleração. Com a mesma força, quanto maior a massa, menor a aceleração. Na tua página, o [[4]]a aparece na equação da posição, e é esta força que o produz. Queres que ligue as duas ideias com um exemplo?"
+
+    static var formulaAnswerReply: String {
+        """
+        {"spoken":"\(formulaAnswerRaw)","drawing":[
+          {"op":"formula","term":null,"latex":"F = ma","segment":0,"anchor":"A fórmula diz","point":null},
+          {"op":"circle","term":"F","segment":null,"anchor":null,"point":null},
+          {"op":"circle","term":"m","segment":null,"anchor":null,"point":null},
+          {"op":"circle","term":"a","segment":null,"anchor":null,"point":null}
+        ]}
+        """
+    }
+
+    /// A voice that is not the syllable model: letters vary in length, the symbols are
+    /// said as letter names, commas and sentence ends pause, and a few plosives leave
+    /// short gaps inside words. The comma after "força total" pauses longer than the
+    /// sentence end after it. Returns each unit's start and the pauses heard.
+    private static func spokenTimeline(_ text: String) -> (starts: [Double], pauses: SpeechPauses) {
+        let ns = text as NSString
+        let commaPauses = [0.38, 0.22, 0.18, 0.26, 0.2]
+        let sentencePauses = [0.42, 0.28, 0.48, 0.38]
+        let plosives: Set<Int> = [
+            ns.range(of: "força resultante").location + 3,
+            ns.range(of: "aceleração").location + 5,
+            ns.range(of: "exemplo").location + 3,
+        ]
+        let letterNames: Set<Int> = [ns.range(of: "F é").location, ns.range(of: "m é").location]
+        var clock = 0.05
+        var starts: [Double] = []
+        var quiet: [SpeechPauses.Pause] = []
+        var commas = 0, sentences = 0
+        for unit in 0..<ns.length {
+            starts.append(clock)
+            let character = Character(UnicodeScalar(ns.character(at: unit))!)
+            if letterNames.contains(unit) {
+                clock += 0.3
+            } else if character.isLetter {
+                clock += 0.05 * (1 + 0.35 * sin(Double(unit) * 1.7))
+            } else if character == " " {
+                clock += 0.03
+            }
+            var pause = 0.0
+            if character == ",", commas < commaPauses.count { pause = commaPauses[commas]; commas += 1 }
+            if ".?".contains(character), sentences < sentencePauses.count, unit + 1 < ns.length {
+                pause = sentencePauses[sentences]; sentences += 1
+            }
+            if plosives.contains(unit) { pause = 0.13 }
+            if pause > 0 {
+                quiet.append(.init(start: clock, end: clock + pause))
+                clock += pause
+            }
+        }
+        return (starts, SpeechPauses(speechStart: 0.05, speechEnd: clock, pauses: quiet))
+    }
+
+    @Test func theSymbolsOfAFormulaAreTimedWhereTheyAreSaid() throws {
+        let reply = try VoiceTutorReply.decode(from: Self.formulaAnswerReply)
+        let spoken = reply.spoken as NSString
+        #expect(reply.spoken.hasPrefix("A fórmula diz"))
+        #expect(!reply.spoken.contains("[["))
+        let heard = Self.spokenTimeline(reply.spoken)
+        let timed = try #require(SpeechClock.pauseAlignment(spoken: reply.spoken, pauses: heard.pauses))
+        #expect(timed.anchors >= 6)
+        let cues = SpeechSync.schedule(spoken: reply.spoken, marks: reply.drawing.map(\.cueMark), alignment: timed.alignment)
+
+        let symbols = ["F é a força", "m é a massa", "a é a aceleração"].map { spoken.range(of: $0).location }
+        var times: [Double] = []
+        for (index, at) in zip([1, 2, 3], symbols) {
+            #expect(reply.drawing[index].mentionUTF16 == at)
+            let cue = try #require(cues.first { $0.index == index && $0.startUTF16 == at })
+            let time = try #require(cue.startTime)
+            #expect(abs(time - heard.starts[at]) < 0.25, "mark \(index) at \(time), said at \(heard.starts[at])")
+            times.append(time)
+        }
+        #expect(times[1] - times[0] > 0.9)
+        #expect(times[2] - times[1] > 0.6)
+
+        let sentence = spoken.range(of: "Com a mesma").location
+        #expect(abs(timed.alignment.startTimes[sentence] - heard.starts[sentence]) < 0.05)
+        for unit in stride(from: 0, to: spoken.length, by: 7) {
+            #expect(abs(timed.alignment.startTimes[unit] - heard.starts[unit]) < 0.5, "unit \(unit)")
+        }
+        let weights = SpeechClock.speechWeights("F é" as NSString)
+        #expect(weights[0] > weights[2])
+    }
+
     @Test func aRingKeepsOffTheGlyphBesideIt() {
         let m = MarkRect(x: 0, y: 4, width: 12, height: 12)
         let a = MarkRect(x: 13.4, y: 8, width: 8.6, height: 8)
