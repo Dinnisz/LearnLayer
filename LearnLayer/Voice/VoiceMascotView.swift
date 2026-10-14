@@ -18,10 +18,9 @@ struct MascotLook: Equatable {
 
 /// The smoothing behind `MascotLook`: the shape, size and colour ease to their targets
 /// instead of snapping, and the age of a feedback cue is counted from when it first shows.
+/// A `blend` is a morph the caller already eased (the demo pass); it is drawn as given.
 final class MascotBodyState {
-    private var orb = SmoothValue(1)
-    private var pen = SmoothValue(0)
-    private var arrow = SmoothValue(0)
+    private var shape = SmoothMorph(.settled(on: .orb))
     private var scale = SmoothValue(1)
     private var good = SmoothValue(0)
     private var bad = SmoothValue(0)
@@ -30,8 +29,8 @@ final class MascotBodyState {
     private var cue: MascotTransient?
     private var cueStart = 0.0
 
-    func advance(frame: MascotFrame, time: Double) -> MascotLook {
-        let morph = MascotMorph.settled(on: frame.shape)
+    func advance(frame: MascotFrame, time: Double, blend: MascotMorph? = nil) -> MascotLook {
+        let morphGoal = (blend ?? MascotMorph.settled(on: frame.shape)).normalized
         let scaleGoal = VoiceMascot.bodyScale(for: frame)
         let goodGoal = frame.transient == .correct ? 1.0 : 0.0
         let badGoal = frame.transient == .wrong ? 1.0 : 0.0
@@ -43,22 +42,22 @@ final class MascotBodyState {
         lastTime = time
         if !primed || !frame.animates {
             primed = true
-            orb = SmoothValue(morph.orb)
-            pen = SmoothValue(morph.pen)
-            arrow = SmoothValue(morph.arrow)
+            shape = SmoothMorph(morphGoal)
             scale = SmoothValue(scaleGoal)
             good = SmoothValue(goodGoal)
             bad = SmoothValue(badGoal)
         } else if dt > 0 {
-            orb.advance(toward: morph.orb, smoothTime: 0.1, dt: dt)
-            pen.advance(toward: morph.pen, smoothTime: 0.1, dt: dt)
-            arrow.advance(toward: morph.arrow, smoothTime: 0.1, dt: dt)
+            if blend != nil {
+                shape = SmoothMorph(morphGoal)
+            } else {
+                shape.advance(toward: morphGoal, dt: dt)
+            }
             scale.advance(toward: scaleGoal, smoothTime: 0.4, dt: dt)
             good.advance(toward: goodGoal, smoothTime: 0.08, dt: dt)
             bad.advance(toward: badGoal, smoothTime: 0.08, dt: dt)
         }
         return MascotLook(
-            morph: MascotMorph(orb: orb.value, pen: pen.value, arrow: arrow.value).normalized,
+            morph: shape.value,
             scale: scale.value,
             good: min(1, max(0, good.value)),
             bad: min(1, max(0, bad.value)),
@@ -72,6 +71,8 @@ final class MascotBodyState {
 struct VoiceMascotView: View {
     var frame: MascotFrame
     var isVisible = true
+    /// An outline blend the caller already eased. Nil morphs toward `frame.shape`.
+    var blend: MascotMorph? = nil
 
     @State private var bodyState = MascotBodyState()
 
@@ -84,7 +85,7 @@ struct VoiceMascotView: View {
             .overlay {
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !frame.animates || !isVisible)) { timeline in
                     let time = timeline.date.timeIntervalSinceReferenceDate
-                    let look = bodyState.advance(frame: frame, time: time)
+                    let look = bodyState.advance(frame: frame, time: time, blend: blend)
                     Canvas { context, size in
                         draw(in: &context, size: size, time: time, look: look)
                     }

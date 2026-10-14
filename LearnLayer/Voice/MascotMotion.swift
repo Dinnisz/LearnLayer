@@ -42,6 +42,14 @@ nonisolated struct MascotMorph: Equatable, Sendable {
 
     /// True while any of the body is a pen or an arrow.
     var isShaped: Bool { normalized.orb < 0.999 }
+
+    func weight(of shape: MascotShape) -> Double {
+        switch shape {
+        case .orb: return normalized.orb
+        case .pen: return normalized.pen
+        case .arrow: return normalized.arrow
+        }
+    }
 }
 
 /// The outlines the body morphs between. Each has the same number of points, picked
@@ -90,7 +98,8 @@ nonisolated enum MascotShapes {
         }
     }
 
-    /// The blend of the three outlines by their weights.
+    /// The blend of the three outlines by their weights. The weights ease, so this
+    /// is the in-between shape of a fluid morph rather than a swap of silhouettes.
     static func morphed(_ morph: MascotMorph) -> [MascotPoint] {
         let weights = morph.normalized
         return (0..<samples).map { index in
@@ -197,6 +206,13 @@ nonisolated struct SmoothPoint: Equatable, Sendable {
         firstY.value += dy
         secondY.value += dy
     }
+
+    mutating func stop() {
+        firstX.velocity = 0
+        firstY.velocity = 0
+        secondX.velocity = 0
+        secondY.velocity = 0
+    }
 }
 
 nonisolated enum MascotKinematics {
@@ -251,6 +267,60 @@ nonisolated enum MascotKinematics {
 
     /// Smaller when it has nothing to do.
     static let restScale = 0.8
+
+    /// Each of the two springs in a shape change. One spring of 0.1 closed the
+    /// gap in about a quarter of a second, which read as a snap. Cascaded, these
+    /// ease in and out, and the outline is 95% of the way there in about a second.
+    static let morphSmoothTime = 0.26
+
+    /// Seconds until `to` is 95% of the body, using the same springs the view does.
+    static func morphDuration(from start: MascotShape, to end: MascotShape) -> Double {
+        guard start != end else { return 0 }
+        var morph = SmoothMorph(.settled(on: start))
+        let goal = MascotMorph.settled(on: end)
+        let dt = 1.0 / 60
+        for frame in 1...(60 * 4) {
+            morph.advance(toward: goal, dt: dt)
+            if morph.value.weight(of: end) >= 0.95 { return Double(frame) * dt }
+        }
+        return .infinity
+    }
+}
+
+/// Shape weights that ease in and out: two critically damped springs in a row,
+/// the same idea as `SmoothPoint`, so a morph starts at rest and arrives at rest.
+nonisolated struct SmoothMorph: Equatable, Sendable {
+    private var leadOrb: SmoothValue
+    private var leadPen: SmoothValue
+    private var leadArrow: SmoothValue
+    private var orb: SmoothValue
+    private var pen: SmoothValue
+    private var arrow: SmoothValue
+
+    init(_ morph: MascotMorph) {
+        let morph = morph.normalized
+        leadOrb = SmoothValue(morph.orb)
+        leadPen = SmoothValue(morph.pen)
+        leadArrow = SmoothValue(morph.arrow)
+        orb = SmoothValue(morph.orb)
+        pen = SmoothValue(morph.pen)
+        arrow = SmoothValue(morph.arrow)
+    }
+
+    var value: MascotMorph {
+        MascotMorph(orb: orb.value, pen: pen.value, arrow: arrow.value).normalized
+    }
+
+    mutating func advance(toward target: MascotMorph, dt: Double) {
+        let target = target.normalized
+        let smooth = MascotKinematics.morphSmoothTime
+        leadOrb.advance(toward: target.orb, smoothTime: smooth, dt: dt)
+        leadPen.advance(toward: target.pen, smoothTime: smooth, dt: dt)
+        leadArrow.advance(toward: target.arrow, smoothTime: smooth, dt: dt)
+        orb.advance(toward: leadOrb.value, smoothTime: smooth, dt: dt)
+        pen.advance(toward: leadPen.value, smoothTime: smooth, dt: dt)
+        arrow.advance(toward: leadArrow.value, smoothTime: smooth, dt: dt)
+    }
 }
 
 nonisolated struct ConfettiParticle: Equatable, Sendable {
@@ -370,5 +440,277 @@ final class MascotChaser {
     func shift(byX dx: Double, y dy: Double) {
         follower?.shift(byX: dx, y: dy)
         trail = trail.map { Sample(time: $0.time, point: MascotPoint(x: $0.point.x + dx, y: $0.point.y + dy)) }
+    }
+
+    /// Puts the body on `point` and forgets its speed, so a scripted stroke can
+    /// hand the springs a resting start when the stroke ends.
+    func relocate(to point: MascotPoint) {
+        if let here = position {
+            follower?.shift(byX: point.x - here.x, y: point.y - here.y)
+            follower?.stop()
+        } else {
+            follower = SmoothPoint(point)
+        }
+        trail.removeAll()
+    }
+}
+
+/// The pass the mascot demo plays on an exercise page, and the stills `-mascotDemoDir` writes.
+/// The body rests in the corner, glides to a solution line, becomes a pen, underlines the
+/// whole formula, circles one symbol (blue, and no underline), becomes an orb and goes home.
+nonisolated enum MascotPreview {
+    static let stageWidth = 680.0
+    static let stageHeight = 420.0
+
+    enum Kind: Equatable, Sendable {
+        case rest
+        case glide
+        case becomePen
+        case underline
+        case circle
+        case becomeOrb
+        case returnHome
+    }
+
+    struct Beat: Equatable, Sendable {
+        var kind: Kind
+        var seconds: Double
+    }
+
+    /// Long enough that a glide settles before the morph, and a morph settles before the stroke.
+    static let beats: [Beat] = [
+        Beat(kind: .rest, seconds: 0.7),
+        Beat(kind: .glide, seconds: 2.05),
+        Beat(kind: .becomePen, seconds: 1.2),
+        Beat(kind: .underline, seconds: 1.6),
+        Beat(kind: .circle, seconds: 1.35),
+        Beat(kind: .becomeOrb, seconds: 1.2),
+        Beat(kind: .returnHome, seconds: 2.75),
+    ]
+
+    static var duration: Double { beats.reduce(0) { $0 + $1.seconds } }
+
+    struct Glyph: Equatable, Sendable {
+        var text: String
+        var rect: MarkRect
+        /// The one symbol that turns blue and is circled.
+        var circled: Bool
+    }
+
+    /// A solution line. The `a` is the symbol; the underline spans every glyph.
+    static let glyphs: [Glyph] = [
+        Glyph(text: "v", rect: MarkRect(x: 248, y: 170, width: 18, height: 28), circled: false),
+        Glyph(text: "=", rect: MarkRect(x: 274, y: 170, width: 20, height: 28), circled: false),
+        Glyph(text: "v\u{2080}", rect: MarkRect(x: 304, y: 170, width: 32, height: 28), circled: false),
+        Glyph(text: "+", rect: MarkRect(x: 346, y: 170, width: 18, height: 28), circled: false),
+        Glyph(text: "a", rect: MarkRect(x: 374, y: 168, width: 20, height: 32), circled: true),
+        Glyph(text: "t", rect: MarkRect(x: 404, y: 170, width: 16, height: 28), circled: false),
+    ]
+
+    static var formulaRect: MarkRect {
+        let minX = glyphs.map(\.rect.x).min() ?? 0
+        let minY = glyphs.map(\.rect.y).min() ?? 0
+        let maxX = glyphs.map { $0.rect.x + $0.rect.width }.max() ?? minX
+        let maxY = glyphs.map { $0.rect.y + $0.rect.height }.max() ?? minY
+        return MarkRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+    }
+
+    static var symbolRect: MarkRect {
+        glyphs.first { $0.circled }?.rect ?? formulaRect
+    }
+
+    static var underlinePath: [MascotPoint] {
+        OrbAim.plan(kind: .underline, placed: formulaRect, ink: nil, spot: formulaRect).path
+    }
+
+    static var circlePath: [MascotPoint] {
+        OrbAim.plan(kind: .circle, placed: symbolRect, ink: nil, spot: symbolRect).path
+    }
+
+    /// Where the pen's centre sits when its nib is on the start of the underline.
+    static var lineAnchor: MascotPoint {
+        center(placing: .pen, on: underlinePath[0])
+    }
+
+    /// The corner the exercise overlay uses: bottom trailing, inset by the body.
+    static var home: MascotPoint {
+        let inset = 20 + VoiceMascot.size / 2
+        return MascotPoint(x: stageWidth - inset, y: stageHeight - inset)
+    }
+
+    struct FrameSample: Equatable, Sendable {
+        var time: Double
+        var beat: Kind
+        var shape: MascotShape
+        var morph: MascotMorph
+        var center: MascotPoint
+        var highlight: HighlightStyle?
+        /// 0...1 along the stroke being drawn. Zero when nothing is being drawn.
+        var stroke: Double
+        var trail: [MascotPoint]
+
+        var symbolBlue: Bool { highlight == .circleSymbol }
+    }
+
+    /// One still per beat, at a moment that shows that beat. Names are the PNG stems.
+    static var stills: [(name: String, time: Double)] {
+        [
+            ("00-corner", time(of: .rest, fraction: 0.5)),
+            ("01-glide", time(of: .glide, fraction: 0.45)),
+            ("02-morph-pen", time(of: .becomePen, fraction: 0.45)),
+            ("03-underline", time(of: .underline, fraction: 0.55)),
+            ("04-circle", time(of: .circle, fraction: 0.55)),
+            ("05-morph-orb", time(of: .becomeOrb, fraction: 0.45)),
+            ("06-return", time(of: .returnHome, fraction: 0.45)),
+        ]
+    }
+
+    static func start(of kind: Kind) -> Double {
+        var cursor = 0.0
+        for beat in beats {
+            if beat.kind == kind { return cursor }
+            cursor += beat.seconds
+        }
+        return cursor
+    }
+
+    static func time(of kind: Kind, fraction: Double) -> Double {
+        let seconds = beats.first { $0.kind == kind }?.seconds ?? 0
+        return start(of: kind) + seconds * fraction
+    }
+
+    static func sample(at time: Double) -> FrameSample {
+        let chaser = MascotChaser()
+        var morph = SmoothMorph(.settled(on: .orb))
+        let dt = 1.0 / 60
+        var now = 0.0
+        _ = chaser.advance(to: home, smoothTime: 0.3, now: 0, snap: true)
+        var latest = placed(at: 0, morph: morph.value, center: home, trail: [])
+        let end = min(max(time, 0), max(duration - 1e-4, 0))
+        while now < end - 1e-9 {
+            let step = min(dt, end - now)
+            now += step
+            let placedBeat = beat(at: now)
+            let goal = goal(placedBeat)
+            morph.advance(toward: MascotMorph.settled(on: goal.shape), dt: step)
+            let center = move(chaser, to: goal, now: now)
+            latest = placed(at: now, morph: morph.value, center: center, trail: chaser.trail.map(\.point))
+        }
+        return latest
+    }
+
+    static func caption(for kind: Kind) -> String {
+        switch kind {
+        case .rest: return "Resting in the corner"
+        case .glide: return "Gliding to the solution"
+        case .becomePen: return "Morphing into a pen"
+        case .underline: return "Underlining the formula"
+        case .circle: return "Circling a symbol"
+        case .becomeOrb: return "Morphing back into an orb"
+        case .returnHome: return "Returning to the corner"
+        }
+    }
+
+    // MARK: - Simulation
+
+    private struct Moment {
+        var kind: Kind
+        var local: Double
+        var length: Double
+    }
+
+    private struct Goal {
+        var point: MascotPoint
+        var shape: MascotShape
+        var drawing: Bool
+    }
+
+    private static func beat(at time: Double) -> Moment {
+        var cursor = 0.0
+        for (index, beat) in beats.enumerated() {
+            let ends = cursor + beat.seconds
+            if time < ends || index == beats.count - 1 {
+                return Moment(kind: beat.kind, local: max(0, time - cursor), length: beat.seconds)
+            }
+            cursor = ends
+        }
+        let last = beats[beats.count - 1]
+        return Moment(kind: last.kind, local: last.seconds, length: last.seconds)
+    }
+
+    private static func goal(_ moment: Moment) -> Goal {
+        switch moment.kind {
+        case .rest:
+            return Goal(point: home, shape: .orb, drawing: false)
+        case .glide, .becomePen:
+            return Goal(point: lineAnchor, shape: moment.kind == .glide ? .orb : .pen, drawing: false)
+        case .underline:
+            let tip = point(on: underlinePath, fraction: MascotKinematics.ease(progress(moment)))
+            return Goal(point: center(placing: .pen, on: tip), shape: .pen, drawing: true)
+        case .circle:
+            let tip = point(on: circlePath, fraction: MascotKinematics.ease(progress(moment)))
+            return Goal(point: center(placing: .pen, on: tip), shape: .pen, drawing: true)
+        case .becomeOrb:
+            let tip = circlePath.last ?? lineAnchor
+            return Goal(point: center(placing: .pen, on: tip), shape: .orb, drawing: false)
+        case .returnHome:
+            return Goal(point: home, shape: .orb, drawing: false)
+        }
+    }
+
+    private static func move(_ chaser: MascotChaser, to goal: Goal, now: Double) -> MascotPoint {
+        if goal.drawing {
+            // The stroke's own ease is the motion, so the nib stays on the ink.
+            // The chaser rests there and the trip home leaves from that spot.
+            chaser.relocate(to: goal.point)
+            return goal.point
+        }
+        let here = chaser.position ?? home
+        let distance = hypot(goal.point.x - here.x, goal.point.y - here.y)
+        let returning = goal.point == home && distance > 1
+        let smooth = MascotKinematics.travelSmoothTime(distance: distance, returning: returning)
+        return chaser.advance(to: goal.point, smoothTime: smooth, now: now, snap: false)
+    }
+
+    private static func placed(at time: Double, morph: MascotMorph, center: MascotPoint, trail: [MascotPoint]) -> FrameSample {
+        let moment = beat(at: time)
+        let highlight: HighlightStyle?
+        switch moment.kind {
+        case .underline: highlight = .underlineFormula
+        case .circle: highlight = .circleSymbol
+        default: highlight = nil
+        }
+        let drawing = moment.kind == .underline || moment.kind == .circle
+        return FrameSample(
+            time: time,
+            beat: moment.kind,
+            shape: goal(moment).shape,
+            morph: morph,
+            center: center,
+            highlight: highlight,
+            stroke: drawing ? MascotKinematics.ease(progress(moment)) : 0,
+            trail: trail
+        )
+    }
+
+    private static func progress(_ moment: Moment) -> Double {
+        guard moment.length > 0 else { return 1 }
+        return min(1, max(0, moment.local / moment.length))
+    }
+
+    private static func center(placing shape: MascotShape, on tip: MascotPoint) -> MascotPoint {
+        let offset = MascotShapes.tip(of: shape)
+        return MascotPoint(x: tip.x - offset.x * VoiceMascot.reach, y: tip.y - offset.y * VoiceMascot.reach)
+    }
+
+    private static func point(on path: [MascotPoint], fraction: Double) -> MascotPoint {
+        guard let first = path.first else { return .init(x: 0, y: 0) }
+        guard path.count > 1 else { return first }
+        let fraction = min(1, max(0, fraction))
+        let position = fraction * Double(path.count - 1)
+        let index = min(Int(position), path.count - 2)
+        let along = position - Double(index)
+        let from = path[index], to = path[index + 1]
+        return MascotPoint(x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along)
     }
 }

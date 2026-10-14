@@ -53,6 +53,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if MascotDemo.isRequested {
+            if let directory = MascotDemo.frameDirectory {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        let url = URL(fileURLWithPath: directory, isDirectory: true)
+                        guard MascotDemo.renderFrames(to: url) else { exit(EXIT_FAILURE) }
+                        DebugExit.finish("frames: \(directory)")
+                    }
+                }
+                return
+            }
             DispatchQueue.main.async {
                 for window in NSApp.windows where window.title == "Mascot Demo" {
                     window.makeKeyAndOrderFront(nil)

@@ -199,4 +199,103 @@ struct MascotMotionTests {
         #expect(still.tip(at: 5) == MascotPoint(x: 1, y: 2))
         #expect(!still.isDrawing(at: 0))
     }
+
+    @Test func aShapeMorphLastsBetweenEightTenthsAndOnePointTwoSeconds() {
+        let changes: [(MascotShape, MascotShape)] = [(.orb, .pen), (.pen, .arrow), (.arrow, .orb)]
+        for (from, to) in changes {
+            let seconds = MascotKinematics.morphDuration(from: from, to: to)
+            #expect(seconds >= 0.8 && seconds <= 1.2, "\(from) to \(to) took \(seconds)")
+        }
+
+        var morph = SmoothMorph(.settled(on: .orb))
+        let pen = MascotMorph.settled(on: .pen)
+        for _ in 0..<7 { morph.advance(toward: pen, dt: 1.0 / 60) }
+        #expect(morph.value.weight(of: .pen) < 0.05, "a morph eases in")
+
+        morph = SmoothMorph(.settled(on: .pen))
+        var previous = MascotShapes.morphed(morph.value)
+        var peak = 0.0
+        let arrow = MascotMorph.settled(on: .arrow)
+        for _ in 0..<120 {
+            morph.advance(toward: arrow, dt: 1.0 / 60)
+            let outline = MascotShapes.morphed(morph.value)
+            for index in outline.indices {
+                let step = hypotenuse(outline[index].x - previous[index].x, outline[index].y - previous[index].y)
+                peak = max(peak, step)
+            }
+            previous = outline
+        }
+        #expect(peak > 0 && peak < 0.35, "the outline morphs fluidly instead of jumping")
+        #expect(morph.value.weight(of: .arrow) > 0.95)
+    }
+
+    @Test func thePreviewPassUnderlinesThenCirclesAndReturnsHome() {
+        #expect(MascotPreview.beats.map(\.kind) == [
+            .rest, .glide, .becomePen, .underline, .circle, .becomeOrb, .returnHome,
+        ])
+        #expect(MascotPreview.stills.map(\.name) == [
+            "00-corner", "01-glide", "02-morph-pen", "03-underline", "04-circle", "05-morph-orb", "06-return",
+        ])
+        let times = MascotPreview.stills.map(\.time)
+        #expect(times == times.sorted())
+
+        let rest = MascotPreview.sample(at: MascotPreview.time(of: .rest, fraction: 0.4))
+        #expect(rest.beat == .rest)
+        #expect(rest.shape == .orb)
+        #expect(rest.highlight == nil)
+        #expect(!rest.symbolBlue)
+        #expect(hypotenuse(rest.center.x - MascotPreview.home.x, rest.center.y - MascotPreview.home.y) < 2)
+
+        let trip = hypotenuse(
+            MascotPreview.lineAnchor.x - MascotPreview.home.x,
+            MascotPreview.lineAnchor.y - MascotPreview.home.y
+        )
+        let early = MascotPreview.sample(at: MascotPreview.time(of: .glide, fraction: 0.12))
+        let moved = hypotenuse(early.center.x - MascotPreview.home.x, early.center.y - MascotPreview.home.y)
+        #expect(early.shape == .orb)
+        #expect(early.highlight == nil)
+        #expect(moved > 1 && moved < trip * 0.25, "the glide eases in")
+
+        let arrived = MascotPreview.sample(at: MascotPreview.time(of: .glide, fraction: 1) - 1.0 / 60)
+        #expect(hypotenuse(arrived.center.x - MascotPreview.lineAnchor.x, arrived.center.y - MascotPreview.lineAnchor.y) < 24)
+
+        let pen = MascotPreview.sample(at: MascotPreview.time(of: .becomePen, fraction: 1) - 1.0 / 60)
+        #expect(pen.beat == .becomePen)
+        #expect(pen.highlight == nil)
+        #expect(pen.morph.weight(of: .pen) >= 0.95)
+
+        let line = MascotPreview.sample(at: MascotPreview.time(of: .underline, fraction: 0.55))
+        #expect(line.highlight == .underlineFormula)
+        #expect(line.shape == .pen)
+        #expect(!line.symbolBlue)
+        #expect(line.stroke > 0.2 && line.stroke < 0.9)
+
+        let ring = MascotPreview.sample(at: MascotPreview.time(of: .circle, fraction: 0.55))
+        #expect(ring.highlight == .circleSymbol)
+        #expect(ring.symbolBlue)
+        #expect(ring.shape == .pen)
+        #expect(ring.stroke > 0.2 && ring.stroke < 0.9)
+
+        var seen: [String] = []
+        var cursor = 0.0
+        while cursor <= MascotPreview.duration {
+            let highlight = MascotPreview.sample(at: min(cursor, MascotPreview.duration - 1e-4)).highlight
+            let name: String
+            switch highlight {
+            case .underlineFormula: name = "underline"
+            case .circleSymbol: name = "circle"
+            case nil: name = "none"
+            }
+            if seen.last != name { seen.append(name) }
+            cursor += 0.05
+        }
+        #expect(seen == ["none", "underline", "circle", "none"])
+
+        let home = MascotPreview.sample(at: MascotPreview.duration - 1.0 / 60)
+        #expect(home.beat == .returnHome)
+        #expect(home.shape == .orb)
+        #expect(home.highlight == nil)
+        #expect(home.morph.weight(of: .orb) >= 0.95)
+        #expect(hypotenuse(home.center.x - MascotPreview.home.x, home.center.y - MascotPreview.home.y) < 24)
+    }
 }
