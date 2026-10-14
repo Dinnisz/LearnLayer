@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import SwiftMath
 import Testing
 @testable import LearnLayer
 
@@ -29,6 +30,41 @@ import Testing
             }
         }
         return nil
+    }
+
+    /// 2.1 step 3: `\nexists` must typeset as ∄ (U+2204), not vanish before `\lim`.
+    @Test func nexistsRendersBeforeLim() throws {
+        let raw = #"-\tfrac92\neq\tfrac16 \Rightarrow \nexists \lim_{x\to3} f(x)"#
+        let latex = MathView.resolvingColors(LatexText.normalized(raw))
+        #expect(latex.contains(#"\nexists"#))
+        MathSymbols.register()
+        let label = MTMathUILabel()
+        label.fontSize = 15
+        label.latex = latex
+        #expect(label.error == nil)
+        let list = try #require(label.mathList)
+        #expect(Self.mathListContainsNexists(list))
+        let typeset = try #require(MathLabel.render(latex, fontSize: 15))
+        #expect(typeset.image.size.width > 40)
+    }
+
+    private static func mathListContainsNexists(_ list: MTMathList) -> Bool {
+        let symbol = "\u{2204}"
+        for atom in list.atoms {
+            if atom.nucleus == symbol { return true }
+            if let sub = atom.subScript, mathListContainsNexists(sub) { return true }
+            if let sup = atom.superScript, mathListContainsNexists(sup) { return true }
+            if let frac = atom as? MTFraction {
+                if let num = frac.numerator, mathListContainsNexists(num) { return true }
+                if let den = frac.denominator, mathListContainsNexists(den) { return true }
+            }
+            if let rad = atom as? MTRadical {
+                if let body = rad.radicand, mathListContainsNexists(body) { return true }
+                if let degree = rad.degree, mathListContainsNexists(degree) { return true }
+            }
+            if let inner = atom as? MTInner, let body = inner.innerList, mathListContainsNexists(body) { return true }
+        }
+        return false
     }
 
     @Test func aShortFormulaSitsOnItsBaselineInsideItsImage() throws {
