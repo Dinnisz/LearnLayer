@@ -640,4 +640,39 @@ import Testing
         }
     }
 
+
+    @Test func anEndpointLabelClearsTheCrossingAndTheAxis() {
+        let template = IllustrationTemplate(
+            kind: .function,
+            f: "4 - exp(3*(x+1)) + x/2",
+            xMin: -1.25, xMax: 0.25,
+            marks: [
+                .init(x: "-1", text: "h(-1) = 5/2 > 0"),
+                .init(x: "0", text: "h(0) = 4 - exp(3) < 0"),
+            ]
+        )
+        let compiled = template.compile(language: "Portuguese (Portugal)")
+        let axis = compiled.elements.first { element in
+            guard element.kind == .arrow, let y = Double(element.y ?? ""), let y2 = Double(element.y2 ?? "") else { return false }
+            return abs(y - y2) < 0.02
+        }
+        let axisY = Double(axis?.y ?? "") ?? 0
+        let label = compiled.elements.first { $0.kind == .label && ($0.text?.contains("h(0)") == true) }
+        let box = TemplateBuilder.labelBox(
+            x: Double(label?.x ?? "") ?? 0, y: Double(label?.y ?? "") ?? 0, text: label?.text ?? "", height: 0.62
+        )
+        #expect(box.maxY < axisY - 0.05 || box.minY > axisY + 0.05)
+        // Value marks are accent points too. The crossing is the one on the axis.
+        let crossing = compiled.elements
+            .filter { $0.kind == .point && $0.color == "accent" }
+            .min { lhs, rhs in
+                abs((Double(lhs.y ?? "") ?? 0) - axisY) < abs((Double(rhs.y ?? "") ?? 0) - axisY)
+            }
+        if let x = Double(crossing?.x ?? ""), let y = Double(crossing?.y ?? "") {
+            let outside = x < box.minX - 0.05 || x > box.maxX + 0.05 || y < box.minY - 0.05 || y > box.maxY + 0.05
+            #expect(outside)
+        } else {
+            #expect(Bool(false))
+        }
+    }
 }

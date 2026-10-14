@@ -376,7 +376,10 @@ struct TemplateBuilder {
         return (x, x + width, y - height / 2, y + height / 2)
     }
 
-    func bestPlace(for text: String, at x: Double, _ y: Double, avoiding avoid: [(Double, Double)]) -> (Double, Double) {
+    func bestPlace(
+        for text: String, at x: Double, _ y: Double, avoiding avoid: [(Double, Double)],
+        clearOfAxisAt axisY: Double? = nil, axisX: Double? = nil
+    ) -> (Double, Double) {
         let w = width(of: text)
         let height = 0.62
         let shifts = [
@@ -390,11 +393,21 @@ struct TemplateBuilder {
         // Always offer a spot forced inside the picture, so a label at the
         // top of a small plot is moved down instead of clipped.
         candidates.append((min(max(0.2, x), 9.7 - w), min(max(0.55, y), 5.25)))
+        // A value far below the axis (h(0) ≈ −16) must not sit on the crossing.
+        if let axisY, y < axisY - 0.45 {
+            candidates.append((min(max(0.15, x - w), 9.75 - w), min(5.15, axisY + 0.7)))
+            candidates.append((min(max(0.15, x), 9.75 - w), min(5.15, axisY + 1.25)))
+        }
+        if let axisY, y > axisY + 0.45 {
+            candidates.append((min(max(0.15, x), 9.75 - w), max(0.4, axisY - 0.85)))
+        }
         func cost(_ place: (Double, Double)) -> Int {
             let box = Self.labelBox(x: place.0, y: place.1, text: text, charWidth: charWidth, height: height)
             let padded = (minX: box.minX - 0.06, maxX: box.maxX + 0.06, minY: box.minY - 0.04, maxY: box.maxY + 0.04)
             var cost = avoid.filter { $0.0 >= padded.minX && $0.0 <= padded.maxX && $0.1 >= padded.minY && $0.1 <= padded.maxY }.count
             if box.minX < 0.12 || box.maxX > 9.88 || box.minY < 0.22 || box.maxY > 5.72 { cost += 1000 }
+            if let axisY, abs(y - axisY) > 0.35, box.minY < axisY + 0.12, box.maxY > axisY - 0.12 { cost += 500 }
+            if let axisX, abs(x - axisX) > 0.35, box.minX < axisX + 0.12, box.maxX > axisX - 0.12 { cost += 500 }
             return cost
         }
         return candidates.min { cost($0) < cost($1) } ?? candidates[0]
@@ -745,11 +758,22 @@ struct TemplateBuilder {
         }
         tick = (xLow / xStep).rounded(.up) * xStep
         while tick <= xHigh { avoid += [(wx(tick), axisY - 0.3), (wx(tick) - 0.15, axisY - 0.3), (wx(tick) + 0.15, axisY - 0.3)]; tick += xStep }
+        for step in 0...24 {
+            let t = Double(step) / 24
+            avoid.append((left + (right - left) * t, axisY))
+            avoid.append((axisX, bottom + (top - bottom) * t))
+        }
+        if let crossing = Self.signChange(of: primary, from: shown.map(\.x).min() ?? xLow, to: shown.map(\.x).max() ?? xHigh),
+           (yLow...yHigh).contains(0) {
+            for dx in [-0.18, 0, 0.18] {
+                for dy in [-0.18, 0, 0.18] { avoid.append((wx(crossing) + dx, wy(0) + dy)) }
+            }
+        }
         for mark in shown {
             point(Self.n(wx(mark.x)), Self.n(wy(mark.y)))
             // The numbers are the app's: the curve's own point.
             guard let text = markText(mark.text, x: mark.x, y: mark.y, addingCoordinates: true) else { continue }
-            let place = bestPlace(for: text, at: wx(mark.x), wy(mark.y), avoiding: avoid)
+            let place = bestPlace(for: text, at: wx(mark.x), wy(mark.y), avoiding: avoid, clearOfAxisAt: axisY, axisX: axisX)
             label(Self.n(place.0), Self.n(place.1), text, color: "accent", visible: "revealed")
             // Later labels keep clear of this one too.
             for step in 0...4 { avoid.append((place.0 + width(of: text) * Double(step) / 4, place.1)) }
