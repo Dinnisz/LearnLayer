@@ -80,8 +80,8 @@ enum QuestionDetector {
         (.named, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}))\b(?![ \t]+\d)"#)),
         // (1)   1.   2)   followed by text, or alone on its line before a sentence
         (.top, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(\d{1,2})[\.\)])(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu}))"#)),
-        // (a)   a)
-        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h])\))[ \t]+"#)),
+        // (a)   a)   PDF text often uses U+00A0 after the label, not ASCII space.
+        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h])\))\s+"#)),
     ]
     private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PART|Part)\s+([IVX]+|[A-D])\b|^[ \t]*([IVX]+)\s+-\s"#)
     /// The marking scheme at the end of a paper ("COTAÇÕES"): a table of labels, not questions.
@@ -164,9 +164,10 @@ enum QuestionDetector {
                 labelled.append((mark, mark.number, mark.number))
             case .sub:
                 // "(a)" belongs to the numbered question above it.
-                let top = currentTop ?? ""
+                let top = currentTop ?? owningTop(before: mark.location, in: marks, text: text) ?? ""
                 let group = String(top.prefix { $0 != "." })
-                labelled.append((mark, top.isEmpty ? mark.number : "\(top)(\(mark.number))", top.isEmpty ? mark.number : group))
+                let label = top.isEmpty ? "(\(mark.number))" : "\(top)(\(mark.number))"
+                labelled.append((mark, label, top.isEmpty ? mark.number : group))
             }
         }
 
@@ -238,7 +239,23 @@ enum QuestionDetector {
         return ends.filter { $0 > start }.min() ?? text.length
     }
 
-    private static let subSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?[a-h]\))[ \t]+"#)
+    private static let subSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?[a-h]\))\s+"#)
+
+    /// The numbered or decimal item this alínea continues, when marks are in order.
+    private static func owningTop(before location: Int, in marks: [Mark], text: NSString) -> String? {
+        for mark in marks.reversed() where mark.location < location {
+            switch mark.kind {
+            case .top, .named: return mark.number
+            case .decimal: return String(text.substring(with: mark.labelRange).dropLast())
+            case .alternative: return text.substring(with: mark.labelRange)
+            case .roman:
+                let full = text.substring(with: mark.labelRange)
+                return String(full.prefix { $0 != "." })
+            case .sub: continue
+            }
+        }
+        return nil
+    }
     private static let topSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(\d{1,2})[\.\)])(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu}))"#)
 
     private static func scannedPartBoundaries(after location: Int, kind: Kind, in text: NSString) -> [Int] {

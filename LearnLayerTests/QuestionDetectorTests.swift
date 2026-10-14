@@ -89,18 +89,16 @@ struct QuestionDetectorTests {
         guard let consumer = CGDataConsumer(data: data as CFMutableData),
               let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else { return nil }
         context.beginPDFPage(nil)
-        var top: CGFloat = 770
         let font = NSFont.systemFont(ofSize: 14)
-        for line in text.components(separatedBy: "\n") {
-            let attributed = NSAttributedString(
-                string: line,
-                attributes: [.font: font, .foregroundColor: NSColor.black]
-            )
-            let framesetter = CTFramesetterCreateWithAttributedString(attributed)
-            let rect = CGRect(x: 72, y: top - 22, width: 451, height: 20)
-            CTFrameDraw(CTFramesetterCreateFrame(framesetter, CFRange(), CGPath(rect: rect, transform: nil), nil), context)
-            top -= 28
-        }
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = 6
+        let block = text.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+        let attributed = NSAttributedString(
+            string: block,
+            attributes: [.font: font, .foregroundColor: NSColor.black, .paragraphStyle: paragraph]
+        )
+        let path = CGPath(rect: CGRect(x: 72, y: 72, width: 451, height: 720), transform: nil)
+        CTFrameDraw(CTFramesetterCreateFrame(CTFramesetterCreateWithAttributedString(attributed), CFRange(), path, nil), context)
         context.endPDFPage()
         context.closePDF()
         guard let document = PDFDocument(data: data as Data), let page = document.page(at: 0) else { return nil }
