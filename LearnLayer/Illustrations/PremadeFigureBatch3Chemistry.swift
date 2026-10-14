@@ -394,3 +394,123 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps, grow: 1.1) + 0.8), parameters: parameters)
     }
 }
+
+// MARK: - Titration curve
+
+extension PremadeFigure {
+    /// A monoprotic acid (strong, or weak with a pKa) titrated with a strong base.
+    struct Titration: Equatable {
+        /// Nil for a strong acid.
+        var pKa: Double?
+        /// Acid concentration in mol/L and volume in mL; base concentration in mol/L.
+        var acidConcentration: Double
+        var acidVolume: Double
+        var baseConcentration: Double
+
+        static let kw = 1e-14
+
+        /// Volume of base at the equivalence point, in mL.
+        var equivalenceVolume: Double { acidConcentration * acidVolume / baseConcentration }
+
+        /// The pH after `base` mL of base, from the charge balance [H⁺] + [Na⁺] = [OH⁻] + [A⁻], solved exactly.
+        func pH(addingBase base: Double) -> Double {
+            let total = (acidVolume + base) / 1000
+            let acid = acidConcentration * acidVolume / 1000 / total
+            let sodium = baseConcentration * base / 1000 / total
+            let ka = pKa.map { pow(10, -$0) }
+            // f(pH) falls as pH rises; the root is the pH of the solution.
+            func balance(_ pH: Double) -> Double {
+                let h = pow(10, -pH)
+                let anion = ka.map { acid * $0 / ($0 + h) } ?? acid
+                return h + sodium - Self.kw / h - anion
+            }
+            var low = -2.0, high = 16.0
+            for _ in 0..<100 {
+                let middle = (low + high) / 2
+                if balance(middle) > 0 { low = middle } else { high = middle }
+            }
+            return (low + high) / 2
+        }
+    }
+
+    func titration() -> Titration? {
+        let kind = textParam("acid") ?? "strong"
+        guard kind == "strong" || kind == "weak",
+              let concentration = numberParam("Ca") ?? Optional(0.1), let volume = numberParam("Va") ?? Optional(25.0),
+              let base = numberParam("Cb") ?? numberParam("Ca") ?? Optional(0.1) else { return nil }
+        guard (1e-3...5).contains(concentration), (1...1000).contains(volume), (1e-3...5).contains(base) else { return nil }
+        var pKa: Double?
+        if kind == "weak" {
+            let value = numberParam("pKa") ?? 4.76
+            // A weak acid with a pKa this low or this high is not one a titration curve can show.
+            guard (2...12).contains(value) else { return nil }
+            pKa = value
+        }
+        return Titration(pKa: pKa, acidConcentration: concentration, acidVolume: volume, baseConcentration: base)
+    }
+
+    func compileTitrationCurve(title: String, language: String) -> Illustration? {
+        guard let titration = titration() else { return nil }
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double, _ digits: Int = 3) -> String { canvas.number(value, digits: digits) }
+        let weak = titration.pKa != nil
+        let steps = weak ? 4 : 3
+        let equivalence = titration.equivalenceVolume
+        let initial = titration.pH(addingBase: 0)
+        let atEquivalence = titration.pH(addingBase: equivalence)
+        let halfway = titration.pH(addingBase: equivalence / 2)
+
+        // Words first.
+        let heading = weak
+            ? canvas.say("Ácido fraco (pKa = \(n(titration.pKa ?? 0)), \(n(titration.acidConcentration)) mol/L, \(n(titration.acidVolume)) mL) + base forte \(n(titration.baseConcentration)) mol/L",
+                         "Weak acid (pKa = \(n(titration.pKa ?? 0)), \(n(titration.acidConcentration)) mol/L, \(n(titration.acidVolume)) mL) + strong base \(n(titration.baseConcentration)) mol/L")
+            : canvas.say("Ácido forte (\(n(titration.acidConcentration)) mol/L, \(n(titration.acidVolume)) mL) + base forte \(n(titration.baseConcentration)) mol/L",
+                         "Strong acid (\(n(titration.acidConcentration)) mol/L, \(n(titration.acidVolume)) mL) + strong base \(n(titration.baseConcentration)) mol/L")
+        canvas.caption(heading, row: 0, color: "white", visible: Anim.after(Teach.start(0)))
+        let equivalenceLine = "Ve = Ca·Va/Cb = \(n(equivalence)) mL  ·  pH = \(n(atEquivalence, 3))"
+        if weak {
+            canvas.caption(canvas.say("Meia-equivalência: [HA] = [A⁻], logo pH = pKa = \(n(halfway, 3))", "Half-equivalence: [HA] = [A⁻], so pH = pKa = \(n(halfway, 3))"),
+                           row: 1, color: "second", visible: Anim.after(Teach.start(3)))
+            canvas.caption(equivalenceLine + canvas.say("  (> 7: base fraca A⁻)", "  (> 7: the weak base A⁻)"),
+                           row: 1, color: "accent", visible: Anim.window(Teach.start(2), Teach.start(3)), claim: false)
+        } else {
+            canvas.caption(equivalenceLine + canvas.say("  (= 7: sal neutro)", "  (= 7: a neutral salt)"), row: 1, color: "accent", visible: Anim.after(Teach.start(2)))
+        }
+
+        // The graph: volume of base along x up to twice the equivalence volume, pH from 0 to 14.
+        let frame = PremadeFrame(xLow: 0, xHigh: 2 * equivalence, yLow: 0, yHigh: 14, left: 1.7, right: 9.0, bottom: 1.5, top: 4.85)
+        canvas.axes(frame, xName: "V (mL)", yName: "pH")
+        canvas.line(frame.left, frame.y(7), frame.right, frame.y(7), color: "muted", dashed: true)
+        // Step 1: where the titration starts.
+        let start = Anim.after(Teach.start(0))
+        canvas.dot(frame.x(0), frame.y(initial), color: "white", visible: start)
+        canvas.labelBeside("pH₀ = \(n(initial, 3))", frame.x(0), frame.y(initial), color: "white", visible: start)
+        // Step 2: the curve, from many small steps of the exact pH, laid out by length along it.
+        let raw = (0...400).map { Point2D(x: frame.x(2 * equivalence * Double($0) / 400), y: frame.y(titration.pH(addingBase: 2 * equivalence * Double($0) / 400))) }
+        let curve = PlaneGeometry.resample(raw, spacing: 0.08)
+        let speed = 6.0
+        canvas.growingPolyline(curve, start: Teach.start(1), speed: speed, color: "white")
+        let curveEnd = Teach.start(1) + Self.length(of: curve) / speed
+        // Step 3: the equivalence point, where the pH climbs fastest.
+        let marked = Anim.after(max(Teach.start(2), curveEnd + 0.1))
+        canvas.line(frame.x(equivalence), frame.axisY, frame.x(equivalence), frame.y(atEquivalence), color: "accent", dashed: true, visible: marked)
+        canvas.dot(frame.x(equivalence), frame.y(atEquivalence), color: "accent", visible: marked)
+        canvas.labelBeside("pH = \(n(atEquivalence, 3))", frame.x(equivalence), frame.y(atEquivalence), color: "accent", visible: marked)
+        // Step 4 (weak acids): half-way to equivalence, where pH = pKa.
+        if weak {
+            let half = Anim.after(max(Teach.start(3), curveEnd + 0.1))
+            canvas.line(frame.x(equivalence / 2), frame.axisY, frame.x(equivalence / 2), frame.y(halfway), color: "second", dashed: true, visible: half)
+            canvas.line(frame.left, frame.y(halfway), frame.x(equivalence / 2), frame.y(halfway), color: "second", dashed: true, visible: half)
+            canvas.dot(frame.x(equivalence / 2), frame.y(halfway), color: "second", visible: half)
+            canvas.labelBeside("pH = pKa", frame.x(equivalence / 2), frame.y(halfway), color: "second", visible: half)
+        }
+        // The steps end when the pen has finished the curve and the points are on it.
+        var boundaries: [Double] = [0, Teach.start(0) + 0.1, curveEnd + 0.05, max(Teach.start(2), curveEnd + 0.1) + 0.2]
+        if weak { boundaries.append(max(Teach.start(3), curveEnd + 0.1) + 0.3) }
+        canvas.recordSteps(boundaries)
+        var parameters = [Self.slider("Ca", label: "Ca (mol/L)", value: titration.acidConcentration, min: min(0.05, titration.acidConcentration), max: max(0.5, titration.acidConcentration))]
+        if let pKa = titration.pKa { parameters.append(Self.slider("pKa", label: "pKa", value: pKa, min: min(3, pKa), max: max(9, pKa))) }
+        let end = max(boundaries.last ?? 0, Teach.start(steps - 1)) + 1.0
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: end), parameters: parameters)
+    }
+}

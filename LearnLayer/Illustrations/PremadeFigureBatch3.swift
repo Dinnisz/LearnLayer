@@ -17,7 +17,7 @@ extension PremadeFigure {
         // Physics
         case freeBody, circularMotion, energyBars, collision, springOscillator, resistorNetwork, atwood
         // Chemistry and biology
-        case lewisStructure, reactionProfile
+        case lewisStructure, reactionProfile, titrationCurve
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -41,6 +41,7 @@ extension PremadeFigure {
         case .atwood: scene = compilePulley(title: title, language: language)
         case .lewisStructure: scene = compileLewisStructure(title: title, language: language)
         case .reactionProfile: scene = compileReactionProfile(title: title, language: language)
+        case .titrationCurve: scene = compileTitrationCurve(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -69,11 +70,12 @@ extension PremadeFigure {
         "atwood {kind \"atwood\" (two masses over a pulley) | \"table\" (m1 on a smooth table pulled by the hanging m2), m1, m2 in kg} — pulley systems: forces on each mass, a and T from Newton's laws;",
         "lewisStructure {molecule: H2, F2, Cl2, O2, N2, HF, HCl, H2O, H2S, NH3, PH3, CH4, CCl4, CO2, HCN, CH2O, C2H4, C2H2 or BF3} — the Lewis structure built step by step: valence electrons, single bonds, lone pairs, multiple bonds and octets;",
         "reactionProfile {Ea activation energy and deltaH enthalpy change in kJ/mol (Ea above both levels), catalystEa optional lower activation energy} — the energy profile of a reaction: reactants, products, Ea, ΔH, exo- or endothermic, and the effect of a catalyst;",
+        "titrationCurve {acid \"strong\"|\"weak\", Ca mol/L and Va mL of the acid, Cb mol/L of the strong base, pKa for a weak acid} — the pH of an acid titrated with a strong base: starting pH, equivalence point and, for a weak acid, the half-equivalence point where pH = pKa;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood", "reactionProfile",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood", "reactionProfile", "titrationCurve",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -141,6 +143,8 @@ extension PremadeFigure {
         sample("reactionProfile", #"{"Ea": 100, "deltaH": -60}"#),
         sample("reactionProfile", #"{"Ea": 120, "deltaH": 40}"#),
         sample("reactionProfile", #"{"Ea": 100, "deltaH": -60, "catalystEa": 60}"#),
+        sample("titrationCurve", #"{"acid": "strong", "Ca": 0.1, "Va": 25, "Cb": 0.1}"#),
+        sample("titrationCurve", #"{"acid": "weak", "Ca": 0.1, "Va": 25, "Cb": 0.1, "pKa": 4.76}"#),
     ]
 }
 

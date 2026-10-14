@@ -217,4 +217,93 @@ import Testing
             #expect(figure("reactionProfile", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
+
+    // MARK: Titration curve
+
+    @Test func titrationPHMatchesTheClassicalValues() throws {
+        let strong = PremadeFigure.Titration(pKa: nil, acidConcentration: 0.1, acidVolume: 25, baseConcentration: 0.1)
+        #expect(abs(strong.equivalenceVolume - 25) < 1e-12)
+        #expect(abs(strong.pH(addingBase: 0) - 1) < 1e-6, "0.1 mol/L strong acid: pH 1")
+        #expect(abs(strong.pH(addingBase: 10) - 1.368) < 2e-3, "excess H⁺ = (2.5 − 1.0)/35 = 0.0429 mol/L")
+        #expect(abs(strong.pH(addingBase: 25) - 7) < 1e-6, "equivalence of a strong acid: pH 7")
+        #expect(abs(strong.pH(addingBase: 30) - 11.96) < 1e-2, "excess OH⁻ = 0.5/55 mmol/mL: pOH 2.04")
+        let weak = PremadeFigure.Titration(pKa: 4.76, acidConcentration: 0.1, acidVolume: 25, baseConcentration: 0.1)
+        #expect(abs(weak.pH(addingBase: 0) - 2.883) < 5e-3, "x²/(0.1 − x) = Ka")
+        #expect(abs(weak.pH(addingBase: 12.5) - 4.76) < 1e-2, "half-equivalence: pH = pKa")
+        #expect(abs(weak.pH(addingBase: 25) - 8.73) < 1e-2, "acetate: pH = 7 + (pKa + log C)/2")
+        #expect(abs(weak.pH(addingBase: 30) - strong.pH(addingBase: 30)) < 2e-2, "past equivalence both are governed by the excess base")
+        // pH only rises with the base added, and climbs fastest at equivalence.
+        for titration in [strong, weak] {
+            let volumes = stride(from: 0.0, through: 50.0, by: 0.25).map { $0 }
+            let values = volumes.map { titration.pH(addingBase: $0) }
+            for index in 1..<values.count { #expect(values[index] >= values[index - 1] - 1e-9) }
+            let slopes = (1..<values.count).map { values[$0] - values[$0 - 1] }
+            let steepest = volumes[(slopes.indices.max { slopes[$0] < slopes[$1] } ?? 0) + 1]
+            #expect(abs(steepest - 25) < 0.5, "the jump is at the equivalence volume")
+        }
+        // A more dilute acid needs less base: 0.05 mol/L gives 12.5 mL.
+        #expect(PremadeFigure.Titration(pKa: nil, acidConcentration: 0.05, acidVolume: 25, baseConcentration: 0.1).equivalenceVolume == 12.5)
+        // A weaker acid starts at a higher pH.
+        #expect(PremadeFigure.Titration(pKa: 6, acidConcentration: 0.1, acidVolume: 25, baseConcentration: 0.1).pH(addingBase: 0) > weak.pH(addingBase: 0))
+    }
+
+    @Test func titrationFigureMarksTheEquivalenceAndHalfEquivalencePointsOnTheCurve() throws {
+        let built = try scene("titrationCurve", #"{"acid": "weak", "Ca": 0.1, "Va": 25, "Cb": 0.1, "pKa": 4.76}"#)
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        // The curve is a chain of short white lines, rising to the right.
+        let segments = try built.elements.filter { $0.kind == .line && $0.color == "white" && $0.dashed != true }.compactMap { line -> (Point2D, Point2D)? in
+            guard (compiled.value(line.visible, values) ?? 0) > 0 else { return nil }
+            return (Point2D(x: try #require(compiled.value(line.x, values)), y: try #require(compiled.value(line.y, values))),
+                    Point2D(x: try #require(compiled.value(line.x2, values)), y: try #require(compiled.value(line.y2, values))))
+        }
+        #expect(segments.count > 50)
+        for (a, b) in segments { #expect(b.x >= a.x - 1e-9 && b.y >= a.y - 1e-9, "the pH never falls") }
+        func onTheCurve(_ spot: Point2D) -> Bool {
+            segments.contains { a, b in
+                let dx = b.x - a.x, dy = b.y - a.y, length2 = dx * dx + dy * dy
+                let t = length2 < 1e-12 ? 0 : max(0, min(1, ((spot.x - a.x) * dx + (spot.y - a.y) * dy) / length2))
+                return hypot(spot.x - (a.x + t * dx), spot.y - (a.y + t * dy)) < 0.05
+            }
+        }
+        let dots = try built.elements.filter { $0.kind == .point }.map { Point2D(x: try #require(compiled.value($0.x, values)), y: try #require(compiled.value($0.y, values))) }
+        #expect(dots.count == 3, "start, equivalence, half-equivalence")
+        for dot in dots { #expect(onTheCurve(dot), "the point (\(dot.x), \(dot.y)) is not on the curve") }
+        // The half-equivalence point is at half the equivalence volume, and its pH is the pKa (4.76 on the pH axis).
+        let equivalence = try #require(built.elements.first { $0.kind == .point && $0.color == "accent" })
+        let half = try #require(built.elements.first { $0.kind == .point && $0.color == "second" })
+        let start = try #require(built.elements.first { $0.kind == .point && $0.color == "white" })
+        let x0 = try #require(compiled.value(start.x, values))
+        let xe = try #require(compiled.value(equivalence.x, values)), xh = try #require(compiled.value(half.x, values))
+        #expect(abs((xh - x0) * 2 - (xe - x0)) < 1e-3, "half of the equivalence volume")
+        let pHAxis = try built.elements.filter { $0.kind == .label && $0.color == "muted" && $0.anchor == "trailing" }
+            .compactMap { label -> (Double, Double)? in
+                guard let text = label.text, let value = Double(text.replacingOccurrences(of: ",", with: ".")), let y = compiled.value(label.y, values) else { return nil }
+                return (value, y)
+            }
+        let five = try #require(pHAxis.first { $0.0 == 5 }), ten = try #require(pHAxis.first { $0.0 == 10 })
+        let pHAt = { (y: Double) in 5 + (y - five.1) / (ten.1 - five.1) * 5 }
+        #expect(abs(pHAt(try #require(compiled.value(half.y, values))) - 4.76) < 0.02)
+        #expect(abs(pHAt(try #require(compiled.value(equivalence.y, values))) - 8.73) < 0.02)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("pH = 8,73") && labels.contains("pH = pKa") && labels.contains { $0.hasPrefix("pH₀ = 2,88") }, "\(labels)")
+        #expect(labels.contains("Meia-equivalência: [HA] = [A⁻], logo pH = pKa = 4,76"), "\(labels)")
+        #expect(AnimatedFigureCheck.labels(built, at: Teach.start(2) + 0.2).contains { $0.contains("Ve = Ca·Va/Cb = 25 mL") && $0.contains("pH = 8,73") })
+        // A strong acid has no half-equivalence step and ends at pH 7.
+        let strong = try scene("titrationCurve", #"{"acid": "strong", "Ca": 0.1, "Va": 25}"#)
+        #expect(strong.stepPlayback?.stepCount == 4 && built.stepPlayback?.stepCount == 5)
+        #expect(AnimatedFigureCheck.finalLabels(strong).contains { $0.contains("pH = 7") && $0.contains("sal neutro") })
+    }
+
+    @Test func titrationSlidersAndRefusals() throws {
+        let base = figure("titrationCurve", #"{"acid": "weak", "Ca": 0.1, "Va": 25, "Cb": 0.1, "pKa": 4.76}"#)
+        #expect(base.needsParameterRecompile)
+        let moved = try #require(base.mergingParameters(["Ca": 0.2, "pKa": 6]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.labels(moved, at: Teach.start(2) + 0.2).contains { $0.contains("Ve = Ca·Va/Cb = 50 mL") }, "\(AnimatedFigureCheck.labels(moved, at: Teach.start(2) + 0.2))")
+        #expect(AnimatedFigureCheck.finalLabels(moved).contains("Meia-equivalência: [HA] = [A⁻], logo pH = pKa = 6"))
+        #expect(moved.parameters?.map(\.name) == ["Ca", "pKa"])
+        for json in [#"{"acid": "medium"}"#, #"{"acid": "weak", "pKa": 1}"#, #"{"acid": "weak", "pKa": 14}"#, #"{"acid": "strong", "Ca": -1}"#, #"{"acid": "strong", "Va": 0}"#] {
+            #expect(figure("titrationCurve", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
 }
