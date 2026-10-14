@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "10"
+    static let version = "12"
 
     static func system(language: String) -> String {
         """
@@ -55,9 +55,13 @@ enum IllustrationPrompt {
         "none"|"inorder"|"preorder"|"postorder"}, heap {values, kind "min"|"max", extract \
         true to remove the root}, hashTable {size, keys integers, chaining}, graph {nodes \
         ["A", "B"], edges [{from, to, weight}], algorithm "bfs"|"dfs"|"dijkstra", source, \
-        directed}, complexityChart {} (default growth curves). Use the figure that matches \
-        the question; otherwise a \
-        template or free-form as before.
+        directed}, complexityChart {} (default growth curves). Physics scenes (animated, \
+        pt-PT labels): motionScene {x0, v0, a, tMax optional} — car on a road with x(t), \
+        v(t), a(t) graphs and a synced time cursor; verticalThrow {v0, g optional} — ball \
+        thrown upward with velocity and g arrows and a v(t) graph; inclinedBlock {angle in \
+        degrees, mu friction} — weight P, normal N and friction Fa, then slide with \
+        a = g(sinθ − μcosθ) or rest if a ≤ 0. Use the figure that matches the question; \
+        otherwise a template or free-form as before.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \
         out itself, so you give only the facts, taken from the verified solution, \

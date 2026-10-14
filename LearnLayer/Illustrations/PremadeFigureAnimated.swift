@@ -23,6 +23,8 @@ extension PremadeFigure {
         // Algorithms
         case arrayBars, binarySearch, linkedList, stackQueue, binaryTree
         case heap, hashTable, graph, complexityChart
+        // Physics scenes (pt-PT labels, stepped playback)
+        case motionScene, verticalThrow, inclinedBlock
     }
 
     /// Animated kinds the model and gallery may use. Compilers for other kinds stay in the app for later.
@@ -77,6 +79,9 @@ extension PremadeFigure {
         case .hashTable: scene = compileHashTable(title: title, language: language)
         case .graph: scene = compileGraph(title: title, language: language)
         case .complexityChart: scene = compileComplexity(title: title, language: language)
+        case .motionScene: scene = compileMotionScene(title: title, language: language)
+        case .verticalThrow: scene = compileVerticalThrow(title: title, language: language)
+        case .inclinedBlock: scene = compileInclinedBlock(title: title, language: language)
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
         guard let scene, CompiledIllustration(scene).isDrawable, !scene.elements.isEmpty else { return nil }
@@ -133,6 +138,17 @@ enum Anim {
     /// 0 before t0, 1 after t1, a straight line between.
     static func ramp(_ t0: Double, _ t1: Double) -> String {
         clamp01("((t-\(lit(t0)))/\(n(max(t1 - t0, 0.001))))")
+    }
+
+    /// Smooth ease in/out on top of `ramp` (smoothstep).
+    static func smoothRamp(_ t0: Double, _ t1: Double) -> String {
+        let u = ramp(t0, t1)
+        return "(\(u)*\(u)*(3-2*\(u)))"
+    }
+
+    /// Simulation time τ in [0, tMax], eased between `from` and `to` on the scene clock `t`.
+    static func simTime(tMax: Double, from: Double, to: Double) -> String {
+        "\(lit(tMax))*(\(smoothRamp(from, to)))"
     }
 
     /// Shown (positive) once t passes t0.

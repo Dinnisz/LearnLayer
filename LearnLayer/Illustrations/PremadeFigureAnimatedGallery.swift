@@ -47,5 +47,9 @@ extension PremadeFigure {
         sample("graph", #"{"nodes": ["A", "B", "C", "D", "E"], "algorithm": "dfs", "source": "A", "edges": [{"from": "A", "to": "B"}, {"from": "A", "to": "C"}, {"from": "B", "to": "D"}, {"from": "C", "to": "D"}, {"from": "D", "to": "E"}]}"#),
         sample("graph", #"{"nodes": ["A", "B", "C", "D", "E"], "algorithm": "dijkstra", "source": "A", "edges": [{"from": "A", "to": "B", "weight": 4}, {"from": "A", "to": "C", "weight": 1}, {"from": "C", "to": "B", "weight": 2}, {"from": "B", "to": "D", "weight": 1}, {"from": "C", "to": "D", "weight": 5}, {"from": "D", "to": "E", "weight": 3}]}"#),
         sample("complexityChart", #"{}"#),
+        sample("motionScene", #"{"x0": 0, "v0": 3, "a": 1.2, "tMax": 4}"#),
+        sample("verticalThrow", #"{"v0": 12, "g": 9.8}"#),
+        sample("inclinedBlock", #"{"angle": 30, "mu": 0.2}"#),
+        sample("inclinedBlock", #"{"angle": 18, "mu": 0.75}"#),
     ]
 }

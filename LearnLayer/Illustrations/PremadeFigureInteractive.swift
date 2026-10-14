@@ -12,6 +12,7 @@ extension PremadeFigure {
         "binaryTree", "heap", "graph", "equationSteps", "ruffini",
         "orbitalDiagram", "signTable", "variationTable", "taylorPolynomials",
         "seriesPartialSums", "riemannSums", "limitApproach",
+        "motionScene", "verticalThrow", "inclinedBlock",
     ]
 
     var supportsInteractiveSteps: Bool { Self.interactiveStepTypes.contains(type) }
@@ -22,7 +23,8 @@ extension PremadeFigure {
     var needsParameterRecompile: Bool {
         switch type {
         case "functionGraph", "parabola", "projectile", "wave", "lens", "tangentLine",
-             "riemannSums", "seriesPartialSums", "limitApproach":
+             "riemannSums", "seriesPartialSums", "limitApproach",
+             "motionScene", "verticalThrow", "inclinedBlock":
             return true
         default:
             return false
