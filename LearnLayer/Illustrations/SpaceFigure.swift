@@ -174,7 +174,14 @@ extension SpaceFigure {
             case .line: color = "accent"
             case .plane: color = "second"
             }
-            elements.append(.init(kind: .label, x: n(name.box.midX), y: n(name.box.midY), text: name.text, color: color, anchor: "center"))
+            // A vertex letter sits on its dot; the others stay where layout put them.
+            let at: (Double, Double)
+            if name.role == .vertex, let dot = drawing.dot(name.text) {
+                at = (dot.x, dot.y)
+            } else {
+                at = (name.box.midX, name.box.midY)
+            }
+            elements.append(.init(kind: .label, x: n(at.0), y: n(at.1), text: name.text, color: color, anchor: "center"))
         }
         guard !elements.isEmpty else { return nil }
         return Illustration(title: title.isEmpty ? "Figure" : title, width: 10, height: 6, duration: nil, parameters: [], elements: elements)

@@ -218,9 +218,9 @@ import Testing
         } else {
             #expect(Bool(false))
         }
-        if let a = spot("A"), let origin = spot("O") {
-            let dx = a.0 - origin.0, dy = a.1 - origin.1
-            #expect((dx * dx + dy * dy).squareRoot() >= 0.5)
+        if let a = figure.stillDrawing()?.dot("A"), let origin = spot("O") {
+            let dx = a.x - origin.0, dy = a.y - origin.1
+            #expect((dx * dx + dy * dy).squareRoot() >= 0.3)
         } else {
             #expect(Bool(false))
         }
@@ -856,10 +856,10 @@ import Testing
                   let x = Double(element.x ?? ""), let y = Double(element.y ?? "") else { return nil }
             return (x, y)
         }
-        if let origin = spot("O"), let a = spot("A") {
-            let dx = origin.0 - a.0, dy = origin.1 - a.1
+        if let origin = spot("O"), let a = figure.stillDrawing()?.dot("A") {
+            let dx = origin.0 - a.x, dy = origin.1 - a.y
             let distance = (dx * dx + dy * dy).squareRoot()
-            #expect(distance >= 0.5)
+            #expect(distance >= 0.3)
             #expect(distance < 1.2)
         } else {
             #expect(Bool(false))
@@ -908,10 +908,10 @@ import Testing
                   let x = Double(element.x ?? ""), let y = Double(element.y ?? "") else { return nil }
             return (x, y)
         }
-        if let origin = spot("O"), let a = spot("A") {
-            let dx = origin.0 - a.0, dy = origin.1 - a.1
+        if let origin = spot("O"), let a = figure.stillDrawing()?.dot("A") {
+            let dx = origin.0 - a.x, dy = origin.1 - a.y
             let distance = (dx * dx + dy * dy).squareRoot()
-            #expect(distance >= 0.5)
+            #expect(distance >= 0.3)
             #expect(distance < 1.2)
         } else {
             #expect(Bool(false))

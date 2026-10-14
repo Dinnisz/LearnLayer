@@ -115,8 +115,10 @@ struct SpaceFigureDrawingTests {
         for name in drawing.names {
             let label = try #require(labels.first { $0.text == name.text })
             #expect(label.anchor == "center")
-            #expect(abs((Double(label.x ?? "") ?? .nan) - name.box.midX) < 1e-3)
-            #expect(abs((Double(label.y ?? "") ?? .nan) - name.box.midY) < 1e-3)
+            let expectedX = name.role == .vertex ? (drawing.dot(name.text)?.x ?? name.box.midX) : name.box.midX
+            let expectedY = name.role == .vertex ? (drawing.dot(name.text)?.y ?? name.box.midY) : name.box.midY
+            #expect(abs((Double(label.x ?? "") ?? .nan) - expectedX) < 1e-3)
+            #expect(abs((Double(label.y ?? "") ?? .nan) - expectedY) < 1e-3)
         }
         // The points carry no text of their own: their names are the labels.
         #expect(illustration.elements.filter { $0.kind == .point }.allSatisfy { $0.text == nil })
