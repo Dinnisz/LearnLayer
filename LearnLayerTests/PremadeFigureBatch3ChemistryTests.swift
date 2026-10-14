@@ -306,4 +306,90 @@ import Testing
             #expect(figure("titrationCurve", json).compile(title: "t", language: "English") == nil, "\(json)")
         }
     }
+
+    // MARK: ICE table
+
+    private func equilibrium(_ json: String) throws -> PremadeFigure.Equilibrium { try #require(figure("iceTable", json).equilibrium()) }
+
+    @Test func iceExtentSolvesTheEquilibriumConstant() throws {
+        // H₂ + I₂ ⇌ 2HI, K = 50, starting from 1 mol/L of each: 2x/(1 − x) = √50, x = 0.7796.
+        let hydrogenIodide = try equilibrium(#"{"reactants": [{"name": "H", "coeff": 1, "c0": 1}, {"name": "I", "coeff": 1, "c0": 1}], "products": [{"name": "HI", "coeff": 2}], "K": 50}"#)
+        let x = try #require(hydrogenIodide.extent)
+        #expect(abs(x - 50.0.squareRoot() / (2 + 50.0.squareRoot())) < 1e-9)
+        #expect(abs(hydrogenIodide.concentration(hydrogenIodide.products[0], isReactant: false, at: x) - 1.5592) < 1e-3)
+        #expect(abs(hydrogenIodide.concentration(hydrogenIodide.reactants[0], isReactant: true, at: x) - 0.2204) < 1e-3)
+        #expect(abs(hydrogenIodide.quotient(at: x) - 50) < 1e-6)
+        // A weak acid: x²/(0.1 − x) = Ka, the quadratic's root.
+        let acid = try equilibrium(#"{"reactants": [{"name": "HA", "c0": 0.1}], "products": [{"name": "H", "coeff": 1}, {"name": "A", "coeff": 1}], "K": 0.000018}"#)
+        let ka = 1.8e-5
+        #expect(abs(try #require(acid.extent) - (-ka + (ka * ka + 4 * ka * 0.1).squareRoot()) / 2) < 1e-9)
+        // Ammonia: Q rises with x, so the answer is unique and every concentration is positive.
+        let ammonia = try equilibrium(#"{"reactants": [{"name": "N", "coeff": 1, "c0": 1}, {"name": "H", "coeff": 3, "c0": 3}], "products": [{"name": "NH", "coeff": 2}], "K": 0.5}"#)
+        let extent = try #require(ammonia.extent)
+        #expect(abs(ammonia.quotient(at: extent) - 0.5) < 1e-6 && extent > 0 && extent < 1)
+        // Starting from the products alone, the reaction runs backwards: x < 0. A ⇌ B, K = 4, B = 1 → A = 0.2, B = 0.8.
+        let backwards = try equilibrium(#"{"reactants": [{"name": "A", "coeff": 1, "c0": 0}], "products": [{"name": "B", "coeff": 1, "c0": 1}], "K": 4}"#)
+        let back = try #require(backwards.extent)
+        #expect(abs(back + 0.2) < 1e-9)
+        #expect(abs(backwards.concentration(backwards.reactants[0], isReactant: true, at: back) - 0.2) < 1e-9)
+        #expect(abs(backwards.concentration(backwards.products[0], isReactant: false, at: back) - 0.8) < 1e-9)
+        // A larger K pushes the equilibrium towards the products.
+        let weak = try equilibrium(#"{"reactants": [{"name": "A", "c0": 1}], "products": [{"name": "B"}], "K": 0.1}"#)
+        let strong = try equilibrium(#"{"reactants": [{"name": "A", "c0": 1}], "products": [{"name": "B"}], "K": 10}"#)
+        let weakExtent = try #require(weak.extent), strongExtent = try #require(strong.extent)
+        #expect(weakExtent < 0.2 && strongExtent > 0.8)
+        // Nothing to react: no solution.
+        #expect(figure("iceTable", #"{"reactants": [{"name": "A"}], "products": [{"name": "B"}], "K": 1}"#).equilibrium()?.extent == nil)
+    }
+
+    @Test func iceTableIsBuiltRowByRowAndValuesMatchTheSolution() throws {
+        let built = try scene("iceTable", #"{"reactants": [{"name": "N₂", "coeff": 1, "c0": 1}, {"name": "H₂", "coeff": 3, "c0": 3}], "products": [{"name": "NH₃", "coeff": 2, "c0": 0}], "K": 0.5}"#)
+        let compiled = CompiledIllustration(built)
+        func labels(_ step: Int) -> [String] { AnimatedFigureCheck.labels(built, at: Teach.start(step) + 0.2) }
+        #expect(labels(0).contains("N₂ + 3H₂ ⇌ 2NH₃") && labels(0).contains("1") && labels(0).contains("3") && labels(0).contains("0"), "\(labels(0))")
+        #expect(labels(1).contains("−x") && labels(1).contains("−3x") && labels(1).contains("+2x"), "\(labels(1))")
+        #expect(labels(2).contains("1 − x") && labels(2).contains("3 − 3x") && labels(2).contains("2x"), "\(labels(2))")
+        #expect(labels(3).contains("Kc = [NH₃]²/([N₂][H₂]³) = 0,5"), "\(labels(3))")
+        let final = AnimatedFigureCheck.finalLabels(built)
+        // x = 0.486: N₂ 0.514, H₂ 1.54, NH₃ 0.972, and the check Kc comes back as 0.5.
+        for text in ["0,514", "1,54", "0,972"] { #expect(final.contains(text), "\(text) missing in \(final)") }
+        #expect(final.contains("x = 0,486 mol/L  ·  Kc = 0,5"), "\(final)")
+        // Layout: each species is a column (every cell of one species shares its x), each stage a row.
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        let cells = built.elements.filter { $0.kind == .label && $0.anchor == "center" && ["1", "3", "0", "−x", "−3x", "+2x", "1 − x", "3 − 3x", "2x", "0,514", "1,54", "0,972"].contains($0.text ?? "") }
+        #expect(cells.count == 12)
+        func position(_ text: String) throws -> Point2D {
+            let cell = try #require(cells.first { $0.text == text })
+            return Point2D(x: try #require(compiled.value(cell.x, values)), y: try #require(compiled.value(cell.y, values)))
+        }
+        for column in [["1", "−x", "1 − x", "0,514"], ["3", "−3x", "3 − 3x", "1,54"], ["0", "+2x", "2x", "0,972"]] {
+            let xs = try column.map { try position($0).x }
+            #expect(xs.allSatisfy { abs($0 - xs[0]) < 1e-9 }, "\(column) are not in one column")
+            let ys = try column.map { try position($0).y }
+            #expect(ys == ys.sorted(by: >), "each stage is under the one before")
+        }
+        // The values are what the equilibrium gives: ratio of the extents is 1 : 3 : 2 in the changes.
+        let extent = try #require(figure("iceTable", #"{"reactants": [{"name": "N₂", "coeff": 1, "c0": 1}, {"name": "H₂", "coeff": 3, "c0": 3}], "products": [{"name": "NH₃", "coeff": 2}], "K": 0.5}"#).equilibrium()?.extent)
+        #expect(abs((1 - 0.514) - extent) < 1e-3 && abs((3 - 1.54) - 3 * extent) < 5e-3 && abs(0.972 - 2 * extent) < 1e-3)
+    }
+
+    @Test func iceTableSaysWhenTheReactionRunsBackwardsAndTakesASlider() throws {
+        let back = try scene("iceTable", #"{"reactants": [{"name": "A", "coeff": 1, "c0": 0}], "products": [{"name": "B", "coeff": 1, "c0": 1}], "K": 4}"#)
+        #expect(AnimatedFigureCheck.finalLabels(back).contains { $0.contains("x = −0,2 mol/L") && $0.contains("sentido inverso") }, "\(AnimatedFigureCheck.finalLabels(back))")
+        #expect(AnimatedFigureCheck.finalLabels(back).contains("0,2") && AnimatedFigureCheck.finalLabels(back).contains("0,8"))
+        let base = figure("iceTable", #"{"reactants": [{"name": "HA", "c0": 0.1}], "products": [{"name": "H", "coeff": 1}, {"name": "A", "coeff": 1}], "K": 0.0001}"#)
+        #expect(base.needsParameterRecompile)
+        let moved = try #require(base.mergingParameters(["K": 0.0004]).compile(title: "t", language: AnimatedFigureCheck.language))
+        // x²/(0.1 − x) = 4·10⁻⁴: x = (−4·10⁻⁴ + √(1.6·10⁻⁷ + 1.6·10⁻⁴))/2 = 0.006128.
+        #expect(AnimatedFigureCheck.finalLabels(moved).contains { $0.hasPrefix("x = 0,00613") }, "\(AnimatedFigureCheck.finalLabels(moved))")
+        let slider = try #require(moved.parameters?.first)
+        #expect(slider.name == "K" && abs(slider.value - 0.0004) < 1e-12 && slider.min < slider.value && slider.value < slider.max)
+        let a = #""reactants": [{"name": "A", "c0": 1}]"#
+        for json in [#"{"products": [{"name": "B"}], "K": 1}"#, "{\(a), \"products\": [{\"name\": \"B\"}]}", "{\(a), \"products\": [{\"name\": \"B\"}], \"K\": -2}",
+                     "{\(a), \"products\": [{\"name\": \"A\"}], \"K\": 1}", "{\(a), \"products\": [{\"name\": \"B\", \"coeff\": 0.5}], \"K\": 1}",
+                     "{\(a), \"products\": [{\"name\": \"B\", \"c0\": -1}], \"K\": 1}", #"{"reactants": [], "products": [{"name": "B"}], "K": 1}"#,
+                     "{\(a), \"products\": [{\"name\": \"VeryLongName\"}], \"K\": 1}"] {
+            #expect(figure("iceTable", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
 }

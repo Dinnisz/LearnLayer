@@ -514,3 +514,136 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: end), parameters: parameters)
     }
 }
+
+// MARK: - ICE table
+
+extension PremadeFigure {
+    struct Species: Equatable {
+        var name: String
+        var coefficient: Int
+        var initial: Double
+    }
+
+    /// aA + bB ⇌ cC + dD with initial concentrations: the extent x that brings the reaction quotient to K.
+    struct Equilibrium: Equatable {
+        var reactants: [Species]
+        var products: [Species]
+        var k: Double
+
+        /// The concentration of a species after x mol/L of reaction (negative x: the reverse way).
+        func concentration(_ species: Species, isReactant: Bool, at x: Double) -> Double {
+            species.initial + (isReactant ? -1.0 : 1.0) * Double(species.coefficient) * x
+        }
+
+        /// Q at extent x. Infinite when a reactant is used up; zero when a product is.
+        func quotient(at x: Double) -> Double {
+            var numerator = 1.0, denominator = 1.0
+            for product in products { numerator *= pow(max(concentration(product, isReactant: false, at: x), 0), Double(product.coefficient)) }
+            for reactant in reactants { denominator *= pow(max(concentration(reactant, isReactant: true, at: x), 0), Double(reactant.coefficient)) }
+            if denominator == 0 { return numerator == 0 ? .nan : .infinity }
+            return numerator / denominator
+        }
+
+        /// The allowed extents: no concentration may go negative.
+        var bounds: (low: Double, high: Double) {
+            let high = reactants.map { $0.initial / Double($0.coefficient) }.min() ?? 0
+            let low = -(products.map { $0.initial / Double($0.coefficient) }.min() ?? 0)
+            return (low, high)
+        }
+
+        /// The extent at equilibrium: Q rises with x, so one bisection finds where it equals K.
+        var extent: Double? {
+            let range = bounds
+            guard range.high > range.low else { return nil }
+            var low = range.low, high = range.high
+            for _ in 0..<200 {
+                let middle = (low + high) / 2
+                let q = quotient(at: middle)
+                if q.isNaN { return nil }
+                if q < k { low = middle } else { high = middle }
+            }
+            return (low + high) / 2
+        }
+    }
+
+    private func species(_ key: String) -> [Species]? {
+        guard let entries = objectsParam(key), (1...2).contains(entries.count) else { return nil }
+        var list: [Species] = []
+        for entry in entries {
+            guard let name = entry["name"]?.string?.trimmingCharacters(in: .whitespaces), !name.isEmpty, name.count <= 6,
+                  let coefficient = entry["coeff"]?.number ?? Optional(1.0), coefficient == coefficient.rounded(), (1...4).contains(coefficient),
+                  let initial = entry["c0"]?.number ?? Optional(0.0), initial >= 0, initial <= 1000 else { return nil }
+            list.append(Species(name: name, coefficient: Int(coefficient), initial: initial))
+        }
+        return list
+    }
+
+    func equilibrium() -> Equilibrium? {
+        guard let reactants = species("reactants"), let products = species("products"), let k = numberParam("K"), (1e-6...1e6).contains(k) else { return nil }
+        let names = (reactants + products).map(\.name)
+        guard Set(names).count == names.count else { return nil }
+        return Equilibrium(reactants: reactants, products: products, k: k)
+    }
+
+    private static func power(_ name: String, _ coefficient: Int) -> String {
+        coefficient == 1 ? "[\(name)]" : "[\(name)]" + String(String(coefficient).map { c in
+            Character(["0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴"][String(c)] ?? "^")
+        })
+    }
+
+    func compileICETable(title: String, language: String) -> Illustration? {
+        guard let system = equilibrium(), let x = system.extent else { return nil }
+        let all = system.reactants.map { ($0, true) } + system.products.map { ($0, false) }
+        let equilibria = all.map { system.concentration($0.0, isReactant: $0.1, at: x) }
+        guard equilibria.allSatisfy({ $0 >= -1e-9 }) else { return nil }
+        // The solution must satisfy Kc: a check on the arithmetic before it is shown.
+        let quotient = system.quotient(at: x)
+        guard abs(quotient - system.k) <= 1e-6 * system.k else { return nil }
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double) -> String { canvas.number(value, digits: 3) }
+        let steps = 5
+
+        // Words: the reaction, then what each step is doing.
+        func side(_ list: [Species]) -> String { list.map { ($0.coefficient == 1 ? "" : "\($0.coefficient)") + $0.name }.joined(separator: " + ") }
+        canvas.caption("\(side(system.reactants)) ⇌ \(side(system.products))", row: 0, color: "white", visible: Anim.after(Teach.start(0)))
+        let numerator = system.products.map { Self.power($0.name, $0.coefficient) }.joined()
+        let denominator = system.reactants.map { Self.power($0.name, $0.coefficient) }.joined()
+        let expression = "Kc = " + (system.reactants.count > 1 ? "\(numerator)/(\(denominator))" : "\(numerator)/\(denominator)")
+        canvas.caption(canvas.say("Tabela I-V-E: concentrações iniciais, variação (em x) e equilíbrio", "ICE table: initial concentrations, change (in x) and equilibrium"),
+                       row: 1, color: "white", visible: Anim.window(Teach.start(0), Teach.start(3)))
+        canvas.caption("\(expression) = \(n(system.k))", row: 1, color: "accent", visible: Anim.window(Teach.start(3), Teach.start(4)), claim: false)
+        let direction = x >= 0 ? "" : canvas.say("  (x < 0: a reação evolui no sentido inverso)", "  (x < 0: the reaction runs in reverse)")
+        canvas.caption("x = \(n(x)) mol/L" + direction + "  ·  Kc = \(n(quotient))", row: 1, color: "accent", visible: Anim.after(Teach.start(4)), claim: false)
+
+        // The table: a column for each species, a row for each stage.
+        let columns = all.count
+        let first = 3.6 + Double(4 - columns) * 0.75
+        func columnX(_ index: Int) -> Double { first + 1.5 * Double(index) + 0.75 }
+        let rows: [(name: String, y: Double)] = [
+            (canvas.say("Início", "Initial"), 3.9), (canvas.say("Variação", "Change"), 3.2), (canvas.say("Equilíbrio", "Equilibrium"), 2.5),
+            (canvas.say("Valores", "Values"), 1.8),
+        ]
+        canvas.line(0.7, 4.25, 9.3, 4.25, color: "muted")
+        canvas.line(first, 4.95, first, 1.45, color: "muted")
+        for (index, (species, isReactant)) in all.enumerated() {
+            canvas.label("[\(species.name)]", columnX(index), 4.6, anchor: "center", color: isReactant ? "accent" : "second", visible: Anim.after(Teach.start(0)))
+        }
+        func writeRow(_ row: Int, step: Int, texts: [String], color: String) {
+            let shown = Anim.after(Teach.start(step))
+            canvas.label(rows[row].name, first - 0.2, rows[row].y, anchor: "trailing", color: "muted", visible: shown)
+            for (index, text) in texts.enumerated() { canvas.label(text, columnX(index), rows[row].y, anchor: "center", color: color, visible: shown) }
+        }
+        func coefficientText(_ coefficient: Int) -> String { coefficient == 1 ? "x" : "\(coefficient)x" }
+        writeRow(0, step: 0, texts: all.map { n($0.0.initial) }, color: "white")
+        writeRow(1, step: 1, texts: all.map { ($0.1 ? "−" : "+") + coefficientText($0.0.coefficient) }, color: "second")
+        writeRow(2, step: 2, texts: all.map { entry in
+            let species = entry.0
+            if species.initial == 0 { return entry.1 ? "−" + coefficientText(species.coefficient) : coefficientText(species.coefficient) }
+            return "\(n(species.initial)) " + (entry.1 ? "−" : "+") + " " + coefficientText(species.coefficient)
+        }, color: "white")
+        writeRow(3, step: 4, texts: equilibria.map { n($0) }, color: "accent")
+        canvas.recordSteps(Teach.boundaries(steps: steps))
+        let parameters = [Self.slider("K", label: "Kc", value: system.k, min: system.k * 0.2, max: system.k * 5)]
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 1.0), parameters: parameters)
+    }
+}

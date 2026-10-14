@@ -17,7 +17,7 @@ extension PremadeFigure {
         // Physics
         case freeBody, circularMotion, energyBars, collision, springOscillator, resistorNetwork, atwood
         // Chemistry and biology
-        case lewisStructure, reactionProfile, titrationCurve
+        case lewisStructure, reactionProfile, titrationCurve, iceTable
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -42,6 +42,7 @@ extension PremadeFigure {
         case .lewisStructure: scene = compileLewisStructure(title: title, language: language)
         case .reactionProfile: scene = compileReactionProfile(title: title, language: language)
         case .titrationCurve: scene = compileTitrationCurve(title: title, language: language)
+        case .iceTable: scene = compileICETable(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -71,11 +72,12 @@ extension PremadeFigure {
         "lewisStructure {molecule: H2, F2, Cl2, O2, N2, HF, HCl, H2O, H2S, NH3, PH3, CH4, CCl4, CO2, HCN, CH2O, C2H4, C2H2 or BF3} — the Lewis structure built step by step: valence electrons, single bonds, lone pairs, multiple bonds and octets;",
         "reactionProfile {Ea activation energy and deltaH enthalpy change in kJ/mol (Ea above both levels), catalystEa optional lower activation energy} — the energy profile of a reaction: reactants, products, Ea, ΔH, exo- or endothermic, and the effect of a catalyst;",
         "titrationCurve {acid \"strong\"|\"weak\", Ca mol/L and Va mL of the acid, Cb mol/L of the strong base, pKa for a weak acid} — the pH of an acid titrated with a strong base: starting pH, equivalence point and, for a weak acid, the half-equivalence point where pH = pKa;",
+        "iceTable {reactants [{name, coeff, c0}], products [{name, coeff, c0}] (1…2 species each, names of at most 6 characters, c0 initial mol/L), K the equilibrium constant Kc} — the Initial–Change–Equilibrium table solved for x, with Kc checked;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood", "reactionProfile", "titrationCurve",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood", "reactionProfile", "titrationCurve", "iceTable",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -145,6 +147,9 @@ extension PremadeFigure {
         sample("reactionProfile", #"{"Ea": 100, "deltaH": -60, "catalystEa": 60}"#),
         sample("titrationCurve", #"{"acid": "strong", "Ca": 0.1, "Va": 25, "Cb": 0.1}"#),
         sample("titrationCurve", #"{"acid": "weak", "Ca": 0.1, "Va": 25, "Cb": 0.1, "pKa": 4.76}"#),
+        sample("iceTable", #"{"reactants": [{"name": "H₂", "coeff": 1, "c0": 1}, {"name": "I₂", "coeff": 1, "c0": 1}], "products": [{"name": "HI", "coeff": 2, "c0": 0}], "K": 50}"#),
+        sample("iceTable", #"{"reactants": [{"name": "HA", "coeff": 1, "c0": 0.1}], "products": [{"name": "H⁺", "coeff": 1, "c0": 0}, {"name": "A⁻", "coeff": 1, "c0": 0}], "K": 0.000018}"#),
+        sample("iceTable", #"{"reactants": [{"name": "N₂", "coeff": 1, "c0": 1}, {"name": "H₂", "coeff": 3, "c0": 3}], "products": [{"name": "NH₃", "coeff": 2, "c0": 0}], "K": 0.5}"#),
     ]
 }
 
