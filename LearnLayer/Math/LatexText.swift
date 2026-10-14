@@ -12,8 +12,6 @@ enum LatexText {
     /// \dfrac as \frac, \frac92 as \frac{9}{2}, "\ " as a space.
     static func normalized(_ latex: String) -> String {
         var text = commandsForSymbols(trimStrayTrailingBackslash(latex))
-        // SwiftMath 1.7.3: `\nexists` is an invalid command; typeset ∄ (U+2204) as a math atom.
-        text = text.replacingOccurrences(of: #"\\nexists(?![A-Za-z])"#, with: "∄", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:tfrac|dfrac|cfrac|nicefrac|sfrac|flatfrac)(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:dbinom|tbinom)(?![A-Za-z])"#, with: #"\\binom"#, options: .regularExpression)
         // \frac92, \frac1{x}, \frac{x}2: a single digit or letter without braces.
@@ -224,7 +222,7 @@ enum LatexText {
         replace(#"\\not\\in(?![A-Za-z])"#, #"\\notin"#)
         replace(#"\\not\\eq(?![A-Za-z])"#, #"\\neq"#)
         replace(#"\\not="#, #"\\neq"#)
-        replace(#"\\not(?![A-Za-z\\])"#, #"\\neg"#)
+        replace(#"\\not(?![A-Za-z])"#, #"\\neg"#)
         replace(#"\\because(?![A-Za-z])"#, #"\\text{because}"#)
         replace(#"\\(?:hspace|vspace|kern|mkern|hskip|vskip)\*?(?:\s*\{[^{}]*\}|\s*[+-]?[0-9.]+\s*(?:pt|em|mu|mm|cm|ex|in|pc)?)"#, "")
         replace(#"\\DeclareMathOperator\*?\{"# + inner + #"\}\{"# + inner + #"\}"#, "")
