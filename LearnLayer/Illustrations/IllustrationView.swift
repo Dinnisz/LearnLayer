@@ -115,11 +115,16 @@ struct IllustrationRenderer {
     let values: [String: Double]
     let size: CGSize
     let time: Double
-    /// Where labels already are this frame.
-    let placed = PlacedLabels()
+    /// Where labels already are this frame, and the strokes and dots they keep clear of.
+    let room = LabelRoom()
 
-    final class PlacedLabels {
-        var rects: [CGRect] = []
+    final class LabelRoom {
+        var placer = LabelPlacer(bounds: .init(minX: 0, minY: 0, maxX: 0, maxY: 0))
+        /// Each element's own strokes and dots, which its own label may touch.
+        var strokes: [Int: Range<Int>] = [:]
+        var dots: [Int: Range<Int>] = [:]
+        /// The element being drawn.
+        var current: Int?
     }
 
     private var scene: Illustration { compiled.scene }
@@ -149,15 +154,17 @@ struct IllustrationRenderer {
 
     func draw(in context: inout GraphicsContext) {
         let maxCurrent = scene.elements.compactMap { number($0.current) }.map(abs).max() ?? 0
-        for element in scene.elements {
+        prepareRoom()
+        for (index, element) in scene.elements.enumerated() {
             if let visible = element.visible, (number(visible) ?? 0) <= 0 { continue }
+            room.current = index
             let stroke = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round, dash: element.dashed == true ? [5, 4] : [])
             let shading = GraphicsContext.Shading.color(color(element.color))
             switch element.kind {
             case .point:
                 guard let p = start(of: element) else { continue }
                 context.fill(Path(ellipseIn: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)), with: shading)
-                label(element.text, at: p, offset: CGSize(width: 10, height: -10), in: &context, color: element.color)
+                label(element.text, at: p, offset: .zero, in: &context, color: element.color, beside: 7)
             case .line:
                 guard let a = start(of: element), let b = end(of: element) else { continue }
                 context.stroke(Path { $0.move(to: a); $0.addLine(to: b) }, with: shading, style: stroke)
@@ -182,8 +189,10 @@ struct IllustrationRenderer {
                 label(element.text, at: mid(a, b), offset: .zero, in: &context, color: element.color)
             case .label:
                 guard let p = start(of: element) else { continue }
-                // A label starts at its point, as text is written.
-                label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14, anchor: .leading)
+                // A label starts at its point, as text is written, unless it names another anchor.
+                let anchor: UnitPoint = element.anchor == "trailing" ? .trailing : element.anchor == "center" ? .center : .leading
+                label(element.text, at: p, offset: .zero, in: &context, color: element.color, size: 14, anchor: anchor,
+                      pinned: element.anchor != nil)
             case .curve:
                 drawCurve(element, shading: shading, style: stroke, in: &context)
             case .spring:
@@ -193,7 +202,7 @@ struct IllustrationRenderer {
                 guard let p = start(of: element), let q = number(element.q) else { continue }
                 let fill: Color = q >= 0 ? Color(red: 1, green: 0.62, blue: 0.25) : .accentColor
                 context.fill(Path(ellipseIn: CGRect(x: p.x - 9, y: p.y - 9, width: 18, height: 18)), with: .color(fill))
-                label(q >= 0 ? "+" : "−", at: p, offset: .zero, in: &context, color: "white", size: 14)
+                label(q >= 0 ? "+" : "−", at: p, offset: .zero, in: &context, color: "white", size: 14, pinned: true)
                 label(element.text, at: p, offset: CGSize(width: 0, height: -20), in: &context, color: element.color)
             case .fieldLines:
                 drawFieldLines(in: &context)
@@ -212,7 +221,7 @@ struct IllustrationRenderer {
                 let circle = Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: 2 * radius, height: 2 * radius))
                 if isActive { context.fill(circle, with: .color(.accentColor)) }
                 context.stroke(circle, with: .color(isActive ? .accentColor : .white), style: StrokeStyle(lineWidth: lineWidth))
-                label(element.text, at: c, offset: .zero, in: &context, color: "white", size: 13)
+                label(element.text, at: c, offset: .zero, in: &context, color: "white", size: 13, pinned: true)
             case .transition:
                 drawTransition(element, shading: shading, in: &context)
             }
@@ -246,33 +255,91 @@ struct IllustrationRenderer {
         return CGSize(width: dx / length * 14, height: dy / length * 14)
     }
 
-    /// Text kept inside the picture and clear of the labels already drawn:
-    /// it moves down (or up) a line at a time until it fits.
+    /// What labels keep clear of this frame: every visible stroke and dot.
+    private func prepareRoom() {
+        let inset = 4.0
+        var placer = LabelPlacer(
+            bounds: .init(minX: inset, minY: inset, maxX: max(inset, Double(size.width) - inset), maxY: max(inset, Double(size.height) - inset)),
+            padding: 2
+        )
+        func flat(_ p: CGPoint) -> LabelPlacer.Point { (x: Double(p.x), y: Double(p.y)) }
+        func dot(_ p: CGPoint, _ radius: Double) -> LabelPlacer.Rect {
+            LabelPlacer.Rect(centreX: Double(p.x), centreY: Double(p.y), width: 2 * radius, height: 2 * radius)
+        }
+        func ring(_ c: CGPoint, _ radius: Double) -> [LabelPlacer.Point] {
+            (0...24).map { index in
+                let angle = 2 * Double.pi * Double(index) / 24
+                return (x: Double(c.x) + radius * cos(angle), y: Double(c.y) + radius * sin(angle))
+            }
+        }
+        for (index, element) in scene.elements.enumerated() {
+            if let visible = element.visible, (number(visible) ?? 0) <= 0 { continue }
+            let strokeStart = placer.strokes.count, dotStart = placer.dots.count
+            switch element.kind {
+            case .point:
+                if let p = start(of: element) { placer.dots.append(dot(p, 4)) }
+            case .charge:
+                if let p = start(of: element) { placer.dots.append(dot(p, 9)) }
+            case .line, .arrow, .spring, .component:
+                if let a = start(of: element), let b = end(of: element) { placer.strokes.append((flat(a), flat(b))) }
+            case .curve:
+                for piece in curvePieces(element) { placer.addStroke(piece.map(flat)) }
+            case .rect:
+                if let x = number(element.x), let y = number(element.y), let w = number(element.w), let h = number(element.h) {
+                    let a = point(x, y + h), b = point(x + w, y)
+                    placer.addStroke([a, CGPoint(x: b.x, y: a.y), b, CGPoint(x: a.x, y: b.y), a].map(flat))
+                }
+            case .circle, .state:
+                if let c = start(of: element) {
+                    let radius = (number(element.r) ?? (element.kind == .state ? 0.5 : 0)) * Double(scale)
+                    if radius > 0 { placer.addStroke(ring(c, radius)) }
+                }
+            default:
+                break
+            }
+            room.strokes[index] = strokeStart..<placer.strokes.count
+            room.dots[index] = dotStart..<placer.dots.count
+        }
+        room.placer = placer
+    }
+
+    /// Text inside the picture, in the nearest spot clear of the labels
+    /// already drawn, the dots and the strokes (its own element's aside).
+    /// A pinned label (an axis's numbers and name) stays exactly where it is
+    /// written; one `beside` a point goes round it at that distance.
     private func label(
         _ text: String?, at point: CGPoint, offset: CGSize, in context: inout GraphicsContext, color name: String?,
-        size: CGFloat = 12, anchor: UnitPoint = .center
+        size: CGFloat = 12, anchor: UnitPoint = .center, pinned: Bool = false, beside gap: CGFloat? = nil
     ) {
         guard let text, !text.isEmpty else { return }
         // 14 pt when a world unit is about 46 px. A small stage keeps the same
         // proportion, so a tick does not cover its neighbour.
         let fitted = min(size, max(9, size * scale / 46))
         let resolved = context.resolve(Text(verbatim: text).font(.system(size: fitted, weight: .medium)).foregroundStyle(color(name)))
-        let measured = resolved.measure(in: CGSize(width: size * 40, height: size * 4))
+        // Wrapped rather than cut when it is wider than the picture.
+        let measured = resolved.measure(in: CGSize(width: max(24, self.size.width - 8), height: 1000))
         let target = CGPoint(x: point.x + offset.width, y: point.y + offset.height)
-        var frame = CGRect(
-            x: target.x - measured.width * anchor.x, y: target.y - measured.height * anchor.y,
-            width: measured.width, height: measured.height
-        )
-        let inset: CGFloat = 4
-        frame.origin.x = min(max(inset, frame.minX), max(inset, self.size.width - frame.width - inset))
-        frame.origin.y = min(max(inset, frame.minY), max(inset, self.size.height - frame.height - inset))
-        let start = frame.origin.y
-        for attempt in 1...8 where placed.rects.contains(where: { $0.insetBy(dx: -2, dy: -1).intersects(frame) }) {
-            let step = (frame.height + 2) * CGFloat((attempt + 1) / 2)
-            frame.origin.y = start + (attempt.isMultiple(of: 2) ? -step : step)
+        let width = Double(measured.width), height = Double(measured.height)
+        let left = Double(target.x) - width * Double(anchor.x), top = Double(target.y) - height * Double(anchor.y)
+        let requested = LabelPlacer.Rect(minX: left, minY: top, maxX: left + width, maxY: top + height)
+        var local = room.placer
+        if let owner = room.current {
+            if let own = room.strokes[owner] { local.strokes.removeSubrange(own) }
+            if let own = room.dots[owner] { local.dots.removeSubrange(own) }
         }
-        placed.rects.append(frame)
-        context.draw(resolved, in: frame)
+        let step = max(3, Double(fitted) * 0.35), reach = Double(fitted) * 5
+        let box: LabelPlacer.Rect
+        if pinned {
+            box = local.pin(requested)
+        } else if let gap {
+            box = local.place(LabelPlacer.beside(
+                (x: Double(point.x), y: Double(point.y)), width: width, height: height, gap: Double(gap), step: step, reach: reach, yUp: false
+            ))
+        } else {
+            box = local.place(LabelPlacer.around(requested, step: step, reach: reach))
+        }
+        room.placer.labels.append(box)
+        context.draw(resolved, in: CGRect(x: CGFloat(box.minX), y: CGFloat(box.minY), width: CGFloat(box.width), height: CGFloat(box.height)))
     }
 
     private func arrow(from a: CGPoint, to b: CGPoint, shading: GraphicsContext.Shading, style: StrokeStyle, in context: inout GraphicsContext) {
@@ -289,17 +356,30 @@ struct IllustrationRenderer {
     }
 
     private func drawCurve(_ element: Illustration.Element, shading: GraphicsContext.Shading, style: StrokeStyle, in context: inout GraphicsContext) {
-        guard let from = number(element.from), let to = number(element.to), to != from else { return }
-        var path = Path(), started = false
+        var path = Path()
+        for piece in curvePieces(element) {
+            guard let first = piece.first else { continue }
+            path.move(to: first)
+            for p in piece.dropFirst() { path.addLine(to: p) }
+        }
+        context.stroke(path, with: shading, style: style)
+    }
+
+    /// A curve's points in view space, in pieces broken where it is undefined.
+    private func curvePieces(_ element: Illustration.Element) -> [[CGPoint]] {
+        guard let from = number(element.from), let to = number(element.to), to != from else { return [] }
+        var pieces: [[CGPoint]] = [[]]
         for index in 0...160 {
             var local = values
             local["s"] = from + (to - from) * Double(index) / 160
             guard let x = compiled.value(element.curveX, local), let y = compiled.value(element.curveY, local),
-                  x.isFinite, y.isFinite else { started = false; continue }
-            let p = point(x, y)
-            if started { path.addLine(to: p) } else { path.move(to: p); started = true }
+                  x.isFinite, y.isFinite else {
+                if !pieces[pieces.count - 1].isEmpty { pieces.append([]) }
+                continue
+            }
+            pieces[pieces.count - 1].append(point(x, y))
         }
-        context.stroke(path, with: shading, style: style)
+        return pieces.filter { !$0.isEmpty }
     }
 
     private func spring(from a: CGPoint, to b: CGPoint) -> Path {

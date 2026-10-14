@@ -93,6 +93,11 @@ struct Illustration: Codable {
         var active: String?
         /// Drawn only while this is > 0.
         var visible: String?
+        /// For a label: which point of the text is (x, y), "leading" (the
+        /// default), "trailing" or "center". A label that names it is drawn
+        /// exactly there (an axis's numbers and name); any other steps aside
+        /// when it would cover a label, a dot or a stroke.
+        var anchor: String?
     }
 
     static func loadSamples() -> [Illustration] {
@@ -268,7 +273,7 @@ extension Illustration {
 // ("x": 1.2); read either.
 extension Illustration.Element {
     private enum CodingKeys: String, CodingKey {
-        case kind, x, y, x2, y2, r, w, h, text, color, dashed, curveX, curveY, from, to, q, component, current, active, visible
+        case kind, x, y, x2, y2, r, w, h, text, color, dashed, curveX, curveY, from, to, q, component, current, active, visible, anchor
     }
 
     init(from decoder: Decoder) throws {
@@ -298,5 +303,6 @@ extension Illustration.Element {
         current = expression(.current)
         active = expression(.active)
         visible = expression(.visible)
+        anchor = try? container.decodeIfPresent(String.self, forKey: .anchor)
     }
 }
