@@ -17,7 +17,10 @@ enum PDFContentText {
 
     nonisolated static func glyphs(on page: CGPDFPage) -> [PDFReadingOrder.Glyph] {
         let stream = CGPDFContentStreamCreateWithPage(page)
-        let table = CGPDFOperatorTableCreate()
+        guard let table = CGPDFOperatorTableCreate() else {
+            CGPDFContentStreamRelease(stream)
+            return []
+        }
         let buffer = ScanBuffer()
         buffer.stream = stream
         let info = Unmanaged.passUnretained(buffer).toOpaque()
@@ -159,9 +162,9 @@ private nonisolated final class ScanBuffer {
     }
 
     private func decodedFont(named name: String) -> PDFReadingOrder.ExamFont? {
-        guard let stream, let resources = CGPDFContentStreamGetResource(stream, "Font") else { return nil }
-        var font: CGPDFDictionaryRef?
-        guard CGPDFDictionaryGetDictionary(resources, name, &font), let font else { return nil }
+        guard let stream else { return nil }
+        guard let object = name.withCString({ CGPDFContentStreamGetResource(stream, "Font", $0) }) else { return nil }
+        guard let font = dictionary(object) else { return nil }
         var characters: [Int: String] = [:]
         if let encoding = encodingDictionary(font) {
             var differences: CGPDFArrayRef?
@@ -199,6 +202,14 @@ private nonisolated final class ScanBuffer {
             }
         }
         return PDFReadingOrder.ExamFont(widths: widths, characters: characters)
+    }
+
+    private func dictionary(_ object: CGPDFObjectRef) -> CGPDFDictionaryRef? {
+        var dictionary: CGPDFDictionaryRef?
+        let matched = withUnsafeMutablePointer(to: &dictionary) {
+            CGPDFObjectGetValue(object, .dictionary, UnsafeMutableRawPointer($0))
+        }
+        return matched ? dictionary : nil
     }
 
     private func encodingDictionary(_ font: CGPDFDictionaryRef) -> CGPDFDictionaryRef? {
