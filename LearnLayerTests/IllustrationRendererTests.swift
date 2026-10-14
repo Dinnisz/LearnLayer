@@ -3,6 +3,7 @@
 //  LearnLayerTests
 //
 
+import AppKit
 import Foundation
 import SwiftUI
 import Testing
@@ -20,14 +21,18 @@ import Testing
     }
 
     private func renderer(drawing scene: Illustration, size: CGSize) -> IllustrationRenderer {
+        rendered(scene, size: size).renderer
+    }
+
+    private func rendered(_ scene: Illustration, size: CGSize) -> (renderer: IllustrationRenderer, image: CGImage?) {
         let compiled = CompiledIllustration(scene)
         var values = ["t": 0.0, "revealed": 1.0, "step": 1000.0]
         for parameter in scene.parameters ?? [] { values[parameter.name] = parameter.value }
         let renderer = IllustrationRenderer(compiled: compiled, values: values, size: size, time: 0)
         let view = Canvas { context, _ in renderer.draw(in: &context) }
             .frame(width: size.width, height: size.height)
-        _ = ImageRenderer(content: view).cgImage
-        return renderer
+        let image = ImageRenderer(content: view).cgImage
+        return (renderer, image)
     }
 
     private func expectClear(_ scene: Illustration, _ name: String) {
@@ -94,6 +99,38 @@ import Testing
         let scene = try #require(IllustrationTemplate.continuityIllustration(continuity, title: "f", language: "Portuguese (Portugal)"))
         expectClear(scene, "2.1")
         expectMarksBesideTheirPoints(scene, "2.1")
+    }
+
+    /// The right limit's open end reads as open in a small picture too: its
+    /// middle is empty, though the branch ends in it and the axis runs by it.
+    @Test func anOpenEndIsHollowAtEverySize() throws {
+        let continuity = Continuity(
+            point: 3, pointText: "3",
+            left: "4 - exp(3-x)*(x+1) - x^2/2",
+            right: "(exp(x-3)-1)/(x^2-9)",
+            value: -4.5, closedSide: "left"
+        )
+        let scene = try #require(IllustrationTemplate.continuityIllustration(continuity, title: "f", language: "Portuguese (Portugal)"))
+        let end = try #require(scene.elements.first { $0.kind == .circle })
+        let x = try #require(Double(end.x ?? "")), y = try #require(Double(end.y ?? ""))
+        for size in Self.sizes {
+            let drawing = rendered(scene, size: size)
+            let image = try #require(drawing.image)
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            let pixels = Double(bitmap.pixelsWide) / Double(size.width)
+            func alpha(_ point: CGPoint) -> Double {
+                Double(bitmap.colorAt(x: Int(point.x * pixels), y: Int(point.y * pixels))?.alphaComponent ?? 0)
+            }
+            let centre = drawing.renderer.point(x, y)
+            #expect(alpha(centre) < 0.1, "2.1 at \(Int(size.width)): the open end is filled (alpha \(alpha(centre)))")
+            let scale = drawing.renderer.point(x + 1, y).x - centre.x
+            let radius = max(CGFloat(Double(end.r ?? "") ?? 0) * scale, 3.2)
+            let rim = (0..<16).map { step -> Double in
+                let angle = CGFloat(step) * .pi / 8
+                return alpha(CGPoint(x: centre.x + radius * cos(angle), y: centre.y + radius * sin(angle)))
+            }
+            #expect(rim.filter { $0 > 0.5 }.count >= 12, "2.1 at \(Int(size.width)): the open end has no outline (\(rim))")
+        }
     }
 
     /// The two marks (the widest labels) each beside a point of its own,

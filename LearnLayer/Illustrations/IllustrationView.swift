@@ -185,9 +185,15 @@ struct IllustrationRenderer {
                 arrow(from: a, to: b, shading: shading, style: stroke, in: &context)
                 label(element.text, at: b, offset: offsetBeyond(a, b), in: &context, color: element.color)
             case .circle:
-                guard let c = start(of: element), let r = number(element.r) else { continue }
-                let radius = r * scale
-                context.stroke(Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: 2 * radius, height: 2 * radius)), with: shading, style: stroke)
+                guard let c = start(of: element), let circle = drawnCircle(element) else { continue }
+                let ring = Path(ellipseIn: CGRect(x: c.x - circle.radius, y: c.y - circle.radius, width: 2 * circle.radius, height: 2 * circle.radius))
+                if circle.open {
+                    // Hollow over whatever it lies on, the curve that ends in it too.
+                    var hollow = context
+                    hollow.blendMode = .clear
+                    hollow.fill(ring, with: .color(.black))
+                }
+                context.stroke(ring, with: shading, style: stroke)
                 label(element.text, at: c, offset: .zero, in: &context, color: element.color)
             case .rect:
                 guard let x = number(element.x), let y = number(element.y), let w = number(element.w), let h = number(element.h) else { continue }
@@ -246,6 +252,14 @@ struct IllustrationRenderer {
     private func end(of element: Illustration.Element) -> CGPoint? {
         guard let x = number(element.x2), let y = number(element.y2) else { return nil }
         return point(x, y)
+    }
+
+    /// A circle no wider than a dot is an open point, drawn with its outline
+    /// as wide as a dot at least, so it reads as open however small the picture.
+    private func drawnCircle(_ element: Illustration.Element) -> (radius: CGFloat, open: Bool)? {
+        guard let r = number(element.r), r >= 0 else { return nil }
+        let radius = r * scale
+        return radius <= 6 ? (max(radius, 4 - lineWidth / 2), true) : (radius, false)
     }
 
     private func mid(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
@@ -324,13 +338,15 @@ struct IllustrationRenderer {
                     let a = point(x, y + h), b = point(x + w, y)
                     placer.addStroke([a, CGPoint(x: b.x, y: a.y), b, CGPoint(x: a.x, y: b.y), a].map(flat))
                 }
-            case .circle, .state:
-                if let c = start(of: element) {
-                    let radius = (number(element.r) ?? (element.kind == .state ? 0.5 : 0)) * Double(scale)
-                    if radius > 0 { placer.addStroke(ring(c, radius)) }
-                    // An open point, no bigger than a dot, marks a point as a dot does.
-                    if element.kind == .circle, radius <= 6 { placer.dots.append(dot(c, max(4, radius))) }
+            case .circle:
+                if let c = start(of: element), let circle = drawnCircle(element) {
+                    placer.addStroke(ring(c, Double(circle.radius)))
+                    // An open point marks a point as a dot does.
+                    if circle.open { placer.dots.append(dot(c, max(4, Double(circle.radius + lineWidth / 2)))) }
                 }
+            case .state:
+                let radius = (number(element.r) ?? 0.5) * Double(scale)
+                if let c = start(of: element), radius > 0 { placer.addStroke(ring(c, radius)) }
             default:
                 break
             }
