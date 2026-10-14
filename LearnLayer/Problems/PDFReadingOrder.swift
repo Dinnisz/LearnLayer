@@ -43,9 +43,11 @@ enum PDFReadingOrder {
     }
 
     /// The constant 0 of "= 0" when its glyph was given a position in the
-    /// middle of the equation (before a variable, or as the leading 0 of
-    /// "03"). It moves to the right, and "=" is written in front of it when
-    /// the line has none.
+    /// middle of the equation, immediately before a variable ("3x 0y").
+    /// A 0 that already sits in front of a digit ("03") stays: that is a
+    /// number whose glyphs are in order, and moving it invents "330".
+    /// It moves to the right, and "=" is written in front of it when the
+    /// line already has another sign.
     private static func parkingStrayZero(_ glyphs: [Glyph]) -> [Glyph] {
         let text = glyphs.map(\.character).joined()
         if text.contains(where: { "=\u{2260}".contains($0) }) { return glyphs }
@@ -54,10 +56,7 @@ enum PDFReadingOrder {
             let glyph = glyphs[order[listIndex]]
             guard glyph.character == "0", listIndex + 1 < order.count else { return false }
             if listIndex > 0, glyphs[order[listIndex - 1]].character.allSatisfy(\.isNumber) { return false }
-            let next = glyphs[order[listIndex + 1]].character
-            if next.contains(where: \.isLetter) { return true }
-            guard next.allSatisfy(\.isNumber) else { return false }
-            return order[(listIndex + 1)...].contains { glyphs[$0].character.contains(where: \.isLetter) }
+            return glyphs[order[listIndex + 1]].character.contains(where: \.isLetter)
         }) else { return glyphs }
         var copy = glyphs
         let index = order[stray]
