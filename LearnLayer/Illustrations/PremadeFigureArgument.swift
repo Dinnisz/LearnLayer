@@ -155,7 +155,7 @@ extension PremadeFigure {
         let texts = premiseTexts + [conclusionText]
         let wrapped = texts.map { Self.wrapped($0, limit: lineLimit) }
         guard wrapped.allSatisfy({ (1...2).contains($0.count) }) else { return nil }
-        let linePitch = 0.46
+        let linePitch = 0.47
         let heights = wrapped.map { Double($0.count) * linePitch + 0.1 }
         // The gap holds the "+" or the arrow, so it is as tall as a line of text.
         let gap = 0.5

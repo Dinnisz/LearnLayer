@@ -101,7 +101,7 @@ extension PremadeFigure {
         let fallacy = Fallacy.all[index]
 
         // The example, in boxes one under the other (the conclusion last).
-        let boxLeft = 0.6, boxWidth = 4.4, linePitch = 0.46, lineLimit = Self.charLimit(width: boxWidth, padding: 0.15)
+        let boxLeft = 0.6, boxWidth = 4.4, linePitch = 0.47, lineLimit = Self.charLimit(width: boxWidth, padding: 0.15)
         let texts = fallacy.premises.map { canvas.say($0.pt, $0.en) } + [canvas.say(fallacy.conclusion.pt, fallacy.conclusion.en)]
         let wrapped = texts.map { Self.wrapped($0, limit: lineLimit) }
         guard wrapped.allSatisfy({ (1...3).contains($0.count) }) else { return nil }
@@ -282,7 +282,7 @@ extension PremadeFigure {
         ]
         // Two columns of boxes with a gap between them wide enough for the names of the relations written across it
         // ("subcontrárias" is the widest); the rows of boxes hug the top and the bottom, and the band between holds the rest.
-        let boxWidth = 3.7, lineLimit = Self.charLimit(width: boxWidth, padding: 0.15), pitch = 0.46
+        let boxWidth = 3.7, lineLimit = Self.charLimit(width: boxWidth, padding: 0.15), pitch = 0.47
         let leftEdge = 0.15, rightEdge = 10 - 0.15 - boxWidth
         var mostLines = 1
         for text in statementTexts.values { mostLines = max(mostLines, Self.wrapped(text, limit: lineLimit).count) }
