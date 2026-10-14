@@ -290,19 +290,21 @@ struct MathLabel: View {
         // The label centres a formula shorter than half the type size in a
         // box that tall. In an image only as tall as the formula that lowers
         // it past the bottom edge, and "x." loses its foot.
-        size.height = max(size.height, fontSize * 1.08)
-        label.frame = CGRect(origin: .zero, size: size)
+        let contentHeight = max(size.height, fontSize / 2)
+        let bottomPad = fontSize * 0.08
+        label.frame = CGRect(origin: .zero, size: CGSize(width: size.width, height: contentHeight))
         label.layout()
         guard let display = label.displayList else { return nil }
-        let image = NSImage(size: size, flipped: false) { _ in
+        let imageSize = CGSize(width: size.width, height: contentHeight + bottomPad)
+        let image = NSImage(size: imageSize, flipped: false) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.saveGState()
             display.draw(context)
             context.restoreGState()
             return true
         }
-        // The label puts the baseline `descent` above the bottom.
-        let typeset = Typeset(image: image, baseline: size.height - display.descent)
+        // Baseline from the content box only; padding is transparent below it.
+        let typeset = Typeset(image: image, baseline: contentHeight - display.descent)
         cache[key] = typeset
         return typeset
     }
