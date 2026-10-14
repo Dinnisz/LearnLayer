@@ -405,6 +405,13 @@ struct IllustrationRenderer {
             let box: LabelPlacer.Rect
             if pinned {
                 box = trial.nudge(requested, step: 1, reach: requested.height)
+            } else if named != nil, let owner {
+                // A mark names its point: only spots beside that dot, never
+                // around where the template wrote it near an axis number.
+                let candidates = LabelPlacer.beside(
+                    owner, width: requested.width, height: requested.height, gap: 7, step: step, reach: reach, yUp: false
+                )
+                box = trial.place(candidates, for: owner)
             } else {
                 var candidates = gap == nil ? LabelPlacer.around(requested, step: step, reach: reach) : []
                 if let owner {
