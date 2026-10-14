@@ -269,16 +269,42 @@ nonisolated enum PenRing {
         var right = left
         var middle = left
         let centre = glyph.x + glyph.width / 2
-        for component in components(of: others) {
+        var pieces: [(indices: [Int], low: Int, high: Int, side: Int)] = components(of: others).map { component in
             let columns = component.map { $0 % width }
-            let low = Double(columns.min() ?? 0) / others.scale, high = Double((columns.max() ?? 0) + 1) / others.scale
+            let lowColumn = columns.min() ?? 0, highColumn = columns.max() ?? 0
+            let low = Double(lowColumn) / others.scale, high = Double(highColumn + 1) / others.scale
             let middleX = (low + high) / 2
+            let side: Int
             if middleX < centre, high < glyph.x + glyph.width * 0.75 {
-                for index in component { left[index] = true }
+                side = -1
             } else if middleX > centre, low > glyph.x + glyph.width * 0.25 {
-                for index in component { right[index] = true }
+                side = 1
             } else {
-                for index in component { middle[index] = true }
+                side = 0
+            }
+            return (component, lowColumn, highColumn, side)
+        }
+        // Ink that straddles the glyph, such as a fraction bar or a radical, holds
+        // what sits over or under it: those glyphs stay with it.
+        var holding = true
+        while holding {
+            holding = false
+            let held = pieces.filter { $0.side == 0 }
+            for index in pieces.indices where pieces[index].side != 0 {
+                let piece = pieces[index]
+                if held.contains(where: { $0.low <= piece.high && piece.low <= $0.high }) {
+                    pieces[index].side = 0
+                    holding = true
+                }
+            }
+        }
+        for piece in pieces {
+            for index in piece.indices {
+                switch piece.side {
+                case -1: left[index] = true
+                case 1: right[index] = true
+                default: middle[index] = true
+                }
             }
         }
         var symbol = [Bool](repeating: false, count: others.bits.count)

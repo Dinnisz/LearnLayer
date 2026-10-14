@@ -140,11 +140,15 @@ enum VoiceCheck {
                     on: formula, drawing: reply.drawing, presented: latex, spoken: reply.spoken, active: [index], fontSize: 22
                 )
                 for atom in VoiceCanvasPlan.tintedAtoms(marks) {
-                    guard let glyph = TypesetInk.glyph(atom: atom, in: formula, fontSize: 22) else { continue }
                     let symbol = FormulaTerms.atoms(in: formula)[atom].base
+                    guard let glyph = TypesetInk.glyph(atom: atom, in: formula, fontSize: 22) else {
+                        let reason = TypesetInk.failure(atom: atom, in: formula, fontSize: 22)
+                        print(VoiceCheckPlan.unmeasuredRingLine(frame: name, symbol: symbol, reason: reason))
+                        continue
+                    }
                     print(VoiceCheckPlan.ringLine(
                         frame: name, symbol: symbol, gap: glyph.gap, aspect: PenRing.aspect(of: glyph.ring),
-                        encloses: PenRing.encloses(glyph.ring, ink: glyph.own), spread: glyph.spread
+                        encloses: PenRing.encloses(glyph.ring, ink: glyph.own), spread: glyph.spread, ringed: glyph.ringed
                     ))
                 }
             }

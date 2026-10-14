@@ -177,10 +177,10 @@ private struct VoiceFormula: View {
         let natural = TypesetInk.size(of: latex, fontSize: fontSize)
         let scale = natural.map { Double(size.width) / max(Double($0.width), 1) } ?? 1
         let bounds = FormulaTerms.bounds(in: latex, fontSize: fontSize)
-        var glyphs: [Int: (ink: MarkRect, ring: MarkRect)] = [:]
+        var glyphs: [Int: (ink: MarkRect, ring: MarkRect?)] = [:]
         for atom in marks.flatMap(\.stroke.atoms) where glyphs[atom] == nil {
             if let glyph = TypesetInk.glyph(atom: atom, in: latex, fontSize: fontSize) {
-                glyphs[atom] = (glyph.ink, glyph.ring)
+                glyphs[atom] = (glyph.ink, glyph.drawnRing)
             }
         }
         let placed = marks.map { mark in
@@ -199,20 +199,19 @@ private struct VoiceFormula: View {
                     .frame(width: size.width, height: size.height)
             }
             ForEach(Array(marks.enumerated()), id: \.element.key) { offset, mark in
-                let box = placed[offset]
-                let glyph = mark.stroke.kind == .circle
-                let width = glyph ? box.width : max(box.width, 10)
-                let height = glyph ? box.height : max(box.height, 10)
-                PenStroke(kind: mark.stroke.kind, traces: traces)
-                    .frame(width: CGFloat(width), height: CGFloat(height))
-                    .position(x: CGFloat(box.x + width / 2), y: CGFloat(box.y + height / 2))
-                    .transition(.opacity)
+                if let box = placed[offset] {
+                    let glyph = mark.stroke.kind == .circle
+                    let width = glyph ? box.width : max(box.width, 10)
+                    let height = glyph ? box.height : max(box.height, 10)
+                    PenStroke(kind: mark.stroke.kind, traces: traces)
+                        .frame(width: CGFloat(width), height: CGFloat(height))
+                        .position(x: CGFloat(box.x + width / 2), y: CGFloat(box.y + height / 2))
+                        .transition(.opacity)
+                }
             }
-            if let orb, let perch, let at = marks.firstIndex(of: perch) {
-                let spot = VoiceCanvasPlan.perch(
-                    over: VoiceCanvasPlan.covered(kind: perch.stroke.kind, placed: placed[at]),
-                    viewWidth: Double(size.width)
-                )
+            if let orb, let perch, let at = marks.firstIndex(of: perch),
+               let over = perchArea(perch, placed: placed[at], ink: perch.stroke.atoms.first.flatMap { glyphs[$0]?.ink }, scale: scale) {
+                let spot = VoiceCanvasPlan.perch(over: over, viewWidth: Double(size.width))
                 VoiceMascotView(frame: orb)
                     .orbGeometry(orbSpace)
                     .position(x: CGFloat(spot.x + spot.width / 2), y: CGFloat(spot.y + spot.height / 2))
@@ -220,6 +219,13 @@ private struct VoiceFormula: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(false)
+    }
+
+    /// What the orb sits over: the stroke, or the tinted glyph when it has no ring.
+    private func perchArea(_ mark: VoiceCanvasPlan.Mark, placed: MarkRect?, ink: MarkRect?, scale: Double) -> MarkRect? {
+        if let placed { return VoiceCanvasPlan.covered(kind: mark.stroke.kind, placed: placed) }
+        guard let ink else { return nil }
+        return MarkRect(x: ink.x * scale, y: ink.y * scale, width: ink.width * scale, height: ink.height * scale)
     }
 }
 

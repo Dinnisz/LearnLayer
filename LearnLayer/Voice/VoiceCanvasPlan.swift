@@ -112,23 +112,24 @@ enum VoiceCanvasPlan {
     }
 
     /// Where a stroke is drawn, in view points, on a formula shown `scale` times its
-    /// typeset size. `measured` is a typeset atom's ink and the ring that clears its
-    /// neighbours. Without it the LaTeX estimate is stretched over the view.
+    /// typeset size. `measured` is a typeset atom's ink and the ring that clears all
+    /// other ink, nil when only a tint fits. A glyph's ring comes only from there:
+    /// nil when there is none. Other strokes stretch the LaTeX estimate over the view.
     static func placement(
         of stroke: SpeechMarkLayout.Stroke,
-        measured: (Int) -> (ink: MarkRect, ring: MarkRect)?,
+        measured: (Int) -> (ink: MarkRect, ring: MarkRect?)?,
         estimate bounds: MarkRect,
         viewWidth: Double,
         viewHeight: Double,
         scale: Double,
         fontSize: Double
-    ) -> MarkRect {
+    ) -> MarkRect? {
         func scaled(_ rect: MarkRect) -> MarkRect {
             MarkRect(x: rect.x * scale, y: rect.y * scale, width: rect.width * scale, height: rect.height * scale)
         }
         switch stroke.kind {
         case .circle where stroke.atoms.count == 1:
-            if let glyph = measured(stroke.atoms[0]) { return scaled(glyph.ring) }
+            return measured(stroke.atoms[0])?.ring.map(scaled)
         case .arrow where stroke.atoms.count == 2:
             if let start = measured(stroke.atoms[0]), let end = measured(stroke.atoms[1]) {
                 return scaled(SpeechMarkLayout.arrowSpan(from: start.ink, to: end.ink, fontSize: fontSize))

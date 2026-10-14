@@ -127,16 +127,23 @@ enum VoiceCheckPlan {
 
     /// The least gap, in points, between a ring's stroke and the other glyphs in a saved frame,
     /// then the ring's aspect, its margin inside, and how far the neighbours moved aside.
+    /// `ringed` false is a glyph only tinted, because no ring fits clear of the other ink.
     static func ringLine(
         frame: String, symbol: String, gap: Double,
-        aspect: Double? = nil, encloses: Bool? = nil, spread: PenRing.Spread? = nil
+        aspect: Double? = nil, encloses: Bool? = nil, spread: PenRing.Spread? = nil, ringed: Bool? = nil
     ) -> String {
         let shown = gap.isFinite ? String(format: "%.2f", gap) : "none"
         var line = "ring \(frame) \(symbol) gap \(shown)"
         if let aspect { line += String(format: " aspect %.2f", aspect) }
         if let encloses { line += encloses ? " encloses" : " cuts" }
         if let spread { line += String(format: " spread %.2f/%.2f", spread.left, spread.right) }
+        if ringed == false { line += " tint only" }
         return line
+    }
+
+    /// A ringed glyph that could not be measured on the typeset formula, so nothing is drawn on it.
+    static func unmeasuredRingLine(frame: String, symbol: String, reason: String?) -> String {
+        "ring \(frame) \(symbol) unmeasured, no ring: \(reason ?? "unknown")"
     }
 
     /// The engine that spoke. Paid speech includes the HTTP status and the character cost.
@@ -259,7 +266,9 @@ enum VoiceCheckPlan {
         for line in text.components(separatedBy: .newlines) {
             guard let equals = line.firstIndex(of: "=") else { continue }
             let before = String(line[..<equals])
-            guard let name = before.range(of: #"(?<![\p{L}\p{N}])[A-Za-z][0-9₀-₉]*(\([A-Za-z]\))?\s*$"#, options: .regularExpression) else { continue }
+            guard let name = before.range(
+                of: #"(?<![\p{L}\p{N}])[A-Za-zα-ωΑ-Ω][0-9₀-₉]*(\([A-Za-z]\))?\s*$"#, options: .regularExpression
+            ) else { continue }
             let left = before[name].trimmingCharacters(in: .whitespaces)
             var right = String(line[line.index(after: equals)...])
             if let end = right.range(of: #"[,;:?!]|\.(\s|$)"#, options: .regularExpression) {
@@ -304,6 +313,19 @@ enum VoiceCheckPlan {
                 out += (lowered ? "_{" : "^{") + digits + "}"
                 continue
             }
+            // SwiftMath skips a character it has no glyph for, so Δ and √ are written as commands.
+            if let name = FormulaTerms.greekLetters[character] {
+                spaced()
+                out += "\\" + name + " "
+                index += 1
+                continue
+            }
+            if character == "√", let (inner, end) = radicand(characters, after: index) {
+                spaced()
+                out += "\\sqrt{" + mathLatex(inner) + "} "
+                index = end
+                continue
+            }
             switch character {
             case "½": spaced(); out += "\\frac{1}{2} "
             case "¼": spaced(); out += "\\frac{1}{4} "
@@ -317,6 +339,27 @@ enum VoiceCheckPlan {
         }
         return out.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// What `√` at `index` covers: the inside of the brackets after it, or the run of
+    /// letters and digits after it. Returns that text and where reading goes on.
+    private static func radicand(_ characters: [Character], after index: Int) -> (String, Int)? {
+        let start = index + 1
+        guard start < characters.count else { return nil }
+        if characters[start] == "(" {
+            var depth = 0
+            for end in start..<characters.count {
+                if characters[end] == "(" { depth += 1 }
+                if characters[end] == ")" { depth -= 1 }
+                if depth == 0 { return (String(characters[(start + 1)..<end]), end + 1) }
+            }
+            return nil
+        }
+        var end = start
+        while end < characters.count, characters[end].isLetter || characters[end].isNumber || superscripts[characters[end]] != nil {
+            end += 1
+        }
+        return end > start ? (String(characters[start..<end]), end) : nil
     }
 
     private static let subscripts: [Character: Character] = Dictionary(uniqueKeysWithValues: zip("₀₁₂₃₄₅₆₇₈₉", "0123456789"))

@@ -39,6 +39,58 @@ struct TypesetInkTests {
         #expect(glyph.spread.right > 0, "the t moves aside")
     }
 
+    @Test func everySymbolIsRingedClearOfAllOtherInkOrOnlyTinted() throws {
+        let cases: [(latex: String, term: String, what: String)] = [
+            ("\\omega = \\frac{2\\pi}{T}", "π", "a fraction numerator"),
+            ("\\omega = \\frac{2\\pi}{T}", "T", "a fraction denominator"),
+            ("\\omega = \\frac{2\\pi}{T}", "ω", "a Greek letter"),
+            ("v = \\frac{\\Delta x}{\\Delta t}", "Δ", "a Greek letter over a fraction bar"),
+            ("v = \\frac{\\Delta x}{\\Delta t}", "t", "a denominator next to a Greek letter"),
+            ("d = \\sqrt{x^{2} + y^{2}}", "y", "a symbol under a radical"),
+            ("x(t) = x_{0} + v_{0} t", "x", "a symbol next to a parenthesis"),
+            ("v = v_{0} + a t", "v_0", "a subscript"),
+            ("x(t) = x_{0} + v_{0} t + \\frac{1}{2} a t^{2}", "x_0", "a subscript after a parenthesis"),
+        ]
+        for item in cases {
+            let label = "\(item.what), \(item.term) in \(item.latex)"
+            let atom = try #require(FormulaTerms.atomIndex(for: item.term, in: item.latex), "\(label): no atom")
+            guard let glyph = TypesetInk.glyph(atom: atom, in: item.latex, fontSize: 22) else {
+                let reason = TypesetInk.failure(atom: atom, in: item.latex, fontSize: 22) ?? "unknown"
+                Issue.record("\(label) is not measured: \(reason)")
+                continue
+            }
+            expectCleanRingOrTintOnly(glyph, atom: atom, in: item.latex, label: label)
+        }
+    }
+
+    /// Either a round ring round all of the symbol, `PenRing.glyphGap` clear of every
+    /// other glyph, bar, and bracket once the neighbours have moved; or no ring and no
+    /// spread, only the tint.
+    private func expectCleanRingOrTintOnly(_ glyph: TypesetInk.Glyph, atom: Int, in latex: String, label: String) {
+        let aspect = PenRing.aspect(of: glyph.ring)
+        let encloses = PenRing.encloses(glyph.ring, ink: glyph.own, margin: 1)
+        print(VoiceCheckPlan.ringLine(
+            frame: "test", symbol: label, gap: glyph.gap, aspect: aspect, encloses: encloses, spread: glyph.spread, ringed: glyph.ringed
+        ))
+        #expect(glyph.own.bits.contains(true), "\(label): no ink")
+        #expect(TypesetInk.tint(atom: atom, in: latex, fontSize: 22, color: MathView.accentHex) != nil, "\(label): no tint")
+        guard glyph.ringed else {
+            #expect(glyph.spread.isNone, "\(label): a tint alone moves nothing")
+            #expect(glyph.drawnRing == nil)
+            #expect(TypesetInk.layers(atom: atom, in: latex, fontSize: 22) == nil)
+            return
+        }
+        #expect(glyph.drawnRing == glyph.ring)
+        #expect(encloses, "\(label): the ring cuts the glyph")
+        #expect(aspect <= PenRing.maximumAspect, "\(label): aspect \(aspect)")
+        #expect(glyph.gap >= PenRing.glyphGap, "\(label): the ring is \(glyph.gap) pt from other ink")
+        #expect(glyph.spread.left <= PenRing.maximumSpread && glyph.spread.right <= PenRing.maximumSpread)
+        expectWholeGlyphsMoveApart(own: glyph.own, parts: glyph.parts, spread: glyph.spread)
+        if !glyph.spread.isNone {
+            #expect(TypesetInk.layers(atom: atom, in: latex, fontSize: 22) != nil, "\(label): no layers to move")
+        }
+    }
+
     /// A round ring around every ink pixel of the glyph, clear of the rest of the
     /// formula once the neighbours have moved aside, and masks to move them.
     private func expectRoundRing(_ glyph: TypesetInk.Glyph, atom: Int, in latex: String) throws {

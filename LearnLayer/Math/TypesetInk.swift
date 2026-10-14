@@ -32,6 +32,12 @@ enum TypesetInk {
         var ring: MarkRect
         /// How far the neighbours move aside while the ring is drawn, so it keeps `PenRing.clearance` off them.
         var spread: PenRing.Spread
+        /// False when no ring goes round the symbol `PenRing.glyphGap` clear of all other
+        /// ink, for instance a fraction bar just over it. The symbol is then only tinted.
+        var ringed: Bool
+
+        /// The ring to draw, or nil for a tint alone.
+        var drawnRing: MarkRect? { ringed ? ring : nil }
 
         /// The least gap from the ring to other ink, with the neighbours moved aside.
         var gap: Double {
@@ -54,6 +60,12 @@ enum TypesetInk {
 
     private static var sizes: [String: CGSize] = [:]
     private static var glyphs: [String: Glyph] = [:]
+    private static var failures: [String: String] = [:]
+
+    /// Why `glyph(atom:in:fontSize:)` is nil, once it has been asked for.
+    static func failure(atom: Int, in latex: String, fontSize: CGFloat) -> String? {
+        failures["\(fontSize)|\(atom)|\(latex)"]
+    }
     private static var tints: [String: NSImage] = [:]
     private static let probe = "#FF0000"
 
@@ -78,11 +90,30 @@ enum TypesetInk {
     static func glyph(atom: Int, in latex: String, fontSize: CGFloat) -> Glyph? {
         let key = "\(fontSize)|\(atom)|\(latex)"
         if let cached = glyphs[key] { return cached }
-        guard let size = size(of: latex, fontSize: fontSize),
-              let marked = marked(atom: atom, in: latex, color: probe),
-              let image = render(marked, fontSize: fontSize, base: .white),
-              abs(image.size.width - size.width) < 1.5, abs(image.size.height - size.height) < 1.5,
-              let pixels = pixels(of: image) else { return nil }
+        if failures[key] != nil { return nil }
+        guard let size = size(of: latex, fontSize: fontSize) else {
+            failures[key] = drawsAsOneImage(latex) ? "not typeset" : "not one image"
+            return nil
+        }
+        guard let marked = marked(atom: atom, in: latex, color: probe) else {
+            failures[key] = "no such atom"
+            return nil
+        }
+        guard let image = render(marked, fontSize: fontSize, base: .white) else {
+            failures[key] = "marked not typeset: \(marked)"
+            return nil
+        }
+        guard abs(image.size.width - size.width) < 1.5, abs(image.size.height - size.height) < 1.5 else {
+            failures[key] = String(
+                format: "marking moves the glyphs: %.1fx%.1f, not %.1fx%.1f",
+                image.size.width, image.size.height, size.width, size.height
+            )
+            return nil
+        }
+        guard let pixels = pixels(of: image) else {
+            failures[key] = "no pixels"
+            return nil
+        }
         var minX = Int.max, minY = Int.max, maxX = -1, maxY = -1
         var others = [Bool](repeating: false, count: pixels.width * pixels.height)
         var own = others
@@ -101,7 +132,10 @@ enum TypesetInk {
                 }
             }
         }
-        guard maxX >= minX, maxY >= minY else { return nil }
+        guard maxX >= minX, maxY >= minY else {
+            failures[key] = "no ink in the probe colour: \(marked)"
+            return nil
+        }
         let ink = MarkRect(
             x: Double(minX) / Double(scale),
             y: Double(minY) / Double(scale),
@@ -116,8 +150,13 @@ enum TypesetInk {
             width: pixels.width, height: pixels.height, scale: Double(scale),
             bits: zip(own, parts.middle.bits).map { $0 || $1 }
         )
-        let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
-        let glyph = Glyph(ink: ink, own: symbol, others: mask, parts: parts, size: size, ring: ring, spread: spread)
+        var spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
+        let clear = PenRing.gap(of: ring, left: parts.left, middle: parts.middle, right: parts.right, spread: spread)
+        let ringed = clear >= PenRing.glyphGap && PenRing.encloses(ring, ink: symbol)
+        if !ringed { spread = .none }
+        let glyph = Glyph(
+            ink: ink, own: symbol, others: mask, parts: parts, size: size, ring: ring, spread: spread, ringed: ringed
+        )
         glyphs[key] = glyph
         return glyph
     }
