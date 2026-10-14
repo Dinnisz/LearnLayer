@@ -125,7 +125,7 @@ private struct VoiceFormula: View {
             .overlay {
                 if let atom, let layers, let glyph = TypesetInk.glyph(atom: atom, in: latex, fontSize: fontSize) {
                     GeometryReader { proxy in
-                        spread(layers, by: glyph.spread, open: isOpen(atom, crowded: crowded), in: proxy.size)
+                        spread(layers, of: glyph, open: isOpen(atom, crowded: crowded), in: proxy.size)
                     }
                     .transition(.identity)
                 }
@@ -151,31 +151,44 @@ private struct VoiceFormula: View {
         openAtom = atom
     }
 
-    /// The formula three times, each masked to one part, the sides moved apart.
-    private func spread(_ layers: TypesetInk.Layers, by spread: PenRing.Spread, open: Bool, in size: CGSize) -> some View {
-        let natural = TypesetInk.size(of: latex, fontSize: fontSize)
-        let scale = natural.map { Double(size.width) / max(Double($0.width), 1) } ?? 1
-        let parts: [(image: NSImage, offset: Double)] = [
-            (layers.left, open ? -spread.left * scale : 0),
-            (layers.middle, 0),
-            (layers.right, open ? spread.right * scale : 0),
+    /// The formula once per part, each masked to it: the sides moved apart, and the
+    /// symbol moved off a bar when it has to be.
+    private func spread(_ layers: TypesetInk.Layers, of glyph: TypesetInk.Glyph, open: Bool, in size: CGSize) -> some View {
+        let scale = viewScale(size)
+        var parts: [(image: NSImage, x: Double, y: Double)] = [
+            (layers.left, open ? -glyph.spread.left * scale : 0, 0),
+            (layers.middle, 0, 0),
+            (layers.right, open ? glyph.spread.right * scale : 0, 0),
         ]
+        if let own = layers.own { parts.append((own, 0, open ? glyph.lift * scale : 0)) }
         return ZStack(alignment: .topLeading) {
             ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
                 MathView(latex: latex, fontSize: fontSize)
                     .fixedSize(horizontal: true, vertical: true)
                     .frame(width: size.width, height: size.height)
                     .mask { Image(nsImage: part.image).resizable().interpolation(.none) }
-                    .offset(x: CGFloat(part.offset))
+                    .offset(x: CGFloat(part.x), y: CGFloat(part.y))
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .animation(traces && !reduceMotion ? .spring(response: 0.35, dampingFraction: 0.85) : nil, value: open)
     }
 
-    private func ink(in size: CGSize) -> some View {
+    /// View points per typeset point.
+    private func viewScale(_ size: CGSize) -> Double {
         let natural = TypesetInk.size(of: latex, fontSize: fontSize)
-        let scale = natural.map { Double(size.width) / max(Double($0.width), 1) } ?? 1
+        return natural.map { Double(size.width) / max(Double($0.width), 1) } ?? 1
+    }
+
+    /// How far a tinted symbol has moved down off its bar, in view points, so the tint stays on it.
+    private func tintLift(_ atom: Int, scale: Double) -> Double {
+        guard let glyph = TypesetInk.glyph(atom: atom, in: latex, fontSize: fontSize), glyph.lift != 0,
+              isOpen(atom, crowded: crowded) else { return 0 }
+        return glyph.lift * scale
+    }
+
+    private func ink(in size: CGSize) -> some View {
+        let scale = viewScale(size)
         let bounds = FormulaTerms.bounds(in: latex, fontSize: fontSize)
         var glyphs: [Int: (ink: MarkRect, ring: MarkRect?)] = [:]
         for atom in marks.flatMap(\.stroke.atoms) where glyphs[atom] == nil {
@@ -189,14 +202,18 @@ private struct VoiceFormula: View {
                 viewWidth: Double(size.width), viewHeight: Double(size.height), scale: scale, fontSize: fontSize
             )
         }
-        let tinted = VoiceCanvasPlan.tintedAtoms(marks).compactMap { atom in
-            TypesetInk.tint(atom: atom, in: latex, fontSize: fontSize, color: MathView.accentHex)
+        var tinted: [(image: NSImage, lift: Double)] = []
+        for atom in VoiceCanvasPlan.tintedAtoms(marks) {
+            guard let image = TypesetInk.tint(atom: atom, in: latex, fontSize: fontSize, color: MathView.accentHex) else { continue }
+            tinted.append((image, tintLift(atom, scale: scale)))
         }
         return ZStack(alignment: .topLeading) {
-            ForEach(Array(tinted.enumerated()), id: \.offset) { _, image in
-                Image(nsImage: image)
+            ForEach(Array(tinted.enumerated()), id: \.offset) { _, tint in
+                Image(nsImage: tint.image)
                     .resizable()
                     .frame(width: size.width, height: size.height)
+                    .offset(y: CGFloat(tint.lift))
+                    .animation(traces && !reduceMotion ? .spring(response: 0.35, dampingFraction: 0.85) : nil, value: tint.lift)
             }
             ForEach(Array(marks.enumerated()), id: \.element.key) { offset, mark in
                 if let box = placed[offset] {

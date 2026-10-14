@@ -127,16 +127,18 @@ enum VoiceCheckPlan {
 
     /// The least gap, in points, between a ring's stroke and the other glyphs in a saved frame,
     /// then the ring's aspect, its margin inside, and how far the neighbours moved aside.
+    /// `lift` is how far the symbol moved off a bar over or under it, down positive.
     /// `ringed` false is a glyph only tinted, because no ring fits clear of the other ink.
     static func ringLine(
         frame: String, symbol: String, gap: Double,
-        aspect: Double? = nil, encloses: Bool? = nil, spread: PenRing.Spread? = nil, ringed: Bool? = nil
+        aspect: Double? = nil, encloses: Bool? = nil, spread: PenRing.Spread? = nil, lift: Double = 0, ringed: Bool? = nil
     ) -> String {
         let shown = gap.isFinite ? String(format: "%.2f", gap) : "none"
         var line = "ring \(frame) \(symbol) gap \(shown)"
         if let aspect { line += String(format: " aspect %.2f", aspect) }
         if let encloses { line += encloses ? " encloses" : " cuts" }
         if let spread { line += String(format: " spread %.2f/%.2f", spread.left, spread.right) }
+        if lift != 0 { line += String(format: " lift %.2f", lift) }
         if ringed == false { line += " tint only" }
         return line
     }

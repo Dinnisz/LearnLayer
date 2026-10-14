@@ -61,6 +61,20 @@ struct TypesetInkTests {
             }
             expectCleanRingOrTintOnly(glyph, atom: atom, in: item.latex, label: label)
         }
+
+        let fraction = "\\omega = \\frac{2\\pi}{T}"
+        let denominator = try #require(FormulaTerms.atomIndex(for: "T", in: fraction))
+        let lowered = try #require(TypesetInk.glyph(atom: denominator, in: fraction, fontSize: 22))
+        #expect(lowered.ringed, "a lone denominator moves down off its bar to be ringed")
+        #expect(lowered.lift > 0 && lowered.lift <= PenRing.maximumLift, "lift \(lowered.lift)")
+        #expect(TypesetInk.layers(atom: denominator, in: fraction, fontSize: 22)?.own != nil)
+        let radical = "d = \\sqrt{x^{2} + y^{2}}"
+        let y = try #require(FormulaTerms.atomIndex(for: "y", in: radical))
+        let underTheRule = TypesetInk.glyph(atom: y, in: radical, fontSize: 22)
+        #expect(underTheRule?.keepsScript == false, "the superscript stays outside the colour under a radical")
+        #expect(TypesetInk.marked(atom: y, in: radical, color: "#FF0000", keepingScript: false)
+            == "d = \\sqrt{x^{2} + \\textcolor{#FF0000}{y}^{2}}")
+        #expect(TypesetInk.marked(atom: 0, in: radical, color: "#FF0000", keepingScript: false) == nil)
     }
 
     /// Either a round ring round all of the symbol, `PenRing.glyphGap` clear of every
@@ -70,7 +84,8 @@ struct TypesetInkTests {
         let aspect = PenRing.aspect(of: glyph.ring)
         let encloses = PenRing.encloses(glyph.ring, ink: glyph.own, margin: 1)
         print(VoiceCheckPlan.ringLine(
-            frame: "test", symbol: label, gap: glyph.gap, aspect: aspect, encloses: encloses, spread: glyph.spread, ringed: glyph.ringed
+            frame: "test", symbol: label, gap: glyph.gap, aspect: aspect, encloses: encloses, spread: glyph.spread,
+            lift: glyph.lift, ringed: glyph.ringed
         ))
         #expect(glyph.own.bits.contains(true), "\(label): no ink")
         #expect(TypesetInk.tint(atom: atom, in: latex, fontSize: 22, color: MathView.accentHex) != nil, "\(label): no tint")
@@ -86,7 +101,10 @@ struct TypesetInkTests {
         #expect(glyph.gap >= PenRing.glyphGap, "\(label): the ring is \(glyph.gap) pt from other ink")
         #expect(glyph.spread.left <= PenRing.maximumSpread && glyph.spread.right <= PenRing.maximumSpread)
         expectWholeGlyphsMoveApart(own: glyph.own, parts: glyph.parts, spread: glyph.spread)
-        if !glyph.spread.isNone {
+        let standing = PenRing.inkGap(glyph.own, to: glyph.others, upTo: 3)
+        let moved = PenRing.inkGap(glyph.own, offsetY: glyph.lift, to: glyph.others, upTo: 3)
+        #expect(moved >= min(PenRing.glyphGap, standing), "\(label): the lifted symbol is \(moved) pt from other ink")
+        if glyph.moves {
             #expect(TypesetInk.layers(atom: atom, in: latex, fontSize: 22) != nil, "\(label): no layers to move")
         }
     }

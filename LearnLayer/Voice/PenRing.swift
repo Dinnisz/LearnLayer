@@ -439,14 +439,67 @@ nonisolated enum PenRing {
         return Spread(left: needed(left, direction: -1), right: needed(right, direction: 1))
     }
 
-    /// The least gap, in points, between the ink of `moved`, shifted `offsetX`, and
-    /// the ink of `fixed`, or `limit` when none is closer than that.
-    static func inkGap(_ moved: InkMask, offsetX: Double = 0, to fixed: InkMask, upTo limit: Double) -> Double {
-        gap(edgeSquares(of: moved), offsetX: offsetX, to: edgeSquares(of: fixed), upTo: limit)
+    /// The most the glyph itself moves up or down off a bar that straddles it.
+    static let maximumLift = 8.0
+
+    /// When ink that straddles the glyph, such as a fraction bar or the rule of a
+    /// radical, leaves no room for its ring, the glyph moves up or down off it, the
+    /// least it can, one pixel row at a time up to `limit`. Returns that move in points
+    /// (down is positive) and the sideways spread that goes with it, or nil when no
+    /// move gives the ring `glyphGap` from all other ink without bringing the glyph
+    /// closer to any of it.
+    static func lift(
+        ring: MarkRect, own: InkMask, parts: Parts, limit: Double = PenRing.maximumLift
+    ) -> (lift: Double, spread: Spread)? {
+        let rows = Int((limit * own.scale).rounded(.down))
+        guard rows > 0 else { return nil }
+        let ownEdges = edgeSquares(of: own)
+        let othersEdges = edgeSquares(of: parts.left) + edgeSquares(of: parts.middle) + edgeSquares(of: parts.right)
+        let floor = min(glyphGap, gap(ownEdges, offsetX: 0, to: othersEdges, upTo: glyphGap))
+        for step in 1...rows {
+            for sign in [1, -1] {
+                let rowsMoved = sign * step
+                let lift = Double(rowsMoved) / own.scale
+                let lifted = MarkRect(x: ring.x, y: ring.y + lift, width: ring.width, height: ring.height)
+                let outer = outerBounds(of: lifted)
+                let near = MarkRect(x: outer.x - 3, y: outer.y - 3, width: outer.width + 6, height: outer.height + 6)
+                guard gap(of: lifted, to: parts.middle, within: near) >= glyphGap else { continue }
+                guard gap(ownEdges, offsetX: 0, offsetY: lift, to: othersEdges, upTo: glyphGap) >= floor else { continue }
+                let moved = shifted(own, rows: rowsMoved)
+                let fixed = InkMask(
+                    width: own.width, height: own.height, scale: own.scale,
+                    bits: zip(moved.bits, parts.middle.bits).map { $0 || $1 }
+                )
+                let aside = PenRing.spread(ring: lifted, left: parts.left, right: parts.right, fixed: fixed)
+                if gap(of: lifted, left: parts.left, middle: parts.middle, right: parts.right, spread: aside) >= glyphGap {
+                    return (lift, aside)
+                }
+            }
+        }
+        return nil
     }
 
-    private static func gap(_ moved: [MarkRect], offsetX: Double, to b: [MarkRect], upTo limit: Double) -> Double {
-        let a = moved.map { MarkRect(x: $0.x + offsetX, y: $0.y, width: $0.width, height: $0.height) }
+    /// `mask` moved `rows` pixel rows down (up when negative). Ink moved off the image is dropped.
+    static func shifted(_ mask: InkMask, rows: Int) -> InkMask {
+        var bits = [Bool](repeating: false, count: mask.bits.count)
+        for row in 0..<mask.height {
+            let target = row + rows
+            guard target >= 0, target < mask.height else { continue }
+            for column in 0..<mask.width where mask.bits[row * mask.width + column] {
+                bits[target * mask.width + column] = true
+            }
+        }
+        return InkMask(width: mask.width, height: mask.height, scale: mask.scale, bits: bits)
+    }
+
+    /// The least gap, in points, between the ink of `moved`, shifted `offsetX`, and
+    /// the ink of `fixed`, or `limit` when none is closer than that.
+    static func inkGap(_ moved: InkMask, offsetX: Double = 0, offsetY: Double = 0, to fixed: InkMask, upTo limit: Double) -> Double {
+        gap(edgeSquares(of: moved), offsetX: offsetX, offsetY: offsetY, to: edgeSquares(of: fixed), upTo: limit)
+    }
+
+    private static func gap(_ moved: [MarkRect], offsetX: Double, offsetY: Double = 0, to b: [MarkRect], upTo limit: Double) -> Double {
+        let a = moved.map { MarkRect(x: $0.x + offsetX, y: $0.y + offsetY, width: $0.width, height: $0.height) }
         guard let boxA = bounds(of: a), let boxB = bounds(of: b) else { return limit }
         func near(_ square: MarkRect, _ box: MarkRect) -> Bool {
             square.x < box.x + box.width + limit && box.x < square.x + square.width + limit

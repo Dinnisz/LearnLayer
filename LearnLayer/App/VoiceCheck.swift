@@ -148,7 +148,8 @@ enum VoiceCheck {
                     }
                     print(VoiceCheckPlan.ringLine(
                         frame: name, symbol: symbol, gap: glyph.gap, aspect: PenRing.aspect(of: glyph.ring),
-                        encloses: PenRing.encloses(glyph.ring, ink: glyph.own), spread: glyph.spread, ringed: glyph.ringed
+                        encloses: PenRing.encloses(glyph.ring, ink: glyph.own), spread: glyph.spread, lift: glyph.lift,
+                        ringed: glyph.ringed
                     ))
                 }
             }

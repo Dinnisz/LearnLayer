@@ -860,7 +860,7 @@ struct VoiceFlowTests {
         #expect(ring.first?.atoms.count == 1)
     }
 
-    @Test func aFractionBarHoldsTheGlyphsOverAndUnderIt() {
+    @Test func aFractionBarHoldsTheGlyphsOverAndUnderIt() throws {
         func omega(_ x: Double, _ y: Double) -> Bool {
             let dx = (x - 4) / 3, dy = (y - 13) / 3
             let r = dx * dx + dy * dy
@@ -871,13 +871,13 @@ struct VoiceFlowTests {
         }
         func bar(_ x: Double, _ y: Double) -> Bool { x >= 18 && x <= 32 && y >= 12 && y <= 12.8 }
         func twoPi(_ x: Double, _ y: Double) -> Bool { x >= 20 && x <= 30 && y >= 3 && y <= 10 && Int(x) % 3 != 0 }
-        let others = Self.inkMask(width: 36, height: 26) { omega($0, $1) || equals($0, $1) || bar($0, $1) || twoPi($0, $1) }
-        let own = Self.inkMask(width: 36, height: 26) { x, y in x >= 22 && x <= 28 && y >= 14.4 && y <= 22 && (y <= 15.4 || abs(x - 25) < 0.7) }
+        let others = Self.inkMask(width: 36, height: 34) { omega($0, $1) || equals($0, $1) || bar($0, $1) || twoPi($0, $1) }
+        let own = Self.inkMask(width: 36, height: 34) { x, y in x >= 22 && x <= 28 && y >= 14.4 && y <= 22 && (y <= 15.4 || abs(x - 25) < 0.7) }
         let glyph = Self.box(of: own)
         let parts = PenRing.split(others, own: own, around: glyph)
-        let barMask = Self.inkMask(width: 36, height: 26, bar)
-        let numerator = Self.inkMask(width: 36, height: 26, twoPi)
-        let left = Self.inkMask(width: 36, height: 26) { omega($0, $1) || equals($0, $1) }
+        let barMask = Self.inkMask(width: 36, height: 34, bar)
+        let numerator = Self.inkMask(width: 36, height: 34, twoPi)
+        let left = Self.inkMask(width: 36, height: 34) { omega($0, $1) || equals($0, $1) }
         #expect(zip(barMask.bits, parts.middle.bits).allSatisfy { !$0 || $1 }, "the bar stays")
         #expect(zip(numerator.bits, parts.middle.bits).allSatisfy { !$0 || $1 }, "the numerator stays on its bar")
         #expect(zip(left.bits, parts.left.bits).allSatisfy { !$0 || $1 }, "ω = moves left")
@@ -890,7 +890,20 @@ struct VoiceFlowTests {
         )
         let spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
         let gap = PenRing.gap(of: ring, left: parts.left, middle: parts.middle, right: parts.right, spread: spread)
-        #expect(gap < PenRing.glyphGap, "the bar is too close for a ring, so the T is only tinted")
+        #expect(gap < PenRing.glyphGap, "the bar is too close for a ring where the T stands")
+        let lifted = try #require(PenRing.lift(ring: ring, own: own, parts: parts), "the T moves down off the bar")
+        #expect(lifted.lift > 0 && lifted.lift <= PenRing.maximumLift, "lift \(lifted.lift)")
+        let loweredRing = MarkRect(x: ring.x, y: ring.y + lifted.lift, width: ring.width, height: ring.height)
+        let clear = PenRing.gap(of: loweredRing, left: parts.left, middle: parts.middle, right: parts.right, spread: lifted.spread)
+        #expect(clear >= PenRing.glyphGap, "the lowered ring is \(clear) pt from other ink")
+        let lowered = PenRing.shifted(own, rows: Int((lifted.lift * own.scale).rounded()))
+        #expect(PenRing.encloses(loweredRing, ink: lowered, margin: 1))
+        #expect(PenRing.inkGap(own, offsetY: lifted.lift, to: others, upTo: 3) >= PenRing.inkGap(own, to: others, upTo: 3))
+        let shorter = PenRing.lift(ring: ring, own: own, parts: parts, limit: lifted.lift - 1 / own.scale)
+        #expect(shorter == nil, "the least lift that clears the bar")
+        let boxed = Self.inkMask(width: 36, height: 34) { x, y in bar(x, y) || (x >= 18 && x <= 32 && y >= 30 && y <= 30.8) }
+        let walled = PenRing.split(boxed, own: own, around: glyph)
+        #expect(PenRing.lift(ring: ring, own: own, parts: walled) == nil, "a bar on both sides leaves no room, so only the tint")
         #expect(VoiceCheckPlan.ringLine(
             frame: "circle-1.png", symbol: "T", gap: gap, aspect: 1.1, encloses: true, spread: PenRing.Spread.none, ringed: false
         ).hasSuffix(" tint only"))
