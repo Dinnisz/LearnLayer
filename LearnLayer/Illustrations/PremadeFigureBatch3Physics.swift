@@ -434,7 +434,6 @@ extension PremadeFigure {
         guard let motion = oscillator() else { return nil }
         var canvas = FigureCanvas(language: language)
         func n(_ value: Double) -> String { canvas.number(value, digits: 3) }
-        let steps = 4
         let pull = Teach.start(1), release = Teach.start(2)
         let screenPeriod = Self.screenPeriod(motion.period)
         let oscillationEnd = release + 2 * screenPeriod
@@ -509,8 +508,8 @@ extension PremadeFigure {
 
     func resistorNetwork() -> ResistorNetwork? {
         let kind = textParam("kind") ?? "series"
-        guard kind == "series" || kind == "parallel", let emf = numberParam("V") ?? numberParam("emf") ?? Optional(12.0),
-              (0.001...1e4).contains(emf) else { return nil }
+        let emf = numberParam("V") ?? numberParam("emf") ?? 12
+        guard kind == "series" || kind == "parallel", (0.001...1e4).contains(emf) else { return nil }
         var resistances: [Double] = []
         if let first = numberParam("R1"), let second = numberParam("R2") {
             resistances = [first, second] + (numberParam("R3").map { [$0] } ?? [])
@@ -566,10 +565,8 @@ extension PremadeFigure {
         let beforeResistors = Anim.window(first, drawn)
         part("battery", left, bottom, left, top, current: network.current, visible: wired)
         canvas.label("ε = \(n(network.emf)) V", left - 0.15, 3.0, anchor: "trailing", color: "white", visible: wired)
-        var resistorMiddles: [Double] = []
         if network.parallel {
             let xs = count == 2 ? [4.4, 6.8] : [3.6, 5.5, 7.4]
-            resistorMiddles = xs
             // What each stretch of the rails carries: everything, then what the branches before it did not take.
             var carried = network.current
             var previousX = left
@@ -598,7 +595,6 @@ extension PremadeFigure {
                 part("resistor", start, top, end, top, current: network.current, visible: Anim.after(drawn))
                 canvas.label("\(names[index]) = \(n(network.resistances[index])) Ω", (start + end) / 2, top + 0.55, anchor: "center", color: "white", visible: Anim.after(drawn))
                 canvas.label("U\(Self.subscripted(index + 1)) = \(n(voltages[index])) V", (start + end) / 2, top - 0.55, anchor: "center", color: "accent", visible: Anim.after(shown))
-                resistorMiddles.append((start + end) / 2)
                 x = end
             }
             wire(x, top, right, top, current: network.current)
@@ -606,7 +602,6 @@ extension PremadeFigure {
             wire(right, bottom, left, bottom, current: network.current)
             canvas.label("I = \(n(network.current)) A", right - 0.15, 3.0, anchor: "trailing", color: "accent", visible: Anim.after(shown))
         }
-        _ = resistorMiddles
         canvas.recordSteps(Teach.boundaries(steps: steps))
         var parameters = [Self.slider("V", label: "ε (V)", value: network.emf, min: min(1, network.emf), max: max(24, network.emf))]
         for (index, value) in network.resistances.enumerated() {

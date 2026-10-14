@@ -435,9 +435,9 @@ extension PremadeFigure {
 
     func titration() -> Titration? {
         let kind = textParam("acid") ?? "strong"
-        guard kind == "strong" || kind == "weak",
-              let concentration = numberParam("Ca") ?? Optional(0.1), let volume = numberParam("Va") ?? Optional(25.0),
-              let base = numberParam("Cb") ?? numberParam("Ca") ?? Optional(0.1) else { return nil }
+        let concentration = numberParam("Ca") ?? 0.1, volume = numberParam("Va") ?? 25
+        let base = numberParam("Cb") ?? numberParam("Ca") ?? 0.1
+        guard kind == "strong" || kind == "weak" else { return nil }
         guard (1e-3...5).contains(concentration), (1...1000).contains(volume), (1e-3...5).contains(base) else { return nil }
         var pKa: Double?
         if kind == "weak" {
@@ -570,9 +570,9 @@ extension PremadeFigure {
         guard let entries = objectsParam(key), (1...2).contains(entries.count) else { return nil }
         var list: [Species] = []
         for entry in entries {
+            let coefficient = entry["coeff"]?.number ?? 1, initial = entry["c0"]?.number ?? 0
             guard let name = entry["name"]?.string?.trimmingCharacters(in: .whitespaces), !name.isEmpty, name.count <= 6,
-                  let coefficient = entry["coeff"]?.number ?? Optional(1.0), coefficient == coefficient.rounded(), (1...4).contains(coefficient),
-                  let initial = entry["c0"]?.number ?? Optional(0.0), initial >= 0, initial <= 1000 else { return nil }
+                  coefficient == coefficient.rounded(), (1...4).contains(coefficient), initial >= 0, initial <= 1000 else { return nil }
             list.append(Species(name: name, coefficient: Int(coefficient), initial: initial))
         }
         return list
@@ -717,7 +717,6 @@ extension PremadeFigure {
         func n(_ value: Double) -> String { canvas.number(value, digits: 4) }
         let acrossPeriod = PeriodicData.acrossPeriod.contains(series)
         let hasExceptions = !trend.exceptions.isEmpty
-        let steps = hasExceptions ? 4 : 3
 
         // Words first.
         let propertyName: String
@@ -1070,9 +1069,9 @@ extension PremadeFigure {
              rows: phenotypes.count > 3 ? 2 : max(phenotypes.count, 1), at: phenotypesAt, color: color)
         for row in 0..<size {
             for column in 0..<size {
-                let class_ = square.phenotype(of: square.cells[row][column])
+                let cellClass = square.phenotype(of: square.cells[row][column])
                 canvas.box(centre(row, column).x - cellWidth / 2 + 0.04, centre(row, column).y - cellHeight / 2 + 0.04, width: cellWidth - 0.08, height: cellHeight - 0.08,
-                           color: color(class_), visible: Anim.after(phenotypesAt))
+                           color: color(cellClass), visible: Anim.after(phenotypesAt))
             }
         }
         canvas.recordSteps([0, Teach.start(0) + 0.1, cellsEnd + 0.15, genotypesAt + 0.1, phenotypesAt + 0.1])

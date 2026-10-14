@@ -276,7 +276,7 @@ import Testing
         let x0 = try #require(compiled.value(start.x, values))
         let xe = try #require(compiled.value(equivalence.x, values)), xh = try #require(compiled.value(half.x, values))
         #expect(abs((xh - x0) * 2 - (xe - x0)) < 1e-3, "half of the equivalence volume")
-        let pHAxis = try built.elements.filter { $0.kind == .label && $0.color == "muted" && $0.anchor == "trailing" }
+        let pHAxis = built.elements.filter { $0.kind == .label && $0.color == "muted" && $0.anchor == "trailing" }
             .compactMap { label -> (Double, Double)? in
                 guard let text = label.text, let value = Double(text.replacingOccurrences(of: ",", with: ".")), let y = compiled.value(label.y, values) else { return nil }
                 return (value, y)
@@ -633,11 +633,10 @@ import Testing
         for row in 0..<4 {
             for column in 0..<4 {
                 let x = (verticals[column] + verticals[column + 1]) / 2, y = (horizontals[row] + horizontals[row + 1]) / 2
-                let cell = try #require(built.elements.first { element in
+                _ = try #require(built.elements.first { element in
                     guard element.kind == .label, element.text == square.cells[row][column], let ex = compiled.value(element.x, values), let ey = compiled.value(element.y, values) else { return false }
                     return abs(ex - x) < 1e-6 && abs(ey - y) < 1e-6
                 }, "\(square.cells[row][column]) is not in cell (\(row), \(column))")
-                _ = cell
             }
         }
         // The cells come one after another, in reading order.

@@ -46,7 +46,6 @@ extension PremadeFigure {
         case .periodicTrends: scene = compilePeriodicTrends(title: title, language: language)
         case .concentrationTime: scene = compileConcentrationTime(title: title, language: language)
         case .punnettSquare: scene = compilePunnettSquare(title: title, language: language)
-        default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
         guard let scene, CompiledIllustration(scene).isDrawable, !scene.elements.isEmpty else { return nil }

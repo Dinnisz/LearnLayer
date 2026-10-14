@@ -461,8 +461,6 @@ extension PremadeFigure {
             canvas.curve(x: "\(Anim.n(origin.x)) + \(Anim.n(radius))*cos(s)", y: "\(Anim.n(origin.y)) + \(Anim.n(radius))*sin(s)",
                          from: "0", to: "\(Anim.lit(degrees * Double.pi / 180))*\(Anim.ramp(start, start + 0.8))", color: color)
         }
-        let separator = canvas.words.decimalComma ? "; " : ", "
-        _ = separator
 
         // Words first, so that nothing else takes their place.
         let degreesText = { (value: Double) in canvas.number(value, digits: 4) + "°" }
@@ -497,7 +495,7 @@ extension PremadeFigure {
         }
         canvas.axes(frame, xName: "Re", yName: "Im")
         growing(origin, world(z), step: 0, color: "accent")
-        canvas.labelBeside(operation == "polar" ? "z" : "z", world(z).x, world(z).y, color: "accent", visible: Anim.after(Teach.start(0) + 0.8))
+        canvas.labelBeside("z", world(z).x, world(z).y, color: "accent", visible: Anim.after(Teach.start(0) + 0.8))
         switch operation {
         case "polar":
             let tip = world(z)
@@ -573,7 +571,7 @@ struct SpaceStage {
     private let offset: Point2D
 
     init(points: [Vector3], minX: Double = 0.9, maxX: Double = 9.1, minY: Double = 1.0, maxY: Double = 5.0) {
-        let projected = points.map(CabinetProjection.project)
+        let projected = points.map { CabinetProjection.project($0) }
         let xs = projected.map(\.x), ys = projected.map(\.y)
         let low = Point2D(x: xs.min() ?? 0, y: ys.min() ?? 0), high = Point2D(x: xs.max() ?? 1, y: ys.max() ?? 1)
         let spanX = max(high.x - low.x, 1e-6), spanY = max(high.y - low.y, 1e-6)
@@ -935,7 +933,7 @@ extension PremadeFigure {
         switch kind {
         case "prism", "pyramid":
             let width = a ?? 1, depth = kind == "prism" ? (b ?? 1) : (a ?? 1), height = h ?? 1
-            let o = Self.oblique
+            func o(_ x: Double, _ y: Double, _ z: Double) -> Point2D { Self.oblique(x, y, z) }
             var corners: [Point2D] = [
                 o(0, 0, 0), o(width, 0, 0), o(width, 0, height), o(0, 0, height),
                 o(0, depth, 0), o(width, depth, 0), o(width, depth, height), o(0, depth, height),
@@ -1046,7 +1044,7 @@ extension PremadeFigure {
               Set(names1).count == names1.count, Set(names2).count == names2.count,
               (names1 + names2).allSatisfy({ $0.count <= 3 }), first.count == names1.count,
               let second = matrixParam("p2", rows: names1.count, columns: names2.count),
-              Self.isDistribution(first), second.allSatisfy(Self.isDistribution) else { return nil }
+              Self.isDistribution(first), second.allSatisfy({ Self.isDistribution($0) }) else { return nil }
         var marked: [(Int, Int)] = []
         if let highlight = stringsParam("highlight") {
             for entry in highlight {
