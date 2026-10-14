@@ -434,8 +434,22 @@ struct IllustrationRenderer {
                     hollow.blendMode = .clear
                     hollow.fill(ring, with: .color(.black))
                 }
-                if let fill = element.fill, !circle.open { context.fill(ring, with: .color(color(element.color).opacity(fill))) }
-                context.stroke(ring, with: shading, style: stroke)
+                if let fill = element.fill, !circle.open {
+                    context.fill(ring, with: .color(color(element.color).opacity(fill)))
+                    if let amount = number(element.shading), amount > 0.001 {
+                        // Light from the upper left, a darker rim opposite: a sphere, not a flat disc.
+                        var lit = context
+                        lit.clip(to: ring)
+                        let r = circle.radius
+                        let light = CGPoint(x: c.x - r * 0.35, y: c.y - r * 0.4)
+                        let square = Path(CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+                        lit.fill(square, with: .radialGradient(
+                            Gradient(colors: [.white.opacity(0.6 * amount), .white.opacity(0)]), center: light, startRadius: 0, endRadius: r))
+                        lit.fill(square, with: .radialGradient(
+                            Gradient(colors: [.black.opacity(0), .black.opacity(0.45 * amount)]), center: light, startRadius: r * 0.45, endRadius: r * 1.55))
+                    }
+                }
+                if element.stroke != false { context.stroke(ring, with: shading, style: stroke) }
                 label(element.text, at: c, offset: .zero, in: &context, color: element.color)
             case .rect:
                 guard let x = number(element.x), let y = number(element.y), let w = number(element.w), let h = number(element.h) else { continue }

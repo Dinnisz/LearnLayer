@@ -97,11 +97,11 @@ extension PremadeFigure {
 
         // The mascot glides in and its outline flows into the car's silhouette.
         canvas.mascotBody(trip: trip, centerX: centreX, centerY: trip.y, shape: CarArt.centred)
-        canvas.sphereHighlight(centerX: centreX, centerY: trip.y, radius: trip.radius, until: trip.morphStart)
+        canvas.mascotFace(trip: trip, centerX: centreX, centerY: trip.y)
 
         let shown = Anim.after(trip.morphEnd)
         for window in CarArt.windows {
-            canvas.shape(window, originX: fixedX, originY: Anim.n(roadY), color: "white", fill: 0.15, visible: shown)
+            canvas.shape(window, originX: fixedX, originY: Anim.n(roadY), color: "white", fill: 0.8, stroke: false, visible: shown)
         }
         let doorX = Anim.lit(-0.01 * CarArt.k)
         canvas.line("(\(fixedX))+\(doorX)", Anim.n(roadY + 0.57 * CarArt.k), "(\(fixedX))+\(doorX)", Anim.n(roadY + 0.26 * CarArt.k),
@@ -210,9 +210,9 @@ extension PremadeFigure {
                      visible: Anim.after(trip.moveEnd))
 
         // The mascot glides to the launch point and shades itself into a ball.
-        canvas.ring(centreX, centreY, radius: radius, color: "accent", fill: 0.22)
-        canvas.sphereHighlight(centerX: centreX, centerY: centreY, radius: radius)
-        canvas.sphereShading(centerX: centreX, centerY: centreY, radius: radius, start: trip.morphStart, end: trip.morphEnd)
+        canvas.ring(centreX, centreY, radius: radius, color: "accent", fill: 0.92, stroke: false,
+                    shading: Anim.smootherRamp(trip.morphStart, trip.morphEnd))
+        canvas.mascotFace(trip: trip, centerX: centreX, centerY: centreY)
 
         let armed = Anim.after(play - 0.5)
         canvas.arrow(ballX + 0.6, centreY, ballX + 0.6, "\(centreY)+\(Anim.lit(arrowScale))*\(velocity)", color: "white", visible: armed)
@@ -305,12 +305,12 @@ extension PremadeFigure {
         // The mascot glides to the top of the slope and its outline flows into the block, flush on the surface.
         canvas.mascotBody(trip: trip, centerX: centreX, centerY: centreY,
                           shape: Self.rotatedBox(width: blockW, height: blockH, angle: rad))
-        canvas.sphereHighlight(centerX: centreX, centerY: centreY, radius: trip.radius, until: trip.morphStart)
+        canvas.mascotFace(trip: trip, centerX: centreX, centerY: centreY)
 
         // Free-body diagram on the right, so no force label can touch the incline or another label.
         let fx = 7.6, fy = 3.95, reach = 1.3
         let tilted = Self.rotatedBox(width: 0.64, height: 0.38, angle: rad, chamfer: 0.06)
-        canvas.shape(tilted, originX: Anim.n(fx), originY: Anim.n(fy), color: "accent", fill: 0.2, visible: Anim.after(trip.morphEnd))
+        canvas.shape(tilted, originX: Anim.n(fx), originY: Anim.n(fy), color: "accent", fill: 0.92, stroke: false, visible: Anim.after(trip.morphEnd))
         let surfaceX = fx - 0.19 * nx, surfaceY = fy - 0.19 * ny
         canvas.line(surfaceX - 0.8 * ux, surfaceY - 0.8 * uy, surfaceX + 0.8 * ux, surfaceY + 0.8 * uy, color: "muted",
                     visible: Anim.after(trip.morphEnd))

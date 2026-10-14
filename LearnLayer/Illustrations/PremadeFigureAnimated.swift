@@ -446,9 +446,11 @@ struct FigureCanvas {
 
     /// A circle; under about 0.09 it is drawn as an open point.
     mutating func ring(_ x: some WorldValue, _ y: some WorldValue, radius: some WorldValue, text: String? = nil,
-                       color: String? = nil, dashed: Bool = false, fill: Double? = nil, visible: String? = nil) {
+                       color: String? = nil, dashed: Bool = false, fill: Double? = nil, stroke: Bool = true, shading: String? = nil,
+                       visible: String? = nil) {
         elements.append(.init(kind: .circle, x: x.worldText, y: y.worldText, r: radius.worldText, text: text,
-                              color: color, dashed: dashed ? true : nil, fill: fill, visible: visible))
+                              color: color, dashed: dashed ? true : nil, fill: fill, stroke: stroke ? nil : false, shading: shading,
+                              visible: visible))
     }
 
     /// A box with its bottom-left corner at (x, y); a negative height hangs below.

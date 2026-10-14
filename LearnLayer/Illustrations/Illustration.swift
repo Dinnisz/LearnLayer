@@ -92,6 +92,8 @@ struct Illustration: Codable {
         var fill: Double?
         /// False: a curve is only filled, with no outline (soft bands and shadows).
         var stroke: Bool?
+        /// For a filled circle: 0 is flat, 1 a shaded sphere (radial gradient lit from the upper left).
+        var shading: String?
         var curveX: String?
         var curveY: String?
         var from: String?
@@ -137,7 +139,7 @@ final class CompiledIllustration {
         self.scene = scene
         for element in scene.elements {
             for text in [element.x, element.y, element.x2, element.y2, element.r, element.w, element.h,
-                         element.curveX, element.curveY, element.from, element.to, element.morph, element.q,
+                         element.curveX, element.curveY, element.from, element.to, element.morph, element.shading, element.q,
                          element.current, element.active, element.visible].compactMap({ $0 }) {
                 if parsed[text] == nil {
                     if let expression = try? Expression(text) { parsed[text] = expression } else { unreadable.append(text) }
@@ -294,7 +296,7 @@ extension Illustration {
 // ("x": 1.2); read either.
 extension Illustration.Element {
     private enum CodingKeys: String, CodingKey {
-        case kind, x, y, x2, y2, r, w, h, text, color, dashed, fill, stroke, curveX, curveY, from, to, morph, points, q, component, current, active, visible, anchor
+        case kind, x, y, x2, y2, r, w, h, text, color, dashed, fill, stroke, shading, curveX, curveY, from, to, morph, points, q, component, current, active, visible, anchor
     }
 
     init(from decoder: Decoder) throws {
@@ -317,6 +319,7 @@ extension Illustration.Element {
         dashed = try? container.decodeIfPresent(Bool.self, forKey: .dashed)
         fill = try? container.decodeIfPresent(Double.self, forKey: .fill)
         stroke = try? container.decodeIfPresent(Bool.self, forKey: .stroke)
+        shading = expression(.shading)
         curveX = expression(.curveX)
         curveY = expression(.curveY)
         from = expression(.from)

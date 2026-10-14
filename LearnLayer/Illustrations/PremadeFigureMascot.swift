@@ -181,10 +181,10 @@ extension FigureCanvas {
     /// (around its centre) once `trip.morph` reaches 1: every point of the circle
     /// slides to its place on the outline, so the form flows from one to the other.
     mutating func mascotBody(trip: MascotTrip, centerX: String, centerY: String, shape: [Point2D], color: String = "accent",
-                             fill: Double = 0.22) {
+                             fill: Double = 0.92) {
         guard let first = shape.first else { return }
         shapeElement(PremadeFigure.resampled(shape + [first], count: 160), x: centerX, y: centerY, radius: Anim.lit(trip.radius),
-                     morph: trip.morph, color: color, fill: fill)
+                     morph: trip.morph, color: color, fill: fill, stroke: false)
     }
 
     /// A closed shape (points around an expression origin), outlined and softly filled.
@@ -217,19 +217,19 @@ extension FigureCanvas {
         shapeElement(points, x: centerX, y: centerY, from: "0", to: progress, color: color, visible: visible)
     }
 
-    /// The shine on the sphere's upper left; with `until` it draws itself back to nothing just before then.
-    mutating func sphereHighlight(centerX: String, centerY: String, radius: Double, until: Double? = nil) {
-        arc(centerX: centerX, centerY: centerY, radius: 0.6 * radius, shift: Point2D(x: -0.08 * radius, y: 0.08 * radius),
-            from: 1.75, to: 3.3, progress: until.map { "1-\(Anim.smootherRamp($0 - 0.5, $0))" } ?? "1", color: "white",
-            visible: until.map { "\(Anim.lit($0))-t" })
-    }
-
-    /// Shading on the lower right that draws itself between `start` and `end`: a flat sphere becomes a ball.
-    mutating func sphereShading(centerX: String, centerY: String, radius: Double, start: Double, end: Double) {
-        let ramp = Anim.smootherRamp(start, end)
-        arc(centerX: centerX, centerY: centerY, radius: 0.82 * radius, shift: Point2D(x: -0.06 * radius, y: 0.06 * radius),
-            from: -1.5, to: 0.15, progress: ramp, color: "white", visible: Anim.after(start))
-        arc(centerX: centerX, centerY: centerY, radius: 0.56 * radius, shift: Point2D(x: -0.1 * radius, y: 0.1 * radius),
-            from: -1.4, to: 0, progress: ramp, color: "muted", visible: Anim.after(start))
+    /// The app's mascot face on the orb: the thin white ring round it and two eyes. They shrink away as the
+    /// outline starts to morph, so the new form is not left wearing a face.
+    mutating func mascotFace(trip: MascotTrip, centerX: String, centerY: String) {
+        let r = trip.radius, halo = 0.27 * r
+        let fade = Anim.smootherRamp(trip.morphStart - 0.2, trip.morphStart + 0.35)
+        let visible = "\(Anim.lit(trip.morphStart + 0.35))-t"
+        ring(centerX, centerY, radius: "\(Anim.lit(r + halo))-\(Anim.lit(halo))*\(fade)", color: "muted", visible: visible)
+        let eye = PremadeFigure.ellipsePoints(centre: Point2D(x: 0, y: 0), rx: 1, ry: 1, count: 20)
+        let closed = (eye + [eye[0]]).map { [$0.x, $0.y] }
+        for side in [-1.0, 1.0] {
+            shapeElement(closed, x: "(\(centerX))+\(Anim.lit(side * 0.34 * r))", y: "(\(centerY))+\(Anim.lit(0.22 * r))",
+                         scaleX: "\(Anim.lit(0.16 * r))*(1-\(fade))", scaleY: "\(Anim.lit(0.15 * r))*(1-\(fade))",
+                         color: "white", fill: 0.95, stroke: false, visible: visible)
+        }
     }
 }

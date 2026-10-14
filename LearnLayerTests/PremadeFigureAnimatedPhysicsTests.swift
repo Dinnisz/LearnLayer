@@ -52,8 +52,8 @@ import Testing
         let tau = PremadeFigure.easedSimTime(t: t, tMax: tMax, from: layout.playStart, to: layout.playEnd)
         let xPhys = PremadeFigure.kinematicPosition(x0: x0, v0: v0, a: a, t: tau)
         let expectedCar = layout.carLeft + (xPhys - xLow) / (xHigh - xLow) * layout.carSpan
-        // The rear wheel is the first circle: it sits PremadeFigure.CarArt.wheelXs[0] behind the car's centre.
-        let wheel = try #require(scene.elements.first { $0.kind == .circle })
+        // The rear wheel is the first white circle (the mascot's ring is muted): it sits PremadeFigure.CarArt.wheelXs[0] behind the car's centre.
+        let wheel = try #require(scene.elements.first { $0.kind == .circle && $0.color == "white" })
         let wheelX = try #require(compiled.value(wheel.x, AnimatedFigureCheck.values(at: t)))
         #expect(abs(wheelX - (expectedCar + PremadeFigure.CarArt.wheelXs[0])) < 1e-3)
         // The first spoke turns by the distance driven over the wheel radius, clockwise.
@@ -65,8 +65,8 @@ import Testing
         let expectedTurn = -driven / PremadeFigure.CarArt.wheelRadius
         let turn = atan2(tip.y - hub.y, tip.x - hub.x)
         #expect(abs(cos(turn) - cos(expectedTurn)) < 1e-3 && abs(sin(turn) - sin(expectedTurn)) < 1e-3)
-        // Wheels are round: a tyre and a rim each, with spokes that turn as the car drives.
-        #expect(scene.elements.filter { $0.kind == .circle }.count == 4)
+        // Wheels are round: two tyres (each with a rim) and spokes that turn as the car drives.
+        #expect(scene.elements.filter { $0.kind == .circle && $0.color == "white" }.count == 2)
         // The time cursors never leave the graphs, even after the clock stops at tMax.
         for x in cursorXs(scene) { #expect(x >= 5.25 - 1e-3 && x <= 9.35 + 1e-3) }
     }
