@@ -83,6 +83,31 @@ nonisolated enum PenRing {
     static let lineWidth = 2.2
     /// Extra clearance past the stroke centre line for antialiased ink at `TypesetInk.scale`.
     static let strokeFringe = 0.5 / 3.0
+    /// Wall-clock budget for one glyph's ring search (`TypesetInk.glyph`).
+    static let glyphBudgetMs = 20.0
+
+    /// A hard time limit for ring placement so one symbol cannot spin forever.
+    struct Budget: Sendable {
+        private let endNanoseconds: UInt64
+
+        init(milliseconds: Double = PenRing.glyphBudgetMs) {
+            let now = DispatchTime.now().uptimeNanoseconds
+            endNanoseconds = now + UInt64(max(1, milliseconds) * 1_000_000)
+        }
+
+        var expired: Bool { DispatchTime.now().uptimeNanoseconds > endNanoseconds }
+    }
+
+    private static var glyphBudget: Budget?
+
+    /// Runs `body` with a per-glyph time budget for every `PenRing` search loop.
+    static func withGlyphBudget<T>(_ milliseconds: Double = glyphBudgetMs, _ body: () throws -> T) rethrows -> T {
+        glyphBudget = Budget(milliseconds: milliseconds)
+        defer { glyphBudget = nil }
+        return try body()
+    }
+
+    private static var budgetExpired: Bool { glyphBudget?.expired == true }
 
     /// A loop a little larger than `rect`, wobbling, that does not quite close on itself.
     static func points(in rect: MarkRect, samples: Int = 72) -> [(x: Double, y: Double)] {
@@ -171,7 +196,9 @@ nonisolated enum PenRing {
         for step in -8...8 { ratios.append(pow(maximumAspect, Double(step) / 8)) }
         var best: (cost: Double, x: Double, y: Double, radiusX: Double, radiusY: Double)?
         for shiftX in outward(limit: 1.5, step: 0.25) {
+            guard !budgetExpired else { break }
             for shiftY in outward(limit: 1.5, step: 0.25) {
+                guard !budgetExpired else { break }
                 let x = centreX + shiftX, y = centreY + shiftY
                 for ratio in ratios {
                     var reach = 0.0
@@ -195,13 +222,13 @@ nonisolated enum PenRing {
                 width: 2 * (shape.radiusX - padX), height: 2 * (shape.radiusY - padY)
             )
         }
-        for _ in 0..<24 where !encloses(rect(), ink: ink.points, pixel: pixel, margin: margin) {
+        for _ in 0..<24 where !budgetExpired && !encloses(rect(), ink: ink.points, pixel: pixel, margin: margin) {
             shape.radiusX += 0.25
             shape.radiusY += 0.25
         }
         // The fit assumed the loop's narrowest wobble all round; take back what the real loop allows.
         var shrinking = true
-        while shrinking {
+        while shrinking && !budgetExpired {
             shrinking = false
             for axis in 0..<2 {
                 let before = shape
@@ -218,14 +245,9 @@ nonisolated enum PenRing {
     /// True when the loop drawn for `ring` goes round every ink pixel of `mask`, its
     /// stroke at least `margin` points from each.
     static func encloses(_ ring: MarkRect, ink mask: InkMask, margin: Double = PenRing.margin) -> Bool {
-        let size = 1 / mask.scale
-        var points: [(x: Double, y: Double)] = []
-        for row in 0..<mask.height {
-            for column in 0..<mask.width where mask.bits[row * mask.width + column] {
-                points.append(((Double(column) + 0.5) * size, (Double(row) + 0.5) * size))
-            }
-        }
-        return encloses(ring, ink: points, pixel: 0.5 * 2.0.squareRoot() / mask.scale, margin: margin)
+        let ink = inkPoints(of: MarkRect(x: 0, y: 0, width: 1, height: 1), own: mask)
+        let pixel = 0.5 * 2.0.squareRoot() / ink.scale
+        return encloses(ring, ink: ink.points, pixel: pixel, margin: margin)
     }
 
     private static func encloses(_ ring: MarkRect, ink: [(x: Double, y: Double)], pixel: Double, margin: Double) -> Bool {
@@ -486,10 +508,13 @@ nonisolated enum PenRing {
             let still = fixed.map(edgeSquares(of:)) ?? []
             let floor = min(glyphGap, gap(moving, offsetX: 0, to: still, upTo: glyphGap))
             var shift = 0.0
-            while shift < limit, nearest(ring, squares: squares, offsetX: direction * shift, below: reach) < reach {
+            var steps = 0
+            while shift < limit, steps < 40, !budgetExpired,
+                  nearest(ring, squares: squares, offsetX: direction * shift, below: reach) < reach {
                 let next = shift + 0.25
                 if gap(moving, offsetX: direction * next, to: still, upTo: glyphGap) < floor { break }
                 shift = next
+                steps += 1
             }
             return min(shift, limit)
         }
@@ -542,7 +567,8 @@ nonisolated enum PenRing {
         middleBand: MarkRect? = nil, minimumClearance: Double = clearance, limit: Double = maximumSpread
     ) -> Spread {
         var spread = spread
-        for _ in 0..<Int(limit * 8) {
+        let iterations = min(Int(limit * 8), 32)
+        for _ in 0..<iterations where !budgetExpired {
             let clear = gap(of: ring, left: left, middle: middle, right: right, spread: spread, middleBand: middleBand)
             if clear >= minimumClearance { return spread }
             let gl = gap(of: ring, to: left, offsetX: -spread.left)
@@ -572,7 +598,7 @@ nonisolated enum PenRing {
         }
         var bestRing = ring
         var (bestSpread, bestClear) = scored(ring, aside)
-        for shift in outward(limit: 2.5, step: 0.25) where shift != 0 {
+        for shift in outward(limit: 2.5, step: 0.25) where shift != 0 && !budgetExpired {
             let candidate = MarkRect(x: ring.x + shift, y: ring.y, width: ring.width, height: ring.height)
             var spread = PenRing.spread(ring: candidate, left: left, right: right, fixed: fixed)
             spread = refineSpread(
@@ -603,32 +629,68 @@ nonisolated enum PenRing {
         let ownEdges = edgeSquares(of: own)
         let othersEdges = edgeSquares(of: parts.left) + edgeSquares(of: parts.middle) + edgeSquares(of: parts.right)
         let floor = min(glyphGap, gap(ownEdges, offsetX: 0, to: othersEdges, upTo: glyphGap))
-        for step in 1...rows {
+        for step in 1...rows where !budgetExpired {
             for sign in [1, -1] {
+                guard !budgetExpired else { break }
                 let rowsMoved = sign * step
                 let lift = Double(rowsMoved) / own.scale
                 let lifted = MarkRect(x: ring.x, y: ring.y + lift, width: ring.width, height: ring.height)
-                let band = liftMiddleBand(ring: lifted, middle: parts.middle)
+                let outer = outerBounds(of: lifted)
+                let near = MarkRect(x: outer.x - 3, y: outer.y - 3, width: outer.width + 6, height: outer.height + 6)
+                guard gap(of: lifted, to: parts.middle, within: near) >= clearance else { continue }
                 guard gap(ownEdges, offsetX: 0, offsetY: lift, to: othersEdges, upTo: glyphGap) >= floor else { continue }
                 let moved = shifted(own, rows: rowsMoved)
                 let fixed = InkMask(
                     width: own.width, height: own.height, scale: own.scale,
                     bits: zip(moved.bits, parts.middle.bits).map { $0 || $1 }
                 )
-                var aside = PenRing.spread(ring: lifted, left: parts.left, right: parts.right, fixed: fixed)
-                aside = refineSpread(
-                    ring: lifted, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed,
-                    spread: aside, middleBand: band
-                )
-                if gap(
-                    of: lifted, left: parts.left, middle: parts.middle, right: parts.right, spread: aside,
-                    middleBand: band
-                ) >= ringGap {
+                let aside = PenRing.spread(ring: lifted, left: parts.left, right: parts.right, fixed: fixed)
+                if gap(of: lifted, left: parts.left, middle: parts.middle, right: parts.right, spread: aside) >= clearance {
                     return (lift, aside)
                 }
             }
         }
         return nil
+    }
+
+    /// True when the ring keeps `ringGap` to other ink on the stroked loop, within the glyph budget.
+    static func meetsRingGap(
+        of ring: MarkRect, left: InkMask, middle: InkMask, right: InkMask, spread: Spread
+    ) -> Bool {
+        let fast = gap(of: ring, left: left, middle: middle, right: right, spread: spread)
+        if fast >= ringGap { return true }
+        if fast < clearance || budgetExpired { return false }
+        return strokedGap(of: ring, left: left, middle: middle, right: right, spread: spread) >= ringGap
+    }
+
+    /// Gap from the stroked loop to edge ink only, including line width and antialias fringe.
+    static func strokedGap(
+        of ring: MarkRect, left: InkMask, middle: InkMask, right: InkMask, spread: Spread
+    ) -> Double {
+        min(
+            strokedGap(of: ring, to: left, offsetX: -spread.left),
+            strokedGap(of: ring, to: middle),
+            strokedGap(of: ring, to: right, offsetX: spread.right)
+        )
+    }
+
+    static func strokedGap(of ring: MarkRect, to mask: InkMask, within: MarkRect? = nil, offsetX: Double = 0) -> Double {
+        let squares = inkEdgeSquares(of: mask, within: within.map {
+            MarkRect(x: $0.x - offsetX, y: $0.y, width: $0.width, height: $0.height)
+        })
+        guard !squares.isEmpty else { return .infinity }
+        return strokeClearance(ring: ring, squares: squares, offsetX: offsetX)
+    }
+
+    private static func inkEdgeSquares(of mask: InkMask, within: MarkRect?) -> [MarkRect] {
+        let size = 1 / mask.scale
+        return edgeIndices(of: mask).compactMap { index in
+            let square = MarkRect(
+                x: Double(index % mask.width) * size, y: Double(index / mask.width) * size, width: size, height: size
+            )
+            if let within, !SpeechMarkLayout.intersects(square, within) { return nil }
+            return square
+        }
     }
 
     /// `mask` moved `rows` pixel rows down (up when negative). Ink moved off the image is dropped.
@@ -747,7 +809,7 @@ nonisolated enum PenRing {
             MarkRect(x: $0.x - offsetX, y: $0.y, width: $0.width, height: $0.height)
         })
         guard !squares.isEmpty else { return .infinity }
-        return strokeClearance(ring: ring, squares: squares, offsetX: offsetX)
+        return nearest(ring, squares: squares, offsetX: offsetX) - lineWidth / 2
     }
 
     private static func inkSquares(of mask: InkMask, within: MarkRect?) -> [MarkRect] {
@@ -766,9 +828,36 @@ nonisolated enum PenRing {
     /// The least distance from the loop's centre line to the squares moved `offsetX`.
     /// Stops early, with some distance under `below`, once one is that close.
     private static func nearest(_ ring: MarkRect, squares: [MarkRect], offsetX: Double, below: Double = -1) -> Double {
-        let clearance = strokeClearance(ring: ring, squares: squares, offsetX: offsetX)
-        if below >= 0, clearance < below { return clearance + lineWidth / 2 + strokeFringe }
-        return clearance + lineWidth / 2 + strokeFringe
+        let loop = points(in: ring)
+        var samples: [(x: Double, y: Double)] = []
+        for (start, end) in zip(loop, loop.dropFirst()) {
+            for step in 0..<8 {
+                let fraction = Double(step) / 8
+                samples.append((start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction))
+            }
+        }
+        if let last = loop.last { samples.append(last) }
+        let minX = samples.map(\.x).min() ?? 0, maxX = samples.map(\.x).max() ?? 0
+        let minY = samples.map(\.y).min() ?? 0, maxY = samples.map(\.y).max() ?? 0
+        let ordered = squares.map { square -> (bound: Double, x: Double, square: MarkRect) in
+            let x = square.x + offsetX
+            let dx = max(0, x - maxX, minX - x - square.width)
+            let dy = max(0, square.y - maxY, minY - square.y - square.height)
+            return ((dx * dx + dy * dy).squareRoot(), x, square)
+        }
+        .sorted { $0.bound < $1.bound }
+        var nearest = Double.infinity
+        for entry in ordered {
+            if entry.bound >= nearest { break }
+            let square = entry.square
+            for point in samples {
+                let dx = max(0, entry.x - point.x, point.x - entry.x - square.width)
+                let dy = max(0, square.y - point.y, point.y - square.y - square.height)
+                nearest = min(nearest, (dx * dx + dy * dy).squareRoot())
+            }
+            if nearest < below { return nearest }
+        }
+        return nearest
     }
 
     /// Gap from the outer edge of the stroked loop to the ink squares, including antialias.

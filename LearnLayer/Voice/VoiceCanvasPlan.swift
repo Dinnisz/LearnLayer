@@ -118,6 +118,14 @@ enum VoiceCanvasPlan {
         return symbols
     }
 
+    /// Padding so a ring's stroke stays inside the formula view, in typeset points.
+    struct RingPadding: Equatable, Sendable {
+        var left = 0.0
+        var top = 0.0
+        var right = 0.0
+        var bottom = 0.0
+    }
+
     /// Where a stroke is drawn, in view points, on a formula shown `scale` times its
     /// typeset size. `measured` is a typeset symbol's ink and the ring that clears all
     /// other ink, nil when only a tint fits. A glyph's ring comes only from there:
@@ -129,14 +137,18 @@ enum VoiceCanvasPlan {
         viewWidth: Double,
         viewHeight: Double,
         scale: Double,
-        fontSize: Double
+        fontSize: Double,
+        padding: RingPadding = RingPadding()
     ) -> MarkRect? {
+        func shifted(_ rect: MarkRect) -> MarkRect {
+            MarkRect(x: rect.x + padding.left, y: rect.y + padding.top, width: rect.width, height: rect.height)
+        }
         func scaled(_ rect: MarkRect) -> MarkRect {
             MarkRect(x: rect.x * scale, y: rect.y * scale, width: rect.width * scale, height: rect.height * scale)
         }
         switch stroke.kind {
         case .circle where !stroke.atoms.isEmpty:
-            return measured(stroke.atoms)?.ring.map(scaled)
+            return measured(stroke.atoms)?.ring.map { scaled(shifted($0)) }
         case .arrow where stroke.atoms.count == 2:
             if let start = measured([stroke.atoms[0]]), let end = measured([stroke.atoms[1]]) {
                 return scaled(SpeechMarkLayout.arrowSpan(from: start.ink, to: end.ink, fontSize: fontSize))

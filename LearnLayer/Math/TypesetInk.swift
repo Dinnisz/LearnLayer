@@ -201,54 +201,34 @@ enum TypesetInk {
         )
         let mask = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: others)
         let symbol = InkMask(width: pixels.width, height: pixels.height, scale: Double(scale), bits: own)
-        let baseRing = PenRing.ring(around: ink, own: symbol)
-        var parts = PenRing.peelThinMiddle(PenRing.split(mask, own: symbol, around: ink), around: ink)
-        func settle(lift: Double) -> (ring: MarkRect, spread: PenRing.Spread, clear: Double) {
-            let drawn = MarkRect(x: baseRing.x, y: baseRing.y + lift, width: baseRing.width, height: baseRing.height)
-            let moved = lift == 0 ? symbol : PenRing.shifted(symbol, rows: Int((lift * symbol.scale).rounded()))
+        let glyph = PenRing.withGlyphBudget {
+            let ring = PenRing.ring(around: ink, own: symbol)
+            let parts = PenRing.peelThinMiddle(PenRing.split(mask, own: symbol, around: ink), around: ink)
             let fixed = InkMask(
                 width: pixels.width, height: pixels.height, scale: Double(scale),
-                bits: zip(moved.bits, parts.middle.bits).map { $0 || $1 }
+                bits: zip(symbol.bits, parts.middle.bits).map { $0 || $1 }
             )
-            var spread = PenRing.spread(
-                ring: drawn, left: parts.left, right: parts.right, fixed: fixed, clearance: PenRing.ringGap
-            )
-            spread = PenRing.refineSpread(
-                ring: drawn, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread,
-                minimumClearance: PenRing.ringGap
-            )
-            let placed = PenRing.nudgeRing(
-                ring: drawn, left: parts.left, middle: parts.middle, right: parts.right, fixed: fixed, spread: spread,
-                minimumClearance: PenRing.ringGap
-            )
-            let ring = MarkRect(x: placed.ring.x, y: baseRing.y, width: baseRing.width, height: baseRing.height)
-            return (ring, placed.spread, placed.clear)
-        }
-        func inkEnclosed(ring: MarkRect, own: InkMask) -> Bool {
-            PenRing.encloses(ring, ink: own, margin: PenRing.margin)
-        }
-        var (ring, spread, clear) = settle(lift: 0)
-        let encloses = inkEnclosed(ring: baseRing, own: symbol)
-        var ringed = clear >= PenRing.ringGap && encloses
-        var lift = 0.0
-        if !ringed, encloses, let lifted = PenRing.lift(ring: baseRing, own: symbol, parts: parts) {
-            lift = lifted.lift
-            let rows = Int((lift * symbol.scale).rounded())
-            let movedOwn = PenRing.shifted(symbol, rows: rows)
-            let movedInk = MarkRect(x: ink.x, y: ink.y + lift, width: ink.width, height: ink.height)
-            parts = PenRing.peelThinMiddle(PenRing.split(mask, own: movedOwn, around: movedInk), around: movedInk)
-            let settled = settle(lift: lift)
-            ring = settled.ring
-            spread = settled.spread
-            clear = settled.clear
+            var spread = PenRing.spread(ring: ring, left: parts.left, right: parts.right, fixed: fixed)
+            let clear = PenRing.gap(of: ring, left: parts.left, middle: parts.middle, right: parts.right, spread: spread)
+            let encloses = PenRing.encloses(ring, ink: symbol)
+            var ringed = clear >= PenRing.clearance && encloses
+            var lift = 0.0
+            if !ringed, encloses, let lifted = PenRing.lift(ring: ring, own: symbol, parts: parts) {
+                lift = lifted.lift
+                spread = lifted.spread
+                ringed = true
+            }
             let drawn = MarkRect(x: ring.x, y: ring.y + lift, width: ring.width, height: ring.height)
-            ringed = clear >= PenRing.ringGap && inkEnclosed(ring: drawn, own: movedOwn)
+            if ringed, !PenRing.meetsRingGap(of: drawn, left: parts.left, middle: parts.middle, right: parts.right, spread: spread) {
+                ringed = false
+                lift = 0
+            }
+            if !ringed { spread = .none }
+            return Glyph(
+                ink: ink, own: symbol, others: mask, parts: parts, size: size, ring: ring, spread: spread, ringed: ringed,
+                lift: lift, keepsScript: keepsScript
+            )
         }
-        if !ringed { spread = .none }
-        let glyph = Glyph(
-            ink: ink, own: symbol, others: mask, parts: parts, size: size, ring: ring, spread: spread, ringed: ringed,
-            lift: lift, keepsScript: keepsScript
-        )
         glyphs[key] = glyph
         return glyph
     }
