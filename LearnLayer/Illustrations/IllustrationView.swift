@@ -391,6 +391,7 @@ struct IllustrationRenderer {
         case "accent": .accentColor
         case "second": Color(red: 1, green: 0.62, blue: 0.25)
         case "muted": .white.opacity(0.45)
+        case "shadow": .black
         default: .white
         }
     }
@@ -433,6 +434,7 @@ struct IllustrationRenderer {
                     hollow.blendMode = .clear
                     hollow.fill(ring, with: .color(.black))
                 }
+                if let fill = element.fill, !circle.open { context.fill(ring, with: .color(color(element.color).opacity(fill))) }
                 context.stroke(ring, with: shading, style: stroke)
                 label(element.text, at: c, offset: .zero, in: &context, color: element.color)
             case .rect:
@@ -456,6 +458,15 @@ struct IllustrationRenderer {
                 }
             case .curve:
                 drawCurve(element, shading: shading, style: stroke, in: &context)
+            case .shape:
+                let outline = compiled.shapePoints(element, values).map { point($0.x, $0.y) }
+                guard let first = outline.first else { continue }
+                let path = Path { path in
+                    path.move(to: first)
+                    for p in outline.dropFirst() { path.addLine(to: p) }
+                }
+                if let fill = element.fill { context.fill(path, with: .color(color(element.color).opacity(fill))) }
+                if element.stroke != false { context.stroke(path, with: shading, style: stroke) }
             case .spring:
                 guard let a = start(of: element), let b = end(of: element) else { continue }
                 context.stroke(spring(from: a, to: b), with: shading, style: StrokeStyle(lineWidth: lineWidth, lineJoin: .round))
@@ -592,6 +603,8 @@ struct IllustrationRenderer {
                 }
             case .curve:
                 for piece in curvePieces(element) { placer.addStroke(piece.map(flat)) }
+            case .shape:
+                if element.stroke != false { placer.addStroke(compiled.shapePoints(element, values).map { flat(point($0.x, $0.y)) }) }
             case .rect:
                 if let x = number(element.x), let y = number(element.y), let w = number(element.w), let h = number(element.h) {
                     let a = point(x, y + h), b = point(x + w, y)
@@ -853,7 +866,8 @@ struct IllustrationRenderer {
             path.move(to: first)
             for p in piece.dropFirst() { path.addLine(to: p) }
         }
-        context.stroke(path, with: shading, style: style)
+        if let fill = element.fill { context.fill(path, with: .color(color(element.color).opacity(fill))) }
+        if element.stroke != false { context.stroke(path, with: shading, style: style) }
     }
 
     /// A curve's points in view space, in pieces broken where it is undefined.

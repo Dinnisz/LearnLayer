@@ -146,6 +146,23 @@ enum Anim {
         return "(\(u)*\(u)*(3-2*\(u)))"
     }
 
+    /// Sinusoidal ease in/out: gentle at both ends, for calm motion. Short on purpose, since
+    /// every expression is parsed whole and the ramp is repeated in many of them.
+    static func smootherRamp(_ t0: Double, _ t1: Double) -> String {
+        "(0.5-0.5*cos(pi*\(ramp(t0, t1))))"
+    }
+
+    /// Calm ease in/out that overshoots 1 by about 1 % near the end and settles: a soft spring.
+    static func springRamp(_ t0: Double, _ t1: Double) -> String {
+        let u = ramp(t0, t1)
+        return "(\(smootherRamp(t0, t1))+0.07*\(u)*sin(pi*\(u)))"
+    }
+
+    /// Like `simTime` but on the calm sinusoidal ease.
+    static func calmTime(tMax: Double, from: Double, to: Double) -> String {
+        "\(lit(tMax))*\(smootherRamp(from, to))"
+    }
+
     /// Simulation time τ in [0, tMax], eased between `from` and `to` on the scene clock `t`.
     static func simTime(tMax: Double, from: Double, to: Double) -> String {
         "\(lit(tMax))*(\(smoothRamp(from, to)))"
@@ -429,9 +446,9 @@ struct FigureCanvas {
 
     /// A circle; under about 0.09 it is drawn as an open point.
     mutating func ring(_ x: some WorldValue, _ y: some WorldValue, radius: some WorldValue, text: String? = nil,
-                       color: String? = nil, dashed: Bool = false, visible: String? = nil) {
+                       color: String? = nil, dashed: Bool = false, fill: Double? = nil, visible: String? = nil) {
         elements.append(.init(kind: .circle, x: x.worldText, y: y.worldText, r: radius.worldText, text: text,
-                              color: color, dashed: dashed ? true : nil, visible: visible))
+                              color: color, dashed: dashed ? true : nil, fill: fill, visible: visible))
     }
 
     /// A box with its bottom-left corner at (x, y); a negative height hangs below.
@@ -442,8 +459,8 @@ struct FigureCanvas {
     }
 
     mutating func curve(x: String, y: String, from: String, to: String, color: String? = nil, dashed: Bool = false,
-                        visible: String? = nil) {
-        elements.append(.init(kind: .curve, color: color, dashed: dashed ? true : nil, curveX: x, curveY: y,
+                        fill: Double? = nil, stroke: Bool = true, visible: String? = nil) {
+        elements.append(.init(kind: .curve, color: color, dashed: dashed ? true : nil, fill: fill, stroke: stroke ? nil : false, curveX: x, curveY: y,
                               from: from, to: to, visible: visible))
     }
 
@@ -486,11 +503,17 @@ struct FigureCanvas {
     }
 
     /// Axes through zero where it lies in the frame, with a few numbered ticks.
-    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true, visible: String? = nil) {
+    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true, visible: String? = nil,
+                       nameBeyondArrow: Bool = false) {
         let ay = frame.axisY, ax = frame.axisX
         arrow(frame.left, ay, frame.right + 0.2, ay, color: "muted", visible: visible)
         arrow(ax, frame.bottom, ax, frame.top + 0.2, color: "muted", visible: visible)
-        label(xName, frame.right + 0.1, ay + 0.3, anchor: "trailing", color: "white", visible: visible)
+        // Beyond the arrow tip, a moving cursor that reaches the right edge never covers the name.
+        if nameBeyondArrow {
+            label(xName, frame.right + 0.3, ay, anchor: "leading", color: "white", visible: visible)
+        } else {
+            label(xName, frame.right + 0.1, ay + 0.3, anchor: "trailing", color: "white", visible: visible)
+        }
         label(yName, ax + 0.18, frame.top - 0.05, anchor: "leading", color: "white", visible: visible)
         guard ticks else { return }
         let xStep = TemplateBuilder.step(for: frame.xHigh - frame.xLow)
@@ -523,8 +546,8 @@ struct FigureCanvas {
         let runs = frame.runs(of: function, from: from, to: to)
         guard let first = runs.first, let last = runs.last else { return }
         let curveX = frame.xText("s"), curveY = frame.yText(function.text(replacing: "s"))
-        // `eased` follows the physics clock (`Anim.simTime`), so a time cursor sits on the drawn head.
-        let progress = eased ? Anim.smoothRamp(start, end) : Anim.ramp(start, end)
+        // `eased` follows the calm physics clock (`Anim.calmTime`), so a time cursor sits on the drawn head.
+        let progress = eased ? Anim.smootherRamp(start, end) : Anim.ramp(start, end)
         let head = end > start ? "\(Anim.n(first.from)) + (\(Anim.n(last.to - first.from)))*\(progress)" : ""
         for run in runs {
             for step in 0...60 {
