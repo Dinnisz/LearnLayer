@@ -145,6 +145,14 @@ struct LabelPlacer {
         return cost
     }
 
+    /// Whether the box intersects any stroke (axes and curves when `faint` is true).
+    func crossesStrokes(_ box: Rect, faint: Bool = true) -> Bool {
+        let padded = box.padded(padding)
+        if strokes.contains(where: { padded.crosses($0.0, $0.1) }) { return true }
+        if faint, faintStrokes.contains(where: { padded.crosses($0.0, $0.1) }) { return true }
+        return false
+    }
+
     /// The first clear box in `candidates`, each kept inside the picture;
     /// else the one covering least, the earlier on a tie. It is then taken.
     /// A label naming the point `owner` also pays for distance: a line and a

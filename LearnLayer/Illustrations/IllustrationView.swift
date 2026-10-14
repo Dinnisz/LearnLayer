@@ -325,7 +325,14 @@ struct IllustrationRenderer {
             case .charge:
                 if let p = start(of: element) { placer.dots.append(dot(p, 9)) }
             case .line, .spring, .component:
-                if let a = start(of: element), let b = end(of: element) { placer.strokes.append((flat(a), flat(b))) }
+                if let a = start(of: element), let b = end(of: element) {
+                    let segment = (flat(a), flat(b))
+                    if element.color == "muted" || element.dashed == true {
+                        placer.faintStrokes.append(segment)
+                    } else {
+                        placer.strokes.append(segment)
+                    }
+                }
             case .arrow:
                 if let a = start(of: element), let b = end(of: element) {
                     placer.strokes.append((flat(a), flat(b)))
@@ -375,6 +382,18 @@ struct IllustrationRenderer {
         return LabelPlacer.Rect(minX: left, minY: top, maxX: left + width, maxY: top + height)
     }
 
+    /// A dot on the x-axis (or any long horizontal guide): place the mark below it.
+    private static func markSitsOnHorizontalAxis(_ owner: LabelPlacer.Point, in placer: LabelPlacer) -> Bool {
+        let band = 7.0
+        func nearAxis(_ stroke: (LabelPlacer.Point, LabelPlacer.Point)) -> Bool {
+            guard abs(stroke.0.y - stroke.1.y) < 2 else { return false }
+            let span = abs(stroke.0.x - stroke.1.x)
+            guard span > 40 else { return false }
+            return abs(owner.y - stroke.0.y) < band
+        }
+        return placer.strokes.contains(where: nearAxis) || placer.faintStrokes.contains(where: nearAxis)
+    }
+
     /// Text inside the picture, in the nearest spot clear of the labels
     /// already drawn, the dots and the strokes (its own element's aside).
     /// A pinned label (an axis's numbers and name) stays where it is
@@ -408,12 +427,15 @@ struct IllustrationRenderer {
             } else if named != nil, let owner {
                 // A mark names its point: only spots beside that dot, never
                 // around where the template wrote it near an axis number.
-                let towards: Double? = anchor == .trailing ? 180 : anchor == .leading ? 0 : nil
+                var towards: Double? = anchor == .trailing ? 180 : anchor == .leading ? 0 : nil
+                if Self.markSitsOnHorizontalAxis(owner, in: trial) { towards = -90 }
                 let candidates = LabelPlacer.beside(
                     owner, width: requested.width, height: requested.height, gap: 7, step: step, reach: reach,
                     towards: towards, yUp: false
-                )
-                box = trial.place(candidates, for: owner)
+                ).map { $0.kept(inside: labelBounds) }
+                let clear = candidates.filter { !trial.crossesStrokes($0, faint: true) }
+                let pool = clear.isEmpty ? candidates.filter { !trial.crossesStrokes($0, faint: false) } : clear
+                box = trial.place(pool.isEmpty ? candidates : pool, for: owner)
             } else {
                 var candidates = gap == nil ? LabelPlacer.around(requested, step: step, reach: reach) : []
                 if let owner {
