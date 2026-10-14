@@ -79,7 +79,7 @@ enum VoiceCheck {
         ))
         try? FileManager.default.removeItem(at: output)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        saveFrames(reply: reply, question: context.questionText, to: output)
+        saveFrames(reply: reply, question: context.questionText, page: context.pageText, to: output)
         print("frames: \(output.path)")
         fflush(stdout)
 
@@ -87,17 +87,14 @@ enum VoiceCheck {
         return 0
     }
 
-    private static func saveFrames(reply: VoiceTutorReply, question: String, to output: URL) {
+    private static func saveFrames(reply: VoiceTutorReply, question: String, page: String, to output: URL) {
         let count = reply.drawing.count
         write(orb(phase: .idle, speaking: false, level: 0, focus: nil, count: count), to: output.appendingPathComponent("orb-idle.png"))
         write(orb(phase: .listening, speaking: false, level: 0.8, focus: nil, count: count), to: output.appendingPathComponent("orb-listening.png"))
         write(orb(phase: .thinking, speaking: false, level: 0, focus: nil, count: count), to: output.appendingPathComponent("orb-thinking.png"))
         write(orb(phase: .presenting, speaking: true, level: 0.75, focus: nil, count: count), to: output.appendingPathComponent("orb-speaking.png"))
-        let formulas = reply.drawing.compactMap { command -> String? in
-            if case .formula(let latex) = command.kind { return latex }
-            return nil
-        }
-        let latex = VoiceCheckPlan.backdropLatex(question: question, formulas: formulas)
+        let source = [question, page].filter { !$0.isEmpty }.joined(separator: "\n")
+        let latex = VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: source, spoken: reply.spoken)
         let graphs = VoiceGraphSession()
         for (index, command) in reply.drawing.enumerated() {
             write(

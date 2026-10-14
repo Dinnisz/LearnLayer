@@ -269,7 +269,8 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
         #expect(ProblemPrompt.version != VoiceTutorPrompt.version)
         #expect(ExplanationPrompt.version != VoiceTutorPrompt.version)
-        #expect(VoiceTutorPrompt.version == "9")
+        #expect(VoiceTutorPrompt.version == "10")
+        #expect(messages.system.contains("op is exactly the English word \"formula\""))
         #expect(messages.system.contains("Never put [[n]] on the word that names the symbol"))
         #expect(messages.system.contains("the [[0]]a is how quickly"))
         #expect(messages.system.contains("[[n]]"))
@@ -1002,6 +1003,49 @@ struct VoiceTutorTests {
         )
         #expect(formulaStrokes.first?.kind == .circle)
         #expect(formulaStrokes.first?.rect == letterA)
+    }
+
+    @Test func aPortugueseAnswerWithAFormulaAlwaysDrawsIt() throws {
+        let localized = """
+        {"spoken":"A [[0]]força é igual à massa vezes a [[1]]a.","drawing":[
+          {"op":"circle","term":"F","segment":null,"anchor":"força","point":null},
+          {"op":"circle","term":"a","segment":null,"anchor":"a","point":null},
+          {"op":"fórmula","term":"F = ma","latex":null,"anchor":null,"point":null}
+        ]}
+        """
+        let reply = try VoiceTutorReply.decode(from: localized)
+        #expect(reply.drawing.count == 3)
+        let drawn = VoiceCheckPlan.presentedFormula(
+            drawing: reply.drawing, question: "Explica a segunda lei de Newton.", spoken: reply.spoken
+        )
+        #expect(drawn == "F = ma")
+        let font = 22.0
+        let letterF = try #require(FormulaTerms.box(for: "F", in: drawn ?? "", fontSize: font))
+        let letterA = try #require(FormulaTerms.box(for: "a", in: drawn ?? "", fontSize: font))
+        let force = SpeechMarkLayout.strokes(for: reply.drawing[0], latex: drawn ?? "", text: "", fontSize: font)
+        let acceleration = SpeechMarkLayout.strokes(for: reply.drawing[1], latex: drawn ?? "", text: "", fontSize: font)
+        #expect(force.first?.kind == .circle)
+        #expect(force.first?.rect == letterF)
+        #expect(acceleration.first?.kind == .circle)
+        #expect(acceleration.first?.rect == letterA)
+        let circlesOnly = """
+        {"spoken":"A [[0]]força e o [[1]]a.","drawing":[
+          {"op":"circle","term":"F","segment":null,"anchor":"força","point":null},
+          {"op":"circle","term":"a","segment":null,"anchor":"a","point":null}
+        ]}
+        """
+        let circles = try VoiceTutorReply.decode(from: circlesOnly)
+        let question = "Segunda lei de Newton.\nF = ma\nA força é o produto da massa pela aceleração."
+        let fromQuestion = VoiceCheckPlan.presentedFormula(
+            drawing: circles.drawing, question: question, spoken: circles.spoken
+        )
+        #expect(fromQuestion == "F = ma")
+        let onPage = SpeechMarkLayout.strokes(for: circles.drawing[0], latex: fromQuestion ?? "", text: question, fontSize: font)
+        #expect(onPage.first?.rect == letterF)
+        let prose = VoiceCheckPlan.presentedFormula(
+            drawing: circles.drawing, question: "Explica a segunda lei de Newton.", spoken: circles.spoken
+        )
+        #expect(prose == nil)
     }
 
     private func flags(

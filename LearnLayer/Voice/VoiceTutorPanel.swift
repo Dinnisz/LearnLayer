@@ -28,10 +28,7 @@ struct VoiceTutorPanel: View {
 
     /// The formula the marks should land on, when the reply wrote one.
     private func formulaLatex(in reply: VoiceTutorReply) -> String? {
-        reply.drawing.compactMap { command -> String? in
-            if case .formula(let latex) = command.kind { return latex }
-            return nil
-        }.first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        VoiceCheckPlan.presentedFormula(drawing: reply.drawing, question: "", spoken: reply.spoken)
     }
 
     /// The symbol being said right now, so a formula can ring that glyph.

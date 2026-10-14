@@ -138,25 +138,23 @@ struct VoiceDrawingCommand: Equatable {
     /// `op`, `type`, or `kind`. Unknown names and empty targets are nil.
     init?(json: Any) {
         guard let object = json as? [String: Any] else { return nil }
-        let name = (Self.string(object["op"]) ?? Self.string(object["type"]) ?? Self.string(object["kind"]) ?? "")
-            .lowercased()
+        let name = Self.operation(Self.string(object["op"]) ?? Self.string(object["type"]) ?? Self.string(object["kind"]) ?? "")
         let segment = Self.int(object["segment"])
         let anchor = Self.string(object["anchor"])
         let point = Self.number(object["point"])
         switch name {
-        case "highlight", "underline":
+        case "highlight", "underline", "destaque", "sublinhar":
             guard let term = Self.string(object["term"]) else { return nil }
             self = .highlight(term: term, segment: segment, anchor: anchor)
-        case "circle":
+        case "circle", "circulo":
             guard let term = Self.string(object["term"]) else { return nil }
             self = .circle(term: term, segment: segment, anchor: anchor)
-        case "arrow":
-            guard let from = Self.string(object["from"]), let to = Self.string(object["to"]) else { return nil }
+        case "arrow", "seta":
+            guard let from = Self.string(object["from"]) ?? Self.string(object["de"]),
+                  let to = Self.string(object["to"]) ?? Self.string(object["para"]) else { return nil }
             self = .arrow(from: from, to: to, segment: segment, anchor: anchor)
-        case "formula", "write":
-            guard let latex = Self.string(object["latex"]) ?? Self.string(object["formula"]) ?? Self.string(object["text"]) else {
-                return nil
-            }
+        case "formula", "equacao", "equation", "write":
+            guard let latex = Self.formulaText(object) else { return nil }
             self = .formula(latex: latex, segment: segment, anchor: anchor)
         case "plot", "graph", "function":
             guard let expression = Self.string(object["expression"]) else { return nil }
@@ -168,6 +166,22 @@ struct VoiceDrawingCommand: Equatable {
         default:
             return nil
         }
+    }
+
+    /// `fórmula` and `equação` are the same ops as `formula`. The field name may be either.
+    private static func operation(_ name: String) -> String {
+        name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .replacingOccurrences(of: " ", with: "")
+    }
+
+    /// LaTeX from `latex`, or from a Portuguese field, or from a term that is itself the equation.
+    private static func formulaText(_ object: [String: Any]) -> String? {
+        for (key, value) in object {
+            let folded = key.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            guard ["latex", "formula", "equacao", "equation"].contains(folded), let text = string(value) else { continue }
+            return text
+        }
+        return string(object["term"]).flatMap(VoiceCheckPlan.equationLine)
     }
 
     private static func string(_ value: Any?) -> String? {

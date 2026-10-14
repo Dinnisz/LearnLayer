@@ -170,12 +170,56 @@ enum VoiceCheckPlan {
     /// in the question is used when the reply never wrote one.
     static func backdropLatex(question: String, formulas: [String]) -> String? {
         if let written = formulas.first(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
-            return written
+            return rendered(written)
         }
-        let line = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !line.isEmpty, !line.contains("\n"), line.count < 160, line.contains("=") else { return nil }
+        return equation(in: question)
+    }
+
+    /// The formula on the voice-check card. A parsed formula wins, then an equation
+    /// written as a mark, then one in the question or the spoken answer.
+    static func presentedFormula(drawing: [VoiceDrawingCommand], question: String, spoken: String) -> String? {
+        var formulas: [String] = []
+        for command in drawing {
+            if case .formula(let latex) = command.kind {
+                formulas.append(latex)
+            } else if let term = command.term, let equation = equationLine(term) {
+                formulas.append(equation)
+            }
+        }
+        if let written = backdropLatex(question: "", formulas: formulas) { return written }
+        if let found = equation(in: question) { return found }
+        return equation(in: spoken)
+    }
+
+    /// A short equation, including one line inside a longer question.
+    /// A Portuguese sentence that merely mentions a formula is not one.
+    static func equation(in text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let pieces = trimmed.split(whereSeparator: { $0.isNewline || ",;".contains($0) }).map(String.init)
+        for piece in pieces {
+            if let line = equationLine(piece) { return rendered(line) }
+        }
+        return nil
+    }
+
+    /// `F = ma` and `x = x0 + v0*t`. A sentence around the equals sign is not an equation.
+    static func equationLine(_ line: String) -> String? {
+        let line = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        guard line.count >= 3, line.count < 120, line.contains("=") else { return nil }
+        guard line.range(of: #"^[A-Za-z\\][A-Za-z0-9_^{}\\]*\s*=\s*[A-Za-z0-9_^{}\\.+\-*/()= ]+$"#, options: .regularExpression) != nil else {
+            return nil
+        }
+        for token in line.split(whereSeparator: \.isWhitespace) {
+            let word = token.filter(\.isLetter)
+            if word.count >= 5, !token.contains(where: \.isNumber), !token.contains("\\") { return nil }
+        }
         return line
-            .replacingOccurrences(of: "*", with: " ")
+    }
+
+    private static func rendered(_ line: String) -> String {
+        line.replacingOccurrences(of: "*", with: " ")
             .replacingOccurrences(of: "x0", with: "x_{0}")
             .replacingOccurrences(of: "v0", with: "v_{0}")
     }

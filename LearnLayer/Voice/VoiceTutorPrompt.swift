@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "9"
+    static let version = "10"
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
     static func system(language: String) -> String {
@@ -54,7 +54,10 @@ enum VoiceTutorPrompt {
         ("a", "v0").
         - "arrow": point from one short label to another. "from" and "to".
         - "formula": write a formula. "latex" is LaTeX. A later highlight's "term" \
-        names a symbol inside it.
+        names a symbol inside it. When the answer is about a formula, this item is \
+        required: op is exactly the English word "formula" and latex is the formula \
+        ("F = ma"). Do not translate op or the field name, and do not drop this item \
+        to make room for symbol circles.
         - "plot": a single curve the app can draw. "expression" is ASCII \
         (+ - * / ^, sqrt, abs, ln, exp, sin, cos, pi) with every constant already \
         substituted, so the only name is "variable". "xMin" and "xMax" are the interval. \
