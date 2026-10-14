@@ -79,7 +79,7 @@ extension PremadeFigure {
                      conclusionText: ("Logo, a rua não está molhada.", "So the street is not wet."), premisesTrue: [true, true]),
         ArgumentForm(key: "validButUnsound", name: ("Válido, mas não sólido", "Valid but not sound"),
                      premises: ["p -> q", "p"], conclusion: "q",
-                     premiseTexts: [("Se um animal tem asas, é uma ave.", "If an animal has wings, it is a bird."),
+                     premiseTexts: [("Se um animal tem asas, é uma ave.", "If it has wings, it is a bird."),
                                     ("O morcego tem asas.", "The bat has wings.")],
                      conclusionText: ("Logo, o morcego é uma ave.", "So the bat is a bird."), premisesTrue: [false, true]),
     ]
