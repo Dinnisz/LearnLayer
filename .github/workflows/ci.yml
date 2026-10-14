@@ -14,21 +14,47 @@ permissions:
 jobs:
   test:
     name: Build and test
-    runs-on: macos-15
+    # macos-26 ships Xcode 26, which matches LastUpgradeCheck 2600 and
+    # SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor. macos-15 still defaults to
+    # Xcode 16.4, and that toolchain ignores the isolation setting.
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Show Xcode
-        run: xcodebuild -version
+      - name: Select Xcode 26
+        run: |
+          set -euo pipefail
+          selected="$(
+            python3 - <<'PY'
+          import os, re, sys
+          apps = []
+          for name in os.listdir("/Applications"):
+              match = re.fullmatch(r"Xcode_26(?:\.(\d+))?(?:\.(\d+))?\.app", name)
+              if match:
+                  apps.append((int(match.group(1) or 0), int(match.group(2) or 0), name))
+          if not apps:
+              print("No Xcode 26 installation found.", file=sys.stderr)
+              for name in sorted(os.listdir("/Applications")):
+                  if name.startswith("Xcode"):
+                      print(name, file=sys.stderr)
+              sys.exit(1)
+          apps.sort()
+          print("/Applications/" + apps[-1][2])
+          PY
+          )"
+          sudo xcode-select -s "$selected/Contents/Developer"
+          echo "Selected $selected"
+          xcode-select -p
+          xcodebuild -version
 
       - name: Cache SwiftPM
         uses: actions/cache@v4
         with:
           path: derivedData/SourcePackages
-          key: ${{ runner.os }}-spm-${{ hashFiles('LearnLayer.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: ${{ runner.os }}-xcode26-spm-${{ hashFiles('LearnLayer.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: |
-            ${{ runner.os }}-spm-
+            ${{ runner.os }}-xcode26-spm-
 
       - name: Test
         run: |
@@ -38,5 +64,3 @@ jobs:
             -derivedDataPath derivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY=-
-        env:
-          DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
