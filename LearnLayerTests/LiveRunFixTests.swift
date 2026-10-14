@@ -533,10 +533,14 @@ import Testing
     @Test func aLongAnswerFitsTheShortStageWithoutScrollingTheShortOne() {
         #expect(PanelFit.scrolls(natural: 316, available: 284) == false)
         #expect(PanelFit.scrolls(natural: 289, available: 284) == false)
+        #expect(PanelFit.scrolls(natural: 340, available: 284) == false)
         #expect(PanelFit.scrolls(natural: 316, available: 284, floor: 0.97))
         let fitted = 2.03 * (PanelFit.scale(natural: 316, available: 284) / PanelFit.scale(natural: 316, available: 284, floor: 0.97))
         #expect(fitted >= 1.15)
+        let wider = 2.03 * (PanelFit.scale(natural: 340, available: 284) / PanelFit.scale(natural: 340, available: 284, floor: 0.97))
+        #expect(wider >= 1.15)
         #expect(PanelFit.compactFloor < 0.97)
         #expect(PanelFit.compactFloor <= 284.0 / 316.0)
+        #expect(PanelFit.compactFloor <= 284.0 / 340.0)
     }
 }

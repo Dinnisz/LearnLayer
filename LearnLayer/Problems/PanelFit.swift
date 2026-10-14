@@ -6,12 +6,12 @@
 import Foundation
 
 /// How far a short window may shrink the solution so it fits.
-/// The stage check's mat-2.2 panel was 316 pt in 284 pt: the old 0.97 floor
-/// still overflowed, so the panel scrolled. 0.89 lets that panel scale to the
+/// The stage check's mat-2.2 answer was 340 pt in 284 pt: a 0.89 floor still
+/// overflowed (the check asked for 0.83). 0.83 lets that panel scale to the
 /// height it has. A shorter panel (289 pt in 284 pt) scales above this floor
-/// and still does not scroll.
+/// and still does not scroll. The question itself is not in this scale.
 enum PanelFit {
-    static let compactFloor: Double = 0.89
+    static let compactFloor: Double = 0.83
 
     static func scale(natural: Double, available: Double, floor: Double = compactFloor) -> Double {
         guard natural > 0, available > 0, natural > available + 1 else { return 1 }
