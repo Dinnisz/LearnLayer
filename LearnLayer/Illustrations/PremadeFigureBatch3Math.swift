@@ -556,3 +556,270 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
     }
 }
+
+// MARK: - Vectors and planes in space
+
+/// Cabinet projection as Portuguese exams draw it: Ox towards the viewer (down and to the left,
+/// foreshortened), Oy to the right, Oz up.
+enum CabinetProjection {
+    static let depth = 0.35
+
+    static func project(_ v: Vector3) -> Point2D { Point2D(x: v.y - depth * v.x, y: v.z - depth * v.x) }
+}
+
+/// Space points laid out in a box of the 10 × 6 world, with equal units on both screen axes.
+struct SpaceStage {
+    let scale: Double
+    private let offset: Point2D
+
+    init(points: [Vector3], minX: Double = 0.9, maxX: Double = 9.1, minY: Double = 1.0, maxY: Double = 5.0) {
+        let projected = points.map(CabinetProjection.project)
+        let xs = projected.map(\.x), ys = projected.map(\.y)
+        let low = Point2D(x: xs.min() ?? 0, y: ys.min() ?? 0), high = Point2D(x: xs.max() ?? 1, y: ys.max() ?? 1)
+        let spanX = max(high.x - low.x, 1e-6), spanY = max(high.y - low.y, 1e-6)
+        scale = min((maxX - minX) / spanX, (maxY - minY) / spanY)
+        offset = Point2D(x: (minX + maxX) / 2 - scale * (low.x + high.x) / 2, y: (minY + maxY) / 2 - scale * (low.y + high.y) / 2)
+    }
+
+    func map(_ v: Vector3) -> Point2D {
+        let p = CabinetProjection.project(v)
+        return Point2D(x: offset.x + scale * p.x, y: offset.y + scale * p.y)
+    }
+
+    /// A direction (no origin) as a screen vector.
+    func direction(_ v: Vector3) -> Point2D {
+        let p = CabinetProjection.project(v)
+        return Point2D(x: scale * p.x, y: scale * p.y)
+    }
+}
+
+extension PremadeFigure {
+    /// A vector given as `u: [x, y, z]` or as `ux`, `uy`, `uz` (the sliders write the flat form).
+    func vector3Param(_ name: String) -> Vector3? {
+        let flat = ["x", "y", "z"].map { numberParam(name + $0) }
+        if flat.allSatisfy({ $0 != nil }) { return Vector3(flat.compactMap { $0 }) }
+        if let values = numbersParam(name), let vector = Vector3(values) {
+            // A slider moves one component: the others stay as the array has them.
+            return Vector3(flat[0] ?? vector.x, flat[1] ?? vector.y, flat[2] ?? vector.z)
+        }
+        return nil
+    }
+
+    /// The equation ax + by + cz = d, written the way an exam does.
+    static func planeEquation(a: Double, b: Double, c: Double, d: Double, number: (Double) -> String) -> String {
+        var text = ""
+        for (coefficient, name) in [(a, "x"), (b, "y"), (c, "z")] where abs(coefficient) > 1e-12 {
+            let size = abs(abs(coefficient) - 1) < 1e-12 ? "" : number(abs(coefficient))
+            if text.isEmpty {
+                text = (coefficient < 0 ? "−" : "") + size + name
+            } else {
+                text += (coefficient < 0 ? " − " : " + ") + size + name
+            }
+        }
+        return text + " = " + number(d)
+    }
+
+    func compileSpace3D(title: String, language: String) -> Illustration? {
+        switch textParam("mode") ?? "vectors" {
+        case "vectors": return compileSpaceVectors(title: title, language: language)
+        case "plane": return compileSpacePlane(title: title, language: language)
+        default: return nil
+        }
+    }
+
+    /// The three axes with their names, from a short stub behind the origin to `extent`.
+    private func drawSpaceAxes(_ canvas: inout FigureCanvas, _ stage: SpaceStage, extent: Double) {
+        let origin = stage.map(Vector3(0, 0, 0))
+        for (direction, name) in [(Vector3(1, 0, 0), "x"), (Vector3(0, 1, 0), "y"), (Vector3(0, 0, 1), "z")] {
+            let tail = stage.map(direction * (-0.25 * extent)), tip = stage.map(direction * extent)
+            canvas.line(tail.x, tail.y, origin.x, origin.y, color: "muted")
+            canvas.arrow(origin.x, origin.y, tip.x, tip.y, color: "muted")
+            canvas.label(name, tip.x + 0.18, tip.y + 0.08, anchor: "leading", color: "white")
+        }
+    }
+
+    private func vectorText(_ v: Vector3, _ canvas: FigureCanvas) -> String {
+        "(" + canvas.list([v.x, v.y, v.z].map { canvas.number($0) }) + ")"
+    }
+
+    private func compileSpaceVectors(title: String, language: String) -> Illustration? {
+        let operation = textParam("operation") ?? "cross"
+        guard ["sum", "cross", "dot"].contains(operation), let u = vector3Param("u"), let v = vector3Param("v"),
+              [u, v].allSatisfy({ $0.length > 1e-9 && max(abs($0.x), abs($0.y), abs($0.z)) <= 1e3 }) else { return nil }
+        let cross = u.cross(v), sum = u + v
+        let parallel = cross.length < 1e-9 * max(1, u.length * v.length)
+        var points = [u, v, sum, Vector3(0, 0, 0)]
+        if operation == "cross", !parallel { points.append(cross) }
+        let extent = max(points.map { max(abs($0.x), abs($0.y), abs($0.z)) }.max() ?? 1, 1) * 1.15
+        points += [Vector3(extent, 0, 0), Vector3(0, extent, 0), Vector3(0, 0, extent),
+                   Vector3(-0.25 * extent, 0, 0), Vector3(0, -0.25 * extent, 0), Vector3(0, 0, -0.25 * extent)]
+        let stage = SpaceStage(points: points)
+        var canvas = FigureCanvas(language: language)
+        let origin = stage.map(Vector3(0, 0, 0))
+
+        // Words first, so that nothing else takes their place.
+        let steps = 4
+        let uName = "u", vName = "v"
+        switch operation {
+        case "sum":
+            canvas.caption("u + v = \(vectorText(u, canvas)) + \(vectorText(v, canvas)) = \(vectorText(sum, canvas))",
+                           row: 0, color: "white", visible: Anim.after(Teach.start(3)))
+            canvas.caption(canvas.say("Soma de vetores: regra do paralelogramo, componente a componente",
+                                      "Vector sum: parallelogram rule, component by component"), row: 1, color: "white", visible: Anim.after(Teach.start(3)))
+        case "cross":
+            canvas.caption("u × v = \(vectorText(cross, canvas))", row: 0, color: "white", visible: Anim.after(Teach.start(3)))
+            let area = canvas.number(cross.length)
+            let note = parallel
+                ? canvas.say("u ∥ v: o produto vetorial é o vetor nulo", "u ∥ v: the cross product is the zero vector")
+                : canvas.say("u × v ⊥ u e v · |u × v| = |u||v| sin θ = área do paralelogramo = \(area)",
+                             "u × v ⊥ u and v · |u × v| = |u||v| sin θ = parallelogram area = \(area)")
+            canvas.caption(note, row: 1, color: "white", visible: Anim.after(Teach.start(3)))
+        default:
+            let product = u.dot(v)
+            canvas.caption("u · v = \(canvas.number(u.x))·\(canvas.number(v.x)) + \(canvas.number(u.y))·\(canvas.number(v.y)) + \(canvas.number(u.z))·\(canvas.number(v.z)) = \(canvas.number(product))",
+                           row: 0, color: "white", visible: Anim.after(Teach.start(3)))
+            let angle = acos(max(-1, min(1, product / (u.length * v.length)))) * 180 / Double.pi
+            canvas.caption("cos θ = u·v / (|u||v|) = \(canvas.number(product / (u.length * v.length), digits: 3))  ⇒  θ = \(canvas.number(angle, digits: 4))°",
+                           row: 1, color: "accent", visible: Anim.after(Teach.start(3)))
+        }
+        drawSpaceAxes(&canvas, stage, extent: extent)
+
+        // Steps 1 and 2: the two vectors, each with the shadow it casts on the xy plane.
+        for (index, (vector, name, color)) in [(u, uName, "accent"), (v, vName, "second")].enumerated() {
+            let start = Teach.start(index)
+            let tip = stage.map(vector), foot = stage.map(Vector3(vector.x, vector.y, 0))
+            canvas.growingArrow(origin, tip, start: start, color: color)
+            if abs(vector.z) > 1e-9 || abs(vector.x) + abs(vector.y) > 1e-9 {
+                canvas.line(tip.x, tip.y, foot.x, foot.y, color: "muted", dashed: true, visible: Anim.after(start + 0.8))
+                canvas.line(foot.x, foot.y, origin.x, origin.y, color: "muted", dashed: true, visible: Anim.after(start + 0.8))
+            }
+            canvas.labelBeside(name, tip.x, tip.y, color: color, visible: Anim.after(start + 0.8))
+        }
+
+        // Step 3: the result.
+        let start = Teach.start(2)
+        let uTip = stage.map(u), vTip = stage.map(v), sumTip = stage.map(sum)
+        switch operation {
+        case "sum":
+            canvas.growingLine(vTip, sumTip, start: start, end: start + 0.8, color: "accent", dashed: true)
+            canvas.growingLine(uTip, sumTip, start: start, end: start + 0.8, color: "second", dashed: true)
+            canvas.growingArrow(origin, sumTip, start: Teach.start(3), color: "white")
+            canvas.labelBeside("u + v", sumTip.x, sumTip.y, color: "white", visible: Anim.after(Teach.start(3) + 0.8))
+        case "cross":
+            canvas.growingLine(vTip, sumTip, start: start, end: start + 0.8, color: "muted", dashed: true)
+            canvas.growingLine(uTip, sumTip, start: start, end: start + 0.8, color: "muted", dashed: true)
+            if !parallel {
+                let tip = stage.map(cross)
+                canvas.growingArrow(origin, tip, start: Teach.start(3), color: "white")
+                canvas.labelBeside("u × v", tip.x, tip.y, color: "white", visible: Anim.after(Teach.start(3) + 0.8))
+            }
+        default:
+            // The angle between u and v is drawn in the plane they span.
+            let uHat = u * (1 / u.length)
+            let across = v - uHat * v.dot(uHat)
+            let radius = 0.35 * min(u.length, v.length)
+            let theta = acos(max(-1, min(1, u.dot(v) / (u.length * v.length))))
+            if across.length > 1e-9 {
+                let wHat = across * (1 / across.length)
+                let a = stage.direction(uHat * radius), b = stage.direction(wHat * radius)
+                canvas.curve(x: "\(Anim.n(origin.x)) + \(Anim.lit(a.x))*cos(s) + \(Anim.lit(b.x))*sin(s)",
+                             y: "\(Anim.n(origin.y)) + \(Anim.lit(a.y))*cos(s) + \(Anim.lit(b.y))*sin(s)",
+                             from: "0", to: "\(Anim.n(theta))*\(Anim.ramp(Teach.start(3), Teach.start(3) + 0.8))", color: "white")
+                let half = stage.direction((uHat * cos(theta / 2) + wHat * sin(theta / 2)) * (radius * 1.5))
+                canvas.label("θ", origin.x + half.x, origin.y + half.y, anchor: "center", color: "white",
+                             visible: Anim.after(Teach.start(3) + 0.5))
+            }
+            canvas.growingLine(uTip, vTip, start: start, end: start + 0.8, color: "muted", dashed: true)
+        }
+        canvas.recordSteps(Teach.boundaries(steps: steps))
+        let names = ["ux", "uy", "uz", "vx", "vy", "vz"]
+        let values = [u.x, u.y, u.z, v.x, v.y, v.z]
+        let labels = ["uₓ", "u_y", "u_z", "vₓ", "v_y", "v_z"]
+        let parameters = zip(zip(names, labels), values).map { pair, value in
+            Self.slider(pair.0, label: pair.1, value: value, min: min(-4, value), max: max(4, value))
+        }
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
+    }
+
+    private func compileSpacePlane(title: String, language: String) -> Illustration? {
+        guard let a = numberParam("a"), let b = numberParam("b"), let c = numberParam("c"), let d = numberParam("d") else { return nil }
+        let normal = Vector3(a, b, c)
+        guard normal.length > 1e-9, max(abs(a), abs(b), abs(c), abs(d)) <= 1e3 else { return nil }
+        let unit = normal * (1 / normal.length)
+        let foot = unit * (d / normal.length)                       // the point of the plane nearest the origin
+        let distance = abs(d) / normal.length
+        // Two perpendicular directions inside the plane.
+        let helper = abs(unit.x) < 0.9 ? Vector3(1, 0, 0) : Vector3(0, 1, 0)
+        let e1 = unit.cross(helper) * (1 / unit.cross(helper).length)
+        let e2 = unit.cross(e1)
+        let extent = max(3, 1.5 * distance + 1.5)
+        let half = 0.5 * extent
+        let corners = [foot + e1 * half + e2 * half, foot + e1 * half - e2 * half, foot - e1 * half - e2 * half, foot - e1 * half + e2 * half]
+        let arrowTip = foot + unit * 1.3
+        var points = corners + [foot, arrowTip, Vector3(0, 0, 0)]
+        points += [Vector3(extent, 0, 0), Vector3(0, extent, 0), Vector3(0, 0, extent),
+                   Vector3(-0.25 * extent, 0, 0), Vector3(0, -0.25 * extent, 0), Vector3(0, 0, -0.25 * extent)]
+        let stage = SpaceStage(points: points)
+        var canvas = FigureCanvas(language: language)
+        let origin = stage.map(Vector3(0, 0, 0))
+        // Where the plane cuts the axes inside the picture (a plane through the origin cuts them only there).
+        var cuts: [Vector3] = []
+        for (coefficient, direction) in [(a, Vector3(1, 0, 0)), (b, Vector3(0, 1, 0)), (c, Vector3(0, 0, 1))] where abs(coefficient) > 1e-9 {
+            let cut = d / coefficient
+            if abs(cut) <= extent, abs(cut) > 1e-9 { cuts.append(direction * cut) }
+        }
+        let steps = cuts.isEmpty ? 3 : 4
+
+        // Words first.
+        let equation = Self.planeEquation(a: a, b: b, c: c, d: d, number: { canvas.number($0) })
+        let normalText = "n = (" + canvas.list([a, b, c].map { canvas.number($0) }) + ")"
+        canvas.caption("π: \(equation)  ·  \(normalText) ⊥ π", row: 0, color: "white", visible: Anim.after(Teach.start(0)))
+        let distanceText = distance < 1e-9
+            ? canvas.say("O ∈ π: o plano passa pela origem, d(O, π) = 0", "O ∈ π: the plane passes through the origin, d(O, π) = 0")
+            : "d(O, π) = |d|/|n| = \(canvas.number(abs(d)))/\(canvas.number(normal.length)) = \(canvas.number(distance))"
+        canvas.caption(distanceText, row: 1, color: "accent", visible: Anim.after(Teach.start(2)))
+        drawSpaceAxes(&canvas, stage, extent: extent)
+
+        // Step 1: the plane, as a patch round the point nearest the origin, with a grid.
+        let patch = Teach.start(0)
+        let mapped = corners.map(stage.map)
+        for index in 0..<4 {
+            canvas.growingLine(mapped[index], mapped[(index + 1) % 4], start: patch, end: patch + 0.8, color: "white")
+        }
+        for fraction in [-0.5, 0.0, 0.5] {
+            canvas.growingLine(stage.map(foot + e1 * (half * fraction) + e2 * half), stage.map(foot + e1 * (half * fraction) - e2 * half),
+                               start: patch + 0.3, end: patch + 0.9, color: "muted", dashed: true)
+            canvas.growingLine(stage.map(foot + e2 * (half * fraction) + e1 * half), stage.map(foot + e2 * (half * fraction) - e1 * half),
+                               start: patch + 0.3, end: patch + 0.9, color: "muted", dashed: true)
+        }
+        // Step 2: the normal vector, perpendicular to every direction in the plane.
+        let footPoint = stage.map(foot)
+        canvas.growingArrow(footPoint, stage.map(arrowTip), start: Teach.start(1), color: "second")
+        canvas.labelBeside("n", stage.map(arrowTip).x, stage.map(arrowTip).y, color: "second", visible: Anim.after(Teach.start(1) + 0.8))
+        // Step 3: the distance from the origin, along the normal.
+        if distance > 1e-9 {
+            canvas.growingLine(origin, footPoint, start: Teach.start(2), end: Teach.start(2) + 0.8, color: "accent", dashed: true)
+            canvas.dot(footPoint.x, footPoint.y, color: "accent", visible: Anim.after(Teach.start(2) + 0.8))
+        } else {
+            canvas.ring(origin.x, origin.y, radius: 0.12, color: "accent", visible: Anim.after(Teach.start(2)))
+        }
+        // Step 4: where the plane cuts the axes.
+        for cut in cuts {
+            let spot = stage.map(cut)
+            canvas.dot(spot.x, spot.y, color: "white", visible: Anim.after(Teach.start(3)))
+        }
+        canvas.recordSteps(Teach.boundaries(steps: steps))
+        func range(_ value: Double) -> (Double, Double) {
+            if value > 0 { return (min(0.5, value), max(3, value)) }
+            if value < 0 { return (min(-3, value), max(-0.5, value)) }
+            return (-3, 3)
+        }
+        var parameters: [Illustration.Parameter] = []
+        for (name, value) in [("a", a), ("b", b), ("c", c)] {
+            let limits = range(value)
+            parameters.append(Self.slider(name, label: name, value: value, min: limits.0, max: limits.1))
+        }
+        parameters.append(Self.slider("d", label: "d", value: d, min: min(-6, d), max: max(6, d)))
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
+    }
+}

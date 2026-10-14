@@ -350,3 +350,123 @@ extension PremadeFigureBatch3MathTests {
         }
     }
 }
+
+// MARK: - Vectors and planes in space
+
+extension PremadeFigureBatch3MathTests {
+    private func project(_ v: Vector3) -> Point2D { CabinetProjection.project(v) }
+
+    @Test func crossProductIsPerpendicularAndItsLengthIsTheParallelogramArea() {
+        let u = Vector3(1, 2, 3), v = Vector3(4, 5, 6)
+        #expect(u.cross(v) == Vector3(-3, 6, -3))
+        let w = Vector3(2, 0, 0).cross(Vector3(0, 3, 1))
+        #expect(w == Vector3(0, -2, 6))
+        #expect(abs(w.dot(Vector3(2, 0, 0))) < 1e-12 && abs(w.dot(Vector3(0, 3, 1))) < 1e-12)
+        let lengths = u.length * v.length
+        #expect(abs(u.cross(v).length * u.cross(v).length - (lengths * lengths - u.dot(v) * u.dot(v))) < 1e-9)
+        // Right-handed: x × y = z, and swapping the factors flips the sign.
+        #expect(Vector3(1, 0, 0).cross(Vector3(0, 1, 0)) == Vector3(0, 0, 1))
+        #expect(v.cross(u) == u.cross(v) * -1)
+    }
+
+    @Test func spaceVectorsAreDrawnByTheCabinetProjection() throws {
+        let built = try scene("space3D", #"{"mode": "vectors", "operation": "cross", "u": [2, 0, 0], "v": [0, 3, 1]}"#)
+        let all = arrows(built)
+        let origin = try #require(all.first { $0.color == "muted" }).from
+        let u = try #require(all.first { $0.color == "accent" }), v = try #require(all.first { $0.color == "second" })
+        let product = try #require(all.first { $0.color == "white" })
+        // Every arrow starts at the origin of the axes.
+        for arrow in [u, v, product] { #expect(abs(arrow.from.x - origin.x) < 1e-3 && abs(arrow.from.y - origin.y) < 1e-3) }
+        // On screen, each vector is the same multiple of its projection (one scale, equal units).
+        let k = hypot(v.to.x - origin.x, v.to.y - origin.y) / hypot(project(Vector3(0, 3, 1)).x, project(Vector3(0, 3, 1)).y)
+        for (arrow, vector) in [(u, Vector3(2, 0, 0)), (product, Vector3(0, -2, 6))] {
+            let p = project(vector)
+            #expect(abs(arrow.to.x - origin.x - k * p.x) < 1e-3 && abs(arrow.to.y - origin.y - k * p.y) < 1e-3)
+        }
+        // Ox is foreshortened and points down and to the left; Oy to the right; Oz up.
+        let axes = all.filter { $0.color == "muted" }
+        #expect(axes.count == 3)
+        let x = axes[0], y = axes[1], z = axes[2]
+        #expect(x.to.x < origin.x && x.to.y < origin.y)
+        #expect(y.to.x > origin.x && abs(y.to.y - origin.y) < 1e-6)
+        #expect(abs(z.to.x - origin.x) < 1e-6 && z.to.y > origin.y)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("u × v = (0; −2; 6)"), "\(labels)")
+        #expect(labels.contains { $0.contains("área do paralelogramo = 6,32") }, "\(labels)")
+    }
+
+    @Test func spaceSumAndDotProductReadTheirResults() throws {
+        let sum = try scene("space3D", #"{"mode": "vectors", "operation": "sum", "u": [2, 1, 0], "v": [-1, 2, 2]}"#)
+        #expect(AnimatedFigureCheck.finalLabels(sum).contains("u + v = (2; 1; 0) + (−1; 2; 2) = (1; 3; 2)"))
+        let all = arrows(sum)
+        let origin = try #require(all.first { $0.color == "muted" }).from
+        let u = try #require(all.first { $0.color == "accent" }), v = try #require(all.first { $0.color == "second" })
+        let total = try #require(all.first { $0.color == "white" })
+        #expect(abs((total.to.x - origin.x) - ((u.to.x - origin.x) + (v.to.x - origin.x))) < 1e-3)
+        #expect(abs((total.to.y - origin.y) - ((u.to.y - origin.y) + (v.to.y - origin.y))) < 1e-3)
+        let dot = try scene("space3D", #"{"mode": "vectors", "operation": "dot", "u": [2, 2, 0], "v": [0, 2, 2]}"#)
+        let labels = AnimatedFigureCheck.finalLabels(dot)
+        #expect(labels.contains("u · v = 2·0 + 2·2 + 0·2 = 4"), "\(labels)")
+        #expect(labels.contains { $0.contains("cos θ") && $0.contains("0,5") && $0.contains("θ = 60°") }, "\(labels)")
+        // The arc of θ ends on the direction of v.
+        let arc = try #require(dot.elements.first { $0.kind == .curve })
+        let points = AnimatedFigureCheck.curvePoints(arc, dot, at: 0.95 * (dot.duration ?? 0))
+        let first = try #require(points.first), last = try #require(points.last)
+        let vArrow = try #require(arrows(dot).first { $0.color == "second" })
+        let origin2 = try #require(arrows(dot).first { $0.color == "muted" }).from
+        let wanted = atan2(vArrow.to.y - origin2.y, vArrow.to.x - origin2.x), reached = atan2(last.y - origin2.y, last.x - origin2.x)
+        #expect(abs(wanted - reached) < 0.05, "the arc must end on v")
+        #expect(abs(first.x - origin2.x) + abs(first.y - origin2.y) > 0.1)
+        // Parallel vectors: the cross product is the zero vector, and nothing is drawn for it.
+        let parallel = try scene("space3D", #"{"mode": "vectors", "operation": "cross", "u": [1, 2, 3], "v": [2, 4, 6]}"#)
+        #expect(AnimatedFigureCheck.finalLabels(parallel).contains { $0.contains("vetor nulo") })
+        #expect(!arrows(parallel).contains { $0.color == "white" })
+    }
+
+    @Test func planeHasItsNormalAndItsDistanceFromTheOrigin() throws {
+        let built = try scene("space3D", #"{"mode": "plane", "a": 2, "b": 1, "c": -1, "d": 6}"#)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains { $0.hasPrefix("π: 2x + y − z = 6") && $0.contains("n = (2; 1; −1)") }, "\(labels)")
+        #expect(labels.contains("d(O, π) = |d|/|n| = 6/2,45 = 2,45"), "\(labels)")
+        // The foot of the perpendicular d·n/|n|² = (2, 1, −1) satisfies the equation, and |foot| = d/|n|.
+        let n = Vector3(2, 1, -1)
+        let foot = n * (6 / (n.length * n.length))
+        #expect((foot - Vector3(2, 1, -1)).length < 1e-12 && abs(n.dot(foot) - 6) < 1e-12)
+        #expect(abs(foot.length - 6 / n.length) < 1e-12)
+        // On screen the normal arrow runs along the projection of n, starting at the foot of the perpendicular.
+        let all = arrows(built)
+        let origin = try #require(all.first { $0.color == "muted" }).from
+        let normal = try #require(all.first { $0.color == "second" })
+        let unit = n * (1 / n.length)
+        let tip = foot + unit * 1.3
+        let k = hypot(normal.to.x - normal.from.x, normal.to.y - normal.from.y) / hypot(project(tip - foot).x, project(tip - foot).y)
+        #expect(abs(normal.from.x - origin.x - k * project(foot).x) < 1e-3 && abs(normal.from.y - origin.y - k * project(foot).y) < 1e-3)
+        #expect(abs(normal.to.x - origin.x - k * project(tip).x) < 1e-3 && abs(normal.to.y - origin.y - k * project(tip).y) < 1e-3)
+        // The plane cuts Ox at d/a = 3: a dot on the axis at the projection of (3, 0, 0).
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        let dots = built.elements.filter { $0.kind == .point && $0.color == "white" }
+        let spot = try #require(dots.first)
+        let dotX = try #require(compiled.value(spot.x, values)), dotY = try #require(compiled.value(spot.y, values))
+        #expect(abs(dotX - origin.x - k * project(Vector3(3, 0, 0)).x) < 1e-3 && abs(dotY - origin.y - k * project(Vector3(3, 0, 0)).y) < 1e-3)
+        // Through the origin: no foot to mark, no cuts, one step fewer.
+        let through = try scene("space3D", #"{"mode": "plane", "a": 1, "b": 1, "c": 1, "d": 0}"#)
+        #expect(AnimatedFigureCheck.finalLabels(through).contains { $0.contains("d(O, π) = 0") })
+        #expect(through.stepPlayback?.stepCount == 4 && built.stepPlayback?.stepCount == 5)
+    }
+
+    @Test func spaceSlidersAndRefusals() throws {
+        let plane = figure("space3D", #"{"mode": "plane", "a": 2, "b": 1, "c": -1, "d": 6}"#)
+        #expect(plane.needsParameterRecompile)
+        let moved = try #require(plane.mergingParameters(["d": 0, "a": 1]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(moved).contains { $0.hasPrefix("π: x + y − z = 0") })
+        let vectors = figure("space3D", #"{"mode": "vectors", "operation": "sum", "u": [2, 1, 0], "v": [-1, 2, 2]}"#)
+        let moved2 = try #require(vectors.mergingParameters(["vz": 0]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(moved2).contains("u + v = (2; 1; 0) + (−1; 2; 0) = (1; 3; 0)"))
+        for json in [#"{"mode": "plane", "a": 0, "b": 0, "c": 0, "d": 1}"#, #"{"mode": "plane", "a": 1}"#,
+                     #"{"mode": "vectors", "u": [1, 2], "v": [1, 2, 3]}"#, #"{"mode": "vectors", "u": [0, 0, 0], "v": [1, 2, 3]}"#,
+                     #"{"mode": "vectors", "operation": "triple", "u": [1, 0, 0], "v": [0, 1, 0]}"#, #"{"mode": "sphere"}"#] {
+            #expect(figure("space3D", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
+}

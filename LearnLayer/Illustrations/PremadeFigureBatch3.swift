@@ -13,7 +13,7 @@ import Foundation
 extension PremadeFigure {
     enum Batch3Kind: String, CaseIterable {
         // Mathematics
-        case modulus, bolzano, sequenceTerms, argandPlane
+        case modulus, bolzano, sequenceTerms, argandPlane, space3D
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -24,6 +24,7 @@ extension PremadeFigure {
         case .bolzano: scene = compileBolzano(title: title, language: language)
         case .sequenceTerms: scene = compileSequenceTerms(title: title, language: language)
         case .argandPlane: scene = compileArgandPlane(title: title, language: language)
+        case .space3D: scene = compileSpace3D(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -39,11 +40,12 @@ extension PremadeFigure {
         "bolzano {f in x, a, b with f(a)·f(b) < 0, n halvings 1…6} — the intermediate value theorem with bisection of [a, b];",
         "sequenceTerms {kind \"arithmetic\" (u1, d) | \"geometric\" (u1, r) | \"general\" (u in n), count 4…16} — the terms one by one, with the limit when it converges;",
         "argandPlane {operation \"polar\" (re, im: modulus, argument, conjugate) | \"add\" | \"multiply\" (also re2, im2)} — complex numbers as vectors in the Argand plane;",
+        "space3D {mode \"vectors\" (u [x, y, z], v [x, y, z], operation \"sum\"|\"cross\"|\"dot\") | \"plane\" (a, b, c, d for ax + by + cz = d)} — vectors and planes in space, cabinet projection;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -65,6 +67,11 @@ extension PremadeFigure {
         sample("argandPlane", #"{"operation": "add", "re": 3, "im": 1, "re2": -1, "im2": 2}"#),
         sample("argandPlane", #"{"operation": "multiply", "re": 1, "im": 1, "re2": 0, "im2": 2}"#),
         sample("argandPlane", #"{"operation": "multiply", "re": -2, "im": 1, "re2": -1, "im2": -1}"#),
+        sample("space3D", #"{"mode": "vectors", "operation": "cross", "u": [2, 0, 0], "v": [0, 3, 1]}"#),
+        sample("space3D", #"{"mode": "vectors", "operation": "sum", "u": [2, 1, 0], "v": [-1, 2, 2]}"#),
+        sample("space3D", #"{"mode": "vectors", "operation": "dot", "u": [2, 2, 0], "v": [0, 2, 2]}"#),
+        sample("space3D", #"{"mode": "plane", "a": 2, "b": 1, "c": -1, "d": 6}"#),
+        sample("space3D", #"{"mode": "plane", "a": 1, "b": 1, "c": 1, "d": 0}"#),
     ]
 }
 
@@ -137,5 +144,15 @@ extension PremadeFigure {
         let imaginary: String = abs(abs(im) - 1) < tiny ? "i" : number(abs(im)) + "i"
         if abs(re) < tiny { return (im < 0 ? "−" : "") + imaginary }
         return number(re) + (im < 0 ? " − " : " + ") + imaginary
+    }
+}
+
+// MARK: - Drawing helpers shared by the batch 3 figures
+
+extension FigureCanvas {
+    /// An arrow that grows from `a` to `b` over `duration` seconds from `start`.
+    mutating func growingArrow(_ a: Point2D, _ b: Point2D, start: Double, duration: Double = 0.8, color: String? = nil) {
+        let grow = Anim.ramp(start, start + duration)
+        arrow(a.x, a.y, "\(Anim.n(a.x)) + \(Anim.lit(b.x - a.x))*\(grow)", "\(Anim.n(a.y)) + \(Anim.lit(b.y - a.y))*\(grow)", color: color)
     }
 }
