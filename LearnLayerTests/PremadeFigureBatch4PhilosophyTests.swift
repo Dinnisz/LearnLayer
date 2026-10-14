@@ -113,6 +113,104 @@ import Testing
         }
     }
 
+    // MARK: Layout of every sample and form, in both languages
+
+    /// Every argumentMap in the gallery, each classic form, and written arguments of one, two and three variables.
+    private var everyArgumentMap: [PremadeFigure] {
+        var figures = PremadeFigure.batch4Gallery.filter { $0.type == "argumentMap" }
+        for index in 0..<PremadeFigure.argumentForms.count { figures.append(PremadeFigure.sample("argumentMap", "{\"form\": \(index)}")) }
+        figures += [
+            PremadeFigure.sample("argumentMap", #"{"premises": ["p -> q", "q -> r"], "conclusion": "p -> r"}"#),
+            PremadeFigure.sample("argumentMap", #"{"premises": ["p -> q", "q -> r"], "conclusion": "p -> r", "premisesTrue": [true, false]}"#),
+            PremadeFigure.sample("argumentMap", #"{"premises": ["p -> q", "q -> r"], "conclusion": "r -> p"}"#),
+            PremadeFigure.sample("argumentMap", #"{"premises": ["p | q"], "conclusion": "p"}"#),
+            PremadeFigure.sample("argumentMap", #"{"premises": ["p & q"], "conclusion": "p", "premisesTrue": [true]}"#),
+            PremadeFigure.sample("argumentMap", #"{"premises": ["p", "!p"], "conclusion": "q"}"#),
+            PremadeFigure.sample("argumentMap", #"{"premises": ["p"], "conclusion": "p"}"#),
+        ]
+        return figures
+    }
+
+    private struct Shown {
+        let text: String
+        let minX: Double, maxX: Double, minY: Double, maxY: Double
+        init(_ label: (text: String, x: Double, y: Double)) {
+            text = label.text
+            // Every label of an argument map is centred; the width is the conservative one text is wrapped to.
+            let width = Double(label.text.count) * PremadeFigure.textCharWidth
+            minX = label.x - width / 2
+            maxX = label.x + width / 2
+            minY = label.y - LabelBoard.labelHeight / 2
+            maxY = label.y + LabelBoard.labelHeight / 2
+        }
+        func intersects(minX otherMinX: Double, maxX otherMaxX: Double, minY otherMinY: Double, maxY otherMaxY: Double) -> Bool {
+            minX < otherMaxX && otherMinX < maxX && minY < otherMaxY && otherMinY < maxY
+        }
+    }
+
+    private func layoutProblems(_ scene: Illustration, name: String) -> [String] {
+        let time = 0.95 * (scene.duration ?? 0)
+        let labels = Batch4Check.shownLabels(scene, at: time)
+        let shown = labels.map(Shown.init)
+        var found: [String] = []
+
+        // The table: the header row and the V/F (or T/F) cells.
+        let header = shown.filter { abs(($0.minY + $0.maxY) / 2 - 4.95) < 0.001 }.sorted { $0.minX < $1.minX }
+        let cells = labels.filter { $0.y < 4.7 && ["V", "F", "T"].contains($0.text) }.map(Shown.init)
+        guard !header.isEmpty, !cells.isEmpty else { return ["\(name): no truth table was drawn"] }
+        let table = (minX: (header + cells).map(\.minX).min()! - 0.05, maxX: (header + cells).map(\.maxX).max()! + 0.05,
+                     minY: cells.map(\.minY).min()! - 0.05, maxY: header.map(\.maxY).max()! + 0.05)
+
+        // 1. The verdict and the soundness text (every longer label in the bottom strip) stay clear of the table.
+        let bottomText = labels.filter { $0.y < 1.6 && $0.text.count > 1 }.map(Shown.init)
+        if bottomText.isEmpty { found.append("\(name): no verdict was drawn") }
+        for text in bottomText where text.intersects(minX: table.minX, maxX: table.maxX, minY: table.minY, maxY: table.maxY) {
+            found.append("\(name): “\(text.text)” runs into the truth table")
+        }
+
+        // 2. The header cells do not touch each other.
+        for (left, right) in zip(header, header.dropFirst()) where right.minX - left.maxX < 0.1 {
+            found.append("\(name): header “\(left.text)” and “\(right.text)” are squashed together")
+        }
+
+        // 3. Text in a box keeps padding from the box's edges, and from the P1/P2/C label beside it.
+        let boxes = Batch4Check.boxSpans(scene, at: time).filter { $0.minX < 2 }
+        let tags = shown.filter { $0.text == "C" || ($0.text.count == 2 && $0.text.hasPrefix("P")) }
+        if boxes.isEmpty { found.append("\(name): no boxes were drawn") }
+        for box in boxes {
+            let inside = shown.filter { $0.minX < box.maxX && $0.maxX > box.minX && ($0.minY + $0.maxY) / 2 > box.minY && ($0.minY + $0.maxY) / 2 < box.maxY }
+            for text in inside {
+                if text.minX < box.minX + 0.15 || text.maxX > box.maxX - 0.15 { found.append("\(name): “\(text.text)” is too close to the edge of its box") }
+                for tag in tags where tag.maxX < box.minX && ((tag.minY + tag.maxY) / 2 > box.minY && (tag.minY + tag.maxY) / 2 < box.maxY) {
+                    if text.minX - tag.maxX < 0.15 { found.append("\(name): “\(text.text)” touches “\(tag.text)”") }
+                }
+            }
+        }
+        return found
+    }
+
+    @Test func everyArgumentMapKeepsItsTextApartInBothLanguages() throws {
+        for figure in everyArgumentMap {
+            for language in ["Portuguese (Portugal)", "English"] {
+                let name = "\(figure.params) in \(language)"
+                let scene = try #require(Batch4Check.compile(figure, language: language), "\(name) did not compile")
+                let found = layoutProblems(scene, name: name)
+                #expect(found.isEmpty, "\(found.prefix(4))")
+                let everything = Batch4Check.problems(scene, name: name)
+                #expect(everything.isEmpty, "\(everything.prefix(4))")
+            }
+        }
+    }
+
+    @Test func theWrittenThreeVariableArgumentHasRoomBesideItsTable() throws {
+        let figure = PremadeFigure.sample("argumentMap", #"{"premises": ["p -> q", "q -> r"], "conclusion": "p -> r"}"#)
+        let scene = try #require(Batch4Check.compile(figure))
+        let table = try #require(DrawnTruthTable(scene))
+        #expect(table.headers == ["p", "q", "r", "p → q", "q → r", "p → r"])
+        let labels = Batch4Check.finalShown(scene).map(\.text)
+        #expect(labels.contains { $0.hasPrefix("Solidez") })
+    }
+
     @Test func englishUsesTAndFAndItsOwnSentences() throws {
         let scene = try #require(Batch4Check.compile(PremadeFigure.sample("argumentMap", #"{"form": "affirmingConsequent"}"#), language: "English"))
         let labels = Batch4Check.finalShown(scene).map(\.text)

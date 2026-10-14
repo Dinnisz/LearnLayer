@@ -146,30 +146,33 @@ extension PremadeFigure {
 
         // The verification table: the variables, the premises, then the conclusion.
         let headers = check.names.map { String($0) } + parsedPremises.map(\.text) + [parsedConclusion.text]
-        let widths = headers.map { max(0.5, Double($0.count) * 0.13 + 0.2) }
+        // Variables are one letter; a formula column keeps room on both sides of its text, so neighbours never touch.
+        let widths = headers.indices.map { column in
+            column < check.names.count ? 0.4 : max(0.5, Double(headers[column].count) * 0.168 + 0.28)
+        }
         let total = widths.reduce(0, +)
 
-        // The boxes of the argument, one under the other. Each sentence is one label, so the box is as wide as the
-        // longest one needs (at the width it is drawn plus padding); a sentence that needs more than the room is refused.
+        // The boxes of the argument, one under the other. A sentence is wrapped to the box with padding on both sides
+        // (and clear of the P1/P2/C label at its left); one that needs more than two lines is refused.
         let texts = premiseTexts + [conclusionText]
-        let boxLeft = 0.8
-        let longest = texts.map(\.count).max() ?? 0
-        let boxWidth = max(3.0, Double(longest) * 0.14 + 0.2)
-        guard boxWidth <= 5.2 else { return nil }
-        let boxHeight = 0.57
-        let heights = texts.map { _ in boxHeight }
+        let boxLeft = 0.9, boxWidth = 4.1
+        let lineLimit = Self.charLimit(width: boxWidth, padding: 0.25)
+        let wrapped = texts.map { Self.wrapped($0, limit: lineLimit) }
+        guard wrapped.allSatisfy({ (1...2).contains($0.count) && $0.allSatisfy { $0.count <= lineLimit } }) else { return nil }
+        let linePitch = 0.47
+        let heights = wrapped.map { $0.count == 1 ? 0.57 : 0.95 }
         // The gap holds the "+" or the arrow, so it is as tall as a line of text.
-        let gap = 0.5
-        guard heights.reduce(0, +) + gap * Double(heights.count - 1) <= 3.65 else { return nil }
+        let gap = 0.47
+        guard heights.reduce(0, +) + gap * Double(heights.count - 1) <= 3.45 else { return nil }
         var tops: [Double] = []
-        var cursor = 5.0
+        var cursor = 5.15
         for height in heights {
             tops.append(cursor)
             cursor -= height + gap
         }
 
         // The table takes what the boxes leave, from just right of them to the edge.
-        let regionLeft = max(5.3, boxLeft + boxWidth + 0.2), regionWidth = 9.8 - regionLeft
+        let regionLeft = boxLeft + boxWidth + 0.2, regionWidth = 9.8 - regionLeft
         guard total <= regionWidth else { return nil }
         let valid = check.isValid
         let critical = check.criticalRows
@@ -200,13 +203,16 @@ extension PremadeFigure {
         canvas.caption(heading, row: 0, color: "white", visible: Anim.after(0.1))
 
         let tags = (1...parsedPremises.count).map { "P\($0)" } + ["C"]
-        for (index, text) in texts.enumerated() {
+        for (index, lines) in wrapped.enumerated() {
             let isConclusion = index == texts.count - 1
             let appears = Anim.after(boxTimes[index])
             let height = heights[index], top = tops[index]
             canvas.box(boxLeft, top - height, width: boxWidth, height: height, color: isConclusion ? "accent" : "white", visible: appears)
             canvas.label(tags[index], 0.45, top - height / 2, anchor: "center", color: "muted", visible: appears)
-            canvas.label(text, boxLeft + boxWidth / 2, top - height / 2, anchor: "center", color: "white", visible: appears)
+            for (lineIndex, line) in lines.enumerated() {
+                let y = top - height / 2 + Double(lines.count - 1) * linePitch / 2 - Double(lineIndex) * linePitch
+                canvas.label(line, boxLeft + boxWidth / 2, y, anchor: "center", color: "white", visible: appears)
+            }
             if index > 0 {
                 // A plus between the premises, an arrow down to the conclusion.
                 let previousBottom = tops[index - 1] - heights[index - 1]
@@ -284,7 +290,21 @@ extension PremadeFigure {
         } else {
             soundness = canvas.say("Solidez: as premissas são verdadeiras?", "Sound only if the premises are true")
         }
-        canvas.label(soundness, 2.85, 1.0, anchor: "center", color: "white", visible: verdictAt, claim: false)
+        // One line, centred under the boxes, unless it would run into the bottom rows of the table: then two lines
+        // in the space left of the table.
+        let soundnessWidth = Double(soundness.count) * Self.textCharWidth
+        let tableBottom = rowBottom(rowCount - 1)
+        if 2.85 + soundnessWidth / 2 > tableLeft - 0.15 && tableBottom < 1.35 {
+            let room = (tableLeft - 0.15) - 0.25
+            let lines = Self.wrapped(soundness, limit: Int(room / Self.textCharWidth))
+            guard (1...2).contains(lines.count) else { return nil }
+            for (index, line) in lines.enumerated() {
+                canvas.label(line, 0.25 + room / 2, 0.99 + linePitch * Double(lines.count - 1 - index), anchor: "center", color: "white",
+                             visible: verdictAt, claim: false)
+            }
+        } else {
+            canvas.label(soundness, 2.85, 1.0, anchor: "center", color: "white", visible: verdictAt, claim: false)
+        }
 
         var parameters: [Illustration.Parameter] = []
         if let formChoice {
