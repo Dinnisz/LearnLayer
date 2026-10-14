@@ -235,3 +235,118 @@ extension PremadeFigureBatch3MathTests {
         }
     }
 }
+
+// MARK: - Argand plane
+
+extension PremadeFigureBatch3MathTests {
+    /// The tip of the arrow that starts at the origin of the plane, in world coordinates, at the end of the animation.
+    private func arrows(_ built: Illustration) -> [(color: String, from: Point2D, to: Point2D)] {
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        return built.elements.compactMap { element in
+            guard element.kind == .arrow, let x = compiled.value(element.x, values), let y = compiled.value(element.y, values),
+                  let x2 = compiled.value(element.x2, values), let y2 = compiled.value(element.y2, values) else { return nil }
+            return (element.color ?? "white", Point2D(x: x, y: y), Point2D(x: x2, y: y2))
+        }
+    }
+
+    @Test func complexArithmeticIsRight() {
+        typealias C = PremadeFigure.Complex
+        let z = C(re: 3, im: 4), w = C(re: 1, im: -2)
+        #expect(z.modulus == 5 && abs(z.argumentDegrees - 53.13010235415598) < 1e-9)
+        #expect(z + w == C(re: 4, im: 2))
+        #expect(z * w == C(re: 11, im: -2))                      // (3 + 4i)(1 − 2i) = 3 − 6i + 4i + 8
+        #expect(abs((z * w).modulus - z.modulus * w.modulus) < 1e-12)
+        #expect(abs((z * w).argumentDegrees - (z.argumentDegrees + w.argumentDegrees)) < 1e-9)
+        #expect(z.conjugate == C(re: 3, im: -4))
+        // The argument is the principal one: −2 − 2i is at −135°, not 225°.
+        #expect(abs(C(re: -2, im: -2).argumentDegrees + 135) < 1e-12)
+        #expect(PremadeFigure.complexText(3, 4, number: { String($0) }) == "3.0 + 4.0i")
+        #expect(PremadeFigure.complexText(0, -1, number: { String($0) }) == "−i")
+        #expect(PremadeFigure.complexText(2, 0, number: { String($0) }) == "2.0")
+        #expect(PremadeFigure.complexText(0, 2, number: { String($0) }) == "2.0i")
+        #expect(PremadeFigure.complexText(-1, -2, number: { String($0) }) == "-1.0 − 2.0i")
+    }
+
+    @Test func argandPolarFormShowsModulusArgumentAndConjugate() throws {
+        let built = try scene("argandPlane", #"{"operation": "polar", "re": 3, "im": 4}"#)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains("z = a + bi = 3 + 4i"), "\(labels)")
+        #expect(labels.contains { $0.contains("z̄ = 3 − 4i") })
+        let earlier = AnimatedFigureCheck.labels(built, at: Teach.start(2) + 0.5)
+        #expect(earlier.contains("|z| = √(a² + b²) = √(3² + 4²) = 5"), "\(earlier)")
+        let angle = AnimatedFigureCheck.labels(built, at: Teach.start(3) + 0.5)
+        #expect(angle.contains { $0.contains("θ = 53,13°") }, "\(angle)")
+        // Geometry: z and its conjugate are mirror images about the real axis; equal scale on both axes.
+        let all = arrows(built)
+        let axisY = try #require(all.first { $0.color == "muted" && abs($0.from.y - $0.to.y) < 1e-9 }).from.y
+        let z = try #require(all.first { $0.color == "accent" }), mirror = try #require(all.first { $0.color == "second" })
+        #expect(abs(z.from.x - mirror.from.x) < 1e-6 && abs(z.from.y - axisY) < 1e-6)
+        #expect(abs(z.to.x - mirror.to.x) < 1e-3)
+        #expect(abs((z.to.y - axisY) + (mirror.to.y - axisY)) < 1e-3)
+        let scale = (z.to.y - axisY) / 4
+        #expect(abs((z.to.x - z.from.x) / scale - 3) < 1e-2, "equal units on both axes")
+        // The arc of θ ends at the direction of z.
+        let arc = try #require(built.elements.first { $0.kind == .curve && $0.color == "second" })
+        let points = AnimatedFigureCheck.curvePoints(arc, built, at: 0.95 * (built.duration ?? 0))
+        let end = try #require(points.last)
+        let measured = atan2(end.y - z.from.y, end.x - z.from.x) * 180 / Double.pi
+        #expect(abs(measured - 53.13010235415598) < 0.5)
+        // A real number has no conjugate to draw: one step fewer.
+        let real = try scene("argandPlane", #"{"operation": "polar", "re": -2, "im": 0}"#)
+        #expect(real.stepPlayback?.stepCount == 5 && built.stepPlayback?.stepCount == 6)
+    }
+
+    @Test func argandSumIsTheDiagonalOfTheParallelogram() throws {
+        let built = try scene("argandPlane", #"{"operation": "add", "re": 3, "im": 1, "re2": -1, "im2": 2}"#)
+        let all = arrows(built)
+        let z = try #require(all.first { $0.color == "accent" }), w = try #require(all.first { $0.color == "second" })
+        let sum = try #require(all.first { $0.color == "white" })
+        // In world units the arrow of z + w is the vector sum of the arrows of z and w.
+        #expect(abs((sum.to.x - sum.from.x) - ((z.to.x - z.from.x) + (w.to.x - w.from.x))) < 1e-3)
+        #expect(abs((sum.to.y - sum.from.y) - ((z.to.y - z.from.y) + (w.to.y - w.from.y))) < 1e-3)
+        // The dashed sides of the parallelogram end at the same corner as the sum.
+        let compiled = CompiledIllustration(built)
+        let values = AnimatedFigureCheck.values(at: 0.95 * (built.duration ?? 0))
+        let dashed = built.elements.filter { $0.kind == .line && $0.dashed == true && $0.color != "muted" }
+        #expect(dashed.count == 2)
+        for line in dashed {
+            let x = try #require(compiled.value(line.x2, values)), y = try #require(compiled.value(line.y2, values))
+            #expect(abs(x - sum.to.x) < 1e-3 && abs(y - sum.to.y) < 1e-3)
+        }
+        #expect(AnimatedFigureCheck.finalLabels(built).contains("z + w = (3 + i) + (−1 + 2i) = 2 + 3i"))
+    }
+
+    @Test func argandProductMultipliesModuliAndAddsArguments() throws {
+        let built = try scene("argandPlane", #"{"operation": "multiply", "re": 1, "im": 1, "re2": 0, "im2": 2}"#)
+        // (1 + i)(2i) = 2i − 2 = −2 + 2i: modulus √2 × 2 = 2√2, argument 45° + 90° = 135°.
+        let all = arrows(built)
+        let z = try #require(all.first { $0.color == "accent" }), w = try #require(all.first { $0.color == "second" })
+        let product = try #require(all.first { $0.color == "white" })
+        let unit = hypot(z.to.x - z.from.x, z.to.y - z.from.y) / 2.0.squareRoot()
+        let length = hypot(product.to.x - product.from.x, product.to.y - product.from.y)
+        #expect(abs(length / unit - 2 * 2.0.squareRoot()) < 1e-2)
+        #expect(abs(hypot(w.to.x - w.from.x, w.to.y - w.from.y) / unit - 2) < 1e-2)
+        let direction = atan2(product.to.y - product.from.y, product.to.x - product.from.x) * 180 / Double.pi
+        #expect(abs(direction - 135) < 0.1)
+        let labels = AnimatedFigureCheck.finalLabels(built)
+        #expect(labels.contains { $0.contains("arg(z·w) = θ₁ + θ₂ = 135°") }, "\(labels)")
+        let earlier = AnimatedFigureCheck.labels(built, at: Teach.start(2) + 0.5)
+        #expect(earlier.contains { $0.contains("|z·w| = |z|·|w| = 1,41 × 2 = 2,83") }, "\(earlier)")
+        // Arguments that add beyond 180° are shown reduced: (−1 − i)(−1 − i) has arguments −135° + −135° = −270° ≡ 90°.
+        let wrapped = try scene("argandPlane", #"{"operation": "multiply", "re": -1, "im": -1, "re2": -1, "im2": -1}"#)
+        #expect(AnimatedFigureCheck.finalLabels(wrapped).contains { $0.contains("−270°") && $0.contains("≡ 90°") })
+    }
+
+    @Test func argandSlidersMoveTheNumbers() throws {
+        let base = figure("argandPlane", #"{"operation": "add", "re": 3, "im": 1, "re2": -1, "im2": 2}"#)
+        #expect(base.needsParameterRecompile)
+        let moved = try #require(base.mergingParameters(["re": 1, "im2": -3]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.finalLabels(moved).contains("z + w = (1 + i) + (−1 − 3i) = −2i"))
+        #expect(moved.parameters?.map(\.name) == ["re", "im", "re2", "im2"])
+        for json in [#"{"operation": "polar", "re": 0, "im": 0}"#, #"{"operation": "add", "re": 1, "im": 1}"#,
+                     #"{"operation": "multiply", "re": 1, "im": 1, "re2": 0, "im2": 0}"#, #"{"operation": "divide", "re": 1, "im": 1}"#] {
+            #expect(figure("argandPlane", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
+}

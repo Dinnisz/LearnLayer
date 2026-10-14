@@ -406,3 +406,153 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: dotsEnd + 1.0), parameters: parameters)
     }
 }
+
+// MARK: - Argand plane
+
+extension PremadeFigure {
+    struct Complex: Equatable {
+        var re: Double
+        var im: Double
+
+        var modulus: Double { hypot(re, im) }
+        /// The principal argument in degrees, in (−180, 180].
+        var argumentDegrees: Double { atan2(im, re) * 180 / Double.pi }
+        var conjugate: Complex { Complex(re: re, im: -im) }
+
+        static func + (a: Complex, b: Complex) -> Complex { Complex(re: a.re + b.re, im: a.im + b.im) }
+        static func * (a: Complex, b: Complex) -> Complex { Complex(re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re) }
+    }
+
+    func compileArgandPlane(title: String, language: String) -> Illustration? {
+        let operation = textParam("operation") ?? "polar"
+        guard ["polar", "add", "multiply"].contains(operation),
+              let re = numberParam("re"), let im = numberParam("im") else { return nil }
+        let z = Complex(re: re, im: im)
+        var w = Complex(re: 0, im: 0)
+        if operation != "polar" {
+            guard let re2 = numberParam("re2"), let im2 = numberParam("im2") else { return nil }
+            w = Complex(re: re2, im: im2)
+        }
+        guard [z.re, z.im, w.re, w.im].allSatisfy({ abs($0) <= 1e3 }), z.modulus > 1e-9,
+              operation == "polar" || w.modulus > 1e-9 else { return nil }
+        let result: Complex = operation == "add" ? z + w : z * w
+        var shown: [Complex] = [Complex(re: 0, im: 0), z]
+        if operation == "polar" { shown.append(z.conjugate) } else { shown += [w, result] }
+        let xs = shown.map(\.re), ys = shown.map(\.im)
+        let spanX = (xs.max() ?? 1) - (xs.min() ?? 0), spanY = (ys.max() ?? 1) - (ys.min() ?? 0)
+        let padX = 0.12 * max(spanX, 1), padY = 0.12 * max(spanY, 1)
+        let frame = PremadeFrame.equalScale(minX: (xs.min() ?? 0) - padX, maxX: (xs.max() ?? 1) + padX,
+                                            minY: (ys.min() ?? 0) - padY, maxY: (ys.max() ?? 1) + padY)
+        var canvas = FigureCanvas(language: language)
+        let origin = Point2D(x: frame.x(0), y: frame.y(0))
+        func world(_ c: Complex) -> Point2D { Point2D(x: frame.x(c.re), y: frame.y(c.im)) }
+        func text(_ c: Complex) -> String { Self.complexText(c.re, c.im, number: { canvas.number($0) }) }
+        func growing(_ from: Point2D, _ to: Point2D, step: Int, color: String, dashed: Bool = false) {
+            let start = Teach.start(step), grow = Anim.ramp(start, start + 0.8)
+            if dashed {
+                canvas.line(from.x, from.y, "\(Anim.n(from.x)) + \(Anim.lit(to.x - from.x))*\(grow)", "\(Anim.n(from.y)) + \(Anim.lit(to.y - from.y))*\(grow)",
+                            color: color, dashed: true)
+            } else {
+                canvas.arrow(from.x, from.y, "\(Anim.n(from.x)) + \(Anim.lit(to.x - from.x))*\(grow)", "\(Anim.n(from.y)) + \(Anim.lit(to.y - from.y))*\(grow)", color: color)
+            }
+        }
+        func arc(radius: Double, degrees: Double, step: Int, color: String) {
+            let start = Teach.start(step)
+            canvas.curve(x: "\(Anim.n(origin.x)) + \(Anim.n(radius))*cos(s)", y: "\(Anim.n(origin.y)) + \(Anim.n(radius))*sin(s)",
+                         from: "0", to: "\(Anim.lit(degrees * Double.pi / 180))*\(Anim.ramp(start, start + 0.8))", color: color)
+        }
+        let separator = canvas.words.decimalComma ? "; " : ", "
+        _ = separator
+
+        // Words first, so that nothing else takes their place.
+        let degreesText = { (value: Double) in canvas.number(value, digits: 4) + "°" }
+        var steps = 0
+        switch operation {
+        case "polar":
+            let a = canvas.number(z.re), b = canvas.number(abs(z.im))
+            canvas.caption("z = a + bi = \(text(z))", row: 0, color: "white", visible: Anim.after(Teach.start(0)))
+            let modulusLine = "|z| = √(a² + b²) = √(\(a)² + \(b)²) = \(canvas.number(z.modulus))"
+            let angleLine = canvas.say("arg z = θ = \(degreesText(z.argumentDegrees))  (tan θ = b/a)", "arg z = θ = \(degreesText(z.argumentDegrees))  (tan θ = b/a)")
+            let conjugateLine = canvas.say("z̄ = \(text(z.conjugate)): reflexão de z no eixo real", "z̄ = \(text(z.conjugate)): z reflected in the real axis")
+            canvas.caption(modulusLine, row: 1, color: "white", visible: Anim.window(Teach.start(2), Teach.start(3)))
+            canvas.caption(angleLine, row: 1, color: "accent", visible: Anim.window(Teach.start(3), Teach.start(4)), claim: false)
+            canvas.caption(conjugateLine, row: 1, color: "second", visible: Anim.after(Teach.start(4)), claim: false)
+            steps = abs(z.im) > 1e-9 ? 5 : 4
+        case "add":
+            canvas.caption(canvas.say("Soma: os vetores somam-se (regra do paralelogramo)", "Sum: the vectors add (parallelogram rule)"),
+                           row: 0, color: "white", visible: Anim.after(Teach.start(2)))
+            canvas.caption("z + w = (\(text(z))) + (\(text(w))) = \(text(result))", row: 1, color: "white", visible: Anim.after(Teach.start(3)))
+            steps = 4
+        default:
+            canvas.caption(canvas.say("Produto: multiplicam-se os módulos e somam-se os argumentos", "Product: the moduli multiply and the arguments add"),
+                           row: 0, color: "white", visible: Anim.after(Teach.start(2)))
+            let modulusLine = "|z·w| = |z|·|w| = \(canvas.number(z.modulus)) × \(canvas.number(w.modulus)) = \(canvas.number(result.modulus))"
+            let sum = z.argumentDegrees + w.argumentDegrees
+            let principal = result.argumentDegrees
+            let wrapped = abs(sum - principal) > 1e-6
+            let anglesLine = "arg(z·w) = θ₁ + θ₂ = \(degreesText(sum))" + (wrapped ? " ≡ \(degreesText(principal))" : "")
+            canvas.caption(modulusLine, row: 1, color: "white", visible: Anim.window(Teach.start(2), Teach.start(3)))
+            canvas.caption(anglesLine, row: 1, color: "accent", visible: Anim.after(Teach.start(3)), claim: false)
+            steps = 4
+        }
+        canvas.axes(frame, xName: "Re", yName: "Im")
+        growing(origin, world(z), step: 0, color: "accent")
+        canvas.labelBeside(operation == "polar" ? "z" : "z", world(z).x, world(z).y, color: "accent", visible: Anim.after(Teach.start(0) + 0.8))
+        switch operation {
+        case "polar":
+            let tip = world(z)
+            canvas.line(tip.x, tip.y, tip.x, origin.y, color: "muted", dashed: true, visible: Anim.after(Teach.start(1)))
+            canvas.line(tip.x, tip.y, origin.x, tip.y, color: "muted", dashed: true, visible: Anim.after(Teach.start(1)))
+            canvas.dot(tip.x, origin.y, color: "accent", visible: Anim.after(Teach.start(1)))
+            canvas.dot(origin.x, tip.y, color: "accent", visible: Anim.after(Teach.start(1)))
+            // |z| written along the arrow; the angle between the real axis and z.
+            let mid = Point2D(x: (origin.x + tip.x) / 2, y: (origin.y + tip.y) / 2)
+            canvas.labelBeside("|z|", mid.x, mid.y, color: "white", visible: Anim.after(Teach.start(2)))
+            arc(radius: 0.55, degrees: z.argumentDegrees, step: 3, color: "second")
+            let half = z.argumentDegrees / 2 * Double.pi / 180
+            canvas.label("θ", origin.x + 0.85 * cos(half), origin.y + 0.85 * sin(half), anchor: "center", color: "second",
+                         visible: Anim.after(Teach.start(3) + 0.4), avoidStrokes: true)
+            if steps == 5 {
+                let mirror = world(z.conjugate)
+                growing(origin, mirror, step: 4, color: "second")
+                canvas.line(tip.x, tip.y, mirror.x, mirror.y, color: "muted", dashed: true, visible: Anim.after(Teach.start(4)))
+                canvas.labelBeside("z̄", mirror.x, mirror.y, color: "second", visible: Anim.after(Teach.start(4) + 0.8))
+            }
+        case "add":
+            growing(origin, world(w), step: 1, color: "second")
+            canvas.labelBeside("w", world(w).x, world(w).y, color: "second", visible: Anim.after(Teach.start(1) + 0.8))
+            let zTip = world(z), wTip = world(w), sum = world(result)
+            growing(zTip, sum, step: 2, color: "second", dashed: true)
+            growing(wTip, sum, step: 2, color: "accent", dashed: true)
+            growing(origin, sum, step: 3, color: "white")
+            canvas.labelBeside("z + w", sum.x, sum.y, color: "white", visible: Anim.after(Teach.start(3) + 0.8))
+        default:
+            growing(origin, world(w), step: 1, color: "second")
+            canvas.labelBeside("w", world(w).x, world(w).y, color: "second", visible: Anim.after(Teach.start(1) + 0.8))
+            let product = world(result)
+            growing(origin, product, step: 2, color: "white")
+            canvas.labelBeside("z·w", product.x, product.y, color: "white", visible: Anim.after(Teach.start(2) + 0.8))
+            arc(radius: 0.45, degrees: z.argumentDegrees, step: 3, color: "accent")
+            arc(radius: 0.7, degrees: w.argumentDegrees, step: 3, color: "second")
+            arc(radius: 0.95, degrees: result.argumentDegrees, step: 3, color: "white")
+            for (name, radius, degrees, color) in [("θ₁", 0.45, z.argumentDegrees, "accent"), ("θ₂", 0.7, w.argumentDegrees, "second"),
+                                                   ("θ₁+θ₂", 0.95, result.argumentDegrees, "white")] {
+                let half = degrees / 2 * Double.pi / 180
+                canvas.label(name, origin.x + (radius + 0.3) * cos(half), origin.y + (radius + 0.3) * sin(half), anchor: "center",
+                             color: color, visible: Anim.after(Teach.start(3) + 0.5))
+            }
+        }
+        canvas.recordSteps(Teach.boundaries(steps: steps))
+        var parameters = [
+            Self.slider("re", label: "Re z", value: re, min: min(-6, re), max: max(6, re)),
+            Self.slider("im", label: "Im z", value: im, min: min(-6, im), max: max(6, im)),
+        ]
+        if operation != "polar" {
+            parameters += [
+                Self.slider("re2", label: "Re w", value: w.re, min: min(-6, w.re), max: max(6, w.re)),
+                Self.slider("im2", label: "Im w", value: w.im, min: min(-6, w.im), max: max(6, w.im)),
+            ]
+        }
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.finish(steps: steps) + 0.6), parameters: parameters)
+    }
+}

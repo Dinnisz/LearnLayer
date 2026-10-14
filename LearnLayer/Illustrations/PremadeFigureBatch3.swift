@@ -13,7 +13,7 @@ import Foundation
 extension PremadeFigure {
     enum Batch3Kind: String, CaseIterable {
         // Mathematics
-        case modulus, bolzano, sequenceTerms
+        case modulus, bolzano, sequenceTerms, argandPlane
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -23,6 +23,7 @@ extension PremadeFigure {
         case .modulus: scene = compileModulus(title: title, language: language)
         case .bolzano: scene = compileBolzano(title: title, language: language)
         case .sequenceTerms: scene = compileSequenceTerms(title: title, language: language)
+        case .argandPlane: scene = compileArgandPlane(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -37,11 +38,12 @@ extension PremadeFigure {
         "modulus {f in x, xMin, xMax, k optional} — graph of f, |f| with the negative part reflected, and the points where |f(x)| = k;",
         "bolzano {f in x, a, b with f(a)·f(b) < 0, n halvings 1…6} — the intermediate value theorem with bisection of [a, b];",
         "sequenceTerms {kind \"arithmetic\" (u1, d) | \"geometric\" (u1, r) | \"general\" (u in n), count 4…16} — the terms one by one, with the limit when it converges;",
+        "argandPlane {operation \"polar\" (re, im: modulus, argument, conjugate) | \"add\" | \"multiply\" (also re2, im2)} — complex numbers as vectors in the Argand plane;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -58,6 +60,11 @@ extension PremadeFigure {
         sample("sequenceTerms", #"{"kind": "geometric", "u1": 8, "r": 0.5, "count": 10}"#),
         sample("sequenceTerms", #"{"kind": "general", "u": "(2*n+1)/(n+1)", "count": 12}"#),
         sample("sequenceTerms", #"{"kind": "general", "u": "(-1)^n*n", "count": 9}"#),
+        sample("argandPlane", #"{"operation": "polar", "re": 3, "im": 4}"#),
+        sample("argandPlane", #"{"operation": "polar", "re": -2, "im": -2}"#),
+        sample("argandPlane", #"{"operation": "add", "re": 3, "im": 1, "re2": -1, "im2": 2}"#),
+        sample("argandPlane", #"{"operation": "multiply", "re": 1, "im": 1, "re2": 0, "im2": 2}"#),
+        sample("argandPlane", #"{"operation": "multiply", "re": -2, "im": 1, "re2": -1, "im2": -1}"#),
     ]
 }
 
