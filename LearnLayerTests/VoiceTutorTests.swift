@@ -269,7 +269,7 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
         #expect(ProblemPrompt.version != VoiceTutorPrompt.version)
         #expect(ExplanationPrompt.version != VoiceTutorPrompt.version)
-        #expect(VoiceTutorPrompt.version == "8")
+        #expect(VoiceTutorPrompt.version == "9")
         #expect(messages.system.contains("Never put [[n]] on the word that names the symbol"))
         #expect(messages.system.contains("the [[0]]a is how quickly"))
         #expect(messages.system.contains("[[n]]"))
