@@ -81,6 +81,18 @@ struct LabelPlacerTests {
         #expect(box.distance(to: (x: 5.9, y: 3.7)) > box.distance(to: own))
     }
 
+    @Test func aNameCrossesAFaintLineRatherThanStrayButNeverAStroke() {
+        let own = (x: 5.0, y: 3.0)
+        let near = Rect(minX: 5.2, minY: 2.8, maxX: 5.6, maxY: 3.2)
+        let far = Rect(minX: 7, minY: 2.8, maxX: 7.4, maxY: 3.2)
+        var faint = LabelPlacer(bounds: picture)
+        faint.faintStrokes = [((x: 5.4, y: 0), (x: 5.4, y: 6))]
+        #expect(faint.place([near, far], for: own) == near)
+        var solid = LabelPlacer(bounds: picture)
+        solid.strokes = [((x: 5.4, y: 0), (x: 5.4, y: 6))]
+        #expect(solid.place([near, far], for: own) == far)
+    }
+
     @Test func aSegmentCrossesABoxOnlyWhereItPassesThrough() {
         let box = Rect(minX: 1, minY: 1, maxX: 2, maxY: 2)
         #expect(abs((box.entry((0, 1.5), (3, 1.5)) ?? 0) - 1.0 / 3) < 1e-9)

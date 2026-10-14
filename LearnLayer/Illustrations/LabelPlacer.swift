@@ -96,6 +96,9 @@ struct LabelPlacer {
     var dots: [Rect] = []
     /// Lines, edges and curves as segments: a label sits beside them.
     var strokes: [(Point, Point)] = []
+    /// Light lines (an axis, a plane's outline) a label may cross rather
+    /// than sit far from its point.
+    var faintStrokes: [(Point, Point)] = []
     /// Space kept between a label and anything it must not touch.
     var padding: Double = 0
 
@@ -109,10 +112,10 @@ struct LabelPlacer {
         for (a, b) in zip(points, points.dropFirst()) { strokes.append((a, b)) }
     }
 
-    /// What a box covers: a label or a dot outweighs any number of strokes.
-    /// The name of the point `owner` also pays for lying nearer another dot,
-    /// where it would be read as that one's. Counting stops once it reaches
-    /// `limit`, which is all a comparison needs.
+    /// What a box covers: a label or a dot outweighs any number of strokes,
+    /// and a stroke thirty faint ones. The name of the point `owner` also
+    /// pays for lying nearer another dot, where it would be read as that
+    /// one's. Counting stops once it reaches `limit`, which is all a comparison needs.
     func cost(of box: Rect, limit: Int = .max, owner: Point? = nil) -> Int {
         let padded = box.padded(padding)
         var cost = 0
@@ -132,7 +135,11 @@ struct LabelPlacer {
             }
         }
         for stroke in strokes where padded.crosses(stroke.0, stroke.1) {
-            cost += 1
+            cost += 90
+            if cost >= limit { return cost }
+        }
+        for stroke in faintStrokes where padded.crosses(stroke.0, stroke.1) {
+            cost += 3
             if cost >= limit { return cost }
         }
         return cost
@@ -140,15 +147,18 @@ struct LabelPlacer {
 
     /// The first clear box in `candidates`, each kept inside the picture;
     /// else the one covering least, the earlier on a tie. It is then taken.
-    /// `owner` is the point the label names, when it names one.
+    /// A label naming the point `owner` also pays for distance: a line and a
+    /// half further from it costs as much as crossing a faint stroke.
     @discardableResult
     mutating func place(_ candidates: [Rect], for owner: Point? = nil) -> Rect {
         var best: (box: Rect, cost: Int)?
         for candidate in candidates {
             let box = candidate.kept(inside: bounds)
-            let cost = cost(of: box, limit: best?.cost ?? .max, owner: owner)
-            if cost == 0 { best = (box, 0); break }
+            let far = owner.map { Int(2 * box.distance(to: $0) / max(box.height, 1e-9)) } ?? 0
+            if let best, best.cost <= far { continue }
+            let cost = far + cost(of: box, limit: best.map { $0.cost - far } ?? .max, owner: owner)
             if best == nil || cost < best!.cost { best = (box, cost) }
+            if owner == nil, cost == 0 { break }
         }
         let box = best?.box ?? candidates.first?.kept(inside: bounds) ?? bounds
         labels.append(box)
