@@ -142,6 +142,7 @@ extension PremadeFigure {
         func text(_ node: Int) -> String { shownValue(.number(inputs[node]), canvas) ?? "" }
         // Each insertion walks down from the root, comparing, then the node appears.
         var clock = 0.8
+        var boundaries: [Double] = [0]
         for node in 0..<count {
             let path = tree.ancestors(of: node)
             for (step, ancestor) in path.enumerated() {
@@ -164,6 +165,7 @@ extension PremadeFigure {
             canvas.ring(here.x, here.y, radius: radius, color: node == count - 1 ? "accent" : "white", visible: shown)
             canvas.label(text(node), here.x, here.y, anchor: "center", color: "white", visible: shown)
             clock = appears + 0.6
+            boundaries.append(clock)
         }
         let end = clock
         if traversal != "none" {
@@ -171,14 +173,17 @@ extension PremadeFigure {
             for (step, node) in order.enumerated() {
                 let from = end + 0.6 * Double(step)
                 canvas.ring(place(node).x, place(node).y, radius: radius + 0.08, color: "accent", visible: Anim.window(from, from + 0.6))
+                boundaries.append(from + 0.6)
             }
             let names = ["inorder": ("Em ordem", "In-order"), "preorder": ("Pré-ordem", "Pre-order"), "postorder": ("Pós-ordem", "Post-order")]
             let name = names[traversal].map { canvas.say($0.0, $0.1) } ?? traversal
             canvas.caption("\(name): " + order.map { text($0) }.joined(separator: " "), row: 1, color: "accent",
                            visible: Anim.after(end + 0.6 * Double(order.count)))
+            canvas.recordSteps(boundaries)
             return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6 * Double(order.count) + 0.6))
         }
         canvas.caption(canvas.say("Árvore binária de pesquisa", "Binary search tree"), row: 1, color: "white", visible: Anim.after(0.2))
+        canvas.recordSteps(boundaries)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6))
     }
 
@@ -303,6 +308,7 @@ extension PremadeFigure {
         }
         canvas.label(kind == "min" ? canvas.say("Heap de mínimo", "Min-heap") : canvas.say("Heap de máximo", "Max-heap"),
                      0.4, 5.5, anchor: "leading", color: "white", visible: Anim.after(0.2))
+        canvas.recordSteps(times)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: (times.last ?? 0) + 0.6))
     }
 
@@ -466,6 +472,11 @@ extension PremadeFigure {
         }
         canvas.label("\(heading) · \(graph.names[source]):", 0.4, 5.5, anchor: "leading", color: "accent", visible: Anim.after(0.2))
         canvas.label(names.joined(separator: " → "), 0.4, 0.5, anchor: "leading", color: "white", visible: Anim.after(end))
+        var boundaries: [Double] = [0]
+        for rank in 0..<run.order.count {
+            boundaries.append(begin + step * Double(rank + 1))
+        }
+        canvas.recordSteps(boundaries)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6))
     }
 

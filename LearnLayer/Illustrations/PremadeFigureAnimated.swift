@@ -357,6 +357,8 @@ struct FigureCanvas {
     let portuguese: Bool
     var elements: [Illustration.Element] = []
     var board = LabelBoard()
+    /// Times when each interactive step completes (see `IllustrationStepPlayback`).
+    var stepBoundaries: [Double] = []
 
     init(language: String) {
         words = TemplateWords(language: language)
@@ -500,7 +502,15 @@ struct FigureCanvas {
         }
     }
 
+    mutating func recordSteps(_ boundaries: [Double]) {
+        stepBoundaries = boundaries
+    }
+
     func illustration(title: String, duration: Double) -> Illustration {
-        Illustration(title: title, width: 10, height: 6, duration: duration, parameters: [], elements: elements)
+        var scene = Illustration(title: title, width: 10, height: 6, duration: duration, parameters: [], elements: elements)
+        if !stepBoundaries.isEmpty {
+            scene.stepPlayback = IllustrationStepPlayback(boundaries: stepBoundaries)
+        }
+        return scene
     }
 }

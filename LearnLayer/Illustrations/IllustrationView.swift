@@ -16,6 +16,8 @@ struct IllustrationView: View {
     var step = Int.max
     /// Animated scenes keep still while scrolled offscreen.
     var playsWhenVisible = true
+    /// When set, the student can edit values and recompile without an API call.
+    var language: String = "English"
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var parameterValues: [String: Double] = [:]
@@ -23,16 +25,26 @@ struct IllustrationView: View {
     @State private var isPlaying = true
     /// The time shown while paused.
     @State private var pausedTime: Double = 0
+    @State private var activeCompiled: CompiledIllustration?
+    @State private var activePremade: PremadeFigure?
+    @State private var stepIndex = 0
+    @State private var steppedManually = false
+    @State private var valuesText = ""
+    @State private var targetText = ""
 
-    init(scene: CompiledIllustration, revealed: Bool = true, step: Int = .max, playsWhenVisible: Bool = true) {
+    init(scene: CompiledIllustration, revealed: Bool = true, step: Int = .max, playsWhenVisible: Bool = true, language: String = "English") {
         compiled = scene
         self.revealed = revealed
         self.step = step
         self.playsWhenVisible = playsWhenVisible
+        self.language = language
     }
 
-    private var scene: Illustration { compiled.scene }
+    private var workingCompiled: CompiledIllustration { activeCompiled ?? compiled }
+    private var scene: Illustration { workingCompiled.scene }
     private var isAnimated: Bool { (scene.duration ?? 0) > 0 }
+    private var stepPlayback: IllustrationStepPlayback? { scene.stepPlayback }
+    private var interactiveSteps: Bool { stepPlayback != nil && (stepPlayback?.stepCount ?? 0) > 1 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -44,7 +56,7 @@ struct IllustrationView: View {
                     TimelineView(.animation(paused: !playing || !playsWhenVisible)) { timeline in
                         let time = currentTime(at: timeline.date)
                         Canvas { context, size in
-                            IllustrationRenderer(compiled: compiled, values: values(time: time), size: size, time: time).draw(in: &context)
+                            IllustrationRenderer(compiled: workingCompiled, values: values(time: time), size: size, time: time).draw(in: &context)
                         }
                     }
                 } else {
@@ -54,15 +66,33 @@ struct IllustrationView: View {
             .aspectRatio(scene.width / max(0.001, scene.height), contentMode: .fit)
             .frame(maxWidth: .infinity)
             .shadow(color: .black.opacity(0.5), radius: 4)
-            if isAnimated {
+            if interactiveSteps, let playback = stepPlayback {
+                IllustrationStepControls(
+                    stepCount: playback.stepCount,
+                    stepIndex: $stepIndex,
+                    isPlaying: $isPlaying,
+                    onStep: { snapToStep(playback) },
+                    onPlayPause: { togglePlaying() }
+                )
+            } else if isAnimated {
                 Button {
                     togglePlaying()
                 } label: {
-                    Label(playing ? "Pause" : "Play", systemImage: playing ? "pause.fill" : "play.fill")
+                    Label(playing ? String(localized: "Pause") : String(localized: "Play"),
+                          systemImage: playing ? "pause.fill" : "play.fill")
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 13))
                 .foregroundStyle(.white.opacity(0.7))
+            }
+            if let premade = activePremade ?? scene.premade, premade.supportsCustomNumberList {
+                PremadeValuesEditor(
+                    title: String(localized: "Your numbers (3–12, comma-separated)"),
+                    text: $valuesText,
+                    showsTarget: premade.type == "binarySearch",
+                    targetText: $targetText,
+                    onApply: { applyCustomValues(premade: premade) }
+                )
             }
             ForEach(scene.parameters ?? [], id: \.name) { parameter in
                 VStack(alignment: .leading, spacing: 2) {
@@ -80,10 +110,16 @@ struct IllustrationView: View {
             }
         }
         .foregroundStyle(.white)
+        .onAppear { seedEditors() }
+        .onChange(of: compiled.scene.title) { seedEditors() }
     }
 
-    /// Plays by itself unless Reduce Motion is on.
-    private var playing: Bool { isPlaying && !(reduceMotion && pausedTime == 0 && !userStarted) }
+    /// Plays by itself unless Reduce Motion is on, or the student is stepping.
+    private var playing: Bool {
+        guard isPlaying else { return false }
+        if steppedManually { return false }
+        return !(reduceMotion && pausedTime == 0 && !userStarted)
+    }
     @State private var userStarted = false
 
     private func togglePlaying() {
@@ -92,13 +128,58 @@ struct IllustrationView: View {
             isPlaying = false
         } else {
             userStarted = true
+            steppedManually = false
             startDate = Date().addingTimeInterval(-pausedTime)
             isPlaying = true
         }
     }
 
+    private func snapToStep(_ playback: IllustrationStepPlayback) {
+        steppedManually = true
+        isPlaying = false
+        pausedTime = playback.time(atStep: stepIndex)
+    }
+
+    private func seedEditors() {
+        guard let premade = scene.premade ?? compiled.scene.premade else { return }
+        activePremade = premade
+        if let values = premade.params["values"]?.asArray?.compactMap(\.number) {
+            valuesText = values.map { String(format: "%g", $0) }.joined(separator: ", ")
+        }
+        if let target = premade.params["target"]?.number {
+            targetText = String(format: "%g", target)
+        }
+        if let playback = scene.stepPlayback {
+            stepIndex = min(stepIndex, max(0, playback.stepCount - 1))
+        }
+    }
+
+    private func applyCustomValues(premade: PremadeFigure) {
+        guard let values = PremadeFigure.parseNumberList(valuesText) else { return }
+        var next = premade.withValues(values) ?? premade
+        if premade.type == "binarySearch", let target = Double(targetText.replacingOccurrences(of: ",", with: ".")) {
+            var params = next.params
+            params["target"] = .number(target)
+            next = PremadeFigure(type: next.type, params: params)
+            guard zip(values, values.dropFirst()).allSatisfy({ $0 < $1 }) else { return }
+        }
+        guard let built = next.recompiled(title: scene.title, language: language),
+              CompiledIllustration(built).isDrawable else { return }
+        activePremade = next
+        activeCompiled = CompiledIllustration(built)
+        stepIndex = 0
+        steppedManually = false
+        isPlaying = true
+        pausedTime = 0
+        startDate = Date()
+        userStarted = true
+    }
+
     private func currentTime(at date: Date) -> Double {
         guard isAnimated, let duration = scene.duration else { return 0 }
+        if steppedManually, let playback = stepPlayback {
+            return playback.time(atStep: stepIndex)
+        }
         guard playing else { return pausedTime }
         return date.timeIntervalSince(startDate).truncatingRemainder(dividingBy: duration)
     }

@@ -174,7 +174,7 @@ extension PremadeFigure {
     }
 
     func compileArrayBars(title: String, language: String) -> Illustration? {
-        guard let values = numbersParam("values"), (3...9).contains(values.count), values.allSatisfy({ $0 > 0 }) else { return nil }
+        guard let values = numbersParam("values"), (3...12).contains(values.count), values.allSatisfy({ $0 > 0 }) else { return nil }
         let algorithm = textParam("algorithm") ?? textParam("sortSteps") ?? "bubble"
         guard let snapshots = Self.sortSnapshots(values: values, algorithm: algorithm), snapshots.count <= 41,
               let tallest = values.max() else { return nil }
@@ -212,6 +212,7 @@ extension PremadeFigure {
         canvas.caption(name, row: 0, color: "accent", visible: Anim.after(0.2))
         let moves = snapshots.count - 1
         canvas.caption(canvas.say("\(moves) passos", "\(moves) steps"), row: 1, color: "white", visible: Anim.after(times.last ?? 0))
+        canvas.recordSteps(times)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: (times.last ?? 0) + 0.6))
     }
 
@@ -237,7 +238,7 @@ extension PremadeFigure {
     }
 
     func compileBinarySearch(title: String, language: String) -> Illustration? {
-        guard let values = numbersParam("values"), (4...14).contains(values.count), let target = numberParam("target"),
+        guard let values = numbersParam("values"), (3...12).contains(values.count), let target = numberParam("target"),
               zip(values, values.dropFirst()).allSatisfy({ $0 < $1 }) else { return nil }
         let trace = Self.binarySearchTrace(values, target: target)
         var canvas = FigureCanvas(language: language)
@@ -291,6 +292,11 @@ extension PremadeFigure {
             canvas.caption(canvas.say("\(canvas.number(target)) não está na lista", "\(canvas.number(target)) is not in the list"),
                            row: 1, color: "accent", visible: shown)
         }
+        var boundaries: [Double] = [0]
+        for index in 0..<trace.steps.count {
+            boundaries.append(begin + stepTime * Double(index + 1))
+        }
+        canvas.recordSteps(boundaries)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6))
     }
 
@@ -426,6 +432,7 @@ extension PremadeFigure {
         default: caption = canvas.say("Percorrer a lista", "Traverse the list")
         }
         canvas.caption(caption, row: 0, color: "accent", visible: Anim.after(0.2))
+        canvas.recordSteps(times)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: (times.last ?? 0) + 0.6))
     }
 
@@ -540,6 +547,7 @@ extension PremadeFigure {
             let end = index == trace.captions.count - 1 ? (times.last ?? 0) + 4 : times[2 * index + 2]
             canvas.label(caption, 7.0, 5.5, anchor: "center", color: "accent", visible: Anim.window(begin, end), claim: false)
         }
+        canvas.recordSteps(times)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: (times.last ?? 0) + 0.6))
     }
 
@@ -587,6 +595,11 @@ extension PremadeFigure {
         let end = begin + step * Double(keys.count)
         canvas.caption(canvas.say("Tabela de dispersão com encadeamento (m = \(size))", "Hash table with chaining (m = \(size))"),
                        row: 1, color: "white", visible: Anim.after(0.2))
+        var boundaries: [Double] = [0]
+        for index in 0..<keys.count {
+            boundaries.append(begin + step * Double(index + 1))
+        }
+        canvas.recordSteps(boundaries)
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6))
     }
 }

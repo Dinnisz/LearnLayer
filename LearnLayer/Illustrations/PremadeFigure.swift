@@ -318,6 +318,7 @@ extension Illustration {
         guard let premade, let built = premade.compile(title: title, language: language) else { return self }
         var copy = built
         copy.disagreements = disagreements
+        copy.premade = premade
         return copy
     }
 }

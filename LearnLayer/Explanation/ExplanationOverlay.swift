@@ -61,7 +61,7 @@ struct ExplanationOverlay: View {
 
                 if showsSteps, session.showsPremadeFigure, let compiled = session.compiledFigure {
                     let frame = graphFrame(in: geometry.size)
-                    IllustrationView(scene: compiled, revealed: true)
+                    IllustrationView(scene: compiled, revealed: true, language: AISettings.studentLanguage)
                         .frame(width: frame.width, height: frame.height)
                         .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
                         .position(x: frame.midX, y: frame.midY)

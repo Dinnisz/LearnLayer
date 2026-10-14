@@ -31,6 +31,8 @@ struct Illustration: Codable {
     var rejected: Bool?
     /// Marks whose coordinates as written aren't on the curve: the solution may be wrong.
     var disagreements: [String]?
+    /// Step times for interactive premades (previous / next in the illustration view).
+    var stepPlayback: IllustrationStepPlayback?
 
     struct Parameter: Codable {
         var name: String
@@ -153,7 +155,7 @@ final class CompiledIllustration {
 // A template the app can't read is dropped, not the whole drawing.
 extension Illustration {
     private enum CodingKeys: String, CodingKey {
-        case title, width, height, duration, parameters, elements, template, premade, needsFigure, rejected, disagreements
+        case title, width, height, duration, parameters, elements, template, premade, needsFigure, rejected, disagreements, stepPlayback
     }
 
     init(from decoder: Decoder) throws {
@@ -169,6 +171,7 @@ extension Illustration {
         needsFigure = try? container.decodeIfPresent(Bool.self, forKey: .needsFigure)
         rejected = try? container.decodeIfPresent(Bool.self, forKey: .rejected)
         disagreements = try? container.decodeIfPresent([String].self, forKey: .disagreements)
+        stepPlayback = try? container.decodeIfPresent(IllustrationStepPlayback.self, forKey: .stepPlayback)
     }
 
     /// Free-form elements are trusted only where no template applies:

@@ -24,7 +24,7 @@ extension PremadeFigure {
         case .lens: return compileLens(title: title, language: language)
         case .orbitalDiagram: return compileOrbitalDiagram(title: title, language: language)
         case .ruffini: return compileRuffini(title: title, language: language)
-        case .equationSteps: return compileEquationSteps(title: title)
+        case .equationSteps: return compileEquationSteps(title: title, language: language)
         case .statsChart: return compileStatsChart(title: title, language: language)
         }
     }
@@ -306,43 +306,56 @@ extension PremadeFigure {
         guard numbers.count == coeffs.count else { return nil }
         let division = Self.ruffiniDivide(coefficients: numbers, root: root)
         let w = words(language)
-        var elements: [Illustration.Element] = []
+        var canvas = FigureCanvas(language: language)
         let left = 2.0, top = 5.0, col = 0.85, row = 0.55
         for (index, value) in numbers.enumerated() {
-            elements.append(.init(kind: .label, x: String(left + Double(index) * col), y: String(top), text: formatCoeff(value, w), anchor: "center"))
+            canvas.label(formatCoeff(value, w), left + Double(index) * col, top, anchor: "center", color: "white")
         }
-        elements.append(.init(kind: .label, x: String(left - 0.9), y: String(top - row), text: formatCoeff(root, w), color: "accent", anchor: "center"))
-        elements.append(.init(kind: .line, x: String(left - 1.15), y: String(top - row * 0.35), x2: String(left + Double(numbers.count) * col), y2: String(top - row * 0.35), color: "muted"))
+        canvas.label(formatCoeff(root, w), left - 0.9, top - row, anchor: "center", color: "accent")
+        canvas.line(left - 1.15, top - row * 0.35, left + Double(numbers.count) * col, top - row * 0.35, color: "muted")
+        let stepTime = 0.85
+        var boundaries: [Double] = [0]
         for index in 1..<numbers.count {
+            let begin = 0.5 + stepTime * Double(index - 1)
+            let shown = Anim.after(begin)
             let product = division.bottom[index - 1] * root
-            elements.append(.init(
-                kind: .label, x: String(left + Double(index) * col), y: String(top - row),
-                text: formatCoeff(product, w), color: "muted", anchor: "center"
-            ))
+            canvas.label(formatCoeff(product, w), left + Double(index) * col, top - row, anchor: "center", color: "muted", visible: shown)
+            canvas.label(formatCoeff(division.bottom[index - 1], w), left + Double(index - 1) * col, top - 2 * row, anchor: "center", color: "white", visible: shown)
+            boundaries.append(begin + 0.55)
         }
+        let finish = 0.5 + stepTime * Double(numbers.count - 1)
+        let done = Anim.after(finish)
         for (index, value) in division.bottom.enumerated() {
-            elements.append(.init(kind: .label, x: String(left + Double(index) * col), y: String(top - 2 * row), text: formatCoeff(value, w), anchor: "center"))
+            canvas.label(formatCoeff(value, w), left + Double(index) * col, top - 2 * row, anchor: "center", color: "white", visible: done)
         }
-        elements.append(.init(kind: .label, x: String(left + Double(division.bottom.count) * col), y: String(top - 2 * row), text: formatCoeff(division.remainder, w), color: "accent", anchor: "center"))
-        elements.append(.init(kind: .rect, x: String(left + Double(division.bottom.count) * col - 0.35), y: String(top - 2 * row - 0.35), w: "0.7", h: "0.7", color: "accent", dashed: true))
-        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: elements)
+        canvas.label(formatCoeff(division.remainder, w), left + Double(division.bottom.count) * col, top - 2 * row, anchor: "center", color: "accent", visible: done)
+        canvas.box(left + Double(division.bottom.count) * col - 0.35, top - 2 * row - 0.35, width: 0.7, height: 0.7, color: "accent", dashed: true, visible: done)
+        boundaries.append(finish + 0.55)
+        canvas.recordSteps(boundaries)
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: finish + 1.2))
     }
 
-    private func compileEquationSteps(title: String) -> Illustration? {
+    private func compileEquationSteps(title: String, language: String) -> Illustration? {
         guard let steps = params["steps"]?.asArray, !steps.isEmpty else { return nil }
-        var elements: [Illustration.Element] = []
+        var canvas = FigureCanvas(language: language)
+        var boundaries: [Double] = []
         var y = 5.2
-        for entry in steps {
+        let stepTime = 0.9
+        for (index, entry) in steps.enumerated() {
             guard case .object(let object) = entry, let line = object["line"]?.string else { return nil }
             let highlight = object["highlight"]?.string
-            let color = highlight == nil ? "white" : "accent"
-            elements.append(.init(kind: .label, x: "1", y: String(y), text: line, color: color, anchor: "leading"))
+            let begin = 0.35 + stepTime * Double(index)
+            let shown = Anim.after(begin)
+            canvas.label(line, 1, y, anchor: "leading", color: highlight == nil ? "white" : "accent", visible: shown)
             if let highlight, !highlight.isEmpty {
-                elements.append(.init(kind: .label, x: "8.5", y: String(y), text: highlight, color: "second", anchor: "trailing"))
+                canvas.label(highlight, 8.5, y, anchor: "trailing", color: "second", visible: shown)
             }
             y -= 0.65
+            boundaries.append(begin + 0.4)
         }
-        return Illustration(title: title, width: 10, height: 6, parameters: [], elements: elements)
+        canvas.recordSteps(boundaries)
+        let end = boundaries.last ?? 1
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.8))
     }
 
     private func compileStatsChart(title: String, language: String) -> Illustration? {
