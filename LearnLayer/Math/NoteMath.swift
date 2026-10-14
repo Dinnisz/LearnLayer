@@ -121,22 +121,27 @@ enum NoteMath {
     private static func markIntervals(_ chars: [Character], _ math: inout [Bool]) {
         var index = 0
         while index < chars.count {
-            let opening = chars[index]
-            let closing: Character = opening == "]" ? "[" : "]"
-            guard opening == "]" || opening == "[" else { index += 1; continue }
+            guard chars[index] == "]" || chars[index] == "[" else { index += 1; continue }
             var end = index + 1
-            var ok = false
+            var comma = false
+            var closed = false
             while end < chars.count, end < index + 24 {
-                if chars[end] == closing { ok = true; break }
                 let character = chars[end]
-                if character.isNumber || character == "," || character == " " || character == "−" || character == "-"
-                    || character == "∞" || character == ";" || character == "." {
+                // "]−∞, 3]" closes on "]" and "[−1, 0]" closes on "]".
+                // Either bracket ends the interval once a comma has been seen.
+                if character == "[" || character == "]" {
+                    if comma { closed = true }
+                    break
+                }
+                if character == "," || character == ";" { comma = true; end += 1; continue }
+                if character.isNumber || character == " " || character == "−" || character == "-"
+                    || character == "+" || character == "∞" || character == "." {
                     end += 1
                     continue
                 }
                 break
             }
-            if ok, end > index + 1 {
+            if closed, end > index + 1 {
                 for mark in index...end { math[mark] = true }
                 index = end + 1
             } else {
@@ -181,15 +186,14 @@ enum NoteMath {
                 break
             }
             if character.isLetter, neighborIsLetter(chars, index, direction: direction) { break }
-            // A one-letter word ("e", "o") reached across a space stays prose.
-            // A variable glued to the relation ("x <", "f'") does not.
+            // "e" and "o" after an operand stay prose (" > 1 e o segundo").
+            // The operand itself stays in the formula ("e > 2", "e³ > 4").
             if character.isLetter, !neighborIsLetter(chars, index, direction: direction),
-               index - direction >= 0, index - direction < chars.count, chars[index - direction] == " ",
                "eoy".contains(String(character).lowercased()) {
                 let other = index + direction
                 let glued = other >= 0 && other < chars.count
                     && (chars[other] == "'" || chars[other] == "′" || isSuperscript(chars[other]))
-                if !glued { break }
+                if !glued, operandAlready(chars, relation: start, index: index) { break }
             }
             if isToken(character) || character == "'" || character == "′" || isSuperscript(character)
                 || character == "{" || character == "}" || character == "^" || character == "_"
@@ -200,6 +204,19 @@ enum NoteMath {
             }
             break
         }
+    }
+
+    /// A number or a letter already sits between the relation and `index`,
+    /// so the letter at `index` is the next word, not the operand.
+    private static func operandAlready(_ chars: [Character], relation: Int, index: Int) -> Bool {
+        let step = index > relation ? 1 : -1
+        var cursor = relation + step
+        while cursor != index && cursor >= 0 && cursor < chars.count {
+            let character = chars[cursor]
+            if character.isNumber || character.isLetter || isSuperscript(character) { return true }
+            cursor += step
+        }
+        return false
     }
 
     private static func neighborIsLetter(_ chars: [Character], _ index: Int, direction: Int) -> Bool {

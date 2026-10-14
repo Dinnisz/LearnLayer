@@ -25,6 +25,18 @@ enum NoteLayout {
         var places: [Place]
     }
 
+    /// The slot a piece is placed in. The width stays the type-size estimate:
+    /// a formula view that reports the spare room up to the next word
+    /// ("que      f(x)") is what opens the gap. The height still grows to
+    /// whatever the view reports, so the next step starts below the line.
+    static func placedSize(estimateWidth: Double, estimateHeight: Double, reportedHeights: [Double]) -> (width: Double, height: Double) {
+        var height = estimateHeight
+        for value in reportedHeights where value > 1 && value < 400 {
+            height = max(height, value)
+        }
+        return (estimateWidth, height)
+    }
+
     /// Width and height of one piece at `fontSize`, in points.
     static func pieceSize(text: String, isMath: Bool, fontSize: Double) -> (width: Double, height: Double) {
         let plain = isMath ? LatexText.unicode(text) : text

@@ -437,9 +437,9 @@ struct NoteText: View {
     }
 }
 
-/// A note's lines. Each piece keeps the larger of the type-size estimate and
-/// the size the view reports, so a formula image that reports no height still
-/// holds its line and the next step starts below the note.
+/// A note's lines. The width stays the type-size estimate, so a formula view
+/// that reports the spare room before the next word does not open a gap. The
+/// height still grows to what the view reports, so the next step starts below.
 struct MeasuredNoteFlow: Layout {
     var sizes: [CGSize]
     var spacing: CGFloat
@@ -451,20 +451,12 @@ struct MeasuredNoteFlow: Layout {
             let estimate = result[index]
             let proposed = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
             let loose = subview.sizeThatFits(.unspecified)
-            var tight = estimate.width
-            var height = estimate.height
-            for candidate in [proposed, loose]
-            where candidate.width > 1 && candidate.width < 2000 && candidate.height > 1 && candidate.height < 400 {
-                height = max(height, candidate.height)
-                // A formula view that stretches toward the whole line leaves a
-                // hole before the next word ("significa      f(x)"). Keep a
-                // width near the type-size estimate.
-                let fillsTheLine = width.map { $0 < 1500 && candidate.width > $0 * 0.85 } ?? false
-                if !fillsTheLine, candidate.width <= estimate.width * 1.35 {
-                    tight = max(tight, candidate.width)
-                }
-            }
-            result[index] = CGSize(width: tight, height: height)
+            let placed = NoteLayout.placedSize(
+                estimateWidth: Double(estimate.width),
+                estimateHeight: Double(estimate.height),
+                reportedHeights: [Double(proposed.height), Double(loose.height)]
+            )
+            result[index] = CGSize(width: placed.width, height: placed.height)
         }
         return result
     }
