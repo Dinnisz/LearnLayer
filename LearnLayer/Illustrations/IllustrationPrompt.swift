@@ -42,9 +42,9 @@ enum IllustrationPrompt {
         slopeField {f in x and y for y′, xMin, xMax, yMin, yMax, solutions [{x, y}]}, \
         polarCurve {r in theta, or kind "cardioid"|"rose"|"spiral" with a, k; thetaMin, \
         thetaMax}, parametricCurve {x, y in t, tMin, tMax}. Calculus 3: levelCurves \
-        {f in x, y, levels, xMin…yMax}, surface3D {f, xMin…yMax}, gradientField {f, \
-        start [{x, y}]}, doubleIntegralRegion {lower, upper in x, a, b, integrand in x \
-        and y or none}, cylindricalSpherical {system "cylindrical" (rho, phi°, z) | \
+        {f in x, y, levels, xMin…yMax}, doubleIntegralRegion {lower, upper in x, a, b, \
+        integrand in x and y or none}, cylindricalSpherical {system "cylindrical" (rho, \
+        phi°, z) | \
         "spherical" (r, theta° from +z, phi° round z)}, vectorField2D {P, Q in x, y, seeds \
         [{x, y}]}, characteristicsPDE {a, b for a·uₓ + b·u_y = 0, phi the initial profile \
         in x}. Algorithms: arrayBars {values positive numbers (3…9), algorithm \
@@ -55,8 +55,8 @@ enum IllustrationPrompt {
         "none"|"inorder"|"preorder"|"postorder"}, heap {values, kind "min"|"max", extract \
         true to remove the root}, hashTable {size, keys integers, chaining}, graph {nodes \
         ["A", "B"], edges [{from, to, weight}], algorithm "bfs"|"dfs"|"dijkstra", source, \
-        directed}, complexityChart {curves from "1", "log n", "n", "n log n", "n^2", \
-        "n^3", "2^n", nMax}. Use the figure that matches the question; otherwise a \
+        directed}, complexityChart {} (default growth curves). Use the figure that matches \
+        the question; otherwise a \
         template or free-form as before.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \

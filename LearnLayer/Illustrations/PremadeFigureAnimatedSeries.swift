@@ -230,7 +230,7 @@ extension PremadeFigure {
             var radius = ringStep
             while radius <= extent * 1.001 {
                 canvas.ring(cx, cy, radius: k * radius, color: "muted", dashed: true)
-                canvas.label(canvas.number(radius), cx + k * radius, cy - 0.27, anchor: "center", color: "muted")
+                canvas.label(canvas.number(radius), cx + k * radius + 0.12, cy - 0.45, anchor: "leading", color: "muted")
                 radius += ringStep
             }
             let factor = abs(a - 1) < 1e-9 ? "" : String(format: "%g", a)
@@ -268,7 +268,7 @@ extension PremadeFigure {
         var radius = ringStep
         while radius <= extent * 1.001 {
             canvas.ring(cx, cy, radius: k * radius, color: "muted", dashed: true)
-            canvas.label(canvas.number(radius), cx + k * radius, cy - 0.27, anchor: "center", color: "muted")
+            canvas.label(canvas.number(radius), cx + k * radius + 0.12, cy - 0.45, anchor: "leading", color: "muted")
             radius += ringStep
         }
         let head = "\(Anim.lit(low)) + \(Anim.n(high - low))*\(Anim.ramp(0.6, 5.0))"

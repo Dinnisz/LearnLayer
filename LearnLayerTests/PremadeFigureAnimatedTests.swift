@@ -151,7 +151,7 @@ import Testing
 @Suite @MainActor struct PremadeFigureAnimatedTests {
     @Test func galleryHasEveryAnimatedType() {
         let sampled = Set(PremadeFigure.animatedGallery.map(\.type))
-        let expected = Set(PremadeFigure.AnimatedKind.allCases.map(\.rawValue))
+        let expected = Set(PremadeFigure.offeredAnimatedKinds.map(\.rawValue))
         #expect(sampled == expected)
         #expect(PremadeFigure.animatedGallery.count >= expected.count)
     }

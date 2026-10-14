@@ -54,14 +54,23 @@ import Testing
     }
 
     @Test func projectileAndParabolaParametersRecompile() throws {
-        let projectile = PremadeFigure(type: "projectile", params: ["v0": .number(20), "angle": .number(45), "g": .number(9.8)])
+        let g = 9.8, v0 = 20.0
+        let projectile = PremadeFigure(type: "projectile", params: ["v0": .number(v0), "angle": .number(45), "g": .number(g)])
         let flat = try #require(projectile.compile(title: "t", language: "English"))
         #expect(flat.parameters?.contains(where: { $0.name == "angle" }) == true)
         let steep = try #require(projectile.mergingParameters(["angle": 60]).compile(title: "t", language: "English"))
-        #expect(steep.elements.count == flat.elements.count)
+        #expect(steep.parameters?.first(where: { $0.name == "angle" })?.value == 60)
+        let flatRange = PremadeFigure.projectileRange(v0: v0, angleDegrees: 45, g: g)
+        let steepRange = PremadeFigure.projectileRange(v0: v0, angleDegrees: 60, g: g)
+        let flatHeight = PremadeFigure.projectileMaxHeight(v0: v0, angleDegrees: 45, g: g)
+        let steepHeight = PremadeFigure.projectileMaxHeight(v0: v0, angleDegrees: 60, g: g)
+        #expect(flatRange > steepRange)
+        #expect(steepHeight > flatHeight)
         let parabola = PremadeFigure(type: "parabola", params: ["a": .number(1), "vertexX": .number(0), "vertexY": .number(0)])
         let wide = try #require(parabola.mergingParameters(["a": 0.5]).compile(title: "t", language: "English"))
         #expect(wide.parameters?.first(where: { $0.name == "a" })?.value == 0.5)
+        #expect(PremadeFigure.parabolaValue(a: 0.5, vertexX: 0, vertexY: 0, at: 2) < PremadeFigure.parabolaValue(a: 1, vertexX: 0, vertexY: 0, at: 2))
+        #expect(PremadeFigure.parabolaValue(a: 0.5, vertexX: 0, vertexY: 0, at: 0) == 0)
     }
 
     @Test func algorithmPremadesExposeStepPlayback() throws {

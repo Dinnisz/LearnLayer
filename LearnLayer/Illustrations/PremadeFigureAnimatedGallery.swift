@@ -24,8 +24,6 @@ extension PremadeFigure {
         sample("polarCurve", #"{"kind": "cardioid"}"#),
         sample("parametricCurve", #"{"x": "sin(2*t)", "y": "sin(3*t)"}"#),
         sample("levelCurves", #"{"f": "x^2-y^2", "levels": [-4, -1, 0, 1, 4]}"#),
-        sample("surface3D", #"{"f": "x^2-y^2", "xMin": -2, "xMax": 2, "yMin": -2, "yMax": 2}"#),
-        sample("gradientField", #"{"f": "-(x^2+y^2)/4", "start": [{"x": 2.5, "y": -2}]}"#),
         sample("doubleIntegralRegion", #"{"lower": "x^2", "upper": "x", "a": 0, "b": 1}"#),
         sample("cylindricalSpherical", #"{"system": "spherical", "r": 3, "theta": 50, "phi": 40}"#),
         sample("vectorField2D", #"{"P": "-y", "Q": "x"}"#),
@@ -49,6 +47,5 @@ extension PremadeFigure {
         sample("graph", #"{"nodes": ["A", "B", "C", "D", "E"], "algorithm": "dfs", "source": "A", "edges": [{"from": "A", "to": "B"}, {"from": "A", "to": "C"}, {"from": "B", "to": "D"}, {"from": "C", "to": "D"}, {"from": "D", "to": "E"}]}"#),
         sample("graph", #"{"nodes": ["A", "B", "C", "D", "E"], "algorithm": "dijkstra", "source": "A", "edges": [{"from": "A", "to": "B", "weight": 4}, {"from": "A", "to": "C", "weight": 1}, {"from": "C", "to": "B", "weight": 2}, {"from": "B", "to": "D", "weight": 1}, {"from": "C", "to": "D", "weight": 5}, {"from": "D", "to": "E", "weight": 3}]}"#),
         sample("complexityChart", #"{}"#),
-        sample("complexityChart", #"{"curves": ["1", "log n", "n", "n log n", "n^2", "2^n"], "nMax": 12}"#),
     ]
 }

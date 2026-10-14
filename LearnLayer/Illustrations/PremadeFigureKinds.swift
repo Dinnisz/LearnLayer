@@ -191,14 +191,28 @@ extension PremadeFigure {
         return Illustration(title: title, width: 10, height: 6, parameters: [], elements: elements)
     }
 
+    static func projectileRange(v0: Double, angleDegrees: Double, g: Double) -> Double {
+        let rad = angleDegrees * Double.pi / 180
+        return v0 * v0 * sin(2 * rad) / g
+    }
+
+    static func projectileMaxHeight(v0: Double, angleDegrees: Double, g: Double) -> Double {
+        let rad = angleDegrees * Double.pi / 180
+        return v0 * v0 * sin(rad) * sin(rad) / (2 * g)
+    }
+
+    static func parabolaValue(a: Double, vertexX: Double, vertexY: Double, at x: Double) -> Double {
+        a * (x - vertexX) * (x - vertexX) + vertexY
+    }
+
     private func compileProjectile(title: String, language: String) -> Illustration? {
         let v0 = params["v0"]?.number ?? 20
         let angle = params["angle"]?.number ?? 45
         let g = params["g"]?.number ?? 9.8
         let rad = angle * Double.pi / 180
         let tan = tan(rad), cos = cos(rad)
-        let range = v0 * v0 * sin(2 * rad) / g
-        let height = v0 * v0 * sin(rad) * sin(rad) / (2 * g)
+        let range = Self.projectileRange(v0: v0, angleDegrees: angle, g: g)
+        let height = Self.projectileMaxHeight(v0: v0, angleDegrees: angle, g: g)
         let f = "x*\(tan) - \(g)*x^2/(2*\(v0*v0)*\(cos)*\(cos))"
         var template = IllustrationTemplate(kind: .function, f: f, xMin: 0, xMax: max(range * 1.05, 1))
         let w = words(language)

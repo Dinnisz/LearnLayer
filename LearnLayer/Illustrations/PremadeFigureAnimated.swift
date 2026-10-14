@@ -25,8 +25,26 @@ extension PremadeFigure {
         case heap, hashTable, graph, complexityChart
     }
 
+    /// Animated kinds the model and gallery may use. Compilers for other kinds stay in the app for later.
+    static let offeredAnimatedKinds: [AnimatedKind] = AnimatedKind.allCases.filter { kind in
+        switch kind {
+        case .surface3D, .gradientField: return false
+        default: return true
+        }
+    }
+
+    /// Whether this figure is offered to the model (gallery, prompt, `compile`).
+    func isOfferedAnimatedFigure() -> Bool {
+        guard let kind = AnimatedKind(rawValue: type) else { return false }
+        switch kind {
+        case .surface3D, .gradientField: return false
+        case .complexityChart: return params["curves"] == nil
+        default: return true
+        }
+    }
+
     func compileAnimated(title: String, language: String) -> Illustration? {
-        guard let kind = AnimatedKind(rawValue: type) else { return nil }
+        guard isOfferedAnimatedFigure(), let kind = AnimatedKind(rawValue: type) else { return nil }
         let scene: Illustration?
         switch kind {
         case .limitApproach: scene = compileLimitApproach(title: title, language: language)

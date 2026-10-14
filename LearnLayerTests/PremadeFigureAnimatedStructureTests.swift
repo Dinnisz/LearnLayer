@@ -188,12 +188,12 @@ import Testing
         #expect(PremadeFigure.complexityValue("2ⁿ", at: 8) == 256 && PremadeFigure.complexityValue("n log n", at: 8) == 24)
         #expect(PremadeFigure.complexityValue("n!", at: 3) == nil)
         #expect(PremadeFigure.complexityName("O(n)") == "n" && PremadeFigure.complexityName("n^2") == "n²" && PremadeFigure.complexityName("2^n") == "2ⁿ")
-        let scene = try #require(AnimatedFigureCheck.scene(figure("complexityChart", #"{"curves": ["1", "log n", "n", "n log n", "n^2", "2^n"], "nMax": 12}"#)))
+        let scene = try #require(AnimatedFigureCheck.scene(figure("complexityChart", #"{}"#)))
         let labels = AnimatedFigureCheck.finalLabels(scene)
-        for name in ["O(1)", "O(log n)", "O(n)", "O(n log n)", "O(n²)", "O(2ⁿ)"] { #expect(labels.contains(name), "missing \(name)") }
-        // Curves are drawn in the order of their growth: the quickest-growing leaves the top of the chart first.
+        for name in ["O(log n)", "O(n)", "O(n log n)", "O(n²)"] { #expect(labels.contains(name), "missing \(name)") }
         let curves = scene.elements.filter { $0.kind == .curve }
-        #expect(curves.count >= 6)
+        #expect(curves.count >= 4)
+        #expect(PremadeFigure.sample("complexityChart", #"{"curves": ["1", "log n", "n", "n log n", "n^2", "2^n"], "nMax": 12}"#).compile(title: "t", language: "English") == nil)
         #expect(PremadeFigure.sample("complexityChart", #"{"curves": ["n!"]}"#).compile(title: "t", language: "English") == nil)
         #expect(PremadeFigure.sample("complexityChart", #"{"nMax": 2}"#).compile(title: "t", language: "English") == nil)
     }
