@@ -17,7 +17,7 @@ extension PremadeFigure {
         // Physics
         case freeBody, circularMotion, energyBars, collision, springOscillator, resistorNetwork, atwood
         // Chemistry and biology
-        case lewisStructure, reactionProfile, titrationCurve, iceTable, periodicTrends
+        case lewisStructure, reactionProfile, titrationCurve, iceTable, periodicTrends, concentrationTime
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -44,6 +44,7 @@ extension PremadeFigure {
         case .titrationCurve: scene = compileTitrationCurve(title: title, language: language)
         case .iceTable: scene = compileICETable(title: title, language: language)
         case .periodicTrends: scene = compilePeriodicTrends(title: title, language: language)
+        case .concentrationTime: scene = compileConcentrationTime(title: title, language: language)
         default: scene = nil
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
@@ -75,11 +76,12 @@ extension PremadeFigure {
         "titrationCurve {acid \"strong\"|\"weak\", Ca mol/L and Va mL of the acid, Cb mol/L of the strong base, pKa for a weak acid} — the pH of an acid titrated with a strong base: starting pH, equivalence point and, for a weak acid, the half-equivalence point where pH = pKa;",
         "iceTable {reactants [{name, coeff, c0}], products [{name, coeff, c0}] (1…2 species each, names of at most 6 characters, c0 initial mol/L), K the equilibrium constant Kc} — the Initial–Change–Equilibrium table solved for x, with Kc checked;",
         "periodicTrends {series \"period2\"|\"period3\"|\"group1\"|\"group17\", property \"radius\"|\"ionization\"|\"electronegativity\"} — measured values of one period or group as a chart with the overall trend and the elements that go against it;",
+        "concentrationTime {order 0|1|2, k the rate constant, A0 the initial concentration in mol/L} — [A] against t for a reaction of order 0, 1 or 2 with its successive half-lives and the straight line that tells the order;",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood", "reactionProfile", "titrationCurve", "iceTable",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood", "reactionProfile", "titrationCurve", "iceTable", "concentrationTime",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -157,6 +159,9 @@ extension PremadeFigure {
         sample("periodicTrends", #"{"series": "group1", "property": "ionization"}"#),
         sample("periodicTrends", #"{"series": "group17", "property": "electronegativity"}"#),
         sample("periodicTrends", #"{"series": "period3", "property": "electronegativity"}"#),
+        sample("concentrationTime", #"{"order": 0, "k": 0.05, "A0": 1}"#),
+        sample("concentrationTime", #"{"order": 1, "k": 0.1, "A0": 1}"#),
+        sample("concentrationTime", #"{"order": 2, "k": 0.1, "A0": 1}"#),
     ]
 }
 

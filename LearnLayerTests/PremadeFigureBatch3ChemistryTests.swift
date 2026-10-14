@@ -476,4 +476,102 @@ import Testing
         // Defaults: period 2 and the first ionization energy.
         #expect(figure("periodicTrends", "{}").compile(title: "t", language: "English") != nil)
     }
+
+    // MARK: Concentration against time
+
+    @Test func integratedRateLawsGiveTheRightHalfLives() {
+        let zero = PremadeFigure.Kinetics(order: 0, rate: 0.05, initial: 1)
+        let first = PremadeFigure.Kinetics(order: 1, rate: 0.1, initial: 1)
+        let second = PremadeFigure.Kinetics(order: 2, rate: 0.1, initial: 1)
+        // [A] has halved at the first half-life, whatever the order: t½ = [A]₀/2k, ln 2/k, 1/(k[A]₀).
+        #expect(abs(zero.time(whenHalvedTimes: 1) - 10) < 1e-12 && abs(zero.concentration(at: 10) - 0.5) < 1e-12)
+        #expect(abs(first.time(whenHalvedTimes: 1) - log(2) / 0.1) < 1e-12 && abs(first.concentration(at: log(2) / 0.1) - 0.5) < 1e-12)
+        #expect(abs(second.time(whenHalvedTimes: 1) - 10) < 1e-12 && abs(second.concentration(at: 10) - 0.5) < 1e-12)
+        // Successive half-lives: first order constant; second order doubles each time; zero order halves each time.
+        for n in 1...3 {
+            #expect(abs(first.halfLife(n) - log(2) / 0.1) < 1e-9, "first order: t½ is constant")
+            #expect(abs(first.concentration(at: first.time(whenHalvedTimes: n)) - 1 / pow(2, Double(n))) < 1e-9)
+            #expect(abs(second.concentration(at: second.time(whenHalvedTimes: n)) - 1 / pow(2, Double(n))) < 1e-9)
+            #expect(abs(zero.concentration(at: zero.time(whenHalvedTimes: n)) - 1 / pow(2, Double(n))) < 1e-9)
+        }
+        #expect(abs(second.halfLife(2) - 2 * second.halfLife(1)) < 1e-9 && abs(second.halfLife(3) - 2 * second.halfLife(2)) < 1e-9)
+        #expect(abs(zero.halfLife(2) - zero.halfLife(1) / 2) < 1e-9 && abs(zero.halfLife(3) - zero.halfLife(2) / 2) < 1e-9)
+        // The straight-line forms have slope −k (orders 0 and 1) and +k (order 2).
+        for kinetics in [zero, first, second] {
+            let slope = (kinetics.linearized(at: 10) - kinetics.linearized(at: 0)) / 10
+            #expect(abs(slope - kinetics.slope) < 1e-12)
+            #expect(abs((kinetics.linearized(at: 20) - kinetics.linearized(at: 10)) / 10 - kinetics.slope) < 1e-12, "a line has one slope")
+        }
+        #expect(zero.slope == -0.05 && first.slope == -0.1 && second.slope == 0.1)
+        // Zero order runs out at [A]₀/k; the others are shown for four half-lives.
+        #expect(zero.duration == 20 && abs(first.duration - 4 * log(2) / 0.1) < 1e-9 && abs(second.duration - 150) < 1e-9)
+        #expect(zero.concentration(at: 25) == 0, "never below zero")
+    }
+
+    @Test func concentrationGraphsFollowTheLawsAndTheLineIsStraight() throws {
+        for (order, json) in [(0, #"{"order": 0, "k": 0.05, "A0": 1}"#), (1, #"{"order": 1, "k": 0.1, "A0": 1}"#), (2, #"{"order": 2, "k": 0.1, "A0": 1}"#)] {
+            let built = try scene("concentrationTime", json)
+            let kinetics = try #require(figure("concentrationTime", json).kinetics())
+            let frames = PremadeFigure.kineticsFrames(kinetics)
+            let time = 0.95 * (built.duration ?? 0)
+            let curves = built.elements.filter { $0.kind == .curve }
+            #expect(curves.count == 2, "order \(order): the curve and the line")
+            let concentration = AnimatedFigureCheck.curvePoints(curves[0], built, at: time, samples: 120)
+            let line = AnimatedFigureCheck.curvePoints(curves[1], built, at: time, samples: 120)
+            // Each point is where the law says: back from world to chemistry through the frames.
+            for point in concentration {
+                let t = (point.x - frames.concentration.left) / frames.concentration.kx
+                let value = frames.concentration.yLow + (point.y - frames.concentration.bottom) / frames.concentration.ky
+                #expect(abs(value - kinetics.concentration(at: t)) < 2e-3 * max(1, kinetics.initial), "order \(order) at t = \(t)")
+            }
+            for point in line {
+                let t = (point.x - frames.line.left) / frames.line.kx
+                let value = frames.line.yLow + (point.y - frames.line.bottom) / frames.line.ky
+                #expect(abs(value - kinetics.linearized(at: t)) < 2e-3 * max(1, abs(value)), "order \(order) line at t = \(t)")
+            }
+            // The right-hand graph is straight: all its segments have the same slope.
+            let slopes = zip(line, line.dropFirst()).map { ($1.y - $0.y) / ($1.x - $0.x) }
+            #expect(slopes.allSatisfy { abs($0 - slopes[0]) < 1e-3 }, "order \(order)")
+            #expect((slopes[0] < 0) == (kinetics.slope < 0))
+            // Three half-life marks, each dot at [A]₀/2, /4, /8 above its time.
+            let dots = try built.elements.filter { $0.kind == .point }.map { Point2D(x: try #require(CompiledIllustration(built).value($0.x, AnimatedFigureCheck.values(at: time))),
+                                                                                       y: try #require(CompiledIllustration(built).value($0.y, AnimatedFigureCheck.values(at: time)))) }
+            #expect(dots.count == 3)
+            for (index, dot) in dots.enumerated() {
+                let t = (dot.x - frames.concentration.left) / frames.concentration.kx
+                let value = frames.concentration.yLow + (dot.y - frames.concentration.bottom) / frames.concentration.ky
+                #expect(abs(t - kinetics.time(whenHalvedTimes: index + 1)) < 1e-2 * kinetics.duration && abs(value - 1 / pow(2, Double(index + 1))) < 5e-3)
+            }
+        }
+    }
+
+    @Test func concentrationFigureWritesTheLawAndTheHalfLives() throws {
+        let first = try scene("concentrationTime", #"{"order": 1, "k": 0.1, "A0": 1}"#)
+        let labels = AnimatedFigureCheck.finalLabels(first)
+        #expect(labels.contains("Ordem 1: v = k[A]  ·  [A] = [A]₀·e⁻ᵏᵗ"), "\(labels)")
+        #expect(labels.contains { $0.contains("ln [A] em função de t é uma reta de declive −k = −0,1 s⁻¹") }, "\(labels)")
+        let halves = AnimatedFigureCheck.labels(first, at: Teach.start(2) + 1.0)
+        #expect(halves.contains("Meias-vidas: 6,93; 6,93; 6,93 s (meias-vidas iguais)"), "\(halves)")
+        let second = try scene("concentrationTime", #"{"order": 2, "k": 0.1, "A0": 1}"#)
+        #expect(AnimatedFigureCheck.labels(second, at: Teach.start(2) + 1.0).contains("Meias-vidas: 10; 20; 40 s (cada meia-vida é o dobro da anterior)"))
+        #expect(AnimatedFigureCheck.finalLabels(second).contains { $0.contains("1/[A] em função de t é uma reta de declive +k = 0,1 L·mol⁻¹·s⁻¹") })
+        let zero = try scene("concentrationTime", #"{"order": 0}"#)
+        #expect(AnimatedFigureCheck.labels(zero, at: Teach.start(2) + 1.0).contains("Meias-vidas: 10; 5; 2,5 s (cada meia-vida é metade da anterior)"))
+        #expect(AnimatedFigureCheck.finalLabels(zero).contains("Ordem 0: v = k  ·  [A] = [A]₀ − kt"))
+        // Three steps, one for each thing the figure shows: the curve, the half-lives, the line.
+        #expect(first.stepPlayback?.stepCount == 4)
+    }
+
+    @Test func concentrationSlidersAndRefusals() throws {
+        let base = figure("concentrationTime", #"{"order": 1, "k": 0.1, "A0": 1}"#)
+        #expect(base.needsParameterRecompile)
+        let faster = try #require(base.mergingParameters(["k": 0.2, "A0": 1]).compile(title: "t", language: AnimatedFigureCheck.language))
+        #expect(AnimatedFigureCheck.labels(faster, at: Teach.start(2) + 1.0).contains("Meias-vidas: 3,47; 3,47; 3,47 s (meias-vidas iguais)"), "\(AnimatedFigureCheck.labels(faster, at: Teach.start(2) + 1.0))")
+        // For a second-order reaction a bigger [A]₀ makes the half-life shorter: t½ = 1/(k[A]₀).
+        let dilute = try #require(figure("concentrationTime", #"{"order": 2, "k": 0.1, "A0": 0.5}"#).kinetics()), concentrated = try #require(figure("concentrationTime", #"{"order": 2, "k": 0.1, "A0": 2}"#).kinetics())
+        #expect(concentrated.halfLife(1) < dilute.halfLife(1))
+        for json in [#"{}"#, #"{"order": 3}"#, #"{"order": 1, "k": -1}"#, #"{"order": 1, "A0": 0}"#, #"{"order": 1.5}"#] {
+            #expect(figure("concentrationTime", json).compile(title: "t", language: "English") == nil, "\(json)")
+        }
+    }
 }

@@ -788,3 +788,130 @@ extension PremadeFigure {
         return canvas.illustration(title: title, duration: Anim.duration(endingAt: (boundaries.last ?? 0) + 1.0))
     }
 }
+
+// MARK: - Concentration against time
+
+extension PremadeFigure {
+    /// A reaction A → products of order 0, 1 or 2: [A] against t, with the successive half-lives.
+    struct Kinetics: Equatable {
+        var order: Int
+        var rate: Double
+        var initial: Double
+
+        func concentration(at t: Double) -> Double {
+            switch order {
+            case 0: return max(initial - rate * t, 0)
+            case 1: return initial * exp(-rate * t)
+            default: return 1 / (1 / initial + rate * t)
+            }
+        }
+
+        /// When [A] has fallen to [A]₀/2ⁿ.
+        func time(whenHalvedTimes n: Int) -> Double {
+            let factor = pow(2.0, Double(n))
+            switch order {
+            case 0: return initial * (1 - 1 / factor) / rate
+            case 1: return Double(n) * log(2) / rate
+            default: return (factor - 1) / (rate * initial)
+            }
+        }
+
+        /// The n-th half-life: the time [A] takes to halve once more, from [A]₀/2ⁿ⁻¹ to [A]₀/2ⁿ.
+        func halfLife(_ n: Int) -> Double { time(whenHalvedTimes: n) - (n > 1 ? time(whenHalvedTimes: n - 1) : 0) }
+
+        /// The quantity that is a straight line against t: [A], ln [A] or 1/[A].
+        func linearized(at t: Double) -> Double {
+            switch order {
+            case 0: return initial - rate * t
+            case 1: return log(initial) - rate * t
+            default: return 1 / initial + rate * t
+            }
+        }
+
+        /// The slope of that line: −k, −k and +k.
+        var slope: Double { order == 2 ? rate : -rate }
+
+        /// The time shown: for order 0 until [A] reaches zero, otherwise until it has halved four times.
+        var duration: Double { order == 0 ? initial / rate : time(whenHalvedTimes: 4) }
+    }
+
+    func kinetics() -> Kinetics? {
+        guard let order = numberParam("order"), order == 0 || order == 1 || order == 2 else { return nil }
+        let defaults = [0: 0.05, 1: 0.1, 2: 0.1]
+        let initial = numberParam("A0") ?? 1, rate = numberParam("k") ?? defaults[Int(order)] ?? 0.1
+        guard (1e-3...1e3).contains(initial), (1e-4...1e3).contains(rate) else { return nil }
+        return Kinetics(order: Int(order), rate: rate, initial: initial)
+    }
+
+    /// The two graphs: [A] on the left, its straight-line form on the right.
+    static func kineticsFrames(_ kinetics: Kinetics) -> (concentration: PremadeFrame, line: PremadeFrame) {
+        let end = kinetics.duration
+        let left = PremadeFrame(xLow: 0, xHigh: end, yLow: -0.04 * kinetics.initial, yHigh: 1.1 * kinetics.initial, left: 1.3, right: 4.6, bottom: 1.75, top: 4.6)
+        let values = [kinetics.linearized(at: 0), kinetics.linearized(at: end)]
+        let low = values.min() ?? 0, high = values.max() ?? 1
+        let pad = max(high - low, 1e-6) * 0.12
+        let right = PremadeFrame(xLow: 0, xHigh: end, yLow: low - pad, yHigh: high + pad, left: 5.9, right: 9.2, bottom: 1.75, top: 4.6)
+        return (left, right)
+    }
+
+    func compileConcentrationTime(title: String, language: String) -> Illustration? {
+        guard let kinetics = kinetics() else { return nil }
+        var canvas = FigureCanvas(language: language)
+        func n(_ value: Double) -> String { canvas.number(value, digits: 3) }
+        let order = kinetics.order
+        let frames = Self.kineticsFrames(kinetics)
+        let end = kinetics.duration
+
+        // Words first.
+        let rateLaw = order == 0 ? "v = k" : (order == 1 ? "v = k[A]" : "v = k[A]²")
+        let integrated = order == 0 ? "[A] = [A]₀ − kt" : (order == 1 ? "[A] = [A]₀·e⁻ᵏᵗ" : "1/[A] = 1/[A]₀ + kt")
+        canvas.caption(canvas.say("Ordem \(order): \(rateLaw)  ·  \(integrated)", "Order \(order): \(rateLaw)  ·  \(integrated)"),
+                       row: 0, color: "white", visible: Anim.after(Teach.start(0)))
+        let intervals = (1...3).map { kinetics.halfLife($0) }
+        let pattern: String
+        switch order {
+        case 0: pattern = canvas.say("cada meia-vida é metade da anterior", "each half-life is half the last")
+        case 1: pattern = canvas.say("meias-vidas iguais", "equal half-lives")
+        default: pattern = canvas.say("cada meia-vida é o dobro da anterior", "each half-life is twice the last")
+        }
+        canvas.caption(canvas.say("Meias-vidas: \(canvas.list(intervals.map { n($0) })) s (\(pattern))", "Half-lives: \(canvas.list(intervals.map { n($0) })) s (\(pattern))"),
+                       row: 1, color: "second", visible: Anim.window(Teach.start(2), Teach.start(3)))
+        let unit = order == 0 ? "mol·L⁻¹·s⁻¹" : (order == 1 ? "s⁻¹" : "L·mol⁻¹·s⁻¹")
+        let lineName = order == 0 ? "[A]" : (order == 1 ? "ln [A]" : "1/[A]")
+        let signed = order == 2 ? "+k" : "−k"
+        canvas.caption(canvas.say("\(lineName) em função de t é uma reta de declive \(signed) = \(order == 2 ? "" : "−")\(n(kinetics.rate)) \(unit)",
+                                  "\(lineName) against t is a straight line of slope \(signed) = \(order == 2 ? "" : "−")\(n(kinetics.rate)) \(unit)"),
+                       row: 1, color: "accent", visible: Anim.after(Teach.start(3)), claim: false)
+
+        // Step 1: the concentration curve.
+        canvas.axes(frames.concentration, xName: "t (s)", yName: "[A] (mol/L)")
+        let curve: String
+        switch order {
+        case 0: curve = "\(Anim.n(kinetics.initial)) - \(Anim.n(kinetics.rate))*x"
+        case 1: curve = "\(Anim.n(kinetics.initial))*exp(-\(Anim.n(kinetics.rate))*x)"
+        default: curve = "1/(1/\(Anim.n(kinetics.initial)) + \(Anim.n(kinetics.rate))*x)"
+        }
+        if let function = PlottedFunction(curve) {
+            canvas.plot(function, in: frames.concentration, from: 0, to: end, color: "white", start: Teach.start(0), end: Teach.start(0) + 1.0)
+        }
+        // Step 2: the concentration halves, again and again: [A]₀/2, /4, /8.
+        for index in 1...3 {
+            let when = Teach.start(2) + 0.4 * Double(index - 1)
+            let t = kinetics.time(whenHalvedTimes: index), value = kinetics.initial / pow(2, Double(index))
+            canvas.line(frames.concentration.x(t), frames.concentration.axisY, frames.concentration.x(t), frames.concentration.y(value), color: "second", dashed: true, visible: Anim.after(when))
+            canvas.line(frames.concentration.left, frames.concentration.y(value), frames.concentration.x(t), frames.concentration.y(value), color: "second", dashed: true, visible: Anim.after(when))
+            canvas.dot(frames.concentration.x(t), frames.concentration.y(value), color: "second", visible: Anim.after(when))
+        }
+        // Step 3: the straight line that tells the order.
+        canvas.axes(frames.line, xName: "t (s)", yName: lineName)
+        if let straight = PlottedFunction(order == 0 ? curve : (order == 1 ? "ln(\(Anim.n(kinetics.initial))) - \(Anim.n(kinetics.rate))*x" : "1/\(Anim.n(kinetics.initial)) + \(Anim.n(kinetics.rate))*x")) {
+            canvas.plot(straight, in: frames.line, from: 0, to: end, color: "accent", start: Teach.start(3), end: Teach.start(3) + 1.0)
+        }
+        canvas.recordSteps([0, Teach.start(0) + 1.05, Teach.start(2) + 1.3, Teach.start(3) + 1.05])
+        let parameters = [
+            Self.slider("k", label: "k (\(unit))", value: kinetics.rate, min: kinetics.rate / 4, max: kinetics.rate * 4),
+            Self.slider("A0", label: "[A]₀ (mol/L)", value: kinetics.initial, min: kinetics.initial / 2, max: kinetics.initial * 2),
+        ]
+        return canvas.illustration(title: title, duration: Anim.duration(endingAt: Teach.start(3) + 2.2), parameters: parameters)
+    }
+}
