@@ -486,44 +486,46 @@ struct FigureCanvas {
     }
 
     /// Axes through zero where it lies in the frame, with a few numbered ticks.
-    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true) {
+    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true, visible: String? = nil) {
         let ay = frame.axisY, ax = frame.axisX
-        arrow(frame.left, ay, frame.right + 0.2, ay, color: "muted")
-        arrow(ax, frame.bottom, ax, frame.top + 0.2, color: "muted")
-        label(xName, frame.right + 0.1, ay + 0.3, anchor: "trailing", color: "white")
-        label(yName, ax + 0.18, frame.top - 0.05, anchor: "leading", color: "white")
+        arrow(frame.left, ay, frame.right + 0.2, ay, color: "muted", visible: visible)
+        arrow(ax, frame.bottom, ax, frame.top + 0.2, color: "muted", visible: visible)
+        label(xName, frame.right + 0.1, ay + 0.3, anchor: "trailing", color: "white", visible: visible)
+        label(yName, ax + 0.18, frame.top - 0.05, anchor: "leading", color: "white", visible: visible)
         guard ticks else { return }
         let xStep = TemplateBuilder.step(for: frame.xHigh - frame.xLow)
         var value = (frame.xLow / xStep).rounded(.up) * xStep
         while value <= frame.xHigh + 1e-9 {
-            if abs(value) > 1e-9 { tick(horizontal: true, at: frame.x(value), on: ay, text: number(value)) }
+            if abs(value) > 1e-9 { tick(horizontal: true, at: frame.x(value), on: ay, text: number(value), visible: visible) }
             value += xStep
         }
         let yStep = TemplateBuilder.step(for: frame.yHigh - frame.yLow)
         value = (frame.yLow / yStep).rounded(.up) * yStep
         while value <= frame.yHigh + 1e-9 {
-            if abs(value) > 1e-9 { tick(horizontal: false, at: frame.y(value), on: ax, text: number(value)) }
+            if abs(value) > 1e-9 { tick(horizontal: false, at: frame.y(value), on: ax, text: number(value), visible: visible) }
             value += yStep
         }
     }
 
-    private mutating func tick(horizontal: Bool, at position: Double, on axis: Double, text: String) {
+    private mutating func tick(horizontal: Bool, at position: Double, on axis: Double, text: String, visible: String?) {
         if horizontal {
-            if label(text, position, axis - 0.3, anchor: "center", color: "muted") {
-                line(position, axis - 0.06, position, axis + 0.06, color: "muted")
+            if label(text, position, axis - 0.3, anchor: "center", color: "muted", visible: visible) {
+                line(position, axis - 0.06, position, axis + 0.06, color: "muted", visible: visible)
             }
-        } else if label(text, axis - 0.14, position, anchor: "trailing", color: "muted") {
-            line(axis - 0.06, position, axis + 0.06, position, color: "muted")
+        } else if label(text, axis - 0.14, position, anchor: "trailing", color: "muted", visible: visible) {
+            line(axis - 0.06, position, axis + 0.06, position, color: "muted", visible: visible)
         }
     }
 
     /// The graph of `function` from `from` to `to`, drawn left to right between the times.
     mutating func plot(_ function: PlottedFunction, in frame: PremadeFrame, from: Double, to: Double, color: String? = "white",
-                       dashed: Bool = false, start: Double = 0, end: Double = 0, visible: String? = nil) {
+                       dashed: Bool = false, start: Double = 0, end: Double = 0, eased: Bool = false, visible: String? = nil) {
         let runs = frame.runs(of: function, from: from, to: to)
         guard let first = runs.first, let last = runs.last else { return }
         let curveX = frame.xText("s"), curveY = frame.yText(function.text(replacing: "s"))
-        let head = end > start ? "\(Anim.n(first.from)) + (\(Anim.n(last.to - first.from)))*\(Anim.ramp(start, end))" : ""
+        // `eased` follows the physics clock (`Anim.simTime`), so a time cursor sits on the drawn head.
+        let progress = eased ? Anim.smoothRamp(start, end) : Anim.ramp(start, end)
+        let head = end > start ? "\(Anim.n(first.from)) + (\(Anim.n(last.to - first.from)))*\(progress)" : ""
         for run in runs {
             for step in 0...60 {
                 let x = run.from + (run.to - run.from) * Double(step) / 60
