@@ -79,11 +79,23 @@ enum SolutionProvider {
     static func cached(groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast) -> ProblemSolution? {
         #if DEBUG
         if bypassCache { return nil }
-        if refreshesOnce, !refreshed.contains(key(for: groupText, figureNote: figureNote, images: images, route: route)) { return nil }
+        if refreshesOnce, !stageReusesSavedAnswer,
+           !refreshed.contains(key(for: groupText, figureNote: figureNote, images: images, route: route)) { return nil }
         #endif
+        if let saved = stored(groupText: groupText, figureNote: figureNote, images: images, route: route) { return saved }
+        if stageReusesSavedAnswer {
+            let other: SolverRoute = route == .fast ? .strong : .fast
+            if let saved = stored(groupText: groupText, figureNote: figureNote, images: images, route: other) {
+                DiskCache<ProblemSolution>.solutions.store(saved, for: key(for: groupText, figureNote: figureNote, images: images, route: route))
+                return saved
+            }
+        }
+        return nil
+    }
+
+    private static func stored(groupText: String, figureNote: String?, images: [Data], route: SolverRoute) -> ProblemSolution? {
         let primary = key(for: groupText, figureNote: figureNote, images: images, route: route)
         if let saved = DiskCache<ProblemSolution>.solutions.cachedScript(for: primary) { return saved }
-        // An answer saved before the stage key: same question, image sizes and all.
         guard stageReusesSavedAnswer else { return nil }
         let legacy = cacheIdentity(
             groupText: groupText, figureNote: figureNote, images: images, route: route, renderingOnly: false

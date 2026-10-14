@@ -273,6 +273,12 @@ final class QuestionSession: SpotlightSession {
                 if route == .strong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
                 return
             }
+            #if DEBUG
+            if SolutionProvider.stageReusesSavedAnswer {
+                self.state = .failed("No saved answer for -stage.")
+                return
+            }
+            #endif
             do {
                 let solution = try await SolutionProvider.solution(
                     groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,

@@ -153,6 +153,23 @@ enum PaperEvaluation {
 
     // MARK: Solving
 
+    /// Seeds the disk cache from a previous `-solve`, so `-stage` re-renders
+    /// without calling the model again.
+    private static func preloadStageSolutions(output: URL) {
+        guard let data = try? Data(contentsOf: output.appendingPathComponent("solutions.json")),
+              let records = try? JSONDecoder().decode([Record].self, from: data) else { return }
+        for record in records {
+            guard let solution = record.solution, let groupText = record.groupText else { continue }
+            let route = SolverRoute(rawValue: record.route ?? "") ?? .strong
+            let model = SolutionProvider.modelName(route: route, hasImages: record.images > 0)
+            let stageKey = SolutionProvider.cacheIdentity(
+                groupText: groupText, figureNote: nil, images: [], route: route,
+                model: model, promptVersion: ProblemPrompt.version, renderingOnly: true
+            )
+            DiskCache<ProblemSolution>.solutions.store(solution, for: stageKey)
+        }
+    }
+
     /// `-items Port639.pdf:1:3,MatA635.pdf:2.2`: just these (paper, label,
     /// optional page) instead of items.json, asked afresh, one at a time, and
     /// drawn only when the Solution view would draw them.
@@ -175,7 +192,10 @@ enum PaperEvaluation {
             try? "Missing or unreadable items.json\n".write(to: output.appendingPathComponent("solutions.md"), atomically: true, encoding: .utf8)
             return
         }
-        if listed != nil { SolutionProvider.refreshesOnce = true }
+        if ProcessInfo.processInfo.arguments.contains("-stage") {
+            preloadStageSolutions(output: output)
+        }
+        if listed != nil, !ProcessInfo.processInfo.arguments.contains("-stage") { SolutionProvider.refreshesOnce = true }
         saved = []
         var records: [Record] = []
         // A few at a time: the models answer in parallel.
