@@ -108,7 +108,12 @@ struct VoiceMascotView: View {
         let orbRadius = maxRadius * radiusScale(breathe: breathe) * scale
         let shapeRadius = maxRadius * 0.9 * scale
         let orbWeight = CGFloat(look.morph.orb)
-        let radius = orbRadius * orbWeight + shapeRadius * (1 - orbWeight)
+        let halo = maxRadius * 0.22 * scale
+        // The outline keeps a full radius, and the fill eases out to the white ring
+        // instead of sitting small inside it.
+        let radius = CGFloat(MascotShapes.bodyRadius(
+            orbRadius: Double(orbRadius), shapeRadius: Double(shapeRadius), halo: Double(halo), morph: look.morph
+        ))
 
         let age = look.cueAge
         let hop = age.map { CGFloat(MascotKinematics.hop(age: $0)) * unit } ?? 0
@@ -140,7 +145,8 @@ struct VoiceMascotView: View {
         if orbWeight > 0.01 {
             var faceContext = context
             faceContext.opacity = Double(orbWeight)
-            let ringRadius = radius + maxRadius * 0.22 * scale
+            let bare = orbRadius * orbWeight + shapeRadius * (1 - orbWeight)
+            let ringRadius = bare + halo * orbWeight
             let ring = CGRect(
                 x: coreCenter.x - ringRadius, y: coreCenter.y - ringRadius, width: ringRadius * 2, height: ringRadius * 2
             )
@@ -177,10 +183,11 @@ struct VoiceMascotView: View {
     ) {
         let body: Path
         if look.morph.isShaped {
-            // A pen in the hand wobbles a little.
+            // A pen in the hand wobbles a little. While it traces a ring, `penTurn`
+            // swings the barrel out past the stroke.
             let jiggle = frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0
-            let outline = MascotShapes.morphed(look.morph).map { point in
-                MascotShapes.rotated(point, by: jiggle)
+            let outline = MascotShapes.covering(look.morph).map { point in
+                MascotShapes.rotated(point, by: frame.penTurn + jiggle)
             }
             var path = Path()
             for (index, point) in outline.enumerated() {
@@ -198,7 +205,7 @@ struct VoiceMascotView: View {
 
         if look.morph.pen > 0.05 {
             // A light band across the barrel, leaning with the pen, away from the nib.
-            let lean = MascotShapes.penTilt + (frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0)
+            let lean = MascotShapes.penTilt + frame.penTurn + (frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0)
             let left = MascotShapes.rotated(MascotPoint(x: -0.22, y: -0.50), by: lean)
             let right = MascotShapes.rotated(MascotPoint(x: 0.22, y: -0.50), by: lean)
             var cut = Path()

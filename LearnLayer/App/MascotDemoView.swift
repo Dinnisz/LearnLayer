@@ -95,7 +95,7 @@ struct MascotPreviewScene: View {
 
     private func mascotFrame(_ sample: MascotPreview.FrameSample) -> MascotFrame {
         let resting = sample.shape == .orb && (sample.beat == .rest || sample.beat == .returnHome)
-        return VoiceMascot.demoFrame(
+        var frame = VoiceMascot.demoFrame(
             presence: resting ? .idle : .speaking,
             expression: resting ? .happy : .focused,
             transient: nil,
@@ -104,6 +104,8 @@ struct MascotPreviewScene: View {
             writing: sample.beat == .underline || sample.beat == .circle || sample.beat == .circleHold,
             shape: sample.shape
         )
+        frame.penTurn = sample.penTurn
+        return frame
     }
 }
 

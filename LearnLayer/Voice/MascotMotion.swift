@@ -61,12 +61,48 @@ nonisolated enum MascotShapes {
     /// the right of the stroke, above the formula rather than across it.
     static let penTilt = 32 * Double.pi / 180
 
-    static func tip(of shape: MascotShape) -> MascotPoint {
+    static func tip(of shape: MascotShape, turnedBy turn: Double = 0) -> MascotPoint {
         switch shape {
         case .orb: return MascotPoint(x: 0, y: 0)
-        case .pen: return rotated(MascotPoint(x: 0, y: 0.95), by: penTilt)
+        case .pen: return rotated(rotated(MascotPoint(x: 0, y: 0.95), by: penTilt), by: turn)
         case .arrow: return MascotPoint(x: 0, y: 0.95)
         }
+    }
+
+    /// Extra rotation, on top of `penTilt`, that aims the barrel along `outward`
+    /// (y growing downward). Zero when `outward` has no direction.
+    static func turn(pointingBarrelOutward outward: MascotPoint) -> Double {
+        let length = hypot(outward.x, outward.y)
+        guard length > 1e-6 else { return 0 }
+        let theta = atan2(outward.x / length, -outward.y / length)
+        return theta - penTilt
+    }
+
+    /// The centre of a closed ring, or nil when `path` is a line. A pen that traces
+    /// the ring uses this to keep its barrel outside.
+    static func ringCenter(of path: [MascotPoint]) -> MascotPoint? {
+        guard path.count >= 12, let first = path.first, let last = path.last else { return nil }
+        var minX = first.x, maxX = first.x, minY = first.y, maxY = first.y
+        var sumX = 0.0, sumY = 0.0
+        for point in path {
+            sumX += point.x
+            sumY += point.y
+            minX = min(minX, point.x)
+            maxX = max(maxX, point.x)
+            minY = min(minY, point.y)
+            maxY = max(maxY, point.y)
+        }
+        let span = hypot(maxX - minX, maxY - minY)
+        guard span > 1, hypot(first.x - last.x, first.y - last.y) < span * 0.5 else { return nil }
+        let count = Double(path.count)
+        return MascotPoint(x: sumX / count, y: sumY / count)
+    }
+
+    /// How far to turn the pen so its barrel points away from the ring's centre.
+    /// A line, or a nib sitting on the centre, leaves the resting tilt alone.
+    static func turn(along path: [MascotPoint], nib: MascotPoint) -> Double {
+        guard let center = ringCenter(of: path) else { return 0 }
+        return turn(pointingBarrelOutward: MascotPoint(x: nib.x - center.x, y: nib.y - center.y))
     }
 
     static let orbOutline: [MascotPoint] = {
@@ -104,6 +140,32 @@ nonisolated enum MascotShapes {
         case .pen: return penOutline
         case .arrow: return arrowOutline
         }
+    }
+
+    /// The blend drawn on screen. A straight blend of the outlines collapses toward
+    /// the centre, so an in-between shape is rebuilt from the blended radius at each
+    /// angle and keeps filling the ring. A settled shape is the outline itself, so
+    /// the nib stays where placement expects it.
+    static func covering(_ morph: MascotMorph) -> [MascotPoint] {
+        let weights = morph.normalized
+        if weights.orb > 0.999 { return orbOutline }
+        if weights.pen > 0.999 { return penOutline }
+        if weights.arrow > 0.999 { return arrowOutline }
+        return (0..<samples).map { index in
+            let angle = outlineAngle(index)
+            let radius = weights.orb * orbRadii[index] + weights.pen * penRadii[index] + weights.arrow * arrowRadii[index]
+            return MascotPoint(x: cos(angle) * radius, y: sin(angle) * radius)
+        }
+    }
+
+    /// The fill's radius while morphing. It eases from the orb out to the white ring
+    /// over the first part of the change, then on to the pen, and does not dip.
+    static func bodyRadius(orbRadius: Double, shapeRadius: Double, halo: Double, morph: MascotMorph) -> Double {
+        let orb = morph.normalized.orb
+        let travel = orbRadius * orb + shapeRadius * (1 - orb)
+        let opened = min(1, max(0, (1 - orb) / 0.45))
+        let expand = opened * opened * (3 - 2 * opened)
+        return travel + max(0, halo) * orb * expand
     }
 
     /// The blend of the three outlines by their weights. The weights ease, so this
@@ -150,6 +212,35 @@ nonisolated enum MascotShapes {
             points.append(MascotPoint(x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along))
         }
         return points
+    }
+
+    private static func outlineAngle(_ index: Int) -> Double {
+        -75.0 * Double.pi / 180 + 2 * Double.pi * Double(index) / Double(samples)
+    }
+
+    private static let orbRadii = (0..<samples).map { radius(of: orbOutline, at: outlineAngle($0)) }
+    private static let penRadii = (0..<samples).map { radius(of: penOutline, at: outlineAngle($0)) }
+    private static let arrowRadii = (0..<samples).map { radius(of: arrowOutline, at: outlineAngle($0)) }
+
+    /// How far the outline reaches from the origin along `angle`.
+    private static func radius(of outline: [MascotPoint], at angle: Double) -> Double {
+        let dx = cos(angle), dy = sin(angle)
+        var best = 0.0
+        let count = outline.count
+        guard count > 1 else { return 0 }
+        for index in 0..<count {
+            let start = outline[index]
+            let end = outline[(index + 1) % count]
+            let ex = end.x - start.x, ey = end.y - start.y
+            let det = ex * dy - ey * dx
+            if abs(det) < 1e-14 { continue }
+            let distance = (ex * start.y - ey * start.x) / det
+            let along = (dx * start.y - dy * start.x) / det
+            if distance > 1e-9, along >= -1e-8, along <= 1 + 1e-8 {
+                best = max(best, distance)
+            }
+        }
+        return best
     }
 }
 
@@ -566,6 +657,8 @@ nonisolated enum MascotPreview {
         /// 0...1 along the stroke being drawn. Zero when nothing is being drawn.
         var stroke: Double
         var trail: [MascotPoint]
+        /// Extra pen rotation while a ring is being traced, so the barrel stays outside it.
+        var penTurn: Double
 
         /// Blue only after the ring has closed, so the stroke is what you see first.
         var symbolBlue: Bool { highlight == .circleSymbol && stroke >= 0.999 }
@@ -644,6 +737,7 @@ nonisolated enum MascotPreview {
         var point: MascotPoint
         var shape: MascotShape
         var drawing: Bool
+        var penTurn = 0.0
     }
 
     private static func beat(at time: Double) -> Moment {
@@ -670,13 +764,16 @@ nonisolated enum MascotPreview {
             return Goal(point: center(placing: .pen, on: tip), shape: .pen, drawing: true)
         case .circle:
             let tip = point(on: circlePath, fraction: MascotKinematics.ease(progress(moment)))
-            return Goal(point: center(placing: .pen, on: tip), shape: .pen, drawing: true)
+            let turn = MascotShapes.turn(along: circlePath, nib: tip)
+            return Goal(point: center(placing: .pen, on: tip, turnedBy: turn), shape: .pen, drawing: true, penTurn: turn)
         case .circleHold:
             let tip = circlePath.last ?? lineAnchor
-            return Goal(point: center(placing: .pen, on: tip), shape: .pen, drawing: false)
+            let turn = MascotShapes.turn(along: circlePath, nib: tip)
+            return Goal(point: center(placing: .pen, on: tip, turnedBy: turn), shape: .pen, drawing: false, penTurn: turn)
         case .becomeOrb:
             let tip = circlePath.last ?? lineAnchor
-            return Goal(point: center(placing: .pen, on: tip), shape: .orb, drawing: false)
+            let turn = MascotShapes.turn(along: circlePath, nib: tip)
+            return Goal(point: center(placing: .pen, on: tip, turnedBy: turn), shape: .orb, drawing: false, penTurn: turn)
         case .returnHome:
             return Goal(point: home, shape: .orb, drawing: false)
         }
@@ -718,7 +815,8 @@ nonisolated enum MascotPreview {
             center: center,
             highlight: highlight,
             stroke: stroke,
-            trail: trail
+            trail: trail,
+            penTurn: goal(moment).penTurn
         )
     }
 
@@ -727,8 +825,8 @@ nonisolated enum MascotPreview {
         return min(1, max(0, moment.local / moment.length))
     }
 
-    private static func center(placing shape: MascotShape, on tip: MascotPoint) -> MascotPoint {
-        let offset = MascotShapes.tip(of: shape)
+    private static func center(placing shape: MascotShape, on tip: MascotPoint, turnedBy turn: Double = 0) -> MascotPoint {
+        let offset = MascotShapes.tip(of: shape, turnedBy: turn)
         return MascotPoint(x: tip.x - offset.x * VoiceMascot.reach, y: tip.y - offset.y * VoiceMascot.reach)
     }
 

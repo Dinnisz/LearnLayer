@@ -70,6 +70,7 @@ struct VoiceMascotExerciseOverlay: View {
         var point: MascotPoint
         var shape: MascotShape
         var smoothTime: Double
+        var penTurn = 0.0
     }
 
     @ViewBuilder
@@ -77,7 +78,7 @@ struct VoiceMascotExerciseOverlay: View {
         let goal = self.goal(base: base, perched: perched, size: size, origin: origin, now: now)
         let position = chaser.advance(to: goal.point, smoothTime: goal.smoothTime, now: now, snap: !base.animates)
         let trail = chaser.trail
-        let frame = shaped(base, goal.shape)
+        let frame = shaped(base, goal.shape, turn: goal.penTurn)
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
                 drawTrail(in: &context, trail: trail, now: now)
@@ -106,9 +107,10 @@ struct VoiceMascotExerciseOverlay: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
-    private func shaped(_ frame: MascotFrame, _ shape: MascotShape) -> MascotFrame {
+    private func shaped(_ frame: MascotFrame, _ shape: MascotShape, turn: Double) -> MascotFrame {
         var copy = frame
         copy.shape = frame.animates ? shape : .orb
+        copy.penTurn = frame.animates ? turn : 0
         return copy
     }
 
@@ -126,17 +128,20 @@ struct VoiceMascotExerciseOverlay: View {
         }
         let local = target.moved(byX: -Double(origin.x), y: -Double(origin.y))
         let point: MascotPoint
+        let turn: Double
         if target.shape == .orb {
             point = local.center
+            turn = 0
         } else {
             let tip = local.tip(at: now)
-            let offset = MascotShapes.tip(of: target.shape)
+            turn = target.shape == .pen ? MascotShapes.turn(along: local.path, nib: tip) : 0
+            let offset = MascotShapes.tip(of: target.shape, turnedBy: turn)
             point = MascotPoint(x: tip.x - offset.x * VoiceMascot.reach, y: tip.y - offset.y * VoiceMascot.reach)
         }
         let distance = hypot(point.x - here.x, point.y - here.y)
         let following = target.isDrawing(at: now) && distance < 90
         return Goal(
-            point: point, shape: target.shape,
+            point: point, shape: target.shape, penTurn: turn,
             smoothTime: following ? MascotKinematics.followSmoothTime : MascotKinematics.travelSmoothTime(distance: distance)
         )
     }
