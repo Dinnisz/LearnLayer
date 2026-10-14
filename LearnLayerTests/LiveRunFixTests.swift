@@ -1013,15 +1013,14 @@ import Testing
         )
         #expect(spare.width == 70)
 
+        // Step 3 reads as written: the approximation is its own aside, whole,
+        // and 20,09 keeps its decimal comma ("20, 09" is a list).
         let used = "Usa-se e³ > 4 (e³ ≈ 20,09), pois e > 2"
         let pieces = NoteMath.pieces(used)
-        let joined = pieces.map(\.text).joined()
-        #expect(joined.contains("20,09"))
-        #expect(joined.contains("pois"))
-        #expect(pieces.contains { $0.isMath && $0.text.contains("e³ > 4") && $0.text.contains("≈") && $0.text.contains("20,09") })
-        #expect(pieces.contains { !$0.isMath && $0.text.contains("Usa-se") })
-        #expect(pieces.contains { !$0.isMath && $0.text.contains("pois") })
-        #expect(pieces.contains { $0.isMath && $0.text.contains("e > 2") && !$0.text.contains("³") })
+        #expect(pieces.map(\.text).joined() == used)
+        #expect(pieces.filter(\.isMath).map(\.text) == ["e³ > 4", "(e³ ≈ 20,09),", "e > 2"])
+        #expect(NoteMath.latex("(e³ ≈ 20,09),").contains("20{,}09"))
+        #expect(LatexText.normalized(NoteMath.latex("(e³ ≈ 20,09)")).contains(#"20\decimalcomma 09"#))
 
         let conclusion = "Como g(0) < 0 < g(−1), o teorema de Bolzano garante um zero."
         let ending = NoteMath.pieces(conclusion)
