@@ -225,7 +225,7 @@ extension MathView {
 }
 
 /// The formula drawn once into an image, which SwiftUI can size exactly.
-private struct MathLabel: View {
+struct MathLabel: View {
     let latex: String
     /// The solver's own LaTeX, for the readable fallback.
     let source: String
@@ -285,8 +285,12 @@ private struct MathLabel: View {
         label.textAlignment = .center
         label.latex = latex
         guard label.error == nil, label.mathList != nil else { return nil }
-        let size = label.fittingSize
+        var size = label.fittingSize
         guard size.width > 0, size.height > 0 else { return nil }
+        // The label centres a formula shorter than half the type size in a
+        // box that tall. In an image only as tall as the formula that lowers
+        // it past the bottom edge, and "x." loses its foot.
+        size.height = max(size.height, fontSize / 2)
         label.frame = CGRect(origin: .zero, size: size)
         label.layout()
         guard let display = label.displayList else { return nil }
@@ -297,11 +301,8 @@ private struct MathLabel: View {
             context.restoreGState()
             return true
         }
-        // The label puts the baseline `descent` above the bottom, and centres
-        // a formula shorter than half the type size.
-        let inked = max(display.ascent + display.descent, fontSize / 2)
-        let fromBottom = (size.height - inked) / 2 + display.descent
-        let typeset = Typeset(image: image, baseline: size.height - fromBottom)
+        // The label puts the baseline `descent` above the bottom.
+        let typeset = Typeset(image: image, baseline: size.height - display.descent)
         cache[key] = typeset
         return typeset
     }
