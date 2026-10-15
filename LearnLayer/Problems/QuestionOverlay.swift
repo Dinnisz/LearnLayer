@@ -185,7 +185,7 @@ struct QuestionOverlay: View {
     /// The solution is open and has a figure (a sign table, a graph, a drawing) beside its steps.
     private var solutionWithFigure: Bool {
         guard let question = active.session as? QuestionSession, question.mode == .solution else { return false }
-        return question.expectsFigure
+        return question.expectsFigure || question.showsIllustration
     }
 
     /// Whether the right-hand column has anything: a graph shown, or the
@@ -351,24 +351,32 @@ struct QuestionPanel: View {
         } else if let figureWidth, session.mode == .solution, session.evidenceAnswer == nil, let part = session.part {
             VStack(alignment: .leading, spacing: 10) {
             if answerIsAbove(part) { wideAnswer(part) }
+            // The question and its steps on the left, the drawing, graph and formulas on the right.
             HStack(alignment: .top, spacing: 32) {
+                VStack(alignment: .leading, spacing: 14) { work }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 24) {
                     if let figure = session.solutionFigure {
                         SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
-                    } else {
+                    } else if session.expectsFigure {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
                             Text("Drawing…").foregroundStyle(.white.opacity(0.6))
                         }
                     }
-                    // Under the figure, so the steps keep the height beside it.
+                    if session.showsGraph, let graph = session.sideGraph {
+                        CurveGraphView(graph: graph, session: session)
+                            .frame(height: 260)
+                            .transition(.opacity)
+                    }
+                    if session.showsIllustration {
+                        IllustrationPanel(session: session)
+                    }
                     if !session.formulasAtHand.isEmpty {
                         FormulaList(formulas: session.formulasAtHand)
                     }
                 }
                 .frame(width: figureWidth, alignment: .top)
-                VStack(alignment: .leading, spacing: 14) { work }
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             }
         } else {
@@ -408,12 +416,12 @@ struct QuestionPanel: View {
             case .variant: variant
             case nil: EmptyView()
             }
-            if !extrasAtSide, session.showsGraph, let graph = session.sideGraph {
+            if !extrasAtSide, !figureColumn, session.showsGraph, let graph = session.sideGraph {
                 CurveGraphView(graph: graph, session: session)
                     .frame(height: 260)
                     .transition(.opacity)
             }
-            if !extrasAtSide, session.showsIllustration, figureWidth == nil {
+            if !extrasAtSide, !figureColumn, session.showsIllustration, figureWidth == nil {
                 IllustrationPanel(session: session)
             }
             if !extrasAtSide, session.mode != .variant, !formulasBesideFigure, !session.formulasAtHand.isEmpty {
@@ -444,9 +452,9 @@ struct QuestionPanel: View {
             if answerIsAbove(part) { wideAnswer(part) }
             if let figureWidth {
                 HStack(alignment: .top, spacing: 12) {
-                    compactFigure(width: figureWidth)
                     SolutionOverview(session: session, part: part, compact: true, showsAnswer: !answerIsAbove(part))
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    compactFigure(width: figureWidth)
                 }
             } else {
                 SolutionOverview(session: session, part: part, compact: true)
@@ -479,6 +487,9 @@ struct QuestionPanel: View {
                 SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
                     .frame(maxWidth: width, maxHeight: 200, alignment: .topLeading)
             }
+        } else if session.showsIllustration {
+            IllustrationPanel(session: session)
+                .frame(width: width, alignment: .topLeading)
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -492,6 +503,9 @@ struct QuestionPanel: View {
     private var formulasBesideFigure: Bool {
         figureWidth != nil && session.mode == .solution && session.evidenceAnswer == nil
     }
+
+    /// The wide solution keeps its figure, graph and drawing in the right column.
+    private var figureColumn: Bool { formulasBesideFigure && !compact }
 
     /// "Uses your result from I.1", with that result one click away.
     @ViewBuilder

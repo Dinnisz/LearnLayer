@@ -412,6 +412,9 @@
     "The key couldn’t be saved in your Keychain." : {
 
     },
+    "Reading the passage…" : {
+      "comment" : "Shown in the key points while the passage is still arriving."
+    },
     "Thinking…" : {
 
     },
