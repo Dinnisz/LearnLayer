@@ -18,6 +18,8 @@ extension PremadeFigure {
         case freeBody, circularMotion, energyBars, collision, springOscillator, resistorNetwork, atwood
         // Chemistry and biology
         case lewisStructure, reactionProfile, titrationCurve, iceTable, periodicTrends, concentrationTime, punnettSquare
+        // Physics and chemistry of matter
+        case heatingCurve
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
@@ -46,6 +48,7 @@ extension PremadeFigure {
         case .periodicTrends: scene = compilePeriodicTrends(title: title, language: language)
         case .concentrationTime: scene = compileConcentrationTime(title: title, language: language)
         case .punnettSquare: scene = compilePunnettSquare(title: title, language: language)
+        case .heatingCurve: scene = compileHeatingCurve(title: title, language: language)
         }
         // A figure the renderer could not draw is not offered: free-form runs instead.
         guard let scene, CompiledIllustration(scene).isDrawable, !scene.elements.isEmpty else { return nil }
@@ -78,11 +81,12 @@ extension PremadeFigure {
         "periodicTrends {series \"period2\"|\"period3\"|\"group1\"|\"group17\", property \"radius\"|\"ionization\"|\"electronegativity\"} — measured values of one period or group as a chart with the overall trend and the elements that go against it;",
         "concentrationTime {order 0|1|2, k the rate constant, A0 the initial concentration in mol/L} — [A] against t for a reaction of order 0, 1 or 2 with its successive half-lives and the straight line that tells the order;",
         "punnettSquare {parent1, parent2 genotypes such as \"Aa\" or \"AaBb\" (one or two genes, the same genes in both, dominant allele in capitals)} — a Punnett square built cell by cell with the genotype and phenotype counts;",
+        "heatingCurve {m in g, T0 initial temperature in °C (below 0 for ice), T1 final temperature in °C, optional cIce, cWater, cVapour in kJ/(kg·K) and Lf, Lv in kJ/kg} — the heating curve of water: temperature against the energy supplied, with the warming stages (Q = m·c·ΔT) and the plateaus where it melts at 0 °C and boils at 100 °C (Q = m·L);",
     ].joined(separator: " ")
 
     /// Batch 3 types that offer sliders: each slider recompiles the figure locally (no model call).
     static let batch3SliderTypes: Set<String> = [
-        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood", "reactionProfile", "titrationCurve", "iceTable", "concentrationTime",
+        "modulus", "bolzano", "sequenceTerms", "argandPlane", "space3D", "solids", "probabilityTree", "vennDiagram", "freeBody", "circularMotion", "energyBars", "collision", "springOscillator", "resistorNetwork", "atwood", "reactionProfile", "titrationCurve", "iceTable", "concentrationTime", "heatingCurve",
     ]
 
     /// Sliders that stand for whole numbers, with the range they are held to ("type.param").
@@ -163,6 +167,9 @@ extension PremadeFigure {
         sample("concentrationTime", #"{"order": 0, "k": 0.05, "A0": 1}"#),
         sample("concentrationTime", #"{"order": 1, "k": 0.1, "A0": 1}"#),
         sample("concentrationTime", #"{"order": 2, "k": 0.1, "A0": 1}"#),
+        sample("heatingCurve", #"{"m": 100, "T0": -20, "T1": 120}"#),
+        sample("heatingCurve", #"{"m": 200, "T0": -10, "T1": 60}"#),
+        sample("heatingCurve", #"{"m": 50, "T0": -15, "T1": 100}"#),
         sample("punnettSquare", #"{"parent1": "Aa", "parent2": "Aa"}"#),
         sample("punnettSquare", #"{"parent1": "Aa", "parent2": "aa"}"#),
         sample("punnettSquare", #"{"parent1": "AaBb", "parent2": "AaBb"}"#),

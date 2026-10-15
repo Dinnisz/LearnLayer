@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "15"
+    static let version = "16"
 
     static func system(language: String) -> String {
         """
@@ -103,6 +103,8 @@ enum IllustrationPrompt {
         true|false} — what follows from one proposition being true or false. Use the \
         figure that matches the question; \
         otherwise a template or free-form as before.
+        - The heating of ice, water and steam — energy per stage, melting \
+        and boiling plateaus — is the premade "heatingCurve", not a template or free-form.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \
         out itself, so you give only the facts, taken from the verified solution, \
@@ -110,7 +112,7 @@ enum IllustrationPrompt {
         ones its kind doesn't use are null. A graph or the behaviour of a function \
         (monotony, extrema, zeros, a tangent, an equation solved graphically) → \
         "function"; measured values, a table of data, a regression or calibration \
-        line, a heating curve → "series"; complex numbers → "complexPlane"; angles \
+        line, measured temperatures against time → "series"; complex numbers → "complexPlane"; angles \
         and trigonometric values → "unitCircle"; forces on a body on a slope → \
         "inclinedPlane"; events to order → "timeline"; points, segments, circles \
         and polygons in a referential → "geometry". If the question gives a \
@@ -128,7 +130,7 @@ enum IllustrationPrompt {
         branches, the branch the question is about, on its own interval), "marks" [{"x" an exact \
         expression ("ln(2)", "pi/3"), "text" short ("min (0; 4−e³)")}] for the \
         points the answer is about, "tangent" true when a tangent line matters.
-          • "series" (measured data, a calibration line, a heating curve): \
+          • "series" (measured data, a calibration line, measured temperatures): \
         "points" [{"x", "y" numbers, "text" null, "answer" false}], "xName"/"yName" \
         short symbols ("t", "d"), "xUnit"/"yUnit" ("s", "m"), "connect" true for \
         a curve through the data in order, "fit" "linear", "throughOrigin" or "none".
@@ -136,8 +138,11 @@ enum IllustrationPrompt {
         ("pi/6", or "x" for a generic angle the student drags), "text" ("α")}], \
         "showSinCos".
           • "complexPlane": "points" [{"x" real part, "y" imaginary part, "text" \
-        ("z", "w"), "answer" true for the point that IS the answer}], "radius" of \
-        a circle that matters or null.
+        (its name: "z", "z²", "z̄", "1/z"), "answer" true for the point that IS the \
+        answer}], "radius" of a circle that matters or null. When the question asks \
+        for the affix of a number derived from z (z², z̄, 1/z), include z and that \
+        number as two points, the derived one with "answer" true; the app writes each \
+        point's coordinates and draws dashed guides to the axes.
           • "inclinedPlane" (a body on a slope): "angle" in degrees, "forces" \
         [{"kind" weight, normal, friction, applied or tension; "text" ("P", "N", \
         "Fa"); "direction" up-the-plane, down-the-plane, perpendicular, vertical or \
