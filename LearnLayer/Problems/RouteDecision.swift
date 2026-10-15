@@ -9,8 +9,7 @@ import Foundation
 /// it says the item is reading. `needs_strong` on a reading item still stays
 /// fast unless the reason cites a calculation or figure data. Anything else,
 /// including a failed classification, is strong. An obvious equation or unit
-/// skips the classifier and is strong. Math, physics, chemistry, biology, and
-/// geology do the same. Garbled OCR and multiple-choice options that repeat
+/// skips the classifier and is strong. Math, physics and chemistry do the same. Garbled OCR and multiple-choice options that repeat
 /// each other's wording do too. A comparison across two texts or excerpts
 /// does too. A subject never forces the fast model.
 enum RouteDecision {
@@ -130,13 +129,17 @@ enum RouteDecision {
         return false
     }
 
-    /// "Math" / "Física" / "Biologia" / "数学" lean toward the strong model. "História" does not.
+    /// "Math" / "Física" / "Química" / "数学" lean toward the strong model. "História" does not.
+    /// Biology and Geology do not either: their reading items (a text, a
+    /// figure's caption) go to the fast model when the classifier says reading;
+    /// their calculations are caught by the equation and unit checks and by the
+    /// classifier, and anything it can't classify is strong.
     static func subjectPushesStrong(_ subject: String) -> Bool {
         let name = fold(subject)
         if name.contains("macs") { return true }
-        let stems = ["math", "matem", "phys", "fisic", "chem", "quim", "calc", "algebr", "geometr", "statist", "biolog", "geolog"]
+        let stems = ["math", "matem", "phys", "fisic", "chem", "quim", "calc", "algebr", "geometr", "statist"]
         if stems.contains(where: { name.contains($0) }) { return true }
-        let native = ["数学", "物理", "化学", "生物", "幾何", "几何", "统计", "統計", "地质", "地質", "رياضيات", "فيزياء", "كيمياء", "أحياء", "جيولوجيا"]
+        let native = ["数学", "物理", "化学", "幾何", "几何", "统计", "統計", "رياضيات", "فيزياء", "كيمياء"]
         return native.contains { subject.contains($0) }
     }
 

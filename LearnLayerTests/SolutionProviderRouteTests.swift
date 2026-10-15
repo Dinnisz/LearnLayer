@@ -70,9 +70,13 @@ struct SolutionProviderRouteTests {
         #expect(RouteDecision.decide(classification: commentary, subject: "数学").needsStrongModel == true)
         #expect(RouteDecision.decide(classification: commentary, subject: "Física").needsStrongModel == true)
         #expect(RouteDecision.decide(classification: commentary, subject: "Química").needsStrongModel == true)
-        #expect(RouteDecision.decide(classification: commentary, subject: "Biology and Geology").needsStrongModel == true)
-        #expect(RouteDecision.decide(classification: commentary, subject: "Biologia e Geologia").reason == "quantitative subject")
-        #expect(RouteDecision.decide(classification: commentary, subject: "Geologia").needsStrongModel == true)
+        // Biology and Geology: a reading item stays fast, anything else is strong.
+        #expect(RouteDecision.decide(classification: commentary, subject: "Biology and Geology").needsStrongModel == false)
+        #expect(RouteDecision.decide(classification: commentary, subject: "Biologia e Geologia").reason != "quantitative subject")
+        #expect(RouteDecision.decide(classification: commentary, subject: "Geologia").needsStrongModel == false)
+        let calculation = RouteDecision.Classification(kind: "calculation", needsStrong: true, reason: "numeric")
+        #expect(RouteDecision.decide(classification: calculation, subject: "Biologia e Geologia").needsStrongModel == true)
+        #expect(RouteDecision.decide(classification: nil, subject: "Biologia e Geologia").needsStrongModel == true)
         #expect(RouteDecision.decide(classification: commentary, subject: "História A").needsStrongModel == false)
         #expect(RouteDecision.decide(classification: commentary, subject: "Filosofia").needsStrongModel == false)
         #expect(RouteDecision.decide(classification: nil, subject: "History A").needsStrongModel == true)
@@ -504,7 +508,7 @@ struct SolutionProviderRouteTests {
             return RouteDecision.Classification(kind: "reading", needsStrong: false, reason: "commentary on a text")
         }
         defer { QuestionClassifier.mock = nil }
-        let quantitative = ["Mathematics", "Matemática", "数学", "Física", "Física e Química A", "MACS", "Química", "Biology and Geology", "Biologia e Geologia", "Biologie", "Geologia"]
+        let quantitative = ["Mathematics", "Matemática", "数学", "Física", "Física e Química A", "MACS", "Química"]
         for subject in quantitative {
             let before = calls.value
             let route = try? await SolutionProvider.classifiedRoute(groupText: "Who wrote the Principia?", images: [], subject: subject)
@@ -512,7 +516,7 @@ struct SolutionProviderRouteTests {
             #expect(route?.reason == "quantitative subject", "\(subject)")
             #expect(calls.value == before, "\(subject)")
         }
-        let readingSubjects = ["History", "História A", "Philosophie", "English"]
+        let readingSubjects = ["History", "História A", "Philosophie", "English", "Biology and Geology", "Biologia e Geologia", "Biologie", "Geologia"]
         for subject in readingSubjects {
             let route = try? await SolutionProvider.classifiedRoute(groupText: "Who wrote the Principia?", images: [], subject: subject)
             #expect(route?.needsStrongModel == false, "\(subject)")
@@ -604,9 +608,9 @@ struct SolutionProviderRouteTests {
         let biologyRoute = try? await SolutionProvider.classifiedRoute(
             groupText: biology, images: [], subject: "Biology and Geology"
         )
-        #expect(biologyRoute?.needsStrongModel == true)
-        #expect(biologyRoute?.reason == "quantitative subject")
-        #expect(calls.value == 2)
+        #expect(biologyRoute?.needsStrongModel == false)
+        #expect(biologyRoute?.kind == "reading")
+        #expect(calls.value == 3)
     }
 
     @Test func extraPagesDoNotMakeAReadingQuestionStrong() async {
@@ -642,8 +646,9 @@ struct SolutionProviderRouteTests {
         let biology = try? await SolutionProvider.classifiedRoute(
             groupText: "Name the organelle that produces ATP.", images: [], subject: "Biology and Geology"
         )
-        #expect(biology?.reason == "quantitative subject")
-        #expect(calls.value == 0)
+        #expect(biology?.needsStrongModel == false)
+        #expect(biology?.kind == "reading")
+        #expect(calls.value == 1)
     }
     #endif
 
@@ -694,10 +699,11 @@ struct SolutionProviderRouteTests {
         #expect(RouteDecision.hardOverride(groupText: distinct) == nil)
         #expect(RouteDecision.hardOverride(groupText: "desde que essa ação (A) seja") == nil)
         #expect(RouteDecision.hardOverride(groupText: "ocorre (A) (B) (C) (D)") == nil)
-        #expect(RouteDecision.decide(classification: reading(), subject: "Biology and Geology").reason == "quantitative subject")
-        #expect(RouteDecision.decide(classification: reading(), subject: "Biologia e Geologia").needsStrongModel == true)
-        #expect(RouteDecision.subjectPushesStrong("Geologia"))
-        #expect(RouteDecision.subjectPushesStrong("Biologie"))
+        #expect(RouteDecision.decide(classification: reading(), subject: "Biology and Geology").needsStrongModel == false)
+        #expect(RouteDecision.decide(classification: reading(), subject: "Biologia e Geologia").kind == "reading")
+        #expect(!RouteDecision.subjectPushesStrong("Geologia"))
+        #expect(!RouteDecision.subjectPushesStrong("Biologie"))
+        #expect(RouteDecision.subjectPushesStrong("Química"))
         #expect(!RouteDecision.subjectPushesStrong("Filosofia"))
         #expect(!RouteDecision.subjectPushesStrong("História A"))
     }
