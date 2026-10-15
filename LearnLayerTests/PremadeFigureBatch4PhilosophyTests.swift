@@ -221,7 +221,19 @@ import Testing
                 }
                 // Every cell of a highlighted row, including the conclusion's, is inside the highlight.
                 let highlights = Batch4Check.boxSpans(scene, at: 0.95 * (scene.duration ?? 0)).filter { $0.minX > 5.2 && $0.maxY - $0.minY < 0.5 }
-                #expect(!highlights.isEmpty, "\(name): no highlighted row")
+                // Only a figure with a row where every premise is true has a row to highlight.
+                let columns = header.sorted { $0.x < $1.x }
+                var variables: [String] = []
+                for column in columns {
+                    guard column.text.count == 1, column.text.first!.isLetter, !variables.contains(column.text) else { break }
+                    variables.append(column.text)
+                }
+                let premiseXs = columns.dropFirst(variables.count).dropLast().map(\.x)
+                let rows = Dictionary(grouping: cells) { ($0.y * 1000).rounded() }
+                let hasCriticalRow = rows.values.contains { row in
+                    premiseXs.allSatisfy { x in row.contains { abs($0.x - x) < 0.002 && ["V", "T"].contains($0.text) } }
+                }
+                if hasCriticalRow { #expect(!highlights.isEmpty, "\(name): no highlighted row") }
                 for highlight in highlights {
                     let row = cells.filter { $0.y > highlight.minY && $0.y < highlight.maxY }
                     #expect(!row.isEmpty, "\(name): a highlighted row with no cells")
@@ -259,7 +271,12 @@ import Testing
         let sentences = scene.elements.compactMap(\.sentence)
         #expect(sentences == ["Se chove, a rua fica molhada.", "Logo, a rua fica molhada."])
         // Drawn in lines, one under the other.
-        let lines = Batch4Check.shownLabels(scene, at: 0.95 * (scene.duration ?? 0)).filter { "Se chove, a rua fica molhada.".contains($0.text) && $0.text.count > 5 }
+        let time = 0.95 * (scene.duration ?? 0)
+        // The premise's own box: the highest box on the left.
+        let box = try #require(Batch4Check.boxSpans(scene, at: time).filter { $0.minX < 2 }.max { $0.maxY < $1.maxY })
+        let lines = Batch4Check.shownLabels(scene, at: time).filter {
+            $0.x > box.minX && $0.x < box.maxX && $0.y > box.minY && $0.y < box.maxY && "Se chove, a rua fica molhada.".contains($0.text) && $0.text.count > 5
+        }
         #expect(lines.count == 2 && lines[0].y > lines[1].y)
     }
 
