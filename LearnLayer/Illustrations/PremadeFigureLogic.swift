@@ -599,17 +599,22 @@ extension PremadeFigure {
         let result = outputs[outputs.count - 1]
 
         // Geometry: a vertical rail per variable, one gate per row, columns by depth.
-        let railX = names.indices.map { 0.75 + 0.55 * Double($0) }
-        let firstX = 2.55, pitchX = 1.25, boxW = 0.7, boxH = 0.6, bubble = 0.2
+        // A small circuit is drawn larger, to use the picture.
+        let roomy = circuit.gates.count <= 2
+        let railX = names.indices.map { 0.75 + 0.7 * Double($0) }
+        let firstX = roomy ? 3.0 : 2.55, pitchX = roomy ? 1.65 : 1.25
+        let boxW = roomy ? 0.95 : 0.7, boxH = roomy ? 0.8 : 0.6, bubble = roomy ? 0.26 : 0.2, pinGap = boxH / 4
         let count = circuit.gates.count
-        let rowPitch = count <= 1 ? 0.0 : min(0.85, 3.0 / Double(count - 1))
+        let rowPitch = count <= 1 ? 0.0 : min(roomy ? 1.3 : 0.85, 3.0 / Double(count - 1))
         let topY = 3.0 + rowPitch * Double(count - 1) / 2
         func centreY(_ gate: Int) -> Double { topY - rowPitch * Double(gate) }
         func boxLeft(_ gate: Int) -> Double { firstX + pitchX * Double(circuit.gates[gate].depth - 1) }
         func outPin(_ gate: Int) -> Double { boxLeft(gate) + boxW + (circuit.gates[gate].kind.inverted ? bubble : 0) }
         func pinY(_ gate: Int, _ slot: Int) -> Double {
-            circuit.gates[gate].sources.count == 1 ? centreY(gate) : centreY(gate) + (slot == 0 ? 0.15 : -0.15)
+            circuit.gates[gate].sources.count == 1 ? centreY(gate) : centreY(gate) + (slot == 0 ? pinGap : -pinGap)
         }
+        // The input labels stand on two rows when there are several, so "p=1 q=0" never run together.
+        func labelY(_ rail: Int) -> Double { names.count == 1 ? 5.0 : (rail % 2 == 0 ? 4.92 : 5.24) }
 
         let inputsAt = 0.9
         func levelTime(_ depth: Int) -> Double { inputsAt + 1.0 * Double(depth) }
@@ -627,11 +632,12 @@ extension PremadeFigure {
         }
         for (index, name) in names.enumerated() {
             let on = inputs[name] ?? false
-            canvas.label("\(name)=\(on ? 1 : 0)", railX[index], 5.0, anchor: "center", color: on ? "accent" : "muted",
+            let top = labelY(index)
+            canvas.label("\(name)=\(on ? 1 : 0)", railX[index], top, anchor: "center", color: on ? "accent" : "muted",
                          visible: Anim.after(0.3))
             if let bottom = lowestTap[name] {
-                canvas.line(railX[index], 4.75, railX[index], bottom, color: "muted")
-                if on { canvas.line(railX[index], 4.75, railX[index], bottom, color: "accent", visible: Anim.after(inputsAt)) }
+                canvas.line(railX[index], top - 0.2, railX[index], bottom, color: "muted")
+                if on { canvas.line(railX[index], top - 0.2, railX[index], bottom, color: "accent", visible: Anim.after(inputsAt)) }
             }
         }
 
@@ -678,10 +684,12 @@ extension PremadeFigure {
         let root = count - 1
         let rootDepthTime = levelTime(circuit.gates[root].depth)
         let stubStart = outPin(root)
-        canvas.line(stubStart, centreY(root), stubStart + 0.3, centreY(root), color: "muted")
-        if result { canvas.line(stubStart, centreY(root), stubStart + 0.3, centreY(root), color: "accent", visible: Anim.after(rootDepthTime)) }
-        canvas.label("S=\(result ? 1 : 0)", stubStart + 0.38, centreY(root), anchor: "leading", color: result ? "accent" : "white",
-                     visible: Anim.after(rootDepthTime))
+        canvas.line(stubStart, centreY(root), stubStart + 0.4, centreY(root), color: "muted")
+        if result { canvas.line(stubStart, centreY(root), stubStart + 0.4, centreY(root), color: "accent", visible: Anim.after(rootDepthTime)) }
+        // The output is named at the gate from the start; its value replaces the question mark when the signal arrives.
+        canvas.label("S=?", stubStart + 0.48, centreY(root), anchor: "leading", color: "white", visible: Anim.window(-1, rootDepthTime))
+        canvas.label("S=\(result ? 1 : 0)", stubStart + 0.48, centreY(root), anchor: "leading", color: result ? "accent" : "white",
+                     visible: Anim.after(rootDepthTime), claim: false)
 
         // The table of the circuit, with the row being shown.
         let tableLeft = 8.4, columnWidth = 0.36
