@@ -180,15 +180,15 @@ extension PremadeFigure {
 
 /// When each teaching step starts, and the scene times at which each has finished.
 enum Teach {
-    static func start(_ step: Int, first: Double = 0.4, gap: Double = 1.2) -> Double { first + gap * Double(step) }
+    static func start(_ step: Int, first: Double = 0.4, gap: Double = 1.7) -> Double { first + gap * Double(step) }
 
     /// Step 0 is the page before anything is drawn; step k is complete `grow` seconds after it starts.
-    static func boundaries(steps: Int, first: Double = 0.4, gap: Double = 1.2, grow: Double = 0.9) -> [Double] {
+    static func boundaries(steps: Int, first: Double = 0.4, gap: Double = 1.7, grow: Double = 0.9) -> [Double] {
         [0] + (0..<steps).map { start($0, first: first, gap: gap) + min(grow, gap - 0.05) + 0.05 }
     }
 
     /// When the last of `steps` steps is complete.
-    static func finish(steps: Int, first: Double = 0.4, gap: Double = 1.2, grow: Double = 0.9) -> Double {
+    static func finish(steps: Int, first: Double = 0.4, gap: Double = 1.7, grow: Double = 0.9) -> Double {
         boundaries(steps: steps, first: first, gap: gap, grow: grow).last ?? 0
     }
 }
