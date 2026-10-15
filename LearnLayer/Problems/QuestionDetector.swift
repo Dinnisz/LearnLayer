@@ -63,10 +63,10 @@ enum QuestionDetector {
 
     /// The ways exams number their questions, at the start of a line.
     private enum Kind {
-        case roman, alternative, decimal, top, named, sub
+        case roman, alternative, decimal, nested, top, named, sub
 
         /// A part of a group that has its own statement ("I.2", "2.1", "(b)").
-        var isPart: Bool { self == .sub || self == .roman || self == .decimal || self == .alternative }
+        var isPart: Bool { self == .sub || self == .roman || self == .decimal || self == .nested || self == .alternative }
     }
 
     private static let patterns: [(Kind, NSRegularExpression)] = [
@@ -76,21 +76,20 @@ enum QuestionDetector {
         (.alternative, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((\d{1,2})\.\(AE\d{4}\))"#)),
         // 2.1.  8.4.  A glued glyph still counts ("2.3.@−1, 0,"), but not "2.3.1".
         (.decimal, QuestionText.decimalPartExpression),
+        // 1.2.1   2.3.1.4   at every depth, a part of its own
+        (.nested, QuestionLabels.nestedExpression),
         // Questão 1   Pergunta 2   Exercício 3   Question 4
         (.named, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}))\b(?![ \t]+\d)"#)),
         // (1)   1.   2)   followed by text, or alone on its line before a sentence
-        (.top, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(\d{1,2})[\.\)])(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu}))"#)),
+        // 1o)   2.º)   as well, also after the first column's text on the same line
+        (.top, try! NSRegularExpression(pattern: QuestionLabels.topPattern)),
+        (.top, QuestionLabels.midLineOrdinalExpression),
         // (a)   a)   PDF text often uses U+00A0 after the label, not ASCII space.
         (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h])\))\s+"#)),
     ]
     private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PART|Part)\s+([IVX]+|[A-D])\b|^[ \t]*([IVX]+)\s+-\s"#)
     /// The marking scheme at the end of a paper ("COTAÇÕES"): a table of labels, not questions.
     private static let scoresPattern = try! NSRegularExpression(pattern: #"COTAÇÕES|Cotação \(em pontos\)|Cotações"#)
-    /// "For each letter, the number of the option": the letters are gaps to
-    /// fill or rows to match, answered with their question, not parts.
-    private static let lettersAreOptionsPattern = try! NSRegularExpression(
-        pattern: #"(?i)para cada letra|pour chaque lettre|for each letter|cada espaço|each gap|chaque espace"#
-    )
     /// Page footers ("Prova 715.V1/1.ª F. • Página 5/ 15"), left out of a question's text.
     private static let footerPattern = try! NSRegularExpression(pattern: #"(?m)^.*Prova \d{3}.*Página \d+ ?/ ?\d+.*$"#)
 
@@ -118,7 +117,7 @@ enum QuestionDetector {
         // A line can match more than one pattern ("1." inside "I.1)"); keep the first kind listed.
         marks.sort { $0.location < $1.location }
         marks = marks.reduce(into: []) { kept, mark in
-            if let last = kept.last, abs(last.location - mark.location) < 2 { return }
+            if let last = kept.last, abs(last.location - mark.location) < 2 || last.labelRange.location == mark.labelRange.location { return }
             kept.append(mark)
         }
         marks = withoutOptions(marks, in: text)
@@ -131,6 +130,13 @@ enum QuestionDetector {
         guard !marks.isEmpty else { return [] }
         let headings = headingPattern.matches(in: raw, range: all)
         let pageIndex = document.index(for: page)
+        // Two columns: the questions are read down the left one, then down the right one.
+        let columns = columnLayout(of: page)
+        if let columns {
+            marks = PDFColumns.readingOrder(marks, in: columns) { mark in
+                page.selection(for: mark.labelRange).map { CGPoint(x: $0.bounds(for: page).midX, y: $0.bounds(for: page).maxY) }
+            }
+        }
 
         // Roman groups start at their heading ("Grupo II"), if any.
         var groupStarts: [String: Int] = [:]
@@ -159,6 +165,11 @@ enum QuestionDetector {
                 let full = String(text.substring(with: mark.labelRange).dropLast())
                 labelled.append((mark, full, mark.number))
                 currentTop = full
+            case .nested:
+                // "1.2.1" (or "1.2.1.") → "1.2.1", in group 1.
+                let full = Self.withoutTrailingMark(text.substring(with: mark.labelRange))
+                labelled.append((mark, full, mark.number))
+                currentTop = full
             case .named, .top:
                 currentTop = mark.number
                 labelled.append((mark, mark.number, mark.number))
@@ -169,6 +180,12 @@ enum QuestionDetector {
                 let label = top.isEmpty ? "(\(mark.number))" : "\(top)(\(mark.number))"
                 labelled.append((mark, label, top.isEmpty ? mark.number : group))
             }
+        }
+
+        if let columns {
+            return withGroups(
+                columnQuestions(labelled, in: columns, on: page, pageIndex: pageIndex, carried: carried), carried: carried
+            )
         }
 
         var questions: [ExamQuestion] = []
@@ -213,8 +230,12 @@ enum QuestionDetector {
                 statementBounds: statementBounds
             ))
         }
-        // Each question knows the labels of its whole group, for the model.
-        return questions.map { question in
+        return withGroups(questions, carried: carried)
+    }
+
+    /// Each question knows the labels of its whole group, for the model.
+    private static func withGroups(_ questions: [ExamQuestion], carried: (label: String, text: String)?) -> [ExamQuestion] {
+        questions.map { question in
             var question = question
             let group = questions.filter { $0.group == question.group }
             question.groupLabels = group.map(\.label)
@@ -222,6 +243,62 @@ enum QuestionDetector {
             question.startsOnPreviousPage = carried.map { $0.label == question.group } ?? false
             return question
         }
+    }
+
+    // MARK: Two columns
+
+    /// The columns of a page, or nil for one column.
+    private static func columnLayout(of page: PDFPage) -> PDFColumns.Layout? {
+        let media = page.bounds(for: .mediaBox)
+        guard let whole = page.selection(for: media) else { return nil }
+        let lines = whole.selectionsByLine().map { $0.bounds(for: page) }
+        return PDFColumns.layout(lines: lines, pageWidth: Double(media.width))
+    }
+
+    /// Questions of a two-column page. Each runs from its label down to the next label in the
+    /// same column (or the column's last line), so what the text layer stores between the columns
+    /// does not matter, and one column's text is never mixed into the other's.
+    private static func columnQuestions(
+        _ labelled: [(mark: Mark, label: String, group: String)], in layout: PDFColumns.Layout,
+        on page: PDFPage, pageIndex: Int, carried: (label: String, text: String)?
+    ) -> [ExamQuestion] {
+        let anchors = labelled.map { page.selection(for: $0.mark.labelRange)?.bounds(for: page) }
+        var blocks: [(bounds: CGRect, text: String)?] = []
+        for (index, anchor) in anchors.enumerated() {
+            guard let anchor else { blocks.append(nil); continue }
+            let column = layout.column(of: Double(anchor.midX))
+            let next = anchors.enumerated().first { other in
+                guard other.offset > index, let rect = other.element else { return false }
+                return layout.column(of: Double(rect.midX)) == column && rect.midY < anchor.midY - 1
+            }?.element
+            let top = Double(anchor.maxY) + 2
+            let floor = next.map { Double($0.maxY) + 1 } ?? layout.bottom(of: column) - 2
+            let sides = layout.range(of: column)
+            guard floor < top else { blocks.append(nil); continue }
+            let area = CGRect(x: sides.lowerBound - 2, y: floor, width: sides.upperBound - sides.lowerBound + 4, height: top - floor)
+            guard let selection = page.selection(for: area) else { blocks.append(nil); continue }
+            let text = TextNormalizer.normalize(withoutFooters(selection.string ?? "")).trimmingCharacters(in: .whitespacesAndNewlines)
+            blocks.append((selection.bounds(for: page).union(anchor).insetBy(dx: -6, dy: -4), text))
+        }
+        var questions: [ExamQuestion] = []
+        for (index, item) in labelled.enumerated() {
+            guard let anchor = anchors[index], let block = blocks[index] else { continue }
+            let members = labelled.indices.filter { labelled[$0].group == item.group }
+            var groupText = members.compactMap { blocks[$0]?.text }.joined(separator: "\n")
+            if let carried, item.group == carried.label { groupText = carried.text + "\n" + groupText }
+            var statementBounds: CGRect?
+            if item.mark.kind == .sub,
+               let parent = members.last(where: { $0 < index && labelled[$0].mark.kind != .sub }),
+               let statement = blocks[parent], !statement.text.isEmpty {
+                statementBounds = statement.bounds
+            }
+            questions.append(ExamQuestion(
+                label: item.label, group: item.group, pageIndex: pageIndex, labelBounds: anchor,
+                bounds: block.bounds, text: block.text,
+                groupText: groupText.trimmingCharacters(in: .whitespacesAndNewlines), statementBounds: statementBounds
+            ))
+        }
+        return questions
     }
 
     /// Where this part's own text ends: the next sibling label or question
@@ -247,6 +324,7 @@ enum QuestionDetector {
             switch mark.kind {
             case .top, .named: return mark.number
             case .decimal: return String(text.substring(with: mark.labelRange).dropLast())
+            case .nested: return withoutTrailingMark(text.substring(with: mark.labelRange))
             case .alternative: return text.substring(with: mark.labelRange)
             case .roman:
                 let full = text.substring(with: mark.labelRange)
@@ -256,7 +334,12 @@ enum QuestionDetector {
         }
         return nil
     }
-    private static let topSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(\d{1,2})[\.\)])(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu}))"#)
+    private static let topSiblingPattern = try! NSRegularExpression(pattern: QuestionLabels.topPattern)
+
+    /// "1.2.1." or "1.2.1)" → "1.2.1".
+    static func withoutTrailingMark(_ label: String) -> String {
+        label.last.map { $0 == "." || $0 == ")" } == true ? String(label.dropLast()) : label
+    }
 
     private static func scannedPartBoundaries(after location: Int, kind: Kind, in text: NSString) -> [Int] {
         guard location < text.length else { return [] }
@@ -266,10 +349,11 @@ enum QuestionDetector {
         if kind == .sub {
             found += subSiblingPattern.matches(in: raw, range: range).map(\.range.location)
         }
-        if kind == .sub || kind == .decimal {
+        if kind == .sub || kind == .decimal || kind == .nested {
             found += QuestionText.decimalPartExpression.matches(in: raw, range: range).map(\.range.location)
+            found += QuestionLabels.nestedExpression.matches(in: raw, range: range).map(\.range.location)
         }
-        if kind == .sub || kind == .decimal || kind == .top {
+        if kind == .sub || kind == .decimal || kind == .nested || kind == .top {
             found += topSiblingPattern.matches(in: raw, range: range).map(\.range.location)
             found += patterns.filter { $0.0 == .roman || $0.0 == .named || $0.0 == .alternative }.flatMap { _, pattern in
                 pattern.matches(in: raw, range: range).map(\.range.location)
@@ -296,7 +380,7 @@ enum QuestionDetector {
     /// where "2019," ends the line of 7.2). Then the question starts at the
     /// line printed level with the label, a little further on.
     private static func placed(_ mark: Mark, in text: NSString, on page: PDFPage) -> Mark {
-        guard mark.kind == .decimal || mark.kind == .top,
+        guard mark.kind == .decimal || mark.kind == .nested || mark.kind == .top,
               let label = page.selection(for: mark.labelRange)?.bounds(for: page), label.height > 0
         else { return mark }
         let tolerance = label.height * 0.6
@@ -379,7 +463,7 @@ enum QuestionDetector {
     private static func withoutOptions(_ marks: [Mark], in text: NSString) -> [Mark] {
         let numbered = marks.contains { mark in
             switch mark.kind {
-            case .roman, .alternative, .decimal, .named: return true
+            case .roman, .alternative, .decimal, .nested, .named: return true
             case .top: return !text.substring(with: mark.labelRange).hasPrefix("(")
             case .sub: return false
             }
@@ -389,22 +473,15 @@ enum QuestionDetector {
             let end = index + 1 < marks.count ? marks[index + 1].location : text.length
             let afterLabel = NSMaxRange(mark.labelRange)
             let body = text.substring(with: NSRange(location: afterLabel, length: max(0, end - afterLabel)))
-            let letters = body.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
-            let opening = body.trimmingCharacters(in: .whitespaces).first
             // The question this mark would be a part of, and its instructions.
             let owner = kept.last { $0.kind != .sub }
             let instructions = owner.map { text.substring(with: NSRange(location: $0.location, length: mark.location - $0.location)) } ?? ""
             switch mark.kind {
             case .top where numbered && text.substring(with: mark.labelRange).hasPrefix("("):
                 continue
-            case .sub where letters < 3:
-                continue
-            // A header row "(a) (b) (c)", or a gap inside a sentence "(a) , originando".
-            case .sub where opening == "(" || opening.map { ",.;:".contains($0) } == true:
-                continue
-            case .sub where lettersAreOptionsPattern.firstMatch(in: instructions, range: NSRange(location: 0, length: (instructions as NSString).length)) != nil:
-                continue
-            case .sub where numbered && letters < 80:
+            // A real part keeps its text, however short ("(c) g(x)"); a header row, a gap
+            // in a sentence and rows to match are not parts.
+            case .sub where !QuestionLabels.isSubItem(body: body, instructions: instructions, numbered: numbered):
                 continue
             default:
                 kept.append(mark)
