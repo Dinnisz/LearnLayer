@@ -265,10 +265,10 @@ import Testing
 
     @Test func aHighlightedTableRowIsNotSomethingForCellsToKeepClearOf() {
         // At 46 px per unit a row highlight of 0.42 is 19 px tall around 14 pt text: a frame, so the cell inside stays put.
-        #expect(IllustrationView.isTextBand(width: 134, height: 19, fontSize: 14))
+        #expect(IllustrationRenderer.isTextBand(width: 134, height: 19, fontSize: 14))
         // A tall box or a square is an obstacle.
-        #expect(!IllustrationView.isTextBand(width: 190, height: 60, fontSize: 14))
-        #expect(!IllustrationView.isTextBand(width: 30, height: 20, fontSize: 14))
+        #expect(!IllustrationRenderer.isTextBand(width: 190, height: 60, fontSize: 14))
+        #expect(!IllustrationRenderer.isTextBand(width: 30, height: 20, fontSize: 14))
     }
 
     @Test func theWrittenThreeVariableArgumentHasRoomBesideItsTable() throws {

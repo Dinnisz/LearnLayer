@@ -160,13 +160,13 @@ extension PremadeFigure {
         let wrapped = texts.map { Self.wrapped($0, limit: lineLimit) }
         guard wrapped.allSatisfy({ (1...2).contains($0.count) && $0.allSatisfy { $0.count <= lineLimit } }) else { return nil }
         // Two lines sit closer than the soundness lines below, so the box keeps clear space above the first and below the last.
-        let linePitch = 0.47, boxLinePitch = 0.43
-        let heights = wrapped.map { $0.count == 1 ? 0.56 : 0.97 }
+        let linePitch = 0.47, boxLinePitch = 0.47
+        let heights = wrapped.map { $0.count == 1 ? 0.56 : 1.0 }
         // The gap holds the "+" or the arrow, so it is as tall as a line of text.
         let gap = 0.47
-        guard heights.reduce(0, +) + gap * Double(heights.count - 1) <= 3.46 else { return nil }
+        guard heights.reduce(0, +) + gap * Double(heights.count - 1) <= 3.52 else { return nil }
         var tops: [Double] = []
-        var cursor = 5.15
+        var cursor = 5.22
         for height in heights {
             tops.append(cursor)
             cursor -= height + gap
