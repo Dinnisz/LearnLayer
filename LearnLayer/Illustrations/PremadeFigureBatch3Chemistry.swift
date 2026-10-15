@@ -371,15 +371,18 @@ extension PremadeFigure {
             for step in 0...steps { drawn.append(Point2D(x: x1 + (x2 - x1) * Double(step) / Double(steps), y: y1 + (y2 - y1) * Double(step) / Double(steps))) }
         }
         /// The first spot whose text stays 0.1 clear of every line, and of the other labels; the first spot if none does.
-        func placeLabel(_ text: String, color: String, visible: String, leading: Bool, spots: [(x: Double, y: Double)]) {
+        @discardableResult
+        func placeLabel(_ text: String, color: String, visible: String, leading: Bool, spots: [(x: Double, y: Double)], fallback: Bool = true) -> Bool {
             let width = Double(text.count) * 0.14
             for spot in spots {
                 let minX = leading ? spot.x : spot.x - width
                 let near = drawn.contains { $0.x > minX - 0.1 && $0.x < minX + width + 0.1 && abs($0.y - spot.y) < 0.17 + 0.1 }
                 if near { continue }
-                if canvas.label(text, spot.x, spot.y, anchor: leading ? "leading" : "trailing", color: color, visible: visible) { return }
+                if canvas.label(text, spot.x, spot.y, anchor: leading ? "leading" : "trailing", color: color, visible: visible) { return true }
             }
-            if let first = spots.first { canvas.label(text, first.x, first.y, anchor: leading ? "leading" : "trailing", color: color, visible: visible, claim: false) }
+            guard fallback, let first = spots.first else { return false }
+            canvas.label(text, first.x, first.y, anchor: leading ? "leading" : "trailing", color: color, visible: visible, claim: false)
+            return true
         }
         // The two levels.
         let levels = Anim.after(Teach.start(1))
@@ -411,15 +414,36 @@ extension PremadeFigure {
         // A catalyst opens a lower peak between the same two levels.
         if let lowCurve, let catalysed, let lowFunction = PlottedFunction(Self.profileExpression(deltaH: deltaH, bump: lowCurve.bumpHeight)) {
             canvas.plot(lowFunction, in: frame, from: 0, to: 1, color: "accent", dashed: true, start: Teach.start(4), end: Teach.start(4) + 1.0)
-            let lowX = frame.x(0.62)
+            // The arrow stands where the uncatalysed curve does not cross it, and clear of the other two arrows.
+            let lowArrowTop = frame.y(catalysed), lowArrowBase = frame.y(0)
+            let plainCurve = Array(drawn.prefix(201))
+            var lowX = frame.x(0.62)
+            var nearest = Double.infinity
+            for percent in 36...96 {
+                let x = frame.x(Double(percent) / 100)
+                if abs(x - eaX) < 0.5 || (abs(deltaH) > 1e-9 && abs(x - dhX) < 0.5) { continue }
+                let crossed = plainCurve.contains { point in
+                    abs(point.x - x) < 0.12 && point.y > lowArrowBase - 0.12 && point.y < lowArrowTop + 0.12
+                }
+                let distance = abs(x - frame.x(0.62))
+                if !crossed && distance < nearest { lowX = x; nearest = distance }
+            }
             canvas.line(frame.x(0.5), frame.y(catalysed), lowX, frame.y(catalysed), color: "accent", dashed: true, visible: Anim.after(Teach.start(4)))
             canvas.growingArrow(Point2D(x: lowX, y: frame.y(0)), Point2D(x: lowX, y: frame.y(catalysed)), start: Teach.start(4), color: "accent")
             for step in 0...200 { drawn.append(Point2D(x: frame.x(Double(step) / 200), y: frame.y(lowCurve.energy(at: Double(step) / 200)))) }
             remember(frame.x(0.5), frame.y(catalysed), lowX, frame.y(catalysed))
             remember(lowX, frame.y(0), lowX, frame.y(catalysed))
             // To the right of the arrow, as high as there is room, clear of both curves.
-            placeLabel("Ea = \(n(catalysed))", color: "accent", visible: Anim.after(Teach.start(4) + 0.8), leading: true,
-                       spots: [0.8, 0.65, 0.5, 0.35, 0.2].map { (lowX + 0.25, frame.y(catalysed * $0)) })
+            let heights = [0.8, 0.65, 0.5, 0.35, 0.2, 0.9, 1.1]
+            let catalystText = "Ea = \(n(catalysed))", catalystVisible = Anim.after(Teach.start(4) + 0.8)
+            // Beside the arrow, else a little above its top.
+            let levels = heights.map { frame.y(catalysed * $0) } + [lowArrowTop + 0.4, lowArrowTop + 0.8, lowArrowTop + 1.2]
+            let rightSpots = levels.map { (x: lowX + 0.25, y: $0) }
+            let leftSpots = levels.map { (x: lowX - 0.25, y: $0) }
+            if !placeLabel(catalystText, color: "accent", visible: catalystVisible, leading: true, spots: rightSpots, fallback: false),
+               !placeLabel(catalystText, color: "accent", visible: catalystVisible, leading: false, spots: leftSpots, fallback: false) {
+                placeLabel(catalystText, color: "accent", visible: catalystVisible, leading: true, spots: rightSpots)
+            }
         }
         canvas.recordSteps(Teach.boundaries(steps: steps, grow: 1.1))
         var parameters: [Illustration.Parameter] = []
@@ -924,7 +948,7 @@ extension PremadeFigure {
                        row: 1, color: "accent", visible: Anim.after(Teach.start(3)), claim: false)
 
         // Step 1: the concentration curve.
-        canvas.axes(frames.concentration, xName: "t (s)", yName: "[A] (mol/L)")
+        canvas.axes(frames.concentration, xName: "t (s)", yName: "[A] (mol/L)", ticks: false, titles: false)
         let curve: String
         switch order {
         case 0: curve = "\(Anim.n(kinetics.initial)) - \(Anim.n(kinetics.rate))*x"
@@ -943,10 +967,14 @@ extension PremadeFigure {
             canvas.dot(frames.concentration.x(t), frames.concentration.y(value), color: "second", visible: Anim.after(when))
         }
         // Step 3: the straight line that tells the order.
-        canvas.axes(frames.line, xName: "t (s)", yName: lineName)
+        canvas.axes(frames.line, xName: "t (s)", yName: lineName, ticks: false, titles: false)
         if let straight = PlottedFunction(order == 0 ? curve : (order == 1 ? "ln(\(Anim.n(kinetics.initial))) - \(Anim.n(kinetics.rate))*x" : "1/\(Anim.n(kinetics.initial)) + \(Anim.n(kinetics.rate))*x")) {
             canvas.plot(straight, in: frames.line, from: 0, to: end, color: "accent", start: Teach.start(3), end: Teach.start(3) + 1.0)
         }
+        canvas.axisTitles(frames.concentration, xName: "t (s)", yName: "[A] (mol/L)")
+        canvas.axisTitles(frames.line, xName: "t (s)", yName: lineName)
+        canvas.axisTicks(frames.concentration)
+        canvas.axisTicks(frames.line)
         canvas.recordSteps([0, Teach.start(0) + 1.05, Teach.start(2) + 1.3, Teach.start(3) + 1.05])
         let parameters = [
             Self.slider("k", label: "k (\(unit))", value: kinetics.rate, min: kinetics.rate / 4, max: kinetics.rate * 4),

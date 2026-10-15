@@ -466,7 +466,12 @@ extension PremadeFigure {
         let frame = PremadeFrame(xLow: 0, xHigh: 2 * motion.period, yLow: -1.3 * motion.amplitude, yHigh: 1.3 * motion.amplitude,
                                  left: 5.7, right: 8.7, bottom: 2.0, top: 4.4)
         // The curve ends at the right edge, so "t (s)" stands past the arrow's tip, clear of it.
-        canvas.axes(frame, xName: "t (s)", yName: "x (m)", xNameBeyond: true)
+        canvas.axes(frame, xName: "t (s)", yName: "x (m)", ticks: false, xNameBeyond: true)
+        canvas.reserveStrokes(along: (0...120).map { step in
+            let time = 2 * motion.period * Double(step) / 120
+            return Point2D(x: frame.x(time), y: frame.y(motion.amplitude * cos(2 * Double.pi * time / motion.period)))
+        })
+        canvas.axisTicks(frame)
         let head = "\(Anim.n(2 * motion.period))*\(Anim.clamp01("(\(osc)/\(Anim.n(2 * screenPeriod)))"))"
         let wave = "\(Anim.n(motion.amplitude))*cos(2*pi*s/\(Anim.n(motion.period)))"
         canvas.curve(x: frame.xText("s"), y: frame.yText(wave), from: "0", to: head, color: "accent", visible: Anim.after(release))

@@ -194,6 +194,26 @@ import Testing
         #expect(endothermic.contains { $0.contains("ΔH = 40 kJ/mol > 0: endotérmica") }, "\(endothermic)")
     }
 
+    @Test func theCatalystArrowDoesNotCrossTheUncatalysedCurve() throws {
+        for json in [#"{"Ea": 100, "deltaH": -60, "catalystEa": 60}"#, #"{"Ea": 120, "deltaH": 40, "catalystEa": 70}"#,
+                     #"{"Ea": 100, "deltaH": 0, "catalystEa": 50}"#, #"{"Ea": 90, "deltaH": -100, "catalystEa": 30}"#] {
+            let built = try scene("reactionProfile", json)
+            let time = 0.95 * (built.duration ?? 0)
+            let compiled = CompiledIllustration(built)
+            let values = AnimatedFigureCheck.values(at: time)
+            let plain = try #require(built.elements.first { $0.kind == .curve && $0.color == "white" })
+            let points = AnimatedFigureCheck.curvePoints(plain, built, at: time, samples: 400)
+            // The catalyst's Ea arrow is the last coloured arrow drawn.
+            let arrow = try #require(built.elements.last { $0.kind == .arrow && $0.color == "accent" })
+            let x = try #require(compiled.value(arrow.x, values)), y = try #require(compiled.value(arrow.y, values))
+            let y2 = try #require(compiled.value(arrow.y2, values))
+            for point in points {
+                let crosses = abs(point.x - x) < 0.1 && point.y > min(y, y2) && point.y < max(y, y2)
+                #expect(!crosses, "\(json): the arrow at x = \(x) crosses the solid curve at (\(point.x), \(point.y))")
+            }
+        }
+    }
+
     @Test func reactionProfileSlidersStayValidAtEveryCorner() throws {
         let base = figure("reactionProfile", #"{"Ea": 100, "deltaH": -60}"#)
         #expect(base.needsParameterRecompile)

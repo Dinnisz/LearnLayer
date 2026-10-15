@@ -77,7 +77,7 @@ extension PremadeFigure {
         let top = max(maxAbs, k ?? 0)
         let frame = PremadeFrame(xLow: xLow, xHigh: xHigh, yLow: min(lowest, 0) - 0.12 * top, yHigh: top * 1.12)
         var canvas = FigureCanvas(language: language)
-        canvas.axes(frame)
+        canvas.axes(frame, ticks: false)
 
         // Step 1: the graph of f. Step 2: |f|, the negative part reflected in the x axis.
         let fName = "f(x) = " + Self.prettyExpression(fText, decimalComma: canvas.words.decimalComma)
@@ -97,6 +97,7 @@ extension PremadeFigure {
         for zero in zeros where frame.contains(x: zero) {
             canvas.dot(frame.x(zero), frame.axisY, color: "white", visible: Anim.after(3.4))
         }
+        canvas.axisTicks(frame)
         var boundaries: [Double] = [0, 1.7, 3.5]
         var end = 3.5
         let note = canvas.say("Onde f(x) < 0, o gráfico reflete-se no eixo Ox: |f(x)| ≥ 0",
@@ -187,7 +188,7 @@ extension PremadeFigure {
         let frame = PremadeFrame(xLow: a - pad, xHigh: b + pad, yLow: min(low, 0) - margin, yHigh: max(high, 0) + margin,
                                  bottom: 2.1, top: 5.0)
         var canvas = FigureCanvas(language: language)
-        canvas.axes(frame)
+        canvas.axes(frame, ticks: false)
         // Step 3: the theorem. Written first so that nothing else takes its place.
         let separator = canvas.words.decimalComma ? "; " : ", "
         let interval = "[\(canvas.number(a))\(separator)\(canvas.number(b))]"
@@ -200,6 +201,7 @@ extension PremadeFigure {
                                   "After \(steps.count) halvings: c ∈ [\(canvas.number(last.low, digits: 5))\(separator)\(canvas.number(last.high, digits: 5))]"),
                        row: 1, color: "accent", visible: Anim.after(finalStart))
         canvas.plot(function, in: frame, from: a - pad, to: b + pad, color: "white", start: 0.4, end: 1.6)
+        canvas.axisTicks(frame)
 
         // Step 2: the signs at both ends.
         let shownEnds = Anim.after(1.9)
@@ -456,6 +458,13 @@ extension PremadeFigure {
                 canvas.arrow(from.x, from.y, "\(Anim.n(from.x)) + \(Anim.lit(to.x - from.x))*\(grow)", "\(Anim.n(from.y)) + \(Anim.lit(to.y - from.y))*\(grow)", color: color)
             }
         }
+        // The arcs are known before the labels are placed, so that the labels keep clear of them.
+        func reserveArc(radius: Double, degrees: Double) {
+            canvas.reserveStrokes(along: (0...40).map { index in
+                let angle = degrees * Double.pi / 180 * Double(index) / 40
+                return Point2D(x: origin.x + radius * cos(angle), y: origin.y + radius * sin(angle))
+            })
+        }
         func arc(radius: Double, degrees: Double, step: Int, color: String) {
             let start = Teach.start(step)
             canvas.curve(x: "\(Anim.n(origin.x)) + \(Anim.n(radius))*cos(s)", y: "\(Anim.n(origin.y)) + \(Anim.n(radius))*sin(s)",
@@ -493,7 +502,14 @@ extension PremadeFigure {
             canvas.caption(anglesLine, row: 1, color: "accent", visible: Anim.after(Teach.start(3)), claim: false)
             steps = 4
         }
-        canvas.axes(frame, xName: "Re", yName: "Im")
+        canvas.axes(frame, xName: "Re", yName: "Im", ticks: false, titles: false)
+        if operation == "polar" {
+            reserveArc(radius: 0.55, degrees: z.argumentDegrees)
+        } else if operation == "multiply" {
+            reserveArc(radius: 0.45, degrees: z.argumentDegrees)
+            reserveArc(radius: 0.7, degrees: w.argumentDegrees)
+            reserveArc(radius: 0.95, degrees: result.argumentDegrees)
+        }
         growing(origin, world(z), step: 0, color: "accent")
         canvas.labelBeside("z", world(z).x, world(z).y, color: "accent", visible: Anim.after(Teach.start(0) + 0.8))
         switch operation {
@@ -508,8 +524,10 @@ extension PremadeFigure {
             canvas.labelBeside("|z|", mid.x, mid.y, color: "white", visible: Anim.after(Teach.start(2)))
             arc(radius: 0.55, degrees: z.argumentDegrees, step: 3, color: "second")
             let half = z.argumentDegrees / 2 * Double.pi / 180
-            canvas.label("θ", origin.x + 0.85 * cos(half), origin.y + 0.85 * sin(half), anchor: "center", color: "second",
-                         visible: Anim.after(Teach.start(3) + 0.4), avoidStrokes: true)
+            for reach in [0.85, 1.15, 1.45] {
+                if canvas.label("θ", origin.x + reach * cos(half), origin.y + reach * sin(half), anchor: "center", color: "second",
+                                visible: Anim.after(Teach.start(3) + 0.4), avoidStrokes: true) { break }
+            }
             if steps == 5 {
                 let mirror = world(z.conjugate)
                 growing(origin, mirror, step: 4, color: "second")
@@ -536,10 +554,14 @@ extension PremadeFigure {
             for (name, radius, degrees, color) in [("θ₁", 0.45, z.argumentDegrees, "accent"), ("θ₂", 0.7, w.argumentDegrees, "second"),
                                                    ("θ₁+θ₂", 0.95, result.argumentDegrees, "white")] {
                 let half = degrees / 2 * Double.pi / 180
-                canvas.label(name, origin.x + (radius + 0.3) * cos(half), origin.y + (radius + 0.3) * sin(half), anchor: "center",
-                             color: color, visible: Anim.after(Teach.start(3) + 0.5))
+                for reach in [0.3, 0.6, 0.9, 1.2] {
+                    if canvas.label(name, origin.x + (radius + reach) * cos(half), origin.y + (radius + reach) * sin(half), anchor: "center",
+                                    color: color, visible: Anim.after(Teach.start(3) + 0.5), avoidStrokes: true) { break }
+                }
             }
         }
+        canvas.axisTitles(frame, xName: "Re", yName: "Im")
+        canvas.axisTicks(frame)
         canvas.recordSteps(Teach.boundaries(steps: steps))
         var parameters = [
             Self.slider("re", label: "Re z", value: re, min: min(-6, re), max: max(6, re)),
@@ -723,9 +745,16 @@ extension PremadeFigure {
                 canvas.curve(x: "\(Anim.n(origin.x)) + \(Anim.lit(a.x))*cos(s) + \(Anim.lit(b.x))*sin(s)",
                              y: "\(Anim.n(origin.y)) + \(Anim.lit(a.y))*cos(s) + \(Anim.lit(b.y))*sin(s)",
                              from: "0", to: "\(Anim.n(theta))*\(Anim.ramp(Teach.start(3), Teach.start(3) + 0.8))", color: "white")
-                let half = stage.direction((uHat * cos(theta / 2) + wHat * sin(theta / 2)) * (radius * 1.5))
-                canvas.label("θ", origin.x + half.x, origin.y + half.y, anchor: "center", color: "white",
-                             visible: Anim.after(Teach.start(3) + 0.5))
+                canvas.reserveStrokes(along: (0...40).map { step in
+                    let angle = theta * Double(step) / 40
+                    return Point2D(x: origin.x + a.x * cos(angle) + b.x * sin(angle), y: origin.y + a.y * cos(angle) + b.y * sin(angle))
+                })
+                // Out along the bisector, as far as it takes to clear the arc.
+                for reach in [1.5, 2.0, 2.6, 3.3, 4.2] {
+                    let half = stage.direction((uHat * cos(theta / 2) + wHat * sin(theta / 2)) * (radius * reach))
+                    if canvas.label("θ", origin.x + half.x, origin.y + half.y, anchor: "center", color: "white",
+                                    visible: Anim.after(Teach.start(3) + 0.5), avoidStrokes: true) { break }
+                }
             }
             canvas.growingLine(uTip, vTip, start: start, end: start + 0.8, color: "muted", dashed: true)
         }
@@ -921,12 +950,18 @@ extension PremadeFigure {
         }
         func arcCurve(centre: Point2D, rx: Double, ry: Double, from: Double, to: Double, hidden: Bool, start: Double) {
             let sweep = Anim.ramp(start, start + 0.9)
+            canvas.reserveStrokes(along: (0...60).map { step in
+                let angle = from + (to - from) * Double(step) / 60
+                return Point2D(x: centre.x + rx * cos(angle), y: centre.y + ry * sin(angle))
+            })
             canvas.curve(x: "\(Anim.n(centre.x)) + \(Anim.n(rx))*cos(s)", y: "\(Anim.n(centre.y)) + \(Anim.n(ry))*sin(s)",
                          from: Anim.n(from), to: "\(Anim.n(from)) + \(Anim.lit(to - from))*\(sweep)",
                          color: hidden ? "muted" : "white", dashed: hidden)
         }
-        func name(_ text: String, _ p: Point2D, color: String = "second") {
-            canvas.label(text, p.x, p.y, anchor: "center", color: color, visible: measured)
+        // At the chosen spot when no drawn stroke is there, else beside it.
+        func name(_ text: String, _ p: Point2D, color: String = "second", instead: [Point2D] = []) {
+            for spot in [p] + instead where canvas.label(text, spot.x, spot.y, anchor: "center", color: color, visible: measured, avoidStrokes: true) { return }
+            canvas.labelBeside(text, p.x, p.y, color: color, visible: measured)
         }
         let pi = Double.pi
 
@@ -982,7 +1017,8 @@ extension PremadeFigure {
                 edge(Point2D(x: bottom.x + rx, y: bottom.y), Point2D(x: up.x + rx, y: up.y))
                 helper(up, Point2D(x: up.x + rx, y: up.y))
                 helper(up, bottom, color: "accent")
-                name("r", Point2D(x: up.x + rx / 2, y: up.y + 0.22))
+                name("r", Point2D(x: up.x + rx / 2, y: up.y + 0.32),
+                     instead: [Point2D(x: up.x + rx + 0.25, y: up.y)])
                 name("h", Point2D(x: bottom.x - 0.25, y: (bottom.y + up.y) / 2), color: "accent")
                 canvas.dot(up.x, up.y, color: "second", visible: measured)
             } else {
@@ -992,7 +1028,8 @@ extension PremadeFigure {
                 helper(bottom, Point2D(x: bottom.x + rx, y: bottom.y))
                 canvas.dot(bottom.x, bottom.y, color: "second", visible: measured)
                 name("h", Point2D(x: bottom.x - 0.25, y: (bottom.y + up.y) / 2), color: "accent")
-                name("r", Point2D(x: bottom.x + rx / 2, y: bottom.y - 0.24))
+                name("r", Point2D(x: bottom.x + rx / 2, y: bottom.y - 0.32),
+                     instead: [Point2D(x: bottom.x + rx + 0.25, y: bottom.y)])
                 name("g", Point2D(x: (bottom.x + rx + up.x) / 2 + 0.25, y: (bottom.y + up.y) / 2 + 0.05), color: "white")
             }
         default:
@@ -1004,7 +1041,7 @@ extension PremadeFigure {
             arcCurve(centre: centre, rx: size, ry: 0.3 * size, from: 0, to: pi, hidden: true, start: shape)
             helper(centre, Point2D(x: centre.x + size, y: centre.y))
             canvas.dot(centre.x, centre.y, color: "second", visible: measured)
-            name("r", Point2D(x: centre.x + size / 2, y: centre.y + 0.25))
+            name("r", Point2D(x: centre.x + size / 2, y: centre.y + 0.32))
         }
         canvas.recordSteps(Teach.boundaries(steps: steps))
         var parameters: [Illustration.Parameter] = []
