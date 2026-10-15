@@ -169,7 +169,7 @@ extension PremadeFigure {
             let mark = side == "left" ? "⁻" : side == "right" ? "⁺" : ""
             canvas.caption("lim x→\(target)\(mark) f(x) = \(text(left ?? right))", row: 0, color: "accent", visible: shown)
         }
-        canvas.recordSteps([0, 0.8, end, end + 0.2])
+        canvas.recordSteps([0, 0.8, end])
         return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1)))
     }
 
@@ -215,10 +215,10 @@ extension PremadeFigure {
         canvas.labelBeside("P", frame.x(a), frame.y(fa), color: "accent", clearance: 0.2)
         canvas.caption(canvas.say("declive da tangente: f′(\(canvas.number(a))) = \(canvas.number(slope))",
                                   "tangent slope: f′(\(canvas.number(a))) = \(canvas.number(slope))"),
-                       row: 0, color: "accent", visible: Anim.after(end + 0.3))
+                       row: 0, color: "accent", visible: Anim.after(end + 0.9))
         let parameters = [Self.slider("a", label: "a", value: a, min: xLow + 0.05, max: xHigh - 0.05)]
-        canvas.recordSteps([0, 0.8, end, end + 0.3])
-        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1), parameters: parameters))
+        canvas.recordSteps([0, 0.8, end, end + 1.0])
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1.8), parameters: parameters))
     }
 
     // MARK: Taylor polynomials
@@ -293,7 +293,6 @@ extension PremadeFigure {
                        row: 1, color: "white", visible: Anim.after(end))
         var boundaries: [Double] = [0]
         for index in 0..<n { boundaries.append(0.6 + step * Double(index + 1)) }
-        boundaries.append(end)
         let parameters = [Self.slider("n", label: "n", value: Double(n), min: 1, max: 24)]
         canvas.recordSteps(boundaries)
         return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 0.6), parameters: parameters))

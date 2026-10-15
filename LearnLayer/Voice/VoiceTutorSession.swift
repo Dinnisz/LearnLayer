@@ -558,8 +558,16 @@ enum VoiceTutorCapture {
         } else {
             page = reader?.pdfView?.currentPage?.string ?? ""
         }
-        if let selection = reader?.pdfView?.currentSelection?.string, !selection.isEmpty {
-            page = selection + "\n" + page
+        let selection = reader?.pdfView?.currentSelection?.string ?? ""
+        if !selection.isEmpty { page = selection + "\n" + page }
+        let focus: VoiceTutorFocus
+        if !questionText.isEmpty {
+            focus = .openItem
+        } else if !selection.isEmpty {
+            focus = .selection
+        } else {
+            let labels = reader?.pdfView?.currentPage.map { QuestionDetector.questions(on: $0).map(\.label) } ?? []
+            focus = .page(exerciseLabels: labels)
         }
         return VoiceTutorContext(
             transcript: transcript,
@@ -568,7 +576,8 @@ enum VoiceTutorCapture {
             subject: question?.routeSubject ?? StudyStore.shared.currentSubject,
             questionLabel: questionLabel,
             workContext: workContext,
-            knownNeedsStrong: question.map { $0.route == .strong }
+            knownNeedsStrong: question.map { $0.route == .strong },
+            focus: focus
         )
     }
 }

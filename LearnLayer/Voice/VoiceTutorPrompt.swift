@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "15"
+    static let version = "17"
 
     /// Added to the user message when the first reply was empty, unreadable, or a word or two.
     static let retryNote = """
@@ -131,6 +131,14 @@ enum VoiceTutorPrompt {
         Use the same word for the same thing all the way through. \
         End by saying the result in words.
 
+        What to explain: the message's "Open item" line says what the student has open. \
+        Explain exactly that question, formula or selection, in full, even when the page \
+        holds other exercises; never switch to a different or "recommended" exercise and \
+        never say which one you would pick. When it says nothing is selected on a page with \
+        several exercises, do not explain any of them: ask in one short pt-PT sentence \
+        which exercise they mean, with an empty "drawing". Only a student who names an \
+        exercise, a formula or a symbol in their own words overrides that.
+
         At most eight marks, spread over the whole explanation, one for each step that points \
         at something. Default: walk through the entire solution, step by step, and say the \
         final result at the end; do not stop after the first step and do not ask the student \
@@ -143,20 +151,20 @@ enum VoiceTutorPrompt {
     /// The system and user text a voice turn sends. `OpenRouterClient.voiceTutor` uses this.
     static func request(
         transcript: String, question: String, page: String, subject: String?, language: String,
-        questionLabel: String? = nil, workContext: String? = nil
+        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified
     ) -> (system: String, user: String) {
         (
             system: system(language: language),
             user: user(
                 transcript: transcript, question: question, page: page, subject: subject,
-                questionLabel: questionLabel, workContext: workContext
+                questionLabel: questionLabel, workContext: workContext, focus: focus
             )
         )
     }
 
     static func user(
         transcript: String, question: String, page: String, subject: String?,
-        questionLabel: String? = nil, workContext: String? = nil
+        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified
     ) -> String {
         var message = "This answer will be spoken aloud.\n\n"
         if let subject, !subject.isEmpty { message += "Subject: \(subject)\n\n" }
@@ -171,6 +179,7 @@ enum VoiceTutorPrompt {
         } else {
             message += "\n\nPage:\n" + String(page.prefix(6_000))
         }
+        if let note = focus.note { message += "\n\n" + note }
         let work = workContext?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !work.isEmpty {
             message += "\n\nWork shown on screen (solution steps and figures the tutor can refer to):\n"
@@ -233,6 +242,8 @@ struct VoiceTutorContext: Equatable {
     var workContext: String?
     /// Set when a question is already open, so the turn does not classify it again.
     var knownNeedsStrong: Bool?
+    /// What the turn is about: the open question, the selection, or the page with nothing chosen.
+    var focus: VoiceTutorFocus = .unspecified
 
     var routingText: String {
         let question = questionText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -261,7 +272,8 @@ enum VoiceTutorProvider {
                 subject: context.subject,
                 language: VoiceLocale.promptLanguage(identifier: tutorLocale),
                 questionLabel: context.questionLabel,
-                workContext: context.workContext
+                workContext: context.workContext,
+                focus: context.focus
             )
         }
         return completed(reply, for: context)
@@ -299,5 +311,38 @@ enum VoiceTutorProvider {
         let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
         guard letters.count >= 8 else { return nil }
         return NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue
+    }
+}
+
+/// What a voice turn is about. The student's open question wins over a selection,
+/// and a selection over the page the reader is showing.
+enum VoiceTutorFocus: Equatable {
+    case unspecified
+    /// A question or formula is open: explain it, whatever else is on the page.
+    case openItem
+    /// Text selected in the reader.
+    case selection
+    /// Only a page is visible. `exerciseLabels` are the exercises detected on it.
+    case page(exerciseLabels: [String])
+
+    /// One line for the user message, or nil when nothing needs saying.
+    var note: String? {
+        switch self {
+        case .unspecified:
+            return nil
+        case .openItem:
+            return "Open item: the student has the question above open. Explain exactly that question. "
+                + "The page text is only background; do not pick another exercise from it."
+        case .selection:
+            return "Open item: the student selected the text at the start of the Page section. "
+                + "Explain that selection; do not pick another exercise."
+        case .page(let labels):
+            if labels.count > 1 {
+                return "Open item: nothing is selected. The visible page has \(labels.count) exercises "
+                    + "(\(labels.joined(separator: ", "))). The student has not chosen one: do not explain any "
+                    + "and do not recommend one. Ask which exercise they mean, in one short sentence, with an empty drawing."
+            }
+            return "Open item: the visible page. Explain what the student asked about on this page."
+        }
     }
 }

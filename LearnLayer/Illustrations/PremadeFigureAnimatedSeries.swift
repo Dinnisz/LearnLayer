@@ -75,14 +75,14 @@ extension PremadeFigure {
         let pad = (high - low) * 0.12
         let frame = PremadeFrame(xLow: 0, xHigh: Double(count) + 1, yLow: low - (low < 0 ? pad : pad * 0.4), yHigh: high + pad)
         canvas.axes(frame, xName: "n", yName: "Sₙ")
-        let step = 4.0 / Double(count)
+        let step = max(4.0 / Double(count), 0.45)
         for (index, sum) in sums.enumerated() {
             let shown = Anim.after(0.6 + step * Double(index))
             let x = frame.x(Double(index + 1))
             canvas.line(x, frame.axisY, x, frame.y(sum), color: "muted", visible: shown)
             canvas.dot(x, frame.y(sum), color: "accent", visible: shown)
         }
-        let end = 0.6 + 4.0
+        let end = 0.6 + step * Double(count)
         if let limit = spec.limit {
             let reach = "\(Anim.n(frame.left)) + \(Anim.n(frame.right - frame.left))*\(Anim.ramp(end - 0.4, end + 0.4))"
             canvas.line(frame.left, frame.y(limit), reach, frame.y(limit), color: "second", dashed: true)

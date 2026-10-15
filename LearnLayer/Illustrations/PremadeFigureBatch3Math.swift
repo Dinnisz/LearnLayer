@@ -392,8 +392,8 @@ extension PremadeFigure {
         }
         var boundaries: [Double] = [0, 0.5]
         for group in stride(from: 4, through: count, by: 4) { boundaries.append(dotsStart + dotGap * Double(group - 1) + 0.1) }
-        if count % 4 != 0 { boundaries.append(dotsStart + dotGap * Double(count - 1) + 0.1) }
-        boundaries.append(dotsEnd + 0.3)
+        if count % 4 > 1 { boundaries.append(dotsStart + dotGap * Double(count - 1) + 0.1) }
+        boundaries.append(dotsEnd + 0.5)
         canvas.recordSteps(boundaries)
         var parameters: [Illustration.Parameter] = []
         switch spec.kind {

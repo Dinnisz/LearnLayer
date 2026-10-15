@@ -47,6 +47,9 @@ enum VoiceCheck {
            let page = reader.document?.page(at: 0)?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
            !page.isEmpty {
             context.pageText = page
+            if let first = reader.document?.page(at: 0) {
+                context.focus = .page(exerciseLabels: QuestionDetector.questions(on: first).map(\.label))
+            }
             if context.subject?.isEmpty != false { context.subject = StudyStore.shared.currentSubject }
         }
         if context.questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -66,7 +69,8 @@ enum VoiceCheck {
                 subject: planned.subject,
                 questionLabel: context.questionLabel,
                 workContext: context.workContext,
-                knownNeedsStrong: planned.knownNeedsStrong
+                knownNeedsStrong: planned.knownNeedsStrong,
+                focus: context.focus
             )
         }
         let reply: VoiceTutorReply

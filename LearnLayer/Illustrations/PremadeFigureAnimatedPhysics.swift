@@ -159,7 +159,7 @@ extension PremadeFigure {
             Self.slider("a", label: "a", value: a, min: -4, max: 4),
             Self.slider("tMax", label: "t", value: tMax, min: 2, max: 10),
         ]
-        canvas.recordSteps([0, trip.moveEnd, trip.morphEnd + 0.4, play, end, end + 0.8])
+        canvas.recordSteps([0, trip.moveEnd, play, end, end + 0.8])
         return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1.2), parameters: parameters), trip: trip)
     }
 
