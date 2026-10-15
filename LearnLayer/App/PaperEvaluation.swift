@@ -364,7 +364,7 @@ enum PaperEvaluation {
         } else if let illustration = record.illustration {
             let compiled = CompiledIllustration(illustration)
             lines.append(
-                "- drawing: \"\(illustration.title)\", template \(illustration.template?.kind.rawValue ?? "none")"
+                "- drawing: \"\(illustration.title)\", \(figureRoute(of: illustration))"
                 + (illustration.template?.fitDescription.map { ", fit \($0)" } ?? "")
                 + ", \(illustration.elements.count) elements, animated \((illustration.duration ?? 0) > 0)"
                 + ", parameters \((illustration.parameters ?? []).map(\.name)), drawable \(compiled.isDrawable)"
@@ -373,6 +373,13 @@ enum PaperEvaluation {
         }
         lines.append("")
         return lines
+    }
+
+    /// How the drawing was made: "premade truthTable", "template series" or "template none" (free-form).
+    /// A premade is recorded by its type, so the routing can be checked in the report.
+    static func figureRoute(of illustration: Illustration) -> String {
+        if let premade = illustration.premade { return "premade \(premade.type)" }
+        return "template \(illustration.template?.kind.rawValue ?? "none")"
     }
 
     /// The pictures each keyed item sends, as JPEGs in out/crops, with their
