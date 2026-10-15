@@ -846,7 +846,9 @@ struct IllustrationRenderer {
             return (resolved.text, box, local.cost(of: box, owner: owner))
         }
         var chosen = placed(oneLine)
-        if !pinned, named == nil, text.count > 28, chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
+        // A mark naming its point wraps sooner: its coordinates go on a second line
+        // when one line would cross an axis or a curve in a small picture.
+        if !pinned, text.count > (named == nil ? 28 : 12), chosen.cost > 0, let lines = LabelPlacer.twoLines(text) {
             let wrapped = placed(resolvedLabel(lines.0 + "\n" + lines.1, color: name, size: size, in: context))
             if wrapped.cost < chosen.cost { chosen = wrapped }
         }
