@@ -53,7 +53,11 @@ extension PremadeFigure {
             : (portuguese ? "MRUA" : "uniformly accelerated motion")
     }
 
+    /// Params with none of the scene's own keys (a typo, a wrong figure type) are not a request for the defaults.
+    private func hasAnyNumber(_ keys: [String]) -> Bool { keys.contains { numberParam($0) != nil } }
+
     private func physicsMotionParams() -> (x0: Double, v0: Double, a: Double, tMax: Double)? {
+        guard hasAnyNumber(["x0", "v0", "a", "tMax"]) else { return nil }
         let x0 = numberParam("x0") ?? 0
         let v0 = numberParam("v0") ?? 2
         let a = numberParam("a") ?? 0
@@ -65,8 +69,11 @@ extension PremadeFigure {
     func compileMotionScene(title: String, language: String) -> Illustration? {
         guard let (x0, v0, a, tMax) = physicsMotionParams() else { return nil }
         let xEnd = Self.kinematicPosition(x0: x0, v0: v0, a: a, t: tMax)
-        var xLow = min(x0, xEnd) - 0.4
-        var xHigh = max(x0, xEnd) + 0.4
+        // With v0 and a of opposite sign the car turns round inside [0, tMax]; the turning point is the extreme.
+        let turn = abs(a) > 1e-9 ? -v0 / a : -1
+        let xTurn = turn > 0 && turn < tMax ? Self.kinematicPosition(x0: x0, v0: v0, a: a, t: turn) : x0
+        var xLow = min(x0, xEnd, xTurn) - 0.4
+        var xHigh = max(x0, xEnd, xTurn) + 0.4
         if xHigh - xLow < 1 { xLow -= 0.5; xHigh += 0.5 }
         let vMin = min(Self.kinematicVelocity(v0: v0, a: a, t: 0), Self.kinematicVelocity(v0: v0, a: a, t: tMax))
         let vMax = max(Self.kinematicVelocity(v0: v0, a: a, t: 0), Self.kinematicVelocity(v0: v0, a: a, t: tMax))
@@ -122,6 +129,7 @@ extension PremadeFigure {
     }
 
     private func verticalThrowParams() -> (v0: Double, g: Double)? {
+        guard hasAnyNumber(["v0", "g"]) else { return nil }
         let v0 = numberParam("v0") ?? 10
         let g = numberParam("g") ?? 9.8
         guard v0 > 0, v0 <= 40, g > 0, g <= 20 else { return nil }
@@ -168,6 +176,7 @@ extension PremadeFigure {
     }
 
     private func inclinedBlockParams() -> (angle: Double, mu: Double, g: Double)? {
+        guard hasAnyNumber(["angle", "mu", "μ", "g"]) else { return nil }
         let angle = numberParam("angle") ?? 30
         let mu = numberParam("mu") ?? numberParam("μ") ?? 0.2
         let g = numberParam("g") ?? 9.8
@@ -184,7 +193,10 @@ extension PremadeFigure {
         let length = 4.0
         let bx = ax + length * cos, by = ay + length * sin
         let playStart = 4.2, playEnd = 8.5
-        let tau = Anim.simTime(tMax: 3.5, from: playStart, to: playEnd)
+        // The block stops short of the top of the ramp (arrows and labels stay in the picture): a fast slide is shortened, not sped up.
+        let maxTravel = 3.3
+        let slideTime = accel > 1e-6 ? min(3.5, (2 * maxTravel / accel).squareRoot()) : 3.5
+        let tau = Anim.simTime(tMax: slideTime, from: playStart, to: playEnd)
         let travel = accel > 1e-6 ? "0.5*\(Anim.lit(accel))*(\(tau))*(\(tau))" : "0"
         let blockCX = "\(Anim.lit(ax))+\(Anim.lit(cos))*(\(travel))+\(Anim.lit(0.18 * cos))"
         let blockCY = "\(Anim.lit(ay))+\(Anim.lit(sin))*(\(travel))+\(Anim.lit(0.18 * sin))"

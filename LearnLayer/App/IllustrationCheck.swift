@@ -62,25 +62,52 @@ enum IllustrationCheck {
                 figure.compile(title: figure.type, language: "Portuguese (Portugal)")
             }
         }
+        let gallery = ProcessInfo.processInfo.arguments.contains("-premadeGallery")
+        func render(_ scene: Illustration, compiled: CompiledIllustration, values: [String: Double], time: Double, name: String) {
+            var values = values
+            values["t"] = time
+            let view = Canvas { context, size in
+                IllustrationRenderer(compiled: compiled, values: values, size: size, time: time).draw(in: &context)
+            }
+            .frame(width: 440, height: 440 * scene.height / scene.width)
+            .padding(16)
+            .background(Color(white: 0.28))
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 2
+            if let image = renderer.cgImage {
+                let bitmap = NSBitmapImageRep(cgImage: image)
+                try? bitmap.representation(using: .png, properties: [:])?
+                    .write(to: output.appendingPathComponent(name))
+            }
+        }
         for (index, scene) in scenes.enumerated() {
             let compiled = CompiledIllustration(scene)
             report += "\(index) \(scene.title): drawable=\(compiled.isDrawable) unreadable=\(compiled.unreadable) undefined=\(compiled.undefinedNames.sorted())\n"
             let duration = scene.duration ?? 0
-            for time in duration > 0 ? [0, duration * 0.4, duration * 0.8] : [0] {
-                var values = ["t": time]
-                for parameter in scene.parameters ?? [] { values[parameter.name] = parameter.value }
-                let view = Canvas { context, size in
-                    IllustrationRenderer(compiled: compiled, values: values, size: size, time: time).draw(in: &context)
-                }
-                .frame(width: 440, height: 440 * scene.height / scene.width)
-                .padding(16)
-                .background(Color(white: 0.28))
-                let renderer = ImageRenderer(content: view)
-                renderer.scale = 2
-                if let image = renderer.cgImage {
-                    let bitmap = NSBitmapImageRep(cgImage: image)
-                    try? bitmap.representation(using: .png, properties: [:])?
-                        .write(to: output.appendingPathComponent(String(format: "%02d-t%.1f.png", index, time)))
+            var defaults: [String: Double] = [:]
+            for parameter in scene.parameters ?? [] { defaults[parameter.name] = parameter.value }
+            // The gallery looks at a figure through its whole reveal; other runs keep the three moments.
+            let fractions: [Double] = gallery ? [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1] : [0, 0.4, 0.8]
+            for fraction in duration > 0 ? fractions : [0] {
+                let time = duration * fraction
+                render(scene, compiled: compiled, values: defaults, time: time, name: String(format: "%02d-t%.1f.png", index, time))
+            }
+            // Sliders at their extremes, on the finished picture: redrawn from the params where the figure is rebuilt by them.
+            guard gallery, duration > 0 else { continue }
+            for parameter in scene.parameters ?? [] {
+                for (suffix, value) in [("min", parameter.min), ("max", parameter.max)] {
+                    var values = defaults
+                    values[parameter.name] = value
+                    var drawn = scene
+                    if let premade = scene.premade, premade.needsParameterRecompile,
+                       let rebuilt = premade.mergingParameters([parameter.name: value]).compile(title: scene.title, language: "Portuguese (Portugal)") {
+                        drawn = rebuilt
+                        for other in rebuilt.parameters ?? [] where other.name == parameter.name { values[other.name] = value }
+                    }
+                    let end = (drawn.duration ?? duration) * 0.8
+                    render(drawn, compiled: CompiledIllustration(drawn), values: values, time: end,
+                           name: String(format: "%02d-", index) + "\(parameter.name)-\(suffix).png")
+                    report += "\(index) \(scene.title): \(parameter.name)=\(suffix) \(value)\n"
                 }
             }
         }
