@@ -1063,8 +1063,15 @@ struct TemplateBuilder {
             elements.append(.init(kind: .circle, x: Self.n(cx), y: Self.n(cy), r: Self.n(radius * k), color: "muted", dashed: true))
         }
         for point in points {
-            self.point(Self.n(cx + point.x * k), Self.n(cy + point.y * k), text: point.text,
-                       color: point.answer == true ? "accent" : "white", visible: point.answer == true ? "revealed" : nil)
+            let px = cx + point.x * k, py = cy + point.y * k
+            let visible = point.answer == true ? "revealed" : nil
+            // Dashed guides from the point to the axes, so its real and imaginary parts can be read.
+            if abs(point.y) > 1e-9 { line(px, cy, px, py, color: "muted", dashed: true, visible: visible) }
+            if abs(point.x) > 1e-9 { line(cx, py, px, py, color: "muted", dashed: true, visible: visible) }
+            // The plotted number is named with the coordinates the app computes: "z² (−3; 4)".
+            let text = markText(point.text, x: point.x, y: point.y, addingCoordinates: true)
+            self.point(Self.n(px), Self.n(py), text: text,
+                       color: point.answer == true ? "accent" : "white", visible: visible)
         }
         return true
     }
