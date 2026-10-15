@@ -231,7 +231,64 @@ enum StreamedReply {
 /// and a card object that still isn't JSON is dropped. The rest of the reply stays.
 enum SolutionJSON {
     static func repaired(_ text: String) -> String {
-        droppingBrokenCards(fillingMissingValues(text))
+        droppingBrokenCards(fillingMissingValues(closingSlippedBrackets(text)))
+    }
+
+    /// Bracket slips: `["a", "b", "answer": {...}]` where the array was never
+    /// closed before the next key, and a `}` closing an array or a `]` closing an
+    /// object. Valid JSON is left as it is.
+    static func closingSlippedBrackets(_ text: String) -> String {
+        let characters = Array(text)
+        var result = ""
+        var stack: [Character] = []
+        var index = 0
+        while index < characters.count {
+            let character = characters[index]
+            if character == "\"" {
+                var end = index + 1
+                var escaped = false
+                while end < characters.count {
+                    if escaped { escaped = false } else if characters[end] == "\\" { escaped = true } else if characters[end] == "\"" { break }
+                    end += 1
+                }
+                var after = end + 1
+                while after < characters.count, characters[after].isWhitespace { after += 1 }
+                let isKey = after < characters.count && characters[after] == ":"
+                if isKey, stack.last == "[" {
+                    // A key inside an array: the array ended before it.
+                    while stack.last == "[" {
+                        stripTrailingComma(&result)
+                        result.append("]")
+                        stack.removeLast()
+                    }
+                    result.append(",")
+                }
+                result.append(contentsOf: characters[index..<min(end + 1, characters.count)])
+                index = end + 1
+                continue
+            }
+            switch character {
+            case "{", "[":
+                stack.append(character)
+                result.append(character)
+            case "}", "]":
+                // A closer that doesn't match what is open is the other kind's: `[... }` and `{... ]`.
+                let wanted: Character = stack.last == "[" ? "]" : (stack.last == "{" ? "}" : character)
+                if !stack.isEmpty { stack.removeLast() }
+                result.append(wanted)
+            default:
+                result.append(character)
+            }
+            index += 1
+        }
+        return result
+    }
+
+    private static func stripTrailingComma(_ text: inout String) {
+        var trimmed = text
+        while let last = trimmed.last, last.isWhitespace { trimmed.removeLast() }
+        if trimmed.last == "," { trimmed.removeLast() }
+        text = trimmed
     }
 
     /// `"latex": }` and `"latex":,` become `"latex": null`.
