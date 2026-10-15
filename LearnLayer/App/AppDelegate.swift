@@ -52,6 +52,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await Evaluation.run() }
             return
         }
+        if MascotDemo.isRequested {
+            DispatchQueue.main.async {
+                for window in NSApp.windows where window.title == "Mascot Demo" {
+                    window.makeKeyAndOrderFront(nil)
+                }
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
         #endif
         DataMigration.moveOutOfSandboxContainerIfNeeded()
         NotchPillController.shared.show()

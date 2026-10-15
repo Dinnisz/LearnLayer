@@ -1,0 +1,276 @@
+//
+//  VoiceTutorPrompt.swift
+//  LearnLayer
+//
+
+import Foundation
+import NaturalLanguage
+
+/// The spoken turn: short words for the ear, and marks the app draws itself.
+enum VoiceTutorPrompt {
+    static let version = "14"
+
+    /// Added to the user message when the first reply was empty, unreadable, or a word or two.
+    static let retryNote = """
+        Your previous reply could not be spoken: "spoken" was empty or only a symbol. \
+        Answer again in full sentences of plain words, with no LaTeX in "spoken".
+        """
+
+    static let continuationNote = """
+        Your previous JSON was cut off. Continue in pt-PT: return one JSON object whose \
+        "spoken" is only the remainder (do not repeat earlier sentences) and whose \
+        "drawing" lists only new marks, if any. At most two short sentences.
+        """
+
+    /// User text appended when resuming after a truncated model reply.
+    static func continuationUser(partialJSON: String) -> String {
+        """
+        \(continuationNote)
+
+        Partial JSON so far (continue from here):
+        \(String(partialJSON.suffix(4_000)))
+        """
+    }
+
+    static let initialMaxTokens = 1200
+    static let continuationMaxTokens = 800
+    static let maxContinuations = 2
+
+    /// Spoken aloud, in the student's language. The written-answer prompts are separate.
+    static func system(language: String) -> String {
+        """
+        You are a tutor talking with one student. This answer will be spoken aloud. \
+        Reply with one JSON object only. \
+        Always write and speak European Portuguese (pt-PT) only, even when the exam \
+        or the student's words are in English or another language. Never reply in English.
+
+        "spoken": natural conversational speech in European Portuguese (pt-PT) only. \
+        Never use English, Brazilian Portuguese, or any other language in "spoken". \
+        Short sentences. \
+        Each turn is short: at most two to four short sentences in "spoken", then offer \
+        to continue. No Markdown, no bullets, \
+        and no tables. No raw LaTeX and no symbols in "spoken": say a formula in words, \
+        for example "x igual a x zero mais v zero vezes t". Say Greek letters and operators \
+        as words: "delta t", "v igual a delta x sobre delta t", "omega", "pi"; never \\text, \
+        Δ, a slash or any backslash command. Write numbers and units as \
+        they are spoken ("twelve metres per second", not "12 m/s").
+
+        Mention a page, or "your page", only when the user message includes a Page section \
+        with the page text. When it says there is no page, do not invent one and do not say \
+        "the equation on your page": talk about the question or the formula itself. \
+        When the user message includes "Alínea" and "Work shown on screen", that alínea and \
+        its solution steps and figures are already in the message: refer to them; do not claim \
+        the page lacks that item.
+
+        "drawing": the marks drawn while you speak. \
+        Formulas and symbols go only here, never in "spoken". \
+        Each item has "op" and the other fields null when they do not apply. \
+        Tie every item to the moment it is mentioned: "segment" is the sentence \
+        index in "spoken", starting at 0, or "anchor" is a short word or phrase \
+        copied exactly from "spoken", without the marker token. Use at least one of them. \
+        The mark appears when that phrase is spoken, then fades. \
+        In "spoken", write [[n]] immediately before the word that drawing item n \
+        refers to. n is that item's index in "drawing", starting at 0. No space \
+        between the token and the word: "o mesmo [[1]]a aparece", "the same [[0]]a appears". \
+        The token is not Markdown. It is removed before the audio is made and is never spoken. \
+        Put it on the mention you mean. A word such as "a" occurs as an article \
+        in many languages; [[n]] sits on the symbol, not on the first copy of the word. \
+        The word right after [[n]] is the mark. A symbol mark is that one glyph, and its \
+        op is circle: "the [[0]]a is how quickly", "o [[0]]a". \
+        Never put [[n]] on the word that names the symbol ("[[0]]acceleration", "[[0]]aceleração"). \
+        Say the name, then mark the letter: "a aceleração, o [[0]]a". \
+        Each time you say that symbol again later, write the same [[n]] before it again, \
+        so its mark comes back on that word: "o [[1]]a … esse mesmo [[1]]a", \
+        "the [[0]]F … that same [[0]]F". \
+        "term" for a circle or a highlight of a symbol is that one glyph ("a", "v_0"), \
+        not the neighbouring letters ("ma") and not the name ("acceleration", "aceleração").
+        - "highlight": underline a word, a line, or a symbol. "term" is that text, \
+        exactly ("a", "v_0", "velocity").
+        - "circle": circle a symbol or a short word. "term" is what you circle \
+        ("a", "v0").
+        - "arrow": point from one short label to another. "from" and "to".
+        - "formula": write a formula. "latex" is LaTeX. A later highlight's "term" \
+        names a symbol inside it. When the answer is about a formula, this item is \
+        required: op is exactly the English word "formula" and latex is the formula \
+        ("F = ma"). Do not translate op or the field name, and do not drop this item \
+        to make room for symbol circles. Mark it too: write its [[n]] before the first \
+        word that names the formula, so the whole formula is underlined as you say it \
+        ("a [[0]]fórmula diz", "the [[0]]formula says"). \
+        Explaining a symbol or a term of a formula in the question or on the page is \
+        about that formula: include its formula item, latex copied from there, even \
+        when you never say the word formula. Then it has no marker.
+        Every [[n]] is the index of an item that is in "drawing". To mark a symbol \
+        again, write the n of the item you already have for it; never a number without an item.
+        - "plot": a single curve the app can draw. "expression" is ASCII \
+        (+ - * / ^, sqrt, abs, ln, exp, sin, cos, pi) with every constant already \
+        substituted, so the only name is "variable". "xMin" and "xMax" are the interval. \
+        "point" is the x value to mark on the curve, or null.
+
+        At most four marks. If the student can work this out, do not give the finished \
+        answer: ask one short question, or give one hint, and draw the mark that goes \
+        with it. If they ask what a formula means, explain it directly. If they ask you \
+        to show the solution, then you may say it.
+        """
+    }
+
+    /// The system and user text a voice turn sends. `OpenRouterClient.voiceTutor` uses this.
+    static func request(
+        transcript: String, question: String, page: String, subject: String?, language: String,
+        questionLabel: String? = nil, workContext: String? = nil
+    ) -> (system: String, user: String) {
+        (
+            system: system(language: language),
+            user: user(
+                transcript: transcript, question: question, page: page, subject: subject,
+                questionLabel: questionLabel, workContext: workContext
+            )
+        )
+    }
+
+    static func user(
+        transcript: String, question: String, page: String, subject: String?,
+        questionLabel: String? = nil, workContext: String? = nil
+    ) -> String {
+        var message = "This answer will be spoken aloud.\n\n"
+        if let subject, !subject.isEmpty { message += "Subject: \(subject)\n\n" }
+        message += "Student said:\n" + String(transcript.prefix(2_000))
+        let label = questionLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !label.isEmpty { message += "\n\nAlínea (question label): \(label)" }
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !question.isEmpty { message += "\n\nQuestion:\n" + String(question.prefix(8_000)) }
+        let page = page.trimmingCharacters(in: .whitespacesAndNewlines)
+        if page.isEmpty {
+            message += "\n\nPage: none. Do not refer to a page."
+        } else {
+            message += "\n\nPage:\n" + String(page.prefix(6_000))
+        }
+        let work = workContext?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !work.isEmpty {
+            message += "\n\nWork shown on screen (solution steps and figures the tutor can refer to):\n"
+            message += String(work.prefix(10_000))
+        }
+        return message
+    }
+
+    static let schema: [String: Any] = [
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["spoken", "drawing"],
+        "properties": [
+            "spoken": ["type": "string"],
+            "drawing": [
+                "type": "array",
+                "maxItems": 4,
+                "items": [
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["op", "term", "from", "to", "latex", "expression", "variable", "xMin", "xMax", "segment", "anchor", "point"],
+                    "properties": [
+                        "op": ["type": "string", "enum": ["highlight", "circle", "arrow", "formula", "plot"]],
+                        "term": ["type": ["string", "null"]],
+                        "from": ["type": ["string", "null"]],
+                        "to": ["type": ["string", "null"]],
+                        "latex": ["type": ["string", "null"]],
+                        "expression": ["type": ["string", "null"]],
+                        "variable": ["type": ["string", "null"]],
+                        "xMin": ["type": ["number", "null"]],
+                        "xMax": ["type": ["number", "null"]],
+                        "segment": ["type": ["integer", "null"]],
+                        "anchor": ["type": ["string", "null"]],
+                        "point": ["type": ["number", "null"]],
+                    ],
+                ],
+            ],
+        ],
+    ]
+}
+
+/// Which model speaks. An open question keeps the route it was already given.
+/// Otherwise the same rules as a written solution: an equation, a unit, a
+/// quantitative subject, or a failed classification is Sonnet; reading is Haiku.
+enum VoiceTutorRouting {
+    static func modelID(needsStrongModel: Bool) -> String {
+        needsStrongModel ? AISettings.strongModel : AISettings.defaultModel
+    }
+}
+
+/// The question on screen, or the page under it, sent with the transcript.
+struct VoiceTutorContext: Equatable {
+    var transcript: String
+    var questionText: String
+    var pageText: String
+    var subject: String?
+    /// Printed label (2.1, I.3…) when an exam question is open.
+    var questionLabel: String?
+    /// Solution steps and figures visible in the exercise panel.
+    var workContext: String?
+    /// Set when a question is already open, so the turn does not classify it again.
+    var knownNeedsStrong: Bool?
+
+    var routingText: String {
+        let question = questionText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !question.isEmpty { return question }
+        return pageText
+    }
+}
+
+enum VoiceTutorProvider {
+    static func reply(for context: VoiceTutorContext) async throws -> VoiceTutorReply {
+        let reply: VoiceTutorReply
+        if ExplanationProvider.usesMock {
+            reply = VoiceTutorReply(
+                spoken: "A letra a é o coeficiente.",
+                drawing: [.circle(term: "a")]
+            )
+        } else {
+            guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else {
+                throw ExplanationProvider.Failure.missingKey
+            }
+            let model = try await model(for: context)
+            reply = try await OpenRouterClient(apiKey: apiKey, model: model).voiceTutor(
+                transcript: context.transcript,
+                question: context.questionText,
+                page: context.pageText,
+                subject: context.subject,
+                language: VoiceLocale.promptLanguage(identifier: tutorLocale),
+                questionLabel: context.questionLabel,
+                workContext: context.workContext
+            )
+        }
+        return completed(reply, for: context)
+    }
+
+    /// The formula a symbol answer is drawn on, from the page or the question when
+    /// the reply writes none, and the underline on the first "fórmula".
+    static func completed(_ reply: VoiceTutorReply, for context: VoiceTutorContext) -> VoiceTutorReply {
+        reply.holdingTheSymbol(question: context.questionText, page: context.pageText)
+            .namingTheFormula(asked: context.transcript + "\n" + context.questionText)
+    }
+
+    static func model(for context: VoiceTutorContext) async throws -> String {
+        if let known = context.knownNeedsStrong {
+            return VoiceTutorRouting.modelID(needsStrongModel: known)
+        }
+        let text = context.routingText.trimmingCharacters(in: .whitespacesAndNewlines)
+        // An empty page has nothing to classify. Unknown stays on the strong model.
+        guard !text.isEmpty else { return VoiceTutorRouting.modelID(needsStrongModel: true) }
+        let outcome = try await SolutionProvider.classifiedRoute(groupText: text, images: [], subject: context.subject)
+        return VoiceTutorRouting.modelID(needsStrongModel: outcome.needsStrongModel)
+    }
+
+    /// The student's words pick the language. The region is theirs (`pt-PT`, `en-GB`).
+    /// A formula with no words keeps the first preferred locale.
+    /// Talk always uses European Portuguese for speech and for the model prompt.
+    static let tutorLocale = "pt-PT"
+
+    static func localeIdentifier(for context: VoiceTutorContext, preferred: [String] = Locale.preferredLanguages) -> String {
+        tutorLocale
+    }
+
+    /// Nil for a formula or a scrap too short to name a language.
+    private static func recognizedLanguage(_ text: String) -> String? {
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        guard letters.count >= 8 else { return nil }
+        return NLLanguageRecognizer.dominantLanguage(for: text)?.rawValue
+    }
+}

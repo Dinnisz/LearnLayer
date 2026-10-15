@@ -262,22 +262,11 @@ struct SolutionAnswer: View {
             Text("Answer")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
-            if let latex = part.answerLatex, !latex.isEmpty {
-                let shown = ExamNotation.trig(inLatex: latex, language: SolutionProvider.language(of: session.question.text))
-                let clauses = AnswerLines.clauses(shown)
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(Array(clauses.enumerated()), id: \.offset) { _, clause in
-                        MathView(latex: clause, fontSize: 23, reportsRenderedSize: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.bottom, 2)
-                    }
-                }
-            } else {
-                Text(verbatim: part.answer.text)
-                    .font(LatexText.isProsePlain(part.answer.text)
-                          ? .system(size: 17, weight: .medium) : .custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            AnswerBodyView(
+                text: part.answer.text,
+                latex: part.answerLatex,
+                language: SolutionProvider.language(of: session.question.text)
+            )
             if !session.isConfirmed {
                 Label(
                     session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",

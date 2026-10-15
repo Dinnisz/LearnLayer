@@ -18,6 +18,8 @@ struct QuestionOverlay: View {
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.voiceTutor) private var voiceTutor
+    @Environment(\.mascotController) private var mascotController
     @State private var isShown = false
     /// How tall the similar question drawn in place of the original is.
     @State private var variantHeight: CGFloat = 0
@@ -27,6 +29,7 @@ struct QuestionOverlay: View {
     @State private var panelHeight: CGFloat = 0
     /// The student clicked the compact question to read it whole again.
     @State private var questionExpanded = false
+    @Namespace private var tutorOrbSpace
 
     private var session: any SpotlightSession { active.session }
 
@@ -120,6 +123,13 @@ struct QuestionOverlay: View {
                     .opacity(isShown && arrived ? 1 : 0)
                     .transition(.opacity)
                 }
+
+                if let voice = voiceTutor, active.session is QuestionSession {
+                    VoiceMascotExerciseOverlay(
+                        session: voice, orbSpace: tutorOrbSpace, isVisible: isShown && arrived
+                    )
+                        .opacity(isShown && arrived ? 1 : 0)
+                }
             }
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
             .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
@@ -153,6 +163,10 @@ struct QuestionOverlay: View {
         }
         .onChange(of: isClosing) {
             guard isClosing else { return }
+            if let question = active.session as? QuestionSession, question.mode == .solution, question.isConfirmed {
+                mascotController?.celebrateExam()
+            }
+            voiceTutor?.dismiss()
             session.cancel()
             // Back to its spot on the page as it fades.
             withAnimation(.easeInOut(duration: 0.3)) {
@@ -237,7 +251,10 @@ struct QuestionOverlay: View {
     @ViewBuilder
     private func panel(graphAtSide: Bool, figureWidth: CGFloat?, compact: Bool) -> some View {
         if let question = active.session as? QuestionSession {
-            QuestionPanel(session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth, compact: compact)
+            QuestionPanel(
+                session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth, compact: compact,
+                tutorOrbSpace: tutorOrbSpace
+            )
         } else if let selection = active.session as? SelectionSession {
             SelectionPanel(session: selection)
         }
@@ -270,7 +287,10 @@ struct QuestionPanel: View {
     /// A short window: the figure sits beside the steps, and a step's formula
     /// waits until that step is opened, so the solution fits without scrolling.
     var compact = false
+    var tutorOrbSpace: Namespace.ID
 
+    @Environment(\.voiceTutor) private var voiceTutor
+    @Environment(\.mascotController) private var mascotController
     @State private var attempt = ""
     @State private var figureNote = ""
     @State private var transcriptNote = ""
@@ -293,6 +313,9 @@ struct QuestionPanel: View {
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
         .fixedSize(horizontal: false, vertical: true)
         .onChange(of: session.askFocusID) { focus = .ask }
+        .onChange(of: session.mode) {
+            if session.mode == .hint { mascotController?.flash(.hint) }
+        }
     }
 
     @ViewBuilder
@@ -355,6 +378,9 @@ struct QuestionPanel: View {
 
     @ViewBuilder
     private var work: some View {
+        if let voice = voiceTutor, voice.conversationActive || voice.reply != nil {
+            VoiceTutorInlineView(session: voice, orbSpace: tutorOrbSpace)
+        }
         if session.needsTranscript {
             transcriptRequest
         } else if session.mode == nil {
@@ -514,8 +540,10 @@ struct QuestionPanel: View {
             switch session.attemptResult {
             case .matches:
                 Label("That matches.", systemImage: "checkmark.circle.fill").foregroundStyle(.tint)
+                    .onAppear { mascotController?.flash(.correct) }
             case .differs:
                 Text("Not yet: it differs from the expected result.").foregroundStyle(.white.opacity(0.75))
+                    .onAppear { mascotController?.flash(.wrong) }
             case .unreadable:
                 Text("I couldn’t read that expression.").foregroundStyle(.white.opacity(0.75))
             case .checking:

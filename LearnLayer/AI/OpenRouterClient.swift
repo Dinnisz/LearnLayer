@@ -152,6 +152,15 @@ struct OpenRouterClient {
         return false
     }
 
+    /// Voice turns use a short prompt and a small completion budget; cap stays under \$0.05.
+    static func estimatedVoiceTutorCallCost(model: String, maxTokens: Int) -> Double {
+        let input = 2_400
+        let output = min(max(maxTokens, 128), maxTokens)
+        return ModelPrice.estimate(
+            model: model, promptTokens: input, completionTokens: output, cachedTokens: 0, totalTokens: input + output
+        )
+    }
+
     /// True when `estimate` still fits under the cap, counting calls already
     /// in flight. The estimate stays reserved until `record` or `abandon`.
     static func reserve(estimate: Double) -> CallHold? {
@@ -336,6 +345,84 @@ struct OpenRouterClient {
         return try Self.decode(Illustration.self, fromContent: content)
     }
 
+    /// The system and user text `voiceTutor` sends. Haiku or Sonnet is told the answer will be spoken aloud.
+    static func voiceTutorRequest(
+        transcript: String, question: String, page: String, subject: String?, language: String,
+        questionLabel: String? = nil, workContext: String? = nil
+    ) -> (system: String, user: String) {
+        VoiceTutorPrompt.request(
+            transcript: transcript, question: question, page: page, subject: subject, language: language,
+            questionLabel: questionLabel, workContext: workContext
+        )
+    }
+
+    /// A spoken explanation and the marks to draw while it is said.
+    /// The caller picks Haiku or Sonnet with `VoiceTutorRouting`.
+    func voiceTutor(
+        transcript: String, question: String, page: String, subject: String?, language: String,
+        questionLabel: String? = nil, workContext: String? = nil
+    ) async throws -> VoiceTutorReply {
+        let request = Self.voiceTutorRequest(
+            transcript: transcript, question: question, page: page, subject: subject, language: language,
+            questionLabel: questionLabel, workContext: workContext
+        )
+        var lastContent = ""
+        var accumulated: VoiceTutorReply?
+
+        func absorb(_ content: String) throws -> VoiceTutorReply {
+            lastContent = content
+            let reply = try VoiceTutorReply.decode(from: content)
+            guard !reply.isDegenerate else { throw VoiceTutorDecodeError.degenerate(reply.spoken) }
+            accumulated = accumulated.map { $0.merged(with: reply) } ?? reply
+            return accumulated!
+        }
+
+        do {
+            return try await VoiceTutorReply.fetch { attempt in
+                let user = attempt == 0 ? request.user : request.user + "\n\n" + VoiceTutorPrompt.retryNote
+                let (content, _) = try await complete(
+                    system: request.system,
+                    user: user,
+                    schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema,
+                    maxTokens: VoiceTutorPrompt.initialMaxTokens
+                )
+                lastContent = content
+                return content
+            }
+        } catch Failure.cutOff {
+            if let partial = try? VoiceTutorReply.decode(from: lastContent), !partial.spoken.isEmpty {
+                accumulated = partial
+            }
+        } catch is VoiceTutorDecodeError {
+            if let partial = try? VoiceTutorReply.decode(from: lastContent), !partial.spoken.isEmpty { return partial }
+            throw Failure.unreadableReply(lastContent)
+        }
+
+        for _ in 0..<VoiceTutorPrompt.maxContinuations {
+            guard accumulated != nil || !lastContent.isEmpty else { break }
+            do {
+                let user = request.user + "\n\n" + VoiceTutorPrompt.continuationUser(partialJSON: lastContent)
+                let (content, _) = try await complete(
+                    system: request.system,
+                    user: user,
+                    schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema,
+                    maxTokens: VoiceTutorPrompt.continuationMaxTokens
+                )
+                return try absorb(content)
+            } catch Failure.cutOff {
+                if let partial = try? VoiceTutorReply.decode(from: lastContent), !partial.spoken.isEmpty {
+                    accumulated = accumulated.map { $0.merged(with: partial) } ?? partial
+                }
+                continue
+            } catch is VoiceTutorDecodeError {
+                if let reply = accumulated, !reply.spoken.isEmpty { return reply }
+            }
+        }
+        if let reply = accumulated, !reply.spoken.isEmpty { return reply }
+        if let reply = try? VoiceTutorReply.decode(from: lastContent), !reply.spoken.isEmpty { return reply }
+        throw Failure.unreadableReply(lastContent)
+    }
+
     /// Whether a graph or a diagram would make this explanation clearer. A short call to the fast model.
     func visualAid(groupText: String, subject: String, part: ProblemSolution.Part, language: String) async throws -> VisualAid {
         let (content, _) = try await complete(
@@ -438,7 +525,9 @@ struct OpenRouterClient {
             body["reasoning"] = ["enabled": false]
         }
         #if DEBUG
-        let estimate = Self.estimatedCallCost(model: model, imageCount: images.count, maxTokens: maxTokens)
+        let estimate = schemaName == "voiceTutor"
+            ? Self.estimatedVoiceTutorCallCost(model: model, maxTokens: maxTokens)
+            : Self.estimatedCallCost(model: model, imageCount: images.count, maxTokens: maxTokens)
         guard let hold = Self.reserve(estimate: estimate) else { throw Failure.costCap }
         defer { Self.abandon(hold) }
         #else
