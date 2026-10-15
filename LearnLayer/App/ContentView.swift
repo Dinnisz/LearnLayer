@@ -83,10 +83,13 @@ struct ContentView: View {
                 installEscapeMonitor()
                 installTalkMonitor()
                 NotchPillController.shared.island.reader = reader
+                openArrivedDocuments()
                 #if DEBUG
                 if MascotDemo.isRequested { openWindow(id: "mascot-demo") }
                 #endif
             }
+            .onOpenURL { DocumentInbox.shared.receive([$0]) }
+            .onReceive(NotificationCenter.default.publisher(for: .learnLayerDocumentsArrived)) { _ in openArrivedDocuments() }
             .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenStudy)) { note in
                 let island = NotchPillController.shared.island
                 guard island.reader == nil || island.reader === reader else { return }
@@ -113,6 +116,17 @@ struct ContentView: View {
                 await VoiceCheck.runIfRequested(reader: reader)
             }
             #endif
+    }
+
+    /// A PDF that came from outside the app opens in the window the student is looking at, or in
+    /// an empty one; a window that is neither leaves it for one that is.
+    private func openArrivedDocuments() {
+        let window = reader.pdfView?.window
+        guard window == nil || window?.isKeyWindow == true || !reader.hasDocument else { return }
+        guard let url = DocumentInbox.shared.take() else { return }
+        reader.open(url)
+        NotchPillController.shared.island.reader = reader
+        reader.pdfView?.window?.makeKeyAndOrderFront(nil)
     }
 
     /// `Esc` closes whatever explanation is open in this window.

@@ -25,7 +25,8 @@ final class ReaderModel {
     /// Set by `PDFReaderView` so menu commands can drive zoom.
     weak var pdfView: PDFView?
 
-    private var isAccessingSecurityScope = false
+    /// Access to the open file, held while its document is.
+    private var access: SecurityScope?
 
     var title: String {
         fileURL?.deletingPathExtension().lastPathComponent ?? "LearnLayer"
@@ -34,9 +35,9 @@ final class ReaderModel {
     var hasDocument: Bool { document != nil }
 
     func open(_ url: URL) {
-        let didStartAccess = url.startAccessingSecurityScopedResource()
+        let scope = SecurityScope(url)
         guard let newDocument = PDFDocument(url: url) else {
-            if didStartAccess { url.stopAccessingSecurityScopedResource() }
+            scope.stop()
             isOpenErrorPresented = true
             return
         }
@@ -45,8 +46,8 @@ final class ReaderModel {
         finishClosingQuestion()
         document = newDocument
         fileURL = url
+        access = scope
         StudyStore.shared.documentOpened(url)
-        isAccessingSecurityScope = didStartAccess
     }
 
     /// Opens the explanation for an equation. Only one can be open at a time.
@@ -229,9 +230,7 @@ final class ReaderModel {
     }
 
     private func closeCurrentFile() {
-        if isAccessingSecurityScope, let fileURL {
-            fileURL.stopAccessingSecurityScopedResource()
-        }
-        isAccessingSecurityScope = false
+        access?.stop()
+        access = nil
     }
 }

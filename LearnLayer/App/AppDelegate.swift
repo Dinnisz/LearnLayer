@@ -76,18 +76,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AnywhereController.shared.startIfAllowed()
     }
 
-    /// A path after `-evalDir` is not a document. Opening it blocks on a panel
-    /// before `-selfTest` or `-stageCheck` can run.
+    /// A PDF opened from Finder, "Open With" or the Dock. A path after `-evalDir` is not a
+    /// document: opening it blocks on a panel before `-selfTest` or `-stageCheck` can run.
     func application(_ sender: NSApplication, openFile filename: String) -> Bool {
         #if DEBUG
         if DebugLaunch.ignoresDocuments { return true }
         #endif
-        return false
+        let url = URL(fileURLWithPath: filename)
+        guard ReaderModel.isPDF(url) else { return false }
+        DocumentInbox.shared.receive([url])
+        return true
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         #if DEBUG
         if DebugLaunch.ignoresDocuments { return }
         #endif
+        DocumentInbox.shared.receive(urls)
     }
 }

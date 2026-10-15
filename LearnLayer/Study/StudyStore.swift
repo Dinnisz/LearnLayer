@@ -133,8 +133,7 @@ final class StudyStore {
         }
         currentSubject = subjects[name]
         // A security-scoped link keeps access to the file after the app quits.
-        if let link = (try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil))
-            ?? (try? url.bookmarkData()) {
+        if let link = DocumentBookmark.make(for: url) {
             documentLinks[name] = link
         }
         save()
@@ -142,10 +141,13 @@ final class StudyStore {
 
     /// The PDF a card came from, if the app can still reach it.
     func documentURL(named name: String) -> URL? {
-        guard let link = documentLinks[name] else { return nil }
-        var isStale = false
-        return (try? URL(resolvingBookmarkData: link, options: .withSecurityScope, relativeTo: nil, bookmarkDataIsStale: &isStale))
-            ?? (try? URL(resolvingBookmarkData: link, options: [], relativeTo: nil, bookmarkDataIsStale: &isStale))
+        guard let link = documentLinks[name], let resolved = DocumentBookmark.resolve(link) else { return nil }
+        // The file moved: keep the link that finds it now.
+        if let refreshed = resolved.refreshed {
+            documentLinks[name] = refreshed
+            save()
+        }
+        return resolved.url
     }
 
     /// The tutor names the subject of the first equation explained in a PDF;
