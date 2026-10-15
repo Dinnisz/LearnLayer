@@ -62,6 +62,16 @@ final class VoiceTutorSession {
 
     var isSpeaking: Bool { phase == .presenting && speaker.isPlaying }
 
+    /// True from the first word of a reply until its last mark is drawn: the body stays near
+    /// the content for all of it instead of going back to its corner between points.
+    var isExplaining: Bool {
+        guard phase == .presenting, let reply else { return false }
+        return speaking || revealed < reply.drawing.count
+    }
+
+    /// When the current reply started to be spoken (`Date.timeIntervalSinceReferenceDate`).
+    @ObservationIgnored private(set) var explanationStartedAt = 0.0
+
     /// True when the orb should sit on the formula being explained, not in the corner.
     func mascotPerchesOnCanvas(fontSize: Double, reduceMotion: Bool) -> Bool {
         let mascot = VoiceMascot.frame(
@@ -271,6 +281,7 @@ final class VoiceTutorSession {
 
     private func speak(_ reply: VoiceTutorReply, languageCode: String) async {
         let generation = speechGeneration
+        explanationStartedAt = Date.timeIntervalSinceReferenceDate
         let selection = SpeechVoicePlan.selection(
             locale: languageCode, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
         )
@@ -315,7 +326,8 @@ final class VoiceTutorSession {
     }
 
     /// Says a few words at once, so thinking is never silent. It ends by itself, and the
-    /// reply waits for it rather than cutting it off.
+    /// reply waits for it rather than cutting it off. It uses the very voice the reply
+    /// will use (`SpeechVoicePlan`, the paid voice when that works, else the Mac's).
     private func startFiller() {
         guard !muted else { return }
         let phrase = ThinkingFiller.phrase(at: fillerCount)
@@ -323,7 +335,51 @@ final class VoiceTutorSession {
         filler?.cancel()
         filler = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
-            await self.speaker.speakLocally(phrase, locale: ThinkingFiller.locale) { _, _ in }
+            await self.speakFiller(phrase)
+        }
+    }
+
+    private func speakFiller(_ phrase: String) async {
+        let locale = ThinkingFiller.locale
+        let selection = SpeechVoicePlan.selection(
+            locale: locale, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
+        )
+        let text = SpokenText.forSpeech(phrase, model: selection.model)
+        guard !text.isEmpty else { return }
+        if SpeechPlaybackPlan.engine(hasAPIKey: KeychainStore.hasOpenRouterKey, attemptFailed: false) == .openRouter,
+           let audio = await fillerAudio(text, selection: selection) {
+            guard !Task.isCancelled else { return }
+            do {
+                try await speaker.play(mp3: audio, muted: muted, spokenLength: (text as NSString).length) { _, _ in }
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+            }
+        }
+        guard !Task.isCancelled else { return }
+        await speaker.speakLocally(text, locale: locale) { _, _ in }
+    }
+
+    /// The paid voice's clip for a filler phrase: saved after the first time, so each of the
+    /// few phrases is bought once.
+    private func fillerAudio(_ text: String, selection: SpeechVoicePlan.Selection) async -> Data? {
+        if let saved = SpeechAudioCache.cached(text: text, voice: selection.voice) { return saved }
+        #if DEBUG
+        guard let hold = VoiceTutorSpend.reserve(text: text, model: selection.model) else { return nil }
+        defer { VoiceTutorSpend.abandon(hold) }
+        #endif
+        do {
+            let synthesis = try await voices.synthesize(
+                text: text, model: selection.model, voiceID: selection.voice,
+                apiKey: KeychainStore.openRouterKey ?? "", languageCode: selection.languageCode
+            )
+            #if DEBUG
+            VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
+            #endif
+            SpeechAudioCache.store(synthesis.audio, text: text, voice: selection.voice)
+            return synthesis.audio
+        } catch {
+            return nil
         }
     }
 
