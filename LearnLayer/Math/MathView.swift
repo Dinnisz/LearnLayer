@@ -213,6 +213,11 @@ enum MathSymbols {
             comma.type = .ordinary
             MTMathAtomFactory.add(latexSymbol: "decimalcomma", value: comma)
         }
+        // SwiftMath rejects \nexists: ∄ (U+2204), an ordinary symbol like \exists.
+        if let exists = MTMathAtomFactory.atom(forLatexSymbol: "exists") {
+            exists.nucleus = "\u{2204}"
+            MTMathAtomFactory.add(latexSymbol: "nexists", value: exists)
+        }
         // Portuguese function names, spaced as operators like \sin.
         for name in ["sen", "tg", "cotg", "sgn", "arcsen", "arctg"] {
             MTMathAtomFactory.add(latexSymbol: name, value: MTMathAtomFactory.operatorWithName(name, limits: false))
