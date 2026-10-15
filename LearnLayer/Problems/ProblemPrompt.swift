@@ -183,6 +183,7 @@ enum ProblemPrompt {
         var message = "Exam questions (read from the PDF's text, so some symbols may be garbled):\n" + groupText
         if !labels.isEmpty {
             message += "\n\nUse exactly these labels for the parts, one part each: " + labels.joined(separator: ", ")
+            message += ". Answer only these; any other question printed in the picture or the text belongs to another item, so leave it out."
         }
         if let figureNote, !figureNote.isEmpty {
             message += "\n\nWhat the figure shows, as described by the student:\n" + figureNote

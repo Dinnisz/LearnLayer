@@ -229,10 +229,23 @@ struct ProblemSolution: Codable {
 
     /// The part with this label, however the brackets are written ("c)", "(c)", "c").
     func part(_ label: String) -> Part? {
-        func plain(_ text: String) -> String {
-            text.lowercased().filter { !"()[]. ".contains($0) }
-        }
-        return parts.first { $0.label == label } ?? parts.first { plain($0.label) == plain(label) }
+        parts.first { $0.label == label } ?? parts.first { Self.plain($0.label) == Self.plain(label) }
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.lowercased().filter { !"()[]. ".contains($0) }
+    }
+
+    /// Only the parts that were asked for. A picture of a whole page can show
+    /// other questions, and the model may answer those too; they are dropped.
+    /// Left whole when none of the labels match, so a relabelled answer survives.
+    func restricted(to labels: [String]) -> ProblemSolution {
+        guard !labels.isEmpty else { return self }
+        let kept = parts.filter { part in labels.contains { $0 == part.label || Self.plain($0) == Self.plain(part.label) } }
+        guard !kept.isEmpty, kept.count < parts.count else { return self }
+        var copy = self
+        copy.parts = kept
+        return copy
     }
 }
 

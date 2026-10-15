@@ -75,6 +75,24 @@ struct QuestionDetectorTests {
         #expect(part.group == "2")
     }
 
+    @Test func separateNumberedQuestionsOnOnePageAreSeparateGroups() throws {
+        let page = try #require(Self.page("""
+        1. Calcule o valor de 2 + 3 e justifique a resposta.
+        2. Resolva a equação x + 1 = 4 no conjunto dos reais.
+        3. Determine a derivada da função f(x) = x².
+        4. Indique o domínio da função g(x) = 1/x.
+        """))
+        let questions = QuestionDetector.questions(on: page)
+        #expect(questions.map(\.label) == ["1", "2", "3", "4"])
+        for question in questions {
+            #expect(question.groupLabels == [question.label])
+            let others = questions.filter { $0.label != question.label }
+            for other in others { #expect(!question.groupText.contains(other.text)) }
+            let session = QuestionSession(question: question, images: [])
+            #expect(session.partLabels == [question.label])
+        }
+    }
+
     private static func testPDFURL(named name: String) -> URL? {
         let here = URL(fileURLWithPath: #filePath)
         let folder = here.deletingLastPathComponent().deletingLastPathComponent()

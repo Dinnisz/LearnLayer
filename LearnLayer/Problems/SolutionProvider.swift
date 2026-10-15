@@ -158,7 +158,8 @@ enum SolutionProvider {
             return solution
         }
         #endif
-        return try await DiskCache<ProblemSolution>.solutions.script(for: key, fetch: fetch)
+        // An answer saved before the parts were cut back may still hold other questions.
+        return try await DiskCache<ProblemSolution>.solutions.script(for: key, fetch: fetch).restricted(to: labels)
     }
 
     /// A practice variant of one part, from the fast model.
@@ -189,7 +190,7 @@ enum SolutionProvider {
             return try await OpenRouterClient(apiKey: apiKey, model: model)
                 .streamedSolution(groupText: groupText, labels: labels, figureNote: figureNote, images: images,
                                   language: language(of: groupText), onContent: onPartial)
-                .solution
+                .solution.restricted(to: labels)
         } catch OpenRouterClient.Failure.stream(let reason) {
             #if DEBUG
             print("Stream failed (\(reason)); asking without streaming.")
@@ -214,7 +215,7 @@ enum SolutionProvider {
         guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
         return try await OpenRouterClient(apiKey: apiKey, model: model)
             .solution(groupText: groupText, labels: labels, figureNote: figureNote, images: images, language: language(of: groupText))
-            .solution
+            .solution.restricted(to: labels)
     }
 
     /// Explanations follow the document's language and keep its notation.
