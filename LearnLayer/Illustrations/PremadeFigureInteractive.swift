@@ -7,13 +7,13 @@ import Foundation
 
 extension PremadeFigure {
     /// Premades that expose step playback and/or local parameter controls.
-    static let interactiveStepTypes: Set<String> = [
+    static let interactiveStepTypes: Set<String> = Set([
         "arrayBars", "binarySearch", "linkedList", "stackQueue", "hashTable",
         "binaryTree", "heap", "graph", "equationSteps", "ruffini",
         "orbitalDiagram", "signTable", "variationTable", "taylorPolynomials",
         "seriesPartialSums", "riemannSums", "limitApproach",
         "motionScene", "verticalThrow", "inclinedBlock",
-    ]
+    ] + Batch3Kind.allCases.map(\.rawValue))
 
     var supportsInteractiveSteps: Bool { Self.interactiveStepTypes.contains(type) }
 
@@ -21,6 +21,7 @@ extension PremadeFigure {
 
     /// Sliders that require recompiling the premade (not just re-evaluating expressions).
     var needsParameterRecompile: Bool {
+        if Self.batch3SliderTypes.contains(type) { return true }
         switch type {
         case "functionGraph", "parabola", "projectile", "wave", "lens", "tangentLine",
              "riemannSums", "seriesPartialSums", "limitApproach",
@@ -87,6 +88,24 @@ extension PremadeFigure {
             case ("rcCircuitCurve", "R"), ("rcCircuitCurve", "C"):
                 next[key] = .number(value)
                 next.removeValue(forKey: "tau")
+            case ("probabilityTree", "p"):
+                // The slider is the first probability of a two-branch first stage; the other is what is left.
+                let first = max(0.05, min(0.95, value))
+                next["p1"] = .array([.number(first), .number(1 - first)])
+                next.removeValue(forKey: "p")
+            case ("circularMotion", "r"), ("circularMotion", "v"):
+                // The sliders give r and v, so a period or an angular speed given before no longer applies.
+                next[key] = .number(value)
+                next.removeValue(forKey: "T")
+                next.removeValue(forKey: "omega")
+                if key == "r" { next.removeValue(forKey: "radius") }
+            case ("vennDiagram", "AB"), ("vennDiagram", "ABC"):
+                // Counts are whole numbers; probabilities are not.
+                let probability = params["measure"]?.string == "probability"
+                next[key] = .number(probability ? value : value.rounded())
+            case _ where Self.batch3IntegerParams["\(type).\(key)"] != nil:
+                let range = Self.batch3IntegerParams["\(type).\(key)"] ?? 0...1
+                next[key] = .number(Double(max(range.lowerBound, min(range.upperBound, Int(value.rounded())))))
             case ("acSignal", "frequency"):
                 next["frequency"] = .number(max(1, value))
                 next.removeValue(forKey: "period")

@@ -348,7 +348,9 @@ struct LabelBoard {
         var maxY: Double
 
         func overlaps(_ other: Box) -> Bool {
-            minX < other.maxX && other.minX < maxX && minY < other.maxY && other.minY < maxY
+            // The boxes are taller than the text, so boxes that only just touch (ticks a label's height apart) do not overlap.
+            let margin = 0.01
+            return minX < other.maxX - margin && other.minX < maxX - margin && minY < other.maxY - margin && other.minY < maxY - margin
         }
     }
 
@@ -496,13 +498,35 @@ struct FigureCanvas {
     }
 
     /// Axes through zero where it lies in the frame, with a few numbered ticks.
-    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true) {
+    /// With `xNameBeyond`, the name of the x axis stands past the arrow's tip instead of above the axis, for curves that end at the right edge.
+    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true, xNameBeyond: Bool = false,
+                       titles: Bool = true) {
         let ay = frame.axisY, ax = frame.axisX
         arrow(frame.left, ay, frame.right + 0.2, ay, color: "muted")
         arrow(ax, frame.bottom, ax, frame.top + 0.2, color: "muted")
-        label(xName, frame.right + 0.1, ay + 0.3, anchor: "trailing", color: "white")
-        label(yName, ax + 0.18, frame.top - 0.05, anchor: "leading", color: "white")
-        guard ticks else { return }
+        if titles { axisTitles(frame, xName: xName, yName: yName, xNameBeyond: xNameBeyond) }
+        if ticks { axisTicks(frame) }
+    }
+
+    /// The names of the axes. A figure with curves calls `axes(titles: false)` first and this after drawing them,
+    /// so each name keeps clear of them: past the arrow's tip, above or below the axis, as there is room.
+    mutating func axisTitles(_ frame: PremadeFrame, xName: String, yName: String, xNameBeyond: Bool = false) {
+        let ay = frame.axisY, ax = frame.axisX
+        let beyond = (frame.right + 0.3, ay, "leading"), above = (frame.right + 0.1, ay + 0.3, "trailing"), below = (frame.right + 0.1, ay - 0.8, "trailing")
+        let spots = xNameBeyond ? [beyond, above, below] : [above, beyond, below]
+        if !spots.contains(where: { label(xName, $0.0, $0.1, anchor: $0.2, color: "white", avoidStrokes: true) }) {
+            label(xName, spots[0].0, spots[0].1, anchor: spots[0].2, color: "white")
+        }
+        let tops = [(ax + 0.18, frame.top - 0.05, "leading"), (ax - 0.18, frame.top - 0.05, "trailing"), (ax + 0.18, frame.top + 0.3, "leading")]
+        if !tops.contains(where: { label(yName, $0.0, $0.1, anchor: $0.2, color: "white", avoidStrokes: true) }) {
+            label(yName, tops[0].0, tops[0].1, anchor: tops[0].2, color: "white")
+        }
+    }
+
+    /// The numbered ticks of `axes`. A figure with curves calls `axes(ticks: false)` first and this after drawing them,
+    /// so each number finds a spot the curves do not cross.
+    mutating func axisTicks(_ frame: PremadeFrame) {
+        let ay = frame.axisY, ax = frame.axisX
         let xStep = TemplateBuilder.step(for: frame.xHigh - frame.xLow)
         var value = (frame.xLow / xStep).rounded(.up) * xStep
         while value <= frame.xHigh + 1e-9 {
@@ -517,14 +541,28 @@ struct FigureCanvas {
         }
     }
 
+    /// The number beside its tick: under the axis, else above it, else further away (then without the mark).
     private mutating func tick(horizontal: Bool, at position: Double, on axis: Double, text: String) {
         if horizontal {
-            if label(text, position, axis - 0.3, anchor: "center", color: "muted") {
-                line(position, axis - 0.06, position, axis + 0.06, color: "muted")
+            for (offset, marked) in [(-0.3, true), (0.3, true), (-0.62, false), (0.62, false)] {
+                if label(text, position, axis + offset, anchor: "center", color: "muted", avoidStrokes: true) {
+                    if marked { line(position, axis - 0.06, position, axis + 0.06, color: "muted") }
+                    return
+                }
             }
-        } else if label(text, axis - 0.14, position, anchor: "trailing", color: "muted") {
-            line(axis - 0.06, position, axis + 0.06, position, color: "muted")
+        } else {
+            for (offset, marked) in [(-0.14, true), (0.14, true), (-0.45, false), (0.45, false)] {
+                if label(text, axis + offset, position, anchor: offset < 0 ? "trailing" : "leading", color: "muted", avoidStrokes: true) {
+                    if marked { line(axis - 0.06, position, axis + 0.06, position, color: "muted") }
+                    return
+                }
+            }
         }
+    }
+
+    /// Marks a stretch of a curve as drawn, so labels placed afterwards keep clear of it.
+    mutating func reserveStrokes(along points: [Point2D]) {
+        for point in points { board.reserveStroke(x: point.x, y: point.y) }
     }
 
     /// The graph of `function` from `from` to `to`, drawn left to right between the times.
