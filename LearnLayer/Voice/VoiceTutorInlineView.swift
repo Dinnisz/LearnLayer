@@ -5,7 +5,9 @@
 
 import SwiftUI
 
-/// Tutor speech and marks inline in the exercise panel, without a separate card.
+/// The tutor's marks inline in the exercise panel, with no card and no text: what the
+/// student says and what the tutor says are heard, not written. The mascot shows when it is
+/// listening or thinking.
 struct VoiceTutorInlineView: View {
     var session: VoiceTutorSession
     var orbSpace: Namespace.ID
@@ -35,17 +37,6 @@ struct VoiceTutorInlineView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if session.phase == .listening, !session.partial.isEmpty {
-                Text(verbatim: session.partial)
-                    .font(.system(size: 15))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .fixedSize(horizontal: false, vertical: true)
-            } else if session.phase == .thinking {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("A pensar…").font(.system(size: 15)).foregroundStyle(.white.opacity(0.65))
-                }
-            }
             if let notice = session.notice {
                 Text(verbatim: notice)
                     .font(.system(size: 13))
@@ -58,16 +49,14 @@ struct VoiceTutorInlineView: View {
                     question: session.question,
                     started: session.startedMarks,
                     active: session.activeMarks,
-                    cues: session.activeCues,
                     graphs: graphs,
+                    spans: session.markSpans,
                     orb: perched ? mascot : nil,
                     orbSpace: orbSpace,
                     band: mascot.animates ? VoiceMascot.perchBand : 0,
                     traces: true,
                     fontSize: fontSize
                 )
-                .animation(mascot.animates ? .spring(duration: 0.45) : nil, value: perched)
-                .animation(mascot.animates ? .spring(duration: 0.45) : nil, value: session.activeMarks.last)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

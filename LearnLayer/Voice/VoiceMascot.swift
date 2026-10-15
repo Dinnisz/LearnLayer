@@ -56,6 +56,8 @@ struct MascotFrame: Equatable {
     var writing: Bool
     /// False when Reduce Motion is on: the view draws one pose and stays in the header.
     var animates: Bool
+    /// What the body is shaped like: an orb, or a pen or an arrow while it draws or points.
+    var shape: MascotShape = .orb
 }
 
 enum VoiceMascot {
@@ -67,7 +69,8 @@ enum VoiceMascot {
         drawingCount: Int,
         reduceMotion: Bool,
         transient: MascotTransient? = nil,
-        writing: Bool = false
+        writing: Bool = false,
+        shape: MascotShape = .orb
     ) -> MascotFrame {
         let presence = presence(phase: phase, speaking: speaking)
         let level = min(1, max(0, level.isFinite ? level : 0))
@@ -86,7 +89,8 @@ enum VoiceMascot {
         let expression = expression(for: presence, aim: aim, transient: transient)
         return MascotFrame(
             presence: presence, level: level, motion: motion, aim: aim, expression: expression,
-            transient: transient, writing: writing, animates: !reduceMotion
+            transient: transient, writing: writing, animates: !reduceMotion,
+            shape: reduceMotion ? .orb : shape
         )
     }
 
@@ -97,7 +101,8 @@ enum VoiceMascot {
         transient: MascotTransient?,
         aim: MascotAim,
         level: Double,
-        writing: Bool = false
+        writing: Bool = false,
+        shape: MascotShape = .orb
     ) -> MascotFrame {
         let motion: MascotMotion = switch presence {
         case .idle: .breathe
@@ -107,7 +112,7 @@ enum VoiceMascot {
         }
         return MascotFrame(
             presence: presence, level: level, motion: motion, aim: aim, expression: expression,
-            transient: transient, writing: writing, animates: true
+            transient: transient, writing: writing, animates: true, shape: shape
         )
     }
     #endif
@@ -137,9 +142,34 @@ enum VoiceMascot {
         }
     }
 
-    static let size = 28.0
+    /// The body's side, in points. About twice the previous 42pt body, at rest and
+    /// while it is a pen or an arrow. A pen or an arrow fits inside it too.
+    static let size = 84.0
     /// Room kept above a formula, so the orb can sit over a symbol without covering a line.
-    static let perchBand = 38.0
+    static let perchBand = size + 16
+    /// How far from the centre the nib of a pen or the point of an arrow is.
+    static let reach = size / 2 * 0.9
+
+    /// The orb's radius as a share of the body's half-width, before it is smoothed. The
+    /// level is the raw microphone or voice level, which is jumpy, and each presence has
+    /// its own size, so the view eases this value instead of drawing it as it comes.
+    static func radiusFactor(presence: MascotPresence, level: Double, breathe: Double) -> Double {
+        let level = min(1, max(0, level.isFinite ? level : 0))
+        let breathe = breathe.isFinite ? breathe : 0
+        switch presence {
+        case .idle: return 0.62 + 0.08 * (breathe * 0.5 + 0.5)
+        case .listening: return 0.48 + 0.4 * level
+        case .thinking: return 0.56 + 0.04 * sin(breathe)
+        case .speaking: return 0.46 + 0.34 * level
+        }
+    }
+
+    /// How big the body is drawn: smaller when it is idle and has nothing to point at.
+    static func bodyScale(for frame: MascotFrame) -> Double {
+        let resting = frame.presence == .idle && frame.aim == .rest && !frame.writing
+            && frame.transient == nil && frame.shape == .orb
+        return resting ? MascotKinematics.restScale : 1
+    }
 
     /// Where the orb sits over a mark: centred above its stroke, the pointer ending
     /// just above it. It stays above `ceiling` too, the top of the formula, so it never

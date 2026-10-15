@@ -49,6 +49,11 @@ final class MascotController {
     private(set) var confetti = false
     /// Debug demo overrides the frame from the voice session.
     var demoFrame: MascotFrame?
+    /// Where the explanation wants the body: set by the canvas as a mark starts, read by
+    /// the orb every frame, so changing it redraws nothing by itself.
+    @ObservationIgnored private(set) var perch: MascotTarget?
+    /// The one before, which the body stays on until a stroke that starts a moment later does.
+    @ObservationIgnored private(set) var previousPerch: MascotTarget?
 
     init() {
         let raw = UserDefaults.standard.string(forKey: Self.cornerKey) ?? MascotCorner.bottomTrailing.rawValue
@@ -57,6 +62,13 @@ final class MascotController {
 
     func snapCorner(in size: CGSize, at point: CGPoint) {
         corner = MascotCorner.nearest(in: size, at: point)
+    }
+
+    func setPerch(_ target: MascotTarget?) {
+        guard target != perch else { return }
+        if let perch, perch.startedAt <= (target?.startedAt ?? .infinity) { previousPerch = perch }
+        perch = target
+        if target == nil { previousPerch = nil }
     }
 
     func flash(_ cue: MascotTransient, duration: TimeInterval = 1.35) {

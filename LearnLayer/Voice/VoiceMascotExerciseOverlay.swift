@@ -5,7 +5,9 @@
 
 import SwiftUI
 
-/// The tutor orb in a corner of the exercise stage. Tap to start or stop Talk.
+/// The tutor on the exercise stage. It rests, small, in a corner and breathes; when a
+/// mark is explained it travels to it, a pen that follows the line or an arrow that
+/// points, and then goes back. Tap to start or stop Talk; drag to move its corner.
 struct VoiceMascotExerciseOverlay: View {
     var session: VoiceTutorSession
     var orbSpace: Namespace.ID
@@ -16,6 +18,7 @@ struct VoiceMascotExerciseOverlay: View {
 
     private let fontSize = 20.0
     @State private var dragOffset: CGSize = .zero
+    @State private var chaser = MascotChaser()
 
     private var mascot: MascotFrame {
         if let demo = mascotController?.demoFrame { return demo }
@@ -40,52 +43,143 @@ struct VoiceMascotExerciseOverlay: View {
     }
 
     var body: some View {
+        let base = mascot
+        let perched = self.perched
         GeometryReader { geometry in
-            ZStack(alignment: alignment) {
+            let origin = geometry.frame(in: .global).origin
+            ZStack(alignment: .topLeading) {
                 Color.clear
                 if mascotController?.confetti == true {
                     MascotConfettiView(active: isVisible)
                 }
-                Button(action: session.mascotTapped) {
-                    Group {
-                        if !perched {
-                            VoiceMascotView(frame: mascot, isVisible: isVisible)
-                                .orbGeometry(orbSpace)
-                        } else {
-                            Color.clear
-                        }
-                    }
-                    .frame(width: VoiceMascot.size, height: VoiceMascot.size)
+                TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isVisible || !base.animates)) { timeline in
+                    scene(
+                        base: base, perched: perched, size: geometry.size, origin: origin,
+                        now: timeline.date.timeIntervalSinceReferenceDate
+                    )
                 }
-                .buttonStyle(.plain)
-                .padding(12)
-                .offset(dragOffset)
-                .gesture(
-                    DragGesture(minimumDistance: 4)
-                        .onChanged { dragOffset = $0.translation }
-                        .onEnded { value in
-                            let point = CGPoint(
-                                x: cornerPoint(in: geometry.size).x + value.translation.width,
-                                y: cornerPoint(in: geometry.size).y + value.translation.height
-                            )
-                            mascotController?.snapCorner(in: geometry.size, at: point)
-                            dragOffset = .zero
-                        }
-                )
-                .accessibilityLabel(session.conversationActive ? "Parar conversa" : "Falar com o tutor")
             }
-            .animation(mascot.animates ? .spring(duration: 0.45) : nil, value: perched)
-            .frame(width: geometry.size.width, height: geometry.size.height, alignment: alignment)
+            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
             .allowsHitTesting(isVisible)
         }
     }
 
-    private func cornerPoint(in size: CGSize) -> CGPoint {
+    // MARK: Scene
+
+    private struct Goal {
+        var point: MascotPoint
+        var shape: MascotShape
+        var smoothTime: Double
+    }
+
+    @ViewBuilder
+    private func scene(base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint, now: Double) -> some View {
+        let goal = self.goal(base: base, perched: perched, size: size, origin: origin, now: now)
+        let position = chaser.advance(to: goal.point, smoothTime: goal.smoothTime, now: now, snap: !base.animates)
+        let trail = chaser.trail
+        let frame = shaped(base, goal.shape)
+        ZStack(alignment: .topLeading) {
+            Canvas { context, _ in
+                drawTrail(in: &context, trail: trail, now: now)
+            }
+            .allowsHitTesting(false)
+            VoiceMascotView(frame: frame, isVisible: isVisible)
+                .contentShape(Circle())
+                .onTapGesture(perform: session.mascotTapped)
+                .gesture(
+                    DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                        .onChanged { dragOffset = $0.translation }
+                        .onEnded { value in
+                            let dropped = CGPoint(
+                                x: CGFloat(position.x) + value.translation.width,
+                                y: CGFloat(position.y) + value.translation.height
+                            )
+                            chaser.shift(byX: Double(value.translation.width), y: Double(value.translation.height))
+                            dragOffset = .zero
+                            mascotController?.snapCorner(in: size, at: dropped)
+                        }
+                )
+                .accessibilityLabel(session.conversationActive ? "Parar conversa" : "Falar com o tutor")
+                .accessibilityAddTraits(.isButton)
+                .position(x: CGFloat(position.x) + dragOffset.width, y: CGFloat(position.y) + dragOffset.height)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+
+    private func shaped(_ frame: MascotFrame, _ shape: MascotShape) -> MascotFrame {
+        var copy = frame
+        copy.shape = frame.animates ? shape : .orb
+        return copy
+    }
+
+    /// Where the body's centre is heading. At rest: its corner. Explaining: over the mark,
+    /// with the nib of the pen, or the point of the arrow, on the line.
+    private func goal(base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint, now: Double) -> Goal {
+        let home = homePoint(in: size)
+        let here = chaser.position ?? home
+        guard base.animates, let target = activeTarget(perched: perched, now: now) else {
+            let distance = hypot(home.x - here.x, home.y - here.y)
+            return Goal(
+                point: home, shape: .orb,
+                smoothTime: MascotKinematics.travelSmoothTime(distance: distance, returning: true)
+            )
+        }
+        let local = target.moved(byX: -Double(origin.x), y: -Double(origin.y))
+        let point: MascotPoint
+        if target.shape == .orb {
+            point = local.center
+        } else {
+            point = MascotShapes.center(placing: target.shape, on: local.tip(at: now), reach: VoiceMascot.reach)
+        }
+        let distance = hypot(point.x - here.x, point.y - here.y)
+        let following = target.isDrawing(at: now) && distance < 90
+        return Goal(
+            point: point, shape: target.shape,
+            smoothTime: following ? MascotKinematics.followSmoothTime : MascotKinematics.travelSmoothTime(distance: distance)
+        )
+    }
+
+    /// The newest target that has started, or is about to. A formula being written ends by
+    /// itself; a mark holds for as long as the mark is being said.
+    private func activeTarget(perched: Bool, now: Double) -> MascotTarget? {
+        guard let controller = mascotController else { return nil }
+        for candidate in [controller.perch, controller.previousPerch] {
+            guard let candidate, candidate.startedAt <= now + MascotKinematics.arrivalLead else { continue }
+            if candidate.writing {
+                if now <= candidate.startedAt + candidate.duration + 0.6 { return candidate }
+            } else if perched {
+                return candidate
+            }
+        }
+        return nil
+    }
+
+    /// The centre of the body in its corner.
+    private func homePoint(in size: CGSize) -> MascotPoint {
+        let inset = 20 + VoiceMascot.size / 2
+        let left = inset, right = Double(size.width) - inset
+        let top = inset, bottom = Double(size.height) - inset
         switch mascotController?.corner ?? .bottomTrailing {
-        case .bottomTrailing: return CGPoint(x: size.width - 24, y: size.height - 24)
-        case .bottomLeading: return CGPoint(x: 24, y: size.height - 24)
-        case .topTrailing: return CGPoint(x: size.width - 24, y: 24)
-        case .topLeading: return CGPoint(x: 24, y: 24)
+        case .bottomTrailing: return MascotPoint(x: right, y: bottom)
+        case .bottomLeading: return MascotPoint(x: left, y: bottom)
+        case .topTrailing: return MascotPoint(x: right, y: top)
+        case .topLeading: return MascotPoint(x: left, y: top)
+        }
+    }
+
+    /// A soft trail of the places the body has just been, fading away.
+    private func drawTrail(in context: inout GraphicsContext, trail: [MascotChaser.Sample], now: Double) {
+        guard !trail.isEmpty else { return }
+        context.addFilter(.blur(radius: 5))
+        for sample in trail {
+            let life = 1 - (now - sample.time) / MascotChaser.trailLength
+            guard life > 0 else { continue }
+            let radius = CGFloat(VoiceMascot.size / 2 * (0.3 + 0.45 * life))
+            let rect = CGRect(
+                x: CGFloat(sample.point.x) - radius, y: CGFloat(sample.point.y) - radius,
+                width: radius * 2, height: radius * 2
+            )
+            context.fill(Path(ellipseIn: rect), with: .color(Color.accentColor.opacity(0.2 * life * life)))
         }
     }
 }
