@@ -13,6 +13,8 @@ extension PremadeFigure {
         "orbitalDiagram", "signTable", "variationTable", "taylorPolynomials",
         "seriesPartialSums", "riemannSums", "limitApproach",
         "motionScene", "verticalThrow", "inclinedBlock",
+        "truthTable", "logicGates", "flowchart", "arrayLoop", "recursionTree",
+        "argumentMap", "syllogismVenn", "fallacies", "squareOfOpposition",
     ] + Batch3Kind.allCases.map(\.rawValue))
 
     var supportsInteractiveSteps: Bool { Self.interactiveStepTypes.contains(type) }
@@ -27,7 +29,9 @@ extension PremadeFigure {
              "riemannSums", "seriesPartialSums", "limitApproach",
              "motionScene", "verticalThrow", "inclinedBlock",
              "lensRays", "mirrorRays", "refraction", "prismDispersion", "doubleSlit",
-             "parallelPlates", "lorentzForce", "rcCircuitCurve", "acSignal":
+             "parallelPlates", "lorentzForce", "rcCircuitCurve", "acSignal",
+             "truthTable", "logicGates", "flowchart", "arrayLoop", "recursionTree",
+             "argumentMap", "syllogismVenn", "fallacies", "squareOfOpposition":
             return true
         default:
             return false
@@ -65,7 +69,9 @@ extension PremadeFigure {
     /// Applies slider values from the illustration view onto JSON params.
     func mergingParameters(_ values: [String: Double]) -> PremadeFigure {
         var next = params
+        let values = adjustingBatch4(values, params: &next)
         for (key, value) in values {
+            if mergeBatch4Parameter(key, value, into: &next) { continue }
             switch (type, key) {
             case ("tangentLine", "a"):
                 // Moving the point must not slide the window the model left implicit (a ± width).

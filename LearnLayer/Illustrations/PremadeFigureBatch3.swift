@@ -21,7 +21,7 @@ extension PremadeFigure {
     }
 
     func compileBatch3(title: String, language: String) -> Illustration? {
-        guard let kind = Batch3Kind(rawValue: type) else { return nil }
+        guard let kind = Batch3Kind(rawValue: type) else { return compileBatch4(title: title, language: language) }
         let scene: Illustration?
         switch kind {
         case .modulus: scene = compileModulus(title: title, language: language)

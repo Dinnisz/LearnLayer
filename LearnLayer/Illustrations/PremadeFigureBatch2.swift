@@ -84,5 +84,5 @@ extension PremadeFigure {
     ]
 
     /// Every premade sample the debug gallery draws.
-    static var galleryEverything: [PremadeFigure] { animatedGallery + batch2Gallery + batch3Gallery }
+    static var galleryEverything: [PremadeFigure] { animatedGallery + batch2Gallery + batch3Gallery + batch4Gallery }
 }

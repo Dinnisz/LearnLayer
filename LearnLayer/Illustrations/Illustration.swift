@@ -105,6 +105,8 @@ struct Illustration: Codable {
         /// exactly there (an axis's numbers and name); any other steps aside
         /// when it would cover a label, a dot or a stroke.
         var anchor: String?
+        /// For the first line of a sentence drawn over several lines: the whole sentence, so it can be read back as one label.
+        var sentence: String?
     }
 
     static func loadSamples() -> [Illustration] {
