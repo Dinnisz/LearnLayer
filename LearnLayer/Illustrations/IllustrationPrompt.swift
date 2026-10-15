@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "14"
+    static let version = "15"
 
     static func system(language: String) -> String {
         """

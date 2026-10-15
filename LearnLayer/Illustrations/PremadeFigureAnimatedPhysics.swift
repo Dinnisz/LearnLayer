@@ -45,7 +45,11 @@ extension PremadeFigure {
         return tMax * (0.5 - 0.5 * cos(Double.pi * u))
     }
 
+    /// Params with none of the scene's own keys (a typo, a wrong figure type) are not a request for the defaults.
+    private func hasAnyNumber(_ keys: [String]) -> Bool { keys.contains { numberParam($0) != nil } }
+
     private func physicsMotionParams() -> (x0: Double, v0: Double, a: Double, tMax: Double)? {
+        guard hasAnyNumber(["x0", "v0", "a", "tMax"]) else { return nil }
         let x0 = numberParam("x0") ?? 0
         let v0 = numberParam("v0") ?? 2
         let a = numberParam("a") ?? 0
@@ -162,6 +166,7 @@ extension PremadeFigure {
     // MARK: Vertical throw
 
     private func verticalThrowParams() -> (v0: Double, g: Double)? {
+        guard hasAnyNumber(["v0", "g"]) else { return nil }
         let v0 = numberParam("v0") ?? 10
         let g = numberParam("g") ?? 9.8
         guard v0 > 0, v0 <= 40, g > 0, g <= 20 else { return nil }
@@ -251,6 +256,7 @@ extension PremadeFigure {
     // MARK: Block on an incline
 
     private func inclinedBlockParams() -> (angle: Double, mu: Double, g: Double)? {
+        guard hasAnyNumber(["angle", "mu", "μ", "g"]) else { return nil }
         let angle = numberParam("angle") ?? 30
         let mu = numberParam("mu") ?? numberParam("μ") ?? 0.2
         let g = numberParam("g") ?? 9.8
