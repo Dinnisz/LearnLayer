@@ -55,6 +55,13 @@ final class MascotController {
     /// The one before, which the body stays on until a stroke that starts a moment later does.
     @ObservationIgnored private(set) var previousPerch: MascotTarget?
 
+    /// Where the corner body rests, in window coordinates; the stage keeps it current, and a
+    /// figure whose sphere is the tutor's body on a trip starts that sphere from here.
+    @ObservationIgnored var restingCenter: CGPoint?
+    /// True while a figure's sphere stands in for the tutor's body: the stage hides its own
+    /// body so there is only ever one, and shows it again when the trip is over.
+    @ObservationIgnored var figureHoldsBody = false
+
     init() {
         let raw = UserDefaults.standard.string(forKey: Self.cornerKey) ?? MascotCorner.bottomTrailing.rawValue
         corner = MascotCorner(rawValue: raw) ?? .bottomTrailing

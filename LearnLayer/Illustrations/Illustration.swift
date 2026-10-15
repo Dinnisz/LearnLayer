@@ -33,6 +33,9 @@ struct Illustration: Codable {
     var disagreements: [String]?
     /// Step times for interactive premades (previous / next in the illustration view).
     var stepPlayback: IllustrationStepPlayback?
+    /// Set when the figure's sphere is the tutor's own body on a trip: until this second the
+    /// stage keeps its body hidden and passes its resting point in as `mascotX`, `mascotY`.
+    var mascotHoldsUntil: Double?
 
     struct Parameter: Codable {
         var name: String
@@ -136,6 +139,13 @@ final class CompiledIllustration {
     private var parsed: [String: Expression] = [:]
     /// Expressions that failed to read, so the scene can say it is broken.
     private(set) var unreadable: [String] = []
+    /// Expressions that start from where the tutor's body rests (`mascotX`, `mascotY`).
+    private var startsAtMascot: Set<String> = []
+
+    /// The names a scene uses for the point where the tutor's body is when a figure begins;
+    /// the stage supplies them, and a view with no tutor falls back to `defaultMascotStart`.
+    static let mascotStartNames = ["mascotX", "mascotY"]
+    static let defaultMascotStart = Point2D(x: 0.7, y: 5.0)
 
     init(_ scene: Illustration) {
         self.scene = scene
@@ -144,7 +154,12 @@ final class CompiledIllustration {
                          element.curveX, element.curveY, element.from, element.to, element.morph, element.shading, element.q,
                          element.current, element.active, element.visible].compactMap({ $0 }) {
                 if parsed[text] == nil {
-                    if let expression = try? Expression(text) { parsed[text] = expression } else { unreadable.append(text) }
+                    if let expression = try? Expression(text) {
+                        parsed[text] = expression
+                        if text.contains(Self.mascotStartNames[0]) || text.contains(Self.mascotStartNames[1]) { startsAtMascot.insert(text) }
+                    } else {
+                        unreadable.append(text)
+                    }
                 }
             }
         }
@@ -153,13 +168,19 @@ final class CompiledIllustration {
     /// Nil when absent or unreadable; NaN when undefined at these values.
     func value(_ text: String?, _ values: [String: Double]) -> Double? {
         guard let text, let expression = parsed[text] else { return nil }
+        if startsAtMascot.contains(text), values[Self.mascotStartNames[0]] == nil {
+            var filled = values
+            filled[Self.mascotStartNames[0]] = Self.defaultMascotStart.x
+            filled[Self.mascotStartNames[1]] = Self.defaultMascotStart.y
+            return expression.evaluate(filled)
+        }
         return expression.evaluate(values)
     }
 
     /// Every name the expressions use that isn't t, s or a parameter: the
     /// scene can't be drawn with these left undefined.
     var undefinedNames: Set<String> {
-        let known = Set(["t", "s", "revealed", "step"] + (scene.parameters ?? []).map(\.name))
+        let known = Set(["t", "s", "revealed", "step"] + Self.mascotStartNames + (scene.parameters ?? []).map(\.name))
         return parsed.values.reduce(into: Set<String>()) { $0.formUnion($1.variables) }.subtracting(known)
     }
 
@@ -170,7 +191,7 @@ final class CompiledIllustration {
 // A template the app can't read is dropped, not the whole drawing.
 extension Illustration {
     private enum CodingKeys: String, CodingKey {
-        case title, width, height, duration, parameters, elements, template, premade, needsFigure, rejected, disagreements, stepPlayback
+        case title, width, height, duration, parameters, elements, template, premade, needsFigure, rejected, disagreements, stepPlayback, mascotHoldsUntil
     }
 
     init(from decoder: Decoder) throws {
@@ -187,6 +208,7 @@ extension Illustration {
         rejected = try? container.decodeIfPresent(Bool.self, forKey: .rejected)
         disagreements = try? container.decodeIfPresent([String].self, forKey: .disagreements)
         stepPlayback = try? container.decodeIfPresent(IllustrationStepPlayback.self, forKey: .stepPlayback)
+        mascotHoldsUntil = try? container.decodeIfPresent(Double.self, forKey: .mascotHoldsUntil)
     }
 
     /// Free-form elements are trusted only where no template applies:

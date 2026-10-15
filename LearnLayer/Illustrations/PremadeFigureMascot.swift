@@ -5,11 +5,13 @@
 
 import Foundation
 
-/// The mascot sphere's trip into a physics scene: it starts in a corner of the
-/// exercise screen, glides slowly (calm ease, a small hop) to `target`, and its
-/// outline then morphs, with a gentle spring, into the object of the scene.
+/// The mascot sphere's trip into a physics scene: it starts where the tutor's body rests
+/// (the stage passes that point in as `mascotX`, `mascotY`; the corner stands in when
+/// there is no stage), glides slowly (calm ease, a small hop) to `target`, and its
+/// outline then morphs, with a gentle spring, into the object of the scene. The stage
+/// hides its own body while this one is out, so there is only ever one.
 struct MascotTrip {
-    var corner = Point2D(x: 0.7, y: 5.0)
+    var corner = CompiledIllustration.defaultMascotStart
     var target: Point2D
     var moveStart = 0.4, moveEnd = 3.6
     var morphStart = 3.0, morphEnd = 4.6
@@ -20,8 +22,11 @@ struct MascotTrip {
     var morph: String { Anim.springRamp(morphStart, morphEnd) }
 
     /// Where the sphere is on its way; it rests at `target`.
-    var x: String { "\(Anim.lit(corner.x))+\(Anim.lit(target.x - corner.x))*\(travel)" }
-    var y: String { "\(Anim.lit(corner.y))+\(Anim.lit(target.y - corner.y))*\(travel)+\(Anim.lit(hop))*sin(pi*\(travel))" }
+    var x: String { "mascotX+(\(Anim.lit(target.x))-mascotX)*\(travel)" }
+    var y: String { "mascotY+(\(Anim.lit(target.y))-mascotY)*\(travel)+\(Anim.lit(hop))*sin(pi*\(travel))" }
+
+    /// Until this second the stage's own body is out of its corner, standing in the figure.
+    var holdsUntil: Double { morphEnd }
 }
 
 // MARK: - Paths
@@ -54,6 +59,13 @@ struct SmoothPath {
 }
 
 extension PremadeFigure {
+    /// A figure whose sphere is the tutor's body on a trip: the stage keeps its own body out of the way until `holdsUntil`.
+    func tagged(_ scene: Illustration?, trip: MascotTrip) -> Illustration? {
+        guard var scene else { return nil }
+        scene.mascotHoldsUntil = trip.holdsUntil
+        return tagged(scene)
+    }
+
     /// `count` segments of equal length along `points` (a closed path repeats its first point at the end),
     /// as the evenly spaced outline a `.shape` morphs from a circle into.
     static func resampled(_ points: [Point2D], count: Int) -> [[Double]] {

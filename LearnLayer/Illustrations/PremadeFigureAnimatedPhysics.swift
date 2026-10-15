@@ -160,7 +160,7 @@ extension PremadeFigure {
             Self.slider("tMax", label: "t", value: tMax, min: 2, max: 10),
         ]
         canvas.recordSteps([0, trip.moveEnd, trip.morphEnd + 0.4, play, end, end + 0.8])
-        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1.2), parameters: parameters))
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1.2), parameters: parameters), trip: trip)
     }
 
     // MARK: Vertical throw
@@ -250,7 +250,7 @@ extension PremadeFigure {
 
         let parameters = [Self.slider("v0", label: "v₀", value: v0, min: 4, max: 24)]
         canvas.recordSteps([0, trip.moveEnd, trip.morphEnd + 0.2, play, (play + end) / 2, end, end + 0.6])
-        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1), parameters: parameters))
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: end + 1), parameters: parameters), trip: trip)
     }
 
     // MARK: Block on an incline
@@ -351,6 +351,6 @@ extension PremadeFigure {
             Self.slider("mu", label: "μ", value: mu, min: 0, max: 0.9),
         ]
         canvas.recordSteps([0, trip.moveEnd] + forceTimes + [showMotion ? moveTimes.play : infoTime, moveTimes.end])
-        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: moveTimes.end + 1), parameters: parameters))
+        return tagged(canvas.illustration(title: title, duration: Anim.duration(endingAt: moveTimes.end + 1), parameters: parameters), trip: trip)
     }
 }

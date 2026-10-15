@@ -20,6 +20,9 @@ struct IllustrationView: View {
     var language: String = "English"
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mascotController) private var mascotController
+    /// Where the figure is drawn in the window, for a sphere that starts from the tutor's body.
+    @State private var canvasFrame: CGRect = .zero
     @State private var parameterValues: [String: Double] = [:]
     @State private var startDate = Date()
     @State private var isPlaying = true
@@ -59,6 +62,7 @@ struct IllustrationView: View {
                         let time = currentTime(at: timeline.date)
                         Canvas { context, size in
                             IllustrationRenderer(compiled: workingCompiled, values: values(time: time), size: size, time: time).draw(in: &context)
+                            holdMascot(at: time)
                         }
                     }
                 } else if usesLiveCanvas {
@@ -72,7 +76,9 @@ struct IllustrationView: View {
             }
             .aspectRatio(scene.width / max(0.001, scene.height), contentMode: .fit)
             .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { canvasFrame = $0 }
             .shadow(color: .black.opacity(0.5), radius: 4)
+            .onDisappear { mascotController?.figureHoldsBody = false }
             if interactiveSteps, let playback = stepPlayback {
                 IllustrationStepControls(
                     stepCount: playback.stepCount,
@@ -215,6 +221,13 @@ struct IllustrationView: View {
         return date.timeIntervalSince(startDate).truncatingRemainder(dividingBy: duration)
     }
 
+    /// While the sphere is the tutor's body out on its trip, the stage keeps its own body hidden.
+    private func holdMascot(at time: Double) {
+        guard let until = scene.mascotHoldsUntil, let mascotController else { return }
+        let holds = playsWhenVisible && time < until
+        if mascotController.figureHoldsBody != holds { mascotController.figureHoldsBody = holds }
+    }
+
     private func value(of parameter: Illustration.Parameter) -> Double {
         parameterValues[parameter.name] ?? parameter.value
     }
@@ -231,6 +244,13 @@ struct IllustrationView: View {
 
     private func values(time: Double) -> [String: Double] {
         var values = ["t": time, "revealed": revealed ? 1 : 0, "step": step == .max ? 1000 : Double(step)]
+        if scene.mascotHoldsUntil != nil,
+           let start = MascotStart.world(
+               resting: mascotController?.restingCenter, canvas: canvasFrame, width: scene.width, height: scene.height
+           ) {
+            values["mascotX"] = start.x
+            values["mascotY"] = start.y
+        }
         for parameter in scene.parameters ?? [] { values[parameter.name] = value(of: parameter) }
         return values
     }

@@ -76,14 +76,19 @@ struct VoiceMascotExerciseOverlay: View {
     private func scene(base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint, now: Double) -> some View {
         let goal = self.goal(base: base, perched: perched, size: size, origin: origin, now: now)
         let position = chaser.advance(to: goal.point, smoothTime: goal.smoothTime, now: now, snap: !base.animates)
-        let trail = chaser.trail
+        // A figure's sphere is the body while it is out on its trip: this one waits unseen.
+        let hidden = mascotController?.figureHoldsBody == true
+        let trail = hidden ? [] : chaser.trail
         let frame = shaped(base, goal.shape)
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
                 drawTrail(in: &context, trail: trail, now: now)
             }
             .allowsHitTesting(false)
-            VoiceMascotView(frame: frame, isVisible: isVisible)
+            VoiceMascotView(frame: frame, isVisible: isVisible && !hidden)
+                .opacity(hidden ? 0 : 1)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: hidden)
+                .allowsHitTesting(!hidden)
                 .contentShape(Circle())
                 .onTapGesture(perform: session.mascotTapped)
                 .gesture(
@@ -116,8 +121,24 @@ struct VoiceMascotExerciseOverlay: View {
     /// with the nib of the pen, or the point of the arrow, on the line.
     private func goal(base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint, now: Double) -> Goal {
         let home = homePoint(in: size)
+        mascotController?.restingCenter = CGPoint(x: home.x + Double(origin.x), y: home.y + Double(origin.y))
         let here = chaser.position ?? home
-        guard base.animates, let target = activeTarget(perched: perched, now: now) else {
+        let holdsBody = mascotController?.figureHoldsBody == true
+        guard base.animates, !holdsBody, let target = activeTarget(perched: perched, now: now) else {
+            if base.animates, !holdsBody, session.isExplaining, let waiting = dwellTarget(), !isWriting(now: now) {
+                // Between two points of the same explanation: stay by the content, calmly.
+                let local = waiting.moved(byX: -Double(origin.x), y: -Double(origin.y))
+                let spot = local.dwellPoint(bodySize: VoiceMascot.size)
+                let kept = MascotPoint(
+                    x: min(max(spot.x, 20), max(20, Double(size.width) - 20)),
+                    y: min(max(spot.y, 20), max(20, Double(size.height) - 20))
+                )
+                let distance = hypot(kept.x - here.x, kept.y - here.y)
+                return Goal(
+                    point: distance < MascotKinematics.dwellDeadZone ? here : kept, shape: .orb,
+                    smoothTime: MascotKinematics.dwellSmoothTime(distance: distance)
+                )
+            }
             let distance = hypot(home.x - here.x, home.y - here.y)
             return Goal(
                 point: home, shape: .orb,
@@ -152,6 +173,20 @@ struct VoiceMascotExerciseOverlay: View {
             }
         }
         return nil
+    }
+
+    /// The mark of this explanation the body last went to, which it waits beside until the
+    /// explanation ends. A target from an earlier reply is not it.
+    private func dwellTarget() -> MascotTarget? {
+        guard let controller = mascotController else { return nil }
+        let begun = session.explanationStartedAt - 0.5
+        return [controller.perch, controller.previousPerch].compactMap { $0 }.first { $0.startedAt >= begun }
+    }
+
+    /// A formula is still being written: that target decides, not the wait.
+    private func isWriting(now: Double) -> Bool {
+        guard let candidate = mascotController?.perch, candidate.writing else { return false }
+        return candidate.startedAt <= now + MascotKinematics.arrivalLead && now <= candidate.startedAt + candidate.duration + 0.6
     }
 
     /// The centre of the body in its corner.

@@ -417,6 +417,12 @@ nonisolated enum MascotKinematics {
     /// While the pen is on the line it is drawing, it keeps close to it.
     static let followSmoothTime = 0.09
 
+    /// Waiting near the content between two points is calmer than a trip.
+    static func dwellSmoothTime(distance: Double) -> Double { travelSmoothTime(distance: distance) * 1.3 }
+
+    /// A wait this close to where the body already is does not move it at all.
+    static let dwellDeadZone = 24.0
+
     /// A target that starts this long from now already counts, so the body is on its way.
     static let arrivalLead = 0.15
 
@@ -573,6 +579,13 @@ nonisolated struct MascotTarget: Equatable, Sendable {
         let along = position - Double(index)
         let from = path[index], to = path[index + 1]
         return MascotPoint(x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along)
+    }
+
+    /// Where the body waits, an orb again, after this point has been made: above and beside the
+    /// end of what it pointed at, so it stays near the content without covering the ink.
+    func dwellPoint(bodySize: Double) -> MascotPoint {
+        let anchor = path.last ?? center
+        return MascotPoint(x: anchor.x + bodySize * 0.6, y: anchor.y - bodySize * 0.9)
     }
 
     /// True while the nib is still travelling along its line.
