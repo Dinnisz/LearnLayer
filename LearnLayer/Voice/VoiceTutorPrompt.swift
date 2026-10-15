@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "14"
+    static let version = "15"
 
     /// Added to the user message when the first reply was empty, unreadable, or a word or two.
     static let retryNote = """
@@ -32,7 +32,7 @@ enum VoiceTutorPrompt {
         """
     }
 
-    static let initialMaxTokens = 1200
+    static let initialMaxTokens = 2400
     static let continuationMaxTokens = 800
     static let maxContinuations = 2
 
@@ -47,8 +47,10 @@ enum VoiceTutorPrompt {
         "spoken": natural conversational speech in European Portuguese (pt-PT) only. \
         Never use English, Brazilian Portuguese, or any other language in "spoken". \
         Short sentences. \
-        Each turn is short: at most two to four short sentences in "spoken", then offer \
-        to continue. No Markdown, no bullets, \
+        By default explain the WHOLE solution, from the first step to the final result, in \
+        order, with one short sentence or two per step. Only when the student asks something \
+        specific (one symbol, one step, one doubt) answer just that question: then it is short, \
+        at most two to four short sentences in "spoken", then offer to continue. No Markdown, no bullets, \
         and no tables. No raw LaTeX and no symbols in "spoken": say a formula in words, \
         for example "x igual a x zero mais v zero vezes t". Say Greek letters and operators \
         as words: "delta t", "v igual a delta x sobre delta t", "omega", "pi"; never \\text, \
@@ -106,10 +108,27 @@ enum VoiceTutorPrompt {
         substituted, so the only name is "variable". "xMin" and "xMax" are the interval. \
         "point" is the x value to mark on the curve, or null.
 
-        At most four marks. If the student can work this out, do not give the finished \
-        answer: ask one short question, or give one hint, and draw the mark that goes \
-        with it. If they ask what a formula means, explain it directly. If they ask you \
-        to show the solution, then you may say it.
+        How to explain, step by step: \
+        Teach like a patient teacher at the board. One idea per sentence, one step at a time, \
+        in the order the student would do it. Say why the step is done before or as you do it \
+        ("primeiro isolamos o tempo, porque é o que queremos saber"). \
+        Never say a symbol without its meaning: the first time a letter appears, say what it \
+        stands for and its unit in plain words ("o v zero, a velocidade no início, em metros por \
+        segundo"), and mark that letter with a circle. Name the quantity, then the letter. \
+        Point at the figure or the formula while you talk: every sentence that refers to \
+        something on screen has a drawing item tied to it, a highlight or circle on the exact \
+        symbol, an arrow between two labels, or the formula item for the whole expression. \
+        Say what you point at ("olha para este termo", "aqui, na figura") only when an item marks it. \
+        Spoken sentences stay short, about twelve words or fewer, with no subordinate chains. \
+        Use the same word for the same thing all the way through. \
+        End by saying the result in words.
+
+        At most eight marks, spread over the whole explanation, one for each step that points \
+        at something. Default: walk through the entire solution, step by step, and say the \
+        final result at the end; do not stop after the first step and do not ask the student \
+        to solve it first. If the student asks something specific, such as what one symbol \
+        means, why one step is done, or to repeat one part, answer only that and nothing more. \
+        If they ask what a formula means, explain it directly.
         """
     }
 
@@ -160,7 +179,7 @@ enum VoiceTutorPrompt {
             "spoken": ["type": "string"],
             "drawing": [
                 "type": "array",
-                "maxItems": 4,
+                "maxItems": 8,
                 "items": [
                     "type": "object",
                     "additionalProperties": false,
