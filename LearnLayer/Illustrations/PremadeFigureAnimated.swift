@@ -147,6 +147,23 @@ enum Anim {
         return "(\(u)*\(u)*(3-2*\(u)))"
     }
 
+    /// Sinusoidal ease in/out: gentle at both ends, for calm motion. Short on purpose, since
+    /// every expression is parsed whole and the ramp is repeated in many of them.
+    static func smootherRamp(_ t0: Double, _ t1: Double) -> String {
+        "(0.5-0.5*cos(pi*\(ramp(t0, t1))))"
+    }
+
+    /// Calm ease in/out that overshoots 1 by about 1 % near the end and settles: a soft spring.
+    static func springRamp(_ t0: Double, _ t1: Double) -> String {
+        let u = ramp(t0, t1)
+        return "(\(smootherRamp(t0, t1))+0.07*\(u)*sin(pi*\(u)))"
+    }
+
+    /// Like `simTime` but on the calm sinusoidal ease.
+    static func calmTime(tMax: Double, from: Double, to: Double) -> String {
+        "\(lit(tMax))*\(smootherRamp(from, to))"
+    }
+
     /// Simulation time τ in [0, tMax], eased between `from` and `to` on the scene clock `t`.
     static func simTime(tMax: Double, from: Double, to: Double) -> String {
         "\(lit(tMax))*(\(smoothRamp(from, to)))"
@@ -440,9 +457,11 @@ struct FigureCanvas {
 
     /// A circle; under about 0.09 it is drawn as an open point.
     mutating func ring(_ x: some WorldValue, _ y: some WorldValue, radius: some WorldValue, text: String? = nil,
-                       color: String? = nil, dashed: Bool = false, visible: String? = nil) {
+                       color: String? = nil, dashed: Bool = false, fill: Double? = nil, stroke: Bool = true, shading: String? = nil,
+                       visible: String? = nil) {
         elements.append(.init(kind: .circle, x: x.worldText, y: y.worldText, r: radius.worldText, text: text,
-                              color: color, dashed: dashed ? true : nil, visible: visible))
+                              color: color, dashed: dashed ? true : nil, fill: fill, stroke: stroke ? nil : false, shading: shading,
+                              visible: visible))
     }
 
     /// A box with its bottom-left corner at (x, y); a negative height hangs below.
@@ -453,8 +472,8 @@ struct FigureCanvas {
     }
 
     mutating func curve(x: String, y: String, from: String, to: String, color: String? = nil, dashed: Bool = false,
-                        visible: String? = nil) {
-        elements.append(.init(kind: .curve, color: color, dashed: dashed ? true : nil, curveX: x, curveY: y,
+                        fill: Double? = nil, stroke: Bool = true, visible: String? = nil) {
+        elements.append(.init(kind: .curve, color: color, dashed: dashed ? true : nil, fill: fill, stroke: stroke ? nil : false, curveX: x, curveY: y,
                               from: from, to: to, visible: visible))
     }
 
@@ -501,62 +520,62 @@ struct FigureCanvas {
     }
 
     /// Axes through zero where it lies in the frame, with a few numbered ticks.
-    /// With `xNameBeyond`, the name of the x axis stands past the arrow's tip instead of above the axis, for curves that end at the right edge.
-    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true, xNameBeyond: Bool = false,
-                       titles: Bool = true) {
+    /// With `xNameBeyond` (or `nameBeyondArrow`), the name of the x axis stands past the arrow's tip instead of above the axis, for curves that end at the right edge.
+    mutating func axes(_ frame: PremadeFrame, xName: String = "x", yName: String = "y", ticks: Bool = true, visible: String? = nil,
+                       xNameBeyond: Bool = false, nameBeyondArrow: Bool = false, titles: Bool = true) {
         let ay = frame.axisY, ax = frame.axisX
-        arrow(frame.left, ay, frame.right + 0.2, ay, color: "muted")
-        arrow(ax, frame.bottom, ax, frame.top + 0.2, color: "muted")
-        if titles { axisTitles(frame, xName: xName, yName: yName, xNameBeyond: xNameBeyond) }
-        if ticks { axisTicks(frame) }
+        arrow(frame.left, ay, frame.right + 0.2, ay, color: "muted", visible: visible)
+        arrow(ax, frame.bottom, ax, frame.top + 0.2, color: "muted", visible: visible)
+        if titles { axisTitles(frame, xName: xName, yName: yName, xNameBeyond: xNameBeyond || nameBeyondArrow, visible: visible) }
+        if ticks { axisTicks(frame, visible: visible) }
     }
 
     /// The names of the axes. A figure with curves calls `axes(titles: false)` first and this after drawing them,
     /// so each name keeps clear of them: past the arrow's tip, above or below the axis, as there is room.
-    mutating func axisTitles(_ frame: PremadeFrame, xName: String, yName: String, xNameBeyond: Bool = false) {
+    mutating func axisTitles(_ frame: PremadeFrame, xName: String, yName: String, xNameBeyond: Bool = false, visible: String? = nil) {
         let ay = frame.axisY, ax = frame.axisX
         let beyond = (frame.right + 0.3, ay, "leading"), above = (frame.right + 0.1, ay + 0.3, "trailing"), below = (frame.right + 0.1, ay - 0.8, "trailing")
         let spots = xNameBeyond ? [beyond, above, below] : [above, beyond, below]
-        if !spots.contains(where: { label(xName, $0.0, $0.1, anchor: $0.2, color: "white", avoidStrokes: true) }) {
-            label(xName, spots[0].0, spots[0].1, anchor: spots[0].2, color: "white")
+        if !spots.contains(where: { label(xName, $0.0, $0.1, anchor: $0.2, color: "white", visible: visible, avoidStrokes: true) }) {
+            label(xName, spots[0].0, spots[0].1, anchor: spots[0].2, color: "white", visible: visible)
         }
         let tops = [(ax + 0.18, frame.top - 0.05, "leading"), (ax - 0.18, frame.top - 0.05, "trailing"), (ax + 0.18, frame.top + 0.3, "leading")]
-        if !tops.contains(where: { label(yName, $0.0, $0.1, anchor: $0.2, color: "white", avoidStrokes: true) }) {
-            label(yName, tops[0].0, tops[0].1, anchor: tops[0].2, color: "white")
+        if !tops.contains(where: { label(yName, $0.0, $0.1, anchor: $0.2, color: "white", visible: visible, avoidStrokes: true) }) {
+            label(yName, tops[0].0, tops[0].1, anchor: tops[0].2, color: "white", visible: visible)
         }
     }
 
     /// The numbered ticks of `axes`. A figure with curves calls `axes(ticks: false)` first and this after drawing them,
     /// so each number finds a spot the curves do not cross.
-    mutating func axisTicks(_ frame: PremadeFrame) {
+    mutating func axisTicks(_ frame: PremadeFrame, visible: String? = nil) {
         let ay = frame.axisY, ax = frame.axisX
         let xStep = TemplateBuilder.step(for: frame.xHigh - frame.xLow)
         var value = (frame.xLow / xStep).rounded(.up) * xStep
         while value <= frame.xHigh + 1e-9 {
-            if abs(value) > 1e-9 { tick(horizontal: true, at: frame.x(value), on: ay, text: number(value)) }
+            if abs(value) > 1e-9 { tick(horizontal: true, at: frame.x(value), on: ay, text: number(value), visible: visible) }
             value += xStep
         }
         let yStep = TemplateBuilder.step(for: frame.yHigh - frame.yLow)
         value = (frame.yLow / yStep).rounded(.up) * yStep
         while value <= frame.yHigh + 1e-9 {
-            if abs(value) > 1e-9 { tick(horizontal: false, at: frame.y(value), on: ax, text: number(value)) }
+            if abs(value) > 1e-9 { tick(horizontal: false, at: frame.y(value), on: ax, text: number(value), visible: visible) }
             value += yStep
         }
     }
 
     /// The number beside its tick: under the axis, else above it, else further away (then without the mark).
-    private mutating func tick(horizontal: Bool, at position: Double, on axis: Double, text: String) {
+    private mutating func tick(horizontal: Bool, at position: Double, on axis: Double, text: String, visible: String?) {
         if horizontal {
             for (offset, marked) in [(-0.3, true), (0.3, true), (-0.62, false), (0.62, false)] {
-                if label(text, position, axis + offset, anchor: "center", color: "muted", avoidStrokes: true) {
-                    if marked { line(position, axis - 0.06, position, axis + 0.06, color: "muted") }
+                if label(text, position, axis + offset, anchor: "center", color: "muted", visible: visible, avoidStrokes: true) {
+                    if marked { line(position, axis - 0.06, position, axis + 0.06, color: "muted", visible: visible) }
                     return
                 }
             }
         } else {
             for (offset, marked) in [(-0.14, true), (0.14, true), (-0.45, false), (0.45, false)] {
-                if label(text, axis + offset, position, anchor: offset < 0 ? "trailing" : "leading", color: "muted", avoidStrokes: true) {
-                    if marked { line(axis - 0.06, position, axis + 0.06, position, color: "muted") }
+                if label(text, axis + offset, position, anchor: offset < 0 ? "trailing" : "leading", color: "muted", visible: visible, avoidStrokes: true) {
+                    if marked { line(axis - 0.06, position, axis + 0.06, position, color: "muted", visible: visible) }
                     return
                 }
             }
@@ -570,11 +589,13 @@ struct FigureCanvas {
 
     /// The graph of `function` from `from` to `to`, drawn left to right between the times.
     mutating func plot(_ function: PlottedFunction, in frame: PremadeFrame, from: Double, to: Double, color: String? = "white",
-                       dashed: Bool = false, start: Double = 0, end: Double = 0, visible: String? = nil) {
+                       dashed: Bool = false, start: Double = 0, end: Double = 0, eased: Bool = false, visible: String? = nil) {
         let runs = frame.runs(of: function, from: from, to: to)
         guard let first = runs.first, let last = runs.last else { return }
         let curveX = frame.xText("s"), curveY = frame.yText(function.text(replacing: "s"))
-        let head = end > start ? "\(Anim.n(first.from)) + (\(Anim.n(last.to - first.from)))*\(Anim.ramp(start, end))" : ""
+        // `eased` follows the calm physics clock (`Anim.calmTime`), so a time cursor sits on the drawn head.
+        let progress = eased ? Anim.smootherRamp(start, end) : Anim.ramp(start, end)
+        let head = end > start ? "\(Anim.n(first.from)) + (\(Anim.n(last.to - first.from)))*\(progress)" : ""
         for run in runs {
             for step in 0...60 {
                 let x = run.from + (run.to - run.from) * Double(step) / 60

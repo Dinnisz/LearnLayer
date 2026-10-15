@@ -65,6 +65,8 @@ import Testing
                     inside(box.minX, box.minY, name)
                     inside(box.maxX, box.maxY, name)
                 }
+            case .shape:
+                for point in compiled.shapePoints(element, values) { inside(point.x, point.y, name) }
             case .curve:
                 guard let from = number(element.from), let to = number(element.to) else { break }
                 for step in 0...40 {
@@ -132,6 +134,7 @@ import Testing
     static func curvePoints(_ element: Illustration.Element, _ scene: Illustration, at time: Double, samples: Int = 60) -> [Point2D] {
         let compiled = CompiledIllustration(scene)
         let values = values(at: time)
+        if element.kind == .shape { return compiled.shapePoints(element, values) }
         guard let from = compiled.value(element.from, values), let to = compiled.value(element.to, values) else { return [] }
         var points: [Point2D] = []
         for step in 0...samples {

@@ -70,6 +70,9 @@ struct Illustration: Codable {
             case state
             /// An arrow between two states' centres (x, y) → (x2, y2), with `text`.
             case transition
+            /// A fixed outline (`points`, local units) placed at (x, y), scaled by (w, h), and
+            /// blended from a circle of radius r as `morph` goes 0 → 1; `from`/`to` (0–1) draw part of it.
+            case shape
         }
 
         var kind: Kind
@@ -82,13 +85,23 @@ struct Illustration: Codable {
         var w: String?
         var h: String?
         var text: String?
-        /// "white" (default), "accent", "second" or "muted".
+        /// "white" (default), "accent", "second", "muted", or "shadow" (black, for soft shadows).
         var color: String?
         var dashed: Bool?
+        /// For a circle or a closed curve: also fill it with its colour at this opacity (0–1).
+        var fill: Double?
+        /// False: a curve is only filled, with no outline (soft bands and shadows).
+        var stroke: Bool?
+        /// For a filled circle: 0 is flat, 1 a shaded sphere (radial gradient lit from the upper left).
+        var shading: String?
         var curveX: String?
         var curveY: String?
         var from: String?
         var to: String?
+        /// For a shape: 0 is a circle of radius `r`, 1 the outline.
+        var morph: String?
+        /// For a shape: the outline, evenly spaced along its length so a circle can flow into it.
+        var points: [[Double]]?
         /// For a charge.
         var q: String?
         /// resistor, capacitor, inductor, source, battery, switch, lamp, ground.
@@ -128,7 +141,7 @@ final class CompiledIllustration {
         self.scene = scene
         for element in scene.elements {
             for text in [element.x, element.y, element.x2, element.y2, element.r, element.w, element.h,
-                         element.curveX, element.curveY, element.from, element.to, element.q,
+                         element.curveX, element.curveY, element.from, element.to, element.morph, element.shading, element.q,
                          element.current, element.active, element.visible].compactMap({ $0 }) {
                 if parsed[text] == nil {
                     if let expression = try? Expression(text) { parsed[text] = expression } else { unreadable.append(text) }
@@ -285,7 +298,7 @@ extension Illustration {
 // ("x": 1.2); read either.
 extension Illustration.Element {
     private enum CodingKeys: String, CodingKey {
-        case kind, x, y, x2, y2, r, w, h, text, color, dashed, curveX, curveY, from, to, q, component, current, active, visible, anchor
+        case kind, x, y, x2, y2, r, w, h, text, color, dashed, fill, stroke, shading, curveX, curveY, from, to, morph, points, q, component, current, active, visible, anchor
     }
 
     init(from decoder: Decoder) throws {
@@ -306,15 +319,59 @@ extension Illustration.Element {
         text = try? container.decodeIfPresent(String.self, forKey: .text)
         color = try? container.decodeIfPresent(String.self, forKey: .color)
         dashed = try? container.decodeIfPresent(Bool.self, forKey: .dashed)
+        fill = try? container.decodeIfPresent(Double.self, forKey: .fill)
+        stroke = try? container.decodeIfPresent(Bool.self, forKey: .stroke)
+        shading = expression(.shading)
         curveX = expression(.curveX)
         curveY = expression(.curveY)
         from = expression(.from)
         to = expression(.to)
+        morph = expression(.morph)
+        points = try? container.decodeIfPresent([[Double]].self, forKey: .points)
         q = expression(.q)
         component = try? container.decodeIfPresent(String.self, forKey: .component)
         current = expression(.current)
         active = expression(.active)
         visible = expression(.visible)
         anchor = try? container.decodeIfPresent(String.self, forKey: .anchor)
+    }
+}
+
+// MARK: - Shapes
+
+extension CompiledIllustration {
+    /// A `.shape`'s outline in world coordinates at these values: the circle of
+    /// radius `r` at (x, y) blended into the scaled outline by `morph`, and
+    /// trimmed to the fraction from `from` to `to` of its length.
+    func shapePoints(_ element: Illustration.Element, _ values: [String: Double]) -> [Point2D] {
+        guard let outline = element.points, outline.count > 1, outline.allSatisfy({ $0.count == 2 }) else { return [] }
+        func number(_ text: String?, _ fallback: Double) -> Double? {
+            guard text != nil else { return fallback }
+            guard let value = value(text, values), value.isFinite else { return nil }
+            return value
+        }
+        guard let ox = number(element.x, 0), let oy = number(element.y, 0), let sx = number(element.w, 1), let sy = number(element.h, 1),
+              let morph = number(element.morph, 1), let radius = number(element.r, 0),
+              let from = number(element.from, 0), let to = number(element.to, 1) else { return [] }
+        let segments = outline.count - 1
+        let phase = atan2(outline[0][1], outline[0][0])
+        let blended = outline.enumerated().map { index, point -> Point2D in
+            let angle = phase + 2 * Double.pi * Double(index) / Double(segments)
+            return Point2D(x: ox + (1 - morph) * radius * cos(angle) + morph * sx * point[0],
+                           y: oy + (1 - morph) * radius * sin(angle) + morph * sy * point[1])
+        }
+        let start = max(0, min(1, from)) * Double(segments), end = max(0, min(1, to)) * Double(segments)
+        guard end > start else { return [] }
+        func at(_ position: Double) -> Point2D {
+            let index = min(segments - 1, Int(position))
+            let along = position - Double(index)
+            return Point2D(x: blended[index].x + (blended[index + 1].x - blended[index].x) * along,
+                           y: blended[index].y + (blended[index + 1].y - blended[index].y) * along)
+        }
+        var result = [at(start)]
+        var index = Int(start) + 1
+        while Double(index) < end { result.append(blended[index]); index += 1 }
+        result.append(at(end))
+        return result
     }
 }
