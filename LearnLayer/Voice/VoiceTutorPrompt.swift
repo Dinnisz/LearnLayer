@@ -16,6 +16,12 @@ enum VoiceTutorPrompt {
         Answer again in full sentences of plain words, with no LaTeX in "spoken".
         """
 
+    /// Added when the first reply used the whole token budget without an answer.
+    static let shortNote = """
+        Your previous reply ran out of room. Answer again briefly: at most six short \
+        sentences of "spoken" and at most four marks in "drawing". Put "spoken" first.
+        """
+
     static let continuationNote = """
         Your previous JSON was cut off. Continue in pt-PT: return one JSON object whose \
         "spoken" is only the remainder (do not repeat earlier sentences) and whose \
@@ -32,8 +38,10 @@ enum VoiceTutorPrompt {
         """
     }
 
-    static let initialMaxTokens = 2400
-    static let continuationMaxTokens = 800
+    /// A whole step-by-step solution in pt-PT, with up to eight marks, is about 1 500 tokens;
+    /// the rest is headroom. A sonnet call at this size stays under \$0.05 (see `estimatedVoiceTutorCallCost`).
+    static let initialMaxTokens = 4000
+    static let continuationMaxTokens = 1500
     static let maxContinuations = 2
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
@@ -48,7 +56,7 @@ enum VoiceTutorPrompt {
         Never use English, Brazilian Portuguese, or any other language in "spoken". \
         Short sentences. \
         By default explain the WHOLE solution, from the first step to the final result, in \
-        order, with one short sentence or two per step. Only when the student asks something \
+        order, with one short sentence per step, about eight to twelve sentences in all. Only when the student asks something \
         specific (one symbol, one step, one doubt) answer just that question: then it is short, \
         at most two to four short sentences in "spoken", then offer to continue. No Markdown, no bullets, \
         and no tables. No raw LaTeX and no symbols in "spoken": say a formula in words, \

@@ -27,7 +27,8 @@ struct OpenRouterClient {
         case http(status: Int, message: String)
         case emptyReply(String)
         case unreadableReply(String)
-        case cutOff(Int)
+        /// `finish_reason: length`. `partial` is whatever content came back before the limit; often empty.
+        case cutOff(Int, partial: String = "")
         /// A streamed reply that broke off or ended unreadable.
         case stream(String)
         /// `-costCap` would be passed by this call. Nothing was sent.
@@ -55,7 +56,8 @@ struct OpenRouterClient {
             switch self {
             case .http(_, let message): message
             case .emptyReply(let raw), .unreadableReply(let raw): raw
-            case .cutOff(let tokens): "cut off at \(tokens) tokens"
+            case .cutOff(let tokens, let partial):
+                "finish_reason=length: cut off at \(tokens) tokens, " + (partial.isEmpty ? "content empty" : "content: \(partial)")
             case .stream(let reason): "stream: \(reason)"
             case .costCap: "cost cap"
             }
@@ -366,61 +368,73 @@ struct OpenRouterClient {
             transcript: transcript, question: question, page: page, subject: subject, language: language,
             questionLabel: questionLabel, workContext: workContext
         )
+        return try await Self.voiceTurn(user: request.user) { user, maxTokens in
+            try await complete(
+                system: request.system, user: user,
+                schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: maxTokens
+            ).content
+        }
+    }
+
+    /// One voice turn: the first call, one retry, and up to `maxContinuations` for a reply cut off
+    /// at the token limit. `send` returns the model's content or throws `cutOff` (with what arrived)
+    /// or `emptyReply`. Separate from the network so a recorded reply can be replayed.
+    static func voiceTurn(
+        user: String, send: (_ user: String, _ maxTokens: Int) async throws -> String
+    ) async throws -> VoiceTutorReply {
         var lastContent = ""
+        var lastCut: Int?
         var accumulated: VoiceTutorReply?
 
-        func absorb(_ content: String) throws -> VoiceTutorReply {
-            lastContent = content
-            let reply = try VoiceTutorReply.decode(from: content)
-            guard !reply.isDegenerate else { throw VoiceTutorDecodeError.degenerate(reply.spoken) }
-            accumulated = accumulated.map { $0.merged(with: reply) } ?? reply
-            return accumulated!
+        func call(_ text: String, _ maxTokens: Int) async throws -> String {
+            do {
+                lastCut = nil
+                lastContent = try await send(text, maxTokens)
+            } catch Failure.cutOff(let tokens, let partial) {
+                lastCut = tokens
+                lastContent = partial
+                throw Failure.cutOff(tokens, partial: partial)
+            } catch Failure.emptyReply {
+                lastContent = ""
+            }
+            return lastContent
+        }
+        func usable(_ content: String) -> VoiceTutorReply? {
+            guard let reply = try? VoiceTutorReply.decode(from: content), !reply.spoken.isEmpty else { return nil }
+            return reply
         }
 
-        do {
-            return try await VoiceTutorReply.fetch { attempt in
-                let user = attempt == 0 ? request.user : request.user + "\n\n" + VoiceTutorPrompt.retryNote
-                let (content, _) = try await complete(
-                    system: request.system,
-                    user: user,
-                    schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema,
-                    maxTokens: VoiceTutorPrompt.initialMaxTokens
-                )
-                lastContent = content
-                return content
+        var note: String?
+        for _ in 0..<2 {
+            do {
+                let content = try await call(note.map { user + "\n\n" + $0 } ?? user, VoiceTutorPrompt.initialMaxTokens)
+                if let reply = try? VoiceTutorReply.decode(from: content), !reply.isDegenerate { return reply }
+                note = VoiceTutorPrompt.retryNote
+            } catch Failure.cutOff {
+                // Cut off with nothing to speak (the budget went before the answer): ask again, shorter.
+                if let partial = usable(lastContent) { accumulated = partial; break }
+                note = VoiceTutorPrompt.shortNote
             }
-        } catch Failure.cutOff {
-            if let partial = try? VoiceTutorReply.decode(from: lastContent), !partial.spoken.isEmpty {
-                accumulated = partial
-            }
-        } catch is VoiceTutorDecodeError {
-            if let partial = try? VoiceTutorReply.decode(from: lastContent), !partial.spoken.isEmpty { return partial }
-            throw Failure.unreadableReply(lastContent)
+        }
+        if accumulated == nil {
+            if lastCut == nil, let partial = usable(lastContent) { return partial }
+            if let tokens = lastCut { throw Failure.cutOff(tokens, partial: lastContent) }
+            throw lastContent.isEmpty
+                ? Failure.emptyReply("finish_reason=stop: content empty")
+                : Failure.unreadableReply(lastContent)
         }
 
         for _ in 0..<VoiceTutorPrompt.maxContinuations {
-            guard accumulated != nil || !lastContent.isEmpty else { break }
             do {
-                let user = request.user + "\n\n" + VoiceTutorPrompt.continuationUser(partialJSON: lastContent)
-                let (content, _) = try await complete(
-                    system: request.system,
-                    user: user,
-                    schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema,
-                    maxTokens: VoiceTutorPrompt.continuationMaxTokens
-                )
-                return try absorb(content)
+                let user = user + "\n\n" + VoiceTutorPrompt.continuationUser(partialJSON: lastContent)
+                let content = try await call(user, VoiceTutorPrompt.continuationMaxTokens)
+                guard let reply = try? VoiceTutorReply.decode(from: content), !reply.isDegenerate else { return accumulated! }
+                return accumulated!.merged(with: reply)
             } catch Failure.cutOff {
-                if let partial = try? VoiceTutorReply.decode(from: lastContent), !partial.spoken.isEmpty {
-                    accumulated = accumulated.map { $0.merged(with: partial) } ?? partial
-                }
-                continue
-            } catch is VoiceTutorDecodeError {
-                if let reply = accumulated, !reply.spoken.isEmpty { return reply }
+                if let partial = usable(lastContent) { accumulated = accumulated!.merged(with: partial) }
             }
         }
-        if let reply = accumulated, !reply.spoken.isEmpty { return reply }
-        if let reply = try? VoiceTutorReply.decode(from: lastContent), !reply.spoken.isEmpty { return reply }
-        throw Failure.unreadableReply(lastContent)
+        return accumulated!
     }
 
     /// Whether a graph or a diagram would make this explanation clearer. A short call to the fast model.
@@ -552,7 +566,7 @@ struct OpenRouterClient {
         Self.record(usage, model: model, hold: hold)
         #endif
         if Self.finishReason(in: data) == "length" {
-            throw Failure.cutOff(maxTokens)
+            throw Failure.cutOff(maxTokens, partial: (try? Self.content(ofResponse: data)) ?? "")
         }
         return (try Self.content(ofResponse: data), usage.billed(for: model))
     }
@@ -625,10 +639,10 @@ struct OpenRouterClient {
             toolCallSettled = true
         } else if !toolCallSettled, StreamedReply.event(for: content) == .hold {
             // A tool call cut off by the token limit is the usual cut-off, not a second request for the same format.
-            if finish == "length" { throw Failure.cutOff(maxTokens) }
+            if finish == "length" { throw Failure.cutOff(maxTokens, partial: content) }
             throw Failure.stream("tool-call markup instead of JSON")
         }
-        if finish == "length", !toolCallSettled { throw Failure.cutOff(maxTokens) }
+        if finish == "length", !toolCallSettled { throw Failure.cutOff(maxTokens, partial: content) }
         guard done || finish != nil || toolCallSettled else { throw Failure.stream("ended before the reply was finished") }
         guard !content.isEmpty else { throw Failure.stream("empty") }
         return (content, running.billed(for: model))

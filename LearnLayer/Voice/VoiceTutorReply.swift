@@ -54,12 +54,15 @@ struct VoiceTutorReply: Equatable {
     /// Commands that are not one of the five marks are dropped, so one bad item
     /// does not throw away the spoken line.
     static func decode(from content: String) throws -> VoiceTutorReply {
-        guard let start = content.firstIndex(of: "{"), let end = content.lastIndex(of: "}"), start <= end else {
-            throw VoiceTutorDecodeError.unreadable
-        }
-        let slice = String(content[start...end])
-        guard let data = slice.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        guard let start = content.firstIndex(of: "{") else { throw VoiceTutorDecodeError.unreadable }
+        // A reply cut off at the token limit has no closing brace, or an unfinished array: close it.
+        var candidates: [String] = []
+        if let end = content.lastIndex(of: "}"), start <= end { candidates.append(String(content[start...end])) }
+        if let closed = PartialJSON.repaired(String(content[start...])) { candidates.append(closed) }
+        guard let object = candidates.lazy
+            .compactMap({ $0.data(using: .utf8) })
+            .compactMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+            .first
         else { throw VoiceTutorDecodeError.unreadable }
         guard let spoken = object["spoken"] as? String else { throw VoiceTutorDecodeError.unreadable }
         let markerCount = SpeechMarkers.extract(spoken).count
