@@ -226,10 +226,11 @@ final class QuestionSession: SpotlightSession {
         return labels
     }
 
-    /// "4" when `label` ("4" or "4.") numbers a group that has parts "4.1", "4.2"… in `labels`.
+    /// "4" when `label` ("4" or "4.") numbers a group that has parts "4.1", "4.2"… in `labels`;
+    /// "1.2" likewise for "1.2.1", "1.2.2": an item with items of its own is their statement.
     private static func stem(_ label: String, in labels: [String]) -> String? {
         let stem = label.hasSuffix(".") ? String(label.dropLast()) : label
-        guard !stem.isEmpty, stem.allSatisfy(\.isNumber) else { return nil }
+        guard stem.first?.isNumber == true, stem.allSatisfy({ $0.isNumber || $0 == "." }) else { return nil }
         let hasParts = labels.contains { other in
             other.hasPrefix(stem + ".") && other.dropFirst(stem.count + 1).first?.isNumber == true
         }

@@ -116,6 +116,9 @@ struct QuestionDetectorTests {
         let deep = try #require(questions.first { $0.label == "1.2.1" })
         #expect(deep.text.contains("Terceiro nível"))
         #expect(!deep.text.contains("Outro item"))
+        // An item that has items of its own only introduces them; the leaves are what gets solved.
+        let session = QuestionSession(question: deep, images: [])
+        #expect(Set(session.partLabels) == ["1.1", "1.2.1", "1.2.2.1"])
     }
 
     @Test func ordinalLabelsAreQuestions() throws {
