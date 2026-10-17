@@ -33,11 +33,48 @@ enum ChoiceCheck {
         return Set(matches(#"\(([A-H])\)"#, in: segment))
     }
 
-    /// The option letters an answer names: "(B)", "Opção B", "B — …".
+    /// The option letters an answer names: "(B)", "Opção B", "B — …", and
+    /// letters joined by "e", "and" or a comma ("B e C", "B, C", "A and D").
     static func letters(in answer: String) -> Set<Character> {
         Set(matches(#"\(([A-H])\)"#, in: answer)
             + matches(#"(?:[Oo]p[çc][ãa]o|[Oo]ption|[Dd]iagrama?|[Aa]lternativa|[Rr]esposta|[Aa]nswer)\s*:?\s*\(?([A-H])\b"#, in: answer)
-            + matches(#"^\s*\(?([A-H])\)?(?=[\s.,:;—–-]|$)"#, in: answer))
+            + matches(#"^\s*\(?([A-H])\)?(?=[\s.,:;—–-]|$)"#, in: answer)
+            + joinedLetters(in: answer))
+    }
+
+    /// Every option letter in a run such as "B e C" or "A, B and D".
+    /// The conjunction "e" is lowercase, so it is not read as option E.
+    private static func joinedLetters(in answer: String) -> [Character] {
+        let pattern = #"(?<![A-Za-z])\(?[A-Ha-h]\)?(?:\s*(?:,|\be\b|\b[Aa][Nn][Dd]\b)\s*\(?[A-Ha-h]\)?)+"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let string = answer as NSString
+        return regex.matches(in: answer, range: NSRange(location: 0, length: string.length)).flatMap { match in
+            optionRun(string.substring(with: match.range))
+        }
+    }
+
+    /// Letters of one run, in order. The conjunctions between them are not letters.
+    private static func optionRun(_ phrase: String) -> [Character] {
+        let string = phrase as NSString
+        func take(_ pattern: String, at location: Int) -> (length: Int, letter: Character?)? {
+            guard let regex = try? NSRegularExpression(pattern: pattern),
+                  let found = regex.firstMatch(in: phrase, range: NSRange(location: location, length: string.length - location)),
+                  found.range.location == location else { return nil }
+            let letter = found.numberOfRanges > 1 && found.range(at: 1).location != NSNotFound
+                ? string.substring(with: found.range(at: 1)).uppercased().first
+                : nil
+            return (found.range.length, letter)
+        }
+        guard let first = take(#"\(?([A-Ha-h])\)?"#, at: 0), let letter = first.letter else { return [] }
+        var letters = [letter]
+        var index = first.length
+        while let separator = take(#"\s*(?:,|\be\b|\b[Aa][Nn][Dd]\b)\s*"#, at: index),
+              let next = take(#"\(?([A-Ha-h])\)?"#, at: index + separator.length),
+              let nextLetter = next.letter {
+            letters.append(nextLetter)
+            index += separator.length + next.length
+        }
+        return letters.count >= 2 ? letters : []
     }
 
     /// "The closest is…", "none of the options…".

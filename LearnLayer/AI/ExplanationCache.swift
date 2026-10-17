@@ -88,6 +88,8 @@ final class DiskCache<Value: Codable> {
 
     /// Merges with what is on disk first, so two copies of the app running at
     /// once don't erase each other's explanations.
+    nonisolated deinit {}
+
     private func save() {
         guard let fileURL, var entries else { return }
         if let data = try? Data(contentsOf: fileURL),

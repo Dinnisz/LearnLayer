@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "15"
+    static let version = "22"
 
     static func system(language: String) -> String {
         """
@@ -41,6 +41,9 @@ enum ProblemPrompt {
         earlier parts it relies on.
         - Be careful with absolute values and signs: fields above and below a plane \
         differ in sign; inside and outside a body are different cases.
+        - A probability and the probability of its complement add to 1. The \
+        complement is 1 minus that event; check the two sum to 1 before writing \
+        the number. Do not subtract some other probability that appears in the question.
         - "checks": physical checks the app evaluates numerically, so mistakes are \
         caught. Give several:
           • "derivative": E = −dV/dz style relations between your answers;
@@ -51,10 +54,11 @@ enum ProblemPrompt {
           • "equal": two expressions equal for any values.
         Set "domain" to "any" when negative values of the variables must hold too \
         (e.g. z below the disc), otherwise "positive". Unused fields null.
-        - "graph": when a part asks to sketch or plot something, give one curve \
+        - "graph": when a curve would make the result clearer — a sketch the part \
+        asks for, or a motion, a rate, a field or a titration — give one curve \
         (expression in "variable", other names in "parameters" with sensible values, \
-        "draggable" the parameter worth dragging, "area" null, "showsCar" false); \
-        otherwise null.
+        "draggable" the parameter worth dragging, "area" null, "showsCar" false). \
+        The app shows a curve it can plot and drops one it cannot. Otherwise null.
         - "cards": the worked solution, written the way a national-exam answer is \
         graded: every justification the marking scheme (critérios) would ask for, \
         in 3 to 6 substantial steps, each a real move (a derivative computed and \
@@ -90,7 +94,8 @@ enum ProblemPrompt {
         the lateral limits. Otherwise null.
         - "figureTopic": what a figure beside the solution would show: \
         "complex" (complex numbers), "space" (points, lines, planes in an Oxyz \
-        frame), "monotony", "continuity" or "other".
+        frame), "monotony", "continuity", "unitCircle" (trigonometry), \
+        "inclinedPlane" (forces on a slope), "function" (a graph of f) or "other".
         - "complex": when the part is about a complex number and its powers: \
         {"name": "z", "pointName": the point the exam's figure names for it \
         ("P") or null, "modulus", "argument" (radians; for a symbolic θ in a \
@@ -116,7 +121,11 @@ enum ProblemPrompt {
         "paragraphs": the answer as a national exam grades it (a clear thesis, a \
         development using the points, a conclusion when asked, within any word \
         limit the item states), each {"text", "uses": the indices of the \
-        evidence it relies on}. Otherwise both null; never for multiple choice.
+        evidence it relies on}. Otherwise both null; never for multiple choice. \
+        "answer.text" for that written answer must itself name or quote the evidence. \
+        Do not answer only with a pointer such as "nas linhas 23 a 27", "as identified \
+        in lines 23 to 27", or "the two sensations identified there" without stating \
+        what those lines say.
         - A part that lists options ((A)–(D)): pick exactly one listed option and \
         start "answer.text" with its letter in brackets, "(B) …"; never hedge, never \
         say none fits, never name two. A "select the correct statements" part: the \
@@ -134,8 +143,15 @@ enum ProblemPrompt {
         component with its label and value, and every connection (what is wired to \
         what, gate inputs and outputs, flip-flop pins and clocks), or the axes and \
         values of a graph. Read it slowly; the student will see this transcription \
-        to check it. Then solve from your transcription. Otherwise "figure" is null.
-        - "needsFigure": true only if a part depends on a figure you could not see.
+        to check it. The transcription and the answer must describe the same curve: \
+        if a derivative changes sign at a point, say that it crosses the axis there, \
+        not that it only touches and stays below or above. When the two would disagree, \
+        trust the algebra and correct the figure reading. Then solve from your transcription. \
+        Otherwise "figure" is null.
+        - "needsFigure": true only if a part depends on a figure, diagram or graph \
+        you could not see. Always false for Portuguese, French, English and \
+        Philosophy, and for a written answer about a text or document. A \
+        rhetorical figure ("figura de estilo", "figure of speech") is not one.
         - "timing": only when the text describes a printed timing diagram to fill \
         in. "signals": for each row to fill, its 0/1 level in every interval, in \
         order (as many levels as intervals; the first is the initial value). \
@@ -146,12 +162,17 @@ enum ProblemPrompt {
         ^ XOR, ' after a name for NOT. The app simulates this circuit to check \
         your levels, so read the figure carefully. Otherwise null.
         - "subject": the subject in one or two words, in \(language).
-        - "drawing": true only if a drawing would help the student: the reasoning \
-        depends on something that varies (a function, a motion, a field, a rate) \
-        or a student would sketch something the exam does not already print \
-        (forces on a body, a tangent, a timeline to order events). False for \
-        Portuguese, English, French, philosophy and text interpretation, and when \
-        the exam's own figure already shows everything needed.
+        - "drawing": true when a picture beside the steps would help, even if the \
+        exam already prints a figure, whenever the drawing adds the solution: \
+        complex numbers on the plane (z and its power), points and lines in an \
+        Oxyz frame, a function's graph (zeros, extrema, a tangent), the unit \
+        circle, or the forces on an inclined plane. Also true when the reasoning \
+        depends on something that varies (a motion, a field, a rate) or the \
+        student would sketch what the exam does not print. False for Portuguese, \
+        English, French, philosophy and text interpretation. False when the \
+        exam's own figure already shows that curve (a printed parabola or graph \
+        of f) and a second copy would add nothing. When a curve would still help, \
+        fill "graph": a graph you return is shown.
         - "formulas": up to 3 formulas or facts from the course the solution relies \
         on, for the student to keep at hand (Gauss's law, the characteristic \
         equation of a linear ODE): "name" (2–4 words) and "latex" (no $). [] if none.
@@ -162,6 +183,7 @@ enum ProblemPrompt {
         var message = "Exam questions (read from the PDF's text, so some symbols may be garbled):\n" + groupText
         if !labels.isEmpty {
             message += "\n\nUse exactly these labels for the parts, one part each: " + labels.joined(separator: ", ")
+            message += ". Answer only these; any other question printed in the picture or the text belongs to another item, so leave it out."
         }
         if let figureNote, !figureNote.isEmpty {
             message += "\n\nWhat the figure shows, as described by the student:\n" + figureNote
@@ -310,7 +332,7 @@ enum ProblemPrompt {
                         "point": ["type": "string"], "why": ["type": "string"],
                     ],
                 ] as [String: Any]],
-                "figureTopic": ["type": ["string", "null"], "enum": ["complex", "space", "monotony", "continuity", "other", NSNull()]],
+                "figureTopic": ["type": ["string", "null"], "enum": ["complex", "space", "monotony", "continuity", "unitCircle", "inclinedPlane", "function", "other", NSNull()]],
                 "complex": ["anyOf": [complexFigure, ["type": "null"]]],
                 "space": ["anyOf": [spaceFigure, ["type": "null"]]],
                 "paragraphs": ["type": ["array", "null"], "items": [

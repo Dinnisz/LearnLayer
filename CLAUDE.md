@@ -39,6 +39,7 @@ dá pistas, e só mostra a resolução completa se o aluno pedir.
 
 ## Como trabalhar neste repositório
 - Compilar: `xcodebuild -scheme LearnLayer -destination 'platform=macOS' build`
+- Avaliações longas (`-evalPapers` com `-solve`, `-evalExam`, `-evalFigures`, `-layoutCheck`): lançar sob `caffeinate -i`, porque a espera pela rede não conta como atividade e o Mac pode adormecer a meio. O total de `-costCap` fica em Application Support/LearnLayer/cost-ledger.json e sobrevive a relançar a app; apagar esse ficheiro repõe-o.
 - Antes de mudanças grandes, propor o plano e esperar aprovação.
 - Commits pequenos, um por funcionalidade, mensagens em inglês.
 - Nomes no código (tipos, variáveis, pastas) em inglês.

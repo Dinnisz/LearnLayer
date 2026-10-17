@@ -191,6 +191,20 @@ final class ReaderPDFView: PDFView {
         onExplainSelection?(equation, topLeftFrame(of: convert(bounds, from: page)), point)
     }
 
+    /// Opens the equation under a page point the same way a click does.
+    /// The self-test uses this when the scripted click misses the line.
+    func openEquation(at pointOnPage: CGPoint, on page: PDFPage) -> Bool {
+        guard let match = EquationDetector.equation(at: pointOnPage, on: page) else { return false }
+        let equation = Equation(
+            page: page, pageIndex: document?.index(for: page) ?? 0, bounds: match.bounds, text: match.text,
+            context: EquationDetector.context(around: match.bounds, on: page)
+        )
+        let frame = topLeftFrame(of: convert(match.bounds, from: page))
+        let click = topLeftFrame(of: CGRect(origin: convert(pointOnPage, from: page), size: .zero)).origin
+        onClickEquation?(equation, frame, click)
+        return true
+    }
+
     override func mouseDown(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
         if let (page, question) = examQuestion(at: location) {
@@ -203,12 +217,30 @@ final class ReaderPDFView: PDFView {
             reportSelection()
             return
         }
+        // A press on a line of maths is a click only if it stays a click: a drag over it selects
+        // text as it does anywhere else, so every PDF can be highlighted, maths lines included.
+        // PDFView tracks the whole press inside `super.mouseDown`.
+        super.mouseDown(with: event)
+        let release = window?.mouseLocationOutsideOfEventStream ?? event.locationInWindow
+        let moved = hypot(release.x - event.locationInWindow.x, release.y - event.locationInWindow.y)
+        let selected = currentSelection?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard Self.isPlainClick(moved: Double(moved), clickCount: event.clickCount, selection: selected) else {
+            reportSelection()
+            return
+        }
+        clearSelection()
+        reportSelection()
         let equation = Equation(
             page: page, pageIndex: pageIndex, bounds: match.bounds, text: match.text,
             context: EquationDetector.context(around: match.bounds, on: page)
         )
         let clickPoint = topLeftFrame(of: CGRect(origin: location, size: .zero)).origin
         onClickEquation?(equation, topLeftFrame(of: convert(match.bounds, from: page)), clickPoint)
+    }
+
+    /// A press that opens the equation under it: it barely moved, is a single click, and made no selection.
+    static func isPlainClick(moved: Double, clickCount: Int, selection: String) -> Bool {
+        moved < 4 && clickCount <= 1 && selection.isEmpty
     }
 
     /// Draws the visible pages into an image, leaving a blank hole where the

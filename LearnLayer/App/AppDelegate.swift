@@ -8,8 +8,16 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
+        // Before any window: a missing layout file must print and exit.
+        // Waiting for the view's task leaves the process with no output.
+        if ProcessInfo.processInfo.arguments.contains("-layoutCheck"),
+           let message = SelfTest.missingLayoutInput() {
+            DebugExit.finish(message)
+        }
         if StageCheck.isRequested {
-            StageCheck.run()
+            // Snapshots must not run inside this method. RunLoop.main.run
+            // nests the main run loop before launch returns and never comes back.
+            DispatchQueue.main.async { MainActor.assumeIsolated { StageCheck.run() } }
             return
         }
         if MathCheck.isRequested {
@@ -44,9 +52,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await Evaluation.run() }
             return
         }
+        if MascotDemo.isRequested {
+            if let directory = MascotDemo.frameDirectory {
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        let url = URL(fileURLWithPath: directory, isDirectory: true)
+                        guard MascotDemo.renderFrames(to: url) else { exit(EXIT_FAILURE) }
+                        DebugExit.finish("frames: \(directory)")
+                    }
+                }
+                return
+            }
+            DispatchQueue.main.async {
+                for window in NSApp.windows where window.title == "Mascot Demo" {
+                    window.makeKeyAndOrderFront(nil)
+                }
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
         #endif
         DataMigration.moveOutOfSandboxContainerIfNeeded()
         NotchPillController.shared.show()
         AnywhereController.shared.startIfAllowed()
+    }
+
+    /// A PDF opened from Finder, "Open With" or the Dock. A path after `-evalDir` is not a
+    /// document: opening it blocks on a panel before `-selfTest` or `-stageCheck` can run.
+    func application(_ sender: NSApplication, openFile filename: String) -> Bool {
+        #if DEBUG
+        if DebugLaunch.ignoresDocuments { return true }
+        #endif
+        let url = URL(fileURLWithPath: filename)
+        guard ReaderModel.isPDF(url) else { return false }
+        DocumentInbox.shared.receive([url])
+        return true
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        #if DEBUG
+        if DebugLaunch.ignoresDocuments { return }
+        #endif
+        DocumentInbox.shared.receive(urls)
     }
 }

@@ -15,6 +15,9 @@ struct SettingsView: View {
     @State private var customSubject = SettingsView.customSubject(from: StudyStore.shared.preferredSubject)
     @AppStorage(AISettings.modelKey) private var model = ""
     @AppStorage(AISettings.figureModelKey) private var figureModel = ""
+    @AppStorage(AISettings.speechModelKey) private var speechModel = ""
+    @AppStorage(AISettings.elevenLabsVoiceKey) private var voiceID = ""
+    @AppStorage(AISettings.talkKeyStorage) private var talkKey = TalkKey.option.rawValue
 
     private var store: StudyStore { StudyStore.shared }
 
@@ -63,6 +66,22 @@ struct SettingsView: View {
                     }
                 }
                 Text(statusText)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Talk key", selection: $talkKey) {
+                    Text("Option").tag(TalkKey.option.rawValue)
+                    Text("Fn").tag(TalkKey.function.rawValue)
+                }
+                Text("Hold the key to talk, then release to send. The microphone button does the same.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                TextField("Speech model", text: $speechModel, prompt: Text(verbatim: AISettings.defaultSpeechModel))
+                TextField("Voice ID", text: $voiceID, prompt: Text(verbatim: AISettings.defaultSpeechVoiceID))
+                Text("Speech uses ElevenLabs through OpenRouter. An empty model uses eleven-v4-turbo. eleven-flash-v2.5 costs less. An empty voice uses the default. Without an OpenRouter key, this Mac speaks.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

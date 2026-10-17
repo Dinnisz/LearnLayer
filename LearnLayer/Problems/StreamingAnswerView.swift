@@ -8,8 +8,8 @@ import SwiftUI
 /// The solution while it streams in. A text answer: its passage at once,
 /// from the PDF, each quote marked as soon as it arrives and is found there
 /// (one that isn't found is never shown), its key point beside it, light
-/// placeholders until the first. A worked answer: the answer box as soon as
-/// it is complete, placeholders for the steps.
+/// a spinner row until the first. A worked answer: the answer box as soon as
+/// it is complete, a spinner row for the steps.
 struct StreamingAnswerView: View {
     let session: QuestionSession
     /// The passage's column, beside the points; nil stacks them.
@@ -77,7 +77,7 @@ struct StreamingAnswerView: View {
             // A point shows once its quote is found and the point itself has arrived.
             let ready = quotes.filter { ($0.evidence.point ?? "").isEmpty == false }
             if ready.isEmpty {
-                placeholder(widths: [0.7, 0.55, 0.62])
+                waiting("Reading the passage…")
             } else {
                 ForEach(Array(ready.enumerated()), id: \.offset) { number, item in
                     HStack(spacing: 6) {
@@ -121,7 +121,7 @@ struct StreamingAnswerView: View {
                 } else if let text = session.streamed?.answerText {
                     Text(verbatim: text).font(.system(size: 17, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                 } else {
-                    placeholder(widths: [0.6])
+                    ProgressView().controlSize(.small)
                 }
             }
             .padding(.horizontal, 14)
@@ -130,26 +130,17 @@ struct StreamingAnswerView: View {
             .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
-            placeholder(widths: [0.5, 0.8, 0.45, 0.75, 0.4])
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Writing the steps…").foregroundStyle(.white.opacity(0.6))
-            }
-            .font(.system(size: 14))
+            waiting("Writing the steps…")
         }
     }
 
-    /// Light bars where text is coming.
-    private func placeholder(widths: [CGFloat]) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            ForEach(Array(widths.enumerated()), id: \.offset) { _, width in
-                GeometryReader { geometry in
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(.white.opacity(0.09))
-                        .frame(width: geometry.size.width * width, height: 12)
-                }
-                .frame(height: 12)
-            }
+    /// A small spinner row where text is coming. Nothing is drawn outside the panel.
+    private func waiting(_ title: LocalizedStringKey) -> some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text(title).foregroundStyle(.white.opacity(0.6))
         }
+        .font(.system(size: 14))
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -29,4 +29,21 @@ enum PageImage {
         guard let image = context.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.7])
     }
+
+    /// A small JPEG for the question classifier. The solve call still gets the full crop.
+    static func thumbnail(_ data: Data, maxPixels: CGFloat = 512) -> Data? {
+        guard let source = NSBitmapImageRep(data: data), source.pixelsWide > 0, source.pixelsHigh > 0,
+              let cgImage = source.cgImage else { return nil }
+        let scale = min(1, maxPixels / CGFloat(max(source.pixelsWide, source.pixelsHigh)))
+        let width = max(1, Int((CGFloat(source.pixelsWide) * scale).rounded()))
+        let height = max(1, Int((CGFloat(source.pixelsHigh) * scale).rounded()))
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        context.interpolationQuality = .low
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let image = context.makeImage() else { return nil }
+        return NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.45])
+    }
 }

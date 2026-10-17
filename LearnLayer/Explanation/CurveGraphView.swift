@@ -14,14 +14,22 @@ protocol GraphControlling: AnyObject {
     var parameterValue: Double { get }
     var areaEnd: Double? { get }
     var runID: Int { get }
+    /// The 1-based step on screen. Marks from a later step stay hidden.
+    var graphStep: Int { get }
     func setParameterValue(_ value: Double)
     func setAreaEnd(_ value: Double)
     func replayCar()
 }
 
+extension GraphControlling {
+    var graphStep: Int { .max }
+}
+
 struct CurveGraphView: View {
     let graph: ExplanationScript.Graph
     let session: any GraphControlling
+    /// An x value lit on the curve, once the curve has reached it.
+    var spotlight: Double?
     /// Parsed once; evaluating it is cheap enough for every frame.
     private let expression: Expression?
     private let yRange: ClosedRange<Double>
@@ -34,18 +42,39 @@ struct CurveGraphView: View {
     private let axesDuration = 0.6
     private let curveDuration = 2.6
 
-    init(graph: ExplanationScript.Graph, session: any GraphControlling) {
+    init(graph: ExplanationScript.Graph, session: any GraphControlling, spotlight: Double? = nil) {
         self.graph = graph
         self.session = session
+        self.spotlight = spotlight
         expression = graph.parsed
         yRange = graph.yRange
+    }
+
+    /// The plot inside the drawing area, with room above for the y label and to the right for the x label.
+    static func plotRect(in size: CGSize) -> CGRect {
+        CGRect(x: 14, y: 32, width: size.width - 52, height: size.height - 42)
+    }
+
+    /// Where `x` sits on the curve, in the drawing area the axes use.
+    static func spotlightPoint(graph: ExplanationScript.Graph, x: Double, parameter: Double, size: CGSize) -> CGPoint? {
+        guard x.isFinite, x >= graph.xMin, x <= graph.xMax else { return nil }
+        let y = graph.y(at: x, parameter: parameter, expression: graph.parsed)
+        guard y.isFinite else { return nil }
+        return PlotMapping(graph: graph, yRange: graph.yRange, plot: plotRect(in: size)).point(x: x, y: y)
     }
 
     private var parameterValue: Double { session.parameterValue }
 
     var body: some View {
         TimelineView(.animation(paused: isDragging)) { timeline in
-            let elapsed = reduceMotion ? .infinity : timeline.date.timeIntervalSince(startDate)
+            // A stage snapshot is taken before a 3 s draw finishes, so it would
+            // show a stub and no marks. The check draws the finished curve.
+            #if DEBUG
+            let finished = StageCheck.isRunning
+            #else
+            let finished = false
+            #endif
+            let elapsed = (reduceMotion || finished) ? Double.infinity : timeline.date.timeIntervalSince(startDate)
             let axesProgress = min(1, max(0, elapsed / axesDuration))
             let curveProgress = min(1, max(0, (elapsed - axesDuration) / curveDuration))
             let carElapsed = reduceMotion ? .infinity : timeline.date.timeIntervalSince(carStartDate) - axesDuration
@@ -113,8 +142,7 @@ struct CurveGraphView: View {
 
     private func plot(axesProgress: Double, curveProgress: Double) -> some View {
         GeometryReader { geometry in
-            // Room above for the y label and arrow, to the right for the x label.
-            let plot = CGRect(x: 14, y: 32, width: geometry.size.width - 52, height: geometry.size.height - 42)
+            let plot = Self.plotRect(in: geometry.size)
             let mapping = PlotMapping(graph: graph, yRange: yRange, plot: plot)
             let curve = Curve(graph: graph, expression: expression, parameterValue: parameterValue)
             ZStack(alignment: .topLeading) {
@@ -126,8 +154,22 @@ struct CurveGraphView: View {
                 AxesShape(plot: plot, xAxisY: mapping.point(x: graph.xMin, y: 0).y)
                     .trim(from: 0, to: axesProgress)
                     .stroke(.white, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-                CurveShape(curve: curve, xMin: graph.xMin, xMax: graph.xMax, mapping: mapping, upTo: curveProgress)
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                tickMarks(mapping: mapping)
+                    .stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                    .opacity(axesProgress)
+                if showsCurve {
+                    CurveShape(curve: curve, xMin: graph.xMin, xMax: graph.xMax, mapping: mapping, upTo: curveProgress)
+                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                }
+                marks(mapping: mapping, drawn: curveProgress >= 1 || reduceMotion)
+                if let x = spotlight, curveProgress >= (x - graph.xMin) / (graph.xMax - graph.xMin),
+                   let point = Self.spotlightPoint(graph: graph, x: x, parameter: parameterValue, size: geometry.size) {
+                    Circle()
+                        .fill(Color.accentColor)
+                        .frame(width: 11, height: 11)
+                        .position(point)
+                        .transition(.opacity)
+                }
                 Text(verbatim: graph.yLabel)
                     .font(.system(size: 20, design: .serif).italic())
                     .foregroundStyle(.white)
@@ -148,6 +190,91 @@ struct CurveGraphView: View {
                 if inside, canDrag(curveProgress) { NSCursor.openHand.push() } else { NSCursor.pop() }
             }
         }
+    }
+
+    private func tickMarks(mapping: PlotMapping) -> Path {
+        func step(for span: Double) -> Double {
+            guard span > 0, span.isFinite else { return 1 }
+            let raw = span / 4
+            let magnitude = pow(10, floor(log10(max(raw, 1e-12))))
+            let fraction = raw / magnitude
+            return (fraction < 1.5 ? 1 : fraction < 3.5 ? 2 : fraction < 7.5 ? 5 : 10) * magnitude
+        }
+        var path = Path()
+        let xStep = step(for: graph.xMax - graph.xMin)
+        let yStep = step(for: yRange.upperBound - yRange.lowerBound)
+        let axisY = mapping.point(x: graph.xMin, y: 0).y
+        let axisX = mapping.point(x: graph.xMin, y: 0).x
+        var x = (graph.xMin / xStep).rounded(.up) * xStep
+        while x <= graph.xMax + 1e-9 {
+            let at = mapping.point(x: x, y: 0)
+            path.move(to: CGPoint(x: at.x, y: axisY - 4))
+            path.addLine(to: CGPoint(x: at.x, y: axisY + 4))
+            x += xStep
+        }
+        var y = (yRange.lowerBound / yStep).rounded(.up) * yStep
+        while y <= yRange.upperBound + 1e-9 {
+            let at = mapping.point(x: graph.xMin, y: y)
+            path.move(to: CGPoint(x: axisX - 4, y: at.y))
+            path.addLine(to: CGPoint(x: axisX + 4, y: at.y))
+            y += yStep
+        }
+        return path
+    }
+
+    private var showsCurve: Bool {
+        guard let step = graph.curveStep else { return true }
+        return session.graphStep >= step
+    }
+
+    /// Endpoint values, the asked level, and the crossing inside the interval.
+    @ViewBuilder
+    private func marks(mapping: PlotMapping, drawn: Bool) -> some View {
+        let visible = graph.marks.filter { mark in
+            guard let step = mark.step else { return true }
+            return step <= session.graphStep
+        }
+        let crossing = visible.first { $0.role == "crossing" }
+        let values = visible.filter { $0.role == "value" }
+        ZStack(alignment: .topLeading) {
+        if let crossing {
+            if abs(crossing.y) > 1e-6 {
+                Path { path in
+                    path.move(to: mapping.point(x: graph.xMin, y: crossing.y))
+                    path.addLine(to: mapping.point(x: graph.xMax, y: crossing.y))
+                }
+                .stroke(Color.accentColor.opacity(0.85), style: StrokeStyle(lineWidth: 1.4, dash: [5, 4]))
+            }
+            if let low = values.map(\.x).min(), let high = values.map(\.x).max(), high > low {
+                let y = mapping.point(x: low, y: 0).y
+                let start = mapping.point(x: low, y: 0)
+                let end = mapping.point(x: high, y: 0)
+                Path { path in
+                    path.move(to: CGPoint(x: start.x, y: y))
+                    path.addLine(to: CGPoint(x: end.x, y: y))
+                }
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .opacity(0.9)
+            }
+        }
+        ForEach(Array(visible.enumerated()), id: \.offset) { _, mark in
+            let point = mapping.point(x: mark.x, y: mark.y)
+            ZStack {
+                Circle()
+                    .fill(mark.role == "crossing" ? Color.accentColor : Color.white)
+                    .frame(width: mark.role == "crossing" ? 11 : 8, height: mark.role == "crossing" ? 11 : 8)
+                    .position(point)
+                Text(verbatim: mark.label)
+                    .font(.system(size: 13, design: .serif))
+                    .foregroundStyle(.white)
+                    .fixedSize()
+                    .position(x: point.x, y: point.y - (mark.role == "crossing" ? -18 : 16))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(drawn ? 1 : 0)
     }
 
     /// The draggable value and, with an area, the integral it encloses.

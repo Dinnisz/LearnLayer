@@ -21,11 +21,43 @@ enum SolverRoute: String {
 enum SolutionProvider {
     /// Keyed by the pages sent too, so a change to which pages go with a
     /// question isn't hidden by an answer saved before it.
+    /// `-stage` keys on the question, the model and the prompt version, so a
+    /// render-only build reuses the saved answer instead of paying again.
     static func key(for groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast) -> String {
-        DiskCache<ProblemSolution>.key(
-            for: (ExplanationProvider.usesMock ? "mock-" : "") + ProblemPrompt.version + route.rawValue, groupText, figureNote ?? "",
-            images.isEmpty ? "" : DiskCache<ProblemSolution>.key(for: images.map { String($0.count) }.joined(separator: ","))
-        )
+        cacheIdentity(groupText: groupText, figureNote: figureNote, images: images, route: route, renderingOnly: stageReusesSavedAnswer)
+    }
+
+    /// True while a `-stage` re-render should hit an answer saved before this build.
+    static var stageReusesSavedAnswer: Bool {
+        ProcessInfo.processInfo.arguments.contains("-stage")
+    }
+
+    /// `renderingOnly` drops the page-image sizes. Those change when only the
+    /// drawing code changes, and they were what made `-stage` miss the cache.
+    static func cacheIdentity(
+        groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast,
+        model: String? = nil, promptVersion: String = ProblemPrompt.version, renderingOnly: Bool
+    ) -> String {
+        let prefix = (ExplanationProvider.usesMock ? "mock-" : "") + promptVersion
+        if renderingOnly {
+            let modelName = model ?? modelName(route: route, hasImages: !images.isEmpty)
+            return DiskCache<ProblemSolution>.key(
+                for: prefix, modelName, stageQuestion(groupText), figureNote ?? ""
+            )
+        }
+        let imagesKey = QuestionImageCache.digest(images)
+        return DiskCache<ProblemSolution>.key(for: prefix + route.rawValue, groupText, figureNote ?? "", imagesKey)
+    }
+
+    /// The model `route` actually calls. A figure page uses the figure model.
+    static func modelName(route: SolverRoute, hasImages: Bool) -> String {
+        if route == .fast { return AISettings.defaultModel }
+        return hasImages ? AISettings.figureModel : AISettings.strongModel
+    }
+
+    /// Whitespace the extractor inserts is not a different question.
+    static func stageQuestion(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     #if DEBUG
@@ -47,21 +79,58 @@ enum SolutionProvider {
     static func cached(groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast) -> ProblemSolution? {
         #if DEBUG
         if bypassCache { return nil }
-        if refreshesOnce, !refreshed.contains(key(for: groupText, figureNote: figureNote, images: images, route: route)) { return nil }
+        if refreshesOnce, !stageReusesSavedAnswer,
+           !refreshed.contains(key(for: groupText, figureNote: figureNote, images: images, route: route)) { return nil }
         #endif
-        return DiskCache<ProblemSolution>.solutions.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images, route: route))
+        if let saved = stored(groupText: groupText, figureNote: figureNote, images: images, route: route) { return saved }
+        if stageReusesSavedAnswer {
+            let other: SolverRoute = route == .fast ? .strong : .fast
+            if let saved = stored(groupText: groupText, figureNote: figureNote, images: images, route: other) {
+                DiskCache<ProblemSolution>.solutions.store(saved, for: key(for: groupText, figureNote: figureNote, images: images, route: route))
+                return saved
+            }
+        }
+        return nil
     }
 
-    /// Which model solves a question first. The stronger model, reading the
-    /// page images itself, when the question depends on a figure or on a
-    /// document printed elsewhere, or is multiple choice from a page (the
-    /// fast model misreads these: 5/15 right against 30/30 on the hard set);
-    /// the fast model otherwise, escalating when its checks fail.
-    static func route(dependsOnFigure: Bool, sendsMaterial: Bool, isMultipleChoiceWithPages: Bool) -> SolverRoute {
+    private static func stored(groupText: String, figureNote: String?, images: [Data], route: SolverRoute) -> ProblemSolution? {
+        let primary = key(for: groupText, figureNote: figureNote, images: images, route: route)
+        if let saved = DiskCache<ProblemSolution>.solutions.cachedScript(for: primary) { return saved }
+        guard stageReusesSavedAnswer else { return nil }
+        let legacy = cacheIdentity(
+            groupText: groupText, figureNote: figureNote, images: images, route: route, renderingOnly: false
+        )
+        guard legacy != primary, let saved = DiskCache<ProblemSolution>.solutions.cachedScript(for: legacy) else { return nil }
+        DiskCache<ProblemSolution>.solutions.store(saved, for: primary)
+        return saved
+    }
+
+    /// The model that solves a question, after the cheap classifier. An obvious
+    /// equation or unit, garbled text, near-identical choices, or a math, physics,
+    /// chemistry, biology, or geology subject is strong and skips the call.
+    /// A failed classification is strong. Fast when the classifier
+    /// says reading, including a reading item it flagged `needs_strong`, unless
+    /// that reason cites a calculation or figure data. A comparison of two texts
+    /// skips the classifier. A fast answer that fails `ChoiceCheck`, quotes lines
+    /// without naming them, says the excerpt is missing, or is not valid JSON is
+    /// escalated once.
+    static func classifiedRoute(groupText: String, images: [Data], subject: String?) async throws -> RouteDecision.Outcome {
         #if DEBUG
-        if let routeOverride { return routeOverride }
+        if let routeOverride {
+            return RouteDecision.Outcome(
+                needsStrongModel: routeOverride == .strong, reason: "override \(routeOverride.rawValue)", kind: "unclassified"
+            )
+        }
         #endif
-        return dependsOnFigure || sendsMaterial || isMultipleChoiceWithPages ? .strong : .fast
+        if let hard = RouteDecision.hardOverride(groupText: groupText) { return hard }
+        let named = subject?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let named, !named.isEmpty, RouteDecision.subjectPushesStrong(named) {
+            return RouteDecision.Outcome(needsStrongModel: true, reason: "quantitative subject", kind: "unclassified")
+        }
+        let classified = try await QuestionClassifier.classify(groupText: groupText, images: images)
+        var outcome = RouteDecision.decide(classification: classified.classification, subject: subject)
+        if !classified.raw.isEmpty { outcome.classifierJSON = classified.raw }
+        return outcome
     }
 
     /// The first solution (or the saved one), from the route's model: the
@@ -89,7 +158,8 @@ enum SolutionProvider {
             return solution
         }
         #endif
-        return try await DiskCache<ProblemSolution>.solutions.script(for: key, fetch: fetch)
+        // An answer saved before the parts were cut back may still hold other questions.
+        return try await DiskCache<ProblemSolution>.solutions.script(for: key, fetch: fetch).restricted(to: labels)
     }
 
     /// A practice variant of one part, from the fast model.
@@ -120,7 +190,7 @@ enum SolutionProvider {
             return try await OpenRouterClient(apiKey: apiKey, model: model)
                 .streamedSolution(groupText: groupText, labels: labels, figureNote: figureNote, images: images,
                                   language: language(of: groupText), onContent: onPartial)
-                .solution
+                .solution.restricted(to: labels)
         } catch OpenRouterClient.Failure.stream(let reason) {
             #if DEBUG
             print("Stream failed (\(reason)); asking without streaming.")
@@ -145,7 +215,7 @@ enum SolutionProvider {
         guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
         return try await OpenRouterClient(apiKey: apiKey, model: model)
             .solution(groupText: groupText, labels: labels, figureNote: figureNote, images: images, language: language(of: groupText))
-            .solution
+            .solution.restricted(to: labels)
     }
 
     /// Explanations follow the document's language and keep its notation.

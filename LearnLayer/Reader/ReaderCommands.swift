@@ -7,11 +7,13 @@ import SwiftUI
 
 extension FocusedValues {
     @Entry var reader: ReaderModel?
+    @Entry var voiceTutor: VoiceTutorSession?
 }
 
 /// File › Open… and the zoom items in the View menu.
 struct ReaderCommands: Commands {
     @FocusedValue(\.reader) private var reader
+    @FocusedValue(\.voiceTutor) private var voiceTutor
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -31,6 +33,8 @@ struct ReaderCommands: Commands {
                 .keyboardShortcut("0")
                 .disabled(reader?.hasDocument != true)
             Divider()
+            Button("Talk to the Tutor") { voiceTutor?.toggleFromButton() }
+                .disabled(voiceTutor == nil || reader?.hasDocument != true)
         }
     }
 }

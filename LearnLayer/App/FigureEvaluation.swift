@@ -12,6 +12,7 @@ import PDFKit
 /// reports time, cost and answers side by side. The PDFs and the list
 /// (EvalFigures.json) are read from the app's temporary directory, so the
 /// student's exams never enter the repository. Launch with `-evalFigures`.
+/// Keep the Mac awake for the whole run: `caffeinate -i` around the launch.
 enum FigureEvaluation {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-evalFigures") }
 
@@ -32,12 +33,20 @@ enum FigureEvaluation {
         let directory = URL(fileURLWithPath: NSTemporaryDirectory())
         let output = directory.appendingPathComponent("Eval")
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        guard let data = try? Data(contentsOf: directory.appendingPathComponent("EvalFigures.json")),
-              let setup = try? JSONDecoder().decode(Setup.self, from: data),
-              let key = KeychainStore.openRouterKey
-        else {
-            try? "Missing EvalFigures.json or API key.\n".write(to: output.appendingPathComponent("figures-report.md"), atomically: true, encoding: .utf8)
-            NSApp.terminate(nil)
+        let report = output.appendingPathComponent("figures-report.md")
+        let listURL = directory.appendingPathComponent("EvalFigures.json")
+        let expected = #"JSON {"models", "items": [{"pdf", "page", "label", "expect"}]}"#
+        guard FileManager.default.fileExists(atPath: listURL.path) else {
+            stop(EvalInputs.missingFile(command: "-evalFigures", fileName: "EvalFigures.json", directory: directory, expected: expected), report: report)
+            return
+        }
+        guard let data = try? Data(contentsOf: listURL),
+              let setup = try? JSONDecoder().decode(Setup.self, from: data) else {
+            stop(EvalInputs.unreadableFile(command: "-evalFigures", url: listURL, expected: expected), report: report)
+            return
+        }
+        guard let key = KeychainStore.openRouterKey else {
+            stop(EvalInputs.missingAPIKey(command: "-evalFigures"), report: report)
             return
         }
         var lines = ["# Figure questions: models compared", ""]
@@ -104,7 +113,13 @@ enum FigureEvaluation {
             }
             lines.append("")
         }
-        try? (lines.joined(separator: "\n") + "\n").write(to: output.appendingPathComponent("figures-report.md"), atomically: true, encoding: .utf8)
+        try? (lines.joined(separator: "\n") + "\n").write(to: report, atomically: true, encoding: .utf8)
+        NSApp.terminate(nil)
+    }
+
+    private static func stop(_ message: String, report: URL) {
+        print(message)
+        try? (message + "\n").write(to: report, atomically: true, encoding: .utf8)
         NSApp.terminate(nil)
     }
 }

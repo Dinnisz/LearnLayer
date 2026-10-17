@@ -14,11 +14,12 @@ struct ChoiceList: View {
         let action: () -> Void
     }
 
+    var header: LocalizedStringKey = "What do you want to do?"
     let choices: [Choice]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("What do you want to do?")
+            Text(header)
                 .font(.system(size: 14))
                 .foregroundStyle(.white.opacity(0.6))
                 .padding(.bottom, 2)
@@ -34,14 +35,17 @@ struct ChoiceList: View {
 }
 
 extension ChoiceList {
-    /// The choices for a clicked equation.
-    static func forEquation(_ onChoose: @escaping (ExplanationSession.Intent) -> Void) -> ChoiceList {
-        ChoiceList(choices: [
-            Choice(title: "Explain it") { onChoose(.explain) },
-            Choice(title: "Solve it step by step") { onChoose(.solve) },
-            Choice(title: "Show the graph") { onChoose(.graph) },
-            Choice(title: "Let me try") { onChoose(.tryIt) },
-        ])
+    /// The choices for a clicked equation or function on the page (Portuguese).
+    static func forStandaloneEquation(
+        parsed: ParsedStandaloneMath?,
+        onChoose: @escaping (EquationStudyAction) -> Void
+    ) -> ChoiceList {
+        ChoiceList(
+            header: "O que pretende fazer?",
+            choices: EquationStudyAction.menuOptions(parsed: parsed).map { action in
+                Choice(title: action.titleKey) { onChoose(action) }
+            }
+        )
     }
 }
 

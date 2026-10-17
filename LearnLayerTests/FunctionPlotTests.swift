@@ -25,6 +25,20 @@ struct FunctionPlotTests {
         #expect((graph?.xMax ?? 0) < 6)
     }
 
+    @Test func theVariableRowOfASignTableIsNotACurve() {
+        let table = """
+        {"variable":"x","points":[{"text":"0","value":0},{"text":"3","value":3}],
+         "rows":[{"name":"x","expression":"x","cells":["","",""]},
+                 {"name":"f'(x)","expression":"x*(exp(3-x)-1)","cells":["","",""]}]}
+        """
+        let graph = FunctionPlot.graph(
+            question: "Estude a monotonia.",
+            subject: "Matemática A",
+            part: part(#"{"label":"2.2","asks":"Monotonia.","answer":{"text":"decrescente"},"signTable":"# + table + "}")
+        )
+        #expect(graph == nil)
+    }
+
     @Test func plotsFromTheSignTableWhenTheLineIsNotReadable() {
         let table = """
         {"variable":"x","points":[{"text":"0","value":0},{"text":"4","value":4}],
@@ -53,6 +67,47 @@ struct FunctionPlotTests {
             question: "A função x(t) = 2*t descreve o movimento.",
             subject: "Física e Química A",
             part: part(#"{"label":"1.","asks":"Determine x(2).","answer":{"text":"4","expression":"4"}}"#)
+        )
+        #expect(graph == nil)
+    }
+
+    @Test func aBolzanoSolutionPlotsTheIntervalAndTheCrossing() {
+        let cards = #"""
+        {"label":"2.3","asks":"[-1, 0]","answer":{"text":""},"cards":[
+        {"title":"h","note":"","latex":"h(x)=4-e^{3(x+1)}+\\frac{x}{2}"},
+        {"title":"left","note":"","latex":"h(-1)=\\frac{5}{2}>0"},
+        {"title":"right","note":"","latex":"h(0)=4-e^{3}<0"},
+        {"title":"root","note":"","latex":"h(c)=0"}]}
+        """#
+        let graph = FunctionPlot.graph(question: "2.3.", subject: "Mathematik", part: part(cards))
+        #expect(graph?.isDrawable == true)
+        #expect(graph?.variable == "x")
+        #expect(graph?.expression.contains("exp") == true)
+        #expect((graph?.xMin ?? 0) <= -1)
+        #expect((graph?.xMax ?? 0) >= 0)
+        #expect(graph?.curveStep == 1)
+        let left = graph?.marks.first { $0.role == "value" && abs($0.x + 1) < 1e-6 }
+        let right = graph?.marks.first { $0.role == "value" && abs($0.x) < 1e-6 }
+        #expect(left?.label.contains("5/2") == true)
+        #expect(left?.label.contains(">") == true)
+        #expect(abs((left?.y ?? 0) - 2.5) < 1e-6)
+        #expect(left?.step == 2)
+        #expect(right?.label.contains("e³") == true)
+        #expect(right?.label.contains("^") == false)
+        #expect(right?.label.contains("<") == true)
+        #expect((right?.y ?? 0) < 0)
+        #expect(right?.step == 3)
+        let crossing = graph?.marks.first { $0.role == "crossing" }
+        #expect(crossing?.y == 0)
+        #expect((crossing?.x ?? -2) > -1 && (crossing?.x ?? 2) < 0)
+        #expect(crossing?.step == 4)
+    }
+
+    @Test func theWordBolzanoAloneDoesNotPlot() {
+        let graph = FunctionPlot.graph(
+            question: "Use o teorema de Bolzano.",
+            subject: "Matemática A",
+            part: part(#"{"label":"1.","asks":"Justifique.","answer":{"text":"pelo teorema de Bolzano"}}"#)
         )
         #expect(graph == nil)
     }
