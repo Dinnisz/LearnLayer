@@ -19,6 +19,10 @@ struct VoiceTutorReply: Equatable {
     /// The formula on the page or in the question that holds the symbol explained,
     /// drawn when the reply writes no formula of its own.
     var contextFormula: String?
+    /// The few words the model chose to start this answer with ("Boa pergunta."), or nil
+    /// when it gave none. `speakingTheOpening()` puts them in front of `spoken`, so they
+    /// are said in the same utterance, by the same voice, as the rest.
+    var opening: String? = nil
 
     /// The formula the marks are drawn on, with `question` as the open question.
     func presentedFormula(question: String) -> String? {
@@ -99,8 +103,52 @@ struct VoiceTutorReply: Equatable {
         }
         return VoiceTutorReply(
             spoken: marked.spoken, drawing: drawing, modelSpoken: spoken, markerCount: markerCount,
-            markerOffsets: Array(Set(marked.mentions.values.joined())).sorted()
+            markerOffsets: Array(Set(marked.mentions.values.joined())).sorted(),
+            opening: Self.opening(object["opening"], before: marked.spoken)
         )
+    }
+
+    /// Longer than this is not an opening but part of the answer, and is left out.
+    static let openingLimit = 160
+
+    /// The model's `opening`, cleaned like `spoken`. Nil when it is missing, null, empty,
+    /// too long, or already the first words of `spoken`, so nothing is said twice.
+    static func opening(_ value: Any?, before spoken: String) -> String? {
+        guard let raw = value as? String else { return nil }
+        let text = SpeechMarkers.extract(SpokenText.sanitize(raw)).spoken
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.contains(where: \.isLetter), text.count <= openingLimit else { return nil }
+        let fold = { (value: String) in
+            value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                .filter { $0.isLetter || $0.isNumber || $0 == " " }
+        }
+        let start = fold(text).trimmingCharacters(in: .whitespaces)
+        if !start.isEmpty, fold(spoken).hasPrefix(start) { return nil }
+        return text
+    }
+
+    /// The opening said first, as part of `spoken`: one text, so the same voice and the
+    /// same speech path say it. Every offset and sentence index moves past it, so the
+    /// marks still light on their words. Unchanged when there is no opening.
+    func speakingTheOpening() -> VoiceTutorReply {
+        guard let opening, !opening.isEmpty else { return self }
+        let ends = opening.last.map { ".!?…:;,".contains($0) } ?? false
+        let lead = (ends ? opening : opening + ".") + " "
+        let shift = (lead as NSString).length
+        var copy = self
+        copy.opening = nil
+        copy.spoken = lead + spoken
+        copy.modelSpoken = modelSpoken.isEmpty ? "" : lead + modelSpoken
+        copy.markerOffsets = markerOffsets.map { $0 + shift }
+        let sentences = max(0, SpeechSync.segmentRanges(in: copy.spoken).count - SpeechSync.segmentRanges(in: spoken).count)
+        copy.drawing = drawing.map { command in
+            var command = command
+            command.mentionUTF16 = command.mentionUTF16.map { $0 + shift }
+            command.mentionsUTF16 = command.mentionsUTF16.map { $0 + shift }
+            command.segment = command.segment.map { $0 + sentences }
+            return command
+        }
+        return copy
     }
 
     /// When the student asked about a formula, the first time the answer says

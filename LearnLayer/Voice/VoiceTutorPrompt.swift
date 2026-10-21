@@ -65,6 +65,13 @@ enum VoiceTutorPrompt {
         Δ, a slash or any backslash command. Write numbers and units as \
         they are spoken ("twelve metres per second", not "12 m/s").
 
+        "opening": a few pt-PT words said before "spoken", chosen for this answer and \
+        this student, never the same stock phrase every time ("Boa, este é dos bons.", \
+        "Vamos por partes.", "Isto parece pior do que é."). At most one short sentence, \
+        no markers, no symbols. Use null when an opening adds nothing, for a short \
+        answer to a specific doubt, or when "spoken" already starts naturally. \
+        Never repeat it at the start of "spoken".
+
         Mention a page, or "your page", only when the user message includes a Page section \
         with the page text. When it says there is no page, do not invent one and do not say \
         "the equation on your page": talk about the question or the formula itself. \
@@ -191,8 +198,9 @@ enum VoiceTutorPrompt {
     static let schema: [String: Any] = [
         "type": "object",
         "additionalProperties": false,
-        "required": ["spoken", "drawing"],
+        "required": ["opening", "spoken", "drawing"],
         "properties": [
+            "opening": ["type": ["string", "null"]],
             "spoken": ["type": "string"],
             "drawing": [
                 "type": "array",
@@ -276,7 +284,9 @@ enum VoiceTutorProvider {
                 focus: context.focus
             )
         }
-        return completed(reply, for: context)
+        // The opening goes in front of the answer here, once the marks are placed, so the
+        // session speaks one text with one voice (the pt-PT speech path) from the first word.
+        return completed(reply, for: context).speakingTheOpening()
     }
 
     /// The formula a symbol answer is drawn on, from the page or the question when

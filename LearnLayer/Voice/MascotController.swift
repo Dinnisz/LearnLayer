@@ -61,6 +61,21 @@ final class MascotController {
     /// True while a figure's sphere stands in for the tutor's body: the stage hides its own
     /// body so there is only ever one, and shows it again when the trip is over.
     @ObservationIgnored var figureHoldsBody = false
+    /// Where the body rests beside the open explanation, in window coordinates; the stage
+    /// keeps it current. Nil leaves the body in its corner.
+    @ObservationIgnored var contentAnchor: CGPoint?
+    /// False once the student drags the body to a corner: it stays where they put it until
+    /// the stage closes, instead of going back beside the content.
+    @ObservationIgnored var followsContent = true
+
+    /// The spot beside the content the body rests on, unless the student moved it away.
+    var restingAnchor: CGPoint? { followsContent ? contentAnchor : nil }
+
+    /// The stage closed: the next one starts beside its own content again.
+    func releaseContentAnchor() {
+        contentAnchor = nil
+        followsContent = true
+    }
 
     init() {
         let raw = UserDefaults.standard.string(forKey: Self.cornerKey) ?? MascotCorner.bottomTrailing.rawValue
@@ -69,6 +84,7 @@ final class MascotController {
 
     func snapCorner(in size: CGSize, at point: CGPoint) {
         corner = MascotCorner.nearest(in: size, at: point)
+        followsContent = false
     }
 
     func setPerch(_ target: MascotTarget?) {

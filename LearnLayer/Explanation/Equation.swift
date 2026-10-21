@@ -92,6 +92,40 @@ struct Equation {
         }
     }
 
+    /// The line pieces of `quote` inside the equation, one rect per line,
+    /// trimmed like `rectOnPage`. Spaces and line breaks in the quote match
+    /// any run of them on the page. Empty when the page doesn't hold it here.
+    func lineRectsOnPage(ofQuote quote: String) -> [CGRect] {
+        guard let pageText = page.string else { return [] }
+        for found in StatementQuotes.ranges(of: quote, in: pageText) {
+            guard let selection = page.selection(for: found) else { continue }
+            let rects = selection.selectionsByLine().map { $0.bounds(for: page) }
+                .filter { !$0.isEmpty && boundsOnPage.intersects($0) }
+                .map { line in
+                    CGRect(x: line.minX, y: line.minY + line.height * 0.2, width: line.width, height: line.height * 0.62)
+                        .intersection(boundsOnPage)
+                }
+                .filter { !$0.isNull && !$0.isEmpty }
+            if !rects.isEmpty { return rects }
+        }
+        return []
+    }
+
+    /// `lineRectsOnPage(ofQuote:)` where the equation is drawn at `size` (origin top-left).
+    func lineRects(ofQuote quote: String, in size: CGSize) -> [CGRect] {
+        guard boundsOnPage.width > 0, boundsOnPage.height > 0 else { return [] }
+        let scaleX = size.width / boundsOnPage.width
+        let scaleY = size.height / boundsOnPage.height
+        return lineRectsOnPage(ofQuote: quote).map { onPage in
+            CGRect(
+                x: (onPage.minX - boundsOnPage.minX) * scaleX,
+                y: (boundsOnPage.maxY - onPage.maxY) * scaleY,
+                width: onPage.width * scaleX,
+                height: onPage.height * scaleY
+            )
+        }
+    }
+
     /// Where `target` sits inside the equation when it is drawn at `size`
     /// (origin top-left), or nil if the equation has no such piece.
     func rect(of target: String, in size: CGSize) -> CGRect? {

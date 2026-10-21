@@ -27,12 +27,15 @@ struct SolutionSteps: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(steps.prefix(min(current, steps.count)).enumerated()), id: \.offset) { index, step in
-                if index == current - 1 {
-                    expanded(step, number: index + 1)
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
-                } else {
-                    folded(step, number: index + 1)
+                Group {
+                    if index == current - 1 {
+                        expanded(step, number: index + 1)
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                    } else {
+                        folded(step, number: index + 1)
+                    }
                 }
+                .onHover { session.hover(step: index, $0) }
             }
             if session.showsAnswer {
                 answer.transition(.opacity)
@@ -96,6 +99,7 @@ struct SolutionSteps: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 4)
                 }
+                StepQuotes(quotes: session.verifiedQuotes(step: number - 1), fontSize: 13)
                 if let branches = step.branches, !branches.isEmpty {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(branches.enumerated()), id: \.offset) { _, branch in
@@ -217,6 +221,10 @@ struct SolutionOverview: View {
                     // stage is empty, so the line must not end in an ellipsis.
                     NoteText(note: note, fontSize: compact ? 12 : 13, selected: selected, expands: selected || !compact)
                 }
+                if selected {
+                    // The data it uses, in the colours they are underlined with in the statement.
+                    StepQuotes(quotes: session.verifiedQuotes(step: index), fontSize: compact ? 12 : 13)
+                }
                 if selected, let branches = step.branches, !branches.isEmpty {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(branches.enumerated()), id: \.offset) { _, branch in
@@ -234,6 +242,7 @@ struct SolutionOverview: View {
         .padding(.vertical, compact ? 1 : 5)
         .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(selected ? 0.07 : 0)))
         .contentShape(Rectangle())
+        .onHover { session.hover(step: index, $0) }
         .onTapGesture { session.select(step: index) }
     }
 
