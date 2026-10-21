@@ -1025,24 +1025,56 @@ final class QuestionSession: SpotlightSession {
     func ask(_ question: String) {
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        answerFollowUp(
+            heading: trimmed,
+            passage: self.question.text,
+            context: TextHelpContext.followUp(
+                studentQuestion: trimmed,
+                exercise: self.question.groupText,
+                partLabel: self.part?.label ?? "",
+                partAsks: self.part?.asks ?? "",
+                partAnswer: self.part?.answer.text ?? ""
+            ),
+            languageText: nil
+        )
+    }
+
+    /// Answers a question about text the student selected (in the question, its
+    /// statement, or the explanation), the same way as a typed question.
+    func ask(about selection: SelectionAsk) {
+        let request = selectionRequest(for: selection)
+        answerFollowUp(
+            heading: String(localized: "About “\(selection.preview)”"),
+            passage: request.passage, context: request.context, languageText: request.languageText
+        )
+    }
+
+    /// The follow-up request for a selection, with this exercise and its open part.
+    func selectionRequest(for selection: SelectionAsk) -> SelectionAskRequest {
+        selection.helpRequest(
+            exercise: question.groupText,
+            partLabel: part?.label ?? "",
+            partAsks: part?.asks ?? "",
+            partAnswer: part?.answer.text ?? ""
+        )
+    }
+
+    /// Bumped by each question, so a late answer can't replace a newer one.
+    @ObservationIgnored private var followUpID = 0
+
+    private func answerFollowUp(heading: String, passage: String, context: String, languageText: String?) {
         mode = .followUp
-        followUpQuestion = trimmed
+        followUpQuestion = heading
         followUpAnswer = nil
         isAnsweringFollowUp = true
+        followUpID += 1
+        let id = followUpID
         Task { [self] in
-            defer { isAnsweringFollowUp = false }
             let help = try? await TextHelpProvider.help(
-                passage: self.question.text,
-                context: TextHelpContext.followUp(
-                    studentQuestion: trimmed,
-                    exercise: self.question.groupText,
-                    partLabel: self.part?.label ?? "",
-                    partAsks: self.part?.asks ?? "",
-                    partAnswer: self.part?.answer.text ?? ""
-                ),
-                image: images.first
+                passage: passage, context: context, image: images.first, languageText: languageText
             )
-            guard followUpQuestion == trimmed else { return }
+            guard followUpID == id else { return }
+            isAnsweringFollowUp = false
             followUpAnswer = help?.explanation ?? [String(localized: "Couldn’t get an explanation.")]
         }
     }

@@ -44,6 +44,39 @@
         }
       }
     },
+    "About “%@”" : {
+      "comment" : "Heading over the answer to a selection. The argument is the start of the selected text.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre «%@»"
+          }
+        }
+      }
+    },
+    "Ask About Selection" : {
+      "comment" : "Context menu item on text selected in the question, its statement or the explanation.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perguntar sobre a seleção"
+          }
+        }
+      }
+    },
+    "Ask about the selected text" : {
+      "comment" : "Tooltip of the Ask button beside a selection.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perguntar sobre o texto selecionado"
+          }
+        }
+      }
+    },
     "⌥-click needs Accessibility. In System Settings › Privacy & Security › Accessibility, remove LearnLayer (−) and add it again." : {
       "comment" : "Notice shown when the user ⌥-clicks in another app but LearnLayer lacks the Accessibility permission."
     },
@@ -90,10 +123,26 @@
 
     },
     "Ask" : {
-
+      "comment" : "The small button beside selected text that asks the tutor about it.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perguntar"
+          }
+        }
+      }
     },
     "Ask About This" : {
-
+      "comment" : "Context menu item on selected PDF text.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perguntar sobre isto"
+          }
+        }
+      }
     },
     "Ask about this exercise" : {
 

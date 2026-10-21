@@ -171,9 +171,12 @@ final class ReaderPDFView: PDFView {
         let isOneLineOfMaths = !text.contains("\n") && EquationDetector.looksLikeMath(text, attributed: selection.attributedString)
         guard isOneLineOfMaths else {
             // Prose or several lines: it stays in place, with the passage choices.
+            // A long drag is cut to what a selection may send.
+            let normalized = TextNormalizer.normalize(text)
             let passage = Equation(
                 page: page, pageIndex: document.index(for: page), bounds: bounds,
-                text: TextNormalizer.normalize(text), context: EquationDetector.context(around: bounds, on: page)
+                text: SelectionAsk(normalized, source: .statement)?.text ?? normalized,
+                context: EquationDetector.context(around: bounds, on: page)
             )
             clearSelection()
             onAskAboutPassage?(passage, topLeftFrame(of: convert(bounds, from: page)))
