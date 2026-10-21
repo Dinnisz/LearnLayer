@@ -948,6 +948,13 @@ final class QuestionSession: SpotlightSession {
         }
     }
 
+    /// The cascade paused with `shown` steps on screen, no timer running, for tests.
+    func debugBeginCascade(shown: Int) {
+        cascadeKey = solutionKey
+        cascadeShown = shown
+        cascadeDone = false
+    }
+
     /// Every step and the answer at once, for checks that can't wait for them.
     func finishCascade() {
         cascadeKey = solutionKey
