@@ -416,9 +416,9 @@ final class AnywhereController {
         blur.alphaValue = 0
         blur.autoresizingMask = [.width, .height]
         container.addSubview(blur)
-        let host = FirstClickHostingView(rootView: AnywhereView(model: model, controller: self)
+        let host = FirstClickHostingView(rootView: AnyView(AnywhereView(model: model, controller: self)
             .environment(\.voiceTutor, voice)
-            .environment(\.mascotController, mascot))
+            .environment(\.mascotController, mascot)))
         host.autoresizingMask = [.width, .height]
         container.addSubview(host)
         panel.contentView = container
@@ -473,7 +473,8 @@ final class AnywhereModel {
 /// Over another app the stage's window is never the key one when the click
 /// comes: without this the first click on the mascot (or "Solution") would only
 /// focus the panel and do nothing, so it seemed to work only some of the time.
-final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+/// Not generic: a generic NSHostingView subclass crashes the Release compiler (Swift 6.2).
+final class FirstClickHostingView: NSHostingView<AnyView> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
