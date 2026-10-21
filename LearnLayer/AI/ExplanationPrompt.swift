@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "7"
+    static let version = "11"
 
     static func system(language: String) -> String {
         """
@@ -21,7 +21,9 @@ enum ExplanationPrompt {
         this order, and the app shows only what they asked for:
         1. One "question" that makes them think about the most important piece. If a \
         piece of the equation answers it, put it in "answer", copied character for \
-        character from the equation text, and invite them to click it; otherwise null.
+        character from the equation text, and invite them to click it; otherwise null. \
+        The question sentence must use that same symbol, copied from the equation: \
+        write a, not α, when the equation has a.
         2. One "hint" that guides without giving the answer away.
         3. One to three "step" steps that explain, building on each other. If the \
         student selected a line of a worked solution, explain why it follows from the \
@@ -59,6 +61,10 @@ enum ExplanationPrompt {
         - "symbols": every symbol or term a student might not know, with "target" \
         copied exactly from the equation text and "meaning" in two to five words in \
         \(language) ("acceleration", "initial position"). Shown when they point at it.
+        - "premade": when a common figure fits (functionGraph, integralArea, \
+        equationSteps, parabola, sineCosine, …), reply with {"type", "params"} only \
+        and leave "graph" null — the app draws it locally. Use "needsFigure": true \
+        only when a free-form sketch is required and no premade applies.
         - "solving": when the equation can be solved for an unknown, simplified or \
         rearranged, solve it line by line like a worked solution on paper: the first \
         line is the equation as given, each next line is the whole equation after one \
@@ -66,13 +72,14 @@ enum ExplanationPrompt {
         "Divide by 2"). End with the unknown alone ("x = 2"). 2–10 lines, Unicode \
         maths. Empty when there is nothing to solve (e.g. a definition).
         - "equation": the equation as you understood it.
+        - \(ExplanationStepTemplate.promptSummary)
         - "subject": the school subject in one or two words, in \(language).
         - If told what the student studied recently, build on it: skip what they \
         clearly know, lean on what they found hard.
         """
     }
 
-    static func user(equation: String, context: String, history: String) -> String {
+    static func user(equation: String, context: String, history: String, study: EquationStudyAction?, parsed: ParsedStandaloneMath?) -> String {
         var message = """
         Equation (read from the PDF's text, so spacing or symbols may be slightly off):
         \(equation)
@@ -80,6 +87,9 @@ enum ExplanationPrompt {
         Text around it on the page:
         \(context)
         """
+        if let study {
+            message += "\n\n" + study.promptAddendum(parsed: parsed)
+        }
         if !history.isEmpty {
             message += "\n\nWhat the student studied recently (last result of each review):\n" + history
         }
@@ -162,8 +172,14 @@ enum ExplanationPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "equation", "steps", "graph", "checks", "symbols", "solving"],
+            "required": ["subject", "equation", "steps", "graph", "checks", "symbols", "solving", "premade", "needsFigure"],
             "properties": [
+                "premade": ["anyOf": [
+                    ["type": "object", "additionalProperties": false, "required": ["type", "params"],
+                     "properties": ["type": ["type": "string"], "params": ["type": "object"]]],
+                    ["type": "null"],
+                ]],
+                "needsFigure": ["type": ["boolean", "null"]],
                 "solving": ["type": "array", "items": [
                     "type": "object",
                     "additionalProperties": false,

@@ -23,5 +23,12 @@ struct LearnLayerApp: App {
         Settings {
             SettingsView()
         }
+
+        #if DEBUG
+        Window("Mascot Demo", id: "mascot-demo") {
+            MascotDemoView()
+        }
+        .defaultSize(width: 680, height: 420)
+        #endif
     }
 }

@@ -19,13 +19,49 @@ enum IllustrationProvider {
         var errorDescription: String? { String(localized: "Couldn’t draw this one.") }
     }
 
+    /// `-stage` re-renders must not pay again when a drawing was saved before.
+    static var stageReusesSavedDrawing: Bool {
+        ProcessInfo.processInfo.arguments.contains("-stage")
+    }
+
+    private static let legacyPromptVersions = ["7", "6"]
+
+    /// Cache identity for `-stage` reuse; never includes the illustration prompt version.
+    static func stageCacheKey(groupText: String, label: String, answer: String) -> String {
+        DiskCache<Illustration>.key(
+            for: "stage-illustration", SolutionProvider.stageQuestion(groupText), label, answer
+        )
+    }
+
     /// Keyed by the answer too: a corrected solution gets a new drawing.
-    static func key(groupText: String, label: String, answer: String = "") -> String {
-        DiskCache<Illustration>.key(for: IllustrationPrompt.version, groupText, label, answer)
+    static func key(groupText: String, label: String, answer: String = "", promptVersion: String = IllustrationPrompt.version) -> String {
+        if stageReusesSavedDrawing {
+            return stageCacheKey(groupText: groupText, label: label, answer: answer)
+        }
+        return DiskCache<Illustration>.key(for: promptVersion, groupText, label, answer)
     }
 
     static func cached(groupText: String, part: ProblemSolution.Part) -> Illustration? {
-        DiskCache<Illustration>.illustrations.cachedScript(for: key(groupText: groupText, label: part.label, answer: part.answer.text))
+        stored(groupText: groupText, part: part)
+    }
+
+    /// Seeds a drawing saved by a previous `-solve` for `-stage` reuse.
+    static func seedStageCache(groupText: String, part: ProblemSolution.Part, illustration: Illustration) {
+        let primary = key(groupText: groupText, label: part.label, answer: part.answer.text)
+        DiskCache<Illustration>.illustrations.store(illustration, for: primary)
+    }
+
+    private static func stored(groupText: String, part: ProblemSolution.Part) -> Illustration? {
+        let primary = key(groupText: groupText, label: part.label, answer: part.answer.text)
+        if let saved = DiskCache<Illustration>.illustrations.cachedScript(for: primary) { return saved }
+        guard stageReusesSavedDrawing else { return nil }
+        for version in legacyPromptVersions {
+            let legacy = DiskCache<Illustration>.key(for: version, groupText, part.label, part.answer.text)
+            guard legacy != primary, let saved = DiskCache<Illustration>.illustrations.cachedScript(for: legacy) else { continue }
+            DiskCache<Illustration>.illustrations.store(saved, for: primary)
+            return saved
+        }
+        return nil
     }
 
     /// Three or more lines of numbers only ("0,10 0,47"): a table of measurements.
@@ -36,28 +72,38 @@ enum IllustrationProvider {
     }
 
     static func illustration(groupText: String, part: ProblemSolution.Part, figure: String?) async throws -> Illustration {
+        // A space figure is drawn by the app: an oblique box, the labelled
+        // vertices and the line. A flat template would pile points that differ only in depth.
+        if let drawn = part.space?.projectedIllustration(title: part.topic ?? part.asks, labelOrigin: false) {
+            return drawn
+        }
+        let language = SolutionProvider.language(of: groupText)
+        if let saved = stored(groupText: groupText, part: part) {
+            return finish(saved, part: part, language: language)
+        }
         // Laid out again on every read, so a saved template follows the app's layout.
-        try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label, answer: part.answer.text)) {
+        let fetched = try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label, answer: part.answer.text)) {
             if ExplanationProvider.usesMock, let sample = Illustration.loadSamples().first { return sample }
             guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
             let client = OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
-            let language = SolutionProvider.language(of: groupText)
             var note: String?
             for attempt in 0..<2 {
                 let reply = try await client.illustration(groupText: groupText, part: part, figure: figure, language: language, note: note)
-                // A wrong figure is worse than none: free-form is only for
-                // circuits, charges and state machines. Asked once more, then dropped.
-                if reply.template == nil, !reply.elements.isEmpty, !reply.isAllowedFreeForm {
+                let prepared = FigureRenderingPolicy.prepare(
+                    reply, language: language, userRequestedFigure: true,
+                    modelNeedsFigure: reply.needsFigure == true || part.figureTopic != nil
+                )
+                if prepared.outcome == .withheld, !reply.elements.isEmpty, !reply.isAllowedFreeForm {
                     if attempt == 0 {
-                        note = "Your last reply drew free-form elements, which this question can't use: reply again with the "
-                            + "template that fits (function, series, geometry, unitCircle, complexPlane, inclinedPlane or timeline) "
-                            + "and \"elements\": []."
+                        note = "Your last reply drew free-form elements, which this question can't use: reply again with "
+                            + "\"premade\" {\"type\", \"params\"} or the template that fits (function, series, geometry, …) "
+                            + "and \"elements\": []. For a graph, use premade \"functionGraph\" or template \"function\" with f in x."
                         continue
                     }
-                    var dropped = reply
-                    dropped.elements = []
-                    dropped.rejected = true
-                    return dropped
+                    if let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
+                        return fallback
+                    }
+                    return prepared.illustration
                 }
                 // A table of measurements is drawn as the data and its fit, not the apparatus.
                 if attempt == 0, reply.template?.kind != .series, hasDataTable(groupText) {
@@ -65,10 +111,27 @@ enum IllustrationProvider {
                         + "the table's points and \"fit\" (\"linear\" or \"throughOrigin\"), and \"elements\": []."
                     continue
                 }
-                let illustration = reply.compilingTemplate(language: language)
-                if CompiledIllustration(illustration).isDrawable { return illustration }
+                if attempt == 0, reply.premade != nil, reply.template == nil,
+                   prepared.outcome != .premade, prepared.illustration.elements.isEmpty {
+                    note = "Your \"premade\" figure could not be drawn (unknown type or invalid params). Reply again with a "
+                        + "\"template\" or, where it is allowed, free-form elements, and \"premade\": null."
+                    continue
+                }
+                if CompiledIllustration(prepared.illustration).isDrawable { return prepared.illustration }
+                if attempt == 1, let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
+                    return fallback
+                }
+            }
+            if let fallback = IllustrationFallback.scene(groupText: groupText, part: part, language: language) {
+                return fallback
             }
             throw Failure.notDrawable
-        }.compilingTemplate(language: SolutionProvider.language(of: groupText))
+        }
+        return finish(fetched, part: part, language: language)
+    }
+
+    private static func finish(_ illustration: Illustration, part: ProblemSolution.Part, language: String) -> Illustration {
+        if stageReusesSavedDrawing { return illustration }
+        return illustration.plottingAuxiliarySum(using: part).compilingTemplate(language: language)
     }
 }

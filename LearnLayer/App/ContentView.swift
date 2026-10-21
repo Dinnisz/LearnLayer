@@ -3,12 +3,21 @@
 //  LearnLayer
 //
 
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
     @State private var reader = ReaderModel()
+    @State private var voice = VoiceTutorSession()
+    @State private var mascot = MascotController()
     @State private var escapeMonitor: Any?
+    @State private var talkMonitor: Any?
+    @AppStorage(AISettings.talkKeyStorage) private var talkKeyRaw = TalkKey.option.rawValue
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if DEBUG
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     var body: some View {
         PDFReaderView(model: reader)
@@ -43,7 +52,10 @@ struct ContentView: View {
                         active: question,
                         isClosing: reader.isClosingQuestion,
                         onRequestClose: reader.requestCloseQuestion,
-                        onClosed: reader.finishClosingQuestion
+                        onClosed: {
+                            voice.dismiss()
+                            reader.finishClosingQuestion()
+                        }
                     )
                     .id(question.id)
                 }
@@ -51,6 +63,9 @@ struct ContentView: View {
             .frame(minWidth: 480, minHeight: 360)
             .navigationTitle(reader.title)
             .focusedSceneValue(\.reader, reader)
+            .focusedSceneValue(\.voiceTutor, voice)
+            .environment(\.voiceTutor, voice)
+            .environment(\.mascotController, mascot)
             .fileImporter(
                 isPresented: $reader.isImporterPresented,
                 allowedContentTypes: [.pdf]
@@ -64,23 +79,61 @@ struct ContentView: View {
                 Text("Make sure it’s a valid PDF.")
             }
             .onAppear {
+                voice.reader = reader
                 installEscapeMonitor()
+                installTalkMonitor()
                 NotchPillController.shared.island.reader = reader
+                openArrivedDocuments()
+                #if DEBUG
+                if MascotDemo.isRequested { openWindow(id: "mascot-demo") }
+                #endif
+            }
+            .onOpenURL { DocumentInbox.shared.receive([$0]) }
+            .onReceive(NotificationCenter.default.publisher(for: .learnLayerDocumentsArrived)) { _ in openArrivedDocuments() }
+            .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenStudy)) { note in
+                let island = NotchPillController.shared.island
+                guard island.reader == nil || island.reader === reader else { return }
+                island.reader = reader
+                if let card = note.userInfo?["card"] as? ReviewCard {
+                    _ = reader.show(card)
+                } else if let url = note.userInfo?["url"] as? URL {
+                    reader.open(url)
+                }
+                reader.pdfView?.window?.makeKeyAndOrderFront(nil)
             }
             .onChange(of: reader.selectionEnd) {
                 // The island's "Ask about selection" acts on the window where text was selected.
                 if reader.selectionEnd != nil { NotchPillController.shared.island.reader = reader }
             }
-            .onDisappear(perform: removeEscapeMonitor)
+            .onDisappear {
+                removeEscapeMonitor()
+                removeTalkMonitor()
+            }
             #if DEBUG
-            .task { await SelfTest.runIfRequested(reader: reader) }
+            .task {
+                await OpenQuestionLaunch.runIfRequested(reader: reader)
+                await SelfTest.runIfRequested(reader: reader)
+                await VoiceCheck.runIfRequested(reader: reader)
+            }
             #endif
+    }
+
+    /// A PDF that came from outside the app opens in the window the student is looking at, or in
+    /// an empty one; a window that is neither leaves it for one that is.
+    private func openArrivedDocuments() {
+        let window = reader.pdfView?.window
+        guard window == nil || window?.isKeyWindow == true || !reader.hasDocument else { return }
+        guard let url = DocumentInbox.shared.take() else { return }
+        reader.open(url)
+        NotchPillController.shared.island.reader = reader
+        reader.pdfView?.window?.makeKeyAndOrderFront(nil)
     }
 
     /// `Esc` closes whatever explanation is open in this window.
     private func installEscapeMonitor() {
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [reader] event in
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [reader, voice] event in
             guard event.keyCode == 53, event.window === reader.pdfView?.window else { return event }
+            if voice.dismissFromEscape() { return nil }
             if let question = reader.question {
                 // A similar question steps back to the original first.
                 if let session = question.session as? QuestionSession, session.mode == .variant {
@@ -99,6 +152,34 @@ struct ContentView: View {
     private func removeEscapeMonitor() {
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
+    }
+
+    /// Hold Option or Fn (Settings). A text field keeps the modifier for typing.
+    private func installTalkMonitor() {
+        talkMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [reader, voice] event in
+            guard event.window === reader.pdfView?.window else { return event }
+            let talk = TalkKeyEvent(
+                kind: .flagsChanged,
+                keyCode: event.keyCode,
+                option: event.modifierFlags.contains(.option),
+                function: event.modifierFlags.contains(.function),
+                command: event.modifierFlags.contains(.command),
+                control: event.modifierFlags.contains(.control),
+                isRepeat: event.isARepeat
+            )
+            let textInput = event.window?.firstResponder is NSTextView
+            _ = voice.handleTalk(talk, textInput: textInput)
+            return event
+        }
+    }
+
+    private var talkHelp: LocalizedStringKey {
+        talkKeyRaw == TalkKey.function.rawValue ? "Hold Fn to talk to the tutor" : "Hold Option to talk to the tutor"
+    }
+
+    private func removeTalkMonitor() {
+        if let talkMonitor { NSEvent.removeMonitor(talkMonitor) }
+        talkMonitor = nil
     }
 }
 

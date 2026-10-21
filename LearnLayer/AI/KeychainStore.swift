@@ -6,7 +6,7 @@
 import Foundation
 import Security
 
-/// The OpenRouter API key lives only in the user's Keychain.
+/// The OpenRouter API key lives only in the user's Keychain. Speech uses that same key.
 ///
 /// Reading the key itself can make macOS ask the user for permission (every
 /// new build while the app is signed to run locally), so it is read only when

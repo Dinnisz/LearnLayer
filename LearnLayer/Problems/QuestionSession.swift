@@ -48,6 +48,9 @@ final class QuestionSession: SpotlightSession {
     private(set) var showsGraph = false
     /// What the student typed about a figure the model can't read.
     private(set) var figureNote: String?
+    /// The spoken text of a listening item, pasted by the student. Until it
+    /// arrives the question is not sent to a model.
+    private(set) var transcript: String?
     private(set) var parameterValue = 0.0
     private(set) var areaEnd: Double?
     private(set) var runID = 0
@@ -68,9 +71,13 @@ final class QuestionSession: SpotlightSession {
     /// where a text answer's quotes are looked for.
     let passageLines: [PassageLine]
 
+    /// The paper's subject, captured when the session is made so a batch of
+    /// papers does not share one global name. Empty when this paper has none.
+    private let subjectHint: String?
+
     init(
         question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false,
-        sendsMaterial: Bool = false, passageLines: [PassageLine] = []
+        sendsMaterial: Bool = false, passageLines: [PassageLine] = [], subject: String? = nil
     ) {
         self.question = question
         self.images = images
@@ -80,6 +87,7 @@ final class QuestionSession: SpotlightSession {
         self.passageLines = passageLines.isEmpty
             ? question.groupText.components(separatedBy: "\n").map { PassageLine(number: nil, text: $0) }
             : passageLines
+        self.subjectHint = subject ?? StudyStore.shared.currentSubject
     }
 
     /// A text answer with its quotes found in the source; nil when the part
@@ -97,28 +105,98 @@ final class QuestionSession: SpotlightSession {
 
     @ObservationIgnored private var evidenceCache: (label: String, answerText: String, answer: EvidenceAnswer?)?
 
-    /// The model that solves it first (see `SolutionProvider.route`).
-    var route: SolverRoute {
-        SolutionProvider.route(
-            dependsOnFigure: dependsOnFigure, sendsMaterial: sendsMaterial,
-            isMultipleChoiceWithPages: !images.isEmpty
-                && partLabels.contains { !ChoiceCheck.options(for: $0, in: requestText, labels: partLabels).isEmpty }
-        )
+    /// The model that solves it first. Strong until the classifier has answered.
+    private(set) var route: SolverRoute = .strong
+    /// reading, calculation, figure_data, mixed, or unclassified.
+    private(set) var routeKind = "unclassified"
+    /// Why `route` was chosen, for the evaluation log.
+    private(set) var routeReason = "unclassified"
+    /// The classifier's JSON, when that call ran.
+    private(set) var classifierJSON = ""
+
+    /// The subject name that was used to choose the route.
+    var routeSubject: String? {
+        let trimmed = subjectHint?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     /// The question relies on a figure: a printed timing diagram, or a
-    /// circuit, diagram, graph or map named in its text.
+    /// circuit, diagram, graph or map named in its text. A rhetorical figure
+    /// ("figure de style") is not one.
     var dependsOnFigure: Bool {
         if timing != nil || isPicture { return true }
-        let text = question.groupText.lowercased()
-        return ["figura", "figure", "circuito", "circuit", "diagrama", "diagram", "esquema", "karnaugh", "gráfico", "graph"]
-            .contains { text.contains($0) }
+        return Self.mentionsPrintedFigure(question.groupText)
     }
 
-    /// The group's text, plus the measured timing diagram when there is one.
+    /// A diagram, circuit or graph the question names, after rhetorical
+    /// figures ("figura de estilo", "figure of speech") are set aside.
+    static func mentionsPrintedFigure(_ text: String) -> Bool {
+        let folded = withoutRhetoricalFigures(text)
+        let words = ["figura", "figure", "fig.", "circuito", "circuit", "diagrama", "diagram", "esquema", "karnaugh", "grafico", "graph"]
+        return words.contains { folded.contains($0) }
+    }
+
+    /// "Figura 1", not "figure de style".
+    static func mentionsFigureWord(_ text: String) -> Bool {
+        withoutRhetoricalFigures(text).range(of: #"\b(figura|figure)\b|\bfig\."#, options: .regularExpression) != nil
+    }
+
+    private static func withoutRhetoricalFigures(_ text: String) -> String {
+        var folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        for phrase in ["figura de estilo", "figura de retorica", "figure de style", "figure of speech", "rhetorical figure"] {
+            folded = folded.replacingOccurrences(of: phrase, with: " ")
+        }
+        return folded
+    }
+
+    /// The group's text, plus the measured timing diagram when there is one,
+    /// and a listening transcript once the student has pasted it. A comparison
+    /// of two texts also gets the printed lines from the pages that were sent,
+    /// so both excerpts are in the transcription and not only in a picture.
     private var requestText: String {
-        guard let timing else { return question.groupText }
-        return question.groupText + "\n\nFor \(question.label): " + timing.description
+        var text = question.groupText
+        if let timing { text += "\n\nFor \(question.label): " + timing.description }
+        if let transcript, !transcript.isEmpty {
+            text += "\n\nTranscript of the recording, as given by the student:\n" + transcript
+        }
+        if RouteDecision.comparesTwoTexts(question.groupText), !passageLines.isEmpty {
+            let passage = passageLines.map { line in
+                guard let number = line.number else { return line.text }
+                return "\(number)\t\(line.text)"
+            }.joined(separator: "\n")
+            if !passage.isEmpty {
+                text += "\n\nPrinted source, with the exam's line numbers:\n" + String(passage.prefix(12_000))
+            }
+        }
+        return text
+    }
+
+    /// What the panel and the paper evaluation say when the recording is missing.
+    static let audioNeededTitle = "Audio needed"
+    static let audioNeededDetail = "This question comes from a recording I can’t hear. Paste the transcript and I’ll answer from it."
+
+    /// A listening item whose recording and transcript are not in the question.
+    /// Answered only after the student pastes the transcript. The questions
+    /// often start at "1.", so the page heading and the paper's subject count too.
+    var needsTranscript: Bool {
+        guard transcript == nil else { return false }
+        let page = passageLines.map(\.text).joined(separator: "\n")
+        let text = page.isEmpty ? question.groupText : question.groupText + "\n" + page
+        return Self.isListeningWithoutSource(text, subject: StudyStore.shared.currentSubject)
+    }
+
+    /// True when the question is a listening item and the spoken text is not printed.
+    static func isListeningWithoutSource(_ text: String, subject: String? = nil) -> Bool {
+        ListeningDetection.isWithoutSource(text, subject: subject)
+    }
+
+    /// The student pasted the recording's words. The question is solved from those, not guessed.
+    func provideTranscript(_ note: String) {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        transcript = trimmed
+        solution = nil
+        load()
     }
 
     /// This question's part; a group answered as one part still shows that part.
@@ -135,13 +213,24 @@ final class QuestionSession: SpotlightSession {
     /// The labels the model answers. A stem ("4") whose parts (4.1, 4.2) are in
     /// the group is only their shared statement, not a part to solve.
     var partLabels: [String] {
-        question.groupLabels.filter { Self.stem($0, in: question.groupLabels) == nil }
+        var labels = question.groupLabels.filter { Self.stem($0, in: question.groupLabels) == nil }
+        // A part whose label was glued to the next glyph ("2.3.@") can be missing
+        // from the detected list while its line is still in the group text.
+        for label in QuestionText.decimalPartLabels(in: question.groupText) where !labels.contains(label) {
+            if Self.stem(label, in: labels + [label]) == nil { labels.append(label) }
+        }
+        let clicked = question.label
+        if !clicked.isEmpty, !labels.contains(clicked), Self.stem(clicked, in: labels + [clicked]) == nil {
+            labels.append(clicked)
+        }
+        return labels
     }
 
-    /// "4" when `label` ("4" or "4.") numbers a group that has parts "4.1", "4.2"… in `labels`.
+    /// "4" when `label` ("4" or "4.") numbers a group that has parts "4.1", "4.2"… in `labels`;
+    /// "1.2" likewise for "1.2.1", "1.2.2": an item with items of its own is their statement.
     private static func stem(_ label: String, in labels: [String]) -> String? {
         let stem = label.hasSuffix(".") ? String(label.dropLast()) : label
-        guard !stem.isEmpty, stem.allSatisfy(\.isNumber) else { return nil }
+        guard stem.first?.isNumber == true, stem.allSatisfy({ $0.isNumber || $0 == "." }) else { return nil }
         let hasParts = labels.contains { other in
             other.hasPrefix(stem + ".") && other.dropFirst(stem.count + 1).first?.isNumber == true
         }
@@ -152,41 +241,86 @@ final class QuestionSession: SpotlightSession {
 
     func load() {
         task?.cancel()
-        let route = route
-        if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
-            show(saved)
-            if route == .strong { markSolvedByStrongerModel() } else if !isConfirmed { confirm() }
+        // No audio and no transcript: don't guess six answers. Ask for the words.
+        if needsTranscript {
+            state = .ready
             return
         }
         state = .loading
         streamed = nil
-        task = Task { [figureNote, images, requestText, partLabels] in
+        task = Task { [weak self, figureNote, images, requestText, partLabels] in
+            guard let self else { return }
+            let outcome: RouteDecision.Outcome
+            do {
+                outcome = try await SolutionProvider.classifiedRoute(
+                    groupText: requestText, images: images, subject: self.subjectHint
+                )
+            } catch {
+                guard !Task.isCancelled else { return }
+                if OpenRouterClient.isCostCap(error) {
+                    self.state = .failed(error.localizedDescription)
+                    return
+                }
+                outcome = RouteDecision.Outcome(needsStrongModel: true, reason: "classifier failed", kind: "unclassified")
+            }
+            guard !Task.isCancelled else { return }
+            let route: SolverRoute = outcome.needsStrongModel ? .strong : .fast
+            self.route = route
+            self.routeKind = outcome.kind
+            self.routeReason = outcome.reason
+            self.classifierJSON = outcome.classifierJSON
+            if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
+                self.show(saved)
+                if route == .strong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
+                return
+            }
+            #if DEBUG
+            if SolutionProvider.stageReusesSavedAnswer {
+                self.state = .failed("No saved answer for -stage.")
+                return
+            }
+            #endif
             do {
                 let solution = try await SolutionProvider.solution(
                     groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,
                     onPartial: { [weak self] content in self?.received(content) }
                 )
                 guard !Task.isCancelled else { return }
-                show(solution)
+                self.show(solution)
                 // The stronger model's answer isn't sent to itself again.
-                if route == .strong { markSolvedByStrongerModel() } else if !isConfirmed { confirm() }
+                if route == .strong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
             } catch ExplanationProvider.Failure.missingKey {
-                state = .needsKey
+                self.state = .needsKey
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled else { return }
+                if OpenRouterClient.isCostCap(error) {
+                    // Not a wrong answer, and not a reason to call the stronger model.
+                    self.state = .failed(error.localizedDescription)
+                    return
+                }
+                if OpenRouterClient.isTransient(error) {
+                    // An outage is not a wrong answer. `-solve` retries this same request;
+                    // don't spend the stronger model on a connection that failed.
+                    #if DEBUG
+                    self.state = .failed(OpenRouterClient.networkFailurePrefix + error.localizedDescription)
+                    #else
+                    self.state = .failed(error.localizedDescription)
+                    #endif
+                    return
+                }
                 // The fast model's reply was unusable (cut off, malformed):
                 // the stronger model solves it instead.
                 guard let confirmed = try? await SolutionProvider.confirmedSolution(
                     groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route
                 ) else {
-                    if !Task.isCancelled { state = .failed(error.localizedDescription) }
+                    if !Task.isCancelled { self.state = .failed(error.localizedDescription) }
                     return
                 }
                 guard !Task.isCancelled else { return }
-                show(confirmed)
-                isConfirmed = true
-                solvedByStrongerModel = true
+                self.show(confirmed)
+                self.isConfirmed = true
+                self.solvedByStrongerModel = true
             }
         }
     }
@@ -203,6 +337,35 @@ final class QuestionSession: SpotlightSession {
         lastParse = Date()
         let label = partLabels.contains(question.label) ? question.label : partLabels.first
         if let part = StreamedPart(partialSolution: content, label: label), part != streamed { streamed = part }
+    }
+
+    /// The button offers an explanation, not a worked solution: a text answer,
+    /// or a subject (a language, history, philosophy) with nothing to calculate.
+    var explains: Bool {
+        Self.explains(
+            subject: solution?.subject, part: part, expectsText: expectsTextAnswer, hasEvidenceAnswer: evidenceAnswer != nil
+        )
+    }
+
+    static func explains(subject: String?, part: ProblemSolution.Part?, expectsText: Bool, hasEvidenceAnswer: Bool) -> Bool {
+        if hasEvidenceAnswer || part?.evidence?.isEmpty == false { return true }
+        if let paragraphs = part?.paragraphs, !paragraphs.isEmpty,
+           part?.answer.expression == nil, part?.equation == nil { return true }
+        let formula = part?.answer.expression != nil || part?.equation != nil || part?.signTable != nil
+        if formula { return false }
+        if part == nil { return expectsText }
+        if expectsText { return true }
+        let asks = (part?.asks ?? "").lowercased()
+        if ["explica", "explain", "comenta", "comment", "interpreta", "interpret"].contains(where: { asks.hasPrefix($0) }) {
+            return true
+        }
+        guard let subject else { return false }
+        let name = subject.lowercased()
+        let explained = [
+            "portugu", "english", "inglês", "ingles", "french", "francês", "frances", "histór", "histor",
+            "geograf", "geograph", "filosof", "philosoph", "literat", "língua", "lingua",
+        ]
+        return explained.contains { name.contains($0) }
     }
 
     /// A written answer from a text or document is likely (shown with its
@@ -278,12 +441,21 @@ final class QuestionSession: SpotlightSession {
         task?.cancel()
         variantTask?.cancel()
         illustrationTask?.cancel()
+        visualTask?.cancel()
     }
 
     private func show(_ solution: ProblemSolution) {
         var solution = solution
         for index in solution.parts.indices {
             solution.parts[index].signTable = solution.parts[index].signTable?.realigned()
+        }
+        // A language, philosophy or text question does not depend on an unread
+        // diagram, even when the model says it does.
+        if solution.needsFigure, solution.ignoresMissingFigure(questionText: question.groupText) {
+            solution.needsFigure = false
+            #if DEBUG
+            print("needsFigure ignored for a text question (\(solution.subject)).")
+            #endif
         }
         self.solution = solution
         // Confirmed unless a check fails; a missing check is no reason to pay
@@ -295,10 +467,29 @@ final class QuestionSession: SpotlightSession {
         if (solution.needsFigure && !images.isEmpty) || solution.parts.contains(where: { !isUsable($0) }) {
             isConfirmed = false
         }
+        // A fast reading answer that only points at line numbers, tells the
+        // student to find the answer, says the excerpt is missing, or skips
+        // items the question asked for, is replaced once by the strong model.
+        if route == .fast, !solvedByStrongerModel, solution.parts.contains(where: { part in
+            let options = ChoiceCheck.options(for: part.label, in: question.groupText, labels: partLabels)
+            let asked = [part.asks, question.text].filter { !$0.isEmpty }.joined(separator: "\n")
+            return ReadingAnswerCheck.needsEscalation(answer: part.answer.text, hasOptions: !options.isEmpty, question: asked)
+        }) {
+            isConfirmed = false
+        }
         // A sign table the app can't confirm sign by sign: dropped, and on the
         // fast route the stronger model solves it again.
         if solution.parts.contains(where: { !($0.signTable?.problems() ?? []).isEmpty }) {
             isConfirmed = false
+        }
+        // The figure reading and the answer describe different curves.
+        if let figure = solution.figure, !figure.isEmpty {
+            let answers = solution.parts.map { part in
+                ([part.answer.text] + part.steps + (part.cards ?? []).compactMap(\.note)).joined(separator: "\n")
+            }.joined(separator: "\n")
+            if FigureConsistency.disagreement(figure: figure, answer: answers) != nil {
+                isConfirmed = false
+            }
         }
         // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
         timingLevels = nil
@@ -309,7 +500,18 @@ final class QuestionSession: SpotlightSession {
             isConfirmed = simulated != nil && timing.rowsToFill.allSatisfy { simulated?[$0.name] == expected[$0.name] }
         }
         parameterValue = solution.graph?.draggableParameter?.value ?? 0
+        // A curve the solver returned is part of the answer, shown with it.
+        // The closed-form figure already is that curve: it is not drawn again.
+        if sideGraph?.isDrawable == true { showsGraph = true }
+        let answer = self.part?.answer.text
+        if answer != visualForAnswer {
+            visualTask?.cancel()
+            visualTask = nil
+            visualAid = nil
+            visualForAnswer = answer
+        }
         state = .ready
+        if mode != nil { considerVisual() }
     }
 
     private func isUsable(_ part: ProblemSolution.Part) -> Bool {
@@ -371,12 +573,27 @@ final class QuestionSession: SpotlightSession {
             // Every step is on screen at once; none is picked yet.
             selectedStep = nil
             if canDrawTiming { showsTiming = true }
-            // The figure beside the steps: a drawing when the solver asked for one
-            // and no table, continuity graph or figure of the app's own already
-            // shows the point.
-            if canDraw, part?.signTable == nil, part?.continuity == nil, ![.complex, .space].contains(figureTopic) {
+            // The figure beside the steps, when a template or the solver asked
+            // for one. A sign table, the continuity graph, or a complex or space
+            // figure that checked out already shows the point. A returned curve
+            // covers a function, so it is not drawn a second time.
+            let graphCoversFunction = solution?.graph?.isDrawable == true && (figureTopic == nil || figureTopic == .function)
+            let drawsClosedForm = part.map { localCurve(for: $0) != nil } ?? false
+            if canDraw, part?.signTable == nil, part?.continuity == nil, !builtInFigureReady, !graphCoversFunction, !drawsClosedForm {
                 fetchIllustration()
             }
+        }
+        if mode == .hint || mode == .tryIt || mode == .solution { considerVisual() }
+    }
+
+    /// The app's own complex or space figure is ready. A failed check is not
+    /// one of these: nothing unchecked is shown, and a template may be asked for.
+    private var builtInFigureReady: Bool {
+        guard let part else { return false }
+        switch figureTopic {
+        case .complex: return complexDrawing(for: part) != nil
+        case .space: return part.space?.validated() != nil
+        default: return false
         }
     }
 
@@ -399,17 +616,36 @@ final class QuestionSession: SpotlightSession {
     /// drawing; nil for a solution in steps alone.
     var solutionFigure: SolutionFigure? {
         guard let part else { return nil }
-        // Complex numbers and space geometry always get the app's own figure,
-        // or none when its numbers don't check out.
+        // Complex numbers and space geometry use the app's own figure when its
+        // numbers check out. A failed check is not shown; a template may follow.
         switch figureTopic {
-        case .complex: return complexDrawing(for: part).map { .drawing($0) }
-        case .space: return part.space?.validated().map { .space($0) }
+        case .complex:
+            if let drawing = complexDrawing(for: part) { return .drawing(drawing) }
+        case .space:
+            if let space = part.space?.validated() { return .space(space) }
         default: break
         }
         if let table = part.signTable, table.problems().isEmpty { return .table(table) }
         if let drawing = continuityDrawing(for: part) { return .drawing(drawing) }
+        if let local = localCurve(for: part) { return .drawing(local) }
         if canDraw, let illustration, illustrationState == .ready { return .drawing(gatedDrawing(illustration, for: part)) }
         return nil
+    }
+
+    @ObservationIgnored private var localCurveCache: (key: String, drawing: CompiledIllustration?)?
+
+    /// g drawn from its closed form, with no model call. A saved template of f
+    /// and the line y = −x is not required, and a sum that does not compile
+    /// does not leave the column empty.
+    private func localCurve(for part: ProblemSolution.Part) -> CompiledIllustration? {
+        let key = part.label + "\n" + part.answer.text
+        if let cached = localCurveCache, cached.key == key { return cached.drawing }
+        let drawing = FunctionGraph.illustration(
+            question: question.groupText, part: part, model: solution?.graph,
+            language: SolutionProvider.language(of: question.groupText)
+        ).map { CompiledIllustration($0) }
+        localCurveCache = (key, drawing)
+        return drawing
     }
 
     @ObservationIgnored private var gatedCache: (scene: ObjectIdentifier, label: String, drawing: CompiledIllustration)?
@@ -488,6 +724,9 @@ final class QuestionSession: SpotlightSession {
         return currentStep
     }
 
+    /// Marks on the function graph appear from the step that uses them.
+    var graphStep: Int { figureStep }
+
     /// The figure shows the answer: in the solution unless a step is picked.
     var figureRevealed: Bool {
         mode == .solution ? selectedStep == nil : showsAnswer
@@ -497,6 +736,12 @@ final class QuestionSession: SpotlightSession {
     func previousStep() {
         guard mode == .hint || mode == .solution, revealedSteps > (mode == .hint ? 0 : 1) else { return }
         revealedSteps -= 1
+    }
+
+    /// The stepped solution, stopped on the first card. The overview shows every card.
+    func showFirstStep() {
+        choose(.hint)
+        if currentStep < 1, totalSteps > 0 { nextStep() }
     }
 
     func nextStep() {
@@ -569,8 +814,15 @@ final class QuestionSession: SpotlightSession {
         confirm()
     }
 
-    /// "Draw It" is offered only when the solver said a drawing helps.
-    var canDraw: Bool { solution?.canDraw ?? false }
+    /// "Draw It" when a template topic or the solver asked for a drawing, or
+    /// Haiku said a diagram would make the explanation clearer. Languages and
+    /// philosophy stay words, and a curve the exam already prints is not drawn again.
+    var canDraw: Bool {
+        FigureTopic.shouldDraw(
+            topic: figureTopic, modelAsked: solution?.drawing == true, questionText: question.groupText,
+            subjectAllows: solution?.subjectAllowsDrawing == true, diagramAid: visualAid?.kind == .diagram
+        )
+    }
 
     /// Asked for once, on the first "Draw It"; saved after that.
     func toggleIllustration() {
@@ -781,7 +1033,13 @@ final class QuestionSession: SpotlightSession {
             defer { isAnsweringFollowUp = false }
             let help = try? await TextHelpProvider.help(
                 passage: self.question.text,
-                context: "Student's question: \(trimmed)\n\nThe whole exercise:\n\(self.question.groupText)",
+                context: TextHelpContext.followUp(
+                    studentQuestion: trimmed,
+                    exercise: self.question.groupText,
+                    partLabel: self.part?.label ?? "",
+                    partAsks: self.part?.asks ?? "",
+                    partAnswer: self.part?.answer.text ?? ""
+                ),
                 image: images.first
             )
             guard followUpQuestion == trimmed else { return }
@@ -791,9 +1049,87 @@ final class QuestionSession: SpotlightSession {
 
     // MARK: Graph and figure
 
-    var graph: ExplanationScript.Graph? { solution?.graph }
+    /// The curve already beside the steps (the branches, or a function drawing).
+    private var functionCurveIsOnStage: Bool {
+        guard case .drawing(let drawing) = solutionFigure else { return false }
+        return part?.continuity != nil || drawing.scene.template?.kind == .function
+    }
 
-    var hasGraph: Bool { solution?.graph?.isDrawable == true }
+    /// The solution's curve, else a maths function plotted from the question,
+    /// else the curve Haiku said would help. The label is the function the
+    /// formulas name (g in the fixture, h when the solution wrote h).
+    var graph: ExplanationScript.Graph? {
+        // The sign table is already the figure. A second curve of one of its
+        // rows sits in the steps and a short stage scrolls to hold it.
+        if case .table = solutionFigure { return nil }
+        // A curve read from the formulas, with the endpoints and the crossing,
+        // beats a model graph whose window hides them in a corner.
+        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part, model: solution?.graph),
+           local.marks.contains(where: { $0.role == "value" || $0.role == "crossing" }) {
+            return local.fittedToMarks()
+        }
+        if let given = solution?.graph, given.isDrawable { return given.fittedToMarks() }
+        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part) { return local }
+        return visualAid?.plot
+    }
+
+    /// The curve drawn beside the steps. Nil when that curve is already the
+    /// figure, so the closed form is not plotted a second time.
+    var sideGraph: ExplanationScript.Graph? {
+        if functionCurveIsOnStage { return nil }
+        return graph
+    }
+
+    var hasGraph: Bool { sideGraph?.isDrawable == true }
+
+    /// Formulas this part's steps actually use. Another part of the group does not bring its own.
+    var formulasAtHand: [ProblemSolution.Formula] {
+        guard let solution, mode != .variant else { return [] }
+        guard let part else { return [] }
+        return solution.formulas(for: part)
+    }
+
+    /// Haiku's call: would a graph or a diagram make this clearer? Skipped when
+    /// a curve or a drawing is already coming, and never from an evaluation launch.
+    private(set) var visualAid: VisualAid?
+    private var visualTask: Task<Void, Never>?
+    @ObservationIgnored private var visualForAnswer: String?
+
+    private var needsVisualCheck: Bool {
+        if evidenceAnswer != nil { return false }
+        if solution?.graph?.isDrawable == true { return false }
+        if functionCurveIsOnStage { return false }
+        if FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part) != nil { return false }
+        if FigureTopic.examPrintsCurve(question.groupText) { return false }
+        if canDraw, part?.signTable == nil, part?.continuity == nil { return false }
+        return part != nil
+    }
+
+    private func considerVisual() {
+        guard visualAid == nil, visualTask == nil, needsVisualCheck, let part, let solution else { return }
+        #if DEBUG
+        if skipsVisualCheck { return }
+        #endif
+        guard !ExplanationProvider.usesMock, KeychainStore.hasOpenRouterKey else { return }
+        visualTask = Task { [question] in
+            let aid = try? await VisualAidProvider.aid(groupText: question.groupText, subject: solution.subject, part: part)
+            guard !Task.isCancelled, let aid else { return }
+            visualAid = aid
+            if aid.kind == .diagram, mode == .solution, canDraw { fetchIllustration() }
+        }
+    }
+
+    #if DEBUG
+    /// Paper runs and the stage check already pay for their own calls.
+    private var skipsVisualCheck: Bool {
+        if StageCheck.isRunning { return true }
+        let flags = [
+            "-selfTest", "-stageCheck", "-layoutCheck", "-mathCheck", "-eval", "-evalExam", "-evalPapers",
+            "-evalFigures", "-evalTry", "-evalVariants", "-illustrationCheck", "-solve", "-repeat",
+        ]
+        return ProcessInfo.processInfo.arguments.contains { flags.contains($0) }
+    }
+    #endif
 
     func toggleGraph() { showsGraph.toggle() }
 
@@ -809,8 +1145,7 @@ final class QuestionSession: SpotlightSession {
     /// The question mentions a figure the model couldn't read.
     var needsFigure: Bool {
         guard solution?.needsFigure == true else { return false }
-        let text = question.text.lowercased()
-        return text.contains("figura") || text.contains("figure") || text.contains("fig.")
+        return Self.mentionsFigureWord(question.text)
     }
 
     func describeFigure(_ note: String) {

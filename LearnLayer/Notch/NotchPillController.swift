@@ -44,6 +44,10 @@ final class NotchPillController {
         let panel = self.panel ?? makePanel()
         panel.contentView = NSHostingView(rootView: NotchPillView(
             store: store, island: island, notchWidth: notch.width, notchHeight: notch.height, earWidth: earWidth,
+            onOpenToday: { [weak self] in
+                self?.setExpanded(false)
+                self?.reviews.showToday()
+            },
             onOpenReviews: { [weak self] in
                 self?.setExpanded(false)
                 self?.reviews.show()
@@ -102,6 +106,11 @@ final class NotchPillController {
         guard island.isExpanded != expanded, let panel else { return }
         // Grow the window first so the content has room; shrink it after.
         if expanded { panel.setFrame(expandedFrame, display: true) }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            island.isExpanded = expanded
+            if !expanded { panel.setFrame(collapsedFrame, display: true) }
+            return
+        }
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
             island.isExpanded = expanded
         } completion: { [weak self] in

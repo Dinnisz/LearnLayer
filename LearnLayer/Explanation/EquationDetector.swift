@@ -15,6 +15,36 @@ enum EquationDetector {
         let text: String
     }
 
+    /// The first maths line on the page, preferring one whose text contains
+    /// `needle` (the sample equation's "x(t)"). Nil when the page has none.
+    static func firstEquation(on page: PDFPage, containing needle: String? = nil) -> Match? {
+        let media = page.bounds(for: .mediaBox)
+        var y = media.maxY - 8
+        var steps = 0
+        var fallback: Match?
+        while y > media.minY, steps < 500 {
+            steps += 1
+            var advanced = false
+            for x in [media.minX + 24, media.midX, media.maxX - 24] {
+                let probe = CGPoint(x: x, y: y)
+                guard let line = page.selectionForLine(at: probe) else { continue }
+                let bounds = line.bounds(for: page)
+                guard bounds.height > 0.4, bounds.minY < y else { continue }
+                let center = CGPoint(x: bounds.midX, y: bounds.midY)
+                if let match = equation(at: center, on: page) {
+                    let text = match.text
+                    if let needle, text.contains(needle) { return match }
+                    if fallback == nil { fallback = match }
+                }
+                y = bounds.minY - 2
+                advanced = true
+                break
+            }
+            if !advanced { y -= 12 }
+        }
+        return fallback
+    }
+
     static func equation(at point: CGPoint, on page: PDFPage) -> Match? {
         guard let line = mathLine(at: point, on: page) else { return nil }
         var bounds = line.bounds(for: page)

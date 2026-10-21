@@ -14,12 +14,14 @@ struct NotchPillView: View {
     let notchWidth: CGFloat
     let notchHeight: CGFloat
     let earWidth: CGFloat
+    let onOpenToday: () -> Void
     let onOpenReviews: () -> Void
     let onOpenWeakSpots: () -> Void
     let onTurnOnAnywhere: () -> Void
     let onCaptureArea: () -> Void
     let onAskAboutSelection: () -> Void
     let onHover: (Bool) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -27,7 +29,7 @@ struct NotchPillView: View {
                 .frame(height: notchHeight)
             if island.isExpanded {
                 options
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
         .font(.system(size: 12, weight: .medium))
@@ -107,6 +109,14 @@ struct NotchPillView: View {
 
     private var usualOptions: some View {
         VStack(alignment: .leading, spacing: 10) {
+            IslandRow(
+                title: "Today",
+                detail: store.todayQueue().isEmpty ? nil : "\(store.todayQueue().count)",
+                systemImage: "sun.max",
+                isEnabled: true,
+                highlighted: !store.todayQueue().isEmpty,
+                action: onOpenToday
+            )
             IslandRow(
                 title: store.reviewsDueToday > 0 ? "Review today’s cards" : "No reviews due today",
                 detail: store.reviewsDueToday > 0 ? "\(store.reviewsDueToday)" : nil,

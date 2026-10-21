@@ -9,23 +9,11 @@ import SwiftUI
 /// Animate it with `.trim(from: 0, to: progress)`.
 struct HandDrawnCircle: Shape {
     func path(in rect: CGRect) -> Path {
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let radiusX = rect.width / 2 + 3
-        let radiusY = rect.height / 2 + 2
-        let start = -0.65 * Double.pi
-        let sweep = 2.18 * Double.pi
-        let samples = 72
+        let box = MarkRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height)
         var path = Path()
-        for index in 0...samples {
-            let fraction = Double(index) / Double(samples)
-            let angle = start + sweep * fraction
-            // Slight wobble and a loop that does not quite close on itself.
-            let wobble = 1 + 0.045 * sin(angle * 3 + 0.7) + 0.05 * fraction
-            let point = CGPoint(
-                x: center.x + radiusX * CGFloat(wobble * cos(angle)),
-                y: center.y + radiusY * CGFloat(wobble * sin(angle))
-            )
-            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+        for (index, point) in PenRing.points(in: box).enumerated() {
+            let location = CGPoint(x: point.x, y: point.y)
+            if index == 0 { path.move(to: location) } else { path.addLine(to: location) }
         }
         return path
     }

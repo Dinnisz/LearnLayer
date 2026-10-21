@@ -71,9 +71,28 @@ enum TextNormalizer {
             }
             index += 1
         }
-        return result
+        return joiningBrokenLines(result)
             .replacingOccurrences(of: "ϵ", with: "ε")
             .replacingOccurrences(of: "\u{FFFD}", with: "")
             .precomposedStringWithCanonicalMapping
+    }
+
+    /// Lines that a typesetter broke inside a word or before a full stop: "automó-\nvel" is
+    /// "automóvel", and the "." that a superscript pushed onto a line of its own ("m/s2\n.")
+    /// goes back to the line it ends. A hyphen is only taken out between two lowercase
+    /// words' letters (two on each side), so "x -\ny" and a list dash stay.
+    static func joiningBrokenLines(_ text: String) -> String {
+        guard text.contains("\n") else { return text }
+        var value = text
+        for (pattern, template) in [
+            (#"(?<=\p{Ll}{2})[-\x{00AD}\x{2010}\x{2011}][ \t]*\r?\n[ \t]*(?=\p{Ll}{2})"#, ""),
+            (#"[ \t]*\r?\n[ \t]*(?=[.,;:!?]+(?:[ \t]|\r?\n|$))"#, ""),
+        ] {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            value = regex.stringByReplacingMatches(
+                in: value, range: NSRange(location: 0, length: (value as NSString).length), withTemplate: template
+            )
+        }
+        return value
     }
 }

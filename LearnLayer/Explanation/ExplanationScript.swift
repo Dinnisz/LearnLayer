@@ -25,6 +25,10 @@ struct ExplanationScript: Codable {
     var symbols: [Symbol]?
     /// The equation solved line by line, like a worked solution on paper.
     var solving: [SolvingLine]?
+    /// Numeric params for a premade figure the app draws locally.
+    var premade: PremadeFigure?
+    /// True when a free-form picture is needed and no premade applies.
+    var needsFigure: Bool?
 
     struct SolvingLine: Codable, Hashable {
         /// The equation at this point, in Unicode ("2x = 4").
@@ -82,6 +86,21 @@ struct ExplanationScript: Codable {
         var area: Area?
         /// Show a car whose position follows y, for position-against-time graphs.
         var showsCar: Bool
+        /// Points the solution computes: an endpoint value, or where the curve meets the asked level.
+        var marks: [Mark]
+        /// The 1-based step that introduces the curve. Nil shows it with every step.
+        var curveStep: Int?
+
+        /// A point on the curve, shown from `step` onward.
+        struct Mark: Codable, Equatable {
+            /// "value" for h(a) = …, "crossing" for where the curve meets the asked level.
+            var role: String
+            var x: Double
+            var y: Double
+            var label: String
+            /// 1-based card that uses this point. Nil shows it with the curve.
+            var step: Int?
+        }
 
         struct Parameter: Codable {
             var name: String
@@ -129,22 +148,134 @@ struct ExplanationScript: Codable {
         }
 
         /// The y range over the domain and the whole range of the draggable
-        /// parameter, so the axes stay put while the student drags.
+        /// parameter, so the axes stay put while the student drags. Extremes
+        /// that would flatten the curve the student actually sees are left
+        /// outside the window: that curve keeps about a third of the height.
         var yRange: ClosedRange<Double> {
             guard let parsed else { return 0...1 }
-            let candidates: [Double?] = draggableParameter.map { [$0.min, $0.value, $0.max] } ?? [nil]
-            var low = 0.0, high = 0.0
-            for value in candidates {
-                for step in 0...60 {
+            func samples(_ value: Double?) -> [Double] {
+                (0...60).compactMap { step -> Double? in
                     let y = self.y(at: xMin + (xMax - xMin) * Double(step) / 60, parameter: value, expression: parsed)
-                    guard y.isFinite else { continue }
-                    low = Swift.min(low, y)
-                    high = Swift.max(high, y)
+                    return y.isFinite ? y : nil
                 }
+            }
+            let shown = samples(draggableParameter?.value)
+            var extremes: [Double] = []
+            for value in draggableParameter.map({ [$0.min, $0.max] }) ?? [] {
+                extremes.append(contentsOf: samples(value))
+            }
+            var low = 0.0, high = 0.0
+            for y in shown + extremes {
+                low = Swift.min(low, y)
+                high = Swift.max(high, y)
+            }
+            if let curveLow = shown.min(), let curveHigh = shown.max() {
+                let span = Swift.max(curveHigh - curveLow, 1e-6)
+                if high - low > span / 0.35 {
+                    let pad = span * 0.45
+                    low = Swift.min(0, curveLow) - (curveLow < 0 ? pad : 0)
+                    high = curveHigh + pad
+                    if showsCar { low = Swift.min(low, 0) }
+                }
+            }
+            // A spike at one end of a wide window flattens the rest into a stub.
+            // Keep the central bulk, and always the marks and a crossing of 0.
+            if shown.count >= 8 {
+                let sorted = shown.sorted()
+                let clipLow = sorted[Int(Double(sorted.count - 1) * 0.08)]
+                let clipHigh = sorted[Int(Double(sorted.count - 1) * 0.92)]
+                let central = Swift.max(clipHigh - clipLow, 1e-6)
+                if high - low > central * 4 {
+                    let markYs = marks.map(\.y).filter(\.isFinite)
+                    low = Swift.min(clipLow, markYs.min() ?? clipLow)
+                    high = Swift.max(clipHigh, markYs.max() ?? clipHigh)
+                    if (low < 0 && high > 0) || marks.contains(where: { abs($0.y) < 1e-6 }) {
+                        low = Swift.min(low, 0)
+                        high = Swift.max(high, 0)
+                    }
+                }
+            }
+            if let fitted = Self.fittedWindow(samples: shown, marks: marks.map(\.y)) {
+                return fitted
             }
             if high - low < 1e-9 { return low...(low + 1) }
             let margin = (high - low) * 0.05
             return (low - (low < 0 ? margin : 0))...(high + margin)
+        }
+
+        /// Endpoint marks and the crossing of zero stay on screen. A spike
+        /// many times taller than those marks is left outside the window,
+        /// so the sign change is not drawn flat against the axis.
+        static func fittedWindow(samples: [Double], marks: [Double]) -> ClosedRange<Double>? {
+            let marks = marks.filter(\.isFinite)
+            guard let markLow = marks.min(), let markHigh = marks.max() else { return nil }
+            let markSpan = max(markHigh - markLow, 1)
+            let finite = samples.filter(\.isFinite)
+            let rawLow = finite.min() ?? markLow
+            let rawHigh = finite.max() ?? markHigh
+            guard rawHigh - rawLow > markSpan * 4 else { return nil }
+            var low = min(markLow, markHigh)
+            var high = max(markLow, markHigh)
+            if low < 0 || high > 0 || marks.contains(where: { abs($0) < 1e-9 }) {
+                low = min(low, 0)
+                high = max(high, 0)
+            }
+            let near = finite.filter { $0 >= low - markSpan && $0 <= high + markSpan }
+            if let nearLow = near.min() { low = min(low, nearLow) }
+            if let nearHigh = near.max() { high = max(high, nearHigh) }
+            if high - low < 1e-6 { high = low + 1 }
+            let pad = (high - low) * 0.08
+            return (low - pad)...(high + pad)
+        }
+
+        /// The window the marks actually use, when the given domain is many
+        /// times wider and would leave the curve as a stub in one corner.
+        func fittedToMarks() -> Graph {
+            var copy = withReadableCurve()
+            let xs = marks.map(\.x).filter(\.isFinite)
+            guard let low = xs.min(), let high = xs.max(), high > low else { return copy }
+            let span = high - low
+            guard copy.xMax - copy.xMin > span * 3 else { return copy }
+            let pad = Swift.max(0.15, span * 0.12)
+            copy.xMin = low - pad
+            copy.xMax = high + pad
+            return copy
+        }
+
+        /// A longer time axis when the given window keeps a position-against-time
+        /// curve in a stub at the origin. Other graphs keep the domain they were given.
+        func withReadableCurve() -> Graph {
+            var copy = self
+            let domain = readableTimeDomain()
+            copy.xMin = domain.0
+            copy.xMax = domain.1
+            return copy
+        }
+
+        private func readableTimeDomain() -> (Double, Double) {
+            guard showsCar || variable == "t", xMax > xMin, parsed != nil else { return (xMin, xMax) }
+            let parameter = draggableParameter?.value
+            func travel(to high: Double) -> Double {
+                let start = y(at: xMin, parameter: parameter)
+                var peak = 0.0
+                for step in 1...30 {
+                    let x = xMin + (high - xMin) * Double(step) / 30
+                    let value = y(at: x, parameter: parameter)
+                    if value.isFinite, start.isFinite { peak = Swift.max(peak, abs(value - start)) }
+                }
+                return peak
+            }
+            let given = travel(to: xMax)
+            if xMax - xMin >= 3, given >= 1 { return (xMin, xMax) }
+            var high = Swift.max(xMax, xMin + 3)
+            for _ in 0..<8 {
+                let moved = travel(to: high)
+                if moved >= Swift.max(2, given * 3), high - xMin >= 3 { return (xMin, high) }
+                let next = xMin + (high - xMin) * 1.5
+                if next - xMin > 24 { return (xMin, next) }
+                high = next
+            }
+            return (xMin, high)
         }
 
         /// The value of the draggable parameter that makes the curve pass
@@ -186,7 +317,7 @@ struct ExplanationScript: Codable {
         // MARK: Older format
 
         private enum CodingKeys: String, CodingKey {
-            case xLabel, yLabel, variable, expression, xMin, xMax, parameters, draggable, area, showsCar
+            case xLabel, yLabel, variable, expression, xMin, xMax, parameters, draggable, area, showsCar, marks, curveStep
             case coefficients, parameter
         }
 
@@ -201,7 +332,8 @@ struct ExplanationScript: Codable {
 
         init(
             xLabel: String, yLabel: String, variable: String, expression: String, xMin: Double, xMax: Double,
-            parameters: [Parameter], draggable: String?, area: Area?, showsCar: Bool
+            parameters: [Parameter], draggable: String?, area: Area?, showsCar: Bool,
+            marks: [Mark] = [], curveStep: Int? = nil
         ) {
             self.xLabel = xLabel
             self.yLabel = yLabel
@@ -213,6 +345,8 @@ struct ExplanationScript: Codable {
             self.draggable = draggable
             self.area = area
             self.showsCar = showsCar
+            self.marks = marks
+            self.curveStep = curveStep
         }
 
         /// Reads both the current format and the earlier polynomial one
@@ -225,6 +359,8 @@ struct ExplanationScript: Codable {
             xMax = try container.decode(Double.self, forKey: .xMax)
             showsCar = try container.decodeIfPresent(Bool.self, forKey: .showsCar) ?? false
             area = try container.decodeIfPresent(Area.self, forKey: .area)
+            marks = try container.decodeIfPresent([Mark].self, forKey: .marks) ?? []
+            curveStep = try container.decodeIfPresent(Int.self, forKey: .curveStep)
             if let expression = try container.decodeIfPresent(String.self, forKey: .expression) {
                 self.expression = expression
                 variable = try container.decodeIfPresent(String.self, forKey: .variable) ?? "x"
@@ -262,6 +398,8 @@ struct ExplanationScript: Codable {
             try container.encodeIfPresent(draggable, forKey: .draggable)
             try container.encodeIfPresent(area, forKey: .area)
             try container.encode(showsCar, forKey: .showsCar)
+            if !marks.isEmpty { try container.encode(marks, forKey: .marks) }
+            try container.encodeIfPresent(curveStep, forKey: .curveStep)
         }
     }
 
@@ -291,6 +429,20 @@ struct ExplanationScript: Codable {
         var from: String?
         var to: String?
         var domain: Domain?
+    }
+
+    /// A question that says α when the equation (and the answer symbol) use a.
+    /// The Greek letter is rewritten to the symbol copied from the equation.
+    /// Left alone when the equation itself uses the Greek letter.
+    static func aligningParameterSymbol(in text: String, equation: String, symbol: String?) -> String {
+        let pairs = [("α", "a"), ("β", "b"), ("γ", "g"), ("θ", "t"), ("λ", "l"), ("μ", "m"), ("ω", "w"), ("φ", "f"), ("ρ", "r"), ("δ", "d")]
+        guard let symbol, !symbol.isEmpty else { return text }
+        var result = text
+        for (greek, latin) in pairs where symbol == latin {
+            guard equation.contains(latin), !equation.contains(greek) else { continue }
+            result = result.replacingOccurrences(of: greek, with: latin)
+        }
+        return result
     }
 
     static func loadMock() -> ExplanationScript? {

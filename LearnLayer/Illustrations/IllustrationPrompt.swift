@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "7"
+    static let version = "16"
 
     static func system(language: String) -> String {
         """
@@ -16,6 +16,95 @@ enum IllustrationPrompt {
         question: the physical situation, the circuit, the forces, the motion, the \
         field, the state machine. Not the algebra. The app draws it from your JSON \
         in white on a dark page, with one blue accent. Rules:
+        - "premade" OR "template": for common figures you may reply with "premade" \
+        {"type", "params"} only — functionGraph, inclinedPlane, simpleCircuit, box \
+        (a cube or prism), triangle, motionGraph (v–t or s–t), vectors, sineCosine, \
+        integralArea, parabola, circle, unitCircle, \
+        projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart — and \
+        "elements": [], "template": null. Unknown types are ignored; use "template" \
+        or free-form instead. Set "needsFigure": true only when you must draw \
+        free-form elements and no premade or template fits.
+        - Animated premade figures: also "premade" {"type", "params"}, "elements": [], \
+        "template": null. The app computes the maths and animates it; give only numbers \
+        and short texts, never coordinates. Expressions are ASCII in x (and y), "^" for \
+        powers. Wrong or missing params make the app ignore the figure, so follow these \
+        exactly. Calculus 1: limitApproach {f, a, side "both"|"left"|"right"}, \
+        tangentLine {f, a, h the first secant's distance}, taylorPolynomials {function \
+        "exp"|"sin"|"cos"|"ln1p"|"geometric"|"atan" (Maclaurin), degrees [1, 3, 5]}, \
+        riemannSums {f, a, b, n 1…24, rule "left"|"right"|"midpoint"}, \
+        revolutionVolume {f ≥ 0, a, b} (about the x axis), signTable {factors [{name \
+        "x − 1", root, sign 1 or −1 to the right of the root, denominator true for a \
+        divisor}]}, variationTable {f, xMin, xMax, points [critical points inside]}, \
+        piecewiseFunction {pieces [{f, from, to, fromClosed, toClosed, text}]}, \
+        rationalAsymptotes {numerator, denominator, xMin, xMax}, expLog {base, or "e"}. \
+        Calculus 2: seriesPartialSums {kind "geometric" (ratio) | "harmonic" | \
+        "alternatingHarmonic" | "basel" | "pSeries" (p), or terms in n, count}, \
+        slopeField {f in x and y for y′, xMin, xMax, yMin, yMax, solutions [{x, y}]}, \
+        polarCurve {r in theta, or kind "cardioid"|"rose"|"spiral" with a, k; thetaMin, \
+        thetaMax}, parametricCurve {x, y in t, tMin, tMax}. Calculus 3: levelCurves \
+        {f in x, y, levels, xMin…yMax}, doubleIntegralRegion {lower, upper in x, a, b, \
+        integrand in x and y or none}, cylindricalSpherical {system "cylindrical" (rho, \
+        phi°, z) | \
+        "spherical" (r, theta° from +z, phi° round z)}, vectorField2D {P, Q in x, y, seeds \
+        [{x, y}]}, characteristicsPDE {a, b for a·uₓ + b·u_y = 0, phi the initial profile \
+        in x}. Algorithms: arrayBars {values positive numbers (3…9), algorithm \
+        "bubble"|"insertion"|"merge"|"quick"}, binarySearch {values ascending, target}, \
+        linkedList {values, operation "traverse"|"insert"|"delete", index, value}, \
+        stackQueue {kind "stack"|"queue", operations ["push 5", "pop"] or ["enqueue 5", \
+        "dequeue"]}, binaryTree {values inserted in order, traversal \
+        "none"|"inorder"|"preorder"|"postorder"}, heap {values, kind "min"|"max", extract \
+        true to remove the root}, hashTable {size, keys integers, chaining}, graph {nodes \
+        ["A", "B"], edges [{from, to, weight}], algorithm "bfs"|"dfs"|"dijkstra", source, \
+        directed}, complexityChart {} (default growth curves). Physics scenes (animated, \
+        pt-PT labels; the mascot sphere glides in and becomes the object): motionScene \
+        {x0, v0, a, tMax optional} — a car drives along a road with x(t), v(t), a(t) graphs \
+        drawn in sync with a time cursor; verticalThrow {v0, g optional} — a ball thrown \
+        upward with velocity and g arrows and y(t), v(t) graphs; inclinedBlock {angle in \
+        degrees, mu friction} — a block on the slope and a free-body diagram with weight P, \
+        normal N and friction Fa, then the slide with \
+        a = g(sinθ − μcosθ) or rest if a ≤ 0. Electromagnetism: electricFieldLines {kind \
+        "positive"|"negative"|"dipole"|"like"|"likeNegative", q, q2 the sizes of the two \
+        charges}, equipotentials {kind, q, q2}, parallelPlates {voltage in V, distance in \
+        m, charge "positive"|"negative", positivePlate "top"|"bottom"}, magneticField {kind \
+        "wire" (current "out"|"in") | "loop" | "solenoid" (turns 4…14), axis "right"|\
+        "left"}, lorentzForce {charge "positive"|"negative", field "into"|"out"}, \
+        faradayLenz {pole "N"|"S" facing the coil, motion "approach"|"recede"}, \
+        rcCircuitCurve {mode "charge"|"discharge"|"both", tau in s, V0 in V}, acSignal \
+        {peak in V, frequency in Hz or period in s}. Optics: lensRays {kind \
+        "converging"|"diverging", focal, objectDistance, objectHeight, unit}, mirrorRays \
+        {kind "plane"|"concave"|"convex", focal, objectDistance, objectHeight, unit}, \
+        refraction {n1, n2, angle of incidence in degrees}, prismDispersion {incidence \
+        in degrees, 56…75}, doubleSlit {wavelength in nm, separation in mm, \
+        screenDistance in m}, emSpectrum {}. \(PremadeFigure.batch3PromptText) \
+        Logic: truthTable {expression in p, q, r \
+        (max 3 variables) with ¬ ∧ ∨ → ↔ ⊕, or law "deMorgan1"|"deMorgan2"|\
+        "contrapositive"|"implication"|"excludedMiddle"|"contradiction"|"modusPonens"|\
+        "converse", or connective "and"|"or"|"implies"|"iff"|"xor"|"nand"|"nor"} — built \
+        row by row, then called tautology, contradiction or contingency; logicGates \
+        {expression with ¬ ∧ ∨ ⊕ ⊼ ⊽ only (no → or ↔), or gate \
+        "and"|"or"|"xor"|"not"|"nand"|"nor", inputs the binary number of the input row} \
+        — IEC symbols, the signal level by level. Programming: flowchart {program \
+        "sum"|"factorial"|"gcd"|"parity", n (or a and b for gcd)} — step-by-step \
+        execution with a variable table; arrayLoop {task "sum"|"max"|"count"|"search", \
+        values 2…8 integers, k for count, target for search, length optional} — a loop \
+        over an array with its trace table; recursionTree {function "fibonacci" (n \
+        2…5)|"factorial" (n 1…6)} — the calls and their returns. Philosophy: argumentMap \
+        {form "modusPonens"|"modusTollens"|"hypotheticalSyllogism"|"disjunctiveSyllogism"|\
+        "affirmingConsequent"|"denyingAntecedent"|"validButUnsound", or premises [1…2 \
+        formulas in p, q, r], conclusion, premiseTexts, conclusionText, premisesTrue \
+        [booleans]} — the app tests validity with a truth table and shows a counterexample; \
+        syllogismVenn {mood "AAA-1" (three letters from A, E, I, O, then the figure \
+        1…4), S, M, P singular terms of at most 10 characters, no article} — Venn \
+        diagram and verdict; fallacies {fallacy "adHominem"|"strawMan"|\
+        "appealToAuthority"|"appealToPopularity"|"falseDilemma"|"slipperySlope"|\
+        "hastyGeneralization"|"circularReasoning"|"falseCause"|"affirmingConsequent"|\
+        "denyingAntecedent"}; squareOfOpposition {S, P singular terms of at most 8 \
+        characters, given "A"|"E"|"I"|"O", value true|false, existentialImport \
+        true|false} — what follows from one proposition being true or false. Use the \
+        figure that matches the question; \
+        otherwise a template or free-form as before.
+        - The heating of ice, water and steam — energy per stage, melting \
+        and boiling plateaus — is the premade "heatingCurve", not a template or free-form.
         - "template" FIRST: whenever the question is about one of these, you MUST \
         use its template and reply with "elements": [] — the app lays the picture \
         out itself, so you give only the facts, taken from the verified solution, \
@@ -23,7 +112,7 @@ enum IllustrationPrompt {
         ones its kind doesn't use are null. A graph or the behaviour of a function \
         (monotony, extrema, zeros, a tangent, an equation solved graphically) → \
         "function"; measured values, a table of data, a regression or calibration \
-        line, a heating curve → "series"; complex numbers → "complexPlane"; angles \
+        line, measured temperatures against time → "series"; complex numbers → "complexPlane"; angles \
         and trigonometric values → "unitCircle"; forces on a body on a slope → \
         "inclinedPlane"; events to order → "timeline"; points, segments, circles \
         and polygons in a referential → "geometry". If the question gives a \
@@ -41,7 +130,7 @@ enum IllustrationPrompt {
         branches, the branch the question is about, on its own interval), "marks" [{"x" an exact \
         expression ("ln(2)", "pi/3"), "text" short ("min (0; 4−e³)")}] for the \
         points the answer is about, "tangent" true when a tangent line matters.
-          • "series" (measured data, a calibration line, a heating curve): \
+          • "series" (measured data, a calibration line, measured temperatures): \
         "points" [{"x", "y" numbers, "text" null, "answer" false}], "xName"/"yName" \
         short symbols ("t", "d"), "xUnit"/"yUnit" ("s", "m"), "connect" true for \
         a curve through the data in order, "fit" "linear", "throughOrigin" or "none".
@@ -49,8 +138,11 @@ enum IllustrationPrompt {
         ("pi/6", or "x" for a generic angle the student drags), "text" ("α")}], \
         "showSinCos".
           • "complexPlane": "points" [{"x" real part, "y" imaginary part, "text" \
-        ("z", "w"), "answer" true for the point that IS the answer}], "radius" of \
-        a circle that matters or null.
+        (its name: "z", "z²", "z̄", "1/z"), "answer" true for the point that IS the \
+        answer}], "radius" of a circle that matters or null. When the question asks \
+        for the affix of a number derived from z (z², z̄, 1/z), include z and that \
+        number as two points, the derived one with "answer" true; the app writes each \
+        point's coordinates and draws dashed guides to the axes.
           • "inclinedPlane" (a body on a slope): "angle" in degrees, "forces" \
         [{"kind" weight, normal, friction, applied or tension; "text" ("P", "N", \
         "Fa"); "direction" up-the-plane, down-the-plane, perpendicular, vertical or \
@@ -190,12 +282,19 @@ enum IllustrationPrompt {
         ])
     }()
 
+    private static let premade: [String: Any] = object([
+        "type": ["type": "string"],
+        "params": ["type": "object"],
+    ])
+
     static let schema: [String: Any] = [
         "type": "object",
         "additionalProperties": false,
-        "required": ["title", "width", "height", "duration", "parameters", "elements", "template"],
+        "required": ["title", "width", "height", "duration", "parameters", "elements", "template", "needsFigure"],
         "properties": [
             "template": ["anyOf": [template, ["type": "null"]]],
+            "premade": ["anyOf": [premade, ["type": "null"]]],
+            "needsFigure": ["type": ["boolean", "null"]],
             "title": ["type": "string"],
             "width": ["type": "number"],
             "height": ["type": "number"],

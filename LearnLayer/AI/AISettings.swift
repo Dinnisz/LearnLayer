@@ -12,6 +12,16 @@ enum AISettings {
     static let strongModel = "anthropic/claude-sonnet-5.5"
     static let modelKey = "openRouterModel"
     static let figureModelKey = "openRouterFigureModel"
+    static let speechModelKey = "openRouterSpeechModel"
+    /// Kept so a voice id saved before speech moved to OpenRouter still applies.
+    static let elevenLabsVoiceKey = "elevenLabsVoiceID"
+    /// `TalkKey.rawValue`. Empty or unknown keeps Option.
+    static let talkKeyStorage = "voiceTalkKey"
+    /// Low-latency ElevenLabs model on OpenRouter. Flash is the cheaper option.
+    static let defaultSpeechModel = SpeechPrice.defaultModel
+    static let flashSpeechModel = SpeechPrice.flashModel
+    /// `river` is the models-API premade voice that is relaxed and gender-neutral, so the tutor stays calm, clear, and mid-pitch.
+    static let defaultSpeechVoiceID = "river"
 
     /// The model for questions that rely on a figure (circuits, diagrams):
     /// it must read images well. Changeable in Settings.
@@ -24,6 +34,27 @@ enum AISettings {
     static var model: String {
         let stored = UserDefaults.standard.string(forKey: modelKey)?.trimmingCharacters(in: .whitespaces) ?? ""
         return stored.isEmpty ? defaultModel : stored
+    }
+
+    /// Hold this key to talk. The microphone button is the other way in.
+    static var talkKey: TalkKey {
+        talkKey(stored: UserDefaults.standard.string(forKey: talkKeyStorage))
+    }
+
+    static func talkKey(stored: String?) -> TalkKey {
+        TalkKey.resolved(stored)
+    }
+
+    /// ElevenLabs model id on OpenRouter. Empty in Settings keeps v4 Turbo.
+    static var speechModel: String {
+        let stored = UserDefaults.standard.string(forKey: speechModelKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return SpeechPrice.modelID(stored)
+    }
+
+    /// The ElevenLabs voice id sent as `voice`. Empty in Settings keeps the public default.
+    static var speechVoiceID: String {
+        let stored = UserDefaults.standard.string(forKey: elevenLabsVoiceKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return stored.isEmpty ? defaultSpeechVoiceID : stored
     }
 
     /// The student's own language, so explanations read naturally even before

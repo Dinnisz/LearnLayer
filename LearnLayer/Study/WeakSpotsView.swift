@@ -12,6 +12,7 @@ struct WeakSpotsView: View {
     let onClose: () -> Void
 
     @State private var practising: StudyStore.TopicStanding?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if let practising {
@@ -73,7 +74,13 @@ struct WeakSpotsView: View {
                 .overlay(alignment: .leading) {
                     Capsule().fill(Color.accentColor).frame(width: 70 * min(1, standing.weakness), height: 5)
                 }
-            Button("Practise") { practising = standing }
+            Button("Practise") {
+                if reduceMotion {
+                    practising = standing
+                } else {
+                    withAnimation(.easeInOut(duration: 0.2)) { practising = standing }
+                }
+            }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)
         }

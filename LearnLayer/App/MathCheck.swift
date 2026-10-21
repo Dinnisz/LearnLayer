@@ -55,6 +55,12 @@ enum MathCheck {
         lines += ["", "## Failed as written (before)"] + rawFailures.prefix(60).map { "- `\($0)`" }
         // A few formulas drawn as the panel draws them, 420 points wide, to look at.
         let samples = [
+            // A factorial is a close delimiter, so `4!\times` typesets. The
+            // assertion is the comma: `4!,\,\times` (punctuation, a spacing
+            // command, then a binary operator). Both go through the renderer.
+            #"5\times 4!\times 4!"#,
+            #"5\times 4!,\,\times 4!"#,
+            #"n;\ \times m"#,
             #"\text{Decrescente em }]-\infty,0]\text{; crescente em }[0,3[\text{; m\'inimo relativo }4-e^{3}\text{ em }x=0"#,
             #"\text{Só } C \text{ está à distância } |OP| \text{ de } O \text{ e acima de } P"#,
             #"\text{Não é contínua em }x=3:\ -\tfrac{9}{2}\neq\tfrac{1}{6}"#,
@@ -102,6 +108,11 @@ enum MathCheck {
             handle.write(Data(latex.utf8))
             handle.synchronizeFile()
         }
+        // As written, some formulas assert inside the typesetter instead of
+        // returning an error. Count those as not rendering; normalization
+        // removes the spacing that trips it.
+        if LatexText.wouldTripTypesetter(latex) { return false }
+        MathSymbols.register()
         let math = MTMathImage(latex: MathView.resolvingColors(latex), fontSize: 20, textColor: .white, labelMode: .display, textAlignment: .center)
         let (error, image) = math.asImage()
         return error == nil && image != nil

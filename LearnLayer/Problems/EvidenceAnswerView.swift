@@ -6,9 +6,9 @@
 import SwiftUI
 
 /// A text answer built from the passage: a marker sweeps across each quote in
-/// turn, its key point flies into a list beside it, then the answer's
+/// turn, its key point flies into a list beside it once, then the answer's
 /// paragraphs appear, each marked with the points it uses. Hovering a point
-/// makes its quote pulse. With Reduce Motion everything is simply there.
+/// brightens its quote once. With Reduce Motion everything is simply there.
 struct EvidenceAnswerView: View {
     let answer: EvidenceAnswer
     /// The passage's column, beside the points and the answer; nil stacks them.
@@ -32,6 +32,10 @@ struct EvidenceAnswerView: View {
     @State private var moment = Moment(marked: 0, marking: 0, flown: 0, showsAnswer: false)
     @State private var hovered: Int?
     @State private var pulse = false
+    /// The quote whose point is flying across, so the flight runs once and then stops.
+    @State private var flying: Int?
+    /// The passage this view already played, so a refresh doesn't play it again.
+    @State private var playedFor: EvidenceAnswer?
 
     private var now: Moment { frozen ?? moment }
     private var marker: Color { Color.yellow.opacity(0.38) }
@@ -62,6 +66,8 @@ struct EvidenceAnswerView: View {
 
     private func play() async {
         guard frozen == nil else { return }
+        if playedFor == answer { return }
+        playedFor = answer
         let count = answer.located.count
         if reduceMotion {
             moment = Moment(marked: count, marking: 0, flown: count, showsAnswer: true)
@@ -70,6 +76,7 @@ struct EvidenceAnswerView: View {
         moment = Moment(marked: 0, marking: 0, flown: 0, showsAnswer: false)
         try? await Task.sleep(for: .seconds(0.4))
         for index in 0..<count {
+            guard !Task.isCancelled else { return }
             // The marker runs along the quote, about as fast as it is read.
             let length = answer.located[index].range.count
             let frames = max(12, min(48, length / 3))
@@ -82,8 +89,14 @@ struct EvidenceAnswerView: View {
             moment.marked = index + 1
             moment.marking = 0
             try? await Task.sleep(for: .seconds(0.25))
+            guard !Task.isCancelled else { return }
+            // One frame with the point in place, then it flies across once.
+            flying = answer.located[index].index
+            try? await Task.sleep(for: .seconds(0.05))
+            guard !Task.isCancelled else { return }
             withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) { moment.flown = index + 1 }
-            try? await Task.sleep(for: .seconds(0.6))
+            try? await Task.sleep(for: .seconds(0.55))
+            flying = nil
         }
         withAnimation(.easeOut(duration: 0.4)) { moment.showsAnswer = true }
     }
@@ -143,8 +156,7 @@ struct EvidenceAnswerView: View {
     private var launchpad: some View {
         let next = now.flown
         if next < answer.located.count, next < now.marked {
-            chip(answer.located[next], number: next + 1)
-                .matchedGeometryEffect(id: answer.located[next].index, in: flight)
+            flyingChip(answer.located[next], number: next + 1, source: true)
         }
     }
 
@@ -157,8 +169,7 @@ struct EvidenceAnswerView: View {
                 .foregroundStyle(Color.accentColor)
             ForEach(Array(answer.located.prefix(now.flown).enumerated()), id: \.element.index) { number, item in
                 VStack(alignment: .leading, spacing: 4) {
-                    chip(item, number: number + 1)
-                        .matchedGeometryEffect(id: item.index, in: flight)
+                    flyingChip(item, number: number + 1, source: false)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: item.evidence.why)
                             .font(.system(size: 13))
@@ -171,13 +182,29 @@ struct EvidenceAnswerView: View {
                     .padding(.leading, 12)
                 }
                 .onHover { inside in
-                    hovered = inside ? item.index : nil
-                    pulse = false
-                    if inside, !reduceMotion {
-                        withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { pulse = true }
+                    if inside {
+                        guard hovered != item.index else { return }
+                        hovered = item.index
+                        guard !reduceMotion else { return }
+                        pulse = true
+                        withAnimation(.easeInOut(duration: 0.45).delay(0.35)) { pulse = false }
+                    } else if hovered == item.index {
+                        hovered = nil
+                        pulse = false
                     }
                 }
             }
+        }
+    }
+
+    /// The chip, matched to its landing spot only while it is the one in flight.
+    @ViewBuilder
+    private func flyingChip(_ item: LocatedEvidence, number: Int, source: Bool) -> some View {
+        let view = chip(item, number: number)
+        if flying == item.index {
+            view.matchedGeometryEffect(id: item.index, in: flight, isSource: source)
+        } else {
+            view
         }
     }
 

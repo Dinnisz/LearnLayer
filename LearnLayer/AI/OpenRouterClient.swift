@@ -4,6 +4,9 @@
 //
 
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Asks an LLM on OpenRouter for the JSON of steps that explains an equation.
 struct OpenRouterClient {
@@ -12,13 +15,24 @@ struct OpenRouterClient {
 
     private static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
 
+    /// Some providers drop `response_format` on a stream and the model then
+    /// writes a tool call (`<invoke name="respond">`) instead of JSON. Say so
+    /// in the request, and read that markup back when it happens anyway.
+    private static let jsonOnlyRule = """
+    Reply with one JSON object only. No Markdown fence, no prose before or after it, and no tool call. \
+    Never write <invoke>, <parameter>, <function_calls>, or <function_call>. The first character of the reply is {.
+    """
+
     enum Failure: LocalizedError {
         case http(status: Int, message: String)
         case emptyReply(String)
         case unreadableReply(String)
-        case cutOff(Int)
+        /// `finish_reason: length`. `partial` is whatever content came back before the limit; often empty.
+        case cutOff(Int, partial: String = "")
         /// A streamed reply that broke off or ended unreadable.
         case stream(String)
+        /// `-costCap` would be passed by this call. Nothing was sent.
+        case costCap
 
         var errorDescription: String? {
             switch self {
@@ -32,6 +46,8 @@ struct OpenRouterClient {
                 String(localized: "The explanation was too long and got cut off. Try again.")
             case .stream:
                 String(localized: "The explanation came back in a form LearnLayer can’t read.")
+            case .costCap:
+                String(localized: "The cost cap would be passed by the next call.")
             }
         }
 
@@ -40,14 +56,43 @@ struct OpenRouterClient {
             switch self {
             case .http(_, let message): message
             case .emptyReply(let raw), .unreadableReply(let raw): raw
-            case .cutOff(let tokens): "cut off at \(tokens) tokens"
+            case .cutOff(let tokens, let partial):
+                "finish_reason=length: cut off at \(tokens) tokens, " + (partial.isEmpty ? "content empty" : "content: \(partial)")
             case .stream(let reason): "stream: \(reason)"
+            case .costCap: "cost cap"
             }
         }
     }
 
-    func explanation(equation: String, context: String, history: String, language: String) async throws -> ExplanationScript {
-        try await explanationWithUsage(equation: equation, context: context, history: history, language: language).script
+    /// One allowed call's reservation. Settling it twice does nothing the second time.
+    /// Available in release builds so `stream` can take `nil` when no cap is set.
+    final class CallHold: @unchecked Sendable {
+        private let lock = NSLock()
+        private var estimate: Double?
+        /// No reservation, used when `-costCap` is not set.
+        init() {}
+        fileprivate init(estimate: Double) { self.estimate = estimate }
+        fileprivate func takeEstimate() -> Double? {
+            lock.lock()
+            defer { lock.unlock() }
+            let value = estimate
+            estimate = nil
+            return value
+        }
+    }
+
+    static func isCostCap(_ error: Error) -> Bool {
+        if case Failure.costCap = error { return true }
+        return false
+    }
+
+    func explanation(
+        equation: String, context: String, history: String, language: String,
+        study: EquationStudyAction? = nil, parsed: ParsedStandaloneMath? = nil
+    ) async throws -> ExplanationScript {
+        try await explanationWithUsage(
+            equation: equation, context: context, history: history, language: language, study: study, parsed: parsed
+        ).script
     }
 
     /// Models that refuse to answer without thinking first; for them the
@@ -55,10 +100,165 @@ struct OpenRouterClient {
     private static var reasoningRequired: Set<String> = []
 
     #if DEBUG
-    /// What the requests have cost so far, for the paper evaluation.
-    static var ledger = (calls: 0, cost: 0.0, tokens: 0)
-    /// `-costCap <dollars>`: the paper evaluation stops at once past it.
+    /// Lifetime cost of every launch, reloaded from disk.
+    static var ledger: CostLedger {
+        loadLedgerIfNeeded()
+        return ledgerStorage
+    }
+    /// What this launch has spent. `-costCap` compares this, not `ledger`.
+    static var spentThisRun: Double { runCost }
+    /// Calls recorded in this launch.
+    static var callsThisRun: Int { runCalls }
+    /// The paper evaluation's current item, so a parallel batch can still
+    /// say what each question cost.
+    @TaskLocal static var itemSpend: ItemSpend?
+    /// `-costCap <dollars>`: this launch stops once its own spend passes it.
     static var costCap: Double?
+    /// Set when a call was refused, or when a finished call still landed over the cap.
+    /// The evaluation writes its report and then exits. `record` does not exit by itself.
+    private(set) static var costCapExceeded = false
+    /// Estimates held by calls that have been allowed and not yet billed.
+    private static var reservedCost = 0.0
+    private static let spendLock = NSLock()
+    /// Tests point this at a temporary file. A unit test otherwise keeps the total in memory.
+    static var ledgerFileOverride: URL?
+    private static var ledgerStorage = CostLedger()
+    private static var ledgerLoaded = false
+    private static var runCost = 0.0
+    private static var runCalls = 0
+
+    /// What the next call is priced at before it is sent. High enough that a
+    /// run stops under `-costCap`: about 8 000 tokens of prompt, 2 000 more
+    /// per page image, and 5 000 tokens of reply. A solution with a page was
+    /// billed near $0.07; reserving 2 500 tokens of reply ($0.045) let the
+    /// next item start on the change.
+    static func estimatedCallCost(model: String, imageCount: Int, maxTokens: Int) -> Double {
+        let input = 8_000 + max(imageCount, 0) * 2_000
+        let output = min(max(maxTokens, 256), 5_000)
+        return ModelPrice.estimate(
+            model: model, promptTokens: input, completionTokens: output, cachedTokens: 0, totalTokens: input + output
+        )
+    }
+
+    /// True when `estimate` does not fit in what this run has left, counting
+    /// calls already reserved. Sets the cap flag. Does not hold the estimate:
+    /// the call reserves for itself, and this is the check before that call starts.
+    static func exceedsCap(_ estimate: Double) -> Bool {
+        spendLock.lock()
+        defer { spendLock.unlock() }
+        guard let cap = costCap else { return false }
+        if runCost + reservedCost + estimate > cap {
+            costCapExceeded = true
+            return true
+        }
+        return false
+    }
+
+    /// Voice turns use a short prompt and a small completion budget; cap stays under \$0.05.
+    static func estimatedVoiceTutorCallCost(model: String, maxTokens: Int) -> Double {
+        let input = 2_400
+        let output = min(max(maxTokens, 128), maxTokens)
+        return ModelPrice.estimate(
+            model: model, promptTokens: input, completionTokens: output, cachedTokens: 0, totalTokens: input + output
+        )
+    }
+
+    /// True when `estimate` still fits under the cap, counting calls already
+    /// in flight. The estimate stays reserved until `record` or `abandon`.
+    static func reserve(estimate: Double) -> CallHold? {
+        spendLock.lock()
+        defer { spendLock.unlock() }
+        guard let cap = costCap else { return CallHold() }
+        if runCost + reservedCost + estimate > cap {
+            costCapExceeded = true
+            return nil
+        }
+        reservedCost += estimate
+        return CallHold(estimate: estimate)
+    }
+
+    /// The call was not billed (it failed before a reply). Drops its reservation.
+    static func abandon(_ hold: CallHold?) {
+        guard let estimate = hold?.takeEstimate() else { return }
+        spendLock.lock()
+        reservedCost = max(0, reservedCost - estimate)
+        spendLock.unlock()
+    }
+
+    /// Adds one reply. A missing cost is priced from the token counts, never added as zero.
+    /// Does not exit: the caller writes what already finished, then stops.
+    static func record(_ usage: ReportedUsage, model: String, hold: CallHold? = nil) {
+        loadLedgerIfNeeded()
+        let billed = usage.billed(for: model)
+        let released = hold?.takeEstimate() ?? 0
+        spendLock.lock()
+        reservedCost = max(0, reservedCost - released)
+        ledgerStorage.add(cost: billed, tokens: usage.billedTokens)
+        runCost += billed
+        runCalls += 1
+        if let cap = costCap, runCost > cap { costCapExceeded = true }
+        let snapshot = ledgerStorage
+        let url = ledgerFileURL
+        spendLock.unlock()
+        itemSpend?.add(cost: billed, tokens: usage.billedTokens)
+        if let url {
+            snapshot.save(to: url)
+        }
+    }
+
+    static func resetLedgerForTesting(fileURL: URL?) {
+        spendLock.lock()
+        ledgerFileOverride = fileURL
+        ledgerStorage = CostLedger()
+        ledgerLoaded = false
+        runCost = 0
+        runCalls = 0
+        reservedCost = 0
+        costCap = nil
+        costCapExceeded = false
+        spendLock.unlock()
+        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+    }
+
+    static func dropLedgerMemoryForTesting() {
+        spendLock.lock()
+        ledgerStorage = CostLedger()
+        ledgerLoaded = false
+        runCost = 0
+        runCalls = 0
+        reservedCost = 0
+        costCapExceeded = false
+        spendLock.unlock()
+    }
+
+    /// Runs `body` while `record` adds this item's own spend.
+    static func tracking<T>(_ spend: ItemSpend, _ body: () async -> T) async -> T {
+        await $itemSpend.withValue(spend) { await body() }
+    }
+
+    private static var ledgerFileURL: URL? {
+        if let ledgerFileOverride { return ledgerFileOverride }
+        if isRunningUnitTests { return nil }
+        return CostLedger.defaultFileURL
+    }
+
+    private static var isRunningUnitTests: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        if environment["XCTestConfigurationFilePath"] != nil
+            || environment["XCTestBundlePath"] != nil
+            || environment["XCTestSessionIdentifier"] != nil {
+            return true
+        }
+        return ProcessInfo.processInfo.arguments.contains { $0.contains(".xctest") }
+    }
+
+    private static func loadLedgerIfNeeded() {
+        guard !ledgerLoaded else { return }
+        ledgerLoaded = true
+        if let url = ledgerFileURL {
+            ledgerStorage = CostLedger.load(from: url)
+        }
+    }
     #endif
     /// Schemas a provider found too large to enforce strictly; for them the
     /// schema is described in the prompt and plain JSON is asked for instead.
@@ -66,11 +266,12 @@ struct OpenRouterClient {
 
     /// The script plus what OpenRouter reports it cost, in US dollars (used by the evaluation).
     func explanationWithUsage(
-        equation: String, context: String, history: String, language: String
+        equation: String, context: String, history: String, language: String,
+        study: EquationStudyAction? = nil, parsed: ParsedStandaloneMath? = nil
     ) async throws -> (script: ExplanationScript, cost: Double?) {
         let (content, cost) = try await complete(
             system: ExplanationPrompt.system(language: language),
-            user: ExplanationPrompt.user(equation: equation, context: context, history: history),
+            user: ExplanationPrompt.user(equation: equation, context: context, history: history, study: study, parsed: parsed),
             schemaName: "explanation", schema: ExplanationPrompt.schema
         )
         return (try Self.script(fromContent: content), cost)
@@ -92,8 +293,11 @@ struct OpenRouterClient {
     }
 
     /// The same, streamed: `onContent` gets the reply so far as it arrives
-    /// (see `PartialJSON`). Throws `Failure.stream` when the stream breaks or
-    /// ends unreadable, so the caller can ask again without streaming.
+    /// (see `PartialJSON`). A tool-call reply is read back as JSON when it
+    /// carries the object, and rejected as soon as it doesn't, so the caller
+    /// does not pay for a second request it could have used. Throws
+    /// `Failure.stream` when the stream breaks or ends unreadable, so the
+    /// caller can ask again without streaming.
     func streamedSolution(
         groupText: String, labels: [String] = [], figureNote: String?, images: [Data] = [], language: String,
         onContent: @escaping (String) -> Void
@@ -106,7 +310,9 @@ struct OpenRouterClient {
         do {
             return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
         } catch {
-            throw Failure.stream("ended unreadable: \(error)")
+            // decode already logged the whole reply. Asking again is the second charge;
+            // a repaired card does not reach this catch.
+            throw Failure.stream("ended unreadable")
         }
     }
 
@@ -141,6 +347,106 @@ struct OpenRouterClient {
         return try Self.decode(Illustration.self, fromContent: content)
     }
 
+    /// The system and user text `voiceTutor` sends. Haiku or Sonnet is told the answer will be spoken aloud.
+    static func voiceTutorRequest(
+        transcript: String, question: String, page: String, subject: String?, language: String,
+        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified
+    ) -> (system: String, user: String) {
+        VoiceTutorPrompt.request(
+            transcript: transcript, question: question, page: page, subject: subject, language: language,
+            questionLabel: questionLabel, workContext: workContext, focus: focus
+        )
+    }
+
+    /// A spoken explanation and the marks to draw while it is said.
+    /// The caller picks Haiku or Sonnet with `VoiceTutorRouting`.
+    func voiceTutor(
+        transcript: String, question: String, page: String, subject: String?, language: String,
+        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified
+    ) async throws -> VoiceTutorReply {
+        let request = Self.voiceTutorRequest(
+            transcript: transcript, question: question, page: page, subject: subject, language: language,
+            questionLabel: questionLabel, workContext: workContext, focus: focus
+        )
+        return try await Self.voiceTurn(user: request.user) { user, maxTokens in
+            try await complete(
+                system: request.system, user: user,
+                schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: maxTokens
+            ).content
+        }
+    }
+
+    /// One voice turn: the first call, one retry, and up to `maxContinuations` for a reply cut off
+    /// at the token limit. `send` returns the model's content or throws `cutOff` (with what arrived)
+    /// or `emptyReply`. Separate from the network so a recorded reply can be replayed.
+    static func voiceTurn(
+        user: String, send: (_ user: String, _ maxTokens: Int) async throws -> String
+    ) async throws -> VoiceTutorReply {
+        var lastContent = ""
+        var lastCut: Int?
+        var accumulated: VoiceTutorReply?
+
+        func call(_ text: String, _ maxTokens: Int) async throws -> String {
+            do {
+                lastCut = nil
+                lastContent = try await send(text, maxTokens)
+            } catch Failure.cutOff(let tokens, let partial) {
+                lastCut = tokens
+                lastContent = partial
+                throw Failure.cutOff(tokens, partial: partial)
+            } catch Failure.emptyReply {
+                lastContent = ""
+            }
+            return lastContent
+        }
+        func usable(_ content: String) -> VoiceTutorReply? {
+            guard let reply = try? VoiceTutorReply.decode(from: content), !reply.spoken.isEmpty else { return nil }
+            return reply
+        }
+
+        var note: String?
+        for _ in 0..<2 {
+            do {
+                let content = try await call(note.map { user + "\n\n" + $0 } ?? user, VoiceTutorPrompt.initialMaxTokens)
+                if let reply = try? VoiceTutorReply.decode(from: content), !reply.isDegenerate { return reply }
+                note = VoiceTutorPrompt.retryNote
+            } catch Failure.cutOff {
+                // Cut off with nothing to speak (the budget went before the answer): ask again, shorter.
+                if let partial = usable(lastContent) { accumulated = partial; break }
+                note = VoiceTutorPrompt.shortNote
+            }
+        }
+        if accumulated == nil {
+            if lastCut == nil, let partial = usable(lastContent) { return partial }
+            if let tokens = lastCut { throw Failure.cutOff(tokens, partial: lastContent) }
+            throw lastContent.isEmpty
+                ? Failure.emptyReply("finish_reason=stop: content empty")
+                : Failure.unreadableReply(lastContent)
+        }
+
+        for _ in 0..<VoiceTutorPrompt.maxContinuations {
+            do {
+                let user = user + "\n\n" + VoiceTutorPrompt.continuationUser(partialJSON: lastContent)
+                let content = try await call(user, VoiceTutorPrompt.continuationMaxTokens)
+                guard let reply = try? VoiceTutorReply.decode(from: content), !reply.isDegenerate else { return accumulated! }
+                return accumulated!.merged(with: reply)
+            } catch Failure.cutOff {
+                if let partial = usable(lastContent) { accumulated = accumulated!.merged(with: partial) }
+            }
+        }
+        return accumulated!
+    }
+
+    /// Whether a graph or a diagram would make this explanation clearer. A short call to the fast model.
+    func visualAid(groupText: String, subject: String, part: ProblemSolution.Part, language: String) async throws -> VisualAid {
+        let (content, _) = try await complete(
+            system: VisualAidPrompt.system(language: language),
+            user: VisualAidPrompt.user(groupText: groupText, subject: subject, part: part),
+            schemaName: "visual", schema: VisualAidPrompt.schema, maxTokens: 500
+        )
+        return try Self.decode(VisualAid.self, fromContent: content)
+    }
+
     /// Help with a selected passage.
     func textHelp(passage: String, context: String, image: Data? = nil, language: String) async throws -> TextHelp {
         let (content, _) = try await complete(
@@ -152,15 +458,26 @@ struct OpenRouterClient {
         return try Self.decode(TextHelp.self, fromContent: content)
     }
 
+    /// A short JSON call (the question classifier). `timeout` is the request's own limit.
+    func briefJSON(
+        system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int, timeout: TimeInterval
+    ) async throws -> String {
+        try await complete(
+            system: system, user: user, images: images, schemaName: schemaName, schema: schema,
+            maxTokens: maxTokens, timeout: timeout
+        ).content
+    }
+
     /// Sends one request with a strict JSON schema and returns the reply's text.
     private func complete(
         system: String, user: String, images: [Data] = [], schemaName: String, schema: [String: Any], maxTokens: Int = 4000,
-        onContent: ((String) -> Void)? = nil
+        timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         for _ in 0..<3 {
             do {
                 return try await send(
-                    system: system, user: user, images: images, schemaName: schemaName, schema: schema, maxTokens: maxTokens, onContent: onContent
+                    system: system, user: user, images: images, schemaName: schemaName, schema: schema,
+                    maxTokens: maxTokens, timeout: timeout, onContent: onContent
                 )
             } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
                 Self.reasoningRequired.insert(model)
@@ -170,20 +487,16 @@ struct OpenRouterClient {
             }
         }
         return try await send(
-            system: system, user: user, images: images, schemaName: schemaName, schema: schema, maxTokens: maxTokens, onContent: onContent
+            system: system, user: user, images: images, schemaName: schemaName, schema: schema,
+            maxTokens: maxTokens, timeout: timeout, onContent: onContent
         )
     }
 
     private func send(
         system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int,
-        onContent: ((String) -> Void)? = nil
+        timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
-        // With a picture of the page, the message carries the text and the image.
-        let userContent: Any = images.isEmpty ? user : (
-            [["type": "text", "text": user]]
-                + images.map { ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + $0.base64EncodedString()]] }
-        ) as [[String: Any]]
-        var request = URLRequest(url: Self.endpoint, timeoutInterval: 90)
+        var request = URLRequest(url: Self.endpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -194,24 +507,26 @@ struct OpenRouterClient {
             "usage": ["include": true],
             // Room for the whole JSON; a cut-off reply can't be read at all.
             "max_tokens": maxTokens,
-            "messages": [
-                ["role": "system", "content": system],
-                ["role": "user", "content": userContent],
-            ],
         ]
         if Self.looseSchemas.contains(schemaName) {
             // Too big to enforce: describe it instead, and ask for JSON.
             let described = (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys]))
                 .flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            body["messages"] = [
-                ["role": "system", "content": system + "\n\nReply with one JSON object only, matching this JSON schema:\n" + described],
-                ["role": "user", "content": userContent],
-            ]
             body["response_format"] = ["type": "json_object"]
+            body["messages"] = [
+                ["role": "system", "content": OpenRouterMessages.systemContent(
+                    system: system + "\n\nMatch this JSON schema:\n" + described, model: model, jsonOnlyRule: Self.jsonOnlyRule
+                )],
+                ["role": "user", "content": OpenRouterMessages.userContent(text: user, images: images)],
+            ]
         } else {
             body["response_format"] = [
                 "type": "json_schema",
                 "json_schema": ["name": schemaName, "strict": true, "schema": schema],
+            ]
+            body["messages"] = [
+                ["role": "system", "content": OpenRouterMessages.systemContent(system: system, model: model, jsonOnlyRule: Self.jsonOnlyRule)],
+                ["role": "user", "content": OpenRouterMessages.userContent(text: user, images: images)],
             ]
         }
         if Self.reasoningRequired.contains(model) {
@@ -223,10 +538,20 @@ struct OpenRouterClient {
             // delay and eats the token budget.
             body["reasoning"] = ["enabled": false]
         }
+        #if DEBUG
+        let estimate = schemaName == "voiceTutor"
+            ? Self.estimatedVoiceTutorCallCost(model: model, maxTokens: maxTokens)
+            : Self.estimatedCallCost(model: model, imageCount: images.count, maxTokens: maxTokens)
+        guard let hold = Self.reserve(estimate: estimate) else { throw Failure.costCap }
+        defer { Self.abandon(hold) }
+        #else
+        let hold: CallHold? = nil
+        #endif
+
         if let onContent {
             body["stream"] = true
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            return try await stream(request, maxTokens: maxTokens, onContent: onContent)
+            return try await stream(request, maxTokens: maxTokens, hold: hold, onContent: onContent)
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
@@ -235,25 +560,21 @@ struct OpenRouterClient {
         guard (200..<300).contains(status) else {
             throw Failure.http(status: status, message: Self.errorMessage(in: data))
         }
-        if Self.finishReason(in: data) == "length" {
-            throw Failure.cutOff(maxTokens)
-        }
+        let usage = ReportedUsage(responseBody: data)
         #if DEBUG
-        Self.ledger.calls += 1
-        Self.ledger.cost += Self.cost(in: data) ?? 0
-        Self.ledger.tokens += Self.tokens(in: data)
-        if let cap = Self.costCap, Self.ledger.cost > cap {
-            print("Cost cap passed: $\(Self.ledger.cost) > $\(cap) after \(Self.ledger.calls) calls")
-            exit(3)
-        }
+        // A cut-off reply was still billed, so it counts before the throw.
+        Self.record(usage, model: model, hold: hold)
         #endif
-        return (try Self.content(ofResponse: data), Self.cost(in: data))
+        if Self.finishReason(in: data) == "length" {
+            throw Failure.cutOff(maxTokens, partial: (try? Self.content(ofResponse: data)) ?? "")
+        }
+        return (try Self.content(ofResponse: data), usage.billed(for: model))
     }
 
     /// Reads a streamed reply (server-sent events): each `data:` line carries
     /// a piece of the content; comments (": OPENROUTER PROCESSING") keep the
     /// connection alive; the last chunk carries the usage.
-    private func stream(_ request: URLRequest, maxTokens: Int, onContent: (String) -> Void) async throws -> (content: String, cost: Double?) {
+    private func stream(_ request: URLRequest, maxTokens: Int, hold: CallHold?, onContent: (String) -> Void) async throws -> (content: String, cost: Double?) {
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
@@ -267,13 +588,20 @@ struct OpenRouterClient {
                 let delta: Delta?
                 let finish_reason: String?
             }
-            struct Usage: Decodable { let cost: Double?; let total_tokens: Int? }
             struct ErrorBody: Decodable { let message: String }
             let choices: [Choice]?
-            let usage: Usage?
+            let usage: ReportedUsage?
             let error: ErrorBody?
         }
-        var content = "", cost: Double?, tokens = 0, finish: String?, done = false
+        var content = "", finish: String?, done = false
+        var running = ReportedUsage()
+        var toolCallSettled = false
+        // A stream that breaks or is rejected was still billed. Count it on the way out.
+        defer {
+            #if DEBUG
+            Self.record(running, model: model, hold: hold)
+            #endif
+        }
         do {
             for try await line in bytes.lines {
                 guard line.hasPrefix("data:") else { continue }
@@ -281,39 +609,43 @@ struct OpenRouterClient {
                 if payload == "[DONE]" { done = true; break }
                 guard let chunk = try? JSONDecoder().decode(Chunk.self, from: Data(payload.utf8)) else { continue }
                 if let error = chunk.error { throw Failure.stream("error mid-stream: \(error.message)") }
-                if let piece = chunk.choices?.first?.delta?.content, !piece.isEmpty {
-                    content += piece
-                    onContent(content)
-                }
                 if let reason = chunk.choices?.first?.finish_reason { finish = reason }
-                if let usage = chunk.usage { cost = usage.cost; tokens = usage.total_tokens ?? 0 }
+                if let usage = chunk.usage { running.merge(usage) }
+                if let piece = chunk.choices?.first?.delta?.content, !piece.isEmpty, !toolCallSettled {
+                    content += piece
+                    switch StreamedReply.event(for: content) {
+                    case .forward:
+                        onContent(content)
+                    case .hold:
+                        break
+                    case .json(let json):
+                        // The whole answer is in. Keep reading so the usage chunk still arrives.
+                        content = json
+                        toolCallSettled = true
+                        onContent(content)
+                    case .reject:
+                        // Stop the body here. Waiting it out, then asking again, is the double charge.
+                        throw Failure.stream("tool-call markup instead of JSON")
+                    }
+                }
             }
         } catch let failure as Failure {
             throw failure
         } catch {
             throw Failure.stream("broke off: \(error.localizedDescription)")
         }
-        if finish == "length" { throw Failure.cutOff(maxTokens) }
-        guard done || finish != nil else { throw Failure.stream("ended before the reply was finished") }
+        if !toolCallSettled, case .json(let json) = StreamedReply.event(for: content) {
+            content = json
+            toolCallSettled = true
+        } else if !toolCallSettled, StreamedReply.event(for: content) == .hold {
+            // A tool call cut off by the token limit is the usual cut-off, not a second request for the same format.
+            if finish == "length" { throw Failure.cutOff(maxTokens, partial: content) }
+            throw Failure.stream("tool-call markup instead of JSON")
+        }
+        if finish == "length", !toolCallSettled { throw Failure.cutOff(maxTokens, partial: content) }
+        guard done || finish != nil || toolCallSettled else { throw Failure.stream("ended before the reply was finished") }
         guard !content.isEmpty else { throw Failure.stream("empty") }
-        #if DEBUG
-        Self.ledger.calls += 1
-        Self.ledger.cost += cost ?? 0
-        Self.ledger.tokens += tokens
-        if let cap = Self.costCap, Self.ledger.cost > cap {
-            print("Cost cap passed: $\(Self.ledger.cost) > $\(cap) after \(Self.ledger.calls) calls")
-            exit(3)
-        }
-        #endif
-        return (content, cost)
-    }
-
-    private static func tokens(in data: Data) -> Int {
-        struct Body: Decodable {
-            struct Usage: Decodable { let total_tokens: Int? }
-            let usage: Usage?
-        }
-        return (try? JSONDecoder().decode(Body.self, from: data))?.usage?.total_tokens ?? 0
+        return (content, running.billed(for: model))
     }
 
     private static func finishReason(in data: Data) -> String? {
@@ -322,14 +654,6 @@ struct OpenRouterClient {
             let choices: [Choice]?
         }
         return (try? JSONDecoder().decode(Body.self, from: data))?.choices?.first?.finish_reason
-    }
-
-    private static func cost(in data: Data) -> Double? {
-        struct Body: Decodable {
-            struct Usage: Decodable { let cost: Double? }
-            let usage: Usage?
-        }
-        return (try? JSONDecoder().decode(Body.self, from: data))?.usage?.cost
     }
 
     /// Reads the script out of an OpenRouter chat completion response.
@@ -353,20 +677,53 @@ struct OpenRouterClient {
         return content
     }
 
+    /// A dropped connection or a gateway error, not a bad answer. `-solve` retries these.
+    static func isTransient(_ error: Error) -> Bool {
+        if error is CancellationError { return false }
+        if let urlError = error as? URLError { return NetworkFailure.isRetryable(urlCode: urlError.code) }
+        if case Failure.http(let status, _) = error { return NetworkFailure.isRetryable(status: status) }
+        return false
+    }
+
+    static let networkFailurePrefix = NetworkFailure.messagePrefix
+
+    static func isTransientMessage(_ message: String) -> Bool {
+        NetworkFailure.isRetryableMessage(message)
+    }
+
     /// Decodes the model's JSON, tolerating a Markdown code fence around it.
     static func script(fromContent content: String) throws -> ExplanationScript {
         try decode(ExplanationScript.self, fromContent: content)
     }
 
     static func decode<T: Decodable>(_ type: T.Type, fromContent content: String) throws -> T {
+        let content = ToolCallMarkup.jsonObject(in: content) ?? content
         guard let start = content.firstIndex(of: "{"), let end = content.lastIndex(of: "}") else {
-            throw Failure.unreadableReply(String(content.prefix(1500)))
+            logUnreadable(content, reason: "no JSON object")
+            throw Failure.unreadableReply(content)
         }
-        do {
-            return try JSONDecoder().decode(T.self, from: Data(content[start...end].utf8))
-        } catch {
-            throw Failure.unreadableReply("\(error)\n---\n" + String(content.prefix(1500)))
+        let slice = String(content[start...end])
+        let repaired = SolutionJSON.repaired(slice)
+        var attempts = [slice]
+        if repaired != slice { attempts.append(repaired) }
+        if let closed = PartialJSON.repaired(slice), !attempts.contains(closed) { attempts.append(closed) }
+        var lastError: Error?
+        for candidate in attempts {
+            do {
+                return try JSONDecoder().decode(T.self, from: Data(candidate.utf8))
+            } catch {
+                lastError = error
+            }
         }
+        logUnreadable(content, reason: String(describing: lastError))
+        throw Failure.unreadableReply(content)
+    }
+
+    /// The whole reply, not a prefix. A cut at 1500 hid the broken card.
+    private static func logUnreadable(_ content: String, reason: String) {
+        #if DEBUG
+        print("Unreadable solution JSON (\(reason)):\n\(content)")
+        #endif
     }
 
     private static func errorMessage(in data: Data) -> String {

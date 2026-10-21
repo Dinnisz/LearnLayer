@@ -24,19 +24,90 @@ struct ProblemSolution: Codable {
     var figure: String?
     /// Formulas the solution relies on, kept at hand beside it.
     var formulas: [Formula]?
+
+    /// Formulas a step of this part actually names or writes. A formula that
+    /// only another part of the group uses stays off this part's stage.
+    func formulas(for part: Part) -> [Formula] {
+        let haystack = ([part.asks, part.hint, part.answer.text, part.answerLatex ?? ""]
+            + part.steps
+            + (part.cards ?? []).flatMap { [$0.title, $0.note ?? "", $0.latex] }
+        ).joined(separator: "\n")
+        return (formulas ?? []).filter { FormulaUse.isReferenced(name: $0.name, latex: $0.latex, in: haystack) }
+    }
+
+    /// Formulas a step actually names or writes. The rest stay off the stage.
+    var formulasAtHand: [Formula] {
+        let haystack = parts.map { part in
+            ([part.asks, part.hint, part.answer.text, part.answerLatex ?? ""]
+                + part.steps
+                + (part.cards ?? []).flatMap { [$0.title, $0.note ?? "", $0.latex] }
+            ).joined(separator: "\n")
+        }.joined(separator: "\n")
+        return (formulas ?? []).filter { FormulaUse.isReferenced(name: $0.name, latex: $0.latex, in: haystack) }
+    }
     /// A drawing would help: something varies (a function, motion, a field) or
     /// a student would sketch what the exam doesn't print. Decides "Draw It".
     var drawing = false
+    /// Kept so a reply that still includes it can be read. It does not choose
+    /// the model and it does not escalate.
+    var confidence: Double? = nil
 
     /// Languages, literature and philosophy are never drawn, whatever the model says.
-    var canDraw: Bool {
+    var subjectAllowsDrawing: Bool {
         let subject = subject.lowercased()
         let neverDrawn = [
             "portugu", "english", "inglês", "ingles", "french", "francês", "frances", "français", "german", "alemão",
             "spanish", "espanhol", "español", "latin", "latim", "língua", "lingua", "language", "literat",
             "filosof", "philosoph",
         ]
-        return drawing && !neverDrawn.contains { subject.contains($0) }
+        return !neverDrawn.contains { subject.contains($0) }
+    }
+
+    var canDraw: Bool { drawing && subjectAllowsDrawing }
+
+    /// The model said a figure is missing, but the question does not depend on
+    /// one: Portuguese, French, English or Philosophy, or a written answer from
+    /// a text that is not led by a diagram.
+    func ignoresMissingFigure(questionText: String) -> Bool {
+        if Self.isLanguageOrPhilosophy(subject) { return true }
+        let calculates = parts.contains { part in
+            part.answer.expression != nil || part.equation != nil || part.signTable != nil
+                || part.complex != nil || part.space != nil
+        }
+        if calculates { return false }
+        if parts.contains(where: { $0.evidence?.isEmpty == false || $0.paragraphs?.isEmpty == false }) { return true }
+        return Self.isDocumentQuestion(questionText) && !Self.isDiagramLed(questionText)
+    }
+
+    /// Portuguese and English names of the same subject. "French" does not
+    /// contain "franc" (Francês / Français do), so both stems are listed.
+    private static func isLanguageOrPhilosophy(_ subject: String) -> Bool {
+        let name = subject.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        let stems = [
+            "portugu", // Português, Portuguese
+            "ingles", "english",
+            "franc", "french",
+            "filosof", "philosoph",
+        ]
+        return stems.contains { name.contains($0) }
+    }
+
+    /// "o texto", "le document" — not "contexto", which only contains the letters.
+    private static func isDocumentQuestion(_ text: String) -> Bool {
+        let folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        let pattern = #"\b(textos?|textes?|excertos?|extraits?|documentos?|documents?|poemas?|poemes?|cantigas?|passages?|extracts?)\b"#
+        return folded.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    /// The stem sends the student to a printed diagram, so a missing figure is real.
+    private static func isDiagramLed(_ text: String) -> Bool {
+        var folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        for phrase in ["figura de estilo", "figura de retorica", "figure de style", "figure of speech", "rhetorical figure"] {
+            folded = folded.replacingOccurrences(of: phrase, with: " ")
+        }
+        if folded.contains("figura seguinte") || folded.contains("figure below") || folded.contains("figura abaixo") { return true }
+        let pattern = #"\b(observe|observa|na|da|a partir da|from the|in the|see the)\s+(?:(?:a|o|the)\s+)?(figura|figure|grafico|diagrama|diagram)\b"#
+        return folded.range(of: pattern, options: .regularExpression) != nil
     }
 
     struct Formula: Codable {
@@ -158,10 +229,23 @@ struct ProblemSolution: Codable {
 
     /// The part with this label, however the brackets are written ("c)", "(c)", "c").
     func part(_ label: String) -> Part? {
-        func plain(_ text: String) -> String {
-            text.lowercased().filter { !"()[]. ".contains($0) }
-        }
-        return parts.first { $0.label == label } ?? parts.first { plain($0.label) == plain(label) }
+        parts.first { $0.label == label } ?? parts.first { Self.plain($0.label) == Self.plain(label) }
+    }
+
+    private static func plain(_ text: String) -> String {
+        text.lowercased().filter { !"()[]. ".contains($0) }
+    }
+
+    /// Only the parts that were asked for. A picture of a whole page can show
+    /// other questions, and the model may answer those too; they are dropped.
+    /// Left whole when none of the labels match, so a relabelled answer survives.
+    func restricted(to labels: [String]) -> ProblemSolution {
+        guard !labels.isEmpty else { return self }
+        let kept = parts.filter { part in labels.contains { $0 == part.label || Self.plain($0) == Self.plain(part.label) } }
+        guard !kept.isEmpty, kept.count < parts.count else { return self }
+        var copy = self
+        copy.parts = kept
+        return copy
     }
 }
 
@@ -170,7 +254,7 @@ struct ProblemSolution: Codable {
 extension ProblemSolution {
     // In the order the reply is written (see ProblemPrompt).
     private enum CodingKeys: String, CodingKey {
-        case subject, figure, parts, checks, graph, needsFigure, timing, formulas, drawing
+        case subject, figure, parts, checks, graph, needsFigure, timing, formulas, drawing, confidence
     }
 
     init(from decoder: Decoder) throws {
@@ -184,6 +268,7 @@ extension ProblemSolution {
         figure = try? container.decodeIfPresent(String.self, forKey: .figure)
         formulas = try? container.decodeIfPresent([Formula].self, forKey: .formulas)
         drawing = (try? container.decodeIfPresent(Bool.self, forKey: .drawing)) ?? false
+        confidence = try? container.decodeIfPresent(Double.self, forKey: .confidence)
     }
 }
 
@@ -202,10 +287,14 @@ extension ProblemSolution.Part {
         asks = try container.decodeIfPresent(String.self, forKey: .asks) ?? ""
         hint = try container.decodeIfPresent(String.self, forKey: .hint) ?? ""
         steps = try container.decodeIfPresent([String].self, forKey: .steps) ?? []
-        answer = try container.decodeIfPresent(ProblemSolution.Answer.self, forKey: .answer) ?? .init(text: "", expression: nil)
+        if let text = try? container.decodeIfPresent(String.self, forKey: .answer) {
+            answer = ProblemSolution.Answer(text: text, expression: nil)
+        } else {
+            answer = (try? container.decodeIfPresent(ProblemSolution.Answer.self, forKey: .answer)) ?? .init(text: "", expression: nil)
+        }
         uses = (try? container.decodeIfPresent([String].self, forKey: .uses)) ?? []
         followUps = try? container.decodeIfPresent([String].self, forKey: .followUps)
-        cards = try? container.decodeIfPresent([ProblemSolution.Card].self, forKey: .cards)
+        cards = Self.lossyCards(from: container)
         answerLatex = try? container.decodeIfPresent(String.self, forKey: .answerLatex)
         signTable = try? container.decodeIfPresent(SignTable.self, forKey: .signTable)
         continuity = try? container.decodeIfPresent(Continuity.self, forKey: .continuity)
@@ -214,5 +303,48 @@ extension ProblemSolution.Part {
         figureTopic = try? container.decodeIfPresent(String.self, forKey: .figureTopic)
         complex = try? container.decodeIfPresent(ComplexFigure.self, forKey: .complex)
         space = try? container.decodeIfPresent(SpaceFigure.self, forKey: .space)
+    }
+
+    /// One bad card is dropped. The cards around it stay.
+    private static func lossyCards(from container: KeyedDecodingContainer<CodingKeys>) -> [ProblemSolution.Card]? {
+        guard container.contains(.cards) else { return nil }
+        if (try? container.decodeNil(forKey: .cards)) == true { return nil }
+        guard var array = try? container.nestedUnkeyedContainer(forKey: .cards) else { return nil }
+        var cards: [ProblemSolution.Card] = []
+        while !array.isAtEnd {
+            if let card = try? array.decode(ProblemSolution.Card.self) {
+                cards.append(card)
+                continue
+            }
+            guard (try? array.decode(JSONSkip.self)) != nil else { break }
+        }
+        return cards
+    }
+}
+
+/// Consumes one JSON value so a card the model mangled doesn't discard the others.
+private struct JSONSkip: Decodable {
+    init(from decoder: Decoder) throws {
+        if let keyed = try? decoder.container(keyedBy: AnyKey.self) {
+            for key in keyed.allKeys { _ = try keyed.decode(JSONSkip.self, forKey: key) }
+            return
+        }
+        if var unkeyed = try? decoder.unkeyedContainer() {
+            while !unkeyed.isAtEnd { _ = try unkeyed.decode(JSONSkip.self) }
+            return
+        }
+        let single = try decoder.singleValueContainer()
+        if single.decodeNil() { return }
+        if (try? single.decode(Bool.self)) != nil { return }
+        if (try? single.decode(Double.self)) != nil { return }
+        if (try? single.decode(String.self)) != nil { return }
+        throw DecodingError.dataCorruptedError(in: single, debugDescription: "unreadable value")
+    }
+
+    private struct AnyKey: CodingKey {
+        var stringValue: String
+        var intValue: Int?
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { self.stringValue = "\(intValue)"; self.intValue = intValue }
     }
 }

@@ -149,6 +149,10 @@ struct SolutionSteps: View {
 struct SolutionOverview: View {
     let session: QuestionSession
     let part: ProblemSolution.Part
+    /// A short window: a step shows its title until it is opened.
+    var compact = false
+    /// False when the answer is drawn full-width above a figure column.
+    var showsAnswer = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -157,15 +161,22 @@ struct SolutionOverview: View {
         return part.steps.map { ProblemSolution.Card(title: "", note: $0) }
     }
 
+    private var notationLanguage: String {
+        let text = session.question.groupText.isEmpty ? session.question.text : session.question.groupText
+        return SolutionProvider.language(of: text)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SolutionAnswer(session: session, part: part)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: compact ? 6 : 14) {
+            if showsAnswer {
+                SolutionAnswer(session: session, part: part)
+                    .padding(.horizontal, compact ? 10 : 14)
+                    .padding(.vertical, compact ? 2 : 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
+            }
+            LazyVStack(alignment: .leading, spacing: compact ? 1 : 4) {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     row(step, index: index)
                 }
@@ -176,7 +187,10 @@ struct SolutionOverview: View {
 
     private func row(_ step: ProblemSolution.Card, index: Int) -> some View {
         let selected = session.selectedStep == index
-        let note = step.note.map { $0.contains("\\") || $0.contains("^{") || $0.contains("_{") ? LatexText.unicode($0) : $0 } ?? ""
+        let note = ExamNotation.trig(inProse: step.note ?? "", language: notationLanguage)
+        let formula = ExamNotation.trig(inLatex: step.latex, language: notationLanguage)
+        // In a short window the formula waits until the step is opened, unless it is all the step says.
+        let showsFormula = !compact || selected || step.title.isEmpty
         return HStack(alignment: .top, spacing: 10) {
             Text(verbatim: "\(index + 1)")
                 .font(.system(size: 12, weight: .semibold).monospacedDigit())
@@ -186,28 +200,29 @@ struct SolutionOverview: View {
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 4) {
                 if !step.title.isEmpty {
-                    Text(verbatim: step.title).font(.system(size: 14, weight: .semibold))
+                    Text(verbatim: step.title).font(.system(size: compact ? 13 : 14, weight: .semibold))
                 }
                 // A formula that only repeats an option's letter ("(C)") says nothing.
-                if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty,
-                   LatexText.unicode(step.latex).range(of: #"^\(?[A-Ea-e]\)?\.?$"#, options: .regularExpression) == nil {
-                    MathView(latex: step.latex, fontSize: selected ? 19 : 17)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                if showsFormula, !formula.trimmingCharacters(in: .whitespaces).isEmpty,
+                   !formulaRepeats(formula, note: note),
+                   LatexText.unicode(formula).range(of: #"^\(?[A-Ea-e]\)?\.?$"#, options: .regularExpression) == nil {
+                    let formulaSize: CGFloat = selected ? 19 : (compact ? 16 : 17)
+                    let reserved = NoteLayout.pieceSize(text: formula, isMath: true, fontSize: Double(formulaSize))
+                    MathView(latex: formula, fontSize: formulaSize)
+                        .frame(maxWidth: .infinity, minHeight: CGFloat(reserved.height), alignment: .leading)
                 }
-                if !note.isEmpty {
-                    // One grey line; the whole reason once the step is opened.
-                    Text(verbatim: note)
-                        .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(selected ? 0.8 : 0.55))
-                        .lineLimit(selected ? nil : 1)
-                        .fixedSize(horizontal: false, vertical: selected)
+                if !note.isEmpty, !compact || selected || step.title.isEmpty {
+                    // One grey line in a short window until the step is opened.
+                    // A tall window shows the whole reason: the right of the
+                    // stage is empty, so the line must not end in an ellipsis.
+                    NoteText(note: note, fontSize: compact ? 12 : 13, selected: selected, expands: selected || !compact)
                 }
                 if selected, let branches = step.branches, !branches.isEmpty {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(branches.enumerated()), id: \.offset) { _, branch in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(verbatim: branch.title).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
-                                MathView(latex: branch.latex, fontSize: 17)
+                                MathView(latex: ExamNotation.trig(inLatex: branch.latex, language: notationLanguage), fontSize: 17)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -215,11 +230,25 @@ struct SolutionOverview: View {
                 }
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
+        .padding(.horizontal, compact ? 4 : 6)
+        .padding(.vertical, compact ? 1 : 5)
         .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(selected ? 0.07 : 0)))
         .contentShape(Rectangle())
         .onTapGesture { session.select(step: index) }
+    }
+
+    /// The formula is the same sentence as the note (accented words, an interval).
+    /// Drawing both piles one on the other. A real equation stays.
+    private func formulaRepeats(_ formula: String, note: String) -> Bool {
+        guard !note.isEmpty else { return false }
+        let plain = LatexText.unicode(formula)
+        let words = LatexText.isProse(formula)
+            || LatexText.accentedTextPieces(MathView.withAccents(formula)) != nil
+            || (plain.range(of: #"\p{L}{4,}"#, options: .regularExpression) != nil
+                && plain.contains { "[]".contains($0) }
+                && !plain.contains("="))
+        guard words else { return false }
+        return NoteMath.sameSentence(plain, LatexText.unicode(note))
     }
 }
 
@@ -233,15 +262,11 @@ struct SolutionAnswer: View {
             Text("Answer")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
-            if let latex = part.answerLatex, !latex.isEmpty {
-                MathView(latex: latex, fontSize: 23)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                Text(verbatim: part.answer.text)
-                    .font(LatexText.isProsePlain(part.answer.text)
-                          ? .system(size: 17, weight: .medium) : .custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            AnswerBodyView(
+                text: part.answer.text,
+                latex: part.answerLatex,
+                language: SolutionProvider.language(of: session.question.text)
+            )
             if !session.isConfirmed {
                 Label(
                     session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",
@@ -261,16 +286,22 @@ struct SolutionFigureView: View {
     /// The step reached: labels tied to a step show from it on.
     var step: Int = .max
 
+    @State private var onScreen = false
+
     var body: some View {
-        switch figure {
-        case .table(let table):
-            SignTableView(table: table)
-                .frame(maxWidth: .infinity, alignment: .center)
-        case .drawing(let drawing):
-            IllustrationView(scene: drawing, revealed: revealed, step: step)
-        case .space(let space):
-            SpaceFigureView(figure: space, step: step)
+        Group {
+            switch figure {
+            case .table(let table):
+                SignTableView(table: table)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            case .drawing(let drawing):
+                IllustrationView(scene: drawing, revealed: revealed, step: step, playsWhenVisible: onScreen)
+            case .space(let space):
+                SpaceFigureView(figure: space, step: step)
+            }
         }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 }
 
@@ -337,5 +368,83 @@ enum FitReport {
         let scale = last.height / last.natural
         return scale >= floor ? String(format: "scaled %.2f", scale) : String(format: "SCROLLS (needs %.2f: %.0f in %.0f)", scale, last.natural, last.height)
     }
+
+    /// The scale `FitToHeight` applied. Floor 1 means the panel scrolls
+    /// instead of shrinking, so this stays 1.
+    static func panelScale(floor: CGFloat = 1) -> CGFloat {
+        guard let last, last.natural > 0, last.natural > last.height + 1 else { return 1 }
+        return max(floor, last.height / last.natural)
+    }
 }
 #endif
+
+/// A step's note: words as text, the maths inside them typeset.
+struct NoteText: View {
+    let note: String
+    var fontSize: CGFloat
+    var selected: Bool
+    /// The whole note, including its maths. A short unopened step stays one line.
+    var expands = false
+
+    var body: some View {
+        let pieces = NoteMath.pieces(note)
+        if pieces.contains(where: \.isMath), expands {
+            noteLine(pieces)
+        } else {
+            let preview = note.contains("\\") || note.contains("^{") || note.contains("_{") ? LatexText.unicode(note) : note
+            Text(verbatim: preview)
+                .font(.system(size: fontSize))
+                .foregroundStyle(.white.opacity(expands ? 0.8 : 0.55))
+                .lineLimit(expands ? nil : 1)
+                .fixedSize(horizontal: false, vertical: expands)
+        }
+    }
+
+    private func notePiece(_ piece: NoteMath.Piece) -> some View {
+        Group {
+            if piece.isMath {
+                MathView(latex: NoteMath.latex(piece.text), fontSize: fontSize + 2, inline: true)
+            } else {
+                Text(verbatim: piece.text)
+                    .font(.system(size: fontSize))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .fixedSize(horizontal: true, vertical: true)
+            }
+        }
+    }
+
+    /// A word, a formula, or a formula with the punctuation glued to it.
+    @ViewBuilder private func noteItem(_ item: [NoteMath.Piece]) -> some View {
+        if item.count == 1, let piece = item.first {
+            notePiece(piece)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                ForEach(Array(item.enumerated()), id: \.offset) { _, piece in
+                    notePiece(piece)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func noteLine(_ pieces: [NoteMath.Piece]) -> some View {
+        let items = NoteLayout.items(pieces)
+        #if canImport(SwiftMath)
+        let estimates = items.map { item -> CGSize in
+            let sizes = item.map { NoteLayout.pieceSize(text: $0.text, isMath: $0.isMath, fontSize: Double(fontSize)) }
+            return CGSize(width: sizes.reduce(0) { $0 + $1.width }, height: sizes.map(\.height).max() ?? 0)
+        }
+        // The spacing is the note's word space.
+        FlowLayout(spacing: fontSize * 0.26, lineSpacing: fontSize * 0.28, estimates: estimates) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                noteItem(item)
+            }
+        }
+        #else
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                noteItem(item)
+            }
+        }
+        #endif
+    }
+}

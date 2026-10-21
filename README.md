@@ -1,0 +1,1 @@
+The default spoken tutor is ElevenLabs `river` on OpenRouter: the models-API premade voice that is relaxed and gender-neutral, so the assistant stays calm, clear, and mid-pitch in pt-PT, en, es, fr, and de.

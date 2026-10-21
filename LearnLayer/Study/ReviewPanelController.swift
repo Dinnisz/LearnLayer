@@ -6,6 +6,11 @@
 import AppKit
 import SwiftUI
 
+/// Posted when Today needs a reader window to open a paper (no reader is attached).
+extension Notification.Name {
+    static let learnLayerOpenStudy = Notification.Name("LearnLayer.openStudy")
+}
+
 /// The review panel opened from the notch pill: a dark, centred panel that
 /// goes through today's cards. `Esc` closes it.
 final class ReviewPanelController {
@@ -25,12 +30,42 @@ final class ReviewPanelController {
         })
     }
 
-    /// Opens a card's PDF in the reading window, when one can show it.
+    func showToday() {
+        present(TodayOverviewView(
+            store: StudyStore.shared,
+            onReview: { [weak self] in self?.show() },
+            onWeakSpots: { [weak self] in self?.showWeakSpots() },
+            onOpenDocument: { [weak self] name in self?.openDocument(named: name) },
+            onClose: { [weak self] in self?.panel?.orderOut(nil) }
+        ))
+    }
+
+    /// Opens a card's PDF in the reading window, or asks a reader window to appear.
     private var openHandler: ((ReviewCard) -> Void)? {
-        guard let reader = NotchPillController.shared.island.reader else { return nil }
-        return { [weak self, weak reader] card in
-            if reader?.show(card) == true { self?.panel?.orderOut(nil) }
+        { [weak self] card in
+            if NotchPillController.shared.island.reader?.show(card) == true {
+                self?.panel?.orderOut(nil)
+                return
+            }
+            var info: [AnyHashable: Any] = ["card": card]
+            if let url = StudyStore.shared.documentURL(named: card.documentName) {
+                info["url"] = url
+            }
+            NotificationCenter.default.post(name: .learnLayerOpenStudy, object: nil, userInfo: info)
+            self?.panel?.orderOut(nil)
         }
+    }
+
+    private func openDocument(named name: String) {
+        guard let url = StudyStore.shared.documentURL(named: name) else { return }
+        if let reader = NotchPillController.shared.island.reader {
+            reader.open(url)
+            reader.pdfView?.window?.makeKeyAndOrderFront(nil)
+            panel?.orderOut(nil)
+            return
+        }
+        NotificationCenter.default.post(name: .learnLayerOpenStudy, object: nil, userInfo: ["url": url])
+        panel?.orderOut(nil)
     }
 
     private func present(_ view: some View) {

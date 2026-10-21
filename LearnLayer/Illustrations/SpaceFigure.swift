@@ -3,7 +3,7 @@
 //  LearnLayer
 //
 
-import SwiftUI
+import Foundation
 
 /// Points, a line and a plane in an Oxyz frame, from the question's data:
 /// the app checks each against the others and draws what holds in a small
@@ -46,22 +46,40 @@ struct SpaceFigure: Codable, Equatable {
 
     /// Only what checks out: finite points, edges between known points, a
     /// line through the points it names, a plane holding the points it
-    /// names. Nil when nothing is left to draw.
+    /// names. Nil when nothing is left to draw. A rectangular box named by
+    /// some of A…H is completed from the corners the data already fixes.
     func validated() -> SpaceFigure? {
-        var figure = self
-        figure.points = points.filter { [$0.x, $0.y, $0.z].allSatisfy(\.isFinite) && !$0.name.isEmpty }
+        var figure = fillingRectangularBox()
+        // "O" is the origin, drawn once beside A. A point of that name is a
+        // second mark, and in this projection it lands inside the box.
+        figure.points = figure.points.filter {
+            [$0.x, $0.y, $0.z].allSatisfy(\.isFinite) && !$0.name.isEmpty && $0.name != "O"
+        }
         let named = Dictionary(figure.points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
         let scale = max(1, figure.points.map { $0.vector.length }.max() ?? 1)
-        figure.edges = edges?.filter { Self.ends(of: $0, in: named) != nil }
-        if let line {
-            let ok: Bool = {
-                guard let p = Vector3(line.point), let d = Vector3(line.direction), d.length > 1e-9 else { return false }
-                return (line.through ?? []).allSatisfy { name in
-                    guard let q = named[name] else { return false }
-                    return (q - p).cross(d).length <= 1e-6 * scale * d.length + 1e-9
+        figure.edges = figure.edges?.filter { Self.ends(of: $0, in: named) != nil }
+        if var line = figure.line {
+            let known = (line.through ?? []).compactMap { named[$0] }
+            if known.count >= 2, (known[1] - known[0]).length > 1e-9 {
+                // The named points are the line. A direction that misses them
+                // is replaced by the segment they actually determine.
+                let a = known[0], b = known[1]
+                line.point = [a.x, a.y, a.z]
+                line.direction = [b.x - a.x, b.y - a.y, b.z - a.z]
+                if line.name == nil || line.name?.isEmpty == true {
+                    line.name = (line.through ?? []).prefix(2).joined()
                 }
-            }()
-            if !ok { figure.line = nil }
+                figure.line = line
+            } else {
+                let ok: Bool = {
+                    guard let p = Vector3(line.point), let d = Vector3(line.direction), d.length > 1e-9 else { return false }
+                    return (line.through ?? []).allSatisfy { name in
+                        guard let q = named[name] else { return false }
+                        return (q - p).cross(d).length <= 1e-6 * scale * d.length + 1e-9
+                    }
+                }()
+                if !ok { figure.line = nil }
+            }
         }
         if let plane {
             let ok: Bool = {
@@ -77,6 +95,52 @@ struct SpaceFigure: Codable, Equatable {
         return figure
     }
 
+    /// A rectangular box named by some of A…H is completed from the corners
+    /// the reply gives, and from a line named through D and H. When the model
+    /// lists all eight letters but misplaced one, the trusted D–H–G (and C)
+    /// anchors from the exam still determine the solid.
+    func fillingRectangularBox() -> SpaceFigure {
+        let named = Dictionary(points.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let cornerNames = Set(BoxCompletion.corners.map(\.name))
+        guard cornerNames.contains(where: { named[$0] != nil }) else { return self }
+        var edgeDH: Vector3?
+        if let line, Set(line.through ?? []).isSuperset(of: ["D", "H"]) || line.name == "DH",
+           let direction = Vector3(line.direction), direction.length > 1e-9 {
+            if named["D"] == nil || named["H"] == nil {
+                edgeDH = direction
+            } else if let d = named["D"], let h = named["H"] {
+                let dh = h.vector - d.vector
+                if dh.length > 1e-9,
+                   dh.cross(direction).length <= 1e-6 * max(dh.length, direction.length) * direction.length {
+                    edgeDH = direction
+                }
+            }
+        }
+        var given: [String: Vector3] = [:]
+        for name in BoxCompletion.corners.map(\.name) {
+            if let vertex = named[name] { given[name] = vertex.vector }
+        }
+        var anchor: [String: Vector3]?
+        if named["D"] != nil, named["H"] != nil, named["G"] != nil {
+            anchor = [
+                "D": named["D"]!.vector,
+                "H": named["H"]!.vector,
+                "G": named["G"]!.vector,
+            ]
+            if let c = named["C"] { anchor!["C"] = c.vector }
+        }
+        guard let corners = (anchor.flatMap { BoxCompletion.complete($0, edgeDH: edgeDH) })
+            ?? BoxCompletion.complete(given, edgeDH: edgeDH) else { return self }
+        let built = BoxCompletion.corners.map { corner -> Vertex in
+            let p = corners[corner.name]!
+            return Vertex(name: corner.name, x: p.x, y: p.y, z: p.z)
+        }
+        var figure = self
+        figure.points = built + points.filter { !cornerNames.contains($0.name) }
+        figure.edges = BoxCompletion.edges
+        return figure
+    }
+
     /// "AB" or "A-B" → the two points; names may be longer than a letter ("A1B1" isn't read).
     static func ends(of edge: String, in named: [String: Vector3]) -> (Vector3, Vector3)? {
         let parts = edge.contains("-") ? edge.split(separator: "-").map(String.init) : edge.count == 2 ? edge.map(String.init) : []
@@ -85,233 +149,63 @@ struct SpaceFigure: Codable, Equatable {
     }
 }
 
-struct Vector3: Equatable {
-    var x, y, z: Double
+extension SpaceFigure {
+    /// The turn and tilt a still picture shows: open enough that no face is edge-on.
+    static let stillYaw = 0.62, stillPitch = 0.48
 
-    init(_ x: Double, _ y: Double, _ z: Double) { self.x = x; self.y = y; self.z = z }
-
-    init?(_ values: [Double]) {
-        guard values.count == 3, values.allSatisfy(\.isFinite) else { return nil }
-        self.init(values[0], values[1], values[2])
+    /// The figure laid out for a still 10 × 6 picture, its names sized as the
+    /// renderer draws a 14 pt label at about 46 points a unit.
+    func stillDrawing() -> Drawing? {
+        guard let figure = validated() else { return nil }
+        let text = 14.0 / 46
+        let frame = Frame(width: 10, height: 6, yUp: true, textSize: text, axes: false)
+        return figure.drawing(yaw: Self.stillYaw, pitch: Self.stillPitch, in: frame) { string, _ in
+            (Double(string.count) * 0.62 * text + 0.06, 1.25 * text)
+        }
     }
 
-    static func + (a: Vector3, b: Vector3) -> Vector3 { Vector3(a.x + b.x, a.y + b.y, a.z + b.z) }
-    static func - (a: Vector3, b: Vector3) -> Vector3 { Vector3(a.x - b.x, a.y - b.y, a.z - b.z) }
-    static func * (a: Vector3, k: Double) -> Vector3 { Vector3(a.x * k, a.y * k, a.z * k) }
-    func dot(_ b: Vector3) -> Double { x * b.x + y * b.y + z * b.z }
-    func cross(_ b: Vector3) -> Vector3 { Vector3(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x) }
-    var length: Double { dot(self).squareRoot() }
-    subscript(axis: Int) -> Double { axis == 0 ? x : axis == 1 ? y : z }
-}
-
-/// The figure drawn in perspective-free 3D (orthographic, as textbooks draw
-/// Oxyz: x towards the reader, y right, z up). Dragging turns it within
-/// limits; the line and plane come with the step that brings them in.
-struct SpaceFigureView: View {
-    let figure: SpaceFigure
-    /// The step reached; Int.max shows everything.
-    var step = Int.max
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Turn about z and tilt, in radians; textbook view by default.
-    @State private var yaw = 0.42
-    @State private var pitch = 0.36
-    @State private var dragStart: (yaw: Double, pitch: Double)?
-
-    private static let yawRange = 0.05...0.95
-    private static let pitchRange = 0.12...0.75
-
-    var body: some View {
-        Canvas { context, size in
-            draw(in: &context, size: size)
-        }
-        .aspectRatio(1.15, contentMode: .fit)
-        .frame(maxWidth: 520)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 2)
-                .onChanged { drag in
-                    let start = dragStart ?? (yaw, pitch)
-                    dragStart = start
-                    yaw = min(Self.yawRange.upperBound, max(Self.yawRange.lowerBound, start.yaw - drag.translation.width / 250))
-                    pitch = min(Self.pitchRange.upperBound, max(Self.pitchRange.lowerBound, start.pitch + drag.translation.height / 250))
-                }
-                .onEnded { _ in dragStart = nil }
+    /// Oblique Oxyz: the box, every named vertex, the line and where the plane cuts the box.
+    /// A flat plot of the same points piles up vertices that differ only in depth.
+    func projectedIllustration(title: String, labelOrigin: Bool = true, yaw: Double = stillYaw, pitch: Double = stillPitch) -> Illustration? {
+        guard let figure = validated() else { return nil }
+        let text = 14.0 / 46
+        let frame = Frame(width: 10, height: 6, yUp: true, textSize: text, axes: false)
+        let drawing = figure.drawing(
+            yaw: yaw, pitch: pitch, in: frame, labelOrigin: labelOrigin,
+            measure: { string, _ in (Double(string.count) * 0.62 * text + 0.06, 1.25 * text) }
         )
-        .help(Text("Drag to turn the figure"))
-    }
-
-    private func shows(_ itemStep: Int?) -> Bool { (itemStep ?? 0) <= step }
-
-    // MARK: Projection
-
-    /// Screen right and up for the current turn and tilt.
-    private var basis: (right: Vector3, up: Vector3) {
-        let right = Vector3(-sin(yaw), cos(yaw), 0)
-        let up = Vector3(-cos(yaw) * sin(pitch), -sin(yaw) * sin(pitch), cos(pitch))
-        return (right, up)
-    }
-
-    /// The box the drawing spans: the points and the origin, padded.
-    private var bounds: (low: Vector3, high: Vector3) {
-        var all = figure.points.map(\.vector) + [Vector3(0, 0, 0)]
-        if shows(figure.line?.step), let p = figure.line.flatMap({ Vector3($0.point) }) { all.append(p) }
-        var low = Vector3(.infinity, .infinity, .infinity), high = Vector3(-.infinity, -.infinity, -.infinity)
-        for p in all {
-            low = Vector3(min(low.x, p.x), min(low.y, p.y), min(low.z, p.z))
-            high = Vector3(max(high.x, p.x), max(high.y, p.y), max(high.z, p.z))
-        }
-        let span = max(high.x - low.x, high.y - low.y, high.z - low.z, 1)
-        let pad = span * 0.15
-        return (low - Vector3(pad, pad, pad), high + Vector3(pad, pad, pad))
-    }
-
-    private func draw(in context: inout GraphicsContext, size: CGSize) {
-        let (right, up) = basis
-        let box = bounds
-        // Fit the box's eight corners, whatever the turn, so it never jumps out.
-        var corners: [Vector3] = []
-        for i in 0..<8 {
-            corners.append(Vector3(i & 1 == 0 ? box.low.x : box.high.x, i & 2 == 0 ? box.low.y : box.high.y, i & 4 == 0 ? box.low.z : box.high.z))
-        }
-        let flat = corners.map { ($0.dot(right), $0.dot(up)) }
-        let minU = flat.map(\.0).min()!, maxU = flat.map(\.0).max()!, minV = flat.map(\.1).min()!, maxV = flat.map(\.1).max()!
-        let scale = min(size.width / (maxU - minU), size.height / (maxV - minV)) * 0.92
-        let originX = size.width / 2 - (minU + maxU) / 2 * scale, originY = size.height / 2 + (minV + maxV) / 2 * scale
-        func project(_ p: Vector3) -> CGPoint {
-            CGPoint(x: originX + p.dot(right) * scale, y: originY - p.dot(up) * scale)
-        }
-        let muted = Color.white.opacity(0.4), soft = Color.white.opacity(0.75)
-        let canvas = size
-        func text(_ string: String, at point: CGPoint, color: Color, size: CGFloat = 13, weight: Font.Weight = .regular) {
-            // Kept whole inside the canvas.
-            let resolved = context.resolve(Text(verbatim: string).font(.system(size: size, weight: weight)).foregroundColor(color))
-            let measured = resolved.measure(in: CGSize(width: 400, height: 100))
-            let x = min(max(point.x, measured.width / 2 + 2), canvas.width - measured.width / 2 - 2)
-            let y = min(max(point.y, measured.height / 2 + 2), canvas.height - measured.height / 2 - 2)
-            context.draw(resolved, at: CGPoint(x: x, y: y), anchor: .center)
-        }
-
-        // The axes, from the origin out past the box, named at their tips.
-        for (axis, name) in [(0, "x"), (1, "y"), (2, "z")] {
-            var tip = Vector3(0, 0, 0)
-            let reach = max(box.high[axis], 1)
-            tip = axis == 0 ? Vector3(reach, 0, 0) : axis == 1 ? Vector3(0, reach, 0) : Vector3(0, 0, reach)
-            var path = Path()
-            path.move(to: project(Vector3(0, 0, 0)))
-            path.addLine(to: project(tip))
-            context.stroke(path, with: .color(muted), lineWidth: 1.2)
-            arrowhead(from: project(Vector3(0, 0, 0)), to: project(tip), color: muted, in: &context)
-            let end = project(tip), start = project(Vector3(0, 0, 0))
-            let dx = end.x - start.x, dy = end.y - start.y, length = max(1, (dx * dx + dy * dy).squareRoot())
-            text(name, at: CGPoint(x: end.x + dx / length * 12, y: end.y + dy / length * 12), color: muted, size: 14)
-        }
-        text("O", at: project(Vector3(0, 0, 0)) + CGSize(width: -10, height: 10), color: muted, size: 12)
-
-        // The plane: where it cuts the box, shaded.
-        if let plane = figure.plane, shows(plane.step), let n = Vector3(plane.normal), let p = Vector3(plane.point) {
-            let polygon = Self.section(of: box, normal: n, point: p)
-            if polygon.count >= 3 {
-                var path = Path()
-                path.move(to: project(polygon[0]))
-                for corner in polygon.dropFirst() { path.addLine(to: project(corner)) }
-                path.closeSubpath()
-                context.fill(path, with: .color(Color.accentColor.opacity(0.16)))
-                context.stroke(path, with: .color(Color.accentColor.opacity(0.5)), lineWidth: 1)
-                if let name = plane.name, !name.isEmpty {
-                    let top = polygon.max { project($0).y > project($1).y } ?? polygon[0]
-                    text(name, at: project(top) + CGSize(width: 0, height: 14), color: .accentColor, weight: .semibold)
-                }
+        func n(_ value: Double) -> String { String(format: "%.4f", value) }
+        var elements: [Illustration.Element] = []
+        for stroke in drawing.strokes {
+            let color: String
+            switch stroke.role {
+            case .axis, .frame: color = "muted"
+            case .edge: color = "white"
+            case .line: color = "accent"
+            case .plane: color = "second"
             }
+            elements.append(.init(
+                kind: .line, x: n(stroke.from.x), y: n(stroke.from.y), x2: n(stroke.to.x), y2: n(stroke.to.y),
+                color: color, dashed: nil
+            ))
         }
-
-        // The solid's edges.
-        let named = Dictionary(figure.points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
-        for edge in figure.edges ?? [] {
-            guard let (a, b) = SpaceFigure.ends(of: edge, in: named) else { continue }
-            var path = Path()
-            path.move(to: project(a))
-            path.addLine(to: project(b))
-            context.stroke(path, with: .color(soft), lineWidth: 1.3)
+        for dot in drawing.dots {
+            elements.append(.init(kind: .point, x: n(dot.at.x), y: n(dot.at.y), color: "white"))
         }
-
-        // The line, across the box.
-        if let line = figure.line, shows(line.step), let p = Vector3(line.point), let d = Vector3(line.direction),
-           let (a, b) = Self.clip(point: p, direction: d, to: box) {
-            var path = Path()
-            path.move(to: project(a))
-            path.addLine(to: project(b))
-            context.stroke(path, with: .color(.accentColor), lineWidth: 2)
-            if let name = line.name, !name.isEmpty {
-                text(name, at: project(b) + CGSize(width: 12, height: -10), color: .accentColor, weight: .semibold)
+        // Each name exactly where the layout put it: centred in its box.
+        for name in drawing.names {
+            let color: String
+            switch name.role {
+            case .axis, .origin: color = "muted"
+            case .vertex: color = "white"
+            case .line: color = "accent"
+            case .plane: color = "second"
             }
+            // Vertex letters beside their dots; axis, line and plane names as laid out.
+            let at = (name.box.midX, name.box.midY)
+            elements.append(.init(kind: .label, x: n(at.0), y: n(at.1), text: name.text, color: color, anchor: "center"))
         }
-
-        // The points, named away from the figure's centre.
-        let centre = figure.points.isEmpty ? Vector3(0, 0, 0)
-            : figure.points.map(\.vector).reduce(Vector3(0, 0, 0), +) * (1 / Double(figure.points.count))
-        for vertex in figure.points {
-            let at = project(vertex.vector)
-            context.fill(Path(ellipseIn: CGRect(x: at.x - 3, y: at.y - 3, width: 6, height: 6)), with: .color(.white))
-            let away = CGPoint(x: at.x - project(centre).x, y: at.y - project(centre).y)
-            let length = max(1, (away.x * away.x + away.y * away.y).squareRoot())
-            text(vertex.name, at: CGPoint(x: at.x + away.x / length * 13, y: at.y + away.y / length * 13), color: .white, size: 14, weight: .medium)
-        }
+        guard !elements.isEmpty else { return nil }
+        return Illustration(title: title.isEmpty ? "Figure" : title, width: 10, height: 6, duration: nil, parameters: [], elements: elements)
     }
-
-    private func arrowhead(from a: CGPoint, to b: CGPoint, color: Color, in context: inout GraphicsContext) {
-        let angle = atan2(b.y - a.y, b.x - a.x)
-        var head = Path()
-        head.move(to: b)
-        head.addLine(to: CGPoint(x: b.x - 8 * cos(angle - 0.4), y: b.y - 8 * sin(angle - 0.4)))
-        head.move(to: b)
-        head.addLine(to: CGPoint(x: b.x - 8 * cos(angle + 0.4), y: b.y - 8 * sin(angle + 0.4)))
-        context.stroke(head, with: .color(color), lineWidth: 1.2)
-    }
-
-    // MARK: Geometry
-
-    /// The part of the line p + k·d inside the box, or nil when it misses it.
-    static func clip(point p: Vector3, direction d: Vector3, to box: (low: Vector3, high: Vector3)) -> (Vector3, Vector3)? {
-        var low = -Double.infinity, high = Double.infinity
-        for axis in 0..<3 {
-            let origin = p[axis], step = d[axis], minimum = box.low[axis], maximum = box.high[axis]
-            if abs(step) < 1e-12 {
-                if origin < minimum || origin > maximum { return nil }
-                continue
-            }
-            let a = (minimum - origin) / step, b = (maximum - origin) / step
-            low = max(low, min(a, b))
-            high = min(high, max(a, b))
-        }
-        guard low < high else { return nil }
-        return (p + d * low, p + d * high)
-    }
-
-    /// Where the plane cuts the box: its corners in order around it.
-    static func section(of box: (low: Vector3, high: Vector3), normal n: Vector3, point p: Vector3) -> [Vector3] {
-        var corners: [Vector3] = []
-        for i in 0..<8 {
-            corners.append(Vector3(i & 1 == 0 ? box.low.x : box.high.x, i & 2 == 0 ? box.low.y : box.high.y, i & 4 == 0 ? box.low.z : box.high.z))
-        }
-        var hits: [Vector3] = []
-        for i in 0..<8 {
-            for bit in [1, 2, 4] where i & bit == 0 {
-                let a = corners[i], b = corners[i | bit]
-                let fa = (a - p).dot(n), fb = (b - p).dot(n)
-                if fa == 0 { hits.append(a) }
-                if (fa < 0) != (fb < 0), fa != 0, fb != 0 { hits.append(a + (b - a) * (fa / (fa - fb))) }
-            }
-        }
-        guard hits.count >= 3 else { return [] }
-        let centre = hits.reduce(Vector3(0, 0, 0), +) * (1 / Double(hits.count))
-        // Order by angle in the plane.
-        let u = (abs(n.x) < 0.9 ? Vector3(1, 0, 0) : Vector3(0, 1, 0)).cross(n)
-        let v = n.cross(u)
-        return hits.sorted { atan2(($0 - centre).dot(v), ($0 - centre).dot(u)) < atan2(($1 - centre).dot(v), ($1 - centre).dot(u)) }
-    }
-}
-
-private extension CGPoint {
-    static func + (point: CGPoint, offset: CGSize) -> CGPoint { CGPoint(x: point.x + offset.width, y: point.y + offset.height) }
 }
