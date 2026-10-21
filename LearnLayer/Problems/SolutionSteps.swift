@@ -90,10 +90,10 @@ struct SolutionSteps: View {
                 if let note = step.note, !note.isEmpty {
                     ProseAndCode(text: note) { prose in
                         // Prose; a stray bit of LaTeX in it is written out ("e^{3−x}" → e³⁻ˣ).
-                        Text(verbatim: prose.contains("\\") || prose.contains("^{") || prose.contains("_{") ? LatexText.unicode(prose) : prose)
-                            .font(.system(size: 15))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .fixedSize(horizontal: false, vertical: true)
+                        SelectableText(
+                            text: prose.contains("\\") || prose.contains("^{") || prose.contains("_{") ? LatexText.unicode(prose) : prose,
+                            fontSize: 15, opacity: 0.85
+                        )
                     }
                 }
                 if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -415,11 +415,17 @@ struct NoteText: View {
         } else {
             let line = expands ? note : CodeText.oneLine(note)
             let preview = line.contains("\\") || line.contains("^{") || line.contains("_{") ? LatexText.unicode(line) : line
-            Text(verbatim: preview)
-                .font(.system(size: fontSize))
-                .foregroundStyle(.white.opacity(expands ? 0.8 : 0.55))
-                .lineLimit(expands ? nil : 1)
-                .fixedSize(horizontal: false, vertical: expands)
+            if expands, selected {
+                // The opened step's prose can be selected and asked about; the
+                // others stay plain, so a click on them still opens them.
+                SelectableText(text: preview, fontSize: fontSize, opacity: 0.8)
+            } else {
+                Text(verbatim: preview)
+                    .font(.system(size: fontSize))
+                    .foregroundStyle(.white.opacity(expands ? 0.8 : 0.55))
+                    .lineLimit(expands ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: expands)
+            }
         }
     }
 

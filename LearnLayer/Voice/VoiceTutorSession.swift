@@ -137,6 +137,40 @@ final class VoiceTutorSession {
         return decision
     }
 
+    /// A question asked without speaking (a selection's "Ask"): one turn, as if
+    /// the student had said it. In a conversation, listening resumes after the reply.
+    func ask(typed transcript: String) {
+        guard reader?.hasDocument == true else { return }
+        speechGeneration += 1
+        silenceWatch?.cancel()
+        silenceWatch = nil
+        filler?.cancel()
+        filler = nil
+        turn?.cancel()
+        speaker.stop()
+        speaking = false
+        listener.invalidate()
+        partial = ""
+        reply = nil
+        revealed = 0
+        startedMarks = []
+        activeMarks = []
+        activeCues = []
+        markSpans = [:]
+        focusMark = nil
+        cues = []
+        notice = nil
+        errorMessage = nil
+        level = 0
+        phase = .thinking
+        turn = Task { [weak self] in
+            guard let self else { return }
+            _ = await self.listener.stop()
+            guard !Task.isCancelled else { return }
+            await self.respond(to: transcript)
+        }
+    }
+
     /// True when a turn was open and is now closed.
     func dismissFromEscape() -> Bool {
         guard phase != .idle else { return false }
