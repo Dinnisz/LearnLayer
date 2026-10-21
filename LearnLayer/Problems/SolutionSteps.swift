@@ -414,7 +414,7 @@ struct NoteText: View {
     var body: some View {
         if expands, CodeText.containsCode(note) {
             ProseAndCode(text: note, fontSize: fontSize) { prose in
-                NoteText(note: prose, fontSize: fontSize, selected: selected, expands: true)
+                AnyView(NoteText(note: prose, fontSize: fontSize, selected: selected, expands: true))
             }
         } else {
             words
