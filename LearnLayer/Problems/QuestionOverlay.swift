@@ -831,11 +831,7 @@ struct QuestionPanel: View {
 
     private func wideAnswer(_ part: ProblemSolution.Part) -> some View {
         SolutionAnswer(session: session, part: part)
-            .padding(.horizontal, compact ? 10 : 14)
-            .padding(.vertical, compact ? 2 : 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
+            .modifier(AnswerCard(compact: compact))
             // There from the start and kept while the steps come in under it.
             .opacity(session.showsFinalAnswer ? 1 : 0)
     }

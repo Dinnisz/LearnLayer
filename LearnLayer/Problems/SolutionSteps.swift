@@ -178,11 +178,7 @@ struct SolutionOverview: View {
         VStack(alignment: .leading, spacing: compact ? 6 : 14) {
             if showsAnswer {
                 SolutionAnswer(session: session, part: part)
-                    .padding(.horizontal, compact ? 10 : 14)
-                    .padding(.vertical, compact ? 2 : 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
+                    .modifier(AnswerCard(compact: compact))
                     // There from the start and kept while the steps come in under it.
                     .opacity(session.showsFinalAnswer ? 1 : 0)
             }
@@ -488,5 +484,50 @@ struct NoteText: View {
             }
         }
         #endif
+    }
+}
+
+/// The final answer's box: it hugs the answer (up to `maxWidth`, wrapping past it),
+/// never stretched across the window, with soft fill, a thin accent edge and a shadow.
+struct AnswerCard: ViewModifier {
+    var compact: Bool
+    static let maxWidth: CGFloat = 520
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        HuggingWidth(maxWidth: Self.maxWidth) {
+            content
+                .padding(.horizontal, compact ? 12 : 16)
+                .padding(.vertical, compact ? 6 : 12)
+        }
+            .background(shape.fill(Color.accentColor.opacity(0.08)))
+            .background(shape.fill(.white.opacity(0.04)))
+            .overlay(shape.strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1))
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Lays its one child out at the width it needs, no wider than `maxWidth` or the room
+/// offered, so text wraps past that width and short content leaves no empty band.
+struct HuggingWidth: Layout {
+    var maxWidth: CGFloat
+
+    private func width(_ proposal: ProposedViewSize, _ child: LayoutSubview) -> CGFloat {
+        let limit = min(maxWidth, proposal.width ?? maxWidth)
+        let ideal = child.sizeThatFits(.unspecified).width
+        return min(ideal, limit)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let w = width(proposal, child)
+        return child.sizeThatFits(ProposedViewSize(width: w, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        let w = width(proposal, child)
+        child.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: w, height: nil))
     }
 }
