@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import PDFKit
 import SwiftUI
 
 /// A clicked exam question or selected passage: the page dims, the text lifts
