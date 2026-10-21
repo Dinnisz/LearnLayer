@@ -546,7 +546,7 @@ struct QuestionPanel: View {
         ForEach(part.uses.filter { $0 != session.question.group || session.question.label == $0 }, id: \.self) { label in
             if let earlier = session.solution?.part(label) {
                 DisclosureGroup {
-                    Text(verbatim: earlier.answer.text).font(.system(size: 15))
+                    ProseAndCode(text: earlier.answer.text) { Text(verbatim: $0).font(.system(size: 15)) }
                 } label: {
                     Text("Uses your result from \(label)").font(.system(size: 14)).foregroundStyle(.white.opacity(0.6))
                 }
@@ -559,7 +559,7 @@ struct QuestionPanel: View {
     @ViewBuilder
     private func hint(_ part: ProblemSolution.Part) -> some View {
         Label {
-            Text(verbatim: part.hint).fixedSize(horizontal: false, vertical: true)
+            ProseAndCode(text: part.hint) { Text(verbatim: $0).fixedSize(horizontal: false, vertical: true) }
         } icon: {
             Image(systemName: "lightbulb").foregroundStyle(Color.accentColor)
         }
@@ -571,7 +571,7 @@ struct QuestionPanel: View {
     @ViewBuilder
     private func tryIt(_ part: ProblemSolution.Part) -> some View {
         if session.canTry {
-            Text(verbatim: part.asks).foregroundStyle(.white.opacity(0.75))
+            ProseAndCode(text: part.asks) { Text(verbatim: $0).foregroundStyle(.white.opacity(0.75)) }
             TextField("Your answer", text: $attempt)
                 .textFieldStyle(.plain)
                 .font(.system(size: 17, design: .monospaced))
@@ -708,7 +708,7 @@ struct QuestionPanel: View {
                 thinking
             } else {
                 ForEach(Array((session.followUpAnswer ?? []).enumerated()), id: \.offset) { _, line in
-                    Text(verbatim: line).fixedSize(horizontal: false, vertical: true)
+                    ProseAndCode(text: line) { Text(verbatim: $0).fixedSize(horizontal: false, vertical: true) }
                 }
             }
         }

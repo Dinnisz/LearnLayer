@@ -51,10 +51,12 @@ struct SolutionCards: View {
                     Text(verbatim: card.title)
                         .font(.system(size: 15, weight: .semibold))
                     if let note = card.note, !note.isEmpty {
-                        Text(verbatim: note)
-                            .font(.system(size: 13))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .fixedSize(horizontal: false, vertical: true)
+                        ProseAndCode(text: note) { prose in
+                            Text(verbatim: prose)
+                                .font(.system(size: 13))
+                                .foregroundStyle(.white.opacity(0.6))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     MathView(latex: card.latex)
                         .frame(maxWidth: .infinity)

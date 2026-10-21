@@ -71,7 +71,7 @@ struct SolutionSteps: View {
     private func folded(_ step: ProblemSolution.Card, number: Int) -> some View {
         HStack(spacing: 10) {
             self.number(number, active: false)
-            Text(verbatim: step.title.isEmpty ? (step.note ?? "") : step.title)
+            Text(verbatim: step.title.isEmpty ? CodeText.oneLine(step.note ?? "") : step.title)
                 .font(.system(size: 14))
                 .foregroundStyle(.white.opacity(0.55))
                 .lineLimit(1)
@@ -88,11 +88,13 @@ struct SolutionSteps: View {
                     Text(verbatim: step.title).font(.system(size: 16, weight: .semibold))
                 }
                 if let note = step.note, !note.isEmpty {
-                    // Prose; a stray bit of LaTeX in it is written out ("e^{3−x}" → e³⁻ˣ).
-                    Text(verbatim: note.contains("\\") || note.contains("^{") || note.contains("_{") ? LatexText.unicode(note) : note)
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .fixedSize(horizontal: false, vertical: true)
+                    ProseAndCode(text: note) { prose in
+                        // Prose; a stray bit of LaTeX in it is written out ("e^{3−x}" → e³⁻ˣ).
+                        Text(verbatim: prose.contains("\\") || prose.contains("^{") || prose.contains("_{") ? LatexText.unicode(prose) : prose)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty {
                     MathView(latex: step.latex, fontSize: 21)
@@ -191,7 +193,8 @@ struct SolutionOverview: View {
 
     private func row(_ step: ProblemSolution.Card, index: Int) -> some View {
         let selected = session.selectedStep == index
-        let note = ExamNotation.trig(inProse: step.note ?? "", language: notationLanguage)
+        // "sin" → "sen" in the words only: a program's `sin(x)` stays as written.
+        let note = CodeText.mapProse(step.note ?? "") { ExamNotation.trig(inProse: $0, language: notationLanguage) }
         let formula = ExamNotation.trig(inLatex: step.latex, language: notationLanguage)
         // In a short window the formula waits until the step is opened, unless it is all the step says.
         let showsFormula = !compact || selected || step.title.isEmpty
@@ -396,11 +399,22 @@ struct NoteText: View {
     var expands = false
 
     var body: some View {
+        if expands, CodeText.containsCode(note) {
+            ProseAndCode(text: note, fontSize: fontSize) { prose in
+                NoteText(note: prose, fontSize: fontSize, selected: selected, expands: true)
+            }
+        } else {
+            words
+        }
+    }
+
+    @ViewBuilder private var words: some View {
         let pieces = NoteMath.pieces(note)
         if pieces.contains(where: \.isMath), expands {
             noteLine(pieces)
         } else {
-            let preview = note.contains("\\") || note.contains("^{") || note.contains("_{") ? LatexText.unicode(note) : note
+            let line = expands ? note : CodeText.oneLine(note)
+            let preview = line.contains("\\") || line.contains("^{") || line.contains("_{") ? LatexText.unicode(line) : line
             Text(verbatim: preview)
                 .font(.system(size: fontSize))
                 .foregroundStyle(.white.opacity(expands ? 0.8 : 0.55))
