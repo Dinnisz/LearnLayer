@@ -6,9 +6,11 @@
 import AppKit
 import SwiftUI
 
-/// The one drawing of a voice turn: each formula once, written on as it is said, the
-/// marks being said drawn on its glyphs, and the graph when the tutor plots one. There is
-/// no text: what is said is heard. Each thing gets one style: a single symbol is tinted
+/// The one drawing of a voice turn: each formula once, shown as it is said, the marks
+/// being said on its glyphs, and the graph when the tutor plots one. There is no text:
+/// what is said is heard. A formula already on screen (in the statement or the solution)
+/// is never written again: it is only highlighted where it is. Nothing is traced by a
+/// pen: formulas and marks fade in. Each thing gets one style: a single symbol is tinted
 /// and circled, a whole formula is underlined, and never both.
 struct VoiceCanvas: View {
     let reply: VoiceTutorReply
@@ -26,8 +28,10 @@ struct VoiceCanvas: View {
     var orbSpace: Namespace.ID? = nil
     /// Room above each formula for the orb. Zero when it never leaves its corner.
     var band: Double = VoiceMascot.perchBand
-    /// False draws each stroke whole, for still frames.
+    /// False shows each mark at once, for still frames.
     var traces = true
+    /// What the stage already shows (statement, steps, answer): formulas in it are not written again.
+    var onScreen: [String] = []
     var fontSize = 22.0
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -39,7 +43,7 @@ struct VoiceCanvas: View {
     var body: some View {
         let presented = self.presented
         VStack(alignment: .leading, spacing: 16) {
-            ForEach(VoiceCanvasPlan.formulas(drawing: reply.drawing, presented: presented, started: started), id: \.self) { latex in
+            ForEach(VoiceCanvasPlan.formulas(drawing: reply.drawing, presented: presented, started: started, onScreen: onScreen), id: \.self) { latex in
                 let marks = HighlightRules.exclusive(VoiceCanvasPlan.marks(
                     on: latex, drawing: reply.drawing, presented: presented, spoken: reply.spoken,
                     active: active, fontSize: fontSize
@@ -77,8 +81,8 @@ struct VoiceCanvas: View {
     }
 }
 
-/// One formula at its typeset size, written on left to right when it first appears, with
-/// the lit strokes on its glyphs and a circled glyph tinted blue.
+/// One formula at its typeset size, faded in when it first appears, with the lit strokes
+/// on its glyphs and a circled glyph tinted blue.
 private struct VoiceFormula: View {
     let latex: String
     let marks: [VoiceCanvasPlan.Mark]
@@ -96,24 +100,12 @@ private struct VoiceFormula: View {
     @State private var spreadSymbol: [Int]?
     /// The symbol whose neighbours are aside right now, as animated.
     @State private var openSymbol: [Int]?
-    /// When the formula first showed, so it is written on once and strokes wait for it.
-    @State private var appearedAt = Date().timeIntervalSinceReferenceDate
 
     /// The ringed symbol whose ring needs the neighbours to move aside.
     private var crowded: [Int]? {
         VoiceCanvasPlan.ringedSymbols(marks)
             .first { TypesetInk.layers(atoms: $0, in: latex, fontSize: fontSize) != nil }
     }
-
-    private var writesOn: Bool { traces && !reduceMotion }
-
-    /// The points the formula is wide as typeset, or as estimated.
-    private var naturalWidth: Double {
-        TypesetInk.size(of: latex, fontSize: fontSize).map { Double($0.width) }
-            ?? FormulaTerms.bounds(in: latex, fontSize: fontSize).width
-    }
-
-    private var writeSeconds: Double { OrbAim.writingSeconds(width: naturalWidth) }
 
     var body: some View {
         let crowded = self.crowded
@@ -131,7 +123,6 @@ private struct VoiceFormula: View {
                     .transition(.identity)
                 }
             }
-            .modifier(WriteOnReveal(begin: appearedAt, seconds: writeSeconds, enabled: writesOn))
             .overlay {
                 GeometryReader { proxy in
                     ink(in: proxy.size, origin: proxy.frame(in: .global).origin)
@@ -243,10 +234,9 @@ private struct VoiceFormula: View {
                     let height = glyph ? box.height : max(box.height, 10)
                     let style = HighlightRules.style(of: mark.stroke)
                     let seconds = HighlightTiming.drawSeconds(style: style, spoken: spans[mark.index])
-                    let wait = writesOn ? max(0, appearedAt + writeSeconds - Date().timeIntervalSinceReferenceDate) : 0
-                    PenStroke(
-                        kind: mark.stroke.kind, traces: traces, lineWidth: PenRing.lineWidth * scale,
-                        seconds: seconds, delay: wait + (traces ? HighlightTiming.lead : 0)
+                    MarkStroke(
+                        kind: mark.stroke.kind, fades: traces, lineWidth: PenRing.lineWidth * scale,
+                        delay: traces ? HighlightTiming.lead : 0
                     ) { begin in
                         if mark == perch, let followed { report(followed, origin: origin, begin: begin, seconds: seconds) }
                     }
@@ -264,7 +254,6 @@ private struct VoiceFormula: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(false)
-        .onAppear { reportWriting(size: size, origin: origin) }
         .onChange(of: drawn ? nil : perch?.key, initial: true) { _, key in
             // A glyph that is only tinted has no stroke to follow: the body points at it.
             guard key != nil, let followed else { return }
@@ -285,21 +274,6 @@ private struct VoiceFormula: View {
         ))
     }
 
-    /// The pen writes the formula along its baseline while it is revealed.
-    private func reportWriting(size: CGSize, origin: CGPoint) {
-        guard let mascotController, writesOn else { return }
-        let dx = Double(origin.x), dy = Double(origin.y)
-        let path = OrbAim.writingPath(width: Double(size.width), height: Double(size.height))
-        mascotController.setPerch(MascotTarget(
-            shape: .pen,
-            center: MascotPoint(x: dx, y: dy),
-            path: path.map { MascotPoint(x: $0.x + dx, y: $0.y + dy) },
-            startedAt: appearedAt,
-            duration: writeSeconds,
-            writing: true
-        ))
-    }
-
     /// What the orb sits over: the stroke, or the tinted glyph when it has no ring.
     private func perchArea(_ mark: VoiceCanvasPlan.Mark, placed: MarkRect?, ink: MarkRect?, scale: Double) -> MarkRect? {
         if let placed { return VoiceCanvasPlan.covered(kind: mark.stroke.kind, placed: placed) }
@@ -308,79 +282,38 @@ private struct VoiceFormula: View {
     }
 }
 
-/// Reveals its content left to right, once, like a line being written. The pen-shaped
-/// mascot follows the same easing along the baseline.
-private struct WriteOnReveal: ViewModifier {
-    let begin: Double
-    let seconds: Double
-    let enabled: Bool
-
-    @State private var finished = false
-
-    func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !enabled || finished)) { timeline in
-            let now = timeline.date.timeIntervalSinceReferenceDate
-            let raw = enabled ? (now - begin) / max(seconds, 0.05) : 1
-            let progress = finished || !enabled ? 1 : MascotKinematics.ease(raw)
-            content
-                .mask(alignment: .leading) {
-                    Rectangle().scaleEffect(x: max(CGFloat(progress), 0.0001), y: 1, anchor: .leading)
-                }
-                .onChange(of: raw >= 1) { _, done in
-                    if done { finished = true }
-                }
-        }
-    }
-}
-
-/// One pen stroke, drawn over the time its words take, or faded in when Reduce Motion is on.
-/// The stroke and the body's nib share one easing, so the pen stays on the line it draws.
-private struct PenStroke: View {
+/// One mark (ring, underline or arrow) on a formula, shown whole: it fades in, never
+/// traced by a pen. Still frames show it at once.
+private struct MarkStroke: View {
     let kind: SpeechMarkLayout.Kind
-    let traces: Bool
-    /// The pen in view points: `PenRing.lineWidth` at the formula's scale, so a ring's gap is the one measured.
+    let fades: Bool
+    /// `PenRing.lineWidth` at the formula's scale, so a ring's gap is the one measured.
     let lineWidth: Double
-    let seconds: Double
-    /// Called when the stroke is created, with the time it starts drawing.
+    let delay: Double
+    /// Called when the mark is created, with the time it shows.
     let onBegin: (Double) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var begin: Double
-    @State private var finished: Bool
-    @State private var fade: Double
+    @State private var shown: Bool
 
-    init(
-        kind: SpeechMarkLayout.Kind, traces: Bool, lineWidth: Double = PenRing.lineWidth,
-        seconds: Double, delay: Double, onBegin: @escaping (Double) -> Void
-    ) {
+    init(kind: SpeechMarkLayout.Kind, fades: Bool, lineWidth: Double = PenRing.lineWidth, delay: Double, onBegin: @escaping (Double) -> Void) {
         self.kind = kind
-        self.traces = traces
+        self.fades = fades
         self.lineWidth = lineWidth
-        self.seconds = seconds
+        self.delay = delay
         self.onBegin = onBegin
-        _begin = State(initialValue: Date().timeIntervalSinceReferenceDate + delay)
-        _finished = State(initialValue: !traces)
-        _fade = State(initialValue: traces ? 0 : 1)
+        _shown = State(initialValue: !fades)
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: finished || reduceMotion)) { timeline in
-            let now = timeline.date.timeIntervalSinceReferenceDate
-            let raw = traces ? (now - begin) / max(seconds, 0.05) : 1
-            let progress = reduceMotion || finished ? 1 : MascotKinematics.ease(raw)
-            shape
-                .trim(from: 0, to: CGFloat(progress))
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: CGFloat(lineWidth), lineCap: .round, lineJoin: .round))
-                .opacity(reduceMotion ? fade : (progress > 0.002 ? 1 : 0))
-                .onChange(of: raw >= 1) { _, done in
-                    if done { finished = true }
-                }
-        }
-        .onAppear {
-            onBegin(begin)
-            guard reduceMotion, fade < 1 else { return }
-            withAnimation(.easeIn(duration: 0.25)) { fade = 1 }
-        }
+        shape
+            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: CGFloat(lineWidth), lineCap: .round, lineJoin: .round))
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                onBegin(Date().timeIntervalSinceReferenceDate + (fades ? delay : 0))
+                guard !shown else { return }
+                withAnimation(.easeOut(duration: reduceMotion ? 0.2 : 0.25).delay(delay)) { shown = true }
+            }
     }
 
     private var shape: AnyShape {
