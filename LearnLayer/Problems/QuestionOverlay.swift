@@ -158,7 +158,8 @@ struct QuestionOverlay: View {
                     .transition(.opacity)
                 }
 
-                if let voice = voiceTutor, active.session is QuestionSession {
+                // Every stage has the tutor: a question or a selected passage.
+                if let voice = voiceTutor {
                     VoiceMascotExerciseOverlay(
                         session: voice, orbSpace: tutorOrbSpace, isVisible: isShown && arrived
                     )

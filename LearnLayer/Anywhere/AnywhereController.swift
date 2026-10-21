@@ -17,6 +17,10 @@ final class AnywhereController {
     static let shared = AnywhereController()
 
     let model = AnywhereModel()
+    /// The stage over another app has its own tutor: without these in its
+    /// environment the question opens with no mascot at all.
+    private let voice = VoiceTutorSession()
+    private let mascot = MascotController()
     private var panel: StagePanel?
     private var blur: NSVisualEffectView?
     private var trustTimer: Timer?
@@ -391,7 +395,9 @@ final class AnywhereController {
         blur.alphaValue = 0
         blur.autoresizingMask = [.width, .height]
         container.addSubview(blur)
-        let host = NSHostingView(rootView: AnywhereView(model: model, controller: self))
+        let host = NSHostingView(rootView: AnywhereView(model: model, controller: self)
+            .environment(\.voiceTutor, voice)
+            .environment(\.mascotController, mascot))
         host.autoresizingMask = [.width, .height]
         container.addSubview(host)
         panel.contentView = container
