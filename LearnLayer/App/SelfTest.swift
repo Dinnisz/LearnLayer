@@ -210,6 +210,7 @@ enum SelfTest {
                 await pause(0.5)
                 snapshot("22-question-try", reader: reader, to: output)
                 questionSession?.choose(.solution)
+                questionSession?.finishCascade()
                 questionSession?.nextStep()
                 questionSession?.nextStep()
                 questionSession?.toggleGraph()
@@ -449,15 +450,21 @@ enum SelfTest {
             case "draw":
                 session?.choose(.solution)
                 for _ in 0..<300 where session?.solution == nil { await pause(0.5) }
+                // The snapshot shows the whole solution, not the steps still coming in.
+                session?.finishCascade()
                 session?.toggleIllustration()
                 for _ in 0..<120 where session?.illustrationState == .loading { await pause(0.5) }
             case "timing":
                 session?.choose(.solution)
                 for _ in 0..<300 where session?.solution == nil { await pause(0.5) }
+                // The snapshot shows the whole solution, not the steps still coming in.
+                session?.finishCascade()
                 for _ in 0..<20 where session?.hasMoreSolution == true { session?.nextStep() }
             default:
                 session?.choose(.solution)
                 for _ in 0..<300 where session?.solution == nil { await pause(0.5) }
+                // The snapshot shows the whole solution, not the steps still coming in.
+                session?.finishCascade()
                 for _ in 0..<20 where session?.hasMoreSolution == true { session?.nextStep() }
                 if session?.hasGraph == true { session?.toggleGraph() }
             }

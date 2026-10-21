@@ -430,6 +430,13 @@ final class QuestionSession: SpotlightSession {
         }
         isConfirmed = true
     }
+
+    /// A mode open without the calls `choose` may make (a drawing, the visual check), for tests.
+    func debugOpen(_ mode: Mode) {
+        self.mode = mode
+        selectedStep = nil
+        hoveredStep = nil
+    }
     #endif
 
     private func markSolvedByStrongerModel() {
@@ -728,12 +735,14 @@ final class QuestionSession: SpotlightSession {
             isSolution: mode == .solution, isHint: mode == .hint,
             selected: selectedStep, current: currentStep, count: stepCount
         )
-        return StatementQuotes.shownStep(active: open, hovered: hoveredStep)
+        // While the solution comes in, the step coming in: its data is underlined as it appears.
+        return StatementQuotes.shownStep(active: revealingStep ?? open, hovered: hoveredStep)
     }
 
     /// The step the figure is drawn at: the clicked one in the solution, the
-    /// one reached after a hint.
+    /// one reached after a hint, the last one in while the solution comes in.
     var figureStep: Int {
+        if let count = cascadingCount { return count }
         if mode == .solution { return selectedStep.map { $0 + 1 } ?? .max }
         return currentStep
     }
@@ -743,7 +752,116 @@ final class QuestionSession: SpotlightSession {
 
     /// The figure shows the answer: in the solution unless a step is picked.
     var figureRevealed: Bool {
-        mode == .solution ? selectedStep == nil : showsAnswer
+        if cascadingCount != nil { return false }
+        return mode == .solution ? selectedStep == nil : showsAnswer
+    }
+
+    // MARK: The solution coming in
+
+    /// The solution the cascade ran for, how many of its steps are on screen, and whether
+    /// it has finished (the answer is there too).
+    private(set) var cascadeKey: String?
+    private(set) var cascadeShown = 0
+    private(set) var cascadeDone = false
+    /// The step the voice is saying now, from the statement's data it names.
+    private(set) var spokenStep: Int?
+
+    /// The solution on screen: the cascade runs again only for a new one.
+    var solutionKey: String { "\(runID)|\(part?.label ?? "")|\(stepCount)" }
+
+    /// While the whole solution is still coming in, how many of its steps are on screen;
+    /// nil once it is all there, and outside the whole solution.
+    var cascadingCount: Int? {
+        guard mode == .solution, stepCount > 0, evidenceAnswer == nil else { return nil }
+        #if DEBUG
+        // Snapshots are drawn at once, with no time for the steps to come in.
+        if StageCheck.isRunning { return nil }
+        #endif
+        guard cascadeKey == solutionKey else { return 0 }
+        return cascadeDone ? nil : min(cascadeShown, stepCount)
+    }
+
+    /// The step that came in last while the solution is coming in.
+    var revealingStep: Int? {
+        cascadingCount.flatMap { $0 > 0 ? $0 - 1 : nil }
+    }
+
+    /// How many of the whole solution's steps are on screen.
+    var visibleSolutionSteps: Int { cascadingCount ?? stepCount }
+
+    /// The answer shows once every step has come in.
+    var cascadeShowsAnswer: Bool { cascadingCount == nil }
+
+    /// What a step writes: its title, formula and words.
+    func stepText(_ step: Int) -> String? {
+        guard let part else { return nil }
+        if let cards = part.cards, !cards.isEmpty {
+            guard cards.indices.contains(step) else { return nil }
+            let card = cards[step]
+            return [card.title, LatexText.unicode(card.latex), card.note ?? ""].joined(separator: " ")
+        }
+        return part.steps.indices.contains(step) ? part.steps[step] : nil
+    }
+
+    /// How much each step has to read, for its beat.
+    private var stepCharacters: [Int] {
+        (0..<stepCount).map { stepText($0)?.count ?? 0 }
+    }
+
+    /// Brings the whole solution's steps in one after another, then its answer. Picks up
+    /// where it was when the view showing it comes back; a solution already in stays in.
+    func runCascade(reduceMotion: Bool) async {
+        guard cascadingCount != nil else { return }
+        let key = solutionKey
+        if cascadeKey != key {
+            cascadeKey = key
+            cascadeShown = 0
+            cascadeDone = false
+        }
+        let schedule = SolutionReveal.schedule(
+            characters: stepCharacters, quotes: (0..<stepCount).map { verifiedQuotes(step: $0).count },
+            reduceMotion: reduceMotion
+        )
+        var start = Date().timeIntervalSinceReferenceDate - schedule.resumeElapsed(shown: cascadeShown)
+        while !Task.isCancelled, cascadeKey == key, !cascadeDone {
+            var elapsed = Date().timeIntervalSinceReferenceDate - start
+            if cascadeShown > schedule.shown(at: elapsed) {
+                // The voice brought a step in early: the next one gets its whole beat from here.
+                elapsed = schedule.resumeElapsed(shown: cascadeShown)
+                start = Date().timeIntervalSinceReferenceDate - elapsed
+            }
+            cascadeShown = max(cascadeShown, schedule.shown(at: elapsed))
+            guard !schedule.showsAnswer(at: elapsed), let next = schedule.nextEvent(after: elapsed) else {
+                cascadeShown = stepCount
+                cascadeDone = true
+                break
+            }
+            try? await Task.sleep(for: .seconds(max(0.02, next - elapsed)))
+        }
+    }
+
+    /// Every step and the answer at once, for checks that can't wait for them.
+    func finishCascade() {
+        cascadeKey = solutionKey
+        cascadeShown = stepCount
+        cascadeDone = true
+    }
+
+    /// The voice is saying `sentence`: the step whose data it names is the one explained,
+    /// and if the solution is still coming in, that step is on screen at once.
+    func voiceSaid(_ sentence: String?) {
+        guard let part else {
+            spokenStep = nil
+            return
+        }
+        let open = StatementQuotes.openStep(
+            isSolution: mode == .solution, isHint: mode == .hint,
+            selected: selectedStep, current: currentStep, count: stepCount
+        )
+        spokenStep = SolutionReveal.spokenStep(steps: part.stepQuotes, spoken: sentence, from: revealingStep ?? open)
+        if let count = cascadingCount, cascadeKey == solutionKey {
+            cascadeShown = SolutionReveal.shown(count, spokenStep: spokenStep, count: stepCount)
+        }
     }
 
     /// After a hint the steps come one at a time (←/→); back to none at all.
