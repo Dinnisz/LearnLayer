@@ -1,0 +1,131 @@
+//
+//  ExplanationLayout.swift
+//  LearnLayer
+//
+
+import CoreGraphics
+import Foundation
+
+/// How an open explanation is laid out under the question: its words on the left in a
+/// readable measure, the drawings, animations and figures on the right. A window too
+/// narrow for both stacks them in one column. Also where the tutor's body rests while
+/// the explanation is open: beside the content, not in a far corner.
+struct ExplanationLayout: Equatable {
+    enum Arrangement: Equatable {
+        /// Words on the left, figures on the right.
+        case sideBySide
+        /// One column: the figures follow the words.
+        case stacked
+    }
+
+    var arrangement: Arrangement
+    /// The whole explanation: words, gutter and figures.
+    var panelWidth: CGFloat
+    /// The column of words.
+    var textWidth: CGFloat
+    /// The column of figures on the right. Nil when stacked.
+    var figureWidth: CGFloat?
+    /// Between the words and the figures.
+    var gutter: CGFloat
+    /// Where the body's centre rests, from the panel's top-left corner.
+    var mascotHome: CGPoint
+
+    /// Narrower windows stack the figures under the words, unless they are short (compact),
+    /// where stacking would push the figure out of sight.
+    static let sideBySideMinimumWidth: CGFloat = 720
+    /// Lines longer than this are hard to read; the figures take the rest.
+    static let readableMeasure: CGFloat = 720
+    static let compactReadableMeasure: CGFloat = 800
+    /// Below this the words would wrap every few words: stack instead.
+    static let textMinimum: CGFloat = 300
+    static let compactTextMinimum: CGFloat = 200
+    /// The figure column's usual share of the width, and its sizes.
+    static let figureShare: CGFloat = 0.42
+    static let compactFigureShare: CGFloat = 0.38
+    static let figureMaximum: CGFloat = 520
+    static let compactFigureMaximum: CGFloat = 190
+    /// A wide window gives the figure what the words cannot use, up to this.
+    static let wideFigureMaximum: CGFloat = 640
+
+    /// Whether the figures may go beside the words. They do, unless the words would then
+    /// be too narrow to read (`make` decides that).
+    static func wantsSideBySide(windowWidth: CGFloat, hasFigure: Bool, compact: Bool) -> Bool {
+        hasFigure && (compact || windowWidth >= sideBySideMinimumWidth)
+    }
+
+    /// - Parameters:
+    ///   - windowWidth: the stage's width.
+    ///   - margin: the stage's margin on each side.
+    ///   - stackedWidth: the width of the work when it is one column (`Stage.workWidth`).
+    ///   - hasFigure: the explanation has a figure, a graph or a drawing to show.
+    ///   - compact: a short window (`Stage.isCompact`).
+    ///   - mascotSize: the body's side, in points.
+    static func make(
+        windowWidth: CGFloat, margin: CGFloat, stackedWidth: CGFloat, hasFigure: Bool, compact: Bool,
+        mascotSize: CGFloat = CGFloat(VoiceMascot.size)
+    ) -> ExplanationLayout {
+        let content = max(0, windowWidth - 2 * margin)
+        let gutter: CGFloat = compact ? 12 : 32
+        if wantsSideBySide(windowWidth: windowWidth, hasFigure: hasFigure, compact: compact) {
+            let share = compact ? compactFigureShare : figureShare
+            let cap = compact ? compactFigureMaximum : figureMaximum
+            let measure = compact ? compactReadableMeasure : readableMeasure
+            var figure = min(cap, content * share)
+            let text = min(measure, content - gutter - figure)
+            if text >= (compact ? compactTextMinimum : textMinimum) {
+                if !compact, text >= measure {
+                    // The words are at their measure: the figure takes the spare room.
+                    figure = max(figure, min(wideFigureMaximum, content - gutter - text))
+                }
+                let panel = text + gutter + figure
+                return ExplanationLayout(
+                    arrangement: .sideBySide, panelWidth: panel, textWidth: text, figureWidth: figure, gutter: gutter,
+                    mascotHome: home(panelWidth: panel, contentWidth: content, mascotSize: mascotSize)
+                )
+            }
+        }
+        let width = min(max(0, stackedWidth), content)
+        return ExplanationLayout(
+            arrangement: .stacked, panelWidth: width, textWidth: width, figureWidth: nil, gutter: 0,
+            mascotHome: home(panelWidth: width, contentWidth: content, mascotSize: mascotSize)
+        )
+    }
+
+    /// Beside the panel's top-right corner when the window has room on that side; otherwise
+    /// just above that corner, over the figures, never out past the stage's margin.
+    static func home(panelWidth: CGFloat, contentWidth: CGFloat, mascotSize: CGFloat) -> CGPoint {
+        let half = mascotSize / 2
+        let spare = contentWidth - panelWidth
+        if spare >= mascotSize + 16 {
+            return CGPoint(x: panelWidth + 12 + half, y: half)
+        }
+        return CGPoint(x: max(half, min(panelWidth, contentWidth) - half), y: -half - 4)
+    }
+}
+
+/// Where the tutor's body rests on the exercise stage: beside the open explanation when the
+/// stage gives a spot near it, else in the corner the student chose. There is one body;
+/// this only says where it waits, and a figure's trip starts from that same point.
+enum MascotHome {
+    /// Kept this far from the stage's edges, so the whole body stays in view.
+    static let edgeInset: CGFloat = 4
+
+    /// `anchor`: the spot beside the content, in the stage's coordinates, or nil.
+    static func point(corner: MascotCorner, in size: CGSize, anchor: CGPoint?, mascotSize: Double = VoiceMascot.size) -> MascotPoint {
+        if let anchor, anchor.x.isFinite, anchor.y.isFinite {
+            let inset = mascotSize / 2 + Double(edgeInset)
+            let maxX = max(inset, Double(size.width) - inset)
+            let maxY = max(inset, Double(size.height) - inset)
+            return MascotPoint(x: min(max(Double(anchor.x), inset), maxX), y: min(max(Double(anchor.y), inset), maxY))
+        }
+        let inset = 20 + mascotSize / 2
+        let left = inset, right = Double(size.width) - inset
+        let top = inset, bottom = Double(size.height) - inset
+        switch corner {
+        case .bottomTrailing: return MascotPoint(x: right, y: bottom)
+        case .bottomLeading: return MascotPoint(x: left, y: bottom)
+        case .topTrailing: return MascotPoint(x: right, y: top)
+        case .topLeading: return MascotPoint(x: left, y: top)
+        }
+    }
+}

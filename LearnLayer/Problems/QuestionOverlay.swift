@@ -35,18 +35,29 @@ struct QuestionOverlay: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // The solution with its figure takes the whole width: figure left, steps right.
-            // A short window does the same, or the figure stacked on the steps scrolls.
-            let twoColumn = solutionWithFigure && (geometry.size.width >= 720 || Stage.isCompact(geometry.size))
+            // The solution with its figure: the words on the left, the figures on the right
+            // (`ExplanationLayout`). A short window does the same, or the figure stacked on
+            // the steps scrolls; a narrow one stacks them.
+            let wantsColumns = ExplanationLayout.wantsSideBySide(
+                windowWidth: geometry.size.width, hasFigure: solutionWithFigure, compact: Stage.isCompact(geometry.size)
+            )
             let stage = Stage(
-                active: active, size: geometry.size, hasSide: hasSideContent && !twoColumn, arrived: arrived,
+                active: active, size: geometry.size, hasSide: hasSideContent && !wantsColumns, arrived: arrived,
                 phase: phase, panelHeight: panelHeight
             )
-            let panelWidth = twoColumn ? geometry.size.width - 2 * stage.margin : stage.workWidth
+            let layout = ExplanationLayout.make(
+                windowWidth: geometry.size.width, margin: stage.margin, stackedWidth: stage.workWidth,
+                hasFigure: solutionWithFigure, compact: stage.isCompact
+            )
+            let panelWidth = layout.panelWidth
             let practising = (active.session as? QuestionSession)?.mode == .variant
             // Under the question (or the similar question drawn in its place).
             let workTop = (practising ? stage.question.minY + variantHeight : stage.question.maxY) + stage.gap
             let workHeight = max(stage.isCompact ? 80 : 160, geometry.size.height - workTop - (stage.isCompact ? 8 : 16))
+            // Where the tutor's body waits while the explanation is open: beside it, in window coordinates.
+            let restSpot = mascotRestSpot(
+                layout: layout, margin: stage.margin, workTop: workTop, origin: geometry.frame(in: .global).origin
+            )
             ZStack(alignment: .topLeading) {
                 backdrop
                     .opacity(isShown ? 1 : 0)
@@ -104,7 +115,8 @@ struct QuestionOverlay: View {
                 FitToHeight(width: panelWidth, height: workHeight, floor: stage.isCompact ? CGFloat(PanelFit.compactFloor) : 1, reportsFit: true, onNaturalHeight: { panelHeight = $0 }) {
                     panel(
                         graphAtSide: stage.hasSide,
-                        figureWidth: twoColumn ? min(stage.isCompact ? 190 : 520, panelWidth * (stage.isCompact ? 0.38 : 0.42)) : nil,
+                        figureWidth: layout.figureWidth,
+                        columnGap: layout.gutter,
                         compact: stage.isCompact
                     )
                     .padding(.vertical, stage.isCompact ? 0 : 4)
@@ -133,6 +145,7 @@ struct QuestionOverlay: View {
             }
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
             .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
+            .onChange(of: restSpot, initial: true) { mascotController?.contentAnchor = restSpot }
             // The question steps back when the solution opens (and forward again).
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.88), value: phase)
             #if DEBUG
@@ -167,6 +180,7 @@ struct QuestionOverlay: View {
                 mascotController?.celebrateExam()
             }
             voiceTutor?.dismiss()
+            mascotController?.releaseContentAnchor()
             session.cancel()
             // Back to its spot on the page as it fades.
             withAnimation(.easeInOut(duration: 0.3)) {
@@ -174,6 +188,14 @@ struct QuestionOverlay: View {
                 if !reduceMotion { arrived = false }
             } completion: { onClosed() }
         }
+    }
+
+    /// The body's resting spot beside the open explanation, or nil (it keeps its corner)
+    /// while the question is still being read, flying in, or closing.
+    private func mascotRestSpot(layout: ExplanationLayout, margin: CGFloat, workTop: CGFloat, origin: CGPoint) -> CGPoint? {
+        guard isShown, arrived, !isClosing,
+              let question = active.session as? QuestionSession, question.mode == .solution else { return nil }
+        return CGPoint(x: origin.x + margin + layout.mascotHome.x, y: origin.y + workTop + layout.mascotHome.y)
     }
 
     /// Reading while the student works on it; compact once the solution is open.
@@ -249,11 +271,11 @@ struct QuestionOverlay: View {
     }
 
     @ViewBuilder
-    private func panel(graphAtSide: Bool, figureWidth: CGFloat?, compact: Bool) -> some View {
+    private func panel(graphAtSide: Bool, figureWidth: CGFloat?, columnGap: CGFloat, compact: Bool) -> some View {
         if let question = active.session as? QuestionSession {
             QuestionPanel(
-                session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth, compact: compact,
-                tutorOrbSpace: tutorOrbSpace
+                session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth, columnGap: columnGap,
+                compact: compact, tutorOrbSpace: tutorOrbSpace
             )
         } else if let selection = active.session as? SelectionSession {
             SelectionPanel(session: selection)
@@ -282,8 +304,10 @@ struct QuestionPanel: View {
     let session: QuestionSession
     /// The graph and formulas sit in the stage's right column (wide windows).
     var extrasAtSide = false
-    /// The solution's figure goes in a left column this wide, the steps beside it.
+    /// The solution's figure goes in a right-hand column this wide, the steps on its left.
     var figureWidth: CGFloat?
+    /// Between the steps and the figure column (`ExplanationLayout.gutter`).
+    var columnGap: CGFloat = 32
     /// A short window: the figure sits beside the steps, and a step's formula
     /// waits until that step is opened, so the solution fits without scrolling.
     var compact = false
@@ -352,7 +376,7 @@ struct QuestionPanel: View {
             VStack(alignment: .leading, spacing: 10) {
             if answerIsAbove(part) { wideAnswer(part) }
             // The question and its steps on the left, the drawing, graph and formulas on the right.
-            HStack(alignment: .top, spacing: 32) {
+            HStack(alignment: .top, spacing: columnGap) {
                 VStack(alignment: .leading, spacing: 14) { work }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 24) {
@@ -451,7 +475,7 @@ struct QuestionPanel: View {
             dependencies(of: part)
             if answerIsAbove(part) { wideAnswer(part) }
             if let figureWidth {
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .top, spacing: columnGap) {
                     SolutionOverview(session: session, part: part, compact: true, showsAnswer: !answerIsAbove(part))
                         .frame(maxWidth: .infinity, alignment: .leading)
                     compactFigure(width: figureWidth)

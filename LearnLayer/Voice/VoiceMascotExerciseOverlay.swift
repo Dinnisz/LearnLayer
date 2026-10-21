@@ -5,9 +5,11 @@
 
 import SwiftUI
 
-/// The tutor on the exercise stage. It rests, small, in a corner and breathes; when a
-/// mark is explained it travels to it, a pen that follows the line or an arrow that
-/// points, and then goes back. Tap to start or stop Talk; drag to move its corner.
+/// The tutor on the exercise stage. It rests, small, beside the open explanation (in a
+/// corner when there is none, or once dragged there) and breathes; when a mark is
+/// explained it travels to it, a pen that follows the line or an arrow that points, and
+/// then goes back. It is the only body: a figure's sphere is this one on a trip, and it
+/// hides while that one is out. Tap to start or stop Talk; drag to move its corner.
 struct VoiceMascotExerciseOverlay: View {
     var session: VoiceTutorSession
     var orbSpace: Namespace.ID
@@ -120,7 +122,7 @@ struct VoiceMascotExerciseOverlay: View {
     /// Where the body's centre is heading. At rest: its corner. Explaining: over the mark,
     /// with the nib of the pen, or the point of the arrow, on the line.
     private func goal(base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint, now: Double) -> Goal {
-        let home = homePoint(in: size)
+        let home = homePoint(in: size, origin: origin)
         mascotController?.restingCenter = CGPoint(x: home.x + Double(origin.x), y: home.y + Double(origin.y))
         let here = chaser.position ?? home
         let holdsBody = mascotController?.figureHoldsBody == true
@@ -189,17 +191,10 @@ struct VoiceMascotExerciseOverlay: View {
         return candidate.startedAt <= now + MascotKinematics.arrivalLead && now <= candidate.startedAt + candidate.duration + 0.6
     }
 
-    /// The centre of the body in its corner.
-    private func homePoint(in size: CGSize) -> MascotPoint {
-        let inset = 20 + VoiceMascot.size / 2
-        let left = inset, right = Double(size.width) - inset
-        let top = inset, bottom = Double(size.height) - inset
-        switch mascotController?.corner ?? .bottomTrailing {
-        case .bottomTrailing: return MascotPoint(x: right, y: bottom)
-        case .bottomLeading: return MascotPoint(x: left, y: bottom)
-        case .topTrailing: return MascotPoint(x: right, y: top)
-        case .topLeading: return MascotPoint(x: left, y: top)
-        }
+    /// The centre of the body at rest: beside the open explanation, else in its corner.
+    private func homePoint(in size: CGSize, origin: CGPoint) -> MascotPoint {
+        let anchor = mascotController?.restingAnchor.map { CGPoint(x: $0.x - origin.x, y: $0.y - origin.y) }
+        return MascotHome.point(corner: mascotController?.corner ?? .bottomTrailing, in: size, anchor: anchor)
     }
 
     /// A soft trail of the places the body has just been, fading away.
