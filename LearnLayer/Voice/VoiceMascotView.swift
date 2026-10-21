@@ -23,7 +23,7 @@ struct MascotLook: Equatable {
 
 /// The smoothing behind `MascotLook`: the shape, size and colour ease to their targets
 /// instead of snapping, and the age of a feedback cue is counted from when it first shows.
-/// A `blend` is a morph the caller already eased (the demo pass); it is drawn as given.
+/// The body is always the sphere: it never becomes a pen or an arrow.
 final class MascotBodyState {
     private var shape = SmoothMorph(.settled(on: .orb))
     private var scale = SmoothValue(1)
@@ -37,8 +37,8 @@ final class MascotBodyState {
     private var cue: MascotTransient?
     private var cueStart = 0.0
 
-    func advance(frame: MascotFrame, time: Double, blend: MascotMorph? = nil) -> MascotLook {
-        let morphGoal = (blend ?? MascotMorph.settled(on: frame.shape)).normalized
+    func advance(frame: MascotFrame, time: Double) -> MascotLook {
+        let morphGoal = MascotMorph.settled(on: VoiceMascot.bodyShape)
         let scaleGoal = VoiceMascot.bodyScale(for: frame)
         let breathe = frame.animates ? sin(time * 1.7) : 0
         let radiusGoal = VoiceMascot.radiusFactor(presence: frame.presence, level: frame.level, breathe: breathe)
@@ -62,11 +62,7 @@ final class MascotBodyState {
             good = SmoothValue(goodGoal)
             bad = SmoothValue(badGoal)
         } else if dt > 0 {
-            if blend != nil {
-                shape = SmoothMorph(morphGoal)
-            } else {
-                shape.advance(toward: morphGoal, dt: dt)
-            }
+            shape.advance(toward: morphGoal, dt: dt)
             scale.advance(toward: scaleGoal, smoothTime: 0.4, dt: dt)
             // The voice level jitters and each presence has its own size: ease both.
             radiusFactor.advance(toward: radiusGoal, smoothTime: 0.14, dt: dt)
@@ -88,13 +84,11 @@ final class MascotBodyState {
     }
 }
 
-/// The tutor: an orb with eyes and a voice that morphs into a pen to write and underline,
-/// and into an arrow to point, and back. Feedback is a colour and a small movement.
+/// The tutor: one sphere with eyes and a voice. It never changes shape: when it points
+/// at something it glows softly and nudges toward it. Feedback is a colour and a small movement.
 struct VoiceMascotView: View {
     var frame: MascotFrame
     var isVisible = true
-    /// An outline blend the caller already eased. Nil morphs toward `frame.shape`.
-    var blend: MascotMorph? = nil
 
     @State private var bodyState = MascotBodyState()
 
@@ -107,7 +101,7 @@ struct VoiceMascotView: View {
             .overlay {
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !frame.animates || !isVisible)) { timeline in
                     let time = timeline.date.timeIntervalSinceReferenceDate
-                    let look = bodyState.advance(frame: frame, time: time, blend: blend)
+                    let look = bodyState.advance(frame: frame, time: time)
                     Canvas { context, size in
                         draw(in: &context, size: size, time: time, look: look)
                     }
@@ -139,7 +133,19 @@ struct VoiceMascotView: View {
         let age = look.cueAge
         let hop = age.map { CGFloat(MascotKinematics.hop(age: $0)) * unit } ?? 0
         let shake = age.map { CGFloat(MascotKinematics.shake(age: $0)) * unit } ?? 0
-        let coreCenter = CGPoint(x: shifted.x + shake, y: shifted.y - hop)
+        // Pointing: a small, slow nudge down toward what it is about.
+        let nudge = isPointing && animates ? CGFloat(MascotKinematics.ease(0.5 + 0.5 * sin(time * 2.2))) * 2 * unit : 0
+        let coreCenter = CGPoint(x: shifted.x + shake, y: shifted.y - hop + nudge)
+
+        if isPointing {
+            // A soft halo in the accent: the sphere is showing something, not just resting.
+            let pulse = animates ? 0.85 + 0.15 * CGFloat(sin(time * 2.2)) : 1
+            let glow = radius * 1.5 * pulse
+            let glowRect = CGRect(x: coreCenter.x - glow, y: coreCenter.y - glow, width: glow * 2, height: glow * 2)
+            var glowLayer = context
+            glowLayer.addFilter(.blur(radius: 6 * unit))
+            glowLayer.fill(Path(ellipseIn: glowRect), with: .color(Color.accentColor.opacity(0.28)))
+        }
 
         let glowMix = CGFloat(look.thinking) * orbWeight
         if glowMix > 0.01 {
@@ -178,10 +184,6 @@ struct VoiceMascotView: View {
             let face = FaceLayout(radius: radius, center: coreCenter, centered: innerIcon)
             if !innerIcon {
                 drawEyes(in: &faceContext, layout: face, time: time, unit: unit)
-            } else if frame.writing {
-                drawWritingStroke(in: &faceContext, layout: face, time: time, unit: unit)
-            } else if case .mark = frame.aim {
-                drawPointingIcon(in: &faceContext, layout: face, time: time, unit: unit)
             } else {
                 switch frame.presence {
                 case .listening:
@@ -199,51 +201,14 @@ struct VoiceMascotView: View {
         }
     }
 
-    /// The orb as a circle, or the morphed outline while it is part pen or part arrow.
+    /// The sphere, always round.
     private func drawBody(
         in context: inout GraphicsContext, center: CGPoint, radius: CGFloat, look: MascotLook, time: TimeInterval, unit: CGFloat
     ) {
-        let body: Path
-        if look.morph.isShaped {
-            // A pen in the hand wobbles a little, about its nib so the nib stays on the ink.
-            let jiggle = frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0
-            let nib = MascotShapes.tip(of: .pen)
-            let outline = MascotShapes.covering(look.morph).map { point in
-                let turned = MascotShapes.rotated(MascotPoint(x: point.x - nib.x, y: point.y - nib.y), by: jiggle)
-                return MascotPoint(x: turned.x + nib.x, y: turned.y + nib.y)
-            }
-            var path = Path()
-            for (index, point) in outline.enumerated() {
-                let location = CGPoint(x: center.x + CGFloat(point.x) * radius, y: center.y + CGFloat(point.y) * radius)
-                if index == 0 { path.move(to: location) } else { path.addLine(to: location) }
-            }
-            path.closeSubpath()
-            body = path
-        } else {
-            body = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
-        }
+        let body = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         context.fill(body, with: .color(Color.accentColor.opacity(0.92)))
         if look.good > 0.001 { context.fill(body, with: .color(Color.green.opacity(0.88 * look.good))) }
         if look.bad > 0.001 { context.fill(body, with: .color(Color.orange.opacity(0.92 * look.bad))) }
-
-        if look.morph.pen > 0.05 {
-            // A light band across the barrel, leaning with the pen, away from the nib.
-            let wobble = frame.animates ? sin(time * 13) * 0.05 * look.morph.pen : 0
-            let nib = MascotShapes.tip(of: .pen)
-            func onBarrel(_ x: Double) -> MascotPoint {
-                let leaned = MascotShapes.rotated(MascotPoint(x: x, y: -0.50), by: MascotShapes.penTilt)
-                let turned = MascotShapes.rotated(MascotPoint(x: leaned.x - nib.x, y: leaned.y - nib.y), by: wobble)
-                return MascotPoint(x: turned.x + nib.x, y: turned.y + nib.y)
-            }
-            let left = onBarrel(-0.22)
-            let right = onBarrel(0.22)
-            var cut = Path()
-            cut.move(to: CGPoint(x: center.x + CGFloat(left.x) * radius, y: center.y + CGFloat(left.y) * radius))
-            cut.addLine(to: CGPoint(x: center.x + CGFloat(right.x) * radius, y: center.y + CGFloat(right.y) * radius))
-            var penContext = context
-            penContext.opacity = look.morph.pen
-            penContext.stroke(cut, with: .color(Color.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.2 * unit, lineCap: .round))
-        }
     }
 
     private func drawConfetti(in context: inout GraphicsContext, origin: CGPoint, age: Double, unit: CGFloat) {
@@ -288,10 +253,15 @@ struct VoiceMascotView: View {
         }
     }
 
-    /// Eyes only when no equaliser, bars, pointer, or writing stroke fills the orb.
-    private var showsInnerIcon: Bool {
-        if frame.writing { return true }
+    /// True while the sphere shows something: a mark being said, a part of the figure, a datum.
+    private var isPointing: Bool {
+        if frame.pointing { return true }
         if case .mark = frame.aim { return true }
+        return false
+    }
+
+    /// Eyes unless the equaliser or the voice bars fill the orb. Pointing keeps the eyes.
+    private var showsInnerIcon: Bool {
         switch frame.presence {
         case .listening, .speaking: return true
         case .idle, .thinking: return false
@@ -368,35 +338,6 @@ struct VoiceMascotView: View {
                 style: StrokeStyle(lineWidth: (style == .equalizer ? 1.0 : 1.1) * unit, lineCap: .round)
             )
         }
-    }
-
-    private func drawWritingStroke(in context: inout GraphicsContext, layout: FaceLayout, time: TimeInterval, unit: CGFloat) {
-        var stroke = Path()
-        stroke.move(to: CGPoint(x: layout.center.x - layout.radius * 0.4, y: layout.center.y + layout.radius * 0.05))
-        stroke.addQuadCurve(
-            to: CGPoint(x: layout.center.x + layout.radius * 0.42, y: layout.center.y + layout.radius * 0.08),
-            control: CGPoint(x: layout.center.x, y: layout.center.y - layout.radius * 0.2)
-        )
-        context.stroke(
-            stroke,
-            with: .color(Color.white.opacity(0.82)),
-            style: StrokeStyle(lineWidth: 1.4 * unit, lineCap: .round, dash: [2.5 * unit, 2 * unit], dashPhase: time * 12)
-        )
-    }
-
-    private func drawPointingIcon(in context: inout GraphicsContext, layout: FaceLayout, time: TimeInterval, unit: CGFloat) {
-        let pulse = frame.animates ? CGFloat(sin(time * 3)) * 0.06 : 0
-        let tip = CGPoint(x: layout.center.x, y: layout.center.y + layout.radius * (0.22 + pulse))
-        var arrow = Path()
-        arrow.move(to: CGPoint(x: layout.center.x, y: layout.center.y - layout.radius * 0.18))
-        arrow.addLine(to: tip)
-        arrow.move(to: CGPoint(x: layout.center.x - 3.2 * unit, y: layout.center.y + layout.radius * 0.08))
-        arrow.addLine(to: tip)
-        arrow.addLine(to: CGPoint(x: layout.center.x + 3.2 * unit, y: layout.center.y + layout.radius * 0.08))
-        context.stroke(
-            arrow, with: .color(.white.opacity(0.9)),
-            style: StrokeStyle(lineWidth: 1.3 * unit, lineCap: .round, lineJoin: .round)
-        )
     }
 }
 

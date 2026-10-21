@@ -11,6 +11,9 @@ import SwiftUI
 struct VoiceTutorInlineView: View {
     var session: VoiceTutorSession
     var orbSpace: Namespace.ID
+    /// What the stage already shows (statement, steps, answer): the tutor highlights it there
+    /// and writes only what is new.
+    var onScreen: [String] = []
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mascotController) private var mascotController
@@ -26,8 +29,7 @@ struct VoiceTutorInlineView: View {
             focus: session.focusMark,
             drawingCount: session.reply?.drawing.count ?? 0,
             reduceMotion: reduceMotion,
-            transient: mascotController?.transient,
-            writing: session.speaking && !session.activeMarks.isEmpty
+            transient: mascotController?.transient
         )
     }
 
@@ -55,6 +57,7 @@ struct VoiceTutorInlineView: View {
                     orbSpace: orbSpace,
                     band: mascot.animates ? VoiceMascot.perchBand : 0,
                     traces: true,
+                    onScreen: onScreen,
                     fontSize: fontSize
                 )
             }

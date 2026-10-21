@@ -3,20 +3,12 @@ import Foundation
 import Testing
 @testable import LearnLayer
 
-/// The one tutor body goes to the part of the figure the current step is about, points at
-/// it from above, and the figure magnifies that part in place, never past its own edges.
+/// The one tutor body goes to the part of the figure the step it explains is about, waits
+/// just above it as the sphere, and the figure magnifies that part in place, never past
+/// its own edges.
 @Suite @MainActor
 struct MascotFigureFocusTests {
     private let canvas = CGSize(width: 400, height: 240)
-
-    // MARK: Which step
-
-    @Test func theSpokenStepWinsThenTheOneComingInThenTheOpenOne() {
-        #expect(FigureFocusGeometry.focusStep(spoken: 2, revealing: 1, open: 0) == 2)
-        #expect(FigureFocusGeometry.focusStep(spoken: nil, revealing: 1, open: 0) == 1)
-        #expect(FigureFocusGeometry.focusStep(spoken: nil, revealing: nil, open: 0) == 0)
-        #expect(FigureFocusGeometry.focusStep(spoken: nil, revealing: nil, open: nil) == nil)
-    }
 
     // MARK: Where it is drawn
 
@@ -100,14 +92,15 @@ struct MascotFigureFocusTests {
 
     // MARK: Pointing
 
-    @Test func theArrowPointsAtTheTopOfTheDetailFromAbove() {
+    @Test func theSphereWaitsJustAboveTheTopOfTheDetail() {
         let detail = CGRect(x: 100, y: 80, width: 60, height: 40)
         let tip = FigureFocusGeometry.pointerTip(at: detail, in: canvas)
         #expect(tip.x == detail.midX)
         #expect(tip.y > detail.minY && tip.y <= detail.minY + FigureFocusGeometry.tipInset)
-        // The arrow's point is below its centre, so the body sits above the detail, not on it.
-        let centre = MascotShapes.center(placing: .arrow, on: MascotPoint(x: Double(tip.x), y: Double(tip.y)), reach: VoiceMascot.reach)
-        #expect(centre.y < Double(detail.minY))
+        // The whole sphere is above the detail, not on it, and straight above what it shows.
+        let centre = FigureFocusGeometry.hoverCenter(above: tip, bodySize: VoiceMascot.size)
+        #expect(centre.x == tip.x)
+        #expect(centre.y + CGFloat(VoiceMascot.size / 2) < tip.y)
     }
 
     @Test func aPointOnAScaledFigureIsPlacedInTheWindow() {
@@ -175,13 +168,15 @@ struct MascotFigureFocusTests {
         let controller = MascotController()
         controller.focus(step: 1, text: "x")
         let spot = MascotPoint(x: 10, y: 20)
-        controller.setFigureFocus(MascotTarget(shape: .arrow, center: spot, path: [spot], startedAt: 0, duration: 0))
+        controller.setFigureFocus(MascotTarget(shape: .orb, center: spot, path: [spot], startedAt: 0, duration: 0))
         #expect(controller.focusStep == 1)
-        #expect(controller.figureFocus?.shape == .arrow)
+        #expect(controller.figureHasFocus)
+        #expect(controller.stepTarget?.center == spot)
         // Pointing at the figure is a place for the one body to go, not a second one.
         #expect(controller.figureHoldsBody == false)
         controller.focus(step: nil)
         #expect(controller.figureFocus == nil)
+        #expect(!controller.figureHasFocus)
         #expect(controller.focusText == nil)
         controller.focus(step: 0)
         controller.releaseContentAnchor()

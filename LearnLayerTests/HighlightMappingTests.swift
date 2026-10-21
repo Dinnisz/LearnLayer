@@ -126,34 +126,35 @@ struct HighlightMappingTests {
         #expect(abs((withoutClock[2] ?? 0) - 5 * HighlightTiming.secondsPerCharacter) < 1e-9)
     }
 
-    @Test func thePenFollowsTheLineItDraws() throws {
+    @Test func theSphereSitsBesideTheMarkAndNeverBecomesAPenOrAnArrow() throws {
         let box = MarkRect(x: 10, y: 20, width: 30, height: 40)
         let ring = OrbAim.plan(kind: .circle, placed: box, ink: nil, spot: MarkRect(x: 0, y: 0, width: 42, height: 42))
-        #expect(ring.shape == .pen)
+        #expect(ring.shape == .orb)
+        #expect(ring.center == MascotPoint(x: 21, y: 21))
         #expect(ring.path.count == PenRing.points(in: MarkRect(x: 0, y: 0, width: 30, height: 40)).count)
         let first = try #require(PenRing.points(in: MarkRect(x: 0, y: 0, width: 30, height: 40)).first)
         #expect(ring.path.first == MascotPoint(x: 10 + first.x, y: 20 + first.y))
 
         let line = OrbAim.plan(kind: .underline, placed: box, ink: nil, spot: MarkRect(x: 0, y: 0, width: 42, height: 42))
-        #expect(line.shape == .pen)
+        #expect(line.shape == .orb)
         #expect(line.path.count == 2)
         #expect(line.path[0].x == 7)
         #expect(line.path[1].x == 44)
         #expect(line.path[0].y > 20 + 40, "the nib is on the underline, below the formula")
 
         let shaft = OrbAim.plan(kind: .arrow, placed: box, ink: nil, spot: MarkRect(x: 0, y: 0, width: 42, height: 42))
-        #expect(shaft.shape == .arrow)
+        #expect(shaft.shape == .orb)
 
         let glyph = MarkRect(x: 50, y: 10, width: 8, height: 12)
         let pointed = OrbAim.plan(kind: .circle, placed: nil, ink: glyph, spot: MarkRect(x: 0, y: 0, width: 42, height: 42))
-        #expect(pointed.shape == .arrow)
+        #expect(pointed.shape == .orb)
         #expect(pointed.path == [MascotPoint(x: 54, y: 8)])
 
         let nothing = OrbAim.plan(kind: .circle, placed: nil, ink: nil, spot: MarkRect(x: 4, y: 6, width: 42, height: 42))
         #expect(nothing.shape == .orb)
         #expect(nothing.center == MascotPoint(x: 25, y: 27))
 
-        let target = MascotTarget(shape: .pen, center: line.center, path: line.path, startedAt: 100, duration: 2)
+        let target = MascotTarget(shape: .orb, center: line.center, path: line.path, startedAt: 100, duration: 2)
         var last = -Double.infinity
         for step in 0...20 {
             let x = target.tip(at: 100 + Double(step) / 10).x
@@ -162,15 +163,6 @@ struct HighlightMappingTests {
         }
         #expect(target.tip(at: 99).x == 7)
         #expect(target.tip(at: 103).x == 44)
-    }
-
-    @Test func aFormulaIsWrittenAlongItsBaselineLeftToRight() {
-        let path = OrbAim.writingPath(width: 120, height: 30)
-        #expect(path.count == 2)
-        #expect(path[0].x == 0 && path[1].x == 120)
-        #expect(path[0].y == path[1].y)
-        #expect(OrbAim.writingSeconds(width: 40) < OrbAim.writingSeconds(width: 400))
-        #expect(OrbAim.writingSeconds(width: 100_000) <= 2.4)
     }
 
     @Test func thereIsAlwaysAFillerToSay() {

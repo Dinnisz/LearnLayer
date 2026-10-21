@@ -5,17 +5,23 @@
 
 import SwiftUI
 
-/// The tutor on the exercise stage. It rests, small, beside the open explanation (in a
-/// corner when there is none, or once dragged there) and breathes; when a mark is
-/// explained it travels to it, a pen that follows the line or an arrow that points, and
-/// then goes back. A solution step with a part in the figure sends it there too, as an
-/// arrow over that part while the figure magnifies it. It is the only body: a figure's
-/// sphere is this one on a trip, and it hides while that one is out. Tap to start or
-/// stop Talk; drag to move its corner.
+/// The tutor on the exercise stage: a layer over everything, taking no room in the
+/// layout, that only the sphere itself answers clicks on. It rests, small, beside the
+/// open explanation (in a corner when there is none, or once dragged there) and
+/// breathes. It never sets off by itself: opening the solution leaves it at rest. A
+/// click makes it explain the steps (`onTap`, `MascotGuide`): it travels to the part of
+/// the figure each step is about while the figure magnifies it, else beside the step's
+/// data in the statement, with the data underlined as it gets there. When the voice
+/// explains a mark it goes beside that mark. It is always the same sphere, never a pen
+/// or an arrow: pointing is a soft glow and a nudge. It is the only body: a figure's
+/// sphere is this one on a trip, and it hides while that one is out. Drag to move its corner.
 struct VoiceMascotExerciseOverlay: View {
     var session: VoiceTutorSession
     var orbSpace: Namespace.ID
     var isVisible: Bool
+    /// A click on the sphere. Returns true when it was used (the steps are explained, or
+    /// that stops); false hands it to the voice tutor, which starts or stops Talk.
+    var onTap: (() -> Bool)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mascotController) private var mascotController
@@ -33,8 +39,7 @@ struct VoiceMascotExerciseOverlay: View {
             focus: session.focusMark,
             drawingCount: session.reply?.drawing.count ?? 0,
             reduceMotion: reduceMotion,
-            transient: mascotController?.transient,
-            writing: session.speaking && !session.activeMarks.isEmpty
+            transient: mascotController?.transient
         )
     }
 
@@ -52,7 +57,8 @@ struct VoiceMascotExerciseOverlay: View {
         GeometryReader { geometry in
             let origin = geometry.frame(in: .global).origin
             ZStack(alignment: .topLeading) {
-                Color.clear
+                // Takes no clicks: only the sphere does, so nothing under the layer is blocked.
+                Color.clear.allowsHitTesting(false)
                 if mascotController?.confetti == true {
                     MascotConfettiView(active: isVisible)
                 }
@@ -72,7 +78,8 @@ struct VoiceMascotExerciseOverlay: View {
 
     private struct Goal {
         var point: MascotPoint
-        var shape: MascotShape
+        /// True when it waits beside something it shows: it glows and nudges.
+        var pointing = false
         var smoothTime: Double
     }
 
@@ -83,7 +90,7 @@ struct VoiceMascotExerciseOverlay: View {
         // A figure's sphere is the body while it is out on its trip: this one waits unseen.
         let hidden = mascotController?.figureHoldsBody == true
         let trail = hidden ? [] : chaser.trail
-        let frame = shaped(base, goal.shape)
+        let frame = shaped(base, pointing: goal.pointing)
         ZStack(alignment: .topLeading) {
             Canvas { context, _ in
                 drawTrail(in: &context, trail: trail, now: now)
@@ -94,7 +101,9 @@ struct VoiceMascotExerciseOverlay: View {
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: hidden)
                 .allowsHitTesting(!hidden)
                 .contentShape(Circle())
-                .onTapGesture(perform: session.mascotTapped)
+                .onTapGesture {
+                    if onTap?() != true { session.mascotTapped() }
+                }
                 .gesture(
                     DragGesture(minimumDistance: 4, coordinateSpace: .global)
                         .onChanged { dragOffset = $0.translation }
@@ -115,14 +124,16 @@ struct VoiceMascotExerciseOverlay: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
-    private func shaped(_ frame: MascotFrame, _ shape: MascotShape) -> MascotFrame {
+    /// Always the sphere; glowing while it shows something.
+    private func shaped(_ frame: MascotFrame, pointing: Bool) -> MascotFrame {
         var copy = frame
-        copy.shape = frame.animates ? shape : .orb
+        copy.shape = VoiceMascot.bodyShape
+        copy.pointing = frame.animates && pointing
         return copy
     }
 
-    /// Where the body's centre is heading. At rest: its corner. Explaining: over the mark,
-    /// with the nib of the pen, or the point of the arrow, on the line.
+    /// Where the body's centre is heading. At rest: beside the content, or its corner.
+    /// Explaining: just above the mark, the part of the figure or beside the datum.
     private func goal(base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint, now: Double) -> Goal {
         let home = homePoint(in: size, origin: origin)
         mascotController?.restingCenter = CGPoint(x: home.x + Double(origin.x), y: home.y + Double(origin.y))
@@ -139,28 +150,22 @@ struct VoiceMascotExerciseOverlay: View {
                 )
                 let distance = hypot(kept.x - here.x, kept.y - here.y)
                 return Goal(
-                    point: distance < MascotKinematics.dwellDeadZone ? here : kept, shape: .orb,
+                    point: distance < MascotKinematics.dwellDeadZone ? here : kept,
                     smoothTime: MascotKinematics.dwellSmoothTime(distance: distance)
                 )
             }
             let distance = hypot(home.x - here.x, home.y - here.y)
             return Goal(
-                point: home, shape: .orb,
+                point: home,
                 smoothTime: MascotKinematics.travelSmoothTime(distance: distance, returning: true)
             )
         }
-        let local = target.moved(byX: -Double(origin.x), y: -Double(origin.y))
-        let point: MascotPoint
-        if target.shape == .orb {
-            point = local.center
-        } else {
-            point = MascotShapes.center(placing: target.shape, on: local.tip(at: now), reach: VoiceMascot.reach)
-        }
+        // The sphere waits at the target's centre, beside what it shows; it never traces it.
+        let point = target.moved(byX: -Double(origin.x), y: -Double(origin.y)).center
         let distance = hypot(point.x - here.x, point.y - here.y)
-        let following = target.isDrawing(at: now) && distance < 90
         return Goal(
-            point: point, shape: target.shape,
-            smoothTime: following ? MascotKinematics.followSmoothTime : MascotKinematics.travelSmoothTime(distance: distance)
+            point: point, pointing: true,
+            smoothTime: MascotKinematics.travelSmoothTime(distance: distance)
         )
     }
 
@@ -179,10 +184,11 @@ struct VoiceMascotExerciseOverlay: View {
         return nil
     }
 
-    /// The part of the figure the current step is about: the body points at it while no
-    /// voice mark calls it and no formula is being written.
+    /// The part of the figure the step being explained is about (else its data in the
+    /// statement): set only after a click on the mascot. The body shows it while no voice
+    /// mark calls it.
     private func figureTarget(now: Double) -> MascotTarget? {
-        guard let target = mascotController?.figureFocus, !isWriting(now: now),
+        guard let target = mascotController?.stepTarget, !isWriting(now: now),
               target.startedAt <= now + MascotKinematics.arrivalLead else { return nil }
         return target
     }

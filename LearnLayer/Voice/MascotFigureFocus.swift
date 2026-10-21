@@ -6,10 +6,10 @@
 import CoreGraphics
 import Foundation
 
-/// The tutor's one body going to the part of the figure the current step is about:
-/// it becomes an arrow over that part while the figure magnifies it a little, in place,
-/// and goes back to rest when the step has nothing in the figure. The step it follows is
-/// the one being said, else the one coming in, else the one open.
+/// The tutor's one body going to the part of the figure the step it explains is about:
+/// it stays the sphere and waits just above that part, glowing, while the figure
+/// magnifies it a little, in place; it goes back to rest when the step has nothing in
+/// the figure. It only goes once the student clicks it (`MascotGuide`).
 nonisolated enum FigureFocusGeometry {
     /// How far the figure magnifies a detail, at most.
     static let maximumZoom = 1.6
@@ -19,8 +19,10 @@ nonisolated enum FigureFocusGeometry {
     static let noZoomShare = 0.3
     /// The magnifying starts this long after the body sets off, so it grows as the body arrives.
     static let zoomDelay = 0.45
-    /// The point of the arrow sits this far inside the top of the detail, at most.
+    /// The point it shows sits this far inside the top of the detail, at most.
     static let tipInset: CGFloat = 6
+    /// Between the bottom of the sphere and the detail it shows.
+    static let hoverGap: CGFloat = 4
 
     /// A magnification of the figure: by `scale`, about a point given as a share of its size.
     struct Zoom: Equatable, Sendable {
@@ -31,12 +33,6 @@ nonisolated enum FigureFocusGeometry {
         static let identity = Zoom(scale: 1, anchorX: 0.5, anchorY: 0.5)
 
         var isIdentity: Bool { abs(scale - 1) < 1e-6 }
-    }
-
-    /// The step the body points at: the one the voice is saying, else the one coming in,
-    /// else the one open.
-    static func focusStep(spoken: Int?, revealing: Int?, open: Int?) -> Int? {
-        spoken ?? revealing ?? open
     }
 
     /// A box in the figure's own units (x right, y up, from (0, 0) to (width, height)) in the
@@ -97,12 +93,17 @@ nonisolated enum FigureFocusGeometry {
         )
     }
 
-    /// Where the point of the arrow goes: the middle of the detail's top edge, just inside,
-    /// so the body sits above the detail instead of over it.
+    /// The point the sphere shows: the middle of the detail's top edge, just inside.
     static func pointerTip(at region: CGRect, in canvas: CGSize) -> CGPoint {
         let x = min(max(region.midX, 0), canvas.width)
         let y = min(max(region.minY + min(tipInset, region.height * 0.25), 0), canvas.height)
         return CGPoint(x: x, y: y)
+    }
+
+    /// Where the sphere's centre waits to show `tip`: straight above it, its bottom
+    /// `hoverGap` clear of it, so it sits above the detail instead of over it. Never an arrow.
+    static func hoverCenter(above tip: CGPoint, bodySize: Double) -> CGPoint {
+        CGPoint(x: tip.x, y: tip.y - CGFloat(bodySize / 2) - hoverGap)
     }
 
     /// A point in the figure's view in window coordinates, where the view is `frame` (which

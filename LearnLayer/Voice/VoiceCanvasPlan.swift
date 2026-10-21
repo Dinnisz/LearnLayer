@@ -26,8 +26,10 @@ enum VoiceCanvasPlan {
     }
 
     /// The formulas, each once: the one the marks land on, then any other the
-    /// reply writes, from the moment its mark starts.
-    static func formulas(drawing: [VoiceDrawingCommand], presented: String?, started: Set<Int>) -> [String] {
+    /// reply writes, from the moment its mark starts. One already on screen
+    /// (`onScreen`: the statement, the steps shown, the answer) is left out: it is
+    /// highlighted where it is, never written a second time.
+    static func formulas(drawing: [VoiceDrawingCommand], presented: String?, started: Set<Int>, onScreen: [String] = []) -> [String] {
         guard !started.isEmpty else { return [] }
         var shown: [String] = []
         if let presented = clean(presented) { shown.append(presented) }
@@ -36,7 +38,32 @@ enum VoiceCanvasPlan {
                 shown.append(own)
             }
         }
-        return shown
+        return shown.filter { !isOnScreen($0, onScreen: onScreen) }
+    }
+
+    /// True when `latex` already reads on screen, in any of `onScreen` (plain text or
+    /// formulas as Unicode): spacing, braces, subscripts and superscripts aside.
+    static func isOnScreen(_ latex: String, onScreen: [String]) -> Bool {
+        let key = screenKey(LatexText.unicode(latex))
+        // A lone symbol or number says too little to call a whole formula seen.
+        guard key.count >= 3 else { return false }
+        return onScreen.contains { screenKey($0).contains(key) || screenKey(LatexText.unicode($0)).contains(key) }
+    }
+
+    /// Text reduced to what a reader compares: no spaces, braces or backslashes, small
+    /// digits as plain ones, one minus sign, one multiplication dot, lower case.
+    static func screenKey(_ text: String) -> String {
+        let folds: [Character: Character] = [
+            "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9",
+            "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
+            "−": "-", "–": "-", "⋅": "·", "∙": "·", "×": "·", "*": "·",
+        ]
+        var key = ""
+        for character in text.lowercased() {
+            if character.isWhitespace || "{}\\_^".contains(character) { continue }
+            key.append(folds[character] ?? character)
+        }
+        return key
     }
 
     /// The formula a mark is drawn on: its own for a formula mark, otherwise the presented one.

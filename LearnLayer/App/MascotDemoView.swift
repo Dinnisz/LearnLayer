@@ -8,8 +8,8 @@ import AppKit
 import SwiftUI
 
 /// The exercise pass: the mascot rests in the corner, glides to a solution line,
-/// becomes a pen, underlines the formula, circles one symbol, becomes an orb and
-/// goes home. Launch with `-mascotDemo`.
+/// the formula is underlined and one symbol circled while the sphere stays a sphere
+/// beside them, and it goes home. Launch with `-mascotDemo`.
 ///
 /// Still frames, one PNG per beat, then the process exits:
 /// `LearnLayer -mascotDemo -mascotDemoDir /tmp/mascot-frames`
@@ -48,7 +48,7 @@ struct MascotPreviewScene: View {
                 stroke(MascotPreview.underlinePath, progress: sample.stroke, width: PenRing.lineWidth)
             }
             trail(sample.trail)
-            VoiceMascotView(frame: mascotFrame(sample), isVisible: true, blend: sample.morph)
+            VoiceMascotView(frame: mascotFrame(sample), isVisible: true)
                 .opacity(sample.bodyOpacity)
                 .position(x: sample.center.x, y: sample.center.y)
             if sample.highlight == .circleSymbol {

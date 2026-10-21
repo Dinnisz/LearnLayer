@@ -433,6 +433,7 @@ final class QuestionSession: SpotlightSession {
 
     /// A mode open without the calls `choose` may make (a drawing, the visual check), for tests.
     func debugOpen(_ mode: Mode) {
+        stopGuide()
         self.mode = mode
         selectedStep = nil
         hoveredStep = nil
@@ -445,6 +446,7 @@ final class QuestionSession: SpotlightSession {
     }
 
     func cancel() {
+        stopGuide()
         task?.cancel()
         variantTask?.cancel()
         illustrationTask?.cancel()
@@ -572,6 +574,8 @@ final class QuestionSession: SpotlightSession {
     // MARK: What the student asked for
 
     func choose(_ mode: Mode) {
+        // Asking for something new never sets the mascot off; a tour of the old steps ends.
+        stopGuide()
         self.mode = mode
         attemptResult = nil
         // The rows change, so a pointer left on an old one no longer counts.
@@ -723,25 +727,32 @@ final class QuestionSession: SpotlightSession {
     private(set) var selectedStep: Int?
 
     func select(step: Int) {
+        // The student picked a step themselves: the mascot's tour gives way.
+        stopGuide()
         selectedStep = selectedStep == step ? nil : step
     }
 
     /// The step under the pointer, whose data is underlined in the statement.
     var hoveredStep: Int?
 
-    /// The step whose data the statement underlines: hovered, else open.
+    /// The step whose data the statement underlines: hovered, else the one the mascot is
+    /// explaining, else the one the voice names, else the one coming in, else the open one.
     var underlinedStep: Int? {
         let open = StatementQuotes.openStep(
             isSolution: mode == .solution, isHint: mode == .hint,
             selected: selectedStep, current: currentStep, count: stepCount
         )
+        // The mascot's step is underlined the moment it gets there, in step with it.
+        let explained = mascotFocusStep ?? spokenStep.flatMap { (0..<stepCount).contains($0) ? $0 : nil }
         // While the solution comes in, the step coming in: its data is underlined as it appears.
-        return StatementQuotes.shownStep(active: revealingStep ?? open, hovered: hoveredStep)
+        return StatementQuotes.shownStep(active: explained ?? revealingStep ?? open, hovered: hoveredStep)
     }
 
     /// The step the figure is drawn at: the clicked one in the solution, the
     /// one reached after a hint, the last one in while the solution comes in.
     var figureStep: Int {
+        // The mascot on a step of the whole solution: the figure is drawn up to that step.
+        if mode == .solution, let step = mascotFocusStep { return step + 1 }
         if let count = cascadingCount { return count }
         if mode == .solution { return selectedStep.map { $0 + 1 } ?? .max }
         return currentStep
@@ -752,6 +763,7 @@ final class QuestionSession: SpotlightSession {
 
     /// The figure shows the answer: in the solution unless a step is picked.
     var figureRevealed: Bool {
+        if mode == .solution, mascotFocusStep != nil { return false }
         if cascadingCount != nil { return false }
         return mode == .solution ? selectedStep == nil : showsAnswer
     }
@@ -789,20 +801,103 @@ final class QuestionSession: SpotlightSession {
     /// How many of the whole solution's steps are on screen.
     var visibleSolutionSteps: Int { cascadingCount ?? stepCount }
 
-    /// The answer shows once every step has come in.
-    var cascadeShowsAnswer: Bool { cascadingCount == nil }
+    /// Every step has come in.
+    var cascadeFinished: Bool { cascadingCount == nil }
 
-    /// The step the tutor's body points at in the figure: the one being said (when the
-    /// figure shows it), else the one coming in, else the one open.
+    /// The final answer is on screen from the moment the solution opens and stays there,
+    /// while the steps come in under it: it never fades out, waits or comes back.
+    var showsFinalAnswer: Bool { part != nil }
+
+    // MARK: The mascot explaining, on a click
+
+    /// The step the mascot is explaining since the student clicked it, from 0; nil while it
+    /// rests. Opening the solution or a hint never sets it: only `mascotClicked` does.
+    private(set) var guideStep: Int?
+    private var guideTask: Task<Void, Never>?
+
+    var isGuiding: Bool { guideStep != nil }
+
+    /// The step the tutor's body goes to (the part of the figure, else the data in the
+    /// statement): the one it is explaining after a click, and none otherwise. Steps coming
+    /// in, a step opened and the voice never move it by themselves.
     var mascotFocusStep: Int? {
-        guard mode == .hint || mode == .solution else { return nil }
-        let open = StatementQuotes.openStep(
+        guard mode == .hint || mode == .solution, let guideStep, (0..<stepCount).contains(guideStep) else { return nil }
+        return guideStep
+    }
+
+    /// The steps a click on the mascot explains.
+    var guideSteps: [Int] {
+        guard part != nil else { return [] }
+        return MascotGuide.steps(
             isSolution: mode == .solution, isHint: mode == .hint,
             selected: selectedStep, current: currentStep, count: stepCount
         )
-        let drawn = figureStep
-        let spoken = spokenStep.flatMap { $0 < drawn ? $0 : nil }
-        return FigureFocusGeometry.focusStep(spoken: spoken, revealing: revealingStep, open: open)
+    }
+
+    /// The student clicked the mascot. With steps on the stage it explains them one at a
+    /// time, then rests; a click while it explains stops it. Returns false when there is
+    /// nothing here to explain, so the click goes to the voice tutor instead.
+    @discardableResult
+    func mascotClicked(reduceMotion: Bool) -> Bool {
+        if guideStep != nil {
+            stopGuide()
+            return true
+        }
+        let steps = guideSteps
+        guard let first = steps.first else { return false }
+        guideTask?.cancel()
+        let beats = steps.map {
+            MascotGuide.beat(characters: stepText($0)?.count ?? 0, quotes: verifiedQuotes(step: $0).count, reduceMotion: reduceMotion)
+        }
+        guide(to: first)
+        guideTask = Task { [weak self] in
+            for (offset, step) in steps.enumerated() {
+                if offset > 0 { self?.guide(to: step) }
+                try? await Task.sleep(for: .seconds(beats[offset]))
+                if Task.isCancelled { return }
+            }
+            self?.guideStep = nil
+        }
+        return true
+    }
+
+    /// The mascot goes back to rest.
+    func stopGuide() {
+        guideTask?.cancel()
+        guideTask = nil
+        guideStep = nil
+    }
+
+    /// The mascot on `step`: a step still to come in is brought on screen first.
+    private func guide(to step: Int) {
+        if cascadingCount != nil {
+            if cascadeKey != solutionKey {
+                cascadeKey = solutionKey
+                cascadeShown = 0
+                cascadeDone = false
+            }
+            cascadeShown = max(cascadeShown, min(stepCount, step + 1))
+        }
+        guideStep = step
+    }
+
+    /// What the stage already shows in words and formulas: the statement, the steps on
+    /// screen and the answer. The tutor highlights these where they are and writes only
+    /// what none of them holds.
+    var onScreenText: [String] {
+        var texts = [question.text, question.groupText]
+        let shownSteps: Int
+        switch mode {
+        case .solution: shownSteps = visibleSolutionSteps
+        case .hint: shownSteps = min(currentStep, stepCount)
+        default: shownSteps = 0
+        }
+        texts += (0..<shownSteps).compactMap { stepText($0) }
+        if mode == .solution, let part, showsFinalAnswer {
+            texts.append(part.answer.text)
+            if let latex = part.answerLatex { texts.append(LatexText.unicode(latex)) }
+        }
+        return texts.filter { !$0.isEmpty }
     }
 
     /// What a step writes: its title, formula and words.

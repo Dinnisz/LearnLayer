@@ -138,14 +138,16 @@ struct SolutionRevealTests {
         #expect(session.totalSteps == 3)
         #expect(session.cascadingCount == 0)
         #expect(session.visibleSolutionSteps == 0)
-        #expect(!session.cascadeShowsAnswer)
+        #expect(!session.cascadeFinished)
+        // The final answer is there from the start, before any step.
+        #expect(session.showsFinalAnswer)
         #expect(session.revealingStep == nil)
         // Nothing of the answer in the figure before the steps come in.
         #expect(!session.figureRevealed)
         #expect(session.figureStep == 0)
     }
 
-    @Test func theStepComingInIsUnderlinedDrawnAndPointedAt() async throws {
+    @Test func theStepComingInIsUnderlinedAndDrawnButTheMascotStaysPut() async throws {
         let session = try session()
         let run = Task { await session.runCascade(reduceMotion: true) }
         defer { run.cancel() }
@@ -154,7 +156,9 @@ struct SolutionRevealTests {
         #expect(session.revealingStep == 1)
         #expect(session.underlinedStep == 1)
         #expect(session.figureStep == 2)
-        #expect(session.mascotFocusStep == 1)
+        // The steps coming in never set the mascot off: only a click does.
+        #expect(session.mascotFocusStep == nil)
+        #expect(session.showsFinalAnswer)
         // The pointer still wins for the underlines.
         session.hover(step: 0, true)
         #expect(session.underlinedStep == 0)
@@ -165,7 +169,8 @@ struct SolutionRevealTests {
         await session.runCascade(reduceMotion: true)
         #expect(session.cascadingCount == nil)
         #expect(session.visibleSolutionSteps == 3)
-        #expect(session.cascadeShowsAnswer)
+        #expect(session.cascadeFinished)
+        #expect(session.showsFinalAnswer)
         #expect(session.figureRevealed)
         #expect(session.mascotFocusStep == nil)
         // A solution already in stays in: running again changes nothing.
@@ -182,7 +187,9 @@ struct SolutionRevealTests {
         session.voiceSaid("Accelerating at a = 2 m/s² for t = 5 s.")
         #expect(session.spokenStep == 1)
         #expect(session.visibleSolutionSteps == 2)
-        #expect(session.mascotFocusStep == 1)
+        // The voice underlines the step it names; it does not send the mascot anywhere.
+        #expect(session.underlinedStep == 1)
+        #expect(session.mascotFocusStep == nil)
         session.voiceSaid(nil)
         #expect(session.spokenStep == nil)
         #expect(session.visibleSolutionSteps == 2)
@@ -193,7 +200,8 @@ struct SolutionRevealTests {
         session.finishCascade()
         #expect(session.cascadingCount == nil)
         #expect(session.visibleSolutionSteps == 3)
-        #expect(session.cascadeShowsAnswer)
+        #expect(session.cascadeFinished)
+        #expect(session.showsFinalAnswer)
     }
 
     @Test func outsideTheWholeSolutionNothingCascades() throws {
@@ -202,8 +210,9 @@ struct SolutionRevealTests {
         session.nextStep()
         #expect(session.cascadingCount == nil)
         #expect(session.revealingStep == nil)
-        // After a hint the body points at the step reached.
-        #expect(session.mascotFocusStep == 0)
+        // After a hint the mascot stays put until it is clicked.
+        #expect(session.mascotFocusStep == nil)
+        #expect(session.guideSteps == [0])
     }
     #endif
 }

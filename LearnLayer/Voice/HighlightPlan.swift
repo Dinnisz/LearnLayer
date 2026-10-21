@@ -80,13 +80,16 @@ nonisolated enum HighlightTiming {
     }
 }
 
-/// Where the pen-shaped or arrow-shaped mascot goes for a stroke that is being drawn.
+/// Where the mascot goes for a mark being said. It stays the sphere and sits just above
+/// the mark (`center`); it never becomes a pen that traces the stroke or an arrow.
 nonisolated enum OrbAim {
     struct Plan: Equatable, Sendable {
+        /// Always `.orb`.
         var shape: MascotShape
-        /// The centre when the body stays an orb, in the formula's points.
+        /// Where the sphere sits, in the formula's points.
         var center: MascotPoint
-        /// The line the nib follows, in the formula's points.
+        /// What the mark covers, start to end, in the formula's points: the sphere waits
+        /// beside its end once the point is made (`MascotTarget.dwellPoint`).
         var path: [MascotPoint]
     }
 
@@ -99,38 +102,27 @@ nonisolated enum OrbAim {
             case .circle:
                 let ring = MarkRect(x: 0, y: 0, width: placed.width, height: placed.height)
                 let path = PenRing.points(in: ring).map { MascotPoint(x: placed.x + $0.x, y: placed.y + $0.y) }
-                return Plan(shape: .pen, center: center, path: path)
+                return Plan(shape: .orb, center: center, path: path)
             case .underline:
                 let width = max(placed.width, 10), height = max(placed.height, 10)
                 let y = placed.y + height + 3
-                return Plan(shape: .pen, center: center, path: [
+                return Plan(shape: .orb, center: center, path: [
                     MascotPoint(x: placed.x - 3, y: y + 1.5),
                     MascotPoint(x: placed.x + width + 4, y: y - 1),
                 ])
             case .arrow:
                 let width = max(placed.width, 10), height = max(placed.height, 10)
                 let y = placed.y + height / 2
-                return Plan(shape: .arrow, center: center, path: [
+                return Plan(shape: .orb, center: center, path: [
                     MascotPoint(x: placed.x, y: y + 1),
                     MascotPoint(x: placed.x + width, y: y),
                 ])
             }
         }
         if let ink {
-            return Plan(shape: .arrow, center: center, path: [MascotPoint(x: ink.x + ink.width / 2, y: ink.y - 2)])
+            return Plan(shape: .orb, center: center, path: [MascotPoint(x: ink.x + ink.width / 2, y: ink.y - 2)])
         }
         return Plan(shape: .orb, center: center, path: [center])
-    }
-
-    /// The line a formula is written along, left to right, at its baseline.
-    static func writingPath(width: Double, height: Double) -> [MascotPoint] {
-        let y = max(height, 1) * 0.72
-        return [MascotPoint(x: 0, y: y), MascotPoint(x: max(width, 1), y: y)]
-    }
-
-    /// Seconds to write a formula `width` points wide: unhurried, and longer for a longer line.
-    static func writingSeconds(width: Double) -> Double {
-        min(2.4, max(0.8, 0.6 + max(width, 0) / 260))
     }
 }
 

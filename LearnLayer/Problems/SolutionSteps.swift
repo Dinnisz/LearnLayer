@@ -149,11 +149,11 @@ struct SolutionSteps: View {
     }
 }
 
-/// The whole solution: the answer boxed at the top, then every step in a compact
-/// column (title, formula, why in one grey line). The steps come in one after
-/// another when it opens (`SolutionReveal`), each with its data underlined in the
-/// statement, and the answer after the last. Clicking a step opens its detail and
-/// shows the figure at that step.
+/// The whole solution: the answer boxed at the top, there from the start and kept,
+/// then every step in a compact column (title, formula, why in one grey line). The
+/// steps come in one after another when it opens (`SolutionReveal`), each with its
+/// data underlined in the statement; with Reduce Motion they fade in. Clicking a
+/// step opens its detail and shows the figure at that step.
 struct SolutionOverview: View {
     let session: QuestionSession
     let part: ProblemSolution.Part
@@ -178,13 +178,9 @@ struct SolutionOverview: View {
         VStack(alignment: .leading, spacing: compact ? 6 : 14) {
             if showsAnswer {
                 SolutionAnswer(session: session, part: part)
-                    .padding(.horizontal, compact ? 10 : 14)
-                    .padding(.vertical, compact ? 2 : 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
-                    // Its place is kept while the steps come in, so they never jump when it appears.
-                    .opacity(session.cascadeShowsAnswer ? 1 : 0)
+                    .modifier(AnswerCard(compact: compact))
+                    // There from the start and kept while the steps come in under it.
+                    .opacity(session.showsFinalAnswer ? 1 : 0)
             }
             LazyVStack(alignment: .leading, spacing: compact ? 1 : 4) {
                 ForEach(Array(steps.prefix(session.visibleSolutionSteps).enumerated()), id: \.offset) { index, step in
@@ -197,14 +193,14 @@ struct SolutionOverview: View {
         }
         .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.9), value: session.selectedStep)
         .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(response: 0.45, dampingFraction: 0.86), value: session.visibleSolutionSteps)
-        .animation(.easeInOut(duration: 0.3), value: session.cascadeShowsAnswer)
         .task(id: session.solutionKey) { await session.runCascade(reduceMotion: reduceMotion) }
     }
 
     private func row(_ step: ProblemSolution.Card, index: Int) -> some View {
         let selected = session.selectedStep == index
-        // The step just come in has its number lit, like the one open.
-        let lit = selected || session.revealingStep == index
+        // The step just come in, or the one the mascot or the voice is on, has its number lit.
+        let lit = selected || session.revealingStep == index || session.mascotFocusStep == index
+            || session.spokenStep == index
         // "sin" → "sen" in the words only: a program's `sin(x)` stays as written.
         let note = CodeText.mapProse(step.note ?? "") { ExamNotation.trig(inProse: $0, language: notationLanguage) }
         let formula = ExamNotation.trig(inLatex: step.latex, language: notationLanguage)
@@ -488,5 +484,50 @@ struct NoteText: View {
             }
         }
         #endif
+    }
+}
+
+/// The final answer's box: it hugs the answer (up to `maxWidth`, wrapping past it),
+/// never stretched across the window, with soft fill, a thin accent edge and a shadow.
+struct AnswerCard: ViewModifier {
+    var compact: Bool
+    static let maxWidth: CGFloat = 520
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        HuggingWidth(maxWidth: Self.maxWidth) {
+            content
+                .padding(.horizontal, compact ? 12 : 16)
+                .padding(.vertical, compact ? 6 : 12)
+        }
+            .background(shape.fill(Color.accentColor.opacity(0.08)))
+            .background(shape.fill(.white.opacity(0.04)))
+            .overlay(shape.strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1))
+            .shadow(color: .black.opacity(0.18), radius: 6, y: 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Lays its one child out at the width it needs, no wider than `maxWidth` or the room
+/// offered, so text wraps past that width and short content leaves no empty band.
+struct HuggingWidth: Layout {
+    var maxWidth: CGFloat
+
+    private func width(_ proposal: ProposedViewSize, _ child: LayoutSubview) -> CGFloat {
+        let limit = min(maxWidth, proposal.width ?? maxWidth)
+        let ideal = child.sizeThatFits(.unspecified).width
+        return min(ideal, limit)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let w = width(proposal, child)
+        return child.sizeThatFits(ProposedViewSize(width: w, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        let w = width(proposal, child)
+        child.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: w, height: nil))
     }
 }

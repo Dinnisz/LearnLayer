@@ -107,11 +107,12 @@ struct QuestionOverlay: View {
                     inkHighlight(selection, in: selection.target == .question ? stage.block : stage.statement)
                 }
 
-                // The data the open, hovered or spoken step uses, underlined in place.
+                // The data the open, hovered, spoken or explained step uses, underlined in place.
                 if let question = active.session as? QuestionSession, isShown, !practising {
                     QuoteUnderlineLayer(
                         session: question, active: active, blockFrame: blockFrame, statementFrame: stage.statement,
-                        spoken: voiceTutor?.spokenSentence
+                        spoken: voiceTutor?.spokenSentence,
+                        origin: geometry.frame(in: .global).origin, bounds: geometry.size
                     )
                 }
 
@@ -158,10 +159,13 @@ struct QuestionOverlay: View {
                     .transition(.opacity)
                 }
 
-                // Every stage has the tutor: a question or a selected passage.
+                // Every stage has the tutor: a question or a selected passage. One sphere, in a
+                // layer over the rest that takes no room; only the sphere takes clicks. A click
+                // explains the steps on screen; with none, it starts or stops Talk.
                 if let voice = voiceTutor {
                     VoiceMascotExerciseOverlay(
-                        session: voice, orbSpace: tutorOrbSpace, isVisible: isShown && arrived
+                        session: voice, orbSpace: tutorOrbSpace, isVisible: isShown && arrived,
+                        onTap: { (active.session as? QuestionSession)?.mascotClicked(reduceMotion: reduceMotion) ?? false }
                     )
                         .opacity(isShown && arrived ? 1 : 0)
                 }
@@ -170,7 +174,8 @@ struct QuestionOverlay: View {
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
             .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
             .onChange(of: restSpot, initial: true) { mascotController?.contentAnchor = restSpot }
-            // The step the voice is saying, and the one the body points at in the figure.
+            // The step the voice is saying, and the one the body explains after a click
+            // (nil until the student clicks it: asking for the solution leaves it at rest).
             .onChange(of: voiceTutor?.spokenSentence, initial: true) { _, sentence in
                 (active.session as? QuestionSession)?.voiceSaid(sentence)
             }
@@ -224,11 +229,11 @@ struct QuestionOverlay: View {
         }
     }
 
-    /// The body's resting spot beside the open explanation, or nil (it keeps its corner)
-    /// while the question is still being read, flying in, or closing.
+    /// The body's resting spot beside the open explanation while it explains the steps
+    /// after a click, or nil: it keeps its corner. Opening the solution does not move it.
     private func mascotRestSpot(layout: ExplanationLayout, margin: CGFloat, workTop: CGFloat, origin: CGPoint) -> CGPoint? {
         guard isShown, arrived, !isClosing,
-              let question = active.session as? QuestionSession, question.mode == .solution else { return nil }
+              let question = active.session as? QuestionSession, question.mode == .solution, question.isGuiding else { return nil }
         return CGPoint(x: origin.x + margin + layout.mascotHome.x, y: origin.y + workTop + layout.mascotHome.y)
     }
 
@@ -552,7 +557,8 @@ struct QuestionPanel: View {
     @ViewBuilder
     private var work: some View {
         if let voice = voiceTutor, voice.conversationActive || voice.reply != nil {
-            VoiceTutorInlineView(session: voice, orbSpace: tutorOrbSpace)
+            // What is on the stage already is highlighted there, never written again.
+            VoiceTutorInlineView(session: voice, orbSpace: tutorOrbSpace, onScreen: session.onScreenText)
         }
         if session.needsTranscript {
             transcriptRequest
@@ -825,14 +831,9 @@ struct QuestionPanel: View {
 
     private func wideAnswer(_ part: ProblemSolution.Part) -> some View {
         SolutionAnswer(session: session, part: part)
-            .padding(.horizontal, compact ? 10 : 14)
-            .padding(.vertical, compact ? 2 : 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
-            // After the steps have come in; its place is kept meanwhile, so nothing jumps.
-            .opacity(session.cascadeShowsAnswer ? 1 : 0)
-            .animation(.easeInOut(duration: 0.3), value: session.cascadeShowsAnswer)
+            .modifier(AnswerCard(compact: compact))
+            // There from the start and kept while the steps come in under it.
+            .opacity(session.showsFinalAnswer ? 1 : 0)
     }
 
     /// The student's question and its answer.

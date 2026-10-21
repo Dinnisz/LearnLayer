@@ -248,8 +248,9 @@ struct IllustrationView: View {
         return date.timeIntervalSince(startDate).truncatingRemainder(dividingBy: duration)
     }
 
-    /// Sends the tutor's body to what the current step adds to the figure, as an arrow just
-    /// above it, and magnifies that part a moment later, as the body arrives. A step with
+    /// Sends the tutor's body (the sphere, never an arrow) to just above what the step it
+    /// explains adds to the figure, and magnifies that part a moment later, as it arrives.
+    /// The step is set only once the student clicks the mascot. A step with
     /// nothing in the figure, or Reduce Motion, leaves the body at rest and the figure as it is.
     private func updateFocus() {
         guard followsFocus, let mascotController else { return }
@@ -266,11 +267,13 @@ struct IllustrationView: View {
         let point = FigureFocusGeometry.window(
             FigureFocusGeometry.pointerTip(at: detail, in: canvasSize), frame: pictureFrame, size: canvasSize
         )
-        let spot = MascotPoint(x: Double(point.x), y: Double(point.y))
+        let hover = FigureFocusGeometry.hoverCenter(above: point, bodySize: VoiceMascot.size)
+        let spot = MascotPoint(x: Double(hover.x), y: Double(hover.y))
+        let shown = MascotPoint(x: Double(point.x), y: Double(point.y))
         // A new step sets off a new trip; a scroll or a resize only moves the spot.
         let now = Date().timeIntervalSinceReferenceDate
         let startedAt = focusedStep == step ? (mascotController.figureFocus?.startedAt ?? now) : now
-        mascotController.setFigureFocus(MascotTarget(shape: .arrow, center: spot, path: [spot], startedAt: startedAt, duration: 0))
+        mascotController.setFigureFocus(MascotTarget(shape: .orb, center: spot, path: [shown], startedAt: startedAt, duration: 0))
         guard focusedStep != step || zoom != target else { return }
         focusedStep = step
         if !target.isIdentity { clipsZoom = true }
