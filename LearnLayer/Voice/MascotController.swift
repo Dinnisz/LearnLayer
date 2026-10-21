@@ -68,6 +68,17 @@ final class MascotController {
     /// the stage closes, instead of going back beside the content.
     @ObservationIgnored var followsContent = true
 
+    /// The solution step the explanation is on (from 0): the one being said, coming in or
+    /// open. The figure beside the steps points the body at what that step adds to it.
+    private(set) var focusStep: Int?
+    /// What that step writes, for a figure that ties nothing to steps: its labels holding
+    /// a value the step writes are what the step is about.
+    @ObservationIgnored private(set) var focusText: String?
+    /// Where in the figure the body points for `focusStep`, in window coordinates, set by
+    /// the figure and read by the orb every frame. There is still one body: this only says
+    /// where it goes, as an arrow, when no voice mark is calling it.
+    @ObservationIgnored private(set) var figureFocus: MascotTarget?
+
     /// The spot beside the content the body rests on, unless the student moved it away.
     var restingAnchor: CGPoint? { followsContent ? contentAnchor : nil }
 
@@ -75,6 +86,20 @@ final class MascotController {
     func releaseContentAnchor() {
         contentAnchor = nil
         followsContent = true
+        focus(step: nil)
+    }
+
+    /// The explanation moved to `step` (or to none): the figure works out where that is.
+    func focus(step: Int?, text: String? = nil) {
+        focusText = step == nil ? nil : text
+        guard step != focusStep else { return }
+        focusStep = step
+        if step == nil { figureFocus = nil }
+    }
+
+    func setFigureFocus(_ target: MascotTarget?) {
+        guard target != figureFocus else { return }
+        figureFocus = target
     }
 
     init() {

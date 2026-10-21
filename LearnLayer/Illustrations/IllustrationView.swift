@@ -18,11 +18,23 @@ struct IllustrationView: View {
     var playsWhenVisible = true
     /// When set, the student can edit values and recompile without an API call.
     var language: String = "English"
+    /// The figure beside the solution's steps: the tutor's body points at what the current
+    /// step adds to it, and the figure magnifies that part.
+    var followsFocus = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mascotController) private var mascotController
     /// Where the figure is drawn in the window, for a sphere that starts from the tutor's body.
     @State private var canvasFrame: CGRect = .zero
+    /// The picture itself in the window, and its own size (unscaled), for turning a point on
+    /// it into window coordinates.
+    @State private var pictureFrame: CGRect = .zero
+    @State private var canvasSize: CGSize = .zero
+    /// The magnification on the detail the current step is about, and the step it is for.
+    @State private var zoom = FigureFocusGeometry.Zoom.identity
+    @State private var focusedStep: Int?
+    /// Clipped to its frame while magnified, so the picture never spills over the steps.
+    @State private var clipsZoom = false
     @State private var parameterValues: [String: Double] = [:]
     @State private var startDate = Date()
     @State private var isPlaying = true
@@ -35,12 +47,16 @@ struct IllustrationView: View {
     @State private var valuesText = ""
     @State private var targetText = ""
 
-    init(scene: CompiledIllustration, revealed: Bool = true, step: Int = .max, playsWhenVisible: Bool = true, language: String = "English") {
+    init(
+        scene: CompiledIllustration, revealed: Bool = true, step: Int = .max, playsWhenVisible: Bool = true,
+        language: String = "English", followsFocus: Bool = false
+    ) {
         compiled = scene
         self.revealed = revealed
         self.step = step
         self.playsWhenVisible = playsWhenVisible
         self.language = language
+        self.followsFocus = followsFocus
     }
 
     private var workingCompiled: CompiledIllustration { activeCompiled ?? compiled }
@@ -74,11 +90,22 @@ struct IllustrationView: View {
                     IllustrationRasterView(compiled: workingCompiled, revealed: revealed, step: step)
                 }
             }
+            .scaleEffect(zoom.scale, anchor: UnitPoint(x: zoom.anchorX, y: zoom.anchorY))
+            .clipShape(FigureZoomClip(spill: clipsZoom ? 0 : 4000))
             .aspectRatio(scene.width / max(0.001, scene.height), contentMode: .fit)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { canvasSize = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pictureFrame = $0 }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { canvasFrame = $0 }
             .shadow(color: .black.opacity(0.5), radius: 4)
-            .onDisappear { mascotController?.figureHoldsBody = false }
+            .onDisappear {
+                mascotController?.figureHoldsBody = false
+                if followsFocus { mascotController?.setFigureFocus(nil) }
+            }
+            .onChange(of: mascotController?.focusStep, initial: true) { updateFocus() }
+            .onChange(of: pictureFrame) { updateFocus() }
+            .onChange(of: canvasSize) { updateFocus() }
+            .onChange(of: reduceMotion) { updateFocus() }
             if interactiveSteps, let playback = stepPlayback {
                 IllustrationStepControls(
                     stepCount: playback.stepCount,
@@ -221,6 +248,54 @@ struct IllustrationView: View {
         return date.timeIntervalSince(startDate).truncatingRemainder(dividingBy: duration)
     }
 
+    /// Sends the tutor's body to what the current step adds to the figure, as an arrow just
+    /// above it, and magnifies that part a moment later, as the body arrives. A step with
+    /// nothing in the figure, or Reduce Motion, leaves the body at rest and the figure as it is.
+    private func updateFocus() {
+        guard followsFocus, let mascotController else { return }
+        guard let step = mascotController.focusStep, !reduceMotion, canvasSize.width > 1,
+              let world = FigureFocusRegion.region(of: workingCompiled, step: step, stepText: mascotController.focusText),
+              let region = FigureFocusGeometry.canvasRect(
+                  world: world, canvas: canvasSize, sceneWidth: scene.width, sceneHeight: scene.height
+              ) else {
+            releaseFocus()
+            return
+        }
+        let target = FigureFocusGeometry.zoom(on: region, in: canvasSize)
+        let detail = FigureFocusGeometry.zoomed(region, by: target, in: canvasSize)
+        let point = FigureFocusGeometry.window(
+            FigureFocusGeometry.pointerTip(at: detail, in: canvasSize), frame: pictureFrame, size: canvasSize
+        )
+        let spot = MascotPoint(x: Double(point.x), y: Double(point.y))
+        // A new step sets off a new trip; a scroll or a resize only moves the spot.
+        let now = Date().timeIntervalSinceReferenceDate
+        let startedAt = focusedStep == step ? (mascotController.figureFocus?.startedAt ?? now) : now
+        mascotController.setFigureFocus(MascotTarget(shape: .arrow, center: spot, path: [spot], startedAt: startedAt, duration: 0))
+        guard focusedStep != step || zoom != target else { return }
+        focusedStep = step
+        if !target.isIdentity { clipsZoom = true }
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.86).delay(FigureFocusGeometry.zoomDelay)) {
+            zoom = target
+        } completion: {
+            if zoom.isIdentity { clipsZoom = false }
+        }
+    }
+
+    /// Nothing to point at: the body goes back to rest and the figure to its own size.
+    private func releaseFocus() {
+        focusedStep = nil
+        if followsFocus { mascotController?.setFigureFocus(nil) }
+        guard !zoom.isIdentity else {
+            clipsZoom = false
+            return
+        }
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.5, dampingFraction: 0.9)) {
+            zoom = .identity
+        } completion: {
+            if zoom.isIdentity { clipsZoom = false }
+        }
+    }
+
     /// While the sphere is the tutor's body out on its trip, the stage keeps its own body hidden.
     private func holdMascot(at time: Double) {
         guard let until = scene.mascotHoldsUntil, let mascotController else { return }
@@ -253,6 +328,16 @@ struct IllustrationView: View {
         }
         for parameter in scene.parameters ?? [] { values[parameter.name] = value(of: parameter) }
         return values
+    }
+}
+
+/// The figure's frame, or (with a large `spill`) nothing clipped at all, so its labels may
+/// reach past its edges until it is magnified.
+private struct FigureZoomClip: Shape {
+    var spill: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: -spill, dy: -spill))
     }
 }
 

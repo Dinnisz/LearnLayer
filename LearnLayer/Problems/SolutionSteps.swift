@@ -149,9 +149,11 @@ struct SolutionSteps: View {
     }
 }
 
-/// The whole solution at once: the answer boxed at the top, then every step
-/// in a compact column (title, formula, why in one grey line). Clicking a step
-/// opens its detail and shows the figure at that step.
+/// The whole solution: the answer boxed at the top, then every step in a compact
+/// column (title, formula, why in one grey line). The steps come in one after
+/// another when it opens (`SolutionReveal`), each with its data underlined in the
+/// statement, and the answer after the last. Clicking a step opens its detail and
+/// shows the figure at that step.
 struct SolutionOverview: View {
     let session: QuestionSession
     let part: ProblemSolution.Part
@@ -181,18 +183,28 @@ struct SolutionOverview: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
+                    // Its place is kept while the steps come in, so they never jump when it appears.
+                    .opacity(session.cascadeShowsAnswer ? 1 : 0)
             }
             LazyVStack(alignment: .leading, spacing: compact ? 1 : 4) {
-                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                ForEach(Array(steps.prefix(session.visibleSolutionSteps).enumerated()), id: \.offset) { index, step in
                     row(step, index: index)
+                        .transition(reduceMotion ? .opacity : .asymmetric(
+                            insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity
+                        ))
                 }
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.9), value: session.selectedStep)
+        .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(response: 0.45, dampingFraction: 0.86), value: session.visibleSolutionSteps)
+        .animation(.easeInOut(duration: 0.3), value: session.cascadeShowsAnswer)
+        .task(id: session.solutionKey) { await session.runCascade(reduceMotion: reduceMotion) }
     }
 
     private func row(_ step: ProblemSolution.Card, index: Int) -> some View {
         let selected = session.selectedStep == index
+        // The step just come in has its number lit, like the one open.
+        let lit = selected || session.revealingStep == index
         // "sin" → "sen" in the words only: a program's `sin(x)` stays as written.
         let note = CodeText.mapProse(step.note ?? "") { ExamNotation.trig(inProse: $0, language: notationLanguage) }
         let formula = ExamNotation.trig(inLatex: step.latex, language: notationLanguage)
@@ -203,7 +215,7 @@ struct SolutionOverview: View {
                 .font(.system(size: 12, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white)
                 .frame(width: 20, height: 20)
-                .background(Circle().fill(Color.accentColor.opacity(selected ? 0.9 : 0.35)))
+                .background(Circle().fill(Color.accentColor.opacity(lit ? 0.9 : 0.35)))
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 4) {
                 if !step.title.isEmpty {
@@ -307,7 +319,8 @@ struct SolutionFigureView: View {
                 SignTableView(table: table)
                     .frame(maxWidth: .infinity, alignment: .center)
             case .drawing(let drawing):
-                IllustrationView(scene: drawing, revealed: revealed, step: step, playsWhenVisible: onScreen)
+                // The figure the steps are about: the tutor's body points at each step's part of it.
+                IllustrationView(scene: drawing, revealed: revealed, step: step, playsWhenVisible: onScreen, followsFocus: true)
             case .space(let space):
                 SpaceFigureView(figure: space, step: step)
             }
