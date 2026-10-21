@@ -13,7 +13,7 @@ import Testing
 @MainActor
 struct AnywherePanelTests {
     @Test func stageTakesTheFirstClick() {
-        let host = FirstClickHostingView(rootView: Color.clear)
+        let host = FirstClickHostingView(rootView: AnyView(Color.clear))
         #expect(host.acceptsFirstMouse(for: nil))
     }
 
