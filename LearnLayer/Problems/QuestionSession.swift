@@ -567,6 +567,8 @@ final class QuestionSession: SpotlightSession {
     func choose(_ mode: Mode) {
         self.mode = mode
         attemptResult = nil
+        // The rows change, so a pointer left on an old one no longer counts.
+        hoveredStep = nil
         if mode == .hint { usedHint = true }
         if mode == .solution { sawSolution = true }
         if mode == .solution {
@@ -715,6 +717,18 @@ final class QuestionSession: SpotlightSession {
 
     func select(step: Int) {
         selectedStep = selectedStep == step ? nil : step
+    }
+
+    /// The step under the pointer, whose data is underlined in the statement.
+    var hoveredStep: Int?
+
+    /// The step whose data the statement underlines: hovered, else open.
+    var underlinedStep: Int? {
+        let open = StatementQuotes.openStep(
+            isSolution: mode == .solution, isHint: mode == .hint,
+            selected: selectedStep, current: currentStep, count: stepCount
+        )
+        return StatementQuotes.shownStep(active: open, hovered: hoveredStep)
     }
 
     /// The step the figure is drawn at: the clicked one in the solution, the

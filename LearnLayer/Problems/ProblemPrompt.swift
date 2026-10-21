@@ -72,7 +72,11 @@ enum ProblemPrompt {
         always \\frac{a}{b} with braces; aligned lines with \\\\ inside \
         \\begin{aligned}...\\end{aligned}), and "branches" (optional: 2 side-by-side \
         sub-results, e.g. the two lateral limits, each with a short "title" and \
-        "latex"). Colour the terms of the main variable with \\color{accent}{...} \
+        "latex"), and "quotes": the given data this step uses, each copied \
+        character for character from the question's statement ("v0 = 12 m/s", \
+        "30°"), long enough to occur only once there; [] when the step uses none. \
+        Never reword, convert or invent a quote: one not found in the statement is \
+        dropped. Colour the terms of the main variable with \\color{accent}{...} \
         and those of the other with \\color{second}{...} when that helps. \
         "answerLatex": the final answer in LaTeX; a worded answer as \\text{…} with \
         the accented letters themselves (é, ç), never \\'e.
@@ -279,7 +283,7 @@ enum ProblemPrompt {
         let card: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["title", "note", "latex", "branches"],
+            "required": ["title", "note", "latex", "branches", "quotes"],
             "properties": [
                 "title": ["type": "string"],
                 "note": nullableString,
@@ -290,6 +294,7 @@ enum ProblemPrompt {
                     "required": ["title", "latex"],
                     "properties": ["title": ["type": "string"], "latex": ["type": "string"]],
                 ] as [String: Any]],
+                "quotes": ["type": "array", "items": ["type": "string"]],
             ],
         ]
         let part: [String: Any] = [
