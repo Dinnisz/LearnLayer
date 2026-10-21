@@ -102,7 +102,7 @@ struct StreamingAnswerView: View {
                     .foregroundStyle(Color.accentColor)
                     .padding(.top, 8)
                 ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                    Text(verbatim: paragraph).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
+                    ProseAndCode(text: paragraph) { Text(verbatim: $0).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true) }
                 }
             }
         }
@@ -119,7 +119,9 @@ struct StreamingAnswerView: View {
                 if let latex = session.streamed?.answerLatex {
                     MathView(latex: latex, fontSize: 23).frame(maxWidth: .infinity, alignment: .leading)
                 } else if let text = session.streamed?.answerText {
-                    Text(verbatim: text).font(.system(size: 17, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                    ProseAndCode(text: text, fontSize: 14) { prose in
+                        Text(verbatim: prose).font(.system(size: 17, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                    }
                 } else {
                     ProgressView().controlSize(.small)
                 }

@@ -52,7 +52,9 @@ enum TextHelpPrompt {
         "explanation" explains just that text and how it serves the current part, \
         without solving the rest of the exercise.
         Write every text in \(language), keeping the passage's notation; maths in \
-        Unicode, never LaTeX.
+        Unicode, never LaTeX. Program code goes in a Markdown fence naming its \
+        language ("```python\\n…\\n```"), one statement per line with its real \
+        indentation.
         """
     }
 

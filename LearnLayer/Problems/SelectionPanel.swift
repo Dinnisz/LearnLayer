@@ -47,12 +47,12 @@ struct SelectionPanel: View {
             switch session.mode {
             case .explain:
                 ForEach(Array(help.explanation.enumerated()), id: \.offset) { _, step in
-                    Text(verbatim: step).fixedSize(horizontal: false, vertical: true)
+                    ProseAndCode(text: step) { Text(verbatim: $0).fixedSize(horizontal: false, vertical: true) }
                 }
             case .asks:
-                Text(verbatim: help.asks).fixedSize(horizontal: false, vertical: true)
+                ProseAndCode(text: help.asks) { Text(verbatim: $0).fixedSize(horizontal: false, vertical: true) }
             case .hint:
-                Text(verbatim: help.hint).fixedSize(horizontal: false, vertical: true)
+                ProseAndCode(text: help.hint) { Text(verbatim: $0).fixedSize(horizontal: false, vertical: true) }
             case nil:
                 EmptyView()
             }
