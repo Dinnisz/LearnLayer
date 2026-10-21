@@ -46,8 +46,26 @@ final class AnywhereController {
             return NSApp.windows.contains { $0.isVisible && $0.frame.contains(flipped) && !($0 is StagePanel) }
         }
         model.isEnabled = monitor.start()
+        refreshOwnWindowFrames()
         AccessibilityReader.enableRunningBrowsers()
         NotchPillController.shared.island.offersAnywhere = !model.isEnabled
+    }
+
+    /// The tap runs off the main thread and can't ask AppKit: it reads a copy of
+    /// where LearnLayer's own windows are, kept current here (a few windows, twice a second).
+    private var framesTimer: Timer?
+    private func refreshOwnWindowFrames() {
+        guard framesTimer == nil else { return }
+        let update: @MainActor () -> Void = {
+            let top = NSScreen.screens.first?.frame.maxY ?? 0
+            ClickMonitor.shared.ownWindowFrames = NSApp.windows
+                .filter { $0.isVisible && !($0 is StagePanel) }
+                .map { CGRect(x: $0.frame.minX, y: top - $0.frame.maxY, width: $0.frame.width, height: $0.frame.height) }
+        }
+        update()
+        let timer = Timer(timeInterval: 0.5, repeats: true) { _ in MainActor.assumeIsolated { update() } }
+        RunLoop.main.add(timer, forMode: .common)
+        framesTimer = timer
     }
 
     /// A global mouse monitor needs no permission but can't keep the click
@@ -372,6 +390,9 @@ final class AnywhereController {
         let panel = self.panel ?? makePanel()
         panel.setFrame(screen.frame, display: true)
         panel.orderFrontRegardless()
+        // Key without bringing LearnLayer forward (non-activating), so the first
+        // click on the mascot or a button is that click, not one that only focuses.
+        panel.makeKey()
         self.panel = panel
     }
 
@@ -395,7 +416,7 @@ final class AnywhereController {
         blur.alphaValue = 0
         blur.autoresizingMask = [.width, .height]
         container.addSubview(blur)
-        let host = NSHostingView(rootView: AnywhereView(model: model, controller: self)
+        let host = FirstClickHostingView(rootView: AnywhereView(model: model, controller: self)
             .environment(\.voiceTutor, voice)
             .environment(\.mascotController, mascot))
         host.autoresizingMask = [.width, .height]
@@ -447,6 +468,13 @@ final class AnywhereModel {
         didSet { if isDimmed != oldValue { onDimChange?(isDimmed) } }
     }
     @ObservationIgnored var onDimChange: ((Bool) -> Void)?
+}
+
+/// Over another app the stage's window is never the key one when the click
+/// comes: without this the first click on the mascot (or "Solution") would only
+/// focus the panel and do nothing, so it seemed to work only some of the time.
+final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// A borderless panel that can take typing (answers, questions) without
