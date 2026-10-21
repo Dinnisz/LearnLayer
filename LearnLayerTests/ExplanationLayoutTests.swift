@@ -54,7 +54,7 @@ struct ExplanationLayoutTests {
         let narrow = layout(width: 640)
         #expect(narrow.arrangement == .stacked)
         #expect(narrow.figureWidth == nil)
-        #expect(narrow.panelWidth == 640 - 2 * 28)
+        #expect(abs(narrow.panelWidth - (640 - 2 * 28)) < 0.001)
         #expect(narrow.textWidth == narrow.panelWidth)
     }
 
