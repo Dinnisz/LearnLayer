@@ -42,27 +42,74 @@ enum VoiceCanvasPlan {
     }
 
     /// True when `latex` already reads on screen, in any of `onScreen` (plain text or
-    /// formulas as Unicode): spacing, braces, subscripts and superscripts aside.
+    /// formulas), whatever the notation: spacing, braces, `\left`/`\right`, `\frac{a}{b}`
+    /// or `a/b`, `\cdot`, `×` or `*`, Unicode or `_`/`^` sub- and superscripts, a decimal
+    /// comma or point, and the two sides of an `=` either way round. A formula of one or
+    /// two characters counts only as a whole token on screen (`a` in "a = 2", not in "v0").
     static func isOnScreen(_ latex: String, onScreen: [String]) -> Bool {
-        let key = screenKey(LatexText.unicode(latex))
-        // A lone symbol or number says too little to call a whole formula seen.
-        guard key.count >= 3 else { return false }
-        return onScreen.contains { screenKey($0).contains(key) || screenKey(LatexText.unicode($0)).contains(key) }
+        let key = screenKey(latex)
+        guard !key.isEmpty else { return false }
+        let screens = onScreen.flatMap { [screenKey($0), screenKey(LatexText.unicode($0))] }
+        if key.count < 3 {
+            // Words keep their spaces here, so "t" in "durante t = 5" stays its own token.
+            return onScreen.contains { text in
+                text.split(whereSeparator: \.isWhitespace).contains { tokens(of: screenKey(String($0))).contains(key) }
+            }
+        }
+        var keys = [key]
+        let sides = key.split(separator: "=", omittingEmptySubsequences: false)
+        if sides.count == 2, !sides[0].isEmpty, !sides[1].isEmpty { keys.append("\(sides[1])=\(sides[0])") }
+        return screens.contains { screen in keys.contains { screen.contains($0) } }
     }
 
-    /// Text reduced to what a reader compares: no spaces, braces or backslashes, small
-    /// digits as plain ones, one minus sign, one multiplication dot, lower case.
+    /// The runs of letters, digits and decimal points in a key: its standalone tokens.
+    static func tokens(of key: String) -> Set<String> {
+        var out: Set<String> = []
+        var run = ""
+        for character in key {
+            if character.isLetter || character.isNumber || character == "." { run.append(character) }
+            else { if !run.isEmpty { out.insert(run) }; run = "" }
+        }
+        if !run.isEmpty { out.insert(run) }
+        return out
+    }
+
+    /// LaTeX or plain text reduced to what a reader compares, so the same formula in two
+    /// notations gives the same key. Lower case; no spaces, braces, brackets, `_` or `^`.
     static func screenKey(_ text: String) -> String {
+        var t = text
+        let regexes: [(String, String)] = [
+            (#"\\(left|right|big|Big|bigg|Bigg)(?![A-Za-z])"#, ""),
+            (#"\\(text|mathrm|mathit|mathbf|operatorname|mbox)\s*\{([^{}]*)\}"#, "$2"),
+            (#"\\[,;:! ]"#, ""),
+            (#"\\(quad|qquad)(?![A-Za-z])"#, ""),
+            (#"\\(cdot|times|ast)(?![A-Za-z])"#, "·"),
+            (#"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}"#, "($1)/($2)"),
+            (#"\\[dt]?frac\s*(\w)\s*(\w)"#, "$1/$2"),
+            (#"(\d),(\d)"#, "$1.$2"),
+        ]
+        // Nested fractions: repeat until nothing changes.
+        for _ in 0..<4 {
+            let before = t
+            for (pattern, template) in regexes {
+                t = t.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
+            }
+            if t == before { break }
+        }
+        if t.contains("\\") { t = LatexText.unicode(t) }
         let folds: [Character: Character] = [
             "₀": "0", "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5", "₆": "6", "₇": "7", "₈": "8", "₉": "9",
             "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
-            "−": "-", "–": "-", "⋅": "·", "∙": "·", "×": "·", "*": "·",
+            "₊": "+", "₋": "-", "⁺": "+", "⁻": "-", "ₓ": "x", "ᵢ": "i", "ⁿ": "n",
+            "−": "-", "–": "-", "⋅": "·", "∙": "·", "×": "·", "*": "·", "∗": "·", "÷": "/", "⁄": "/",
         ]
         var key = ""
-        for character in text.lowercased() {
-            if character.isWhitespace || "{}\\_^".contains(character) { continue }
+        for character in t.lowercased() {
+            if character.isWhitespace || "{}()[]\\_^".contains(character) { continue }
             key.append(folds[character] ?? character)
         }
+        // A decimal comma left after folding (e.g. "2,5" from "2{,}5").
+        key = key.replacingOccurrences(of: #"(\d),(\d)"#, with: "$1.$2", options: .regularExpression)
         return key
     }
 

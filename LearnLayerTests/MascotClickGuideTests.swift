@@ -76,6 +76,53 @@ struct MascotClickGuideTests {
         #expect(OrbAim.plan(kind: .circle, placed: nil, ink: box, spot: spot).shape == .orb)
     }
 
+    // MARK: Same formula, other notation
+
+    @Test func fractionsMatchASlash() {
+        #expect(VoiceCanvasPlan.isOnScreen("\\frac{d}{t}", onScreen: ["v = d/t"]))
+        #expect(VoiceCanvasPlan.isOnScreen("v = d/t", onScreen: ["v = \\frac{d}{t}"]))
+        #expect(VoiceCanvasPlan.isOnScreen("\\dfrac{a+b}{2}", onScreen: ["m = (a+b)/2"]))
+    }
+
+    @Test func multiplicationSignsMatch() {
+        for screen in ["F = m · a", "F = m × a", "F = m*a", "F=m\\cdot a", "F = m \\times a"] {
+            #expect(VoiceCanvasPlan.isOnScreen("F = m \\cdot a", onScreen: [screen]), "\(screen)")
+        }
+    }
+
+    @Test func subscriptsAndSuperscriptsMatch() {
+        #expect(VoiceCanvasPlan.isOnScreen("v_0 = 12", onScreen: ["v₀ = 12"]))
+        #expect(VoiceCanvasPlan.isOnScreen("x^2 + 1", onScreen: ["y = x² + 1"]))
+        #expect(VoiceCanvasPlan.isOnScreen("x^{2}+1", onScreen: ["x^2 + 1"]))
+    }
+
+    @Test func leftRightAndBracesAreIgnored() {
+        #expect(VoiceCanvasPlan.isOnScreen("\\left( a + b \\right)^2", onScreen: ["(a+b)²"]))
+    }
+
+    @Test func decimalCommaMatchesPoint() {
+        #expect(VoiceCanvasPlan.isOnScreen("t = 2.5", onScreen: ["t = 2,5 s"]))
+        #expect(VoiceCanvasPlan.isOnScreen("t = 2{,}5", onScreen: ["t = 2.5 s"]))
+    }
+
+    @Test func unitSpacingIsIgnored() {
+        #expect(VoiceCanvasPlan.isOnScreen("a = 2\\,\\text{m/s}^2", onScreen: ["a = 2 m/s²"]))
+        #expect(VoiceCanvasPlan.isOnScreen("v = 12 \\mathrm{m/s}", onScreen: ["v=12m/s"]))
+    }
+
+    @Test func theSidesOfAnEqualsMatchEitherWay() {
+        #expect(VoiceCanvasPlan.isOnScreen("22 = v", onScreen: ["v = 22"]))
+        #expect(VoiceCanvasPlan.isOnScreen("m a = F", onScreen: ["F = m a"]))
+        #expect(!VoiceCanvasPlan.isOnScreen("v = 23", onScreen: ["v = 22"]))
+    }
+
+    @Test func shortFormulasMatchOnlyWholeTokens() {
+        #expect(VoiceCanvasPlan.isOnScreen("t", onScreen: ["durante t = 5 s"]))
+        #expect(VoiceCanvasPlan.isOnScreen("12", onScreen: ["v0 = 12 m/s"]))
+        #expect(!VoiceCanvasPlan.isOnScreen("1", onScreen: ["v0 = 12 m/s"]))
+        #expect(!VoiceCanvasPlan.isOnScreen("x", onScreen: ["max = 3"]))
+    }
+
     // MARK: Nothing re-written
 
     @Test func aFormulaAlreadyOnScreenIsNotWrittenAgain() {
@@ -84,8 +131,10 @@ struct MascotClickGuideTests {
         #expect(VoiceCanvasPlan.isOnScreen("v_{0}=12", onScreen: [statement]))
         #expect(VoiceCanvasPlan.isOnScreen("v = 12 + 2 \\cdot 5", onScreen: ["Velocidade v = 12 + 2 · 5 = 22"]))
         #expect(!VoiceCanvasPlan.isOnScreen("v = v_0 + a t", onScreen: [statement]))
-        // A lone symbol is too little to call a formula seen.
-        #expect(!VoiceCanvasPlan.isOnScreen("a", onScreen: [statement]))
+        // A lone symbol counts only as a whole token on screen.
+        #expect(VoiceCanvasPlan.isOnScreen("a", onScreen: [statement]))
+        #expect(!VoiceCanvasPlan.isOnScreen("x", onScreen: [statement]))
+        #expect(!VoiceCanvasPlan.isOnScreen("v", onScreen: [statement]))
 
         let drawing = [VoiceDrawingCommand.formula(latex: "v = v_0 + a t")]
         // The formula the marks land on is in the statement: only the new one is written.

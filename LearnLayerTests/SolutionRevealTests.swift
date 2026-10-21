@@ -180,9 +180,8 @@ struct SolutionRevealTests {
 
     @Test func theVoiceNamingALaterStepBringsItIn() async throws {
         let session = try session()
-        let run = Task { await session.runCascade(reduceMotion: false) }
-        defer { run.cancel() }
-        for _ in 0..<200 where session.visibleSolutionSteps < 1 { try await Task.sleep(for: .milliseconds(20)) }
+        // The cascade held at its first step, with no timer, so nothing races the checks.
+        session.debugBeginCascade(shown: 1)
         #expect(session.visibleSolutionSteps == 1)
         session.voiceSaid("Accelerating at a = 2 m/s² for t = 5 s.")
         #expect(session.spokenStep == 1)
