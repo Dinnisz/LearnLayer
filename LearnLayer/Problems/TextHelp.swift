@@ -24,7 +24,7 @@ extension DiskCache where Value == TextHelp {
 }
 
 enum TextHelpPrompt {
-    static let version = "3"
+    static let version = "4"
 
     static func system(language: String) -> String {
         """
@@ -47,6 +47,10 @@ enum TextHelpPrompt {
         asks, and its answer). Do not explain a different exercise or a different \
         part, even if the selected passage is about something else. Keep "asks" as \
         that question.
+        - If the context starts with "Selected text", the student selected that text \
+        (in the question, its statement, or your explanation) and asks about it alone: \
+        "explanation" explains just that text and how it serves the current part, \
+        without solving the rest of the exercise.
         Write every text in \(language), keeping the passage's notation; maths in \
         Unicode, never LaTeX.
         """
@@ -161,8 +165,15 @@ enum TextHelpMock {
 }
 
 enum TextHelpProvider {
-    static func help(passage: String, context: String, image: Data? = nil) async throws -> TextHelp {
-        let key = DiskCache<TextHelp>.key(for: (ExplanationProvider.usesMock ? "mock-" : "") + TextHelpPrompt.version, passage, context)
+    /// The passage and its context are both in the key: a selection asked about
+    /// is the passage, and it is quoted in the context too.
+    static func cacheKey(passage: String, context: String, mock: Bool) -> String {
+        DiskCache<TextHelp>.key(for: (mock ? "mock-" : "") + TextHelpPrompt.version, passage, context)
+    }
+
+    /// `languageText` picks the reply's language (the passage when nil).
+    static func help(passage: String, context: String, image: Data? = nil, languageText: String? = nil) async throws -> TextHelp {
+        let key = cacheKey(passage: passage, context: context, mock: ExplanationProvider.usesMock)
         return try await DiskCache<TextHelp>.passages.script(for: key) {
             if ExplanationProvider.usesMock {
                 try await Task.sleep(for: .seconds(0.4))
@@ -174,7 +185,7 @@ enum TextHelpProvider {
             }
             guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
             return try await OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
-                .textHelp(passage: passage, context: context, image: image, language: SolutionProvider.language(of: passage))
+                .textHelp(passage: passage, context: context, image: image, language: SolutionProvider.language(of: languageText ?? passage))
         }
     }
 }

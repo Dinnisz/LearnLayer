@@ -89,10 +89,10 @@ struct SolutionSteps: View {
                 }
                 if let note = step.note, !note.isEmpty {
                     // Prose; a stray bit of LaTeX in it is written out ("e^{3−x}" → e³⁻ˣ).
-                    Text(verbatim: note.contains("\\") || note.contains("^{") || note.contains("_{") ? LatexText.unicode(note) : note)
-                        .font(.system(size: 15))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .fixedSize(horizontal: false, vertical: true)
+                    SelectableText(
+                        text: note.contains("\\") || note.contains("^{") || note.contains("_{") ? LatexText.unicode(note) : note,
+                        fontSize: 15, opacity: 0.85
+                    )
                 }
                 if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty {
                     MathView(latex: step.latex, fontSize: 21)
@@ -401,11 +401,17 @@ struct NoteText: View {
             noteLine(pieces)
         } else {
             let preview = note.contains("\\") || note.contains("^{") || note.contains("_{") ? LatexText.unicode(note) : note
-            Text(verbatim: preview)
-                .font(.system(size: fontSize))
-                .foregroundStyle(.white.opacity(expands ? 0.8 : 0.55))
-                .lineLimit(expands ? nil : 1)
-                .fixedSize(horizontal: false, vertical: expands)
+            if expands, selected {
+                // The opened step's prose can be selected and asked about; the
+                // others stay plain, so a click on them still opens them.
+                SelectableText(text: preview, fontSize: fontSize, opacity: 0.8)
+            } else {
+                Text(verbatim: preview)
+                    .font(.system(size: fontSize))
+                    .foregroundStyle(.white.opacity(expands ? 0.8 : 0.55))
+                    .lineLimit(expands ? nil : 1)
+                    .fixedSize(horizontal: false, vertical: expands)
+            }
         }
     }
 

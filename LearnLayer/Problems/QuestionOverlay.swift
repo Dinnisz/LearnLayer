@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import PDFKit
 import SwiftUI
 
 /// A clicked exam question or selected passage: the page dims, the text lifts
@@ -30,6 +31,11 @@ struct QuestionOverlay: View {
     /// The student clicked the compact question to read it whole again.
     @State private var questionExpanded = false
     @Namespace private var tutorOrbSpace
+    /// Where a selection in the question, its statement or the explanation is asked about.
+    @State private var askCenter = SelectionAskCenter()
+    /// Text selected by dragging over the lifted question or statement.
+    @State private var inkSelection: InkSelection?
+    @State private var inkSelectionID = UUID()
 
     private var session: any SpotlightSession { active.session }
 
@@ -72,7 +78,9 @@ struct QuestionOverlay: View {
                     .position(x: blockFrame.midX, y: blockFrame.midY)
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                     .opacity(isShown && !practising ? 1 : 0)
-                    .onTapGesture { toggleQuestion() }
+                    .gesture(inkDrag(.question, size: blockFrame.size))
+                    .onTapGesture { tapInk() }
+                    .contextMenu { inkMenu(.question) }
 
                 if let question = active.session as? QuestionSession, phase == .compact,
                    let ring = answerRing(for: question, in: blockFrame) {
@@ -90,7 +98,13 @@ struct QuestionOverlay: View {
                         .position(x: frame.midX, y: frame.midY)
                         .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                         .opacity(isShown && !practising ? 1 : 0)
-                        .onTapGesture { toggleQuestion() }
+                        .gesture(inkDrag(.statement, size: frame.size))
+                        .onTapGesture { tapInk() }
+                        .contextMenu { inkMenu(.statement) }
+                }
+
+                if let selection = inkSelection, askCenter.owner == inkSelectionID, !practising {
+                    inkHighlight(selection, in: selection.target == .question ? stage.block : stage.statement)
                 }
 
                 // The data the open, hovered or spoken step uses, underlined in place.
@@ -151,6 +165,7 @@ struct QuestionOverlay: View {
                         .opacity(isShown && arrived ? 1 : 0)
                 }
             }
+            .environment(\.selectionAsk, offersSelectionAsk ? askCenter : nil)
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
             .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
             .onChange(of: restSpot, initial: true) { mascotController?.contentAnchor = restSpot }
@@ -162,6 +177,7 @@ struct QuestionOverlay: View {
             #endif
         }
         .onAppear {
+            askCenter.handler = { ask(about: $0) }
             #if DEBUG
             if StageCheck.isRunning {
                 // Snapshots: already in place.
@@ -245,6 +261,113 @@ struct QuestionOverlay: View {
                     .frame(height: 280)
                     .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
             }
+        }
+    }
+
+    // MARK: Asking about a selection
+
+    /// Lines selected on the lifted question or statement, read from its PDF page.
+    private struct InkSelection {
+        enum Target { case question, statement }
+        let target: Target
+        let ask: SelectionAsk
+        /// The selected lines, on the PDF page.
+        let lines: [CGRect]
+    }
+
+    /// An exam question offers it; a selected passage already is the selection.
+    private var offersSelectionAsk: Bool {
+        guard active.session is QuestionSession else { return false }
+        #if DEBUG
+        // ImageRenderer draws no NSTextView: the stage check keeps plain text.
+        if StageCheck.isRunning { return false }
+        #endif
+        return true
+    }
+
+    private func inkEquation(_ target: InkSelection.Target) -> Equation? {
+        target == .question ? active.block : active.statement
+    }
+
+    /// A drag over the lifted ink selects the page's text under it, as in the reader.
+    private func inkDrag(_ target: InkSelection.Target, size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { selectInk(target, size: size, from: $0.startLocation, to: $0.location) }
+            .onEnded { selectInk(target, size: size, from: $0.startLocation, to: $0.location) }
+    }
+
+    private func selectInk(_ target: InkSelection.Target, size: CGSize, from start: CGPoint, to end: CGPoint) {
+        guard offersSelectionAsk, let equation = inkEquation(target) else { return }
+        let frame = CGRect(origin: .zero, size: size)
+        let bounds = equation.boundsOnPage
+        let from = SelectionGeometry.pagePoint(start, in: frame, bounds: bounds)
+        let to = SelectionGeometry.pagePoint(end, in: frame, bounds: bounds)
+        // Only what is inside the lifted block: a selection can run on past it on the page.
+        let lines = (equation.page.selection(from: from, to: to)?.selectionsByLine() ?? []).compactMap { line -> (CGRect, String)? in
+            let rect = line.bounds(for: equation.page)
+            guard rect.intersects(bounds), let text = line.string else { return nil }
+            return (rect.intersection(bounds), text)
+        }
+        let text = TextNormalizer.normalize(lines.map { $0.1 }.joined(separator: "\n"))
+        guard let ask = SelectionAsk(text, source: target == .question ? .question : .statement) else {
+            clearInkSelection()
+            return
+        }
+        inkSelection = InkSelection(target: target, ask: ask, lines: lines.map { $0.0 })
+        askCenter.claim(inkSelectionID)
+    }
+
+    private func clearInkSelection() {
+        inkSelection = nil
+        askCenter.release(inkSelectionID)
+    }
+
+    /// A tap clears a selection first; with none, it opens or folds the question.
+    private func tapInk() {
+        if inkSelection != nil, askCenter.owner == inkSelectionID {
+            clearInkSelection()
+        } else {
+            toggleQuestion()
+        }
+    }
+
+    @ViewBuilder
+    private func inkMenu(_ target: InkSelection.Target) -> some View {
+        if let selection = inkSelection, selection.target == target, askCenter.owner == inkSelectionID {
+            Button("Ask About Selection") { askCenter.ask(selection.ask) }
+        }
+    }
+
+    /// The selected lines tinted on the ink, and the "Ask" pill after the last one.
+    @ViewBuilder
+    private func inkHighlight(_ selection: InkSelection, in frame: CGRect) -> some View {
+        if let bounds = inkEquation(selection.target)?.boundsOnPage {
+            let rects = selection.lines.map { SelectionGeometry.viewRect($0, in: frame, bounds: bounds) }
+            ForEach(Array(rects.enumerated()), id: \.offset) { _, rect in
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color.accentColor.opacity(0.35))
+                    .frame(width: rect.width, height: rect.height)
+                    .position(x: rect.midX, y: rect.midY)
+                    .allowsHitTesting(false)
+            }
+            if let last = rects.last {
+                SelectionAskButton { askCenter.ask(selection.ask) }
+                    .fixedSize()
+                    .position(x: last.maxX, y: last.maxY + 16)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    /// The written follow-up answers, or the voice tutor when the student is talking with it.
+    private func ask(about selection: SelectionAsk) {
+        clearInkSelection()
+        guard let question = active.session as? QuestionSession else { return }
+        switch SelectionAskRoute.route(voiceConversationActive: voiceTutor?.conversationActive == true) {
+        case .voice:
+            voiceTutor?.ask(typed: selection.voiceTranscript)
+        case .explanation:
+            question.ask(about: selection)
         }
     }
 
@@ -559,7 +682,7 @@ struct QuestionPanel: View {
     @ViewBuilder
     private func hint(_ part: ProblemSolution.Part) -> some View {
         Label {
-            Text(verbatim: part.hint).fixedSize(horizontal: false, vertical: true)
+            SelectableText(text: part.hint, fontSize: 17, opacity: 1)
         } icon: {
             Image(systemName: "lightbulb").foregroundStyle(Color.accentColor)
         }
@@ -708,7 +831,7 @@ struct QuestionPanel: View {
                 thinking
             } else {
                 ForEach(Array((session.followUpAnswer ?? []).enumerated()), id: \.offset) { _, line in
-                    Text(verbatim: line).fixedSize(horizontal: false, vertical: true)
+                    SelectableText(text: line, fontSize: 17, opacity: 1)
                 }
             }
         }
