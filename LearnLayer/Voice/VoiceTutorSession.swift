@@ -33,6 +33,8 @@ final class VoiceTutorSession {
     private(set) var activeCues: [SpeechCue] = []
     /// Seconds the words of each lit mark take, so its stroke is drawn over that time.
     private(set) var markSpans: [Int: Double] = [:]
+    /// The sentence being said now, so the data it names is underlined in the statement.
+    private(set) var spokenSentence: String?
     /// The mark the orb is pointing at.
     private(set) var focusMark: Int?
     private(set) var muted = false
@@ -53,6 +55,7 @@ final class VoiceTutorSession {
     @ObservationIgnored private var speechGeneration = 0
     @ObservationIgnored private var cues: [SpeechCue] = []
     @ObservationIgnored private var spokenLength = 0
+    @ObservationIgnored private var spokenText = ""
     @ObservationIgnored private var silenceWatch: Task<Void, Never>?
     @ObservationIgnored private var lastPartialAt = Date.distantPast
     @ObservationIgnored private var lastPartialText = ""
@@ -159,6 +162,7 @@ final class VoiceTutorSession {
         revealed = 0
         startedMarks = []
         activeMarks = []
+        spokenSentence = nil
         activeCues = []
         markSpans = [:]
         focusMark = nil
@@ -183,6 +187,7 @@ final class VoiceTutorSession {
             revealed = reply.drawing.count
             startedMarks = Set(reply.drawing.indices)
             activeMarks = []
+        spokenSentence = nil
             activeCues = []
             markSpans = [:]
             focusMark = reply.drawing.indices.last
@@ -203,6 +208,7 @@ final class VoiceTutorSession {
         revealed = 0
         startedMarks = []
         activeMarks = []
+        spokenSentence = nil
         activeCues = []
         markSpans = [:]
         focusMark = nil
@@ -293,6 +299,7 @@ final class VoiceTutorSession {
         }
         cues = SpeechSync.schedule(spoken: text, drawing: reply.drawing, alignment: nil)
         spokenLength = (text as NSString).length
+        spokenText = text
         let hasKey = KeychainStore.hasOpenRouterKey
         var played = false
         if SpeechPlaybackPlan.engine(hasAPIKey: hasKey, attemptFailed: false) == .openRouter {
@@ -318,6 +325,7 @@ final class VoiceTutorSession {
         guard !Task.isCancelled, generation == speechGeneration else { return }
         level = 0
         activeMarks = []
+        spokenSentence = nil
         activeCues = []
         markSpans = [:]
         startedMarks = Set(reply.drawing.indices)
@@ -487,6 +495,9 @@ final class VoiceTutorSession {
         var seen: Set<Int> = []
         let active = lit.map(\.index).filter { seen.insert($0).inserted }
         if active != activeMarks { activeMarks = active }
+        let at = throughUTF16 ?? Int((min(max(fraction, 0), 1) * Double(length)).rounded(.down))
+        let sentence = StatementQuotes.sentence(at: min(max(at - 1, 0), max(length - 1, 0)), in: spokenText)
+        if sentence != spokenSentence { spokenSentence = sentence }
         if lit != activeCues { activeCues = lit }
         let spans = HighlightTiming.spans(of: lit, duration: duration, spokenLength: length)
         if spans != markSpans { markSpans = spans }

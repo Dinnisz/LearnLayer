@@ -196,15 +196,20 @@ struct ProblemSolution: Codable {
         var note: String?
         var latex: String
         var branches: [Branch]?
+        /// The data this step uses, copied word for word from the statement
+        /// ("v0 = 12 m/s"), underlined there while the step is open. Nil in
+        /// answers written before the field existed.
+        var quotes: [String]?
 
-        init(title: String, note: String? = nil, latex: String = "", branches: [Branch]? = nil) {
+        init(title: String, note: String? = nil, latex: String = "", branches: [Branch]? = nil, quotes: [String]? = nil) {
             self.title = title
             self.note = note
             self.latex = latex
             self.branches = branches
+            self.quotes = quotes
         }
 
-        private enum CodingKeys: String, CodingKey { case title, note, latex, branches }
+        private enum CodingKeys: String, CodingKey { case title, note, latex, branches, quotes }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -212,6 +217,7 @@ struct ProblemSolution: Codable {
             note = try? container.decodeIfPresent(String.self, forKey: .note)
             latex = (try? container.decodeIfPresent(String.self, forKey: .latex)) ?? ""
             branches = try? container.decodeIfPresent([Branch].self, forKey: .branches)
+            quotes = try? container.decodeIfPresent([String].self, forKey: .quotes)
         }
     }
 

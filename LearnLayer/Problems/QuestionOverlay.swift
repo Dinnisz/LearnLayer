@@ -93,6 +93,14 @@ struct QuestionOverlay: View {
                         .onTapGesture { toggleQuestion() }
                 }
 
+                // The data the open, hovered or spoken step uses, underlined in place.
+                if let question = active.session as? QuestionSession, isShown, !practising {
+                    QuoteUnderlineLayer(
+                        session: question, active: active, blockFrame: blockFrame, statementFrame: stage.statement,
+                        spoken: voiceTutor?.spokenSentence
+                    )
+                }
+
                 if practising, let question = active.session as? QuestionSession {
                     VariantStage(session: question)
                         .frame(width: stage.workWidth, alignment: .leading)
