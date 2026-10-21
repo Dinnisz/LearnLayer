@@ -149,11 +149,11 @@ struct SolutionSteps: View {
     }
 }
 
-/// The whole solution: the answer boxed at the top, then every step in a compact
-/// column (title, formula, why in one grey line). The steps come in one after
-/// another when it opens (`SolutionReveal`), each with its data underlined in the
-/// statement, and the answer after the last. Clicking a step opens its detail and
-/// shows the figure at that step.
+/// The whole solution: the answer boxed at the top, there from the start and kept,
+/// then every step in a compact column (title, formula, why in one grey line). The
+/// steps come in one after another when it opens (`SolutionReveal`), each with its
+/// data underlined in the statement; with Reduce Motion they fade in. Clicking a
+/// step opens its detail and shows the figure at that step.
 struct SolutionOverview: View {
     let session: QuestionSession
     let part: ProblemSolution.Part
@@ -183,8 +183,8 @@ struct SolutionOverview: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
-                    // Its place is kept while the steps come in, so they never jump when it appears.
-                    .opacity(session.cascadeShowsAnswer ? 1 : 0)
+                    // There from the start and kept while the steps come in under it.
+                    .opacity(session.showsFinalAnswer ? 1 : 0)
             }
             LazyVStack(alignment: .leading, spacing: compact ? 1 : 4) {
                 ForEach(Array(steps.prefix(session.visibleSolutionSteps).enumerated()), id: \.offset) { index, step in
@@ -197,14 +197,14 @@ struct SolutionOverview: View {
         }
         .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.9), value: session.selectedStep)
         .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(response: 0.45, dampingFraction: 0.86), value: session.visibleSolutionSteps)
-        .animation(.easeInOut(duration: 0.3), value: session.cascadeShowsAnswer)
         .task(id: session.solutionKey) { await session.runCascade(reduceMotion: reduceMotion) }
     }
 
     private func row(_ step: ProblemSolution.Card, index: Int) -> some View {
         let selected = session.selectedStep == index
-        // The step just come in has its number lit, like the one open.
-        let lit = selected || session.revealingStep == index
+        // The step just come in, or the one the mascot or the voice is on, has its number lit.
+        let lit = selected || session.revealingStep == index || session.mascotFocusStep == index
+            || session.spokenStep == index
         // "sin" → "sen" in the words only: a program's `sin(x)` stays as written.
         let note = CodeText.mapProse(step.note ?? "") { ExamNotation.trig(inProse: $0, language: notationLanguage) }
         let formula = ExamNotation.trig(inLatex: step.latex, language: notationLanguage)

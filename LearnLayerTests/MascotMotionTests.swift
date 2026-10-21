@@ -224,7 +224,7 @@ struct MascotMotionTests {
         let writing = VoiceMascot.frame(
             phase: .presenting, speaking: true, level: 0.5, focus: 0, drawingCount: 1, reduceMotion: false, writing: true, shape: .pen
         )
-        #expect(writing.shape == .pen)
+        #expect(writing.shape == .orb, "the body never becomes a pen")
         #expect(VoiceMascot.bodyScale(for: writing) == 1)
         let still = VoiceMascot.frame(
             phase: .presenting, speaking: true, level: 0.5, focus: 0, drawingCount: 1, reduceMotion: true, writing: true, shape: .pen

@@ -74,10 +74,16 @@ final class MascotController {
     /// What that step writes, for a figure that ties nothing to steps: its labels holding
     /// a value the step writes are what the step is about.
     @ObservationIgnored private(set) var focusText: String?
-    /// Where in the figure the body points for `focusStep`, in window coordinates, set by
-    /// the figure and read by the orb every frame. There is still one body: this only says
-    /// where it goes, as an arrow, when no voice mark is calling it.
+    /// Where in the figure the body goes for `focusStep`, in window coordinates, set by
+    /// the figure and read by the orb every frame. There is still one body, and it stays the
+    /// sphere: this only says where it waits, glowing, when no voice mark is calling it.
     @ObservationIgnored private(set) var figureFocus: MascotTarget?
+    /// True while the figure has a part for `focusStep`: the statement then underlines the
+    /// step's data without magnifying it, so only one thing is magnified at a time.
+    private(set) var figureHasFocus = false
+    /// Where beside the statement the body waits for `focusStep`'s data, in window
+    /// coordinates, when the figure has no part for that step.
+    @ObservationIgnored private(set) var dataFocus: MascotTarget?
 
     /// The spot beside the content the body rests on, unless the student moved it away.
     var restingAnchor: CGPoint? { followsContent ? contentAnchor : nil }
@@ -94,13 +100,26 @@ final class MascotController {
         focusText = step == nil ? nil : text
         guard step != focusStep else { return }
         focusStep = step
-        if step == nil { figureFocus = nil }
+        if step == nil {
+            figureFocus = nil
+            figureHasFocus = false
+            dataFocus = nil
+        }
     }
 
     func setFigureFocus(_ target: MascotTarget?) {
+        if figureHasFocus != (target != nil) { figureHasFocus = target != nil }
         guard target != figureFocus else { return }
         figureFocus = target
     }
+
+    func setDataFocus(_ target: MascotTarget?) {
+        guard target != dataFocus else { return }
+        dataFocus = target
+    }
+
+    /// Where the body goes for the step it explains: the figure's part, else the data.
+    var stepTarget: MascotTarget? { figureFocus ?? dataFocus }
 
     init() {
         let raw = UserDefaults.standard.string(forKey: Self.cornerKey) ?? MascotCorner.bottomTrailing.rawValue

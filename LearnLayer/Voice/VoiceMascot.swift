@@ -56,8 +56,10 @@ struct MascotFrame: Equatable {
     var writing: Bool
     /// False when Reduce Motion is on: the view draws one pose and stays in the header.
     var animates: Bool
-    /// What the body is shaped like: an orb, or a pen or an arrow while it draws or points.
+    /// What the body is shaped like: always the sphere (`VoiceMascot.bodyShape`).
     var shape: MascotShape = .orb
+    /// True while the sphere shows a part of the figure or a datum: it glows and nudges.
+    var pointing = false
 }
 
 enum VoiceMascot {
@@ -90,7 +92,7 @@ enum VoiceMascot {
         return MascotFrame(
             presence: presence, level: level, motion: motion, aim: aim, expression: expression,
             transient: transient, writing: writing, animates: !reduceMotion,
-            shape: reduceMotion ? .orb : shape
+            shape: bodyShape
         )
     }
 
@@ -112,7 +114,7 @@ enum VoiceMascot {
         }
         return MascotFrame(
             presence: presence, level: level, motion: motion, aim: aim, expression: expression,
-            transient: transient, writing: writing, animates: true, shape: shape
+            transient: transient, writing: writing, animates: true, shape: bodyShape
         )
     }
     #endif
@@ -141,6 +143,10 @@ enum VoiceMascot {
         case .speaking: return .focused
         }
     }
+
+    /// The one shape the body ever has. It never becomes a pen or an arrow: pointing is a
+    /// soft glow and a nudge (`MascotFrame.pointing`). `shape` arguments are ignored.
+    static let bodyShape = MascotShape.orb
 
     /// The body's side, in points. About twice the previous 42pt body, at rest and
     /// while it is a pen or an arrow. A pen or an arrow fits inside it too.

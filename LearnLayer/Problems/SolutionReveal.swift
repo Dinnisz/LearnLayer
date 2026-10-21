@@ -5,10 +5,12 @@
 
 import Foundation
 
-/// The worked solution coming in one step at a time when it opens, never all at
+/// The worked solution's steps coming in one at a time when it opens, never all at
 /// once: each step gets a beat in proportion to what it says and to the data it
-/// underlines in the statement, and the answer comes after the last. The voice
-/// never runs ahead of the screen: a step it names is on screen at once.
+/// underlines in the statement. The final answer is on screen from the start and stays
+/// (`QuestionSession.showsFinalAnswer`); `answerAt` only marks when the cascade is over.
+/// The voice never runs ahead of the screen: a step it names is on screen at once.
+/// The mascot does not follow the cascade: it moves only when clicked (`MascotGuide`).
 nonisolated enum SolutionReveal {
     /// Before the first step, so the panel has settled.
     static let lead = 0.35
@@ -21,14 +23,14 @@ nonisolated enum SolutionReveal {
     static let secondsPerQuote = 0.2
     /// With Reduce Motion the steps fade in one by one, a little quicker.
     static let reducedMotionScale = 0.7
-    /// After the last step, before the answer.
+    /// After the last step, before the cascade is over.
     static let answerHold = 0.5
 
     /// When each step comes in, from the moment the solution opens.
     struct Schedule: Equatable, Sendable {
         /// Seconds from the start at which each step appears, ascending.
         var starts: [Double]
-        /// Seconds from the start at which the answer appears, after the last step.
+        /// Seconds from the start at which the cascade is over, after the last step.
         var answerAt: Double
 
         var count: Int { starts.count }
@@ -42,8 +44,8 @@ nonisolated enum SolutionReveal {
             elapsed + 1e-9 >= answerAt
         }
 
-        /// The step that came in last, which the underlines and the mascot follow; nil before
-        /// the first and once the answer is there.
+        /// The step that came in last, which the underlines follow; nil before the first
+        /// and once the cascade is over.
         func revealing(at elapsed: Double) -> Int? {
             guard !showsAnswer(at: elapsed) else { return nil }
             let shown = shown(at: elapsed)
