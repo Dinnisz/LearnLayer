@@ -24,6 +24,9 @@ dá pistas, e só mostra a resolução completa se o aluno pedir.
 - Nativo Apple: SF Pro, materiais do sistema (`.ultraThinMaterial` / NSVisualEffectView),
   cantos arredondados, animações com mola (`.spring`).
 - Só branco/preto + **um** acento azul do sistema. Sem néon, sem brilhos, sem HUD.
+  Também os sublinhados dos dados de um passo: todos no azul, sem cores por dado
+  nem opacidades/tracejados diferentes. O texto citado é o mesmo no enunciado e no
+  passo, por isso é ele que faz a ligação, não a cor.
 - Ao explicar: a página escurece e desfoca ligeiramente; a equação "levanta-se"
   da página e desliza para o lado; os traços aparecem como desenhados à mão;
   as curvas desenham-se progressivamente.

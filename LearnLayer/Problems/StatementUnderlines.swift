@@ -5,12 +5,13 @@
 
 import SwiftUI
 
-/// The colours of the data a solution quotes: the system blue first, then a
-/// few muted system colours, the same in the statement and in the step.
+/// The colour of the data a solution quotes, in the statement and in the
+/// step: the system blue for every piece. The quote reads the same in both
+/// places, so the text links them; a colour per datum would break the
+/// one-accent rule and fail colour-blind students.
 enum QuoteColor {
     static func color(_ index: Int) -> Color {
-        let colors: [Color] = [.accentColor, .orange, .green, .pink, .purple, .teal]
-        return colors[((index % colors.count) + colors.count) % colors.count]
+        .accentColor
     }
 }
 

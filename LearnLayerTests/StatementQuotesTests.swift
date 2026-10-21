@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import LearnLayer
 
@@ -82,14 +83,19 @@ struct StatementQuotesTests {
         #expect(fromStep0.first { $0.quote == "a = 2 m/s²" }?.color == fromStep2.first { $0.quote == "a = 2 m/s²" }?.color)
     }
 
-    @Test func coloursCycleThroughThePalette() {
+    @Test func everyDatumKeepsItsOwnPlaceWithoutWrapping() {
         let source = (0..<8).map { "x\($0) = \($0)" }.joined(separator: ", ")
         let steps = [(0..<8).map { "x\($0) = \($0)" }]
         let colors = StatementQuotes.palette(steps: steps, statement: source)
         #expect(colors["x0 = 0"] == 0)
         #expect(colors["x5 = 5"] == 5)
-        #expect(colors["x6 = 6"] == 0)
-        #expect(colors.values.allSatisfy { (0..<StatementQuotes.colorCount).contains($0) })
+        #expect(colors["x6 = 6"] == 6)
+        #expect(Set(colors.values).count == 8)
+    }
+
+    /// One accent only (CLAUDE.md): every datum is underlined in the system blue.
+    @Test func everyDatumIsDrawnInTheAccent() {
+        #expect((0..<8).allSatisfy { QuoteColor.color($0) == .accentColor })
     }
 
     // MARK: Decoding

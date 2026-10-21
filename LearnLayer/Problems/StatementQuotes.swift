@@ -9,16 +9,14 @@ import Foundation
 /// step is open, hovered or being said. Only a quote found word for word in
 /// the statement is ever underlined; anything else is dropped without a word.
 nonisolated enum StatementQuotes {
-    /// How many colours the data cycle through (see `StatementUnderlines`).
-    static let colorCount = 6
-
     /// A quote found in the statement, where it is and its colour.
     struct Underline: Equatable, Sendable {
         /// The quote with its spaces evened out, which is what is looked up on the page.
         var quote: String
         /// UTF-16 range in the statement.
         var range: NSRange
-        /// Index into the palette, the same for this quote in every step.
+        /// The quote's place in the order the steps first use the data, the
+        /// same in every step (every one is drawn in the accent, see `QuoteColor`).
         var color: Int
     }
 
@@ -71,7 +69,7 @@ nonisolated enum StatementQuotes {
             for quote in quotes {
                 let key = key(quote)
                 guard !key.isEmpty, colors[key] == nil, !ranges(of: key, in: statement).isEmpty else { continue }
-                colors[key] = next % colorCount
+                colors[key] = next
                 next += 1
             }
         }
