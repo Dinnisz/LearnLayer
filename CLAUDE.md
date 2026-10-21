@@ -27,6 +27,9 @@ dá pistas, e só mostra a resolução completa se o aluno pedir.
   Também os sublinhados dos dados de um passo: todos no azul, sem cores por dado
   nem opacidades/tracejados diferentes. O texto citado é o mesmo no enunciado e no
   passo, por isso é ele que faz a ligação, não a cor.
+- Exceção única: **blocos de código** (```lang no texto do modelo, ou linhas que são
+  claramente um programa) usam as cores de sintaxe do VS Code (Dark+/Light+), só
+  dentro do bloco, em SF Mono, com linhas e indentação preservadas (LearnLayer/Code).
 - Ao explicar: a página escurece e desfoca ligeiramente; a equação "levanta-se"
   da página e desliza para o lado; os traços aparecem como desenhados à mão;
   as curvas desenham-se progressivamente.

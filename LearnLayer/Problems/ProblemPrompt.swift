@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "23"
+    static let version = "24"
 
     static func system(language: String) -> String {
         """
@@ -39,6 +39,10 @@ enum ProblemPrompt {
         mu0, lambda, rho, q, Q, k, R, r, z, x, y, a, b, d, L, and the exam's other \
         symbols in plain ASCII; null for qualitative answers. "uses": labels of \
         earlier parts it relies on.
+        - Program code (in "note", "answer.text", "hint", "asks" or "steps") goes in \
+        a Markdown fence naming its language, one statement per line with its real \
+        indentation, inside the JSON string: "```python\\ndef f(n):\\n    return n * 2\\n```". \
+        Never squeeze code into one line or into "latex".
         - Be careful with absolute values and signs: fields above and below a plane \
         differ in sign; inside and outside a body are different cases.
         - A probability and the probability of its complement add to 1. The \

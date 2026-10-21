@@ -24,7 +24,7 @@ extension DiskCache where Value == TextHelp {
 }
 
 enum TextHelpPrompt {
-    static let version = "3"
+    static let version = "4"
 
     static func system(language: String) -> String {
         """
@@ -48,7 +48,9 @@ enum TextHelpPrompt {
         part, even if the selected passage is about something else. Keep "asks" as \
         that question.
         Write every text in \(language), keeping the passage's notation; maths in \
-        Unicode, never LaTeX.
+        Unicode, never LaTeX. Program code goes in a Markdown fence naming its \
+        language ("```python\\n…\\n```"), one statement per line with its real \
+        indentation.
         """
     }
 
