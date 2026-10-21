@@ -792,6 +792,19 @@ final class QuestionSession: SpotlightSession {
     /// The answer shows once every step has come in.
     var cascadeShowsAnswer: Bool { cascadingCount == nil }
 
+    /// The step the tutor's body points at in the figure: the one being said (when the
+    /// figure shows it), else the one coming in, else the one open.
+    var mascotFocusStep: Int? {
+        guard mode == .hint || mode == .solution else { return nil }
+        let open = StatementQuotes.openStep(
+            isSolution: mode == .solution, isHint: mode == .hint,
+            selected: selectedStep, current: currentStep, count: stepCount
+        )
+        let drawn = figureStep
+        let spoken = spokenStep.flatMap { $0 < drawn ? $0 : nil }
+        return FigureFocusGeometry.focusStep(spoken: spoken, revealing: revealingStep, open: open)
+    }
+
     /// What a step writes: its title, formula and words.
     func stepText(_ step: Int) -> String? {
         guard let part else { return nil }

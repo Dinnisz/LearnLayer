@@ -319,7 +319,8 @@ struct SolutionFigureView: View {
                 SignTableView(table: table)
                     .frame(maxWidth: .infinity, alignment: .center)
             case .drawing(let drawing):
-                IllustrationView(scene: drawing, revealed: revealed, step: step, playsWhenVisible: onScreen)
+                // The figure the steps are about: the tutor's body points at each step's part of it.
+                IllustrationView(scene: drawing, revealed: revealed, step: step, playsWhenVisible: onScreen, followsFocus: true)
             case .space(let space):
                 SpaceFigureView(figure: space, step: step)
             }

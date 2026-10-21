@@ -8,8 +8,10 @@ import SwiftUI
 /// The tutor on the exercise stage. It rests, small, beside the open explanation (in a
 /// corner when there is none, or once dragged there) and breathes; when a mark is
 /// explained it travels to it, a pen that follows the line or an arrow that points, and
-/// then goes back. It is the only body: a figure's sphere is this one on a trip, and it
-/// hides while that one is out. Tap to start or stop Talk; drag to move its corner.
+/// then goes back. A solution step with a part in the figure sends it there too, as an
+/// arrow over that part while the figure magnifies it. It is the only body: a figure's
+/// sphere is this one on a trip, and it hides while that one is out. Tap to start or
+/// stop Talk; drag to move its corner.
 struct VoiceMascotExerciseOverlay: View {
     var session: VoiceTutorSession
     var orbSpace: Namespace.ID
@@ -126,7 +128,7 @@ struct VoiceMascotExerciseOverlay: View {
         mascotController?.restingCenter = CGPoint(x: home.x + Double(origin.x), y: home.y + Double(origin.y))
         let here = chaser.position ?? home
         let holdsBody = mascotController?.figureHoldsBody == true
-        guard base.animates, !holdsBody, let target = activeTarget(perched: perched, now: now) else {
+        guard base.animates, !holdsBody, let target = activeTarget(perched: perched, now: now) ?? figureTarget(now: now) else {
             if base.animates, !holdsBody, session.isExplaining, let waiting = dwellTarget(), !isWriting(now: now) {
                 // Between two points of the same explanation: stay by the content, calmly.
                 let local = waiting.moved(byX: -Double(origin.x), y: -Double(origin.y))
@@ -175,6 +177,14 @@ struct VoiceMascotExerciseOverlay: View {
             }
         }
         return nil
+    }
+
+    /// The part of the figure the current step is about: the body points at it while no
+    /// voice mark calls it and no formula is being written.
+    private func figureTarget(now: Double) -> MascotTarget? {
+        guard let target = mascotController?.figureFocus, !isWriting(now: now),
+              target.startedAt <= now + MascotKinematics.arrivalLead else { return nil }
+        return target
     }
 
     /// The mark of this explanation the body last went to, which it waits beside until the

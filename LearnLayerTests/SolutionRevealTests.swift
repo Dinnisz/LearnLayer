@@ -144,7 +144,7 @@ struct SolutionRevealTests {
         #expect(session.figureStep == 0)
     }
 
-    @Test func theStepComingInIsUnderlinedAndDrawn() async throws {
+    @Test func theStepComingInIsUnderlinedDrawnAndPointedAt() async throws {
         let session = try session()
         let run = Task { await session.runCascade(reduceMotion: true) }
         defer { run.cancel() }
@@ -153,6 +153,7 @@ struct SolutionRevealTests {
         #expect(session.revealingStep == 1)
         #expect(session.underlinedStep == 1)
         #expect(session.figureStep == 2)
+        #expect(session.mascotFocusStep == 1)
         // The pointer still wins for the underlines.
         session.hover(step: 0, true)
         #expect(session.underlinedStep == 0)
@@ -165,6 +166,7 @@ struct SolutionRevealTests {
         #expect(session.visibleSolutionSteps == 3)
         #expect(session.cascadeShowsAnswer)
         #expect(session.figureRevealed)
+        #expect(session.mascotFocusStep == nil)
         // A solution already in stays in: running again changes nothing.
         await session.runCascade(reduceMotion: true)
         #expect(session.visibleSolutionSteps == 3)
@@ -179,6 +181,7 @@ struct SolutionRevealTests {
         session.voiceSaid("Accelerating at a = 2 m/s² for t = 5 s.")
         #expect(session.spokenStep == 1)
         #expect(session.visibleSolutionSteps == 2)
+        #expect(session.mascotFocusStep == 1)
         session.voiceSaid(nil)
         #expect(session.spokenStep == nil)
         #expect(session.visibleSolutionSteps == 2)
@@ -198,6 +201,8 @@ struct SolutionRevealTests {
         session.nextStep()
         #expect(session.cascadingCount == nil)
         #expect(session.revealingStep == nil)
+        // After a hint the body points at the step reached.
+        #expect(session.mascotFocusStep == 0)
     }
     #endif
 }

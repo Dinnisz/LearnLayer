@@ -169,9 +169,14 @@ struct QuestionOverlay: View {
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
             .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
             .onChange(of: restSpot, initial: true) { mascotController?.contentAnchor = restSpot }
-            // The step the voice is saying: still coming in, it is brought on screen.
+            // The step the voice is saying, and the one the body points at in the figure.
             .onChange(of: voiceTutor?.spokenSentence, initial: true) { _, sentence in
                 (active.session as? QuestionSession)?.voiceSaid(sentence)
+            }
+            .onChange(of: (active.session as? QuestionSession)?.mascotFocusStep, initial: true) { _, step in
+                guard !isClosing else { return }
+                let question = active.session as? QuestionSession
+                mascotController?.focus(step: step, text: step.flatMap { question?.stepText($0) })
             }
             // The question steps back when the solution opens (and forward again).
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.88), value: phase)
