@@ -64,7 +64,7 @@ struct SelectionAsk: Equatable {
         // "deriva-\nda" → "derivada"; a minus before a new line of maths stays.
         text = text.replacingOccurrences(of: #"(\p{Ll})-[ \t]*\n[ \t]*(\p{Ll})"#, with: "$1$2", options: .regularExpression)
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            line.replacingOccurrences(of: #"[ \t\u{00A0}]+"#, with: " ", options: .regularExpression)
+            line.replacingOccurrences(of: #"[ \t\x{00A0}]+"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: .whitespaces)
         }
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
