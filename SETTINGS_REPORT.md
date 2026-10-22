@@ -1,0 +1,89 @@
+# Settings report (branch `feat/settings`)
+
+Six local commits on top of `origin/main` (011139c). Nothing pushed, no PR, no paid API calls, main tree untouched.
+
+## Per item
+
+1. **Settings scene + notch item — done, not seen on screen.** A `Settings { SettingsView() }` scene already existed. It is now a `TabView` (General, Permissions, AI & Usage, Data & Privacy), opened with ⌘,. The notch panel has a new last row, "Settings…" / "Definições…" (`NotchPillView.showSettings`). It collapses the island, calls `NSApp.activate`, runs `openSettings()`, then activates again on the next run-loop turn and `makeKeyAndOrderFront`s the window whose identifier contains "settings". The island height is now 6 rows. I could not click it: this session has no GUI or Accessibility, so I did not check that the window really comes to front from the non-activating panel. Please try it.
+2. **Permissions tab — done.**
+   - ✓/✗ for Accessibility (`AXIsProcessTrusted`) and Screen Recording (`CGPreflightScreenCaptureAccess`), re-read every 1 s by a `.task` that stops when the tab closes.
+   - One purpose line each, and "Open System Settings" buttons using the two deep links you gave.
+   - A Restart button (`AppRelaunch.now`: `sh -c 'sleep 0.6; open -n <bundle>'`, then terminate).
+   - An "⌥-click in any app" toggle (`AppPreferences.anywhereEnabled`). `ClickMonitor.start()` returns false before `CGEvent.tapCreate` when it is off, so no tap exists. `AnywhereController.startIfAllowed()` also installs no watchers and no timers when off, and `setEnabled` removes everything immediately. The island's "Turn on ⌥-click" row sets the switch back on.
+   - The Screen Recording preflight can stay stale until the app restarts. The tab says to restart after allowing.
+3. **Data & Privacy — done.**
+   - "Export study data…" opens a summary sheet first (cards, how many are from exercises, documents, default subject, exam date, spend log). "Choose Where to Save…" then opens `NSSavePanel` and writes JSON (`StudyExport`).
+   - "Reset study data…" has a destructive confirmation dialog. `StudyStore.resetAll()` clears cards, subjects, PDF links, exam date and subject, and deletes the `Cards/` PNGs. The API key, settings and `usage.jsonl` stay.
+   - The privacy lines say exercise text and images go to OpenRouter, spoken text goes to ElevenLabs through OpenRouter, and PDFs stay on the Mac. Version and build come from the bundle.
+   - The export leaves out PDF links, card images and the key.
+4. **General — done.**
+   - Default subject picker (moved here, with the exam countdown), Voice and Mascot toggles, Language (Same as the Mac / English / Português (Portugal)), and "How to use" with 3 lines.
+   - **Voice off** makes the tutor session start muted. The orb's mute button still toggles it. `TutorSpeaker` now applies the mute to the Mac voice too (utterance volume 0), so the timeline keeps running. This is a small behaviour change beyond a plain flag.
+   - **Mascot off** hides the orb on the exercise stage (`QuestionOverlay`). Other mascot placements (the inline voice canvas, `VoiceCheck`) are not gated.
+   - **Language** writes `AppleLanguages` and offers Restart; it applies at the next launch.
+5. **AI & Usage — done, partly.** The old form is `AIUsageSettingsTab`, with a new "This month" line.
+   - **`usage.jsonl` did not exist anywhere in the code.** I added `UsageLog`, which appends `{date, model, cost, tokens}` (never prompts or replies) next to `cost-ledger.json` from `OpenRouterClient.record`.
+   - **The monthly total starts at $0 and only counts calls made from this build on.** Earlier spend is not in any file.
+   - `protocol UsageSource { entries() }` plus `monthlyTotal(containing:calendar:)` give the total. `UsageLog` is the real source.
+   - `VoiceTutorSpend.record` is `#if DEBUG` only, so in Release the ElevenLabs speech spend never reaches the ledger or the log, and the monthly figure under-counts voice. I did not change this (cost-cap behaviour). It needs your decision.
+   - **Greyed out in the test build: not done.** No UI-level test-build flag exists, only XCTest environment detection inside the ledger. The tab is not disabled.
+6. **pt-PT — done.**
+   - Fixed the leaks: Today, Review today’s cards, Weak spots, Capture an area, Explain selected text, Next, No reviews due today, Turn on ⌥-click.
+   - The step bar's other buttons (Back, Show Answer) were already translated.
+   - All new strings are translated.
+   - While there I also translated every other catalog string that lacked pt-PT (about 130), so the catalog is now 100% pt-PT.
+   - Style is European Portuguese, informal "tu" like the existing entries (ecrã, Definições, guardar, ficheiro). The catalog file keeps Xcode's formatting.
+   - Not checked at runtime in pt-PT, so row widths and truncation are unseen (the island rows are `lineLimit(1)`).
+7. **Signing — fixed in `project.pbxproj`.** Details below.
+
+## Signing findings
+- Before: `DEVELOPMENT_TEAM = WAQNK4TSVG` was set only on the app target's Debug configuration. The app's Release configuration and both LearnLayerTests configurations had `CODE_SIGN_STYLE = Automatic` with no team, so they were signed ad-hoc. Release or test builds therefore had a different identity, and macOS drops Accessibility and Screen Recording on each rebuild.
+- Change: added `DEVELOPMENT_TEAM = WAQNK4TSVG;` to the two project-level configurations (Debug and Release), which every target inherits. Two lines, `plutil -lint` OK.
+- Check: `codesign -dvv` on both built apps shows `Authority=Apple Development: dg.santos@outlook.pt (45L96GU886)` and `TeamIdentifier=WAQNK4TSVG`.
+- Still true: a given user has to re-grant permissions once after the first build with the new identity if they had used the ad-hoc one. Stale entries need removing with "−" and adding again. Do not move the app between builds (TCC keys on bundle ID plus signature). Debug and Release products at different paths still share the identity, which is fine.
+
+## Files changed
+- Added: `LearnLayer/AI/UsageLog.swift`, `LearnLayer/Settings/{AppPreferences,GeneralSettingsTab,PermissionsSettingsTab,DataPrivacySettingsTab}.swift`, `LearnLayer/Study/StudyExport.swift`, `LearnLayerTests/SettingsTests.swift`.
+- Renamed: `App/SettingsView.swift` → `Settings/AIUsageSettingsTab.swift`. A new `App/SettingsView.swift` is the TabView.
+- Modified: `AI/OpenRouterClient.swift`, `Anywhere/{ClickMonitor,AnywhereController}.swift`, `Notch/{NotchPillView,NotchPillController,IslandState}.swift`, `Problems/QuestionOverlay.swift`, `Voice/{TutorSpeaker,VoiceTutorSession}.swift`, `Study/StudyStore.swift`, `Resources/Localizable.xcstrings`, `LearnLayer.xcodeproj/project.pbxproj`.
+
+## Tests and builds
+- `-only-testing` SettingsTests, CostLedgerTests, StudyStoreTests, AnywherePanelTests: 33 passed. The 13 new tests cover:
+  - monthly total with a fake `UsageSource`, and `usage.jsonl` round trip;
+  - preference defaults and persistence, and language → `AppleLanguages`;
+  - Anywhere off installs no tap;
+  - export summary and reset;
+  - pt-PT keys for every new and fixed string, no Brazilian words, and the whole catalog having pt-PT.
+- VoiceTutorTests, VoiceFlowTests, VoiceTurnRecoveryTests, MascotClickGuideTests: all passed (90 tests across these four suites, in one run).
+- Debug build and Release build: both succeeded.
+- I did not run the full suite or launch the app, so the UI is unseen.
+
+## Not done or caveats
+- The "greyed out in the test build" requirement (item 5) — no such flag.
+- Window-front behaviour from the notch panel and every visual layout are unverified; the Settings window is fixed at 520×440.
+- The spend log is empty until new calls happen, and Release under-counts speech (see item 5).
+- Changing the language needs a restart; the SwiftUI strings are already localized, but the first pt-PT launch has not been looked at.
+
+## Design pass
+Two rounds, pt-PT screenshots of each tab (`~/llxfer/settings-shots/`). Window is now one size for every tab, 560×420 content (was 520×440), so it never resizes between tabs.
+
+**General**
+- Critique: "How to use" rows had mismatched icons (the `escape` symbol read as a clock), text at full weight competing with the controls, and the language-restart row was a loose HStack.
+- Fix: fixed-width icon column and secondary text for the three tips, `xmark.circle` for Esc, the restart prompt is now a `LabeledContent` row with a small trailing button.
+
+**Permissions**
+- Critique: status, button and purpose line sat on one row with a long button, so the layout collapsed unevenly. "Reiniciar" floated outside the card, vertically misaligned with its wrapped text. The footer toggle explanation was a divider-separated row.
+- Fix: each permission is title + purpose on the left, and on the right a status label (blue ✓ "Permitido" or grey ! "Não permitido") above a small button. Restart is the last row of the same card. The toggle's explanation is a real section footer. All buttons are `.small`.
+
+**AI & Usage**
+- Critique: the tab was taller than the window and cropped. The key `SecureField` was auto-focused and showed the "Palavras-passe…" AutoFill bubble. Four model fields and long footers were always visible.
+- Fix: the key row has three states. With a key it shows "Saved in Keychain" and Remove. Without one it shows "Add Key…", which reveals the field and focuses it on the user's click (nothing is focused on open, so no AutoFill bubble; I checked the saved-key state only, and did not touch the Keychain to capture the empty one). "This month" moved under an "OpenRouter" heading. The model, speech model and voice id fields are in a collapsed "Advanced" disclosure with trailing-aligned values. Footers are short, secondary and left-aligned. Everything now fits without scrolling.
+
+**Data & Privacy**
+- Critique: two bare buttons with no explanation; Export and Reset looked identical.
+- Fix: "Study data" section, each action has a title, a one-line explanation, and a trailing small button ("Exportar…", "Repor…"). The confirmation dialog and export sheet are unchanged.
+
+**Cross-tab**
+- A shared `SettingsFooter` keeps footers the same size, colour and alignment. First attempt used `.multilineTextAlignment(.trailing)` on the whole AI form, which right-aligned the footers. It is now scoped to the text fields.
+- Nine new strings with pt-PT added to the catalog, and to the pt-PT test.
+- Not checked on screen: the "Não permitido" state, the "Add Key…" and field states, the expanded "Advanced" group, and light mode, Reduce Transparency or larger text sizes. `SettingsTests` pass (13).
