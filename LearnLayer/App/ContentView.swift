@@ -114,6 +114,7 @@ struct ContentView: View {
                 await OpenQuestionLaunch.runIfRequested(reader: reader)
                 await SelfTest.runIfRequested(reader: reader)
                 await VoiceCheck.runIfRequested(reader: reader)
+                await DemoScript.runIfRequested(reader: reader, voice: voice)
             }
             #endif
     }
