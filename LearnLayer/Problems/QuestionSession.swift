@@ -248,6 +248,14 @@ final class QuestionSession: SpotlightSession {
         }
         state = .loading
         streamed = nil
+        isSlowToStart = false
+        slowStartTask?.cancel()
+        slowStartTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.slowStartDelay))
+            guard let self, !Task.isCancelled, case .loading = self.state, !self.hasStartedStreaming else { return }
+            self.isSlowToStart = true
+        }
+        hasStartedStreaming = false
         task = Task { [weak self, figureNote, images, requestText, partLabels] in
             guard let self else { return }
             let outcome: RouteDecision.Outcome
@@ -271,7 +279,7 @@ final class QuestionSession: SpotlightSession {
             self.classifierJSON = outcome.classifierJSON
             if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
                 self.show(saved)
-                if route == .strong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
+                if self.firstModelIsStrong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
                 return
             }
             #if DEBUG
@@ -283,12 +291,12 @@ final class QuestionSession: SpotlightSession {
             do {
                 let solution = try await SolutionProvider.solution(
                     groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,
-                    onPartial: { [weak self] content in self?.received(content) }
+                    subject: self.subjectHint, onPartial: { [weak self] content in self?.received(content) }
                 )
                 guard !Task.isCancelled else { return }
                 self.show(solution)
                 // The stronger model's answer isn't sent to itself again.
-                if route == .strong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
+                if self.firstModelIsStrong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
             } catch ExplanationProvider.Failure.missingKey {
                 self.state = .needsKey
             } catch is CancellationError {
@@ -331,8 +339,26 @@ final class QuestionSession: SpotlightSession {
     private(set) var streamed: StreamedPart?
     @ObservationIgnored private var lastParse = Date.distantPast
 
+    /// True when no text has arrived after `slowStartDelay`: a thinking
+    /// model is still working, and the panel says "Thinking…".
+    private(set) var isSlowToStart = false
+    @ObservationIgnored private var hasStartedStreaming = false
+    @ObservationIgnored private var slowStartTask: Task<Void, Never>?
+    static let slowStartDelay: TimeInterval = 4
+
+    /// Whether the model that writes the first answer is the stronger one,
+    /// so it isn't asked again to confirm itself.
+    private var firstModelIsStrong: Bool {
+        SolutionProvider.firstChoice(route: route, images: images, subject: subjectHint).model == AISettings.strongModel
+            || (route == .strong && !images.isEmpty && AISettings.figureModel != AISettings.strongModel)
+    }
+
     /// The reply so far: read again at most ten times a second.
     private func received(_ content: String) {
+        if !hasStartedStreaming {
+            hasStartedStreaming = true
+            isSlowToStart = false
+        }
         guard case .loading = state, Date().timeIntervalSince(lastParse) > 0.1 else { return }
         lastParse = Date()
         let label = partLabels.contains(question.label) ? question.label : partLabels.first

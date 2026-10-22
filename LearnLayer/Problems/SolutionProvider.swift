@@ -139,15 +139,26 @@ enum SolutionProvider {
     /// as it arrives (the reply so far, raw JSON).
     static func solution(
         groupText: String, labels: [String], figureNote: String?, images: [Data], route: SolverRoute,
-        onPartial: ((String) -> Void)? = nil
+        subject: String? = nil, onPartial: ((String) -> Void)? = nil
     ) async throws -> ProblemSolution {
         let key = key(for: groupText, figureNote: figureNote, images: images, route: route)
+        let choice = firstChoice(route: route, images: images, subject: subject)
         let fetch: () async throws -> ProblemSolution = {
-            let model = route == .fast ? AISettings.defaultModel : images.isEmpty ? AISettings.strongModel : AISettings.figureModel
             if let onPartial {
-                return try await streamedRequest(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model, onPartial: onPartial)
+                let streamed: (@escaping (String) -> Void) async throws -> ProblemSolution = { pass in
+                    try await streamedRequest(
+                        groupText: groupText, labels: labels, figureNote: figureNote, images: images,
+                        model: choice.model, reasoningBudget: choice.reasoningBudget, onPartial: pass
+                    )
+                }
+                // Sonnet is the fallback, so only a cheaper model is given up on.
+                guard choice.model != AISettings.strongModel else { return try await streamed(onPartial) }
+                return try await withFirstTextDeadline(ModelRouting.firstTextDeadline, onPartial: onPartial, run: streamed)
             }
-            return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
+            return try await request(
+                groupText: groupText, labels: labels, figureNote: figureNote, images: images,
+                model: choice.model, reasoningBudget: choice.reasoningBudget
+            )
         }
         #if DEBUG
         if bypassCache { return try await fetch() }
@@ -160,6 +171,48 @@ enum SolutionProvider {
         #endif
         // An answer saved before the parts were cut back may still hold other questions.
         return try await DiskCache<ProblemSolution>.solutions.script(for: key, fetch: fetch).restricted(to: labels)
+    }
+
+    /// The model (and thinking budget) that writes the first answer. A figure
+    /// model set in Settings still wins for a figure page.
+    static func firstChoice(route: SolverRoute, images: [Data], subject: String?) -> ModelRouting.Choice {
+        if route == .strong, !images.isEmpty, AISettings.figureModel != AISettings.strongModel {
+            return ModelRouting.Choice(model: AISettings.figureModel, reasoningBudget: nil)
+        }
+        return ModelRouting.choice(route: route, area: ModelRouting.area(of: subject), hasFigure: !images.isEmpty)
+    }
+
+    private final class FirstTextFlags {
+        var arrived = false
+        var expired = false
+    }
+
+    /// No text from the model within `firstTextDeadline`.
+    struct NoTextInTime: LocalizedError {
+        var errorDescription: String? { "The model took too long to start answering." }
+    }
+
+    /// Runs `run`, cancelling it when nothing has arrived after `seconds`;
+    /// that throws `NoTextInTime`, which the caller answers with Sonnet.
+    static func withFirstTextDeadline<T>(
+        _ seconds: TimeInterval, onPartial: @escaping (String) -> Void,
+        run: @escaping (@escaping (String) -> Void) async throws -> T
+    ) async throws -> T {
+        let flags = FirstTextFlags()
+        let work = Task { try await run { content in flags.arrived = true; onPartial(content) } }
+        let watchdog = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, !flags.arrived else { return }
+            flags.expired = true
+            work.cancel()
+        }
+        defer { watchdog.cancel() }
+        do {
+            return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+        } catch {
+            if flags.expired, !flags.arrived { throw NoTextInTime() }
+            throw error
+        }
     }
 
     /// A practice variant of one part, from the fast model.
@@ -180,14 +233,17 @@ enum SolutionProvider {
     /// Streamed; when the stream breaks off or ends unreadable, asked once
     /// more the plain way.
     private static func streamedRequest(
-        groupText: String, labels: [String], figureNote: String?, images: [Data], model: String, onPartial: @escaping (String) -> Void
+        groupText: String, labels: [String], figureNote: String?, images: [Data], model: String, reasoningBudget: Int? = nil,
+        onPartial: @escaping (String) -> Void
     ) async throws -> ProblemSolution {
         guard !ExplanationProvider.usesMock else {
-            return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
+            return try await request(
+                groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model, reasoningBudget: reasoningBudget
+            )
         }
         guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
         do {
-            return try await OpenRouterClient(apiKey: apiKey, model: model)
+            return try await OpenRouterClient(apiKey: apiKey, model: model, reasoningBudget: reasoningBudget)
                 .streamedSolution(groupText: groupText, labels: labels, figureNote: figureNote, images: images,
                                   language: language(of: groupText), onContent: onPartial)
                 .solution.restricted(to: labels)
@@ -201,10 +257,14 @@ enum SolutionProvider {
             #endif
         }
         try Task.checkCancellation()
-        return try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
+        return try await request(
+            groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model, reasoningBudget: reasoningBudget
+        )
     }
 
-    private static func request(groupText: String, labels: [String], figureNote: String?, images: [Data], model: String) async throws -> ProblemSolution {
+    private static func request(
+        groupText: String, labels: [String], figureNote: String?, images: [Data], model: String, reasoningBudget: Int? = nil
+    ) async throws -> ProblemSolution {
         if ExplanationProvider.usesMock {
             try await Task.sleep(for: .seconds(0.5))
             guard let url = Bundle.main.url(forResource: "MockSolution", withExtension: "json"),
@@ -213,7 +273,7 @@ enum SolutionProvider {
             return try JSONDecoder().decode(ProblemSolution.self, from: data)
         }
         guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
-        return try await OpenRouterClient(apiKey: apiKey, model: model)
+        return try await OpenRouterClient(apiKey: apiKey, model: model, reasoningBudget: reasoningBudget)
             .solution(groupText: groupText, labels: labels, figureNote: figureNote, images: images, language: language(of: groupText))
             .solution.restricted(to: labels)
     }
