@@ -19,7 +19,10 @@ struct StreamingAnswerView: View {
 
     var body: some View {
         Group {
-            if session.expectsTextAnswer, !session.streamedPassage.text.isEmpty {
+            if session.isSlowToStart, session.streamed == nil {
+                // A thinking model writes nothing for a while: say so.
+                waiting("Thinking…")
+            } else if session.expectsTextAnswer, !session.streamedPassage.text.isEmpty {
                 textAnswer
             } else {
                 workedAnswer
