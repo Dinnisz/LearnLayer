@@ -73,6 +73,8 @@ enum OpenQuestionLaunch {
         let (question, page) = found
         pdfView.go(to: question.bounds, on: page)
         await pause(0.4)
+        // Recording: keep the plain page on screen before the question opens.
+        if DemoScript.isRequested { await pause(DemoScriptPlan.parse(arguments).openDelay) }
         let block = Equation(
             page: page, pageIndex: question.pageIndex, bounds: question.bounds, text: question.text, context: ""
         )

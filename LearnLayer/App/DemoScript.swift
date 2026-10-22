@@ -14,6 +14,12 @@ struct DemoScriptPlan: Equatable {
     /// Click the mascot after this many steps are on screen; nil = after the last one.
     var speakAfterStep: Int?
     var language: String?
+    /// Extra seconds the "What do you want to do?" menu stays before choosing.
+    var menuSeconds: Double = 0
+    /// `hint` (steps one by one) or `solution` (every step at once).
+    var mode: String = "hint"
+    /// Seconds the plain PDF page stays before the question opens.
+    var openDelay: Double = 0
 
     static func parse(_ arguments: [String]) -> DemoScriptPlan {
         func value(_ flag: String) -> String? {
@@ -23,6 +29,9 @@ struct DemoScriptPlan: Equatable {
         var plan = DemoScriptPlan()
         if let seconds = value("-demoStepSeconds").flatMap(Double.init), seconds >= 0 { plan.stepSeconds = seconds }
         if let step = value("-demoSpeakAfterStep").flatMap(Int.init), step >= 0 { plan.speakAfterStep = step }
+        if let seconds = value("-demoMenuSeconds").flatMap(Double.init), seconds >= 0 { plan.menuSeconds = seconds }
+        if let seconds = value("-demoOpenDelay").flatMap(Double.init), seconds >= 0 { plan.openDelay = seconds }
+        if let mode = value("-demoMode"), ["hint", "solution"].contains(mode) { plan.mode = mode }
         if let language = value("-demoLanguage"), ["en", "pt"].contains(language) { plan.language = language }
         return plan
     }
@@ -56,7 +65,12 @@ enum DemoScript {
         try? await Task.sleep(for: .seconds(plan.startDelay))
 
         // The same entry as "Give me a hint", then the → control, step by step.
-        if session.mode == nil { session.choose(.hint) }
+        try? await Task.sleep(for: .seconds(plan.menuSeconds))
+        if session.mode == nil { session.choose(plan.mode == "solution" ? .solution : .hint) }
+        if plan.mode == "solution" {
+            // Every step is already on screen; let it settle, then the mascot walks them.
+            try? await Task.sleep(for: .seconds(plan.stepSeconds))
+        }
         let total = session.totalSteps
         let speakAfter = min(plan.speakAfterStep ?? total, total)
         var spoke = false
@@ -74,7 +88,7 @@ enum DemoScript {
             }
         }
         if speakAfter == 0 { await speak() }
-        while session.currentStep < total {
+        while plan.mode != "solution", session.currentStep < total {
             session.nextStep()
             try? await Task.sleep(for: .seconds(plan.stepSeconds))
             if !spoke, session.currentStep >= speakAfter { await speak() }

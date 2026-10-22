@@ -8,6 +8,13 @@ import Testing
 @testable import LearnLayer
 
 struct DemoScriptPlanTests {
+    @Test func modeAndMenu() {
+        let plan = DemoScriptPlan.parse(["LearnLayer", "-demoScript", "-demoMode", "solution", "-demoMenuSeconds", "3"])
+        #expect(plan.mode == "solution")
+        #expect(plan.menuSeconds == 3)
+        #expect(DemoScriptPlan.parse(["-demoMode", "bogus"]).mode == "hint")
+    }
+
     @Test func defaults() {
         let plan = DemoScriptPlan.parse(["LearnLayer", "-demoScript"])
         #expect(plan.stepSeconds == 4)
@@ -23,6 +30,12 @@ struct DemoScriptPlanTests {
         #expect(plan.language == "pt")
         let bad = DemoScriptPlan.parse(["x", "-demoStepSeconds", "abc", "-demoLanguage", "fr", "-demoSpeakAfterStep"])
         #expect(bad == DemoScriptPlan())
+    }
+
+    @Test func parsesOpenDelay() {
+        #expect(DemoScriptPlan.parse(["-demoOpenDelay", "2.5"]).openDelay == 2.5)
+        #expect(DemoScriptPlan.parse([]).openDelay == 0)
+        #expect(DemoScriptPlan.parse(["-demoOpenDelay", "-1"]).openDelay == 0)
     }
 }
 #endif
