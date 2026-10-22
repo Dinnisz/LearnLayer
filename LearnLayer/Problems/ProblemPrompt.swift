@@ -16,7 +16,8 @@ enum ProblemPrompt {
         guard language.localizedCaseInsensitiveContains("portug") else { return "" }
         return """
         - Portuguese here is European Portuguese (Portugal), never Brazilian: \
-        "tu"/"o aluno", not "você"; "estás a fazer", not "está fazendo" (no gerund for \
+        "tu"/"o aluno", not "você", and no "você" imperatives in hints ("Observa", not \
+        "Observe"; "Considera", not "Considere"); "regista", not "registra"; "num", not "em um"; "estás a fazer", not "está fazendo" (no gerund for \
         ongoing actions); "facto", "contacto", "equação", "ecrã", "ficheiro", "registo", \
         "a equipa", "o comboio", "o autocarro", "a casa de banho"; never "fato", "contato", \
         "tela", "arquivo", "registro", "time", "trem", "ônibus", "banheiro". Accents \

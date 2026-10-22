@@ -23,26 +23,30 @@ struct ModelRoutingTests {
     @Test func paidPlanRouting() {
         let sonnet = ModelRouting.Choice(model: ModelRouting.sonnet, reasoningBudget: nil)
         let gemini = ModelRouting.Choice(model: ModelRouting.gemini, reasoningBudget: nil)
-        let haikuThink = ModelRouting.Choice(model: ModelRouting.haiku, reasoningBudget: ModelRouting.haikuReasoningBudget)
         #expect(ModelRouting.choice(route: .strong, area: .math, hasFigure: false, plan: .paid) == sonnet)
         #expect(ModelRouting.choice(route: .strong, area: .physicsChemistry, hasFigure: false, plan: .paid) == gemini)
         #expect(ModelRouting.choice(route: .strong, area: .biologyGeology, hasFigure: false, plan: .paid) == gemini)
-        #expect(ModelRouting.choice(route: .fast, area: .reading, hasFigure: false, plan: .paid) == haikuThink)
-        #expect(ModelRouting.choice(route: .strong, area: .reading, hasFigure: false, plan: .paid) == sonnet)
-        #expect(ModelRouting.choice(route: .strong, area: .physicsChemistry, hasFigure: true, plan: .paid) == sonnet)
+        #expect(ModelRouting.choice(route: .fast, area: .reading, hasFigure: false, plan: .paid) == gemini)
+        #expect(ModelRouting.choice(route: .strong, area: .math, hasFigure: true, plan: .paid) == sonnet)
+        #expect(ModelRouting.choice(route: .strong, area: .physicsChemistry, hasFigure: true, plan: .paid) == gemini)
         #expect(ModelRouting.choice(route: .strong, area: .other, hasFigure: false, plan: .paid) == sonnet)
     }
 
-    @Test func freePlanRoutingNeverPicksSonnetFirst() {
-        for area in ModelRouting.Area.allCases where area != .other {
-            for route in [SolverRoute.fast, .strong] {
-                for figure in [false, true] {
-                    #expect(ModelRouting.choice(route: route, area: area, hasFigure: figure, plan: .free).model != ModelRouting.sonnet)
+    @Test func freePlanRouting() {
+        let haikuThink = ModelRouting.Choice(model: ModelRouting.haiku, reasoningBudget: 2000)
+        let gemini = ModelRouting.Choice(model: ModelRouting.gemini, reasoningBudget: nil)
+        #expect(ModelRouting.choice(route: .strong, area: .math, hasFigure: false, plan: .free) == haikuThink)
+        #expect(ModelRouting.choice(route: .strong, area: .biologyGeology, hasFigure: false, plan: .free) == haikuThink)
+        #expect(ModelRouting.choice(route: .fast, area: .reading, hasFigure: false, plan: .free) == haikuThink)
+        #expect(ModelRouting.choice(route: .strong, area: .physicsChemistry, hasFigure: false, plan: .free) == gemini)
+        for area in ModelRouting.Area.allCases {
+            #expect(ModelRouting.choice(route: .strong, area: area, hasFigure: true, plan: .free) == gemini)
+            if area != .other {
+                for route in [SolverRoute.fast, .strong] {
+                    #expect(ModelRouting.choice(route: route, area: area, hasFigure: false, plan: .free).model != ModelRouting.sonnet)
                 }
             }
         }
-        #expect(ModelRouting.choice(route: .strong, area: .math, hasFigure: false, plan: .free).reasoningBudget == ModelRouting.haikuReasoningBudget)
-        #expect(ModelRouting.choice(route: .strong, area: .math, hasFigure: true, plan: .free).model == ModelRouting.gemini)
     }
 
     @Test func haikuAlwaysThinksAndOthersDoNot() {
@@ -88,6 +92,7 @@ struct ModelRoutingTests {
         #expect(system.contains("European Portuguese"))
         #expect(system.contains("você"))
         #expect(system.contains("facto"))
+        #expect(system.contains("registra"))
         #expect(!ProblemPrompt.system(language: "English").contains("European Portuguese"))
     }
 

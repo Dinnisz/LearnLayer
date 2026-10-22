@@ -28,8 +28,9 @@ enum ModelRouting {
     static let haiku = "anthropic/claude-haiku-5.5"
     static let sonnet = "anthropic/claude-sonnet-5.5"
     static let gemini = "google/gemini-3.8-flash"
-    /// Haiku without thinking got 4 of 14 keyed answers right; with this budget, most.
-    static let haikuReasoningBudget = 4000
+    /// Haiku without thinking got 4 of 14 keyed answers right; with 2000
+    /// thinking tokens it matched 4000 (judge 8.7) and was faster.
+    static let haikuReasoningBudget = 2000
     /// A cheaper model that hasn't written anything by now is dropped for Sonnet.
     static let firstTextDeadline: TimeInterval = 30
 
@@ -65,19 +66,13 @@ enum ModelRouting {
         let sonnetChoice = Choice(model: sonnet, reasoningBudget: nil)
         let geminiChoice = Choice(model: gemini, reasoningBudget: nil)
         if hasFigure {
-            switch (area, plan) {
-            case (.reading, _): return route == .fast ? haikuThink : geminiChoice
-            case (_, .paid): return sonnetChoice
-            case (_, .free): return geminiChoice
-            }
+            if plan == .free { return geminiChoice }
+            return area == .math || area == .other ? sonnetChoice : geminiChoice
         }
         switch (area, plan) {
-        case (.reading, _): return route == .fast ? haikuThink : (plan == .paid ? sonnetChoice : geminiChoice)
         case (.math, .paid): return sonnetChoice
-        case (.math, .free): return haikuThink
-        case (.physicsChemistry, .paid): return geminiChoice
-        case (.physicsChemistry, .free): return haikuThink
-        case (.biologyGeology, _): return geminiChoice
+        case (.math, .free), (.biologyGeology, .free), (.reading, .free): return haikuThink
+        case (.physicsChemistry, _), (.biologyGeology, .paid), (.reading, .paid): return geminiChoice
         case (.other, _): return route == .fast ? haikuThink : sonnetChoice
         }
     }
