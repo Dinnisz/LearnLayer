@@ -127,9 +127,9 @@ final class BrainGraphModel {
         guard size.width > 10, size.height > 10 else { return }
         // Keep clear of the title and filter chips above (about 140 pt) and the dock below.
         let w = bounds.width + 150, h = bounds.height + 90
-        let z = min((size.width - rightInset) / w, (size.height - 215) / h)
+        let z = min((size.width - rightInset) / w, (size.height - 250) / h)
         targetZoom = min(max(z, 0.4), 2.2)
-        targetPan = CGPoint(x: -bounds.midX * targetZoom - rightInset / 2 + 24, y: -bounds.midY * targetZoom + 42)
+        targetPan = CGPoint(x: -bounds.midX * targetZoom - rightInset / 2 + 64, y: -bounds.midY * targetZoom + 28)
         if !animated { zoom = targetZoom; pan = targetPan }
     }
 
