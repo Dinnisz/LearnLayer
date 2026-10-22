@@ -66,7 +66,7 @@ struct ModelRoutingTests {
     @Test func noTextInTimeIsReported() async {
         await #expect(throws: SolutionProvider.NoTextInTime.self) {
             _ = try await SolutionProvider.withFirstTextDeadline(0.05, onPartial: { _ in }) { _ in
-                try await Task.sleep(for: .seconds(60))
+                try await Task.sleep(for: .seconds(3600))
                 return 1
             }
         }
