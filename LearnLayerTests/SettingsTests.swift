@@ -1,0 +1,220 @@
+import Foundation
+import Testing
+@testable import LearnLayer
+
+private struct FakeUsage: UsageSource {
+    var items: [UsageEntry]
+    func entries() -> [UsageEntry] { items }
+}
+
+@Suite @MainActor
+struct SettingsTests {
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+
+    private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        calendar.date(from: DateComponents(timeZone: calendar.timeZone, year: year, month: month, day: day, hour: 12))!
+    }
+
+    private func entry(_ date: Date, _ cost: Double) -> UsageEntry {
+        UsageEntry(date: date, model: "anthropic/claude-haiku-5.5", cost: cost, tokens: 100)
+    }
+
+    // MARK: Usage
+
+    @Test func monthlyTotalCountsOnlyTheMonthOfTheReference() {
+        let source = FakeUsage(items: [
+            entry(date(2026, 10, 1), 0.25),
+            entry(date(2026, 10, 31), 0.50),
+            entry(date(2026, 9, 30), 9),
+            entry(date(2026, 11, 1), 9),
+            entry(date(2025, 10, 15), 9),
+        ])
+        #expect(abs(source.monthlyTotal(containing: date(2026, 10, 22), calendar: calendar) - 0.75) < 1e-12)
+        #expect(source.monthlyTotal(containing: date(2024, 1, 1), calendar: calendar) == 0)
+    }
+
+    @Test func usageLogRoundTripsAndSkipsBrokenLines() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = UsageLog.fileURL(besideLedger: folder.appendingPathComponent("cost-ledger.json"))
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(url.lastPathComponent == "usage.jsonl")
+        UsageLog.append(entry(date(2026, 10, 3), 0.1), to: url)
+        UsageLog.append(entry(date(2026, 10, 4), 0.2), to: url)
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("not json\n".utf8))
+        try handle.close()
+        let log = UsageLog(url: url)
+        #expect(log.entries().count == 2)
+        #expect(abs(log.monthlyTotal(containing: date(2026, 10, 10), calendar: calendar) - 0.3) < 1e-12)
+    }
+
+    @Test func aMissingLogIsAnEmptyMonth() {
+        let log = UsageLog(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).jsonl"))
+        #expect(log.monthlyTotal() == 0)
+    }
+
+    // MARK: Preferences
+
+    private func freshDefaults() -> UserDefaults {
+        let name = "SettingsTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    @Test func everySwitchDefaultsToOn() {
+        let preferences = AppPreferences(defaults: freshDefaults())
+        #expect(preferences.anywhereEnabled)
+        #expect(preferences.voiceEnabled)
+        #expect(preferences.mascotEnabled)
+        #expect(preferences.language == .system)
+    }
+
+    @Test func switchesPersist() {
+        let defaults = freshDefaults()
+        let preferences = AppPreferences(defaults: defaults)
+        preferences.anywhereEnabled = false
+        preferences.voiceEnabled = false
+        preferences.mascotEnabled = false
+        let reloaded = AppPreferences(defaults: defaults)
+        #expect(!reloaded.anywhereEnabled)
+        #expect(!reloaded.voiceEnabled)
+        #expect(!reloaded.mascotEnabled)
+    }
+
+    @Test func languageIsStoredAndHandedToMacOS() {
+        let name = "SettingsTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let preferences = AppPreferences(defaults: defaults)
+        preferences.language = .portuguese
+        #expect(AppPreferences(defaults: defaults).language == .portuguese)
+        #expect(defaults.stringArray(forKey: "AppleLanguages") == ["pt-PT"])
+        preferences.language = .system
+        // The suite itself no longer holds the key (the global domain still answers `object(forKey:)`).
+        #expect(defaults.persistentDomain(forName: name)?["AppleLanguages"] == nil)
+    }
+
+    @Test func settingsKeysMatchTheStorageNames() {
+        #expect(AppPreferences.anywhereKey == "anywhereEnabled")
+        #expect(AppPreferences.voiceKey == "voiceEnabled")
+        #expect(AppPreferences.mascotKey == "mascotEnabled")
+    }
+
+    // MARK: Anywhere
+
+    @Test func clickMonitorInstallsNothingWhenAnywhereIsOff() {
+        let monitor = ClickMonitor()
+        monitor.isTrusted = { true }
+        monitor.isAllowedByUser = { false }
+        #expect(monitor.start() == false)
+        #expect(monitor.isRunning == false)
+    }
+
+    // MARK: Data
+
+    @Test func exportSummaryAndResetFollowTheStore() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("study.json")
+        let store = StudyStore(fileURL: url)
+        #expect(store.exportSummary.isEmpty)
+        store.setSubject("Physics", forDocument: "paper.pdf")
+        store.setExamDate(date(2027, 6, 1))
+        store.testingInsert(ReviewCard(
+            equationText: "F = ma", subject: "Physics", topic: nil, documentName: "paper.pdf", pageIndex: 0, due: Date()
+        ))
+        let summary = store.exportSummary
+        #expect(summary.cards == 1 && summary.documents == 1 && summary.examDate != nil && !summary.isEmpty)
+
+        let data = try #require(store.exportData(usage: [entry(date(2026, 10, 3), 0.1)], appVersion: "1.1 (2)"))
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let export = try decoder.decode(StudyExport.self, from: data)
+        #expect(export.cards.count == 1 && export.usage.count == 1 && export.appVersion == "1.1 (2)")
+
+        store.resetAll()
+        #expect(store.exportSummary.isEmpty)
+        #expect(StudyStore(fileURL: url).exportSummary.isEmpty)
+    }
+
+    @Test func versionStringShowsVersionAndBuild() {
+        #expect(AppInfo.versionString.contains("("))
+    }
+
+    // MARK: pt-PT
+
+    private func catalog() throws -> [String: Any] {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("LearnLayer/Resources/Localizable.xcstrings")
+        let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        return try #require(json?["strings"] as? [String: Any])
+    }
+
+    private func portuguese(_ entry: Any?) -> String? {
+        let localizations = (entry as? [String: Any])?["localizations"] as? [String: Any]
+        let pt = localizations?["pt-PT"] as? [String: Any]
+        if let unit = pt?["stringUnit"] as? [String: Any] { return unit["value"] as? String }
+        let plural = (pt?["variations"] as? [String: Any])?["plural"] as? [String: Any]
+        return ((plural?["other"] as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String
+    }
+
+    @Test func newAndFixedStringsHaveEuropeanPortuguese() throws {
+        let strings = try catalog()
+        let keys = [
+            // Fixed leaks: notch panel and the step bar.
+            "Today", "Review today’s cards", "Weak spots", "Capture an area", "Explain selected text",
+            "Next", "Back", "Show Answer", "Show me", "No reviews due today", "Turn on ⌥-click in any app",
+            // New: notch item and tabs.
+            "Settings…", "General", "Permissions", "AI & Usage", "Data & Privacy",
+            // New: General.
+            "Default subject", "Voice", "Mascot", "Language", "Same as the Mac", "How to use",
+            "Open a PDF and click an equation or an exercise.",
+            "Hold ⌥ and click in any other app to explain what is under the pointer.",
+            "Press Esc to close everything.", "Restart",
+            "The new language shows after LearnLayer restarts.",
+            // New: Permissions.
+            "Accessibility", "Screen Recording", "Allowed", "Not allowed", "Open System Settings",
+            "Lets ⌥-click read the question under the pointer in other apps.",
+            "Lets “Capture an area” see the part of the screen you choose.",
+            "After you allow one, restart LearnLayer so macOS applies it.",
+            "⌥-click in any app", "When off, LearnLayer doesn’t listen to clicks outside its own windows.",
+            // New: AI & Usage, Data & Privacy.
+            "This month", "Export study data…", "Reset study data…", "Reset study data?", "Reset study data",
+            "Cancel", "Privacy", "Version", "The file couldn’t be saved.", "The export will contain",
+            "Review cards: %lld (%lld from exercises)", "Documents: %lld", "Default subject: %@",
+            "Exam date: %@", "Spend log", "Choose Where to Save…",
+            "Exercise text and images are sent to OpenRouter to be explained.",
+            "Spoken text is sent to ElevenLabs, through OpenRouter, to be read aloud.",
+            "Your PDFs never leave this Mac.",
+        ]
+        for key in keys {
+            let value = portuguese(strings[key])
+            #expect(value?.isEmpty == false, "missing pt-PT for “\(key)”")
+        }
+    }
+
+    @Test func portugueseIsEuropeanAndNeverBrazilian() throws {
+        let strings = try catalog()
+        #expect(portuguese(strings["Open System Settings"]) == "Abrir Definições do Sistema")
+        #expect(portuguese(strings["Settings…"]) == "Definições…")
+        let brazilian = ["tela", "configurações", "salvar", "arquivo", "usuário", "você"]
+        for (key, entry) in strings {
+            guard let text = portuguese(entry)?.lowercased() else { continue }
+            for word in brazilian {
+                #expect(!text.contains(word), "“\(key)” reads Brazilian: \(word)")
+            }
+        }
+    }
+
+    @Test func everyCatalogStringHasPortuguese() throws {
+        let missing = try catalog().filter { !$0.key.isEmpty && portuguese($0.value) == nil }.map(\.key)
+        #expect(missing.isEmpty, "no pt-PT for: \(missing)")
+    }
+}
