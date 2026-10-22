@@ -838,7 +838,7 @@ final class QuestionSession: SpotlightSession {
     /// time, then rests; a click while it explains stops it. Returns false when there is
     /// nothing here to explain, so the click goes to the voice tutor instead.
     @discardableResult
-    func mascotClicked(reduceMotion: Bool) -> Bool {
+    func mascotClicked(reduceMotion: Bool, narrate: (@MainActor (Int) async -> Void)? = nil) -> Bool {
         if guideStep != nil {
             stopGuide()
             return true
@@ -853,7 +853,13 @@ final class QuestionSession: SpotlightSession {
         guideTask = Task { [weak self] in
             for (offset, step) in steps.enumerated() {
                 if offset > 0 { self?.guide(to: step) }
-                try? await Task.sleep(for: .seconds(beats[offset]))
+                // The step is said while the body is on it and its data is underlined;
+                // its beat is the least time it stays there.
+                let started = Date()
+                if let narrate { await narrate(step) }
+                if Task.isCancelled { return }
+                let left = beats[offset] - Date().timeIntervalSince(started)
+                if left > 0 { try? await Task.sleep(for: .seconds(left)) }
                 if Task.isCancelled { return }
             }
             self?.guideStep = nil
@@ -898,6 +904,23 @@ final class QuestionSession: SpotlightSession {
             if let latex = part.answerLatex { texts.append(LatexText.unicode(latex)) }
         }
         return texts.filter { !$0.isEmpty }
+    }
+
+    /// What the mascot says for a step: its title and why, in words (a formula alone
+    /// when that is all the step has). Nothing is written: this is only spoken.
+    func spokenStepText(_ step: Int) -> String? {
+        guard let part else { return nil }
+        if let cards = part.cards, !cards.isEmpty {
+            guard cards.indices.contains(step) else { return nil }
+            let card = cards[step]
+            let words = [card.title, card.note ?? ""]
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .map { $0.hasSuffix(".") || $0.hasSuffix(":") ? $0 : $0 + "." }
+                .joined(separator: " ")
+            return words.isEmpty ? LatexText.unicode(card.latex) : words
+        }
+        return part.steps.indices.contains(step) ? part.steps[step] : nil
     }
 
     /// What a step writes: its title, formula and words.

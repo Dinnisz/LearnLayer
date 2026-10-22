@@ -37,6 +37,7 @@ final class AnywhereController {
             watchWhileUntrusted()
             return
         }
+        voice.standaloneQuestion = { [weak self] in self?.model.question?.session as? QuestionSession }
         if let untrustedMonitor { NSEvent.removeMonitor(untrustedMonitor); self.untrustedMonitor = nil }
         let monitor = ClickMonitor.shared
         monitor.onOptionClick = { [weak self] point in self?.optionClick(at: point) }

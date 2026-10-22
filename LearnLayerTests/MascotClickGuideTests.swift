@@ -238,6 +238,49 @@ struct MascotClickGuideTests {
         #expect(session.mascotFocusStep == nil)
     }
 
+    @Test func eachStepIsSaidWhileTheMascotIsOnIt() async throws {
+        let session = try session()
+        var said: [(step: Int, focus: Int?)] = []
+        let steps = session.guideSteps
+        #expect(!steps.isEmpty)
+        session.mascotClicked(reduceMotion: true) { step in
+            said.append((step, session.mascotFocusStep))
+        }
+        defer { session.stopGuide() }
+        for _ in 0..<400 where session.isGuiding { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(said.map(\.step) == steps)
+        #expect(said.allSatisfy { $0.step == $0.focus }, "the voice says the step the body is on")
+    }
+
+    @Test func stoppingTheGuideStopsTheVoiceWaitingOnAStep() async throws {
+        let session = try session()
+        var started = 0
+        session.mascotClicked(reduceMotion: true) { _ in
+            started += 1
+            try? await Task.sleep(for: .seconds(30))
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        session.stopGuide()
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(started == 1)
+        #expect(session.mascotFocusStep == nil)
+    }
+
+    @Test func whatIsSaidIsWordsNotTheFormula() throws {
+        let session = try session()
+        for step in session.guideSteps {
+            let spoken = try #require(session.spokenStepText(step))
+            #expect(!spoken.isEmpty)
+            #expect(!spoken.contains("\\"), "no LaTeX is read aloud")
+        }
+    }
+
+    @Test func narrationIsEuropeanPortuguese() {
+        #expect(VoiceTutorSession.narrationLocale == "pt-PT")
+        let pick = SpeechVoicePlan.selection(locale: VoiceTutorSession.narrationLocale, storedVoice: "", model: AISettings.speechModel)
+        #expect(pick.voice == SpeechVoicePlan.europeanPortugueseVoice)
+    }
+
     @Test func withNothingToExplainTheClickGoesToTalk() throws {
         let session = try session()
         session.debugOpen(.tryIt)

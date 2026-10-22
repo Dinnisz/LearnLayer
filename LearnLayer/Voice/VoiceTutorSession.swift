@@ -18,6 +18,11 @@ extension EnvironmentValues {
 @Observable
 final class VoiceTutorSession {
     weak var reader: ReaderModel?
+    /// The stage over another app has no reader: it hands its open question here, so
+    /// Talk works there without a PDF.
+    @ObservationIgnored var standaloneQuestion: (() -> QuestionSession?)?
+    /// A PDF is open, or a question is open on the stage over another app.
+    var hasWork: Bool { reader?.hasDocument == true || standaloneQuestion?() != nil }
 
     private(set) var phase: VoiceTutorPhase = .idle
     private(set) var partial = ""
@@ -100,7 +105,7 @@ final class VoiceTutorSession {
     func toggleFromButton() { mascotTapped() }
 
     func startConversation() {
-        guard reader?.hasDocument == true else { return }
+        guard hasWork else { return }
         conversationActive = true
         errorMessage = nil
         beginListening()
@@ -114,7 +119,7 @@ final class VoiceTutorSession {
     /// Hold the key from Settings. A repeat does nothing. Releasing sends.
     /// Returns the decision so the key monitor can leave unrelated keys alone.
     func handleTalk(_ event: TalkKeyEvent, textInput: Bool) -> PushToTalk.Decision {
-        guard reader?.hasDocument == true else { return .ignore }
+        guard hasWork else { return .ignore }
         let decision = PushToTalk.decision(
             key: AISettings.talkKey,
             event: event,
@@ -140,7 +145,7 @@ final class VoiceTutorSession {
     /// A question asked without speaking (a selection's "Ask"): one turn, as if
     /// the student had said it. In a conversation, listening resumes after the reply.
     func ask(typed transcript: String) {
-        guard reader?.hasDocument == true else { return }
+        guard hasWork else { return }
         speechGeneration += 1
         silenceWatch?.cancel()
         silenceWatch = nil
@@ -230,7 +235,7 @@ final class VoiceTutorSession {
     }
 
     private func beginListening() {
-        guard reader?.hasDocument == true else { return }
+        guard hasWork else { return }
         speechGeneration += 1
         filler?.cancel()
         filler = nil
@@ -365,6 +370,53 @@ final class VoiceTutorSession {
         startedMarks = Set(reply.drawing.indices)
         revealed = reply.drawing.count
         if conversationActive { beginListening() }
+    }
+
+    /// The mascot explains steps in European Portuguese, whatever voice Settings holds.
+    static let narrationLocale = "pt-PT"
+
+    /// Says one step aloud after a click on the mascot, and returns when it has been said
+    /// (or at once when cancelled: a second click stops the voice too). Joana's pt-PT voice
+    /// on OpenRouter, each clip bought once and then played from the cache; the Mac's
+    /// pt-PT voice when there is no key or the paid voice fails.
+    func narrate(_ text: String) async {
+        guard !muted, !Task.isCancelled else { return }
+        let selection = SpeechVoicePlan.selection(
+            locale: Self.narrationLocale, storedVoice: "", model: AISettings.speechModel
+        )
+        let spoken = SpokenText.forSpeech(text, model: selection.model)
+        guard !spoken.isEmpty else { return }
+        speechGeneration += 1
+        let generation = speechGeneration
+        let speaker = self.speaker
+        await withTaskCancellationHandler {
+            speaking = true
+            defer {
+                if generation == speechGeneration {
+                    speaking = false
+                    level = 0
+                }
+            }
+            if SpeechPlaybackPlan.engine(hasAPIKey: KeychainStore.hasOpenRouterKey, attemptFailed: false) == .openRouter,
+               let audio = await fillerAudio(spoken, selection: selection) {
+                guard !Task.isCancelled else { return }
+                do {
+                    try await speaker.play(
+                        mp3: audio, muted: muted, spokenLength: (spoken as NSString).length
+                    ) { _, _ in } onLevel: { [weak self] level in self?.level = level }
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                }
+            }
+            guard !Task.isCancelled else { return }
+            await speaker.speakLocally(spoken, locale: Self.narrationLocale) { _, _ in
+            } onLevel: { [weak self] level in
+                Task { @MainActor in self?.level = level }
+            }
+        } onCancel: {
+            Task { @MainActor in speaker.stop() }
+        }
     }
 
     /// Says a few words at once, so thinking is never silent. It ends by itself, and the
@@ -574,7 +626,7 @@ final class VoiceTutorSession {
     }
 
     private func context(transcript: String) -> VoiceTutorContext {
-        VoiceTutorCapture.context(transcript: transcript, reader: reader)
+        VoiceTutorCapture.context(transcript: transcript, reader: reader, question: standaloneQuestion?())
     }
 }
 
@@ -582,8 +634,8 @@ final class VoiceTutorSession {
 /// leaves the question and the page blank; `-voiceCheck` fills the sample.
 /// Called when each turn is sent, from whatever question is open on the reader then.
 enum VoiceTutorCapture {
-    static func context(transcript: String, reader: ReaderModel?) -> VoiceTutorContext {
-        let question = reader?.question?.session as? QuestionSession
+    static func context(transcript: String, reader: ReaderModel?, question standalone: QuestionSession? = nil) -> VoiceTutorContext {
+        let question = (reader?.question?.session as? QuestionSession) ?? standalone
         let equation = reader?.explanation?.equation
         var questionText = question?.question.groupText ?? ""
         if questionText.isEmpty, let equation {
