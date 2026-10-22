@@ -33,4 +33,23 @@ struct AnywherePanelTests {
         monitor.interceptsEscape = false
         #expect(!monitor.interceptsEscape)
     }
+
+    @Test func tapIsNeverInstalledWithoutPermission() {
+        let monitor = ClickMonitor()
+        monitor.isTrusted = { false }
+        #expect(!monitor.start())
+        #expect(!monitor.isRunning)
+    }
+
+    @Test func failSafeVerdicts() {
+        var health = TapHealth(lastBeat: 100)
+        #expect(health.verdict(at: 101, trusted: true) == .healthy)
+        #expect(health.verdict(at: 101, trusted: false) == .lostPermission)
+        #expect(health.verdict(at: 104, trusted: true) == .unresponsive)
+        health.noteTimeout(at: 100); health.noteTimeout(at: 101)
+        #expect(!health.tooManyTimeouts(at: 101))
+        health.noteTimeout(at: 102)
+        #expect(health.verdict(at: 102, trusted: true) == .keptTimingOut)
+        #expect(!health.tooManyTimeouts(at: 120))
+    }
 }
