@@ -8,6 +8,9 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
+        SettingsShotLaunch.runIfRequested()
+        #endif
+        #if DEBUG
         // Before any window: a missing layout file must print and exit.
         // Waiting for the view's task leaves the process with no output.
         if ProcessInfo.processInfo.arguments.contains("-layoutCheck"),

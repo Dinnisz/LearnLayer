@@ -36,6 +36,13 @@ struct NotchPillView: View {
         }
         .font(.system(size: 12, weight: .medium))
         .foregroundStyle(.white)
+        #if DEBUG
+        .task {
+            guard SettingsShotLaunch.isRequested else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            showSettings()
+        }
+        #endif
         .background(
             UnevenRoundedRectangle(
                 bottomLeadingRadius: island.isExpanded ? 18 : 10,
