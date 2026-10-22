@@ -165,7 +165,14 @@ struct QuestionOverlay: View {
                 if let voice = voiceTutor {
                     VoiceMascotExerciseOverlay(
                         session: voice, orbSpace: tutorOrbSpace, isVisible: isShown && arrived,
-                        onTap: { (active.session as? QuestionSession)?.mascotClicked(reduceMotion: reduceMotion) ?? false }
+                        onTap: {
+                            guard let question = active.session as? QuestionSession else { return false }
+                            // Each step is said in pt-PT while the body is on it.
+                            return question.mascotClicked(reduceMotion: reduceMotion) { [weak voice, weak question] step in
+                                guard let text = question?.spokenStepText(step) else { return }
+                                await voice?.narrate(text)
+                            }
+                        }
                     )
                         .opacity(isShown && arrived ? 1 : 0)
                 }
