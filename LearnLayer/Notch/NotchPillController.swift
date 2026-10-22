@@ -72,7 +72,8 @@ final class NotchPillController {
                     AnywhereController.shared.explainSelection()
                 }
             },
-            onHover: { [weak self] inside in self?.hover(inside) }
+            onHover: { [weak self] inside in self?.hover(inside) },
+            onCollapse: { [weak self] in self?.setExpanded(false) }
         ))
         collapsedFrame = frame
         panel.setFrame(island.isExpanded ? expandedFrame : frame, display: true)

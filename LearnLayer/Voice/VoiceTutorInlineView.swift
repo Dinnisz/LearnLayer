@@ -17,6 +17,7 @@ struct VoiceTutorInlineView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mascotController) private var mascotController
+    @AppStorage(AppPreferences.mascotKey) private var mascotOn = true
     @State private var graphs = VoiceGraphSession()
 
     private let fontSize = 20.0
@@ -53,9 +54,9 @@ struct VoiceTutorInlineView: View {
                     active: session.activeMarks,
                     graphs: graphs,
                     spans: session.markSpans,
-                    orb: perched ? mascot : nil,
+                    orb: mascotOn && perched ? mascot : nil,
                     orbSpace: orbSpace,
-                    band: mascot.animates ? VoiceMascot.perchBand : 0,
+                    band: mascotOn && mascot.animates ? VoiceMascot.perchBand : 0,
                     traces: true,
                     onScreen: onScreen,
                     fontSize: fontSize

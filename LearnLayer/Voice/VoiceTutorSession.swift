@@ -42,7 +42,8 @@ final class VoiceTutorSession {
     private(set) var spokenSentence: String?
     /// The mark the orb is pointing at.
     private(set) var focusMark: Int?
-    private(set) var muted = false
+    /// Starts muted when Settings has the voice off; the orb's mute button still toggles it.
+    private(set) var muted = !AppPreferences.standard.voiceEnabled
     private(set) var notice: String?
     private(set) var errorMessage: String?
     private(set) var holdingTalk = false
@@ -206,7 +207,7 @@ final class VoiceTutorSession {
         markSpans = [:]
         focusMark = nil
         cues = []
-        muted = false
+        muted = !AppPreferences.standard.voiceEnabled
         notice = nil
         errorMessage = nil
         level = 0
@@ -252,7 +253,7 @@ final class VoiceTutorSession {
         markSpans = [:]
         focusMark = nil
         cues = []
-        muted = false
+        muted = !AppPreferences.standard.voiceEnabled
         notice = nil
         errorMessage = nil
         level = 0
@@ -327,6 +328,7 @@ final class VoiceTutorSession {
     private func speak(_ reply: VoiceTutorReply, languageCode: String) async {
         let generation = speechGeneration
         explanationStartedAt = Date.timeIntervalSinceReferenceDate
+        speaker.setMuted(muted)
         let selection = SpeechVoicePlan.selection(
             locale: languageCode, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
         )
@@ -458,18 +460,14 @@ final class VoiceTutorSession {
     /// few phrases is bought once.
     private func fillerAudio(_ text: String, selection: SpeechVoicePlan.Selection) async -> Data? {
         if let saved = SpeechAudioCache.cached(text: text, voice: selection.voice) { return saved }
-        #if DEBUG
         guard let hold = VoiceTutorSpend.reserve(text: text, model: selection.model) else { return nil }
         defer { VoiceTutorSpend.abandon(hold) }
-        #endif
         do {
             let synthesis = try await voices.synthesize(
                 text: text, model: selection.model, voiceID: selection.voice,
                 apiKey: KeychainStore.openRouterKey ?? "", languageCode: selection.languageCode
             )
-            #if DEBUG
             VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
-            #endif
             SpeechAudioCache.store(synthesis.audio, text: text, voice: selection.voice)
             return synthesis.audio
         } catch {
@@ -525,21 +523,17 @@ final class VoiceTutorSession {
     private func speakWithOpenRouter(
         _ text: String, selection: SpeechVoicePlan.Selection, generation: Int
     ) async -> Bool {
-        #if DEBUG
         guard let hold = VoiceTutorSpend.reserve(text: text, model: selection.model) else {
             notice = String(localized: "The cost cap would be passed by the paid voice, so this Mac is speaking.")
             return false
         }
         defer { VoiceTutorSpend.abandon(hold) }
-        #endif
         do {
             let key = KeychainStore.openRouterKey ?? ""
             let synthesis = try await voices.synthesize(
                 text: text, model: selection.model, voiceID: selection.voice, apiKey: key, languageCode: selection.languageCode
             )
-            #if DEBUG
             VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
-            #endif
             try Task.checkCancellation()
             guard generation == speechGeneration else { return true }
             speaking = true

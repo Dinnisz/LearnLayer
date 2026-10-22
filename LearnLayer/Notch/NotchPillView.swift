@@ -21,7 +21,9 @@ struct NotchPillView: View {
     let onCaptureArea: () -> Void
     let onAskAboutSelection: () -> Void
     let onHover: (Bool) -> Void
+    let onCollapse: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         VStack(spacing: 0) {
@@ -34,6 +36,13 @@ struct NotchPillView: View {
         }
         .font(.system(size: 12, weight: .medium))
         .foregroundStyle(.white)
+        #if DEBUG
+        .task {
+            guard SettingsShotLaunch.isRequested else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            showSettings()
+        }
+        #endif
         .background(
             UnevenRoundedRectangle(
                 bottomLeadingRadius: island.isExpanded ? 18 : 10,
@@ -107,6 +116,19 @@ struct NotchPillView: View {
         }
     }
 
+    /// This panel never activates the app, so Settings would open behind other apps:
+    /// activate first, open, then raise the window once it exists.
+    private func showSettings() {
+        onCollapse()
+        NSApp.activate(ignoringOtherApps: true)
+        openSettings()
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.windows.first { $0.identifier?.rawValue.localizedCaseInsensitiveContains("settings") == true }?
+                .makeKeyAndOrderFront(nil)
+        }
+    }
+
     private var usualOptions: some View {
         VStack(alignment: .leading, spacing: 10) {
             IslandRow(
@@ -155,6 +177,13 @@ struct NotchPillView: View {
                 systemImage: "text.cursor",
                 isEnabled: island.reader?.selectionEnd != nil || !island.offersAnywhere,
                 action: onAskAboutSelection
+            )
+            IslandRow(
+                title: "Settings…",
+                detail: nil,
+                systemImage: "gearshape",
+                isEnabled: true,
+                action: showSettings
             )
         }
         .padding(.horizontal, 18)

@@ -9,7 +9,6 @@ import Foundation
 /// OpenRouter speech is called and added to the same ledger as the model calls.
 /// A turn that never leaves the Mac (no key, or the request failed) is not billed.
 enum VoiceTutorSpend {
-    #if DEBUG
     /// Nil when this utterance would pass the cap. The reservation stays until
     /// `record` or `abandon`.
     static func reserve(text: String, model: String = SpeechPrice.defaultModel) -> OpenRouterClient.CallHold? {
@@ -25,5 +24,4 @@ enum VoiceTutorSpend {
     static func abandon(_ hold: OpenRouterClient.CallHold?) {
         OpenRouterClient.abandon(hold)
     }
-    #endif
 }

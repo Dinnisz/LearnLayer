@@ -128,7 +128,7 @@ enum VoiceCheck {
                 index, drawing: reply.drawing, presented: latex, spoken: reply.spoken, fontSize: 22
             )
             let card = VStack(alignment: .leading, spacing: 12) {
-                if !perched { VoiceMascotView(frame: frame) }
+                if !perched, AppPreferences.standard.mascotEnabled { VoiceMascotView(frame: frame) }
                 VoiceCanvas(
                     reply: reply,
                     question: question,

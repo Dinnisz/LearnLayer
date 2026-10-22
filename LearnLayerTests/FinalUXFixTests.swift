@@ -27,7 +27,7 @@ struct FinalUXFixTests {
     }
 
     @Test func aTripStartsFromTheBodyAndFallsBackToTheCorner() throws {
-        let trip = MascotTrip(target: Point2D(x: 3, y: 2))
+        let trip = MascotTrip(target: Point2D(x: 3, y: 2), shown: true)
         let scene = Illustration(
             title: "t", width: 6, height: 6, duration: 8, parameters: nil,
             elements: [.init(kind: .point, x: trip.x, y: trip.y)], mascotHoldsUntil: trip.holdsUntil

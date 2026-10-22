@@ -1,0 +1,68 @@
+//
+//  UsageLog.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// One billed model call, as a line of `usage.jsonl`.
+struct UsageEntry: Codable, Equatable {
+    var date: Date
+    var model: String
+    var cost: Double
+    var tokens: Int
+}
+
+/// Where the spend figures come from, so Settings can be tested with a fake.
+protocol UsageSource {
+    func entries() -> [UsageEntry]
+}
+
+extension UsageSource {
+    /// Dollars spent in the calendar month that contains `reference`.
+    func monthlyTotal(containing reference: Date = Date(), calendar: Calendar = .current) -> Double {
+        entries()
+            .filter { calendar.isDate($0.date, equalTo: reference, toGranularity: .month) }
+            .reduce(0) { $0 + $1.cost }
+    }
+}
+
+/// Every billed call, appended to `usage.jsonl` next to the cost ledger.
+/// Only the model, the cost and the token count: never the prompt or the reply.
+struct UsageLog: UsageSource {
+    let url: URL
+
+    static func fileURL(besideLedger ledger: URL) -> URL {
+        ledger.deletingLastPathComponent().appendingPathComponent("usage.jsonl")
+    }
+
+    static var defaultFileURL: URL? {
+        CostLedger.defaultFileURL.map(fileURL(besideLedger:))
+    }
+
+    static func append(_ entry: UsageEntry, to url: URL) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(entry) else { return }
+        var line = data
+        line.append(0x0A)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let handle = try? FileHandle(forWritingTo: url) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: line)
+        } else {
+            try? line.write(to: url, options: .atomic)
+        }
+    }
+
+    func entries() -> [UsageEntry] {
+        guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else { return [] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return text.split(whereSeparator: \.isNewline).compactMap {
+            try? decoder.decode(UsageEntry.self, from: Data($0.utf8))
+        }
+    }
+}

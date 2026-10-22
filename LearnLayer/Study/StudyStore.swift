@@ -243,6 +243,48 @@ final class StudyStore {
         save()
     }
 
+    // MARK: Export and reset
+
+    /// What "Export study data" will contain, to show before anything is saved.
+    var exportSummary: StudyExport.Summary {
+        StudyExport.Summary(
+            cards: cards.count,
+            exerciseCards: cards.filter { $0.questionLabel != nil }.count,
+            documents: subjects.count,
+            examDate: examDate,
+            preferredSubject: preferredSubject
+        )
+    }
+
+    /// Cards, subjects and settings as readable JSON. Links to the PDFs and the
+    /// equation pictures stay on the Mac: they only mean something here.
+    func exportData(usage: [UsageEntry] = [], appVersion: String, now: Date = Date()) -> Data? {
+        let export = StudyExport(
+            exportedAt: now, appVersion: appVersion, cards: cards, subjects: subjects,
+            examDate: examDate, preferredSubject: preferredSubject, usage: usage
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try? encoder.encode(export)
+    }
+
+    /// Forgets every card, subject, link and the exam date, and deletes the
+    /// saved equation pictures. The spend log is not study data and stays.
+    func resetAll() {
+        cards = []
+        subjects = [:]
+        documentLinks = [:]
+        currentSubject = nil
+        examDate = nil
+        preferredSubject = nil
+        lastDocumentName = nil
+        if let folder = fileURL?.deletingLastPathComponent().appendingPathComponent("Cards", isDirectory: true) {
+            try? FileManager.default.removeItem(at: folder)
+        }
+        save()
+    }
+
     // MARK: Equation images
 
     /// The equation's white ink, saved next to the store for the review panel.

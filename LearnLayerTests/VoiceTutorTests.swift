@@ -233,6 +233,26 @@ struct VoiceTutorTests {
     }
     #endif
 
+    @Test func voiceSpendReachesTheLedgerAndTheUsageLog() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("learnlayer-voice-\(UUID().uuidString).json")
+        OpenRouterClient.resetLedgerForTesting(fileURL: url)
+        defer {
+            OpenRouterClient.resetLedgerForTesting(fileURL: nil)
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: UsageLog.fileURL(besideLedger: url))
+        }
+        let text = String(repeating: "a", count: 500)
+        let hold = VoiceTutorSpend.reserve(text: text)
+        VoiceTutorSpend.record(text: text, hold: hold)
+        // The ledger override is process-wide, so a parallel test may add its own lines: look for this one.
+        let logged = UsageLog(url: UsageLog.fileURL(besideLedger: url)).entries()
+        let mine = logged.filter { $0.model == SpeechPrice.defaultModel && abs($0.cost - 0.01) < 1e-12 && $0.tokens == 0 }
+        #expect(mine.count == 1)
+        let ledger = CostLedger.load(from: url)
+        #expect(ledger.calls >= 1)
+        #expect(ledger.cost >= 0.01 - 1e-12)
+    }
+
     @Test func voiceTutorCallEstimateStaysUnderCap() {
         let fast = AISettings.defaultModel
         let strong = AISettings.strongModel
