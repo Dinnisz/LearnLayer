@@ -112,3 +112,39 @@ Two rounds, pt-PT screenshots of each tab (`~/llxfer/settings-shots/`). Window i
 **4. Tests and builds.**
 - `-only-testing` SettingsTests, CostLedgerTests, VoiceTutorTests, FinalUXFixTests: 69 passed (ran VoiceFlowTests too in an earlier run, 94 passed).
 - Release build (`-derivedDataPath /tmp/llwt-settings-dd`): succeeded. Debug build: succeeded.
+
+## Pass 4 (v3): sidebar redesign
+The user called the Settings "muito banal", so the window was rebuilt in the style of Cursor, Linear and Raycast settings. Screenshots: `~/llxfer/settings-shots/v3/r1…r7` (window-only, pt-PT, dark and light, plus no-key and permissions-denied states). Script: `~/llxfer/settings/shots3.sh <outdir>`.
+
+**What changed**
+- **Shell.** `SettingsView` is now a custom 208 pt sidebar plus a page. The window is 860×600 (min 760×520, resizable), the title bar is transparent and the sidebar runs under it. Sidebar rows have an SF Symbol and a label. The selected row is a soft rounded fill with a blue icon, and ⌘1…⌘5 jump between sections. The version sits at the foot of the sidebar. The old `TabView` is gone.
+- **Sections:** Geral, Plano e utilização (new), IA e utilização, Permissões, Dados e privacidade. "Sobre" (the version) is a group at the end of Data & Privacy, and the version is also in the sidebar foot.
+- **Kit (`Settings/SettingsKit.swift`).**
+  - `SettingsPage` has a 22 pt title and a muted subtitle.
+  - `SettingsGroup` is a rounded card (radius 10, 1 px border, slightly raised fill) with hairlines between rows. Light mode uses white cards, dark mode uses a 5% white fill.
+  - `SettingsRow` has the title and a muted description on the left and the control on the right.
+  - Also: small native switch, segmented controls, `Keycap` and `KeycapCombo` (⌥ + Clique, Esc, ⌘ ,), `SettingsBadge`, `SettingsProgressBar`, a rounded field style, and three button styles (quiet, blue, red) with a 0.97 press scale. Blue is the only accent.
+- **Plano e utilização (preview only).**
+  - Contents: a "Pré-visualização" badge, a current-plan card (Grátis, 20 explicações por mês), a usage bar (12 de 20 explicações usadas, Renova a 1 de novembro), "Comprar créditos", three plan cards (Grátis / Mensal 7,99 € / Anual 59 € with "Poupa 38%"), "Fazer upgrade", and an Account row ("Sessão não iniciada", disabled "Iniciar sessão").
+  - The upgrade and credits buttons open an "Em breve" alert. There is no network, no payments, and nothing is read from anywhere.
+  - Sample data to confirm or replace: the 12 used, the 20 allowance, the renewal date, and the **200 explanations per month** on the paid plans (I made that number up; the brief only gave Free's 20). A test checks that 38% matches 59 vs 12×7.99.
+- **Kept:** permissions polling every second and the deep links, Restart, the Anywhere toggle, export and reset with their dialogs, the AI key states (saved, none, adding) with Remove, the real monthly spend from `UsageSource`, model, speech and voice fields (in a collapsible "Avançado" row), the talk key, the Voice and Mascot preferences, language with restart, and the default subject and exam countdown.
+- **Debug args.** `-settingsShot general|plan|ai|permissions|data` and the three `-settingsForce*` arguments still work. Unknown or old stored ids fall back to General.
+- **pt-PT.** 40 new strings, all European Portuguese (e.g. "Inicia sessão para teres o teu plano em todos os Macs", "7,99 €"). The catalog is still 100% pt-PT.
+
+**Critique rounds (against Cursor-level polish)**
+1. r1: The title bar was a separate lighter band, and the window opened at the minimum size. The plan cards were uneven: the badge pushed one price down and the buttons were narrow. Privacy statements were in medium weight like titles.
+   - Fix: the sidebar now runs under a transparent title bar (set from `viewDidMoveToWindow`, then re-applied at 0.25 s because SwiftUI restyles the window). The first window per launch opens at 860×600. Card headers have a fixed height, and statements are in regular weight.
+2. r5–r7: "Abrir Definições do Sistema" wrapped and then "Não permitido" broke into three lines. Fix: one-line labels with fixed width for the status and buttons. Plan buttons fill the card width through a `fillsWidth` option, because `fixedSize` had shrunk them. The Language group lost its duplicate "Idioma" heading.
+- Final dark and light shots of all five sections, plus the no-key and denied states, look consistent. Light mode reads cleanly with white cards.
+
+**Not checked**
+- Reduce Transparency and larger text sizes.
+- The "Avançado" row expanded (only the closed state was shot).
+- The window opening from the notch panel (unchanged).
+- A Mac that already has a saved Settings frame smaller than the minimum gets the minimum (760×520) until resized.
+- The sidebar highlight and page switch use a 150 ms fade (a fade only, so it also suits Reduce Motion).
+
+**Tests and builds**
+- `-only-testing` SettingsTests: all passed, 16 tests including 3 new ones (sidebar ids, plan sample and price consistency, pt-PT keys for every new string and European price format). CostLedgerTests and StudyStoreTests ran with it.
+- Release build succeeded (`-derivedDataPath /tmp/llwt-settings-dd-rel`); Debug build succeeded. SettingsTests, CostLedgerTests and StudyStoreTests: 33 passed.

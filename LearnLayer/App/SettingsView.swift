@@ -6,26 +6,48 @@
 import AppKit
 import SwiftUI
 
-/// The Settings window (⌘,): one tab per kind of choice.
+/// The Settings window (⌘,): a sidebar of sections on the left, one page on the right.
 struct SettingsView: View {
-    @AppStorage("settingsTab") private var tab = "general"
+    @AppStorage("settingsTab") private var stored = SettingsSection.general.rawValue
+
+    private var selection: Binding<SettingsSection> {
+        Binding(get: { SettingsSection.resolve(stored) }, set: { stored = $0.rawValue })
+    }
 
     var body: some View {
-        TabView(selection: $tab) {
-            GeneralSettingsTab()
-                .tabItem { Label("General", systemImage: "gearshape") }
-                .tag("general")
-            PermissionsSettingsTab()
-                .tabItem { Label("Permissions", systemImage: "hand.raised") }
-                .tag("permissions")
-            AIUsageSettingsTab()
-                .tabItem { Label("AI & Usage", systemImage: "sparkles") }
-                .tag("ai")
-            DataPrivacySettingsTab()
-                .tabItem { Label("Data & Privacy", systemImage: "lock.shield") }
-                .tag("data")
+        HStack(spacing: 0) {
+            SettingsSidebar(selection: selection)
+            ZStack {
+                switch selection.wrappedValue {
+                case .general: GeneralSettingsTab()
+                case .plan: PlanSettingsTab()
+                case .ai: AIUsageSettingsTab()
+                case .permissions: PermissionsSettingsTab()
+                case .data: DataPrivacySettingsTab()
+                }
+            }
+            .id(selection.wrappedValue)
+            .transition(.opacity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(nsColor: .windowBackgroundColor))
         }
-        .frame(width: 560, height: 420)
+        .ignoresSafeArea()
+        .background(SettingsWindowChrome())
+        .background { sectionShortcuts }
+        .frame(minWidth: 760, idealWidth: 860, maxWidth: .infinity, minHeight: 520, idealHeight: 600, maxHeight: .infinity)
+    }
+
+    /// ⌘1…⌘5 jump to a section.
+    private var sectionShortcuts: some View {
+        ZStack {
+            ForEach(Array(SettingsSection.allCases.enumerated()), id: \.element) { index, section in
+                Button(String(index + 1)) { stored = section.rawValue }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+            }
+        }
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -48,7 +70,7 @@ enum SettingsDebugStates {
 }
 
 #if DEBUG
-/// `-settingsShot <general|permissions|ai|data>` opens Settings on that tab, for screenshots.
+/// `-settingsShot <general|plan|ai|permissions|data>` opens Settings on that tab, for screenshots.
 enum SettingsShotLaunch {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-settingsShot") }
     @MainActor static func runIfRequested() {

@@ -21,8 +21,8 @@ struct PermissionsSettingsTab: View {
     }
 
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(title: "Permissions", subtitle: "What macOS has to allow for ⌥-click and screen capture.") {
+            SettingsGroup {
                 PermissionRow(
                     title: "Accessibility", granted: accessibility,
                     purpose: "Lets ⌥-click read the question under the pointer in other apps.",
@@ -33,25 +33,22 @@ struct PermissionsSettingsTab: View {
                     purpose: "Lets “Capture an area” see the part of the screen you choose.",
                     pane: PermissionPane.screenRecording
                 )
-                LabeledContent {
+                SettingsRow(title: "After you allow one, restart LearnLayer so macOS applies it.", titleWeight: .regular) {
                     Button("Restart") { AppRelaunch.now() }
-                        .controlSize(.small)
-                } label: {
-                    Text("After you allow one, restart LearnLayer so macOS applies it.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .buttonStyle(.settings)
                 }
             }
-            Section {
-                Toggle("⌥-click in any app", isOn: $anywhereEnabled)
-                    .onChange(of: anywhereEnabled) { _, on in AnywhereController.shared.setEnabled(on) }
-            } footer: {
-                SettingsFooter("When off, LearnLayer doesn’t listen to clicks outside its own windows.")
+            SettingsGroup(header: "Anywhere") {
+                SettingsToggleRow(
+                    title: "⌥-click in any app",
+                    detail: "When off, LearnLayer doesn’t listen to clicks outside its own windows.",
+                    isOn: $anywhereEnabled
+                )
+                .onChange(of: anywhereEnabled) { _, on in AnywhereController.shared.setEnabled(on) }
             }
         }
-        .formStyle(.grouped)
         .task {
-            // Re-read every second while the tab is visible; cancelled when it closes.
+            // Re-read every second while the page is visible; cancelled when it closes.
             while !Task.isCancelled {
                 accessibility = Self.accessibilityGranted
                 screenRecording = Self.screenRecordingGranted
@@ -74,28 +71,20 @@ private struct PermissionRow: View {
     let pane: URL
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(purpose)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 6) {
+        SettingsRow(title: title, detail: purpose) {
+            HStack(spacing: 12) {
                 Label {
                     Text(granted ? "Allowed" : "Not allowed")
                 } icon: {
                     Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle")
                 }
-                .font(.callout)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+                .fixedSize()
                 .foregroundStyle(granted ? Color.accentColor : .secondary)
                 Button("Open System Settings") { NSWorkspace.shared.open(pane) }
-                    .controlSize(.small)
+                    .buttonStyle(.settings)
             }
         }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
     }
 }

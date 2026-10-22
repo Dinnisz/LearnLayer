@@ -19,56 +19,77 @@ struct GeneralSettingsTab: View {
     private var store: StudyStore { StudyStore.shared }
 
     var body: some View {
-        Form {
-            Section {
-                Picker("Default subject", selection: $subjectChoice) {
-                    Text("Not set").tag("")
-                    ForEach(ExamSubject.allCases) { subject in
-                        Text(LocalizedStringKey(subject.rawValue)).tag(subject.rawValue)
+        SettingsPage(title: "General", subtitle: "Subject, voice and language.") {
+            SettingsGroup(header: "Study") {
+                SettingsRow(title: "Default subject") {
+                    Picker("Default subject", selection: $subjectChoice) {
+                        Text("Not set").tag("")
+                        ForEach(ExamSubject.allCases) { subject in
+                            Text(LocalizedStringKey(subject.rawValue)).tag(subject.rawValue)
+                        }
+                        Text("Other").tag("other")
                     }
-                    Text("Other").tag("other")
+                    .labelsHidden()
+                    .fixedSize()
+                    .onChange(of: subjectChoice) { _, _ in applySubject() }
                 }
-                .onChange(of: subjectChoice) { _, _ in applySubject() }
                 if subjectChoice == "other" {
-                    TextField("Add a subject", text: $customSubject)
-                        .onChange(of: customSubject) { _, _ in applySubject() }
+                    SettingsRow(title: "Add a subject") {
+                        TextField("Add a subject", text: $customSubject)
+                            .textFieldStyle(SettingsFieldStyle())
+                            .onChange(of: customSubject) { _, _ in applySubject() }
+                    }
                 }
-                Toggle("Count down to an exam", isOn: $countsDownToExam)
+                SettingsToggleRow(title: "Count down to an exam", isOn: $countsDownToExam)
                     .onChange(of: countsDownToExam) { _, on in
                         store.setExamDate(on ? examDate : nil)
                     }
                 if countsDownToExam {
-                    DatePicker("Exam date", selection: $examDate, displayedComponents: .date)
-                        .onChange(of: examDate) { _, date in store.setExamDate(date) }
-                }
-            }
-            Section {
-                Toggle("Voice", isOn: $voiceEnabled)
-                Toggle("Mascot", isOn: $mascotEnabled)
-                Picker("Language", selection: $language) {
-                    Text("Same as the Mac").tag(AppPreferences.Language.system)
-                    Text(verbatim: "English").tag(AppPreferences.Language.english)
-                    Text(verbatim: "Português (Portugal)").tag(AppPreferences.Language.portuguese)
-                }
-                .onChange(of: language) { _, new in AppPreferences.standard.language = new }
-                if language != shownLanguage {
-                    LabeledContent {
-                        Button("Restart") { AppRelaunch.now() }
-                            .controlSize(.small)
-                    } label: {
-                        Text("The new language shows after LearnLayer restarts.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+                    SettingsRow(title: "Exam date") {
+                        DatePicker("Exam date", selection: $examDate, displayedComponents: .date)
+                            .labelsHidden()
+                            .onChange(of: examDate) { _, date in store.setExamDate(date) }
                     }
                 }
             }
-            Section("How to use") {
-                HowToRow("Open a PDF and click an equation or an exercise.", systemImage: "cursorarrow.click.2")
-                HowToRow("Hold ⌥ and click in any other app to explain what is under the pointer.", systemImage: "option")
-                HowToRow("Press Esc to close everything.", systemImage: "xmark.circle")
+            SettingsGroup(header: "Tutor") {
+                SettingsToggleRow(title: "Voice", detail: "Read explanations aloud.", isOn: $voiceEnabled)
+                SettingsToggleRow(title: "Mascot", detail: "Show the animated mascot while it explains.", isOn: $mascotEnabled)
+            }
+            SettingsGroup {
+                SettingsRow(title: "Language") {
+                    Picker("Language", selection: $language) {
+                        Text("Same as the Mac").tag(AppPreferences.Language.system)
+                        Text(verbatim: "English").tag(AppPreferences.Language.english)
+                        Text(verbatim: "Português (Portugal)").tag(AppPreferences.Language.portuguese)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 330)
+                    .onChange(of: language) { _, new in AppPreferences.standard.language = new }
+                }
+                if language != shownLanguage {
+                    SettingsRow(title: "The new language shows after LearnLayer restarts.") {
+                        Button("Restart") { AppRelaunch.now() }
+                            .buttonStyle(.settingsProminent)
+                    }
+                }
+            }
+            SettingsGroup(header: "How to use") {
+                SettingsRow(title: "Open a PDF and click an equation or an exercise.", systemImage: "cursorarrow.click.2", titleWeight: .regular) {
+                    KeycapCombo(literal: [], lastLocalized: "Click")
+                }
+                SettingsRow(title: "Hold ⌥ and click in any other app to explain what is under the pointer.", systemImage: "option", titleWeight: .regular) {
+                    KeycapCombo(literal: ["⌥"], lastLocalized: "Click")
+                }
+                SettingsRow(title: "Press Esc to close everything.", systemImage: "xmark.circle", titleWeight: .regular) {
+                    KeycapCombo(["Esc"])
+                }
+                SettingsRow(title: "Open Settings", systemImage: "gearshape", titleWeight: .regular) {
+                    KeycapCombo(["⌘", ","])
+                }
             }
         }
-        .formStyle(.grouped)
     }
 
     private func applySubject() {
@@ -90,43 +111,6 @@ struct GeneralSettingsTab: View {
     private static func customSubject(from preferred: String?) -> String {
         guard let preferred, !ExamSubject.allCases.contains(where: { $0.rawValue == preferred }) else { return "" }
         return preferred
-    }
-}
-
-/// A quiet explanation under a section: secondary, left-aligned, same size everywhere.
-struct SettingsFooter: View {
-    let text: LocalizedStringKey
-
-    init(_ text: LocalizedStringKey) { self.text = text }
-
-    var body: some View {
-        Text(text)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// One line of the "How to use" list: a fixed-width icon column keeps the text aligned.
-private struct HowToRow: View {
-    let text: LocalizedStringKey
-    let systemImage: String
-
-    init(_ text: LocalizedStringKey, systemImage: String) {
-        self.text = text
-        self.systemImage = systemImage
-    }
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: systemImage)
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
-                .accessibilityHidden(true)
-            Text(text)
-                .foregroundStyle(.secondary)
-        }
     }
 }
 

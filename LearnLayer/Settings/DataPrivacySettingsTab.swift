@@ -18,34 +18,34 @@ struct DataPrivacySettingsTab: View {
     private var store: StudyStore { StudyStore.shared }
 
     var body: some View {
-        Form {
-            Section("Study data") {
-                LabeledContent {
+        SettingsPage(title: "Data & Privacy", subtitle: "What LearnLayer remembers and where it goes.") {
+            SettingsGroup(header: "Study data") {
+                SettingsRow(title: "Export study data", detail: "Save your cards, subjects and exam date as a file.") {
                     Button("Export…") {
                         summary = store.exportSummary
                         isShowingExport = true
                     }
-                    .controlSize(.small)
-                } label: {
-                    DataActionLabel("Export study data", detail: "Save your cards, subjects and exam date as a file.")
+                    .buttonStyle(.settings)
                 }
-                LabeledContent {
+                SettingsRow(title: "Reset study data", detail: "Delete every card, subject and exam date on this Mac.") {
                     Button("Reset…", role: .destructive) { isConfirmingReset = true }
-                        .controlSize(.small)
-                } label: {
-                    DataActionLabel("Reset study data", detail: "Delete every card, subject and exam date on this Mac.")
+                        .buttonStyle(.settingsDestructive)
                 }
             }
-            Section("Privacy") {
-                Label("Exercise text and images are sent to OpenRouter to be explained.", systemImage: "network")
-                Label("Spoken text is sent to ElevenLabs, through OpenRouter, to be read aloud.", systemImage: "waveform")
-                Label("Your PDFs never leave this Mac.", systemImage: "lock.doc")
+            SettingsGroup(header: "Privacy") {
+                SettingsRow("Exercise text and images are sent to OpenRouter to be explained.", systemImage: "network")
+                SettingsRow("Spoken text is sent to ElevenLabs, through OpenRouter, to be read aloud.", systemImage: "waveform")
+                SettingsRow("Your PDFs never leave this Mac.", systemImage: "lock.doc")
             }
-            Section {
-                LabeledContent("Version") { Text(verbatim: AppInfo.versionString) }
+            SettingsGroup(header: "About") {
+                SettingsRow(title: "Version") {
+                    Text(verbatim: AppInfo.versionString)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }
         }
-        .formStyle(.grouped)
         .sheet(isPresented: $isShowingExport) {
             ExportSummarySheet(summary: summary, onSave: save)
         }
@@ -69,25 +69,6 @@ struct DataPrivacySettingsTab: View {
             return
         }
         do { try data.write(to: url, options: .atomic) } catch { exportFailed = true }
-    }
-}
-
-private struct DataActionLabel: View {
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-
-    init(_ title: LocalizedStringKey, detail: LocalizedStringKey) {
-        self.title = title
-        self.detail = detail
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(detail)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-        }
     }
 }
 

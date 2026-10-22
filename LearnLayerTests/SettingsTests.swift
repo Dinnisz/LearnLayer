@@ -198,11 +198,47 @@ struct SettingsTests {
             "Exercise text and images are sent to OpenRouter to be explained.",
             "Spoken text is sent to ElevenLabs, through OpenRouter, to be read aloud.",
             "Your PDFs never leave this Mac.",
+            // Redesign v3: sidebar, plan preview, shortcuts.
+            "Plan & usage", "Preview", "Coming soon",
+            "Plans and payments aren’t available yet. Nothing on this page is connected.",
+            "Your plan, what you’ve used and what’s next.", "Your plan", "Plans", "Free", "Monthly", "Yearly",
+            "€0", "€7.99", "€59", "/ month", "/ year", "20 explanations per month", "200 explanations per month",
+            "%lld of %lld explanations used", "Renews on November 1", "Buy credits", "Save 38%", "Upgrade",
+            "Current plan", "Account", "Not signed in", "Sign in to keep your plan on every Mac.", "Sign in",
+            "About", "Click", "Open Settings", "Study", "Tutor", "Anywhere", "Read explanations aloud.",
+            "Show the animated mascot while it explains.", "Subject, voice and language.",
+            "The key, the voice and what the month has cost.",
+            "What macOS has to allow for ⌥-click and screen capture.",
+            "What LearnLayer remembers and where it goes.",
         ]
         for key in keys {
             let value = portuguese(strings[key])
             #expect(value?.isEmpty == false, "missing pt-PT for “\(key)”")
         }
+    }
+
+    @Test func planPreviewPricesAreWrittenTheEuropeanWay() throws {
+        let strings = try catalog()
+        #expect(portuguese(strings["€7.99"]) == "7,99 €")
+        #expect(portuguese(strings["Free"]) == "Grátis")
+        #expect(portuguese(strings["Sign in"]) == "Iniciar sessão")
+        #expect(portuguese(strings["Plan & usage"]) == "Plano e utilização")
+    }
+
+    @Test func sidebarSectionsAreFiveAndLaunchIdsResolve() {
+        #expect(SettingsSection.allCases.map(\.rawValue) == ["general", "plan", "ai", "permissions", "data"])
+        #expect(SettingsSection.resolve("plan") == .plan)
+        // Old or unknown saved ids land on General.
+        #expect(SettingsSection.resolve("") == .general)
+        #expect(SettingsSection.resolve("nonsense") == .general)
+        #expect(Set(SettingsSection.allCases.map(\.systemImage)).count == 5)
+    }
+
+    @Test func planSampleNumbersAreConsistent() {
+        #expect(PlanSettingsTab.Sample.used < PlanSettingsTab.Sample.allowance)
+        // "Save 38%": twelve monthly payments of 7.99 against 59 a year.
+        let saving = 1 - 59.0 / (7.99 * 12)
+        #expect(Int((saving * 100).rounded()) == 38)
     }
 
     @Test func portugueseIsEuropeanAndNeverBrazilian() throws {

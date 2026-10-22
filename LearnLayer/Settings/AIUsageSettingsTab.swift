@@ -20,43 +20,63 @@ struct AIUsageSettingsTab: View {
     @AppStorage(AISettings.elevenLabsVoiceKey) private var voiceID = ""
     @AppStorage(AISettings.talkKeyStorage) private var talkKey = TalkKey.option.rawValue
 
+    @State private var showsAdvanced = false
+
     var body: some View {
-        Form {
-            Section {
+        SettingsPage(title: "AI & Usage", subtitle: "The key, the voice and what the month has cost.") {
+            SettingsGroup(header: "OpenRouter", footer: noteText) {
                 keyRow
-                LabeledContent("This month") {
+                SettingsRow(title: "This month", detail: "Counted on this Mac from the replies OpenRouter billed. Your OpenRouter dashboard has the exact figure.") {
                     Text(monthlySpend, format: .currency(code: "USD"))
+                        .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
                 }
-            } header: {
-                Text("OpenRouter")
-            } footer: {
-                SettingsFooter(footerText)
             }
-            Section {
-                Picker("Talk key", selection: $talkKey) {
-                    Text("Option").tag(TalkKey.option.rawValue)
-                    Text("Fn").tag(TalkKey.function.rawValue)
+            SettingsGroup(header: "Voice") {
+                SettingsRow(title: "Talk key", detail: "Hold the key to talk, then release to send. The microphone button does the same.") {
+                    Picker("Talk key", selection: $talkKey) {
+                        Text("Option").tag(TalkKey.option.rawValue)
+                        Text("Fn").tag(TalkKey.function.rawValue)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(width: 140)
                 }
-            } footer: {
-                SettingsFooter("Hold the key to talk, then release to send. The microphone button does the same.")
             }
-            Section {
-                DisclosureGroup("Advanced") {
-                    TextField("Model", text: $model, prompt: Text(verbatim: AISettings.defaultModel))
-                        .multilineTextAlignment(.trailing)
-                    TextField("Model for figures", text: $figureModel, prompt: Text(verbatim: AISettings.strongModel))
-                        .multilineTextAlignment(.trailing)
-                    TextField("Speech model", text: $speechModel, prompt: Text(verbatim: AISettings.defaultSpeechModel))
-                        .multilineTextAlignment(.trailing)
-                    TextField("Voice ID", text: $voiceID, prompt: Text(verbatim: AISettings.defaultSpeechVoiceID))
-                        .multilineTextAlignment(.trailing)
+            SettingsGroup(footer: showsAdvanced ? "Leave a field empty to use the default. Any model id from openrouter.ai/models works." : nil) {
+                Button {
+                    withAnimation(.easeOut(duration: 0.18)) { showsAdvanced.toggle() }
+                } label: {
+                    SettingsRow(title: "Advanced") {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(showsAdvanced ? 90 : 0))
+                    }
+                    .contentShape(Rectangle())
                 }
-            } footer: {
-                SettingsFooter("Leave a field empty to use the default. Any model id from openrouter.ai/models works.")
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
+                if showsAdvanced {
+                    SettingsRow(title: "Model") {
+                        TextField("Model", text: $model, prompt: Text(verbatim: AISettings.defaultModel))
+                            .textFieldStyle(SettingsFieldStyle())
+                    }
+                    SettingsRow(title: "Model for figures") {
+                        TextField("Model for figures", text: $figureModel, prompt: Text(verbatim: AISettings.strongModel))
+                            .textFieldStyle(SettingsFieldStyle())
+                    }
+                    SettingsRow(title: "Speech model") {
+                        TextField("Speech model", text: $speechModel, prompt: Text(verbatim: AISettings.defaultSpeechModel))
+                            .textFieldStyle(SettingsFieldStyle())
+                    }
+                    SettingsRow(title: "Voice ID") {
+                        TextField("Voice ID", text: $voiceID, prompt: Text(verbatim: AISettings.defaultSpeechVoiceID))
+                            .textFieldStyle(SettingsFieldStyle())
+                    }
+                }
             }
         }
-        .formStyle(.grouped)
         .onAppear { monthlySpend = usage.monthlyTotal() }
     }
 
@@ -64,36 +84,38 @@ struct AIUsageSettingsTab: View {
     /// reveals the field, so nothing is focused (and no AutoFill bubble appears) on open.
     @ViewBuilder private var keyRow: some View {
         if hasKey {
-            LabeledContent("API key") {
-                HStack(spacing: 10) {
+            SettingsRow(title: "API key") {
+                HStack(spacing: 12) {
                     Label("Saved in Keychain", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
                     Button("Remove Key", role: .destructive) {
                         KeychainStore.setOpenRouterKey(nil)
                         hasKey = false
                     }
-                    .controlSize(.small)
+                    .buttonStyle(.settingsDestructive)
                 }
             }
         } else if isAddingKey {
-            LabeledContent("API key") {
+            SettingsRow(title: "API key") {
                 HStack(spacing: 8) {
                     SecureField("API key", text: $key, prompt: Text(verbatim: "sk-or-…"))
                         .labelsHidden()
+                        .textFieldStyle(SettingsFieldStyle())
                         .focused($keyFocused)
                         .onSubmit(saveKey)
                     Button("Save Key", action: saveKey)
-                        .controlSize(.small)
+                        .buttonStyle(.settingsProminent)
                         .disabled(trimmedKey.isEmpty)
                 }
             }
         } else {
-            LabeledContent("API key") {
+            SettingsRow(title: "API key") {
                 Button("Add Key…") {
                     isAddingKey = true
                     keyFocused = true
                 }
-                .controlSize(.small)
+                .buttonStyle(.settingsProminent)
             }
         }
     }
@@ -110,11 +132,11 @@ struct AIUsageSettingsTab: View {
         }
     }
 
-    private var footerText: LocalizedStringKey {
+    private var noteText: LocalizedStringKey? {
         saveFailed
             ? "The key couldn’t be saved in your Keychain."
             : !hasKey
             ? "Without a key, this Mac speaks. Add an OpenRouter key to use the AI and the paid voice."
-            : "Counted on this Mac from the replies OpenRouter billed. Your OpenRouter dashboard has the exact figure."
+            : nil
     }
 }
