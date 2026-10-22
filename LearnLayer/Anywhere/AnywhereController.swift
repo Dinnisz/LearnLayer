@@ -46,7 +46,17 @@ final class AnywhereController {
             let flipped = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
             return NSApp.windows.contains { $0.isVisible && $0.frame.contains(flipped) && !($0 is StagePanel) }
         }
+        monitor.onFailSafe = { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.model.isEnabled = false
+                NotchPillController.shared.island.offersAnywhere = true
+                // Back to the harmless monitor; the tap returns once trusted again.
+                self.watchWhileUntrusted()
+            }
+        }
         model.isEnabled = monitor.start()
+        if !model.isEnabled { watchWhileUntrusted(); return }
         refreshOwnWindowFrames()
         AccessibilityReader.enableRunningBrowsers()
         NotchPillController.shared.island.offersAnywhere = !model.isEnabled

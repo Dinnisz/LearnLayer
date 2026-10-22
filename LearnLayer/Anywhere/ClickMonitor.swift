@@ -34,6 +34,14 @@ final class ClickMonitor: @unchecked Sendable {
         set { lock.withLock { _interceptsEscape = newValue } }
     }
     var onEscape: (() -> Void)?
+    /// Called on the main thread when the fail-safe pulled the tap (permission
+    /// gone, tap thread stuck, or the system kept timing it out).
+    var onFailSafe: ((TapHealth.Verdict) -> Void)?
+    /// Whether this process may filter input right now. Read again every second.
+    var isTrusted: () -> Bool = { AXIsProcessTrusted() }
+
+    private var health = TapHealth()
+    private var watchdog: Timer?
 
     private let lock = NSLock()
     private var _ownWindowFrames: [CGRect] = []
@@ -42,7 +50,8 @@ final class ClickMonitor: @unchecked Sendable {
     private var source: CFRunLoopSource?
     private var tapRunLoop: CFRunLoop?
     /// The ⌥-click's mouse-up must be kept from the app too (tap thread only).
-    fileprivate var swallowsNextMouseUp = false
+    /// Expires so a lost mouse-up can never leave clicks being eaten.
+    fileprivate var swallowsMouseUpUntil: TimeInterval = 0
 
     /// Whether a click at `point` (top-left global) lands on one of LearnLayer's windows.
     func landsOnOwnWindow(_ point: CGPoint) -> Bool {
@@ -55,6 +64,9 @@ final class ClickMonitor: @unchecked Sendable {
     @discardableResult
     func start() -> Bool {
         guard tap == nil else { return true }
+        // Without the permission (or with a stale one after a rebuild) an
+        // active tap must never be installed: it can hold the Mac's input.
+        guard isTrusted() else { return false }
         let mask = (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue) | (1 << CGEventType.keyDown.rawValue)
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
@@ -76,11 +88,15 @@ final class ClickMonitor: @unchecked Sendable {
         thread.name = "LearnLayer.ClickMonitor"
         thread.qualityOfService = .userInteractive
         thread.start()
-        ready.wait()
+        guard ready.wait(timeout: .now() + 2) == .success else { stop(); return false }
+        lock.withLock { health = TapHealth(lastBeat: ProcessInfo.processInfo.systemUptime) }
+        startWatchdog()
         return true
     }
 
     func stop() {
+        watchdog?.invalidate()
+        watchdog = nil
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
         if let source, let tapRunLoop {
             CFRunLoopRemoveSource(tapRunLoop, source, .commonModes)
@@ -91,8 +107,50 @@ final class ClickMonitor: @unchecked Sendable {
         tapRunLoop = nil
     }
 
-    fileprivate func reenable() {
+    /// The system turned the tap off (it answered too slowly, or the user
+    /// pressed the secure-input keys): turn it on again, unless it keeps
+    /// happening, then leave it off for the watchdog to clean up.
+    fileprivate func tapWasDisabled() {
+        let now = ProcessInfo.processInfo.systemUptime
+        let keepOff = lock.withLock { () -> Bool in
+            health.noteTimeout(at: now)
+            return health.tooManyTimeouts(at: now)
+        }
+        // Permission taken away while running: never turn the tap back on;
+        // pull it now instead of waiting for the watchdog.
+        if keepOff || !isTrusted() {
+            DispatchQueue.main.async { [weak self] in self?.check() }
+            return
+        }
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+    }
+
+    /// Every second on the main thread: the permission is still there, the
+    /// tap thread still answers, the system isn't fighting the tap. Otherwise
+    /// the tap goes, so input can never stay held.
+    private func startWatchdog() {
+        watchdog?.invalidate()
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.check() }
+        RunLoop.main.add(timer, forMode: .common)
+        watchdog = timer
+    }
+
+    private func check() {
+        guard tap != nil else { return }
+        if let loop = tapRunLoop {
+            CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [weak self] in
+                guard let self else { return }
+                let now = ProcessInfo.processInfo.systemUptime
+                self.lock.withLock { self.health.lastBeat = now }
+            }
+            CFRunLoopWakeUp(loop)
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        let trusted = isTrusted()
+        let verdict = lock.withLock { health.verdict(at: now, trusted: trusted) }
+        guard verdict != .healthy else { return }
+        stop()
+        onFailSafe?(verdict)
     }
 }
 
@@ -102,13 +160,13 @@ private func clickCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGE
     let monitor = Unmanaged<ClickMonitor>.fromOpaque(userInfo).takeUnretainedValue()
     switch type {
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
-        monitor.reenable()
+        monitor.tapWasDisabled()
     case .leftMouseDown:
         let flags = event.flags
         if flags.contains(.maskAlternate), !flags.contains(.maskCommand), !flags.contains(.maskControl), !flags.contains(.maskShift),
            !monitor.landsOnOwnWindow(event.location) {
             let point = event.location
-            monitor.swallowsNextMouseUp = true
+            monitor.swallowsMouseUpUntil = ProcessInfo.processInfo.systemUptime + 2
             DispatchQueue.main.async { monitor.onOptionClick?(point) }
             return nil
         }
@@ -118,12 +176,36 @@ private func clickCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGE
             return nil
         }
     case .leftMouseUp:
-        if monitor.swallowsNextMouseUp {
-            monitor.swallowsNextMouseUp = false
-            return nil
+        if monitor.swallowsMouseUpUntil > 0 {
+            let swallow = ProcessInfo.processInfo.systemUptime < monitor.swallowsMouseUpUntil
+            monitor.swallowsMouseUpUntil = 0
+            if swallow { return nil }
         }
     default:
         break
     }
     return Unmanaged.passUnretained(event)
+}
+
+/// The fail-safe's bookkeeping, kept apart so it can be tested.
+struct TapHealth: Equatable {
+    enum Verdict: Equatable { case healthy, lostPermission, unresponsive, keptTimingOut }
+    var lastBeat: TimeInterval = 0
+    var timeouts: [TimeInterval] = []
+    static let staleAfter: TimeInterval = 3
+    static let timeoutWindow: TimeInterval = 10
+    static let maxTimeouts = 3
+
+    mutating func noteTimeout(at now: TimeInterval) {
+        timeouts = timeouts.filter { now - $0 < Self.timeoutWindow } + [now]
+    }
+    func tooManyTimeouts(at now: TimeInterval) -> Bool {
+        timeouts.filter { now - $0 < Self.timeoutWindow }.count >= Self.maxTimeouts
+    }
+    func verdict(at now: TimeInterval, trusted: Bool) -> Verdict {
+        if !trusted { return .lostPermission }
+        if tooManyTimeouts(at: now) { return .keptTimingOut }
+        if now - lastBeat > Self.staleAfter { return .unresponsive }
+        return .healthy
+    }
 }
