@@ -2968,6 +2968,1420 @@
           }
         }
       }
+    },
+    "Folders" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disciplinas"
+          }
+        }
+      }
+    },
+    "Brain" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cérebro"
+          }
+        }
+      }
+    },
+    "Your folders" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As tuas pastas"
+          }
+        }
+      }
+    },
+    "Folders & Brain" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disciplinas e Cérebro"
+          }
+        }
+      }
+    },
+    "In development" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em desenvolvimento"
+          }
+        }
+      }
+    },
+    "A prototype with sample data. Nothing here is saved yet." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um protótipo com dados de exemplo. Nada aqui é guardado ainda."
+          }
+        }
+      }
+    },
+    "Sample data. Nothing is saved yet." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados de exemplo. Nada é guardado ainda."
+          }
+        }
+      }
+    },
+    "Clear search" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar pesquisa"
+          }
+        }
+      }
+    },
+    "Exam" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exame"
+          }
+        }
+      }
+    },
+    "Worksheet" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ficha"
+          }
+        }
+      }
+    },
+    "Notes" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apontamentos"
+          }
+        }
+      }
+    },
+    "Not started" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por começar"
+          }
+        }
+      }
+    },
+    "Seen" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visto"
+          }
+        }
+      }
+    },
+    "Consolidating" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A consolidar"
+          }
+        }
+      }
+    },
+    "Mastered" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dominado"
+          }
+        }
+      }
+    },
+    "Looks closer" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olha mais de perto"
+          }
+        }
+      }
+    },
+    "Draws it out" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenha-o"
+          }
+        }
+      }
+    },
+    "Brings it back" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traz de volta"
+          }
+        }
+      }
+    },
+    "Says it aloud" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diz em voz alta"
+          }
+        }
+      }
+    },
+    "Click any symbol or step and Lupa explains it, one small piece at a time." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clica num símbolo ou num passo e a Lupa explica-o, um bocadinho de cada vez."
+          }
+        }
+      }
+    },
+    "Compasso sketches the graph or the figure while you watch, so you can see why it works." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Compasso desenha o gráfico ou a figura enquanto vês, para perceberes porque funciona."
+          }
+        }
+      }
+    },
+    "Eco returns to what is fading. Topics you half-know come back just before you forget them." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Eco volta ao que se está a esbater. Os temas que sabes a meio regressam mesmo antes de os esqueceres."
+          }
+        }
+      }
+    },
+    "Voz talks you through a solution at your pace, so you can listen with your eyes on the page." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Voz explica-te uma resolução ao teu ritmo, para ouvires com os olhos na página."
+          }
+        }
+      }
+    },
+    "Click an equation" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clica numa equação"
+          }
+        }
+      }
+    },
+    "Ask for a graph" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pede um gráfico"
+          }
+        }
+      }
+    },
+    "Reviews from the notch" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisões a partir do notch"
+          }
+        }
+      }
+    },
+    "Turn on the voice" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liga a voz"
+          }
+        }
+      }
+    },
+    "Search folders" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesquisar disciplinas"
+          }
+        }
+      }
+    },
+    "Recent" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recentes"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome"
+          }
+        }
+      }
+    },
+    "To review" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rever"
+          }
+        }
+      }
+    },
+    "Folders cannot be created yet." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não é possível criar pastas."
+          }
+        }
+      }
+    },
+    "No folder matches “%@”" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhuma pasta corresponde a “%@”"
+          }
+        }
+      }
+    },
+    "Try a subject name, like Matemática or Filosofia." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimenta o nome de uma disciplina, como Matemática ou Filosofia."
+          }
+        }
+      }
+    },
+    "Opens the folder" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre a pasta"
+          }
+        }
+      }
+    },
+    "Empty folder" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasta vazia"
+          }
+        }
+      }
+    },
+    "All caught up" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo em dia"
+          }
+        }
+      }
+    },
+    "Drop a PDF here" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Larga aqui um PDF"
+          }
+        }
+      }
+    },
+    "New folder" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova pasta"
+          }
+        }
+      }
+    },
+    "Pick from the curriculum" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolhe do currículo"
+          }
+        }
+      }
+    },
+    "Nothing here yet" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há nada aqui"
+          }
+        }
+      }
+    },
+    "Drop a PDF on this window. Exams you solve show up here with their exercises and review cards." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Larga um PDF nesta janela. Os exames que resolveres aparecem aqui com os exercícios e os cartões de revisão."
+          }
+        }
+      }
+    },
+    "Add a PDF…" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar PDF…"
+          }
+        }
+      }
+    },
+    "Add PDF" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar PDF"
+          }
+        }
+      }
+    },
+    "Adding PDFs is not available in this prototype." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar PDFs não está disponível neste protótipo."
+          }
+        }
+      }
+    },
+    "No documents of this kind" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem documentos deste tipo"
+          }
+        }
+      }
+    },
+    "No document matches “%@”" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum documento corresponde a “%@”"
+          }
+        }
+      }
+    },
+    "Try another word, or show everything in this folder." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimenta outra palavra ou mostra tudo nesta pasta."
+          }
+        }
+      }
+    },
+    "Show all" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar tudo"
+          }
+        }
+      }
+    },
+    "Mastery" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domínio"
+          }
+        }
+      }
+    },
+    "across all exercises" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "em todos os exercícios"
+          }
+        }
+      }
+    },
+    "All" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo"
+          }
+        }
+      }
+    },
+    "Exams" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exames"
+          }
+        }
+      }
+    },
+    "Worksheets" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichas"
+          }
+        }
+      }
+    },
+    "Search documents" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesquisar documentos"
+          }
+        }
+      }
+    },
+    "Back to folders (Esc)" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar às disciplinas (Esc)"
+          }
+        }
+      }
+    },
+    "Concept map" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mapa de conceitos"
+          }
+        }
+      }
+    },
+    "Size · exercises done" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamanho · exercícios feitos"
+          }
+        }
+      }
+    },
+    "Brightness · mastery" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brilho · domínio"
+          }
+        }
+      }
+    },
+    "Zoom out" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afastar"
+          }
+        }
+      }
+    },
+    "Fit to window" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustar à janela"
+          }
+        }
+      }
+    },
+    "Zoom in" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aproximar"
+          }
+        }
+      }
+    },
+    "Linked exercises" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exercícios ligados"
+          }
+        }
+      }
+    },
+    "Connected topics" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temas ligados"
+          }
+        }
+      }
+    },
+    "No exercises linked yet." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda sem exercícios ligados."
+          }
+        }
+      }
+    },
+    "Review now" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rever agora"
+          }
+        }
+      }
+    },
+    "Reviews are not connected in this prototype." : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As revisões não estão ligadas neste protótipo."
+          }
+        }
+      }
+    },
+    "Open in folder" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir na pasta"
+          }
+        }
+      }
+    },
+    "Close (Esc)" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechar (Esc)"
+          }
+        }
+      }
+    },
+    "%lld to review" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld to review"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld to review"
+                }
+              }
+            }
+          }
+        },
+        "pt-PT" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld a rever"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld a rever"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld exercises" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercise"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercises"
+                }
+              }
+            }
+          }
+        },
+        "pt-PT" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercício"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercícios"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld exercises done" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercise done"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercises done"
+                }
+              }
+            }
+          }
+        },
+        "pt-PT" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercício feito"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld exercícios feitos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld exams · %lld exercises" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@exams@ · %#@exercises@"
+          },
+          "substitutions" : {
+            "exams" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exam"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exams"
+                    }
+                  }
+                }
+              }
+            },
+            "exercises" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exercise"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exercises"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@exams@ · %#@exercises@"
+          },
+          "substitutions" : {
+            "exams" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exame"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exames"
+                    }
+                  }
+                }
+              }
+            },
+            "exercises" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exercício"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exercícios"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld documents · %lld exercises · %lld cards to review" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@documents@ · %#@exercises@ · %#@cards@"
+          },
+          "substitutions" : {
+            "documents" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg document"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg documents"
+                    }
+                  }
+                }
+              }
+            },
+            "exercises" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exercise"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exercises"
+                    }
+                  }
+                }
+              }
+            },
+            "cards" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg card to review"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cards to review"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@documents@ · %#@exercises@ · %#@cards@"
+          },
+          "substitutions" : {
+            "documents" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg documento"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg documentos"
+                    }
+                  }
+                }
+              }
+            },
+            "exercises" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exercício"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg exercícios"
+                    }
+                  }
+                }
+              }
+            },
+            "cards" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cartão a rever"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cartões a rever"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld folders · %lld cards to review" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@folders@ · %#@cards@"
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg folder"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg folders"
+                    }
+                  }
+                }
+              }
+            },
+            "cards" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg card to review"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cards to review"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@folders@ · %#@cards@"
+          },
+          "substitutions" : {
+            "folders" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg pasta"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg pastas"
+                    }
+                  }
+                }
+              }
+            },
+            "cards" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cartão a rever"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg cartões a rever"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld topics · %lld subjects" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@topics@ · %#@subjects@"
+          },
+          "substitutions" : {
+            "topics" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg topic"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg topics"
+                    }
+                  }
+                }
+              }
+            },
+            "subjects" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg subject"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg subjects"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@topics@ · %#@subjects@"
+          },
+          "substitutions" : {
+            "topics" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg tema"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg temas"
+                    }
+                  }
+                }
+              }
+            },
+            "subjects" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg disciplina"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg disciplinas"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Last weeks" : {
+      "comment" : "Brain prototype",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Últimas semanas"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
