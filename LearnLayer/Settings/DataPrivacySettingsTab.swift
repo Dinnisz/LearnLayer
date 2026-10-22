@@ -19,12 +19,22 @@ struct DataPrivacySettingsTab: View {
 
     var body: some View {
         Form {
-            Section {
-                Button("Export study data…") {
-                    summary = store.exportSummary
-                    isShowingExport = true
+            Section("Study data") {
+                LabeledContent {
+                    Button("Export…") {
+                        summary = store.exportSummary
+                        isShowingExport = true
+                    }
+                    .controlSize(.small)
+                } label: {
+                    DataActionLabel("Export study data", detail: "Save your cards, subjects and exam date as a file.")
                 }
-                Button("Reset study data…", role: .destructive) { isConfirmingReset = true }
+                LabeledContent {
+                    Button("Reset…", role: .destructive) { isConfirmingReset = true }
+                        .controlSize(.small)
+                } label: {
+                    DataActionLabel("Reset study data", detail: "Delete every card, subject and exam date on this Mac.")
+                }
             }
             Section("Privacy") {
                 Label("Exercise text and images are sent to OpenRouter to be explained.", systemImage: "network")
@@ -59,6 +69,25 @@ struct DataPrivacySettingsTab: View {
             return
         }
         do { try data.write(to: url, options: .atomic) } catch { exportFailed = true }
+    }
+}
+
+private struct DataActionLabel: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey, detail: LocalizedStringKey) {
+        self.title = title
+        self.detail = detail
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(detail)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

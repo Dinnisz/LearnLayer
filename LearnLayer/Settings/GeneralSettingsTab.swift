@@ -52,19 +52,20 @@ struct GeneralSettingsTab: View {
                 }
                 .onChange(of: language) { _, new in AppPreferences.standard.language = new }
                 if language != shownLanguage {
-                    HStack {
+                    LabeledContent {
+                        Button("Restart") { AppRelaunch.now() }
+                            .controlSize(.small)
+                    } label: {
                         Text("The new language shows after LearnLayer restarts.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Restart") { AppRelaunch.now() }
                     }
                 }
             }
             Section("How to use") {
-                Label("Open a PDF and click an equation or an exercise.", systemImage: "cursorarrow.click.2")
-                Label("Hold ⌥ and click in any other app to explain what is under the pointer.", systemImage: "option")
-                Label("Press Esc to close everything.", systemImage: "escape")
+                HowToRow("Open a PDF and click an equation or an exercise.", systemImage: "cursorarrow.click.2")
+                HowToRow("Hold ⌥ and click in any other app to explain what is under the pointer.", systemImage: "option")
+                HowToRow("Press Esc to close everything.", systemImage: "xmark.circle")
             }
         }
         .formStyle(.grouped)
@@ -89,6 +90,43 @@ struct GeneralSettingsTab: View {
     private static func customSubject(from preferred: String?) -> String {
         guard let preferred, !ExamSubject.allCases.contains(where: { $0.rawValue == preferred }) else { return "" }
         return preferred
+    }
+}
+
+/// A quiet explanation under a section: secondary, left-aligned, same size everywhere.
+struct SettingsFooter: View {
+    let text: LocalizedStringKey
+
+    init(_ text: LocalizedStringKey) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// One line of the "How to use" list: a fixed-width icon column keeps the text aligned.
+private struct HowToRow: View {
+    let text: LocalizedStringKey
+    let systemImage: String
+
+    init(_ text: LocalizedStringKey, systemImage: String) {
+        self.text = text
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: systemImage)
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+            Text(text)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

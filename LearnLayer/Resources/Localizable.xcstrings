@@ -94,6 +94,36 @@
         }
       }
     },
+    "Add Key…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar chave…"
+          }
+        }
+      }
+    },
+    "Advanced" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avançado"
+          }
+        }
+      }
+    },
+    "API key" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chave da API"
+          }
+        }
+      }
+    },
     "Ask About Selection" : {
       "comment" : "Context menu item on text selected in the question, its statement or the explanation.",
       "localizations" : {
@@ -112,6 +142,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Perguntar sobre o texto selecionado"
+          }
+        }
+      }
+    },
+    "Delete every card, subject and exam date on this Mac." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apaga todos os cartões, disciplinas e datas de exame neste Mac."
+          }
+        }
+      }
+    },
+    "Export study data" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar dados de estudo"
+          }
+        }
+      }
+    },
+    "Export…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar…"
+          }
+        }
+      }
+    },
+    "Leave a field empty to use the default. Any model id from openrouter.ai/models works. Without a key, this Mac speaks." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixa um campo vazio para usar o valor predefinido. Qualquer id de modelo de openrouter.ai/models serve. Sem chave, é este Mac que fala."
+          }
+        }
+      }
+    },
+    "OpenRouter" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenRouter"
+          }
+        }
+      }
+    },
+    "Reset…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repor…"
+          }
+        }
+      }
+    },
+    "Save your cards, subjects and exam date as a file." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda os teus cartões, disciplinas e data de exame num ficheiro."
+          }
+        }
+      }
+    },
+    "Saved in Keychain" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardada no Porta-chaves"
+          }
+        }
+      }
+    },
+    "Study data" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados de estudo"
           }
         }
       }

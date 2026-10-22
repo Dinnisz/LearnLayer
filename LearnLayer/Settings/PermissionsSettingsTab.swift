@@ -26,19 +26,20 @@ struct PermissionsSettingsTab: View {
                     purpose: "Lets “Capture an area” see the part of the screen you choose.",
                     pane: PermissionPane.screenRecording
                 )
-            } footer: {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("After you allow one, restart LearnLayer so macOS applies it.")
-                    Spacer()
+                LabeledContent {
                     Button("Restart") { AppRelaunch.now() }
+                        .controlSize(.small)
+                } label: {
+                    Text("After you allow one, restart LearnLayer so macOS applies it.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
             }
             Section {
                 Toggle("⌥-click in any app", isOn: $anywhereEnabled)
                     .onChange(of: anywhereEnabled) { _, on in AnywhereController.shared.setEnabled(on) }
-                Text("When off, LearnLayer doesn’t listen to clicks outside its own windows.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+            } footer: {
+                SettingsFooter("When off, LearnLayer doesn’t listen to clicks outside its own windows.")
             }
         }
         .formStyle(.grouped)
@@ -66,23 +67,28 @@ private struct PermissionRow: View {
     let pane: URL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label {
-                    Text(title)
-                } icon: {
-                    Image(systemName: granted ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundStyle(granted ? Color.accentColor : .secondary)
-                }
-                Spacer()
-                Text(granted ? "Allowed" : "Not allowed")
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(purpose)
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                Button("Open System Settings") { NSWorkspace.shared.open(pane) }
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(purpose)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 6) {
+                Label {
+                    Text(granted ? "Allowed" : "Not allowed")
+                } icon: {
+                    Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle")
+                }
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(granted ? Color.accentColor : .secondary)
+                Button("Open System Settings") { NSWorkspace.shared.open(pane) }
+                    .controlSize(.small)
+            }
         }
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 }

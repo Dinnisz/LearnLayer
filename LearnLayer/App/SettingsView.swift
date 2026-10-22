@@ -25,7 +25,7 @@ struct SettingsView: View {
                 .tabItem { Label("Data & Privacy", systemImage: "lock.shield") }
                 .tag("data")
         }
-        .frame(width: 520, height: 440)
+        .frame(width: 560, height: 420)
     }
 }
 

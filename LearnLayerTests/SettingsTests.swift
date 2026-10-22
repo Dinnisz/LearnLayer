@@ -171,6 +171,10 @@ struct SettingsTests {
             // Fixed leaks: notch panel and the step bar.
             "Today", "Review today’s cards", "Weak spots", "Capture an area", "Explain selected text",
             "Next", "Back", "Show Answer", "Show me", "No reviews due today", "Turn on ⌥-click in any app",
+            // Design pass: AI key row, Advanced, Data actions.
+            "Add Key…", "API key", "Saved in Keychain", "Advanced", "Study data", "Export…", "Reset…",
+            "Export study data", "Save your cards, subjects and exam date as a file.",
+            "Delete every card, subject and exam date on this Mac.",
             // New: notch item and tabs.
             "Settings…", "General", "Permissions", "AI & Usage", "Data & Privacy",
             // New: General.
