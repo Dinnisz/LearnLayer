@@ -3,6 +3,7 @@
 //  LearnLayer
 //
 
+import AppKit
 import SwiftUI
 
 /// The concept map's geometry and motion: a settled force layout (computed once, seeded, so the map
@@ -50,10 +51,11 @@ final class BrainGraphModel {
         for e in edgeList { adjacency[e.0].insert(e.1); adjacency[e.1].insert(e.0) }
         neighbours = adjacency
 
-        let points = Self.settle(concepts: concepts, edges: edgeList)
+        let radii = concepts.map { 4 + CGFloat($0.practice).squareRoot() * 2.3 }
+        let points = Self.settle(concepts: concepts, edges: edgeList, radii: radii)
         var rng = SeededGenerator(seed: 77)
         nodes = concepts.enumerated().map { i, c in
-            let r = 4 + CGFloat(c.practice).squareRoot() * 2.3
+            let r = radii[i]
             func unit() -> CGFloat { CGFloat.random(in: 0...1, using: &rng) }
             return Node(
                 concept: c, base: points[i], radius: r,
@@ -70,13 +72,23 @@ final class BrainGraphModel {
 
     // MARK: Layout
 
-    private static func settle(concepts: [BrainConcept], edges: [(Int, Int)]) -> [CGPoint] {
+    /// The zoom the layout is spread for: at this zoom no two labels touch, so a fitted map reads cleanly.
+    static let referenceZoom: CGFloat = 0.75
+    static let labelFont = NSFont.systemFont(ofSize: 11, weight: .medium)
+
+    /// Screen size of a topic's label (the font the canvas draws it in).
+    static func labelSize(_ title: String) -> CGSize {
+        let size = (title as NSString).size(withAttributes: [.font: labelFont])
+        return CGSize(width: ceil(size.width), height: ceil(size.height))
+    }
+
+    private static func settle(concepts: [BrainConcept], edges: [(Int, Int)], radii: [CGFloat]) -> [CGPoint] {
         var rng = SeededGenerator(seed: 2026)
         let subjects = BrainSubject.inBrain
         var centres: [BrainSubject: CGPoint] = [:]
         for (i, s) in subjects.enumerated() {
             let angle = (Double(i) / Double(subjects.count)) * 2 * .pi - .pi / 2 + 0.35
-            centres[s] = CGPoint(x: cos(angle) * 300, y: sin(angle) * 235)
+            centres[s] = CGPoint(x: cos(angle) * 400, y: sin(angle) * 235)
         }
         var pos = concepts.map { c -> CGPoint in
             let centre = centres[c.subject] ?? .zero
@@ -118,18 +130,77 @@ final class BrainGraphModel {
                 pos[i].x += vel[i].x; pos[i].y += vel[i].y
             }
         }
+        spreadLabels(&pos, concepts: concepts, radii: radii, centres: centres)
         return pos
+    }
+
+    /// Pushes boxes (disc + label underneath, at the reference zoom) apart until none overlap, while a
+    /// weak pull toward each subject's centre keeps the clusters together. Then centres on the bounds.
+    private static func spreadLabels(_ pos: inout [CGPoint], concepts: [BrainConcept], radii: [CGFloat], centres: [BrainSubject: CGPoint]) {
+        let n = pos.count
+        let z = referenceZoom
+        let pad: CGFloat = 18
+        // Half extents in world units. The box is centred on the box middle, not on the node.
+        let halfW = (0..<n).map { max(labelSize(concepts[$0].title).width, 2 * radii[$0] * z) / 2 / z + pad / 2 }
+        let height = (0..<n).map { (2 * radii[$0] * z + 6 + labelSize(concepts[$0].title).height) / z + pad }
+        // Node sits at the top of its box: box centre is lower than the node by this much.
+        let drop = (0..<n).map { height[$0] / 2 - radii[$0] - pad / 2 }
+        for _ in 0..<600 {
+            var moved = false
+            for i in 0..<n {
+                for j in (i + 1)..<n {
+                    let ci = CGPoint(x: pos[i].x, y: pos[i].y + drop[i]), cj = CGPoint(x: pos[j].x, y: pos[j].y + drop[j])
+                    let ox = halfW[i] + halfW[j] - abs(ci.x - cj.x)
+                    let oy = (height[i] + height[j]) / 2 - abs(ci.y - cj.y)
+                    guard ox > 0, oy > 0 else { continue }
+                    moved = true
+                    if ox < oy {
+                        let s: CGFloat = ci.x >= cj.x ? 1 : -1
+                        pos[i].x += s * ox / 2; pos[j].x -= s * ox / 2
+                    } else {
+                        let s: CGFloat = ci.y >= cj.y ? 1 : -1
+                        pos[i].y += s * oy / 2; pos[j].y -= s * oy / 2
+                    }
+                }
+            }
+            for i in 0..<n {
+                let c = centres[concepts[i].subject] ?? .zero
+                pos[i].x += (c.x - pos[i].x) * 0.004
+                pos[i].y += (c.y - pos[i].y) * 0.004
+            }
+            if !moved { break }
+        }
     }
 
     // MARK: Camera
 
-    func fit(in size: CGSize, rightInset: CGFloat = 0, animated: Bool) {
+    /// Space the camera must leave free, in points: the title and chips above, the bottom bar (and the
+    /// open guide) below, the inspector on the right.
+    struct Insets: Equatable {
+        var top: CGFloat = 132
+        var bottom: CGFloat = 84
+        var left: CGFloat = 0
+        var right: CGFloat = 0
+    }
+
+    /// Where every node (and its label) lands, centred in the free rectangle and as large as fits.
+    func fit(in size: CGSize, insets: Insets = Insets(), animated: Bool) {
         guard size.width > 10, size.height > 10 else { return }
-        // Keep clear of the title and filter chips above (about 140 pt) and the dock below.
-        let w = bounds.width + 150, h = bounds.height + 90
-        let z = min((size.width - rightInset) / w, (size.height - 250) / h)
+        let free = CGRect(
+            x: insets.left, y: insets.top,
+            width: size.width - insets.left - insets.right, height: size.height - insets.top - insets.bottom
+        )
+        // Labels hang below nodes and are wider than them: room for them on every side.
+        let marginX: CGFloat = 58, marginTop: CGFloat = 24, marginBottom: CGFloat = 40
+        let w = bounds.width, h = bounds.height
+        let z = min((free.width - 2 * marginX) / max(w, 1), (free.height - marginTop - marginBottom) / max(h, 1))
         targetZoom = min(max(z, 0.4), 2.2)
-        targetPan = CGPoint(x: -bounds.midX * targetZoom - rightInset / 2 + 64, y: -bounds.midY * targetZoom + 28)
+        // The visual middle of the box: labels add weight below, so shift the node bounds up by half the difference.
+        let screenMid = CGPoint(x: free.midX, y: free.midY + (marginTop - marginBottom) / 2)
+        targetPan = CGPoint(
+            x: screenMid.x - size.width / 2 - bounds.midX * targetZoom,
+            y: screenMid.y - size.height / 2 - bounds.midY * targetZoom
+        )
         if !animated { zoom = targetZoom; pan = targetPan }
     }
 
@@ -234,13 +305,41 @@ final class BrainGraphModel {
 
 extension BrainGraphModel {
     /// Frame a set of nodes in the free part of the view (everything left of `rightInset`).
-    func frame(_ indices: [Int], in size: CGSize, rightInset: CGFloat) {
+    func frame(_ indices: [Int], in size: CGSize, insets: Insets) {
         guard !indices.isEmpty else { return }
         let pts = indices.map { nodes[$0].base }
         let minX = pts.map(\.x).min()!, maxX = pts.map(\.x).max()!, minY = pts.map(\.y).min()!, maxY = pts.map(\.y).max()!
-        let bw = max(maxX - minX, 60) + 180, bh = max(maxY - minY, 60) + 170
-        let z = min(max(min((size.width - rightInset) / bw, (size.height - 200) / bh), 0.7), 2.4)
+        let bw = max(maxX - minX, 60) + 140, bh = max(maxY - minY, 60) + 90
+        let freeW = size.width - insets.left - insets.right, freeH = size.height - insets.top - insets.bottom
+        let z = min(max(min(freeW / bw, freeH / bh), 0.7), 2.4)
         targetZoom = z
-        targetPan = CGPoint(x: -(minX + maxX) / 2 * z - rightInset / 2, y: -(minY + maxY) / 2 * z + 55)
+        targetPan = CGPoint(
+            x: insets.left + freeW / 2 - size.width / 2 - (minX + maxX) / 2 * z,
+            y: insets.top + freeH / 2 - size.height / 2 - (minY + maxY) / 2 * z
+        )
+    }
+}
+
+extension BrainGraphModel {
+    /// Which labels get drawn, in priority order (first wins), so none ever touches another label or a
+    /// disc. `points` are screen positions; `priority` lists candidate indices, most important first.
+    func visibleLabels(points: [CGPoint], priority: [Int], focused: Int?) -> [Int: CGRect] {
+        var placed: [Int: CGRect] = [:]
+        let discs = nodes.indices.map { i -> CGRect in
+            let r = nodeRadius(i) + 2
+            return CGRect(x: points[i].x - r, y: points[i].y - r, width: 2 * r, height: 2 * r)
+        }
+        for i in priority {
+            let size = Self.labelSize(nodes[i].concept.title)
+            let w = size.width * (i == focused ? 1.1 : 1) , h = size.height
+            let rect = CGRect(x: points[i].x - w / 2, y: points[i].y + nodeRadius(i) + 7, width: w, height: h)
+            let hold = rect.insetBy(dx: -3, dy: -1)
+            if i != focused {
+                if placed.values.contains(where: { $0.intersects(hold) }) { continue }
+                if discs.indices.contains(where: { $0 != i && discs[$0].intersects(hold) && nodeAlpha[$0] > 0.3 }) { continue }
+            }
+            placed[i] = rect
+        }
+        return placed
     }
 }

@@ -42,6 +42,11 @@ struct NotchPillView: View {
             if SettingsShotLaunch.isRequested {
                 try? await Task.sleep(for: .seconds(1.5))
                 showSettings()
+            } else if let section = BrainShot.menuTestSection {
+                // Fires the same function the "Folders" / "Brain" rows call, after the delay the test script
+                // needs to make another app frontmost first.
+                try? await Task.sleep(for: .seconds(8))
+                openBrain(section)
             } else if let shot = BrainShot.requested {
                 try? await Task.sleep(for: .seconds(1.5))
                 BrainNavigator.shared.apply(shot)

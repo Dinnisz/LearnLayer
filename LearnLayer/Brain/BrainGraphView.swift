@@ -19,6 +19,17 @@ struct BrainScreen: View {
     @State private var canvasSize = CGSize.zero
     @State private var cursorPushed = false
     @State private var firstSelectionHandled = false
+    /// The helper whose guide card is open, if any. Closed by default: the dock is all that shows.
+    @State private var guide: BrainHelper? = {
+        #if DEBUG
+        return BrainShot.parseGuide(ProcessInfo.processInfo.arguments)
+        #else
+        return nil
+        #endif
+    }()
+    /// True while the camera sits on the centred overview, so it re-centres when the free space changes.
+    @State private var followsFit = true
+    @State private var fitBeforeSelection = true
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -27,6 +38,11 @@ struct BrainScreen: View {
 
     private var selectedIndex: Int? { nav.selectedConcept.flatMap { model.indexByID[$0] } }
     private var rightInset: CGFloat { selectedIndex == nil ? 0 : Self.inspectorWidth + 24 }
+    /// Height the open guide card takes above the bottom bar; the map keeps clear of it.
+    private static let guideReserve: CGFloat = 92
+    private var insets: BrainGraphModel.Insets {
+        .init(top: 132, bottom: 84 + (guide == nil ? 0 : Self.guideReserve), left: 0, right: rightInset)
+    }
     private var now: Double { Date().timeIntervalSinceReferenceDate }
 
     var body: some View {
@@ -56,8 +72,9 @@ struct BrainScreen: View {
                 .onChange(of: geo.size, initial: true) { _, size in
                     canvasSize = size
                     model.viewSize = size
+                    if model.didFit, followsFit { model.fit(in: size, insets: insets, animated: false); revision &+= 1 }
                     if !model.didFit, size.width > 10 {
-                        model.fit(in: size, rightInset: rightInset, animated: false)
+                        model.fit(in: size, insets: insets, animated: false)
                         model.didFit = true
                     }
                 }
@@ -71,10 +88,18 @@ struct BrainScreen: View {
             visible.insert(model.nodes[i].concept.subject)
             if !firstSelectionHandled {
                 firstSelectionHandled = true
-                if canvasSize.width > 10 { model.fit(in: canvasSize, rightInset: Self.inspectorWidth + 24, animated: false); model.didFit = true }
+                if canvasSize.width > 10 { model.fit(in: canvasSize, insets: insets, animated: false); model.didFit = true }
             }
+            if guide != nil { guide = nil }
+            fitBeforeSelection = followsFit
+            followsFit = false
             focusCamera(on: i)
         }
+        .onChange(of: selectedIndex == nil) { _, closed in
+            // Closing the card returns to the centred overview if that is where the camera was.
+            if closed, fitBeforeSelection { refit(animated: true) }
+        }
+        .onChange(of: guide) { _, _ in if followsFit { refit(animated: true) } }
         .onDisappear { updateHover(nil) }
         .animation(reduceMotion ? nil : BrainMetrics.spring, value: nav.selectedConcept)
     }
@@ -104,7 +129,7 @@ struct BrainScreen: View {
     private var panGesture: some Gesture {
         DragGesture(minimumDistance: 3)
             .onChanged { value in
-                if dragStartPan == nil { dragStartPan = model.pan }
+                if dragStartPan == nil { dragStartPan = model.pan; followsFit = false }
                 guard let start = dragStartPan else { return }
                 let p = CGPoint(x: start.x + value.translation.width, y: start.y + value.translation.height)
                 model.pan = p; model.targetPan = p
@@ -125,7 +150,7 @@ struct BrainScreen: View {
     private var magnifyGesture: some Gesture {
         MagnifyGesture()
             .onChanged { value in
-                if pinchStart == nil { pinchStart = model.zoom }
+                if pinchStart == nil { pinchStart = model.zoom; followsFit = false }
                 guard let start = pinchStart else { return }
                 let anchor = CGPoint(x: value.startAnchor.x * canvasSize.width, y: value.startAnchor.y * canvasSize.height)
                 model.zoom(by: start * value.magnification / model.zoom, about: anchor, size: canvasSize, immediate: true)
@@ -135,6 +160,7 @@ struct BrainScreen: View {
     }
 
     private func scroll(dx: CGFloat, dy: CGFloat, at location: CGPoint, zooming: Bool) {
+        followsFit = false
         if zooming {
             model.zoom(by: exp(dy * 0.012), about: location, size: canvasSize, immediate: true)
         } else {
@@ -155,7 +181,14 @@ struct BrainScreen: View {
     private func doubleTap(at point: CGPoint) {
         guard let i = model.hit(point, size: canvasSize, time: now, drift: !reduceMotion, visible: visible) else { return }
         nav.selectedConcept = model.nodes[i].concept.id
-        model.frame([i] + Array(model.neighbours[i]), in: canvasSize, rightInset: Self.inspectorWidth + 24)
+        model.frame([i] + Array(model.neighbours[i]), in: canvasSize, insets: insets)
+        revision &+= 1
+    }
+
+    private func refit(animated: Bool) {
+        guard canvasSize.width > 10 else { return }
+        followsFit = true
+        model.fit(in: canvasSize, insets: insets, animated: animated)
         revision &+= 1
     }
 
@@ -270,21 +303,30 @@ struct BrainScreen: View {
             }
         }
 
-        // Labels: the biggest topics always, everything when zoomed in, and the focused group.
+        // Labels: every topic once the map is big enough to read, the focused group always; a label that
+        // would touch another label or a node is skipped, most-practised topics first.
         let focusSet = focused.map { model.neighbours[$0].union([$0]) }
+        let showAll = model.zoom >= 0.4
+        let candidates = model.nodes.indices.filter { i in
+            let c = model.nodes[i].concept
+            let a = model.nodeAlpha[i]
+            if focusSet?.contains(i) == true { return a > 0.5 }
+            return a > 0.5 && (showAll || c.practice >= 20)
+        }
+        let order = candidates.sorted { l, r in
+            if l == focused { return true }
+            if r == focused { return false }
+            return model.nodes[l].concept.practice > model.nodes[r].concept.practice
+        }
+        let rects = model.visibleLabels(points: points, priority: order, focused: focused)
         context.drawLayer { layer in
             layer.addFilter(.shadow(color: (dark ? Color.black : Color.white).opacity(0.7), radius: 3, x: 0, y: 0))
-            for i in model.nodes.indices {
-                let c = model.nodes[i].concept
+            for (i, rect) in rects {
                 let a = model.nodeAlpha[i]
-                let isFocus = focusSet?.contains(i) ?? false
-                let always = c.practice >= 20 || model.zoom > 1.35
-                guard (always && a > 0.5) || (isFocus && a > 0.5) else { continue }
-                let r = model.nodeRadius(i)
                 let weight: Font.Weight = (i == focused) ? .semibold : .medium
-                let text = Text(verbatim: c.title).font(.system(size: i == focused ? 12.5 : 11, weight: weight))
+                let text = Text(verbatim: model.nodes[i].concept.title).font(.system(size: i == focused ? 12.5 : 11, weight: weight))
                     .foregroundStyle(ink.opacity(i == focused ? 1 : (dark ? 0.82 : 0.78) * a))
-                layer.draw(layer.resolve(text), at: CGPoint(x: points[i].x, y: points[i].y + r + 7), anchor: .top)
+                layer.draw(layer.resolve(text), at: CGPoint(x: rect.midX, y: rect.minY), anchor: .top)
             }
         }
     }
@@ -311,27 +353,7 @@ struct BrainScreen: View {
             .padding(.top, 40)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-            HStack(alignment: .bottom, spacing: 14) {
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 10) {
-                    BrainLegend()
-                    ZoomControls(
-                        zoomIn: { model.zoom(by: 1.3, about: viewCentre, size: canvasSize, immediate: false); revision &+= 1 },
-                        zoomOut: { model.zoom(by: 1 / 1.3, about: viewCentre, size: canvasSize, immediate: false); revision &+= 1 },
-                        fit: { model.fit(in: canvasSize, rightInset: rightInset, animated: true); revision &+= 1 }
-                    )
-                }
-                .padding(.trailing, rightInset > 0 ? rightInset + 14 : 24)
-                .animation(reduceMotion ? nil : BrainMetrics.spring, value: rightInset)
-            }
-            .padding(.bottom, 22)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-
-            BrainCompanions()
-                .padding(.leading, 24)
-                .padding(.bottom, 22)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-
+            bottomBar
             if let i = selectedIndex {
                 BrainInspectorView(
                     concept: model.nodes[i].concept,
@@ -352,6 +374,27 @@ struct BrainScreen: View {
     }
 
     private var viewCentre: CGPoint { CGPoint(x: (canvasSize.width - rightInset) / 2, y: canvasSize.height / 2) }
+
+    /// Everything at the bottom in one row: the helpers dock on the left (its guide card opens above it),
+    /// the legend and zoom in a single compact bar on the right. With the inspector open the legend steps
+    /// aside so the two never meet.
+    private var bottomBar: some View {
+        HStack(alignment: .bottom, spacing: 14) {
+            BrainCompanions(active: $guide)
+            Spacer(minLength: 0)
+            MapBar(
+                showLegend: selectedIndex == nil,
+                zoomIn: { followsFit = false; model.zoom(by: 1.3, about: viewCentre, size: canvasSize, immediate: false); revision &+= 1 },
+                zoomOut: { followsFit = false; model.zoom(by: 1 / 1.3, about: viewCentre, size: canvasSize, immediate: false); revision &+= 1 },
+                fit: { refit(animated: true) }
+            )
+            .padding(.trailing, rightInset > 0 ? rightInset : 0)
+            .animation(reduceMotion ? nil : BrainMetrics.spring, value: rightInset)
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
 
     private var filterChips: some View {
         HStack(spacing: 6) {
@@ -397,50 +440,51 @@ private struct SubjectChip: View {
     }
 }
 
-/// What size and brightness mean, drawn with the real node look.
-private struct BrainLegend: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            row(label: "Size · exercises done", dots: [(5, 0.8), (8, 0.8), (12, 0.8)])
-            row(label: "Brightness · mastery", dots: [(7, 0.35), (7, 0.65), (7, 1)])
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .glassPanel(cornerRadius: 12)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func row(label: LocalizedStringKey, dots: [(CGFloat, Double)]) -> some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 5) {
-                ForEach(Array(dots.enumerated()), id: \.offset) { _, dot in
-                    Circle().fill(Color.accentColor.opacity(dot.1)).frame(width: dot.0 * 1.6, height: dot.0 * 1.6).frame(width: 20)
-                }
-            }
-            Text(label).font(.system(size: 11)).foregroundStyle(.secondary)
-        }
-    }
-}
-
-private struct ZoomControls: View {
+/// Legend and zoom in one compact bar. The legend draws the real node look; it hides while a node
+/// card is open, leaving only the zoom.
+private struct MapBar: View {
+    let showLegend: Bool
     let zoomIn: () -> Void
     let zoomOut: () -> Void
     let fit: () -> Void
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let palette = BrainPalette(scheme: scheme)
         HStack(spacing: 0) {
+            if showLegend {
+                VStack(alignment: .leading, spacing: 5) {
+                    row(label: "Size · exercises done", dots: [(3.5, 0.8), (5, 0.8), (7, 0.8)])
+                    row(label: "Brightness · mastery", dots: [(5, 0.35), (5, 0.65), (5, 1)])
+                }
+                .padding(.horizontal, 12)
+                .accessibilityElement(children: .combine)
+                Rectangle().fill(palette.divider).frame(width: 1, height: 24)
+            }
             control("minus", "Zoom out", zoomOut)
             control("arrow.up.left.and.down.right.magnifyingglass", "Fit to window", fit)
             control("plus", "Zoom in", zoomIn)
         }
-        .glassPanel(cornerRadius: 10)
+        .frame(height: 44)
+        .glassPanel(cornerRadius: 14)
+    }
+
+    private func row(label: LocalizedStringKey, dots: [(CGFloat, Double)]) -> some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 3) {
+                ForEach(Array(dots.enumerated()), id: \.offset) { _, dot in
+                    Circle().fill(Color.accentColor.opacity(dot.1)).frame(width: dot.0 * 1.6, height: dot.0 * 1.6).frame(width: 12)
+                }
+            }
+            Text(label).font(.system(size: 10.5)).foregroundStyle(.secondary)
+        }
     }
 
     private func control(_ symbol: String, _ label: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .medium))
-                .frame(width: 34, height: 28)
+                .frame(width: 34, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(CardPressStyle(scale: 0.92))

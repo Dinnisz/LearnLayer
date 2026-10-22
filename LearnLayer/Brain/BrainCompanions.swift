@@ -5,10 +5,10 @@
 
 import SwiftUI
 
-/// The four helpers as companions in the corner of the map: a guide card that says what the chosen
-/// helper does, over a small dock to switch between them. Same body size for all four.
+/// The four helpers as a small dock at the bottom of the map. Collapsed by default; clicking one opens a
+/// compact guide card above the dock (one at a time), clicking it again or the × closes it.
 struct BrainCompanions: View {
-    @State private var active: BrainHelper? = .lupa
+    @Binding var active: BrainHelper?
     @State private var direction = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -22,7 +22,7 @@ struct BrainCompanions: View {
                         removal: .opacity
                     ))
             }
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(BrainHelper.allCases) { helper in
                     DockTile(helper: helper, isActive: active == helper) {
                         let order = BrainHelper.allCases
@@ -42,22 +42,21 @@ private struct GuideCard: View {
 
     var body: some View {
         let palette = BrainPalette(scheme: scheme)
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(palette.fieldFill)
-                HelperImage(helper: helper, bodySize: 44)
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.fieldFill)
+                HelperImage(helper: helper, bodySize: 22)
             }
-            .frame(width: 72, height: 72)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .frame(width: 52, height: 52)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(verbatim: helper.name)
-                        .font(.system(size: 15, weight: .semibold))
-                        .tracking(-0.2)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .tracking(-0.1)
                     Text(helper.role)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                     Spacer(minLength: 0)
                     Button(action: onClose) {
@@ -68,22 +67,15 @@ private struct GuideCard: View {
                     .accessibilityLabel(Text("Close"))
                 }
                 Text(helper.summary)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .lineSpacing(1.5)
-                Text(helper.gesture)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.8))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(palette.fieldFill, in: Capsule())
-                    .padding(.top, 4)
+                    .lineSpacing(1)
             }
         }
-        .padding(12)
-        .frame(width: 316, alignment: .leading)
-        .glassPanel(cornerRadius: 16)
+        .padding(10)
+        .frame(width: 322, alignment: .leading)
+        .glassPanel(cornerRadius: 14)
     }
 }
 
@@ -98,10 +90,10 @@ private struct DockTile: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                HelperImage(helper: helper, bodySize: 30)
+                HelperImage(helper: helper, bodySize: 24)
                     .offset(y: hovering && !reduceMotion ? -2 : 0)
             }
-            .frame(width: 52, height: 52)
+            .frame(width: 42, height: 42)
             .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
             .glassPanel(cornerRadius: 13, fillBoost: hovering ? 0.06 : 0)
             .overlay {

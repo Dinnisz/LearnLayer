@@ -91,6 +91,55 @@ struct BrainTests {
         }
     }
 
+    @Test func theFittedMapIsCentredInTheFreeAreaAtAnyWindowSizeOrInset() {
+        for (size, insets) in [
+            (CGSize(width: 956, height: 760), BrainGraphModel.Insets()),
+            (CGSize(width: 756, height: 640), BrainGraphModel.Insets(bottom: 176)),
+            (CGSize(width: 956, height: 760), BrainGraphModel.Insets(right: 336)),
+        ] {
+            let model = BrainGraphModel()
+            model.fit(in: size, insets: insets, animated: false)
+            let lo = model.screen(CGPoint(x: model.bounds.minX, y: model.bounds.minY), size: size)
+            let hi = model.screen(CGPoint(x: model.bounds.maxX, y: model.bounds.maxY), size: size)
+            // Everything inside the free rectangle, and the middle within a few points of its middle.
+            #expect(lo.x >= insets.left && hi.x <= size.width - insets.right)
+            #expect(lo.y >= insets.top && hi.y <= size.height - insets.bottom)
+            #expect(abs((lo.x + hi.x) / 2 - (insets.left + (size.width - insets.right)) / 2) < 3)
+        }
+    }
+
+    @Test func noTwoDrawnLabelsOrALabelAndANodeTouchAtAnyZoom() {
+        let model = BrainGraphModel()
+        for size in [CGSize(width: 956, height: 760), CGSize(width: 756, height: 640)] {
+            model.fit(in: size, animated: false)
+            let points = model.nodes.indices.map { model.screen(model.nodes[$0].base, size: size) }
+            let rects = model.visibleLabels(points: points, priority: model.nodes.indices.sorted { model.nodes[$0].concept.practice > model.nodes[$1].concept.practice }, focused: nil)
+            #expect(rects.count >= model.nodes.count / 6, "a fair share of labels should fit at the fitted zoom")
+            let list = Array(rects)
+            for a in list.indices {
+                for b in (a + 1)..<list.count { #expect(!list[a].value.intersects(list[b].value), "\(model.nodes[list[a].key].concept.id) / \(model.nodes[list[b].key].concept.id)") }
+                for (i, p) in points.enumerated() where i != list[a].key {
+                    #expect(!list[a].value.contains(p), "label of \(model.nodes[list[a].key].concept.id) covers a node")
+                }
+            }
+        }
+    }
+
+    @Test func subjectsStayClusteredAfterSpreading() {
+        let model = BrainGraphModel()
+        var sums: [BrainSubject: (CGPoint, Int)] = [:]
+        for n in model.nodes { let s = sums[n.concept.subject] ?? (.zero, 0); sums[n.concept.subject] = (CGPoint(x: s.0.x + n.base.x, y: s.0.y + n.base.y), s.1 + 1) }
+        let centres = sums.mapValues { CGPoint(x: $0.0.x / CGFloat($0.1), y: $0.0.y / CGFloat($0.1)) }
+        var own: CGFloat = 0, other: CGFloat = 0, ownN = 0, otherN = 0
+        for n in model.nodes {
+            for (subject, c) in centres {
+                let d = hypot(n.base.x - c.x, n.base.y - c.y)
+                if subject == n.concept.subject { own += d; ownN += 1 } else { other += d; otherN += 1 }
+            }
+        }
+        #expect(own / CGFloat(ownN) < 0.6 * other / CGFloat(otherN))
+    }
+
     @Test func nodeSizeGrowsWithPractice() {
         let model = BrainGraphModel()
         let ordered = model.nodes.sorted { $0.concept.practice < $1.concept.practice }
@@ -116,6 +165,12 @@ struct BrainTests {
         #expect(BrainShot.parse(["LearnLayer", "-brainShot", "folder"])?.screen == .folder)
         #expect(BrainShot.parse(["LearnLayer", "-brainShot", "brain"])?.screen == .brain)
         #expect(BrainShot.parse(["LearnLayer", "-AppleLanguages", "(pt-PT)", "-brainShot", "brain-inspector"])?.screen == .brainInspector)
+    }
+
+    @Test func theDebugArgumentsForTheGuideAndTheMenuCheckAreParsed() {
+        #expect(BrainShot.parseGuide(["-brainShotGuide", "eco"]) == .eco)
+        #expect(BrainShot.parseGuide(["-brainShotGuide", "nobody"]) == nil)
+        #expect(BrainShot.parseGuide([]) == nil)
     }
 
     @Test func theLaunchArgumentIgnoresWhatItDoesNotUnderstand() {

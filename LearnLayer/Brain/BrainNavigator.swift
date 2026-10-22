@@ -66,6 +66,24 @@ struct BrainShot: Equatable, Sendable {
     }
 
     static var requested: BrainShot? { parse(ProcessInfo.processInfo.arguments) }
+
+    /// DEBUG `-brainMenuTest <folders|brain>`: after 8 s, runs what the notch menu row runs. With
+    /// `-asAccessory` the app behaves like an LSUIElement agent (no Dock icon, never frontmost by itself).
+    static var menuTestSection: BrainNavigator.Section? {
+        let a = ProcessInfo.processInfo.arguments
+        guard let i = a.firstIndex(of: "-brainMenuTest"), i + 1 < a.count else { return nil }
+        switch a[i + 1] {
+        case "folders": return .folders
+        case "brain": return .brain
+        default: return nil
+        }
+    }
+
+    /// `-brainShotGuide <lupa|compasso|eco|voz>`: the map opens with that helper's guide card expanded.
+    static func parseGuide(_ arguments: [String]) -> BrainHelper? {
+        guard let i = arguments.firstIndex(of: "-brainShotGuide"), i + 1 < arguments.count else { return nil }
+        return BrainHelper(rawValue: arguments[i + 1])
+    }
 }
 
 // MARK: - Window
