@@ -20,6 +20,7 @@ struct QuestionOverlay: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.voiceTutor) private var voiceTutor
+    @AppStorage(AppPreferences.mascotKey) private var mascotOn = true
     @Environment(\.mascotController) private var mascotController
     @State private var isShown = false
     /// How tall the similar question drawn in place of the original is.
@@ -162,7 +163,7 @@ struct QuestionOverlay: View {
                 // Every stage has the tutor: a question or a selected passage. One sphere, in a
                 // layer over the rest that takes no room; only the sphere takes clicks. A click
                 // explains the steps on screen; with none, it starts or stops Talk.
-                if let voice = voiceTutor {
+                if mascotOn, let voice = voiceTutor {
                     VoiceMascotExerciseOverlay(
                         session: voice, orbSpace: tutorOrbSpace, isVisible: isShown && arrived,
                         onTap: {

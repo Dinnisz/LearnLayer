@@ -33,6 +33,11 @@ final class AnywhereController {
     /// ⌥-click elsewhere says what to do, and listening starts by itself as
     /// soon as the permission is back.
     func startIfAllowed() {
+        // Turned off in Settings: nothing is installed or watched.
+        guard AppPreferences.standard.anywhereEnabled else {
+            stopListening()
+            return
+        }
         guard AccessibilityReader.isTrusted else {
             watchWhileUntrusted()
             return
@@ -60,6 +65,24 @@ final class AnywhereController {
         refreshOwnWindowFrames()
         AccessibilityReader.enableRunningBrowsers()
         NotchPillController.shared.island.offersAnywhere = !model.isEnabled
+    }
+
+    /// The Settings switch: on starts listening (if Accessibility is granted), off removes the tap.
+    func setEnabled(_ enabled: Bool) {
+        AppPreferences.standard.anywhereEnabled = enabled
+        if enabled { startIfAllowed() } else { stopListening() }
+    }
+
+    /// Settings turned ⌥-click off: the tap and every watcher go.
+    func stopListening() {
+        ClickMonitor.shared.stop()
+        trustTimer?.invalidate()
+        trustTimer = nil
+        if let untrustedMonitor { NSEvent.removeMonitor(untrustedMonitor); self.untrustedMonitor = nil }
+        framesTimer?.invalidate()
+        framesTimer = nil
+        model.isEnabled = false
+        NotchPillController.shared.island.offersAnywhere = true
     }
 
     /// The tap runs off the main thread and can't ask AppKit: it reads a copy of
@@ -117,6 +140,8 @@ final class AnywhereController {
 
     /// Asks for the permission, then starts as soon as it is granted.
     func turnOn() {
+        // The student asked for it, so a switch left off in Settings goes back on.
+        AppPreferences.standard.anywhereEnabled = true
         AccessibilityReader.requestTrust()
         trustTimer?.invalidate()
         var checks = 0

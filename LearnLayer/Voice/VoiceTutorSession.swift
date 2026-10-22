@@ -42,7 +42,8 @@ final class VoiceTutorSession {
     private(set) var spokenSentence: String?
     /// The mark the orb is pointing at.
     private(set) var focusMark: Int?
-    private(set) var muted = false
+    /// Starts muted when Settings has the voice off; the orb's mute button still toggles it.
+    private(set) var muted = !AppPreferences.standard.voiceEnabled
     private(set) var notice: String?
     private(set) var errorMessage: String?
     private(set) var holdingTalk = false
@@ -206,7 +207,7 @@ final class VoiceTutorSession {
         markSpans = [:]
         focusMark = nil
         cues = []
-        muted = false
+        muted = !AppPreferences.standard.voiceEnabled
         notice = nil
         errorMessage = nil
         level = 0
@@ -252,7 +253,7 @@ final class VoiceTutorSession {
         markSpans = [:]
         focusMark = nil
         cues = []
-        muted = false
+        muted = !AppPreferences.standard.voiceEnabled
         notice = nil
         errorMessage = nil
         level = 0
@@ -327,6 +328,7 @@ final class VoiceTutorSession {
     private func speak(_ reply: VoiceTutorReply, languageCode: String) async {
         let generation = speechGeneration
         explanationStartedAt = Date.timeIntervalSinceReferenceDate
+        speaker.setMuted(muted)
         let selection = SpeechVoicePlan.selection(
             locale: languageCode, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
         )

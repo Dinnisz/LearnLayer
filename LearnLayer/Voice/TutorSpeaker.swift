@@ -19,6 +19,7 @@ final class TutorSpeaker {
     private var timeout: Task<Void, Never>?
     private var wait: CheckedContinuation<Void, Never>?
     private(set) var isPlaying = false
+    private var isMuted = false
 
     func play(
         mp3 data: Data, muted: Bool, spokenLength: Int = 0, decodedDuration: Double = 0,
@@ -94,6 +95,7 @@ final class TutorSpeaker {
         relay.onRange = onRange
         isPlaying = true
         let utterance = AVSpeechUtterance(string: spoken)
+        utterance.volume = isMuted ? 0 : 1
         utterance.voice = Self.voice(for: spoken, locale: locale)
         onFraction(0, 0)
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -110,6 +112,7 @@ final class TutorSpeaker {
     }
 
     func setMuted(_ muted: Bool) {
+        isMuted = muted
         player?.volume = muted ? 0 : 1
         guard let synthesizer else { return }
         if muted {

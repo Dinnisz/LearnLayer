@@ -39,6 +39,8 @@ final class ClickMonitor: @unchecked Sendable {
     var onFailSafe: ((TapHealth.Verdict) -> Void)?
     /// Whether this process may filter input right now. Read again every second.
     var isTrusted: () -> Bool = { AXIsProcessTrusted() }
+    /// Settings › Permissions can turn ⌥-click off; then no tap is installed at all.
+    var isAllowedByUser: () -> Bool = { AppPreferences.standard.anywhereEnabled }
 
     private var health = TapHealth()
     private var watchdog: Timer?
@@ -64,6 +66,7 @@ final class ClickMonitor: @unchecked Sendable {
     @discardableResult
     func start() -> Bool {
         guard tap == nil else { return true }
+        guard isAllowedByUser() else { return false }
         // Without the permission (or with a stale one after a rebuild) an
         // active tap must never be installed: it can hold the Mac's input.
         guard isTrusted() else { return false }
