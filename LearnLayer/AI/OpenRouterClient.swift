@@ -203,6 +203,10 @@ struct OpenRouterClient {
         itemSpend?.add(cost: billed, tokens: usage.billedTokens)
         if let url {
             snapshot.save(to: url)
+            UsageLog.append(
+                UsageEntry(date: Date(), model: model, cost: billed, tokens: usage.billedTokens),
+                to: UsageLog.fileURL(besideLedger: url)
+            )
         }
     }
 
