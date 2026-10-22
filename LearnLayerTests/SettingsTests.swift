@@ -217,6 +217,39 @@ struct SettingsTests {
         }
     }
 
+    @Test func mascotOffLeavesNoSphereInTheFigures() throws {
+        let target = Point2D(x: 3, y: 2)
+        let off = MascotTrip(target: target, shown: false)
+        var canvas = FigureCanvas(language: "en")
+        canvas.mascotFace(trip: off, centerX: "1", centerY: "1")
+        #expect(canvas.elements.isEmpty)
+        canvas.mascotBody(trip: off, centerX: "1", centerY: "1", shape: [Point2D(x: 0, y: 0), Point2D(x: 1, y: 0), Point2D(x: 0, y: 1)])
+        #expect(canvas.elements.count == 1)
+        #expect(canvas.elements[0].morph == "1")
+        // At the first frame the object is already at its target, wherever the body rests.
+        let scene = Illustration(
+            title: "t", width: 6, height: 6, duration: 8, parameters: nil,
+            elements: [.init(kind: .point, x: off.x, y: off.y)], mascotHoldsUntil: off.holdsUntil
+        )
+        let compiled = CompiledIllustration(scene)
+        let x = try #require(compiled.value(scene.elements[0].x, ["t": 0, "mascotX": 5.0, "mascotY": 1.0]))
+        #expect(abs(x - 3.0) < 1e-9)
+        #expect(off.morphEnd < 1)
+
+        var on = FigureCanvas(language: "en")
+        on.mascotFace(trip: MascotTrip(target: target, shown: true), centerX: "1", centerY: "1")
+        #expect(!on.elements.isEmpty)
+    }
+
+    @Test func theMascotPreferenceIsTheOneEveryPlacementReads() {
+        #expect(AppPreferences.mascotKey == "mascotEnabled")
+        let suite = UserDefaults(suiteName: "learnlayer-mascot-\(UUID().uuidString)")!
+        let preferences = AppPreferences(defaults: suite)
+        preferences.mascotEnabled = false
+        #expect(!suite.bool(forKey: AppPreferences.mascotKey))
+        #expect(!MascotTrip(target: Point2D(x: 0, y: 0), shown: preferences.mascotEnabled).shown)
+    }
+
     @Test func everyCatalogStringHasPortuguese() throws {
         let missing = try catalog().filter { !$0.key.isEmpty && portuguese($0.value) == nil }.map(\.key)
         #expect(missing.isEmpty, "no pt-PT for: \(missing)")

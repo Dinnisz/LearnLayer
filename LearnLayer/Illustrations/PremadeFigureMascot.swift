@@ -13,13 +13,19 @@ import Foundation
 struct MascotTrip {
     var corner = CompiledIllustration.defaultMascotStart
     var target: Point2D
-    var moveStart = 0.4, moveEnd = 3.6
-    var morphStart = 3.0, morphEnd = 4.6
+    /// False when Settings turned the mascot off: there is no sphere, so the object is
+    /// there from the first frame and the rest of the scene runs on a short lead-in.
+    var shown = AppPreferences.standard.mascotEnabled
     var radius = 0.3
     var hop = 0.4
 
-    var travel: String { Anim.smootherRamp(moveStart, moveEnd) }
-    var morph: String { Anim.springRamp(morphStart, morphEnd) }
+    var moveStart: Double { shown ? 0.4 : 0.1 }
+    var moveEnd: Double { shown ? 3.6 : 0.3 }
+    var morphStart: Double { shown ? 3.0 : 0.1 }
+    var morphEnd: Double { shown ? 4.6 : 0.3 }
+
+    var travel: String { shown ? Anim.smootherRamp(moveStart, moveEnd) : "1" }
+    var morph: String { shown ? Anim.springRamp(morphStart, morphEnd) : "1" }
 
     /// Where the sphere is on its way; it rests at `target`.
     var x: String { "mascotX+(\(Anim.lit(target.x))-mascotX)*\(travel)" }
@@ -232,6 +238,7 @@ extension FigureCanvas {
     /// The app's mascot face on the orb: the thin white ring round it and two eyes. They shrink away as the
     /// outline starts to morph, so the new form is not left wearing a face.
     mutating func mascotFace(trip: MascotTrip, centerX: String, centerY: String) {
+        guard trip.shown else { return }
         let r = trip.radius, halo = 0.27 * r
         let fade = Anim.smootherRamp(trip.morphStart - 0.2, trip.morphStart + 0.35)
         let visible = "\(Anim.lit(trip.morphStart + 0.35))-t"

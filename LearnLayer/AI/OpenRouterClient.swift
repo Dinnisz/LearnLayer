@@ -99,7 +99,6 @@ struct OpenRouterClient {
     /// request leaves reasoning to the model's default.
     private static var reasoningRequired: Set<String> = []
 
-    #if DEBUG
     /// Lifetime cost of every launch, reloaded from disk.
     static var ledger: CostLedger {
         loadLedgerIfNeeded()
@@ -263,7 +262,6 @@ struct OpenRouterClient {
             ledgerStorage = CostLedger.load(from: url)
         }
     }
-    #endif
     /// Schemas a provider found too large to enforce strictly; for them the
     /// schema is described in the prompt and plain JSON is asked for instead.
     private static var looseSchemas: Set<String> = ["solution", "illustration"]
@@ -542,15 +540,11 @@ struct OpenRouterClient {
             // delay and eats the token budget.
             body["reasoning"] = ["enabled": false]
         }
-        #if DEBUG
         let estimate = schemaName == "voiceTutor"
             ? Self.estimatedVoiceTutorCallCost(model: model, maxTokens: maxTokens)
             : Self.estimatedCallCost(model: model, imageCount: images.count, maxTokens: maxTokens)
         guard let hold = Self.reserve(estimate: estimate) else { throw Failure.costCap }
         defer { Self.abandon(hold) }
-        #else
-        let hold: CallHold? = nil
-        #endif
 
         if let onContent {
             body["stream"] = true
@@ -565,10 +559,8 @@ struct OpenRouterClient {
             throw Failure.http(status: status, message: Self.errorMessage(in: data))
         }
         let usage = ReportedUsage(responseBody: data)
-        #if DEBUG
         // A cut-off reply was still billed, so it counts before the throw.
         Self.record(usage, model: model, hold: hold)
-        #endif
         if Self.finishReason(in: data) == "length" {
             throw Failure.cutOff(maxTokens, partial: (try? Self.content(ofResponse: data)) ?? "")
         }
@@ -602,9 +594,7 @@ struct OpenRouterClient {
         var toolCallSettled = false
         // A stream that breaks or is rejected was still billed. Count it on the way out.
         defer {
-            #if DEBUG
             Self.record(running, model: model, hold: hold)
-            #endif
         }
         do {
             for try await line in bytes.lines {

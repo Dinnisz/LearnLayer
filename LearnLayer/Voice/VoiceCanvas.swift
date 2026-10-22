@@ -96,6 +96,7 @@ private struct VoiceFormula: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mascotController) private var mascotController
+    @AppStorage(AppPreferences.mascotKey) private var mascotOn = true
     /// The symbol whose neighbours last moved aside, so they can slide back.
     @State private var spreadSymbol: [Int]?
     /// The symbol whose neighbours are aside right now, as animated.
@@ -245,7 +246,7 @@ private struct VoiceFormula: View {
                     .transition(.opacity)
                 }
             }
-            if let orb, mascotController == nil, let followed {
+            if mascotOn, let orb, mascotController == nil, let followed {
                 // No stage to move across, as in a still frame: the orb sits over the mark.
                 VoiceMascotView(frame: orb)
                     .orbGeometry(orbSpace)
