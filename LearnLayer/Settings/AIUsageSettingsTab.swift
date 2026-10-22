@@ -1,53 +1,33 @@
 //
-//  SettingsView.swift
+//  AIUsageSettingsTab.swift
 //  LearnLayer
 //
 
 import SwiftUI
 
-struct SettingsView: View {
+/// The model, the key, the voice and what the month has cost so far.
+struct AIUsageSettingsTab: View {
+    var usage: UsageSource = UsageLog(url: UsageLog.defaultFileURL ?? URL(fileURLWithPath: "/dev/null"))
+    @State private var monthlySpend = 0.0
     @State private var key = ""
     @State private var hasKey = KeychainStore.hasOpenRouterKey
     @State private var saveFailed = false
-    @State private var countsDownToExam = StudyStore.shared.examDate != nil
-    @State private var examDate = StudyStore.shared.examDate ?? Date()
-    @State private var subjectChoice = SettingsView.subjectChoice(from: StudyStore.shared.preferredSubject)
-    @State private var customSubject = SettingsView.customSubject(from: StudyStore.shared.preferredSubject)
     @AppStorage(AISettings.modelKey) private var model = ""
     @AppStorage(AISettings.figureModelKey) private var figureModel = ""
     @AppStorage(AISettings.speechModelKey) private var speechModel = ""
     @AppStorage(AISettings.elevenLabsVoiceKey) private var voiceID = ""
     @AppStorage(AISettings.talkKeyStorage) private var talkKey = TalkKey.option.rawValue
 
-    private var store: StudyStore { StudyStore.shared }
-
     var body: some View {
         Form {
             Section {
-                Toggle("Count down to an exam", isOn: $countsDownToExam)
-                    .onChange(of: countsDownToExam) { _, on in
-                        store.setExamDate(on ? examDate : nil)
-                    }
-                if countsDownToExam {
-                    DatePicker("Exam date", selection: $examDate, displayedComponents: .date)
-                        .onChange(of: examDate) { _, date in
-                            store.setExamDate(date)
-                        }
+                LabeledContent("This month") {
+                    Text(monthlySpend, format: .currency(code: "USD"))
+                        .monospacedDigit()
                 }
-                Picker("Subject", selection: $subjectChoice) {
-                    Text("Not set").tag("")
-                    ForEach(ExamSubject.allCases) { subject in
-                        Text(LocalizedStringKey(subject.rawValue)).tag(subject.rawValue)
-                    }
-                    Text("Other").tag("other")
-                }
-                .onChange(of: subjectChoice) { _, _ in
-                    applySubject()
-                }
-                if subjectChoice == "other" {
-                    TextField("Add a subject", text: $customSubject)
-                        .onChange(of: customSubject) { _, _ in applySubject() }
-                }
+                Text("Counted on this Mac from the replies OpenRouter billed. Your OpenRouter dashboard has the exact figure.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
             Section {
                 SecureField("OpenRouter API key", text: $key)
@@ -94,28 +74,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460)
-    }
-
-    private func applySubject() {
-        if subjectChoice.isEmpty {
-            store.setPreferredSubject(nil)
-        } else if subjectChoice == "other" {
-            store.setPreferredSubject(customSubject)
-        } else {
-            store.setPreferredSubject(subjectChoice)
-        }
-    }
-
-    private static func subjectChoice(from preferred: String?) -> String {
-        guard let preferred, !preferred.isEmpty else { return "" }
-        if ExamSubject.allCases.contains(where: { $0.rawValue == preferred }) { return preferred }
-        return "other"
-    }
-
-    private static func customSubject(from preferred: String?) -> String {
-        guard let preferred, !ExamSubject.allCases.contains(where: { $0.rawValue == preferred }) else { return "" }
-        return preferred
+        .onAppear { monthlySpend = usage.monthlyTotal() }
     }
 
     private var statusText: LocalizedStringKey {
