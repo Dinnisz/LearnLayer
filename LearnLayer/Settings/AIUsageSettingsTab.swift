@@ -10,9 +10,9 @@ struct AIUsageSettingsTab: View {
     var usage: UsageSource = UsageLog(url: UsageLog.defaultFileURL ?? URL(fileURLWithPath: "/dev/null"))
     @State private var monthlySpend = 0.0
     @State private var key = ""
-    @State private var hasKey = KeychainStore.hasOpenRouterKey
+    @State private var hasKey = !SettingsDebugStates.forcesNoKey && KeychainStore.hasOpenRouterKey
     @State private var saveFailed = false
-    @State private var isAddingKey = false
+    @State private var isAddingKey = SettingsDebugStates.forcesAddingKey
     @FocusState private var keyFocused: Bool
     @AppStorage(AISettings.modelKey) private var model = ""
     @AppStorage(AISettings.figureModelKey) private var figureModel = ""
@@ -53,7 +53,7 @@ struct AIUsageSettingsTab: View {
                         .multilineTextAlignment(.trailing)
                 }
             } footer: {
-                SettingsFooter("Leave a field empty to use the default. Any model id from openrouter.ai/models works. Without a key, this Mac speaks.")
+                SettingsFooter("Leave a field empty to use the default. Any model id from openrouter.ai/models works.")
             }
         }
         .formStyle(.grouped)
@@ -113,6 +113,8 @@ struct AIUsageSettingsTab: View {
     private var footerText: LocalizedStringKey {
         saveFailed
             ? "The key couldn’t be saved in your Keychain."
+            : !hasKey
+            ? "Without a key, this Mac speaks. Add an OpenRouter key to use the AI and the paid voice."
             : "Counted on this Mac from the replies OpenRouter billed. Your OpenRouter dashboard has the exact figure."
     }
 }

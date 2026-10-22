@@ -176,12 +176,12 @@
         }
       }
     },
-    "Leave a field empty to use the default. Any model id from openrouter.ai/models works. Without a key, this Mac speaks." : {
+    "Leave a field empty to use the default. Any model id from openrouter.ai/models works." : {
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deixa um campo vazio para usar o valor predefinido. Qualquer id de modelo de openrouter.ai/models serve. Sem chave, é este Mac que fala."
+            "value" : "Deixa um campo vazio para usar o valor predefinido. Qualquer id de modelo de openrouter.ai/models serve."
           }
         }
       }
@@ -2337,6 +2337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este mês"
+          }
+        }
+      }
+    },
+    "Without a key, this Mac speaks. Add an OpenRouter key to use the AI and the paid voice." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem chave, é este Mac que fala. Adiciona uma chave do OpenRouter para usar a IA e a voz paga."
           }
         }
       }

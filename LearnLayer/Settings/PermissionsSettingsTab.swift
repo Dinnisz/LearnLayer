@@ -9,9 +9,16 @@ import SwiftUI
 /// Whether Accessibility and Screen Recording are granted, checked once a second
 /// while this tab is on screen, and the ⌥-click switch.
 struct PermissionsSettingsTab: View {
-    @State private var accessibility = AXIsProcessTrusted()
-    @State private var screenRecording = CGPreflightScreenCaptureAccess()
+    @State private var accessibility = Self.accessibilityGranted
+    @State private var screenRecording = Self.screenRecordingGranted
     @AppStorage(AppPreferences.anywhereKey) private var anywhereEnabled = true
+
+    private static var accessibilityGranted: Bool {
+        !SettingsDebugStates.forcesPermissionsDenied && AXIsProcessTrusted()
+    }
+    private static var screenRecordingGranted: Bool {
+        !SettingsDebugStates.forcesPermissionsDenied && CGPreflightScreenCaptureAccess()
+    }
 
     var body: some View {
         Form {
@@ -46,8 +53,8 @@ struct PermissionsSettingsTab: View {
         .task {
             // Re-read every second while the tab is visible; cancelled when it closes.
             while !Task.isCancelled {
-                accessibility = AXIsProcessTrusted()
-                screenRecording = CGPreflightScreenCaptureAccess()
+                accessibility = Self.accessibilityGranted
+                screenRecording = Self.screenRecordingGranted
                 try? await Task.sleep(for: .seconds(1))
             }
         }

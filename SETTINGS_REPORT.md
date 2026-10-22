@@ -26,6 +26,7 @@ Six local commits on top of `origin/main` (011139c). Nothing pushed, no PR, no p
    - **The monthly total starts at $0 and only counts calls made from this build on.** Earlier spend is not in any file.
    - `protocol UsageSource { entries() }` plus `monthlyTotal(containing:calendar:)` give the total. `UsageLog` is the real source.
    - `VoiceTutorSpend.record` is `#if DEBUG` only, so in Release the ElevenLabs speech spend never reaches the ledger or the log, and the monthly figure under-counts voice. I did not change this (cost-cap behaviour). It needs your decision.
+   - (Fixed in Pass 3.)
    - **Greyed out in the test build: not done.** No UI-level test-build flag exists, only XCTest environment detection inside the ledger. The tab is not disabled.
 6. **pt-PT — done.**
    - Fixed the leaks: Today, Review today’s cards, Weak spots, Capture an area, Explain selected text, Next, No reviews due today, Turn on ⌥-click.
@@ -87,3 +88,27 @@ Two rounds, pt-PT screenshots of each tab (`~/llxfer/settings-shots/`). Window i
 - A shared `SettingsFooter` keeps footers the same size, colour and alignment. First attempt used `.multilineTextAlignment(.trailing)` on the whole AI form, which right-aligned the footers. It is now scoped to the text fields.
 - Nine new strings with pt-PT added to the catalog, and to the pt-PT test.
 - Not checked on screen: the "Não permitido" state, the "Add Key…" and field states, the expanded "Advanced" group, and light mode, Reduce Transparency or larger text sizes. `SettingsTests` pass (13).
+
+## Pass 3
+**1. Voice spend in every build.**
+- The whole ledger block in `OpenRouterClient` (`record`, `reserve`, `abandon`, the ledger file and the `usage.jsonl` append) was inside `#if DEBUG`, and so were the call sites. In Release, neither voice nor model calls reached the ledger or the log. The earlier note that only speech was missed was too narrow.
+- Removed those guards, here and in `VoiceTutorSpend` and `VoiceTutorSession`. `VoiceCheck` stays DEBUG as a whole.
+- Cap semantics are unchanged: `costCap` is only set by the `-costCap` launch argument (not parsed in Release), so with no cap `reserve` still always allows the call. Release now simply records what was spent.
+- New test `voiceSpendReachesTheLedgerAndTheUsageLog` (no network): reserve and record a spoken text, then check the line in `usage.jsonl` and the ledger file. It looks for its own line, because the ledger override is process-wide and parallel tests can add lines.
+
+**2. "Mascote" off, everywhere.**
+- Placements: the exercise overlay was already gated in `QuestionOverlay`. Now also gated: the inline voice canvas (`VoiceTutorInlineView` passes no perched orb and no band; `VoiceCanvas`'s still-frame orb), `VoiceCheck`'s frames.
+- The figure sphere: physics figures start with the mascot sphere flying in and morphing into the car, ball or block. With the mascot off, `MascotTrip.shown` is false: the object is at its target from the first frame, no sphere or face, and the lead-in is 0.3 s instead of 4.6 s. The preference is read when the figure is built, so a figure already cached or on screen keeps its old form until it is rebuilt.
+- Not changed: `MascotDemoView` (a demo window, only reachable by launch argument).
+- Tests: `mascotOffLeavesNoSphereInTheFigures` (no face, immediate morph, object at target at t=0 whatever the body's position) and `theMascotPreferenceIsTheOneEveryPlacementReads`. The existing `aTripStartsFromTheBodyAndFallsBackToTheCorner` now passes `shown: true`, so it no longer depends on this Mac's preference. The SwiftUI gating itself (`@AppStorage` in views) is not unit tested; there is no view-level harness.
+
+**3. Visual states** (`~/llxfer/settings-shots/states/`, window-only; script `~/llxfer/settings/shots-states.sh`).
+- DEBUG-only launch arguments, not compiled into Release: `-settingsForceNoKey`, `-settingsForceAddingKey`, `-settingsForcePermissionsDenied` (`SettingsDebugStates`). The Keychain and macOS privacy settings are never touched.
+- Light mode needs `-NSRequiresAquaSystemAppearance YES` (`-AppleInterfaceStyle Light` was ignored). All four tabs look right in light.
+- "Não permitido" looks fine: grey ! and label, button below, no overlap.
+- No-key AI tab: found one problem. "Sem chave, é este Mac que fala" was in the footer of the Advanced group, away from the key. It is now the footer of the OpenRouter section when there is no key: "Sem chave, é este Mac que fala. Adiciona uma chave do OpenRouter para usar a IA e a voz paga." The Advanced footer lost that sentence. New string has pt-PT and is in the pt-PT test.
+- Not checked: Reduce Transparency, larger text sizes, the expanded Advanced group.
+
+**4. Tests and builds.**
+- `-only-testing` SettingsTests, CostLedgerTests, VoiceTutorTests, FinalUXFixTests: 69 passed (ran VoiceFlowTests too in an earlier run, 94 passed).
+- Release build (`-derivedDataPath /tmp/llwt-settings-dd`): succeeded. Debug build: succeeded.

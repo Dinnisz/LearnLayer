@@ -177,6 +177,7 @@ struct SettingsTests {
             "Delete every card, subject and exam date on this Mac.",
             // New: notch item and tabs.
             "Settings…", "General", "Permissions", "AI & Usage", "Data & Privacy",
+            "Without a key, this Mac speaks. Add an OpenRouter key to use the AI and the paid voice.",
             // New: General.
             "Default subject", "Voice", "Mascot", "Language", "Same as the Mac", "How to use",
             "Open a PDF and click an equation or an exercise.",
