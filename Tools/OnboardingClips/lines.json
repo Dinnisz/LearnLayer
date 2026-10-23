@@ -1,0 +1,12 @@
+{
+  "welcome": {"pt": "Olá! Sou o LearnLayer. Explico-te qualquer pergunta, passo a passo.", "en": "Hi! I'm LearnLayer. I explain any question, step by step."},
+  "language": {"pt": "Em que língua falamos? Podes mudar isto mais tarde.", "en": "Which language should we use? You can change this later."},
+  "mic": {"pt": "Primeiro, consigo ouvir-te? Diz qualquer coisa em voz alta.", "en": "First, can I hear you? Say anything out loud."},
+  "talk": {"pt": "Mantém premidas as teclas Control e Option, diz olá e larga.", "en": "Hold Control and Option together, say hi, then let go."},
+  "talkReply": {"pt": "Olá! Ouvi-te bem.", "en": "Hi! I heard you."},
+  "permissions": {"pt": "Preciso de três permissões. Uma de cada vez, sem pressa.", "en": "I need three permissions. One at a time, no rush."},
+  "tryIt": {"pt": "Experimenta numa pergunta. Mantém a tecla Option premida e clica.", "en": "Try it on a question. Hold the Option key and click."},
+  "look": {"pt": "Escolhe uma cor para mim. Só muda a minha cor.", "en": "Pick a colour for me. It only changes my colour."},
+  "plan": {"pt": "Começa grátis. Mudas de plano quando quiseres.", "en": "Start free. Change plan any time."},
+  "done": {"pt": "Está tudo pronto. Podes começar quando quiseres.", "en": "You're all set. Start whenever you like."}
+}

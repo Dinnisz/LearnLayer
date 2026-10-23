@@ -26,3 +26,7 @@ DerivedData/
 
 # Exam papers and reports for the evaluations (the student's material)
 .eval/
+
+# Local run notes
+.night/
+.eval/
