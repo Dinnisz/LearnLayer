@@ -15,10 +15,9 @@ extension Notification.Name {
 /// activate, open, then raise the window once it exists.
 @MainActor
 enum WindowRouter {
-    /// How to open the two SwiftUI windows. The notch view fills these from its environment.
+    /// How to open the one SwiftUI window. The notch view fills this from its environment.
     struct Openers {
-        var settings: () -> Void
-        var brainWindow: () -> Void
+        var home: () -> Void
     }
 
     /// Activate, run `open`, then raise the window whose identifier contains `fragment`.
@@ -32,39 +31,23 @@ enum WindowRouter {
         }
     }
 
-    static func showSettings(_ openers: Openers) {
-        present(identifierContaining: "settings", open: openers.settings)
+    /// Opens the LearnLayer window on `route`; with none, on the section it was last showing.
+    static func showHome(_ route: HomeRoute? = nil, navigator: HomeNavigator = .shared, openers: Openers) {
+        if let route { navigator.select(route) }
+        present(identifierContaining: "home", open: openers.home)
     }
 
-    static func showBrainWindow(_ openers: Openers) {
-        present(identifierContaining: "brain", open: openers.brainWindow)
-    }
-
-    /// Opens the window a route points at, on the right page. Review panels are not windows:
-    /// the caller handles `.panel` (it needs the notch's review controller).
-    @discardableResult
-    static func open(_ route: HomeRoute, openers: Openers) -> Bool {
-        switch route.target {
-        case .settings(let section):
-            UserDefaults.standard.set(section.rawValue, forKey: "settingsTab")
-            showSettings(openers)
-            return true
-        case .brain(let section):
-            if section == .folders { BrainNavigator.shared.showFolders() } else { BrainNavigator.shared.showBrain() }
-            showBrainWindow(openers)
-            return true
-        case .panel:
-            return false
-        }
+    /// Every route is a section of the one window. The notch's Today and Reviews rows still open the
+    /// quick floating panels (`ReviewPanelController`), but links go to the window.
+    static func open(_ route: HomeRoute, openers: Openers) {
+        showHome(route, openers: openers)
     }
 
     /// A `learnlayer://…` link. True when it was one of ours (so the caller doesn't treat it as a document).
-    /// Panels go through `panel`, windows through `openers`.
     @discardableResult
-    static func handle(_ url: URL, openers: Openers, panel: (HomeRoute.ReviewPanel) -> Void) -> Bool {
+    static func handle(_ url: URL, openers: Openers) -> Bool {
         guard url.scheme?.lowercased() == HomeRoute.scheme else { return false }
-        guard let route = HomeRoute.parse(url) else { return true }
-        if !open(route, openers: openers), case .panel(let which) = route.target { panel(which) }
+        if let route = HomeRoute.parse(url) { open(route, openers: openers) }
         return true
     }
 }

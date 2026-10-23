@@ -9,6 +9,7 @@ import SwiftUI
 struct WeakSpotsView: View {
     let store: StudyStore
     let onOpen: ((ReviewCard) -> Void)?
+    var embedded = false
     let onClose: () -> Void
 
     @State private var practising: StudyStore.TopicStanding?
@@ -16,7 +17,7 @@ struct WeakSpotsView: View {
 
     var body: some View {
         if let practising {
-            ReviewView(store: store, cards: practising.cards, onOpen: onOpen) { self.practising = nil }
+            ReviewView(store: store, cards: practising.cards, onOpen: onOpen, embedded: embedded) { self.practising = nil }
         } else {
             list
         }
@@ -42,13 +43,7 @@ struct WeakSpotsView: View {
                 }
             }
         }
-        .padding(.horizontal, 36)
-        .padding(.top, 34)
-        .padding(.bottom, 24)
-        .frame(width: 620, height: 540, alignment: .topLeading)
-        .background(.ultraThinMaterial)
-        .foregroundStyle(.white)
-        .background(Button("", action: onClose).keyboardShortcut(.cancelAction).opacity(0))
+        .studyPanel(embedded: embedded, alignment: .topLeading, onClose: onClose)
     }
 
     private func row(_ standing: StudyStore.TopicStanding) -> some View {

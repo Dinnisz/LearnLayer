@@ -6,6 +6,7 @@ struct TodayOverviewView: View {
     let onReview: () -> Void
     let onWeakSpots: () -> Void
     let onOpenDocument: (String) -> Void
+    var embedded = false
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,13 +29,7 @@ struct TodayOverviewView: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, 36)
-        .padding(.top, 34)
-        .padding(.bottom, 24)
-        .frame(width: 620, height: 540, alignment: .topLeading)
-        .background(.ultraThinMaterial)
-        .foregroundStyle(.white)
-        .background(Button("", action: onClose).keyboardShortcut(.cancelAction).opacity(0))
+        .studyPanel(embedded: embedded, alignment: .topLeading, onClose: onClose)
     }
 
     private var header: some View {

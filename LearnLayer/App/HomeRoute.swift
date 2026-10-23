@@ -6,36 +6,87 @@
 import Foundation
 
 /// Where a link or a button can send the student. `learnlayer://…` links parse to one of these;
-/// the notch, the menu and error banners will use the same values.
+/// the notch, the menu and error banners use the same values. Each one is a section of the LearnLayer window.
 enum HomeRoute: String, CaseIterable, Hashable, Sendable {
     case today, topics, brain, reviews, account, plan, general, permissions, ai, data
 
     static let scheme = "learnlayer"
 
-    /// What opening the route does today. The unified window (phase 4) will host all of them.
-    enum Target: Equatable, Sendable {
-        case settings(SettingsSection)
-        case brain(BrainNavigator.Section)
-        /// The floating review panels the notch opens.
-        case panel(ReviewPanel)
+    /// The three sidebar groups of the LearnLayer window.
+    enum Group: CaseIterable, Sendable {
+        case study, account, settings
+
+        /// Key in `Localizable.xcstrings`.
+        var titleKey: String {
+            switch self {
+            case .study: "Study"
+            case .account: "Account"
+            case .settings: "Settings"
+            }
+        }
+
+        var routes: [HomeRoute] { HomeRoute.allCases.filter { $0.group == self } }
     }
 
-    enum ReviewPanel: Equatable, Sendable { case today, reviews }
-
-    var target: Target {
+    var group: Group {
         switch self {
-        case .today: .panel(.today)
-        case .reviews: .panel(.reviews)
-        case .topics: .brain(.folders)
-        case .brain: .brain(.brain)
-        // There is no Account page yet; the Plan page holds the sign-in row.
-        case .account, .plan: .settings(.plan)
-        case .general: .settings(.general)
-        case .permissions: .settings(.permissions)
-        case .ai: .settings(.ai)
-        case .data: .settings(.data)
+        case .today, .topics, .brain, .reviews: .study
+        case .account, .plan: .account
+        case .general, .permissions, .ai, .data: .settings
         }
     }
+
+    /// Key in `Localizable.xcstrings` for the sidebar row.
+    var titleKey: String {
+        switch self {
+        case .today: "Today"
+        case .topics: "Topics"
+        case .brain: "Brain"
+        case .reviews: "Reviews"
+        case .account: "Account"
+        case .plan: "Plan & usage"
+        case .general: "General"
+        case .permissions: "Permissions"
+        case .ai: "AI"
+        case .data: "Data & Privacy"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .today: "sun.max"
+        case .topics: "folder"
+        case .brain: "point.3.connected.trianglepath.dotted"
+        case .reviews: "rectangle.stack"
+        case .account: "person.crop.circle"
+        case .plan: "chart.bar.xaxis"
+        case .general: "gearshape"
+        case .permissions: "hand.raised"
+        case .ai: "sparkles"
+        case .data: "lock.shield"
+        }
+    }
+
+    /// The Settings page a route shows, for the five that wrap a Settings tab.
+    var settingsSection: SettingsSection? {
+        switch self {
+        case .general: .general
+        case .plan: .plan
+        case .ai: .ai
+        case .permissions: .permissions
+        case .data: .data
+        default: nil
+        }
+    }
+
+    /// ⌘1…⌘9 follow the sidebar order; the tenth row has no number.
+    var shortcutDigit: Int? {
+        guard let index = Self.allCases.firstIndex(of: self), index < 9 else { return nil }
+        return index + 1
+    }
+
+    /// Unknown or old saved values fall back to Today.
+    static func resolve(_ id: String?) -> HomeRoute { id.flatMap(HomeRoute.init(rawValue:)) ?? .today }
 
     /// `learnlayer://settings/permissions`, `learnlayer://brain`, …
     var url: URL {

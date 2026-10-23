@@ -100,7 +100,14 @@ final class ListeningActivity {
 /// Pure numbers behind the waveform, so they can be tested.
 nonisolated enum WaveformLevels {
     static let minHeight: CGFloat = 4
-    static let maxHeight: CGFloat = 14
+    static let maxHeight: CGFloat = 18
+    static let barWidth: CGFloat = 4
+    static let barSpacing: CGFloat = 3
+
+    /// Width of the whole waveform for `count` bars.
+    static func totalWidth(count: Int = SpeechActivity.barCount) -> CGFloat {
+        CGFloat(count) * barWidth + CGFloat(max(0, count - 1)) * barSpacing
+    }
 
     /// Speech playback sits between about 0.4 and 0.9 on the meter and silence at 0, so the curve stretches
     /// that band over the whole bar height: otherwise every bar of a loud clip looks full.
@@ -123,7 +130,7 @@ nonisolated enum WaveformLevels {
     }
 
     /// With Reduce Motion the bars keep a fixed shape and only their opacity follows the level.
-    static let frozenHeights: [CGFloat] = [6, 10, 14, 10, 6]
+    static let frozenHeights: [CGFloat] = [8, 13, 18, 13, 8]
 
     static func opacity(for level: Double) -> Double { 0.45 + 0.55 * shaped(level) }
 }
@@ -136,11 +143,11 @@ struct WaveformBars: View {
     var body: some View {
         let heights = reduceMotion ? WaveformLevels.frozenHeights : WaveformLevels.heights(levels)
         let padded = WaveformLevels.padded(levels, count: heights.count)
-        HStack(spacing: 2) {
+        HStack(spacing: WaveformLevels.barSpacing) {
             ForEach(Array(heights.enumerated()), id: \.offset) { index, height in
                 Capsule()
                     .fill(Color.accentColor)
-                    .frame(width: 3, height: height)
+                    .frame(width: WaveformLevels.barWidth, height: height)
                     .opacity(reduceMotion ? WaveformLevels.opacity(for: padded[index]) : 1)
             }
         }
