@@ -24,8 +24,8 @@ struct LearnLayerApp: App {
             SettingsView()
         }
 
-        // Disciplinas and Cérebro: a prototype on sample data, opened from the notch pill.
-        Window("Folders & Brain", id: "brain") {
+        // Topics and Brain: a prototype on sample data, opened from the notch pill.
+        Window("Topics & Brain", id: "brain") {
             BrainRootView()
         }
         .defaultSize(width: 1180, height: 760)

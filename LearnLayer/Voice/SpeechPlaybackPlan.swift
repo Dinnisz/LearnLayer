@@ -44,7 +44,8 @@ enum SpeechVoicePlan {
         let model = SpeechPrice.modelID(model)
         let custom = !stored.isEmpty && stored != AISettings.defaultSpeechVoiceID
         let parts = SpeechLocaleMatch.parts(locale)
-        if !custom, parts.language == "pt", parts.region == "PT" {
+        // A bare "pt" is European: the app's Portuguese is pt-PT, and ElevenLabs has no regional language code.
+        if !custom, parts.language == "pt", parts.region == "PT" || parts.region == nil {
             return Selection(model: SpeechPrice.flashModel, voice: europeanPortugueseVoice, languageCode: "pt")
         }
         if !custom, parts.language == "pt", parts.region == "BR" {

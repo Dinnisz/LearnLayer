@@ -59,7 +59,7 @@ struct FolderDetailView: View {
                 BrainEmptyState(
                     helper: .lupa,
                     title: query.isEmpty ? "No documents of this kind" : "No document matches “\(query)”",
-                    message: "Try another word, or show everything in this folder.",
+                    message: "Try another word, or show everything in this topic.",
                     actionTitle: "Show all"
                 ) { query = ""; filter = .all }
             } else {
@@ -111,7 +111,7 @@ struct FolderDetailView: View {
                     DevelopmentBadge()
                 }
                 Group {
-                    if all.isEmpty { Text("Empty folder") }
+                    if all.isEmpty { Text("Empty topic") }
                     else { Text("\(summary.documents) documents · \(summary.exercises) exercises · \(summary.cardsDue) cards to review") }
                 }
                 .font(.system(size: 13))
@@ -159,7 +159,7 @@ private struct BreadcrumbButton: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
-                Text("Folders").font(.system(size: 12, weight: .medium))
+                Text("Topics").font(.system(size: 12, weight: .medium))
             }
             .foregroundStyle(hovering ? Color.accentColor : Color.secondary)
             .padding(.vertical, 3)
@@ -170,7 +170,7 @@ private struct BreadcrumbButton: View {
         .onHover { hovering = $0 }
         .animation(BrainMetrics.quick, value: hovering)
         .keyboardShortcut("[", modifiers: .command)
-        .help(Text("Back to folders (Esc)"))
+        .help(Text("Back to topics (Esc)"))
     }
 }
 

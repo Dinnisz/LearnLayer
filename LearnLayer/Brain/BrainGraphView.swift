@@ -343,7 +343,7 @@ struct BrainScreen: View {
                         .accessibilityAddTraits(.isHeader)
                     DevelopmentBadge()
                 }
-                Text("\(BrainSampleData.concepts.count) topics · \(BrainSubject.inBrain.count) subjects")
+                Text("\(BrainSampleData.concepts.count) concepts · \(BrainSubject.inBrain.count) topics")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .padding(.top, -10)
