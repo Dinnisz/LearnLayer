@@ -222,7 +222,7 @@ struct SettingsTests {
         #expect(portuguese(strings["€7.99"]) == "7,99 €")
         #expect(portuguese(strings["Free"]) == "Grátis")
         #expect(portuguese(strings["Sign in"]) == "Iniciar sessão")
-        #expect(portuguese(strings["Plan & usage"]) == "Plano e utilização")
+        #expect(portuguese(strings["Plan & usage"]) == "Plano e uso")
     }
 
     @Test func sidebarSectionsAreFiveAndLaunchIdsResolve() {

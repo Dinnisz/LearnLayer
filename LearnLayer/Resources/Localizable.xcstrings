@@ -2574,7 +2574,7 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plano e utilização"
+            "value" : "Plano e uso"
           }
         }
       }
@@ -5296,6 +5296,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Dados e privacidade"
+          }
+        }
+      }
+    },
+    "Nothing to review today." : {
+      "comment" : "Summary under the Today title when no cards are due.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada para rever hoje."
+          }
+        }
+      }
+    },
+    "1 card to review today." : {
+      "comment" : "Summary under the Today title, one card due.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 cartão para rever hoje."
+          }
+        }
+      }
+    },
+    "%lld cards to review today." : {
+      "comment" : "Summary under the Today title, number of cards due.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cartões para rever hoje."
           }
         }
       }

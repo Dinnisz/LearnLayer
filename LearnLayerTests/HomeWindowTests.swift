@@ -149,7 +149,7 @@ struct HomeWindowTests {
         let strings = try catalog()
         let expected: [String: String] = [
             "Study": "Estudo", "Today": "Hoje", "Topics": "Temas", "Brain": "Cérebro", "Reviews": "Revisões",
-            "Account": "Conta", "Plan & usage": "Plano e utilização",
+            "Account": "Conta", "Plan & usage": "Plano e uso",
             "Settings": "Definições", "General": "Geral", "Permissions": "Permissões", "AI": "IA",
             "Data & Privacy": "Dados e privacidade",
         ]
