@@ -12,6 +12,8 @@ import FoundationNetworking
 struct OpenRouterClient {
     let apiKey: String
     let model: String
+    /// Thinking tokens before the answer (`ModelRouting`); nil turns thinking off.
+    var reasoningBudget: Int? = nil
 
     private static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
 
@@ -531,7 +533,10 @@ struct OpenRouterClient {
                 ["role": "user", "content": OpenRouterMessages.userContent(text: user, images: images)],
             ]
         }
-        if Self.reasoningRequired.contains(model) {
+        if let reasoningBudget, reasoningBudget > 0 {
+            // Chosen for this model: the answer still keeps most of the budget.
+            body["reasoning"] = ["max_tokens": min(reasoningBudget, maxTokens / 2)]
+        } else if Self.reasoningRequired.contains(model) {
             // This model must think first: cap that, so the answer itself
             // keeps most of the token budget.
             body["reasoning"] = ["max_tokens": max(1024, min(4000, maxTokens / 4))]

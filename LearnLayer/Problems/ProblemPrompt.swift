@@ -8,7 +8,25 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "24"
+    static let version = "25"
+
+    /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
+    /// cheaper models drift into Brazilian forms, so they are named here.
+    static func languageRule(_ language: String) -> String {
+        guard language.localizedCaseInsensitiveContains("portug") else { return "" }
+        return """
+        - Portuguese here is European Portuguese (Portugal), never Brazilian: \
+        "tu"/"o aluno", not "você", and no "você" imperatives in hints ("Observa", not \
+        "Observe"; "Considera", not "Considere"); "regista", not "registra"; "num", not "em um"; "estás a fazer", not "está fazendo" (no gerund for \
+        ongoing actions); "facto", "contacto", "equação", "ecrã", "ficheiro", "registo", \
+        "a equipa", "o comboio", "o autocarro", "a casa de banho"; never "fato", "contato", \
+        "tela", "arquivo", "registro", "time", "trem", "ônibus", "banheiro". Accents \
+        as in Portugal: "génese", "fenómeno", "económico", "António", not "gênese", \
+        "fenômeno", "econômico", "Antônio". Clitics after the verb: "diz-se", "calcula-se", \
+        not "se diz".
+
+        """
+    }
 
     static func system(language: String) -> String {
         """
@@ -24,7 +42,7 @@ enum ProblemPrompt {
         "evidence" (each item "quote", "source", "point", "why"), "paragraphs", \
         "answer", "answerLatex", "cards", then the rest. Rules:
         - Write every text in \(language), keeping the exam's own notation (σ, ε₀, R, P4).
-        - "parts": one per labelled part, in order, with its label exactly as printed \
+        \(languageRule(language))- "parts": one per labelled part, in order, with its label exactly as printed \
         ("I.1"). "topic": the topic it tests, two to four words, the name a student \
         would use for that chapter ("Lei de Gauss", "Contadores síncronos"). \
         "equation": when the part asks for a function that solves a differential \
