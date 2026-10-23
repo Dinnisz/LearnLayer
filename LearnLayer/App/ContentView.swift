@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var mascot = MascotController()
     @State private var escapeMonitor: Any?
     @State private var talkMonitor: Any?
+    @State private var lastLink: (url: URL, date: Date)?
     @AppStorage(AISettings.talkKeyStorage) private var talkKeyRaw = TalkKey.option.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openWindow) private var openWindow
@@ -88,11 +89,19 @@ struct ContentView: View {
                 #endif
             }
             .onOpenURL { url in
-                // learnlayer:// links arrive through the app delegate (below); anything else is a document.
-                if url.scheme?.lowercased() != HomeRoute.scheme { DocumentInbox.shared.receive([url]) }
+                // A learnlayer:// link goes to the router; anything else is a document.
+                if url.scheme?.lowercased() == HomeRoute.scheme {
+                    NotificationCenter.default.post(name: .learnLayerOpenLink, object: url)
+                } else {
+                    DocumentInbox.shared.receive([url])
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenLink)) { note in
                 guard let url = note.object as? URL else { return }
+                // The app delegate and onOpenURL can both report one link: act on it once.
+                let now = Date()
+                if let last = lastLink, last.url == url, now.timeIntervalSince(last.date) < 0.5 { return }
+                lastLink = (url, now)
                 // learnlayer://settings/permissions, learnlayer://brain, …
                 let openers = WindowRouter.Openers(settings: { openSettings() }, brainWindow: { openWindow(id: "brain") })
                 let reviews = NotchPillController.shared.reviews
