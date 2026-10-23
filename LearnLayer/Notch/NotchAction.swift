@@ -90,7 +90,7 @@ struct NotchAction: Identifiable {
             ),
             NotchAction(id: .topics, symbol: "folder", labelKey: "Topics", perform: handlers.openTopics),
             NotchAction(id: .brain, symbol: "point.3.connected.trianglepath.dotted", labelKey: "Brain", perform: handlers.openBrain),
-            NotchAction(id: .settings, symbol: "gearshape", labelKey: "Settings…", perform: handlers.openSettings),
+            NotchAction(id: .settings, symbol: "macwindow", labelKey: "Open window", perform: handlers.openSettings),
         ]
         return rows
     }

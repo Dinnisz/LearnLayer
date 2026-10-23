@@ -5112,6 +5112,39 @@
           }
         }
       }
+    },
+    "Stop" : {
+      "comment" : "Notch button that stops the tutor’s voice.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar"
+          }
+        }
+      }
+    },
+    "Speaking…" : {
+      "comment" : "Notch label while the tutor’s voice plays.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A falar…"
+          }
+        }
+      }
+    },
+    "Open window" : {
+      "comment" : "Notch glyph tooltip: opens the LearnLayer window.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir janela"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
