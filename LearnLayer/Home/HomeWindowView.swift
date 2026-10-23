@@ -26,6 +26,9 @@ struct HomeWindowView: View {
         .ignoresSafeArea()
         .background(HomeWindowChrome())
         .background { shortcuts }
+        #if DEBUG
+        .preferredColorScheme(HomeLaunch.forcedColorScheme)
+        #endif
         .frame(minWidth: 860, idealWidth: 1100, maxWidth: .infinity, minHeight: 560, idealHeight: 720, maxHeight: .infinity)
     }
 

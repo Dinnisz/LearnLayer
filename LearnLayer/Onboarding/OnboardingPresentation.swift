@@ -31,6 +31,11 @@ nonisolated enum OnboardingPresentation {
     /// "Step 3 of 9", for VoiceOver.
     static func position(_ state: OnboardingState) -> (index: Int, total: Int) { (state.index + 1, state.steps.count) }
 
+    /// Secondary text is dimmed white; with Increase Contrast it is brightened a little.
+    static func secondaryOpacity(_ base: Double, increaseContrast: Bool) -> Double {
+        increaseContrast ? min(1, base + 0.2) : base
+    }
+
     /// The big button's label key. Screens with a better verb say it.
     static func primaryTitle(_ step: OnboardingStep) -> LocalizedStringKey {
         switch step {

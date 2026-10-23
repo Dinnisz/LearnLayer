@@ -22,6 +22,16 @@ enum NotchMode: String, CaseIterable, Sendable {
         var hovering = false
     }
 
+    /// What VoiceOver is told when the notch enters this mode (once per change). The ears draw the same words,
+    /// but the waveform beside them is hidden from VoiceOver, so this is how a blind user hears the state.
+    var announcement: String? {
+        switch self {
+        case .listening: String(localized: "Listening…")
+        case .speaking: String(localized: "Speaking…")
+        case .idle, .hover, .exercise, .toast, .prompt: nil
+        }
+    }
+
     /// Priority, highest first: permission prompt, listening, speaking, toast, exercise open,
     /// hover, idle. A hover never replaces an open exercise: the exercise's own options show.
     static func resolve(_ inputs: Inputs) -> NotchMode {

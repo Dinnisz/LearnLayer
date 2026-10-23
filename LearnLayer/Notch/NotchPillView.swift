@@ -67,7 +67,10 @@ struct NotchPillView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .contentShape(Rectangle())
         .onHover(perform: onHover)
-        .onChange(of: mode) { onLayoutChange() }
+        .onChange(of: mode) { _, newMode in
+            onLayoutChange()
+            if let text = newMode.announcement { AccessibilityNotification.Announcement(text).post() }
+        }
         .onChange(of: island.question?.followUps.count) { onLayoutChange() }
     }
 
@@ -92,6 +95,7 @@ struct NotchPillView: View {
         case .listening:
             HStack(spacing: 6) {
                 Image(systemName: "mic.fill").foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
                 Text("Listening…").foregroundStyle(.white.opacity(0.7)).lineLimit(1)
             }
         case .speaking:
@@ -101,6 +105,7 @@ struct NotchPillView: View {
                 if island.question != nil {
                     // An exercise is open: hover to ask about it.
                     Circle().fill(Color.accentColor).frame(width: 7, height: 7)
+                        .accessibilityHidden(true)
                 }
                 Text(verbatim: store.currentSubject ?? "")
                     .lineLimit(1)
@@ -302,6 +307,7 @@ private struct FollowUpRow: View {
                 Image(systemName: "arrow.turn.down.right")
                     .frame(width: 16)
                     .foregroundStyle(.white.opacity(0.6))
+                    .accessibilityHidden(true)
                 Text(verbatim: text)
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
