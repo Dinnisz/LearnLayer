@@ -4472,6 +4472,646 @@
           }
         }
       }
+    },
+    "Skip the introduction?" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltar a introdução?"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Começar"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
+          }
+        }
+      }
+    },
+    "Use for free" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar grátis"
+          }
+        }
+      }
+    },
+    "Start learning" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Começar a aprender"
+          }
+        }
+      }
+    },
+    "Hear it again" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvir outra vez"
+          }
+        }
+      }
+    },
+    "You can do this again in Settings › General." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podes voltar a fazer isto em Definições › Geral."
+          }
+        }
+      }
+    },
+    "Hi! I’m LearnLayer." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olá! Sou o LearnLayer."
+          }
+        }
+      }
+    },
+    "I explain any question step by step, with voice and strokes. Takes 2 minutes." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explico-te qualquer pergunta passo a passo, com voz e traços. Demora 2 minutos."
+          }
+        }
+      }
+    },
+    "Your name (optional)" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O teu nome (opcional)"
+          }
+        }
+      }
+    },
+    "Which language should we use?" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em que língua falamos?"
+          }
+        }
+      }
+    },
+    "You can change this later." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podes mudar isto mais tarde."
+          }
+        }
+      }
+    },
+    "First, can I hear you?" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeiro, consigo ouvir-te?"
+          }
+        }
+      }
+    },
+    "Say anything out loud. If the bars move, your mic works. Built-in or wired mics work best; Bluetooth ones can be flaky." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diz qualquer coisa em voz alta. Se as barras mexerem, o microfone funciona. Os microfones Bluetooth falham mais; o do Mac ou com fio é o melhor."
+          }
+        }
+      }
+    },
+    "“Testing, one, two, three”" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Teste, um, dois, três”"
+          }
+        }
+      }
+    },
+    "The microphone is off" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O microfone está desligado"
+          }
+        }
+      }
+    },
+    "Waiting for your permission…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À espera da tua permissão…"
+          }
+        }
+      }
+    },
+    "This is how you talk to me" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É assim que falas comigo"
+          }
+        }
+      }
+    },
+    "Hold Control and Option together, say hi, then let go. I’m listening the whole time you hold them. Once you allow it in the next step, it works in any app." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantém premidas as teclas Control e Option, diz olá e larga. Estou a ouvir enquanto as tiveres premidas. Depois de dares a permissão no passo seguinte, funciona em qualquer app."
+          }
+        }
+      }
+    },
+    "control" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "control"
+          }
+        }
+      }
+    },
+    "option" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "option"
+          }
+        }
+      }
+    },
+    "and" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e"
+          }
+        }
+      }
+    },
+    "“Hi, what is a derivative?”" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Olá, o que é uma derivada?”"
+          }
+        }
+      }
+    },
+    "waiting for you…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "à espera…"
+          }
+        }
+      }
+    },
+    "listening…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a ouvir…"
+          }
+        }
+      }
+    },
+    "speaking…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a falar…"
+          }
+        }
+      }
+    },
+    "Three permissions" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Três permissões"
+          }
+        }
+      }
+    },
+    "One at a time. Each one is optional, and you can change it later in Settings." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma de cada vez. Todas são opcionais e podes mudar depois nas Definições."
+          }
+        }
+      }
+    },
+    "This lets me read the question you’re looking at." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isto deixa-me ler a pergunta que estás a ver."
+          }
+        }
+      }
+    },
+    "This lets me see the part of the screen you choose." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isto deixa-me ver a zona do ecrã que escolheres."
+          }
+        }
+      }
+    },
+    "This lets me hear Control + Option in any app. I only watch these two keys, never what you type." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isto deixa-me ouvir Control + Option em qualquer app. Só vejo estas duas teclas, nada do que escreves."
+          }
+        }
+      }
+    },
+    "Open" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir"
+          }
+        }
+      }
+    },
+    "Restart LearnLayer so macOS applies it." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinicia o LearnLayer para o macOS aplicar a permissão."
+          }
+        }
+      }
+    },
+    "Try it on a question" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimenta numa pergunta"
+          }
+        }
+      }
+    },
+    "Hold ⌥ and click the question below. I’ll explain it step by step." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantém ⌥ premido e clica na pergunta abaixo. Eu explico passo a passo."
+          }
+        }
+      }
+    },
+    "Sample question" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pergunta de exemplo"
+          }
+        }
+      }
+    },
+    "A car goes from 0 to 20 m/s in 5 s. What is its acceleration?" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um carro passa de 0 a 20 m/s em 5 s. Qual é a sua aceleração?"
+          }
+        }
+      }
+    },
+    "Needs Accessibility. If you skipped it, this works only inside LearnLayer’s own reader." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precisa de Acessibilidade. Se a saltaste, isto só funciona no leitor do próprio LearnLayer."
+          }
+        }
+      }
+    },
+    "Pick a colour" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolhe uma cor"
+          }
+        }
+      }
+    },
+    "This only changes my colour. The rest of the app stays the same." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só muda a minha cor. O resto da app fica igual."
+          }
+        }
+      }
+    },
+    "Blue" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azul"
+          }
+        }
+      }
+    },
+    "Purple" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roxo"
+          }
+        }
+      }
+    },
+    "Pink" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rosa"
+          }
+        }
+      }
+    },
+    "Teal" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turquesa"
+          }
+        }
+      }
+    },
+    "Graphite" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafite"
+          }
+        }
+      }
+    },
+    "How did you hear about us? (optional)" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como soubeste de nós? (opcional)"
+          }
+        }
+      }
+    },
+    "Instagram" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instagram"
+          }
+        }
+      }
+    },
+    "TikTok" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TikTok"
+          }
+        }
+      }
+    },
+    "YouTube" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube"
+          }
+        }
+      }
+    },
+    "Friend" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amigo/a"
+          }
+        }
+      }
+    },
+    "Teacher" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Professor/a"
+          }
+        }
+      }
+    },
+    "Google" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google"
+          }
+        }
+      }
+    },
+    "Choose your plan" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolhe o teu plano"
+          }
+        }
+      }
+    },
+    "Start free. Change any time." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Começa grátis. Mudas quando quiseres."
+          }
+        }
+      }
+    },
+    "No card needed." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem cartão."
+          }
+        }
+      }
+    },
+    "You’re all set." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está tudo pronto."
+          }
+        }
+      }
+    },
+    "You’re all set, %@." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está tudo pronto, %@."
+          }
+        }
+      }
+    },
+    "Hold ⌥ and click any question." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantém ⌥ premido e clica em qualquer pergunta."
+          }
+        }
+      }
+    },
+    "Hold Control + Option to talk to me." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantém Control + Option premidas para falar comigo."
+          }
+        }
+      }
+    },
+    "Hover the notch for your reviews and topics." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passa o rato no notch para ver as revisões e os temas."
+          }
+        }
+      }
+    },
+    "Mascot colour" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cor da mascote"
+          }
+        }
+      }
+    },
+    "Show the introduction again" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rever a introdução"
+          }
+        }
+      }
+    },
+    "Introduction" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introdução"
+          }
+        }
+      }
+    },
+    "Show" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

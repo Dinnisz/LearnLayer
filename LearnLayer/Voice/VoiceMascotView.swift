@@ -91,6 +91,11 @@ struct VoiceMascotView: View {
     var isVisible = true
 
     @State private var bodyState = MascotBodyState()
+    @Environment(\.mascotTint) private var injectedTint
+    @AppStorage(MascotColor.storageKey) private var storedColor = MascotColor.default.rawValue
+
+    /// The body and glow colour: an injected tint, else the colour chosen in Settings.
+    private var tint: Color { injectedTint ?? MascotColor.resolved(storedColor).color }
 
     /// Room round the body for confetti and the bulb. The layout size stays `VoiceMascot.size`.
     private static let canvasSide = VoiceMascot.size * 5
@@ -144,14 +149,14 @@ struct VoiceMascotView: View {
             let glowRect = CGRect(x: coreCenter.x - glow, y: coreCenter.y - glow, width: glow * 2, height: glow * 2)
             var glowLayer = context
             glowLayer.addFilter(.blur(radius: 6 * unit))
-            glowLayer.fill(Path(ellipseIn: glowRect), with: .color(Color.accentColor.opacity(0.28)))
+            glowLayer.fill(Path(ellipseIn: glowRect), with: .color(tint.opacity(0.28)))
         }
 
         let glowMix = CGFloat(look.thinking) * orbWeight
         if glowMix > 0.01 {
             let glow = radius * (1.35 + 0.08 * CGFloat(sin(time * 2.4)))
             let glowRect = CGRect(x: coreCenter.x - glow, y: coreCenter.y - glow, width: glow * 2, height: glow * 2)
-            context.fill(Path(ellipseIn: glowRect), with: .color(Color.accentColor.opacity(0.18 * Double(glowMix))))
+            context.fill(Path(ellipseIn: glowRect), with: .color(tint.opacity(0.18 * Double(glowMix))))
             for index in 0..<4 {
                 let angle = time * 1.8 + Double(index) * .pi / 2
                 let orbit = radius * 1.55
@@ -159,7 +164,7 @@ struct VoiceMascotView: View {
                 let side = 4 * unit
                 context.fill(
                     Path(ellipseIn: CGRect(x: dot.x - side / 2, y: dot.y - side / 2, width: side, height: side)),
-                    with: .color(Color.accentColor.opacity(0.85 * Double(glowMix)))
+                    with: .color(tint.opacity(0.85 * Double(glowMix)))
                 )
             }
         }
@@ -206,13 +211,13 @@ struct VoiceMascotView: View {
         in context: inout GraphicsContext, center: CGPoint, radius: CGFloat, look: MascotLook, time: TimeInterval, unit: CGFloat
     ) {
         let body = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
-        context.fill(body, with: .color(Color.accentColor.opacity(0.92)))
+        context.fill(body, with: .color(tint.opacity(0.92)))
         if look.good > 0.001 { context.fill(body, with: .color(Color.green.opacity(0.88 * look.good))) }
         if look.bad > 0.001 { context.fill(body, with: .color(Color.orange.opacity(0.92 * look.bad))) }
     }
 
     private func drawConfetti(in context: inout GraphicsContext, origin: CGPoint, age: Double, unit: CGFloat) {
-        let tones: [Color] = [.accentColor, .green, .yellow, .white]
+        let tones: [Color] = [tint, .green, .yellow, .white]
         for piece in MascotConfetti.particles(age: age) {
             var layer = context
             layer.opacity = piece.alpha

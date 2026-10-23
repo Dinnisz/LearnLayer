@@ -15,6 +15,7 @@ struct GeneralSettingsTab: View {
     @State private var shownLanguage = AppPreferences.standard.language
     @AppStorage(AppPreferences.voiceKey) private var voiceEnabled = true
     @AppStorage(AppPreferences.mascotKey) private var mascotEnabled = true
+    @AppStorage(MascotColor.storageKey) private var mascotColor = MascotColor.default.rawValue
 
     private var store: StudyStore { StudyStore.shared }
 
@@ -55,6 +56,22 @@ struct GeneralSettingsTab: View {
             SettingsGroup(header: "Tutor") {
                 SettingsToggleRow(title: "Voice", detail: "Read explanations aloud.", isOn: $voiceEnabled)
                 SettingsToggleRow(title: "Mascot", detail: "Show the animated mascot while it explains.", isOn: $mascotEnabled)
+                SettingsRow(title: "Mascot colour") {
+                    HStack(spacing: 10) {
+                        ForEach(MascotColor.allCases) { option in
+                            Button { mascotColor = option.rawValue } label: {
+                                Circle()
+                                    .fill(option.color)
+                                    .frame(width: 18, height: 18)
+                                    .overlay(Circle().strokeBorder(Color.primary, lineWidth: mascotColor == option.rawValue ? 2 : 0).padding(-3))
+                            }
+                            .buttonStyle(.plain)
+                            .help(option.title)
+                            .accessibilityLabel(option.title)
+                            .accessibilityAddTraits(mascotColor == option.rawValue ? .isSelected : [])
+                        }
+                    }
+                }
             }
             SettingsGroup {
                 SettingsRow(title: "Language") {
@@ -73,6 +90,12 @@ struct GeneralSettingsTab: View {
                         Button("Restart") { AppRelaunch.now() }
                             .buttonStyle(.settingsProminent)
                     }
+                }
+            }
+            SettingsGroup(header: "Introduction") {
+                SettingsRow(title: "Show the introduction again") {
+                    Button("Show") { OnboardingPresenter.shared.restart() }
+                        .buttonStyle(.settings)
                 }
             }
             SettingsGroup(header: "How to use") {

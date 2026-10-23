@@ -18,5 +18,17 @@
 			</array>
 		</dict>
 	</array>
+	<!-- learnlayer://settings/permissions, learnlayer://brain, … (HomeRoute). Used by links inside the app and by error banners. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>si.learnlayer.LearnLayer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>learnlayer</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

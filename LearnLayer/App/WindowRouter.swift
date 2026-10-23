@@ -5,6 +5,11 @@
 
 import AppKit
 
+extension Notification.Name {
+    /// A `learnlayer://` link arrived; the object is the URL. The reader window opens the destination.
+    static let learnLayerOpenLink = Notification.Name("LearnLayer.openLink")
+}
+
 /// Opens LearnLayer's own windows from places that don't activate the app (the notch panel).
 /// A window opened from there would appear behind other apps, so the order is always:
 /// activate, open, then raise the window once it exists.
@@ -51,5 +56,15 @@ enum WindowRouter {
         case .panel:
             return false
         }
+    }
+
+    /// A `learnlayer://…` link. True when it was one of ours (so the caller doesn't treat it as a document).
+    /// Panels go through `panel`, windows through `openers`.
+    @discardableResult
+    static func handle(_ url: URL, openers: Openers, panel: (HomeRoute.ReviewPanel) -> Void) -> Bool {
+        guard url.scheme?.lowercased() == HomeRoute.scheme else { return false }
+        guard let route = HomeRoute.parse(url) else { return true }
+        if !open(route, openers: openers), case .panel(let which) = route.target { panel(which) }
+        return true
     }
 }

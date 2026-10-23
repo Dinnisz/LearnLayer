@@ -13,11 +13,11 @@ struct ContentView: View {
     @State private var mascot = MascotController()
     @State private var escapeMonitor: Any?
     @State private var talkMonitor: Any?
+    @State private var lastLink: (url: URL, date: Date)?
     @AppStorage(AISettings.talkKeyStorage) private var talkKeyRaw = TalkKey.option.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    #if DEBUG
     @Environment(\.openWindow) private var openWindow
-    #endif
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         PDFReaderView(model: reader)
@@ -88,7 +88,32 @@ struct ContentView: View {
                 if MascotDemo.isRequested { openWindow(id: "mascot-demo") }
                 #endif
             }
-            .onOpenURL { DocumentInbox.shared.receive([$0]) }
+            .onOpenURL { url in
+                // A learnlayer:// link goes to the router; anything else is a document.
+                if url.scheme?.lowercased() == HomeRoute.scheme {
+                    NotificationCenter.default.post(name: .learnLayerOpenLink, object: url)
+                } else {
+                    DocumentInbox.shared.receive([url])
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenLink)) { note in
+                guard let url = note.object as? URL else { return }
+                // The app delegate and onOpenURL can both report one link: act on it once.
+                let now = Date()
+                if let last = lastLink, last.url == url, now.timeIntervalSince(last.date) < 0.5 { return }
+                lastLink = (url, now)
+                // learnlayer://settings/permissions, learnlayer://brain, …
+                let openers = WindowRouter.Openers(settings: { openSettings() }, brainWindow: { openWindow(id: "brain") })
+                let reviews = NotchPillController.shared.reviews
+                WindowRouter.handle(url, openers: openers) { panel in
+                    switch panel {
+                    case .today: reviews.showToday()
+                    case .reviews: reviews.show()
+                    }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .talkChordBegan)) { _ in voice.chordTalk(held: true) }
+            .onReceive(NotificationCenter.default.publisher(for: .talkChordEnded)) { _ in voice.chordTalk(held: false) }
             .onReceive(NotificationCenter.default.publisher(for: .learnLayerDocumentsArrived)) { _ in openArrivedDocuments() }
             .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenStudy)) { note in
                 let island = NotchPillController.shared.island
@@ -158,6 +183,8 @@ struct ContentView: View {
     /// Hold Option or Fn (Settings). A text field keeps the modifier for typing.
     private func installTalkMonitor() {
         talkMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [reader, voice] event in
+            // Control + Option works while this app is in front even without Input Monitoring.
+            TalkChordTracker.shared.update(held: TalkChord.isHeld(event.modifierFlags))
             guard event.window === reader.pdfView?.window else { return event }
             let talk = TalkKeyEvent(
                 kind: .flagsChanged,
