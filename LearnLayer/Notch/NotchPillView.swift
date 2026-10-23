@@ -43,7 +43,7 @@ struct NotchPillView: View {
                 try? await Task.sleep(for: .seconds(1.5))
                 showSettings()
             } else if let section = BrainShot.menuTestSection {
-                // Fires the same function the "Folders" / "Brain" rows call, after the delay the test script
+                // Fires the same function the "Topics" / "Brain" rows call, after the delay the test script
                 // needs to make another app frontmost first.
                 try? await Task.sleep(for: .seconds(8))
                 openBrain(section)
@@ -127,29 +127,18 @@ struct NotchPillView: View {
         }
     }
 
-    /// This panel never activates the app, so Settings would open behind other apps:
-    /// activate first, open, then raise the window once it exists.
-    private func showSettings() {
-        onCollapse()
-        NSApp.activate(ignoringOtherApps: true)
-        openSettings()
-        DispatchQueue.main.async {
-            NSApp.activate(ignoringOtherApps: true)
-            NSApp.windows.first { $0.identifier?.rawValue.localizedCaseInsensitiveContains("settings") == true }?
-                .makeKeyAndOrderFront(nil)
-        }
+    private var openers: WindowRouter.Openers {
+        WindowRouter.Openers(settings: { openSettings() }, brainWindow: { openWindow(id: "brain") })
     }
 
-    /// Same dance as Settings: the panel never activates the app, so activate, open, then raise.
+    private func showSettings() {
+        onCollapse()
+        WindowRouter.showSettings(openers)
+    }
+
     private func showBrainWindow() {
         onCollapse()
-        NSApp.activate(ignoringOtherApps: true)
-        openWindow(id: "brain")
-        DispatchQueue.main.async {
-            NSApp.activate(ignoringOtherApps: true)
-            NSApp.windows.first { $0.identifier?.rawValue.localizedCaseInsensitiveContains("brain") == true }?
-                .makeKeyAndOrderFront(nil)
-        }
+        WindowRouter.showBrainWindow(openers)
     }
 
     private func openBrain(_ section: BrainNavigator.Section) {
@@ -157,76 +146,37 @@ struct NotchPillView: View {
         showBrainWindow()
     }
 
+    /// The rows are data (`NotchAction.catalog`); this view only draws them.
+    private var actions: [NotchAction] {
+        NotchAction.catalog(
+            store: store, island: island,
+            handlers: NotchAction.Handlers(
+                today: onOpenToday,
+                reviews: onOpenReviews,
+                weakSpots: onOpenWeakSpots,
+                turnOnAnywhere: onTurnOnAnywhere,
+                captureArea: onCaptureArea,
+                explainSelection: onAskAboutSelection,
+                openTopics: { openBrain(.folders) },
+                openBrain: { openBrain(.brain) },
+                openSettings: showSettings,
+                askAboutExercise: { island.question?.startAsking() }
+            )
+        )
+    }
+
     private var usualOptions: some View {
         VStack(alignment: .leading, spacing: 10) {
-            IslandRow(
-                title: "Today",
-                detail: store.todayQueue().isEmpty ? nil : "\(store.todayQueue().count)",
-                systemImage: "sun.max",
-                isEnabled: true,
-                highlighted: !store.todayQueue().isEmpty,
-                action: onOpenToday
-            )
-            IslandRow(
-                title: store.reviewsDueToday > 0 ? "Review today’s cards" : "No reviews due today",
-                detail: store.reviewsDueToday > 0 ? "\(store.reviewsDueToday)" : nil,
-                systemImage: "rectangle.stack",
-                isEnabled: store.reviewsDueToday > 0,
-                action: onOpenReviews
-            )
-            IslandRow(
-                title: "Weak spots",
-                detail: store.weakSpots.isEmpty ? nil : "\(store.weakSpots.count)",
-                systemImage: "chart.bar",
-                isEnabled: !store.weakSpots.isEmpty,
-                action: onOpenWeakSpots
-            )
-            if island.offersAnywhere {
+            ForEach(actions) { action in
                 IslandRow(
-                    title: "Turn on ⌥-click in any app",
-                    detail: nil,
-                    systemImage: "cursorarrow.click",
-                    isEnabled: true,
-                    action: onTurnOnAnywhere
-                )
-            } else {
-                IslandRow(
-                    title: "Capture an area",
-                    detail: nil,
-                    systemImage: "viewfinder",
-                    isEnabled: true,
-                    action: onCaptureArea
+                    title: LocalizedStringKey(action.labelKey),
+                    detail: action.badge.map { "\($0)" },
+                    systemImage: action.symbol,
+                    isEnabled: action.isEnabled,
+                    highlighted: action.isPrimary,
+                    action: action.perform
                 )
             }
-            // Text selected here or in any app.
-            IslandRow(
-                title: "Explain selected text",
-                detail: nil,
-                systemImage: "text.cursor",
-                isEnabled: island.reader?.selectionEnd != nil || !island.offersAnywhere,
-                action: onAskAboutSelection
-            )
-            IslandRow(
-                title: "Folders",
-                detail: nil,
-                systemImage: "folder",
-                isEnabled: true,
-                action: { openBrain(.folders) }
-            )
-            IslandRow(
-                title: "Brain",
-                detail: nil,
-                systemImage: "point.3.connected.trianglepath.dotted",
-                isEnabled: true,
-                action: { openBrain(.brain) }
-            )
-            IslandRow(
-                title: "Settings…",
-                detail: nil,
-                systemImage: "gearshape",
-                isEnabled: true,
-                action: showSettings
-            )
         }
         .padding(.horizontal, 18)
         .padding(.top, 8)
