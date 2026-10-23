@@ -19,7 +19,7 @@ final class NotchPillController {
     private var collapseTask: Task<Void, Never>?
 
     /// Height of the part that opens below the notch.
-    private var expandedDepth: CGFloat { CGFloat(island.rowCount) * 30 + 24 }
+    private var expandedDepth: CGFloat { island.expandedDepth }
     private var screenObserver: Any?
 
     private let earWidth: CGFloat = 110
@@ -73,12 +73,22 @@ final class NotchPillController {
                 }
             },
             onHover: { [weak self] inside in self?.hover(inside) },
-            onCollapse: { [weak self] in self?.setExpanded(false) }
+            onCollapse: { [weak self] in self?.setExpanded(false) },
+            onLayoutChange: { [weak self] in self?.refreshFrame() }
         ))
         collapsedFrame = frame
         panel.setFrame(island.isExpanded ? expandedFrame : frame, display: true)
         panel.orderFrontRegardless()
         self.panel = panel
+        #if DEBUG
+        NotchDemo.startIfRequested(island: island)
+        #endif
+    }
+
+    /// The state changed while open (speaking began, follow-ups arrived): fit the panel to it.
+    private func refreshFrame() {
+        guard island.isExpanded, let panel else { return }
+        panel.setFrame(expandedFrame, display: true)
     }
 
     private var expandedFrame: CGRect {

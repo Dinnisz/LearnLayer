@@ -18,7 +18,9 @@ final class TutorSpeaker {
     private var poll: Task<Void, Never>?
     private var timeout: Task<Void, Never>?
     private var wait: CheckedContinuation<Void, Never>?
-    private(set) var isPlaying = false
+    private(set) var isPlaying = false {
+        didSet { if isPlaying != oldValue { SpeechActivity.shared.setSpeaking(isPlaying, speaker: self) } }
+    }
     private var isMuted = false
 
     func play(
@@ -60,7 +62,9 @@ final class TutorSpeaker {
                     onFraction(clock.fraction, clock.duration)
                     self.player?.updateMeters()
                     let decibels = Double(self.player?.averagePower(forChannel: 0) ?? -160)
-                    onLevel(AudioLevel.fromDecibels(decibels))
+                    let level = AudioLevel.fromDecibels(decibels)
+                    SpeechActivity.shared.push(level)
+                    onLevel(level)
                     try? await Task.sleep(for: .milliseconds(50))
                 }
                 guard !Task.isCancelled else { return }
@@ -91,7 +95,11 @@ final class TutorSpeaker {
         self.synthesizer = synthesizer
         relay.reset()
         relay.onFraction = { fraction in onFraction(fraction, 0) }
-        relay.onLevel = onLevel
+        // The Mac voice has no sample tap: this level is the vowel estimate, which is what the waveform shows.
+        relay.onLevel = { level in
+            onLevel(level)
+            Task { @MainActor in SpeechActivity.shared.push(level) }
+        }
         relay.onRange = onRange
         isPlaying = true
         let utterance = AVSpeechUtterance(string: spoken)
