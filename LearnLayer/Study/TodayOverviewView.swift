@@ -6,11 +6,30 @@ struct TodayOverviewView: View {
     let onReview: () -> Void
     let onWeakSpots: () -> Void
     let onOpenDocument: (String) -> Void
+    var embedded = false
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        if embedded {
+            // In the LearnLayer window the list can be long: scroll it, starting at the top.
+            ScrollView {
+                content
+                    .padding(.horizontal, 36)
+                    .padding(.top, 44)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: 680, alignment: .topLeading)
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.automatic)
+        } else {
+            content
+                .studyPanel(embedded: false, alignment: .topLeading, onClose: onClose)
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 22) {
             header
             if store.todayQueue().isEmpty, store.subjectStats.isEmpty {
@@ -28,19 +47,15 @@ struct TodayOverviewView: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(.horizontal, 36)
-        .padding(.top, 34)
-        .padding(.bottom, 24)
-        .frame(width: 620, height: 540, alignment: .topLeading)
-        .background(.ultraThinMaterial)
-        .foregroundStyle(.white)
-        .background(Button("", action: onClose).keyboardShortcut(.cancelAction).opacity(0))
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Today")
                 .font(.title2.weight(.semibold))
+            Text(summary)
+                .font(.callout)
+                .foregroundStyle(.secondary)
             if let days = store.daysUntilExam() {
                 Text(examCountdown(days))
                     .font(.callout)
@@ -123,6 +138,13 @@ struct TodayOverviewView: View {
                 }
             }
         }
+    }
+
+    private var summary: LocalizedStringKey {
+        let due = store.reviewsDueToday
+        if due == 0 { return "Nothing to review today." }
+        if due == 1 { return "1 card to review today." }
+        return "\(due) cards to review today."
     }
 
     private func examCountdown(_ days: Int) -> LocalizedStringKey {

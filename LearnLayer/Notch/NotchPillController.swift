@@ -44,18 +44,6 @@ final class NotchPillController {
         let panel = self.panel ?? makePanel()
         panel.contentView = NSHostingView(rootView: NotchPillView(
             store: store, island: island, notchWidth: notch.width, notchHeight: notch.height, earWidth: earWidth,
-            onOpenToday: { [weak self] in
-                self?.setExpanded(false)
-                self?.reviews.showToday()
-            },
-            onOpenReviews: { [weak self] in
-                self?.setExpanded(false)
-                self?.reviews.show()
-            },
-            onOpenWeakSpots: { [weak self] in
-                self?.setExpanded(false)
-                self?.reviews.showWeakSpots()
-            },
             onTurnOnAnywhere: { [weak self] in
                 self?.setExpanded(false)
                 AnywhereController.shared.turnOn()

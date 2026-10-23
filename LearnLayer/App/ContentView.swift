@@ -17,7 +17,6 @@ struct ContentView: View {
     @AppStorage(AISettings.talkKeyStorage) private var talkKeyRaw = TalkKey.option.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         PDFReaderView(model: reader)
@@ -80,6 +79,7 @@ struct ContentView: View {
             }
             .onAppear {
                 voice.reader = reader
+                WindowRouter.registered = WindowRouter.Openers(home: { openWindow(id: WindowRouter.homeWindowID) })
                 installEscapeMonitor()
                 installTalkMonitor()
                 NotchPillController.shared.island.reader = reader
@@ -103,14 +103,7 @@ struct ContentView: View {
                 if let last = lastLink, last.url == url, now.timeIntervalSince(last.date) < 0.5 { return }
                 lastLink = (url, now)
                 // learnlayer://settings/permissions, learnlayer://brain, …
-                let openers = WindowRouter.Openers(settings: { openSettings() }, brainWindow: { openWindow(id: "brain") })
-                let reviews = NotchPillController.shared.reviews
-                WindowRouter.handle(url, openers: openers) { panel in
-                    switch panel {
-                    case .today: reviews.showToday()
-                    case .reviews: reviews.show()
-                    }
-                }
+                WindowRouter.handle(url, openers: WindowRouter.Openers(home: { openWindow(id: WindowRouter.homeWindowID) }))
             }
             .onReceive(NotificationCenter.default.publisher(for: .talkChordBegan)) { _ in voice.chordTalk(held: true) }
             .onReceive(NotificationCenter.default.publisher(for: .talkChordEnded)) { _ in voice.chordTalk(held: false) }

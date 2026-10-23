@@ -44,6 +44,7 @@ struct NotchAction: Identifiable {
         var explainSelection: () -> Void = {}
         var openTopics: () -> Void = {}
         var openBrain: () -> Void = {}
+        /// The "Open window" glyph: the LearnLayer window on the section it last showed.
         var openSettings: () -> Void = {}
         var askAboutExercise: () -> Void = {}
     }

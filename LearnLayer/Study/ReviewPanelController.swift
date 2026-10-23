@@ -43,28 +43,13 @@ final class ReviewPanelController {
     /// Opens a card's PDF in the reading window, or asks a reader window to appear.
     private var openHandler: ((ReviewCard) -> Void)? {
         { [weak self] card in
-            if NotchPillController.shared.island.reader?.show(card) == true {
-                self?.panel?.orderOut(nil)
-                return
-            }
-            var info: [AnyHashable: Any] = ["card": card]
-            if let url = StudyStore.shared.documentURL(named: card.documentName) {
-                info["url"] = url
-            }
-            NotificationCenter.default.post(name: .learnLayerOpenStudy, object: nil, userInfo: info)
+            StudyOpener.open(card)
             self?.panel?.orderOut(nil)
         }
     }
 
     private func openDocument(named name: String) {
-        guard let url = StudyStore.shared.documentURL(named: name) else { return }
-        if let reader = NotchPillController.shared.island.reader {
-            reader.open(url)
-            reader.pdfView?.window?.makeKeyAndOrderFront(nil)
-            panel?.orderOut(nil)
-            return
-        }
-        NotificationCenter.default.post(name: .learnLayerOpenStudy, object: nil, userInfo: ["url": url])
+        StudyOpener.openDocument(named: name)
         panel?.orderOut(nil)
     }
 
@@ -91,5 +76,28 @@ final class ReviewPanelController {
         panel.isReleasedWhenClosed = false
         panel.level = .floating
         return panel
+    }
+}
+
+/// Opens a study card or a document in the reading window; shared by the floating panels and the LearnLayer window.
+@MainActor
+enum StudyOpener {
+    static func open(_ card: ReviewCard) {
+        if NotchPillController.shared.island.reader?.show(card) == true { return }
+        var info: [AnyHashable: Any] = ["card": card]
+        if let url = StudyStore.shared.documentURL(named: card.documentName) {
+            info["url"] = url
+        }
+        NotificationCenter.default.post(name: .learnLayerOpenStudy, object: nil, userInfo: info)
+    }
+
+    static func openDocument(named name: String) {
+        guard let url = StudyStore.shared.documentURL(named: name) else { return }
+        if let reader = NotchPillController.shared.island.reader {
+            reader.open(url)
+            reader.pdfView?.window?.makeKeyAndOrderFront(nil)
+            return
+        }
+        NotificationCenter.default.post(name: .learnLayerOpenStudy, object: nil, userInfo: ["url": url])
     }
 }

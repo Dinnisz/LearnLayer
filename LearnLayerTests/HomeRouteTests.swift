@@ -52,26 +52,17 @@ struct HomeRouteTests {
         #expect(parse("learnlayer://ai") == nil)
     }
 
-    @Test func routesPointAtTheRightPlaces() {
-        #expect(HomeRoute.permissions.target == .settings(.permissions))
-        #expect(HomeRoute.ai.target == .settings(.ai))
-        #expect(HomeRoute.plan.target == .settings(.plan))
-        #expect(HomeRoute.account.target == .settings(.plan))
-        #expect(HomeRoute.topics.target == .brain(.folders))
-        #expect(HomeRoute.brain.target == .brain(.brain))
-        #expect(HomeRoute.today.target == .panel(.today))
-        #expect(HomeRoute.reviews.target == .panel(.reviews))
-    }
-
     @Test func theRoutesAreTheTenOfThePlan() {
         #expect(Set(HomeRoute.allCases.map(\.rawValue)) == ["today", "topics", "brain", "reviews", "account", "plan", "general", "permissions", "ai", "data"])
     }
 
     @Test func everySettingsRouteMatchesASettingsSection() {
+        // Routes → sections, and back again.
         for route in HomeRoute.allCases {
-            if case .settings(let section) = route.target {
-                #expect(SettingsSection.allCases.contains(section))
-            }
+            if let section = route.settingsSection { #expect(HomeRoute(section) == route) }
+        }
+        for section in SettingsSection.allCases {
+            #expect(HomeRoute(section).settingsSection == section)
         }
     }
 }

@@ -18,17 +18,14 @@ struct LearnLayerApp: App {
         .defaultSize(width: 1100, height: 800)
         .commands {
             ReaderCommands()
+            HomeCommands()
         }
 
-        Settings {
-            SettingsView()
+        // The one LearnLayer window: study, account and settings. Opened by ⌘, , links and the notch.
+        Window("LearnLayer", id: WindowRouter.homeWindowID) {
+            HomeWindowView()
         }
-
-        // Topics and Brain: a prototype on sample data, opened from the notch pill.
-        Window("Topics & Brain", id: "brain") {
-            BrainRootView()
-        }
-        .defaultSize(width: 1180, height: 760)
+        .defaultSize(width: 1100, height: 720)
 
         #if DEBUG
         Window("Mascot Demo", id: "mascot-demo") {

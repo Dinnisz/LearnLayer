@@ -122,16 +122,27 @@ struct NotchGlyphTests {
         // 0.15 and below is the floor, 0.9 and above is full, in between is linear.
         #expect(WaveformLevels.height(for: 0.15) == WaveformLevels.minHeight)
         #expect(WaveformLevels.height(for: 0.9) == WaveformLevels.maxHeight)
-        #expect(WaveformLevels.height(for: 0.525) == 9)
+        #expect(WaveformLevels.height(for: 0.525) == 11)
         #expect(WaveformLevels.height(for: 0.4) < WaveformLevels.height(for: 0.7))
+    }
+
+    @Test func theWaveformIsBiggerThanBeforeAndFitsTheEar() {
+        // Before: bars 3 wide, 2 apart, up to 14 tall (23 wide in total).
+        #expect(WaveformLevels.maxHeight >= 16 && WaveformLevels.maxHeight <= 18)
+        #expect(WaveformLevels.barSpacing > 2 && WaveformLevels.barWidth > 3)
+        let width = WaveformLevels.totalWidth()
+        #expect(width == 32)
+        #expect(width / 23 >= 1.3 && width / 23 <= 1.6)
+        #expect(WaveformLevels.frozenHeights.max() == WaveformLevels.maxHeight)
+        #expect(WaveformLevels.frozenHeights.count == SpeechActivity.barCount)
     }
 
     @Test func heightsAreFiveBarsOldestFirstAndPadWithSilence() {
         let heights = WaveformLevels.heights([0, 0.525, 1])
         #expect(heights.count == 5)
-        #expect(heights == [4, 4, 4, 9, 14])
+        #expect(heights == [4, 4, 4, 11, 18])
         let long = WaveformLevels.heights([1, 1, 1, 1, 1, 0])
-        #expect(long == [14, 14, 14, 14, 4])
+        #expect(long == [18, 18, 18, 18, 4])
     }
 
     @Test func reduceMotionBarsKeepAFixedShapeAndPulseInOpacity() {

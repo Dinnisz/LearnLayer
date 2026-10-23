@@ -13,6 +13,7 @@ struct ReviewView: View {
     var cards: [ReviewCard]? = nil
     /// Opens the card's PDF at its question; nil when no window can show it.
     var onOpen: ((ReviewCard) -> Void)? = nil
+    var embedded = false
     let onClose: () -> Void
 
     @State private var queue: [ReviewCard] = []
@@ -55,17 +56,13 @@ struct ReviewView: View {
                 Text("All done for today.")
                     .font(.title3)
                 Spacer()
-                Button("Close", action: onClose)
-                    .keyboardShortcut(.defaultAction)
+                if !embedded {
+                    Button("Close", action: onClose)
+                        .keyboardShortcut(.defaultAction)
+                }
             }
         }
-        .padding(.horizontal, 36)
-        .padding(.top, 34)
-        .padding(.bottom, 24)
-        .frame(width: 620, height: 540)
-        .background(.ultraThinMaterial)
-        .foregroundStyle(.white)
-        .background(Button("", action: onClose).keyboardShortcut(.cancelAction).opacity(0))
+        .studyPanel(embedded: embedded, onClose: onClose)
         .onAppear {
             guard !didLoad else { return }
             queue = cards ?? store.dueCards
