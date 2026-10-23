@@ -79,6 +79,17 @@ enum HomeRoute: String, CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// The route that shows a Settings page; the inverse of `settingsSection`.
+    init(_ section: SettingsSection) {
+        switch section {
+        case .general: self = .general
+        case .plan: self = .plan
+        case .ai: self = .ai
+        case .permissions: self = .permissions
+        case .data: self = .data
+        }
+    }
+
     /// ⌘1…⌘9 follow the sidebar order; the tenth row has no number.
     var shortcutDigit: Int? {
         guard let index = Self.allCases.firstIndex(of: self), index < 9 else { return nil }

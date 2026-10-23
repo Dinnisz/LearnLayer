@@ -27,10 +27,6 @@ struct HomeWindowView: View {
         .background(HomeWindowChrome())
         .background { shortcuts }
         .frame(minWidth: 860, idealWidth: 1100, maxWidth: .infinity, minHeight: 560, idealHeight: 720, maxHeight: .infinity)
-        .onAppear {
-            // The Brain screens read their own navigator; point it at the saved section.
-            navigator.select(navigator.route)
-        }
     }
 
     @ViewBuilder private var detail: some View {

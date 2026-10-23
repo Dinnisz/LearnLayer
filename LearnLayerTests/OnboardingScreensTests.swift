@@ -163,20 +163,22 @@ struct OnboardingScreensTests {
     // MARK: URL scheme
 
     @Test func ourLinksAreHandledAndDocumentsAreNot() {
-        var windows: [String] = []
-        var panels: [HomeRoute.ReviewPanel] = []
-        let openers = WindowRouter.Openers(settings: { windows.append("settings") }, brainWindow: { windows.append("brain") })
+        var opened = 0
+        let openers = WindowRouter.Openers(home: { opened += 1 }, raisesWindow: false)
+        let navigator = HomeNavigator(defaults: freshDefaults())
         func handle(_ text: String) -> Bool {
-            WindowRouter.handle(URL(string: text)!, openers: openers) { panels.append($0) }
+            WindowRouter.handle(URL(string: text)!, navigator: navigator, openers: openers)
         }
         #expect(HomeRoute.parse(URL(string: "learnlayer://settings/permissions")!) == .permissions)
-        #expect(handle("learnlayer://today"))
-        #expect(panels == [.today])
+        #expect(handle("learnlayer://reviews"))
+        #expect(opened == 1)
+        #expect(navigator.route == .reviews)
         #expect(!handle("https://example.com/learnlayer://settings"))
         #expect(!handle("file:///tmp/a.pdf"))
-        // Ours but unknown: swallowed, so it is not mistaken for a document.
+        // Ours but unknown: swallowed, so it is not mistaken for a document, and it opens nothing.
         #expect(handle("learnlayer://nowhere"))
-        #expect(windows.isEmpty)
+        #expect(opened == 1)
+        #expect(navigator.route == .reviews)
     }
 
     @Test func infoPlistRegistersTheScheme() throws {

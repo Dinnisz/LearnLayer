@@ -15,9 +15,6 @@ struct NotchPillView: View {
     let notchWidth: CGFloat
     let notchHeight: CGFloat
     let earWidth: CGFloat
-    let onOpenToday: () -> Void
-    let onOpenReviews: () -> Void
-    let onOpenWeakSpots: () -> Void
     let onTurnOnAnywhere: () -> Void
     let onCaptureArea: () -> Void
     let onAskAboutSelection: () -> Void
@@ -27,7 +24,6 @@ struct NotchPillView: View {
     var listening = ListeningActivity.shared
     var onLayoutChange: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
 
     private var mode: NotchMode { island.mode }
@@ -45,9 +41,9 @@ struct NotchPillView: View {
         .foregroundStyle(.white)
         #if DEBUG
         .task {
-            if SettingsShotLaunch.isRequested {
+            if let route = HomeLaunch.requestedRoute {
                 try? await Task.sleep(for: .seconds(1.5))
-                showSettings()
+                showHome(route)
             } else if let section = BrainShot.menuTestSection {
                 // Fires the same function the "Topics" / "Brain" rows call, after the delay the test script
                 // needs to make another app frontmost first.
@@ -55,8 +51,8 @@ struct NotchPillView: View {
                 openBrain(section)
             } else if let shot = BrainShot.requested {
                 try? await Task.sleep(for: .seconds(1.5))
+                showHome(shot.screen == .folders || shot.screen == .folder ? .topics : .brain)
                 BrainNavigator.shared.apply(shot)
-                showBrainWindow()
             }
         }
         #endif
@@ -186,35 +182,35 @@ struct NotchPillView: View {
     }
 
     private var openers: WindowRouter.Openers {
-        WindowRouter.Openers(settings: { openSettings() }, brainWindow: { openWindow(id: "brain") })
+        WindowRouter.Openers(home: { openWindow(id: WindowRouter.homeWindowID) })
     }
 
-    private func showSettings() {
+    /// Opens the LearnLayer window on `route`; with none, on the section it was last showing.
+    private func showHome(_ route: HomeRoute?) {
         onCollapse()
-        WindowRouter.showSettings(openers)
-    }
-
-    private func showBrainWindow() {
-        onCollapse()
-        WindowRouter.showBrainWindow(openers)
+        WindowRouter.showHome(route, openers: openers)
     }
 
     private func openBrain(_ section: BrainNavigator.Section) {
-        if section == .folders { BrainNavigator.shared.showFolders() } else { BrainNavigator.shared.showBrain() }
-        showBrainWindow()
+        showHome(section == .folders ? .topics : .brain)
+    }
+
+    private func openReviews(_ tab: HomeNavigator.ReviewsTab) {
+        HomeNavigator.shared.reviewsTab = tab
+        showHome(.reviews)
     }
 
     private var handlers: NotchAction.Handlers {
         NotchAction.Handlers(
-            today: onOpenToday,
-            reviews: onOpenReviews,
-            weakSpots: onOpenWeakSpots,
+            today: { showHome(.today) },
+            reviews: { openReviews(.due) },
+            weakSpots: { openReviews(.weakSpots) },
             turnOnAnywhere: onTurnOnAnywhere,
             captureArea: onCaptureArea,
             explainSelection: onAskAboutSelection,
             openTopics: { openBrain(.folders) },
             openBrain: { openBrain(.brain) },
-            openSettings: showSettings,
+            openSettings: { showHome(nil) },
             askAboutExercise: { island.question?.startAsking() }
         )
     }

@@ -8,7 +8,6 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
-        SettingsShotLaunch.runIfRequested()
         if ProcessInfo.processInfo.arguments.contains("-talkChordWatch") {
             DispatchQueue.main.async { MainActor.assumeIsolated { TalkKeyProbe.watchIfRequested() } }
             return

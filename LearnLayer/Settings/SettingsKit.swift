@@ -366,9 +366,9 @@ extension ButtonStyle where Self == SettingsButtonStyle {
     static var settingsDestructive: SettingsButtonStyle { SettingsButtonStyle(kind: .destructive) }
 }
 
-// MARK: - Sidebar
+// MARK: - Sections
 
-/// The sections of the Settings window, in sidebar order.
+/// The five pages of Settings. Each is a section of the LearnLayer window (see `HomeRoute`).
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general, plan, ai, permissions, data
 
@@ -396,116 +396,4 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
     /// Unknown or old saved ids fall back to General.
     static func resolve(_ id: String) -> SettingsSection { SettingsSection(rawValue: id) ?? .general }
-}
-
-struct SettingsSidebar: View {
-    @Binding var selection: SettingsSection
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let palette = SettingsPalette(scheme: scheme)
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(SettingsSection.allCases) { section in
-                SidebarRow(section: section, isSelected: selection == section) {
-                    selection = section
-                }
-            }
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: "LearnLayer")
-                    .font(.system(size: 12, weight: .medium))
-                Text(verbatim: AppInfo.versionString)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 4)
-        }
-        .padding(.horizontal, 10)
-        .padding(.top, 48)
-        .padding(.bottom, 14)
-        .frame(width: 208)
-        .frame(maxHeight: .infinity)
-        .background(palette.sidebarFill)
-        .overlay(alignment: .trailing) {
-            Rectangle().fill(palette.divider).frame(width: 1)
-        }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: selection)
-    }
-}
-
-private struct SidebarRow: View {
-    let section: SettingsSection
-    let isSelected: Bool
-    let action: () -> Void
-    @State private var isHovering = false
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 9) {
-                Image(systemName: section.systemImage)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                    .frame(width: 20)
-                    .accessibilityHidden(true)
-                Text(section.title)
-                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
-                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.8))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .background(highlight, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var highlight: Color {
-        let base: Color = scheme == .dark ? .white : .black
-        if isSelected { return base.opacity(scheme == .dark ? 0.1 : 0.07) }
-        return isHovering ? base.opacity(0.05) : .clear
-    }
-}
-
-// MARK: - Window chrome
-
-/// Lets the sidebar run under the title bar: transparent title bar, no title text, content full size.
-struct SettingsWindowChrome: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { ChromeView() }
-    func updateNSView(_ view: NSView, context: Context) {}
-
-    private final class ChromeView: NSView {
-        private var didSetSize = false
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            guard let window else { return }
-            applyChrome(to: window)
-            // SwiftUI restyles the Settings window as it shows it, so apply once more afterwards.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak window] in
-                if let window { Self.applyChrome(to: window) }
-            }
-            guard !didSetSize else { return }
-            didSetSize = true
-            // First time this window appears in the launch: the designed size.
-            window.setContentSize(NSSize(width: 860, height: 600))
-        }
-
-        private func applyChrome(to window: NSWindow) { Self.applyChrome(to: window) }
-
-        private static func applyChrome(to window: NSWindow) {
-            window.styleMask.insert([.fullSizeContentView, .resizable])
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.titlebarSeparatorStyle = .none
-            window.toolbar = nil
-        }
-    }
 }

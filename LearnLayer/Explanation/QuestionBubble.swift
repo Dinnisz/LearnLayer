@@ -21,7 +21,7 @@ struct QuestionBubble: View {
             case .needsKey:
                 Text("Add your OpenRouter API key in Settings to get explanations.")
                     .fixedSize(horizontal: false, vertical: true)
-                SettingsLink { Text("Open Settings…") }
+                OpenSettingsButton()
                     .controlSize(.small)
             case .failed(let message):
                 Text("Couldn’t get an explanation.")

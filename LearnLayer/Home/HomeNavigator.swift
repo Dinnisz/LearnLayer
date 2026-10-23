@@ -28,7 +28,7 @@ final class HomeNavigator {
         route = Self.migratedRoute(defaults)
     }
 
-    /// Shows a section. Topics and Brain also point the Brain screens at themselves.
+    /// Shows a section. Topics and Brain also point the Brain screens at themselves (Topics back to the folder list).
     func select(_ newRoute: HomeRoute) {
         route = newRoute
         switch newRoute {
@@ -42,13 +42,7 @@ final class HomeNavigator {
     private static func migratedRoute(_ defaults: UserDefaults) -> HomeRoute {
         if let saved = defaults.string(forKey: defaultsKey) { return HomeRoute.resolve(saved) }
         if let tab = defaults.string(forKey: "settingsTab"), let old = SettingsSection(rawValue: tab) {
-            switch old {
-            case .general: return .general
-            case .plan: return .plan
-            case .ai: return .ai
-            case .permissions: return .permissions
-            case .data: return .data
-            }
+            return HomeRoute(old)
         }
         return .today
     }

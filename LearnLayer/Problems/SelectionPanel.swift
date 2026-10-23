@@ -19,7 +19,7 @@ struct SelectionPanel: View {
                 }
             case .needsKey:
                 Text("Add your OpenRouter API key in Settings to get explanations.")
-                SettingsLink { Text("Open Settings…") }.controlSize(.small)
+                OpenSettingsButton().controlSize(.small)
             case .failed(let message):
                 Text("Couldn’t get an explanation.")
                 Text(verbatim: message).font(.callout).foregroundStyle(.white.opacity(0.6))

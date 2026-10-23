@@ -10,18 +10,28 @@ extension Notification.Name {
     static let learnLayerOpenLink = Notification.Name("LearnLayer.openLink")
 }
 
-/// Opens LearnLayer's own windows from places that don't activate the app (the notch panel).
+/// Opens the LearnLayer window from places that don't activate the app (the notch panel, ⌘, , links).
 /// A window opened from there would appear behind other apps, so the order is always:
 /// activate, open, then raise the window once it exists.
 @MainActor
 enum WindowRouter {
-    /// How to open the one SwiftUI window. The notch view fills this from its environment.
+    /// Scene id of the one LearnLayer window.
+    static let homeWindowID = "home"
+
+    /// How to open the one SwiftUI window. SwiftUI views fill this from `openWindow`.
     struct Openers {
         var home: () -> Void
+        /// False in tests: nothing is activated or raised, only `home` is called.
+        var raisesWindow = true
     }
 
+    /// Set by the reader window once it exists, for views that have no scene environment of their own
+    /// (the floating explanation panels). Nil until then.
+    static var registered: Openers?
+
     /// Activate, run `open`, then raise the window whose identifier contains `fragment`.
-    static func present(identifierContaining fragment: String, open: () -> Void) {
+    static func present(identifierContaining fragment: String, raise: Bool = true, open: () -> Void) {
+        guard raise else { open(); return }
         NSApp.activate(ignoringOtherApps: true)
         open()
         DispatchQueue.main.async {
@@ -34,20 +44,25 @@ enum WindowRouter {
     /// Opens the LearnLayer window on `route`; with none, on the section it was last showing.
     static func showHome(_ route: HomeRoute? = nil, navigator: HomeNavigator = .shared, openers: Openers) {
         if let route { navigator.select(route) }
-        present(identifierContaining: "home", open: openers.home)
+        present(identifierContaining: homeWindowID, raise: openers.raisesWindow, open: openers.home)
     }
 
-    /// Every route is a section of the one window. The notch's Today and Reviews rows still open the
-    /// quick floating panels (`ReviewPanelController`), but links go to the window.
-    static func open(_ route: HomeRoute, openers: Openers) {
-        showHome(route, openers: openers)
+    /// ⌘, : the window at Settings › General.
+    static func showSettings(navigator: HomeNavigator = .shared, openers: Openers) {
+        showHome(.general, navigator: navigator, openers: openers)
     }
 
-    /// A `learnlayer://…` link. True when it was one of ours (so the caller doesn't treat it as a document).
+    /// Every route is a section of the one window; the old Settings and Brain windows are gone.
+    static func open(_ route: HomeRoute, navigator: HomeNavigator = .shared, openers: Openers) {
+        showHome(route, navigator: navigator, openers: openers)
+    }
+
+    /// A `learnlayer://…` link. True when it was one of ours (so the caller doesn't treat it as a document);
+    /// an unknown place is swallowed and opens nothing.
     @discardableResult
-    static func handle(_ url: URL, openers: Openers) -> Bool {
+    static func handle(_ url: URL, navigator: HomeNavigator = .shared, openers: Openers) -> Bool {
         guard url.scheme?.lowercased() == HomeRoute.scheme else { return false }
-        if let route = HomeRoute.parse(url) { open(route, openers: openers) }
+        if let route = HomeRoute.parse(url) { open(route, navigator: navigator, openers: openers) }
         return true
     }
 }
