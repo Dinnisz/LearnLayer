@@ -176,8 +176,8 @@ private struct TodayPane: View {
             onReview: { HomeNavigator.shared.reviewsTab = .due; HomeNavigator.shared.select(.reviews) },
             onWeakSpots: { HomeNavigator.shared.reviewsTab = .weakSpots; HomeNavigator.shared.select(.reviews) },
             onOpenDocument: { StudyOpener.openDocument(named: $0) },
-            onClose: {},
-            embedded: true
+            embedded: true,
+            onClose: {}
         )
     }
 }
