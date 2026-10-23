@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         SettingsShotLaunch.runIfRequested()
+        if ProcessInfo.processInfo.arguments.contains("-asAccessory") { NSApp.setActivationPolicy(.accessory) }
         #endif
         #if DEBUG
         // Before any window: a missing layout file must print and exit.

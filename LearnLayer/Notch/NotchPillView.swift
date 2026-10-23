@@ -24,6 +24,7 @@ struct NotchPillView: View {
     let onCollapse: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,9 +39,19 @@ struct NotchPillView: View {
         .foregroundStyle(.white)
         #if DEBUG
         .task {
-            guard SettingsShotLaunch.isRequested else { return }
-            try? await Task.sleep(for: .seconds(1.5))
-            showSettings()
+            if SettingsShotLaunch.isRequested {
+                try? await Task.sleep(for: .seconds(1.5))
+                showSettings()
+            } else if let section = BrainShot.menuTestSection {
+                // Fires the same function the "Folders" / "Brain" rows call, after the delay the test script
+                // needs to make another app frontmost first.
+                try? await Task.sleep(for: .seconds(8))
+                openBrain(section)
+            } else if let shot = BrainShot.requested {
+                try? await Task.sleep(for: .seconds(1.5))
+                BrainNavigator.shared.apply(shot)
+                showBrainWindow()
+            }
         }
         #endif
         .background(
@@ -129,6 +140,23 @@ struct NotchPillView: View {
         }
     }
 
+    /// Same dance as Settings: the panel never activates the app, so activate, open, then raise.
+    private func showBrainWindow() {
+        onCollapse()
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow(id: "brain")
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.windows.first { $0.identifier?.rawValue.localizedCaseInsensitiveContains("brain") == true }?
+                .makeKeyAndOrderFront(nil)
+        }
+    }
+
+    private func openBrain(_ section: BrainNavigator.Section) {
+        if section == .folders { BrainNavigator.shared.showFolders() } else { BrainNavigator.shared.showBrain() }
+        showBrainWindow()
+    }
+
     private var usualOptions: some View {
         VStack(alignment: .leading, spacing: 10) {
             IslandRow(
@@ -177,6 +205,20 @@ struct NotchPillView: View {
                 systemImage: "text.cursor",
                 isEnabled: island.reader?.selectionEnd != nil || !island.offersAnywhere,
                 action: onAskAboutSelection
+            )
+            IslandRow(
+                title: "Folders",
+                detail: nil,
+                systemImage: "folder",
+                isEnabled: true,
+                action: { openBrain(.folders) }
+            )
+            IslandRow(
+                title: "Brain",
+                detail: nil,
+                systemImage: "point.3.connected.trianglepath.dotted",
+                isEnabled: true,
+                action: { openBrain(.brain) }
             )
             IslandRow(
                 title: "Settings…",
