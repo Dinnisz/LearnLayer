@@ -103,9 +103,9 @@ final class GlobalTalkKeyMonitor {
 
     /// Creates the tap when Input Monitoring is allowed. Never asks: the permissions step asks.
     @discardableResult
-    func startIfAllowed() -> State {
+    func startIfAllowed(ignoringPreflight: Bool = false) -> State {
         if tap != nil { return state }
-        guard CGPreflightListenEventAccess() else {
+        guard ignoringPreflight || CGPreflightListenEventAccess() else {
             state = .notAllowed
             return state
         }

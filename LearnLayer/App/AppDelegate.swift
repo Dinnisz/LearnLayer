@@ -9,6 +9,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if DEBUG
         SettingsShotLaunch.runIfRequested()
+        if ProcessInfo.processInfo.arguments.contains("-talkChordWatch") {
+            DispatchQueue.main.async { MainActor.assumeIsolated { TalkKeyProbe.watchIfRequested() } }
+            return
+        }
+        if TalkKeyProbe.outputPath != nil {
+            DispatchQueue.main.async { MainActor.assumeIsolated { TalkKeyProbe.runIfRequested() } }
+            return
+        }
         if ProcessInfo.processInfo.arguments.contains("-asAccessory") { NSApp.setActivationPolicy(.accessory) }
         #endif
         #if DEBUG
