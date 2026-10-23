@@ -24,7 +24,11 @@ final class VoiceTutorSession {
     /// A PDF is open, or a question is open on the stage over another app.
     var hasWork: Bool { reader?.hasDocument == true || standaloneQuestion?() != nil }
 
-    private(set) var phase: VoiceTutorPhase = .idle
+    private(set) var phase: VoiceTutorPhase = .idle {
+        didSet {
+            if (oldValue == .listening) != (phase == .listening) { ListeningActivity.shared.setListening(phase == .listening) }
+        }
+    }
     private(set) var partial = ""
     private(set) var reply: VoiceTutorReply?
     /// The question the turn was about. Its equation is drawn when the reply writes none.
@@ -504,6 +508,7 @@ final class VoiceTutorSession {
 
     private func noteLevel(_ level: Double) {
         self.level = level
+        ListeningActivity.shared.push(level)
         if conversationActive, speaking, level > 0.38 {
             bargeIn()
         }

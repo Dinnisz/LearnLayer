@@ -69,11 +69,13 @@ final class OnboardingVoice {
             guard player.play() else { return }
             self.player = player
             self.isSpeaking = true
+            SpeechActivity.shared.setSpeaking(true)
             self.meter = Task { [weak self] in
                 while !Task.isCancelled {
                     guard let self, let player = self.player, player.isPlaying else { break }
                     player.updateMeters()
                     self.level = AudioLevel.fromDecibels(Double(player.averagePower(forChannel: 0)))
+                    SpeechActivity.shared.push(self.level)
                     try? await Task.sleep(for: .milliseconds(50))
                 }
                 self?.finish()
@@ -92,6 +94,7 @@ final class OnboardingVoice {
 
     private func finish() {
         player = nil
+        if isSpeaking { SpeechActivity.shared.setSpeaking(false) }
         isSpeaking = false
         level = 0
     }
