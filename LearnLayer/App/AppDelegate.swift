@@ -77,7 +77,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         DataMigration.moveOutOfSandboxContainerIfNeeded()
         NotchPillController.shared.show()
-        AnywhereController.shared.startIfAllowed()
+        // The first-run card comes before anything that needs a permission.
+        if !OnboardingPresenter.shared.startAtLaunch() {
+            AnywhereController.shared.startIfAllowed()
+            GlobalTalkKeyMonitor.shared.startIfAllowed()
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        // Input Monitoring may have been allowed in System Settings while the app was in the background.
+        if !OnboardingPresenter.shared.isShowing { GlobalTalkKeyMonitor.shared.startIfAllowed() }
     }
 
     /// A PDF opened from Finder, "Open With" or the Dock. A path after `-evalDir` is not a
@@ -96,6 +105,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
         if DebugLaunch.ignoresDocuments { return }
         #endif
-        DocumentInbox.shared.receive(urls)
+        let links = urls.filter { $0.scheme?.lowercased() == HomeRoute.scheme }
+        for link in links { NotificationCenter.default.post(name: .learnLayerOpenLink, object: link) }
+        let documents = urls.filter { $0.scheme?.lowercased() != HomeRoute.scheme }
+        if !documents.isEmpty { DocumentInbox.shared.receive(documents) }
     }
 }

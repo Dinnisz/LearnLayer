@@ -48,6 +48,16 @@ final class OnboardingCoordinator {
         store.save(state)
     }
 
+    #if DEBUG
+    /// `-onboardingStep <id>`: opens the flow on that screen, for screenshots. No permission is asked.
+    func debugJump(to step: OnboardingStep) {
+        if !state.steps.contains(step) { state = .fresh(now: Date()) }
+        state.current = step
+        isActive = true
+        store.save(state)
+    }
+    #endif
+
     func send(_ event: OnboardingEvent) {
         let (next, effects) = OnboardingFlow.reduce(state, event, now: Date())
         state = next

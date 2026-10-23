@@ -143,6 +143,18 @@ final class VoiceTutorSession {
         return decision
     }
 
+    /// Control + Option (global talk key): hold to talk, release to send.
+    func chordTalk(held: Bool) {
+        guard hasWork else { return }
+        if held, !holdingTalk {
+            holdingTalk = true
+            if phase != .listening { beginListening() }
+        } else if !held, holdingTalk {
+            holdingTalk = false
+            endListeningAndRespond()
+        }
+    }
+
     /// A question asked without speaking (a selection's "Ask"): one turn, as if
     /// the student had said it. In a conversation, listening resumes after the reply.
     func ask(typed transcript: String) {
