@@ -173,7 +173,7 @@ struct NotchPillView: View {
 
     /// The compact row of glyphs: the rows of `NotchAction.catalog`, drawn small and blue.
     private var glyphRow: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             ForEach(actions) { action in
                 NotchGlyphButton(
                     symbol: action.symbol, labelKey: action.labelKey, isEnabled: action.isEnabled,
@@ -289,7 +289,7 @@ private struct NotchBadge: View {
             .padding(.horizontal, 4)
             .frame(minWidth: 14, minHeight: 14)
             .background(Capsule().fill(Color.accentColor))
-            .offset(x: 5, y: -3)
+            .offset(x: 3, y: -3)
             .accessibilityHidden(true)
     }
 }

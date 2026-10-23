@@ -118,14 +118,16 @@ struct NotchGlyphTests {
         #expect(WaveformLevels.height(for: .nan) == WaveformLevels.minHeight)
     }
 
-    @Test func quietSpeechStillMovesTheBars() {
-        // The curve lifts low levels: a level of 0.25 is already halfway up.
-        #expect(WaveformLevels.height(for: 0.25) == 9)
-        #expect(WaveformLevels.height(for: 0.1) > WaveformLevels.height(for: 0.01))
+    @Test func theMeterBandIsStretchedOverTheBarHeight() {
+        // 0.15 and below is the floor, 0.9 and above is full, in between is linear.
+        #expect(WaveformLevels.height(for: 0.15) == WaveformLevels.minHeight)
+        #expect(WaveformLevels.height(for: 0.9) == WaveformLevels.maxHeight)
+        #expect(WaveformLevels.height(for: 0.525) == 9)
+        #expect(WaveformLevels.height(for: 0.4) < WaveformLevels.height(for: 0.7))
     }
 
     @Test func heightsAreFiveBarsOldestFirstAndPadWithSilence() {
-        let heights = WaveformLevels.heights([0, 0.25, 1])
+        let heights = WaveformLevels.heights([0, 0.525, 1])
         #expect(heights.count == 5)
         #expect(heights == [4, 4, 4, 9, 14])
         let long = WaveformLevels.heights([1, 1, 1, 1, 1, 0])

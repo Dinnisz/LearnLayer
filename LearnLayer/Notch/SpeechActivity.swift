@@ -102,10 +102,11 @@ nonisolated enum WaveformLevels {
     static let minHeight: CGFloat = 4
     static let maxHeight: CGFloat = 14
 
-    /// Speech sits low on the meter, so the curve lifts quiet levels a little: a whisper still moves the bars.
+    /// Speech playback sits between about 0.4 and 0.9 on the meter and silence at 0, so the curve stretches
+    /// that band over the whole bar height: otherwise every bar of a loud clip looks full.
     static func shaped(_ level: Double) -> Double {
-        guard level.isFinite, level > 0 else { return 0 }
-        return min(1, level).squareRoot()
+        guard level.isFinite else { return 0 }
+        return min(1, max(0, (level - 0.15) / 0.75))
     }
 
     static func height(for level: Double) -> CGFloat {

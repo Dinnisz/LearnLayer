@@ -48,6 +48,8 @@ final class OnboardingPresenter {
         }
         // Evaluation and check runs never open the card.
         if DebugLaunch.ignoresDocuments { return false }
+        // A forced notch state (screenshots) must not compete with the card's voice.
+        if NotchDemo.requested != nil { return false }
         #endif
         let signals = ExistingUserSignals(
             hasStudyData: !StudyStore.shared.cards.isEmpty,
