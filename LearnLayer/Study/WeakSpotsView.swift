@@ -64,7 +64,7 @@ struct WeakSpotsView: View {
             Spacer()
             // How weak, as a short bar: full means help every time.
             Capsule()
-                .fill(.white.opacity(0.15))
+                .fill(Color.primary.opacity(0.15))
                 .frame(width: 70, height: 5)
                 .overlay(alignment: .leading) {
                     Capsule().fill(Color.accentColor).frame(width: 70 * min(1, standing.weakness), height: 5)

@@ -34,6 +34,7 @@ private struct ScreenHeader: View {
     let subtitle: LocalizedStringKey?
     var mascotScale: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         VStack(spacing: 14) {
@@ -43,6 +44,7 @@ private struct ScreenHeader: View {
             ))
             .scaleEffect(mascotScale)
             .frame(height: 84 * mascotScale)
+            .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 28, weight: .semibold))
                 .multilineTextAlignment(.center)
@@ -51,7 +53,7 @@ private struct ScreenHeader: View {
             if let subtitle {
                 Text(subtitle)
                     .font(.system(size: 15))
-                    .foregroundStyle(.white.opacity(0.62))
+                    .foregroundStyle(.white.opacity(OnboardingPresentation.secondaryOpacity(0.62, increaseContrast: contrast == .increased)))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: 400)
@@ -572,6 +574,7 @@ private struct DoneScreen: View {
                 .font(.system(size: 17))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 28)
+                .accessibilityHidden(true)
             Text(text).font(.system(size: 14))
         }
     }

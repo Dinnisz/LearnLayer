@@ -22,6 +22,7 @@ struct ReviewView: View {
     @State private var didLoad = false
     @State private var showsHint = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(spacing: 22) {
@@ -95,11 +96,17 @@ struct ReviewView: View {
     @ViewBuilder
     private func equation(for card: ReviewCard) -> some View {
         if let image = store.image(for: card) {
-            Image(nsImage: image)
+            let picture = Image(nsImage: image)
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
                 .frame(maxHeight: card.solution == nil ? 70 : (showsAnswer ? 90 : 170))
+            // Stored crops are drawn light on dark; flip them so they stay readable in light mode.
+            if embedded, colorScheme == .light {
+                picture.colorInvert()
+            } else {
+                picture
+            }
         } else {
             Text(verbatim: card.equationText)
                 .font(.system(size: 26, design: .serif).italic())

@@ -141,9 +141,12 @@ struct OnboardingPrimaryButtonStyle: ButtonStyle {
 }
 
 struct OnboardingQuietButtonStyle: ButtonStyle {
+    @Environment(\.colorSchemeContrast) private var contrast
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(Color.white.opacity(configuration.isPressed ? 0.45 : 0.7))
+        let rest = OnboardingPresentation.secondaryOpacity(0.7, increaseContrast: contrast == .increased)
+        return configuration.label
+            .foregroundStyle(Color.white.opacity(configuration.isPressed ? 0.45 : rest))
             .contentShape(Rectangle())
     }
 }
