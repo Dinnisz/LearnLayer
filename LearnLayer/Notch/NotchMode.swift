@@ -3,6 +3,8 @@
 //  LearnLayer
 //
 
+import Foundation
+
 /// What the notch shows. One at a time (CLAUDE.md: at most one element open).
 enum NotchMode: String, CaseIterable, Sendable {
     case idle, hover, exercise, toast, speaking, listening, prompt
