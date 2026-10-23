@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import LearnLayer
 
-/// Disciplinas and Cérebro are a prototype on sample data. These tests keep the sample data
+/// Topics and Brain are a prototype on sample data. These tests keep the sample data
 /// honest (every link points somewhere, every number is in range), the layout repeatable,
 /// the screenshot launch argument parsed the way the scripts spell it, and every visible
 /// string translated into European Portuguese.
@@ -226,8 +226,8 @@ struct BrainTests {
     @Test func theKeyScreensAndBadgeSpeakPortuguese() throws {
         let strings = try Self.catalog()
         let expected = [
-            "In development": "Em desenvolvimento", "Folders": "Disciplinas", "Brain": "Cérebro",
-            "Review now": "Rever agora", "Open in folder": "Abrir na pasta", "Nothing here yet": "Ainda não há nada aqui",
+            "In development": "Em desenvolvimento", "Topics": "Temas", "Brain": "Cérebro",
+            "Review now": "Rever agora", "Open in topic": "Abrir no tema", "Nothing here yet": "Ainda não há nada aqui",
         ]
         for (key, value) in expected { #expect(Self.portuguese(strings[key]) == [value], "\(key)") }
     }

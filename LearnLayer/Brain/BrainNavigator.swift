@@ -7,7 +7,7 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Which screen the Disciplinas / Cérebro window shows. One shared value, so the notch pill can
+/// Which screen the Topics / Brain window shows. One shared value, so the notch pill can
 /// open the window straight on the screen it was asked for.
 @Observable
 final class BrainNavigator {
@@ -150,7 +150,7 @@ struct BrainSidebar: View {
         let palette = BrainPalette(scheme: scheme)
         VStack(alignment: .leading, spacing: 2) {
             BrainSidebarRow(
-                title: "Folders", systemImage: "folder", shortcut: "⌘1",
+                title: "Topics", systemImage: "folder", shortcut: "⌘1",
                 isSelected: nav.section == .folders && nav.openFolder == nil
             ) { withAnimation(BrainMetrics.spring) { nav.showFolders() } }
             BrainSidebarRow(
@@ -158,7 +158,7 @@ struct BrainSidebar: View {
                 isSelected: nav.section == .brain
             ) { nav.showBrain() }
 
-            Text("Your folders")
+            Text("Your topics")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.tertiary)
                 .padding(.leading, 10)

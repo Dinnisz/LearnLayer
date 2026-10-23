@@ -2939,16 +2939,6 @@
         }
       }
     },
-    "What macOS has to allow for ⌥-click and screen capture." : {
-      "localizations" : {
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O que o macOS tem de permitir para o ⌥-clique e a captura de ecrã."
-          }
-        }
-      }
-    },
     "What LearnLayer remembers and where it goes." : {
       "localizations" : {
         "pt-PT" : {
@@ -2969,14 +2959,14 @@
         }
       }
     },
-    "Folders" : {
+    "Topics" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disciplinas"
+            "value" : "Temas"
           }
         }
       }
@@ -2993,26 +2983,26 @@
         }
       }
     },
-    "Your folders" : {
+    "Your topics" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As tuas pastas"
+            "value" : "Os teus temas"
           }
         }
       }
     },
-    "Folders & Brain" : {
+    "Topics & Brain" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disciplinas e Cérebro"
+            "value" : "Temas e Cérebro"
           }
         }
       }
@@ -3293,14 +3283,14 @@
         }
       }
     },
-    "Search folders" : {
+    "Search topics" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pesquisar disciplinas"
+            "value" : "Pesquisar temas"
           }
         }
       }
@@ -3341,62 +3331,62 @@
         }
       }
     },
-    "Folders cannot be created yet." : {
+    "Topics cannot be created yet." : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ainda não é possível criar pastas."
+            "value" : "Ainda não é possível criar temas."
           }
         }
       }
     },
-    "No folder matches “%@”" : {
+    "No topic matches “%@”" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhuma pasta corresponde a “%@”"
+            "value" : "Nenhum tema corresponde a “%@”"
           }
         }
       }
     },
-    "Try a subject name, like Matemática or Filosofia." : {
+    "Try a topic name, like Matemática or Filosofia." : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Experimenta o nome de uma disciplina, como Matemática ou Filosofia."
+            "value" : "Experimenta o nome de um tema, como Matemática ou Filosofia."
           }
         }
       }
     },
-    "Opens the folder" : {
+    "Opens the topic" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre a pasta"
+            "value" : "Abre o tema"
           }
         }
       }
     },
-    "Empty folder" : {
+    "Empty topic" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pasta vazia"
+            "value" : "Tema vazio"
           }
         }
       }
@@ -3425,14 +3415,14 @@
         }
       }
     },
-    "New folder" : {
+    "New topic" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nova pasta"
+            "value" : "Novo tema"
           }
         }
       }
@@ -3533,14 +3523,14 @@
         }
       }
     },
-    "Try another word, or show everything in this folder." : {
+    "Try another word, or show everything in this topic." : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Experimenta outra palavra ou mostra tudo nesta pasta."
+            "value" : "Experimenta outra palavra ou mostra tudo neste tema."
           }
         }
       }
@@ -3629,14 +3619,14 @@
         }
       }
     },
-    "Back to folders (Esc)" : {
+    "Back to topics (Esc)" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voltar às disciplinas (Esc)"
+            "value" : "Voltar aos temas (Esc)"
           }
         }
       }
@@ -3725,14 +3715,14 @@
         }
       }
     },
-    "Connected topics" : {
+    "Connected concepts" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temas ligados"
+            "value" : "Conceitos ligados"
           }
         }
       }
@@ -3773,14 +3763,14 @@
         }
       }
     },
-    "Open in folder" : {
+    "Open in topic" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir na pasta"
+            "value" : "Abrir no tema"
           }
         }
       }
@@ -4167,17 +4157,17 @@
         }
       }
     },
-    "%lld folders · %lld cards to review" : {
+    "%lld topics · %lld cards to review" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%#@folders@ · %#@cards@"
+            "value" : "%#@topics@ · %#@cards@"
           },
           "substitutions" : {
-            "folders" : {
+            "topics" : {
               "argNum" : 1,
               "formatSpecifier" : "lld",
               "variations" : {
@@ -4185,13 +4175,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg folder"
+                      "value" : "%arg topic"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg folders"
+                      "value" : "%arg topics"
                     }
                   }
                 }
@@ -4222,10 +4212,10 @@
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%#@folders@ · %#@cards@"
+            "value" : "%#@topics@ · %#@cards@"
           },
           "substitutions" : {
-            "folders" : {
+            "topics" : {
               "argNum" : 1,
               "formatSpecifier" : "lld",
               "variations" : {
@@ -4233,13 +4223,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg pasta"
+                      "value" : "%arg tema"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg pastas"
+                      "value" : "%arg temas"
                     }
                   }
                 }
@@ -4269,18 +4259,38 @@
         }
       }
     },
-    "%lld topics · %lld subjects" : {
+    "%lld concepts · %lld topics" : {
       "comment" : "Brain prototype",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%#@topics@ · %#@subjects@"
+            "value" : "%#@concepts@ · %#@topics@"
           },
           "substitutions" : {
-            "topics" : {
+            "concepts" : {
               "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg concept"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg concepts"
+                    }
+                  }
+                }
+              }
+            },
+            "topics" : {
+              "argNum" : 2,
               "formatSpecifier" : "lld",
               "variations" : {
                 "plural" : {
@@ -4298,37 +4308,37 @@
                   }
                 }
               }
-            },
-            "subjects" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg subject"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg subjects"
-                    }
-                  }
-                }
-              }
             }
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%#@topics@ · %#@subjects@"
+            "value" : "%#@concepts@ · %#@topics@"
           },
           "substitutions" : {
-            "topics" : {
+            "concepts" : {
               "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg conceito"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg conceitos"
+                    }
+                  }
+                }
+              }
+            },
+            "topics" : {
+              "argNum" : 2,
               "formatSpecifier" : "lld",
               "variations" : {
                 "plural" : {
@@ -4346,26 +4356,6 @@
                   }
                 }
               }
-            },
-            "subjects" : {
-              "argNum" : 2,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg disciplina"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%arg disciplinas"
-                    }
-                  }
-                }
-              }
             }
           }
         }
@@ -4379,6 +4369,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Últimas semanas"
+          }
+        }
+      }
+    },
+    "What macOS has to allow for ⌥-click, screen capture and talking." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que o macOS tem de permitir para o ⌥-clique, a captura de ecrã e a conversa por voz."
+          }
+        }
+      }
+    },
+    "Microphone" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microfone"
+          }
+        }
+      }
+    },
+    "Speech Recognition" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconhecimento de voz"
+          }
+        }
+      }
+    },
+    "Input Monitoring" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monitorização de entrada"
+          }
+        }
+      }
+    },
+    "Lets you talk to the tutor instead of typing." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixa-te falar com o tutor em vez de escrever."
+          }
+        }
+      }
+    },
+    "Turns what you say into text on this Mac." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transforma o que dizes em texto, neste Mac."
+          }
+        }
+      }
+    },
+    "Lets the talk key (Control + Option) work while you are in other apps." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixa a tecla de falar (Control + Option) funcionar noutras apps."
+          }
+        }
+      }
+    },
+    "Not asked yet" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não pedido"
+          }
+        }
+      }
+    },
+    "Restart to apply" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinicia para aplicar"
+          }
+        }
+      }
+    },
+    "Allow…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir…"
           }
         }
       }

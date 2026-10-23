@@ -9,7 +9,7 @@ enum BrainSort: String, CaseIterable, Hashable, Sendable {
     case recent, name, due
 }
 
-/// Disciplinas: the library of subject folders, and a folder opened into its documents.
+/// Topics: the library of topic cards, and a topic opened into its documents.
 struct FoldersScreen: View {
     @Bindable var nav: BrainNavigator
     @Namespace private var folderSpace
@@ -79,18 +79,18 @@ struct FoldersLibraryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             BrainPageHeader(
-                title: "Folders",
-                subtitle: Text("\(BrainSubject.allCases.count) folders · \(totalDue) cards to review")
+                title: "Topics",
+                subtitle: Text("\(BrainSubject.allCases.count) topics · \(totalDue) cards to review")
             ) {
                 HStack(spacing: 10) {
-                    BrainSearchField(text: $query, prompt: "Search folders", width: 200)
+                    BrainSearchField(text: $query, prompt: "Search topics", width: 200)
                     BrainSegmented(
                         options: [(BrainSort.recent, "Recent"), (.name, "Name"), (.due, "To review")],
                         selection: $sort
                     )
-                    Button {} label: { Label("New folder", systemImage: "plus") }
+                    Button {} label: { Label("New topic", systemImage: "plus") }
                         .buttonStyle(.settingsProminent)
-                        .help(Text("Folders cannot be created yet."))
+                        .help(Text("Topics cannot be created yet."))
                 }
             }
             .padding(.horizontal, BrainMetrics.pagePadding)
@@ -100,8 +100,8 @@ struct FoldersLibraryView: View {
             if folders.isEmpty {
                 BrainEmptyState(
                     helper: .lupa,
-                    title: "No folder matches “\(query)”",
-                    message: "Try a subject name, like Matemática or Filosofia.",
+                    title: "No topic matches “\(query)”",
+                    message: "Try a topic name, like Matemática or Filosofia.",
                     actionTitle: "Clear search"
                 ) { query = "" }
             } else {
@@ -180,7 +180,7 @@ struct FolderCard: View {
         .buttonStyle(CardPressStyle(scale: 0.98))
         .onHover { hovering = $0 }
         .accessibilityLabel(Text(verbatim: subject.name))
-        .accessibilityHint(Text("Opens the folder"))
+        .accessibilityHint(Text("Opens the topic"))
     }
 
     private func pageAngle(_ index: Int, lift: Bool) -> Double {
@@ -219,7 +219,7 @@ struct FolderCard: View {
                 .lineLimit(1)
             Group {
                 if isEmpty {
-                    Text("Empty folder")
+                    Text("Empty topic")
                 } else {
                     Text("\(summary.exams) exams · \(summary.exercises) exercises")
                 }

@@ -208,7 +208,7 @@ struct SettingsTests {
             "About", "Click", "Open Settings", "Study", "Tutor", "Anywhere", "Read explanations aloud.",
             "Show the animated mascot while it explains.", "Subject, voice and language.",
             "The key, the voice and what the month has cost.",
-            "What macOS has to allow for ⌥-click and screen capture.",
+            "What macOS has to allow for ⌥-click, screen capture and talking.",
             "What LearnLayer remembers and where it goes.",
         ]
         for key in keys {

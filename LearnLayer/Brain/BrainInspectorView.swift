@@ -84,7 +84,7 @@ struct BrainInspectorView: View {
             }
 
             if !neighbours.isEmpty {
-                section("Connected topics") {
+                section("Connected concepts") {
                     ChipFlow(spacing: 6) {
                         ForEach(neighbours.prefix(6)) { other in
                             NeighbourChip(concept: other) { onSelect(other) }
@@ -99,7 +99,7 @@ struct BrainInspectorView: View {
                     .buttonStyle(SettingsButtonStyle(kind: .prominent, fillsWidth: true))
                     .disabled(concept.practice == 0)
                     .help(Text("Reviews are not connected in this prototype."))
-                Button { onOpenFolder(concept.subject) } label: { Label("Open in folder", systemImage: "folder") }
+                Button { onOpenFolder(concept.subject) } label: { Label("Open in topic", systemImage: "folder") }
                     .buttonStyle(SettingsButtonStyle(kind: .secondary, fillsWidth: true))
             }
         }
