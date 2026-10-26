@@ -21,10 +21,25 @@ struct AIUsageSettingsTab: View {
     @AppStorage(AISettings.talkKeyStorage) private var talkKey = TalkKey.option.rawValue
 
     @State private var showsAdvanced = false
+    @Bindable private var account = AccountModel.shared
 
     var body: some View {
         SettingsPage(title: "AI & Usage", subtitle: "The key, the voice and what the month has cost.") {
-            SettingsGroup(header: "OpenRouter", footer: noteText) {
+            if let usage = account.snapshot?.usage {
+                SettingsGroup(header: "Your plan") {
+                    SettingsRow(title: "Requests today") {
+                        Text("\(usage.dailyRequests) of \(usage.dailyLimit)")
+                            .font(.system(size: 13, weight: .medium))
+                            .monospacedDigit()
+                    }
+                    SettingsRow(title: "Requests this month") {
+                        Text("\(usage.monthlyRequests) of \(usage.monthlyLimit)")
+                            .font(.system(size: 13, weight: .medium))
+                            .monospacedDigit()
+                    }
+                }
+            }
+            SettingsGroup(header: "Developer key", footer: noteText) {
                 keyRow
                 SettingsRow(title: "This month", detail: "Counted on this Mac from the replies OpenRouter billed. Your OpenRouter dashboard has the exact figure.") {
                     Text(monthlySpend, format: .currency(code: "USD"))
@@ -43,7 +58,7 @@ struct AIUsageSettingsTab: View {
                     .frame(width: 140)
                 }
             }
-            SettingsGroup(footer: showsAdvanced ? "Leave a field empty to use the default. Any model id from openrouter.ai/models works." : nil) {
+            SettingsGroup(footer: advancedFooter) {
                 Button {
                     withAnimation(.easeOut(duration: 0.18)) { showsAdvanced.toggle() }
                 } label: {
@@ -78,6 +93,7 @@ struct AIUsageSettingsTab: View {
             }
         }
         .onAppear { monthlySpend = usage.monthlyTotal() }
+        .task { await account.refresh() }
     }
 
     /// The key is never shown. With one saved the row offers Remove; without, an "Add Key…" step
@@ -135,8 +151,13 @@ struct AIUsageSettingsTab: View {
     private var noteText: LocalizedStringKey? {
         saveFailed
             ? "The key couldn’t be saved in your Keychain."
-            : !hasKey
-            ? "Without a key, this Mac speaks. Add an OpenRouter key to use the AI and the paid voice."
-            : nil
+            : "The sold app calls LearnLayer’s server. A key saved here is used only with -useLocalKey or LEARNLAYER_USE_LOCAL_KEY, so evaluations keep working."
+    }
+
+    private var advancedFooter: LocalizedStringKey? {
+        if account.isSignedIn {
+            return "The server chooses the model for your plan. These fields apply only with a local evaluation key."
+        }
+        return showsAdvanced ? "Leave a field empty to use the default. Any model id from openrouter.ai/models works." : nil
     }
 }

@@ -11,6 +11,7 @@ import SwiftUI
 struct HomeWindowView: View {
     @Bindable private var navigator = HomeNavigator.shared
     @Bindable private var brain = BrainNavigator.shared
+    @Bindable private var account = AccountModel.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -30,6 +31,9 @@ struct HomeWindowView: View {
         .preferredColorScheme(HomeLaunch.forcedColorScheme)
         #endif
         .frame(minWidth: 860, idealWidth: 1100, maxWidth: .infinity, minHeight: 560, idealHeight: 720, maxHeight: .infinity)
+        .sheet(isPresented: $account.isPresentingSignIn) {
+            SignInView()
+        }
     }
 
     @ViewBuilder private var detail: some View {

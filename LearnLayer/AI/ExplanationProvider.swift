@@ -13,7 +13,7 @@ enum ExplanationProvider {
         case missingKey
 
         var errorDescription: String? {
-            String(localized: "Add your OpenRouter API key in Settings.")
+            String(localized: "Sign in to LearnLayer in Settings to get explanations.")
         }
     }
 
@@ -37,7 +37,7 @@ enum ExplanationProvider {
     /// Starts fetching quietly while the pointer rests on an equation, so the
     /// click that usually follows finds the answer ready (or on its way).
     static func prefetch(equationText: String, context: String) {
-        guard !usesMock, KeychainStore.hasOpenRouterKey else { return }
+        guard !usesMock, AIGateway.hasCredentials() else { return }
         Task { _ = try? await script(equationText: equationText, context: context, model: AISettings.model) }
     }
 
@@ -52,7 +52,7 @@ enum ExplanationProvider {
                 return mock
             }
         }
-        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw Failure.missingKey }
+        let apiKey = try AIGateway.requireCredential()
         let language = AISettings.studentLanguage
         let store = StudyStore.shared
         let history = store.recentHistory(subject: store.currentSubject)

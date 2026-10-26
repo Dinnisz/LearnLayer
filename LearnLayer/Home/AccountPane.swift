@@ -5,8 +5,10 @@
 
 import SwiftUI
 
-/// Account: a local placeholder. There is no sign-in backend yet, so nothing here is connected.
+/// Account: email-code sign-in against the LearnLayer API, plus the data that stays on this Mac.
 struct AccountPane: View {
+    @Bindable private var account = AccountModel.shared
+
     var body: some View {
         SettingsPage(title: "Account", subtitle: "Who is using LearnLayer on this Mac.", showsPreviewBadge: false) {
             SettingsGroup(header: "Profile") {
@@ -29,12 +31,15 @@ struct AccountPane: View {
                 .padding(SettingsMetrics.rowHorizontal)
             }
             SettingsGroup(header: "Sign in", footer: "Signing in will keep your plan and your topics on every Mac.") {
-                SettingsRow(title: "Not signed in", detail: "Accounts aren’t available yet.", systemImage: "person.crop.circle") {
-                    HStack(spacing: 10) {
-                        SettingsBadge("Coming soon")
-                        Button("Sign in") {}
+                if account.isSignedIn {
+                    SettingsRow(title: "Signed in", detail: account.email.isEmpty ? nil : LocalizedStringKey(account.email), systemImage: "person.crop.circle") {
+                        Button("Sign out") { Task { await account.signOut() } }
                             .buttonStyle(.settings)
-                            .disabled(true)
+                    }
+                } else {
+                    SettingsRow(title: "Not signed in", detail: "Sign in to keep your plan on every Mac.", systemImage: "person.crop.circle") {
+                        Button("Sign in") { account.isPresentingSignIn = true }
+                            .buttonStyle(.settings)
                     }
                 }
             }
@@ -45,5 +50,6 @@ struct AccountPane: View {
                 }
             }
         }
+        .task { await account.refresh() }
     }
 }

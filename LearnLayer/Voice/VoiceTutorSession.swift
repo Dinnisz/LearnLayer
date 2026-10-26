@@ -321,7 +321,7 @@ final class VoiceTutorSession {
         startFiller()
         let context = context(transcript: trimmed)
         question = context.questionText
-        if KeychainStore.hasOpenRouterKey {
+        if AIGateway.hasCredentials() {
             Task { await SpeechPrice.refresh() }
         }
         do {
@@ -357,7 +357,7 @@ final class VoiceTutorSession {
         cues = SpeechSync.schedule(spoken: text, drawing: reply.drawing, alignment: nil)
         spokenLength = (text as NSString).length
         spokenText = text
-        let hasKey = KeychainStore.hasOpenRouterKey
+        let hasKey = AIGateway.hasCredentials()
         var played = false
         if SpeechPlaybackPlan.engine(hasAPIKey: hasKey, attemptFailed: false) == .openRouter {
             played = await speakWithOpenRouter(
@@ -415,7 +415,7 @@ final class VoiceTutorSession {
                     level = 0
                 }
             }
-            if SpeechPlaybackPlan.engine(hasAPIKey: KeychainStore.hasOpenRouterKey, attemptFailed: false) == .openRouter,
+            if SpeechPlaybackPlan.engine(hasAPIKey: AIGateway.hasCredentials(), attemptFailed: false) == .openRouter,
                let audio = await fillerAudio(spoken, selection: selection) {
                 guard !Task.isCancelled else { return }
                 do {
@@ -458,7 +458,7 @@ final class VoiceTutorSession {
         )
         let text = SpokenText.forSpeech(phrase, model: selection.model)
         guard !text.isEmpty else { return }
-        if SpeechPlaybackPlan.engine(hasAPIKey: KeychainStore.hasOpenRouterKey, attemptFailed: false) == .openRouter,
+        if SpeechPlaybackPlan.engine(hasAPIKey: AIGateway.hasCredentials(), attemptFailed: false) == .openRouter,
            let audio = await fillerAudio(text, selection: selection) {
             guard !Task.isCancelled else { return }
             do {
@@ -575,6 +575,12 @@ final class VoiceTutorSession {
             return true
         } catch {
             speaking = false
+            if let failure = error as? OpenRouterSpeech.Failure, case .http(let status, let body) = failure {
+                let classified = OpenRouterClient.classifiedFailure(status: status, data: Data(body.utf8), fromGateway: true)
+                if OpenRouterClient.isQuota(classified) || OpenRouterClient.isRateLimited(classified) {
+                    notice = classified.localizedDescription
+                }
+            }
             #if DEBUG
             print("Paid voice fell back to the Mac: \(error.localizedDescription)")
             #endif

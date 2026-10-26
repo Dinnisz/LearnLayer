@@ -53,7 +53,7 @@ final class OnboardingPresenter {
         #endif
         let signals = ExistingUserSignals(
             hasStudyData: !StudyStore.shared.cards.isEmpty,
-            hasAPIKey: KeychainStore.hasOpenRouterKey
+            hasAPIKey: AIGateway.hasCredentials()
         )
         if case .show = coordinator.start(existingUser: signals) {
             present()

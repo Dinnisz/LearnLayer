@@ -185,7 +185,7 @@ enum TextHelpProvider {
                 let canned = try JSONDecoder().decode(TextHelp.self, from: data)
                 return TextHelpMock.keyed(canned, context: context)
             }
-            guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
+            let apiKey = try AIGateway.requireCredential()
             return try await OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
                 .textHelp(passage: passage, context: context, image: image, language: SolutionProvider.language(of: languageText ?? passage))
         }

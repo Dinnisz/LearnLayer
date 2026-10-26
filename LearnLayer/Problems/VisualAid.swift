@@ -109,7 +109,7 @@ enum VisualAidProvider {
         )
         return try await DiskCache<VisualAid>.visualAids.script(for: key) {
             guard !ExplanationProvider.usesMock else { return VisualAid(kind: .none) }
-            guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
+            let apiKey = try AIGateway.requireCredential()
             return try await OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
                 .visualAid(groupText: groupText, subject: subject, part: part, language: SolutionProvider.language(of: groupText))
         }

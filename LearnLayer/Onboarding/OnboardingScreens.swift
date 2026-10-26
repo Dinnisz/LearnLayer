@@ -505,40 +505,55 @@ private struct FlowChips: View {
 
 // MARK: 8 plan
 
-/// The plans. Prices are PLACEHOLDERS copied from `PlanSettingsTab`; paid plans are not on sale.
+/// The plans the server enforces. Yearly stays closed until a price is configured. Checkout happens in Settings.
 private struct PlanScreen: View {
     let model: OnboardingModel
 
     var body: some View {
         ScreenLayout(model: model, title: "Choose your plan", subtitle: "Start free. Change any time.") {
             HStack(alignment: .top, spacing: 10) {
-                // PLACEHOLDER prices, same as PlanSettingsTab. Final prices are decided later.
-                planCard("Free", price: "€0", period: nil, perk: "20 explanations per month", available: true)
-                planCard("Monthly", price: "€7.99", period: "/ month", perk: "200 explanations per month", available: false)
-                planCard("Yearly", price: "€59", period: "/ year", perk: "200 explanations per month", available: false)
+                planCard("Free", price: "€0", period: nil, perkCount: PlanDefaults.freeMonthlyRequests, available: true, note: "No card needed.")
+                planCard("Monthly", price: "€20", period: "/ month", perk: "Higher limits for every day you study.", available: false, note: "Upgrade in Settings")
+                planCard("Yearly", price: "Price to be announced", period: nil, perk: "Higher limits for every day you study.", available: false, note: "Not yet")
             }
             .frame(maxWidth: 460)
         }
         .onAppear { model.choose(plan: "free") }
     }
 
-    private func planCard(_ name: LocalizedStringKey, price: String, period: LocalizedStringKey?, perk: LocalizedStringKey, available: Bool) -> some View {
+    private func planCard(
+        _ name: LocalizedStringKey,
+        price: String,
+        period: LocalizedStringKey?,
+        perk: LocalizedStringKey? = nil,
+        perkCount: Int? = nil,
+        available: Bool,
+        note: LocalizedStringKey
+    ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(name).font(.system(size: 13, weight: .semibold))
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(verbatim: price).font(.system(size: 22, weight: .semibold)).monospacedDigit()
+                Text(LocalizedStringKey(price))
+                    .font(.system(size: price.count > 6 ? 15 : 22, weight: .semibold))
+                    .monospacedDigit()
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
                 if let period { Text(period).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)) }
             }
-            Text(perk)
+            Group {
+                if let perkCount {
+                    Text("A daily limit and \(perkCount) explanations a month.")
+                } else if let perk {
+                    Text(perk)
+                }
+            }
                 .font(.system(size: 12))
                 .foregroundStyle(.white.opacity(0.6))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 48, alignment: .topLeading)
-            if available {
-                Text("No card needed.").font(.system(size: 11, weight: .medium)).foregroundStyle(Color.accentColor)
-            } else {
-                Text("Coming soon").font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
-            }
+            Text(note)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(available ? Color.accentColor : .white.opacity(0.5))
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)

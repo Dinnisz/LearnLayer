@@ -51,6 +51,8 @@ final class SelectionSession: SpotlightSession {
                 state = .ready
             } catch ExplanationProvider.Failure.missingKey {
                 state = .needsKey
+            } catch let error where OpenRouterClient.isSignedOut(error) {
+                state = .needsKey
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled else { return }
