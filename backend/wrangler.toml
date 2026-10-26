@@ -40,3 +40,32 @@ localConnectionString = "postgres://learnlayer:learnlayer@127.0.0.1:5432/learnla
 
 [dev]
 port = 8787
+
+# Free-tier test deployment (workers.dev). Deploy with: npx wrangler deploy --env test-free
+[env.test-free]
+name = "learnlayer-api-test"
+workers_dev = true
+
+[env.test-free.vars]
+ENVIRONMENT = "staging"
+RESEND_FROM = "LearnLayer <onboarding@resend.dev>"
+PAID_MONTHLY_CENTS = "2000"
+FREE_DAILY_REQUESTS = "8"
+FREE_MONTHLY_REQUESTS = "40"
+FREE_MONTHLY_COST_MICROS = "400000"
+PAID_DAILY_REQUESTS = "150"
+PAID_MONTHLY_REQUESTS = "2000"
+PAID_MONTHLY_COST_MICROS = "8000000"
+SPEND_KILL_MICROS = "2000000"
+SPEND_KILL_SWITCH = "0"
+RATE_USER_PER_MINUTE = "30"
+RATE_IP_PER_MINUTE = "90"
+AUTH_PER_HOUR = "8"
+
+[[env.test-free.durable_objects.bindings]]
+name = "GATE"
+class_name = "Gatekeeper"
+
+[[env.test-free.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "a2230a8c340b4969886b88fa88501eba"
