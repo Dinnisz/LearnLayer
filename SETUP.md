@@ -119,7 +119,7 @@ npx wrangler secret put PADDLE_PRICE_MONTHLY
 
 Opcionais, também por segredo ou em `[vars]` se não forem secretos: `PADDLE_PRICE_YEARLY`, `PAID_YEARLY_CENTS`, `SPEND_KILL_MICROS`, `SPEND_KILL_SWITCH` (`1` pausa a IA toda).
 
-Em `[vars]` do `wrangler.toml` (já no repo, não são segredos) ficam os limites e `PAID_MONTHLY_CENTS=2000`. Antes do primeiro deploy a sério, muda `ENVIRONMENT` para `production`.
+Em `[vars]` do `wrangler.toml` (já no repo, não são segredos) ficam os limites e `PAID_MONTHLY_CENTS=2000`. `ENVIRONMENT` já vem como `production` no `wrangler.toml` (em `development` a API devolve o código de login na resposta); o `.dev.vars` usa `development` só em local.
 
 Variáveis que **não** são segredos e podes ajustar no `wrangler.toml`: `RESEND_FROM`, `FREE_DAILY_REQUESTS`, `FREE_MONTHLY_REQUESTS`, `FREE_MONTHLY_COST_MICROS`, `PAID_DAILY_REQUESTS`, `PAID_MONTHLY_REQUESTS`, `PAID_MONTHLY_COST_MICROS`, `RATE_USER_PER_MINUTE` (30), `RATE_IP_PER_MINUTE` (90), `AUTH_PER_HOUR` (8), `PADDLE_API_BASE`.
 

@@ -3,10 +3,12 @@ main = "src/index.ts"
 compatibility_date = "2025-12-10"
 compatibility_flags = ["nodejs_compat"]
 
+# ENVIRONMENT must stay "production" here: "development" returns sign-in codes in API responses.
+# `wrangler dev` gets "development" from .dev.vars.
 # Non-secret configuration. Prices and limits live here so a deploy can change
 # them without a client release. Secrets go in `.dev.vars` / `wrangler secret`.
 [vars]
-ENVIRONMENT = "development"
+ENVIRONMENT = "production"
 RESEND_FROM = "LearnLayer <hello@example.com>"
 PAID_MONTHLY_CENTS = "2000"
 FREE_DAILY_REQUESTS = "8"
