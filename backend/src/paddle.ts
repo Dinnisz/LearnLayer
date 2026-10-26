@@ -67,6 +67,7 @@ interface PaddleData {
 export interface PaddleNotification {
   event_id?: string;
   event_type?: string;
+  occurred_at?: string;
   data?: PaddleData;
 }
 
@@ -79,6 +80,10 @@ export async function applyPaddleNotification(repo: Repo, notification: PaddleNo
   if (!userId && data.customer_id) userId = await repo.findUserIdByPaddleCustomer(data.customer_id);
   if (!userId) return false;
   const existing = await repo.getSubscription(userId);
+  // Paddle does not guarantee order. An older event must not undo a newer one (e.g. a late
+  // "active" after "canceled").
+  const occurred = notification.occurred_at ? new Date(notification.occurred_at) : null;
+  if (existing && occurred && !Number.isNaN(occurred.getTime()) && occurred < existing.updatedAt) return false;
   const status = type === "transaction.completed" ? existing?.status ?? "active" : data.status ?? existing?.status ?? "active";
   const interval = data.billing_cycle?.interval === "year" ? "year" : data.billing_cycle?.interval === "month" ? "month" : existing?.interval ?? "month";
   const endRaw = data.current_billing_period?.ends_at;
@@ -91,7 +96,7 @@ export async function applyPaddleNotification(repo: Repo, notification: PaddleNo
     paddleCustomerId: data.customer_id ?? existing?.paddleCustomerId ?? null,
     paddleSubscriptionId: (type.startsWith("subscription.") ? data.id : data.subscription_id) ?? existing?.paddleSubscriptionId ?? null,
     currentPeriodEnd,
-    updatedAt: now,
+    updatedAt: occurred && !Number.isNaN(occurred.getTime()) ? occurred : now,
   };
   await repo.upsertSubscription(subscription);
   return true;

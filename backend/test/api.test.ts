@@ -187,6 +187,27 @@ describe("plans, paddle, and the model proxy", () => {
     expect(forged.status).toBe(401);
   });
 
+  it("ignores a Paddle event that is older than the state already applied", async () => {
+    const tokens = await signIn("stale@example.com");
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const userId = (await me.json<{ user: { id: string } }>()).user.id;
+    const send = async (eventId: string, status: string, occurredAt: string) => {
+      const raw = JSON.stringify({
+        event_id: eventId,
+        event_type: "subscription.updated",
+        occurred_at: occurredAt,
+        data: { id: "sub_stale", status, customer_id: "ctm_stale", custom_data: { user_id: userId }, billing_cycle: { interval: "month" }, current_billing_period: { ends_at: "2020-01-01T00:00:00Z" } },
+      });
+      const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
+      return SELF.fetch("https://learnlayer.test/v1/paddle/webhook", { method: "POST", headers: { "content-type": "application/json", "paddle-signature": signature }, body: raw });
+    };
+    await send("evt_new", "canceled", "2026-10-26T10:00:00Z");
+    const late = await send("evt_old", "active", "2026-10-26T09:00:00Z");
+    expect(await late.json()).toMatchObject({ applied: false });
+    const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    expect((await after.json<{ plan: { id: string } }>()).plan.id).toBe("free");
+  });
+
   it("forces Haiku for a free account that asks for Sonnet and records the cost", async () => {
     const tokens = await signIn("free-model@example.com");
     const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {

@@ -91,9 +91,12 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const email = normalizeEmail(body.email);
     const code = typeof body.code === "string" ? body.code.trim() : "";
     if (!email || !/^\d{6}$/.test(code)) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
+    const config = loadConfig(c.env);
+    const verifyIp = c.req.header("cf-connecting-ip") ?? "local";
+    const verifyLimit = await postGate(c.env, `verify-ip:${verifyIp}`, "/rate", { limit: config.authPerHour * 4, windowMs: 60 * 60 * 1000 });
+    if (!verifyLimit.ok) return fail(c, 429, "rate_limited", "Too many attempts. Wait a minute and try again.");
     const repo = repoFor(c.env);
     const now = new Date();
-    const config = loadConfig(c.env);
     const row = await repo.latestLiveCode(email, now);
     const hash = await sha256Hex(`${secret}:code:${email}:${code}`);
     if (!row || row.attempts >= config.codeMaxAttempts || !safeEqual(row.codeHash, hash)) {
@@ -163,6 +166,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const body = await readJson(c);
     const interval = body.interval === "year" ? "year" : body.interval === "month" ? "month" : null;
     if (!interval) return fail(c, 400, "bad_request", "Choose a monthly or yearly plan.");
+    if (opened.plan.id === "paid") return fail(c, 409, "already_subscribed", "You already have an active plan.");
     const result = await createCheckout(c.env, loadConfig(c.env), opened.user, interval);
     if (result.unpriced) return fail(c, 409, "yearly_unpriced", "The yearly price isn’t set yet.");
     if (result.misconfigured) return fail(c, 503, "payments_not_configured", "Paddle isn’t configured yet.");
