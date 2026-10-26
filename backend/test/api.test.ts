@@ -238,6 +238,48 @@ describe("plans, paddle, and the model proxy", () => {
     expect((await me.json<{ usage: { monthlyCostUsdMicros: number } }>()).usage.monthlyCostUsdMicros).toBe(2000);
   });
 
+  it("counts a streamed request even when the client drops the connection", async () => {
+    const tokens = await signIn("abort@example.com");
+    const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [], stream: true }),
+    });
+    await response.body?.cancel();
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    expect((await me.json<{ usage: { monthlyRequests: number } }>()).usage.monthlyRequests).toBe(1);
+  });
+
+  it("does not forward OpenRouter extras such as plugins or fallback models", async () => {
+    const tokens = await signIn("extras@example.com");
+    const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model: "anthropic/claude-haiku-5.5",
+        messages: [],
+        plugins: [{ id: "web" }],
+        models: ["anthropic/claude-sonnet-5.5"],
+        route: "fallback",
+      }),
+    });
+    expect(response.status).toBe(200);
+    const upstream = JSON.parse(lastUpstream) as Record<string, unknown>;
+    expect(upstream.plugins).toBeUndefined();
+    expect(upstream.models).toBeUndefined();
+    expect(upstream.route).toBeUndefined();
+  });
+
+  it("refuses speech text beyond the character cap", async () => {
+    const tokens = await signIn("speech@example.com");
+    const response = await SELF.fetch("https://learnlayer.test/v1/audio/speech", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "elevenlabs/eleven-flash-v2.5", input: "a".repeat(5001), voice: "x" }),
+    });
+    expect(response.status).toBe(413);
+  });
+
   it("trips the spend kill switch before calling the model", async () => {
     const tokens = await signIn("killed@example.com");
     const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {

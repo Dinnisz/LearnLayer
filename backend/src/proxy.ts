@@ -7,6 +7,26 @@ import { estimateChatMicros, estimateSpeechMicros, usageFromJson, usageFromSSE, 
 import { applyModel, enforceModel, parseArea, parseRoute } from "./routing";
 import type { Env, Repo } from "./types";
 
+const MAX_BODY_BYTES = 12_000_000;
+const MAX_SPEECH_CHARACTERS = 5_000;
+const CHAT_FIELDS = ["model", "messages", "max_tokens", "temperature", "top_p", "stream", "response_format", "stop", "seed", "provider"];
+const SPEECH_FIELDS = ["model", "input", "voice", "response_format", "speed", "provider"];
+
+/** The spend counter is per calendar month (UTC), so the kill threshold is a monthly budget, not a lifetime one. */
+export function spendGateName(at: Date): string {
+  return `spend:${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function pick(source: Record<string, unknown>, keys: string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of keys) if (key in source) out[key] = source[key];
+  return out;
+}
+
+function tooLarge(c: Context): Response {
+  return c.json({ error: { code: "too_large", message: "That request is too large." } }, 413);
+}
+
 interface Account {
   userId: string;
   plan: PlanConfig;
@@ -37,7 +57,7 @@ export async function proxyModel(
   }
 
   const length = Number(c.req.header("content-length") ?? "0");
-  if (length > 12_000_000) return c.json({ error: { code: "too_large", message: "That request is too large." } }, 413);
+  if (length > MAX_BODY_BYTES) return tooLarge(c);
 
   const ip = clientIp(c.req.raw);
   const ipGate = await postGate(env, `ip:${ip}`, "/rate", { limit: config.rateIpPerMinute, windowMs: 60_000 });
@@ -45,12 +65,22 @@ export async function proxyModel(
   const userGate = await postGate(env, `user:${account.userId}`, "/rate", { limit: config.rateUserPerMinute, windowMs: 60_000 });
   if (!userGate.ok) return rateLimited(c);
 
-  let body: Record<string, unknown>;
+  // Content-Length can be absent (chunked) or wrong, so the real size is checked after reading.
+  let raw: string;
+  let parsed: unknown;
   try {
-    body = (await c.req.json()) as Record<string, unknown>;
+    raw = await c.req.text();
+    if (raw.length > MAX_BODY_BYTES) return tooLarge(c);
+    parsed = JSON.parse(raw);
   } catch {
     return c.json({ error: { code: "bad_request", message: "The request was not JSON." } }, 400);
   }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return c.json({ error: { code: "bad_request", message: "The request was not JSON." } }, 400);
+  }
+  // Only known fields are forwarded: OpenRouter-specific extras (plugins, provider, models, route)
+  // could otherwise change routing or add paid features outside the plan.
+  const body = pick(parsed as Record<string, unknown>, kind === "speech" ? SPEECH_FIELDS : CHAT_FIELDS);
 
   const requested = typeof body.model === "string" ? body.model : "";
   const hasFigure = c.req.header("x-learnlayer-figure") === "1";
@@ -66,6 +96,10 @@ export async function proxyModel(
   else body.model = choice.model;
 
   const characters = typeof body.input === "string" ? [...body.input].length : 0;
+  if (kind === "speech" && (characters === 0 || characters > MAX_SPEECH_CHARACTERS)) {
+    return c.json({ error: { code: "too_large", message: "That text is too long to read aloud." } }, 413);
+  }
+  if (kind === "chat") body.usage = { include: true };
   const estimate = kind === "speech" ? estimateSpeechMicros(choice.model, characters) : estimateChatMicros(choice.model);
   const totals = await repo.usageTotals(account.userId, new Date());
   const blocked = quotaCode(totals, estimate, account.plan);
@@ -73,11 +107,29 @@ export async function proxyModel(
     return c.json({ error: { code: blocked, message: quotaMessage(blocked) } }, 402);
   }
 
-  const reserved = await postGate(env, "spend", "/spend", { deltaMicros: estimate, capMicros: config.spendKillMicros });
+  const now = new Date();
+  const reserved = await postGate(env, spendGateName(now), "/spend", { deltaMicros: estimate, capMicros: config.spendKillMicros });
   if (!reserved.ok) {
     log("spend.kill", { userId: account.userId, totalMicros: reserved.totalMicros });
     return c.json({ error: { code: "spend_kill", message: "LearnLayer is paused right now. Try again later." } }, 503);
   }
+
+  // The ledger row is written before the call, at the estimated cost. Concurrent requests and
+  // clients that drop the connection mid-stream are therefore counted against the quota;
+  // settle() replaces the estimate with the reported cost.
+  const requestId = c.req.header("x-request-id") || randomId();
+  const usageId = randomId();
+  await repo.insertUsage({
+    id: usageId,
+    userId: account.userId,
+    requestId,
+    kind,
+    model: choice.model,
+    promptTokens: 0,
+    completionTokens: 0,
+    costUsdMicros: estimate,
+    createdAt: now,
+  });
 
   const upstreamUrl = kind === "speech"
     ? "https://openrouter.ai/api/v1/audio/speech"
@@ -95,24 +147,25 @@ export async function proxyModel(
       body: JSON.stringify(body),
     });
   } catch (error) {
-    await release(env, estimate);
+    await release(env, estimate, now);
+    await repo.deleteUsage(usageId);
     log("upstream.network", { userId: account.userId, kind, message: error instanceof Error ? error.message : "fetch failed" });
     return c.json({ error: { code: "upstream", message: "The model service didn’t answer." } }, 502);
   }
 
   if (upstream.status < 200 || upstream.status >= 300 || !upstream.body) {
-    await release(env, estimate);
+    await release(env, estimate, now);
+    await repo.deleteUsage(usageId);
     const text = await upstream.text();
     log("upstream.error", { userId: account.userId, kind, status: upstream.status, model: choice.model });
     return new Response(text, { status: upstream.status, headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" } });
   }
 
-  const requestId = c.req.header("x-request-id") || randomId();
   const streaming = body.stream === true && kind === "chat";
   if (!streaming) {
     const bytes = await upstream.arrayBuffer();
     const usage = readBufferedUsage(bytes, upstream.headers.get("content-type"), estimate);
-    c.executionCtx.waitUntil(settle(env, repo, account.userId, requestId, kind, choice.model, estimate, usage));
+    c.executionCtx.waitUntil(settle(env, repo, usageId, estimate, usage, now));
     log("ai.done", { userId: account.userId, kind, model: choice.model, status: upstream.status, ms: Date.now() - started, costUsdMicros: usage.costUsdMicros });
     return new Response(bytes, { status: upstream.status, headers: passHeaders(upstream) });
   }
@@ -126,7 +179,7 @@ export async function proxyModel(
       completionTokens: parsed?.completionTokens ?? 0,
       costUsdMicros: parsed?.costUsdMicros ?? estimate,
     };
-    await settle(env, repo, account.userId, requestId, kind, choice.model, estimate, usage);
+    await settle(env, repo, usageId, estimate, usage, now);
     log("ai.done", { userId: account.userId, kind, model: choice.model, status: 200, ms: Date.now() - started, costUsdMicros: usage.costUsdMicros, stream: true });
   })());
   return new Response(tapped.stream, { status: upstream.status, headers: passHeaders(upstream) });
@@ -142,33 +195,14 @@ function rateLimited(c: Context): Response {
   return c.json({ error: { code: "rate_limited", message: "Too many attempts. Wait a minute and try again." } }, 429);
 }
 
-async function release(env: Env, estimate: number): Promise<void> {
-  await postGate(env, "spend", "/spend", { deltaMicros: -estimate, capMicros: loadConfig(env).spendKillMicros });
+async function release(env: Env, estimate: number, at: Date): Promise<void> {
+  await postGate(env, spendGateName(at), "/spend", { deltaMicros: -estimate, capMicros: loadConfig(env).spendKillMicros });
 }
 
-async function settle(
-  env: Env,
-  repo: Repo,
-  userId: string,
-  requestId: string,
-  kind: "chat" | "speech",
-  model: string,
-  estimate: number,
-  usage: ReportedUsage,
-): Promise<void> {
+async function settle(env: Env, repo: Repo, usageId: string, estimate: number, usage: ReportedUsage, at: Date): Promise<void> {
   const actual = usage.costUsdMicros ?? estimate;
-  await postGate(env, "spend", "/spend", { deltaMicros: actual - estimate, capMicros: loadConfig(env).spendKillMicros });
-  await repo.insertUsage({
-    id: randomId(),
-    userId,
-    requestId,
-    kind,
-    model,
-    promptTokens: usage.promptTokens,
-    completionTokens: usage.completionTokens,
-    costUsdMicros: actual,
-    createdAt: new Date(),
-  });
+  await postGate(env, spendGateName(at), "/spend", { deltaMicros: actual - estimate, capMicros: loadConfig(env).spendKillMicros });
+  await repo.updateUsage(usageId, { promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, costUsdMicros: actual });
 }
 
 function readBufferedUsage(bytes: ArrayBuffer, contentType: string | null, estimate: number): ReportedUsage {

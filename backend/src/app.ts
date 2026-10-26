@@ -14,7 +14,7 @@ import {
 import { postGate } from "./gate";
 import { emailDomain, log } from "./log";
 import { applyPaddleNotification, createCheckout, type PaddleNotification } from "./paddle";
-import { proxyModel } from "./proxy";
+import { proxyModel, spendGateName } from "./proxy";
 import { repoFor, resetMemory } from "./db/repo";
 import type { Env, Repo, Subscription, User } from "./types";
 
@@ -209,7 +209,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (c.req.header("x-test-token") !== c.env.AUTH_SECRET) return fail(c, 401, "unauthorized", "Sign in again.");
     resetMemory();
     resetMailbox();
-    await postGate(c.env, "spend", "/reset", {});
+    await postGate(c.env, spendGateName(new Date()), "/reset", {});
     return c.json({ ok: true });
   });
 

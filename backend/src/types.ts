@@ -113,6 +113,8 @@ export interface Repo {
   findUserIdByPaddleCustomer(customerId: string): Promise<string | null>;
   usageTotals(userId: string, now: Date): Promise<UsageTotals>;
   insertUsage(entry: UsageEntry): Promise<void>;
+  updateUsage(id: string, fields: { promptTokens: number; completionTokens: number; costUsdMicros: number }): Promise<void>;
+  deleteUsage(id: string): Promise<void>;
   hasPaddleEvent(eventId: string): Promise<boolean>;
   recordPaddleEvent(eventId: string, type: string, at: Date): Promise<boolean>;
 }

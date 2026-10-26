@@ -155,6 +155,12 @@ export function createPostgresRepo(connectionString: string): Repo {
     async insertUsage(entry: UsageEntry) {
       await orm.insert(usageLedger).values(entry);
     },
+    async updateUsage(id, fields) {
+      await orm.update(usageLedger).set(fields).where(eq(usageLedger.id, id));
+    },
+    async deleteUsage(id) {
+      await orm.delete(usageLedger).where(eq(usageLedger.id, id));
+    },
     async hasPaddleEvent(eventId) {
       const rows = await orm.select({ eventId: paddleEvents.eventId }).from(paddleEvents).where(eq(paddleEvents.eventId, eventId)).limit(1);
       return rows.length > 0;

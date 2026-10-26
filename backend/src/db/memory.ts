@@ -121,6 +121,15 @@ export class MemoryRepo implements Repo {
     this.usage.push(entry);
   }
 
+  async updateUsage(id: string, fields: { promptTokens: number; completionTokens: number; costUsdMicros: number }): Promise<void> {
+    const entry = this.usage.find((row) => row.id === id);
+    if (entry) Object.assign(entry, fields);
+  }
+
+  async deleteUsage(id: string): Promise<void> {
+    this.usage = this.usage.filter((row) => row.id !== id);
+  }
+
   async hasPaddleEvent(eventId: string): Promise<boolean> {
     return this.events.has(eventId);
   }
