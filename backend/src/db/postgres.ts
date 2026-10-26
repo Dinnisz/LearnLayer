@@ -14,15 +14,11 @@ import type { BillingInterval, Device, EmailCode, Repo, Session, Subscription, U
 
 type Database = ReturnType<typeof drizzle>;
 
-let client: ReturnType<typeof postgres> | undefined;
-let database: Database | undefined;
-
+// Workers can't reuse a socket opened by another request, so each request
+// gets its own client. Hyperdrive pools the real connections to Neon.
 function db(connectionString: string): Database {
-  if (!database) {
-    client = postgres(connectionString, { max: 5, prepare: false, fetch_types: false });
-    database = drizzle(client);
-  }
-  return database;
+  const client = postgres(connectionString, { max: 5, prepare: false, fetch_types: false });
+  return drizzle(client);
 }
 
 function monthStart(now: Date): Date {
