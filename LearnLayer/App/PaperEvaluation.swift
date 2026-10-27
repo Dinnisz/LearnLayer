@@ -524,8 +524,23 @@ enum PaperEvaluation {
     private static func numbersIn(_ text: String) -> [Double] {
         guard let regex = try? NSRegularExpression(pattern: #"\d+(?:[.,]\d+)?"#) else { return [] }
         let string = text as NSString
-        return regex.matches(in: text, range: NSRange(location: 0, length: string.length)).compactMap {
+        let plain = regex.matches(in: text, range: NSRange(location: 0, length: string.length)).compactMap {
             Double(string.substring(with: $0.range).replacingOccurrences(of: ",", with: "."))
+        }
+        return plain + scientific(in: text)
+    }
+
+    /// "5,3 × 10² s", "1.2x10^-3": the value, so a key of 533 matches 5,3 × 10².
+    private static func scientific(in text: String) -> [Double] {
+        let pattern = #"(\d+(?:[.,]\d+)?)\s*[×x·*]\s*10\s*\^?\s*([-−⁻]?[0-9⁰¹²³⁴⁵⁶⁷⁸⁹]+)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let superscripts: [Character: Character] = ["⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-", "−": "-"]
+        let string = text as NSString
+        return regex.matches(in: text, range: NSRange(location: 0, length: string.length)).compactMap { match in
+            guard let mantissa = Double(string.substring(with: match.range(at: 1)).replacingOccurrences(of: ",", with: ".")),
+                  let exponent = Int(String(string.substring(with: match.range(at: 2)).map { superscripts[$0] ?? $0 }))
+            else { return nil }
+            return mantissa * pow(10, Double(exponent))
         }
     }
 
