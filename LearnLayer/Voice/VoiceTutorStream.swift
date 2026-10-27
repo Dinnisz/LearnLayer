@@ -174,3 +174,31 @@ enum VoiceLatency {
         }
     }
 }
+
+/// A step's narration cut into sentences, so the first can be said while the rest are made.
+/// A piece of a few characters ("1.") stays with the sentence after it.
+nonisolated enum NarrationSentences {
+    static let shortest = 12
+
+    static func split(_ text: String) -> [String] {
+        var pieces: [String] = []
+        var current = ""
+        let chars = Array(text)
+        for (index, c) in chars.enumerated() {
+            current.append(c)
+            let ends = ".!?…".contains(c) && (index + 1 == chars.count || chars[index + 1] == " ")
+            if ends {
+                let piece = current.trimmingCharacters(in: .whitespaces)
+                if piece.count >= shortest {
+                    pieces.append(piece)
+                    current = ""
+                }
+            }
+        }
+        let rest = current.trimmingCharacters(in: .whitespaces)
+        if !rest.isEmpty {
+            if rest.count < shortest, let last = pieces.popLast() { pieces.append(last + " " + rest) } else { pieces.append(rest) }
+        }
+        return pieces
+    }
+}

@@ -500,7 +500,8 @@ final class VoiceTutorSession {
         filler = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }
             VoiceLatency.heard(answer: false)
-            if premium, let saved = SpeechAudioCache.cached(text: line, voice: selection.voice) {
+            if premium, let saved = OpenerClips.clip(for: line, voice: selection.voice)
+                ?? SpeechAudioCache.cached(text: line, voice: selection.voice) {
                 do {
                     try await self.speaker.play(mp3: saved, muted: self.muted, spokenLength: (line as NSString).length) { _, _ in }
                     return
@@ -572,9 +573,11 @@ final class VoiceTutorSession {
     static let narrationLocale = "pt-PT"
 
     /// Says one step aloud after a click on the mascot, and returns when it has been said
-    /// (or at once when cancelled: a second click stops the voice too). Joana's pt-PT voice
-    /// on OpenRouter, each clip bought once and then played from the cache; the Mac's
-    /// pt-PT voice when there is no key or the paid voice fails.
+    /// (or at once when cancelled: a second click stops the voice too). Sentence by sentence:
+    /// every sentence's clip is asked for at once, so the first plays as soon as it is in and
+    /// the next is ready when one ends. Joana's pt-PT voice on OpenRouter, each clip bought once
+    /// and then played from the cache; the Mac's pt-PT voice when there is no key or it fails.
+    /// Waits for the opener of `beginReadout` first.
     func narrate(_ text: String) async {
         guard !muted, !Task.isCancelled else { return }
         let selection = SpeechVoicePlan.selection(
@@ -582,10 +585,17 @@ final class VoiceTutorSession {
         )
         let spoken = SpokenText.forSpeech(text, model: selection.model)
         guard !spoken.isEmpty else { return }
+        let sentences = NarrationSentences.split(spoken)
         speechGeneration += 1
         let generation = speechGeneration
         let speaker = self.speaker
+        let premium = SpeechPlaybackPlan.engine(
+            hasAPIKey: AIGateway.hasCredentials(), attemptFailed: false, premiumVoice: AppPreferences.standard.premiumVoiceEnabled
+        ) == .openRouter
+        let clips: [Task<Data?, Never>?] = sentences.map { premium ? clipTask($0, selection: selection) : nil }
         await withTaskCancellationHandler {
+            await finishFiller()
+            guard !Task.isCancelled else { return }
             speaking = true
             defer {
                 if generation == speechGeneration {
@@ -593,28 +603,61 @@ final class VoiceTutorSession {
                     level = 0
                 }
             }
-            if SpeechPlaybackPlan.engine(
-                hasAPIKey: AIGateway.hasCredentials(), attemptFailed: false, premiumVoice: AppPreferences.standard.premiumVoiceEnabled
-            ) == .openRouter,
-               let audio = await fillerAudio(spoken, selection: selection) {
+            var paidFailed = false
+            for (index, sentence) in sentences.enumerated() {
                 guard !Task.isCancelled else { return }
-                do {
-                    try await speaker.play(
-                        mp3: audio, muted: muted, spokenLength: (spoken as NSString).length
-                    ) { _, _ in } onLevel: { [weak self] level in self?.level = level }
-                    return
-                } catch {
+                if index == 0 { VoiceLatency.heard(answer: true) }
+                if !paidFailed, let audio = await clips[index]?.value {
                     guard !Task.isCancelled else { return }
+                    do {
+                        try await speaker.play(
+                            mp3: audio, muted: muted, spokenLength: (sentence as NSString).length
+                        ) { _, _ in } onLevel: { [weak self] level in self?.level = level }
+                        continue
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                    }
                 }
-            }
-            guard !Task.isCancelled else { return }
-            await speaker.speakLocally(spoken, locale: Self.narrationLocale) { _, _ in
-            } onLevel: { [weak self] level in
-                Task { @MainActor in self?.level = level }
+                if clips[index] != nil { paidFailed = true }
+                await speaker.speakLocally(sentence, locale: Self.narrationLocale) { _, _ in
+                } onLevel: { [weak self] level in
+                    Task { @MainActor in self?.level = level }
+                }
             }
         } onCancel: {
             Task { @MainActor in speaker.stop() }
         }
+    }
+
+    /// Clips asked for before they are said: the first sentence of the next step, while this one plays.
+    @ObservationIgnored private var preparedClips: [String: Task<Data?, Never>] = [:]
+
+    private func clipTask(_ sentence: String, selection: SpeechVoicePlan.Selection) -> Task<Data?, Never> {
+        if let ready = preparedClips.removeValue(forKey: sentence) { return ready }
+        return Task { [weak self] in await self?.fillerAudio(sentence, selection: selection) }
+    }
+
+    /// Asks for the first sentence of `text` in the paid voice now, so it is ready when its step
+    /// comes. Nothing when the Mac voice speaks or the voice is muted.
+    func prepareNarration(_ text: String) {
+        guard !muted, SpeechPlaybackPlan.engine(
+            hasAPIKey: AIGateway.hasCredentials(), attemptFailed: false, premiumVoice: AppPreferences.standard.premiumVoiceEnabled
+        ) == .openRouter else { return }
+        let selection = SpeechVoicePlan.selection(locale: Self.narrationLocale, storedVoice: "", model: AISettings.speechModel)
+        guard let first = NarrationSentences.split(SpokenText.forSpeech(text, model: selection.model)).first,
+              preparedClips[first] == nil else { return }
+        if preparedClips.count > 8 { preparedClips.removeAll() }
+        preparedClips[first] = Task { [weak self] in await self?.fillerAudio(first, selection: selection) }
+    }
+
+    /// "Explica-me" on the steps: the opener at once, while the first step's first sentence is
+    /// asked for. `narrate` waits for the opener to end.
+    func beginReadout(firstStep text: String?) {
+        guard !muted else { return }
+        VoiceLatency.begin()
+        if let text { prepareNarration(text) }
+        startOpener(VoiceTutorOpener.line(for: .explain, variant: fillerCount))
+        fillerCount += 1
     }
 
     /// The paid voice's clip for a filler phrase: saved after the first time, so each of the

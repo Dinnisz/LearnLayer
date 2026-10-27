@@ -110,3 +110,39 @@ nonisolated enum VoiceTutorOpener {
         return !words(text).isDisjoint(with: words(fold(questionText)))
     }
 }
+
+extension VoiceTutorOpener {
+    /// Steps whose "Vamos ao ponto N." lines are recorded in the premium voice.
+    static let recordedSteps = 1...8
+
+    /// Every opener line that ships as a premium clip: each intent's three variants.
+    static var recordedLines: [String] {
+        var intents: [Intent] = recordedSteps.map { .step(.number($0)) }
+        intents += [.step(.last), .hint, .explainAgain, .explain, .question]
+        var seen: Set<String> = []
+        return intents.flatMap(allLines(for:)).filter { seen.insert($0).inserted }
+    }
+
+    /// The bundled clip's file name (no extension) for `line`: "opener-vamos-ao-ponto-2".
+    static func clipName(for line: String) -> String {
+        let folded = line.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_PT"))
+        let slug = folded.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) && $0.isASCII ? String($0) : "-" }.joined()
+        let parts = slug.split(separator: "-").filter { !$0.isEmpty }
+        return "opener-" + parts.joined(separator: "-")
+    }
+}
+
+/// Opener lines recorded once in the premium pt-PT voice (Joana, ElevenLabs Flash v2.5) and
+/// shipped in the app bundle, so the opener sounds like the answer that follows. No key is
+/// needed to play them and none is ever bought at run time.
+nonisolated enum OpenerClips {
+    /// The voice and model the bundled clips were made with.
+    static let voice = "nJ5NFqyKb8kn9JBPmo6i"
+    static let model = "elevenlabs/eleven-flash-v2.5"
+
+    static func clip(for line: String, voice: String, bundle: Bundle = .main) -> Data? {
+        guard voice == Self.voice else { return nil }
+        guard let url = bundle.url(forResource: VoiceTutorOpener.clipName(for: line), withExtension: "mp3") else { return nil }
+        return try? Data(contentsOf: url)
+    }
+}
