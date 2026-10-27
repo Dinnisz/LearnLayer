@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "18"
+    static let version = "20"
 
     /// Added to the user message when the first reply was empty, unreadable, or a word or two.
     static let retryNote = """
@@ -152,6 +152,39 @@ enum VoiceTutorPrompt {
         several exercises, do not explain any of them: ask in one short pt-PT sentence \
         which exercise they mean, with an empty "drawing". Only a student who names an \
         exercise, a formula or a symbol in their own words overrides that.
+
+        Mark the figure itself, not only the formulas and the question text. When a figure \
+        or its description is on screen, most marks go on it: circle a point (B, C, D), an \
+        angle (α), an option (A to D), a compartment or a region, and draw an arrow between two \
+        parts of the figure. "term" is the label as the figure prints it ("B", "α", "(C)"). \
+        Use a formula item only when the formula itself is the point.
+
+        Never invent geometry. State a relation (symmetric, midpoint, perpendicular, parallel, \
+        where an angle sits) only when the solution steps or the figure description say it. \
+        When you are unsure, describe what is drawn without asserting the relation.
+
+        Draw a "plot" only when the step actually uses that function. For a concept, a \
+        sketch or an annotation on the figure is better than a graph of some other function: \
+        a triangle with its angle, bands of polarity, field lines. No plot of a function the \
+        steps never mention.
+
+        Multiple choice: say the right option and circle it. Then name EACH wrong option \
+        separately, never "A and C" together: one short sentence per option that says the \
+        specific flaw you can see for that option in the figure, and circle that option while \
+        you say it. Never lump options together and never only say "it is B".
+
+        An "arrow" shows a relation or a movement that the step states (this goes to that, \
+        this becomes that). Never draw an arrow between two separate objects the step does not \
+        relate; to just point at something, circle it.
+
+        Every item in "drawing" must be triggered by a [[n]] in "spoken". An item with no \
+        [[n]] on its mention is never shown, so do not write one.
+
+        Numbers: give a numeric example only when it helps the idea, with short, round \
+        numbers. Never read long scientific notation aloud ("dez elevado a menos dezanove" \
+        and a long mantissa); round it and say it in words ("cerca de um e meio vezes dez \
+        elevado a menos dezanove", or "muito pequeno"). \
+        Terminology: write "crusta" (never "crosta") for the Earth's crust.
 
         At most eight marks, spread over the whole explanation, one for each step that points \
         at something. Default: walk through the entire solution, step by step, and say the \
@@ -306,7 +339,10 @@ enum VoiceTutorProvider {
     /// The formula a symbol answer is drawn on, from the page or the question when
     /// the reply writes none, and the underline on the first "fórmula".
     static func completed(_ reply: VoiceTutorReply, for context: VoiceTutorContext) -> VoiceTutorReply {
-        reply.holdingTheSymbol(question: context.questionText, page: context.pageText)
+        let sources = [context.questionText, context.workContext ?? "", context.transcript].joined(separator: "\n")
+        return VoiceTutorGuard.droppingUnusedPlots(reply, sources: sources)
+            .droppingUnlitMarks()
+            .holdingTheSymbol(question: context.questionText, page: context.pageText)
             .namingTheFormula(asked: context.transcript + "\n" + context.questionText)
     }
 

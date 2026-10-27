@@ -70,15 +70,18 @@ nonisolated enum VoiceTutorDirective {
         var note = """
             Step to expand: the student asked about step \(number) of \(total) only. Explain \
             ONLY that step, in more detail than the solution shows: why it is done, what each \
-            symbol in it stands for, and one tiny numeric example. Do not go on to other steps \
+            symbol in it stands for, and a tiny numeric example only if it helps (short round \
+            numbers, never long scientific notation read aloud). Do not go on to other steps \
             and do not repeat the final result. About four to six short sentences in "spoken", \
             then offer to continue. Step \(number) reads: \(text)
             """
         note += hasFigure
             ? "\nA figure is on screen: tie the explanation to it with a mark, and when a number or "
-                + "a point on the curve matters, draw a \"plot\" with a \"label\" on its \"point\"."
-            : "\nNo figure is on screen: if a quick picture helps, draw a \"plot\" of the relation "
-                + "with a \"label\" on its \"point\", or arrows between the labels that matter."
+                + "a point on the curve matters, draw a \"plot\" with a \"label\" on its \"point\" "
+                + "only if the step uses that function."
+            : "\nNo figure is on screen: if a quick picture helps, sketch it with arrows between the labels that matter, or draw a "
+                + "\"plot\" only when the step uses that function, "
+                + "with a \"label\" on its \"point\"."
         return note
     }
 
@@ -88,8 +91,8 @@ nonisolated enum VoiceTutorDirective {
         return hasFigure
             ? "Pointing: this student learns from figures. Put the graph or figure first, say "
                 + "\"olha para o gráfico\" (or the figure) and mark the exact part before the algebra."
-            : "Pointing: this student learns from figures. Prefer a \"plot\" with a labelled \"point\" "
-                + "over a long formula whenever the idea can be drawn."
+            : "Pointing: this student learns from figures. Prefer a sketch or a labelled \"point\" on a \"plot\" "
+                + "of a function the steps use over a long formula whenever the idea can be drawn."
     }
 
     /// The notes joined, or nil when there are none.

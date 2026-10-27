@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "11"
+    static let version = "12"
 
     static func system(language: String) -> String {
         """
@@ -49,6 +49,13 @@ enum ExplanationPrompt {
         accumulated quantities: from/to on the horizontal axis, "draggableBound" true \
         to let the student move the end. "showsCar" only for position against time. \
         Keep labels to the symbol (t, x).
+        - Use "graph" only for a function the equation or your steps actually use; for \
+        a concept with no such function, prefer a simple sketch (the "premade" figure) \
+        over a graph of some other function.
+        - State only relations the equation, the text around it or your own steps say; \
+        never invent geometry. Give a numeric example only when it helps, with short \
+        numbers, and never write long scientific notation ("1,6 × 10⁻¹⁹ C" is "muito \
+        pequeno" in a "text"). In Portuguese write "crusta", never "crosta".
         - "checks": every algebraic claim your steps make that can be tested by \
         plugging in numbers: an equality ("equal": left == right), a derivative \
         ("derivative": d(left)/d(variable) == right) or a definite integral \

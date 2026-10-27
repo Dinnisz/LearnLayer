@@ -182,6 +182,17 @@ struct VoiceTutorReply: Equatable {
         return copy
     }
 
+    /// A mark without a `[[n]]` is never lit (see `schedule`), so it would silently never appear.
+    /// Dropped here, except a formula, which the app draws and underlines on its own.
+    func droppingUnlitMarks() -> VoiceTutorReply {
+        var copy = self
+        copy.drawing = drawing.filter { command in
+            if case .formula = command.kind { return true }
+            return command.mentionUTF16 != nil
+        }
+        return copy
+    }
+
     /// Where a word for "formula" first starts, in any of the tutor's languages.
     static func formulaWord(in text: String) -> Int? {
         guard let regex = try? NSRegularExpression(pattern: #"\p{L}+"#) else { return nil }
