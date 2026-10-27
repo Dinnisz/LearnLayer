@@ -23,8 +23,17 @@ export interface Env {
   RATE_USER_PER_MINUTE?: string;
   RATE_IP_PER_MINUTE?: string;
   AUTH_PER_HOUR?: string;
+  SITE_ORIGIN?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  APPLE_SERVICES_ID?: string;
+  APPLE_BUNDLE_ID?: string;
+  APPLE_TEAM_ID?: string;
+  APP_REDIRECT_URI?: string;
+  DOWNLOAD_URL?: string;
   HYPERDRIVE?: { connectionString: string };
   GATE: DurableObjectNamespace;
+  ASSETS?: Fetcher;
 }
 
 export type PlanId = "free" | "paid";
@@ -35,7 +44,51 @@ export type SolverRoute = "fast" | "strong";
 export interface User {
   id: string;
   email: string;
+  displayName: string | null;
   createdAt: Date;
+}
+
+export type IdentityProvider = "apple" | "google" | "email";
+
+export interface Identity {
+  id: string;
+  userId: string;
+  provider: IdentityProvider;
+  subject: string;
+  email: string | null;
+  createdAt: Date;
+}
+
+export interface WebSession {
+  id: string;
+  userId: string;
+  secretHash: string;
+  csrfToken: string;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface OAuthState {
+  stateHash: string;
+  provider: "apple" | "google";
+  nonce: string;
+  codeVerifier: string | null;
+  codeChallenge: string | null;
+  appRedirect: string | null;
+  appState: string | null;
+  nextPath: string | null;
+  lang: string | null;
+  expiresAt: Date;
+}
+
+export interface AppCode {
+  codeHash: string;
+  userId: string;
+  codeChallenge: string;
+  redirectUri: string;
+  expiresAt: Date;
+  consumedAt: Date | null;
 }
 
 export interface EmailCode {
@@ -117,4 +170,16 @@ export interface Repo {
   deleteUsage(id: string): Promise<void>;
   hasPaddleEvent(eventId: string): Promise<boolean>;
   recordPaddleEvent(eventId: string, type: string, at: Date): Promise<boolean>;
+  findIdentity(provider: IdentityProvider, subject: string): Promise<Identity | null>;
+  insertIdentity(identity: Identity): Promise<"inserted" | "exists">;
+  setDisplayNameIfEmpty(id: string, name: string): Promise<void>;
+  insertWebSession(session: WebSession): Promise<void>;
+  findWebSessionByHash(hash: string): Promise<WebSession | null>;
+  revokeWebSession(id: string, at: Date): Promise<void>;
+  insertOAuthState(state: OAuthState): Promise<void>;
+  consumeOAuthState(hash: string, now: Date): Promise<OAuthState | null>;
+  insertAppCode(code: AppCode): Promise<void>;
+  takeAppCode(hash: string, now: Date): Promise<{ ok: true; code: AppCode } | { ok: false; error: "missing" | "replayed" | "expired" }>;
+  takeAuthToken(hash: string, expiresAt: Date, now: Date): Promise<"ok" | "replayed">;
+  deleteAccount(userId: string): Promise<void>;
 }

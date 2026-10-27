@@ -2,13 +2,13 @@ function bytesToHex(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function bytesToBase64Url(bytes: Uint8Array): string {
+export function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-function base64UrlToBytes(value: string): Uint8Array {
+export function base64UrlToBytes(value: string): Uint8Array {
   const padded = value.replaceAll("-", "+").replaceAll("_", "/") + "===".slice((value.length + 3) % 4);
   const binary = atob(padded);
   const bytes = new Uint8Array(binary.length);
@@ -103,7 +103,7 @@ export async function signAccessToken(
   const header = bytesToBase64Url(new TextEncoder().encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
   const payload = bytesToBase64Url(new TextEncoder().encode(JSON.stringify({ ...claims, typ: "access", exp })));
   const signingInput = `${header}.${payload}`;
-  const signature = bytesToBase64Url(await hmac(secret, signingInput));
+  const signature = bytesToBase64Url(new Uint8Array(await hmac(secret, signingInput)));
   return { token: `${signingInput}.${signature}`, exp };
 }
 

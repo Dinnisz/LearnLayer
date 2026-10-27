@@ -126,6 +126,10 @@ describe("passwordless auth", () => {
   it("leaves Sign in with Apple unimplemented", async () => {
     const response = await SELF.fetch("https://learnlayer.test/v1/auth/apple", { method: "POST", body: "{}" });
     expect(response.status).toBe(501);
+    const google = await SELF.fetch("https://learnlayer.test/v1/auth/google/start");
+    expect(google.status).toBe(501);
+    const providers = await SELF.fetch("https://learnlayer.test/v1/auth/providers");
+    expect(await providers.json()).toMatchObject({ apple: false, google: false, email: true });
   });
 });
 

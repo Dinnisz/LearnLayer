@@ -18,6 +18,19 @@ PADDLE_PRICE_MONTHLY=pri_replace_monthly
 # Yearly stays empty until the price exists. Checkout for the year is refused until then.
 PADDLE_PRICE_YEARLY=
 
+# Website and social sign-in. Leave the ids empty until the consoles exist:
+# the buttons stay on the page and the API answers 501 not_configured.
+# SITE_ORIGIN is the browser origin (no trailing slash). Local wrangler dev is the same origin.
+SITE_ORIGIN=http://127.0.0.1:8787
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+APPLE_SERVICES_ID=
+APPLE_BUNDLE_ID=si.learnlayer.LearnLayer
+APPLE_TEAM_ID=
+APP_REDIRECT_URI=learnlayer://auth/callback
+# https URL of the signed Mac build. Empty keeps /download as a placeholder.
+DOWNLOAD_URL=
+
 # Optional overrides. Cents in EUR. Unset yearly means "price to be announced".
 # PAID_MONTHLY_CENTS=2000
 # PAID_YEARLY_CENTS=

@@ -54,6 +54,24 @@ export async function createCheckout(
   return { url, stub: false, unpriced: false, misconfigured: url == null };
 }
 
+/** Opens Paddle’s customer portal for the sandbox subscription. Live hosts stay refused. */
+export async function createCustomerPortal(env: Env, customerId: string): Promise<string | null> {
+  if (!env.PADDLE_API_KEY || !isSandboxPaddle(env)) return null;
+  try {
+    const response = await fetch(`${paddleBase(env)}/customers/${encodeURIComponent(customerId)}/portal-sessions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.PADDLE_API_KEY}`, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { data?: { urls?: { general?: { overview?: string } } } };
+    const url = payload.data?.urls?.general?.overview;
+    return typeof url === "string" && url.startsWith("https://") ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 interface PaddleData {
   id?: string;
   status?: string;

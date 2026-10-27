@@ -1,4 +1,6 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { appRedirectFor, configuredDownload, createWebSession, exchangeAppCode, issueSession, linkSignIn, readHandoff } from "./accounts";
+import { clearSessionCookies, cookieSecure, corsHeaders, readCookie, sessionCookies } from "./cookies";
 import { loadConfig, type PlanConfig } from "./config";
 import {
   iso,
@@ -13,7 +15,9 @@ import {
 } from "./crypto";
 import { postGate } from "./gate";
 import { emailDomain, log } from "./log";
-import { applyPaddleNotification, createCheckout, type PaddleNotification } from "./paddle";
+import { clearOidcCache } from "./oidc";
+import { acceptPostedIdentity, appleConfigured, beginOAuth, finishApple, finishGoogle, googleConfigured, postedName, providerFlags } from "./oauth";
+import { applyPaddleNotification, createCheckout, createCustomerPortal, type PaddleNotification } from "./paddle";
 import { proxyModel, spendGateName } from "./proxy";
 import { repoFor, resetMemory } from "./db/repo";
 import type { Env, Repo, Subscription, User } from "./types";
@@ -28,8 +32,15 @@ export function createApp(): Hono<{ Bindings: Env }> {
   const app = new Hono<{ Bindings: Env }>();
 
   app.use("*", async (c, next) => {
+    if (c.req.method === "OPTIONS") {
+      return c.body(null, 204, corsHeaders(c.env, c.req.header("origin")) ?? {});
+    }
     const started = Date.now();
     await next();
+    const headers = corsHeaders(c.env, c.req.header("origin"));
+    if (headers) {
+      for (const [key, value] of Object.entries(headers)) c.res.headers.set(key, value);
+    }
     if (c.req.path === "/health") return;
     log("http", { method: c.req.method, path: c.req.path, status: c.res.status, ms: Date.now() - started });
   });
@@ -104,15 +115,11 @@ export function createApp(): Hono<{ Bindings: Env }> {
       return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     }
     await repo.consumeCode(row.id, now);
-    let user = await repo.findUserByEmail(email);
-    if (!user) {
-      user = { id: randomId(), email, createdAt: now };
-      await repo.insertUser(user);
-    }
+    const linked = await linkSignIn(repo, { provider: "email", subject: email, email, emailVerified: true, name: null, now });
+    if (!linked.ok) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
+    const user = linked.user;
     const deviceName = typeof body.deviceName === "string" && body.deviceName.trim() ? body.deviceName.trim().slice(0, 80) : "Mac";
-    const deviceId = randomId();
-    await repo.insertDevice({ id: deviceId, userId: user.id, name: deviceName, createdAt: now, lastSeenAt: now });
-    const tokens = await issueTokens(repo, user, deviceId, secret, config.accessTtlSeconds, config.refreshTtlSeconds, now);
+    const tokens = await issueSession(repo, user, deviceName, secret, config.accessTtlSeconds, config.refreshTtlSeconds, now);
     log("auth.verified", { userId: user.id, domain: emailDomain(email) });
     return c.json(tokens);
   });
@@ -141,6 +148,12 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (secret instanceof Response) return secret;
     const auth = await readAuth(c, secret);
     if (auth instanceof Response) return c.json({ ok: true });
+    if (auth.viaCookie) {
+      const blocked = enforceCsrf(c, auth);
+      if (blocked) return blocked;
+      await repoFor(c.env).revokeWebSession(auth.sessionId, new Date());
+      setCookies(c, clearSessionCookies(cookieSecure(c.env, c.req.url)));
+    }
     const body = await readJson(c);
     const repo = repoFor(c.env);
     if (typeof body.refreshToken === "string" && body.refreshToken) {
@@ -150,9 +163,94 @@ export function createApp(): Hono<{ Bindings: Env }> {
     return c.json({ ok: true });
   });
 
-  app.post("/v1/auth/apple", (c) =>
-    fail(c, 501, "not_implemented", "Sign in with Apple is not configured yet."),
-  );
+  app.get("/v1/auth/providers", (c) => c.json(providerFlags(c.env)));
+
+  app.get("/v1/site", (c) => {
+    const config = loadConfig(c.env);
+    return c.json({
+      downloadUrl: configuredDownload(c.env),
+      monthlyPriceCents: config.plans.paid.monthlyPriceCents,
+      yearlyPriceCents: config.plans.paid.yearlyPriceCents,
+      currency: "EUR",
+    });
+  });
+
+  app.get("/v1/auth/google/start", async (c) => startProvider(c, "google"));
+  app.get("/v1/auth/apple/start", async (c) => startProvider(c, "apple"));
+
+  app.get("/v1/auth/google/callback", async (c) => {
+    const result = await finishGoogle(c.env, repoFor(c.env), new URL(c.req.url).searchParams, c.req.url, new Date());
+    return browserResult(c, result);
+  });
+
+  app.post("/v1/auth/apple/callback", async (c) => {
+    const result = await finishApple(c.env, repoFor(c.env), await readForm(c), new Date());
+    return browserResult(c, result);
+  });
+
+  app.post("/v1/auth/apple", async (c) => postedIdentity(c, "apple"));
+  app.post("/v1/auth/google", async (c) => postedIdentity(c, "google"));
+
+  app.post("/v1/auth/web/email/verify", async (c) => {
+    const secret = requireSecret(c.env);
+    if (secret instanceof Response) return secret;
+    const limited = await limitAuth(c);
+    if (limited) return limited;
+    const body = await readJson(c);
+    const email = normalizeEmail(body.email);
+    const code = typeof body.code === "string" ? body.code.trim() : "";
+    if (!email || !/^\d{6}$/.test(code)) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
+    const handoff = readHandoff(
+      {
+        codeChallenge: body.codeChallenge ?? body.code_challenge,
+        appState: body.appState ?? body.app_state,
+        redirectUri: body.redirectUri ?? body.redirect_uri,
+      },
+      c.env,
+    );
+    if (!handoff) return fail(c, 400, "bad_request", "That sign-in link didn’t work. Try again.");
+    const config = loadConfig(c.env);
+    const repo = repoFor(c.env);
+    const now = new Date();
+    const row = await repo.latestLiveCode(email, now);
+    const hash = await sha256Hex(`${secret}:code:${email}:${code}`);
+    if (!row || row.attempts >= config.codeMaxAttempts || !safeEqual(row.codeHash, hash)) {
+      if (row && !safeEqual(row.codeHash, hash)) await repo.incrementCodeAttempts(row.id);
+      return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
+    }
+    await repo.consumeCode(row.id, now);
+    const linked = await linkSignIn(repo, { provider: "email", subject: email, email, emailVerified: true, name: null, now });
+    if (!linked.ok) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
+    const web = await createWebSession(repo, linked.user.id, secret, now);
+    const redirect = await appRedirectFor(repo, linked.user, handoff, secret, now);
+    setCookies(c, sessionCookies(web.secret, web.csrf, cookieSecure(c.env, c.req.url)));
+    log("auth.verified", { userId: linked.user.id, domain: emailDomain(email), web: true });
+    return c.json({ ok: true, redirect, user: { id: linked.user.id, email: linked.user.email, name: linked.user.displayName } });
+  });
+
+  app.post("/v1/auth/app/token", async (c) => {
+    const secret = requireSecret(c.env);
+    if (secret instanceof Response) return secret;
+    const limited = await limitAuth(c);
+    if (limited) return limited;
+    const body = await readJson(c);
+    const code = typeof body.code === "string" ? body.code : "";
+    const verifier = typeof body.codeVerifier === "string" ? body.codeVerifier : "";
+    const deviceName = typeof body.deviceName === "string" ? body.deviceName : "Mac";
+    const config = loadConfig(c.env);
+    const exchanged = await exchangeAppCode(
+      repoFor(c.env),
+      secret,
+      code,
+      verifier,
+      deviceName,
+      config.accessTtlSeconds,
+      config.refreshTtlSeconds,
+      new Date(),
+    );
+    if (!exchanged.ok) return fail(c, exchanged.status, exchanged.code, exchanged.message);
+    return c.json(exchanged.tokens);
+  });
 
   app.get("/v1/me", async (c) => {
     const opened = await openAccount(c);
@@ -172,6 +270,27 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (result.misconfigured) return fail(c, 503, "payments_not_configured", "Paddle isn’t configured yet.");
     log("billing.checkout", { userId: opened.user.id, interval, stub: result.stub });
     return c.json({ url: result.url, stub: result.stub });
+  });
+
+  app.post("/v1/billing/portal", async (c) => {
+    const opened = await openAccount(c);
+    if (opened instanceof Response) return opened;
+    const sub = await opened.repo.getSubscription(opened.user.id);
+    if (!sub?.paddleCustomerId) return fail(c, 409, "no_subscription", "There’s no subscription to manage yet.");
+    const url = await createCustomerPortal(c.env, sub.paddleCustomerId);
+    if (!url) return fail(c, 503, "payments_not_configured", "Paddle isn’t configured yet.");
+    return c.json({ url });
+  });
+
+  app.post("/v1/account/delete", async (c) => {
+    const opened = await openAccount(c);
+    if (opened instanceof Response) return opened;
+    const body = await readJson(c);
+    if (normalizeEmail(body.confirm) !== opened.user.email) return fail(c, 400, "confirm_email", "Type your email to confirm.");
+    await opened.repo.deleteAccount(opened.user.id);
+    setCookies(c, clearSessionCookies(cookieSecure(c.env, c.req.url)));
+    log("account.deleted", { userId: opened.user.id });
+    return c.json({ ok: true });
   });
 
   app.post("/v1/paddle/webhook", async (c) => {
@@ -213,6 +332,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (c.req.header("x-test-token") !== c.env.AUTH_SECRET) return fail(c, 401, "unauthorized", "Sign in again.");
     resetMemory();
     resetMailbox();
+    clearOidcCache();
     await postGate(c.env, spendGateName(new Date()), "/reset", {});
     return c.json({ ok: true });
   });
@@ -245,7 +365,7 @@ async function accountPayload(repo: Repo, user: User, plan: PlanConfig, now: Dat
   const totals = await repo.usageTotals(user.id, now);
   const sub = await repo.getSubscription(user.id);
   return {
-    user: { id: user.id, email: user.email },
+    user: { id: user.id, email: user.email, name: user.displayName },
     plan: {
       id: plan.id,
       status: sub?.status ?? "active",
@@ -280,11 +400,15 @@ export function effectivePlan(sub: Subscription | null, plans: { free: PlanConfi
   return plans.free;
 }
 
-async function openAccount(c: { env: Env; req: { header: (name: string) => string | undefined }; json: (body: unknown, status?: number) => Response }) {
+async function openAccount(c: AuthContext) {
   const secret = requireSecret(c.env);
   if (secret instanceof Response) return secret;
   const auth = await readAuth(c, secret);
   if (auth instanceof Response) return auth;
+  if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+    const blocked = enforceCsrf(c, auth);
+    if (blocked) return blocked;
+  }
   const repo = repoFor(c.env);
   const user = await repo.findUserById(auth.userId);
   if (!user) return fail(c, 401, "unauthorized", "Sign in again.");
@@ -309,20 +433,127 @@ async function issueTokens(repo: Repo, user: User, deviceId: string, secret: str
     accessToken: access.token,
     refreshToken,
     accessExpiresAt: iso(new Date(access.exp * 1000)),
-    user: { id: user.id, email: user.email },
+    user: { id: user.id, email: user.email, name: user.displayName },
   };
 }
 
-async function readAuth(
-  c: { req: { header: (name: string) => string | undefined }; json: (body: unknown, status?: number) => Response },
-  secret: string,
-): Promise<{ userId: string; deviceId: string } | Response> {
+type AuthContext = Context<{ Bindings: Env }>;
+
+type Principal =
+  | { userId: string; deviceId: string; viaCookie: false }
+  | { userId: string; viaCookie: true; csrf: string; sessionId: string };
+
+async function readAuth(c: AuthContext, secret: string): Promise<Principal | Response> {
   const header = c.req.header("authorization") ?? "";
   const match = /^Bearer\s+(.+)$/i.exec(header);
-  if (!match) return fail(c, 401, "unauthorized", "Sign in again.");
-  const claims = await verifyAccessToken(match[1], secret);
-  if (!claims) return fail(c, 401, "unauthorized", "Sign in again.");
-  return { userId: claims.sub, deviceId: claims.did };
+  if (match) {
+    const claims = await verifyAccessToken(match[1], secret);
+    if (!claims) return fail(c, 401, "unauthorized", "Sign in again.");
+    return { userId: claims.sub, deviceId: claims.did, viaCookie: false };
+  }
+  const raw = readCookie(c.req.header("cookie"), "ll_session");
+  if (!raw) return fail(c, 401, "unauthorized", "Sign in again.");
+  const session = await repoFor(c.env).findWebSessionByHash(await sha256Hex(`${secret}:web:${raw}`));
+  if (!session || session.revokedAt || session.expiresAt <= new Date()) return fail(c, 401, "unauthorized", "Sign in again.");
+  return { userId: session.userId, viaCookie: true, csrf: session.csrfToken, sessionId: session.id };
+}
+
+function enforceCsrf(c: AuthContext, auth: Principal): Response | null {
+  if (!auth.viaCookie) return null;
+  const header = c.req.header("x-csrf-token") ?? "";
+  if (!header || !safeEqual(header, auth.csrf)) return fail(c, 403, "csrf", "Refresh the page and try again.");
+  return null;
+}
+
+function setCookies(c: AuthContext, cookies: string[]) {
+  for (const cookie of cookies) c.header("Set-Cookie", cookie, { append: true });
+}
+
+async function limitAuth(c: AuthContext): Promise<Response | null> {
+  const config = loadConfig(c.env);
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  const limit = await postGate(c.env, `auth-ip:${ip}`, "/rate", { limit: config.authPerHour, windowMs: 60 * 60 * 1000 });
+  if (!limit.ok) return fail(c, 429, "rate_limited", "Too many attempts. Wait a minute and try again.");
+  return null;
+}
+
+async function startProvider(c: AuthContext, provider: "apple" | "google") {
+  const secret = requireSecret(c.env);
+  if (secret instanceof Response) return secret;
+  const limited = await limitAuth(c);
+  if (limited) return limited;
+  const url = new URL(c.req.url);
+  const result = await beginOAuth(
+    c.env,
+    repoFor(c.env),
+    provider,
+    {
+      lang: url.searchParams.get("lang"),
+      next: url.searchParams.get("next"),
+      codeChallenge: url.searchParams.get("code_challenge"),
+      appState: url.searchParams.get("app_state"),
+      redirectUri: url.searchParams.get("redirect_uri"),
+    },
+    c.req.url,
+    new Date(),
+  );
+  if (!result.ok) {
+    if ((c.req.header("accept") ?? "").includes("text/html")) return c.redirect(result.location, 302);
+    return fail(c, result.status, result.code, result.message);
+  }
+  return c.redirect(result.url, 302);
+}
+
+function browserResult(c: AuthContext, result: { ok: true; location: string; session: { secret: string; csrf: string } } | { ok: false; location: string }) {
+  if (!result.ok) return c.redirect(result.location, 302);
+  setCookies(c, sessionCookies(result.session.secret, result.session.csrf, cookieSecure(c.env, c.req.url)));
+  return c.redirect(result.location, 302);
+}
+
+async function postedIdentity(c: AuthContext, provider: "apple" | "google") {
+  const configured = provider === "apple" ? appleConfigured(c.env) : googleConfigured(c.env);
+  if (!configured) {
+    const label = provider === "apple" ? "Sign in with Apple" : "Sign in with Google";
+    return fail(c, 501, "not_configured", `${label} is not configured.`);
+  }
+  const secret = requireSecret(c.env);
+  if (secret instanceof Response) return secret;
+  const limited = await limitAuth(c);
+  if (limited) return limited;
+  const body = await readJson(c);
+  const token = typeof body.identityToken === "string" ? body.identityToken : typeof body.idToken === "string" ? body.idToken : "";
+  const nonce = typeof body.nonce === "string" ? body.nonce : "";
+  if (!token || !nonce) return fail(c, 400, "bad_token", "That sign-in didn’t work. Try again.");
+  const handoff = readHandoff(
+    {
+      codeChallenge: body.codeChallenge ?? body.code_challenge,
+      appState: body.appState ?? body.app_state,
+      redirectUri: body.redirectUri ?? body.redirect_uri,
+    },
+    c.env,
+  );
+  if (!handoff) return fail(c, 400, "bad_request", "That sign-in link didn’t work. Try again.");
+  const result = await acceptPostedIdentity(
+    c.env,
+    repoFor(c.env),
+    provider,
+    token,
+    nonce,
+    postedName(body.name),
+    typeof body.deviceName === "string" ? body.deviceName : "Mac",
+    handoff,
+    new Date(),
+  );
+  if (!result.ok) return fail(c, result.status, result.code, result.message);
+  return c.json({ ...result.tokens, redirect: result.redirect });
+}
+
+async function readForm(c: AuthContext): Promise<Record<string, string>> {
+  try {
+    return Object.fromEntries(new URLSearchParams(await c.req.text()));
+  } catch {
+    return {};
+  }
 }
 
 function requireSecret(env: Env): string | Response {

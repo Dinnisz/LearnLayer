@@ -1,16 +1,36 @@
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import {
+  appCodes,
+  authTokenUses,
   devices,
   emailCodes,
+  identities,
+  oauthStates,
   paddleEvents,
   sessions,
   subscriptions,
   usageLedger,
   users,
+  webSessions,
 } from "./schema";
-import type { BillingInterval, Device, EmailCode, Repo, Session, Subscription, UsageEntry, UsageTotals, User } from "../types";
+import type {
+  AppCode,
+  BillingInterval,
+  Device,
+  EmailCode,
+  Identity,
+  IdentityProvider,
+  OAuthState,
+  Repo,
+  Session,
+  Subscription,
+  UsageEntry,
+  UsageTotals,
+  User,
+  WebSession,
+} from "../types";
 
 type Database = ReturnType<typeof drizzle>;
 
@@ -34,11 +54,11 @@ export function createPostgresRepo(connectionString: string): Repo {
   return {
     async findUserByEmail(email) {
       const rows = await orm.select().from(users).where(eq(users.email, email)).limit(1);
-      return rows[0] ? { id: rows[0].id, email: rows[0].email, createdAt: rows[0].createdAt } : null;
+      return rows[0] ? mapUser(rows[0]) : null;
     },
     async findUserById(id) {
       const rows = await orm.select().from(users).where(eq(users.id, id)).limit(1);
-      return rows[0] ? { id: rows[0].id, email: rows[0].email, createdAt: rows[0].createdAt } : null;
+      return rows[0] ? mapUser(rows[0]) : null;
     },
     async insertUser(user: User) {
       await orm.insert(users).values(user);
@@ -169,6 +189,127 @@ export function createPostgresRepo(connectionString: string): Repo {
         .returning({ eventId: paddleEvents.eventId });
       return inserted.length > 0;
     },
+    async findIdentity(provider, subject) {
+      const rows = await orm
+        .select()
+        .from(identities)
+        .where(and(eq(identities.provider, provider), eq(identities.subject, subject)))
+        .limit(1);
+      return rows[0] ? mapIdentity(rows[0]) : null;
+    },
+    async insertIdentity(identity: Identity) {
+      const inserted = await orm
+        .insert(identities)
+        .values(identity)
+        .onConflictDoNothing({ target: [identities.provider, identities.subject] })
+        .returning({ id: identities.id });
+      return inserted.length > 0 ? "inserted" : "exists";
+    },
+    async setDisplayNameIfEmpty(id, name) {
+      await orm
+        .update(users)
+        .set({ displayName: name })
+        .where(and(eq(users.id, id), or(isNull(users.displayName), eq(users.displayName, ""))));
+    },
+    async insertWebSession(session: WebSession) {
+      await orm.insert(webSessions).values(session);
+    },
+    async findWebSessionByHash(hash) {
+      const rows = await orm.select().from(webSessions).where(eq(webSessions.secretHash, hash)).limit(1);
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        id: row.id,
+        userId: row.userId,
+        secretHash: row.secretHash,
+        csrfToken: row.csrfToken,
+        expiresAt: row.expiresAt,
+        revokedAt: row.revokedAt,
+        createdAt: row.createdAt,
+      } satisfies WebSession;
+    },
+    async revokeWebSession(id, at) {
+      await orm.update(webSessions).set({ revokedAt: at }).where(eq(webSessions.id, id));
+    },
+    async insertOAuthState(state: OAuthState) {
+      await orm.insert(oauthStates).values(state);
+    },
+    async consumeOAuthState(hash, now) {
+      const removed = await orm.delete(oauthStates).where(eq(oauthStates.stateHash, hash)).returning();
+      const row = removed[0];
+      if (!row || row.expiresAt <= now) return null;
+      return {
+        stateHash: row.stateHash,
+        provider: row.provider === "google" ? "google" : "apple",
+        nonce: row.nonce,
+        codeVerifier: row.codeVerifier,
+        codeChallenge: row.codeChallenge,
+        appRedirect: row.appRedirect,
+        appState: row.appState,
+        nextPath: row.nextPath,
+        lang: row.lang,
+        expiresAt: row.expiresAt,
+      } satisfies OAuthState;
+    },
+    async insertAppCode(code: AppCode) {
+      await orm.insert(appCodes).values(code);
+    },
+    async takeAppCode(hash, now) {
+      const taken = await orm
+        .update(appCodes)
+        .set({ consumedAt: now })
+        .where(and(eq(appCodes.codeHash, hash), isNull(appCodes.consumedAt), gt(appCodes.expiresAt, now)))
+        .returning();
+      const row = taken[0];
+      if (row) return { ok: true as const, code: mapAppCode(row) };
+      const existing = await orm.select().from(appCodes).where(eq(appCodes.codeHash, hash)).limit(1);
+      if (!existing[0]) return { ok: false as const, error: "missing" as const };
+      if (existing[0].consumedAt) return { ok: false as const, error: "replayed" as const };
+      return { ok: false as const, error: "expired" as const };
+    },
+    async takeAuthToken(hash, expiresAt, now) {
+      await orm.delete(authTokenUses).where(lt(authTokenUses.expiresAt, now));
+      const inserted = await orm
+        .insert(authTokenUses)
+        .values({ tokenHash: hash, expiresAt })
+        .onConflictDoNothing()
+        .returning({ tokenHash: authTokenUses.tokenHash });
+      return inserted.length > 0 ? "ok" : "replayed";
+    },
+    async deleteAccount(userId) {
+      const user = await orm.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+      await orm.transaction(async (tx) => {
+        await tx.delete(usageLedger).where(eq(usageLedger.userId, userId));
+        await tx.delete(sessions).where(eq(sessions.userId, userId));
+        await tx.delete(webSessions).where(eq(webSessions.userId, userId));
+        await tx.delete(appCodes).where(eq(appCodes.userId, userId));
+        await tx.delete(identities).where(eq(identities.userId, userId));
+        await tx.delete(devices).where(eq(devices.userId, userId));
+        await tx.delete(subscriptions).where(eq(subscriptions.userId, userId));
+        if (user[0]) await tx.delete(emailCodes).where(eq(emailCodes.email, user[0].email));
+        await tx.delete(users).where(eq(users.id, userId));
+      });
+    },
+  };
+}
+
+function mapUser(row: typeof users.$inferSelect): User {
+  return { id: row.id, email: row.email, displayName: row.displayName, createdAt: row.createdAt };
+}
+
+function mapIdentity(row: typeof identities.$inferSelect): Identity {
+  const provider: IdentityProvider = row.provider === "apple" || row.provider === "google" || row.provider === "email" ? row.provider : "email";
+  return { id: row.id, userId: row.userId, provider, subject: row.subject, email: row.email, createdAt: row.createdAt };
+}
+
+function mapAppCode(row: typeof appCodes.$inferSelect): AppCode {
+  return {
+    codeHash: row.codeHash,
+    userId: row.userId,
+    codeChallenge: row.codeChallenge,
+    redirectUri: row.redirectUri,
+    expiresAt: row.expiresAt,
+    consumedAt: row.consumedAt,
   };
 }
 
