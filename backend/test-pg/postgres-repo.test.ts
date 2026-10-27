@@ -1,0 +1,109 @@
+import { readFileSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createPostgresRepo } from "../src/db/postgres";
+import type { Repo } from "../src/types";
+
+const PORT = 55000 + Math.floor(Math.random() * 1000);
+let db: PGlite;
+let server: PGLiteSocketServer;
+let repo: Repo;
+
+const userId = "00000000-0000-4000-8000-000000000001";
+const deviceId = "00000000-0000-4000-8000-0000000000d1";
+const otherDevice = "00000000-0000-4000-8000-0000000000d2";
+const now = new Date("2026-10-27T12:00:00Z");
+
+beforeAll(async () => {
+  db = new PGlite();
+  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql"]) {
+    await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
+  }
+  server = new PGLiteSocketServer({ db, port: PORT, maxConnections: 20 });
+  await server.start();
+  repo = createPostgresRepo(`postgres://postgres@127.0.0.1:${PORT}/postgres`);
+  await repo.insertUser({ id: userId, email: "a.b+x@gmail.com", displayName: null, createdAt: now });
+  for (const id of [deviceId, otherDevice]) {
+    await repo.insertDevice({ id, userId, name: id === deviceId ? "Mac" : "iPad", createdAt: now, lastSeenAt: now });
+  }
+  await repo.insertSession({
+    id: "00000000-0000-4000-8000-0000000000e1", userId, deviceId: otherDevice, refreshHash: "h1",
+    expiresAt: new Date(now.getTime() + 86400000), revokedAt: null, createdAt: now,
+  });
+});
+
+afterAll(async () => {
+  await server?.stop();
+  await db?.close();
+});
+
+describe("postgres repo on real Postgres", () => {
+  it("pings and lists devices", async () => {
+    await repo.ping();
+    expect((await repo.listDevices(userId)).map((d) => d.name).sort()).toEqual(["Mac", "iPad"]);
+  });
+
+  it("revokes a device and its sessions", async () => {
+    expect(await repo.revokeDevice(userId, otherDevice, now)).toBe(true);
+    expect(await repo.isDeviceActive(otherDevice)).toBe(false);
+    expect(await repo.isDeviceActive(deviceId)).toBe(true);
+    expect((await repo.findSessionByHash("h1"))?.revokedAt).not.toBeNull();
+  });
+
+  it("reserves usage atomically and totals it in SQL", async () => {
+    const limits = { dailyRequests: 2, monthlyRequests: 10, monthlyCostMicros: 1_000_000, perMailbox: true };
+    const entry = (n: number) => ({
+      id: `00000000-0000-4000-8000-00000000010${n}`, userId, requestId: `r${n}`, kind: "chat" as const,
+      model: "m", promptTokens: 1, completionTokens: 1, costUsdMicros: 100, createdAt: now,
+    });
+    // PGlite is one session, so these run one after another; the lock itself is Postgres's.
+    const results: (string | null)[] = [];
+    for (const n of [1, 2, 3]) results.push(await repo.reserveUsage(entry(n), limits, now));
+    expect(results.filter((r) => r === null)).toHaveLength(2);
+    expect(results).toContain("quota_daily");
+    const totals = await repo.usageTotals(userId, now);
+    expect(totals.dailyRequests).toBe(2);
+    expect(totals.monthlyCostMicros).toBe(200);
+  });
+
+  it("dedupes webhooks claim-first", async () => {
+    expect(await repo.claimPaddleEvent("evt_1", "t", now)).toBe(true);
+    expect(await repo.claimPaddleEvent("evt_1", "t", now)).toBe(false);
+    await repo.finishPaddleEvent("evt_1", now);
+    expect(await repo.claimPaddleEvent("evt_2", "t", now)).toBe(true);
+    await repo.releasePaddleEvent("evt_2");
+    expect(await repo.claimPaddleEvent("evt_2", "t", now)).toBe(true);
+  });
+
+  it("stores consents once per version", async () => {
+    const c = { id: "00000000-0000-4000-8000-0000000000c1", userId, document: "terms" as const, version: "2026-10", acceptedAt: now };
+    await repo.recordConsent(c);
+    await repo.recordConsent({ ...c, id: "00000000-0000-4000-8000-0000000000c2" });
+    expect((await repo.listConsents(userId)).map((x) => x.version)).toEqual(["2026-10"]);
+  });
+
+  it("syncs memory blobs with optimistic versions", async () => {
+    await repo.putDeviceKey({ deviceId, userId, keyVersion: 1, publicKey: "cGs=", wrappedKey: null, createdAt: now });
+    expect(await repo.listDeviceKeys(userId)).toHaveLength(1);
+    const blob = { userId, blobId: "memoria", version: 0, keyVersion: 1, nonce: "bm9uY2U=", ciphertext: "Y3Q=", deviceId, updatedAt: now };
+    expect(await repo.putMemoryBlob(blob, 0)).toEqual({ ok: true, version: 1 });
+    expect(await repo.putMemoryBlob(blob, 0)).toEqual({ ok: false, currentVersion: 1 });
+    const later = new Date(now.getTime() + 1000);
+    expect(await repo.putMemoryBlob({ ...blob, ciphertext: "Y3Qy", updatedAt: later }, 1)).toEqual({ ok: true, version: 2 });
+    expect(await repo.putMemoryBlob(blob, 1)).toEqual({ ok: false, currentVersion: 2 });
+    expect(await repo.listMemoryBlobs(userId, now)).toHaveLength(1);
+    expect(await repo.listMemoryBlobs(userId, later)).toHaveLength(0);
+  });
+
+  it("exports everything, then deletes the account with cascades", async () => {
+    const exported = await repo.exportUser(userId);
+    expect(exported?.devices).toHaveLength(2);
+    expect(exported?.memoryBlobs).toHaveLength(1);
+    expect(exported?.consents).toHaveLength(1);
+    await repo.deleteAccount(userId);
+    expect(await repo.findUserById(userId)).toBeNull();
+    const left = await db.query<{ n: number }>("select count(*)::int n from memory_blobs");
+    expect(left.rows[0].n).toBe(0);
+  });
+});
