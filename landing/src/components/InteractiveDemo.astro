@@ -13,7 +13,7 @@ const lang = dict.lang.startsWith('en') ? 'en' : 'pt';
 // plain-page state (index 0) and in each tab's state, and the question's box on the page (% of the frame).
 const cfg = {
   pt: { w: 2240, h: 1274, vis: 0.62, pan: [0.32, 0, 0, 0, 0], ask: { x: 14.2, y: 39.2, w: 55.2, h: 26.5 } },
-  en: { w: 2240, h: 1274, vis: 0.68, pan: [0.17, 0, 0, 0, 0], ask: { x: 13.8, y: 22.2, w: 58, h: 32 } },
+  en: { w: 2240, h: 1274, vis: 0.68, pan: [0.17, 0, 0, 0, 0], ask: { x: 13.8, y: 22.2, w: 58, h: 30 } },
 }[lang];
 const base = `/media/idemo/${lang}`;
 ---
@@ -189,6 +189,8 @@ const base = `/media/idemo/${lang}`;
     .idemo-stage { border-radius: 14px; aspect-ratio: var(--arm); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
     .idemo-stage::-webkit-scrollbar { display: none; }
     .idemo-world { width: var(--mz); }
+    /* Phones: the tag straddles the bottom-right of the box, so it covers neither this question nor the next. */
+    .idemo-ask-tag { left: auto; right: 10px; top: auto; bottom: -11px; min-height: 26px; padding: 0 11px 0 9px; font-size: 0.8125rem; }
     .idemo-stage.more-r { -webkit-mask-image: linear-gradient(to right, #000 90%, transparent); mask-image: linear-gradient(to right, #000 90%, transparent); }
     .idemo-stage.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 90%, transparent); mask-image: linear-gradient(to right, transparent, #000 8%, #000 90%, transparent); }
     .idemo-stage.more-l:not(.more-r) { -webkit-mask-image: linear-gradient(to right, transparent, #000 12%); mask-image: linear-gradient(to right, transparent, #000 12%); }
