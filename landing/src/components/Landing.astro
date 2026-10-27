@@ -1,0 +1,44 @@
+---
+// The home page, the same for both languages. The order follows the page's argument:
+// what it is and where it works (hero with the real recording), the two-step gesture, who it is
+// for, how it teaches, graphs and code, voice, why it holds back the answer, price, privacy and
+// questions, the download.
+import Base from '../layouts/Base.astro';
+import Hero from './Hero.astro';
+import Examples from './Examples.astro';
+import Layers from './Layers.astro';
+import InteractiveDemo from './InteractiveDemo.astro';
+import Voice from './Voice.astro';
+import Pedagogy from './Pedagogy.astro';
+import Pricing from './Pricing.astro';
+import Privacy from './Privacy.astro';
+import Faq from './Faq.astro';
+import FinalCta from './FinalCta.astro';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+---
+
+<Base
+  locale={locale}
+  title={dict.meta.title}
+  description={dict.meta.description}
+  path={dict.routes.home}
+  altPath={dict.routes.otherHome}
+>
+  <Hero dict={dict} />
+  <InteractiveDemo dict={dict} />
+  <Examples dict={dict} />
+  <Layers dict={dict} />
+  <Voice dict={dict} />
+  <Pedagogy dict={dict} />
+  <Pricing dict={dict} />
+  <Privacy dict={dict} />
+  <Faq dict={dict} />
+  <FinalCta dict={dict} />
+</Base>

@@ -1,0 +1,158 @@
+---
+// Beyond maths. Pattern: Notion's two cards under a heading — one capture each, the title and a line below.
+// Both captures are real overlays: a physics graph and a code exercise.
+import type { Dict } from '../i18n';
+
+interface Props {
+  dict: Dict;
+}
+
+const { dict } = Astro.props;
+const f = dict.features;
+const s = dict.shots;
+---
+
+<section class="section is-band features" id={dict.ids.figures} aria-labelledby="features-title">
+  <div class="wrap">
+    <div class="head">
+      <h2 id="features-title" class="section-head" data-reveal>{f.title}</h2>
+    </div>
+
+    <div class="gal" data-gal>
+      <div class="gal-head" data-reveal>
+        <h3>{f.gallery.label}</h3>
+        <div class="gal-nav">
+          <button type="button" data-dir="-1" aria-label={f.gallery.prev}>←</button>
+          <button type="button" data-dir="1" aria-label={f.gallery.next}>→</button>
+        </div>
+      </div>
+      <ul class="gal-track" tabindex="0" aria-label={f.gallery.label}>
+        {f.gallery.items.map((it) => (
+          <li>
+            <img src={it.src} alt={`${it.h}. ${it.p}`} width="944" height="592" loading="lazy" decoding="async" />
+            <p><b>{it.h}</b> {it.p}</p>
+          </li>
+        ))}
+      </ul>
+      <p class="gal-note small">{f.gallery.note}</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  for (const g of document.querySelectorAll<HTMLElement>('[data-gal]')) {
+    const track = g.querySelector<HTMLElement>('.gal-track')!;
+    g.querySelectorAll<HTMLButtonElement>('[data-dir]').forEach((b) => b.addEventListener('click', () => track.scrollBy({ left: Number(b.dataset.dir) * track.clientWidth * 0.8, behavior: 'smooth' })));
+  }
+</script>
+
+<style>
+  .gal { margin-top: clamp(36px, 5vw, 64px); }
+  .gal-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .gal-head h3 { font-size: 1.375rem; }
+  .gal-nav { display: flex; gap: 8px; }
+  .gal-nav button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--card); box-shadow: 0 0 0 1px var(--line); font-size: 1.1rem; cursor: pointer; }
+  .gal-nav button:hover { background: #fff; box-shadow: 0 0 0 1px var(--accent); }
+  .gal-track { display: grid; grid-auto-flow: column; grid-auto-columns: min(560px, 82%); gap: 16px; margin: 18px calc(-1 * var(--margin)) 0; padding: 4px var(--margin) 8px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--margin); scrollbar-width: none; }
+  .gal-track::-webkit-scrollbar { display: none; }
+  .gal-track li { scroll-snap-align: start; }
+  .gal-track img { width: 100%; height: auto; border-radius: 12px; background: #2a2a2c; box-shadow: 0 0 0 1px rgba(17,17,19,.2), 0 18px 36px -20px rgba(17,17,19,.45); }
+  .gal-track p { margin-top: 10px; color: var(--muted); font-size: 1rem; line-height: 1.45; } .gal-track b { display: block; color: var(--ink); font-weight: 600; }
+  .gal-note { margin-top: 10px; color: var(--muted); font-size: .875rem; }
+</style>
+
+<style>
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 10px clamp(24px, 5vw, 80px);
+    align-items: end;
+  }
+
+  .head p {
+    max-width: 52ch;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(14px, 1.6vw, 24px);
+    margin-top: clamp(24px, 3vw, 40px);
+  }
+
+  .fcard {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    border-radius: 24px;
+    background: var(--card);
+    box-shadow: 0 0 0 1px var(--line);
+    overflow: hidden;
+  }
+
+  .media {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    padding: clamp(14px, 2vw, 28px);
+    background: #e9edf1;
+  }
+
+  .media img {
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+    background: #101010;
+    box-shadow: 0 0 0 1px rgba(17, 17, 19, 0.25), 0 20px 40px -20px rgba(17, 17, 19, 0.4);
+  }
+
+  figcaption {
+    padding: 18px clamp(18px, 2vw, 28px) 22px;
+  }
+
+  figcaption h3 {
+    font-size: 1.375rem;
+  }
+
+  figcaption p {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 899px) {
+    .head,
+    .pair {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 699px) {
+    /* Two cards side by side as a swipe row, the second peeking in. */
+    .pair {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-columns: none;
+      grid-auto-columns: 86%;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      margin-inline: calc(-1 * var(--margin));
+      padding-inline: var(--margin);
+      scroll-padding-inline: var(--margin);
+      scrollbar-width: none;
+    }
+
+    .pair::-webkit-scrollbar {
+      display: none;
+    }
+
+    .fcard {
+      scroll-snap-align: start;
+      border-radius: 18px;
+    }
+  }
+</style>

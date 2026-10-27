@@ -1,0 +1,104 @@
+---
+import '@fontsource-variable/inter/wght.css';
+import '../styles/global.css';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+  title: string;
+  description: string;
+  /** This page's path, e.g. "/" or "/en/privacy/". */
+  path: string;
+  /** The same page in the other language. */
+  altPath: string;
+}
+
+const { locale, title, description, path, altPath } = Astro.props;
+const dict = useDict(locale);
+const site = Astro.site ?? new URL('https://learnlayer.app');
+const ptPath = locale === 'pt' ? path : altPath;
+const enPath = locale === 'en' ? path : altPath;
+---
+
+<!doctype html>
+<html lang={dict.lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(path, site)} />
+    <link rel="alternate" hreflang="pt-PT" href={new URL(ptPath, site)} />
+    <link rel="alternate" hreflang="en" href={new URL(enPath, site)} />
+    <link rel="alternate" hreflang="x-default" href={new URL(ptPath, site)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#faf8f4" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="LearnLayer" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={new URL(path, site)} />
+    <meta property="og:locale" content={dict.meta.ogLocale} />
+    <meta name="twitter:card" content="summary" />
+    <script is:inline>document.documentElement.classList.add('js');</script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{dict.nav.skip}</a>
+    <Nav dict={dict} locale={locale} altPath={altPath} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer dict={dict} altPath={altPath} />
+    <script>
+      // Reveal-on-scroll: content stays visible without JS, without IO, and in
+      // headless captures until we know the observer is running.
+      const root = document.documentElement;
+      const parts = [...document.querySelectorAll<HTMLElement>('[data-reveal]')];
+
+      const revealInView = () => {
+        const edge = window.innerHeight * 0.92;
+        for (const part of parts) {
+          if (part.classList.contains('is-in')) continue;
+          const { top, bottom } = part.getBoundingClientRect();
+          if (top < edge && bottom > 0) part.classList.add('is-in');
+        }
+      };
+
+      if (!('IntersectionObserver' in window)) {
+        parts.forEach((part) => part.classList.add('is-in'));
+      } else {
+        const seen = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              entry.target.classList.add('is-in');
+              seen.unobserve(entry.target);
+            }
+          },
+          { rootMargin: '0px 0px -6% 0px', threshold: 0.01 },
+        );
+
+        root.classList.add('reveal-ready');
+        parts.forEach((part) => seen.observe(part));
+        revealInView();
+        window.addEventListener('load', revealInView, { once: true });
+        // Headless full-page shots often skip scroll; never leave sections blank.
+        window.setTimeout(() => parts.forEach((part) => part.classList.add('is-in')), 2800);
+      }
+
+      // Hero capture floats a few pixels against the scroll (transform only, one element, off for reduced motion).
+      const float = document.querySelector<HTMLElement>('[data-float]');
+      if (float && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let ticking = false;
+        const move = () => {
+          ticking = false;
+          const y = Math.min(window.scrollY, 700);
+          float.style.transform = `translate3d(0, ${(y * -0.04).toFixed(1)}px, 0)`;
+        };
+        window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(move); } }, { passive: true });
+      }
+    </script>
+  </body>
+</html>

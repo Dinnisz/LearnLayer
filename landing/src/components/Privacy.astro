@@ -1,0 +1,74 @@
+---
+// Privacy in plain words. Pattern: Granola rows — the claim on the left, three short facts on the right.
+import type { Dict } from '../i18n';
+
+interface Props {
+  dict: Dict;
+}
+
+const { dict } = Astro.props;
+const pv = dict.privacy;
+---
+
+<section class="section is-band privacy" id={dict.ids.privacy} aria-labelledby="privacy-title">
+  <div class="wrap grid">
+    <h2 id="privacy-title" class="section-head" data-reveal>{pv.title}</h2>
+    <div data-reveal style="--i:1">
+      <ul class="list">
+        {pv.items.map((item) => <li><strong>{item.h}</strong> {item.p}</li>)}
+      </ul>
+      <a class="more" href={dict.routes.privacy}>{pv.more} →</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 16px clamp(24px, 5vw, 80px);
+    align-items: start;
+  }
+
+  .list {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    max-width: 56ch;
+  }
+
+  .list strong {
+    display: block;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .more {
+    display: inline-block;
+    margin-top: 16px;
+    color: var(--accent);
+    font-weight: 560;
+    text-decoration: none;
+  }
+
+  .more:hover {
+    text-decoration: underline;
+  }
+
+  @media (max-width: 899px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+
+    .list {
+      gap: 10px;
+      font-size: 1rem;
+      line-height: 1.45;
+    }
+  }
+</style>

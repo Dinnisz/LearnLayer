@@ -1,0 +1,153 @@
+---
+// Pattern: Linear feature sections — title on the left, description on the right, the real capture
+// below it. Row 1 is a wide hint; row 2 puts the capture beside the words. Each capture opens at full size.
+// The blue underline in row 2 draws itself under the phrase the step is about when the row scrolls in.
+import type { Dict } from '../i18n';
+
+interface Props {
+  dict: Dict;
+}
+
+const { dict } = Astro.props;
+const s = dict.showcase;
+const media = [
+  { src: '/shots/hint.webp', w: 1514, h: 640 },
+  { src: '/shots/underline.webp', w: 1514, h: 1507 },
+];
+---
+
+<section class="section showcase" id={dict.ids.showcase} aria-labelledby="showcase-title">
+  <div class="wrap">
+    <h2 id="showcase-title" class="section-head" data-reveal>{s.title} <span class="muted">{s.titleMuted}</span></h2>
+
+    <article class="row row-1" data-reveal>
+      <div class="split">
+        <h3>{s.rows[0].h}</h3>
+        <p>{s.rows[0].p}</p>
+      </div>
+      <a class="shot" href={media[0].src} target="_blank" rel="noopener" aria-label={`${s.zoom}: ${s.rows[0].h}`}>
+        <img src={media[0].src} alt={s.alts[0]} width={media[0].w} height={media[0].h} loading="lazy" decoding="async" />
+      </a>
+    </article>
+
+    <article class="row row-2" data-reveal data-hl>
+      <a class="shot" href={media[1].src} target="_blank" rel="noopener" aria-label={`${s.zoom}: ${s.rows[1].h}`}>
+        <img src={media[1].src} alt={s.alts[1]} width={media[1].w} height={media[1].h} loading="lazy" decoding="async" />
+        <span class="ul ul-top" aria-hidden="true"></span>
+        <span class="ul ul-bottom" aria-hidden="true"></span>
+      </a>
+      <div class="words">
+        <h3>{s.rows[1].h}</h3>
+        <p>{s.rows[1].p}</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<style>
+  .row {
+    margin-top: clamp(28px, 3.4vw, 48px);
+  }
+
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 10px clamp(24px, 5vw, 80px);
+    align-items: start;
+    margin-bottom: clamp(18px, 2.4vw, 28px);
+  }
+
+  h3 {
+    font-size: var(--step-h3);
+  }
+
+  p {
+    max-width: 52ch;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+
+  .shot {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: #101010;
+    box-shadow: 0 0 0 1px rgba(17, 17, 19, 0.2), 0 24px 48px -22px rgba(17, 17, 19, 0.36);
+  }
+
+  .shot img {
+    width: 100%;
+    height: auto;
+    transition: transform 700ms var(--ease-out);
+  }
+
+  .shot:hover img {
+    transform: scale(1.015);
+  }
+
+  .row-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: clamp(24px, 5vw, 80px);
+    align-items: center;
+  }
+
+  /* Underlines laid over the capture's own: positions are from the capture, in percent. */
+  .ul {
+    position: absolute;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    transform-origin: left center;
+    pointer-events: none;
+  }
+
+  .ul-top {
+    left: 1%;
+    top: 3.4%;
+    width: 36.6%;
+  }
+
+  .ul-bottom {
+    left: 8.2%;
+    top: 98.6%;
+    width: 35.3%;
+  }
+
+  :global(.js) [data-hl]:not(.is-in) .ul {
+    transform: scaleX(0);
+  }
+
+  :global(.js) [data-hl].is-in .ul {
+    transition: transform 900ms var(--ease-out) 500ms;
+  }
+
+  :global(.js) [data-hl].is-in .ul-bottom {
+    transition-delay: 1000ms;
+  }
+
+  @media (max-width: 899px) {
+    .split,
+    .row-2 {
+      grid-template-columns: 1fr;
+    }
+
+    h3 {
+      font-size: 1.25rem;
+    }
+
+    .row {
+      margin-top: 18px;
+    }
+
+    .row-2 {
+      gap: 14px;
+    }
+
+    .split {
+      margin-bottom: 14px;
+    }
+  }
+</style>

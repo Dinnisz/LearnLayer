@@ -1,0 +1,442 @@
+---
+// Pricing for quick reading: three cards, each with one reason to pick it, the two limits
+// that differ (side by side, so they compare), and one action. Every limit one click away.
+import type { Dict } from '../i18n';
+
+interface Props {
+  dict: Dict;
+}
+
+const { dict } = Astro.props;
+const p = dict.pricing;
+---
+
+<section class="section pricing" id={dict.ids.pricing} aria-labelledby="pricing-title" data-pricing data-period="annual">
+  <div class="wrap">
+    <div class="price-head">
+      <h2 id="pricing-title" class="section-head" data-reveal>
+        {p.title} <span class="muted">{p.titleMuted}</span>
+      </h2>
+      <div class="period" role="radiogroup" aria-label={p.billingLabel} data-reveal style="--i:1">
+        <button type="button" role="radio" aria-checked="false" data-set="monthly">{p.monthly}</button>
+        <button type="button" role="radio" aria-checked="true" data-set="annual">{p.annual}</button>
+      </div>
+    </div>
+
+    <div class="cards">
+      {
+        p.plans.map((plan, i) => (
+          <article class:list={['card', { 'is-rec': plan.id === 'personal' }]} data-reveal style={`--i:${i}`}>
+            <div class="card-top">
+              <h3 class="card-name">{plan.name}</h3>
+              {plan.badge && <span class="rec">{plan.badge}</span>}
+            </div>
+            <p class="card-price">
+              <span class="amount">
+                <span class="m">{plan.monthly}</span>
+                <span class="a">{plan.annual}</span>
+              </span>
+              {plan.id !== 'free' && (
+                <span class="per">
+                  <span class="m">{p.perMonth}</span>
+                  <span class="a">{p.perYear}</span>
+                </span>
+              )}
+            </p>
+            {plan.id !== 'free' && (
+              <p class="card-note">
+                <span class="m">{plan.monthlyNote}</span>
+                <span class="a">{plan.annualNote}</span>
+              </p>
+            )}
+            <p class="reason">{plan.reason}</p>
+            <dl class="limit-list">
+              {plan.limits.map((value, j) => (
+                <div>
+                  <dt>{p.limitLabels[j]}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <a class:list={['button', 'card-cta', plan.id === 'personal' ? '' : 'is-ink']} href="/download">{plan.cta}</a>
+          </article>
+        ))
+      }
+    </div>
+
+    <p class="vat">{p.vat}</p>
+
+    <details class="limits">
+      <summary>{p.limits}</summary>
+      <table class="price-table">
+        <thead>
+          <tr>
+            <th scope="col"><span class="visually-hidden">{p.compare}</span></th>
+            {p.plans.map((plan) => <th scope="col">{plan.name}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {
+            p.rows.map((row) => (
+              <tr>
+                <th scope="row">{row.label}</th>
+                {row.cells.map((cell, i) => <td data-label={p.plans[i].name}>{cell}</td>)}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <div class="price-notes">
+        {p.notes.map((note) => <p>{note}</p>)}
+      </div>
+    </details>
+  </div>
+</section>
+
+<script>
+  for (const section of document.querySelectorAll<HTMLElement>('[data-pricing]')) {
+    const buttons = [...section.querySelectorAll<HTMLButtonElement>('[data-set]')];
+    const set = (period: string) => {
+      section.dataset.period = period;
+      section.dataset.touched = '';
+      buttons.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.set === period)));
+    };
+    buttons.forEach((button, i) => {
+      button.addEventListener('click', () => set(button.dataset.set!));
+      button.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const next = buttons[(i + 1) % buttons.length];
+        next.focus();
+        set(next.dataset.set!);
+      });
+    });
+  }
+</script>
+
+<style>
+  [data-period='annual'] .m,
+  [data-period='monthly'] .a {
+    display: none;
+  }
+
+  /* After the first switch, the new figures rise in (display flips restart the animation). */
+  [data-touched] .amount > span,
+  [data-touched] .per > span,
+  [data-touched] .card-note > span {
+    animation: swap 360ms var(--ease-out) both;
+  }
+
+  @keyframes swap {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  .price-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px 28px;
+    margin-bottom: clamp(20px, 2.4vw, 28px);
+  }
+
+  .price-head .section-head {
+    max-width: 28ch;
+  }
+
+  .period {
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--stage);
+  }
+
+  .period button {
+    min-height: 40px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 560;
+    cursor: pointer;
+    transition: background-color var(--mid) var(--ease-out), color var(--fast) ease;
+  }
+
+  .period [aria-checked='true'] {
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(17, 17, 19, 0.16);
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: clamp(20px, 2vw, 28px);
+    border-radius: var(--radius);
+    background: var(--card);
+    box-shadow: 0 0 0 1px var(--line), 0 10px 24px -16px rgba(17, 17, 19, 0.22);
+  }
+
+  /* The recommended plan carries the accent: a blue ring, nothing more */
+  .card.is-rec {
+    box-shadow: 0 0 0 2px var(--accent), 0 18px 36px -20px rgba(10, 98, 208, 0.45);
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .card-name {
+    font-size: 1.25rem;
+    letter-spacing: -0.015em;
+  }
+
+  .rec {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .card-price {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .amount {
+    font-size: clamp(2.75rem, 2.3rem + 1.6vw, 3.5rem);
+    font-weight: 650;
+    line-height: 1;
+    letter-spacing: -0.035em;
+  }
+
+  .per {
+    color: var(--muted);
+    font-size: 1rem;
+  }
+
+  .card-note {
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+
+  .reason {
+    margin-top: 12px;
+    font-size: 1.0625rem;
+    font-weight: 560;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    min-height: 2.7em;
+  }
+
+  .limit-list {
+    display: grid;
+    gap: 0;
+    margin: 14px 0 0;
+    border-top: 1px solid var(--stage-2);
+    flex: 1;
+    align-content: start;
+  }
+
+  .limit-list div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--stage-2);
+  }
+
+  .limit-list dt {
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  .limit-list dd {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .card-cta {
+    margin-top: 18px;
+    width: 100%;
+  }
+
+  .vat {
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  .limits {
+    margin-top: 12px;
+    border-top: 1px solid var(--stage-2);
+  }
+
+  .limits summary {
+    padding: 18px 0;
+    font-weight: 560;
+    cursor: pointer;
+    color: var(--ink);
+  }
+
+  .price-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+  }
+
+  .price-table th,
+  .price-table td {
+    padding: 14px 16px 14px 0;
+    border-bottom: 1px solid var(--stage-2);
+    text-align: left;
+    vertical-align: top;
+    font-weight: 400;
+  }
+
+  .price-table thead th {
+    font-weight: 600;
+  }
+
+  .price-table tbody th {
+    width: 28%;
+    font-weight: 500;
+  }
+
+  .price-notes {
+    display: grid;
+    gap: 10px;
+    max-width: 72ch;
+    margin-top: 24px;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  @media (max-width: 899px) {
+    .cards {
+      gap: 12px;
+    }
+
+    .card {
+      padding: 18px;
+    }
+  }
+
+  /* Phones: one column, each card short: price on the left of its name, one reason, two limits, one button */
+  @media (max-width: 700px) {
+    .cards {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .card {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      column-gap: 12px;
+      row-gap: 2px;
+      padding: 16px;
+    }
+
+    .card-top {
+      grid-column: 1;
+      grid-row: 1;
+      justify-content: flex-start;
+    }
+
+    .card-price {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      margin: 0;
+      align-self: start;
+      justify-self: end;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .amount {
+      font-size: 2.25rem;
+    }
+
+    .card-note {
+      grid-column: 1;
+      grid-row: 2;
+      font-size: 0.875rem;
+    }
+
+    .reason {
+      grid-column: 1 / -1;
+      margin-top: 8px;
+      min-height: 0;
+      font-size: 0.9375rem;
+      line-height: 1.4;
+    }
+
+    .limit-list {
+      grid-column: 1 / -1;
+      margin-top: 8px;
+    }
+
+    .card-cta {
+      grid-column: 1 / -1;
+      margin-top: 12px;
+      min-height: 44px;
+    }
+
+    .price-table thead {
+      display: none;
+    }
+
+    .price-table tr,
+    .price-table tbody {
+      display: block;
+    }
+
+    .price-table tr {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--stage-2);
+    }
+
+    .price-table th,
+    .price-table td {
+      display: block;
+      padding: 2px 0;
+      border: 0;
+      width: auto;
+    }
+
+    .price-table tbody th {
+      width: auto;
+      margin-bottom: 4px;
+    }
+
+    .price-table td::before {
+      content: attr(data-label) ': ';
+      color: var(--muted);
+    }
+  }
+</style>

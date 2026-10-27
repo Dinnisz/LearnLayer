@@ -1,0 +1,104 @@
+---
+// The questions as separate rows.
+import type { Dict } from '../i18n';
+
+interface Props {
+  dict: Dict;
+}
+
+const { dict } = Astro.props;
+const f = dict.faq;
+---
+<section class="section faq" id={dict.ids.faq} aria-labelledby="faq-title">
+  <div class="wrap faq-stack">
+    <h2 id="faq-title" class="section-head" data-reveal>{f.title}</h2>
+    <div class="qs" data-faq data-reveal style="--i:1">
+      {
+        f.items.map((item) => (
+          <details class="q">
+            <summary>{item.q}</summary>
+            <p class="a">{item.a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<script>
+  const items = [...document.querySelectorAll<HTMLDetailsElement>('[data-faq] details')];
+  items.forEach((i) => (i.open = false));
+  for (const item of items) {
+    item.addEventListener('toggle', () => {
+      if (item.open) items.forEach((other) => other !== item && (other.open = false));
+    });
+  }
+</script>
+
+<style>
+  .faq-stack {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+    row-gap: 28px;
+  }
+
+  .section-head {
+    grid-column: 1 / -1;
+  }
+
+  /* Separated rows: each question is its own soft card */
+  .qs {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 8px;
+  }
+
+  .q {
+    border-radius: var(--radius-ui);
+    background: var(--card);
+    box-shadow: 0 0 0 1px var(--line), 0 6px 16px -12px rgba(17, 17, 19, 0.2);
+  }
+
+  .q summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    padding: 14px 18px;
+    font-size: 1.1875rem;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.012em;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .q summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .q summary::after {
+    content: '';
+    flex: none;
+    width: 12px;
+    height: 12px;
+    background:
+      linear-gradient(var(--ink), var(--ink)) center / 100% 1.5px no-repeat,
+      linear-gradient(var(--ink), var(--ink)) center / 1.5px 100% no-repeat;
+    transition: transform var(--mid) var(--ease-out);
+  }
+
+  .q[open] summary::after {
+    transform: rotate(45deg);
+  }
+
+  .a {
+    max-width: 64ch;
+    padding: 0 18px 18px;
+    color: var(--muted);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+
+</style>
