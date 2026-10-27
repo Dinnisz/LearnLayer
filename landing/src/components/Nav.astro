@@ -170,6 +170,38 @@ const other = locale === 'pt' ? { lang: 'en', hreflang: 'en' } : { lang: 'pt-PT'
     .nav-cta .short {
       display: inline;
     }
+
+    .nav-logo,
+    .nav-end > * {
+      flex: none;
+      white-space: nowrap;
+    }
+  }
+
+  /* Narrow phones: the mark alone, so the wordmark never runs into the sign-in link. */
+  @media (max-width: 440px) {
+    .nav-logo span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    .nav-end {
+      gap: 8px;
+    }
+  }
+
+  @media (max-width: 350px) {
+    .nav-cta {
+      padding: 0 12px;
+    }
+
+    .nav-cta .apple {
+      display: none;
+    }
   }
 </style>
 
