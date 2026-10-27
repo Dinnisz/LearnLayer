@@ -154,7 +154,7 @@ struct QuoteLoupe: View {
     /// The datum's line, in the text's own coordinates.
     let line: CGRect
 
-    static let scale: CGFloat = 1.4
+    static let scale: CGFloat = 1.7
 
     var body: some View {
         let scale = Self.scale

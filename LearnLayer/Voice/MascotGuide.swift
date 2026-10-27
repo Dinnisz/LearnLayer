@@ -55,4 +55,20 @@ nonisolated enum MascotGuide {
         let y = min(max(datum.midY, half), max(half, bounds.height - half))
         return CGPoint(x: x, y: y)
     }
+
+    /// What the mascot says for a step: a cue to what to look at, then the step. It points
+    /// at the figure when the plan wants a visual explanation (`pointer`), else at the data
+    /// the step uses in the statement, so it never just reads the question back.
+    static func narration(step: String, quotes: [String], hasFigure: Bool, pointer: Bool) -> String {
+        let body = step.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cue: String?
+        if pointer && hasFigure {
+            cue = "Olha para a figura."
+        } else {
+            let shown = quotes.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && $0.count <= 40 }.prefix(2)
+            cue = shown.isEmpty ? nil : "Repara em " + shown.map { "«\($0)»" }.joined(separator: " e ") + "."
+        }
+        return [cue, body.isEmpty ? nil : body].compactMap { $0 }.joined(separator: " ")
+    }
 }

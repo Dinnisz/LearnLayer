@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "17"
+    static let version = "18"
 
     /// Added to the user message when the first reply was empty, unreadable, or a word or two.
     static let retryNote = """
@@ -121,7 +121,14 @@ enum VoiceTutorPrompt {
         - "plot": a single curve the app can draw. "expression" is ASCII \
         (+ - * / ^, sqrt, abs, ln, exp, sin, cos, pi) with every constant already \
         substituted, so the only name is "variable". "xMin" and "xMax" are the interval. \
-        "point" is the x value to mark on the curve, or null.
+        "point" is the x value to mark on the curve, or null. "label" is a very short \
+        pt-PT note written next to that point ("aqui v = 0", "máximo", "declive = a"), \
+        or null; use it so the picture says what the words say.
+
+        Do not just read the question back. Add what the student cannot read on the page: \
+        point at the exact datum or symbol, circle or underline it as you say it, draw a \
+        curve with a labelled point when a relation can be drawn, and draw arrows between \
+        the labels that matter. A picture the student can see is worth more than a longer sentence.
 
         How to explain, step by step: \
         Teach like a patient teacher at the board. One idea per sentence, one step at a time, \
@@ -151,27 +158,31 @@ enum VoiceTutorPrompt {
         final result at the end; do not stop after the first step and do not ask the student \
         to solve it first. If the student asks something specific, such as what one symbol \
         means, why one step is done, or to repeat one part, answer only that and nothing more. \
-        If they ask what a formula means, explain it directly.
+        If they ask what a formula means, explain it directly. \
+        When the message has a "Step to expand" note, the student asked about that one step: \
+        expand only it, with more detail than the solution gives, and nothing else.
         """
     }
 
     /// The system and user text a voice turn sends. `OpenRouterClient.voiceTutor` uses this.
     static func request(
         transcript: String, question: String, page: String, subject: String?, language: String,
-        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified
+        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified,
+        directive: String? = nil
     ) -> (system: String, user: String) {
         (
             system: system(language: language),
             user: user(
                 transcript: transcript, question: question, page: page, subject: subject,
-                questionLabel: questionLabel, workContext: workContext, focus: focus
+                questionLabel: questionLabel, workContext: workContext, focus: focus, directive: directive
             )
         )
     }
 
     static func user(
         transcript: String, question: String, page: String, subject: String?,
-        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified
+        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified,
+        directive: String? = nil
     ) -> String {
         var message = "This answer will be spoken aloud.\n\n"
         if let subject, !subject.isEmpty { message += "Subject: \(subject)\n\n" }
@@ -192,6 +203,7 @@ enum VoiceTutorPrompt {
             message += "\n\nWork shown on screen (solution steps and figures the tutor can refer to):\n"
             message += String(work.prefix(10_000))
         }
+        if let directive, !directive.isEmpty { message += "\n\n" + directive }
         return message
     }
 
@@ -208,7 +220,7 @@ enum VoiceTutorPrompt {
                 "items": [
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["op", "term", "from", "to", "latex", "expression", "variable", "xMin", "xMax", "segment", "anchor", "point"],
+                    "required": ["op", "term", "from", "to", "latex", "expression", "variable", "xMin", "xMax", "segment", "anchor", "point", "label"],
                     "properties": [
                         "op": ["type": "string", "enum": ["highlight", "circle", "arrow", "formula", "plot"]],
                         "term": ["type": ["string", "null"]],
@@ -222,6 +234,7 @@ enum VoiceTutorPrompt {
                         "segment": ["type": ["integer", "null"]],
                         "anchor": ["type": ["string", "null"]],
                         "point": ["type": ["number", "null"]],
+                        "label": ["type": ["string", "null"]],
                     ],
                 ],
             ],
@@ -252,6 +265,8 @@ struct VoiceTutorContext: Equatable {
     var knownNeedsStrong: Bool?
     /// What the turn is about: the open question, the selection, or the page with nothing chosen.
     var focus: VoiceTutorFocus = .unspecified
+    /// Extra instructions for the turn: one step to expand, how the plan wants it to point.
+    var directive: String?
 
     var routingText: String {
         let question = questionText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -281,7 +296,8 @@ enum VoiceTutorProvider {
                 language: VoiceLocale.promptLanguage(identifier: tutorLocale),
                 questionLabel: context.questionLabel,
                 workContext: context.workContext,
-                focus: context.focus
+                focus: context.focus,
+                directive: context.directive
             )
         }
         // The opening goes in front of the answer here, once the marks are placed, so the

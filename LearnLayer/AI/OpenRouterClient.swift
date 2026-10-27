@@ -354,11 +354,12 @@ struct OpenRouterClient {
     /// The system and user text `voiceTutor` sends. Haiku or Sonnet is told the answer will be spoken aloud.
     static func voiceTutorRequest(
         transcript: String, question: String, page: String, subject: String?, language: String,
-        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified
+        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified,
+        directive: String? = nil
     ) -> (system: String, user: String) {
         VoiceTutorPrompt.request(
             transcript: transcript, question: question, page: page, subject: subject, language: language,
-            questionLabel: questionLabel, workContext: workContext, focus: focus
+            questionLabel: questionLabel, workContext: workContext, focus: focus, directive: directive
         )
     }
 
@@ -366,11 +367,12 @@ struct OpenRouterClient {
     /// The caller picks Haiku or Sonnet with `VoiceTutorRouting`.
     func voiceTutor(
         transcript: String, question: String, page: String, subject: String?, language: String,
-        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified
+        questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified,
+        directive: String? = nil
     ) async throws -> VoiceTutorReply {
         let request = Self.voiceTutorRequest(
             transcript: transcript, question: question, page: page, subject: subject, language: language,
-            questionLabel: questionLabel, workContext: workContext, focus: focus
+            questionLabel: questionLabel, workContext: workContext, focus: focus, directive: directive
         )
         return try await Self.voiceTurn(user: request.user) { user, maxTokens in
             try await complete(

@@ -12,11 +12,11 @@ import Foundation
 /// the figure. It only goes once the student clicks it (`MascotGuide`).
 nonisolated enum FigureFocusGeometry {
     /// How far the figure magnifies a detail, at most.
-    static let maximumZoom = 1.6
+    static let maximumZoom = 2.0
     /// A detail is magnified until it fills about this share of the figure.
-    static let targetShare = 0.22
+    static let targetShare = 0.3
     /// A detail at least this big is shown as it is.
-    static let noZoomShare = 0.3
+    static let noZoomShare = 0.4
     /// The magnifying starts this long after the body sets off, so it grows as the body arrives.
     static let zoomDelay = 0.45
     /// The point it shows sits this far inside the top of the detail, at most.
@@ -123,7 +123,18 @@ enum FigureFocusRegion {
     /// What step `step` (from 0) adds to the drawing: the parts that show from that step on
     /// and not before. When the figure ties nothing to steps, the labels holding a value the
     /// step writes (`stepText`). Nil when the step has nothing in the figure.
-    static func region(of compiled: CompiledIllustration, step: Int, stepText: String? = nil) -> CGRect? {
+    /// With `wholeFigureFallback` (the plan points at figures), a step that adds nothing of
+    /// its own points at the figure as a whole, which is shown as it is, not magnified.
+    static func region(
+        of compiled: CompiledIllustration, step: Int, stepText: String? = nil, wholeFigureFallback: Bool = false
+    ) -> CGRect? {
+        if let own = ownRegion(of: compiled, step: step, stepText: stepText) { return own }
+        let scene = compiled.scene
+        guard wholeFigureFallback, step >= 0, scene.width > 0, scene.height > 0 else { return nil }
+        return CGRect(x: 0, y: 0, width: scene.width, height: scene.height)
+    }
+
+    private static func ownRegion(of compiled: CompiledIllustration, step: Int, stepText: String?) -> CGRect? {
         let scene = compiled.scene
         guard step >= 0, scene.width > 0, scene.height > 0 else { return nil }
         let now = values(scene, step: Double(step + 1))

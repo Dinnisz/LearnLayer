@@ -100,6 +100,19 @@ enum ExplanationProvider {
         )
     }
 
+    /// The plan for any text, for the parts of the app that explain without a formula request.
+    static func plan(for text: String, kind: ExplanationKind) -> ExplanationPlan {
+        MemoryStore.shared.plan(
+            question: text,
+            kind: kind,
+            area: ConceptSlug.area(StudyStore.shared.currentSubject ?? ""),
+            concept: ConceptSlug.make(text),
+            utterance: text,
+            examDate: StudyStore.shared.examDate,
+            usesVoice: AppPreferences.standard.voiceEnabled
+        )
+    }
+
     private static func cacheKey(equationText: String, context: String, studyAction: EquationStudyAction?, model: String, planToken: String = "") -> String {
         ExplanationCache.key(
             for: (usesMock ? "mock-" : "") + ExplanationPrompt.version, model, AISettings.studentLanguage,

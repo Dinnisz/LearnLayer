@@ -74,6 +74,19 @@ struct VoiceCanvas: View {
             if let graph = FunctionPlot.make(expression: expression, variable: variable, xMin: xMin, xMax: xMax) {
                 CurveGraphView(graph: graph, session: graphs, spotlight: lit ? command.point : nil)
                     .frame(height: 220)
+                    .overlay(alignment: .topTrailing) {
+                        // The note on the marked point, so the picture says what the words say.
+                        if let label = command.label, command.point != nil {
+                            Text(verbatim: label)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Color.accentColor)
+                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(.ultraThinMaterial, in: Capsule())
+                                .padding(8)
+                                .opacity(lit || reduceMotion ? 1 : 0.7)
+                                .transition(.opacity)
+                        }
+                    }
             } else {
                 MathView(latex: expression, fontSize: 20)
             }

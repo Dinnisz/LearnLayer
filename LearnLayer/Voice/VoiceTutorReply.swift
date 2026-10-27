@@ -301,6 +301,8 @@ struct VoiceDrawingCommand: Equatable {
     var anchor: String?
     /// An x value on a plot, when the mark is a point on the curve.
     var point: Double?
+    /// A very short annotation written next to that point, on a plot.
+    var label: String?
     /// UTF-16 offset of the word `[[n]]` stood in front of, in the text that is spoken.
     var mentionUTF16: Int?
     /// That word, so a marker on "aceleração" or on "a" can choose the glyph.
@@ -404,6 +406,8 @@ struct VoiceDrawingCommand: Equatable {
             let xMax = Self.number(object["xMax"]) ?? 5
             guard xMin.isFinite, xMax.isFinite, xMax > xMin else { return nil }
             self = .plot(expression: expression, variable: variable, xMin: xMin, xMax: xMax, segment: segment, anchor: anchor, point: point)
+            // Only a mark on the curve can carry a note.
+            if point != nil, let label = Self.string(object["label"]) { self.label = String(label.prefix(40)) }
         default:
             return nil
         }
