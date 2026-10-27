@@ -12,6 +12,33 @@ import Foundation
 nonisolated enum VoiceTutorOpener {
     static let locale = "pt-PT"
 
+    /// The language the opener is said in: the explanation's.
+    enum Language: String, Sendable, CaseIterable {
+        case pt, en
+        var locale: String { self == .pt ? "pt-PT" : "en-US" }
+    }
+
+    /// English when the student spoke English, or (for words too short to tell) when the subject
+    /// is English or the app runs in English. Portuguese otherwise.
+    static func language(of transcript: String, subject: String? = nil, appLanguage: String = Locale.preferredLanguages.first ?? "pt-PT") -> Language {
+        let text = fold(transcript)
+        let pt = hasWord(text, ptMarkers), en = hasWord(text, enMarkers)
+        if en && !pt { return .en }
+        if pt && !en { return .pt }
+        let subjectText = fold(subject ?? "")
+        if subjectText.contains("ingles") || subjectText.contains("english") { return .en }
+        return appLanguage.lowercased().hasPrefix("en") ? .en : .pt
+    }
+
+    private static let ptMarkers = [
+        "explica", "explica-me", "explique", "ponto", "passo", "pista", "dica", "percebi", "entendi", "porque", "que", "qual", "como",
+        "nao", "isto", "isso", "e", "o", "da", "ola", "tu", "es", "estas", "pergunta", "exercicio", "outra", "melhor", "voce", "teu", "nome",
+    ]
+    private static let enMarkers = [
+        "explain", "point", "step", "hint", "clue", "understand", "why", "what", "how", "which", "this", "question",
+        "exercise", "another", "better", "your", "name", "let", "lets", "the", "is", "don", "didn", "it", "give", "you", "hi", "hello", "are", "s",
+    ]
+
     enum Intent: Equatable, Sendable {
         /// "explica o ponto 2", "não percebi o passo dois".
         case step(StepRequest)
@@ -27,25 +54,45 @@ nonisolated enum VoiceTutorOpener {
 
     /// The intent of `transcript`, or nil when it is not confidently one of the explanation intents.
     /// `questionText` is the open exercise: a question shares words with it, or names its parts.
-    static func intent(of transcript: String, questionText: String = "") -> Intent? {
+    static func intent(of transcript: String, questionText: String = "", language: Language = .pt) -> Intent? {
         let text = fold(transcript)
         guard text.contains(where: \.isLetter) else { return nil }
         if let step = StepRequest.parse(transcript) { return .step(step) }
+        if language == .en {
+            if contains(text, enHintWords) { return .hint }
+            if contains(text, enAgainWords) { return .explainAgain }
+            if contains(text, ["explain"]) { return .explain }
+            if isQuestion(text, interrogatives: enInterrogatives),
+               aboutExercise(text, questionText: questionText, words: enExerciseWords, stop: enStopWords) { return .question }
+            return nil
+        }
         if contains(text, hintWords) { return .hint }
         if contains(text, againWords) { return .explainAgain }
         if contains(text, explainWords) { return .explain }
-        if isQuestion(text), aboutExercise(text, questionText: questionText) { return .question }
+        if isQuestion(text, interrogatives: interrogatives),
+           aboutExercise(text, questionText: questionText, words: exerciseWords, stop: stopWords) { return .question }
         return nil
     }
 
     /// The line to say for `transcript`, or nil for no opener. `variant` rotates the wording.
-    static func line(for transcript: String, questionText: String = "", variant: Int = 0) -> String? {
-        guard let intent = intent(of: transcript, questionText: questionText) else { return nil }
-        return line(for: intent, variant: variant)
+    static func line(for transcript: String, questionText: String = "", variant: Int = 0, language: Language = .pt) -> String? {
+        guard let intent = intent(of: transcript, questionText: questionText, language: language) else { return nil }
+        return line(for: intent, variant: variant, language: language)
     }
 
-    static func line(for intent: Intent, variant: Int = 0) -> String {
+    static func line(for intent: Intent, variant: Int = 0, language: Language = .pt) -> String {
         let options: [String]
+        if language == .en {
+            switch intent {
+            case .step(.number(let n)): options = ["Let's go to point \(n).", "Right, point \(n).", "OK, point \(n)."]
+            case .step(.last): options = ["Let's go to the last point.", "Right, the last point.", "OK, the last point."]
+            case .hint: options = ["Here's just a hint.", "Let me give you a hint.", "Just a hint, then."]
+            case .explainAgain: options = ["Let me explain it another way.", "Let's try it another way.", "Let me put it differently."]
+            case .explain: options = ["Let's take a look.", "Let's get into it.", "So, let's see."]
+            case .question: options = ["Good question, let's see.", "Good question.", "Let's look at that."]
+            }
+            return options[((variant % options.count) + options.count) % options.count]
+        }
         switch intent {
         case .step(.number(let n)): options = ["Vamos ao ponto \(n).", "Certo, o ponto \(n).", "Olha, o ponto \(n)."]
         case .step(.last): options = ["Vamos ao último ponto.", "Certo, o último ponto.", "Olha, o último ponto."]
@@ -58,7 +105,9 @@ nonisolated enum VoiceTutorOpener {
     }
 
     /// Every line an opener can say, so their premium clips can be looked up in the cache.
-    static func allLines(for intent: Intent) -> [String] { (0..<3).map { line(for: intent, variant: $0) } }
+    static func allLines(for intent: Intent, language: Language = .pt) -> [String] {
+        (0..<3).map { line(for: intent, variant: $0, language: language) }
+    }
 
     // MARK: Words
 
@@ -85,29 +134,52 @@ nonisolated enum VoiceTutorOpener {
         "muito", "pouco", "fazer", "dizer", "ser", "estar", "temos", "tenho", "pode", "podes", "sabes", "gostas",
     ]
 
+    private static let enHintWords = ["hint", "clue", "nudge"]
+    private static let enAgainWords = [
+        "explain better", "explain it better", "don't understand", "dont understand", "didn't get", "didnt get",
+        "don't get", "dont get", "another way", "explain again", "explain it again", "differently", "still confused",
+    ]
+    private static let enInterrogatives = ["why", "how", "what", "which", "where", "when", "what if", "is it", "does", "do i", "can i"]
+    private static let enExerciseWords = [
+        "exercise", "question", "answer", "solution", "formula", "equation", "step", "point", "graph", "figure",
+        "angle", "option", "calculat", "value", "result", "function", "derivative", "limit", "vector", "force",
+        "velocity", "speed", "acceleration", "mass", "energy", "reaction", "ion", "concentration", "triangle",
+        "area", "volume", "unit", "sign", "slope", "term", "minus", "plus",
+    ]
+    private static let enStopWords: Set<String> = [
+        "what", "your", "name", "this", "that", "with", "from", "have", "about", "they", "there", "where", "which",
+        "when", "doing", "today", "like", "favourite", "favorite", "time", "weather", "are", "you",
+    ]
+
     private static func fold(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_PT"))
             .replacingOccurrences(of: "-", with: " ")
+    }
+
+    /// Whole words: "is" is not found in "mais".
+    private static func hasWord(_ text: String, _ words: [String]) -> Bool {
+        let tokens = Set(text.split { !$0.isLetter }.map(String.init))
+        return words.contains { tokens.contains(fold($0)) }
     }
 
     private static func contains(_ text: String, _ words: [String]) -> Bool {
         words.contains { text.contains(fold($0)) }
     }
 
-    private static func isQuestion(_ text: String) -> Bool {
+    private static func isQuestion(_ text: String, interrogatives: [String]) -> Bool {
         if text.contains("?") { return true }
         return interrogatives.contains { text.hasPrefix($0 + " ") || text.contains(" " + $0 + " ") }
     }
 
-    private static func words(_ text: String) -> Set<String> {
-        Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count >= 4 && !stopWords.contains($0) })
+    private static func words(_ text: String, stop: Set<String>) -> Set<String> {
+        Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count >= 4 && !stop.contains($0) })
     }
 
-    private static func aboutExercise(_ text: String, questionText: String) -> Bool {
-        if exerciseWords.contains(where: { text.contains($0) }) { return true }
+    private static func aboutExercise(_ text: String, questionText: String, words exercise: [String], stop: Set<String>) -> Bool {
+        if exercise.contains(where: { text.contains($0) }) { return true }
         // A symbol or number from the exercise: "o que é o x0?", "porque 9,8?"
         if text.contains(where: \.isNumber) && !questionText.isEmpty { return true }
-        return !words(text).isDisjoint(with: words(fold(questionText)))
+        return !words(text, stop: stop).isDisjoint(with: words(fold(questionText), stop: stop))
     }
 }
 
@@ -116,14 +188,21 @@ extension VoiceTutorOpener {
     static let recordedSteps = 1...8
 
     /// Every opener line that ships as a premium clip: each intent's three variants.
-    static var recordedLines: [String] {
+    static var recordedLines: [String] { recordedLines(language: .pt) }
+
+    static func recordedLines(language: Language) -> [String] {
         var intents: [Intent] = recordedSteps.map { .step(.number($0)) }
         intents += [.step(.last), .hint, .explainAgain, .explain, .question]
         var seen: Set<String> = []
-        return intents.flatMap(allLines(for:)).filter { seen.insert($0).inserted }
+        return intents.flatMap { allLines(for: $0, language: language) }.filter { seen.insert($0).inserted }
     }
 
     /// The bundled clip's file name (no extension) for `line`: "opener-vamos-ao-ponto-2".
+    static func clipName(for line: String, language: Language) -> String {
+        let name = clipName(for: line)
+        return language == .pt ? name : name.replacingOccurrences(of: "opener-", with: "opener-\(language.rawValue)-")
+    }
+
     static func clipName(for line: String) -> String {
         let folded = line.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_PT"))
         let slug = folded.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) && $0.isASCII ? String($0) : "-" }.joined()
@@ -139,6 +218,13 @@ nonisolated enum OpenerClips {
     /// The voice and model the bundled clips were made with.
     static let voice = "nJ5NFqyKb8kn9JBPmo6i"
     static let model = "elevenlabs/eleven-flash-v2.5"
+
+    /// English openers are Kokoro "af_heart" (local, free), the app's English voice: bundled
+    /// as AAC in OpenerClips/en and played whatever the speech settings are.
+    static func englishClip(for line: String, bundle: Bundle = .main) -> Data? {
+        guard let url = bundle.url(forResource: VoiceTutorOpener.clipName(for: line, language: .en), withExtension: "m4a") else { return nil }
+        return try? Data(contentsOf: url)
+    }
 
     static func clip(for line: String, voice: String, bundle: Bundle = .main) -> Data? {
         guard voice == Self.voice else { return nil }

@@ -325,9 +325,12 @@ final class VoiceTutorSession {
         let context = context(transcript: trimmed)
         question = context.questionText
         // Said at once, from the words alone (no model call); nothing for small talk or unclear words.
-        let opener = muted ? nil : VoiceTutorOpener.line(for: trimmed, questionText: context.questionText, variant: fillerCount)
+        let openerLanguage = VoiceTutorOpener.language(of: trimmed, subject: context.subject)
+        let opener = muted ? nil : VoiceTutorOpener.line(
+            for: trimmed, questionText: context.questionText, variant: fillerCount, language: openerLanguage
+        )
         fillerCount += 1
-        if let opener { startOpener(opener) }
+        if let opener { startOpener(opener, language: openerLanguage) }
         if AIGateway.hasCredentials() {
             Task { await SpeechPrice.refresh() }
         }
@@ -489,7 +492,24 @@ final class VoiceTutorSession {
 
     /// The opener: the Mac's pt-PT voice, or the paid voice's clip when it is already saved
     /// (never bought for this). The answer waits for it to end.
-    private func startOpener(_ line: String) {
+    private func startOpener(_ line: String, language: VoiceTutorOpener.Language = .pt) {
+        if language == .en {
+            filler?.cancel()
+            filler = Task { [weak self] in
+                guard let self, !Task.isCancelled else { return }
+                VoiceLatency.heard(answer: false)
+                if let clip = OpenerClips.englishClip(for: line) {
+                    do {
+                        try await self.speaker.play(mp3: clip, muted: self.muted, spokenLength: (line as NSString).length) { _, _ in }
+                        return
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                    }
+                }
+                await self.speaker.speakLocally(line, locale: language.locale) { _, _ in }
+            }
+            return
+        }
         filler?.cancel()
         let selection = SpeechVoicePlan.selection(
             locale: VoiceTutorOpener.locale, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
@@ -652,11 +672,12 @@ final class VoiceTutorSession {
 
     /// "Explica-me" on the steps: the opener at once, while the first step's first sentence is
     /// asked for. `narrate` waits for the opener to end.
-    func beginReadout(firstStep text: String?) {
+    func beginReadout(firstStep text: String?, subject: String? = nil) {
         guard !muted else { return }
         VoiceLatency.begin()
         if let text { prepareNarration(text) }
-        startOpener(VoiceTutorOpener.line(for: .explain, variant: fillerCount))
+        let language = VoiceTutorOpener.language(of: "", subject: subject)
+        startOpener(VoiceTutorOpener.line(for: .explain, variant: fillerCount, language: language), language: language)
         fillerCount += 1
     }
 

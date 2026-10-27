@@ -184,7 +184,7 @@ struct QuestionOverlay: View {
                             let pointer = question.plan.pointer
                             mascotController?.prefersFigure = pointer
                             if !question.isGuiding, let first = question.guideSteps.first {
-                                voice.beginReadout(firstStep: question.narratedStep(first, pointer: pointer))
+                                voice.beginReadout(firstStep: question.narratedStep(first, pointer: pointer), subject: question.routeSubject)
                             }
                             let prepare = StepPreparer { [weak voice, weak question] step in
                                 guard let text = question?.narratedStep(step, pointer: pointer) else { return }
@@ -999,7 +999,7 @@ struct QuestionPanel: View {
         mascotController?.prefersFigure = pointer
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if !session.isGuiding, let first = session.guideSteps.first {
-            voiceTutor?.beginReadout(firstStep: session.narratedStep(first, pointer: pointer))
+            voiceTutor?.beginReadout(firstStep: session.narratedStep(first, pointer: pointer), subject: session.routeSubject)
         }
         let prepare = StepPreparer { [weak voice = voiceTutor, weak session] step in
             guard let text = session?.narratedStep(step, pointer: pointer) else { return }
