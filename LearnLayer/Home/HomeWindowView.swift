@@ -13,6 +13,8 @@ struct HomeWindowView: View {
     @Bindable private var brain = BrainNavigator.shared
     @Bindable private var account = AccountModel.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openWindow) private var openWindow
+    @State private var lastLink: (url: URL, date: Date)?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -31,12 +33,36 @@ struct HomeWindowView: View {
         .preferredColorScheme(HomeLaunch.forcedColorScheme)
         #endif
         .frame(minWidth: 860, idealWidth: 1100, maxWidth: .infinity, minHeight: 560, idealHeight: 720, maxHeight: .infinity)
+        .onAppear {
+            WindowRouter.registered = WindowRouter.Openers(home: { openWindow(id: WindowRouter.homeWindowID) })
+            if !DocumentInbox.shared.pending.isEmpty { openReaderIfNeeded() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .learnLayerDocumentsArrived)) { _ in openReaderIfNeeded() }
+        .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenStudy)) { note in
+            guard !WindowRouter.hasReaderWindow else { return }
+            WindowRouter.pendingStudy = note.userInfo ?? [:]
+            openWindow(id: WindowRouter.readerWindowID)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenLink)) { note in
+            // With a reader open, the reader routes links; with none, this window does.
+            guard !WindowRouter.hasReaderWindow, let url = note.object as? URL else { return }
+            let now = Date()
+            if let last = lastLink, last.url == url, now.timeIntervalSince(last.date) < 0.5 { return }
+            lastLink = (url, now)
+            WindowRouter.handle(url, openers: WindowRouter.Openers(home: { openWindow(id: WindowRouter.homeWindowID) }))
+        }
         .sheet(isPresented: $account.isPresentingSignIn) {
             SignInView()
         }
         .sheet(isPresented: Binding(get: { account.pendingConsent != nil && !account.isPresentingSignIn }, set: { _ in })) {
             ConsentSheet()
         }
+    }
+
+    /// A PDF arrived and no reader is open: open one, which takes the PDF from the inbox.
+    private func openReaderIfNeeded() {
+        guard !WindowRouter.hasReaderWindow else { return }
+        openWindow(id: WindowRouter.readerWindowID)
     }
 
     @ViewBuilder private var detail: some View {

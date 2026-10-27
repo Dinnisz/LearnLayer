@@ -84,6 +84,10 @@ struct ContentView: View {
                 installTalkMonitor()
                 NotchPillController.shared.island.reader = reader
                 openArrivedDocuments()
+                if let info = WindowRouter.pendingStudy {
+                    WindowRouter.pendingStudy = nil
+                    NotificationCenter.default.post(name: .learnLayerOpenStudy, object: nil, userInfo: info)
+                }
                 #if DEBUG
                 if MascotDemo.isRequested { openWindow(id: "mascot-demo") }
                 #endif

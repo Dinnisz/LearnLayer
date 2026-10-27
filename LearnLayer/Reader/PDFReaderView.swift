@@ -89,6 +89,8 @@ final class ReaderPDFView: PDFView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        // A reader is opened for a document, never brought back at launch from the last session.
+        window?.isRestorable = false
         // Scrolling moves the clip view's bounds.
         if let clip = documentView?.enclosingScrollView?.contentView {
             clip.postsBoundsChangedNotifications = true
