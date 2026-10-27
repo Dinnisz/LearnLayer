@@ -55,6 +55,9 @@ function dayStart(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
+/** postgres-js can't bind a Date inside a raw `sql` template; bind the ISO string. */
+const ts = (d: Date): string => d.toISOString();
+
 export function createPostgresRepo(connectionString: string): Repo {
   const orm = db(connectionString);
   return {
@@ -160,7 +163,7 @@ export function createPostgresRepo(connectionString: string): Repo {
     async usageTotals(userId, now): Promise<UsageTotals> {
       const rows = await orm
         .select({
-          daily: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${dayStart(now)})`.mapWith(Number),
+          daily: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${ts(dayStart(now))})`.mapWith(Number),
           monthly: sql<number>`count(*)`.mapWith(Number),
           cost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
         })
@@ -296,7 +299,7 @@ export function createPostgresRepo(connectionString: string): Repo {
       return orm.transaction(async (tx) => {
         const found = await tx
           .update(devices)
-          .set({ revokedAt: sql`coalesce(${devices.revokedAt}, ${at})` })
+          .set({ revokedAt: sql`coalesce(${devices.revokedAt}, ${ts(at)}::timestamptz)` })
           .where(and(eq(devices.id, deviceId), eq(devices.userId, userId)))
           .returning({ id: devices.id });
         if (!found[0]) return false;
@@ -321,7 +324,7 @@ export function createPostgresRepo(connectionString: string): Repo {
           : sql`${usageLedger.userId} = ${entry.userId}`;
         const rows = await tx
           .select({
-            daily: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${dayStart(now)})`.mapWith(Number),
+            daily: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${ts(dayStart(now))})`.mapWith(Number),
             monthly: sql<number>`count(*)`.mapWith(Number),
             cost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
           })
@@ -351,7 +354,7 @@ export function createPostgresRepo(connectionString: string): Repo {
     },
     async recordConsent(consent) {
       await orm.execute(sql`insert into consents (id, user_id, document, version, accepted_at)
-        values (${consent.id}, ${consent.userId}, ${consent.document}, ${consent.version}, ${consent.acceptedAt})
+        values (${consent.id}, ${consent.userId}, ${consent.document}, ${consent.version}, ${ts(consent.acceptedAt)})
         on conflict (user_id, document, version) do nothing`);
     },
     async listConsents(userId) {
@@ -362,8 +365,8 @@ export function createPostgresRepo(connectionString: string): Repo {
       // Optimistic concurrency in one statement: insert when new, update only when the
       // stored version is the one the device last saw.
       const rows = (await orm.execute(sql`insert into memory_blobs (user_id, blob_id, version, key_version, nonce, ciphertext, device_id, updated_at)
-        select ${blob.userId}, ${blob.blobId}, 1, ${blob.keyVersion}, ${blob.nonce}, ${blob.ciphertext}, ${blob.deviceId}, ${blob.updatedAt}
-        where ${expectedVersion} = 0
+        select ${blob.userId}::uuid, ${blob.blobId}, 1, ${blob.keyVersion}::integer, ${blob.nonce}, ${blob.ciphertext}, ${blob.deviceId}::uuid, ${ts(blob.updatedAt)}::timestamptz
+        where ${expectedVersion}::bigint = 0
         on conflict (user_id, blob_id) do update set
           version = memory_blobs.version + 1, key_version = excluded.key_version, nonce = excluded.nonce,
           ciphertext = excluded.ciphertext, device_id = excluded.device_id, updated_at = excluded.updated_at
@@ -372,7 +375,7 @@ export function createPostgresRepo(connectionString: string): Repo {
       if (rows[0]) return { ok: true as const, version: Number(rows[0].version) };
       if (expectedVersion !== 0) {
         const updated = (await orm.execute(sql`update memory_blobs set version = version + 1, key_version = ${blob.keyVersion},
-          nonce = ${blob.nonce}, ciphertext = ${blob.ciphertext}, device_id = ${blob.deviceId}, updated_at = ${blob.updatedAt}
+          nonce = ${blob.nonce}, ciphertext = ${blob.ciphertext}, device_id = ${blob.deviceId}, updated_at = ${ts(blob.updatedAt)}
           where user_id = ${blob.userId} and blob_id = ${blob.blobId} and version = ${expectedVersion}
           returning version`)) as unknown as Array<{ version: string | number }>;
         if (updated[0]) return { ok: true as const, version: Number(updated[0].version) };
@@ -383,14 +386,14 @@ export function createPostgresRepo(connectionString: string): Repo {
     async listMemoryBlobs(userId, since) {
       const rows = (await orm.execute(
         since
-          ? sql`select * from memory_blobs where user_id = ${userId} and updated_at > ${since} order by updated_at`
+          ? sql`select * from memory_blobs where user_id = ${userId} and updated_at > ${since ? ts(since) : null} order by updated_at`
           : sql`select * from memory_blobs where user_id = ${userId} order by updated_at`,
       )) as unknown as Array<Record<string, unknown>>;
       return rows.map(mapBlob);
     },
     async putDeviceKey(key) {
       await orm.execute(sql`insert into memory_device_keys (device_id, user_id, key_version, public_key, wrapped_key, created_at)
-        values (${key.deviceId}, ${key.userId}, ${key.keyVersion}, ${key.publicKey}, ${key.wrappedKey}, ${key.createdAt})
+        values (${key.deviceId}, ${key.userId}, ${key.keyVersion}, ${key.publicKey}, ${key.wrappedKey}, ${ts(key.createdAt)})
         on conflict (device_id, key_version) do update set public_key = excluded.public_key, wrapped_key = excluded.wrapped_key
         where memory_device_keys.user_id = excluded.user_id`);
     },
