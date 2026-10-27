@@ -1,11 +1,12 @@
 import type { AppConfig } from "./config";
-import type { Env, Repo, Subscription } from "./types";
+import type { Env, PaidPlanId, Repo, Subscription } from "./types";
 
 export interface CheckoutResult {
   url: string | null;
   stub: boolean;
   unpriced: boolean;
   misconfigured: boolean;
+  transactionId: string | null;
 }
 
 export function paddleBase(env: Env): string {
@@ -22,17 +23,13 @@ export async function createCheckout(
   config: AppConfig,
   user: { id: string; email: string },
   interval: "month" | "year",
+  plan: PaidPlanId = "plus",
 ): Promise<CheckoutResult> {
-  if (interval === "year" && config.plans.paid.yearlyPriceCents == null) {
-    return { url: null, stub: false, unpriced: true, misconfigured: false };
-  }
-  if (!isSandboxPaddle(env)) {
-    return { url: null, stub: false, unpriced: false, misconfigured: true };
-  }
-  const priceId = interval === "year" ? env.PADDLE_PRICE_YEARLY : env.PADDLE_PRICE_MONTHLY;
-  if (!env.PADDLE_API_KEY || !priceId) {
-    return { url: null, stub: true, unpriced: false, misconfigured: false };
-  }
+  const none = { url: null, stub: false, unpriced: false, misconfigured: false, transactionId: null };
+  if (interval === "year" && config.plans[plan].yearlyPriceCents == null) return { ...none, unpriced: true };
+  if (!isSandboxPaddle(env)) return { ...none, misconfigured: true };
+  const priceId = priceFor(env, plan, interval);
+  if (!env.PADDLE_API_KEY || !priceId) return { ...none, stub: true };
   const response = await fetch(`${paddleBase(env)}/transactions`, {
     method: "POST",
     headers: {
@@ -46,12 +43,25 @@ export async function createCheckout(
       collection_mode: "automatic",
     }),
   });
-  if (!response.ok) {
-    return { url: null, stub: false, unpriced: false, misconfigured: true };
-  }
-  const payload = (await response.json()) as { data?: { checkout?: { url?: string } } };
+  if (!response.ok) return { ...none, misconfigured: true };
+  const payload = (await response.json()) as { data?: { id?: string; checkout?: { url?: string } } };
+  const transactionId = payload.data?.id ?? null;
   const url = payload.data?.checkout?.url ?? null;
-  return { url, stub: false, unpriced: false, misconfigured: url == null };
+  // Paddle.js opens the checkout from the transaction id, so a missing default payment link is fine.
+  return { ...none, url, transactionId, misconfigured: transactionId == null };
+}
+
+export function priceFor(env: Env, plan: PaidPlanId, interval: "month" | "year"): string | undefined {
+  if (plan === "pro") return interval === "year" ? env.PADDLE_PRICE_PRO_YEARLY : env.PADDLE_PRICE_PRO_MONTHLY;
+  return interval === "year" ? env.PADDLE_PRICE_YEARLY : env.PADDLE_PRICE_MONTHLY;
+}
+
+/** Which plan a Paddle price id buys. Unknown prices keep what the account had, or Plus. */
+export function planForPrice(env: Env, priceId: string | undefined): PaidPlanId | null {
+  if (!priceId) return null;
+  if (priceId === env.PADDLE_PRICE_PRO_MONTHLY || priceId === env.PADDLE_PRICE_PRO_YEARLY) return "pro";
+  if (priceId === env.PADDLE_PRICE_MONTHLY || priceId === env.PADDLE_PRICE_YEARLY) return "plus";
+  return null;
 }
 
 /** Opens Paddle’s customer portal for the sandbox subscription. Live hosts stay refused. */
@@ -80,6 +90,7 @@ interface PaddleData {
   billing_cycle?: { interval?: string };
   current_billing_period?: { ends_at?: string };
   subscription_id?: string;
+  items?: Array<{ price?: { id?: string }; price_id?: string }>;
 }
 
 export interface PaddleNotification {
@@ -89,7 +100,7 @@ export interface PaddleNotification {
   data?: PaddleData;
 }
 
-export async function applyPaddleNotification(repo: Repo, notification: PaddleNotification, now: Date): Promise<boolean> {
+export async function applyPaddleNotification(repo: Repo, notification: PaddleNotification, now: Date, env?: Env): Promise<boolean> {
   const type = notification.event_type ?? "";
   const handled = type.startsWith("subscription.") || type === "transaction.completed";
   if (!handled) return false;
@@ -108,7 +119,7 @@ export async function applyPaddleNotification(repo: Repo, notification: PaddleNo
   const currentPeriodEnd = endRaw ? new Date(endRaw) : existing?.currentPeriodEnd ?? null;
   const subscription: Subscription = {
     userId,
-    plan: "paid",
+    plan: (env && planForPrice(env, data.items?.[0]?.price?.id ?? data.items?.[0]?.price_id)) ?? (existing && existing.plan !== "free" ? existing.plan : "plus"),
     status,
     interval,
     paddleCustomerId: data.customer_id ?? existing?.paddleCustomerId ?? null,

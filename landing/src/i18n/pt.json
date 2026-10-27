@@ -193,7 +193,7 @@
   },
   "pricing": {
     "title": "Grátis para começar.",
-    "titleMuted": "Um plano pago quando precisares de mais.",
+    "titleMuted": "Plus ou Pro quando precisares de mais.",
     "monthly": "Mensal",
     "annual": "Anual",
     "billingLabel": "Período de faturação",
@@ -211,56 +211,75 @@
         "badge": "",
         "reason": "Experimenta com exercícios reais.",
         "limits": [
-          "40",
+          "30",
           "8"
         ],
         "cta": "Começar",
         "ctaAnnual": "Começar"
       },
       {
-        "id": "paid",
-        "name": "Pago",
+        "id": "plus",
+        "name": "Plus",
         "monthly": "20 €",
-        "annual": "Em breve",
+        "annual": "190 €",
         "monthlyNote": "IVA incluído",
-        "annualNote": "",
-        "badge": "",
-        "reason": "Limites mais altos em cada dia de estudo.",
+        "annualNote": "IVA incluído · 2 meses grátis",
+        "badge": "Recomendado",
+        "reason": "Para estudar todos os dias.",
         "limits": [
-          "2 000",
+          "350",
           "150"
         ],
-        "cta": "Comprar",
-        "ctaAnnual": "Em breve"
+        "cta": "Comprar Plus",
+        "ctaAnnual": "Comprar Plus anual"
+      },
+      {
+        "id": "pro",
+        "name": "Pro",
+        "monthly": "50 €",
+        "annual": "480 €",
+        "monthlyNote": "IVA incluído",
+        "annualNote": "IVA incluído · 2 meses grátis",
+        "badge": "",
+        "reason": "Para quem estuda muito.",
+        "limits": [
+          "1 000",
+          "300"
+        ],
+        "cta": "Comprar Pro",
+        "ctaAnnual": "Comprar Pro anual"
       }
     ],
     "rows": [
       {
         "label": "Explicações por mês",
         "cells": [
-          "40",
-          "2 000"
+          "30",
+          "350",
+          "1 000"
         ]
       },
       {
         "label": "Explicações por dia",
         "cells": [
           "8",
-          "150"
+          "150",
+          "300"
         ]
       },
       {
         "label": "Plano anual",
         "cells": [
           "—",
-          "Em breve"
+          "190 €",
+          "480 €"
         ]
       }
     ],
     "notes": [
-      "O plano grátis tem 8 explicações por dia e 40 por mês. O pago tem 150 por dia e 2 000 por mês.",
+      "Grátis: 8 explicações por dia e 30 por mês. Plus: 150 por dia e 350 por mês. Pro: 300 por dia e 1 000 por mês.",
       "Depois do limite, as explicações param até ao dia ou mês seguinte.",
-      "Preços com IVA incluído. A Paddle é a revendedora oficial. O plano anual ainda não tem preço."
+      "Preços com IVA incluído. A Paddle é a revendedora oficial."
     ],
     "limits": "Ver todos os limites",
     "vat": "Preços com IVA incluído. Cancelas quando quiseres.",
@@ -673,8 +692,8 @@
   },
   "pricingPage": {
     "title": "Preços",
-    "description": "O plano pago do LearnLayer: 20 € por mês. O anual ainda não está à venda.",
-    "lead": "Um plano pago. O mesmo preço na app e aqui.",
+    "description": "Planos do LearnLayer: Plus a 20 € por mês ou 190 € por ano, Pro a 50 € por mês ou 480 € por ano.",
+    "lead": "Dois planos pagos. O mesmo preço na app e aqui.",
     "monthlyName": "Mensal",
     "monthlyPrice": "20 €",
     "perMonth": "/mês",
@@ -684,7 +703,12 @@
     "yearlyNote": "Ainda não está à venda.",
     "buy": "Continuar",
     "yearlyClosed": "O plano anual ainda não está à venda.",
-    "vat": "IVA incluído. A cobrança é da Paddle, em sandbox até o domínio existir."
+    "vat": "IVA incluído. A cobrança é da Paddle, em sandbox até o domínio existir.",
+    "month": "Mensal",
+    "year": "Anual",
+    "limitsPlus": "350 explicações por mês, 150 por dia.",
+    "limitsPro": "1 000 explicações por mês, 300 por dia.",
+    "perYear": "/ano"
   },
   "downloadPage": {
     "title": "Descarregar",
@@ -702,7 +726,10 @@
     "yearlyClosed": "O plano anual ainda não está à venda.",
     "already": "Já tens um plano ativo.",
     "paddleMissing": "A Paddle ainda não está configurada. Nada foi cobrado.",
-    "back": "Voltar aos preços"
+    "back": "Voltar aos preços",
+    "opening": "A abrir o pagamento da Paddle…",
+    "done": "Pagamento recebido. O plano fica ativo em segundos.",
+    "badPlan": "Esse plano não existe."
   },
   "successPage": {
     "title": "Pagamento recebido",

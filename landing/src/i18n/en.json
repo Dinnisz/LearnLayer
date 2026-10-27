@@ -193,7 +193,7 @@
   },
   "pricing": {
     "title": "Free to start.",
-    "titleMuted": "One paid plan when you need more.",
+    "titleMuted": "Plus or Pro when you need more.",
     "monthly": "Monthly",
     "annual": "Annual",
     "billingLabel": "Billing period",
@@ -211,56 +211,75 @@
         "badge": "",
         "reason": "Try real exercises.",
         "limits": [
-          "40",
+          "30",
           "8"
         ],
         "cta": "Get started",
         "ctaAnnual": "Get started"
       },
       {
-        "id": "paid",
-        "name": "Paid",
+        "id": "plus",
+        "name": "Plus",
         "monthly": "€20",
-        "annual": "Coming soon",
+        "annual": "€190",
         "monthlyNote": "Tax included",
-        "annualNote": "",
-        "badge": "",
-        "reason": "Higher limits for every day you study.",
+        "annualNote": "Tax included · 2 months free",
+        "badge": "Recommended",
+        "reason": "For studying every day.",
         "limits": [
-          "2,000",
+          "350",
           "150"
         ],
-        "cta": "Buy",
-        "ctaAnnual": "Coming soon"
+        "cta": "Buy Plus",
+        "ctaAnnual": "Buy Plus yearly"
+      },
+      {
+        "id": "pro",
+        "name": "Pro",
+        "monthly": "€50",
+        "annual": "€480",
+        "monthlyNote": "Tax included",
+        "annualNote": "Tax included · 2 months free",
+        "badge": "",
+        "reason": "For heavy study.",
+        "limits": [
+          "1,000",
+          "300"
+        ],
+        "cta": "Buy Pro",
+        "ctaAnnual": "Buy Pro yearly"
       }
     ],
     "rows": [
       {
         "label": "Explanations a month",
         "cells": [
-          "40",
-          "2,000"
+          "30",
+          "350",
+          "1,000"
         ]
       },
       {
         "label": "Explanations a day",
         "cells": [
           "8",
-          "150"
+          "150",
+          "300"
         ]
       },
       {
         "label": "Yearly plan",
         "cells": [
           "—",
-          "Coming soon"
+          "€190",
+          "€480"
         ]
       }
     ],
     "notes": [
-      "Free is 8 explanations a day and 40 a month. Paid is 150 a day and 2,000 a month.",
+      "Free: 8 explanations a day and 30 a month. Plus: 150 a day and 350 a month. Pro: 300 a day and 1,000 a month.",
       "Past the limit, explanations stop until the next day or month.",
-      "Prices include tax. Paddle is the merchant of record. The yearly plan has no price yet."
+      "Prices include tax. Paddle is the merchant of record."
     ],
     "limits": "See every limit",
     "vat": "Prices include VAT. Cancel any time.",
@@ -673,8 +692,8 @@
   },
   "pricingPage": {
     "title": "Pricing",
-    "description": "LearnLayer’s paid plan: €20 per month. Yearly isn’t for sale yet.",
-    "lead": "One paid plan. The same price in the app and here.",
+    "description": "LearnLayer plans: Plus at €20 a month or €190 a year, Pro at €50 a month or €480 a year.",
+    "lead": "Two paid plans. The same price in the app and here.",
     "monthlyName": "Monthly",
     "monthlyPrice": "€20",
     "perMonth": "/month",
@@ -684,7 +703,12 @@
     "yearlyNote": "Not for sale yet.",
     "buy": "Continue",
     "yearlyClosed": "The yearly plan isn’t for sale yet.",
-    "vat": "Tax included. Paddle bills you, in sandbox until a real domain exists."
+    "vat": "Tax included. Paddle bills you, in sandbox until a real domain exists.",
+    "month": "Monthly",
+    "year": "Yearly",
+    "limitsPlus": "350 explanations a month, 150 a day.",
+    "limitsPro": "1,000 explanations a month, 300 a day.",
+    "perYear": "/year"
   },
   "downloadPage": {
     "title": "Download",
@@ -702,7 +726,10 @@
     "yearlyClosed": "The yearly plan isn’t for sale yet.",
     "already": "You already have an active plan.",
     "paddleMissing": "Paddle isn’t configured yet. Nothing was charged.",
-    "back": "Back to pricing"
+    "back": "Back to pricing",
+    "opening": "Opening Paddle checkout…",
+    "done": "Payment received. Your plan turns on in a few seconds.",
+    "badPlan": "That plan doesn’t exist."
   },
   "successPage": {
     "title": "Payment received",

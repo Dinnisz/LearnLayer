@@ -36,7 +36,7 @@ export function choice(route: SolverRoute, area: Area, hasFigure: boolean, plan:
   if (plan === "free" && (area === "other" && route === "strong")) return haikuThink;
   switch (area) {
     case "math":
-      return plan === "paid" ? sonnetChoice : haikuThink;
+      return plan !== "free" ? sonnetChoice : haikuThink;
     case "biologyGeology":
     case "reading":
       return plan === "free" ? haikuThink : geminiChoice;

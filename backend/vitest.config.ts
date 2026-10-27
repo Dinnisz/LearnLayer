@@ -14,7 +14,10 @@ export default defineWorkersConfig({
             OPENROUTER_API_KEY: "test-openrouter-key",
             RESEND_FROM: "LearnLayer <hello@example.com>",
             PADDLE_WEBHOOK_SECRET: "test-webhook-secret",
+            PADDLE_PRICE_PRO_MONTHLY: "pri_pro_test",
             PAID_MONTHLY_CENTS: "2000",
+            // The yearly Plus price stays closed here so the refusal path is still covered.
+            PAID_YEARLY_CENTS: "",
             FREE_DAILY_REQUESTS: "8",
             FREE_MONTHLY_REQUESTS: "2",
             FREE_MONTHLY_COST_MICROS: "400000",

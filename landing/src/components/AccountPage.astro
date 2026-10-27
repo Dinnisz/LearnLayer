@@ -84,7 +84,7 @@ const copy = {
     };
     panel.innerHTML = "";
     panel.append(
-      line(copy.plan, me.plan.id === "paid" ? copy.paid : copy.free),
+      line(copy.plan, me.plan.id === "pro" ? "Pro" : me.plan.id === "free" ? copy.free : "Plus"),
       line(copy.usage, fill(copy.explanations, { used: me.usage.monthlyRequests, limit: me.usage.monthlyLimit })),
       line("", fill(copy.daily, { used: me.usage.dailyRequests, limit: me.usage.dailyLimit })),
     );
@@ -113,7 +113,7 @@ const copy = {
         signedOut();
       }),
     );
-    if (me.plan.id !== "paid") {
+    if (me.plan.id === "free") {
       const upgrade = document.createElement("a");
       upgrade.className = "button";
       upgrade.href = copy.checkout;

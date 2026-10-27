@@ -44,7 +44,7 @@ final class AccountModel {
             if let status = try? await client.consents(accessToken: token) {
                 pendingConsent = Self.consentToAsk(status)
             }
-            let stored: ModelRouting.Plan = me.plan.id == "paid" ? .paid : .free
+            let stored: ModelRouting.Plan = me.plan.id == "free" ? .free : .paid
             UserDefaults.standard.set(stored.rawValue, forKey: ModelRouting.planKey)
             if me.usage.monthlyRequests >= me.usage.monthlyLimit || me.usage.dailyRequests >= me.usage.dailyLimit {
                 banner = String(localized: "You’ve used this month’s allowance.")
@@ -179,16 +179,26 @@ final class AccountModel {
 
     /// Checkout happens on the site, after the browser session exists. The app does not open Paddle itself.
     func upgradeMonthly() async {
-        NSWorkspace.shared.open(AIGateway.sitePage("/checkout", query: ["interval": "month"]))
+        await upgrade(plan: "plus")
+    }
+
+    /// `plan` is "plus" or "pro". Moving from Plus to Pro goes through the Paddle portal on the account page.
+    func upgrade(plan: String) async {
+        NSWorkspace.shared.open(AIGateway.sitePage("/checkout", query: ["plan": plan, "interval": "month"]))
     }
 }
 
 /// Defaults kept in step with `loadConfig` in the API. The live numbers come from `/v1/plans`.
 enum PlanDefaults {
+    /// "paid" is Plus. Pro has its own numbers.
     static let paidMonthlyCents = 2_000
-    static let yearlyPriceCents: Int? = nil
+    static let yearlyPriceCents: Int? = 19_000
     static let freeDailyRequests = 8
-    static let freeMonthlyRequests = 40
+    static let freeMonthlyRequests = 30
     static let paidDailyRequests = 150
-    static let paidMonthlyRequests = 2_000
+    static let paidMonthlyRequests = 350
+    static let proMonthlyCents = 5_000
+    static let proYearlyCents = 48_000
+    static let proDailyRequests = 300
+    static let proMonthlyRequests = 1_000
 }

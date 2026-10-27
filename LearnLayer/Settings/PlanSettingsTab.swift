@@ -32,15 +32,18 @@ struct PlanSettingsTab: View {
                         isCurrent: currentID == "free"
                     ) {}
                     PlanCard(
-                        name: "Monthly", price: price(paidOffer?.monthlyPriceCents ?? PlanDefaults.paidMonthlyCents), period: "/ month",
-                        perk: "Higher limits for every day you study.",
-                        isCurrent: currentID == "paid", isProminent: true
-                    ) { Task { await account.upgradeMonthly() } }
+                        name: "Plus", price: price(plusOffer?.monthlyPriceCents ?? PlanDefaults.paidMonthlyCents), period: "/ month",
+                        perk: "Higher limits for every day you study.", perkCount: plusOffer?.monthlyRequestLimit ?? PlanDefaults.paidMonthlyRequests,
+                        isCurrent: currentID == "plus", isProminent: currentID == "free"
+                    ) { Task { await account.upgrade(plan: "plus") } }
                     PlanCard(
-                        name: "Yearly", price: "Price to be announced", period: nil,
-                        perk: "Higher limits for every day you study.",
-                        isCurrent: false, isAnnounced: true
-                    ) {}
+                        name: "Pro", price: price(proOffer?.monthlyPriceCents ?? PlanDefaults.proMonthlyCents), period: "/ month",
+                        perk: "Higher limits for every day you study.", perkCount: proOffer?.monthlyRequestLimit ?? PlanDefaults.proMonthlyRequests,
+                        isCurrent: currentID == "pro", isProminent: currentID != "pro"
+                    ) {
+                        // Plus to Pro is a plan change on the existing subscription, done in the Paddle portal.
+                        if currentID == "plus" { account.openAccountSite() } else { Task { await account.upgrade(plan: "pro") } }
+                    }
                 }
             }
             SettingsGroup(header: "Account", footer: "Billed by Paddle. Tax is included.") {
@@ -51,8 +54,13 @@ struct PlanSettingsTab: View {
     }
 
     private var freeOffer: PlanOffer? { account.plans.first { $0.id == "free" } }
-    private var paidOffer: PlanOffer? { account.plans.first { $0.id == "paid" } }
-    private var currentID: String { account.snapshot?.plan.id ?? "free" }
+    private var plusOffer: PlanOffer? { account.plans.first { $0.id == "plus" || $0.id == "paid" } }
+    private var proOffer: PlanOffer? { account.plans.first { $0.id == "pro" } }
+    /// "free", "plus" or "pro". An older server's "paid" is Plus.
+    private var currentID: String {
+        let id = account.snapshot?.plan.id ?? "free"
+        return id == "paid" ? "plus" : id
+    }
 
     private var currentPlan: some View {
         let usage = account.snapshot?.usage
@@ -61,13 +69,13 @@ struct PlanSettingsTab: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(currentID == "paid" ? "Monthly" : "Free").font(.system(size: 15, weight: .semibold))
+                    Text(currentID == "pro" ? "Pro" : currentID == "plus" ? "Plus" : "Free").font(.system(size: 15, weight: .semibold))
                     Text("A daily limit and \(allowance) explanations a month.")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                if currentID != "paid" {
+                if currentID == "free" {
                     Button("Upgrade") { Task { await account.upgradeMonthly() } }
                         .buttonStyle(.settings)
                 }
