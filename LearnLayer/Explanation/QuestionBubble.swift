@@ -78,7 +78,7 @@ struct QuestionBubble: View {
                 Button("Hint", action: session.showHint)
             }
             if session.hasMoreSteps {
-                Button("Show me", action: session.showAll)
+                Button("Show me") { session.showAll() }
                     .buttonStyle(.borderedProminent)
             } else if session.canExplainBetter {
                 Button("Explain Better", action: session.explainBetter)

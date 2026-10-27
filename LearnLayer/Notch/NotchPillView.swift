@@ -51,7 +51,7 @@ struct NotchPillView: View {
                 openBrain(section)
             } else if let shot = BrainShot.requested {
                 try? await Task.sleep(for: .seconds(1.5))
-                showHome(shot.screen == .folders || shot.screen == .folder ? .topics : .brain)
+                showHome(shot.screen == .folders || shot.screen == .folder ? .documents : .memory)
                 BrainNavigator.shared.apply(shot)
             }
         }

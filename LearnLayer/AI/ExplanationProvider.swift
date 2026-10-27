@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import PDFKit
 
 /// Gets the JSON of steps for an equation: from OpenRouter, or from the mock
 /// file when the app is launched with `-useMockExplanation` (or `-selfTest`,
