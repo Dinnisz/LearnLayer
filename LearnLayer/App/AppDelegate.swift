@@ -84,6 +84,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         DataMigration.moveOutOfSandboxContainerIfNeeded()
         NotchPillController.shared.show()
+        // Does nothing unless memory sync is on and the student is signed in.
+        BrainSyncController.shared.start()
         // The first-run card comes before anything that needs a permission.
         if !OnboardingPresenter.shared.startAtLaunch() {
             AnywhereController.shared.startIfAllowed()

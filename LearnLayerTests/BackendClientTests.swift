@@ -235,3 +235,48 @@ struct AIGatewayTests {
         #expect(!OpenRouterClient.isTransient(direct))
     }
 }
+
+/// Same suite, so these share the serialized responder with the tests above.
+extension BackendClientTests {
+    @Test func devicesAndConsentsDecode() async throws {
+        ScriptedURLProtocol.responder = { _ in (200, Data(#"{"devices":[{"id":"d1","name":"MacBook","createdAt":"2026-10-01T10:00:00.000Z","lastSeenAt":null,"revoked":false,"current":true}]}"#.utf8)) }
+        let devices = try await client().devices(accessToken: "t")
+        #expect(devices.first?.current == true)
+        #expect(devices.first?.lastSeenAt == nil)
+        #expect(ScriptedURLProtocol.lastRequest?.value(forHTTPHeaderField: "Authorization") == "Bearer t")
+
+        ScriptedURLProtocol.responder = { _ in (200, Data(#"{"current":{"terms":"2026-10","privacy":"2026-10"},"upToDate":false,"consents":[]}"#.utf8)) }
+        let status = try await client().consents(accessToken: "t")
+        #expect(status.upToDate == false)
+
+        ScriptedURLProtocol.responder = { request in
+            let body = request.httpBodyStream.map { stream -> Data in
+                stream.open(); defer { stream.close() }
+                var data = Data(); var buffer = [UInt8](repeating: 0, count: 1024)
+                while stream.hasBytesAvailable { let n = stream.read(&buffer, maxLength: 1024); if n <= 0 { break }; data.append(buffer, count: n) }
+                return data
+            } ?? request.httpBody ?? Data()
+            let sent = try? JSONDecoder().decode(ConsentVersions.self, from: body)
+            return sent == ConsentVersions(terms: "2026-10", privacy: "2026-10") ? (200, Data(#"{"ok":true}"#.utf8)) : (400, Data())
+        }
+        try await client().acceptConsents(ConsentVersions(terms: "2026-10", privacy: "2026-10"), accessToken: "t")
+        #expect(ScriptedURLProtocol.lastRequest?.httpMethod == "POST")
+    }
+
+    @Test func blobPutReadsAConflict() async throws {
+        ScriptedURLProtocol.responder = { _ in (409, Data(#"{"error":{"code":"version_conflict","message":""},"currentVersion":4}"#.utf8)) }
+        let result = try await client().putMemoryBlob(id: "memoria-00", expectedVersion: 3, keyVersion: 1, nonce: "n", ciphertext: "c", accessToken: "t")
+        #expect(result == .conflict(currentVersion: 4))
+        #expect(ScriptedURLProtocol.lastRequest?.url?.path == "/v1/memory/blobs/memoria-00")
+
+        ScriptedURLProtocol.responder = { _ in (200, Data(#"{"ok":true,"version":5}"#.utf8)) }
+        #expect(try await client().putMemoryBlob(id: "memoria-00", expectedVersion: 4, keyVersion: 1, nonce: "n", ciphertext: "c", accessToken: "t") == .stored(version: 5))
+    }
+
+    @Test func deleteSurfacesTheConfirmError() async {
+        ScriptedURLProtocol.responder = { _ in (400, Data(#"{"error":{"code":"confirm_email","message":"Type your email to confirm."}}"#.utf8)) }
+        await #expect(throws: BackendFailure(status: 400, code: "confirm_email", message: "Type your email to confirm.")) {
+            try await client().deleteAccount(confirmEmail: "x@y.pt", accessToken: "t")
+        }
+    }
+}

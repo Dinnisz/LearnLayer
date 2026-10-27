@@ -39,7 +39,13 @@ struct DataPrivacySettingsTab: View {
                     detail: "Encrypted on this Mac. The server cannot read it.",
                     isOn: $memorySync
                 )
-                .onChange(of: memorySync) { _, _ in writeConsent() }
+                .onChange(of: memorySync) { _, on in
+                    writeConsent()
+                    if on { Task { await BrainSyncController.shared.syncNow() } }
+                }
+                if memorySync {
+                    BrainSyncStatusRow()
+                }
                 SettingsToggleRow(
                     title: "Adapt explanations to my habits",
                     detail: "Length and examples follow what you do. You can turn this off.",
@@ -193,5 +199,30 @@ enum AppInfo {
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         return "\(version) (\(build))"
+    }
+}
+
+/// Where the last sync got to, and a way to run one now.
+struct BrainSyncStatusRow: View {
+    @Bindable private var sync = BrainSyncController.shared
+
+    var body: some View {
+        SettingsRow(title: "Sync status", detail: detail, systemImage: "arrow.triangle.2.circlepath") {
+            Button("Sync now") { Task { await sync.syncNow() } }
+                .buttonStyle(.settings)
+                .disabled(sync.status == .syncing)
+        }
+    }
+
+    private var detail: LocalizedStringKey {
+        switch sync.status {
+        case .off, .idle: return "Not synced yet."
+        case .syncing: return "Syncing…"
+        case .synced(let date): return "Synced \(date.formatted(date: .abbreviated, time: .shortened))."
+        case .waitingForKey: return "Waiting for another of your Macs to share the key. Open LearnLayer there."
+        case .offline: return "Offline. Your memory stays on this Mac and syncs later."
+        case .signedOut: return "Sign in to sync your memory."
+        case .failed: return "Couldn’t sync. Your memory on this Mac is unchanged."
+        }
     }
 }
