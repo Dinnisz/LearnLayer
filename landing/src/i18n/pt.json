@@ -541,8 +541,9 @@
       "Mascote"
     ],
     "reset": "Recomeçar",
-    "note": "Gravação real da app, cortada em segmentos. Clica por qualquer ordem.",
-    "alt": "Gravação real do LearnLayer: uma equação diferencial de um teste de CDI3 numa página de PDF, com o menu «O que queres fazer?»."
+    "ask": "Clica na pergunta",
+    "note": "Gravação real da app. Clica na pergunta e explora depois por qualquer ordem.",
+    "alt": "Gravação real do LearnLayer: uma página de um teste de CDI3 no leitor de PDF, com a pergunta 2, uma equação diferencial."
   },
   "ways": {
     "title": "Abre de duas formas.",

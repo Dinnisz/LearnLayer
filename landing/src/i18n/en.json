@@ -446,8 +446,8 @@
     "code": "LearnLayer on a programming exercise: the answer, step 1 and a Python function that sums the even numbers, in editor colours with its indentation."
   },
   "demo": {
-    "caption": "Real full-screen capture: LearnLayer over Safari, on a counting question from the Portuguese national exam.",
-    "alt": "Real capture of LearnLayer over Safari: question 1 (eight books, four detective novels), the answer 5 × 4! × 4! and four numbered steps, with the formulas on the right."
+    "caption": "Real capture of the English app: a maths question, solved step by step with the sign table and the formulas.",
+    "alt": "Real capture of LearnLayer in English: the question f(x) = x·e^−x, the answer (increasing then decreasing, maximum 1/e, asymptote y = 0), five numbered steps, the sign table and the formulas on the right."
   },
   "voice": {
     "title": "Hear it explain.",
@@ -541,8 +541,9 @@
       "Mascot"
     ],
     "reset": "Start over",
-    "note": "Real recording of the app, cut into segments. Click in any order.",
-    "alt": "Real LearnLayer recording: a differential equation from a calculus (CDI3) test on a PDF page, with the “What do you want to do?” menu."
+    "ask": "Click the question",
+    "note": "Real recording of the app. Click the question, then explore in any order.",
+    "alt": "Real LearnLayer recording: a page of a calculus (CDI3) test in the PDF reader, with question 2, a differential equation."
   },
   "ways": {
     "title": "Two ways to open.",

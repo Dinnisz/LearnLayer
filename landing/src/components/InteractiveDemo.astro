@@ -1,25 +1,26 @@
 ---
 // Try it: free exploration of one real recording of the app (a calculus test item, in the reader's own
 // language), cut into real segments with one static crop, so every state has the same scale and
-// position. Nothing here redraws the app. The five tabs play their real segment in any order, starting from the real
-// frame that precedes it; the mascot tab ends back on the solution.
+// position. Nothing here redraws the app. It opens on the real page with the question marked "click here"; the click
+// plays the real recording from the plain page (app opens, menu, hint). After that the tabs play their real segment in any
+// order, starting from the real frame that precedes it; the mascot tab ends back on the solution.
 import type { Dict } from '../i18n';
 interface Props { dict: Dict }
 const { dict } = Astro.props;
 const t = dict.tryit;
 const lang = dict.lang.startsWith('en') ? 'en' : 'pt';
-// Frame size of the cut, the part of its width a phone shows at once, and how far right (0–1) a phone scrolls in
-// each state (0 = plain page … 5 = explained better).
+// Frame size of the cut, the part of its width a phone shows at once, how far right (0–1) a phone scrolls in the
+// plain-page state (index 0) and in each tab's state, and the question's box on the page (% of the frame).
 const cfg = {
-  pt: { w: 2240, h: 1346, vis: 0.45, pan: [0, 0, 0, 0.4, 0.4] },
-  en: { w: 2240, h: 1250, vis: 0.45, pan: [0, 0, 0, 0.3, 0.3] },
+  pt: { w: 2240, h: 1274, vis: 0.45, pan: [0.2, 0, 0, 0, 0], ask: { x: 14.2, y: 39.2, w: 55.2, h: 26.5 } },
+  en: { w: 2240, h: 1274, vis: 0.45, pan: [0.19, 0, 0, 0, 0], ask: { x: 13.8, y: 22.2, w: 58, h: 32 } },
 }[lang];
 const base = `/media/idemo/${lang}`;
 ---
 <section class="section idemo" id={dict.ids.demo} aria-labelledby="idemo-title">
   <div class="wrap">
     <h2 id="idemo-title" class="section-head" data-reveal>{t.title}</h2>
-    <div class="idemo-box" data-idemo data-state="1" data-base={base} data-pan={cfg.pan.join(',')} style={`--ar:${cfg.w} / ${cfg.h};--arm:${cfg.w * cfg.vis} / ${cfg.h};--mz:${(100 / cfg.vis).toFixed(1)}%`}>
+    <div class="idemo-box" data-idemo data-state="1" data-base={base} data-pan={cfg.pan.join(',')} style={`--ax:${cfg.ask.x}%;--ay:${cfg.ask.y}%;--aw:${cfg.ask.w}%;--ah:${cfg.ask.h}%;--ar:${cfg.w} / ${cfg.h};--arm:${cfg.w * cfg.vis} / ${cfg.h};--mz:${(100 / cfg.vis).toFixed(1)}%`}>
       <div class="idemo-bar" role="group" aria-label={t.title}>
         <div class="idemo-tabs">
           {t.chips.map((label, i) => (
@@ -35,8 +36,11 @@ const base = `/media/idemo/${lang}`;
       </div>
       <div class="idemo-stage">
         <div class="idemo-world">
-          <img class="idemo-still" src={`${base}/s1-end.jpg`} alt={t.alt} width={cfg.w} height={cfg.h} />
+          <img class="idemo-still" src={`${base}/s0.jpg`} alt={t.alt} width={cfg.w} height={cfg.h} />
           <video class="idemo-video" muted playsinline preload="none" aria-hidden="true"></video>
+          <button type="button" class="idemo-ask" data-ask>
+            <span class="idemo-ask-tag"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M5 3l14 8-6 1.6L9.6 19z"></path></svg>{t.ask}</span>
+          </button>
         </div>
       </div>
       <p class="idemo-note">{t.note}</p>
@@ -54,7 +58,9 @@ const base = `/media/idemo/${lang}`;
     const reset = box.querySelector<HTMLButtonElement>('[data-reset]')!;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const webm = video.canPlayType('video/webm; codecs="vp9"') !== '';
+    const clip = `${base}/s0c.${webm ? 'webm' : 'mp4'}`;
     const src = (n: number) => `${base}/s${n}.${webm ? 'webm' : 'mp4'}`;
+    const page = `${base}/s0.jpg`;
     const frame = (n: number) => `${base}/s${Math.max(1, n)}-end.jpg`;
     // On phones the stage scrolls sideways; each state brings the relevant part into view.
     const pan = (n: number) => {
@@ -62,6 +68,8 @@ const base = `/media/idemo/${lang}`;
       if (room > 0) stage.scrollTo({ left: room * (pans[n] ?? 0), behavior: reduce.matches ? 'auto' : 'smooth' });
     };
     let state = 1;
+    // True once the question has been clicked (until the visitor goes back to the page).
+    let opened = false;
     // The blue rule under the active tab slides to it; the mascot segment ends on the solution, so it keeps its own tab.
     const ink = box.querySelector<HTMLElement>('.idemo-ink')!;
     const tabs = box.querySelector<HTMLElement>('.idemo-tabs')!;
@@ -84,21 +92,23 @@ const base = `/media/idemo/${lang}`;
     };
     stage.addEventListener('scroll', edges, { passive: true });
     addEventListener('resize', edges);
-    const settle = (n: number) => {
+    const settle = (n: number, from?: string) => {
       state = n;
       box.dataset.state = String(n);
-      still.src = frame(n);
+      still.src = from ?? (n === 1 ? page : frame(n));
       box.classList.remove('playing');
       mark(n);
       reset.hidden = n <= 1;
-      pan(n);
+      pan(n === 1 ? 0 : n);
       edges();
     };
     // Every segment starts from the frame that precedes it; the mascot's tour ends back on the solution.
     const play = (seg: number) => {
       const mine = ++token;
-      // The question is where the page opens: a still, no clip.
-      if (seg === 1) { video.pause(); return settle(1); }
+      // The question is where the page opens: the plain page, waiting for the click.
+      if (seg === 1) { video.pause(); opened = false; return settle(1); }
+      // Dica before the question was opened is the click itself: page, app opening, menu, hint.
+      if (seg === 2 && !opened) return open(mine);
       mark(seg);
       still.src = frame(seg === 4 ? 3 : seg - 1);
       pan(seg === 4 ? 3 : seg - 1);
@@ -108,14 +118,34 @@ const base = `/media/idemo/${lang}`;
       video.onended = () => { if (mine === token) settle(seg); };
       video.play().catch(() => { if (mine === token) settle(seg); });
     };
+    // The click on the question: the real recording from the plain page, straight away.
+    const open = (mine: number) => {
+      opened = true;
+      box.classList.add('used');
+      mark(2);
+      still.src = page;
+      pan(0);
+      pan(1);
+      if (reduce.matches) return settle(2, `${base}/s0c-end.jpg`);
+      box.classList.add('playing');
+      video.src = clip;
+      video.currentTime = 0;
+      video.onended = () => { if (mine === token) settle(2, `${base}/s0c-end.jpg`); };
+      video.play().catch(() => { if (mine === token) settle(2, `${base}/s0c-end.jpg`); });
+    };
+    box.querySelector<HTMLButtonElement>('[data-ask]')!.addEventListener('click', () => play(2));
     for (const b of chips) b.addEventListener('click', () => { box.classList.add('used'); play(Number(b.dataset.seg)); });
-    reset.addEventListener('click', () => { token++; video.pause(); video.removeAttribute('src'); settle(1); });
+    reset.addEventListener('click', () => { token++; video.pause(); video.removeAttribute('src'); opened = false; settle(1); });
     settle(1);
     // Warm the clips so a click plays at once.
     new IntersectionObserver((e, o) => {
       if (!e[0].isIntersecting) return;
       o.disconnect();
-      for (let n = 2; n <= chips.length; n++) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = src(n); document.head.append(l); }
+      // The click clip is fetched first and held, so the click plays at once.
+      video.preload = 'auto';
+      video.src = clip;
+      video.load();
+      for (let n = 3; n <= chips.length; n++) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = src(n); document.head.append(l); }
     }, { rootMargin: '300px' }).observe(box);
   }
 </script>
@@ -133,8 +163,6 @@ const base = `/media/idemo/${lang}`;
   .idemo-tab[aria-current] .idemo-n { background: var(--accent); color: #fff; }
   .idemo-tab:focus-visible, .idemo-reset:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
   .idemo-ink { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; border-radius: 3px 3px 0 0; background: var(--accent); opacity: 0; transition: transform var(--mid) var(--ease-out), width var(--mid) var(--ease-out), opacity var(--fast) var(--ease-out); pointer-events: none; }
-  /* Until something is pressed, the next step carries a blue number. */
-  .idemo-box:not(.used) .idemo-tab[data-seg="2"] .idemo-n { background: var(--accent); color: #fff; }
   .idemo-reset { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 4px 0 12px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.9375rem; cursor: pointer; }
   .idemo-reset:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
   .idemo-reset[hidden] { display: none; }
@@ -143,6 +171,13 @@ const base = `/media/idemo/${lang}`;
   .idemo-still, .idemo-video { position: absolute; inset: 0; width: 100%; height: 100%; }
   .idemo-video { opacity: 0; transition: opacity var(--fast) var(--ease-out); }
   .playing .idemo-video { opacity: 1; }
+  /* The question on the plain page: one blue outline that breathes, a small label under it. It is only there until the click. */
+  .idemo-ask { position: absolute; left: var(--ax); top: var(--ay); width: var(--aw); height: var(--ah); padding: 0; border: 2px solid var(--accent); border-radius: 14px; background: transparent; cursor: pointer; font: inherit; animation: idemo-breathe 2.4s var(--ease-out) infinite; transition: opacity var(--fast) var(--ease-out), background-color var(--fast) var(--ease-out); }
+  .idemo-ask:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .idemo-ask:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+  .idemo-ask-tag { position: absolute; left: -2px; top: calc(100% + 10px); display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px 0 11px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; }
+  .idemo-box:not([data-state="1"]) .idemo-ask, .idemo-box.playing .idemo-ask { opacity: 0; pointer-events: none; animation: none; }
+  @keyframes idemo-breathe { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 32%, transparent); } 70%, 100% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent); } }
   .idemo-note { margin-top: 14px; text-align: center; color: var(--muted); font-size: 0.9375rem; }
   @media (max-width: 699px) {
     .idemo-bar { margin-inline: calc(-1 * var(--margin)); padding-inline: var(--margin); }
@@ -154,5 +189,5 @@ const base = `/media/idemo/${lang}`;
     .idemo-stage.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 90%, transparent); mask-image: linear-gradient(to right, transparent, #000 8%, #000 90%, transparent); }
     .idemo-stage.more-l:not(.more-r) { -webkit-mask-image: linear-gradient(to right, transparent, #000 12%); mask-image: linear-gradient(to right, transparent, #000 12%); }
   }
-  @media (prefers-reduced-motion: reduce) { .idemo-video, .idemo-tab, .idemo-ink, .idemo-n { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .idemo-video, .idemo-tab, .idemo-ink, .idemo-n, .idemo-ask { transition: none; animation: none; } }
 </style>

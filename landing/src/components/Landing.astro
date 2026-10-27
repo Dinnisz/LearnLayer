@@ -1,12 +1,8 @@
 ---
-// The home page, the same for both languages. The order follows the page's argument:
-// what it is and where it works (hero with the real recording), the two-step gesture, who it is
-// for, how it teaches, graphs and code, voice, why it holds back the answer, price, privacy and
-// questions, the download.
+// The home page, the same for both languages. Order (iter 56): hero, try it, examples, voice, pedagogy, price, privacy, questions, download.
 import Base from '../layouts/Base.astro';
 import Hero from './Hero.astro';
 import Examples from './Examples.astro';
-import Layers from './Layers.astro';
 import InteractiveDemo from './InteractiveDemo.astro';
 import Voice from './Voice.astro';
 import Pedagogy from './Pedagogy.astro';
@@ -34,7 +30,6 @@ const dict = useDict(locale);
   <Hero dict={dict} />
   <InteractiveDemo dict={dict} />
   <Examples dict={dict} />
-  <Layers dict={dict} />
   <Voice dict={dict} />
   <Pedagogy dict={dict} />
   <Pricing dict={dict} />

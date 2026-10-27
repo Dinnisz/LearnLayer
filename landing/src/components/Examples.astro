@@ -11,9 +11,9 @@ const e = dict.examples;
 const lang = dict.lang.startsWith('en') ? 'en' : 'pt';
 // Native size of each cut, and of the phone cut (a tighter crop of the same recording, see mobileMedia.ts).
 const shapes: Record<string, { w: number; h: number; m: Record<string, [number, number]> }> = {
-  port: { w: 2240, h: 870, m: { pt: [960, 704], en: [960, 704] } },
-  chem: { w: 1600, h: 1472, m: { pt: [960, 1108], en: [960, 1108] } },
-  code: { w: 1520, h: 500, m: { pt: [960, 400], en: [960, 400] } },
+  port: { w: 2240, h: 1260, m: { pt: [960, 1024], en: [960, 1024] } },
+  chem: { w: 2240, h: 1260, m: { pt: [960, 1024], en: [960, 1024] } },
+  code: { w: 2240, h: 1260, m: { pt: [960, 1024], en: [960, 1024] } },
 };
 ---
 
