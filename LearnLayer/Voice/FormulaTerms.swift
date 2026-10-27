@@ -421,6 +421,11 @@ nonisolated enum SpeechMarkLayout {
         if let circled = circleForMention(command, latex: latex, fontSize: fontSize) {
             return [circled]
         }
+        // A circle or highlight on a figure label (H⁺, (B), the point D) that is not a
+        // symbol of this formula belongs on the figure, not on the formula: draw nothing
+        // here rather than underlining the whole formula or ringing a look-alike letter
+        // (the C and B of "CB", the α of a formula about something else).
+        if namesSomethingElse(command, latex: latex, spoken: text) { return [] }
         let drawn = marks(for: command, latex: latex, text: text, fontSize: fontSize).map { stroke in
             var stroke = stroke
             if stroke.onFormula, stroke.atoms.count == 1, stroke.kind == .underline { stroke.kind = .circle }
@@ -430,6 +435,49 @@ nonisolated enum SpeechMarkLayout {
         let kept = drawn.filter { !($0.onFormula && $0.kind == .circle && !$0.atoms.isEmpty) }
         if kept.isEmpty, command.mentioned != nil { return formulaStroke(latex: latex, text: "", fontSize: fontSize) }
         return kept
+    }
+
+    /// True for a circle or highlight that belongs on the figure, not on `latex`: its term
+    /// is no symbol of the formula ("H +", "(B)", "SO4"); it is said right after a figure
+    /// word ("o ponto [[2]]B", "o ângulo [[7]]alfa"); or it is one capital letter that the
+    /// formula only holds inside a longer name (the C of `CB`), which is the point itself.
+    static func namesSomethingElse(_ command: VoiceDrawingCommand, latex: String, spoken: String = "") -> Bool {
+        let term: String
+        switch command.kind {
+        case .highlight(let t), .circle(let t): term = t
+        default: return false
+        }
+        let name = term.filter { !$0.isWhitespace && $0 != "(" && $0 != ")" }
+        guard !name.isEmpty else { return false }
+        if FigureLabels.saidAboutTheFigure(spoken: spoken, at: command.mentionUTF16) { return true }
+        let formula = latex.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !formula.isEmpty else { return false }
+        let hasSymbol = FormulaTerms.atomIndex(for: name, in: formula) != nil
+            || FormulaTerms.symbolAtoms(for: name, in: formula) != nil
+            || greekRun(naming: name, term: nil, latex: formula) != nil
+        // Only a label-like term (a letter, an ion, an option) is looked for on the figure; a spoken
+        // phrase the formula does not hold still underlines the formula.
+        let labelLike = !term.trimmingCharacters(in: .whitespaces).contains(" ") && name.count <= 6
+            && (name.count <= 2 || name.contains { $0.isUppercase || $0.isNumber || "+-⁺⁻".contains($0) })
+        guard hasSymbol else { return labelLike }
+        return isPointInsideAName(name, latex: formula)
+    }
+
+    /// One capital letter written in `latex` only next to another capital (`CB`, `[BCD]`):
+    /// a segment's or a triangle's name, so the letter alone is the point.
+    static func isPointInsideAName(_ name: String, latex: String) -> Bool {
+        guard name.count == 1, let letter = name.first, letter.isUppercase, letter.isLetter else { return false }
+        let chars = Array(latex)
+        var alone = false, inName = false
+        for (i, c) in chars.enumerated() where c == letter {
+            let prev = i > 0 ? chars[i - 1] : nil
+            let next = i + 1 < chars.count ? chars[i + 1] : nil
+            let neighbour = [prev, next].contains { $0.map { $0.isUppercase && $0.isLetter } ?? false }
+            // A command such as \Delta is not a name.
+            if prev == "\\" { continue }
+            if neighbour { inName = true } else { alone = true }
+        }
+        return inName && !alone
     }
 
     /// True when a circle or highlight is lit on a word that is not a symbol of the

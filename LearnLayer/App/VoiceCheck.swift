@@ -110,7 +110,11 @@ enum VoiceCheck {
         print(VoiceCheckPlan.formulaLine(latex))
         let cues = SpeechSync.schedule(spoken: reply.spoken, drawing: reply.drawing, alignment: nil)
         var said: [Int: Int] = [:]
+        // Marks start in the order they are said, not in index order: the model may number
+        // a later-spoken mark lower (MatA635 8 says [[7]] before [[3]]).
+        var spokenSoFar: Set<Int> = []
         for cue in cues.sorted(by: { $0.startUTF16 < $1.startUTF16 }) {
+            spokenSoFar.insert(cue.index)
             let index = cue.index
             let repeatCount = said[index, default: 0]
             said[index] = repeatCount + 1
@@ -132,7 +136,7 @@ enum VoiceCheck {
                 VoiceCanvas(
                     reply: reply,
                     question: question,
-                    started: Set(0...index),
+                    started: spokenSoFar,
                     active: [index],
                     cues: [cue],
                     graphs: graphs,
@@ -145,7 +149,7 @@ enum VoiceCheck {
             .foregroundStyle(.white)
             .background(Color.black)
             write(card, to: output.appendingPathComponent(name))
-            for formula in VoiceCanvasPlan.formulas(drawing: reply.drawing, presented: latex, started: Set(0...index)) {
+            for formula in VoiceCanvasPlan.formulas(drawing: reply.drawing, presented: latex, started: spokenSoFar) {
                 let marks = VoiceCanvasPlan.marks(
                     on: formula, drawing: reply.drawing, presented: latex, spoken: reply.spoken, active: [index], fontSize: 22
                 )

@@ -117,6 +117,18 @@ struct QuestionOverlay: View {
                     )
                 }
 
+                // The tutor's marks on the figure: the printed point, angle, option or ion it names.
+                if let voice = voiceTutor, let reply = voice.reply, isShown, !practising {
+                    let sources = [
+                        active.block.map { (equation: $0, frame: blockFrame) },
+                        active.statement.map { (equation: $0, frame: stage.statement) },
+                    ].compactMap { $0 }
+                    VoiceFigureMarkLayer(
+                        reply: reply, question: voice.question, started: voice.startedMarks,
+                        active: voice.activeMarks, sources: sources
+                    )
+                }
+
                 if practising, let question = active.session as? QuestionSession {
                     VariantStage(session: question)
                         .frame(width: stage.workWidth, alignment: .leading)
@@ -964,8 +976,24 @@ struct QuestionPanel: View {
         if session.canDrawTiming {
             Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }
         }
+        if session.mode == .solution, !session.guideSteps.isEmpty || session.isGuiding {
+            // The written resolution comes in on its own; the mascot explains it only when asked.
+            Button(session.isGuiding ? "Stop Explaining" : "Explain It to Me") { explainSteps() }
+        }
         if !session.solvedByStrongerModel, !session.isConfirming {
             Button("Explain Better") { session.solveWithStrongerModel() }
+        }
+    }
+
+    /// The same as a click on the mascot: each step on screen is said in pt-PT while its
+    /// figure spot and data are marked; a second press stops it.
+    private func explainSteps() {
+        let pointer = session.plan.pointer
+        mascotController?.prefersFigure = pointer
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        _ = session.mascotClicked(reduceMotion: reduceMotion) { [weak voice = voiceTutor, weak session] step in
+            guard let text = session?.narratedStep(step, pointer: pointer) else { return }
+            await voice?.narrate(text)
         }
     }
 }
