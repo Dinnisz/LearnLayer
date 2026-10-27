@@ -51,7 +51,7 @@ final class BrainGraphModel {
         for e in edgeList { adjacency[e.0].insert(e.1); adjacency[e.1].insert(e.0) }
         neighbours = adjacency
 
-        let radii = concepts.map { 4 + CGFloat($0.practice).squareRoot() * 2.3 }
+        let radii = concepts.map { 4 + CGFloat($0.questionCount).squareRoot() * 2.3 }
         let points = Self.settle(concepts: concepts, edges: edgeList, radii: radii)
         var rng = SeededGenerator(seed: 77)
         nodes = concepts.enumerated().map { i, c in

@@ -34,7 +34,7 @@ struct HomeWindowTests {
 
     @Test func sidebarHasThreeGroupsOfTenSections() {
         #expect(HomeRoute.Group.allCases.count == 3)
-        #expect(HomeRoute.Group.study.routes == [.today, .topics, .brain, .reviews])
+        #expect(HomeRoute.Group.study.routes == [.memory, .documents])
         #expect(HomeRoute.Group.account.routes == [.account, .plan])
         #expect(HomeRoute.Group.settings.routes == [.general, .permissions, .ai, .data])
         #expect(HomeRoute.Group.allCases.flatMap(\.routes) == HomeRoute.allCases)
@@ -49,17 +49,18 @@ struct HomeWindowTests {
     @Test func settingsRoutesMapToSettingsPagesAndBack() {
         #expect(HomeRoute.Group.settings.routes.allSatisfy { $0.settingsSection != nil })
         #expect(HomeRoute.plan.settingsSection == .plan)
-        for route in [HomeRoute.today, .topics, .brain, .reviews, .account] { #expect(route.settingsSection == nil) }
+        for route in [HomeRoute.memory, .documents, .account] { #expect(route.settingsSection == nil) }
         for section in SettingsSection.allCases {
             #expect(HomeRoute(section).settingsSection == section)
         }
     }
 
-    @Test func shortcutsFollowTheSidebarOrderForTheFirstNine() {
-        #expect(HomeRoute.today.shortcutDigit == 1)
-        #expect(HomeRoute.ai.shortcutDigit == 9)
-        #expect(HomeRoute.data.shortcutDigit == nil)
-        #expect(Set(HomeRoute.allCases.compactMap(\.shortcutDigit)) == Set(1...9))
+    @Test func shortcutsFollowTheSidebarOrder() {
+        #expect(HomeRoute.memory.shortcutDigit == 1)
+        #expect(HomeRoute.documents.shortcutDigit == 2)
+        #expect(HomeRoute.ai.shortcutDigit == 7)
+        #expect(HomeRoute.data.shortcutDigit == 8)
+        #expect(Set(HomeRoute.allCases.compactMap(\.shortcutDigit)) == Set(1...8))
     }
 
     // MARK: Selection
@@ -69,12 +70,13 @@ struct HomeWindowTests {
         var opened = 0
         let ops = openers { opened += 1 }
         let cases: [(String, HomeRoute)] = [
-            ("learnlayer://today", .today), ("learnlayer://topics", .topics), ("learnlayer://brain", .brain),
-            ("learnlayer://reviews", .reviews), ("learnlayer://account", .account), ("learnlayer://plan", .plan),
+            ("learnlayer://memory", .memory), ("learnlayer://documents", .documents),
+            ("learnlayer://today", .memory), ("learnlayer://topics", .documents), ("learnlayer://brain", .memory),
+            ("learnlayer://reviews", .memory), ("learnlayer://account", .account), ("learnlayer://plan", .plan),
             ("learnlayer://settings/general", .general), ("learnlayer://settings/permissions", .permissions),
             ("learnlayer://settings/ai", .ai), ("learnlayer://settings/data", .data),
             // Old paths.
-            ("learnlayer://settings", .general), ("learnlayer://settings/plan", .plan), ("learnlayer://folders", .topics),
+            ("learnlayer://settings", .general), ("learnlayer://settings/plan", .plan), ("learnlayer://folders", .documents),
         ]
         for (link, expected) in cases {
             #expect(WindowRouter.handle(URL(string: link)!, navigator: navigator, openers: ops))
@@ -85,7 +87,7 @@ struct HomeWindowTests {
 
     @Test func commaOpensGeneralSettings() {
         let navigator = HomeNavigator(defaults: freshDefaults())
-        navigator.select(.brain)
+        navigator.select(.memory)
         var opened = 0
         WindowRouter.showSettings(navigator: navigator, openers: openers { opened += 1 })
         #expect(navigator.route == .general)
@@ -103,16 +105,18 @@ struct HomeWindowTests {
 
     @Test func theSelectedSectionIsSaved() {
         let defaults = freshDefaults()
-        #expect(HomeNavigator(defaults: defaults).route == .today)
-        HomeNavigator(defaults: defaults).select(.reviews)
-        #expect(defaults.string(forKey: HomeNavigator.defaultsKey) == "reviews")
-        #expect(HomeNavigator(defaults: defaults).route == .reviews)
+        #expect(HomeNavigator(defaults: defaults).route == .memory)
+        HomeNavigator(defaults: defaults).select(.documents)
+        #expect(defaults.string(forKey: HomeNavigator.defaultsKey) == "documents")
+        #expect(HomeNavigator(defaults: defaults).route == .documents)
+        defaults.set("reviews", forKey: HomeNavigator.defaultsKey)
+        #expect(HomeNavigator(defaults: defaults).route == .memory)
     }
 
-    @Test func anUnknownSavedSectionFallsBackToToday() {
+    @Test func anUnknownSavedSectionFallsBackToMemory() {
         let defaults = freshDefaults()
         defaults.set("nowhere", forKey: HomeNavigator.defaultsKey)
-        #expect(HomeNavigator(defaults: defaults).route == .today)
+        #expect(HomeNavigator(defaults: defaults).route == .memory)
     }
 
     @Test func theOldSettingsTabIsUsedOnceWhenNothingIsSaved() {
@@ -123,11 +127,11 @@ struct HomeWindowTests {
         #expect(HomeNavigator(defaults: defaults).route == .ai)
     }
 
-    @Test func topicsAndBrainPointTheBrainScreensAtThemselves() {
+    @Test func documentsAndMemoryPointTheScreensAtThemselves() {
         let navigator = HomeNavigator(defaults: freshDefaults())
-        navigator.select(.brain)
+        navigator.select(.memory)
         #expect(BrainNavigator.shared.section == .brain)
-        navigator.select(.topics)
+        navigator.select(.documents)
         #expect(BrainNavigator.shared.section == .folders)
         #expect(BrainNavigator.shared.openFolder == nil)
     }
@@ -135,7 +139,8 @@ struct HomeWindowTests {
     // MARK: Launch argument
 
     @Test func homeRouteLaunchArgumentPicksASection() {
-        #expect(HomeLaunch.parse(["LearnLayer", "-homeRoute", "reviews"]) == .reviews)
+        #expect(HomeLaunch.parse(["LearnLayer", "-homeRoute", "reviews"]) == .memory)
+        #expect(HomeLaunch.parse(["LearnLayer", "-homeRoute", "memory"]) == .memory)
         #expect(HomeLaunch.parse(["-homeRoute", "AI"]) == .ai)
         #expect(HomeLaunch.parse(["-settingsShot", "plan"]) == .plan)
         #expect(HomeLaunch.parse(["-homeRoute", "nowhere"]) == nil)
@@ -148,7 +153,7 @@ struct HomeWindowTests {
     @Test func sidebarLabelsExistInEuropeanPortugueseAndEnglish() throws {
         let strings = try catalog()
         let expected: [String: String] = [
-            "Study": "Estudo", "Today": "Hoje", "Topics": "Temas", "Brain": "Cérebro", "Reviews": "Revisões",
+            "Study": "Estudo", "Memory": "Memória", "Documents": "Documentos",
             "Account": "Conta", "Plan & usage": "Plano e uso",
             "Settings": "Definições", "General": "Geral", "Permissions": "Permissões", "AI": "IA",
             "Data & Privacy": "Dados e privacidade",
@@ -169,7 +174,7 @@ struct HomeWindowTests {
         let strings = try catalog()
         let brazilian = ["tela", "você", "usuário", "arquivo", "salvar", "configurações", "mouse", "celular", "deletar", "senha"]
         let keys = [
-            "Study", "Account", "Settings", "Today", "Topics", "Brain", "Reviews", "Plan & usage", "General",
+            "Study", "Account", "Settings", "Today", "Topics", "Brain", "Reviews", "Memory", "Documents", "Plan & usage", "General",
             "Permissions", "AI", "Data & Privacy", "Due today", "Weak spots", "Profile", "This Mac",
             "Everything you study stays on this Mac.", "Who is using LearnLayer on this Mac.",
             "Signing in will keep your plan and your topics on every Mac.", "Accounts aren’t available yet.",

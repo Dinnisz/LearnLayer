@@ -76,10 +76,12 @@ enum ExplanationPrompt {
         - "subject": the school subject in one or two words, in \(language).
         - If told what the student studied recently, build on it: skip what they \
         clearly know, lean on what they found hard.
+        - If a JSON plan follows, follow that plan: depth, hintFirst and emphasis. \
+        Do not invent a learning style.
         """
     }
 
-    static func user(equation: String, context: String, history: String, study: EquationStudyAction?, parsed: ParsedStandaloneMath?) -> String {
+    static func user(equation: String, context: String, history: String, study: EquationStudyAction?, parsed: ParsedStandaloneMath?, plan: String? = nil) -> String {
         var message = """
         Equation (read from the PDF's text, so spacing or symbols may be slightly off):
         \(equation)
@@ -90,7 +92,9 @@ enum ExplanationPrompt {
         if let study {
             message += "\n\n" + study.promptAddendum(parsed: parsed)
         }
-        if !history.isEmpty {
+        if let plan, !plan.isEmpty {
+            message += "\n\n" + plan
+        } else if !history.isEmpty {
             message += "\n\nWhat the student studied recently (last result of each review):\n" + history
         }
         return message

@@ -6,8 +6,8 @@
 import AppKit
 import SwiftUI
 
-/// The LearnLayer window: a sidebar of ten sections in three groups and one pane. It hosts the Settings
-/// pages, the Topics and Brain screens and the study views, so there is one window for all of it.
+/// The LearnLayer window: a sidebar of eight sections in three groups and one pane. It hosts the Settings
+/// pages, Documents and Memory, so there is one window for all of it.
 struct HomeWindowView: View {
     @Bindable private var navigator = HomeNavigator.shared
     @Bindable private var brain = BrainNavigator.shared
@@ -34,14 +34,10 @@ struct HomeWindowView: View {
 
     @ViewBuilder private var detail: some View {
         switch navigator.route {
-        case .today:
-            TodayPane()
-        case .topics:
-            FoldersScreen(nav: brain)
-        case .brain:
+        case .memory:
             BrainScreen(nav: brain)
-        case .reviews:
-            ReviewsPane()
+        case .documents:
+            FoldersScreen(nav: brain)
         case .account:
             AccountPane()
         case .plan:
@@ -57,7 +53,7 @@ struct HomeWindowView: View {
         }
     }
 
-    /// ⌘1…⌘9 jump to a section in sidebar order; Esc / ⌘[ step back out of a Topics folder or a Brain card.
+    /// ⌘1…⌘8 jump to a section in sidebar order; Esc / ⌘[ step back out of a document folder or a Memory card.
     private var shortcuts: some View {
         ZStack {
             ForEach(HomeRoute.allCases.filter { $0.shortcutDigit != nil }, id: \.self) { route in
@@ -74,8 +70,8 @@ struct HomeWindowView: View {
 
     private func back() {
         withAnimation(BrainMetrics.spring) {
-            if navigator.route == .brain, brain.selectedConcept != nil { brain.selectedConcept = nil }
-            else if navigator.route == .topics, brain.openFolder != nil { brain.openFolder = nil }
+            if navigator.route == .memory, brain.selectedConcept != nil { brain.selectedConcept = nil }
+            else if navigator.route == .documents, brain.openFolder != nil { brain.openFolder = nil }
         }
     }
 }
@@ -166,49 +162,6 @@ private struct HomeSidebarRow: View {
         let base: Color = scheme == .dark ? .white : .black
         if isSelected { return base.opacity(scheme == .dark ? 0.1 : 0.07) }
         return isHovering ? base.opacity(0.05) : .clear
-    }
-}
-
-// MARK: - Study panes
-
-/// Today's queue, the same view as the notch's floating panel but filling the pane.
-private struct TodayPane: View {
-    var body: some View {
-        TodayOverviewView(
-            store: StudyStore.shared,
-            onReview: { HomeNavigator.shared.reviewsTab = .due; HomeNavigator.shared.select(.reviews) },
-            onWeakSpots: { HomeNavigator.shared.reviewsTab = .weakSpots; HomeNavigator.shared.select(.reviews) },
-            onOpenDocument: { StudyOpener.openDocument(named: $0) },
-            embedded: true,
-            onClose: {}
-        )
-    }
-}
-
-/// Cards due today and the weak spots, one switch apart.
-private struct ReviewsPane: View {
-    @Bindable private var navigator = HomeNavigator.shared
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Picker("Reviews", selection: $navigator.reviewsTab) {
-                Text("Due today").tag(HomeNavigator.ReviewsTab.due)
-                Text("Weak spots").tag(HomeNavigator.ReviewsTab.weakSpots)
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .frame(width: 240)
-            .padding(.top, 44)
-            switch navigator.reviewsTab {
-            case .due:
-                ReviewView(store: StudyStore.shared, onOpen: { StudyOpener.open($0) }, embedded: true, onClose: {})
-                    .id("due")
-            case .weakSpots:
-                WeakSpotsView(store: StudyStore.shared, onOpen: { StudyOpener.open($0) }, embedded: true, onClose: {})
-                    .id("weak")
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 

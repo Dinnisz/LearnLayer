@@ -31,6 +31,6 @@ for CONFIG in current cheapFirst; do
   echo "== $CONFIG (cap \$$CAP)"
   # Exit 3 = stopped at the cap; the finished items are still reported.
   caffeinate -i "$APP" -evalPapers -solve -noDraw -evalDir "$DIR" -costCap "$CAP" \
-    -learnLayerRouting "$CONFIG" ${EXTRA[@]+"${EXTRA[@]}"} | tee "$DIR/run.log" || true
+    -learnLayerRouting "$CONFIG" -learnLayerPlan "${PLAN:-paid}" ${EXTRA[@]+"${EXTRA[@]}"} | tee "$DIR/run.log" || true
 done
 python3 "$ROOT/Tools/routing-ab/summary.py" "$WORK" | tee "$WORK/summary.md"

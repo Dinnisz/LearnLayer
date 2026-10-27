@@ -6,7 +6,7 @@
 import SwiftUI
 
 /// Black shape that grows out of the notch: the subject of the PDF being
-/// read on the left, today's reviews on the right. On hover it opens downward
+/// the subject of the open PDF on the left. On hover it opens downward
 /// with one compact row of glyphs. While the tutor speaks or listens, the ears
 /// show that instead (`NotchMode.resolve` picks one).
 struct NotchPillView: View {
@@ -51,7 +51,7 @@ struct NotchPillView: View {
                 openBrain(section)
             } else if let shot = BrainShot.requested {
                 try? await Task.sleep(for: .seconds(1.5))
-                showHome(shot.screen == .folders || shot.screen == .folder ? .topics : .brain)
+                showHome(shot.screen == .folders || shot.screen == .folder ? .documents : .memory)
                 BrainNavigator.shared.apply(shot)
             }
         }
@@ -121,21 +121,7 @@ struct NotchPillView: View {
         case .speaking:
             WaveformBars(levels: speech.history)
         default:
-            Group {
-                if reviewsDue > 0 {
-                    Label {
-                        Text(reviewsDue, format: .number)
-                    } icon: {
-                        Image(systemName: "rectangle.stack")
-                    }
-                    .labelStyle(.titleAndIcon)
-                } else {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("\(reviewsDue) reviews today"))
+            EmptyView()
         }
     }
 
@@ -176,9 +162,15 @@ struct NotchPillView: View {
     private var glyphRow: some View {
         HStack(spacing: 5) {
             ForEach(actions) { action in
+                if action.id == .documents {
+                    Rectangle()
+                        .fill(Color.white.opacity(0.18))
+                        .frame(width: 1, height: 16)
+                        .accessibilityHidden(true)
+                }
                 NotchGlyphButton(
                     symbol: action.symbol, labelKey: action.labelKey, isEnabled: action.isEnabled,
-                    isPrimary: action.isPrimary, badge: action.badge, action: action.perform
+                    isPrimary: action.isPrimary, action: action.perform
                 )
             }
         }
@@ -197,25 +189,17 @@ struct NotchPillView: View {
     }
 
     private func openBrain(_ section: BrainNavigator.Section) {
-        showHome(section == .folders ? .topics : .brain)
-    }
-
-    private func openReviews(_ tab: HomeNavigator.ReviewsTab) {
-        HomeNavigator.shared.reviewsTab = tab
-        showHome(.reviews)
+        showHome(section == .folders ? .documents : .memory)
     }
 
     private var handlers: NotchAction.Handlers {
         NotchAction.Handlers(
-            today: { showHome(.today) },
-            reviews: { openReviews(.due) },
-            weakSpots: { openReviews(.weakSpots) },
-            turnOnAnywhere: onTurnOnAnywhere,
+            captureScreen: onTurnOnAnywhere,
             captureArea: onCaptureArea,
             explainSelection: onAskAboutSelection,
-            openTopics: { openBrain(.folders) },
-            openBrain: { openBrain(.brain) },
-            openSettings: { showHome(nil) },
+            openWindow: { showHome(nil) },
+            openDocuments: { openBrain(.folders) },
+            openMemory: { openBrain(.brain) },
             askAboutExercise: { island.question?.startAsking() }
         )
     }
@@ -225,14 +209,7 @@ struct NotchPillView: View {
         #if DEBUG
         if let demo = NotchDemo.requested { return NotchAction.catalog(inputs: demo.inputs, handlers: handlers) }
         #endif
-        return NotchAction.catalog(store: store, island: island, handlers: handlers)
-    }
-
-    private var reviewsDue: Int {
-        #if DEBUG
-        if let demo = NotchDemo.requested { return demo.inputs.reviewsDue }
-        #endif
-        return store.reviewsDueToday
+        return NotchAction.catalog(island: island, handlers: handlers)
     }
 }
 
@@ -243,7 +220,6 @@ private struct NotchGlyphButton: View {
     let labelKey: String
     var isEnabled = true
     var isPrimary = false
-    var badge: Int?
     let action: () -> Void
 
     @State private var isHovered = false
@@ -259,9 +235,6 @@ private struct NotchGlyphButton: View {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(plate)
                 )
-                .overlay(alignment: .topTrailing) {
-                    if let badge { NotchBadge(count: badge) }
-                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -270,28 +243,11 @@ private struct NotchGlyphButton: View {
         .onHover { isHovered = $0 }
         .help(LocalizedStringKey(labelKey))
         .accessibilityLabel(Text(LocalizedStringKey(labelKey)))
-        .accessibilityValue(badge.map { Text("\($0)") } ?? Text(verbatim: ""))
     }
 
     private var plate: Color {
         if isHovered && isEnabled { return .white.opacity(0.12) }
         return isPrimary ? Color.accentColor.opacity(0.2) : .clear
-    }
-}
-
-/// A count on a glyph: white on a blue capsule.
-private struct NotchBadge: View {
-    let count: Int
-
-    var body: some View {
-        Text(verbatim: count > 99 ? "99+" : "\(count)")
-            .font(.system(size: 9, weight: .semibold).monospacedDigit())
-            .foregroundStyle(.white)
-            .padding(.horizontal, 4)
-            .frame(minWidth: 14, minHeight: 14)
-            .background(Capsule().fill(Color.accentColor))
-            .offset(x: 3, y: -3)
-            .accessibilityHidden(true)
     }
 }
 

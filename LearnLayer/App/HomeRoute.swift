@@ -8,7 +8,7 @@ import Foundation
 /// Where a link or a button can send the student. `learnlayer://…` links parse to one of these;
 /// the notch, the menu and error banners use the same values. Each one is a section of the LearnLayer window.
 enum HomeRoute: String, CaseIterable, Hashable, Sendable {
-    case today, topics, brain, reviews, account, plan, general, permissions, ai, data
+    case memory, documents, account, plan, general, permissions, ai, data
 
     static let scheme = "learnlayer"
 
@@ -30,7 +30,7 @@ enum HomeRoute: String, CaseIterable, Hashable, Sendable {
 
     var group: Group {
         switch self {
-        case .today, .topics, .brain, .reviews: .study
+        case .memory, .documents: .study
         case .account, .plan: .account
         case .general, .permissions, .ai, .data: .settings
         }
@@ -39,10 +39,8 @@ enum HomeRoute: String, CaseIterable, Hashable, Sendable {
     /// Key in `Localizable.xcstrings` for the sidebar row.
     var titleKey: String {
         switch self {
-        case .today: "Today"
-        case .topics: "Topics"
-        case .brain: "Brain"
-        case .reviews: "Reviews"
+        case .memory: "Memory"
+        case .documents: "Documents"
         case .account: "Account"
         case .plan: "Plan & usage"
         case .general: "General"
@@ -54,10 +52,8 @@ enum HomeRoute: String, CaseIterable, Hashable, Sendable {
 
     var systemImage: String {
         switch self {
-        case .today: "sun.max"
-        case .topics: "folder"
-        case .brain: "point.3.connected.trianglepath.dotted"
-        case .reviews: "rectangle.stack"
+        case .memory: "point.3.connected.trianglepath.dotted"
+        case .documents: "folder"
         case .account: "person.crop.circle"
         case .plan: "chart.bar.xaxis"
         case .general: "gearshape"
@@ -90,16 +86,18 @@ enum HomeRoute: String, CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// ⌘1…⌘9 follow the sidebar order; the tenth row has no number.
+    /// ⌘1…⌘8 follow the sidebar order.
     var shortcutDigit: Int? {
         guard let index = Self.allCases.firstIndex(of: self), index < 9 else { return nil }
         return index + 1
     }
 
-    /// Unknown or old saved values fall back to Today.
-    static func resolve(_ id: String?) -> HomeRoute { id.flatMap(HomeRoute.init(rawValue:)) ?? .today }
+    /// Saved names, including the old Today / Topics / Brain / Reviews sections.
+    static func resolve(_ id: String?) -> HomeRoute {
+        aliased(id) ?? .memory
+    }
 
-    /// `learnlayer://settings/permissions`, `learnlayer://brain`, …
+    /// `learnlayer://settings/permissions`, `learnlayer://memory`, …
     var url: URL {
         switch self {
         case .general, .permissions, .ai, .data, .plan:
@@ -110,7 +108,7 @@ enum HomeRoute: String, CaseIterable, Hashable, Sendable {
     }
 
     /// Parses a link. Nil for another scheme, an unknown place, or extra path parts.
-    /// `learnlayer://settings` alone is General. Matching ignores case.
+    /// `learnlayer://settings` alone is General. Old names still open the section that replaced them.
     static func parse(_ url: URL) -> HomeRoute? {
         guard url.scheme?.lowercased() == scheme, let host = url.host?.lowercased(), !host.isEmpty else { return nil }
         let path = url.pathComponents.filter { $0 != "/" }.map { $0.lowercased() }
@@ -121,9 +119,22 @@ enum HomeRoute: String, CaseIterable, Hashable, Sendable {
             return route
         }
         guard path.isEmpty else { return nil }
-        // "folders" is the old name of topics.
-        if host == "folders" { return .topics }
-        guard let route = HomeRoute(rawValue: host), ![.general, .ai, .permissions, .data].contains(route) else { return nil }
+        guard let route = aliased(host) else { return nil }
+        guard ![.general, .ai, .permissions, .data].contains(route) else { return nil }
         return route
+    }
+
+    /// A launch argument or a saved id. Nil when it names nothing we know.
+    static func named(_ id: String) -> HomeRoute? {
+        switch id.lowercased() {
+        case "today", "brain", "reviews": .memory
+        case "topics", "folders": .documents
+        default: HomeRoute(rawValue: id.lowercased())
+        }
+    }
+
+    private static func aliased(_ id: String?) -> HomeRoute? {
+        guard let id, !id.isEmpty else { return nil }
+        return named(id)
     }
 }

@@ -111,6 +111,8 @@ final class ExplanationSession: GraphControlling {
 
     /// Asks the stronger model for a fresh explanation.
     func explainBetter() {
+        notePreference(.explainBetter(nil))
+        noteBelief(.explainBetter)
         load(model: AISettings.strongModel)
     }
 
@@ -275,14 +277,16 @@ final class ExplanationSession: GraphControlling {
         visible.append(hint)
         feedback = nil
         usedHint = true
+        notePreference(.hint(.rule))
     }
 
     /// Everything else at once: the explanation, the marks and the graph.
-    func showAll() {
+    func showAll(record: Bool = true) {
         let rest = remainingExplanation
         guard !rest.isEmpty else { return }
         groupStart = visible.count
         visible.append(contentsOf: rest)
+        if record { notePreference(.showSolution) }
     }
 
     /// The student answered the question by clicking part of the equation.
@@ -292,7 +296,8 @@ final class ExplanationSession: GraphControlling {
         else { return }
         if target == expected {
             answeredCorrectly = !usedHint && feedback == nil
-            showAll()
+            noteBelief(usedHint ? .guidedCorrect : .similarCorrect)
+            showAll(record: false)
             feedback = .correct
         } else {
             feedback = .notQuite
@@ -309,6 +314,18 @@ final class ExplanationSession: GraphControlling {
     func setAreaEnd(_ value: Double) { areaEnd = value }
 
     func replayCar() { runID += 1 }
+
+    private func notePreference(_ signal: PreferenceSignal) {
+        let concept = ConceptSlug.make(equation.text)
+        let area = ConceptSlug.area(StudyStore.shared.currentSubject ?? "")
+        let belief = MemoryStore.shared.belief(for: concept)
+        let kind: ExplanationKind = studyAction == nil ? .formula : .exercise
+        MemoryStore.shared.observe(signal, area: area, state: belief.state, kind: kind)
+    }
+
+    private func noteBelief(_ event: BeliefEvent) {
+        MemoryStore.shared.observe(event, concept: ConceptSlug.make(equation.text))
+    }
 }
 
 extension ExplanationScript {

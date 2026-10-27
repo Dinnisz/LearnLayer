@@ -31,7 +31,6 @@ struct FolderDetailView: View {
         switch sort {
         case .recent: return matches.sorted { $0.addedDaysAgo < $1.addedDaysAgo }
         case .name: return matches.sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
-        case .due: return matches.sorted { $0.cardsDue > $1.cardsDue }
         }
     }
 
@@ -51,7 +50,7 @@ struct FolderDetailView: View {
                 BrainEmptyState(
                     helper: .eco,
                     title: "Nothing here yet",
-                    message: "Drop a PDF on this window. Exams you solve show up here with their exercises and review cards.",
+                    message: "Drop a PDF on this window. Questions you ask are kept in Memory.",
                     actionTitle: "Add a PDF…",
                     dropZone: true
                 )
@@ -59,16 +58,19 @@ struct FolderDetailView: View {
                 BrainEmptyState(
                     helper: .lupa,
                     title: query.isEmpty ? "No documents of this kind" : "No document matches “\(query)”",
-                    message: "Try another word, or show everything in this topic.",
+                    message: "Try another word, or show every document.",
                     actionTitle: "Show all"
                 ) { query = ""; filter = .all }
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 178, maximum: 230), spacing: 20, alignment: .top)], spacing: 26) {
                         ForEach(Array(documents.enumerated()), id: \.element.id) { index, doc in
-                            DocumentCard(doc: doc, isSelected: selected == doc.id) {
+                            DocumentCard(doc: doc, isSelected: selected == doc.id, onOpen: {
                                 withAnimation(BrainMetrics.quick) { selected = selected == doc.id ? nil : doc.id }
-                            }
+                            }, onQuestions: {
+                                HomeNavigator.shared.select(.memory)
+                                nav.showMemory(filtering: doc.title)
+                            })
                             .opacity(entered ? 1 : 0)
                             .offset(y: entered || reduceMotion ? 0 : 10)
                             .animation(.spring(response: 0.42, dampingFraction: 0.86).delay(reduceMotion ? 0 : Double(min(index, 10)) * 0.04), value: entered)
@@ -103,35 +105,18 @@ struct FolderDetailView: View {
             SubjectBadge(subject: subject, size: 48)
                 .matchedGeometryEffect(id: "badge-\(subject.id)", in: space)
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 10) {
-                    Text(verbatim: subject.name)
-                        .font(.system(size: 22, weight: .semibold))
-                        .tracking(-0.3)
-                        .accessibilityAddTraits(.isHeader)
-                    DevelopmentBadge()
-                }
+                Text(verbatim: subject.name)
+                    .font(.system(size: 22, weight: .semibold))
+                    .tracking(-0.3)
+                    .accessibilityAddTraits(.isHeader)
                 Group {
-                    if all.isEmpty { Text("Empty topic") }
-                    else { Text("\(summary.documents) documents · \(summary.exercises) exercises · \(summary.cardsDue) cards to review") }
+                    if all.isEmpty { Text("No documents yet") }
+                    else { Text("\(summary.documents) documents · \(summary.questions) questions") }
                 }
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 16)
-            if !all.isEmpty {
-                HStack(spacing: 10) {
-                    ZStack {
-                        MasteryRing(value: summary.mastery, color: subject.color, lineWidth: 3.5)
-                        Text(summary.mastery, format: .percent.precision(.fractionLength(0)))
-                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                    }
-                    .frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Mastery").font(.system(size: 12, weight: .medium))
-                        Text("across all exercises").font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                }
-            }
         }
     }
 
@@ -143,7 +128,7 @@ struct FolderDetailView: View {
             )
             Spacer()
             BrainSearchField(text: $query, prompt: "Search documents", width: 210)
-            BrainSegmented(options: [(BrainSort.recent, "Recent"), (.name, "Name"), (.due, "To review")], selection: $sort)
+            BrainSegmented(options: [(BrainSort.recent, "Recent"), (.name, "Name")], selection: $sort)
             Button {} label: { Label("Add PDF", systemImage: "plus") }
                 .buttonStyle(.settings)
                 .help(Text("Adding PDFs is not available in this prototype."))
@@ -159,7 +144,7 @@ private struct BreadcrumbButton: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
-                Text("Topics").font(.system(size: 12, weight: .medium))
+                Text("Documents").font(.system(size: 12, weight: .medium))
             }
             .foregroundStyle(hovering ? Color.accentColor : Color.secondary)
             .padding(.vertical, 3)
@@ -170,7 +155,7 @@ private struct BreadcrumbButton: View {
         .onHover { hovering = $0 }
         .animation(BrainMetrics.quick, value: hovering)
         .keyboardShortcut("[", modifiers: .command)
-        .help(Text("Back to topics (Esc)"))
+        .help(Text("Back to documents (Esc)"))
     }
 }
 
@@ -179,7 +164,8 @@ private struct BreadcrumbButton: View {
 struct DocumentCard: View {
     let doc: BrainDocument
     let isSelected: Bool
-    let action: () -> Void
+    let onOpen: () -> Void
+    var onQuestions: () -> Void = {}
     @State private var hovering = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -187,7 +173,7 @@ struct DocumentCard: View {
     var body: some View {
         let palette = BrainPalette(scheme: scheme)
         let lift = hovering && !reduceMotion
-        Button(action: action) {
+        Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 10) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -217,11 +203,11 @@ struct DocumentCard: View {
                 .frame(minHeight: 50, alignment: .topLeading)
                 HStack(spacing: 6) {
                     CountPill(text: Text(doc.kind.title))
-                    CountPill(text: Text("\(doc.exercises) exercises"))
-                    if doc.cardsDue > 0 { CountPill(text: Text(verbatim: "\(doc.cardsDue)"), filled: true) }
+                    CountPill(text: Text("\(doc.questions) questions asked"))
+                        .onTapGesture { onQuestions() }
+                        .help(Text("Open in Memory"))
                 }
                 .lineLimit(1)
-                ProgressBar(value: doc.mastery, color: doc.subject.color)
             }
             .padding(10)
             .background {
@@ -243,28 +229,5 @@ struct DocumentCard: View {
         .onHover { hovering = $0 }
         .accessibilityLabel(Text(verbatim: doc.title))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-struct ProgressBar: View {
-    let value: Double
-    var color: Color
-    @Environment(\.colorScheme) private var scheme
-    @State private var shown = 0.0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(BrainPalette(scheme: scheme).fieldFill.opacity(1.5))
-                Capsule().fill(color).frame(width: max(4, proxy.size.width * shown))
-            }
-        }
-        .frame(height: 4)
-        .onAppear {
-            if reduceMotion { shown = value } else { withAnimation(.easeOut(duration: 0.6).delay(0.15)) { shown = value } }
-        }
-        .accessibilityElement()
-        .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
     }
 }

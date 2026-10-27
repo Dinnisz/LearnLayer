@@ -359,14 +359,14 @@ final class VoiceTutorSession {
         spokenText = text
         let hasKey = KeychainStore.hasOpenRouterKey
         var played = false
-        if SpeechPlaybackPlan.engine(hasAPIKey: hasKey, attemptFailed: false) == .openRouter {
+        if SpeechPlaybackPlan.engine(hasAPIKey: hasKey, attemptFailed: false, premiumVoice: AppPreferences.standard.premiumVoiceEnabled) == .openRouter {
             played = await speakWithOpenRouter(
                 text, selection: selection, generation: generation
             )
         }
         guard !Task.isCancelled, generation == speechGeneration else { return }
         if !played {
-            if notice == nil, hasKey {
+            if notice == nil, hasKey, AppPreferences.standard.premiumVoiceEnabled {
                 notice = String(localized: "The paid voice isn’t available, so this Mac is speaking.")
             }
             speaking = true
@@ -415,7 +415,9 @@ final class VoiceTutorSession {
                     level = 0
                 }
             }
-            if SpeechPlaybackPlan.engine(hasAPIKey: KeychainStore.hasOpenRouterKey, attemptFailed: false) == .openRouter,
+            if SpeechPlaybackPlan.engine(
+                hasAPIKey: KeychainStore.hasOpenRouterKey, attemptFailed: false, premiumVoice: AppPreferences.standard.premiumVoiceEnabled
+            ) == .openRouter,
                let audio = await fillerAudio(spoken, selection: selection) {
                 guard !Task.isCancelled else { return }
                 do {
@@ -458,7 +460,9 @@ final class VoiceTutorSession {
         )
         let text = SpokenText.forSpeech(phrase, model: selection.model)
         guard !text.isEmpty else { return }
-        if SpeechPlaybackPlan.engine(hasAPIKey: KeychainStore.hasOpenRouterKey, attemptFailed: false) == .openRouter,
+        if SpeechPlaybackPlan.engine(
+                hasAPIKey: KeychainStore.hasOpenRouterKey, attemptFailed: false, premiumVoice: AppPreferences.standard.premiumVoiceEnabled
+            ) == .openRouter,
            let audio = await fillerAudio(text, selection: selection) {
             guard !Task.isCancelled else { return }
             do {
@@ -547,10 +551,22 @@ final class VoiceTutorSession {
         defer { VoiceTutorSpend.abandon(hold) }
         do {
             let key = KeychainStore.openRouterKey ?? ""
-            let synthesis = try await voices.synthesize(
-                text: text, model: selection.model, voiceID: selection.voice, apiKey: key, languageCode: selection.languageCode
-            )
-            VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
+            let language = selection.languageCode ?? "en"
+            let synthesis: SpeechSynthesis
+            if let shared = await SharedAnswerCache.lookupAudio(spoken: text, voice: selection.voice, language: language) {
+                // Someone already bought this clip: no charge, and no character times (pauses pin the marks).
+                synthesis = SpeechSynthesis(audio: shared, alignment: nil)
+            } else {
+                synthesis = try await voices.synthesize(
+                    text: text, model: selection.model, voiceID: selection.voice, apiKey: key, languageCode: selection.languageCode
+                )
+                VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
+                let audio = synthesis.audio, voice = selection.voice
+                Task.detached(priority: .utility) {
+                    await SharedAnswerCache.publishAudio(audio, spoken: text, voice: voice, language: language)
+                }
+            }
+            VoiceMeter.standard.recordVoicedExplanation()
             try Task.checkCancellation()
             guard generation == speechGeneration else { return true }
             speaking = true

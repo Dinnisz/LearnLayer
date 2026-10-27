@@ -13,23 +13,61 @@ struct DataPrivacySettingsTab: View {
     @State private var summary = StudyStore.shared.exportSummary
     @State private var isShowingExport = false
     @State private var isConfirmingReset = false
+    @State private var isConfirmingMemoryReset = false
     @State private var exportFailed = false
+    @State private var memorySync = MemoryStore.shared.consent.memorySync
+    @State private var shareUsage = MemoryStore.shared.consent.productAnalytics
+    @State private var adaptHabits = MemoryStore.shared.consent.adaptToHabits
+    @State private var habits = MemoryStore.shared.noticedHabits()
 
     private var store: StudyStore { StudyStore.shared }
+    private var memory: MemoryStore { MemoryStore.shared }
 
     var body: some View {
         SettingsPage(title: "Data & Privacy", subtitle: "What LearnLayer remembers and where it goes.") {
-            SettingsGroup(header: "Study data") {
-                SettingsRow(title: "Export study data", detail: "Save your cards, subjects and exam date as a file.") {
-                    Button("Export…") {
-                        summary = store.exportSummary
-                        isShowingExport = true
-                    }
-                    .buttonStyle(.settings)
+            SettingsGroup(header: "Memory", footer: "Memory leaves this Mac only if you turn on sync.") {
+                SettingsRow(title: "Export memory", detail: "Save questions and explanations from this Mac.") {
+                    Button("Export…") { exportMemory() }
+                        .buttonStyle(.settings)
                 }
-                SettingsRow(title: "Reset study data", detail: "Delete every card, subject and exam date on this Mac.") {
-                    Button("Reset…", role: .destructive) { isConfirmingReset = true }
+                SettingsRow(title: "Reset memory", detail: "Delete questions and explanations on this Mac.") {
+                    Button("Reset…", role: .destructive) { isConfirmingMemoryReset = true }
                         .buttonStyle(.settingsDestructive)
+                }
+                SettingsToggleRow(
+                    title: "Sync memory across my devices",
+                    detail: "Encrypted on this Mac. The server cannot read it.",
+                    isOn: $memorySync
+                )
+                .onChange(of: memorySync) { _, _ in writeConsent() }
+                SettingsToggleRow(
+                    title: "Adapt explanations to my habits",
+                    detail: "Length and examples follow what you do. You can turn this off.",
+                    isOn: $adaptHabits
+                )
+                .onChange(of: adaptHabits) { _, _ in writeConsent(); habits = memory.noticedHabits() }
+                SettingsToggleRow(
+                    title: "Share anonymous usage",
+                    detail: "Counts only. Never the text of a question or an explanation.",
+                    isOn: $shareUsage
+                )
+                .onChange(of: shareUsage) { _, _ in writeConsent() }
+                if habits.isEmpty {
+                    SettingsRow("Nothing noticed yet.", systemImage: "circle")
+                } else {
+                    SettingsRow("Habits noticed", systemImage: "circle")
+                    ForEach(habits) { habit in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(verbatim: habitLine(habit))
+                                .font(.system(size: 13))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button("Forget") {
+                                memory.forgetHabit(id: habit.id)
+                                habits = memory.noticedHabits()
+                            }
+                            .buttonStyle(.settings)
+                        }
+                    }
                 }
             }
             SettingsGroup(header: "Privacy") {
@@ -49,6 +87,15 @@ struct DataPrivacySettingsTab: View {
         .sheet(isPresented: $isShowingExport) {
             ExportSummarySheet(summary: summary, onSave: save)
         }
+        .confirmationDialog("Reset memory?", isPresented: $isConfirmingMemoryReset, titleVisibility: .visible) {
+            Button("Reset memory", role: .destructive) {
+                memory.resetMemory()
+                habits = []
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This deletes questions and explanations on this Mac. It can’t be undone.")
+        }
         .confirmationDialog("Reset study data?", isPresented: $isConfirmingReset, titleVisibility: .visible) {
             Button("Reset study data", role: .destructive) { store.resetAll(); summary = store.exportSummary }
             Button("Cancel", role: .cancel) {}
@@ -56,6 +103,29 @@ struct DataPrivacySettingsTab: View {
             Text("This deletes every review card, subject and exam date on this Mac. It can’t be undone. Your API key and settings stay.")
         }
         .alert("The file couldn’t be saved.", isPresented: $exportFailed) {}
+    }
+
+    private func writeConsent() {
+        var consent = memory.consent
+        consent.memorySync = memorySync
+        consent.productAnalytics = shareUsage
+        consent.adaptToHabits = adaptHabits
+        memory.setConsent(consent)
+    }
+
+    private func habitLine(_ habit: NoticedHabit) -> String {
+        let template = String(localized: String.LocalizationValue(habit.phraseKey))
+        guard template.contains("%@"), !habit.area.isEmpty else { return template }
+        return String(format: template, habit.area)
+    }
+
+    private func exportMemory() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "LearnLayer memory.json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = memory.exportData() else { exportFailed = true; return }
+        do { try data.write(to: url, options: .atomic) } catch { exportFailed = true }
     }
 
     private func save() {

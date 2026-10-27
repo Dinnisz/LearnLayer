@@ -10,6 +10,12 @@ extension DiskCache where Value == ProblemSolution {
     static let solutions = DiskCache(fileName: "solutions.json", maxEntries: 100)
 }
 
+extension DiskCache where Value == Bool {
+    /// Solutions the stronger model wrote after the first one failed or went untested,
+    /// so reopening the question never pays for the same escalation twice.
+    static let escalatedAnswers = DiskCache(fileName: "escalated-answers.json", maxEntries: 300)
+}
+
 /// Gets the worked solution for a group of exam questions: the fast model
 /// first, then, if its physics checks don't all pass, the stronger model,
 /// whose answer replaces it in the cache. Uses the mock file in tests.
@@ -116,7 +122,9 @@ enum SolutionProvider {
     /// skips the classifier. A fast answer that fails `ChoiceCheck`, quotes lines
     /// without naming them, says the excerpt is missing, or is not valid JSON is
     /// escalated once.
-    static func classifiedRoute(groupText: String, images: [Data], subject: String?) async throws -> RouteDecision.Outcome {
+    static func classifiedRoute(
+        groupText: String, images: [Data], subject: String?, flags: CostFlags = .standard
+    ) async throws -> RouteDecision.Outcome {
         #if DEBUG
         if let routeOverride {
             return RouteDecision.Outcome(
@@ -128,6 +136,9 @@ enum SolutionProvider {
         let named = subject?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let named, !named.isEmpty, RouteDecision.subjectPushesStrong(named) {
             return RouteDecision.Outcome(needsStrongModel: true, reason: "quantitative subject", kind: "unclassified")
+        }
+        if flags.skipsClassifierForKnownSubject, let known = RouteDecision.knownSubject(named) {
+            return known
         }
         let classified = try await QuestionClassifier.classify(groupText: groupText, images: images)
         var outcome = RouteDecision.decide(classification: classified.classification, subject: subject)
@@ -146,6 +157,13 @@ enum SolutionProvider {
         let key = key(for: groupText, figureNote: figureNote, images: images, route: route)
         let choice = firstChoice(route: route, images: images, subject: subject)
         let fetch: () async throws -> ProblemSolution = {
+            // Another student's confirmed answer to the same text, when the shared cache is on.
+            if let shared = await SharedAnswerCache.lookup(
+                ProblemSolution.self, kind: .solution, question: SharedAnswerCache.scoped(groupText, labels: labels),
+                language: language(of: groupText)
+            ) {
+                return shared
+            }
             if let onPartial {
                 let streamed: (@escaping (String) -> Void) async throws -> ProblemSolution = { pass in
                     try await streamedRequest(
@@ -224,14 +242,31 @@ enum SolutionProvider {
             .variant(groupText: groupText, label: label, asks: asks, formula: formula, avoiding: avoiding, language: language(of: groupText))
     }
 
-    /// Re-solves with the stronger model and saves that instead.
+    /// Re-solves with the stronger model and saves that instead. `chosen` overrides the
+    /// model (B's cheaper "Explain better"); `firstModel` is the one that wrote the answer being checked.
     static func confirmedSolution(
-        groupText: String, labels: [String], figureNote: String?, images: [Data], route: SolverRoute = .fast, model chosen: String? = nil
+        groupText: String, labels: [String], figureNote: String?, images: [Data], route: SolverRoute = .fast,
+        model chosen: String? = nil, after firstModel: String? = nil
     ) async throws -> ProblemSolution {
-        let model = chosen ?? (images.isEmpty ? AISettings.strongModel : AISettings.figureModel)
+        let model = chosen ?? escalationModel(hasImages: !images.isEmpty, after: firstModel)
         let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
-        DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote, images: images, route: route))
+        let saved = key(for: groupText, figureNote: figureNote, images: images, route: route)
+        DiskCache<ProblemSolution>.solutions.store(solution, for: saved)
+        DiskCache<Bool>.escalatedAnswers.store(true, for: saved)
         return solution
+    }
+
+    /// True when the saved answer for this question is the stronger model's second pass.
+    static func wasEscalated(groupText: String, figureNote: String?, images: [Data], route: SolverRoute) -> Bool {
+        DiskCache<Bool>.escalatedAnswers.cachedScript(for: key(for: groupText, figureNote: figureNote, images: images, route: route)) == true
+    }
+
+    /// The model a failed or untested answer goes to. A figure page keeps the figure model
+    /// from Settings, unless that is the model that just answered: asking it twice
+    /// (Gemini, then Gemini) pays twice for the same mistake.
+    static func escalationModel(hasImages: Bool, after firstModel: String?, figureModel: String = AISettings.figureModel) -> String {
+        guard hasImages, figureModel != firstModel else { return AISettings.strongModel }
+        return figureModel
     }
 
     /// Streamed; when the stream breaks off or ends unreadable, asked once

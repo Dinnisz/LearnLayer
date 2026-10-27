@@ -23,31 +23,31 @@ struct NotchGlyphTests {
 
     // MARK: Glyph catalog
 
-    @Test func theGlyphRowIsEightGlyphsInTheAgreedOrder() {
+    @Test func theGlyphRowIsSixGlyphsInTheAgreedOrder() {
         let rows = catalog(.init(offersAnywhere: false))
-        #expect(rows.map(\.id) == [.today, .reviews, .weakSpots, .captureArea, .explainSelection, .topics, .brain, .settings])
+        #expect(rows.map(\.id) == [.captureScreen, .openWindow, .captureArea, .explainSelection, .documents, .memory])
         #expect(rows.map(\.symbol) == [
-            "sun.max", "rectangle.stack", "chart.bar", "viewfinder", "text.cursor", "folder",
-            "point.3.connected.trianglepath.dotted", "macwindow",
+            "camera.viewfinder", "macwindow", "viewfinder", "text.cursor", "folder",
+            "point.3.connected.trianglepath.dotted",
         ])
     }
 
-    @Test func theReviewsGlyphCarriesTheDueCountAsABadge() {
-        #expect(catalog().first { $0.id == .reviews }?.badge == nil)
-        let busy = catalog(.init(reviewsDue: 12))
-        #expect(busy.first { $0.id == .reviews }?.badge == 12)
-        #expect(busy.first { $0.id == .reviews }?.isEnabled == true)
+    @Test func noGlyphHasABadge() {
+        for row in catalog() + catalog(.init(offersAnywhere: false)) {
+            #expect(!String(describing: row).contains("badge"))
+        }
+        #expect(catalog(.init(offersAnywhere: false)).first { $0.id == .captureScreen }?.labelKey == "Capture the screen")
     }
 
-    @Test func theLastGlyphOpensTheWindow() {
-        let last = catalog().last
-        #expect(last?.id == .settings)
-        #expect(last?.labelKey == "Open window")
+    @Test func openWindowIsAmongTheGlyphs() {
+        let window = catalog().first { $0.id == .openWindow }
+        #expect(window?.labelKey == "Open window")
+        #expect(catalog().last?.id == .memory)
     }
 
     @Test func everyGlyphLabelIsInBothLanguagesWithoutBrazilianForms() throws {
         let strings = try Self.strings()
-        let keys = Set((catalog(.init(reviewsDue: 1)) + catalog(.init(offersAnywhere: false)) + catalog(.init(exerciseOpen: true))).map(\.labelKey))
+        let keys = Set((catalog() + catalog(.init(offersAnywhere: false)) + catalog(.init(exerciseOpen: true))).map(\.labelKey))
             .union(["Mute", "Unmute", "Stop", "Speaking…", "Listening…"])
         let brazilian = ["tela", "você", "usuário", "arquivo", "salvar", "configurações", "mouse", "celular", "deletar"]
         for key in keys {
@@ -67,8 +67,9 @@ struct NotchGlyphTests {
         #expect(Self.value("Open window", "pt-PT", in: strings) == "Abrir janela")
         #expect(Self.value("Stop", "pt-PT", in: strings) == "Parar")
         #expect(Self.value("Mute", "pt-PT", in: strings) == "Silenciar")
-        #expect(Self.value("Topics", "pt-PT", in: strings) == "Temas")
-        #expect(Self.value("Brain", "pt-PT", in: strings) == "Cérebro")
+        #expect(Self.value("Documents", "pt-PT", in: strings) == "Documentos")
+        #expect(Self.value("Memory", "pt-PT", in: strings) == "Memória")
+        #expect(Self.value("Capture the screen", "pt-PT", in: strings) == "Capturar o ecrã")
     }
 
     // MARK: Layout

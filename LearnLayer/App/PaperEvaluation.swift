@@ -510,7 +510,9 @@ enum PaperEvaluation {
             let given = squeezed(answer)
             return !parts.isEmpty && parts.allSatisfy { given.contains($0) }
         }
-        return squeezed(answer).contains(squeezed(key))
+        if squeezed(answer).contains(squeezed(key)) { return true }
+        // Extra brackets ("cos α(1+sen α)/(2(sen α))") don't make an answer wrong.
+        return unbracketed(squeezed(answer)).contains(unbracketed(squeezed(key)))
     }
 
     private static func romanNumerals(in text: String) -> [String] {
@@ -528,6 +530,11 @@ enum PaperEvaluation {
     }
 
     /// Lowercase, no spaces, Unicode maths as ASCII (² → ^2, − → -, sin → sen).
+    /// Without round, square or curly brackets.
+    private static func unbracketed(_ text: String) -> String {
+        text.filter { !"()[]{}".contains($0) }
+    }
+
     private static func squeezed(_ text: String) -> String {
         var text = text.lowercased()
         for (from, to) in [("²", "^2"), ("³", "^3"), ("−", "-"), ("·", ""), ("*", ""), ("×", ""), ("sin", "sen"), (" ", ""), ("\u{2009}", "")] {
