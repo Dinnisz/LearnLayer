@@ -58,23 +58,42 @@ final class AccountModel {
         UserDefaults.standard.removeObject(forKey: ModelRouting.planKey)
     }
 
-    func upgradeMonthly() async {
-        guard let token = await SessionCoordinator.shared.accessToken(force: false) else {
-            isPresentingSignIn = true
+    /// Opens the website, which is where the account is created. The callback comes back as a URL.
+    func beginBrowserSignIn() {
+        let verifier = AppLogin.randomToken()
+        let state = AppLogin.randomToken()
+        guard SessionStore.saveHandoff(verifier: verifier, state: state) else {
+            banner = String(localized: "Couldn’t finish signing in.")
             return
         }
-        do {
-            let link = try await client.checkout(accessToken: token, interval: "month")
-            guard !link.stub, let url = link.url, AIGateway.isCheckoutURL(url) else {
-                banner = String(localized: "Paddle isn’t configured yet.")
-                return
-            }
-            NSWorkspace.shared.open(url)
-        } catch let failure as BackendFailure where failure.code == "unauthorized" {
-            isPresentingSignIn = true
-        } catch {
-            banner = String(localized: "Couldn’t reach LearnLayer. Try again.")
+        NSWorkspace.shared.open(AppLogin.loginURL(site: AIGateway.siteBase(), verifier: verifier, state: state))
+    }
+
+    func completeBrowserSignIn(_ url: URL) async {
+        guard let callback = AppLogin.parseCallback(url) else { return }
+        guard let pending = SessionStore.loadHandoff(), pending.state == callback.state else {
+            SessionStore.clearHandoff()
+            banner = String(localized: "That sign-in link didn’t match this Mac.")
+            return
         }
+        SessionStore.clearHandoff()
+        do {
+            let name = ProcessInfo.processInfo.hostName
+            let tokens = try await client.exchangeAppCode(code: callback.code, codeVerifier: pending.verifier, deviceName: name)
+            SessionStore.save(tokens)
+            await refresh()
+        } catch {
+            banner = String(localized: "Couldn’t finish signing in.")
+        }
+    }
+
+    func openAccountSite() {
+        NSWorkspace.shared.open(AIGateway.sitePage("/account"))
+    }
+
+    /// Checkout happens on the site, after the browser session exists. The app does not open Paddle itself.
+    func upgradeMonthly() async {
+        NSWorkspace.shared.open(AIGateway.sitePage("/checkout", query: ["interval": "month"]))
     }
 }
 

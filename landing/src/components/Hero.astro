@@ -1,0 +1,277 @@
+---
+// First screen (pattern: Cluely): a centred two-line title, one sentence, one download button,
+// the compatibility facts on one quiet line, and the real recording on a pale stage right under it.
+// Phones get the steps-only crop so the text stays legible; larger screens get the full screen.
+// Autoplays muted on a loop; with "reduce motion" it shows the poster and controls.
+import type { Dict } from '../i18n';
+
+interface Props {
+  dict: Dict;
+}
+
+const { dict } = Astro.props;
+const h = dict.hero;
+const en = String(dict.routes.home).startsWith('/en');
+const apps = ['Safari', 'Chrome', 'Preview', 'Pages', 'Notes', 'VSCode'];
+const glyph = { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const;
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero-top">
+    <h1 id="hero-title" class="hero-title">{h.title.map((line) => <span>{line}</span>)}</h1>
+    <p class="hero-sub">{h.subtitle}</p>
+    <div class="hero-cta">
+      <a class="button is-big" href={dict.routes.download}>
+        <svg class="apple" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.87-.76-1.47.02-2.83.86-3.59 2.18-1.53 2.66-.39 6.6 1.1 8.76.73 1.06 1.6 2.24 2.73 2.2 1.1-.05 1.51-.71 2.84-.71 1.32 0 1.7.71 2.86.69 1.18-.02 1.93-1.07 2.65-2.14.84-1.23 1.18-2.42 1.2-2.48-.03-.01-2.3-.88-2.29-3.5zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.64-1.05 1.68-.92 2.67.97.07 1.96-.49 2.56-1.22z"/></svg>
+        {h.cta}
+      </a>
+      <p class="hero-note">{h.ctaNote}</p>
+    </div>
+    <ul class="facts" aria-label={h.badgesLabel}>
+      <li>
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" {...glyph}><rect x="3" y="4" width="14" height="9.5" rx="1.6" /><path d="M2 16.5h16" /></svg>
+        {h.badges[0]}
+      </li>
+      <li>
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" {...glyph}><rect x="5" y="5" width="10" height="10" rx="2" /><path d="M8 2.5v2.5M12 2.5v2.5M8 15v2.5M12 15v2.5M2.5 8H5M2.5 12H5M15 8h2.5M15 12h2.5" /></svg>
+        {h.badges[1]}
+      </li>
+      <li>
+        <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" {...glyph}><path d="M4 8v4M7 5.5v9M10 3v14M13 6v8M16 8.5v3" /></svg>
+        {h.badges[2]}
+      </li>
+    </ul>
+    <div class="works">
+      <span>{h.worksOn}</span>
+      <ul aria-label={h.worksOn}>
+        {apps.map((a) => <li><img src={`/apps/${a}.webp`} alt="" width="64" height="64" loading="eager" decoding="async" /><b>{a === 'Preview' && !en ? 'Pré‑visualização' : a === 'Notes' && !en ? 'Notas' : a === 'VSCode' ? 'VS Code' : a}</b></li>)}
+      </ul>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <figure class="stage" data-stage>
+      <div class="stage-float" data-float>
+        <div class="win"><div class="win-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+        <picture>
+          <source media="(max-width: 699px)" srcset={en ? '/media/hero-sharp-m-en.jpg' : '/media/hero-sharp-m-pt.jpg'} width={en ? 640 : 720} height={en ? 730 : 905} />
+          <img class="hero-shot" src={en ? '/media/hero-sharp.jpg' : '/media/hero-sharp-pt.jpg'} alt={dict.demo.alt} width="2000" height={en ? 1064 : 1350} fetchpriority="high" decoding="async" />
+        </picture></div>
+      </div>
+    </figure>
+    <p class="stage-cap small">{dict.demo.caption}</p>
+  </div>
+</section>
+
+<style>
+  /* Cluely-style sky behind the whole hero; the real capture floats on it as a window. */
+  .hero { position: relative; isolation: isolate; background: url(/media/sky.jpg) center 30% / cover no-repeat; }
+  .hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 22%; z-index: -1; background: linear-gradient(to bottom, rgba(250,248,244,0), var(--bg, #faf8f4)); }
+  .hero::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 55%; z-index: -1; background: radial-gradient(60% 70% at 50% 30%, rgba(255,255,255,.55), rgba(255,255,255,0)); }
+  @media (max-width: 699px) { .hero { background-image: url(/media/sky-m.jpg); } }
+  .hero .stage { background: transparent !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
+  .win { border-radius: 14px; overflow: hidden; background: #2a2a2c; box-shadow: 0 0 0 1px rgba(0,0,0,.18), 0 2px 6px rgba(20,40,80,.12), 0 40px 90px -30px rgba(20,40,80,.45); }
+  .win-bar { height: 28px; display: flex; gap: 8px; align-items: center; padding-left: 14px; background: #323234; border-bottom: 1px solid rgba(0,0,0,.4); }
+  .win-bar i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+  .win-bar i:nth-child(2) { background: #febc2e; } .win-bar i:nth-child(3) { background: #28c840; }
+  @media (max-width: 699px) { .win { border-radius: 10px; } .win-bar { height: 20px; gap: 6px; padding-left: 10px; } .win-bar i { width: 8px; height: 8px; } }
+
+  .hero-shot { display: block; width: 100%; height: auto; border-radius: inherit; }
+  /* Phones see the steps column only; the long lines fade out instead of stopping mid-word. */
+  @media (max-width: 699px) { .hero-shot { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); } }
+
+  .hero {
+    padding-top: clamp(40px, 6vw, 96px);
+    padding-bottom: clamp(24px, 3vw, 40px);
+  }
+
+  .hero-top {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .hero-title {
+    max-width: 22ch;
+    font-size: clamp(2.5rem, 1.5rem + 3.4vw, 4.25rem);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+  }
+
+  .hero-title span {
+    display: block;
+  }
+
+  .hero-sub {
+    max-width: 38rem;
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: var(--step-lead);
+    line-height: 1.45;
+    letter-spacing: -0.01em;
+  }
+
+  .hero-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px 20px;
+    margin-top: 28px;
+  }
+
+  .hero-note {
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  /* Compatibility: plain text with a small glyph, one quiet row. No capsules. */
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 24px;
+    max-width: 78rem;
+    margin: 28px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .facts li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+  }
+
+  .facts svg {
+    flex: none;
+    color: var(--accent);
+  }
+
+  .js .hero-title,
+  .js .hero-sub,
+  .js .hero-cta,
+  .js .facts {
+    animation: fade-up 800ms var(--ease-out) both;
+  }
+
+  .js .hero-sub { animation-delay: 120ms; }
+  .js .hero-cta { animation-delay: 220ms; }
+  .js .facts { animation-delay: 300ms; }
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+
+  /* The stage: the pale glass image, the recording lifted onto it. */
+  .stage {
+    position: relative;
+    isolation: isolate;
+    margin: clamp(36px, 5vw, 64px) auto 0;
+    max-width: 1240px;
+    padding: clamp(14px, 5.4vw, 72px);
+    border-radius: 28px;
+    background: #e9edf1;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(21, 21, 26, 0.06);
+  }
+
+  .stage-bg {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 40%;
+  }
+
+  .stage-float {
+    overflow: hidden;
+    border-radius: 12px;
+    background: #101010;
+    box-shadow: 0 0 0 1px rgba(17, 17, 19, 0.25), 0 30px 60px -20px rgba(17, 17, 19, 0.4);
+    will-change: transform;
+  }
+
+  .stage-float video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2940 / 1912;
+  }
+
+  .stage-cap {
+    max-width: 60ch;
+    margin: 14px auto 0;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  @media (max-width: 699px) {
+    .hero {
+      padding-top: 28px;
+    }
+
+    .hero-title {
+      font-size: 2.25rem;
+    }
+
+    .hero-sub {
+      font-size: 1.0625rem;
+    }
+
+    .hero-cta {
+      margin-top: 22px;
+    }
+
+    .facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+      margin-top: 18px;
+    }
+
+    .facts li {
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 0.875rem;
+      line-height: 1.35;
+    }
+
+    .stage-cap {
+      display: none;
+    }
+
+    .stage {
+      padding: 8px;
+      border-radius: 20px;
+      margin-top: 28px;
+    }
+
+    .stage-float {
+      border-radius: 10px;
+    }
+
+    .stage-cap {
+      font-size: 0.875rem;
+    }
+  }
+</style>
+<style is:global>
+  .works { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; margin-top: 26px; color: var(--muted); font-size: .875rem; font-weight: 500; }
+  .works ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
+  .works li { display: inline-flex; align-items: center; gap: 8px; }
+  .works img { width: 28px; height: 28px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.18)); }
+  .works b { font-weight: 500; color: var(--ink); }
+  @media (max-width: 699px) { .works { gap: 8px 12px; margin-top: 18px; } .works li b { font-size: .875rem; } .works img { width: 24px; height: 24px; } }
+</style>

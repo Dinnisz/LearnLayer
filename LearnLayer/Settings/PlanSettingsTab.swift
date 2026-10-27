@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The plan the server enforces, and the button that opens a Paddle sandbox checkout.
+/// The plan the server enforces. Upgrade opens the website checkout, which asks you to sign in there.
 struct PlanSettingsTab: View {
     @Bindable private var account = AccountModel.shared
 
@@ -95,13 +95,21 @@ struct PlanSettingsTab: View {
     @ViewBuilder private var accountRow: some View {
         if account.isSignedIn {
             SettingsRow(title: "Signed in", detail: LocalizedStringKey(account.email), systemImage: "person.crop.circle") {
-                Button("Sign out") { Task { await account.signOut() } }
-                    .buttonStyle(.settings)
+                HStack(spacing: 8) {
+                    Button("Manage subscription") { account.openAccountSite() }
+                        .buttonStyle(.settings)
+                    Button("Sign out") { Task { await account.signOut() } }
+                        .buttonStyle(.settings)
+                }
             }
         } else {
             SettingsRow(title: "Not signed in", detail: "Sign in to keep your plan on every Mac.", systemImage: "person.crop.circle") {
-                Button("Sign in") { account.isPresentingSignIn = true }
-                    .buttonStyle(.settings)
+                HStack(spacing: 8) {
+                    Button("Sign in or create an account") { account.beginBrowserSignIn() }
+                        .buttonStyle(.settings)
+                    Button("Use an email code") { account.isPresentingSignIn = true }
+                        .buttonStyle(.settings)
+                }
             }
         }
     }

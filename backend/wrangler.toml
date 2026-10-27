@@ -22,6 +22,16 @@ SPEND_KILL_SWITCH = "0"
 RATE_USER_PER_MINUTE = "30"
 RATE_IP_PER_MINUTE = "90"
 AUTH_PER_HOUR = "8"
+# Public ids stay empty until they are set in the dashboard or in .dev.vars.
+# A real value in git would point every deploy at one person’s OAuth client.
+SITE_ORIGIN = ""
+GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_SECRET = ""
+APPLE_SERVICES_ID = ""
+APPLE_BUNDLE_ID = ""
+APPLE_TEAM_ID = ""
+APP_REDIRECT_URI = "learnlayer://auth/callback"
+DOWNLOAD_URL = ""
 
 [[durable_objects.bindings]]
 name = "GATE"
@@ -40,6 +50,14 @@ localConnectionString = "postgres://learnlayer:learnlayer@127.0.0.1:5432/learnla
 
 [dev]
 port = 8787
+
+# The Astro build (`npm run build` in landing/) is served on the same origin as the API,
+# so the session cookie does not need cross-site rules. `run_worker_first` keeps /v1 and
+# /health on this Worker when a static file would otherwise win.
+[assets]
+directory = "../landing/dist"
+binding = "ASSETS"
+run_worker_first = ["/v1/*", "/health"]
 
 # Free-tier test deployment (workers.dev). Deploy with: npx wrangler deploy --env test-free
 [env.test-free]
@@ -61,6 +79,14 @@ SPEND_KILL_SWITCH = "0"
 RATE_USER_PER_MINUTE = "30"
 RATE_IP_PER_MINUTE = "90"
 AUTH_PER_HOUR = "8"
+SITE_ORIGIN = "https://learnlayer-api-test.dinnisz.workers.dev"
+GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_SECRET = ""
+APPLE_SERVICES_ID = ""
+APPLE_BUNDLE_ID = ""
+APPLE_TEAM_ID = ""
+APP_REDIRECT_URI = "learnlayer://auth/callback"
+DOWNLOAD_URL = ""
 
 [[env.test-free.durable_objects.bindings]]
 name = "GATE"
@@ -69,3 +95,8 @@ class_name = "Gatekeeper"
 [[env.test-free.hyperdrive]]
 binding = "HYPERDRIVE"
 id = "a2230a8c340b4969886b88fa88501eba"
+
+[env.test-free.assets]
+directory = "../landing/dist"
+binding = "ASSETS"
+run_worker_first = ["/v1/*", "/health"]

@@ -1,0 +1,76 @@
+---
+// The method and the evidence. Pattern: Superhuman's full-width tinted band with one big statement:
+// here the study's one figure, then ask / one hint / the steps, and the study's details one click away.
+import type { Dict } from '../i18n';
+
+interface Props {
+  dict: Dict;
+}
+
+const { dict } = Astro.props;
+const p = dict.pedagogy;
+---
+
+<section class="section pedagogy" id={dict.ids.pedagogy} aria-labelledby="pedagogy-title">
+  <div class="wrap">
+    <h2 id="pedagogy-title" class="section-head" data-reveal>{p.title} <span class="muted">{p.titleMuted}</span></h2>
+
+    <div class="grid">
+      <aside class="stat" data-reveal aria-labelledby="evidence-title">
+        <h3 id="evidence-title" class="visually-hidden">{p.evidenceTitle}</h3>
+        <p class="n">{p.stat.n}</p>
+        <p class="l">{p.stat.l}</p>
+        <a class="src" href={p.citationUrl} rel="noopener" target="_blank">{p.statSource}</a>
+        <details>
+          <summary>{p.detailsLabel}</summary>
+          <p class="ctx">{p.statContext}</p>
+          <p class="hint">{p.statHint}</p>
+          <dl class="facts">
+            {p.facts.map((fact) => <div><dt>{fact.h}</dt><dd>{fact.p}</dd></div>)}
+          </dl>
+          <p class="limit">{p.limit}</p>
+          <p class="citation">{p.citation}</p>
+        </details>
+      </aside>
+
+      <ol class="flow">
+        {
+          p.flow.map((step, i) => (
+            <li class="step" data-reveal style={`--i:${i + 1}`}>
+              <span class="num" aria-hidden="true">{i + 1}</span>
+              <div>
+                <p class="h">{step.h}</p>
+                <p class="p">{step.p}</p>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+
+<style>
+  .pedagogy { margin-block: clamp(20px, 3vw, 36px); padding-block: clamp(44px, 6vw, 88px); background: #e8eff9; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: center; margin-top: clamp(28px, 4vw, 52px); }
+  .stat { display: grid; gap: 8px; justify-items: start; }
+  .n { color: var(--accent); font-size: clamp(5rem, 3rem + 7vw, 9rem); font-weight: 650; line-height: .95; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .l { max-width: 30ch; font-size: var(--step-lead); line-height: 1.35; letter-spacing: -.01em; }
+  .src { margin-top: 2px; color: var(--muted); font-size: .875rem; text-underline-offset: 3px; }
+  details { margin-top: 18px; width: 100%; max-width: 46ch; }
+  summary { cursor: pointer; color: var(--accent); font-size: .9375rem; font-weight: 560; }
+  details > * + * { margin-top: 12px; }
+  details p, .facts dd { color: var(--muted); font-size: .9375rem; line-height: 1.5; }
+  details summary + p { margin-top: 14px; }
+  .facts { display: grid; gap: 10px; margin: 14px 0 0; }
+  .facts dt { font-weight: 600; font-size: .9375rem; }
+  .facts dd { margin: 0; }
+  .citation { font-size: .875rem !important; }
+  .flow { list-style: none; margin: 0; padding: 0; }
+  .step { display: grid; grid-template-columns: 2.2rem 1fr; gap: 6px 14px; padding: clamp(20px, 2.4vw, 30px) 0; border-top: 1px solid rgba(8, 99, 214, .2); }
+  .step:last-child { border-bottom: 1px solid rgba(8, 99, 214, .2); }
+  .num { color: var(--accent); font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; padding-top: .45em; }
+  .h { font-size: var(--step-h3); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+  .p { margin-top: 6px; color: var(--muted); font-size: 1.0625rem; line-height: 1.5; max-width: 34ch; }
+  @media (max-width: 899px) { .grid { grid-template-columns: 1fr; gap: 28px; } .h { font-size: 1.25rem; } }
+</style>

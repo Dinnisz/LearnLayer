@@ -1,0 +1,713 @@
+{
+  "lang": "pt-PT",
+  "meta": {
+    "title": "LearnLayer · Um explicador dentro do teu PDF",
+    "description": "Clica numa pergunta, equação ou bloco de código de um PDF. O LearnLayer mostra a resposta e depois percorre os passos contigo, em cima da página: pergunta primeiro e dá, no máximo, uma pista. Para Mac.",
+    "ogLocale": "pt_PT"
+  },
+  "nav": {
+    "skip": "Saltar para o conteúdo",
+    "home": "LearnLayer, início",
+    "how": "Método",
+    "features": "Funcionalidades",
+    "pricing": "Preços",
+    "faq": "Perguntas",
+    "language": "Idioma",
+    "langShort": "EN",
+    "langLong": "English",
+    "download": "Descarregar para Mac",
+    "downloadShort": "Descarregar",
+    "signIn": "Entrar"
+  },
+  "ids": {
+    "features": "funcionalidades",
+    "pedagogy": "abordagem",
+    "privacy": "privacidade",
+    "pricing": "precos",
+    "faq": "perguntas",
+    "voice": "ouvir",
+    "demo": "demo",
+    "download": "download",
+    "who": "para-quem",
+    "showcase": "como-funciona",
+    "examples": "exemplos",
+    "figures": "figuras",
+    "layers": "camadas"
+  },
+  "hero": {
+    "title": [
+      "Clica numa pergunta.",
+      "Percebe-a passo a passo."
+    ],
+    "subtitle": "Mantém a tecla Option (⌥) premida e clica numa pergunta, num PDF ou numa página web. Os passos abrem por cima, um a um, com a resposta sempre à vista.",
+    "cta": "Descarregar para Mac",
+    "ctaNote": "Grátis para começar.",
+    "badgesLabel": "Compatibilidade",
+    "badges": [
+      "macOS 14 ou mais recente",
+      "Apple Silicon (M1 ou mais recente)",
+      "Voz em português de Portugal e em inglês"
+    ],
+    "gesture": {
+      "label": "Como funciona",
+      "pill": "⌥ + clique",
+      "a": {
+        "h": "Clica com ⌥ premido",
+        "p": "Na pergunta, em qualquer app. O menu abre ao lado: uma pista, deixa-me tentar, a solução ou a tua pergunta."
+      },
+      "b": {
+        "h": "Os passos abrem por cima",
+        "p": "Um a um, com a resposta sempre à vista."
+      },
+      "altA": "Captura real do LearnLayer por cima do Safari: o enunciado de uma pergunta de contagem e o menu «What do you want to do?» com quatro opções.",
+      "altB": "Captura real do LearnLayer por cima do Safari: a caixa Answer com 5 × 4! × 4! e os passos numerados por baixo.",
+      "note": "Os botões e menus da app estão, por agora, em inglês. As explicações vêm em português quando o exercício está em português.",
+      "title": "Clica. Os passos aparecem."
+    },
+    "worksOn": "Funciona por cima de"
+  },
+  "features": {
+    "title": "Gráficos, desenhados.",
+    "titleMuted": "",
+    "code": {
+      "name": "Código, com as cores do teu editor",
+      "body": "As linhas e a indentação do exercício ficam como estão, com as cores do teu editor."
+    },
+    "figures": {
+      "name": "Desenha o que as palavras não dizem",
+      "body": "Gráficos, histogramas e áreas sob uma curva são desenhados para ti, a preto, branco e um só azul."
+    },
+    "intro": "",
+    "gallery": {
+      "label": "Mais figuras desenhadas pela app",
+      "note": "Capturas reais. As legendas das figuras seguem a língua do exercício.",
+      "prev": "Anterior",
+      "next": "Seguinte",
+      "items": [
+        {
+          "src": "/figs/f04.webp",
+          "h": "Integral",
+          "p": "Área sob a curva, desenhada barra a barra."
+        },
+        {
+          "src": "/figs/f06.webp",
+          "h": "Trigonometria",
+          "p": "Seno e cosseno lidos na circunferência."
+        },
+        {
+          "src": "/figs/f14.webp",
+          "h": "Física · cinemática",
+          "p": "Um gráfico velocidade–tempo, com os troços."
+        },
+        {
+          "src": "/figs/f16.webp",
+          "h": "Física · lançamento",
+          "p": "Trajetória, altura máxima e alcance."
+        },
+        {
+          "src": "/figs/f17.webp",
+          "h": "Física · forças",
+          "p": "Um corpo num plano inclinado."
+        },
+        {
+          "src": "/figs/f12.webp",
+          "h": "Estatística",
+          "p": "Um histograma com as frequências."
+        },
+        {
+          "src": "/figs/f18.webp",
+          "h": "Eletricidade",
+          "p": "Um circuito simples em série."
+        },
+        {
+          "src": "/figs/f20.webp",
+          "h": "Ótica",
+          "p": "Objeto, lente e imagem."
+        }
+      ]
+    }
+  },
+  "pedagogy": {
+    "title": "A resposta está lá.",
+    "titleMuted": "O que se aprende está nos passos.",
+    "body": "Vês sempre para onde vais. Depois o LearnLayer pergunta primeiro, dá no máximo uma pista e mostra os passos um a um.",
+    "flow": [
+      {
+        "h": "Pergunta.",
+        "p": "Uma pergunta que te leva à ideia."
+      },
+      {
+        "h": "Uma pista.",
+        "p": "Se ficares preso. Nunca mais do que uma."
+      },
+      {
+        "h": "Os passos.",
+        "p": "Um a um, cada um com os dados sublinhados."
+      }
+    ],
+    "citationUrl": "https://doi.org/10.1073/pnas.2422633122",
+    "source": "Ler o estudo (doi.org/10.1073/pnas.2422633122)",
+    "evidenceTitle": "O estudo por trás desta escolha",
+    "facts": [
+      {
+        "h": "Quem",
+        "p": "Cerca de 1000 alunos do ensino secundário, numa escola da Turquia."
+      },
+      {
+        "h": "Como",
+        "p": "Ensaio controlado em aulas de matemática. Três grupos praticaram: com um assistente de IA de uso livre, com um assistente que dava pistas em vez de respostas, ou sem IA. O teste final foi feito sem IA."
+      },
+      {
+        "h": "O que mostrou",
+        "p": "O grupo com o assistente de uso livre teve resultados 17% piores no teste final do que o grupo sem IA. Com o assistente que dava pistas, esse prejuízo desapareceu em grande parte."
+      }
+    ],
+    "citation": "Bastani, H., Bastani, O., Sungu, A., Ge, H., Kabakcı, Ö. e Mariman, R. (2025). Generative AI without guardrails can harm learning: Evidence from high school mathematics. PNAS, 122(26), e2422633122.",
+    "limit": "O estudo não foi feito com o LearnLayer. É a razão pela qual perguntamos primeiro e damos no máximo uma pista, e não uma medida do nosso resultado.",
+    "stat": {
+      "n": "−17%",
+      "l": "de pontuação no teste final para quem praticou com um assistente de IA sem restrições, face a quem não teve IA."
+    },
+    "statHint": "Com um assistente que dava pistas em vez de respostas, esse prejuízo desapareceu em grande parte.",
+    "detailsLabel": "Como foi feito o estudo",
+    "statContext": "Ensaio controlado com cerca de 1000 alunos do secundário. A praticar, o assistente livre subiu as notas 48%; no teste final, sem IA, esses alunos ficaram 17% abaixo de quem nunca o usou.",
+    "statSource": "Bastani et al., PNAS 2025"
+  },
+  "privacy": {
+    "title": "Os teus PDFs ficam no teu Mac.",
+    "items": [
+      {
+        "h": "Só o exercício sai do Mac.",
+        "p": "Para o explicar, o LearnLayer envia apenas esse excerto (o texto e, se for preciso, a imagem dessa zona) ao serviço de IA, sem o teu nome. Não fica guardado."
+      },
+      {
+        "h": "A conta é só um email.",
+        "p": "Sem palavras-passe e sem perfil. Sem cookies neste site e sem rastreio na app."
+      },
+      {
+        "h": "É IA, e pode errar.",
+        "p": "O LearnLayer verifica as contas sempre que pode antes de mostrar uma resolução. Se um passo parecer errado, diz-nos."
+      }
+    ],
+    "more": "Ler a política de privacidade"
+  },
+  "pricing": {
+    "title": "Grátis para começar.",
+    "titleMuted": "Um plano pago quando precisares de mais.",
+    "monthly": "Mensal",
+    "annual": "Anual",
+    "billingLabel": "Período de faturação",
+    "compare": "Comparar planos",
+    "perMonth": "/ mês",
+    "perYear": "/ ano",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Grátis",
+        "monthly": "0 €",
+        "annual": "0 €",
+        "monthlyNote": "",
+        "annualNote": "",
+        "badge": "",
+        "reason": "Experimenta com exercícios reais.",
+        "limits": [
+          "40",
+          "8"
+        ],
+        "cta": "Começar",
+        "ctaAnnual": "Começar"
+      },
+      {
+        "id": "paid",
+        "name": "Pago",
+        "monthly": "20 €",
+        "annual": "Em breve",
+        "monthlyNote": "IVA incluído",
+        "annualNote": "",
+        "badge": "",
+        "reason": "Limites mais altos em cada dia de estudo.",
+        "limits": [
+          "2 000",
+          "150"
+        ],
+        "cta": "Comprar",
+        "ctaAnnual": "Em breve"
+      }
+    ],
+    "rows": [
+      {
+        "label": "Explicações por mês",
+        "cells": [
+          "40",
+          "2 000"
+        ]
+      },
+      {
+        "label": "Explicações por dia",
+        "cells": [
+          "8",
+          "150"
+        ]
+      },
+      {
+        "label": "Plano anual",
+        "cells": [
+          "—",
+          "Em breve"
+        ]
+      }
+    ],
+    "notes": [
+      "O plano grátis tem 8 explicações por dia e 40 por mês. O pago tem 150 por dia e 2 000 por mês.",
+      "Depois do limite, as explicações param até ao dia ou mês seguinte.",
+      "Preços com IVA incluído. A Paddle é a revendedora oficial. O plano anual ainda não tem preço."
+    ],
+    "limits": "Ver todos os limites",
+    "vat": "Preços com IVA incluído. Cancelas quando quiseres.",
+    "limitLabels": [
+      "Explicações por mês",
+      "Por dia"
+    ]
+  },
+  "faq": {
+    "title": "Perguntas frequentes.",
+    "items": [
+      {
+        "q": "Isto não é só dar-me as respostas?",
+        "a": "A resposta está à vista, por isso sabes para onde vais, mas o que se aprende está nos passos. O LearnLayer pergunta primeiro, dá no máximo uma pista e mostra os passos um a um. Foi feito para perceberes, não para copiares."
+      },
+      {
+        "q": "Funciona com os meus PDFs?",
+        "a": "Sim: fichas, manuais, sebentas, materiais de cursos e preparação para certificações. PDFs com texto selecionável dão os melhores resultados. Os digitalizados também funcionam, mas são mais lentos."
+      },
+      {
+        "q": "Funciona no Windows, iPad ou telemóvel?",
+        "a": "Para já, só no Mac (macOS 14 ou mais recente, com Apple Silicon). Outras plataformas ainda não."
+      },
+      {
+        "q": "As respostas estão sempre certas?",
+        "a": "Nenhuma IA é infalível. O LearnLayer verifica as contas sempre que pode antes de mostrar a resolução e volta a tentar com mais cuidado quando uma verificação falha. Se algo parecer errado, diz-nos."
+      },
+      {
+        "q": "Posso cancelar?",
+        "a": "Sim, a qualquer momento. Manténs o acesso até ao fim do período pago e as tuas revisões ficam no teu Mac. Os preços incluem IVA e o pagamento é processado pela Paddle."
+      }
+    ]
+  },
+  "final": {
+    "lead": "Descarrega o LearnLayer e clica na tua primeira pergunta.",
+    "body": "Para Mac · Grátis para começar."
+  },
+  "footer": {
+    "privacy": "Privacidade",
+    "terms": "Termos",
+    "complaints": "Livro de Reclamações Eletrónico",
+    "madeIn": "Feito em Portugal.",
+    "ai": "O LearnLayer usa IA; pode errar.",
+    "rights": "LearnLayer",
+    "statement": "Um explicador dentro do teu PDF, para quem quer aprender.",
+    "legal": "Legal",
+    "language": "Idioma"
+  },
+  "routes": {
+    "home": "/",
+    "privacy": "/privacidade/",
+    "terms": "/termos/",
+    "otherHome": "/en/",
+    "otherPrivacy": "/en/privacy/",
+    "otherTerms": "/en/terms/",
+    "login": "/login/",
+    "signup": "/signup/",
+    "account": "/account/",
+    "pricing": "/pricing/",
+    "download": "/download/",
+    "checkout": "/checkout/",
+    "checkoutSuccess": "/checkout/success/"
+  },
+  "legal": {
+    "draft": "",
+    "updated": "Última atualização: 21 de outubro de 2026",
+    "back": "Voltar à página inicial",
+    "privacy": {
+      "title": "Política de privacidade",
+      "description": "Que dados o LearnLayer recolhe, para quê, e como os podes apagar.",
+      "sections": [
+        {
+          "h": "Quem somos",
+          "p": [
+            "O LearnLayer é uma app de estudo para Mac, feita em Portugal."
+          ]
+        },
+        {
+          "h": "Neste site",
+          "p": [
+            "A página inicial não te segue entre sites e não tem publicidade. Quando entras, o site guarda uma sessão num cookie HttpOnly e um código contra pedidos falsos, só para a tua conta. Podes apagar a conta na página Conta. As faturas ficam na Paddle, que é quem cobra."
+          ]
+        },
+        {
+          "h": "Para que usamos os dados da conta",
+          "p": [
+            "Para criar a tua conta, gerir o teu plano e responder a pedidos de ajuda. Podes pedir-nos para os apagar a qualquer momento, sem custos."
+          ]
+        },
+        {
+          "h": "Na app",
+          "p": [
+            "Os teus PDFs ficam no teu Mac. Para explicar um exercício, enviamos só esse excerto (texto e, se for preciso, a imagem dessa zona) ao serviço de IA, sem o teu nome. Não guardamos o conteúdo dos excertos: registamos apenas números de utilização, como quantas explicações usaste no mês.",
+            "A conta guarda apenas o teu email, o plano, a referência de cliente na Paddle e os contadores de utilização."
+          ]
+        },
+        {
+          "h": "Subcontratantes",
+          "p": [
+            "Cloudflare: alojamento do site, na União Europeia.",
+            "Na app: Paddle (pagamentos, como revendedor oficial) e os fornecedores de IA que geram as explicações, sem retenção de dados."
+          ]
+        },
+        {
+          "h": "Idade",
+          "p": [
+            "Em Portugal, a idade de consentimento digital é 13 anos. Se tiveres menos de 13 anos, precisas da autorização de um dos pais ou do teu encarregado de educação."
+          ]
+        },
+        {
+          "h": "Durante quanto tempo",
+          "p": [
+            "Guardamos os dados da conta enquanto a tiveres e apagamo-los quando o pedires."
+          ]
+        },
+        {
+          "h": "Os teus direitos",
+          "p": [
+            "Podes pedir acesso, retificação, apagamento ou portabilidade dos teus dados, e retirar o consentimento, escrevendo-nos a partir do email da tua conta.",
+            "Podes também apresentar reclamação à Comissão Nacional de Proteção de Dados (<a href=\"https://www.cnpd.pt/\" rel=\"noopener\">cnpd.pt</a>)."
+          ]
+        },
+        {
+          "h": "Inteligência artificial",
+          "p": [
+            "O LearnLayer usa IA para gerar explicações. Pode errar: confirma sempre os resultados importantes e diz-nos quando algo parecer errado."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Termos de utilização",
+      "description": "As regras para usar o site e a app LearnLayer.",
+      "sections": [
+        {
+          "h": "O serviço",
+          "p": [
+            "O LearnLayer é uma app de estudo para Mac. Este site apresenta a app e dá acesso à sua descarga e aos planos."
+          ]
+        },
+        {
+          "h": "Planos e preços",
+          "p": [
+            "Há um plano grátis para começar. Os preços apresentados incluem IVA e podem mudar; a alteração só se aplica ao período seguinte.",
+            "Os pagamentos são processados pela Paddle, que atua como revendedor oficial. Podes cancelar a qualquer momento e manténs o acesso até ao fim do período pago."
+          ]
+        },
+        {
+          "h": "Os teus PDFs",
+          "p": [
+            "Só deves abrir no LearnLayer PDFs que tens o direito de usar. Os ficheiros continuam a ser teus e ficam no teu Mac."
+          ]
+        },
+        {
+          "h": "Inteligência artificial",
+          "p": [
+            "As explicações são geradas por IA. O LearnLayer verifica as contas sempre que possível, mas pode errar. Confirma sempre os resultados importantes."
+          ]
+        },
+        {
+          "h": "Uso aceitável",
+          "p": [
+            "Usa o LearnLayer para aprender. Não tentes usar o serviço para outros fins, contornar os limites dos planos ou aceder a contas de outras pessoas."
+          ]
+        },
+        {
+          "h": "Reclamações e lei aplicável",
+          "p": [
+            "Aplica-se a lei portuguesa. Podes apresentar reclamação no <a href=\"https://www.livroreclamacoes.pt/\" rel=\"noopener\">Livro de Reclamações Eletrónico</a>."
+          ]
+        },
+        {
+          "h": "Alterações",
+          "p": [
+            "Se estes termos mudarem, atualizamos a data no topo desta página e, se a mudança for importante, avisamos os utilizadores da app."
+          ]
+        }
+      ]
+    }
+  },
+  "shots": {
+    "figureMobile": "O gráfico que o LearnLayer desenha na pergunta de Física: d em função de h/1,50, cinco pontos e a reta de ajuste a tracejado.",
+    "code": "O LearnLayer num exercício de programação: a resposta, o passo 1 e uma função Python que soma os números pares, com as cores do editor e a indentação."
+  },
+  "demo": {
+    "caption": "Captura real em ecrã inteiro: o LearnLayer numa pergunta de contagem do exame nacional.",
+    "alt": "Captura real do LearnLayer: a pergunta 1 (oito livros, quatro policiais), a resposta 5 × 4! × 4! e quatro passos numerados, com as fórmulas à direita."
+  },
+  "voice": {
+    "title": "Ouve a explicação.",
+    "titleMuted": "",
+    "body": "Gráfico, fórmulas e voz, em sincronia.",
+    "caption": "Gravação real. A voz é a da própria app.",
+    "listen": "Ouvir",
+    "mute": "Pausa",
+    "alt": "Gravação real do LearnLayer: um exercício de um carro a acelerar, com o gráfico v–t, as fórmulas e a mascote a explicar em voz alta.",
+    "media": "ex/car-pt",
+    "mediaMobile": "ex/car-pt",
+    "altMobile": "Gravação real do LearnLayer: um exercício de um carro a acelerar, com o gráfico v–t, as fórmulas e a mascote a explicar em voz alta.",
+    "again": "Ouvir outra vez",
+    "poster": "ex/car-pt-poster.jpg"
+  },
+  "showcase": {
+    "title": "Pergunta primeiro.",
+    "titleMuted": "Explica depois, na própria página.",
+    "rows": [
+      {
+        "h": "Primeiro tentas. Se ficares preso, uma pista.",
+        "p": "O LearnLayer não despeja a resolução: dá no máximo uma pista e deixa-te tentar. A solução completa continua a um clique, no botão Solution."
+      },
+      {
+        "h": "A mascote sublinha o que importa.",
+        "p": "Cada passo sublinha no enunciado a frase de que fala e repete essa frase a azul por baixo, para ligares a conta à pergunta."
+      }
+    ],
+    "alts": [
+      "Captura real do LearnLayer: uma pista sobre extremos e concavidade, o passo 1 «Sinal de f′» com a fórmula e os botões Let me try e Solution.",
+      "Captura real do LearnLayer: o passo 2 «Proposição I», com a mesma frase do enunciado sublinhada a azul por baixo do passo."
+    ],
+    "zoom": "Abrir captura em tamanho real",
+    "swipe": "Desliza para ver a captura toda."
+  },
+  "who": {
+    "title": "Para quem é.",
+    "titleMuted": "Para quem aprende com um PDF.",
+    "items": [
+      {
+        "h": "Prepara um exame",
+        "p": "Clica na pergunta em que ficaste preso.",
+        "img": "chem",
+        "alt": "Captura real do LearnLayer: uma molécula de ácido lático e a pergunta de Física e Química com quatro opções."
+      },
+      {
+        "h": "Lê por curiosidade",
+        "p": "Clica no que não percebeste. A explicação aparece na página.",
+        "img": "text",
+        "alt": "Captura real do LearnLayer: um poema de Cesário Verde com as frases-chave destacadas."
+      },
+      {
+        "h": "Retoma os estudos",
+        "p": "Cursos, certificações, código: com os teus materiais.",
+        "img": "code",
+        "alt": "Captura real do LearnLayer: um bloco de código Java e o menu com a dica, deixa-me tentar e a resolução."
+      }
+    ]
+  },
+  "examples": {
+    "title": "Vê como explica.",
+    "tabs": [
+      "Texto",
+      "Química",
+      "Código"
+    ],
+    "keys": [
+      "port",
+      "chem",
+      "code"
+    ],
+    "captions": [
+      "Frases-chave destacadas. Resposta construída contigo.",
+      "Molécula 3D, uma pista, três passos.",
+      "Que linha não compila? Mostra-te."
+    ],
+    "alts": [
+      "Gravação real do LearnLayer: texto de Cesário Verde com as frases-chave destacadas e a resposta a ser construída.",
+      "Gravação real do LearnLayer: molécula de ácido lático em 3D, uma pista e três passos sobre a ligação C=O.",
+      "Gravação real do LearnLayer: a mascote destaca, linha a linha, o código Java que não compila."
+    ],
+    "replay": "Repetir",
+    "play": "Ver"
+  },
+  "tryit": {
+    "title": "Experimenta.",
+    "chips": [
+      "Pergunta",
+      "Dica",
+      "Resolução",
+      "Mascote"
+    ],
+    "reset": "Recomeçar",
+    "note": "Gravação real da app, cortada em segmentos. Clica por qualquer ordem.",
+    "alt": "Gravação real do LearnLayer: uma equação diferencial de um teste de CDI3 numa página de PDF, com o menu «O que queres fazer?»."
+  },
+  "ways": {
+    "title": "Abre de duas formas.",
+    "items": [
+      {
+        "src": "open-q14",
+        "cap": "⌥ + clique numa pergunta.",
+        "alt": "Gravação de ecrã: uma pergunta de exame no leitor do LearnLayer abre no painel com quatro opções."
+      },
+      {
+        "src": "notch",
+        "cap": "Ou passa o rato pelo notch.",
+        "alt": "Gravação de ecrã: o cursor vai ao notch e o painel do LearnLayer abre a partir dele."
+      }
+    ]
+  },
+  "layers": {
+    "title": "Camada a camada.",
+    "cards": [
+      {
+        "file": "1-graph.webp",
+        "w": 944,
+        "h": 592,
+        "label": "Gráficos desenhados",
+        "alt": "Gráfico de uma área sob a curva, desenhado pela app, com pontos e legendas."
+      },
+      {
+        "file": "2-geo.webp",
+        "w": 944,
+        "h": 592,
+        "label": "Figuras geométricas",
+        "alt": "Figura de um bloco num plano inclinado, com as forças desenhadas."
+      },
+      {
+        "file": "3-cascade.jpg",
+        "w": 1600,
+        "h": 1000,
+        "label": "Passos em cascata",
+        "alt": "Resposta e passos com fórmulas, um a um, de um exercício de cinemática."
+      },
+      {
+        "file": "4-molecule.jpg",
+        "w": 1600,
+        "h": 1000,
+        "label": "Molécula em 3D",
+        "alt": "Modelo tridimensional do ácido lático, com legenda, sobre a página."
+      },
+      {
+        "file": "5-code.jpg",
+        "w": 1600,
+        "h": 621,
+        "label": "Código sublinhado",
+        "alt": "Bloco de código Java com a primeira linha sublinhada."
+      },
+      {
+        "file": "6-text.jpg",
+        "w": 1600,
+        "h": 1000,
+        "label": "Pontos-chave no texto",
+        "alt": "Texto com frases destacadas e os pontos-chave ao lado."
+      },
+      {
+        "file": "7-zoom.jpg",
+        "w": 1600,
+        "h": 621,
+        "label": "Mascote com zoom",
+        "alt": "A mascote amplia uma linha de código enquanto explica."
+      }
+    ]
+  },
+  "gate": {
+    "loginTitle": "Entrar",
+    "signupTitle": "Criar conta",
+    "loginLead": "A mesma conta na app e no site. O Google, a Apple ou um código por e-mail.",
+    "signupLead": "Cria a conta com o Google, a Apple ou um código por e-mail. É a mesma conta na app.",
+    "google": "Iniciar sessão com o Google",
+    "apple": "Iniciar sessão com a Apple",
+    "or": "ou",
+    "emailLabel": "E-mail",
+    "emailPlaceholder": "tu@escola.pt",
+    "send": "Enviar código",
+    "codeLabel": "Código de 6 dígitos",
+    "verify": "Continuar",
+    "resend": "Enviar outro código",
+    "sent": "Enviámos um código de 6 dígitos.",
+    "back": "Voltar",
+    "errors": {
+      "not_configured": "Este início de sessão ainda não está configurado.",
+      "bad_code": "Esse código não serviu. Tenta outra vez.",
+      "rate_limited": "Demasiadas tentativas. Espera um minuto.",
+      "expired": "Esse início de sessão expirou. Tenta outra vez.",
+      "replayed": "Esse início de sessão já foi usado. Tenta outra vez.",
+      "unverified": "Esse e-mail ainda não está confirmado.",
+      "unverified_email": "Esse e-mail ainda não está confirmado.",
+      "network": "Não foi possível falar com o LearnLayer. Tenta outra vez.",
+      "bad_request": "Esse link de início de sessão não serviu. Tenta outra vez.",
+      "bad_token": "Esse início de sessão não serviu. Tenta outra vez.",
+      "cancelled": "O início de sessão foi cancelado.",
+      "email_failed": "Não foi possível enviar o código. Tenta outra vez.",
+      "bad_email": "Escreve o e-mail que queres usar."
+    }
+  },
+  "accountPage": {
+    "title": "Conta",
+    "description": "O teu plano, o uso deste mês e a subscrição.",
+    "lead": "O plano e as explicações que usaste.",
+    "signedOut": "Ainda não tens sessão neste browser.",
+    "signIn": "Entrar",
+    "plan": "Plano",
+    "free": "Grátis",
+    "paid": "Pago",
+    "usage": "Uso",
+    "explanations": "{used} de {limit} explicações este mês",
+    "daily": "{used} de {limit} hoje",
+    "manage": "Gerir subscrição",
+    "upgrade": "Passar para o plano de 20 €/mês",
+    "signOut": "Sair",
+    "deleteTitle": "Apagar a conta",
+    "deleteBody": "Apaga o e-mail, a sessão e os contadores neste serviço. As faturas ficam na Paddle, que é quem cobra. Esta ação não se desfaz.",
+    "deleteLabel": "Escreve o teu e-mail para confirmar",
+    "delete": "Apagar a conta",
+    "deleted": "A conta foi apagada.",
+    "noSubscription": "Ainda não há uma subscrição para gerir.",
+    "paddleMissing": "A Paddle ainda não está configurada.",
+    "confirmEmail": "O e-mail não coincide com o da conta.",
+    "network": "Não foi possível falar com o LearnLayer. Tenta outra vez."
+  },
+  "pricingPage": {
+    "title": "Preços",
+    "description": "O plano pago do LearnLayer: 20 € por mês. O anual ainda não está à venda.",
+    "lead": "Um plano pago. O mesmo preço na app e aqui.",
+    "monthlyName": "Mensal",
+    "monthlyPrice": "20 €",
+    "perMonth": "/mês",
+    "monthlyNote": "Limites mais altos em cada dia de estudo.",
+    "yearlyName": "Anual",
+    "yearlyPrice": "Preço a anunciar",
+    "yearlyNote": "Ainda não está à venda.",
+    "buy": "Continuar",
+    "yearlyClosed": "O plano anual ainda não está à venda.",
+    "vat": "IVA incluído. A cobrança é da Paddle, em sandbox até o domínio existir."
+  },
+  "downloadPage": {
+    "title": "Descarregar",
+    "description": "O LearnLayer para Mac.",
+    "lead": "A app para Mac.",
+    "ready": "Descarregar para Mac",
+    "pending": "O ficheiro ainda não está publicado. Quando estiver, o botão abre-o daqui.",
+    "open": "Já tens a app? Entrar"
+  },
+  "checkoutPage": {
+    "title": "Pagamento",
+    "description": "Checkout do plano LearnLayer.",
+    "lead": "A abrir o checkout…",
+    "needLogin": "Entra primeiro. O pagamento fica ligado à tua conta.",
+    "yearlyClosed": "O plano anual ainda não está à venda.",
+    "already": "Já tens um plano ativo.",
+    "paddleMissing": "A Paddle ainda não está configurada. Nada foi cobrado.",
+    "back": "Voltar aos preços"
+  },
+  "successPage": {
+    "title": "Pagamento recebido",
+    "description": "Volta à app LearnLayer.",
+    "lead": "Se o pagamento sandbox correu, o plano atualiza na app.",
+    "open": "Abrir o LearnLayer",
+    "account": "Ver a conta neste browser"
+  }
+}

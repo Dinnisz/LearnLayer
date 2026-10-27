@@ -1,0 +1,114 @@
+---
+import Base from '../layouts/Base.astro';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+const other = useDict(locale === 'pt' ? 'en' : 'pt');
+const page = dict.pricingPage;
+---
+
+<Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.pricing} altPath={other.routes.pricing}>
+  <section class="sheet">
+    <h1>{page.title}</h1>
+    <p class="lead">{page.lead}</p>
+    <div class="cards">
+      <article class="card">
+        <h2>{page.monthlyName}</h2>
+        <p class="price"><span data-price>{page.monthlyPrice}</span> <span class="per">{page.perMonth}</span></p>
+        <p>{page.monthlyNote}</p>
+        <a class="button" href={`${dict.routes.checkout}?interval=month`}>{page.buy}</a>
+      </article>
+      <article class="card">
+        <h2>{page.yearlyName}</h2>
+        <p class="price">{page.yearlyPrice}</p>
+        <p>{page.yearlyNote}</p>
+        <button class="button is-ink" type="button" disabled>{page.yearlyClosed}</button>
+      </article>
+    </div>
+    <p class="vat">{page.vat}</p>
+  </section>
+</Base>
+
+<script>
+  const showLivePrice = async () => {
+    const node = document.querySelector<HTMLElement>("[data-price]");
+    const response = await fetch("/v1/site");
+    if (!response.ok || !node) return;
+    const body = (await response.json()) as { monthlyPriceCents?: number; currency?: string };
+    if (typeof body.monthlyPriceCents !== "number") return;
+    const amount = body.monthlyPriceCents / 100;
+    node.textContent = new Intl.NumberFormat(document.documentElement.lang, {
+      style: "currency",
+      currency: body.currency || "EUR",
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
+  showLivePrice();
+</script>
+
+<style>
+  .sheet {
+    max-width: 860px;
+    margin: clamp(28px, 6vw, 72px) auto 80px;
+    padding-inline: var(--margin);
+  }
+
+  h1 {
+    font-size: var(--step-head);
+    letter-spacing: -0.03em;
+  }
+
+  .lead,
+  .vat {
+    color: var(--muted);
+  }
+
+  .lead {
+    margin: 10px 0 22px;
+  }
+
+  .cards {
+    display: grid;
+    gap: 16px;
+  }
+
+  @media (min-width: 720px) {
+    .cards {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .card {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    padding: 22px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .price {
+    font-size: var(--step-h3);
+    letter-spacing: -0.03em;
+  }
+
+  .per {
+    color: var(--muted);
+    font-size: 1rem;
+  }
+
+  .button {
+    margin-top: 8px;
+  }
+
+  .vat {
+    margin-top: 16px;
+    font-size: 0.875rem;
+  }
+</style>

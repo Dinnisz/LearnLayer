@@ -1,0 +1,77 @@
+---
+import Base from '../layouts/Base.astro';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+const other = useDict(locale === 'pt' ? 'en' : 'pt');
+const page = dict.checkoutPage;
+const copy = {
+  ...page,
+  login: dict.routes.login,
+  pricing: dict.routes.pricing,
+};
+---
+
+<Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.checkout} altPath={other.routes.checkout}>
+  <section class="sheet">
+    <h1>{page.title}</h1>
+    <p class="lead" data-status>{page.lead}</p>
+    <p><a data-back href={dict.routes.pricing}>{page.back}</a></p>
+  </section>
+  <script type="application/json" id="checkout-copy" set:html={JSON.stringify(copy)} />
+</Base>
+
+<script>
+  import { api, paddleHost, readCopy } from '../scripts/api';
+
+  const startCheckout = async () => {
+    const copy = readCopy<Record<string, string>>("checkout-copy");
+    const status = document.querySelector<HTMLElement>("[data-status]");
+    const say = (text: string) => {
+      if (status) status.textContent = text;
+    };
+    const interval = new URLSearchParams(location.search).get("interval") === "year" ? "year" : "month";
+    const next = `${location.pathname}${location.search}`;
+    const me = await api("/v1/me");
+    if (me.status === 401) {
+      say(copy.needLogin);
+      location.href = `${copy.login}?next=${encodeURIComponent(next)}`;
+      return;
+    }
+    if (interval === "year") {
+      say(copy.yearlyClosed);
+      return;
+    }
+    const response = await api("/v1/billing/checkout", { method: "POST", body: JSON.stringify({ interval: "month" }) });
+    const body = (await response.json().catch(() => ({}))) as { url?: string | null; stub?: boolean; error?: { code?: string } };
+    if (response.status === 409 && body.error?.code === "yearly_unpriced") say(copy.yearlyClosed);
+    else if (response.status === 409) say(copy.already);
+    else if (body.stub || !body.url) say(copy.paddleMissing);
+    else if (paddleHost(body.url)) location.href = body.url;
+    else say(copy.paddleMissing);
+  };
+  startCheckout();
+</script>
+
+<style>
+  .sheet {
+    max-width: 640px;
+    margin: clamp(28px, 6vw, 72px) auto 80px;
+    padding-inline: var(--margin);
+  }
+
+  h1 {
+    font-size: var(--step-head);
+    letter-spacing: -0.03em;
+  }
+
+  .lead {
+    color: var(--muted);
+    margin: 10px 0 22px;
+  }
+</style>

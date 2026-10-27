@@ -1,0 +1,60 @@
+---
+import Base from '../layouts/Base.astro';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+const other = useDict(locale === 'pt' ? 'en' : 'pt');
+const page = dict.downloadPage;
+---
+
+<Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.download} altPath={other.routes.download}>
+  <section class="sheet">
+    <h1>{page.title}</h1>
+    <p class="lead">{page.lead}</p>
+    <p data-pending>{page.pending}</p>
+    <p><a href={dict.routes.login}>{page.open}</a></p>
+  </section>
+  <script type="application/json" id="download-copy" set:html={JSON.stringify({ ready: page.ready })} />
+</Base>
+
+<script>
+  import { readCopy } from '../scripts/api';
+
+  const showDownload = async () => {
+    const copy = readCopy<{ ready: string }>("download-copy");
+    const response = await fetch("/v1/site");
+    if (!response.ok) return;
+    const body = (await response.json()) as { downloadUrl?: string | null };
+    if (!body.downloadUrl || !body.downloadUrl.startsWith("https://")) return;
+    const pending = document.querySelector("[data-pending]");
+    const link = document.createElement("a");
+    link.className = "button";
+    link.href = body.downloadUrl;
+    link.textContent = copy.ready;
+    pending?.replaceWith(link);
+  };
+  showDownload();
+</script>
+
+<style>
+  .sheet {
+    max-width: 640px;
+    margin: clamp(28px, 6vw, 72px) auto 80px;
+    padding-inline: var(--margin);
+  }
+
+  h1 {
+    font-size: var(--step-head);
+    letter-spacing: -0.03em;
+  }
+
+  .lead {
+    color: var(--muted);
+    margin: 10px 0 22px;
+  }
+</style>

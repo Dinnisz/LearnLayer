@@ -1,0 +1,158 @@
+---
+// Try it: free exploration of one real recording of the app (a calculus test item, in the reader's own
+// language), cut into real segments with one static crop, so every state has the same scale and
+// position. Nothing here redraws the app. The five tabs play their real segment in any order, starting from the real
+// frame that precedes it; the mascot tab ends back on the solution.
+import type { Dict } from '../i18n';
+interface Props { dict: Dict }
+const { dict } = Astro.props;
+const t = dict.tryit;
+const lang = dict.lang.startsWith('en') ? 'en' : 'pt';
+// Frame size of the cut, the part of its width a phone shows at once, and how far right (0–1) a phone scrolls in
+// each state (0 = plain page … 5 = explained better).
+const cfg = {
+  pt: { w: 2240, h: 1346, vis: 0.45, pan: [0, 0, 0, 0.4, 0.4] },
+  en: { w: 2240, h: 1250, vis: 0.45, pan: [0, 0, 0, 0.3, 0.3] },
+}[lang];
+const base = `/media/idemo/${lang}`;
+---
+<section class="section idemo" id={dict.ids.demo} aria-labelledby="idemo-title">
+  <div class="wrap">
+    <h2 id="idemo-title" class="section-head" data-reveal>{t.title}</h2>
+    <div class="idemo-box" data-idemo data-state="1" data-base={base} data-pan={cfg.pan.join(',')} style={`--ar:${cfg.w} / ${cfg.h};--arm:${cfg.w * cfg.vis} / ${cfg.h};--mz:${(100 / cfg.vis).toFixed(1)}%`}>
+      <div class="idemo-bar" role="group" aria-label={t.title}>
+        <div class="idemo-tabs">
+          {t.chips.map((label, i) => (
+            <button type="button" class="idemo-tab" data-seg={i + 1}>
+              <span class="idemo-n" aria-hidden="true">{i + 1}</span>{label}
+            </button>
+          ))}
+          <span class="idemo-ink" aria-hidden="true"></span>
+        </div>
+        <button type="button" class="idemo-reset" data-reset hidden>
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"></path><path d="M4 4v5h5"></path></svg>{t.reset}
+        </button>
+      </div>
+      <div class="idemo-stage">
+        <div class="idemo-world">
+          <img class="idemo-still" src={`${base}/s1-end.jpg`} alt={t.alt} width={cfg.w} height={cfg.h} />
+          <video class="idemo-video" muted playsinline preload="none" aria-hidden="true"></video>
+        </div>
+      </div>
+      <p class="idemo-note">{t.note}</p>
+    </div>
+  </div>
+</section>
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('[data-idemo]')) {
+    const base = box.dataset.base!;
+    const pans = box.dataset.pan!.split(',').map(Number);
+    const stage = box.querySelector<HTMLElement>('.idemo-stage')!;
+    const video = box.querySelector('video')!;
+    const still = box.querySelector<HTMLImageElement>('.idemo-still')!;
+    const chips = [...box.querySelectorAll<HTMLButtonElement>('.idemo-tab')];
+    const reset = box.querySelector<HTMLButtonElement>('[data-reset]')!;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const webm = video.canPlayType('video/webm; codecs="vp9"') !== '';
+    const src = (n: number) => `${base}/s${n}.${webm ? 'webm' : 'mp4'}`;
+    const frame = (n: number) => `${base}/s${Math.max(1, n)}-end.jpg`;
+    // On phones the stage scrolls sideways; each state brings the relevant part into view.
+    const pan = (n: number) => {
+      const room = stage.scrollWidth - stage.clientWidth;
+      if (room > 0) stage.scrollTo({ left: room * (pans[n] ?? 0), behavior: reduce.matches ? 'auto' : 'smooth' });
+    };
+    let state = 1;
+    // The blue rule under the active tab slides to it; the mascot segment ends on the solution, so it keeps its own tab.
+    const ink = box.querySelector<HTMLElement>('.idemo-ink')!;
+    const tabs = box.querySelector<HTMLElement>('.idemo-tabs')!;
+    const mark = (n: number) => {
+      chips.forEach((c, i) => { if (i + 1 === n) c.setAttribute('aria-current', 'step'); else c.removeAttribute('aria-current'); });
+      const c = chips[n - 1];
+      if (!c) { ink.style.opacity = '0'; return; }
+      ink.style.opacity = '1';
+      ink.style.transform = `translateX(${c.offsetLeft}px)`;
+      ink.style.width = `${c.offsetWidth}px`;
+      if (tabs.scrollWidth > tabs.clientWidth) tabs.scrollTo({ left: c.offsetLeft - (tabs.clientWidth - c.offsetWidth) / 2, behavior: reduce.matches ? 'auto' : 'smooth' });
+    };
+    addEventListener('resize', () => mark(state));
+    let token = 0;
+    // A soft edge on the side that has more to see, so a line is never cut off hard.
+    const edges = () => {
+      const room = stage.scrollWidth - stage.clientWidth;
+      stage.classList.toggle('more-r', room > 1 && stage.scrollLeft < room - 4);
+      stage.classList.toggle('more-l', stage.scrollLeft > 4);
+    };
+    stage.addEventListener('scroll', edges, { passive: true });
+    addEventListener('resize', edges);
+    const settle = (n: number) => {
+      state = n;
+      box.dataset.state = String(n);
+      still.src = frame(n);
+      box.classList.remove('playing');
+      mark(n);
+      reset.hidden = n <= 1;
+      pan(n);
+      edges();
+    };
+    // Every segment starts from the frame that precedes it; the mascot's tour ends back on the solution.
+    const play = (seg: number) => {
+      const mine = ++token;
+      // The question is where the page opens: a still, no clip.
+      if (seg === 1) { video.pause(); return settle(1); }
+      mark(seg);
+      still.src = frame(seg === 4 ? 3 : seg - 1);
+      pan(seg === 4 ? 3 : seg - 1);
+      if (reduce.matches) return settle(seg);
+      box.classList.add('playing');
+      video.src = src(seg);
+      video.onended = () => { if (mine === token) settle(seg); };
+      video.play().catch(() => { if (mine === token) settle(seg); });
+    };
+    for (const b of chips) b.addEventListener('click', () => { box.classList.add('used'); play(Number(b.dataset.seg)); });
+    reset.addEventListener('click', () => { token++; video.pause(); video.removeAttribute('src'); settle(1); });
+    settle(1);
+    // Warm the clips so a click plays at once.
+    new IntersectionObserver((e, o) => {
+      if (!e[0].isIntersecting) return;
+      o.disconnect();
+      for (let n = 2; n <= chips.length; n++) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = src(n); document.head.append(l); }
+    }, { rootMargin: '300px' }).observe(box);
+  }
+</script>
+<style>
+  .idemo .section-head { text-align: center; margin-inline: auto; }
+  .idemo-box { max-width: 1120px; margin: clamp(24px, 3vw, 40px) auto 0; }
+  /* The tab row: five numbered steps on a hairline, one blue rule under the one you are on; "start over" is a quiet text button at the far end. */
+  .idemo-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+  .idemo-tabs { position: relative; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .idemo-tabs::-webkit-scrollbar { display: none; }
+  .idemo-tab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 1rem; font-weight: 560; letter-spacing: -0.005em; cursor: pointer; border-radius: 8px 8px 0 0; transition: color var(--fast) var(--ease-out); }
+  .idemo-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--stage); color: var(--muted); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; transition: background var(--fast) var(--ease-out), color var(--fast) var(--ease-out); }
+  .idemo-tab:hover { color: var(--ink); }
+  .idemo-tab[aria-current] { color: var(--ink); }
+  .idemo-tab[aria-current] .idemo-n { background: var(--accent); color: #fff; }
+  .idemo-tab:focus-visible, .idemo-reset:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .idemo-ink { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; border-radius: 3px 3px 0 0; background: var(--accent); opacity: 0; transition: transform var(--mid) var(--ease-out), width var(--mid) var(--ease-out), opacity var(--fast) var(--ease-out); pointer-events: none; }
+  /* Until something is pressed, the next step carries a blue number. */
+  .idemo-box:not(.used) .idemo-tab[data-seg="2"] .idemo-n { background: var(--accent); color: #fff; }
+  .idemo-reset { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 4px 0 12px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.9375rem; cursor: pointer; }
+  .idemo-reset:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .idemo-reset[hidden] { display: none; }
+  .idemo-stage { position: relative; aspect-ratio: var(--ar); overflow: hidden; border-radius: 16px; background: #2a2a2a; box-shadow: 0 0 0 1px rgba(17,17,19,.14), var(--shadow); }
+  .idemo-world { position: relative; width: 100%; height: 100%; }
+  .idemo-still, .idemo-video { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .idemo-video { opacity: 0; transition: opacity var(--fast) var(--ease-out); }
+  .playing .idemo-video { opacity: 1; }
+  .idemo-note { margin-top: 14px; text-align: center; color: var(--muted); font-size: 0.9375rem; }
+  @media (max-width: 699px) {
+    .idemo-bar { margin-inline: calc(-1 * var(--margin)); padding-inline: var(--margin); }
+    .idemo-tab { padding: 0 12px; }
+    .idemo-stage { border-radius: 14px; aspect-ratio: var(--arm); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+    .idemo-stage::-webkit-scrollbar { display: none; }
+    .idemo-world { width: var(--mz); }
+    .idemo-stage.more-r { -webkit-mask-image: linear-gradient(to right, #000 90%, transparent); mask-image: linear-gradient(to right, #000 90%, transparent); }
+    .idemo-stage.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 90%, transparent); mask-image: linear-gradient(to right, transparent, #000 8%, #000 90%, transparent); }
+    .idemo-stage.more-l:not(.more-r) { -webkit-mask-image: linear-gradient(to right, transparent, #000 12%); mask-image: linear-gradient(to right, transparent, #000 12%); }
+  }
+  @media (prefers-reduced-motion: reduce) { .idemo-video, .idemo-tab, .idemo-ink, .idemo-n { transition: none; } }
+</style>

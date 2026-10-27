@@ -1,0 +1,205 @@
+---
+import Base from '../layouts/Base.astro';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+const other = useDict(locale === 'pt' ? 'en' : 'pt');
+const page = dict.accountPage;
+const copy = {
+  ...page,
+  login: `${dict.routes.login}?next=${encodeURIComponent(dict.routes.account)}`,
+  checkout: `${dict.routes.checkout}?interval=month`,
+};
+---
+
+<Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.account} altPath={other.routes.account}>
+  <section class="sheet">
+    <h1>{page.title}</h1>
+    <p class="lead">{page.lead}</p>
+    <div data-panel>
+      <p data-signed-out>{page.signedOut}</p>
+      <p><a class="button" data-signin href={copy.login}>{page.signIn}</a></p>
+    </div>
+  </section>
+  <script type="application/json" id="account-copy" set:html={JSON.stringify(copy)} />
+</Base>
+
+<script>
+  import { api, errorCode, fill, paddleHost, readCopy } from '../scripts/api';
+
+  const copy = readCopy<Record<string, string>>("account-copy");
+  const panel = document.querySelector<HTMLElement>("[data-panel]");
+
+  const signedOut = () => {
+    if (!panel) return;
+    panel.innerHTML = "";
+    const note = document.createElement("p");
+    note.textContent = copy.signedOut;
+    const link = document.createElement("a");
+    link.className = "button";
+    link.href = copy.login;
+    link.textContent = copy.signIn;
+    const wrap = document.createElement("p");
+    wrap.append(link);
+    panel.append(note, wrap);
+  };
+
+  const line = (label: string, value: string) => {
+    const row = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = label;
+    row.append(strong, document.createTextNode(` ${value}`));
+    return row;
+  };
+
+  const button = (label: string, run: () => void) => {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = "button is-ink";
+    control.textContent = label;
+    control.addEventListener("click", run);
+    return control;
+  };
+
+  const load = async () => {
+    const response = await api("/v1/me");
+    if (response.status === 401) {
+      signedOut();
+      return;
+    }
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body || typeof body !== "object" || !panel) {
+      signedOut();
+      return;
+    }
+    const me = body as {
+      user: { email: string };
+      plan: { id: string };
+      usage: { monthlyRequests: number; monthlyLimit: number; dailyRequests: number; dailyLimit: number };
+    };
+    panel.innerHTML = "";
+    panel.append(
+      line(copy.plan, me.plan.id === "paid" ? copy.paid : copy.free),
+      line(copy.usage, fill(copy.explanations, { used: me.usage.monthlyRequests, limit: me.usage.monthlyLimit })),
+      line("", fill(copy.daily, { used: me.usage.dailyRequests, limit: me.usage.dailyLimit })),
+    );
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const status = document.createElement("p");
+    status.className = "status";
+    actions.append(
+      button(copy.manage, async () => {
+        status.textContent = "";
+        const result = await api("/v1/billing/portal", { method: "POST" });
+        const payload = await result.json().catch(() => ({}));
+        if (result.status === 409) {
+          status.textContent = copy.noSubscription;
+          return;
+        }
+        const url = payload && typeof payload === "object" && "url" in payload ? String((payload as { url?: unknown }).url ?? "") : "";
+        if (result.ok && paddleHost(url)) {
+          location.href = url;
+          return;
+        }
+        status.textContent = copy.paddleMissing;
+      }),
+      button(copy.signOut, async () => {
+        await api("/v1/auth/logout", { method: "POST", body: "{}" });
+        signedOut();
+      }),
+    );
+    if (me.plan.id !== "paid") {
+      const upgrade = document.createElement("a");
+      upgrade.className = "button";
+      upgrade.href = copy.checkout;
+      upgrade.textContent = copy.upgrade;
+      actions.prepend(upgrade);
+    }
+    const deleteTitle = document.createElement("h2");
+    deleteTitle.textContent = copy.deleteTitle;
+    const deleteBody = document.createElement("p");
+    deleteBody.textContent = copy.deleteBody;
+    const label = document.createElement("label");
+    label.textContent = copy.deleteLabel;
+    const input = document.createElement("input");
+    input.type = "email";
+    input.autocomplete = "off";
+    input.value = "";
+    label.append(input);
+    const remove = button(copy.delete, async () => {
+      status.textContent = "";
+      const result = await api("/v1/account/delete", {
+        method: "POST",
+        body: JSON.stringify({ confirm: input.value.trim() }),
+      });
+      if (result.ok) {
+        panel.innerHTML = "";
+        const done = document.createElement("p");
+        done.textContent = copy.deleted;
+        panel.append(done);
+        return;
+      }
+      const code = errorCode(await result.json().catch(() => ({})));
+      status.textContent = code === "confirm_email" ? copy.confirmEmail : copy.network;
+    });
+    remove.classList.add("is-quiet");
+    panel.append(actions, status, deleteTitle, deleteBody, label, remove);
+  };
+
+  load().catch(signedOut);
+</script>
+
+<style>
+  .sheet {
+    max-width: 560px;
+    margin: clamp(28px, 6vw, 72px) auto 80px;
+    padding-inline: var(--margin);
+  }
+
+  h1 {
+    font-size: var(--step-head);
+    letter-spacing: -0.03em;
+  }
+
+  h2 {
+    margin-top: 28px;
+    font-size: var(--step-h3);
+  }
+
+  .lead,
+  .status {
+    color: var(--muted);
+  }
+
+  .lead {
+    margin: 10px 0 22px;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  label {
+    display: grid;
+    gap: 6px;
+    margin: 12px 0;
+    font-size: 0.875rem;
+    font-weight: 560;
+  }
+
+  input {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font: inherit;
+  }
+</style>

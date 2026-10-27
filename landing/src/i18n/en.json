@@ -1,0 +1,713 @@
+{
+  "lang": "en",
+  "meta": {
+    "title": "LearnLayer · A tutor inside your PDF",
+    "description": "Click any question, equation or piece of code in a PDF. LearnLayer shows the answer, then walks you through it step by step on the page, asking first and giving at most one hint. For Mac.",
+    "ogLocale": "en_GB"
+  },
+  "nav": {
+    "skip": "Skip to content",
+    "home": "LearnLayer, home",
+    "how": "Approach",
+    "features": "Features",
+    "pricing": "Pricing",
+    "faq": "FAQ",
+    "language": "Language",
+    "langShort": "PT",
+    "langLong": "Português",
+    "download": "Download for Mac",
+    "downloadShort": "Download",
+    "signIn": "Sign in"
+  },
+  "ids": {
+    "features": "features",
+    "pedagogy": "approach",
+    "privacy": "privacy",
+    "pricing": "pricing",
+    "faq": "faq",
+    "voice": "listen",
+    "demo": "demo",
+    "download": "download",
+    "who": "who-for",
+    "showcase": "how-it-works",
+    "examples": "examples",
+    "figures": "figures",
+    "layers": "layers"
+  },
+  "hero": {
+    "title": [
+      "Click a question.",
+      "Understand it step by step."
+    ],
+    "subtitle": "Hold the Option (⌥) key and click a question in a PDF or on a web page. The steps open on top, one by one, with the answer always in view.",
+    "cta": "Download for Mac",
+    "ctaNote": "Free to start.",
+    "badgesLabel": "Compatibility",
+    "badges": [
+      "macOS 14 or later",
+      "Apple Silicon (M1 or later)",
+      "Voice in European Portuguese and English"
+    ],
+    "gesture": {
+      "label": "How it works",
+      "pill": "⌥ + click",
+      "a": {
+        "h": "Click with ⌥ held down",
+        "p": "On a question, in any app. The menu opens beside it: a hint, let me try, the solution or your own question."
+      },
+      "b": {
+        "h": "The steps open on top",
+        "p": "One by one, with the answer always in view."
+      },
+      "altA": "Real capture of LearnLayer over Safari: the text of a counting question and the “What do you want to do?” menu with four options.",
+      "altB": "Real capture of LearnLayer over Safari: the Answer box with 5 × 4! × 4! and the numbered steps below it.",
+      "note": "The app’s buttons and menus are in English for now. Explanations come in Portuguese when the exercise is in Portuguese.",
+      "title": "Click. The steps appear."
+    },
+    "worksOn": "Works on top of"
+  },
+  "features": {
+    "title": "Graphs, drawn.",
+    "titleMuted": "",
+    "code": {
+      "name": "Code, in your editor's colours",
+      "body": "The exercise's lines and indentation stay as they are, in editor colours."
+    },
+    "figures": {
+      "name": "It draws what words can't",
+      "body": "Graphs, histograms and areas under a curve are drawn for you, in black, white and one blue."
+    },
+    "intro": "",
+    "gallery": {
+      "label": "More figures drawn by the app",
+      "note": "Real captures. Figure labels follow the language of the exercise.",
+      "prev": "Previous",
+      "next": "Next",
+      "items": [
+        {
+          "src": "/figs/f04.webp",
+          "h": "Integrals",
+          "p": "The area under a curve, drawn bar by bar."
+        },
+        {
+          "src": "/figs/f06.webp",
+          "h": "Trigonometry",
+          "p": "Sine and cosine read off the unit circle."
+        },
+        {
+          "src": "/figs/f14.webp",
+          "h": "Physics · kinematics",
+          "p": "A velocity–time graph, section by section."
+        },
+        {
+          "src": "/figs/f16.webp",
+          "h": "Physics · projectiles",
+          "p": "Trajectory, maximum height and range."
+        },
+        {
+          "src": "/figs/f17.webp",
+          "h": "Physics · forces",
+          "p": "A block on an inclined plane."
+        },
+        {
+          "src": "/figs/f12.webp",
+          "h": "Statistics",
+          "p": "A histogram with its frequencies."
+        },
+        {
+          "src": "/figs/f18.webp",
+          "h": "Electricity",
+          "p": "A simple series circuit."
+        },
+        {
+          "src": "/figs/f20.webp",
+          "h": "Optics",
+          "p": "Object, lens and image."
+        }
+      ]
+    }
+  },
+  "pedagogy": {
+    "title": "The answer is there.",
+    "titleMuted": "The understanding is in the steps.",
+    "body": "You always see where you're heading. Then LearnLayer asks first, gives at most one hint and reveals the steps one at a time.",
+    "flow": [
+      {
+        "h": "It asks.",
+        "p": "A question that points you at the idea."
+      },
+      {
+        "h": "One hint.",
+        "p": "If you're stuck. Never more than one."
+      },
+      {
+        "h": "The steps.",
+        "p": "One by one, each with its data underlined."
+      }
+    ],
+    "citationUrl": "https://doi.org/10.1073/pnas.2422633122",
+    "source": "Read the study (doi.org/10.1073/pnas.2422633122)",
+    "evidenceTitle": "The study behind this choice",
+    "facts": [
+      {
+        "h": "Who",
+        "p": "About 1,000 high-school students at a school in Turkey."
+      },
+      {
+        "h": "How",
+        "p": "A controlled trial in maths classes. Three groups practised: with an unrestricted AI assistant, with an assistant that gave hints instead of answers, or with no AI. The final test was taken without AI."
+      },
+      {
+        "h": "What it showed",
+        "p": "The group with the unrestricted assistant scored 17% lower on the final test than the group with no AI. With the hint-giving assistant, that harm largely disappeared."
+      }
+    ],
+    "citation": "Bastani, H., Bastani, O., Sungu, A., Ge, H., Kabakcı, Ö., & Mariman, R. (2025). Generative AI without guardrails can harm learning: Evidence from high school mathematics. PNAS, 122(26), e2422633122.",
+    "limit": "The study was not run on LearnLayer. It is the reason we ask first and give at most one hint, not a measure of our own results.",
+    "stat": {
+      "n": "−17%",
+      "l": "lower score on the final test for students who practised with an unrestricted AI assistant, compared with students who had no AI."
+    },
+    "statHint": "With an assistant that gave hints instead of answers, that harm largely disappeared.",
+    "detailsLabel": "How the study was run",
+    "statContext": "Controlled trial with about 1,000 high-school students. While practising, the unrestricted assistant raised scores by 48%; on the final test, without AI, those students scored 17% below students who never used it.",
+    "statSource": "Bastani et al., PNAS 2025"
+  },
+  "privacy": {
+    "title": "Your PDFs stay on your Mac.",
+    "items": [
+      {
+        "h": "Only the exercise leaves.",
+        "p": "To explain it, LearnLayer sends just that excerpt (its text and, if needed, an image of that area) to the AI service, without your name. It isn’t stored."
+      },
+      {
+        "h": "An email is the whole account.",
+        "p": "No passwords and no profile. No cookies on this site, and no tracking in the app."
+      },
+      {
+        "h": "It's AI, and it can be wrong.",
+        "p": "LearnLayer checks the maths where it can before it shows a solution. If a step looks wrong, tell us."
+      }
+    ],
+    "more": "Read the privacy policy"
+  },
+  "pricing": {
+    "title": "Free to start.",
+    "titleMuted": "One paid plan when you need more.",
+    "monthly": "Monthly",
+    "annual": "Annual",
+    "billingLabel": "Billing period",
+    "compare": "Compare plans",
+    "perMonth": "/ month",
+    "perYear": "/ year",
+    "plans": [
+      {
+        "id": "free",
+        "name": "Free",
+        "monthly": "€0",
+        "annual": "€0",
+        "monthlyNote": "",
+        "annualNote": "",
+        "badge": "",
+        "reason": "Try real exercises.",
+        "limits": [
+          "40",
+          "8"
+        ],
+        "cta": "Get started",
+        "ctaAnnual": "Get started"
+      },
+      {
+        "id": "paid",
+        "name": "Paid",
+        "monthly": "€20",
+        "annual": "Coming soon",
+        "monthlyNote": "Tax included",
+        "annualNote": "",
+        "badge": "",
+        "reason": "Higher limits for every day you study.",
+        "limits": [
+          "2,000",
+          "150"
+        ],
+        "cta": "Buy",
+        "ctaAnnual": "Coming soon"
+      }
+    ],
+    "rows": [
+      {
+        "label": "Explanations a month",
+        "cells": [
+          "40",
+          "2,000"
+        ]
+      },
+      {
+        "label": "Explanations a day",
+        "cells": [
+          "8",
+          "150"
+        ]
+      },
+      {
+        "label": "Yearly plan",
+        "cells": [
+          "—",
+          "Coming soon"
+        ]
+      }
+    ],
+    "notes": [
+      "Free is 8 explanations a day and 40 a month. Paid is 150 a day and 2,000 a month.",
+      "Past the limit, explanations stop until the next day or month.",
+      "Prices include tax. Paddle is the merchant of record. The yearly plan has no price yet."
+    ],
+    "limits": "See every limit",
+    "vat": "Prices include VAT. Cancel any time.",
+    "limitLabels": [
+      "Explanations a month",
+      "A day"
+    ]
+  },
+  "faq": {
+    "title": "Frequently asked questions.",
+    "items": [
+      {
+        "q": "Isn't this just giving me the answers?",
+        "a": "The answer is in view, so you know where you're heading, but the learning is in the steps. LearnLayer asks first, gives at most one hint and reveals the steps one at a time. It's made for understanding, not copying."
+      },
+      {
+        "q": "Will it work with my PDFs?",
+        "a": "Yes: worksheets, textbooks, lecture notes, handouts and certification materials. PDFs with selectable text work best. Scanned ones work too, but more slowly."
+      },
+      {
+        "q": "Does it work on Windows, iPad or phone?",
+        "a": "Not yet: for now it’s Mac only (macOS 14 or later, Apple Silicon). Other platforms aren’t available yet."
+      },
+      {
+        "q": "Are the answers always right?",
+        "a": "No AI is infallible. LearnLayer checks the maths where it can before showing a solution, and tries again more carefully when a check fails. If something looks wrong, tell us."
+      },
+      {
+        "q": "Can I cancel?",
+        "a": "Yes, at any time. You keep access until the end of the period you paid for, and your reviews stay on your Mac. Prices include VAT, and payment is handled by Paddle."
+      }
+    ]
+  },
+  "final": {
+    "lead": "Download LearnLayer and click your first question.",
+    "body": "For Mac · Free to start."
+  },
+  "footer": {
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "complaints": "Complaints book (Livro de Reclamações)",
+    "madeIn": "Made in Portugal.",
+    "ai": "LearnLayer uses AI; it can make mistakes.",
+    "rights": "LearnLayer",
+    "statement": "A tutor inside your PDF, for anyone who wants to learn.",
+    "legal": "Legal",
+    "language": "Language"
+  },
+  "routes": {
+    "home": "/en/",
+    "privacy": "/en/privacy/",
+    "terms": "/en/terms/",
+    "otherHome": "/",
+    "otherPrivacy": "/privacidade/",
+    "otherTerms": "/termos/",
+    "login": "/en/login/",
+    "signup": "/en/signup/",
+    "account": "/en/account/",
+    "pricing": "/en/pricing/",
+    "download": "/en/download/",
+    "checkout": "/en/checkout/",
+    "checkoutSuccess": "/en/checkout/success/"
+  },
+  "legal": {
+    "draft": "",
+    "updated": "Last updated: 21 October 2026",
+    "back": "Back to the home page",
+    "privacy": {
+      "title": "Privacy policy",
+      "description": "What data LearnLayer collects, why, and how you can delete it.",
+      "sections": [
+        {
+          "h": "Who we are",
+          "p": [
+            "LearnLayer is a study app for Mac, made in Portugal."
+          ]
+        },
+        {
+          "h": "On this site",
+          "p": [
+            "The home page does not follow you across sites and has no advertising. When you sign in, the site stores a session in an HttpOnly cookie and a code against forged requests, only for your account. You can delete the account on the Account page. Invoices stay with Paddle, who bills you."
+          ]
+        },
+        {
+          "h": "What we use account data for",
+          "p": [
+            "To create your account, manage your plan and answer help requests. You can ask us to delete it at any time, free of charge."
+          ]
+        },
+        {
+          "h": "In the app",
+          "p": [
+            "Your PDFs stay on your Mac. To explain an exercise, we send only that excerpt (the text and, if needed, an image of that area) to the AI service, without your name. We don’t keep the content of excerpts: we only log usage numbers, such as how many explanations you used this month.",
+            "Your account holds only your email, your plan, your Paddle customer reference and your usage counters."
+          ]
+        },
+        {
+          "h": "Processors",
+          "p": [
+            "Cloudflare: hosting for the site, in the European Union.",
+            "In the app: Paddle (payments, as merchant of record) and the AI providers that generate explanations, with no data retention."
+          ]
+        },
+        {
+          "h": "Age",
+          "p": [
+            "In Portugal, the age of digital consent is 13. If you're under 13, you need permission from a parent or guardian."
+          ]
+        },
+        {
+          "h": "How long we keep it",
+          "p": [
+            "We keep account data for as long as you have an account and delete it when you ask."
+          ]
+        },
+        {
+          "h": "Your rights",
+          "p": [
+            "You can ask for access to, correction, deletion or portability of your data, and withdraw consent, by writing to us from your account email.",
+            "You can also complain to the Portuguese data protection authority, CNPD (<a href=\"https://www.cnpd.pt/\" rel=\"noopener\">cnpd.pt</a>)."
+          ]
+        },
+        {
+          "h": "Artificial intelligence",
+          "p": [
+            "LearnLayer uses AI to generate explanations. It can make mistakes: always check important results, and tell us when something looks wrong."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms of use",
+      "description": "The rules for using the LearnLayer site and app.",
+      "sections": [
+        {
+          "h": "The service",
+          "p": [
+            "LearnLayer is a study app for Mac. This site presents the app and gives access to its download and plans."
+          ]
+        },
+        {
+          "h": "Plans and prices",
+          "p": [
+            "There is a free plan to start. The prices shown include VAT and may change; a change only applies from the next period.",
+            "Payments are processed by Paddle, acting as merchant of record. You can cancel at any time and keep access until the end of the period you paid for."
+          ]
+        },
+        {
+          "h": "Your PDFs",
+          "p": [
+            "Only open PDFs in LearnLayer that you have the right to use. The files remain yours and stay on your Mac."
+          ]
+        },
+        {
+          "h": "Artificial intelligence",
+          "p": [
+            "Explanations are generated by AI. LearnLayer checks the maths whenever it can, but it can make mistakes. It doesn't replace your teacher: check important results."
+          ]
+        },
+        {
+          "h": "Acceptable use",
+          "p": [
+            "Use LearnLayer to learn. Don't try to use the service for other purposes, get around plan limits or access other people's accounts."
+          ]
+        },
+        {
+          "h": "Complaints and governing law",
+          "p": [
+            "Portuguese law applies. You can file a complaint in the <a href=\"https://www.livroreclamacoes.pt/\" rel=\"noopener\">Livro de Reclamações Eletrónico</a> (Portugal's online complaints book)."
+          ]
+        },
+        {
+          "h": "Changes",
+          "p": [
+            "If these terms change, we update the date at the top of this page and, for important changes, tell the app’s users."
+          ]
+        }
+      ]
+    }
+  },
+  "shots": {
+    "figureMobile": "The graph LearnLayer draws for the physics question: distance against h/1.50, five points and the fitted dashed line.",
+    "code": "LearnLayer on a programming exercise: the answer, step 1 and a Python function that sums the even numbers, in editor colours with its indentation."
+  },
+  "demo": {
+    "caption": "Real full-screen capture: LearnLayer over Safari, on a counting question from the Portuguese national exam.",
+    "alt": "Real capture of LearnLayer over Safari: question 1 (eight books, four detective novels), the answer 5 × 4! × 4! and four numbered steps, with the formulas on the right."
+  },
+  "voice": {
+    "title": "Hear it explain.",
+    "titleMuted": "",
+    "body": "Graph, formulas and voice, in sync.",
+    "caption": "Real recording. The narration is the free, local Kokoro “Heart” voice reading the app’s own step text.",
+    "listen": "Listen",
+    "mute": "Pause",
+    "alt": "Real LearnLayer recording: a car-acceleration exercise with the v–t graph, the formulas and the mascot explaining out loud.",
+    "media": "ex/car-en",
+    "mediaMobile": "ex/car-en",
+    "altMobile": "Real LearnLayer recording: a car-acceleration exercise with the v–t graph, the formulas and the mascot explaining out loud.",
+    "again": "Play again",
+    "poster": "ex/car-en-poster.jpg"
+  },
+  "showcase": {
+    "title": "Asks first.",
+    "titleMuted": "Explains after, right on the page.",
+    "rows": [
+      {
+        "h": "You try first. Stuck? One hint.",
+        "p": "LearnLayer doesn’t dump the solution: it gives at most one hint and lets you try. The full solution stays one click away, on the Solution button."
+      },
+      {
+        "h": "The mascot underlines what matters.",
+        "p": "Each step underlines the phrase of the question it is about and repeats that phrase in blue beneath the step, so you can tie the working to the question."
+      }
+    ],
+    "alts": [
+      "Real capture of LearnLayer: a hint about extrema and concavity, step 1 “Sinal de f′” with its formula and the Let me try and Solution buttons.",
+      "Real capture of LearnLayer: step 2 “Proposição I”, with the same phrase from the question underlined in blue below the step."
+    ],
+    "zoom": "Open capture at full size",
+    "swipe": "Swipe to see the whole capture."
+  },
+  "who": {
+    "title": "Who it’s for.",
+    "titleMuted": "Anyone who learns from a PDF.",
+    "items": [
+      {
+        "h": "Preparing for an exam",
+        "p": "Click the question that stopped you.",
+        "img": "chem",
+        "alt": "Real LearnLayer capture: a lactic acid molecule in an English chemistry question, with the menu open."
+      },
+      {
+        "h": "Reading out of curiosity",
+        "p": "Click what you didn’t follow. The explanation appears on the page.",
+        "img": "text",
+        "alt": "Real LearnLayer capture: an English reading text with the key phrases highlighted."
+      },
+      {
+        "h": "Going back to study",
+        "p": "Courses, certifications, code: with your own materials.",
+        "img": "code",
+        "alt": "Real LearnLayer capture: a Java code block and the menu with hint, let me try and the solution."
+      }
+    ]
+  },
+  "examples": {
+    "title": "See it explain.",
+    "tabs": [
+      "Text",
+      "Chemistry",
+      "Code"
+    ],
+    "keys": [
+      "port",
+      "chem",
+      "code"
+    ],
+    "captions": [
+      "Key phrases highlighted. Answer built with you.",
+      "3D molecule, one hint, three steps.",
+      "Which line won't compile? It shows you."
+    ],
+    "alts": [
+      "Real LearnLayer recording: an English reading text with the key phrases highlighted and the answer being built.",
+      "Real LearnLayer recording: a 3D lactic acid molecule, one hint and three steps on the C=O bond.",
+      "Real LearnLayer recording: the mascot highlights, line by line, the Java code that does not compile."
+    ],
+    "replay": "Replay",
+    "play": "Play"
+  },
+  "tryit": {
+    "title": "Try it.",
+    "chips": [
+      "Question",
+      "Hint",
+      "Solution",
+      "Mascot"
+    ],
+    "reset": "Start over",
+    "note": "Real recording of the app, cut into segments. Click in any order.",
+    "alt": "Real LearnLayer recording: a differential equation from a calculus (CDI3) test on a PDF page, with the “What do you want to do?” menu."
+  },
+  "ways": {
+    "title": "Two ways to open.",
+    "items": [
+      {
+        "src": "open-q14",
+        "cap": "⌥-click a question.",
+        "alt": "Screen recording: a maths exam question in LearnLayer’s reader opens into the panel with four options."
+      },
+      {
+        "src": "notch",
+        "cap": "Or hover the notch.",
+        "alt": "Screen recording: the pointer goes to the notch and the LearnLayer panel opens from it."
+      }
+    ]
+  },
+  "layers": {
+    "title": "Layer by layer.",
+    "cards": [
+      {
+        "file": "1-graph.webp",
+        "w": 944,
+        "h": 592,
+        "label": "Drawn graphs",
+        "alt": "A velocity–time graph drawn by the app, point by point."
+      },
+      {
+        "file": "2-geo.webp",
+        "w": 944,
+        "h": 592,
+        "label": "Geometric figures",
+        "alt": "A block on an inclined plane with its forces drawn."
+      },
+      {
+        "file": "3-cascade.jpg",
+        "w": 1600,
+        "h": 1000,
+        "label": "Step-by-step cascade",
+        "alt": "The answer and its steps with formulas, one by one, for a kinematics exercise."
+      },
+      {
+        "file": "4-molecule.jpg",
+        "w": 1600,
+        "h": 1000,
+        "label": "3D molecule",
+        "alt": "A three-dimensional lactic acid model with its key, over the page."
+      },
+      {
+        "file": "5-code.jpg",
+        "w": 1600,
+        "h": 621,
+        "label": "Code underlined",
+        "alt": "A Java code block with the first line underlined."
+      },
+      {
+        "file": "6-text.jpg",
+        "w": 1600,
+        "h": 1067,
+        "label": "Underlines in text",
+        "alt": "Text with a highlighted sentence and the option circled."
+      },
+      {
+        "file": "7-zoom.jpg",
+        "w": 1600,
+        "h": 621,
+        "label": "Mascot zoom",
+        "alt": "The mascot enlarges a line of code while it explains."
+      }
+    ]
+  },
+  "gate": {
+    "loginTitle": "Sign in",
+    "signupTitle": "Create an account",
+    "loginLead": "The same account in the app and on the site. Google, Apple, or an email code.",
+    "signupLead": "Create the account with Google, Apple, or an email code. It’s the same account in the app.",
+    "google": "Sign in with Google",
+    "apple": "Sign in with Apple",
+    "or": "or",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@school.edu",
+    "send": "Send code",
+    "codeLabel": "6-digit code",
+    "verify": "Continue",
+    "resend": "Send another code",
+    "sent": "We sent a 6-digit code.",
+    "back": "Back",
+    "errors": {
+      "not_configured": "This sign-in isn’t configured yet.",
+      "bad_code": "That code didn’t work. Try again.",
+      "rate_limited": "Too many attempts. Wait a minute.",
+      "expired": "That sign-in expired. Try again.",
+      "replayed": "That sign-in was already used. Try again.",
+      "unverified": "That email isn’t verified yet.",
+      "unverified_email": "That email isn’t verified yet.",
+      "network": "Couldn’t reach LearnLayer. Try again.",
+      "bad_request": "That sign-in link didn’t work. Try again.",
+      "bad_token": "That sign-in didn’t work. Try again.",
+      "cancelled": "Sign-in was cancelled.",
+      "email_failed": "The code couldn’t be sent. Try again.",
+      "bad_email": "Enter the email address you want to use."
+    }
+  },
+  "accountPage": {
+    "title": "Account",
+    "description": "Your plan, this month’s usage, and the subscription.",
+    "lead": "Your plan and the explanations you’ve used.",
+    "signedOut": "You don’t have a session in this browser yet.",
+    "signIn": "Sign in",
+    "plan": "Plan",
+    "free": "Free",
+    "paid": "Paid",
+    "usage": "Usage",
+    "explanations": "{used} of {limit} explanations this month",
+    "daily": "{used} of {limit} today",
+    "manage": "Manage subscription",
+    "upgrade": "Move to the €20/month plan",
+    "signOut": "Sign out",
+    "deleteTitle": "Delete account",
+    "deleteBody": "Deletes the email, the session and the counters in this service. Invoices stay with Paddle, who bills you. This can’t be undone.",
+    "deleteLabel": "Type your email to confirm",
+    "delete": "Delete account",
+    "deleted": "The account was deleted.",
+    "noSubscription": "There’s no subscription to manage yet.",
+    "paddleMissing": "Paddle isn’t configured yet.",
+    "confirmEmail": "That email doesn’t match the account.",
+    "network": "Couldn’t reach LearnLayer. Try again."
+  },
+  "pricingPage": {
+    "title": "Pricing",
+    "description": "LearnLayer’s paid plan: €20 per month. Yearly isn’t for sale yet.",
+    "lead": "One paid plan. The same price in the app and here.",
+    "monthlyName": "Monthly",
+    "monthlyPrice": "€20",
+    "perMonth": "/month",
+    "monthlyNote": "Higher limits for every day you study.",
+    "yearlyName": "Yearly",
+    "yearlyPrice": "Price to be announced",
+    "yearlyNote": "Not for sale yet.",
+    "buy": "Continue",
+    "yearlyClosed": "The yearly plan isn’t for sale yet.",
+    "vat": "Tax included. Paddle bills you, in sandbox until a real domain exists."
+  },
+  "downloadPage": {
+    "title": "Download",
+    "description": "LearnLayer for Mac.",
+    "lead": "The Mac app.",
+    "ready": "Download for Mac",
+    "pending": "The file isn’t published yet. When it is, the button opens it from here.",
+    "open": "Already have the app? Sign in"
+  },
+  "checkoutPage": {
+    "title": "Checkout",
+    "description": "LearnLayer plan checkout.",
+    "lead": "Opening checkout…",
+    "needLogin": "Sign in first. The payment is tied to your account.",
+    "yearlyClosed": "The yearly plan isn’t for sale yet.",
+    "already": "You already have an active plan.",
+    "paddleMissing": "Paddle isn’t configured yet. Nothing was charged.",
+    "back": "Back to pricing"
+  },
+  "successPage": {
+    "title": "Payment received",
+    "description": "Back to the LearnLayer app.",
+    "lead": "If the sandbox payment went through, the plan updates in the app.",
+    "open": "Open LearnLayer",
+    "account": "See the account in this browser"
+  }
+}

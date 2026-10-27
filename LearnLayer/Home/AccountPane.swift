@@ -33,13 +33,21 @@ struct AccountPane: View {
             SettingsGroup(header: "Sign in", footer: "Signing in will keep your plan and your topics on every Mac.") {
                 if account.isSignedIn {
                     SettingsRow(title: "Signed in", detail: account.email.isEmpty ? nil : LocalizedStringKey(account.email), systemImage: "person.crop.circle") {
-                        Button("Sign out") { Task { await account.signOut() } }
-                            .buttonStyle(.settings)
+                        HStack(spacing: 8) {
+                            Button("Manage subscription") { account.openAccountSite() }
+                                .buttonStyle(.settings)
+                            Button("Sign out") { Task { await account.signOut() } }
+                                .buttonStyle(.settings)
+                        }
                     }
                 } else {
                     SettingsRow(title: "Not signed in", detail: "Sign in to keep your plan on every Mac.", systemImage: "person.crop.circle") {
-                        Button("Sign in") { account.isPresentingSignIn = true }
-                            .buttonStyle(.settings)
+                        HStack(spacing: 8) {
+                            Button("Sign in or create an account") { account.beginBrowserSignIn() }
+                                .buttonStyle(.settings)
+                            Button("Use an email code") { account.isPresentingSignIn = true }
+                                .buttonStyle(.settings)
+                        }
                     }
                 }
             }
