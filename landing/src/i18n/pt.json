@@ -16,7 +16,8 @@
     "langShort": "EN",
     "langLong": "English",
     "download": "Descarregar para Mac",
-    "downloadShort": "Descarregar"
+    "downloadShort": "Descarregar",
+    "signIn": "Entrar"
   },
   "ids": {
     "features": "funcionalidades",
@@ -354,7 +355,14 @@
     "terms": "/termos/",
     "otherHome": "/en/",
     "otherPrivacy": "/en/privacy/",
-    "otherTerms": "/en/terms/"
+    "otherTerms": "/en/terms/",
+    "login": "/login/",
+    "signup": "/signup/",
+    "account": "/account/",
+    "pricing": "/pricing/",
+    "download": "/download/",
+    "checkout": "/checkout/",
+    "checkoutSuccess": "/checkout/success/"
   },
   "legal": {
     "draft": "",
@@ -373,7 +381,7 @@
         {
           "h": "Neste site",
           "p": [
-            "Este site não recolhe dados pessoais: não tem formulários, cookies, publicidade nem ferramentas que te sigam de site em site."
+            "A página inicial não te segue entre sites e não tem publicidade. Quando entras, o site guarda uma sessão num cookie HttpOnly e um código contra pedidos falsos, só para a tua conta. Podes apagar a conta na página Conta. As faturas ficam na Paddle, que é quem cobra."
           ]
         },
         {
@@ -644,5 +652,102 @@
         "alt": "A mascote amplia uma linha de código enquanto explica."
       }
     ]
+  },
+  "gate": {
+    "loginTitle": "Entrar",
+    "signupTitle": "Criar conta",
+    "loginLead": "A mesma conta na app e no site. O Google, a Apple ou um código por e-mail.",
+    "signupLead": "Cria a conta com o Google, a Apple ou um código por e-mail. É a mesma conta na app.",
+    "google": "Iniciar sessão com o Google",
+    "apple": "Iniciar sessão com a Apple",
+    "or": "ou",
+    "emailLabel": "E-mail",
+    "emailPlaceholder": "tu@escola.pt",
+    "send": "Enviar código",
+    "codeLabel": "Código de 6 dígitos",
+    "verify": "Continuar",
+    "resend": "Enviar outro código",
+    "sent": "Enviámos um código de 6 dígitos.",
+    "back": "Voltar",
+    "errors": {
+      "not_configured": "Este início de sessão ainda não está configurado.",
+      "bad_code": "Esse código não serviu. Tenta outra vez.",
+      "rate_limited": "Demasiadas tentativas. Espera um minuto.",
+      "expired": "Esse início de sessão expirou. Tenta outra vez.",
+      "replayed": "Esse início de sessão já foi usado. Tenta outra vez.",
+      "unverified": "Esse e-mail ainda não está confirmado.",
+      "unverified_email": "Esse e-mail ainda não está confirmado.",
+      "network": "Não foi possível falar com o LearnLayer. Tenta outra vez.",
+      "bad_request": "Esse link de início de sessão não serviu. Tenta outra vez.",
+      "bad_token": "Esse início de sessão não serviu. Tenta outra vez.",
+      "cancelled": "O início de sessão foi cancelado.",
+      "email_failed": "Não foi possível enviar o código. Tenta outra vez.",
+      "bad_email": "Escreve o e-mail que queres usar."
+    }
+  },
+  "accountPage": {
+    "title": "Conta",
+    "description": "O teu plano, o uso deste mês e a subscrição.",
+    "lead": "O plano e as explicações que usaste.",
+    "signedOut": "Ainda não tens sessão neste browser.",
+    "signIn": "Entrar",
+    "plan": "Plano",
+    "free": "Grátis",
+    "paid": "Pago",
+    "usage": "Uso",
+    "explanations": "{used} de {limit} explicações este mês",
+    "daily": "{used} de {limit} hoje",
+    "manage": "Gerir subscrição",
+    "upgrade": "Passar para o plano de 20 €/mês",
+    "signOut": "Sair",
+    "deleteTitle": "Apagar a conta",
+    "deleteBody": "Apaga o e-mail, a sessão e os contadores neste serviço. As faturas ficam na Paddle, que é quem cobra. Esta ação não se desfaz.",
+    "deleteLabel": "Escreve o teu e-mail para confirmar",
+    "delete": "Apagar a conta",
+    "deleted": "A conta foi apagada.",
+    "noSubscription": "Ainda não há uma subscrição para gerir.",
+    "paddleMissing": "A Paddle ainda não está configurada.",
+    "confirmEmail": "O e-mail não coincide com o da conta.",
+    "network": "Não foi possível falar com o LearnLayer. Tenta outra vez."
+  },
+  "pricingPage": {
+    "title": "Preços",
+    "description": "O plano pago do LearnLayer: 20 € por mês. O anual ainda não está à venda.",
+    "lead": "Um plano pago. O mesmo preço na app e aqui.",
+    "monthlyName": "Mensal",
+    "monthlyPrice": "20 €",
+    "perMonth": "/mês",
+    "monthlyNote": "Limites mais altos em cada dia de estudo.",
+    "yearlyName": "Anual",
+    "yearlyPrice": "Preço a anunciar",
+    "yearlyNote": "Ainda não está à venda.",
+    "buy": "Continuar",
+    "yearlyClosed": "O plano anual ainda não está à venda.",
+    "vat": "IVA incluído. A cobrança é da Paddle, em sandbox até o domínio existir."
+  },
+  "downloadPage": {
+    "title": "Descarregar",
+    "description": "O LearnLayer para Mac.",
+    "lead": "A app para Mac.",
+    "ready": "Descarregar para Mac",
+    "pending": "O ficheiro ainda não está publicado. Quando estiver, o botão abre-o daqui.",
+    "open": "Já tens a app? Entrar"
+  },
+  "checkoutPage": {
+    "title": "Pagamento",
+    "description": "Checkout do plano LearnLayer.",
+    "lead": "A abrir o checkout…",
+    "needLogin": "Entra primeiro. O pagamento fica ligado à tua conta.",
+    "yearlyClosed": "O plano anual ainda não está à venda.",
+    "already": "Já tens um plano ativo.",
+    "paddleMissing": "A Paddle ainda não está configurada. Nada foi cobrado.",
+    "back": "Voltar aos preços"
+  },
+  "successPage": {
+    "title": "Pagamento recebido",
+    "description": "Volta à app LearnLayer.",
+    "lead": "Se o pagamento sandbox correu, o plano atualiza na app.",
+    "open": "Abrir o LearnLayer",
+    "account": "Ver a conta neste browser"
   }
 }

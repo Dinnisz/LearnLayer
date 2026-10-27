@@ -16,7 +16,8 @@
     "langShort": "PT",
     "langLong": "Português",
     "download": "Download for Mac",
-    "downloadShort": "Download"
+    "downloadShort": "Download",
+    "signIn": "Sign in"
   },
   "ids": {
     "features": "features",
@@ -354,7 +355,14 @@
     "terms": "/en/terms/",
     "otherHome": "/",
     "otherPrivacy": "/privacidade/",
-    "otherTerms": "/termos/"
+    "otherTerms": "/termos/",
+    "login": "/en/login/",
+    "signup": "/en/signup/",
+    "account": "/en/account/",
+    "pricing": "/en/pricing/",
+    "download": "/en/download/",
+    "checkout": "/en/checkout/",
+    "checkoutSuccess": "/en/checkout/success/"
   },
   "legal": {
     "draft": "",
@@ -373,7 +381,7 @@
         {
           "h": "On this site",
           "p": [
-            "This site collects no personal data: no forms, no cookies, no advertising and no tools that follow you from site to site."
+            "The home page does not follow you across sites and has no advertising. When you sign in, the site stores a session in an HttpOnly cookie and a code against forged requests, only for your account. You can delete the account on the Account page. Invoices stay with Paddle, who bills you."
           ]
         },
         {
@@ -644,5 +652,102 @@
         "alt": "The mascot enlarges a line of code while it explains."
       }
     ]
+  },
+  "gate": {
+    "loginTitle": "Sign in",
+    "signupTitle": "Create an account",
+    "loginLead": "The same account in the app and on the site. Google, Apple, or an email code.",
+    "signupLead": "Create the account with Google, Apple, or an email code. It’s the same account in the app.",
+    "google": "Sign in with Google",
+    "apple": "Sign in with Apple",
+    "or": "or",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@school.edu",
+    "send": "Send code",
+    "codeLabel": "6-digit code",
+    "verify": "Continue",
+    "resend": "Send another code",
+    "sent": "We sent a 6-digit code.",
+    "back": "Back",
+    "errors": {
+      "not_configured": "This sign-in isn’t configured yet.",
+      "bad_code": "That code didn’t work. Try again.",
+      "rate_limited": "Too many attempts. Wait a minute.",
+      "expired": "That sign-in expired. Try again.",
+      "replayed": "That sign-in was already used. Try again.",
+      "unverified": "That email isn’t verified yet.",
+      "unverified_email": "That email isn’t verified yet.",
+      "network": "Couldn’t reach LearnLayer. Try again.",
+      "bad_request": "That sign-in link didn’t work. Try again.",
+      "bad_token": "That sign-in didn’t work. Try again.",
+      "cancelled": "Sign-in was cancelled.",
+      "email_failed": "The code couldn’t be sent. Try again.",
+      "bad_email": "Enter the email address you want to use."
+    }
+  },
+  "accountPage": {
+    "title": "Account",
+    "description": "Your plan, this month’s usage, and the subscription.",
+    "lead": "Your plan and the explanations you’ve used.",
+    "signedOut": "You don’t have a session in this browser yet.",
+    "signIn": "Sign in",
+    "plan": "Plan",
+    "free": "Free",
+    "paid": "Paid",
+    "usage": "Usage",
+    "explanations": "{used} of {limit} explanations this month",
+    "daily": "{used} of {limit} today",
+    "manage": "Manage subscription",
+    "upgrade": "Move to the €20/month plan",
+    "signOut": "Sign out",
+    "deleteTitle": "Delete account",
+    "deleteBody": "Deletes the email, the session and the counters in this service. Invoices stay with Paddle, who bills you. This can’t be undone.",
+    "deleteLabel": "Type your email to confirm",
+    "delete": "Delete account",
+    "deleted": "The account was deleted.",
+    "noSubscription": "There’s no subscription to manage yet.",
+    "paddleMissing": "Paddle isn’t configured yet.",
+    "confirmEmail": "That email doesn’t match the account.",
+    "network": "Couldn’t reach LearnLayer. Try again."
+  },
+  "pricingPage": {
+    "title": "Pricing",
+    "description": "LearnLayer’s paid plan: €20 per month. Yearly isn’t for sale yet.",
+    "lead": "One paid plan. The same price in the app and here.",
+    "monthlyName": "Monthly",
+    "monthlyPrice": "€20",
+    "perMonth": "/month",
+    "monthlyNote": "Higher limits for every day you study.",
+    "yearlyName": "Yearly",
+    "yearlyPrice": "Price to be announced",
+    "yearlyNote": "Not for sale yet.",
+    "buy": "Continue",
+    "yearlyClosed": "The yearly plan isn’t for sale yet.",
+    "vat": "Tax included. Paddle bills you, in sandbox until a real domain exists."
+  },
+  "downloadPage": {
+    "title": "Download",
+    "description": "LearnLayer for Mac.",
+    "lead": "The Mac app.",
+    "ready": "Download for Mac",
+    "pending": "The file isn’t published yet. When it is, the button opens it from here.",
+    "open": "Already have the app? Sign in"
+  },
+  "checkoutPage": {
+    "title": "Checkout",
+    "description": "LearnLayer plan checkout.",
+    "lead": "Opening checkout…",
+    "needLogin": "Sign in first. The payment is tied to your account.",
+    "yearlyClosed": "The yearly plan isn’t for sale yet.",
+    "already": "You already have an active plan.",
+    "paddleMissing": "Paddle isn’t configured yet. Nothing was charged.",
+    "back": "Back to pricing"
+  },
+  "successPage": {
+    "title": "Payment received",
+    "description": "Back to the LearnLayer app.",
+    "lead": "If the sandbox payment went through, the plan updates in the app.",
+    "open": "Open LearnLayer",
+    "account": "See the account in this browser"
   }
 }

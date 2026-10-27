@@ -58,7 +58,13 @@ const p = dict.pricing;
                 </div>
               ))}
             </dl>
-            <a class:list={['button', 'card-cta', plan.id === 'personal' ? '' : 'is-ink']} href="/download">{plan.cta}</a>
+            <a
+              class:list={['button', 'card-cta', plan.id === 'personal' ? '' : 'is-ink']}
+              href={plan.id === 'free' ? dict.routes.download : `${dict.routes.pricing}?interval=year`}
+              data-plan={plan.id}
+            >
+              {plan.cta}
+            </a>
           </article>
         ))
       }
@@ -100,6 +106,13 @@ const p = dict.pricing;
       section.dataset.period = period;
       section.dataset.touched = '';
       buttons.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.set === period)));
+      const interval = period === 'monthly' ? 'month' : 'year';
+      for (const link of section.querySelectorAll<HTMLAnchorElement>('a[data-plan]')) {
+        if (link.dataset.plan === 'free') continue;
+        const url = new URL(link.getAttribute('href') || '/', location.origin);
+        url.searchParams.set('interval', interval);
+        link.href = `${url.pathname}${url.search}`;
+      }
     };
     buttons.forEach((button, i) => {
       button.addEventListener('click', () => set(button.dataset.set!));
