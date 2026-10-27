@@ -248,6 +248,16 @@
         }
       }
     },
+    "Stop Explaining" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar a explicação"
+          }
+        }
+      }
+    },
     "Study data" : {
       "localizations" : {
         "pt-PT" : {
@@ -719,6 +729,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Explica melhor"
+          }
+        }
+      }
+    },
+    "Explain It to Me" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explica-me"
           }
         }
       }
