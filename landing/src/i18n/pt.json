@@ -228,7 +228,7 @@
         "reason": "Para estudar todos os dias.",
         "limits": [
           "350",
-          "150"
+          "35"
         ],
         "cta": "Comprar Plus",
         "ctaAnnual": "Comprar Plus anual"
@@ -244,7 +244,7 @@
         "reason": "Para quem estuda muito.",
         "limits": [
           "1 000",
-          "300"
+          "100"
         ],
         "cta": "Comprar Pro",
         "ctaAnnual": "Comprar Pro anual"
@@ -263,8 +263,8 @@
         "label": "Explicações por dia",
         "cells": [
           "8",
-          "150",
-          "300"
+          "35",
+          "100"
         ]
       },
       {
@@ -277,7 +277,7 @@
       }
     ],
     "notes": [
-      "Grátis: 8 explicações por dia e 30 por mês. Plus: 150 por dia e 350 por mês. Pro: 300 por dia e 1 000 por mês.",
+      "Grátis: 8 explicações por dia e 30 por mês. Plus: 35 por dia e 350 por mês. Pro: 100 por dia e 1 000 por mês.",
       "Depois do limite, as explicações param até ao dia ou mês seguinte.",
       "Preços com IVA incluído. A Paddle é a revendedora oficial."
     ],
@@ -706,8 +706,8 @@
     "vat": "IVA incluído. A cobrança é da Paddle, em sandbox até o domínio existir.",
     "month": "Mensal",
     "year": "Anual",
-    "limitsPlus": "350 explicações por mês, 150 por dia.",
-    "limitsPro": "1 000 explicações por mês, 300 por dia.",
+    "limitsPlus": "350 explicações por mês, 35 por dia.",
+    "limitsPro": "1 000 explicações por mês, 100 por dia.",
     "perYear": "/ano"
   },
   "downloadPage": {

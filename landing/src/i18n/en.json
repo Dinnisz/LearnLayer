@@ -228,7 +228,7 @@
         "reason": "For studying every day.",
         "limits": [
           "350",
-          "150"
+          "35"
         ],
         "cta": "Buy Plus",
         "ctaAnnual": "Buy Plus yearly"
@@ -244,7 +244,7 @@
         "reason": "For heavy study.",
         "limits": [
           "1,000",
-          "300"
+          "100"
         ],
         "cta": "Buy Pro",
         "ctaAnnual": "Buy Pro yearly"
@@ -263,8 +263,8 @@
         "label": "Explanations a day",
         "cells": [
           "8",
-          "150",
-          "300"
+          "35",
+          "100"
         ]
       },
       {
@@ -277,7 +277,7 @@
       }
     ],
     "notes": [
-      "Free: 8 explanations a day and 30 a month. Plus: 150 a day and 350 a month. Pro: 300 a day and 1,000 a month.",
+      "Free: 8 explanations a day and 30 a month. Plus: 35 a day and 350 a month. Pro: 100 a day and 1,000 a month.",
       "Past the limit, explanations stop until the next day or month.",
       "Prices include tax. Paddle is the merchant of record."
     ],
@@ -706,8 +706,8 @@
     "vat": "Tax included. Paddle bills you, in sandbox until a real domain exists.",
     "month": "Monthly",
     "year": "Yearly",
-    "limitsPlus": "350 explanations a month, 150 a day.",
-    "limitsPro": "1,000 explanations a month, 300 a day.",
+    "limitsPlus": "350 explanations a month, 35 a day.",
+    "limitsPro": "1,000 explanations a month, 100 a day.",
     "perYear": "/year"
   },
   "downloadPage": {

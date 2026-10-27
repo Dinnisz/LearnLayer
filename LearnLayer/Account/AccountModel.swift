@@ -195,10 +195,10 @@ enum PlanDefaults {
     static let yearlyPriceCents: Int? = 19_000
     static let freeDailyRequests = 8
     static let freeMonthlyRequests = 30
-    static let paidDailyRequests = 150
+    static let paidDailyRequests = 35
     static let paidMonthlyRequests = 350
     static let proMonthlyCents = 5_000
     static let proYearlyCents = 48_000
-    static let proDailyRequests = 300
+    static let proDailyRequests = 100
     static let proMonthlyRequests = 1_000
 }
