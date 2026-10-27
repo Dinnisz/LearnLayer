@@ -102,3 +102,51 @@ struct ModelRoutingTests {
         #expect(ModelPrice.rate(for: "anthropic/claude-haiku-5.5").outputPerMillion == 0.5)
     }
 }
+
+@Suite @MainActor
+struct CheapFirstRoutingTests {
+    let haikuThink = ModelRouting.Choice(model: ModelRouting.haiku, reasoningBudget: ModelRouting.haikuReasoningBudget)
+    let gemini = ModelRouting.Choice(model: ModelRouting.gemini, reasoningBudget: nil)
+
+    @Test func neverStartsOnSonnet() {
+        for area in ModelRouting.Area.allCases {
+            for figure in [false, true] {
+                for route in [SolverRoute.fast, .strong] {
+                    let choice = ModelRouting.choice(route: route, area: area, hasFigure: figure, plan: .paid, config: .cheapFirst)
+                    #expect(choice.model != ModelRouting.sonnet)
+                }
+            }
+        }
+    }
+
+    @Test func cheapFirstRouting() {
+        #expect(ModelRouting.choice(route: .strong, area: .math, hasFigure: false, config: .cheapFirst) == haikuThink)
+        #expect(ModelRouting.choice(route: .strong, area: .other, hasFigure: false, config: .cheapFirst) == haikuThink)
+        #expect(ModelRouting.choice(route: .strong, area: .math, hasFigure: true, config: .cheapFirst) == gemini)
+        #expect(ModelRouting.choice(route: .strong, area: .other, hasFigure: true, config: .cheapFirst) == gemini)
+        #expect(ModelRouting.choice(route: .strong, area: .physicsChemistry, hasFigure: false, config: .cheapFirst) == gemini)
+        #expect(ModelRouting.choice(route: .fast, area: .reading, hasFigure: false, config: .cheapFirst) == gemini)
+    }
+
+    @Test func currentConfigUnchanged() {
+        let sonnet = ModelRouting.Choice(model: ModelRouting.sonnet, reasoningBudget: nil)
+        #expect(ModelRouting.choice(route: .strong, area: .math, hasFigure: true, plan: .paid, config: .current) == sonnet)
+        #expect(ModelRouting.choice(route: .strong, area: .other, hasFigure: false, plan: .paid, config: .current) == sonnet)
+    }
+
+    @Test func explainBetter() {
+        #expect(ModelRouting.explainBetterModel(firstModel: ModelRouting.haiku, solvedByStronger: false, config: .current) == AISettings.strongModel)
+        #expect(ModelRouting.explainBetterModel(firstModel: ModelRouting.haiku, solvedByStronger: false, config: .cheapFirst) == ModelRouting.gemini)
+        #expect(ModelRouting.explainBetterModel(firstModel: ModelRouting.gemini, solvedByStronger: false, config: .cheapFirst) == AISettings.strongModel)
+        #expect(ModelRouting.explainBetterModel(firstModel: ModelRouting.haiku, solvedByStronger: true, config: .cheapFirst) == AISettings.strongModel)
+    }
+
+    @Test func configDefaultsToCurrent() {
+        let saved = UserDefaults.standard.string(forKey: ModelRouting.configKey)
+        defer { UserDefaults.standard.set(saved, forKey: ModelRouting.configKey) }
+        UserDefaults.standard.removeObject(forKey: ModelRouting.configKey)
+        #expect(ModelRouting.config == .current)
+        UserDefaults.standard.set("cheapFirst", forKey: ModelRouting.configKey)
+        #expect(ModelRouting.config == .cheapFirst)
+    }
+}

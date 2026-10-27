@@ -48,6 +48,9 @@ enum PaperEvaluation {
         var pages: [Int] = []
         var dependsOnFigure: Bool
         var strongerModel: Bool
+        /// The model that wrote the first answer, and the routing config (A current, B cheapFirst).
+        var firstModel: String? = nil
+        var routing: String? = nil
         /// "Draw It" is offered (the solver's call, gated by subject).
         var drawing = false
         /// The recording is not in the paper, so nothing was sent to a model.
@@ -84,7 +87,8 @@ enum PaperEvaluation {
     /// A question that started on the strong model is not an escalation, even
     /// when that one call is recorded as the stronger model.
     private static func didEscalate(_ record: Record) -> Bool {
-        record.route == "fast" && record.strongerModel
+        if let first = record.firstModel { return first != AISettings.strongModel && record.strongerModel }
+        return record.route == "fast" && record.strongerModel
     }
 
     private static var directory: URL {
@@ -617,6 +621,8 @@ enum PaperEvaluation {
             print("solve \(item.pdf) p\(record.page ?? 0) \(item.label): \(QuestionSession.audioNeededTitle). \(QuestionSession.audioNeededDetail)")
         }
         record.route = session.route.rawValue
+        record.firstModel = session.firstModel
+        record.routing = ModelRouting.config.rawValue
         record.routeKind = session.routeKind
         record.routeReason = session.routeReason
         record.routeSubject = session.routeSubject

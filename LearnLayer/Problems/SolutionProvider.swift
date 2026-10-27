@@ -38,7 +38,9 @@ enum SolutionProvider {
         groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast,
         model: String? = nil, promptVersion: String = ProblemPrompt.version, renderingOnly: Bool
     ) -> String {
-        let prefix = (ExplanationProvider.usesMock ? "mock-" : "") + promptVersion
+        // B's answers are its own: an A answer on disk must not stand in for one.
+        let routing = ModelRouting.config == .cheapFirst ? "-B" : ""
+        let prefix = (ExplanationProvider.usesMock ? "mock-" : "") + promptVersion + routing
         if renderingOnly {
             let modelName = model ?? modelName(route: route, hasImages: !images.isEmpty)
             return DiskCache<ProblemSolution>.key(
@@ -176,7 +178,7 @@ enum SolutionProvider {
     /// The model (and thinking budget) that writes the first answer. A figure
     /// model set in Settings still wins for a figure page.
     static func firstChoice(route: SolverRoute, images: [Data], subject: String?) -> ModelRouting.Choice {
-        if route == .strong, !images.isEmpty, AISettings.figureModel != AISettings.strongModel {
+        if ModelRouting.config == .current, route == .strong, !images.isEmpty, AISettings.figureModel != AISettings.strongModel {
             return ModelRouting.Choice(model: AISettings.figureModel, reasoningBudget: nil)
         }
         return ModelRouting.choice(route: route, area: ModelRouting.area(of: subject), hasFigure: !images.isEmpty)
@@ -223,8 +225,10 @@ enum SolutionProvider {
     }
 
     /// Re-solves with the stronger model and saves that instead.
-    static func confirmedSolution(groupText: String, labels: [String], figureNote: String?, images: [Data], route: SolverRoute = .fast) async throws -> ProblemSolution {
-        let model = images.isEmpty ? AISettings.strongModel : AISettings.figureModel
+    static func confirmedSolution(
+        groupText: String, labels: [String], figureNote: String?, images: [Data], route: SolverRoute = .fast, model chosen: String? = nil
+    ) async throws -> ProblemSolution {
+        let model = chosen ?? (images.isEmpty ? AISettings.strongModel : AISettings.figureModel)
         let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
         DiskCache<ProblemSolution>.solutions.store(solution, for: key(for: groupText, figureNote: figureNote, images: images, route: route))
         return solution

@@ -348,6 +348,11 @@ final class QuestionSession: SpotlightSession {
 
     /// Whether the model that writes the first answer is the stronger one,
     /// so it isn't asked again to confirm itself.
+    /// The model that wrote (or writes) the first answer.
+    var firstModel: String {
+        SolutionProvider.firstChoice(route: route, images: images, subject: subjectHint).model
+    }
+
     private var firstModelIsStrong: Bool {
         SolutionProvider.firstChoice(route: route, images: images, subject: subjectHint).model == AISettings.strongModel
             || (route == .strong && !images.isEmpty && AISettings.figureModel != AISettings.strongModel)
@@ -565,25 +570,31 @@ final class QuestionSession: SpotlightSession {
     func solveWithStrongerModel() {
         isConfirmed = false
         revealedSteps = 0
-        confirm()
+        let model = ModelRouting.explainBetterModel(firstModel: firstModel, solvedByStronger: solvedByStrongerModel || explainedBetterCheaply)
+        confirm(model: model == AISettings.strongModel ? nil : model)
     }
 
     /// Whether the stronger model already solved it (no point asking again).
     var solvedByStrongerModel = false
+    /// B: Gemini re-explained once, so the next "Explain better" goes to Sonnet.
+    var explainedBetterCheaply = false
 
     /// The fast model's own checks didn't all pass: ask the stronger model in
     /// the background. Hints stay available meanwhile; answers wait for it.
-    private func confirm() {
+    /// `model`: B's "Explain better" asks Gemini first; nil is Sonnet (or the figure model).
+    private func confirm(model: String? = nil) {
         guard !isConfirming else { return }
         isConfirming = true
         Task { [figureNote, images, requestText, partLabels, route] in
             defer { isConfirming = false }
             guard let confirmed = try? await SolutionProvider.confirmedSolution(
-                groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route
+                groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route, model: model
             ) else { return }
             show(confirmed)
-            isConfirmed = true
-            solvedByStrongerModel = true
+            // A cheaper re-explanation leaves the next "Explain better" to Sonnet.
+            isConfirmed = model == nil
+            solvedByStrongerModel = model == nil
+            if model != nil { explainedBetterCheaply = true }
             // A drawing of the old answer is drawn again for the new one.
             if illustration != nil {
                 illustrationTask?.cancel()
