@@ -72,6 +72,8 @@ final class VoiceTutorSession {
     /// The few words said while the reply is being worked out.
     @ObservationIgnored private var filler: Task<Void, Never>?
     @ObservationIgnored private var fillerCount = 0
+    /// The question whose one step the reply is expanding, released when the turn ends.
+    @ObservationIgnored private var expandedQuestion: QuestionSession?
 
     var isSpeaking: Bool { phase == .presenting && speaker.isPlaying }
 
@@ -201,6 +203,7 @@ final class VoiceTutorSession {
     }
 
     func dismiss() {
+        releaseExpandedStep()
         conversationActive = false
         holdingTalk = false
         silenceWatch?.cancel()
@@ -387,6 +390,7 @@ final class VoiceTutorSession {
         markSpans = [:]
         startedMarks = Set(reply.drawing.indices)
         revealed = reply.drawing.count
+        releaseExpandedStep()
         if conversationActive { beginListening() }
     }
 
@@ -610,7 +614,13 @@ final class VoiceTutorSession {
         recoverFromError(error)
     }
 
+    private func releaseExpandedStep() {
+        expandedQuestion?.stopGuide()
+        expandedQuestion = nil
+    }
+
     private func recoverFromError(_ error: Error) {
+        releaseExpandedStep()
         speaker.stop()
         speaking = false
         level = 0
@@ -637,7 +647,17 @@ final class VoiceTutorSession {
     }
 
     private func context(transcript: String) -> VoiceTutorContext {
-        VoiceTutorCapture.context(transcript: transcript, reader: reader, question: standaloneQuestion?())
+        let question = (reader?.question?.session as? QuestionSession) ?? standaloneQuestion?()
+        var context = VoiceTutorCapture.context(transcript: transcript, reader: reader, question: question)
+        context.directive = question?.voiceDirective(for: transcript)
+        // "Explica o ponto 1": the body, the underlines and the zoom go to that step alone.
+        expandedQuestion?.stopGuide()
+        expandedQuestion = nil
+        if let question, let step = question.stepAsked(in: transcript) {
+            question.focusStepForVoice(step)
+            expandedQuestion = question
+        }
+        return context
     }
 }
 

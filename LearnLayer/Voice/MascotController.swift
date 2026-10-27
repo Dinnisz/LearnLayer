@@ -85,6 +85,11 @@ final class MascotController {
     /// coordinates, when the figure has no part for that step.
     @ObservationIgnored private(set) var dataFocus: MascotTarget?
 
+    /// True when the plan wants a visual explanation (`ExplanationPlan.pointer`): a step with
+    /// no part of its own in the figure then points at the figure as a whole instead of at
+    /// the data in the statement.
+    @ObservationIgnored var prefersFigure = false
+
     /// The spot beside the content the body rests on, unless the student moved it away.
     var restingAnchor: CGPoint? { followsContent ? contentAnchor : nil }
 
@@ -92,6 +97,7 @@ final class MascotController {
     func releaseContentAnchor() {
         contentAnchor = nil
         followsContent = true
+        prefersFigure = false
         focus(step: nil)
     }
 

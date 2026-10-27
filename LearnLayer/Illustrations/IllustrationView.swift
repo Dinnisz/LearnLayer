@@ -255,7 +255,10 @@ struct IllustrationView: View {
     private func updateFocus() {
         guard followsFocus, let mascotController else { return }
         guard let step = mascotController.focusStep, !reduceMotion, canvasSize.width > 1,
-              let world = FigureFocusRegion.region(of: workingCompiled, step: step, stepText: mascotController.focusText),
+              let world = FigureFocusRegion.region(
+                  of: workingCompiled, step: step, stepText: mascotController.focusText,
+                  wholeFigureFallback: mascotController.prefersFigure
+              ),
               let region = FigureFocusGeometry.canvasRect(
                   world: world, canvas: canvasSize, sceneWidth: scene.width, sceneHeight: scene.height
               ) else {

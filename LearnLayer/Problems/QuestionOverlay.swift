@@ -169,8 +169,10 @@ struct QuestionOverlay: View {
                         onTap: {
                             guard let question = active.session as? QuestionSession else { return false }
                             // Each step is said in pt-PT while the body is on it.
+                            let pointer = question.plan.pointer
+                            mascotController?.prefersFigure = pointer
                             return question.mascotClicked(reduceMotion: reduceMotion) { [weak voice, weak question] step in
-                                guard let text = question?.spokenStepText(step) else { return }
+                                guard let text = question?.narratedStep(step, pointer: pointer) else { return }
                                 await voice?.narrate(text)
                             }
                         }

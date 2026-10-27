@@ -949,6 +949,57 @@ final class QuestionSession: SpotlightSession {
         return part.steps.indices.contains(step) ? part.steps[step] : nil
     }
 
+    /// How many steps the open part has.
+    var solutionStepCount: Int { stepCount }
+
+    /// The plan for this question, read once from memory: the pointer flag says whether the
+    /// student learns from figures, so the mascot points at the figure first.
+    @ObservationIgnored private var cachedPlan: ExplanationPlan?
+    var plan: ExplanationPlan {
+        if let cachedPlan { return cachedPlan }
+        let made = ExplanationProvider.plan(for: question.groupText, kind: .exercise)
+        cachedPlan = made
+        return made
+    }
+
+    /// A figure, graph or drawing is part of what the student sees.
+    var hasFigureOnScreen: Bool { expectsFigure || showsIllustration }
+
+    /// What the mascot says for a step: a cue to what to look at, then the step itself.
+    func narratedStep(_ step: Int, pointer: Bool) -> String? {
+        guard let text = spokenStepText(step) else { return nil }
+        return MascotGuide.narration(
+            step: text, quotes: verifiedQuotes(step: step).map(\.quote),
+            hasFigure: hasFigureOnScreen, pointer: pointer
+        )
+    }
+
+    /// The step the words ask for, from 0, when one is open to ask about.
+    func stepAsked(in transcript: String) -> Int? {
+        guard part != nil else { return nil }
+        return StepRequest.parse(transcript)?.index(count: stepCount)
+    }
+
+    /// The mascot and the figure go to one step while the voice expands it.
+    func focusStepForVoice(_ step: Int) {
+        guideTask?.cancel()
+        guideTask = nil
+        guide(to: step)
+    }
+
+    /// The notes a voice turn carries: the one step asked about (when the words ask for one),
+    /// and how the plan wants the explanation to point.
+    func voiceDirective(for transcript: String) -> String? {
+        var notes: [String?] = []
+        if let index = stepAsked(in: transcript), let text = stepText(index) {
+            notes.append(VoiceTutorDirective.stepDetail(
+                number: index + 1, total: stepCount, text: text, hasFigure: hasFigureOnScreen
+            ))
+        }
+        notes.append(VoiceTutorDirective.pointing(plan, hasFigure: hasFigureOnScreen))
+        return VoiceTutorDirective.combine(notes)
+    }
+
     /// What a step writes: its title, formula and words.
     func stepText(_ step: Int) -> String? {
         guard let part else { return nil }
