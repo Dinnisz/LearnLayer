@@ -55,13 +55,14 @@ describe("health and plans", () => {
 
   it("publishes prices from config", async () => {
     const response = await SELF.fetch("https://learnlayer.test/v1/plans");
-    const body = await response.json<{ plans: Array<{ id: string; monthlyPriceCents: number; yearlyPriceCents: number | null; monthlyRequestLimit: number }> }>();
+    const body = await response.json<{ plans: Array<{ id: string; monthlyPriceCents: number; yearlyPriceCents: number | null; monthlyRequestLimit: number; dailyRequestLimit: number }> }>();
     expect(body.plans.map((plan) => plan.id)).toEqual(["free", "plus", "pro"]);
     const plus = body.plans.find((plan) => plan.id === "plus");
     expect(plus?.monthlyPriceCents).toBe(2000);
     expect(plus?.yearlyPriceCents).toBeNull();
     const pro = body.plans.find((plan) => plan.id === "pro");
     expect(pro?.monthlyPriceCents).toBe(5000);
+    expect(pro?.dailyRequestLimit).toBe(100);
     expect(pro?.yearlyPriceCents).toBe(48000);
     expect(pro?.monthlyRequestLimit).toBe(1000);
   });

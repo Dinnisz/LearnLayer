@@ -81,6 +81,7 @@ describe("model routing", () => {
     expect(config.plans.pro.yearlyPriceCents).toBe(48000);
     expect(config.plans.pro.monthlyRequestLimit).toBe(1000);
     expect(config.plans.free.dailyRequestLimit).toBeLessThanOrEqual(config.plans.free.monthlyRequestLimit);
+    expect([config.plans.free.dailyRequestLimit, config.plans.plus.dailyRequestLimit, config.plans.pro.dailyRequestLimit]).toEqual([8, 35, 100]);
   });
 
   it("maps Paddle price ids to the plan they buy", () => {
