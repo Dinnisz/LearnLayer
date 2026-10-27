@@ -336,7 +336,7 @@ struct VoiceTutorTests {
         #expect(!explanation.contains("x igual a x zero mais v zero vezes t"))
         #expect(ProblemPrompt.version != VoiceTutorPrompt.version)
         #expect(ExplanationPrompt.version != VoiceTutorPrompt.version)
-        #expect(VoiceTutorPrompt.version == "21")
+        #expect(VoiceTutorPrompt.version == "23")
         #expect(messages.system.contains("\"delta t\", \"v igual a delta x sobre delta t\""))
         #expect(!VoiceTutorPrompt.retryNote.isEmpty)
         #expect(messages.system.contains("Explaining a symbol or a term of a formula in the question or on the page"))

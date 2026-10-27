@@ -13,7 +13,7 @@ struct AppPreferences {
     static let voiceKey = "voiceEnabled"
     static let premiumVoiceKey = "premiumVoiceEnabled"
     static let mascotKey = "mascotEnabled"
-    static let languageKey = "appLanguage"
+    static let languageKey = TutorLanguage.settingKey
     private static let systemLanguagesKey = "AppleLanguages"
 
     /// What Language offers. Empty follows the Mac.

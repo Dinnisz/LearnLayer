@@ -183,7 +183,14 @@ struct QuestionOverlay: View {
                             // Each step is said in pt-PT while the body is on it.
                             let pointer = question.plan.pointer
                             mascotController?.prefersFigure = pointer
-                            return question.mascotClicked(reduceMotion: reduceMotion) { [weak voice, weak question] step in
+                            if !question.isGuiding, let first = question.guideSteps.first {
+                                voice.beginReadout(firstStep: question.narratedStep(first, pointer: pointer), subject: question.routeSubject)
+                            }
+                            let prepare = StepPreparer { [weak voice, weak question] step in
+                                guard let text = question?.narratedStep(step, pointer: pointer) else { return }
+                                voice?.prepareNarration(text)
+                            }
+                            return question.mascotClicked(reduceMotion: reduceMotion, prepare: prepare) { [weak voice, weak question] step in
                                 guard let text = question?.narratedStep(step, pointer: pointer) else { return }
                                 await voice?.narrate(text)
                             }
@@ -991,7 +998,14 @@ struct QuestionPanel: View {
         let pointer = session.plan.pointer
         mascotController?.prefersFigure = pointer
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        _ = session.mascotClicked(reduceMotion: reduceMotion) { [weak voice = voiceTutor, weak session] step in
+        if !session.isGuiding, let first = session.guideSteps.first {
+            voiceTutor?.beginReadout(firstStep: session.narratedStep(first, pointer: pointer), subject: session.routeSubject)
+        }
+        let prepare = StepPreparer { [weak voice = voiceTutor, weak session] step in
+            guard let text = session?.narratedStep(step, pointer: pointer) else { return }
+            voice?.prepareNarration(text)
+        }
+        _ = session.mascotClicked(reduceMotion: reduceMotion, prepare: prepare) { [weak voice = voiceTutor, weak session] step in
             guard let text = session?.narratedStep(step, pointer: pointer) else { return }
             await voice?.narrate(text)
         }

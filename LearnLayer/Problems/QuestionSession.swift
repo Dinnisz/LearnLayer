@@ -909,7 +909,9 @@ final class QuestionSession: SpotlightSession {
     /// time, then rests; a click while it explains stops it. Returns false when there is
     /// nothing here to explain, so the click goes to the voice tutor instead.
     @discardableResult
-    func mascotClicked(reduceMotion: Bool, narrate: (@MainActor (Int) async -> Void)? = nil) -> Bool {
+    func mascotClicked(
+        reduceMotion: Bool, prepare: StepPreparer? = nil, narrate: (@MainActor (Int) async -> Void)? = nil
+    ) -> Bool {
         if guideStep != nil {
             stopGuide()
             return true
@@ -927,6 +929,8 @@ final class QuestionSession: SpotlightSession {
                 // The step is said while the body is on it and its data is underlined;
                 // its beat is the least time it stays there.
                 let started = Date()
+                // The next step's first words are made while this one is said.
+                if offset + 1 < steps.count { prepare?.prepare(steps[offset + 1]) }
                 if let narrate { await narrate(step) }
                 if Task.isCancelled { return }
                 let left = beats[offset] - Date().timeIntervalSince(started)
@@ -1015,7 +1019,7 @@ final class QuestionSession: SpotlightSession {
         guard let text = spokenStepText(step) else { return nil }
         return MascotGuide.narration(
             step: text, quotes: verifiedQuotes(step: step).map(\.quote),
-            hasFigure: hasFigureOnScreen, pointer: pointer
+            hasFigure: hasFigureOnScreen, pointer: pointer, language: .current
         )
     }
 
@@ -1041,7 +1045,7 @@ final class QuestionSession: SpotlightSession {
                 number: index + 1, total: stepCount, text: text, hasFigure: hasFigureOnScreen
             ))
         }
-        notes.append(VoiceTutorDirective.pointing(plan, hasFigure: hasFigureOnScreen))
+        notes.append(VoiceTutorDirective.pointing(plan, hasFigure: hasFigureOnScreen, language: .current))
         return VoiceTutorDirective.combine(notes)
     }
 
@@ -1577,4 +1581,10 @@ final class QuestionSession: SpotlightSession {
         solution = nil
         load()
     }
+}
+
+/// Called with the step after the one being said, so its first words can be made in advance.
+/// A struct, not a closure, so a trailing closure on `mascotClicked` is always the narration.
+struct StepPreparer {
+    let prepare: @MainActor (Int) -> Void
 }
