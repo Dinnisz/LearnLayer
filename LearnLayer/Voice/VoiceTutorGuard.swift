@@ -60,6 +60,9 @@ nonisolated enum VoiceTutorGuard {
         ("perpendicular", ["perpendicular"], ["perpendicular", "⊥", "perp", "90"]),
         ("parallel", ["paralel"], ["paralel", "parallel", "∥"]),
         ("bisector", ["bissetriz", "mediatriz"], ["bissetriz", "mediatriz", "bisector"]),
+        ("collinear", ["alinhad", "colinear", "colineares", "esta entre", "estao entre", "entre eles", "entre elas", "fica entre"],
+         ["alinhad", "colinear", "collinear", "esta entre", "estao entre", "between", "entre eles", "entre elas"]),
+        ("diameter", ["diametro", "diametralmente"], ["diametro", "diameter"]),
         ("right angle", ["ângulo reto", "angulo reto", "ângulo recto"], ["reto", "recto", "right angle", "90"]),
     ]
 

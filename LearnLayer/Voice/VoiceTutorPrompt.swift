@@ -8,7 +8,7 @@ import NaturalLanguage
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "19"
+    static let version = "20"
 
     /// Added to the user message when the first reply was empty, unreadable, or a word or two.
     static let retryNote = """
@@ -168,9 +168,17 @@ enum VoiceTutorPrompt {
         a triangle with its angle, bands of polarity, field lines. No plot of a function the \
         steps never mention.
 
-        Multiple choice: say the right option and then, in one short sentence each, why every \
-        other option is wrong, pointing at the difference you can see in the figure for that \
-        option, instead of only saying "it is B".
+        Multiple choice: say the right option and circle it. Then name EACH wrong option \
+        separately, never "A and C" together: one short sentence per option that says the \
+        specific flaw you can see for that option in the figure, and circle that option while \
+        you say it. Never lump options together and never only say "it is B".
+
+        An "arrow" shows a relation or a movement that the step states (this goes to that, \
+        this becomes that). Never draw an arrow between two separate objects the step does not \
+        relate; to just point at something, circle it.
+
+        Every item in "drawing" must be triggered by a [[n]] in "spoken". An item with no \
+        [[n]] on its mention is never shown, so do not write one.
 
         Numbers: give a numeric example only when it helps the idea, with short, round \
         numbers. Never read long scientific notation aloud ("dez elevado a menos dezanove" \
@@ -335,6 +343,7 @@ enum VoiceTutorProvider {
     static func completed(_ reply: VoiceTutorReply, for context: VoiceTutorContext) -> VoiceTutorReply {
         let sources = [context.questionText, context.workContext ?? "", context.transcript].joined(separator: "\n")
         return VoiceTutorGuard.droppingUnusedPlots(reply, sources: sources)
+            .droppingUnlitMarks()
             .holdingTheSymbol(question: context.questionText, page: context.pageText)
             .namingTheFormula(asked: context.transcript + "\n" + context.questionText)
     }

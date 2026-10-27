@@ -8,8 +8,8 @@ import Testing
 struct MascotCouncilFixTests {
     private var system: String { VoiceTutorPrompt.system(language: "Portuguese") }
 
-    @Test func versionIsNineteen() {
-        #expect(VoiceTutorPrompt.version == "19")
+    @Test func versionIsTwenty() {
+        #expect(VoiceTutorPrompt.version == "20")
     }
 
     @Test func marksGoOnTheFigureItself() {
@@ -31,7 +31,7 @@ struct MascotCouncilFixTests {
     }
 
     @Test func multipleChoiceExplainsEveryOtherOption() {
-        #expect(system.contains("why every other option is wrong"))
+        #expect(system.contains("name EACH wrong option separately"))
         #expect(ProblemPrompt.system(language: "Portuguese").contains("why every other option is wrong"))
         #expect(ProblemPrompt.version == "26")
     }
@@ -88,5 +88,52 @@ struct MascotCouncilFixTests {
         #expect(VoiceTutorGuard.unsupportedRelations(spoken: "O ângulo α está em B.", sources: steps).isEmpty)
         #expect(VoiceTutorGuard.unsupportedRelations(spoken: "D é simétrico de B.", sources: steps + " D é o simétrico de B").isEmpty)
         #expect(VoiceTutorGuard.unsupportedRelations(spoken: "As retas são paralelas.", sources: "").isEmpty)
+    }
+
+    // MARK: Live-test v19 follow-ups
+
+    @Test func eachWrongOptionIsNamedAndCircledSeparately() {
+        #expect(system.contains("name EACH wrong option separately, never \"A and C\" together"))
+        #expect(system.contains("circle that option while"))
+    }
+
+    @Test func collinearityAndDiameterNeedSupport() {
+        let steps = "Os pontos B, C e D estão na circunferência."
+        #expect(VoiceTutorGuard.unsupportedRelations(spoken: "B, O e D estão alinhados e O está entre eles", sources: steps) == ["collinear"])
+        #expect(VoiceTutorGuard.unsupportedRelations(spoken: "Os pontos são colineares", sources: steps) == ["collinear"])
+        #expect(VoiceTutorGuard.unsupportedRelations(spoken: "BD é um diâmetro", sources: steps) == ["diameter"])
+        #expect(VoiceTutorGuard.unsupportedRelations(spoken: "B, O e D estão alinhados", sources: "B, O e D são pontos alinhados") == [])
+        #expect(VoiceTutorGuard.unsupportedRelations(spoken: "BD é um diâmetro", sources: "BD é um diâmetro da circunferência") == [])
+    }
+
+    @Test func stepExpansionSaysWhatEachSymbolStandsFor() {
+        let note = VoiceTutorDirective.stepDetail(number: 2, total: 3, text: "v = a t", hasFigure: false)
+        #expect(note.contains("what each symbol in it stands for"))
+        #expect(note.contains("tiny numeric example only if it helps"))
+    }
+
+    @Test func arrowsOnlyShowStatedRelations() {
+        #expect(system.contains("Never draw an arrow between two separate objects the step does not relate"))
+        #expect(system.contains("to just point at something, circle it"))
+    }
+
+    @Test func aMarkWithNoMarkerIsDroppedButMarkedAndFormulaMarksStay() throws {
+        let json = """
+        {"opening": null, "spoken": "Primeiro olha para o [[0]]a. Depois olha para o b.",
+         "drawing": [
+          {"op":"circle","term":"a","from":null,"to":null,"latex":null,"expression":null,"variable":null,"xMin":null,"xMax":null,"segment":null,"anchor":null,"point":null,"label":null},
+          {"op":"circle","term":"b","from":null,"to":null,"latex":null,"expression":null,"variable":null,"xMin":null,"xMax":null,"segment":1,"anchor":"b","point":null,"label":null},
+          {"op":"arrow","term":null,"from":"H+","to":"SO4","latex":null,"expression":null,"variable":null,"xMin":null,"xMax":null,"segment":null,"anchor":null,"point":null,"label":null},
+          {"op":"formula","term":null,"from":null,"to":null,"latex":"F = ma","expression":null,"variable":null,"xMin":null,"xMax":null,"segment":null,"anchor":null,"point":null,"label":null}
+         ]}
+        """
+        let reply = try VoiceTutorReply.decode(from: json).droppingUnlitMarks()
+        #expect(reply.drawing.count == 2)
+        #expect(reply.drawing[0].term == "a" && reply.drawing[0].mentionUTF16 != nil)
+        if case .formula = reply.drawing[1].kind {} else { Issue.record("formula should stay") }
+    }
+
+    @Test func promptSaysEveryItemNeedsAMarker() {
+        #expect(system.contains("Every item in \"drawing\" must be triggered by a [[n]]"))
     }
 }
