@@ -95,3 +95,23 @@ describe("model routing", () => {
     expect(priceFor(env, "plus", "month")).toBe("pri_plus_m");
   });
 });
+
+describe("applyModel reasoning", () => {
+  it("never disables reasoning on models where OpenRouter makes it mandatory", async () => {
+    const { applyModel } = await import("../src/routing");
+    for (const model of [GEMINI, SONNET]) {
+      const body: Record<string, unknown> = { max_tokens: 800 };
+      applyModel(body, { model, reasoningBudget: null });
+      const reasoning = body.reasoning as { max_tokens?: number; enabled?: boolean };
+      expect(reasoning.enabled).toBeUndefined();
+      expect(reasoning.max_tokens).toBeGreaterThanOrEqual(1024);
+      expect(body.max_tokens as number).toBeGreaterThan(reasoning.max_tokens!);
+    }
+  });
+  it("still turns reasoning off where it is optional", async () => {
+    const { applyModel } = await import("../src/routing");
+    const body: Record<string, unknown> = {};
+    applyModel(body, { model: "some/other-model", reasoningBudget: null });
+    expect(body.reasoning).toEqual({ enabled: false });
+  });
+});

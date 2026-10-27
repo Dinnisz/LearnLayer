@@ -49,41 +49,40 @@ nonisolated enum QuestionLocator {
         let heights = lines.map(\.rect.height).sorted()
         let lineHeight = heights.isEmpty ? 16 : max(8, heights[heights.count / 2])
 
+        // The question's lines: from its label to the next question's or a
+        // new section, in its column; never the exam's header or the footer.
+        let band = QuestionBand.select(lines.map { QuestionBand.Line(text: $0.text, rect: $0.rect) }, at: p)
+        // Above the first of several numbered questions is the exam's header
+        // (title, course, date, instructions, answer table): not a question.
+        if band == nil {
+            let labelled = lines.filter { QuestionBand.label(of: $0.text) != nil }
+            if labelled.count >= 2, labelled.allSatisfy({ $0.rect.minY > p.y }) { return nil }
+        }
+
         // The column's left edge: where the lines near the point start.
         let near = lines.filter { $0.rect.minX <= p.x && abs($0.rect.midY - p.y) < 500 }
-        let left = max(0, near.map(\.rect.minX).min() ?? (knownLocal?.minX ?? p.x - 200))
-        let pageRight = size.width - 14 // past the scroll bar
+        let left = band.map { max(0, $0.columnLeft) } ?? max(0, near.map(\.rect.minX).min() ?? (knownLocal?.minX ?? p.x - 200))
+        let pageRight = min(size.width - 14, band?.columnRight ?? .infinity) // past the scroll bar, or the next column
 
-        // Question labels at the start of a line, at the column's edge (an
-        // indented "1." inside a question is a list item, not a question).
-        let labels = lines.filter {
-            $0.rect.minX >= left - 2 * lineHeight && $0.rect.minX <= left + 3 * lineHeight && label(of: $0.text) != nil
-        }.sorted { $0.rect.minY < $1.rect.minY }
-        let sections = lines.filter { isSection($0.text) && $0.rect.minX <= left + 3 * lineHeight }
+        // A footer (page number) is never part of it.
+        let footerTop = band?.footer ?? lines.filter { QuestionBand.isFooter($0.text) && $0.rect.minY > p.y }.map(\.rect.minY).min()
 
-        let start = labels.last { $0.rect.minY <= p.y + lineHeight * 0.5 }
+        let start = band.flatMap { b in lines.first { $0.rect.minY == b.top } }
         var top: CGFloat
-        if let start {
-            top = start.rect.minY - lineHeight * 0.4
+        if let band {
+            top = band.top - lineHeight * 0.4
         } else {
             top = ink.blockTop(from: min(p.y, knownLocal?.minY ?? p.y), gap: 2.5 * lineHeight, x: left...pageRight)
         }
 
-        // It ends at the next question (the next number when the numbering
-        // can be followed), or at a new section, or at blank space.
-        let after = labels.filter { $0.rect.minY > max(p.y, start?.rect.maxY ?? 0) }
-        var endLabel = after.first
-        if let start, let n = number(in: label(of: start.text)), let next = after.first(where: { number(in: label(of: $0.text)) == n + 1 }) {
-            endLabel = next
-        }
-        let section = sections.first { $0.rect.minY > max(p.y, start?.rect.maxY ?? 0) }
         var bottom: CGFloat
-        if let end = [endLabel?.rect.minY, section?.rect.minY].compactMap({ $0 }).min() {
+        if let end = band?.end {
             bottom = end - lineHeight * 0.3
         } else {
             let from = max(p.y, knownLocal?.maxY ?? p.y)
-            bottom = ink.blockBottom(from: from, gap: (start == nil ? 2.5 : 4) * lineHeight, x: left...pageRight)
+            bottom = ink.blockBottom(from: from, gap: (band == nil ? 2.5 : 4) * lineHeight, x: left...pageRight)
         }
+        if let footerTop, footerTop > p.y { bottom = min(bottom, footerTop - lineHeight * 0.3) }
         bottom = max(bottom, min(size.height, p.y + lineHeight))
         top = max(0, min(top, p.y - lineHeight))
 
@@ -101,11 +100,13 @@ nonisolated enum QuestionLocator {
         let notButtons: ([CGRect]) -> [CGRect] = { found in
             found.filter { figure in !(figure.height <= 3 * lineHeight && lines.contains { $0.rect.intersects(figure) }) }
         }
-        var figures = notButtons(ink.figures(in: CGRect(x: left - lineHeight, y: top, width: right - left + lineHeight, height: bottom - top), excluding: textRects))
+        // Searched to the column's edge: a figure often reaches past the text.
+        var figures = notButtons(ink.figures(in: CGRect(x: left - lineHeight, y: top, width: pageRight - left + lineHeight, height: bottom - top), excluding: textRects))
         // "Considere a figura…" with no figure in it: the figure is shared,
         // above (a group's statement); reach up to the nearest one.
         if figures.isEmpty, wantsFigure {
-            let previous = labels.last { $0.rect.minY < (start?.rect.minY ?? top) - 1 }
+            let previous = lines.filter { QuestionBand.label(of: $0.text) != nil && $0.rect.minX <= left + 3 * lineHeight }
+                .last { $0.rect.minY < (start?.rect.minY ?? top) - 1 }
             let ceiling = max(previous?.rect.maxY ?? 0, top - size.height * 0.8)
             let above = notButtons(ink.figures(in: CGRect(x: left - lineHeight, y: ceiling, width: right - left + lineHeight, height: top - ceiling), excluding: textRects))
             if let nearest = above.max(by: { $0.maxY < $1.maxY }) {
@@ -119,13 +120,22 @@ nonisolated enum QuestionLocator {
         if let figureRight = figures.map(\.maxX).max(), figureRight > region.maxX {
             region.size.width = figureRight - region.minX
         }
-        region = CGRect(x: region.minX - 8, y: top, width: region.width + 16, height: bottom - top).intersection(bounds)
+        // Labels drawn beside a figure ("a", "1 kΩ") sit just past it.
+        let besideFigures = lines.filter { line in figures.contains { $0.insetBy(dx: -2 * lineHeight, dy: -4).intersects(line.rect) } }
+        if let labelRight = besideFigures.map(\.rect.maxX).max(), labelRight > region.maxX, labelRight <= pageRight {
+            region.size.width = labelRight - region.minX
+        }
+        // Down to its last ink, not the blank space under it.
+        let inkBottom = min(bottom, region.maxY + 8)
+        region = CGRect(x: region.minX - 8, y: top, width: region.width + 16, height: max(inkBottom, min(bottom, p.y + lineHeight)) - top).intersection(bounds)
         guard region.width > 20, region.height > 10 else { return nil }
 
-        let inside = lines.filter { region.contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY)) }
+        let inside = lines.filter { line in
+            region.contains(CGPoint(x: line.rect.midX, y: line.rect.midY)) && !(footerTop.map { line.rect.minY >= $0 - 1 } ?? false)
+        }
         return QuestionRegion(
             frame: region.offsetBy(dx: window.minX, dy: window.minY),
-            label: start.flatMap { label(of: $0.text) },
+            label: band?.label,
             hasFigure: !figures.isEmpty,
             text: readingOrder(inside, lineHeight: lineHeight),
             picture: jpeg(of: image, cropping: region, windowSize: size)
@@ -165,30 +175,8 @@ nonisolated enum QuestionLocator {
         return rows.map { $0.sorted { $0.rect.minX < $1.rect.minX }.map(\.text).joined(separator: " ") }.joined(separator: "\n")
     }
 
-    /// The start of a whole question: "Pergunta 3", "Questão 2", "3.", "(2)", "I.2)".
-    /// Unlike in a document's text, "2.5 m" must not count: a number needs a space after it.
-    private static let labelPattern = try! NSRegularExpression(
-        pattern: #"^\s*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+\d{1,2}\b|(?:[IVX]+|[Il1]{1,3})\.\s?\d+\)|\(?\d{1,2}[\.\)](?=\s|$))"#
-    )
-
-    private static let sectionPattern = try! NSRegularExpression(
-        pattern: #"^\s*(?:GRUPO|Grupo|Group|GROUP|Exam|EXAM|Questions|PARTE|Parte|Part|PART|Section|SECTION|Secção|Seccao)\s+(?:[IVX]+|[A-D]|\d{1,2})\b"#
-    )
-
-    static func label(of text: String) -> String? {
-        guard let match = labelPattern.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) else { return nil }
-        return (text as NSString).substring(with: match.range(at: 1))
-    }
-
-    private static func isSection(_ text: String) -> Bool {
-        sectionPattern.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil
-    }
-
-    /// The question's number in its label ("Questão 4" → 4, "I.2)" → 2).
-    private static func number(in label: String?) -> Int? {
-        guard let label else { return nil }
-        return label.split(whereSeparator: { !$0.isNumber }).last.flatMap { Int($0) }
-    }
+    /// The start of a whole question ("Questão 2", "3."), as `QuestionBand` reads it.
+    static func label(of text: String) -> String? { QuestionBand.label(of: text) }
 
     // MARK: Picture
 

@@ -587,13 +587,16 @@ extension ScreenQuestion {
         let starts = AccessibilityReader.topLabel.matches(in: text, range: NSRange(location: 0, length: whole.length))
         func number(_ label: String) -> Int? { label.split(whereSeparator: { !$0.isNumber }).last.flatMap { Int($0) } }
         if starts.count >= 2, let label = region.label, let wanted = number(label),
-           let index = starts.firstIndex(where: { number(whole.substring(with: $0.range)) == wanted }) {
+           let index = starts.lastIndex(where: { number(whole.substring(with: $0.range)) == wanted }) {
             let from = starts[index].range.location
             let to = index + 1 < starts.count ? starts[index + 1].range.location : whole.length
             let part = whole.substring(with: NSRange(location: from, length: to - from)).trimmingCharacters(in: .whitespacesAndNewlines)
-            // Only when the clicked line is in it: otherwise the two readings disagree.
+            // Only when the clicked line is in it, otherwise the two readings disagree.
+            // A focus longer than the part is the whole page (Preview exposes one
+            // block for it), so it says nothing about where the click was.
             let clicked = String(focus.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
-            if part.count >= 12, clicked.isEmpty || part.contains(clicked) { kept = part }
+            let focusIsWholeText = focus.count > part.count
+            if part.count >= 12, clicked.isEmpty || focusIsWholeText || part.contains(clicked) { kept = part }
         }
         var question = ScreenQuestion(
             text: kept, frame: frame, appName: appName, bundleID: bundleID,
