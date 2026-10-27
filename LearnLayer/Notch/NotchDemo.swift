@@ -19,9 +19,9 @@ enum NotchDemo: String {
         UserDefaults.standard.string(forKey: "notchDemo").flatMap(NotchDemo.init(rawValue:))
     }
 
-    /// Counts the glyph row shows in a capture, so the badges and enabled states are visible.
+    /// The glyph row a capture shows: the four ways to ask, then Documents and Memory.
     var inputs: NotchAction.Inputs {
-        NotchAction.Inputs(todayCount: 3, reviewsDue: 12, weakSpotCount: 2, offersAnywhere: false, hasReaderSelection: true)
+        NotchAction.Inputs(offersAnywhere: false, hasReaderSelection: true)
     }
 
     @MainActor

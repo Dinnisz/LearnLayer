@@ -6,9 +6,11 @@
 import AppKit
 import SwiftUI
 
-/// Cérebro: the concept map. A translucent canvas of glowing nodes (size = exercises done, brightness =
-/// mastery, colour = subject) that drift slowly, with pan, zoom, hover focus and a side inspector.
+/// Memory: the concept map. Node size is how many questions were asked. A soft accent marks the last
+/// session. One blue, no scores. Pan, zoom, search, and a list of the same questions.
 struct BrainScreen: View {
+    enum Presentation: Hashable { case map, list }
+
     @Bindable var nav: BrainNavigator
     @State private var model = BrainGraphModel()
     @State private var hovered: Int?
@@ -19,17 +21,10 @@ struct BrainScreen: View {
     @State private var canvasSize = CGSize.zero
     @State private var cursorPushed = false
     @State private var firstSelectionHandled = false
-    /// The helper whose guide card is open, if any. Closed by default: the dock is all that shows.
-    @State private var guide: BrainHelper? = {
-        #if DEBUG
-        return BrainShot.parseGuide(ProcessInfo.processInfo.arguments)
-        #else
-        return nil
-        #endif
-    }()
-    /// True while the camera sits on the centred overview, so it re-centres when the free space changes.
     @State private var followsFit = true
     @State private var fitBeforeSelection = true
+    @State private var query = ""
+    @State private var presentation = Presentation.map
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -37,17 +32,17 @@ struct BrainScreen: View {
     private static let inspectorWidth: CGFloat = 312
 
     private var selectedIndex: Int? { nav.selectedConcept.flatMap { model.indexByID[$0] } }
-    private var rightInset: CGFloat { selectedIndex == nil ? 0 : Self.inspectorWidth + 24 }
-    /// Height the open guide card takes above the bottom bar; the map keeps clear of it.
-    private static let guideReserve: CGFloat = 92
+    private var rightInset: CGFloat { selectedIndex == nil || presentation == .list ? 0 : Self.inspectorWidth + 24 }
     private var insets: BrainGraphModel.Insets {
-        .init(top: 132, bottom: 84 + (guide == nil ? 0 : Self.guideReserve), left: 0, right: rightInset)
+        .init(top: 132, bottom: 84, left: 0, right: rightInset)
     }
+    private var questionTotal: Int { BrainSampleData.concepts.reduce(0) { $0 + $1.questionCount } }
     private var now: Double { Date().timeIntervalSinceReferenceDate }
 
     var body: some View {
         ZStack {
             backdrop
+            if presentation == .map {
             GeometryReader { geo in
                 TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { timeline in
                     Canvas { context, size in
@@ -81,6 +76,10 @@ struct BrainScreen: View {
                 .accessibilityElement()
                 .accessibilityLabel(Text("Concept map"))
             }
+            } else {
+                MemoryListView(query: query) { nav.selectedConcept = $0 }
+                    .padding(.top, 132)
+            }
             overlays
         }
         .onChange(of: nav.selectedConcept, initial: true) { _, id in
@@ -90,7 +89,6 @@ struct BrainScreen: View {
                 firstSelectionHandled = true
                 if canvasSize.width > 10 { model.fit(in: canvasSize, insets: insets, animated: false); model.didFit = true }
             }
-            if guide != nil { guide = nil }
             fitBeforeSelection = followsFit
             followsFit = false
             focusCamera(on: i)
@@ -99,7 +97,8 @@ struct BrainScreen: View {
             // Closing the card returns to the centred overview if that is where the camera was.
             if closed, fitBeforeSelection { refit(animated: true) }
         }
-        .onChange(of: guide) { _, _ in if followsFit { refit(animated: true) } }
+        .onAppear { if !nav.memoryQuery.isEmpty { query = nav.memoryQuery } }
+        .onChange(of: nav.memoryQuery) { _, value in query = value }
         .onDisappear { updateHover(nil) }
         .animation(reduceMotion ? nil : BrainMetrics.spring, value: nav.selectedConcept)
     }
@@ -171,11 +170,15 @@ struct BrainScreen: View {
     }
 
     private func tap(at point: CGPoint) {
-        if let i = model.hit(point, size: canvasSize, time: now, drift: !reduceMotion, visible: visible) {
+        if let i = model.hit(point, size: canvasSize, time: now, drift: !reduceMotion, visible: visible), matches(i) {
             nav.selectedConcept = model.nodes[i].concept.id
         } else if nav.selectedConcept != nil {
             nav.selectedConcept = nil
         }
+    }
+
+    private func matches(_ index: Int) -> Bool {
+        query.isEmpty || model.nodes[index].concept.title.localizedStandardContains(query)
     }
 
     private func doubleTap(at point: CGPoint) {
@@ -223,6 +226,11 @@ struct BrainScreen: View {
         let animate = !reduceMotion
         let focused = hovered ?? selectedIndex
         model.step(time: time, focus: .init(visibleSubjects: visible, focused: focused), animate: animate)
+        if !query.isEmpty {
+            for i in model.nodes.indices where !model.nodes[i].concept.title.localizedStandardContains(query) {
+                model.nodeAlpha[i] = min(model.nodeAlpha[i], 0.08)
+            }
+        }
         let ink: Color = dark ? .white : .black
 
         // A faint dot grid that moves with the camera: depth without noise.
@@ -250,30 +258,27 @@ struct BrainScreen: View {
             let end = CGPoint(x: a.x + (b.x - a.x) * progress, y: a.y + (b.y - a.y) * progress)
             var path = Path(); path.move(to: a); path.addLine(to: end)
             let alpha = model.edgeAlpha[e]
-            let ca = model.nodes[edge.a].concept.subject.color, cb = model.nodes[edge.b].concept.subject.color
             let strong = focused != nil && (edge.a == focused || edge.b == focused)
-            let base = (dark ? 0.30 : 0.38) * alpha
-            let shading: GraphicsContext.Shading = ca == cb
-                ? .color(ca.opacity(strong ? 0.9 * alpha : base))
-                : .linearGradient(Gradient(colors: [ca.opacity(strong ? 0.9 * alpha : base), cb.opacity(strong ? 0.9 * alpha : base)]), startPoint: a, endPoint: b)
-            context.stroke(path, with: shading, lineWidth: strong ? 1.6 : 1)
+            let base = (dark ? 0.28 : 0.34) * alpha
+            context.stroke(path, with: .color(ink.opacity(strong ? 0.85 * alpha : base)), lineWidth: strong ? 1.6 : 1)
         }
 
-        // Glows first, so every core sits on top of its neighbours' light.
-        if dark {
+        // A soft accent on the last session, never a score.
+        do {
             for i in model.nodes.indices {
                 let node = model.nodes[i]
                 let scale = model.entrance(i, time: time, animate: animate)
                 let r = model.nodeRadius(i) * scale
                 let a = model.nodeAlpha[i]
-                guard node.concept.practice > 0, a > 0.02, r > 0 else { continue }
+                let recent = node.concept.touchedRecently || focused == i || selectedIndex == i
+                guard recent, a > 0.02, r > 0 else { continue }
                 let glow = r * 3.4
                 let rect = CGRect(x: points[i].x - glow, y: points[i].y - glow, width: glow * 2, height: glow * 2)
-                let strength = (0.16 + 0.42 * node.concept.mastery) * a * (focused == i ? 1.5 : 1)
+                let strength = 0.42 * a * (focused == i ? 1.4 : 1)
                 context.fill(
                     Path(ellipseIn: rect),
                     with: .radialGradient(
-                        Gradient(colors: [node.concept.subject.color.opacity(strength), node.concept.subject.color.opacity(0)]),
+                        Gradient(colors: [Color.accentColor.opacity(strength), Color.accentColor.opacity(0)]),
                         center: points[i], startRadius: r * 0.6, endRadius: glow
                     )
                 )
@@ -281,22 +286,13 @@ struct BrainScreen: View {
         }
 
         for i in model.nodes.indices {
-            let node = model.nodes[i]
             let scale = model.entrance(i, time: time, animate: animate)
             let r = model.nodeRadius(i) * max(scale, 0.01)
             let a = model.nodeAlpha[i]
-            let c = node.concept
             let rect = CGRect(x: points[i].x - r, y: points[i].y - r, width: 2 * r, height: 2 * r)
-            if c.practice == 0 {
-                // Not started: an empty ring, waiting to light up.
-                context.stroke(Path(ellipseIn: rect), with: .color(ink.opacity(0.42 * a)), style: StrokeStyle(lineWidth: 1.3, dash: [3, 2.5]))
-            } else {
-                let fill = c.subject.color.opacity((dark ? 0.42 : 0.5) + (dark ? 0.58 : 0.5) * c.mastery)
-                context.opacity = a
-                context.fill(Path(ellipseIn: rect), with: .color(fill))
-                context.stroke(Path(ellipseIn: rect), with: .color((dark ? Color.white : Color.white).opacity(dark ? 0.18 + 0.3 * c.mastery : 0.8)), lineWidth: 1)
-                context.opacity = 1
-            }
+            let fill = ink.opacity((dark ? 0.55 : 0.62) * Double(a))
+            context.fill(Path(ellipseIn: rect), with: .color(fill))
+            context.stroke(Path(ellipseIn: rect), with: .color(Color.white.opacity((dark ? 0.22 : 0.85) * Double(a))), lineWidth: 1)
             if i == selectedIndex || i == hovered {
                 let ring = rect.insetBy(dx: -4.5, dy: -4.5)
                 context.stroke(Path(ellipseIn: ring), with: .color(ink.opacity(i == selectedIndex ? 0.9 : 0.55)), lineWidth: i == selectedIndex ? 1.6 : 1.2)
@@ -311,12 +307,12 @@ struct BrainScreen: View {
             let c = model.nodes[i].concept
             let a = model.nodeAlpha[i]
             if focusSet?.contains(i) == true { return a > 0.5 }
-            return a > 0.5 && (showAll || c.practice >= 20)
+            return a > 0.5 && (showAll || c.questionCount >= 20)
         }
         let order = candidates.sorted { l, r in
             if l == focused { return true }
             if r == focused { return false }
-            return model.nodes[l].concept.practice > model.nodes[r].concept.practice
+            return model.nodes[l].concept.questionCount > model.nodes[r].concept.questionCount
         }
         let rects = model.visibleLabels(points: points, priority: order, focused: focused)
         context.drawLayer { layer in
@@ -336,31 +332,45 @@ struct BrainScreen: View {
     private var overlays: some View {
         ZStack {
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    Text("Brain")
+                HStack(spacing: 12) {
+                    Text("Memory")
                         .font(.system(size: 22, weight: .semibold))
                         .tracking(-0.3)
                         .accessibilityAddTraits(.isHeader)
-                    DevelopmentBadge()
+                    BrainSearchField(text: $query, prompt: "Search memory", width: 200)
+                    BrainSegmented(
+                        options: [(Presentation.map, "Map"), (.list, "List")],
+                        selection: $presentation
+                    )
                 }
-                Text("\(BrainSampleData.concepts.count) concepts · \(BrainSubject.inBrain.count) topics")
+                Text("\(questionTotal) questions asked")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
                     .padding(.top, -10)
+                if questionTotal < 8 {
+                    Text("Your memory starts with the first question.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                }
                 filterChips
             }
             .padding(.leading, BrainMetrics.pagePadding)
             .padding(.top, 40)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-            bottomBar
+            if presentation == .map { bottomBar }
             if let i = selectedIndex {
                 BrainInspectorView(
                     concept: model.nodes[i].concept,
                     neighbours: model.neighbours[i].sorted().map { model.nodes[$0].concept },
                     onSelect: { nav.selectedConcept = $0.id },
                     onClose: { nav.selectedConcept = nil },
-                    onOpenFolder: { subject in withAnimation(BrainMetrics.spring) { nav.open(folder: subject) } }
+                    onOpenFolder: { subject in
+                        withAnimation(BrainMetrics.spring) {
+                            HomeNavigator.shared.select(.documents)
+                            nav.open(folder: subject)
+                        }
+                    }
                 )
                 .id(model.nodes[i].concept.id)
                 .frame(width: Self.inspectorWidth)
@@ -380,7 +390,6 @@ struct BrainScreen: View {
     /// aside so the two never meet.
     private var bottomBar: some View {
         HStack(alignment: .bottom, spacing: 14) {
-            BrainCompanions(active: $guide)
             Spacer(minLength: 0)
             MapBar(
                 showLegend: selectedIndex == nil,
@@ -397,10 +406,14 @@ struct BrainScreen: View {
     }
 
     private var filterChips: some View {
-        HStack(spacing: 6) {
+        let allOn = visible == Set(BrainSubject.inBrain)
+        return HStack(spacing: 6) {
+            FilterChip(label: Text("All"), isOn: allOn) {
+                withAnimation(BrainMetrics.quick) { visible = Set(BrainSubject.inBrain) }
+                revision &+= 1
+            }
             ForEach(BrainSubject.inBrain) { subject in
-                let count = BrainSampleData.concepts.filter { $0.subject == subject }.count
-                SubjectChip(subject: subject, count: count, isOn: visible.contains(subject)) { toggle(subject) }
+                FilterChip(label: Text(verbatim: subject.shortName), isOn: !allOn && visible.contains(subject)) { toggle(subject) }
             }
         }
     }
@@ -408,34 +421,29 @@ struct BrainScreen: View {
 
 // MARK: - Pieces
 
-private struct SubjectChip: View {
-    let subject: BrainSubject
-    let count: Int
+private struct FilterChip: View {
+    let label: Text
     let isOn: Bool
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Circle().fill(subject.color).frame(width: 8, height: 8).opacity(isOn ? 1 : 0.35)
-                Text(verbatim: subject.shortName).font(.system(size: 12, weight: .medium))
-                Text(count, format: .number).font(.system(size: 11).monospacedDigit()).foregroundStyle(.tertiary)
-            }
-            .foregroundStyle(isOn ? Color.primary : Color.secondary)
-            .padding(.horizontal, 10)
-            .frame(height: 26)
-            .glassPanel(cornerRadius: 13, fillBoost: hovering ? 0.05 : 0)
-            .overlay {
-                Capsule().strokeBorder(isOn ? subject.color.opacity(0.55) : Color.clear, lineWidth: 1)
-            }
-            .contentShape(Capsule())
-            .opacity(isOn ? 1 : 0.75)
+            label
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(isOn ? Color.primary : Color.secondary)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .glassPanel(cornerRadius: 13, fillBoost: hovering ? 0.05 : 0)
+                .overlay {
+                    Capsule().strokeBorder(isOn ? Color.accentColor.opacity(0.7) : Color.clear, lineWidth: 1)
+                }
+                .contentShape(Capsule())
+                .opacity(isOn ? 1 : 0.75)
         }
         .buttonStyle(CardPressStyle(scale: 0.96))
         .onHover { hovering = $0 }
         .animation(BrainMetrics.quick, value: hovering)
-        .accessibilityLabel(Text(verbatim: subject.name))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -454,8 +462,8 @@ private struct MapBar: View {
         HStack(spacing: 0) {
             if showLegend {
                 VStack(alignment: .leading, spacing: 5) {
-                    row(label: "Size · exercises done", dots: [(3.5, 0.8), (5, 0.8), (7, 0.8)])
-                    row(label: "Brightness · mastery", dots: [(5, 0.35), (5, 0.65), (5, 1)])
+                    row(label: "Size · questions", dots: [(3.5, 0.8), (5, 0.8), (7, 0.8)])
+                    row(label: "Highlight · last session", dots: [(5, 0.45), (5, 0.7), (5, 1)])
                 }
                 .padding(.horizontal, 12)
                 .accessibilityElement(children: .combine)
@@ -573,5 +581,92 @@ struct ScrollZoomCatcher: NSViewRepresentable {
         }
 
         deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
+    }
+}
+
+/// The same questions as the map, newest first, in three quiet groups.
+private struct MemoryListView: View {
+    let query: String
+    let onSelect: (String) -> Void
+
+    private struct Row: Identifiable {
+        let id: String
+        let conceptID: String
+        let title: String
+        let source: String
+        let daysAgo: Int
+        let concept: String
+    }
+
+    private var rows: [Row] {
+        BrainSampleData.concepts.flatMap { concept in
+            concept.questions.map { question in
+                Row(
+                    id: concept.id + "|" + question.title,
+                    conceptID: concept.id,
+                    title: question.title,
+                    source: question.source,
+                    daysAgo: question.daysAgo,
+                    concept: concept.title
+                )
+            }
+        }
+        .filter { row in
+            query.isEmpty
+                || row.title.localizedStandardContains(query)
+                || row.concept.localizedStandardContains(query)
+                || row.source.localizedStandardContains(query)
+        }
+        .sorted { $0.daysAgo < $1.daysAgo }
+    }
+
+    var body: some View {
+        if rows.isEmpty {
+            Group {
+                if query.isEmpty {
+                    Text("Your memory starts with the first question.")
+                } else {
+                    Text("No question matches “\(query)”")
+                }
+            }
+            .font(.system(size: 13))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    group("Today", rows.filter { $0.daysAgo == 0 })
+                    group("Yesterday", rows.filter { $0.daysAgo == 1 })
+                    group("Earlier", rows.filter { $0.daysAgo > 1 })
+                }
+                .padding(.horizontal, BrainMetrics.pagePadding)
+                .padding(.bottom, 36)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func group(_ title: LocalizedStringKey, _ rows: [Row]) -> some View {
+        if !rows.isEmpty {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+            ForEach(rows) { row in
+                Button { onSelect(row.conceptID) } label: {
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: row.title).font(.system(size: 13, weight: .medium))
+                            Text(verbatim: row.source).font(.system(size: 12)).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 12)
+                        Text(verbatim: row.concept).font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 }

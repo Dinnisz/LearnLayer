@@ -5332,7 +5332,656 @@
           }
         }
       }
+    },
+"Documents": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Documentos"
+        }
+      }
     }
+  },
+"Memory": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Memória"
+        }
+      }
+    }
+  },
+"%lld documents": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "%lld documentos"
+        }
+      }
+    }
+  },
+"Try a name, like Matemática or Filosofia.": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Experimenta um nome, como Matemática ou Filosofia."
+        }
+      }
+    }
+  },
+"Opens the documents": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Abre os documentos"
+        }
+      }
+    }
+  },
+"No documents yet": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Ainda sem documentos"
+        }
+      }
+    }
+  },
+"%lld PDFs": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "%lld PDFs"
+        }
+      }
+    }
+  },
+"Opened %lld days ago": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Aberto há %lld dias"
+        }
+      }
+    }
+  },
+"Capture the screen": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Capturar o ecrã"
+        }
+      }
+    }
+  },
+"Search memory": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Pesquisar memória"
+        }
+      }
+    }
+  },
+"Map": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Mapa"
+        }
+      }
+    }
+  },
+"List": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Lista"
+        }
+      }
+    }
+  },
+"Questions": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Perguntas"
+        }
+      }
+    }
+  },
+"Linked to": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Ligado a"
+        }
+      }
+    }
+  },
+"Open in document": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Abrir no documento"
+        }
+      }
+    }
+  },
+"%lld questions": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "%lld perguntas"
+        }
+      }
+    }
+  },
+"%lld questions asked": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "%lld perguntas feitas"
+        }
+      }
+    }
+  },
+"Your memory starts with the first question.": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "A tua memória começa na primeira pergunta."
+        }
+      }
+    }
+  },
+"Size · questions": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Tamanho · perguntas"
+        }
+      }
+    }
+  },
+"Highlight · last session": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Realce · última sessão"
+        }
+      }
+    }
+  },
+"Explain another way": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Explicar de outra maneira"
+        }
+      }
+    }
+  },
+"Yesterday": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Ontem"
+        }
+      }
+    }
+  },
+"Earlier": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Antes"
+        }
+      }
+    }
+  },
+"No questions yet.": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Ainda sem perguntas."
+        }
+      }
+    }
+  },
+"Open in Memory": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Abrir na Memória"
+        }
+      }
+    }
+  },
+"The next explanation tries another way. Nothing is sent now.": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "A próxima explicação tenta outro caminho. Agora não se envia nada."
+        }
+      }
+    }
+  },
+"%lld documents · %lld questions": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "%lld documentos · %lld perguntas"
+        }
+      }
+    }
+  },
+"Back to documents (Esc)": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Voltar aos documentos (Esc)"
+        }
+      }
+    }
+  },
+"Drop a PDF on this window. Questions you ask are kept in Memory.": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Larga um PDF nesta janela. As perguntas que fizeres ficam na Memória."
+        }
+      }
+    }
+  },
+"Try another word, or show every document.": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Experimenta outra palavra, ou mostra todos os documentos."
+        }
+      }
+    }
+  },
+"No question matches “%@”": {
+    "comment": "Brain prototype",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Nenhuma pergunta corresponde a “%@”"
+        }
+      }
+    }
+  },
+"Export memory": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Exportar memória"
+        }
+      }
+    }
+  },
+"Save questions and explanations from this Mac.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Guarda as perguntas e as explicações deste Mac."
+        }
+      }
+    }
+  },
+"Reset memory": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Repor a memória"
+        }
+      }
+    }
+  },
+"Delete questions and explanations on this Mac.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Apaga as perguntas e as explicações neste Mac."
+        }
+      }
+    }
+  },
+"Sync memory across my devices": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Sincronizar a memória entre os meus dispositivos"
+        }
+      }
+    }
+  },
+"Encrypted on this Mac. The server cannot read it.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Cifrada neste Mac. O servidor não a consegue ler."
+        }
+      }
+    }
+  },
+"Adapt explanations to my habits": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Adaptar as explicações aos meus hábitos"
+        }
+      }
+    }
+  },
+"Length and examples follow what you do. You can turn this off.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "O tamanho e os exemplos seguem o que fazes. Podes desligar isto."
+        }
+      }
+    }
+  },
+"Share anonymous usage": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Partilhar utilização anónima"
+        }
+      }
+    }
+  },
+"Counts only. Never the text of a question or an explanation.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Só contagens. Nunca o texto de uma pergunta ou de uma explicação."
+        }
+      }
+    }
+  },
+"Habits noticed": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Hábitos reparados"
+        }
+      }
+    }
+  },
+"Forget": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Esquecer"
+        }
+      }
+    }
+  },
+"Nothing noticed yet.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Ainda não reparámos em nada."
+        }
+      }
+    }
+  },
+"Memory leaves this Mac only if you turn on sync.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "A memória só sai deste Mac se ligares a sincronização."
+        }
+      }
+    }
+  },
+"Often asks for graphs in %@": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Costuma pedir gráficos em %@"
+        }
+      }
+    }
+  },
+"Prefers symbols first in %@": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Prefere os símbolos primeiro em %@"
+        }
+      }
+    }
+  },
+"Often asks for analogies in %@": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Costuma pedir analogias em %@"
+        }
+      }
+    }
+  },
+"Prefers no analogies in %@": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Prefere sem analogias em %@"
+        }
+      }
+    }
+  },
+"Often wants a slower voice in %@": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Costuma querer uma voz mais lenta em %@"
+        }
+      }
+    }
+  },
+"Prefers reading in %@": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Prefere ler em %@"
+        }
+      }
+    }
+  },
+"Often wants a hint first in %@": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Costuma querer uma pista primeiro em %@"
+        }
+      }
+    }
+  },
+"Prefers the solution in %@": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Prefere a solução em %@"
+        }
+      }
+    }
+  },
+"Often wants the algebra written out": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Costuma querer a álgebra escrita"
+        }
+      }
+    }
+  },
+"I have an exam": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Tenho um exame"
+        }
+      }
+    }
+  },
+"Explanations stay shorter the day before.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "As explicações ficam mais curtas no dia anterior."
+        }
+      }
+    }
+  },
+"Hover the notch for documents and memory.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Passa o rato no notch para veres os documentos e a memória."
+        }
+      }
+    }
+  },
+"Reset memory?": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Repor a memória?"
+        }
+      }
+    }
+  },
+"This deletes questions and explanations on this Mac. It can’t be undone.": {
+    "comment": "Memory",
+    "localizations": {
+      "pt-PT": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Isto apaga as perguntas e as explicações neste Mac. Não dá para desfazer."
+        }
+      }
+    }
+  }
   },
   "version" : "1.1"
 }

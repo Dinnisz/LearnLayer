@@ -6,10 +6,10 @@
 import SwiftUI
 
 enum BrainSort: String, CaseIterable, Hashable, Sendable {
-    case recent, name, due
+    case recent, name
 }
 
-/// Topics: the library of topic cards, and a topic opened into its documents.
+/// Documents: folders of PDFs, and a folder opened into its pages.
 struct FoldersScreen: View {
     @Bindable var nav: BrainNavigator
     @Namespace private var folderSpace
@@ -38,13 +38,10 @@ struct BrainPageHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 10) {
-                    Text(title)
-                        .font(.system(size: 22, weight: .semibold))
-                        .tracking(-0.3)
-                        .accessibilityAddTraits(.isHeader)
-                    DevelopmentBadge()
-                }
+                Text(title)
+                    .font(.system(size: 22, weight: .semibold))
+                    .tracking(-0.3)
+                    .accessibilityAddTraits(.isHeader)
                 subtitle
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
@@ -70,27 +67,26 @@ struct FoldersLibraryView: View {
         switch sort {
         case .recent: return matches.sorted { BrainSampleData.summary(of: $0).lastOpenedDaysAgo < BrainSampleData.summary(of: $1).lastOpenedDaysAgo }
         case .name: return matches.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
-        case .due: return matches.sorted { BrainSampleData.summary(of: $0).cardsDue > BrainSampleData.summary(of: $1).cardsDue }
         }
     }
 
-    private var totalDue: Int { BrainSubject.allCases.reduce(0) { $0 + BrainSampleData.summary(of: $1).cardsDue } }
+    private var totalDocuments: Int { BrainSubject.allCases.reduce(0) { $0 + BrainSampleData.summary(of: $1).documents } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             BrainPageHeader(
-                title: "Topics",
-                subtitle: Text("\(BrainSubject.allCases.count) topics · \(totalDue) cards to review")
+                title: "Documents",
+                subtitle: Text("\(totalDocuments) documents")
             ) {
                 HStack(spacing: 10) {
-                    BrainSearchField(text: $query, prompt: "Search topics", width: 200)
+                    BrainSearchField(text: $query, prompt: "Search documents", width: 200)
                     BrainSegmented(
-                        options: [(BrainSort.recent, "Recent"), (.name, "Name"), (.due, "To review")],
+                        options: [(BrainSort.recent, "Recent"), (.name, "Name")],
                         selection: $sort
                     )
-                    Button {} label: { Label("New topic", systemImage: "plus") }
+                    Button {} label: { Label("Add PDF", systemImage: "plus") }
                         .buttonStyle(.settingsProminent)
-                        .help(Text("Topics cannot be created yet."))
+                        .help(Text("Adding PDFs is not available in this prototype."))
                 }
             }
             .padding(.horizontal, BrainMetrics.pagePadding)
@@ -100,8 +96,8 @@ struct FoldersLibraryView: View {
             if folders.isEmpty {
                 BrainEmptyState(
                     helper: .lupa,
-                    title: "No topic matches “\(query)”",
-                    message: "Try a topic name, like Matemática or Filosofia.",
+                    title: "No document matches “\(query)”",
+                    message: "Try a name, like Matemática or Filosofia.",
                     actionTitle: "Clear search"
                 ) { query = "" }
             } else {
@@ -180,7 +176,7 @@ struct FolderCard: View {
         .buttonStyle(CardPressStyle(scale: 0.98))
         .onHover { hovering = $0 }
         .accessibilityLabel(Text(verbatim: subject.name))
-        .accessibilityHint(Text("Opens the topic"))
+        .accessibilityHint(Text("Opens the documents"))
     }
 
     private func pageAngle(_ index: Int, lift: Bool) -> Double {
@@ -202,15 +198,6 @@ struct FolderCard: View {
                 SubjectBadge(subject: subject, size: 28)
                     .matchedGeometryEffect(id: "badge-\(subject.id)", in: space)
                 Spacer()
-                if !isEmpty {
-                    ZStack {
-                        MasteryRing(value: summary.mastery, color: subject.color, lineWidth: 2.5)
-                        Text(summary.mastery, format: .percent.precision(.fractionLength(0)))
-                            .font(.system(size: 8.5, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(width: 30, height: 30)
-                }
             }
             Spacer(minLength: 6)
             Text(verbatim: subject.name)
@@ -219,25 +206,25 @@ struct FolderCard: View {
                 .lineLimit(1)
             Group {
                 if isEmpty {
-                    Text("Empty topic")
+                    Text("No documents yet")
                 } else {
-                    Text("\(summary.exams) exams · \(summary.exercises) exercises")
+                    Text("\(summary.documents) PDFs")
                 }
             }
             .font(.system(size: 12))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .padding(.top, 2)
-            HStack(spacing: 6) {
-                if summary.cardsDue > 0 {
-                    CountPill(text: Text("\(summary.cardsDue) to review"), filled: true)
-                } else if isEmpty {
-                    CountPill(text: Text("Drop a PDF here"))
-                } else {
-                    CountPill(text: Text("All caught up"))
-                }
+            if !isEmpty {
+                Text("Opened \(summary.lastOpenedDaysAgo) days ago")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .padding(.top, 6)
+            } else {
+                CountPill(text: Text("Drop a PDF here"))
+                    .padding(.top, 8)
             }
-            .padding(.top, 8)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

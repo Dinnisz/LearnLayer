@@ -10,36 +10,26 @@ struct NotchActionTests {
 
     // MARK: Catalog
 
-    @Test func theUsualRowsAreTodaysRowsInOrder() {
+    @Test func theUsualRowsAreSixGlyphsInOrder() {
         let ids = catalog().map(\.id)
-        #expect(ids == [.today, .reviews, .weakSpots, .turnOnAnywhere, .explainSelection, .topics, .brain, .settings])
+        #expect(ids == [.captureScreen, .openWindow, .captureArea, .explainSelection, .documents, .memory])
     }
 
-    @Test func theAnywhereSlotSwapsToCaptureAnArea() {
-        let on = catalog(.init(offersAnywhere: false))
-        #expect(on.map(\.id) == [.today, .reviews, .weakSpots, .captureArea, .explainSelection, .topics, .brain, .settings])
-        #expect(on.first { $0.id == .captureArea }?.symbol == "viewfinder")
-        #expect(catalog().first { $0.id == .turnOnAnywhere }?.symbol == "cursorarrow.click")
+    @Test func captureScreenNamesTheScreenWhenAnywhereIsAlreadyOn() {
+        let off = catalog(.init(offersAnywhere: false))
+        #expect(off.map(\.id) == [.captureScreen, .openWindow, .captureArea, .explainSelection, .documents, .memory])
+        #expect(off.first { $0.id == .captureScreen }?.labelKey == "Capture the screen")
+        #expect(off.first { $0.id == .captureScreen }?.symbol == "camera.viewfinder")
+        #expect(catalog().first { $0.id == .captureScreen }?.labelKey == "Turn on ⌥-click in any app")
     }
 
-    @Test func todayIsPrimaryOnlyWhenSomethingIsQueued() {
-        #expect(catalog().first { $0.id == .today }?.isPrimary == false)
-        let busy = catalog(.init(todayCount: 4)).first { $0.id == .today }
-        #expect(busy?.isPrimary == true)
-        #expect(busy?.badge == 4)
-    }
-
-    @Test func reviewsAndWeakSpotsFollowTheirCounts() {
-        let none = catalog()
-        #expect(none.first { $0.id == .reviews }?.isEnabled == false)
-        #expect(none.first { $0.id == .reviews }?.labelKey == "No reviews due today")
-        #expect(none.first { $0.id == .reviews }?.badge == nil)
-        #expect(none.first { $0.id == .weakSpots }?.isEnabled == false)
-        let some = catalog(.init(reviewsDue: 7, weakSpotCount: 2))
-        #expect(some.first { $0.id == .reviews }?.isEnabled == true)
-        #expect(some.first { $0.id == .reviews }?.labelKey == "Review today’s cards")
-        #expect(some.first { $0.id == .reviews }?.badge == 7)
-        #expect(some.first { $0.id == .weakSpots }?.badge == 2)
+    @Test func noGlyphCarriesABadgeOrACount() {
+        let rows = catalog() + catalog(.init(offersAnywhere: false)) + catalog(.init(exerciseOpen: true))
+        for row in rows {
+            let mirror = String(describing: row)
+            #expect(!mirror.contains("badge"))
+            #expect(row.isPrimary == (row.id == .askAboutExercise))
+        }
     }
 
     @Test func explainSelectionNeedsASelectionUnlessAnywhereIsOn() {
@@ -58,28 +48,29 @@ struct NotchActionTests {
     @Test func performCallsTheMatchingHandler() {
         var called: [NotchAction.ID] = []
         var handlers = NotchAction.Handlers()
-        handlers.today = { called.append(.today) }
-        handlers.openTopics = { called.append(.topics) }
-        handlers.openBrain = { called.append(.brain) }
-        handlers.openSettings = { called.append(.settings) }
+        handlers.captureScreen = { called.append(.captureScreen) }
+        handlers.openDocuments = { called.append(.documents) }
+        handlers.openMemory = { called.append(.memory) }
+        handlers.openWindow = { called.append(.openWindow) }
         let rows = catalog(handlers: handlers)
-        for id in [NotchAction.ID.today, .topics, .brain, .settings] { rows.first { $0.id == id }?.perform() }
-        #expect(called == [.today, .topics, .brain, .settings])
+        for id in [NotchAction.ID.captureScreen, .documents, .memory, .openWindow] { rows.first { $0.id == id }?.perform() }
+        #expect(called == [.captureScreen, .documents, .memory, .openWindow])
     }
 
     @Test func everyRowHasASymbolAndAKeyInTheCatalog() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("LearnLayer/Resources/Localizable.xcstrings")
         let strings = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])["strings"] as? [String: Any]
-        let all = catalog(.init(reviewsDue: 1)) + catalog(.init(offersAnywhere: false)) + catalog(.init(exerciseOpen: true))
+        let all = catalog() + catalog(.init(offersAnywhere: false)) + catalog(.init(exerciseOpen: true))
         for row in all {
             #expect(!row.symbol.isEmpty)
             #expect(strings?[row.labelKey] != nil, "“\(row.labelKey)” is not in the String Catalog")
         }
     }
 
-    @Test func theTopicsRowUsesTheNewName() {
-        #expect(catalog().first { $0.id == .topics }?.labelKey == "Topics")
+    @Test func documentsAndMemoryUseTheirNames() {
+        #expect(catalog().first { $0.id == .documents }?.labelKey == "Documents")
+        #expect(catalog().first { $0.id == .memory }?.labelKey == "Memory")
     }
 
     // MARK: Mode

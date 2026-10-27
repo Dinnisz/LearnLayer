@@ -24,13 +24,9 @@ struct BrainTests {
         let ids = BrainSampleData.concepts.map(\.id)
         #expect(Set(ids).count == ids.count)
         for c in BrainSampleData.concepts {
-            #expect((0...1).contains(c.mastery), "\(c.id) mastery")
-            #expect(c.practice >= 0)
-            if c.practice == 0 {
-                #expect(c.mastery == 0 && c.exercises.isEmpty && c.history.isEmpty, "\(c.id) is not started, so it has no history")
-            } else {
-                #expect(c.history.count == 6 && c.history.allSatisfy { (0...1).contains($0) } && c.history.last == c.mastery)
-            }
+            #expect(c.questionCount >= 0, "\(c.id) questions")
+            #expect(c.questions.count <= c.questionCount)
+            if c.questionCount == 0 { #expect(c.questions.isEmpty, "\(c.id) has no questions") }
         }
     }
 
@@ -60,9 +56,8 @@ struct BrainTests {
             let summary = BrainSampleData.summary(of: subject)
             #expect(summary.documents == docs.count)
             #expect(summary.exams == docs.filter { $0.kind == .exam }.count)
-            #expect(summary.exercises == docs.reduce(0) { $0 + $1.exercises })
-            #expect(summary.cardsDue == docs.reduce(0) { $0 + $1.cardsDue })
-            #expect((0...1).contains(summary.mastery))
+            #expect(summary.questions == docs.reduce(0) { $0 + $1.questions })
+            #expect(summary.lastOpenedDaysAgo == (docs.map(\.addedDaysAgo).min() ?? 999))
         }
         #expect(BrainSampleData.documents(in: .english).isEmpty, "one folder stays empty to show the empty state")
         #expect(BrainSubject.allCases.filter { !BrainSampleData.documents(in: $0).isEmpty }.count == 5)
@@ -70,11 +65,21 @@ struct BrainTests {
         #expect(Set(ids).count == ids.count)
     }
 
-    @Test func masteryStatesFollowTheirThresholds() {
-        #expect(BrainMasteryState(0.9, practice: 0) == .new)
-        #expect(BrainMasteryState(0.2, practice: 3) == .seen)
-        #expect(BrainMasteryState(0.5, practice: 3) == .consolidating)
-        #expect(BrainMasteryState(0.75, practice: 3) == .mastered)
+    @Test func beliefStatesFollowTheirThresholds() {
+        var fresh = ConceptBelief(conceptID: "local/teste")
+        #expect(fresh.state == .new)
+        fresh.alpha = 1.2
+        fresh.beta = 4
+        #expect(fresh.probability < 0.35)
+        #expect(fresh.state == .new)
+        var learning = ConceptBelief(conceptID: "local/teste", alpha: 3, beta: 2)
+        #expect(learning.state == .learning)
+        var fluent = ConceptBelief(conceptID: "local/teste", alpha: 12, beta: 1.2, confirmedSuccesses: 6, reachedFluent: true)
+        #expect(fluent.probability > 0.75 && fluent.uncertainty < 0.05)
+        #expect(fluent.state == .fluent)
+        fluent.beta = 8
+        #expect(fluent.reachedFluent && fluent.probability <= 0.75)
+        #expect(fluent.state == .rusty)
     }
 
     // MARK: Layout
@@ -113,7 +118,7 @@ struct BrainTests {
         for size in [CGSize(width: 956, height: 760), CGSize(width: 756, height: 640)] {
             model.fit(in: size, animated: false)
             let points = model.nodes.indices.map { model.screen(model.nodes[$0].base, size: size) }
-            let rects = model.visibleLabels(points: points, priority: model.nodes.indices.sorted { model.nodes[$0].concept.practice > model.nodes[$1].concept.practice }, focused: nil)
+            let rects = model.visibleLabels(points: points, priority: model.nodes.indices.sorted { model.nodes[$0].concept.questionCount > model.nodes[$1].concept.questionCount }, focused: nil)
             #expect(rects.count >= model.nodes.count / 6, "a fair share of labels should fit at the fitted zoom")
             let list = Array(rects)
             for a in list.indices {
@@ -140,9 +145,9 @@ struct BrainTests {
         #expect(own / CGFloat(ownN) < 0.6 * other / CGFloat(otherN))
     }
 
-    @Test func nodeSizeGrowsWithPractice() {
+    @Test func nodeSizeGrowsWithQuestions() {
         let model = BrainGraphModel()
-        let ordered = model.nodes.sorted { $0.concept.practice < $1.concept.practice }
+        let ordered = model.nodes.sorted { $0.concept.questionCount < $1.concept.questionCount }
         for (small, big) in zip(ordered, ordered.dropFirst()) { #expect(small.radius <= big.radius) }
     }
 
@@ -187,7 +192,7 @@ struct BrainTests {
         let nav = BrainNavigator()
         nav.apply(BrainShot(screen: .brainInspector, subject: .maths))
         #expect(nav.section == .brain && nav.selectedConcept == BrainShot.inspectedConceptID)
-        #expect(BrainSampleData.concept(id: BrainShot.inspectedConceptID)?.exercises.isEmpty == false)
+        #expect(BrainSampleData.concept(id: BrainShot.inspectedConceptID)?.questions.isEmpty == false)
         nav.apply(BrainShot(screen: .folder, subject: .philosophy))
         #expect(nav.section == .folders && nav.openFolder == .philosophy && nav.selectedConcept == nil)
         nav.apply(BrainShot(screen: .folders, subject: .maths))
@@ -227,7 +232,9 @@ struct BrainTests {
         let strings = try Self.catalog()
         let expected = [
             "In development": "Em desenvolvimento", "Topics": "Temas", "Brain": "Cérebro",
-            "Review now": "Rever agora", "Open in topic": "Abrir no tema", "Nothing here yet": "Ainda não há nada aqui",
+            "Memory": "Memória", "Documents": "Documentos",
+            "Open in document": "Abrir no documento", "Nothing here yet": "Ainda não há nada aqui",
+            "Your memory starts with the first question.": "A tua memória começa na primeira pergunta.",
         ]
         for (key, value) in expected { #expect(Self.portuguese(strings[key]) == [value], "\(key)") }
     }

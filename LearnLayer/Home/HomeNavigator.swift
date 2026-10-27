@@ -13,10 +13,6 @@ final class HomeNavigator {
     static let shared = HomeNavigator()
     static let defaultsKey = "homeRoute"
 
-    /// Which list the Reviews section shows.
-    enum ReviewsTab: Hashable, Sendable { case due, weakSpots }
-    var reviewsTab: ReviewsTab = .due
-
     private let defaults: UserDefaults
 
     private(set) var route: HomeRoute {
@@ -28,12 +24,12 @@ final class HomeNavigator {
         route = Self.migratedRoute(defaults)
     }
 
-    /// Shows a section. Topics and Brain also point the Brain screens at themselves (Topics back to the folder list).
+    /// Shows a section. Documents and Memory also point the map screens at themselves.
     func select(_ newRoute: HomeRoute) {
         route = newRoute
         switch newRoute {
-        case .topics: BrainNavigator.shared.showFolders()
-        case .brain: BrainNavigator.shared.showBrain()
+        case .documents: BrainNavigator.shared.showFolders()
+        case .memory: BrainNavigator.shared.showBrain()
         default: break
         }
     }
@@ -44,6 +40,6 @@ final class HomeNavigator {
         if let tab = defaults.string(forKey: "settingsTab"), let old = SettingsSection(rawValue: tab) {
             return HomeRoute(old)
         }
-        return .today
+        return .memory
     }
 }
