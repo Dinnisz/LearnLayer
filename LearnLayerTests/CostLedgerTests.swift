@@ -176,6 +176,12 @@ struct CostLedgerTests {
         #expect(!markdown.contains("escalated yes"))
         #expect(PaperEvaluation.isRight("As sensações são o alívio e a angústia.", expected: "alívio | angústia"))
         #expect(!PaperEvaluation.isRight("devem comparar-se duas sensações identificadas nas linhas 23 a 27", expected: "alívio | angústia"))
+        // Extra brackets and scientific notation are still the right answer.
+        #expect(PaperEvaluation.isRight("A área é (cos α (1 + sen α)) / (2 sen α).", expected: "cos α(1+sen α)/(2 sen α)"))
+        #expect(!PaperEvaluation.isRight("A área é cos α / (2 sen α).", expected: "cos α(1+sen α)/(2 sen α)"))
+        #expect(PaperEvaluation.isRight("5,3 × 10² s", expected: "533"))
+        #expect(PaperEvaluation.isRight("1.2x10^-3 m", expected: "0.0012"))
+        #expect(!PaperEvaluation.isRight("5,3 × 10³ s", expected: "533"))
         let json = try Data(contentsOf: output.appendingPathComponent("solutions.json"))
         let decoded = try JSONDecoder().decode([PaperEvaluation.Record].self, from: json)
         #expect(decoded.count == 2)

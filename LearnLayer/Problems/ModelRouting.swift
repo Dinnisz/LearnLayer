@@ -36,6 +36,22 @@ enum ModelRouting {
 
     static let planKey = "learnLayerPlan"
 
+    /// A/B switch for the routing. `current` is the routing above (A);
+    /// `cheapFirst` (B) answers first with Gemini or Haiku-with-thinking and
+    /// leaves Sonnet to the existing escalations (a failed answer/symbolic
+    /// check, unreadable JSON, no text in time). Set with
+    /// `defaults write … learnLayerRouting cheapFirst` or the launch
+    /// argument `-learnLayerRouting cheapFirst`.
+    enum Config: String, CaseIterable {
+        case current, cheapFirst
+    }
+
+    static let configKey = "learnLayerRouting"
+
+    static var config: Config {
+        Config(rawValue: UserDefaults.standard.string(forKey: configKey) ?? "") ?? .current
+    }
+
     /// No payments yet: everyone is on the paid routing unless set to free.
     static var plan: Plan {
         Plan(rawValue: UserDefaults.standard.string(forKey: planKey) ?? "") ?? .paid
@@ -61,7 +77,8 @@ enum ModelRouting {
     }
 
     /// `route` is the classifier's; `hasFigure` is true when page images are sent.
-    static func choice(route: SolverRoute, area: Area, hasFigure: Bool, plan: Plan = plan) -> Choice {
+    static func choice(route: SolverRoute, area: Area, hasFigure: Bool, plan: Plan = plan, config: Config = config) -> Choice {
+        if config == .cheapFirst { return cheapFirstChoice(route: route, area: area, hasFigure: hasFigure) }
         let haikuThink = Choice(model: haiku, reasoningBudget: haikuReasoningBudget)
         let sonnetChoice = Choice(model: sonnet, reasoningBudget: nil)
         let geminiChoice = Choice(model: gemini, reasoningBudget: nil)
@@ -75,5 +92,28 @@ enum ModelRouting {
         case (.physicsChemistry, _), (.biologyGeology, .paid), (.reading, .paid): return geminiChoice
         case (.other, _): return route == .fast ? haikuThink : sonnetChoice
         }
+    }
+
+    /// Config B. Never Sonnet first: Gemini reads every figure page (it read
+    /// figures as well as Sonnet in the October comparison at a fraction of
+    /// the price) and answers physics, chemistry, biology and reading;
+    /// maths, and a question whose subject is unknown, go to Haiku with
+    /// thinking (4/14 without thinking, matched Sonnet's judge score with it).
+    static func cheapFirstChoice(route: SolverRoute, area: Area, hasFigure: Bool) -> Choice {
+        let haikuThink = Choice(model: haiku, reasoningBudget: haikuReasoningBudget)
+        let geminiChoice = Choice(model: gemini, reasoningBudget: nil)
+        if hasFigure { return geminiChoice }
+        switch area {
+        case .math, .other: return haikuThink
+        case .physicsChemistry, .biologyGeology, .reading: return geminiChoice
+        }
+    }
+
+    /// The model for "Explain better" (the student asks again). A keeps
+    /// Sonnet. B tries Gemini first, unless Gemini already wrote the answer
+    /// being replaced or Sonnet already answered, then Sonnet.
+    static func explainBetterModel(firstModel: String, solvedByStronger: Bool, config: Config = config) -> String {
+        guard config == .cheapFirst, !solvedByStronger, firstModel != gemini else { return AISettings.strongModel }
+        return gemini
     }
 }
