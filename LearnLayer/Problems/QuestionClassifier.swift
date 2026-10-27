@@ -28,7 +28,8 @@ enum QuestionClassifier {
         }
         #endif
         if ExplanationProvider.usesMock { return (nil, "") }
-        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { return (nil, "") }
+        guard AIGateway.hasCredentials() else { return (nil, "") }
+        let apiKey = KeychainStore.openRouterKey ?? ""
         let pictures = thumbnails(for: images, text: groupText)
         if pictures == nil { return (nil, "") }
         let clipped = String(groupText.prefix(3500))
@@ -40,7 +41,7 @@ enum QuestionClassifier {
                 )
             return (parse(content), content)
         } catch {
-            if OpenRouterClient.isCostCap(error) { throw error }
+            if OpenRouterClient.isBlocked(error) || OpenRouterClient.isSignedOut(error) { throw error }
             return (nil, "")
         }
     }

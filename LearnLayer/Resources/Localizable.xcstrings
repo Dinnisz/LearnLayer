@@ -6045,6 +6045,316 @@
           }
         }
       }
+    },
+    "Sign in to LearnLayer in Settings to get explanations." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sessão no LearnLayer, em Definições, para receberes explicações."
+          }
+        }
+      }
+    },
+    "Sign in with your email. We’ll send a short code." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sessão com o teu e-mail. Enviamos um código curto."
+          }
+        }
+      }
+    },
+    "Your email" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O teu e-mail"
+          }
+        }
+      }
+    },
+    "Send code" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar código"
+          }
+        }
+      }
+    },
+    "Enter the code" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduz o código"
+          }
+        }
+      }
+    },
+    "We sent a 6-digit code to %@." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviámos um código de 6 dígitos para %@."
+          }
+        }
+      }
+    },
+    "That code didn’t work. Try again." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esse código não funcionou. Tenta outra vez."
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminar sessão"
+          }
+        }
+      }
+    },
+    "Signed in" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessão iniciada"
+          }
+        }
+      }
+    },
+    "Developer key" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chave de programador"
+          }
+        }
+      }
+    },
+    "The sold app calls LearnLayer’s server. A key saved here is used only with -useLocalKey or LEARNLAYER_USE_LOCAL_KEY, so evaluations keep working." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A app à venda chama o servidor do LearnLayer. Uma chave guardada aqui só é usada com -useLocalKey ou LEARNLAYER_USE_LOCAL_KEY, para as avaliações continuarem a funcionar."
+          }
+        }
+      }
+    },
+    "Requests today" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedidos hoje"
+          }
+        }
+      }
+    },
+    "Requests this month" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedidos este mês"
+          }
+        }
+      }
+    },
+    "You’ve used this month’s allowance." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usaste o limite deste mês."
+          }
+        }
+      }
+    },
+    "Price to be announced" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preço a anunciar"
+          }
+        }
+      }
+    },
+    "€20" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "20 €"
+          }
+        }
+      }
+    },
+    "A daily limit and %lld explanations a month." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um limite diário e %lld explicações por mês."
+          }
+        }
+      }
+    },
+    "Higher limits for every day you study." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limites mais altos para estudares todos os dias."
+          }
+        }
+      }
+    },
+    "Upgrade in Settings" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muda de plano nas Definições"
+          }
+        }
+      }
+    },
+    "Couldn’t reach LearnLayer. Try again." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível contactar o LearnLayer. Tenta outra vez."
+          }
+        }
+      }
+    },
+    "Resend code" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar outro código"
+          }
+        }
+      }
+    },
+    "LearnLayer is paused right now. Try again later." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O LearnLayer está em pausa. Tenta outra vez mais tarde."
+          }
+        }
+      }
+    },
+    "You’ve reached today’s limit. It resets at midnight UTC." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atingiste o limite de hoje. Repõe-se à meia-noite UTC."
+          }
+        }
+      }
+    },
+    "You’ve used this month’s allowance. Upgrade to keep going." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usaste o limite deste mês. Muda de plano para continuares."
+          }
+        }
+      }
+    },
+    "Too many attempts. Wait a minute and try again." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiadas tentativas. Espera um minuto e tenta outra vez."
+          }
+        }
+      }
+    },
+    "The server chooses the model for your plan. These fields apply only with a local evaluation key." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O servidor escolhe o modelo do teu plano. Estes campos só se aplicam com uma chave local de avaliação."
+          }
+        }
+      }
+    },
+    "Billed by Paddle. Tax is included." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cobrado pela Paddle. O imposto está incluído."
+          }
+        }
+      }
+    },
+    "Paddle isn’t configured yet." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Paddle ainda não está configurada."
+          }
+        }
+      }
+    },
+    "LearnLayer couldn’t complete that request." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O LearnLayer não conseguiu concluir esse pedido."
+          }
+        }
+      }
+    },
+    "Email code" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de e-mail"
+          }
+        }
+      }
+    },
+    "Not yet" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

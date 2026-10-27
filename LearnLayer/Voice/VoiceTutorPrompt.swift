@@ -284,9 +284,7 @@ enum VoiceTutorProvider {
                 drawing: [.circle(term: "a")]
             )
         } else {
-            guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else {
-                throw ExplanationProvider.Failure.missingKey
-            }
+            let apiKey = try AIGateway.requireCredential()
             let model = try await model(for: context)
             reply = try await OpenRouterClient(apiKey: apiKey, model: model).voiceTutor(
                 transcript: context.transcript,

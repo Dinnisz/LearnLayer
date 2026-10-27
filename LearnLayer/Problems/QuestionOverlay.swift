@@ -506,7 +506,7 @@ struct QuestionPanel: View {
             case .loading where session.mode != nil:
                 thinking
             case .needsKey:
-                Text("Add your OpenRouter API key in Settings to get explanations.")
+                Text("Sign in to LearnLayer in Settings to get explanations.")
                 OpenSettingsButton().controlSize(.small)
             case .failed(let message):
                 Text("Couldn’t get an explanation.")

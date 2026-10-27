@@ -14,6 +14,10 @@ struct OpenRouterClient {
     let model: String
     /// Thinking tokens before the answer (`ModelRouting`); nil turns thinking off.
     var reasoningBudget: Int? = nil
+    /// Sent only when the call goes through the LearnLayer API, so the server can enforce the plan.
+    var routeArea: String? = nil
+    var routeName: String? = nil
+    var routeHasFigure: Bool? = nil
 
     private static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
 
@@ -35,6 +39,10 @@ struct OpenRouterClient {
         case stream(String)
         /// `-costCap` would be passed by this call. Nothing was sent.
         case costCap
+        /// The LearnLayer API refused the call. `code` is `quota_daily`, `quota_monthly`, `quota_cost`, `spend_kill`, or `rate_limited`.
+        case gateway(status: Int, code: String, message: String)
+        /// No local evaluation key and no signed-in session.
+        case signedOut
 
         var errorDescription: String? {
             switch self {
@@ -50,6 +58,21 @@ struct OpenRouterClient {
                 String(localized: "The explanation came back in a form LearnLayer can’t read.")
             case .costCap:
                 String(localized: "The cost cap would be passed by the next call.")
+            case .gateway(_, let code, _):
+                switch code {
+                case "quota_daily":
+                    String(localized: "You’ve reached today’s limit. It resets at midnight UTC.")
+                case "quota_monthly", "quota_cost":
+                    String(localized: "You’ve used this month’s allowance. Upgrade to keep going.")
+                case "spend_kill":
+                    String(localized: "LearnLayer is paused right now. Try again later.")
+                case "rate_limited":
+                    String(localized: "Too many attempts. Wait a minute and try again.")
+                default:
+                    String(localized: "LearnLayer couldn’t complete that request.")
+                }
+            case .signedOut:
+                String(localized: "Sign in to LearnLayer in Settings to get explanations.")
             }
         }
 
@@ -62,6 +85,8 @@ struct OpenRouterClient {
                 "finish_reason=length: cut off at \(tokens) tokens, " + (partial.isEmpty ? "content empty" : "content: \(partial)")
             case .stream(let reason): "stream: \(reason)"
             case .costCap: "cost cap"
+            case .gateway(let status, let code, let message): "gateway \(status) \(code): \(message)"
+            case .signedOut: "signed out"
             }
         }
     }
@@ -86,6 +111,55 @@ struct OpenRouterClient {
     static func isCostCap(_ error: Error) -> Bool {
         if case Failure.costCap = error { return true }
         return false
+    }
+
+    static func isQuota(_ error: Error) -> Bool {
+        guard case Failure.gateway(_, let code, _) = error else { return false }
+        return code == "quota_daily" || code == "quota_monthly" || code == "quota_cost" || code == "spend_kill"
+    }
+
+    static func isRateLimited(_ error: Error) -> Bool {
+        guard case Failure.gateway(_, let code, _) = error else { return false }
+        return code == "rate_limited"
+    }
+
+    /// A limit, not a wrong answer. Callers stop instead of asking a stronger model.
+    static func isBlocked(_ error: Error) -> Bool {
+        isCostCap(error) || isQuota(error) || isRateLimited(error)
+    }
+
+    static func isSignedOut(_ error: Error) -> Bool {
+        if case Failure.signedOut = error { return true }
+        return false
+    }
+
+    /// Reads a LearnLayer or OpenRouter error body. Gateway codes become `Failure.gateway`.
+    static func classifiedFailure(status: Int, data: Data, fromGateway: Bool) -> Failure {
+        let parsed = parsedError(in: data)
+        guard fromGateway else { return .http(status: status, message: parsed.message) }
+        let code = parsed.code ?? ""
+        if status == 401 || code == "unauthorized" { return .signedOut }
+        return .gateway(status: status, code: code, message: parsed.message)
+    }
+
+    private struct ParsedAPIError {
+        var code: String?
+        var message: String
+    }
+
+    private static func parsedError(in data: Data) -> ParsedAPIError {
+        struct Body: Decodable {
+            struct Detail: Decodable {
+                let message: String?
+                let code: String?
+            }
+            let error: Detail?
+        }
+        if let body = try? JSONDecoder().decode(Body.self, from: data) {
+            let message = body.error?.message ?? ""
+            return ParsedAPIError(code: body.error?.code, message: message.isEmpty ? errorMessage(in: data) : message)
+        }
+        return ParsedAPIError(code: nil, message: errorMessage(in: data))
     }
 
     func explanation(
@@ -507,7 +581,6 @@ struct OpenRouterClient {
     ) async throws -> (content: String, cost: Double?) {
         var request = URLRequest(url: Self.endpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("LearnLayer", forHTTPHeaderField: "X-Title")
         var body: [String: Any] = [
@@ -556,17 +629,29 @@ struct OpenRouterClient {
         guard let hold = Self.reserve(estimate: estimate) else { throw Failure.costCap }
         defer { Self.abandon(hold) }
 
+        let transport = await AIGateway.transport(passedKey: apiKey, purpose: .chat)
+        guard !transport.bearer.isEmpty else { throw Failure.signedOut }
+        request.url = transport.url
+        request.setValue("Bearer \(transport.bearer)", forHTTPHeaderField: "Authorization")
+        if transport.kind == .backend {
+            if let routeArea { request.setValue(routeArea, forHTTPHeaderField: "X-LearnLayer-Area") }
+            if let routeName { request.setValue(routeName, forHTTPHeaderField: "X-LearnLayer-Route") }
+            if let routeHasFigure { request.setValue(routeHasFigure ? "1" : "0", forHTTPHeaderField: "X-LearnLayer-Figure") }
+            request.setValue("chat", forHTTPHeaderField: "X-LearnLayer-Purpose")
+        }
+        let fromGateway = transport.kind == .backend
+
         if let onContent {
             body["stream"] = true
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            return try await stream(request, maxTokens: maxTokens, hold: hold, onContent: onContent)
+            return try await stream(request, maxTokens: maxTokens, hold: hold, fromGateway: fromGateway, onContent: onContent)
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let (data, http) = try await perform(request, fromGateway: fromGateway)
+        let status = http.statusCode
         guard (200..<300).contains(status) else {
-            throw Failure.http(status: status, message: Self.errorMessage(in: data))
+            throw Self.classifiedFailure(status: status, data: data, fromGateway: fromGateway)
         }
         let usage = ReportedUsage(responseBody: data)
         // A cut-off reply was still billed, so it counts before the throw.
@@ -580,14 +665,42 @@ struct OpenRouterClient {
     /// Reads a streamed reply (server-sent events): each `data:` line carries
     /// a piece of the content; comments (": OPENROUTER PROCESSING") keep the
     /// connection alive; the last chunk carries the usage.
-    private func stream(_ request: URLRequest, maxTokens: Int, hold: CallHold?, onContent: (String) -> Void) async throws -> (content: String, cost: Double?) {
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            var data = Data()
-            for try await byte in bytes { data.append(byte) }
-            throw Failure.http(status: status, message: Self.errorMessage(in: data))
+    /// One attempt, then a single refresh if the LearnLayer API says the access token expired.
+    private func perform(_ request: URLRequest, fromGateway: Bool) async throws -> (Data, HTTPURLResponse) {
+        var current = request
+        var refreshed = false
+        while true {
+            let (data, response) = try await URLSession.shared.data(for: current)
+            let http = (response as? HTTPURLResponse) ?? HTTPURLResponse(url: current.url ?? Self.endpoint, statusCode: 0, httpVersion: nil, headerFields: nil)!
+            if http.statusCode == 401, fromGateway, !refreshed, let token = await AIGateway.forceRefresh() {
+                refreshed = true
+                current.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                continue
+            }
+            return (data, http)
         }
+    }
+
+    private func stream(_ request: URLRequest, maxTokens: Int, hold: CallHold?, fromGateway: Bool, onContent: (String) -> Void) async throws -> (content: String, cost: Double?) {
+        var current = request
+        var refreshed = false
+        while true {
+            let (bytes, response) = try await URLSession.shared.bytes(for: current)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 401, fromGateway, !refreshed, let token = await AIGateway.forceRefresh() {
+                refreshed = true
+                current.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                continue
+            }
+            if !(200..<300).contains(status) {
+                var data = Data()
+                for try await byte in bytes { data.append(byte) }
+                throw Self.classifiedFailure(status: status, data: data, fromGateway: fromGateway)
+            }
+            return try await consume(bytes)
+        }
+
+        func consume(_ bytes: URLSession.AsyncBytes) async throws -> (content: String, cost: Double?) {
         struct Chunk: Decodable {
             struct Choice: Decodable {
                 struct Delta: Decodable { let content: String? }
@@ -650,6 +763,7 @@ struct OpenRouterClient {
         guard done || finish != nil || toolCallSettled else { throw Failure.stream("ended before the reply was finished") }
         guard !content.isEmpty else { throw Failure.stream("empty") }
         return (content, running.billed(for: model))
+        }
     }
 
     private static func finishReason(in data: Data) -> String? {
@@ -683,9 +797,10 @@ struct OpenRouterClient {
 
     /// A dropped connection or a gateway error, not a bad answer. `-solve` retries these.
     static func isTransient(_ error: Error) -> Bool {
-        if error is CancellationError { return false }
+        if error is CancellationError || isQuota(error) || isRateLimited(error) || isSignedOut(error) { return false }
         if let urlError = error as? URLError { return NetworkFailure.isRetryable(urlCode: urlError.code) }
         if case Failure.http(let status, _) = error { return NetworkFailure.isRetryable(status: status) }
+        if case Failure.gateway(let status, _, _) = error { return NetworkFailure.isRetryable(status: status) }
         return false
     }
 

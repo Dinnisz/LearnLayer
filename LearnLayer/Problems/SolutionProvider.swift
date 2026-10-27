@@ -165,10 +165,11 @@ enum SolutionProvider {
                 return shared
             }
             if let onPartial {
+                let area = ModelRouting.area(of: subject)
                 let streamed: (@escaping (String) -> Void) async throws -> ProblemSolution = { pass in
                     try await streamedRequest(
                         groupText: groupText, labels: labels, figureNote: figureNote, images: images,
-                        model: choice.model, reasoningBudget: choice.reasoningBudget, onPartial: pass
+                        model: choice.model, reasoningBudget: choice.reasoningBudget, route: route, area: area, onPartial: pass
                     )
                 }
                 // Sonnet is the fallback, so only a cheaper model is given up on.
@@ -177,7 +178,7 @@ enum SolutionProvider {
             }
             return try await request(
                 groupText: groupText, labels: labels, figureNote: figureNote, images: images,
-                model: choice.model, reasoningBudget: choice.reasoningBudget
+                model: choice.model, reasoningBudget: choice.reasoningBudget, route: route, area: ModelRouting.area(of: subject)
             )
         }
         #if DEBUG
@@ -237,8 +238,8 @@ enum SolutionProvider {
 
     /// A practice variant of one part, from the fast model.
     static func variant(groupText: String, label: String, asks: String, formula: String, avoiding: [String]) async throws -> ProblemVariant {
-        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
-        return try await OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
+        let client = try routedClient(model: AISettings.defaultModel, reasoningBudget: nil, images: [], route: nil, area: nil)
+        return try await client
             .variant(groupText: groupText, label: label, asks: asks, formula: formula, avoiding: avoiding, language: language(of: groupText))
     }
 
@@ -273,16 +274,16 @@ enum SolutionProvider {
     /// more the plain way.
     private static func streamedRequest(
         groupText: String, labels: [String], figureNote: String?, images: [Data], model: String, reasoningBudget: Int? = nil,
-        onPartial: @escaping (String) -> Void
+        route: SolverRoute? = nil, area: ModelRouting.Area? = nil, onPartial: @escaping (String) -> Void
     ) async throws -> ProblemSolution {
         guard !ExplanationProvider.usesMock else {
             return try await request(
                 groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model, reasoningBudget: reasoningBudget
             )
         }
-        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
+        let client = try routedClient(model: model, reasoningBudget: reasoningBudget, images: images, route: route, area: area)
         do {
-            return try await OpenRouterClient(apiKey: apiKey, model: model, reasoningBudget: reasoningBudget)
+            return try await client
                 .streamedSolution(groupText: groupText, labels: labels, figureNote: figureNote, images: images,
                                   language: language(of: groupText), onContent: onPartial)
                 .solution.restricted(to: labels)
@@ -302,7 +303,8 @@ enum SolutionProvider {
     }
 
     private static func request(
-        groupText: String, labels: [String], figureNote: String?, images: [Data], model: String, reasoningBudget: Int? = nil
+        groupText: String, labels: [String], figureNote: String?, images: [Data], model: String, reasoningBudget: Int? = nil,
+        route: SolverRoute? = nil, area: ModelRouting.Area? = nil
     ) async throws -> ProblemSolution {
         if ExplanationProvider.usesMock {
             try await Task.sleep(for: .seconds(0.5))
@@ -311,10 +313,20 @@ enum SolutionProvider {
             else { throw CocoaError(.fileReadCorruptFile) }
             return try JSONDecoder().decode(ProblemSolution.self, from: data)
         }
-        guard let apiKey = KeychainStore.openRouterKey, !apiKey.isEmpty else { throw ExplanationProvider.Failure.missingKey }
-        return try await OpenRouterClient(apiKey: apiKey, model: model, reasoningBudget: reasoningBudget)
+        let client = try routedClient(model: model, reasoningBudget: reasoningBudget, images: images, route: route, area: area)
+        return try await client
             .solution(groupText: groupText, labels: labels, figureNote: figureNote, images: images, language: language(of: groupText))
             .solution.restricted(to: labels)
+    }
+
+    private static func routedClient(
+        model: String, reasoningBudget: Int?, images: [Data], route: SolverRoute?, area: ModelRouting.Area?
+    ) throws -> OpenRouterClient {
+        var client = OpenRouterClient(apiKey: try AIGateway.requireCredential(), model: model, reasoningBudget: reasoningBudget)
+        client.routeArea = area?.rawValue
+        client.routeName = route?.rawValue
+        if route != nil { client.routeHasFigure = !images.isEmpty }
+        return client
     }
 
     /// Explanations follow the document's language and keep its notation.

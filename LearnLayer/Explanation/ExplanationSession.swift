@@ -101,6 +101,8 @@ final class ExplanationSession: GraphControlling {
                 show(script.checked(against: equation), model: usedModel, verified: Verifier.passes(script))
             } catch ExplanationProvider.Failure.missingKey {
                 state = .needsKey
+            } catch let error where OpenRouterClient.isSignedOut(error) {
+                state = .needsKey
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled else { return }

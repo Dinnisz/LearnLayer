@@ -265,8 +265,8 @@ final class QuestionSession: SpotlightSession {
                 )
             } catch {
                 guard !Task.isCancelled else { return }
-                if OpenRouterClient.isCostCap(error) {
-                    self.state = .failed(error.localizedDescription)
+                if OpenRouterClient.isBlocked(error) || OpenRouterClient.isSignedOut(error) {
+                    self.state = OpenRouterClient.isSignedOut(error) ? .needsKey : .failed(error.localizedDescription)
                     return
                 }
                 outcome = RouteDecision.Outcome(needsStrongModel: true, reason: "classifier failed", kind: "unclassified")
@@ -300,10 +300,12 @@ final class QuestionSession: SpotlightSession {
                 if self.firstModelIsStrong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() } else { self.publishToSharedCache() }
             } catch ExplanationProvider.Failure.missingKey {
                 self.state = .needsKey
+            } catch let error where OpenRouterClient.isSignedOut(error) {
+                self.state = .needsKey
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled else { return }
-                if OpenRouterClient.isCostCap(error) {
+                if OpenRouterClient.isBlocked(error) {
                     // Not a wrong answer, and not a reason to call the stronger model.
                     self.state = .failed(error.localizedDescription)
                     return
@@ -1532,7 +1534,7 @@ final class QuestionSession: SpotlightSession {
         #if DEBUG
         if skipsVisualCheck { return }
         #endif
-        guard !ExplanationProvider.usesMock, KeychainStore.hasOpenRouterKey else { return }
+        guard !ExplanationProvider.usesMock, AIGateway.hasCredentials() else { return }
         visualTask = Task { [question] in
             let aid = try? await VisualAidProvider.aid(groupText: question.groupText, subject: solution.subject, part: part)
             guard !Task.isCancelled, let aid else { return }

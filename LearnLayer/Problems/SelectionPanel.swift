@@ -18,7 +18,7 @@ struct SelectionPanel: View {
                     Text("Thinking…").foregroundStyle(.white.opacity(0.6))
                 }
             case .needsKey:
-                Text("Add your OpenRouter API key in Settings to get explanations.")
+                Text("Sign in to LearnLayer in Settings to get explanations.")
                 OpenSettingsButton().controlSize(.small)
             case .failed(let message):
                 Text("Couldn’t get an explanation.")

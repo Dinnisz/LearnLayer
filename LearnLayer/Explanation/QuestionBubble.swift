@@ -19,7 +19,7 @@ struct QuestionBubble: View {
                     Text("Thinking…").foregroundStyle(.secondary)
                 }
             case .needsKey:
-                Text("Add your OpenRouter API key in Settings to get explanations.")
+                Text("Sign in to LearnLayer in Settings to get explanations.")
                     .fixedSize(horizontal: false, vertical: true)
                 OpenSettingsButton()
                     .controlSize(.small)

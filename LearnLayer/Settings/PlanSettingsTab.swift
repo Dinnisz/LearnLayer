@@ -5,19 +5,17 @@
 
 import SwiftUI
 
-/// Plan and usage. A preview only: sample numbers, no account, no payments, no network.
-/// Every button says "Coming soon".
+/// The plan the server enforces, and the button that opens a Paddle sandbox checkout.
 struct PlanSettingsTab: View {
-    /// Sample data. Nothing here is read from anywhere.
-    enum Sample {
-        static let used = 12
-        static let allowance = 20
-    }
-
-    @State private var isShowingSoon = false
+    @Bindable private var account = AccountModel.shared
 
     var body: some View {
-        SettingsPage(title: "Plan & usage", subtitle: "Your plan, what you’ve used and what’s next.", showsPreviewBadge: true) {
+        SettingsPage(title: "Plan & usage", subtitle: "Your plan, what you’ve used and what’s next.") {
+            if let banner = account.banner {
+                Text(banner)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+            }
             SettingsGroup(header: "Your plan") {
                 currentPlan
             }
@@ -28,64 +26,100 @@ struct PlanSettingsTab: View {
                     .padding(.leading, 4)
                     .accessibilityAddTraits(.isHeader)
                 HStack(alignment: .top, spacing: 12) {
-                    PlanCard(name: "Free", price: "€0", period: nil, perk: "20 explanations per month", isCurrent: true) {}
-                    PlanCard(name: "Monthly", price: "€7.99", period: "/ month", perk: "200 explanations per month") { isShowingSoon = true }
-                    PlanCard(name: "Yearly", price: "€59", period: "/ year", perk: "200 explanations per month", saving: "Save 38%", isProminent: true) { isShowingSoon = true }
+                    PlanCard(
+                        name: "Free", price: price(freeOffer?.monthlyPriceCents ?? 0), period: nil,
+                        perk: "A daily limit and %lld explanations a month.", perkCount: freeOffer?.monthlyRequestLimit ?? PlanDefaults.freeMonthlyRequests,
+                        isCurrent: currentID == "free"
+                    ) {}
+                    PlanCard(
+                        name: "Monthly", price: price(paidOffer?.monthlyPriceCents ?? PlanDefaults.paidMonthlyCents), period: "/ month",
+                        perk: "Higher limits for every day you study.",
+                        isCurrent: currentID == "paid", isProminent: true
+                    ) { Task { await account.upgradeMonthly() } }
+                    PlanCard(
+                        name: "Yearly", price: "Price to be announced", period: nil,
+                        perk: "Higher limits for every day you study.",
+                        isCurrent: false, isAnnounced: true
+                    ) {}
                 }
             }
-            SettingsGroup(header: "Account") {
-                SettingsRow(title: "Not signed in", detail: "Sign in to keep your plan on every Mac.", systemImage: "person.crop.circle") {
-                    Button("Sign in") {}
-                        .buttonStyle(.settings)
-                        .disabled(true)
-                }
+            SettingsGroup(header: "Account", footer: "Billed by Paddle. Tax is included.") {
+                accountRow
             }
         }
-        .alert("Coming soon", isPresented: $isShowingSoon) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Plans and payments aren’t available yet. Nothing on this page is connected.")
-        }
+        .task { await account.refresh() }
     }
 
+    private var freeOffer: PlanOffer? { account.plans.first { $0.id == "free" } }
+    private var paidOffer: PlanOffer? { account.plans.first { $0.id == "paid" } }
+    private var currentID: String { account.snapshot?.plan.id ?? "free" }
+
     private var currentPlan: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let usage = account.snapshot?.usage
+        let used = usage?.monthlyRequests ?? 0
+        let allowance = usage?.monthlyLimit ?? freeOffer?.monthlyRequestLimit ?? PlanDefaults.freeMonthlyRequests
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Free").font(.system(size: 15, weight: .semibold))
-                    Text("20 explanations per month")
+                    Text(currentID == "paid" ? "Monthly" : "Free").font(.system(size: 15, weight: .semibold))
+                    Text("A daily limit and \(allowance) explanations a month.")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Buy credits") { isShowingSoon = true }
-                    .buttonStyle(.settings)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("\(Sample.used) of \(Sample.allowance) explanations used")
-                        .font(.system(size: 12, weight: .medium))
-                        .monospacedDigit()
-                    Spacer()
-                    Text("Renews on November 1")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                if currentID != "paid" {
+                    Button("Upgrade") { Task { await account.upgradeMonthly() } }
+                        .buttonStyle(.settings)
                 }
-                SettingsProgressBar(fraction: Double(Sample.used) / Double(Sample.allowance))
+            }
+            if account.isSignedIn {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("\(used) of \(allowance) explanations used")
+                            .font(.system(size: 12, weight: .medium))
+                            .monospacedDigit()
+                        Spacer()
+                        if let renews = usage?.resetsMonthlyAt {
+                            Text(renews, format: .dateTime.month(.wide).day())
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    SettingsProgressBar(fraction: allowance == 0 ? 0 : Double(used) / Double(allowance))
+                }
             }
         }
         .padding(SettingsMetrics.rowHorizontal)
+    }
+
+    @ViewBuilder private var accountRow: some View {
+        if account.isSignedIn {
+            SettingsRow(title: "Signed in", detail: LocalizedStringKey(account.email), systemImage: "person.crop.circle") {
+                Button("Sign out") { Task { await account.signOut() } }
+                    .buttonStyle(.settings)
+            }
+        } else {
+            SettingsRow(title: "Not signed in", detail: "Sign in to keep your plan on every Mac.", systemImage: "person.crop.circle") {
+                Button("Sign in") { account.isPresentingSignIn = true }
+                    .buttonStyle(.settings)
+            }
+        }
+    }
+
+    private func price(_ cents: Int) -> String {
+        (Decimal(cents) / 100).formatted(.currency(code: "EUR"))
     }
 }
 
 private struct PlanCard: View {
     let name: LocalizedStringKey
-    let price: LocalizedStringKey
+    let price: String
     let period: LocalizedStringKey?
     let perk: LocalizedStringKey
-    var saving: LocalizedStringKey?
+    var perkCount: Int?
     var isCurrent = false
     var isProminent = false
+    var isAnnounced = false
     let action: () -> Void
 
     var body: some View {
@@ -94,19 +128,20 @@ private struct PlanCard: View {
                 HStack {
                     Text(name).font(.system(size: 13, weight: .semibold))
                     Spacer(minLength: 4)
-                    if let saving { SettingsBadge(saving, filled: true) }
                 }
                 .frame(height: 20)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(price)
-                        .font(.system(size: 26, weight: .semibold))
+                    Text(LocalizedStringKey(price))
+                        .font(.system(size: price.count > 8 ? 16 : 26, weight: .semibold))
                         .tracking(-0.5)
                         .monospacedDigit()
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
                     if let period {
                         Text(period).font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                 }
-                Text(perk)
+                perkText
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -115,13 +150,27 @@ private struct PlanCard: View {
                     Button("Current plan", action: action)
                         .buttonStyle(SettingsButtonStyle(fillsWidth: true))
                         .disabled(true)
-                } else {
+                } else if isProminent {
                     Button("Upgrade", action: action)
-                        .buttonStyle(SettingsButtonStyle(kind: isProminent ? .prominent : .secondary, fillsWidth: true))
+                        .buttonStyle(SettingsButtonStyle(kind: .prominent, fillsWidth: true))
+                } else if isAnnounced {
+                    Button("Not yet", action: action)
+                        .buttonStyle(SettingsButtonStyle(fillsWidth: true))
+                        .disabled(true)
+                } else {
+                    Color.clear.frame(height: 26)
                 }
             }
             .padding(14)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var perkText: some View {
+        if let perkCount {
+            Text("A daily limit and \(perkCount) explanations a month.")
+        } else {
+            Text(perk)
+        }
     }
 }

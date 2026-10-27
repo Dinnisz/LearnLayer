@@ -45,16 +45,20 @@ struct OpenRouterSpeech: Sendable {
         languageCode: String?
     ) async throws -> SpeechSynthesis {
         let voice = voiceID.trimmingCharacters(in: .whitespacesAndNewlines)
-        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let model = SpeechPrice.modelID(model)
-        guard !voice.isEmpty, !key.isEmpty else { throw Failure.missingCredentials }
+        guard !voice.isEmpty else { throw Failure.missingCredentials }
         let spoken = SpeechPrice.billedText(text, model: model)
         guard !spoken.isEmpty else { throw Failure.emptyAudio }
-        var request = URLRequest(url: Self.endpoint, timeoutInterval: 45)
+        let transport = await AIGateway.transport(passedKey: apiKey, purpose: .speech)
+        guard !transport.bearer.isEmpty else { throw Failure.missingCredentials }
+        var request = URLRequest(url: transport.url, timeoutInterval: 45)
         request.httpMethod = "POST"
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(transport.bearer)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("LearnLayer", forHTTPHeaderField: "X-Title")
+        if transport.kind == .backend {
+            request.setValue("speech", forHTTPHeaderField: "X-LearnLayer-Purpose")
+        }
         let body = OpenRouterSpeechRequest.json(
             model: model,
             input: spoken,
@@ -64,10 +68,15 @@ struct OpenRouterSpeech: Sendable {
             voiceSettings: nil
         )
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await session.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        var (data, response) = try await session.data(for: request)
+        var status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 401, transport.kind == .backend, let token = await AIGateway.forceRefresh() {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            (data, response) = try await session.data(for: request)
+            status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        }
         guard let payload = OpenRouterSpeechRequest.payload(from: data, status: status, spoken: spoken) else {
-            let message = OpenRouterSpeechRequest.errorText(from: data)
+            let message = String(data: data, encoding: .utf8) ?? OpenRouterSpeechRequest.errorText(from: data)
             #if DEBUG
             print("OpenRouter voice failed (\(status)): \(message)")
             #endif

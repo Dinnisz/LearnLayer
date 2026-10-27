@@ -1,0 +1,25 @@
+# Copy to `.dev.vars` for `wrangler dev`. Never commit `.dev.vars`.
+# Placeholders only — replace them in the Cloudflare dashboard with `wrangler secret put`.
+
+ENVIRONMENT=development
+# memory skips Neon. Leave unset (or set to postgres) once Hyperdrive is configured.
+DB_DRIVER=memory
+
+AUTH_SECRET=replace-with-a-long-random-string
+OPENROUTER_API_KEY=sk-or-v1-replace-me
+RESEND_API_KEY=re_replace_me
+RESEND_FROM=LearnLayer <hello@example.com>
+
+# Paddle sandbox. Leave the API key empty to refuse checkout instead of charging anything.
+PADDLE_API_KEY=
+PADDLE_WEBHOOK_SECRET=pdl_ntfset_replace_me
+PADDLE_API_BASE=https://sandbox-api.paddle.com
+PADDLE_PRICE_MONTHLY=pri_replace_monthly
+# Yearly stays empty until the price exists. Checkout for the year is refused until then.
+PADDLE_PRICE_YEARLY=
+
+# Optional overrides. Cents in EUR. Unset yearly means "price to be announced".
+# PAID_MONTHLY_CENTS=2000
+# PAID_YEARLY_CENTS=
+# SPEND_KILL_MICROS=50000000
+# SPEND_KILL_SWITCH=0

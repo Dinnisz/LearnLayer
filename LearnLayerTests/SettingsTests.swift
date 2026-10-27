@@ -235,10 +235,13 @@ struct SettingsTests {
     }
 
     @Test func planSampleNumbersAreConsistent() {
-        #expect(PlanSettingsTab.Sample.used < PlanSettingsTab.Sample.allowance)
-        // "Save 38%": twelve monthly payments of 7.99 against 59 a year.
-        let saving = 1 - 59.0 / (7.99 * 12)
-        #expect(Int((saving * 100).rounded()) == 38)
+        #expect(PlanDefaults.freeDailyRequests > 0)
+        #expect(PlanDefaults.freeDailyRequests <= PlanDefaults.freeMonthlyRequests)
+        #expect(PlanDefaults.paidDailyRequests <= PlanDefaults.paidMonthlyRequests)
+        #expect(PlanDefaults.freeMonthlyRequests < PlanDefaults.paidMonthlyRequests)
+        // €20 a month. The yearly price stays unset until it is configured on the server.
+        #expect(PlanDefaults.paidMonthlyCents == 2_000)
+        #expect(PlanDefaults.yearlyPriceCents == nil)
     }
 
     @Test func portugueseIsEuropeanAndNeverBrazilian() throws {

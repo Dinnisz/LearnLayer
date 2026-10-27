@@ -96,3 +96,26 @@ jobs:
           path: stagecheck-out
           if-no-files-found: warn
           retention-days: 7
+
+  api:
+    name: API
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Test
+        run: |
+          npm ci
+          npm test
+          npm run typecheck

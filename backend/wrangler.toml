@@ -1,0 +1,71 @@
+name = "learnlayer-api"
+main = "src/index.ts"
+compatibility_date = "2025-12-10"
+compatibility_flags = ["nodejs_compat"]
+
+# ENVIRONMENT must stay "production" here: "development" returns sign-in codes in API responses.
+# `wrangler dev` gets "development" from .dev.vars.
+# Non-secret configuration. Prices and limits live here so a deploy can change
+# them without a client release. Secrets go in `.dev.vars` / `wrangler secret`.
+[vars]
+ENVIRONMENT = "production"
+RESEND_FROM = "LearnLayer <hello@example.com>"
+PAID_MONTHLY_CENTS = "2000"
+FREE_DAILY_REQUESTS = "8"
+FREE_MONTHLY_REQUESTS = "40"
+FREE_MONTHLY_COST_MICROS = "400000"
+PAID_DAILY_REQUESTS = "150"
+PAID_MONTHLY_REQUESTS = "2000"
+PAID_MONTHLY_COST_MICROS = "8000000"
+SPEND_KILL_MICROS = "50000000"
+SPEND_KILL_SWITCH = "0"
+RATE_USER_PER_MINUTE = "30"
+RATE_IP_PER_MINUTE = "90"
+AUTH_PER_HOUR = "8"
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gatekeeper"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gatekeeper"]
+
+# Placeholder id. Create the real Hyperdrive config in the Cloudflare dashboard
+# and replace this id. `localConnectionString` is only for `wrangler dev`.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "00000000000000000000000000000000"
+localConnectionString = "postgres://learnlayer:learnlayer@127.0.0.1:5432/learnlayer"
+
+[dev]
+port = 8787
+
+# Free-tier test deployment (workers.dev). Deploy with: npx wrangler deploy --env test-free
+[env.test-free]
+name = "learnlayer-api-test"
+workers_dev = true
+
+[env.test-free.vars]
+ENVIRONMENT = "staging"
+RESEND_FROM = "LearnLayer <onboarding@resend.dev>"
+PAID_MONTHLY_CENTS = "2000"
+FREE_DAILY_REQUESTS = "8"
+FREE_MONTHLY_REQUESTS = "40"
+FREE_MONTHLY_COST_MICROS = "400000"
+PAID_DAILY_REQUESTS = "150"
+PAID_MONTHLY_REQUESTS = "2000"
+PAID_MONTHLY_COST_MICROS = "8000000"
+SPEND_KILL_MICROS = "2000000"
+SPEND_KILL_SWITCH = "0"
+RATE_USER_PER_MINUTE = "30"
+RATE_IP_PER_MINUTE = "90"
+AUTH_PER_HOUR = "8"
+
+[[env.test-free.durable_objects.bindings]]
+name = "GATE"
+class_name = "Gatekeeper"
+
+[[env.test-free.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "a2230a8c340b4969886b88fa88501eba"
