@@ -1,6 +1,30 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "LearnLayer actions" : {
+      "comment" : "VoiceOver label of the open notch’s row of glyphs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ações do LearnLayer"
+          }
+        }
+      }
+    },
+    "Subject: %@" : {
+      "comment" : "VoiceOver label of the subject shown beside the notch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disciplina: %@"
+          }
+        }
+      }
+    },
     "" : {},
     "%@ · needed help on %lld of %lld" : {
       "comment" : "A label showing the subject of a topic and how many of its cards the user found difficult. The first argument is the subject of the topic. The second argument is the count of cards the user found difficult. The third argument is the total number of cards in the topic.",

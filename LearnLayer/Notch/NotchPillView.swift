@@ -34,7 +34,7 @@ struct NotchPillView: View {
                 .frame(height: notchHeight)
             if island.isExpanded {
                 options
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
             }
         }
         .font(.system(size: 12, weight: .medium))
@@ -109,6 +109,8 @@ struct NotchPillView: View {
                 }
                 Text(verbatim: store.currentSubject ?? "")
                     .lineLimit(1)
+                    .truncationMode(.tail)
+                    .accessibilityLabel(Text("Subject: \(store.currentSubject ?? "")"))
             }
         }
     }
@@ -160,12 +162,13 @@ struct NotchPillView: View {
 
     /// The compact row of glyphs: the rows of `NotchAction.catalog`, drawn small and blue.
     private var glyphRow: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             ForEach(actions) { action in
                 if action.id == .documents {
                     Rectangle()
                         .fill(Color.white.opacity(0.18))
                         .frame(width: 1, height: 16)
+                        .padding(.horizontal, 3)
                         .accessibilityHidden(true)
                 }
                 NotchGlyphButton(
@@ -176,6 +179,8 @@ struct NotchPillView: View {
         }
         .frame(height: NotchLayout.rowHeight)
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("LearnLayer actions"))
     }
 
     private var openers: WindowRouter.Openers {
@@ -213,7 +218,8 @@ struct NotchPillView: View {
     }
 }
 
-/// One glyph of the open notch: a small blue SF Symbol with a tooltip, a spoken label and a hover plate.
+/// One glyph of the open notch: a small blue SF Symbol with a tooltip, a spoken label, and a plate that
+/// answers the pointer: faint on hover, firmer (and a touch smaller) while pressed.
 private struct NotchGlyphButton: View {
     let symbol: String
     /// Key in `Localizable.xcstrings`, used for the tooltip and the accessibility label.
@@ -223,6 +229,7 @@ private struct NotchGlyphButton: View {
     let action: () -> Void
 
     @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -230,23 +237,38 @@ private struct NotchGlyphButton: View {
                 .font(.system(size: 16, weight: .medium))
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(Color.accentColor)
-                .frame(width: 32, height: 30)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(plate)
-                )
-                .contentShape(Rectangle())
+                .frame(width: 34, height: 32)
+                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlyphPressStyle(isHovered: isHovered && isEnabled, isPrimary: isPrimary, reduceMotion: reduceMotion))
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.35)
         .onHover { isHovered = $0 }
         .help(LocalizedStringKey(labelKey))
         .accessibilityLabel(Text(LocalizedStringKey(labelKey)))
     }
+}
 
-    private var plate: Color {
-        if isHovered && isEnabled { return .white.opacity(0.12) }
+/// Plate behind a glyph: clear, hovered, pressed. Reduce Motion keeps the plate but drops the scale and easing.
+private struct GlyphPressStyle: ButtonStyle {
+    let isHovered: Bool
+    let isPrimary: Bool
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        return configuration.label
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(plate(pressed: pressed))
+            )
+            .scaleEffect(pressed && !reduceMotion ? 0.92 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8), value: pressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
+    }
+
+    private func plate(pressed: Bool) -> Color {
+        if pressed { return .white.opacity(0.22) }
+        if isHovered { return .white.opacity(0.12) }
         return isPrimary ? Color.accentColor.opacity(0.2) : .clear
     }
 }
@@ -256,6 +278,7 @@ private struct FollowUpRow: View {
     let text: String
     let action: () -> Void
     @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -272,6 +295,7 @@ private struct FollowUpRow: View {
             }
             .frame(height: NotchLayout.followUpHeight)
             .contentShape(Rectangle())
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
