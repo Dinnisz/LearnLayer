@@ -1,6 +1,6 @@
 ---
-// Pricing for quick reading: three cards, each with one reason to pick it, the two limits
-// that differ (side by side, so they compare), and one action. Every limit one click away.
+// Two cards, same frame as before: one reason, the two limits that differ, one action.
+// Monthly is the live €20 plan. Annual has no price yet.
 import type { Dict } from '../i18n';
 
 interface Props {
@@ -9,24 +9,25 @@ interface Props {
 
 const { dict } = Astro.props;
 const p = dict.pricing;
+const priced = (value: string) => /\d/.test(value);
 ---
 
-<section class="section pricing" id={dict.ids.pricing} aria-labelledby="pricing-title" data-pricing data-period="annual">
+<section class="section pricing" id={dict.ids.pricing} aria-labelledby="pricing-title" data-pricing data-period="monthly">
   <div class="wrap">
     <div class="price-head">
       <h2 id="pricing-title" class="section-head" data-reveal>
         {p.title} <span class="muted">{p.titleMuted}</span>
       </h2>
       <div class="period" role="radiogroup" aria-label={p.billingLabel} data-reveal style="--i:1">
-        <button type="button" role="radio" aria-checked="false" data-set="monthly">{p.monthly}</button>
-        <button type="button" role="radio" aria-checked="true" data-set="annual">{p.annual}</button>
+        <button type="button" role="radio" aria-checked="true" data-set="monthly">{p.monthly}</button>
+        <button type="button" role="radio" aria-checked="false" data-set="annual">{p.annual}</button>
       </div>
     </div>
 
     <div class="cards">
       {
         p.plans.map((plan, i) => (
-          <article class:list={['card', { 'is-rec': plan.id === 'personal' }]} data-reveal style={`--i:${i}`}>
+          <article class:list={['card', { 'is-rec': plan.id === 'paid' }]} data-reveal style={`--i:${i}`}>
             <div class="card-top">
               <h3 class="card-name">{plan.name}</h3>
               {plan.badge && <span class="rec">{plan.badge}</span>}
@@ -34,19 +35,19 @@ const p = dict.pricing;
             <p class="card-price">
               <span class="amount">
                 <span class="m">{plan.monthly}</span>
-                <span class="a">{plan.annual}</span>
+                <span class:list={['a', { soon: !priced(plan.annual) }]}>{plan.annual}</span>
               </span>
               {plan.id !== 'free' && (
                 <span class="per">
                   <span class="m">{p.perMonth}</span>
-                  <span class="a">{p.perYear}</span>
+                  {priced(plan.annual) && <span class="a">{p.perYear}</span>}
                 </span>
               )}
             </p>
-            {plan.id !== 'free' && (
+            {(plan.monthlyNote || plan.annualNote) && (
               <p class="card-note">
-                <span class="m">{plan.monthlyNote}</span>
-                <span class="a">{plan.annualNote}</span>
+                {plan.monthlyNote && <span class="m">{plan.monthlyNote}</span>}
+                {plan.annualNote && <span class="a">{plan.annualNote}</span>}
               </p>
             )}
             <p class="reason">{plan.reason}</p>
@@ -59,11 +60,12 @@ const p = dict.pricing;
               ))}
             </dl>
             <a
-              class:list={['button', 'card-cta', plan.id === 'personal' ? '' : 'is-ink']}
-              href={plan.id === 'free' ? dict.routes.download : `${dict.routes.pricing}?interval=year`}
+              class:list={['button', 'card-cta', plan.id === 'paid' ? '' : 'is-ink']}
+              href={plan.id === 'free' ? dict.routes.download : `${dict.routes.pricing}?interval=month`}
               data-plan={plan.id}
             >
-              {plan.cta}
+              <span class="m">{plan.cta}</span>
+              <span class="a">{plan.ctaAnnual}</span>
             </a>
           </article>
         ))
@@ -187,9 +189,16 @@ const p = dict.pricing;
 
   .cards {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
     align-items: stretch;
+    max-width: 840px;
+  }
+
+  .amount .soon {
+    font-size: 0.42em;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
   }
 
   .card {

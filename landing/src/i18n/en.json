@@ -193,7 +193,7 @@
   },
   "pricing": {
     "title": "Free to start.",
-    "titleMuted": "Paid plans when you need more.",
+    "titleMuted": "One paid plan when you need more.",
     "monthly": "Monthly",
     "annual": "Annual",
     "billingLabel": "Billing period",
@@ -206,107 +206,67 @@
         "name": "Free",
         "monthly": "€0",
         "annual": "€0",
-        "annualNote": "No time limit, with higher limits in the first 30 days",
-        "monthlyNote": "No time limit, with higher limits in the first 30 days",
+        "monthlyNote": "",
+        "annualNote": "",
         "badge": "",
-        "reason": "Try real exercises, with no time limit.",
+        "reason": "Try real exercises.",
         "limits": [
-          "15 (40 in month 1)",
-          "3 in month 1"
+          "40",
+          "8"
         ],
-        "cta": "Get started"
+        "cta": "Get started",
+        "ctaAnnual": "Get started"
       },
       {
-        "id": "personal",
-        "name": "Personal",
-        "monthly": "€9",
-        "annual": "€79",
-        "monthlyNote": "or €79 a year",
-        "annualNote": "€6.58 a month, billed yearly",
-        "badge": "Most popular",
-        "reason": "Enough to study every day.",
-        "limits": [
-          "300",
-          "15"
-        ],
-        "cta": "Buy"
-      },
-      {
-        "id": "pro",
-        "name": "Pro",
-        "monthly": "€19",
-        "annual": "€169",
-        "monthlyNote": "or €169 a year",
-        "annualNote": "€14.08 a month, billed yearly",
+        "id": "paid",
+        "name": "Paid",
+        "monthly": "€20",
+        "annual": "Coming soon",
+        "monthlyNote": "Tax included",
+        "annualNote": "",
         "badge": "",
-        "reason": "Explain better on every step, and priority when it’s busy.",
+        "reason": "Higher limits for every day you study.",
         "limits": [
-          "1,000",
-          "40"
+          "2,000",
+          "150"
         ],
-        "cta": "Buy"
+        "cta": "Buy",
+        "ctaAnnual": "Coming soon"
       }
     ],
     "rows": [
       {
-        "label": "Exercises each month",
+        "label": "Explanations a month",
         "cells": [
-          "40 in your first 30 days, then 15",
-          "300",
-          "1,000"
+          "40",
+          "2,000"
         ]
       },
       {
-        "label": "Deep looks each month",
+        "label": "Explanations a day",
         "cells": [
-          "3 in your first 30 days",
-          "15 (max 3 per day)",
-          "40 (max 6 per day)"
+          "8",
+          "150"
         ]
       },
       {
-        "label": "Figures, diagrams and graphs",
+        "label": "Yearly plan",
         "cells": [
-          "In your first 30 days",
-          "Included",
-          "Included"
-        ]
-      },
-      {
-        "label": "Explain better",
-        "cells": [
-          "Not included",
-          "On deep looks",
-          "On every step"
-        ]
-      },
-      {
-        "label": "Reviews",
-        "cells": [
-          "Unlimited",
-          "Unlimited",
-          "Unlimited"
-        ]
-      },
-      {
-        "label": "Priority when it's busy",
-        "cells": [
-          "Not included",
-          "Not included",
-          "Included"
+          "—",
+          "Coming soon"
         ]
       }
     ],
     "notes": [
-      "An exercise is one problem: the question, the hint and the steps, however many it has. A deep look is when LearnLayer reads a figure or diagram, or explains a step again in a different way.",
-      "After your limit, answers get simpler, then pause until next month. Reviews never stop.",
-      "Prices include 23% VAT. Paddle is the merchant of record, refunds within 14 days, and you can cancel at any time."
+      "Free is 8 explanations a day and 40 a month. Paid is 150 a day and 2,000 a month.",
+      "Past the limit, explanations stop until the next day or month.",
+      "Prices include tax. Paddle is the merchant of record. The yearly plan has no price yet."
     ],
     "limits": "See every limit",
     "vat": "Prices include VAT. Cancel any time.",
     "limitLabels": [
-      "Exercises a month",
-      "Deep looks a month"
+      "Explanations a month",
+      "A day"
     ]
   },
   "faq": {

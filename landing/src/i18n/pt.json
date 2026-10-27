@@ -193,7 +193,7 @@
   },
   "pricing": {
     "title": "Grátis para começar.",
-    "titleMuted": "Planos pagos quando precisares de mais.",
+    "titleMuted": "Um plano pago quando precisares de mais.",
     "monthly": "Mensal",
     "annual": "Anual",
     "billingLabel": "Período de faturação",
@@ -206,107 +206,67 @@
         "name": "Grátis",
         "monthly": "0 €",
         "annual": "0 €",
-        "monthlyNote": "Sem prazo, com limites maiores nos primeiros 30 dias",
-        "annualNote": "Sem prazo, com limites maiores nos primeiros 30 dias",
+        "monthlyNote": "",
+        "annualNote": "",
         "badge": "",
-        "reason": "Experimenta com exercícios reais, sem prazo.",
+        "reason": "Experimenta com exercícios reais.",
         "limits": [
-          "15 (40 no 1.º mês)",
-          "3 no 1.º mês"
+          "40",
+          "8"
         ],
-        "cta": "Começar"
+        "cta": "Começar",
+        "ctaAnnual": "Começar"
       },
       {
-        "id": "personal",
-        "name": "Pessoal",
-        "monthly": "9 €",
-        "annual": "79 €",
-        "monthlyNote": "ou 79 € por ano",
-        "annualNote": "6,58 € por mês, pago anualmente",
-        "badge": "Mais escolhido",
-        "reason": "Chega para estudar todos os dias.",
-        "limits": [
-          "300",
-          "15"
-        ],
-        "cta": "Comprar"
-      },
-      {
-        "id": "pro",
-        "name": "Pro",
-        "monthly": "19 €",
-        "annual": "169 €",
-        "monthlyNote": "ou 169 € por ano",
-        "annualNote": "14,08 € por mês, pago anualmente",
+        "id": "paid",
+        "name": "Pago",
+        "monthly": "20 €",
+        "annual": "Em breve",
+        "monthlyNote": "IVA incluído",
+        "annualNote": "",
         "badge": "",
-        "reason": "Explicar melhor em todos os passos e prioridade em horas de ponta.",
+        "reason": "Limites mais altos em cada dia de estudo.",
         "limits": [
-          "1000",
-          "40"
+          "2 000",
+          "150"
         ],
-        "cta": "Comprar"
+        "cta": "Comprar",
+        "ctaAnnual": "Em breve"
       }
     ],
     "rows": [
       {
-        "label": "Exercícios por mês",
+        "label": "Explicações por mês",
         "cells": [
-          "40 nos primeiros 30 dias, depois 15",
-          "300",
-          "1000"
+          "40",
+          "2 000"
         ]
       },
       {
-        "label": "Análises profundas por mês",
+        "label": "Explicações por dia",
         "cells": [
-          "3 nos primeiros 30 dias",
-          "15 (máx. 3 por dia)",
-          "40 (máx. 6 por dia)"
+          "8",
+          "150"
         ]
       },
       {
-        "label": "Figuras, diagramas e gráficos",
+        "label": "Plano anual",
         "cells": [
-          "Nos primeiros 30 dias",
-          "Incluído",
-          "Incluído"
-        ]
-      },
-      {
-        "label": "Explicar melhor",
-        "cells": [
-          "Não incluído",
-          "Nas análises profundas",
-          "Em todos os passos"
-        ]
-      },
-      {
-        "label": "Revisões",
-        "cells": [
-          "Ilimitadas",
-          "Ilimitadas",
-          "Ilimitadas"
-        ]
-      },
-      {
-        "label": "Prioridade em horas de ponta",
-        "cells": [
-          "Não incluído",
-          "Não incluído",
-          "Incluído"
+          "—",
+          "Em breve"
         ]
       }
     ],
     "notes": [
-      "Um exercício é um problema: o enunciado, a pista e os passos, sejam quantos forem. Uma análise profunda é quando o LearnLayer lê uma figura ou um diagrama, ou volta a explicar um passo de outra forma.",
-      "Depois do limite, as respostas ficam mais simples e depois param até ao mês seguinte. As revisões nunca param.",
-      "Preços com IVA a 23%. A Paddle é a revendedora oficial, com reembolso em 14 dias, e podes cancelar a qualquer momento."
+      "O plano grátis tem 8 explicações por dia e 40 por mês. O pago tem 150 por dia e 2 000 por mês.",
+      "Depois do limite, as explicações param até ao dia ou mês seguinte.",
+      "Preços com IVA incluído. A Paddle é a revendedora oficial. O plano anual ainda não tem preço."
     ],
     "limits": "Ver todos os limites",
     "vat": "Preços com IVA incluído. Cancelas quando quiseres.",
     "limitLabels": [
-      "Exercícios por mês",
-      "Análises profundas por mês"
+      "Explicações por mês",
+      "Por dia"
     ]
   },
   "faq": {

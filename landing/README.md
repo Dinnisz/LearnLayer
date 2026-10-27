@@ -30,5 +30,5 @@ npm run preview    # serves dist/
 
 - Download buttons point at the localized `/download` page. The file itself comes from `DOWNLOAD_URL` on the API; until that is an https URL the page says the build is not published yet.
 - Sign-in, account, pricing and checkout live on this site and call the same Worker (`/v1`). A signed-in browser gets an HttpOnly session cookie and a readable CSRF cookie. The home page still has no analytics.
-- The homepage price cards keep their editorial copy. Paid buttons go to `/pricing`, which checks out the live €20/month plan.
+- Homepage cards are Free and Paid at €20/month. Yearly says coming soon and has no price. The monthly buy button goes to `/pricing`.
 - Fill the bracketed placeholders in the privacy and terms pages (controller, contact email).

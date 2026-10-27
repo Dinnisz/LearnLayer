@@ -20,7 +20,7 @@ A app continua a ser só para Mac. O endereço `https://api.learnlayer.app` no c
 
 - Google e Apple no site: enquanto `GOOGLE_CLIENT_ID` ou `APPLE_SERVICES_ID` estiverem vazios, o botão correspondente responde 501 `not_configured` e volta a `/login?error=not_configured`. Não rebenta o Worker. `POST /v1/auth/apple` com corpo vazio continua 501, como o teste antigo.
 - O domínio real ainda não existe. Marcadores: API `https://api.learnlayer.app` (`LEARNLAYER_API_BASE`), site `https://learnlayer.app` (`LEARNLAYER_SITE_BASE` e `SITE_ORIGIN`). O Worker de teste que já existe é `https://learnlayer-api-test.dinnisz.workers.dev` — este trabalho não fez deploy nem DNS.
-- Os cartões da página inicial continuam com o texto editorial (grátis, 9 €, 19 €). Os botões pagos vão a `/pricing`, e é essa página que cobra o plano real de 20 €/mês em sandbox. O anual continua fechado. Quando quiseres, alinha o texto dos cartões com os 20 €.
+- Os cartões da página inicial são os planos reais: Grátis (8 por dia, 40 por mês) e Pago a 20 €/mês (150 por dia, 2 000 por mês). O anual diz «em breve», sem número. O botão pago mensal vai a `/pricing`, que abre o checkout sandbox. O anual continua fechado.
 - Checkout anual: 409 `yearly_unpriced` até existirem o preço em cêntimos e o price id da Paddle.
 - Checkout real: só aparece quando `PADDLE_API_KEY` e `PADDLE_PRICE_MONTHLY` estão definidos e o anfitrião é `sandbox-api.paddle.com`.
 - O id do Hyperdrive em `backend/wrangler.toml` é `00000000000000000000000000000000`. Substitui-o depois de criares o config.
