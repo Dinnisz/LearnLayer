@@ -58,6 +58,7 @@ enum VoiceTutorWorkContext {
         }
         if let groupFigure, !groupFigure.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             lines.append("Figure description from the solution:\n" + groupFigure)
+            if let options = OptionFigures.contextBlock(groupFigure) { lines.append(options) }
         }
         if let figureNote, !figureNote.isEmpty {
             lines.append("Student note about the figure:\n" + figureNote)

@@ -8,7 +8,7 @@ import Foundation
 /// Reading a figure is the one thing that needs a strong model's eyes; it
 /// is cheap on its own. The transcription then lets the fast model solve.
 enum FigureTranscription {
-    static let version = "1"
+    static let version = "2"
 
     static func system(language: String) -> String {
         """
@@ -21,6 +21,7 @@ enum FigureTranscription {
         - timing diagrams: every row and its levels per interval;
         - graphs: axes, units, key points; tables: every cell; state diagrams: \
         every state, transition, input/output label.
+        \(OptionFigures.transcriptionRule)
         Do not solve anything. Reply with JSON only: {"figure": "<transcription>"}.
         """
     }

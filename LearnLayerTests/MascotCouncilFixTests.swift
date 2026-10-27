@@ -9,7 +9,7 @@ struct MascotCouncilFixTests {
     private var system: String { VoiceTutorPrompt.system(language: "Portuguese") }
 
     @Test func versionIsTwenty() {
-        #expect(VoiceTutorPrompt.version == "20")
+        #expect(VoiceTutorPrompt.version == "21")
     }
 
     @Test func marksGoOnTheFigureItself() {
@@ -33,7 +33,7 @@ struct MascotCouncilFixTests {
     @Test func multipleChoiceExplainsEveryOtherOption() {
         #expect(system.contains("name EACH wrong option separately"))
         #expect(ProblemPrompt.system(language: "Portuguese").contains("why every other option is wrong"))
-        #expect(ProblemPrompt.version == "26")
+        #expect(ProblemPrompt.version == "27")
     }
 
     @Test func numbersAreKeptLightAndCrustIsSpelledCrusta() {

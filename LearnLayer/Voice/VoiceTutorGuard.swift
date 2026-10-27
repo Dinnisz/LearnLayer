@@ -78,6 +78,94 @@ nonisolated enum VoiceTutorGuard {
         }
     }
 
+    // MARK: Where angles sit
+
+    /// Spoken and written names of an angle, folded to one key.
+    private static let angleNames: [String: String] = [
+        "alfa": "alfa", "α": "alfa", "alpha": "alfa", "beta": "beta", "β": "beta",
+        "gama": "gama", "γ": "gama", "gamma": "gama", "teta": "teta", "θ": "teta", "theta": "teta",
+        "fi": "fi", "φ": "fi", "phi": "fi",
+    ]
+
+    /// (angle, vertex) claims such as "o ângulo alfa está em O", "α aparece em B",
+    /// "alfa, com vértice em C". The vertex is one capital letter, as figures label points.
+    static func angleLocations(in text: String) -> [(angle: String, point: String)] {
+        let folded = text.folding(options: [.diacriticInsensitive], locale: nil)
+        let names = "alfa|alpha|beta|gama|gamma|teta|theta|fi|phi|α|β|γ|θ|φ"
+        let pattern = "(?<![A-Za-z])((?i:\(names)))(?![A-Za-z])[^.;!?]{0,60}?"
+            + "(?i:\\b(?:esta|fica|aparece|situa-se|e|tem o vertice|com vertice|de vertice|vertice|is|at|sits)\\b)?"
+            + "[^.;!?]{0,25}?(?i:\\b(?:em|no ponto|no vertice|at)\\s+)([A-Z])\\b"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let ns = folded as NSString
+        return regex.matches(in: folded, range: NSRange(location: 0, length: ns.length)).compactMap { match in
+            let raw = ns.substring(with: match.range(at: 1)).lowercased()
+            guard let angle = angleNames[raw] else { return nil }
+            return (angle, ns.substring(with: match.range(at: 2)))
+        }
+    }
+
+    /// Angles the speech puts at two different vertices ("alfa: O, B"). An angle has one
+    /// vertex, so this is the model correcting itself mid-answer.
+    static func conflictingAngleLocations(spoken: String) -> [String] {
+        var seen: [String: [String]] = [:]
+        var order: [String] = []
+        for claim in angleLocations(in: spoken) {
+            if seen[claim.angle] == nil { order.append(claim.angle) }
+            if !(seen[claim.angle] ?? []).contains(claim.point) { seen[claim.angle, default: []].append(claim.point) }
+        }
+        return order.compactMap { angle in
+            let points = seen[angle] ?? []
+            return points.count > 1 ? "\(angle): " + points.joined(separator: ", ") : nil
+        }
+    }
+
+    /// Angle positions the speech states that the steps and figure description never give.
+    /// A source supports "alfa at B" when it states the same, or names the angle with B
+    /// close by (e.g. "α, em B", "ângulo OBC = α"). No sources, nothing to judge by.
+    static func unsupportedAngleLocations(spoken: String, sources: String) -> [String] {
+        let known = sources.folding(options: [.diacriticInsensitive], locale: nil)
+        guard !known.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        let stated = Set(angleLocations(in: known).map { "\($0.angle)@\($0.point)" })
+        var flagged: [String] = []
+        for claim in angleLocations(in: spoken) {
+            let key = "\(claim.angle)@\(claim.point)"
+            if stated.contains(key) || flagged.contains(key) { continue }
+            if mentionsNear(angle: claim.angle, point: claim.point, in: known) { continue }
+            flagged.append(key)
+        }
+        return flagged.map { $0.replacingOccurrences(of: "@", with: " at ") }
+    }
+
+    private static func mentionsNear(angle: String, point: String, in text: String) -> Bool {
+        let spellings = angleNames.filter { $0.value == angle }.map { NSRegularExpression.escapedPattern(for: $0.key) }
+        let names = spellings.joined(separator: "|")
+        // The angle within 12 characters of the point, either way round, or a three-letter
+        // angle name with the point in the middle ("OBC") next to the symbol.
+        let patterns = [
+            "(?i:\(names))[^.;\\n]{0,12}\\b\(point)\\b",
+            "\\b\(point)\\b[^.;\\n]{0,12}(?i:\(names))",
+            "\\b[A-Z]\(point)[A-Z]\\b[^.;\\n]{0,8}(?i:\(names))",
+        ]
+        return patterns.contains { text.range(of: $0, options: .regularExpression) != nil }
+    }
+
+    /// Phrases that mean the speech is correcting itself while talking.
+    private static let selfCorrections = ["alias,", "quer dizer", "na verdade", "ou melhor", "corrijo", "enganei-me", "perdao,", "i mean", "actually,"]
+
+    static func selfCorrections(spoken: String) -> [String] {
+        let said = normalized(spoken)
+        return selfCorrections.filter { said.contains($0) }
+    }
+
+    /// Everything that looks wrong in a spoken reply against its sources. Empty when clean.
+    /// The caller logs these; nothing here calls a model.
+    static func issues(spoken: String, sources: String) -> [String] {
+        unsupportedRelations(spoken: spoken, sources: sources).map { "relation: \($0)" }
+            + conflictingAngleLocations(spoken: spoken).map { "angle moves: \($0)" }
+            + unsupportedAngleLocations(spoken: spoken, sources: sources).map { "angle not in sources: \($0)" }
+            + selfCorrections(spoken: spoken).map { "self-correction: \($0)" }
+    }
+
     private static func normalized(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
     }
