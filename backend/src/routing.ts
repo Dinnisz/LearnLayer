@@ -3,6 +3,9 @@ import type { Area, PlanId, SolverRoute } from "./types";
 
 export const HAIKU_REASONING_BUDGET = 2000;
 
+/** Models OpenRouter refuses to run with reasoning disabled. */
+export const REASONING_MANDATORY = new Set<string>([GEMINI, SONNET]);
+
 export interface Choice {
   model: string;
   reasoningBudget: number | null;
@@ -83,6 +86,12 @@ export function applyModel(body: Record<string, unknown>, choice: Choice): void 
   body.max_tokens = capped;
   if (choice.reasoningBudget && choice.reasoningBudget > 0) {
     body.reasoning = { max_tokens: Math.min(choice.reasoningBudget, Math.floor(capped / 2)) };
+  } else if (REASONING_MANDATORY.has(choice.model)) {
+    // OpenRouter answers 400 "Reasoning is mandatory" when these are asked not to think.
+    // Keep thinking small and leave the answer most of the budget.
+    const budget = Math.max(1024, Math.min(4000, Math.floor(capped / 4)));
+    body.max_tokens = Math.max(capped, budget + 1024);
+    body.reasoning = { max_tokens: budget };
   } else {
     body.reasoning = { enabled: false };
   }
