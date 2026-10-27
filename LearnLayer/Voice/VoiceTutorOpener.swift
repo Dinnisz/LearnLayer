@@ -12,32 +12,10 @@ import Foundation
 nonisolated enum VoiceTutorOpener {
     static let locale = "pt-PT"
 
-    /// The language the opener is said in: the explanation's.
-    enum Language: String, Sendable, CaseIterable {
-        case pt, en
-        var locale: String { self == .pt ? "pt-PT" : "en-US" }
-    }
+    /// The language the opener is said in: the one Settings gives the explanation.
+    typealias Language = TutorLanguage
 
-    /// English when the student spoke English, or (for words too short to tell) when the subject
-    /// is English or the app runs in English. Portuguese otherwise.
-    static func language(of transcript: String, subject: String? = nil, appLanguage: String = Locale.preferredLanguages.first ?? "pt-PT") -> Language {
-        let text = fold(transcript)
-        let pt = hasWord(text, ptMarkers), en = hasWord(text, enMarkers)
-        if en && !pt { return .en }
-        if pt && !en { return .pt }
-        let subjectText = fold(subject ?? "")
-        if subjectText.contains("ingles") || subjectText.contains("english") { return .en }
-        return appLanguage.lowercased().hasPrefix("en") ? .en : .pt
-    }
-
-    private static let ptMarkers = [
-        "explica", "explica-me", "explique", "ponto", "passo", "pista", "dica", "percebi", "entendi", "porque", "que", "qual", "como",
-        "nao", "isto", "isso", "e", "o", "da", "ola", "tu", "es", "estas", "pergunta", "exercicio", "outra", "melhor", "voce", "teu", "nome",
-    ]
-    private static let enMarkers = [
-        "explain", "point", "step", "hint", "clue", "understand", "why", "what", "how", "which", "this", "question",
-        "exercise", "another", "better", "your", "name", "let", "lets", "the", "is", "don", "didn", "it", "give", "you", "hi", "hello", "are", "s",
-    ]
+    static var language: Language { .current }
 
     enum Intent: Equatable, Sendable {
         /// "explica o ponto 2", "não percebi o passo dois".

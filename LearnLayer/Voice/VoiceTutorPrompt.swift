@@ -11,7 +11,7 @@ private let guardLog = Logger(subsystem: "LearnLayer", category: "VoiceTutorGuar
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "22"
+    static let version = "23"
 
     /// Added to the user message when the first reply was empty, unreadable, or a word or two.
     static let retryNote = """
@@ -32,9 +32,9 @@ enum VoiceTutorPrompt {
         """
 
     /// User text appended when resuming after a truncated model reply.
-    static func continuationUser(partialJSON: String) -> String {
+    static func continuationUser(partialJSON: String, language: TutorLanguage = .pt) -> String {
         """
-        \(continuationNote)
+        \(language == .en ? continuationNote.replacingOccurrences(of: "Continue in pt-PT", with: "Continue in English") : continuationNote)
 
         Partial JSON so far (continue from here):
         \(String(partialJSON.suffix(4_000)))
@@ -48,7 +48,41 @@ enum VoiceTutorPrompt {
     static let maxContinuations = 2
 
     /// Spoken aloud, in the student's language. The written-answer prompts are separate.
+    /// English when Settings chose English (`language` starts with "English"); otherwise the
+    /// European Portuguese prompt, with its pt-PT rules ("crusta", the pt-PT examples).
     static func system(language: String) -> String {
+        let pt = portugueseSystem
+        guard language.lowercased().hasPrefix("english") else { return pt }
+        return englishSwaps.reduce(pt) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+    }
+
+    /// The pt-PT phrases of the prompt and what the English prompt says instead.
+    static let englishSwaps: [(String, String)] = [
+        ("Always write and speak European Portuguese (pt-PT) only, even when the exam or the student's words are in English or another language. Never reply in English.",
+         "Always write and speak English only, even when the exam or the student's words are in Portuguese or another language. Never reply in Portuguese."),
+        ("natural conversational speech in European Portuguese (pt-PT) only. Never use English, Brazilian Portuguese, or any other language in \"spoken\".",
+         "natural conversational speech in English only. Never use Portuguese or any other language in \"spoken\"."),
+        ("\"x igual a x zero mais v zero vezes t\"", "\"x equals x zero plus v zero times t\""),
+        ("\"v igual a delta x sobre delta t\"", "\"v equals delta x over delta t\""),
+        ("a few pt-PT words", "a few English words"),
+        ("(\"Boa, este é dos bons.\", \"Vamos por partes.\", \"Isto parece pior do que é.\")",
+         "(\"Right, this is a good one.\", \"Let's take it in parts.\", \"This looks worse than it is.\")"),
+        ("pt-PT note written next to that point (\"aqui v = 0\", \"máximo\", \"declive = a\")",
+         "English note written next to that point (\"here v = 0\", \"maximum\", \"slope = a\")"),
+        ("(\"primeiro isolamos o tempo, porque é o que queremos saber\")",
+         "(\"first we isolate the time, because that is what we want to know\")"),
+        ("(\"o v zero, a velocidade no início, em metros por segundo\")",
+         "(\"v zero, the velocity at the start, in metres per second\")"),
+        ("(\"olha para este termo\", \"aqui, na figura\")", "(\"look at this term\", \"here, in the figure\")"),
+        ("(\"aliás\", \"quer dizer\", \"na verdade\")", "(\"I mean\", \"actually\", \"or rather\")"),
+        ("ask in one short pt-PT sentence", "ask in one short English sentence"),
+        ("(\"dez elevado a menos dezanove\" and a long mantissa)", "(\"ten to the minus nineteen\" and a long mantissa)"),
+        ("(\"cerca de um e meio vezes dez elevado a menos dezanove\", or \"muito pequeno\")",
+         "(\"about one and a half times ten to the minus nineteen\", or \"very small\")"),
+        (" Terminology: write \"crusta\" (never \"crosta\") for the Earth's crust.", ""),
+    ]
+
+    private static var portugueseSystem: String {
         """
         You are a tutor talking with one student. This answer will be spoken aloud. \
         Reply with one JSON object only. \
@@ -338,7 +372,7 @@ enum VoiceTutorProvider {
                 question: context.questionText,
                 page: context.pageText,
                 subject: context.subject,
-                language: VoiceLocale.promptLanguage(identifier: tutorLocale),
+                language: VoiceLocale.promptLanguage(identifier: TutorLanguage.current.locale),
                 questionLabel: context.questionLabel,
                 workContext: context.workContext,
                 focus: context.focus,
@@ -377,7 +411,8 @@ enum VoiceTutorProvider {
 
     /// The student's words pick the language. The region is theirs (`pt-PT`, `en-GB`).
     /// A formula with no words keeps the first preferred locale.
-    /// Talk always uses European Portuguese for speech and for the model prompt.
+    /// The Portuguese locale. What a turn actually uses is `TutorLanguage.current.locale`
+    /// (Settings › Language): pt-PT, or en-US when English is chosen.
     static let tutorLocale = "pt-PT"
 
     static func localeIdentifier(for context: VoiceTutorContext, preferred: [String] = Locale.preferredLanguages) -> String {

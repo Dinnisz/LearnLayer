@@ -9,7 +9,7 @@ struct MascotCouncilFixTests {
     private var system: String { VoiceTutorPrompt.system(language: "Portuguese") }
 
     @Test func versionIsTwenty() {
-        #expect(VoiceTutorPrompt.version == "22")
+        #expect(VoiceTutorPrompt.version == "23")
     }
 
     @Test func marksGoOnTheFigureItself() {
@@ -45,7 +45,7 @@ struct MascotCouncilFixTests {
             #expect(text.contains("never \"crosta\""))
         }
         #expect(ExplanationPrompt.system(language: "Portuguese").contains("never invent geometry"))
-        #expect(ExplanationPrompt.version == "12")
+        #expect(ExplanationPrompt.version == "13")
     }
 
     // MARK: Plot gating

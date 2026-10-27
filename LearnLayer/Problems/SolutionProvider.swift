@@ -329,10 +329,9 @@ enum SolutionProvider {
         return client
     }
 
-    /// Explanations follow the document's language and keep its notation.
+    /// Explanations are in the language Settings chose (English or European Portuguese),
+    /// whatever the document's language; they keep its notation.
     static func language(of text: String) -> String {
-        guard let language = NLLanguageRecognizer.dominantLanguage(for: text) else { return AISettings.studentLanguage }
-        if language == .portuguese { return "Portuguese (Portugal)" }
-        return Locale(identifier: "en").localizedString(forLanguageCode: language.rawValue) ?? AISettings.studentLanguage
+        TutorLanguage.current.promptName
     }
 }

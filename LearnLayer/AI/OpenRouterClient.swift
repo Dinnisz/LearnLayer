@@ -451,7 +451,7 @@ struct OpenRouterClient {
             transcript: transcript, question: question, page: page, subject: subject, language: language,
             questionLabel: questionLabel, workContext: workContext, focus: focus, directive: directive
         )
-        return try await Self.voiceTurn(user: request.user) { user, maxTokens in
+        return try await Self.voiceTurn(user: request.user, language: language.lowercased().hasPrefix("english") ? .en : .pt) { user, maxTokens in
             // Only the first call streams: a retry or a continuation is a new JSON, read whole.
             if let onContent, user == request.user {
                 do {
@@ -474,7 +474,7 @@ struct OpenRouterClient {
     /// at the token limit. `send` returns the model's content or throws `cutOff` (with what arrived)
     /// or `emptyReply`. Separate from the network so a recorded reply can be replayed.
     static func voiceTurn(
-        user: String, send: (_ user: String, _ maxTokens: Int) async throws -> String
+        user: String, language: TutorLanguage = .pt, send: (_ user: String, _ maxTokens: Int) async throws -> String
     ) async throws -> VoiceTutorReply {
         var lastContent = ""
         var lastCut: Int?
@@ -520,7 +520,7 @@ struct OpenRouterClient {
 
         for _ in 0..<VoiceTutorPrompt.maxContinuations {
             do {
-                let user = user + "\n\n" + VoiceTutorPrompt.continuationUser(partialJSON: lastContent)
+                let user = user + "\n\n" + VoiceTutorPrompt.continuationUser(partialJSON: lastContent, language: language)
                 let content = try await call(user, VoiceTutorPrompt.continuationMaxTokens)
                 guard let reply = try? VoiceTutorReply.decode(from: content), !reply.isDegenerate else { return accumulated! }
                 return accumulated!.merged(with: reply)

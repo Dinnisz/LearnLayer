@@ -1019,7 +1019,7 @@ final class QuestionSession: SpotlightSession {
         guard let text = spokenStepText(step) else { return nil }
         return MascotGuide.narration(
             step: text, quotes: verifiedQuotes(step: step).map(\.quote),
-            hasFigure: hasFigureOnScreen, pointer: pointer
+            hasFigure: hasFigureOnScreen, pointer: pointer, language: .current
         )
     }
 
@@ -1045,7 +1045,7 @@ final class QuestionSession: SpotlightSession {
                 number: index + 1, total: stepCount, text: text, hasFigure: hasFigureOnScreen
             ))
         }
-        notes.append(VoiceTutorDirective.pointing(plan, hasFigure: hasFigureOnScreen))
+        notes.append(VoiceTutorDirective.pointing(plan, hasFigure: hasFigureOnScreen, language: .current))
         return VoiceTutorDirective.combine(notes)
     }
 

@@ -59,8 +59,8 @@ enum AISettings {
 
     /// The student's own language, so explanations read naturally even before
     /// the interface is translated.
+    /// Settings › Language (English or European Portuguese).
     static var studentLanguage: String {
-        let code = Locale.preferredLanguages.first ?? "en"
-        return Locale(identifier: "en").localizedString(forIdentifier: code) ?? code
+        TutorLanguage.current.promptName
     }
 }

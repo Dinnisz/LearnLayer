@@ -89,11 +89,11 @@ nonisolated enum VoiceTutorDirective {
     }
 
     /// The plan's pointer flag as an instruction for the spoken turn. Nil when it says nothing.
-    static func pointing(_ plan: ExplanationPlan?, hasFigure: Bool) -> String? {
+    static func pointing(_ plan: ExplanationPlan?, hasFigure: Bool, language: TutorLanguage = .pt) -> String? {
         guard let plan, plan.pointer else { return nil }
         return hasFigure
             ? "Pointing: this student learns from figures. Put the graph or figure first, say "
-                + "\"olha para o gráfico\" (or the figure) and mark the exact part before the algebra."
+                + (language == .en ? "\"look at the graph\"" : "\"olha para o gráfico\"") + " (or the figure) and mark the exact part before the algebra."
             : "Pointing: this student learns from figures. Prefer a sketch or a labelled \"point\" on a \"plot\" "
                 + "of a function the steps use over a long formula whenever the idea can be drawn."
     }

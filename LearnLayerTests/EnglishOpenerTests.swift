@@ -28,14 +28,16 @@ struct EnglishOpenerTests {
         }
     }
 
-    @Test func theLanguageFollowsTheWordsThenTheSubjectThenTheApp() {
-        #expect(VoiceTutorOpener.language(of: "explain point 2", appLanguage: "pt-PT") == .en)
-        #expect(VoiceTutorOpener.language(of: "explica o ponto 2", appLanguage: "en-GB") == .pt)
-        #expect(VoiceTutorOpener.language(of: "explica mais isto", appLanguage: "en-US") == .pt)
-        #expect(VoiceTutorOpener.language(of: "", subject: "Inglês", appLanguage: "pt-PT") == .en)
-        #expect(VoiceTutorOpener.language(of: "", subject: "Física e Química A", appLanguage: "pt-PT") == .pt)
-        #expect(VoiceTutorOpener.language(of: "", subject: nil, appLanguage: "en-US") == .en)
-        #expect(VoiceTutorOpener.language(of: "?", subject: nil, appLanguage: "pt-PT") == .pt)
+    @Test func settingsDecideTheLanguageAndFollowTheMacWhenUnset() {
+        #expect(TutorLanguage.resolve(setting: "en", preferred: ["pt-PT"]) == .en)
+        #expect(TutorLanguage.resolve(setting: "pt-PT", preferred: ["en-GB"]) == .pt)
+        #expect(TutorLanguage.resolve(setting: "", preferred: ["en-GB", "pt-PT"]) == .en)
+        #expect(TutorLanguage.resolve(setting: nil, preferred: ["pt-PT", "en-GB"]) == .pt)
+        #expect(TutorLanguage.resolve(setting: nil, preferred: ["fr-FR"]) == .pt)
+        #expect(TutorLanguage.resolve(setting: nil, preferred: []) == .pt)
+        #expect(TutorLanguage.settingKey == AppPreferences.languageKey)
+        #expect(TutorLanguage.en.locale == "en-US" && TutorLanguage.pt.locale == "pt-PT")
+        #expect(VoiceTutorOpener.Language.self == TutorLanguage.self)
     }
 
     @Test func everyEnglishLineShipsAsAKokoroClip() throws {
