@@ -62,6 +62,16 @@ enum WindowRouter {
     @discardableResult
     static func handle(_ url: URL, navigator: HomeNavigator = .shared, openers: Openers) -> Bool {
         guard url.scheme?.lowercased() == HomeRoute.scheme else { return false }
+        if AppLogin.isAuthCallback(url) {
+            showHome(.account, navigator: navigator, openers: openers)
+            Task { await AccountModel.shared.completeBrowserSignIn(url) }
+            return true
+        }
+        if AppLogin.isBillingSuccess(url) {
+            showHome(.plan, navigator: navigator, openers: openers)
+            Task { await AccountModel.shared.refresh() }
+            return true
+        }
         if let route = HomeRoute.parse(url) { open(route, navigator: navigator, openers: openers) }
         return true
     }

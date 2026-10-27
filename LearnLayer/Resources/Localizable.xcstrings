@@ -2839,6 +2839,56 @@
         }
       }
     },
+    "Sign in or create an account" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar ou criar conta"
+          }
+        }
+      }
+    },
+    "Use an email code" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar um código por e-mail"
+          }
+        }
+      }
+    },
+    "That sign-in link didn’t match this Mac." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esse link de início de sessão não corresponde a este Mac."
+          }
+        }
+      }
+    },
+    "Couldn’t finish signing in." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível concluir o início de sessão."
+          }
+        }
+      }
+    },
+    "Manage subscription" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerir a subscrição"
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "pt-PT" : {

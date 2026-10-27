@@ -47,6 +47,7 @@ struct BackendClientTests {
         #expect(decoded.accessToken == "access")
         #expect(decoded.refreshToken == "refresh")
         #expect(decoded.user.email == "ana@escola.pt")
+        #expect(decoded.user.name == nil)
         #expect(abs(decoded.accessExpiresAt.timeIntervalSince1970 - 1_793_016_000) < 1)
 
         let plans = """
@@ -94,6 +95,15 @@ struct BackendClientTests {
 
 @Suite @MainActor
 struct AIGatewayTests {
+    @Test func siteBaseStaysConfigurable() {
+        #expect(AIGateway.siteBase(environment: [:]) == AIGateway.productionSite)
+        #expect(AIGateway.siteBase(environment: ["LEARNLAYER_SITE_BASE": "not a url"]) == AIGateway.productionSite)
+        let local = AIGateway.sitePage("/checkout", query: ["interval": "month"], environment: ["LEARNLAYER_SITE_BASE": "http://127.0.0.1:8787"])
+        #expect(local.absoluteString == "http://127.0.0.1:8787/checkout?interval=month")
+        let account = AIGateway.sitePage("/account", environment: ["LEARNLAYER_SITE_BASE": "https://learnlayer.app/"])
+        #expect(account.absoluteString == "https://learnlayer.app/account")
+    }
+
     @Test func baseURLAndEndpoint() {
         #expect(AIGateway.baseURL(environment: [:]) == AIGateway.productionBase)
         #expect(AIGateway.baseURL(environment: ["LEARNLAYER_API_BASE": "not a url"]) == AIGateway.productionBase)

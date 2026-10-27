@@ -12,6 +12,8 @@ enum SessionStore {
     private static let accessAccount = "access"
     private static let refreshAccount = "refresh"
     private static let expiryAccount = "access-expiry"
+    private static let verifierAccount = "pkce-verifier"
+    private static let stateAccount = "pkce-state"
     private static let emailKey = "learnLayerAccountEmail"
     private static var cached: AuthTokens?
 
@@ -47,8 +49,29 @@ enum SessionStore {
         delete(accessAccount)
         delete(refreshAccount)
         delete(expiryAccount)
+        clearHandoff()
         UserDefaults.standard.removeObject(forKey: emailKey)
         cached = nil
+    }
+
+    /// The PKCE verifier never goes to the website. It stays here until the callback.
+    @discardableResult
+    static func saveHandoff(verifier: String, state: String) -> Bool {
+        guard write(verifierAccount, verifier), write(stateAccount, state) else {
+            clearHandoff()
+            return false
+        }
+        return true
+    }
+
+    static func loadHandoff() -> (verifier: String, state: String)? {
+        guard let verifier = read(verifierAccount), let state = read(stateAccount), !verifier.isEmpty, !state.isEmpty else { return nil }
+        return (verifier, state)
+    }
+
+    static func clearHandoff() {
+        delete(verifierAccount)
+        delete(stateAccount)
     }
 
     private static let formatter: ISO8601DateFormatter = {

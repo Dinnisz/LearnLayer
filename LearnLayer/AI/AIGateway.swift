@@ -20,6 +20,7 @@ struct AITransport: Sendable, Equatable {
 /// A signed-in copy of the app talks to the LearnLayer API, which holds the key.
 enum AIGateway {
     static let productionBase = URL(string: "https://api.learnlayer.app")!
+    static let productionSite = URL(string: "https://learnlayer.app")!
     static let chatPath = "/v1/chat/completions"
     static let speechPath = "/v1/audio/speech"
     static let localKeyFlags: Set<String> = [
@@ -31,11 +32,32 @@ enum AIGateway {
     private static let openRouterSpeech = URL(string: "https://openrouter.ai/api/v1/audio/speech")!
 
     static func baseURL(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
-        let raw = environment["LEARNLAYER_API_BASE"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let url = URL(string: raw), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http", url.host != nil {
+        absoluteURL(environment["LEARNLAYER_API_BASE"], fallback: productionBase)
+    }
+
+    /// The marketing site. Login, account and checkout live here, not in the app.
+    static func siteBase(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+        absoluteURL(environment["LEARNLAYER_SITE_BASE"], fallback: productionSite)
+    }
+
+    static func sitePage(_ path: String, query: [String: String] = [:], environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
+        let site = siteBase(environment: environment)
+        var components = URLComponents(url: site, resolvingAgainstBaseURL: false) ?? URLComponents()
+        var base = components.path
+        if base.hasSuffix("/") { base.removeLast() }
+        components.path = base + (path.hasPrefix("/") ? path : "/" + path)
+        if !query.isEmpty {
+            components.queryItems = query.keys.sorted().map { URLQueryItem(name: $0, value: query[$0]) }
+        }
+        return components.url ?? site
+    }
+
+    private static func absoluteURL(_ raw: String?, fallback: URL) -> URL {
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http", url.host != nil {
             return url
         }
-        return productionBase
+        return fallback
     }
 
     static func endpoint(_ path: String, base: URL) -> URL {

@@ -40,6 +40,15 @@ struct SignInView: View {
                     .foregroundStyle(.white.opacity(0.7))
                     .disabled(busy)
             } else {
+                Button("Sign in or create an account") {
+                    AccountModel.shared.beginBrowserSignIn()
+                    dismiss()
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 280, height: 40)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.accentColor))
+                .buttonStyle(.plain)
                 field("Your email", text: $email, prompt: "you@school.pt")
                 action("Send code", enabled: email.contains("@"), task: send)
             }
@@ -51,7 +60,7 @@ struct SignInView: View {
             }
         }
         .padding(28)
-        .frame(width: 460, height: 520)
+        .frame(width: 460, height: 580)
         .background(card)
         .environment(\.colorScheme, .dark)
     }

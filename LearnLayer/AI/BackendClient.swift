@@ -11,6 +11,7 @@ import FoundationNetworking
 struct AccountUser: Codable, Equatable, Sendable {
     var id: String
     var email: String
+    var name: String? = nil
 }
 
 struct AuthTokens: Codable, Equatable, Sendable {
@@ -99,6 +100,14 @@ struct BackendClient: Sendable {
 
     func plans() async throws -> [PlanOffer] {
         try await send(path: "/v1/plans", method: "GET", body: nil, token: nil, as: PlanList.self).plans
+    }
+
+    func exchangeAppCode(code: String, codeVerifier: String, deviceName: String) async throws -> AuthTokens {
+        try await send(
+            path: "/v1/auth/app/token", method: "POST",
+            body: ["code": code, "codeVerifier": codeVerifier, "deviceName": deviceName],
+            token: nil, as: AuthTokens.self
+        )
     }
 
     func checkout(accessToken: String, interval: String) async throws -> CheckoutLink {
