@@ -201,7 +201,7 @@ struct SettingsTests {
             // Redesign v3: sidebar, plan preview, shortcuts.
             "Plan & usage", "Preview", "Coming soon",
             "Plans and payments aren’t available yet. Nothing on this page is connected.",
-            "Your plan, what you’ve used and what’s next.", "Your plan", "Plans", "Free", "Monthly", "Yearly",
+            "Your plan, what you’ve used and what’s next.", "Your plan", "Plans", "Free", "Monthly", "Yearly", "Plus", "Pro",
             "€0", "€7.99", "€59", "/ month", "/ year", "20 explanations per month", "200 explanations per month",
             "%lld of %lld explanations used", "Renews on November 1", "Buy credits", "Save 38%", "Upgrade",
             "Current plan", "Account", "Not signed in", "Sign in to keep your plan on every Mac.", "Sign in",
@@ -239,9 +239,15 @@ struct SettingsTests {
         #expect(PlanDefaults.freeDailyRequests <= PlanDefaults.freeMonthlyRequests)
         #expect(PlanDefaults.paidDailyRequests <= PlanDefaults.paidMonthlyRequests)
         #expect(PlanDefaults.freeMonthlyRequests < PlanDefaults.paidMonthlyRequests)
-        // €20 a month. The yearly price stays unset until it is configured on the server.
+        // Plus: €20 a month or €190 a year, 350 a month. Pro: €50 or €480, 1 000 a month.
         #expect(PlanDefaults.paidMonthlyCents == 2_000)
-        #expect(PlanDefaults.yearlyPriceCents == nil)
+        #expect(PlanDefaults.yearlyPriceCents == 19_000)
+        #expect(PlanDefaults.freeMonthlyRequests == 30)
+        #expect(PlanDefaults.paidMonthlyRequests == 350)
+        #expect(PlanDefaults.proMonthlyCents == 5_000)
+        #expect(PlanDefaults.proYearlyCents == 48_000)
+        #expect(PlanDefaults.proDailyRequests <= PlanDefaults.proMonthlyRequests)
+        #expect(PlanDefaults.paidMonthlyRequests < PlanDefaults.proMonthlyRequests)
     }
 
     @Test func portugueseIsEuropeanAndNeverBrazilian() throws {

@@ -55,10 +55,15 @@ describe("health and plans", () => {
 
   it("publishes prices from config", async () => {
     const response = await SELF.fetch("https://learnlayer.test/v1/plans");
-    const body = await response.json<{ plans: Array<{ id: string; monthlyPriceCents: number; yearlyPriceCents: number | null }> }>();
-    const paid = body.plans.find((plan) => plan.id === "paid");
-    expect(paid?.monthlyPriceCents).toBe(2000);
-    expect(paid?.yearlyPriceCents).toBeNull();
+    const body = await response.json<{ plans: Array<{ id: string; monthlyPriceCents: number; yearlyPriceCents: number | null; monthlyRequestLimit: number }> }>();
+    expect(body.plans.map((plan) => plan.id)).toEqual(["free", "plus", "pro"]);
+    const plus = body.plans.find((plan) => plan.id === "plus");
+    expect(plus?.monthlyPriceCents).toBe(2000);
+    expect(plus?.yearlyPriceCents).toBeNull();
+    const pro = body.plans.find((plan) => plan.id === "pro");
+    expect(pro?.monthlyPriceCents).toBe(5000);
+    expect(pro?.yearlyPriceCents).toBe(48000);
+    expect(pro?.monthlyRequestLimit).toBe(1000);
   });
 });
 
@@ -149,6 +154,19 @@ describe("plans, paddle, and the model proxy", () => {
     });
     expect(month.status).toBe(200);
     expect(await month.json()).toMatchObject({ url: null, stub: true });
+    const pro = await SELF.fetch("https://learnlayer.test/v1/billing/checkout", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ interval: "year", plan: "pro" }),
+    });
+    expect(pro.status).toBe(200);
+    expect(await pro.json()).toMatchObject({ url: null, stub: true });
+    const unknown = await SELF.fetch("https://learnlayer.test/v1/billing/checkout", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ interval: "month", plan: "gold" }),
+    });
+    expect(unknown.status).toBe(400);
   });
 
   it("verifies a Paddle webhook and upgrades the plan", async () => {
@@ -181,7 +199,7 @@ describe("plans, paddle, and the model proxy", () => {
     });
     expect(await again.json()).toMatchObject({ duplicate: true });
     const upgraded = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
-    expect((await upgraded.json<{ plan: { id: string } }>()).plan.id).toBe("paid");
+    expect((await upgraded.json<{ plan: { id: string } }>()).plan.id).toBe("plus");
 
     const forged = await SELF.fetch("https://learnlayer.test/v1/paddle/webhook", {
       method: "POST",
@@ -189,6 +207,41 @@ describe("plans, paddle, and the model proxy", () => {
       body: raw,
     });
     expect(forged.status).toBe(401);
+  });
+
+  it("gives the Pro allowance when the webhook carries a Pro price", async () => {
+    const tokens = await signIn("pro@example.com");
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const userId = (await me.json<{ user: { id: string } }>()).user.id;
+    const raw = JSON.stringify({
+      event_id: "evt_test_pro",
+      event_type: "subscription.activated",
+      data: {
+        id: "sub_test_pro",
+        status: "active",
+        customer_id: "ctm_test_pro",
+        custom_data: { user_id: userId },
+        billing_cycle: { interval: "month" },
+        items: [{ price: { id: "pri_pro_test" } }],
+      },
+    });
+    const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
+    const response = await SELF.fetch("https://learnlayer.test/v1/paddle/webhook", {
+      method: "POST",
+      headers: { "content-type": "application/json", "paddle-signature": signature },
+      body: raw,
+    });
+    expect(response.status).toBe(200);
+    const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const body = await after.json<{ plan: { id: string }; usage: { monthlyLimit: number } }>();
+    expect(body.plan.id).toBe("pro");
+    expect(body.usage.monthlyLimit).toBe(1000);
+    const second = await SELF.fetch("https://learnlayer.test/v1/billing/checkout", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ interval: "month", plan: "plus" }),
+    });
+    expect(second.status).toBe(409);
   });
 
   it("ignores a Paddle event that is older than the state already applied", async () => {

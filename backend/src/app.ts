@@ -19,10 +19,10 @@ import { canonicalEmail } from "./email";
 import { registerProdRoutes } from "./prod";
 import { clearOidcCache } from "./oidc";
 import { acceptPostedIdentity, appleConfigured, beginOAuth, finishApple, finishGoogle, googleConfigured, postedName, providerFlags } from "./oauth";
-import { applyPaddleNotification, cancelSubscription, createCheckout, createCustomerPortal, type PaddleNotification } from "./paddle";
+import { applyPaddleNotification, cancelSubscription, createCheckout, createCustomerPortal, isSandboxPaddle, type PaddleNotification } from "./paddle";
 import { proxyModel, spendGateName } from "./proxy";
 import { repoFor, resetMemory } from "./db/repo";
-import type { Env, Repo, Subscription, User } from "./types";
+import type { Env, PlanId, Repo, Subscription, User } from "./types";
 
 const mailbox = new Map<string, string>();
 
@@ -70,7 +70,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const config = loadConfig(c.env);
     return c.json({
       currency: "EUR",
-      plans: [publicPlan(config.plans.free), publicPlan(config.plans.paid)],
+      plans: [publicPlan(config.plans.free), publicPlan(config.plans.plus), publicPlan(config.plans.pro)],
     });
   });
 
@@ -188,9 +188,11 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const config = loadConfig(c.env);
     return c.json({
       downloadUrl: configuredDownload(c.env),
-      monthlyPriceCents: config.plans.paid.monthlyPriceCents,
-      yearlyPriceCents: config.plans.paid.yearlyPriceCents,
+      monthlyPriceCents: config.plans.plus.monthlyPriceCents,
+      yearlyPriceCents: config.plans.plus.yearlyPriceCents,
       currency: "EUR",
+      plans: [publicPlan(config.plans.free), publicPlan(config.plans.plus), publicPlan(config.plans.pro)],
+      paddle: paddleClient(c.env),
     });
   });
 
@@ -283,12 +285,15 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const body = await readJson(c);
     const interval = body.interval === "year" ? "year" : body.interval === "month" ? "month" : null;
     if (!interval) return fail(c, 400, "bad_request", "Choose a monthly or yearly plan.");
-    if (opened.plan.id === "paid") return fail(c, 409, "already_subscribed", "You already have an active plan.");
-    const result = await createCheckout(c.env, loadConfig(c.env), opened.user, interval);
+    const plan = body.plan === "pro" ? "pro" : body.plan === "plus" || body.plan == null ? "plus" : null;
+    if (!plan) return fail(c, 400, "bad_request", "Choose the Plus or Pro plan.");
+    // Changing between Plus and Pro goes through Paddle's portal, so one account never pays twice.
+    if (opened.plan.id !== "free") return fail(c, 409, "already_subscribed", "You already have an active plan.");
+    const result = await createCheckout(c.env, loadConfig(c.env), opened.user, interval, plan);
     if (result.unpriced) return fail(c, 409, "yearly_unpriced", "The yearly price isn’t set yet.");
     if (result.misconfigured) return fail(c, 503, "payments_not_configured", "Paddle isn’t configured yet.");
-    log("billing.checkout", { userId: opened.user.id, interval, stub: result.stub });
-    return c.json({ url: result.url, stub: result.stub });
+    log("billing.checkout", { userId: opened.user.id, plan, interval, stub: result.stub });
+    return c.json({ url: result.url, stub: result.stub, transactionId: result.transactionId, paddle: paddleClient(c.env) });
   });
 
   app.post("/v1/billing/portal", async (c) => {
@@ -342,7 +347,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     }
     let applied: boolean;
     try {
-      applied = await applyPaddleNotification(repo, notification, new Date());
+      applied = await applyPaddleNotification(repo, notification, new Date(), c.env);
     } catch (error) {
       await repo.releasePaddleEvent(eventId);
       alert(c.env, "billing.webhook.failed", { eventId, type: notification.event_type ?? "" }, c.executionCtx);
@@ -433,10 +438,11 @@ function nextUtcMonth(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
 }
 
-export function effectivePlan(sub: Subscription | null, plans: { free: PlanConfig; paid: PlanConfig }, now: Date): PlanConfig {
-  if (!sub || sub.plan !== "paid") return plans.free;
-  if (sub.status === "active" || sub.status === "trialing") return plans.paid;
-  if (sub.currentPeriodEnd && sub.currentPeriodEnd > now) return plans.paid;
+export function effectivePlan(sub: Subscription | null, plans: Record<PlanId, PlanConfig>, now: Date): PlanConfig {
+  if (!sub || sub.plan === "free") return plans.free;
+  const paid = plans[sub.plan] ?? plans.plus;
+  if (sub.status === "active" || sub.status === "trialing") return paid;
+  if (sub.currentPeriodEnd && sub.currentPeriodEnd > now) return paid;
   return plans.free;
 }
 
@@ -649,4 +655,9 @@ async function deliverCode(env: Env, email: string, code: string, id: string): P
 
 function fail(c: { json: (body: unknown, status?: number) => Response }, status: number, code: string, message: string): Response {
   return c.json({ error: { code, message } }, status);
+}
+
+/** What the site needs to open Paddle.js. The client token is public by design. */
+function paddleClient(env: Env) {
+  return { environment: isSandboxPaddle(env) ? "sandbox" : "production", clientToken: env.PADDLE_CLIENT_TOKEN || null };
 }

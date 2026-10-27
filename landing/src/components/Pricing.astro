@@ -1,6 +1,5 @@
 ---
-// Two cards, same frame as before: one reason, the two limits that differ, one action.
-// Monthly is the live €20 plan. Annual has no price yet.
+// Three cards: Free, Plus (recommended) and Pro. One reason, the two limits that differ, one action.
 import type { Dict } from '../i18n';
 
 interface Props {
@@ -27,7 +26,7 @@ const priced = (value: string) => /\d/.test(value);
     <div class="cards">
       {
         p.plans.map((plan, i) => (
-          <article class:list={['card', { 'is-rec': plan.id === 'paid' }]} data-reveal style={`--i:${i}`}>
+          <article class:list={['card', { 'is-rec': plan.id === 'plus' }]} data-reveal style={`--i:${i}`}>
             <div class="card-top">
               <h3 class="card-name">{plan.name}</h3>
               {plan.badge && <span class="rec">{plan.badge}</span>}
@@ -60,8 +59,8 @@ const priced = (value: string) => /\d/.test(value);
               ))}
             </dl>
             <a
-              class:list={['button', 'card-cta', plan.id === 'paid' ? '' : 'is-ink']}
-              href={plan.id === 'free' ? dict.routes.download : `${dict.routes.pricing}?interval=month`}
+              class:list={['button', 'card-cta', plan.id === 'plus' ? '' : 'is-ink']}
+              href={plan.id === 'free' ? dict.routes.download : `${dict.routes.checkout}?plan=${plan.id}&interval=month`}
               data-plan={plan.id}
             >
               <span class="m">{plan.cta}</span>
@@ -189,10 +188,9 @@ const priced = (value: string) => /\d/.test(value);
 
   .cards {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
     align-items: stretch;
-    max-width: 840px;
   }
 
   .amount .soon {

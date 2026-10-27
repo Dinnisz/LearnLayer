@@ -505,7 +505,7 @@ private struct FlowChips: View {
 
 // MARK: 8 plan
 
-/// The plans the server enforces. Yearly stays closed until a price is configured. Checkout happens in Settings.
+/// The plans the server enforces: Free, Plus and Pro. Checkout happens in Settings.
 private struct PlanScreen: View {
     let model: OnboardingModel
 
@@ -513,8 +513,8 @@ private struct PlanScreen: View {
         ScreenLayout(model: model, title: "Choose your plan", subtitle: "Start free. Change any time.") {
             HStack(alignment: .top, spacing: 10) {
                 planCard("Free", price: "€0", period: nil, perkCount: PlanDefaults.freeMonthlyRequests, available: true, note: "No card needed.")
-                planCard("Monthly", price: "€20", period: "/ month", perk: "Higher limits for every day you study.", available: false, note: "Upgrade in Settings")
-                planCard("Yearly", price: "Price to be announced", period: nil, perk: "Higher limits for every day you study.", available: false, note: "Not yet")
+                planCard("Plus", price: "€20", period: "/ month", perkCount: PlanDefaults.paidMonthlyRequests, available: false, note: "Upgrade in Settings")
+                planCard("Pro", price: "€50", period: "/ month", perkCount: PlanDefaults.proMonthlyRequests, available: false, note: "Upgrade in Settings")
             }
             .frame(maxWidth: 460)
         }

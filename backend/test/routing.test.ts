@@ -1,3 +1,4 @@
+import { planForPrice, priceFor } from "../src/paddle";
 import { describe, expect, it } from "vitest";
 import { GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_TURBO, loadConfig } from "../src/config";
 import { HAIKU_REASONING_BUDGET, choice, enforceModel } from "../src/routing";
@@ -8,14 +9,16 @@ const routes: SolverRoute[] = ["fast", "strong"];
 const config = loadConfig({} as Env);
 
 describe("model routing", () => {
-  it("matches the paid plan table from the Mac app", () => {
-    expect(choice("strong", "math", false, "paid")).toEqual({ model: SONNET, reasoningBudget: null });
-    expect(choice("strong", "physicsChemistry", false, "paid")).toEqual({ model: GEMINI, reasoningBudget: null });
-    expect(choice("strong", "biologyGeology", false, "paid")).toEqual({ model: GEMINI, reasoningBudget: null });
-    expect(choice("fast", "reading", false, "paid")).toEqual({ model: GEMINI, reasoningBudget: null });
-    expect(choice("strong", "math", true, "paid")).toEqual({ model: SONNET, reasoningBudget: null });
-    expect(choice("strong", "physicsChemistry", true, "paid")).toEqual({ model: GEMINI, reasoningBudget: null });
-    expect(choice("strong", "other", false, "paid")).toEqual({ model: SONNET, reasoningBudget: null });
+  it("matches the paid plan table from the Mac app, for Plus and Pro alike", () => {
+    for (const plan of ["plus", "pro"] as const) {
+      expect(choice("strong", "math", false, plan)).toEqual({ model: SONNET, reasoningBudget: null });
+      expect(choice("strong", "physicsChemistry", false, plan)).toEqual({ model: GEMINI, reasoningBudget: null });
+      expect(choice("strong", "biologyGeology", false, plan)).toEqual({ model: GEMINI, reasoningBudget: null });
+      expect(choice("fast", "reading", false, plan)).toEqual({ model: GEMINI, reasoningBudget: null });
+      expect(choice("strong", "math", true, plan)).toEqual({ model: SONNET, reasoningBudget: null });
+      expect(choice("strong", "physicsChemistry", true, plan)).toEqual({ model: GEMINI, reasoningBudget: null });
+      expect(choice("strong", "other", false, plan)).toEqual({ model: SONNET, reasoningBudget: null });
+    }
   });
 
   it("keeps Sonnet off the free plan, including the app's other+strong case", () => {
@@ -48,7 +51,7 @@ describe("model routing", () => {
   it("keeps an allowed paid model when the client omits routing headers", () => {
     const enforced = enforceModel({
       requested: GEMINI,
-      plan: config.plans.paid,
+      plan: config.plans.plus,
       purpose: "chat",
       area: null,
       route: null,
@@ -69,9 +72,25 @@ describe("model routing", () => {
     expect(enforced.model).toBe(SPEECH_FLASH);
   });
 
-  it("prices the paid plan at €20 and leaves the year unset", () => {
-    expect(config.plans.paid.monthlyPriceCents).toBe(2000);
-    expect(config.plans.paid.yearlyPriceCents).toBeNull();
+  it("prices Free, Plus and Pro with their monthly allowances", () => {
+    expect(config.plans.free.monthlyRequestLimit).toBe(30);
+    expect(config.plans.plus.monthlyPriceCents).toBe(2000);
+    expect(config.plans.plus.yearlyPriceCents).toBe(19000);
+    expect(config.plans.plus.monthlyRequestLimit).toBe(350);
+    expect(config.plans.pro.monthlyPriceCents).toBe(5000);
+    expect(config.plans.pro.yearlyPriceCents).toBe(48000);
+    expect(config.plans.pro.monthlyRequestLimit).toBe(1000);
     expect(config.plans.free.dailyRequestLimit).toBeLessThanOrEqual(config.plans.free.monthlyRequestLimit);
+  });
+
+  it("maps Paddle price ids to the plan they buy", () => {
+    const env = { PADDLE_PRICE_MONTHLY: "pri_plus_m", PADDLE_PRICE_YEARLY: "pri_plus_y", PADDLE_PRICE_PRO_MONTHLY: "pri_pro_m", PADDLE_PRICE_PRO_YEARLY: "pri_pro_y" } as Env;
+    expect(planForPrice(env, "pri_plus_m")).toBe("plus");
+    expect(planForPrice(env, "pri_plus_y")).toBe("plus");
+    expect(planForPrice(env, "pri_pro_m")).toBe("pro");
+    expect(planForPrice(env, "pri_pro_y")).toBe("pro");
+    expect(planForPrice(env, "pri_other")).toBeNull();
+    expect(priceFor(env, "pro", "year")).toBe("pri_pro_y");
+    expect(priceFor(env, "plus", "month")).toBe("pri_plus_m");
   });
 });

@@ -29,13 +29,36 @@ const copy = {
 <script>
   import { api, paddleHost, readCopy } from '../scripts/api';
 
+  type PaddleJs = {
+    Environment: { set: (env: string) => void };
+    Initialize: (options: { token: string; eventCallback?: (event: { name?: string }) => void }) => void;
+    Checkout: { open: (options: { transactionId: string; settings?: Record<string, unknown> }) => void };
+  };
+
+  const loadPaddle = () =>
+    new Promise<PaddleJs | null>((resolve) => {
+      const existing = (window as unknown as { Paddle?: PaddleJs }).Paddle;
+      if (existing) return resolve(existing);
+      const script = document.createElement("script");
+      script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
+      script.onload = () => resolve((window as unknown as { Paddle?: PaddleJs }).Paddle ?? null);
+      script.onerror = () => resolve(null);
+      document.head.append(script);
+    });
+
   const startCheckout = async () => {
     const copy = readCopy<Record<string, string>>("checkout-copy");
     const status = document.querySelector<HTMLElement>("[data-status]");
     const say = (text: string) => {
       if (status) status.textContent = text;
     };
-    const interval = new URLSearchParams(location.search).get("interval") === "year" ? "year" : "month";
+    const query = new URLSearchParams(location.search);
+    const interval = query.get("interval") === "year" ? "year" : "month";
+    const plan = query.get("plan") ?? "plus";
+    if (plan !== "plus" && plan !== "pro") {
+      say(copy.badPlan);
+      return;
+    }
     const next = `${location.pathname}${location.search}`;
     const me = await api("/v1/me");
     if (me.status === 401) {
@@ -43,16 +66,34 @@ const copy = {
       location.href = `${copy.login}?next=${encodeURIComponent(next)}`;
       return;
     }
-    if (interval === "year") {
-      say(copy.yearlyClosed);
-      return;
+    const response = await api("/v1/billing/checkout", { method: "POST", body: JSON.stringify({ interval, plan }) });
+    const body = (await response.json().catch(() => ({}))) as {
+      url?: string | null;
+      transactionId?: string | null;
+      stub?: boolean;
+      paddle?: { environment?: string; clientToken?: string | null };
+      error?: { code?: string };
+    };
+    if (response.status === 409 && body.error?.code === "yearly_unpriced") return say(copy.yearlyClosed);
+    if (response.status === 409) return say(copy.already);
+    if (body.stub || (!body.url && !body.transactionId)) return say(copy.paddleMissing);
+    const token = body.paddle?.clientToken;
+    if (body.transactionId && token) {
+      const paddle = await loadPaddle();
+      if (paddle) {
+        if (body.paddle?.environment === "sandbox") paddle.Environment.set("sandbox");
+        paddle.Initialize({
+          token,
+          eventCallback: (event) => {
+            if (event.name === "checkout.completed") say(copy.done);
+          },
+        });
+        say(copy.opening);
+        paddle.Checkout.open({ transactionId: body.transactionId, settings: { locale: document.documentElement.lang || "pt" } });
+        return;
+      }
     }
-    const response = await api("/v1/billing/checkout", { method: "POST", body: JSON.stringify({ interval: "month" }) });
-    const body = (await response.json().catch(() => ({}))) as { url?: string | null; stub?: boolean; error?: { code?: string } };
-    if (response.status === 409 && body.error?.code === "yearly_unpriced") say(copy.yearlyClosed);
-    else if (response.status === 409) say(copy.already);
-    else if (body.stub || !body.url) say(copy.paddleMissing);
-    else if (paddleHost(body.url)) location.href = body.url;
+    if (body.url && paddleHost(body.url)) location.href = body.url;
     else say(copy.paddleMissing);
   };
   startCheckout();

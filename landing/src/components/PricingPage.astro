@@ -10,6 +10,14 @@ const { locale } = Astro.props;
 const dict = useDict(locale);
 const other = useDict(locale === 'pt' ? 'en' : 'pt');
 const page = dict.pricingPage;
+const paid = dict.pricing.plans.filter((plan) => plan.id !== 'free');
+const plans = paid.map((plan) => ({
+  id: plan.id,
+  name: plan.name,
+  monthly: plan.monthly,
+  yearly: plan.annual,
+  limits: plan.id === 'pro' ? page.limitsPro : page.limitsPlus,
+}));
 ---
 
 <Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.pricing} altPath={other.routes.pricing}>
@@ -17,39 +25,23 @@ const page = dict.pricingPage;
     <h1>{page.title}</h1>
     <p class="lead">{page.lead}</p>
     <div class="cards">
-      <article class="card">
-        <h2>{page.monthlyName}</h2>
-        <p class="price"><span data-price>{page.monthlyPrice}</span> <span class="per">{page.perMonth}</span></p>
-        <p>{page.monthlyNote}</p>
-        <a class="button" href={`${dict.routes.checkout}?interval=month`}>{page.buy}</a>
-      </article>
-      <article class="card">
-        <h2>{page.yearlyName}</h2>
-        <p class="price">{page.yearlyPrice}</p>
-        <p>{page.yearlyNote}</p>
-        <button class="button is-ink" type="button" disabled>{page.yearlyClosed}</button>
-      </article>
+      {
+        plans.map((plan) => (
+          <article class="card">
+            <h2>{plan.name}</h2>
+            <p class="price">{plan.monthly} <span class="per">{page.perMonth}</span></p>
+            <p class="price small">{plan.yearly} <span class="per">{page.perYear}</span></p>
+            <p>{plan.limits}</p>
+            <a class="button" href={`${dict.routes.checkout}?plan=${plan.id}&interval=month`}>{page.buy} · {page.month}</a>
+            <a class="button is-ink" href={`${dict.routes.checkout}?plan=${plan.id}&interval=year`}>{page.buy} · {page.year}</a>
+          </article>
+        ))
+      }
     </div>
     <p class="vat">{page.vat}</p>
   </section>
 </Base>
 
-<script>
-  const showLivePrice = async () => {
-    const node = document.querySelector<HTMLElement>("[data-price]");
-    const response = await fetch("/v1/site");
-    if (!response.ok || !node) return;
-    const body = (await response.json()) as { monthlyPriceCents?: number; currency?: string };
-    if (typeof body.monthlyPriceCents !== "number") return;
-    const amount = body.monthlyPriceCents / 100;
-    node.textContent = new Intl.NumberFormat(document.documentElement.lang, {
-      style: "currency",
-      currency: body.currency || "EUR",
-      maximumFractionDigits: 0,
-    }).format(amount);
-  };
-  showLivePrice();
-</script>
 
 <style>
   .sheet {
@@ -93,6 +85,10 @@ const page = dict.pricingPage;
     border-radius: var(--radius);
   }
 
+  .price.small {
+    font-size: 1.25rem;
+  }
+
   .price {
     font-size: var(--step-h3);
     letter-spacing: -0.03em;
@@ -104,7 +100,7 @@ const page = dict.pricingPage;
   }
 
   .button {
-    margin-top: 8px;
+    margin-top: 4px;
   }
 
   .vat {

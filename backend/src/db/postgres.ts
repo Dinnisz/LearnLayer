@@ -449,7 +449,8 @@ function mapSubscription(row: typeof subscriptions.$inferSelect): Subscription {
   const interval: BillingInterval | null = row.interval === "year" || row.interval === "month" ? row.interval : null;
   return {
     userId: row.userId,
-    plan: row.plan === "paid" ? "paid" : "free",
+    // "paid" is the single plan before Plus and Pro existed; it maps to Plus.
+    plan: row.plan === "pro" ? "pro" : row.plan === "plus" || row.plan === "paid" ? "plus" : "free",
     status: row.status,
     interval,
     paddleCustomerId: row.paddleCustomerId,

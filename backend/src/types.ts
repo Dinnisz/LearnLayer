@@ -10,6 +10,16 @@ export interface Env {
   PADDLE_API_BASE?: string;
   PADDLE_PRICE_MONTHLY?: string;
   PADDLE_PRICE_YEARLY?: string;
+  /** Pro prices. PADDLE_PRICE_MONTHLY / PADDLE_PRICE_YEARLY are Plus. */
+  PADDLE_PRICE_PRO_MONTHLY?: string;
+  PADDLE_PRICE_PRO_YEARLY?: string;
+  /** Public Paddle.js client-side token (not a secret). */
+  PADDLE_CLIENT_TOKEN?: string;
+  PRO_MONTHLY_CENTS?: string;
+  PRO_YEARLY_CENTS?: string;
+  PRO_DAILY_REQUESTS?: string;
+  PRO_MONTHLY_REQUESTS?: string;
+  PRO_MONTHLY_COST_MICROS?: string;
   PAID_MONTHLY_CENTS?: string;
   PAID_YEARLY_CENTS?: string;
   FREE_DAILY_REQUESTS?: string;
@@ -39,7 +49,8 @@ export interface Env {
   ASSETS?: Fetcher;
 }
 
-export type PlanId = "free" | "paid";
+export type PlanId = "free" | "plus" | "pro";
+export type PaidPlanId = "plus" | "pro";
 export type BillingInterval = "month" | "year";
 export type Area = "math" | "physicsChemistry" | "biologyGeology" | "reading" | "other";
 export type SolverRoute = "fast" | "strong";
