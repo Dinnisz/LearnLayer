@@ -57,7 +57,7 @@ port = 8787
 [assets]
 directory = "../landing/dist"
 binding = "ASSETS"
-run_worker_first = ["/v1/*", "/health"]
+run_worker_first = ["/v1/*", "/health", "/health/*"]
 
 # Free-tier test deployment (workers.dev). Deploy with: npx wrangler deploy --env test-free
 [env.test-free]
@@ -99,4 +99,4 @@ id = "a2230a8c340b4969886b88fa88501eba"
 [env.test-free.assets]
 directory = "../landing/dist"
 binding = "ASSETS"
-run_worker_first = ["/v1/*", "/health"]
+run_worker_first = ["/v1/*", "/health", "/health/*"]

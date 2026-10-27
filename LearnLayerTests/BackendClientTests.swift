@@ -115,6 +115,17 @@ struct AIGatewayTests {
         #expect(AIGateway.endpoint("/v1/me", base: prefixed).absoluteString == "https://example.com/api/v1/me")
     }
 
+    @Test func releaseBuildsRefuseAPlainHTTPBase() {
+        let local = ["LEARNLAYER_API_BASE": "http://127.0.0.1:8787"]
+        #expect(AIGateway.baseURL(environment: local, allowInsecure: false) == AIGateway.productionBase)
+        #expect(AIGateway.baseURL(environment: local, allowInsecure: true).absoluteString == "http://127.0.0.1:8787")
+        let secure = ["LEARNLAYER_API_BASE": "https://staging.example.com"]
+        #expect(AIGateway.baseURL(environment: secure, allowInsecure: false).absoluteString == "https://staging.example.com")
+        #if !DEBUG
+        #expect(!AIGateway.allowsInsecureAPIBase)
+        #endif
+    }
+
     @Test func localKeyFlagsWinAndDebugKeepsAnUnattendedKey() {
         let flags = ["-eval", "-evalPapers", "-solve", "-useLocalKey"]
         for flag in flags {

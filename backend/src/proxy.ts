@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { loadConfig, type PlanConfig } from "./config";
 import { randomId } from "./crypto";
 import { postGate } from "./gate";
-import { log } from "./log";
+import { alert, log } from "./log";
 import { estimateChatMicros, estimateSpeechMicros, usageFromJson, usageFromSSE, type ReportedUsage } from "./pricing";
 import { applyModel, enforceModel, parseArea, parseRoute } from "./routing";
 import type { Env, Repo } from "./types";
@@ -101,35 +101,42 @@ export async function proxyModel(
   }
   if (kind === "chat") body.usage = { include: true };
   const estimate = kind === "speech" ? estimateSpeechMicros(choice.model, characters) : estimateChatMicros(choice.model);
-  const totals = await repo.usageTotals(account.userId, new Date());
-  const blocked = quotaCode(totals, estimate, account.plan);
-  if (blocked) {
-    return c.json({ error: { code: blocked, message: quotaMessage(blocked) } }, 402);
-  }
-
   const now = new Date();
   const reserved = await postGate(env, spendGateName(now), "/spend", { deltaMicros: estimate, capMicros: config.spendKillMicros });
   if (!reserved.ok) {
-    log("spend.kill", { userId: account.userId, totalMicros: reserved.totalMicros });
+    alert(env, "spend.kill", { userId: account.userId, totalMicros: reserved.totalMicros }, c.executionCtx);
     return c.json({ error: { code: "spend_kill", message: "LearnLayer is paused right now. Try again later." } }, 503);
   }
 
-  // The ledger row is written before the call, at the estimated cost. Concurrent requests and
-  // clients that drop the connection mid-stream are therefore counted against the quota;
-  // settle() replaces the estimate with the reported cost.
+  // The quota check and the ledger row happen in one atomic step (row lock per user, or per
+  // mailbox for free accounts), so parallel requests can't both slip under the limit. The row
+  // starts at the estimated cost; settle() replaces it with the reported cost.
   const requestId = c.req.header("x-request-id") || randomId();
   const usageId = randomId();
-  await repo.insertUsage({
-    id: usageId,
-    userId: account.userId,
-    requestId,
-    kind,
-    model: choice.model,
-    promptTokens: 0,
-    completionTokens: 0,
-    costUsdMicros: estimate,
-    createdAt: now,
-  });
+  const blocked = await repo.reserveUsage(
+    {
+      id: usageId,
+      userId: account.userId,
+      requestId,
+      kind,
+      model: choice.model,
+      promptTokens: 0,
+      completionTokens: 0,
+      costUsdMicros: estimate,
+      createdAt: now,
+    },
+    {
+      dailyRequests: account.plan.dailyRequestLimit,
+      monthlyRequests: account.plan.monthlyRequestLimit,
+      monthlyCostMicros: account.plan.monthlyCostLimitUsdMicros,
+      perMailbox: account.plan.id === "free",
+    },
+    now,
+  );
+  if (blocked) {
+    await release(env, estimate, now);
+    return c.json({ error: { code: blocked, message: quotaMessage(blocked) } }, 402);
+  }
 
   const upstreamUrl = kind === "speech"
     ? "https://openrouter.ai/api/v1/audio/speech"

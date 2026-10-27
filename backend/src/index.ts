@@ -9,7 +9,7 @@ export { Gatekeeper };
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/health" || url.pathname.startsWith("/v1/")) {
+    if (url.pathname === "/health" || url.pathname.startsWith("/health/") || url.pathname.startsWith("/v1/")) {
       return app.fetch(request, env, ctx);
     }
     if (env.ASSETS) return env.ASSETS.fetch(request);

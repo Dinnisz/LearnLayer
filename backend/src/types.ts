@@ -31,6 +31,9 @@ export interface Env {
   APPLE_TEAM_ID?: string;
   APP_REDIRECT_URI?: string;
   DOWNLOAD_URL?: string;
+  ALERT_WEBHOOK_URL?: string;
+  TERMS_VERSION?: string;
+  PRIVACY_VERSION?: string;
   HYPERDRIVE?: { connectionString: string };
   GATE: DurableObjectNamespace;
   ASSETS?: Fetcher;
@@ -107,6 +110,7 @@ export interface Device {
   name: string;
   createdAt: Date;
   lastSeenAt: Date;
+  revokedAt?: Date | null;
 }
 
 export interface Session {
@@ -148,7 +152,65 @@ export interface UsageTotals {
   monthlyCostMicros: number;
 }
 
+export interface QuotaLimits {
+  dailyRequests: number;
+  monthlyRequests: number;
+  monthlyCostMicros: number;
+  /** Free accounts share one quota per mailbox (alias-normalised email). */
+  perMailbox: boolean;
+}
+
+export type ConsentDocument = "terms" | "privacy";
+
+export interface Consent {
+  id: string;
+  userId: string;
+  document: ConsentDocument;
+  version: string;
+  acceptedAt: Date;
+}
+
+export interface MemoryBlob {
+  userId: string;
+  blobId: string;
+  version: number;
+  keyVersion: number;
+  nonce: string;
+  ciphertext: string;
+  deviceId: string | null;
+  updatedAt: Date;
+}
+
+export interface MemoryDeviceKey {
+  deviceId: string;
+  userId: string;
+  keyVersion: number;
+  publicKey: string;
+  wrappedKey: string | null;
+  createdAt: Date;
+}
+
+export type PutBlobResult = { ok: true; version: number } | { ok: false; currentVersion: number };
+
 export interface Repo {
+  ping(): Promise<void>;
+  listDevices(userId: string): Promise<Device[]>;
+  revokeDevice(userId: string, deviceId: string, at: Date): Promise<boolean>;
+  isDeviceActive(deviceId: string): Promise<boolean>;
+  /** Checks the quota and writes the ledger row in one atomic step. Returns a quota code when blocked. */
+  reserveUsage(entry: UsageEntry, limits: QuotaLimits, now: Date): Promise<string | null>;
+  /** Claim-first dedupe: true only for the first caller of an event id. */
+  claimPaddleEvent(eventId: string, type: string, at: Date): Promise<boolean>;
+  finishPaddleEvent(eventId: string, at: Date): Promise<void>;
+  releasePaddleEvent(eventId: string): Promise<void>;
+  recordConsent(consent: Consent): Promise<void>;
+  listConsents(userId: string): Promise<Consent[]>;
+  putMemoryBlob(blob: MemoryBlob, expectedVersion: number): Promise<PutBlobResult>;
+  listMemoryBlobs(userId: string, since: Date | null): Promise<MemoryBlob[]>;
+  putDeviceKey(key: MemoryDeviceKey): Promise<void>;
+  listDeviceKeys(userId: string): Promise<MemoryDeviceKey[]>;
+  exportUser(userId: string): Promise<UserExport | null>;
+
   findUserByEmail(email: string): Promise<User | null>;
   findUserById(id: string): Promise<User | null>;
   insertUser(user: User): Promise<void>;
@@ -182,4 +244,17 @@ export interface Repo {
   takeAppCode(hash: string, now: Date): Promise<{ ok: true; code: AppCode } | { ok: false; error: "missing" | "replayed" | "expired" }>;
   takeAuthToken(hash: string, expiresAt: Date, now: Date): Promise<"ok" | "replayed">;
   deleteAccount(userId: string): Promise<void>;
+}
+
+export interface UserExport {
+  user: User;
+  identities: Array<Omit<Identity, "userId">>;
+  devices: Device[];
+  sessions: Array<Pick<Session, "id" | "deviceId" | "createdAt" | "expiresAt" | "revokedAt">>;
+  webSessions: Array<Pick<WebSession, "id" | "createdAt" | "expiresAt" | "revokedAt">>;
+  subscription: Subscription | null;
+  usage: UsageEntry[];
+  consents: Consent[];
+  memoryBlobs: MemoryBlob[];
+  memoryDeviceKeys: MemoryDeviceKey[];
 }

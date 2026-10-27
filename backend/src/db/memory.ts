@@ -1,5 +1,12 @@
+import { canonicalEmail } from "../email";
 import type {
   AppCode,
+  Consent,
+  MemoryBlob,
+  MemoryDeviceKey,
+  PutBlobResult,
+  QuotaLimits,
+  UserExport,
   Device,
   EmailCode,
   Identity,
@@ -36,6 +43,10 @@ export class MemoryRepo implements Repo {
   oauthStates = new Map<string, OAuthState>();
   appCodes: AppCode[] = [];
   authTokenUses = new Map<string, Date>();
+  consents: Consent[] = [];
+  memoryBlobs: MemoryBlob[] = [];
+  memoryKeys: MemoryDeviceKey[] = [];
+  processedEvents = new Set<string>();
 
   reset(): void {
     this.users = [];
@@ -50,6 +61,10 @@ export class MemoryRepo implements Repo {
     this.oauthStates.clear();
     this.appCodes = [];
     this.authTokenUses.clear();
+    this.consents = [];
+    this.memoryBlobs = [];
+    this.memoryKeys = [];
+    this.processedEvents.clear();
   }
 
   async findUserByEmail(email: string): Promise<User | null> {
@@ -236,7 +251,118 @@ export class MemoryRepo implements Repo {
     this.identities = this.identities.filter((row) => row.userId !== userId);
     this.webSessions = this.webSessions.filter((row) => row.userId !== userId);
     this.appCodes = this.appCodes.filter((row) => row.userId !== userId);
+    this.consents = this.consents.filter((row) => row.userId !== userId);
+    this.memoryBlobs = this.memoryBlobs.filter((row) => row.userId !== userId);
+    this.memoryKeys = this.memoryKeys.filter((row) => row.userId !== userId);
     if (user) this.codes = this.codes.filter((row) => row.email !== user.email);
+  }
+
+  async ping(): Promise<void> {}
+
+  async listDevices(userId: string) {
+    return this.devices.filter((row) => row.userId === userId).map((row) => ({ ...row, revokedAt: row.revokedAt ?? null }));
+  }
+
+  async revokeDevice(userId: string, deviceId: string, at: Date): Promise<boolean> {
+    const device = this.devices.find((row) => row.id === deviceId && row.userId === userId);
+    if (!device) return false;
+    device.revokedAt ??= at;
+    for (const session of this.sessions) if (session.deviceId === deviceId && !session.revokedAt) session.revokedAt = at;
+    return true;
+  }
+
+  async isDeviceActive(deviceId: string): Promise<boolean> {
+    const device = this.devices.find((row) => row.id === deviceId);
+    return !!device && !device.revokedAt;
+  }
+
+  // Single-threaded: the check and the insert cannot interleave with another request.
+  async reserveUsage(entry: UsageEntry, limits: QuotaLimits, now: Date): Promise<string | null> {
+    const owners = new Set([entry.userId]);
+    if (limits.perMailbox) {
+      const me = this.users.find((row) => row.id === entry.userId);
+      if (me) {
+        const key = canonicalEmail(me.email);
+        for (const user of this.users) if (canonicalEmail(user.email) === key) owners.add(user.id);
+      }
+    }
+    let daily = 0, monthly = 0, cost = 0;
+    const day = dayStart(now).getTime(), month = monthStart(now).getTime();
+    for (const row of this.usage) {
+      if (!owners.has(row.userId)) continue;
+      const stamp = row.createdAt.getTime();
+      if (stamp >= month) { monthly += 1; cost += row.costUsdMicros; }
+      if (stamp >= day) daily += 1;
+    }
+    if (daily >= limits.dailyRequests) return "quota_daily";
+    if (monthly >= limits.monthlyRequests) return "quota_monthly";
+    if (cost + entry.costUsdMicros > limits.monthlyCostMicros) return "quota_cost";
+    this.usage.push(entry);
+    return null;
+  }
+
+  async claimPaddleEvent(eventId: string, type: string, _at?: Date): Promise<boolean> {
+    if (this.events.has(eventId)) return false;
+    this.events.set(eventId, type);
+    return true;
+  }
+
+  async finishPaddleEvent(eventId: string, _at?: Date): Promise<void> {
+    this.processedEvents.add(eventId);
+  }
+
+  async releasePaddleEvent(eventId: string): Promise<void> {
+    if (!this.processedEvents.has(eventId)) this.events.delete(eventId);
+  }
+
+  async recordConsent(consent: Consent): Promise<void> {
+    const exists = this.consents.some((row) => row.userId === consent.userId && row.document === consent.document && row.version === consent.version);
+    if (!exists) this.consents.push(consent);
+  }
+
+  async listConsents(userId: string): Promise<Consent[]> {
+    return this.consents.filter((row) => row.userId === userId);
+  }
+
+  async putMemoryBlob(blob: MemoryBlob, expectedVersion: number): Promise<PutBlobResult> {
+    const index = this.memoryBlobs.findIndex((row) => row.userId === blob.userId && row.blobId === blob.blobId);
+    const current = index >= 0 ? this.memoryBlobs[index].version : 0;
+    if (current !== expectedVersion) return { ok: false, currentVersion: current };
+    const next = { ...blob, version: current + 1 };
+    if (index >= 0) this.memoryBlobs[index] = next;
+    else this.memoryBlobs.push(next);
+    return { ok: true, version: next.version };
+  }
+
+  async listMemoryBlobs(userId: string, since: Date | null): Promise<MemoryBlob[]> {
+    return this.memoryBlobs.filter((row) => row.userId === userId && (!since || row.updatedAt > since));
+  }
+
+  async putDeviceKey(key: MemoryDeviceKey): Promise<void> {
+    const index = this.memoryKeys.findIndex((row) => row.deviceId === key.deviceId && row.keyVersion === key.keyVersion);
+    if (index >= 0) this.memoryKeys[index] = key;
+    else this.memoryKeys.push(key);
+  }
+
+  async listDeviceKeys(userId: string): Promise<MemoryDeviceKey[]> {
+    return this.memoryKeys.filter((row) => row.userId === userId);
+  }
+
+  async exportUser(userId: string): Promise<UserExport | null> {
+    const user = this.users.find((row) => row.id === userId);
+    if (!user) return null;
+    return {
+      user,
+      identities: this.identities.filter((row) => row.userId === userId).map(({ userId: _u, ...rest }) => rest),
+      devices: await this.listDevices(userId),
+      sessions: this.sessions.filter((row) => row.userId === userId).map((row) => ({ id: row.id, deviceId: row.deviceId, createdAt: row.createdAt, expiresAt: row.expiresAt, revokedAt: row.revokedAt })),
+      webSessions: this.webSessions.filter((row) => row.userId === userId).map((row) => ({ id: row.id, createdAt: row.createdAt, expiresAt: row.expiresAt, revokedAt: row.revokedAt })),
+      subscription: (await this.getSubscription(userId)) ?? null,
+      usage: this.usage.filter((row) => row.userId === userId),
+      consents: await this.listConsents(userId),
+      memoryBlobs: await this.listMemoryBlobs(userId, null),
+      memoryDeviceKeys: await this.listDeviceKeys(userId),
+    };
   }
 }
 

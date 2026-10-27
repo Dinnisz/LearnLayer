@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { canonicalEmail } from "../email";
 import {
   appCodes,
   authTokenUses,
@@ -17,6 +18,11 @@ import {
 } from "./schema";
 import type {
   AppCode,
+  Consent,
+  ConsentDocument,
+  MemoryBlob,
+  MemoryDeviceKey,
+  UserExport,
   BillingInterval,
   Device,
   EmailCode,
@@ -61,7 +67,7 @@ export function createPostgresRepo(connectionString: string): Repo {
       return rows[0] ? mapUser(rows[0]) : null;
     },
     async insertUser(user: User) {
-      await orm.insert(users).values(user);
+      await orm.insert(users).values({ ...user, emailCanonical: canonicalEmail(user.email) });
     },
     async latestLiveCode(email, now) {
       const rows = await orm
@@ -154,19 +160,14 @@ export function createPostgresRepo(connectionString: string): Repo {
     async usageTotals(userId, now): Promise<UsageTotals> {
       const rows = await orm
         .select({
-          createdAt: usageLedger.createdAt,
-          cost: usageLedger.costUsdMicros,
+          daily: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${dayStart(now)})`.mapWith(Number),
+          monthly: sql<number>`count(*)`.mapWith(Number),
+          cost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
         })
         .from(usageLedger)
         .where(and(eq(usageLedger.userId, userId), gte(usageLedger.createdAt, monthStart(now))));
-      const day = dayStart(now).getTime();
-      let dailyRequests = 0;
-      let monthlyCostMicros = 0;
-      for (const row of rows) {
-        monthlyCostMicros += row.cost;
-        if (row.createdAt.getTime() >= day) dailyRequests += 1;
-      }
-      return { dailyRequests, monthlyRequests: rows.length, monthlyCostMicros };
+      const row = rows[0];
+      return { dailyRequests: row?.daily ?? 0, monthlyRequests: row?.monthly ?? 0, monthlyCostMicros: row?.cost ?? 0 };
     },
     async insertUsage(entry: UsageEntry) {
       await orm.insert(usageLedger).values(entry);
@@ -277,18 +278,146 @@ export function createPostgresRepo(connectionString: string): Repo {
       return inserted.length > 0 ? "ok" : "replayed";
     },
     async deleteAccount(userId) {
-      const user = await orm.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+      // Foreign keys cascade (migration 0003); codes are keyed by email, not user id.
       await orm.transaction(async (tx) => {
-        await tx.delete(usageLedger).where(eq(usageLedger.userId, userId));
-        await tx.delete(sessions).where(eq(sessions.userId, userId));
-        await tx.delete(webSessions).where(eq(webSessions.userId, userId));
-        await tx.delete(appCodes).where(eq(appCodes.userId, userId));
-        await tx.delete(identities).where(eq(identities.userId, userId));
-        await tx.delete(devices).where(eq(devices.userId, userId));
-        await tx.delete(subscriptions).where(eq(subscriptions.userId, userId));
+        const user = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
         if (user[0]) await tx.delete(emailCodes).where(eq(emailCodes.email, user[0].email));
         await tx.delete(users).where(eq(users.id, userId));
       });
+    },
+    async ping() {
+      await orm.execute(sql`select 1`);
+    },
+    async listDevices(userId) {
+      const rows = await orm.select().from(devices).where(eq(devices.userId, userId)).orderBy(desc(devices.lastSeenAt));
+      return rows.map((row) => ({ id: row.id, userId: row.userId, name: row.name, createdAt: row.createdAt, lastSeenAt: row.lastSeenAt, revokedAt: row.revokedAt }));
+    },
+    async revokeDevice(userId, deviceId, at) {
+      return orm.transaction(async (tx) => {
+        const found = await tx
+          .update(devices)
+          .set({ revokedAt: sql`coalesce(${devices.revokedAt}, ${at})` })
+          .where(and(eq(devices.id, deviceId), eq(devices.userId, userId)))
+          .returning({ id: devices.id });
+        if (!found[0]) return false;
+        await tx.update(sessions).set({ revokedAt: at }).where(and(eq(sessions.deviceId, deviceId), isNull(sessions.revokedAt)));
+        return true;
+      });
+    },
+    async isDeviceActive(deviceId) {
+      const rows = await orm.select({ revokedAt: devices.revokedAt }).from(devices).where(eq(devices.id, deviceId)).limit(1);
+      return !!rows[0] && rows[0].revokedAt == null;
+    },
+    async reserveUsage(entry, limits, now) {
+      return orm.transaction(async (tx) => {
+        // One lock per mailbox (or user): concurrent requests queue here, so two
+        // requests can't both pass the check and overshoot the quota.
+        const owner = await tx.select({ canonical: users.emailCanonical, email: users.email }).from(users).where(eq(users.id, entry.userId)).limit(1);
+        const mailbox = owner[0]?.canonical ?? canonicalEmail(owner[0]?.email ?? entry.userId);
+        const lockKey = limits.perMailbox ? `mailbox:${mailbox}` : `user:${entry.userId}`;
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
+        const scope = limits.perMailbox
+          ? sql`${usageLedger.userId} in (select ${users.id} from ${users} where ${users.emailCanonical} = ${mailbox})`
+          : sql`${usageLedger.userId} = ${entry.userId}`;
+        const rows = await tx
+          .select({
+            daily: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${dayStart(now)})`.mapWith(Number),
+            monthly: sql<number>`count(*)`.mapWith(Number),
+            cost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
+          })
+          .from(usageLedger)
+          .where(and(scope, gte(usageLedger.createdAt, monthStart(now))));
+        const totals = rows[0] ?? { daily: 0, monthly: 0, cost: 0 };
+        if (totals.daily >= limits.dailyRequests) return "quota_daily";
+        if (totals.monthly >= limits.monthlyRequests) return "quota_monthly";
+        if (totals.cost + entry.costUsdMicros > limits.monthlyCostMicros) return "quota_cost";
+        await tx.insert(usageLedger).values(entry);
+        return null;
+      });
+    },
+    async claimPaddleEvent(eventId, type, at) {
+      const inserted = await orm
+        .insert(paddleEvents)
+        .values({ eventId, type, receivedAt: at })
+        .onConflictDoNothing()
+        .returning({ eventId: paddleEvents.eventId });
+      return inserted.length > 0;
+    },
+    async finishPaddleEvent(eventId, at) {
+      await orm.update(paddleEvents).set({ processedAt: at }).where(eq(paddleEvents.eventId, eventId));
+    },
+    async releasePaddleEvent(eventId) {
+      await orm.delete(paddleEvents).where(and(eq(paddleEvents.eventId, eventId), isNull(paddleEvents.processedAt)));
+    },
+    async recordConsent(consent) {
+      await orm.execute(sql`insert into consents (id, user_id, document, version, accepted_at)
+        values (${consent.id}, ${consent.userId}, ${consent.document}, ${consent.version}, ${consent.acceptedAt})
+        on conflict (user_id, document, version) do nothing`);
+    },
+    async listConsents(userId) {
+      const rows = (await orm.execute(sql`select id, user_id, document, version, accepted_at from consents where user_id = ${userId} order by accepted_at`)) as unknown as Array<Record<string, unknown>>;
+      return rows.map(mapConsent);
+    },
+    async putMemoryBlob(blob, expectedVersion) {
+      // Optimistic concurrency in one statement: insert when new, update only when the
+      // stored version is the one the device last saw.
+      const rows = (await orm.execute(sql`insert into memory_blobs (user_id, blob_id, version, key_version, nonce, ciphertext, device_id, updated_at)
+        select ${blob.userId}, ${blob.blobId}, 1, ${blob.keyVersion}, ${blob.nonce}, ${blob.ciphertext}, ${blob.deviceId}, ${blob.updatedAt}
+        where ${expectedVersion} = 0
+        on conflict (user_id, blob_id) do update set
+          version = memory_blobs.version + 1, key_version = excluded.key_version, nonce = excluded.nonce,
+          ciphertext = excluded.ciphertext, device_id = excluded.device_id, updated_at = excluded.updated_at
+        where memory_blobs.version = ${expectedVersion}
+        returning version`)) as unknown as Array<{ version: string | number }>;
+      if (rows[0]) return { ok: true as const, version: Number(rows[0].version) };
+      if (expectedVersion !== 0) {
+        const updated = (await orm.execute(sql`update memory_blobs set version = version + 1, key_version = ${blob.keyVersion},
+          nonce = ${blob.nonce}, ciphertext = ${blob.ciphertext}, device_id = ${blob.deviceId}, updated_at = ${blob.updatedAt}
+          where user_id = ${blob.userId} and blob_id = ${blob.blobId} and version = ${expectedVersion}
+          returning version`)) as unknown as Array<{ version: string | number }>;
+        if (updated[0]) return { ok: true as const, version: Number(updated[0].version) };
+      }
+      const current = (await orm.execute(sql`select version from memory_blobs where user_id = ${blob.userId} and blob_id = ${blob.blobId}`)) as unknown as Array<{ version: string | number }>;
+      return { ok: false as const, currentVersion: current[0] ? Number(current[0].version) : 0 };
+    },
+    async listMemoryBlobs(userId, since) {
+      const rows = (await orm.execute(
+        since
+          ? sql`select * from memory_blobs where user_id = ${userId} and updated_at > ${since} order by updated_at`
+          : sql`select * from memory_blobs where user_id = ${userId} order by updated_at`,
+      )) as unknown as Array<Record<string, unknown>>;
+      return rows.map(mapBlob);
+    },
+    async putDeviceKey(key) {
+      await orm.execute(sql`insert into memory_device_keys (device_id, user_id, key_version, public_key, wrapped_key, created_at)
+        values (${key.deviceId}, ${key.userId}, ${key.keyVersion}, ${key.publicKey}, ${key.wrappedKey}, ${key.createdAt})
+        on conflict (device_id, key_version) do update set public_key = excluded.public_key, wrapped_key = excluded.wrapped_key
+        where memory_device_keys.user_id = excluded.user_id`);
+    },
+    async listDeviceKeys(userId) {
+      const rows = (await orm.execute(sql`select * from memory_device_keys where user_id = ${userId} order by created_at`)) as unknown as Array<Record<string, unknown>>;
+      return rows.map(mapKey);
+    },
+    async exportUser(userId): Promise<UserExport | null> {
+      const found = await orm.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!found[0]) return null;
+      const ids = await orm.select().from(identities).where(eq(identities.userId, userId));
+      const sess = await orm.select().from(sessions).where(eq(sessions.userId, userId));
+      const web = await orm.select().from(webSessions).where(eq(webSessions.userId, userId));
+      const sub = await orm.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1);
+      const usage = await orm.select().from(usageLedger).where(eq(usageLedger.userId, userId));
+      return {
+        user: mapUser(found[0]),
+        identities: ids.map((row) => { const { userId: _u, ...rest } = mapIdentity(row); return rest; }),
+        devices: await this.listDevices(userId),
+        sessions: sess.map((row) => ({ id: row.id, deviceId: row.deviceId, createdAt: row.createdAt, expiresAt: row.expiresAt, revokedAt: row.revokedAt })),
+        webSessions: web.map((row) => ({ id: row.id, createdAt: row.createdAt, expiresAt: row.expiresAt, revokedAt: row.revokedAt })),
+        subscription: sub[0] ? mapSubscription(sub[0]) : null,
+        usage: usage.map((row) => ({ ...row, kind: row.kind === "speech" ? "speech" : "chat", costUsdMicros: Number(row.costUsdMicros) })),
+        consents: await this.listConsents(userId),
+        memoryBlobs: await this.listMemoryBlobs(userId, null),
+        memoryDeviceKeys: await this.listDeviceKeys(userId),
+      };
     },
   };
 }
@@ -324,5 +453,38 @@ function mapSubscription(row: typeof subscriptions.$inferSelect): Subscription {
     paddleSubscriptionId: row.paddleSubscriptionId,
     currentPeriodEnd: row.currentPeriodEnd,
     updatedAt: row.updatedAt,
+  };
+}
+
+function asDate(value: unknown): Date {
+  return value instanceof Date ? value : new Date(String(value));
+}
+
+function mapConsent(row: Record<string, unknown>): Consent {
+  const document: ConsentDocument = row.document === "privacy" ? "privacy" : "terms";
+  return { id: String(row.id), userId: String(row.user_id), document, version: String(row.version), acceptedAt: asDate(row.accepted_at) };
+}
+
+function mapBlob(row: Record<string, unknown>): MemoryBlob {
+  return {
+    userId: String(row.user_id),
+    blobId: String(row.blob_id),
+    version: Number(row.version),
+    keyVersion: Number(row.key_version),
+    nonce: String(row.nonce),
+    ciphertext: String(row.ciphertext),
+    deviceId: row.device_id == null ? null : String(row.device_id),
+    updatedAt: asDate(row.updated_at),
+  };
+}
+
+function mapKey(row: Record<string, unknown>): MemoryDeviceKey {
+  return {
+    deviceId: String(row.device_id),
+    userId: String(row.user_id),
+    keyVersion: Number(row.key_version),
+    publicKey: String(row.public_key),
+    wrappedKey: row.wrapped_key == null ? null : String(row.wrapped_key),
+    createdAt: asDate(row.created_at),
   };
 }
