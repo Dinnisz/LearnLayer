@@ -72,6 +72,26 @@ enum RouteDecision {
         return nil
     }
 
+    /// A subject the app already knows. `ModelRouting.choice` ignores the route outside
+    /// `.other`, so the classifier cannot change the model there; it would only cost a call
+    /// and up to 20 s. Maths, physics and chemistry are strong. Biology, geology and the
+    /// reading subjects start fast, which keeps the reading checks that can escalate them.
+    /// Behind `CostFlags.skipsClassifierForKnownSubject` (off): the classifier also routes a
+    /// figure or an unreadable page to the strong model, which this does not.
+    /// Nil for an empty or unfamiliar subject: those still go to the classifier.
+    static func knownSubject(_ subject: String?) -> Outcome? {
+        switch ModelRouting.area(of: subject) {
+        case .math, .physicsChemistry:
+            return Outcome(needsStrongModel: true, reason: "known subject", kind: "calculation")
+        case .biologyGeology:
+            return Outcome(needsStrongModel: false, reason: "known subject", kind: "unclassified")
+        case .reading:
+            return Outcome(needsStrongModel: false, reason: "known subject", kind: "reading")
+        case .other:
+            return nil
+        }
+    }
+
     /// `nil` classification (failure, bad JSON, timeout) is strong. A quantitative
     /// subject is strong even when the classifier said reading.
     static func decide(classification: Classification?, subject: String? = nil) -> Outcome {

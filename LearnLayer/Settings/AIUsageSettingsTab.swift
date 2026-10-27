@@ -9,6 +9,8 @@ import SwiftUI
 struct AIUsageSettingsTab: View {
     var usage: UsageSource = UsageLog(url: UsageLog.defaultFileURL ?? URL(fileURLWithPath: "/dev/null"))
     @State private var monthlySpend = 0.0
+    @State private var monthlyVoiceSpend = 0.0
+    @State private var voicedThisMonth = 0
     @State private var key = ""
     @State private var hasKey = !SettingsDebugStates.forcesNoKey && KeychainStore.hasOpenRouterKey
     @State private var saveFailed = false
@@ -33,6 +35,11 @@ struct AIUsageSettingsTab: View {
                 }
             }
             SettingsGroup(header: "Voice") {
+                SettingsRow(title: "Voiced this month", detail: "Explanations read by the premium voice. They are not part of your explanation count.") {
+                    Text("\(voicedThisMonth) · \(monthlyVoiceSpend, format: .currency(code: "USD"))")
+                        .font(.system(size: 13, weight: .medium))
+                        .monospacedDigit()
+                }
                 SettingsRow(title: "Talk key", detail: "Hold the key to talk, then release to send. The microphone button does the same.") {
                     Picker("Talk key", selection: $talkKey) {
                         Text("Option").tag(TalkKey.option.rawValue)
@@ -77,7 +84,11 @@ struct AIUsageSettingsTab: View {
                 }
             }
         }
-        .onAppear { monthlySpend = usage.monthlyTotal() }
+        .onAppear {
+            monthlySpend = usage.monthlyTotal()
+            monthlyVoiceSpend = usage.monthlyVoiceTotal()
+            voicedThisMonth = VoiceMeter.standard.voicedExplanations()
+        }
     }
 
     /// The key is never shown. With one saved the row offers Remove; without, an "Add Key…" step

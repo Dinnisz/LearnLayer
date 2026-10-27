@@ -279,7 +279,8 @@ final class QuestionSession: SpotlightSession {
             self.classifierJSON = outcome.classifierJSON
             if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
                 self.show(saved)
-                if self.firstModelIsStrong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
+                let escalated = SolutionProvider.wasEscalated(groupText: requestText, figureNote: figureNote, images: images, route: route)
+                if self.firstModelIsStrong || escalated { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
                 return
             }
             #if DEBUG
@@ -296,7 +297,7 @@ final class QuestionSession: SpotlightSession {
                 guard !Task.isCancelled else { return }
                 self.show(solution)
                 // The stronger model's answer isn't sent to itself again.
-                if self.firstModelIsStrong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
+                if self.firstModelIsStrong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() } else { self.publishToSharedCache() }
             } catch ExplanationProvider.Failure.missingKey {
                 self.state = .needsKey
             } catch is CancellationError {
@@ -320,7 +321,8 @@ final class QuestionSession: SpotlightSession {
                 // The fast model's reply was unusable (cut off, malformed):
                 // the stronger model solves it instead.
                 guard let confirmed = try? await SolutionProvider.confirmedSolution(
-                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route
+                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,
+                    after: self.firstModelName
                 ) else {
                     if !Task.isCancelled { self.state = .failed(error.localizedDescription) }
                     return
@@ -348,9 +350,16 @@ final class QuestionSession: SpotlightSession {
 
     /// Whether the model that writes the first answer is the stronger one,
     /// so it isn't asked again to confirm itself.
+    /// Only Sonnet counts. A figure model set to something else (Gemini, say) is a
+    /// cheaper first answer that still gets checked: calling it strong skipped the
+    /// check on MatA635 item 8 and kept a wrong answer.
     private var firstModelIsStrong: Bool {
-        SolutionProvider.firstChoice(route: route, images: images, subject: subjectHint).model == AISettings.strongModel
-            || (route == .strong && !images.isEmpty && AISettings.figureModel != AISettings.strongModel)
+        firstModelName == AISettings.strongModel
+    }
+
+    /// The model that wrote the first answer, so a second pass never asks the same one.
+    private var firstModelName: String {
+        SolutionProvider.firstChoice(route: route, images: images, subject: subjectHint).model
     }
 
     /// The reply so far: read again at most ten times a second.
@@ -469,6 +478,21 @@ final class QuestionSession: SpotlightSession {
     private func markSolvedByStrongerModel() {
         isConfirmed = true
         solvedByStrongerModel = true
+        publishToSharedCache()
+    }
+
+    /// Offers the shown answer to the shared cache once it is confirmed (its checks passed or
+    /// the strong model wrote it). Does nothing while the shared cache is off.
+    private func publishToSharedCache() {
+        guard isConfirmed, let solution else { return }
+        let text = requestText
+        let scoped = SharedAnswerCache.scoped(text, labels: partLabels)
+        Task.detached(priority: .utility) {
+            await SharedAnswerCache.publish(
+                solution, kind: .solution, question: scoped,
+                language: SolutionProvider.language(of: text), promptVersion: ProblemPrompt.version
+            )
+        }
     }
 
     func cancel() {
@@ -510,6 +534,14 @@ final class QuestionSession: SpotlightSession {
             let asked = [part.asks, question.text].filter { !$0.isEmpty }.joined(separator: "\n")
             return ReadingAnswerCheck.needsEscalation(answer: part.answer.text, hasOptions: !options.isEmpty, question: asked)
         }) {
+            isConfirmed = false
+        }
+        // A maths or physics answer from a cheaper model whose only checks restate its own
+        // formula was never tested: the strong model solves it.
+        if AnswerAudit.needsStrongerModel(
+            checks: solution.checks, area: ModelRouting.area(of: subjectHint),
+            firstModelIsStrong: firstModelIsStrong || solvedByStrongerModel
+        ) {
             isConfirmed = false
         }
         // A sign table the app can't confirm sign by sign: dropped, and on the
@@ -576,14 +608,16 @@ final class QuestionSession: SpotlightSession {
     private func confirm() {
         guard !isConfirming else { return }
         isConfirming = true
-        Task { [figureNote, images, requestText, partLabels, route] in
+        Task { [figureNote, images, requestText, partLabels, route, firstModel = firstModelName] in
             defer { isConfirming = false }
             guard let confirmed = try? await SolutionProvider.confirmedSolution(
-                groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route
+                groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,
+                after: firstModel
             ) else { return }
             show(confirmed)
             isConfirmed = true
             solvedByStrongerModel = true
+            publishToSharedCache()
             // A drawing of the old answer is drawn again for the new one.
             if illustration != nil {
                 illustrationTask?.cancel()
@@ -1155,7 +1189,7 @@ final class QuestionSession: SpotlightSession {
     private(set) var resolvedAfterDrawing = false
 
     func drawingChecked(_ drawn: Illustration) {
-        guard !(drawn.disagreements ?? []).isEmpty, route == .fast, !solvedByStrongerModel, !resolvedAfterDrawing else { return }
+        guard !(drawn.disagreements ?? []).isEmpty, route == .fast || !firstModelIsStrong, !solvedByStrongerModel, !resolvedAfterDrawing else { return }
         resolvedAfterDrawing = true
         isConfirmed = false
         confirm()

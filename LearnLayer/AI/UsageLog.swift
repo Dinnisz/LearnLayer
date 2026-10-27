@@ -7,10 +7,16 @@ import Foundation
 
 /// One billed model call, as a line of `usage.jsonl`.
 struct UsageEntry: Codable, Equatable {
+    /// `kind` of a speech call. Text calls leave it nil, as every line written before it existed does.
+    static let voiceKind = "voice"
+
     var date: Date
     var model: String
     var cost: Double
     var tokens: Int
+    var kind: String? = nil
+
+    var isVoice: Bool { kind == Self.voiceKind }
 }
 
 /// Where the spend figures come from, so Settings can be tested with a fake.
@@ -19,6 +25,20 @@ protocol UsageSource {
 }
 
 extension UsageSource {
+    /// Dollars the paid voice cost in the month that contains `reference`.
+    func monthlyVoiceTotal(containing reference: Date = Date(), calendar: Calendar = .current) -> Double {
+        entries()
+            .filter { $0.isVoice && calendar.isDate($0.date, equalTo: reference, toGranularity: .month) }
+            .reduce(0) { $0 + $1.cost }
+    }
+
+    /// Dollars spent on text in the same month: the total without the voice.
+    func monthlyTextTotal(containing reference: Date = Date(), calendar: Calendar = .current) -> Double {
+        entries()
+            .filter { !$0.isVoice && calendar.isDate($0.date, equalTo: reference, toGranularity: .month) }
+            .reduce(0) { $0 + $1.cost }
+    }
+
     /// Dollars spent in the calendar month that contains `reference`.
     func monthlyTotal(containing reference: Date = Date(), calendar: Calendar = .current) -> Double {
         entries()
