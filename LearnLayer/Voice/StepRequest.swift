@@ -73,7 +73,10 @@ nonisolated enum VoiceTutorDirective {
             symbol in it stands for, and a tiny numeric example only if it helps (short round \
             numbers, never long scientific notation read aloud). Do not go on to other steps \
             and do not repeat the final result. About four to six short sentences in "spoken", \
-            then offer to continue. Step \(number) reads: \(text)
+            then offer to continue. Stay consistent with the figure description and the steps \
+            about where each point and angle is: if the step says α is at B, it is at B in every \
+            sentence. Never place it somewhere else first and then correct yourself; work it out \
+            before speaking and say it once. Step \(number) reads: \(text)
             """
         note += hasFigure
             ? "\nA figure is on screen: tie the explanation to it with a mark, and when a number or "

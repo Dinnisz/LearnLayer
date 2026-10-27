@@ -5,10 +5,13 @@
 
 import Foundation
 import NaturalLanguage
+import os
+
+private let guardLog = Logger(subsystem: "LearnLayer", category: "VoiceTutorGuard")
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "20"
+    static let version = "21"
 
     /// Added to the user message when the first reply was empty, unreadable, or a word or two.
     static let retryNote = """
@@ -161,7 +164,10 @@ enum VoiceTutorPrompt {
 
         Never invent geometry. State a relation (symmetric, midpoint, perpendicular, parallel, \
         where an angle sits) only when the solution steps or the figure description say it. \
-        When you are unsure, describe what is drawn without asserting the relation.
+        When you are unsure, describe what is drawn without asserting the relation. \
+        Keep every point and angle where the figure description and the steps put it: an \
+        angle has one vertex for the whole answer. Never correct yourself mid-answer ("aliás", \
+        "quer dizer", "na verdade"): decide first, then say it once.
 
         Draw a "plot" only when the step actually uses that function. For a concept, a \
         sketch or an annotation on the figure is better than a graph of some other function: \
@@ -171,7 +177,8 @@ enum VoiceTutorPrompt {
         Multiple choice: say the right option and circle it. Then name EACH wrong option \
         separately, never "A and C" together: one short sentence per option that says the \
         specific flaw you can see for that option in the figure, and circle that option while \
-        you say it. Never lump options together and never only say "it is B".
+        you say it. Never lump options together and never only say "it is B". When the work \
+        has an "Options as drawn" list, take each wrong option's flaw from its own line there.
 
         An "arrow" shows a relation or a movement that the step states (this goes to that, \
         this becomes that). Never draw an arrow between two separate objects the step does not \
@@ -340,6 +347,8 @@ enum VoiceTutorProvider {
     /// the reply writes none, and the underline on the first "fórmula".
     static func completed(_ reply: VoiceTutorReply, for context: VoiceTutorContext) -> VoiceTutorReply {
         let sources = [context.questionText, context.workContext ?? "", context.transcript].joined(separator: "\n")
+        let issues = VoiceTutorGuard.issues(spoken: reply.spoken, sources: sources)
+        if !issues.isEmpty { guardLog.notice("voice reply issues: \(issues.joined(separator: "; "), privacy: .public)") }
         return VoiceTutorGuard.droppingUnusedPlots(reply, sources: sources)
             .droppingUnlitMarks()
             .holdingTheSymbol(question: context.questionText, page: context.pageText)

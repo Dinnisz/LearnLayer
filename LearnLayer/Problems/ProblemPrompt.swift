@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "26"
+    static let version = "27"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -156,7 +156,8 @@ enum ProblemPrompt {
         start "answer.text" with its letter in brackets, "(B) …"; never hedge, never \
         say none fits, never name two. A "select the correct statements" part: the \
         exact set of numerals. In "steps", after the right option, say in one short \
-        sentence each why every other option is wrong. In Portuguese write "crusta", \
+        sentence each why every other option is wrong, naming the feature of that \
+        option (from its own line in "figure" when the options are drawings). In Portuguese write "crusta", \
         never "crosta".
         - Give every final answer in full: a numerical answer as the number itself \
         (solve equations numerically when the exam allows a calculator), never a \
@@ -174,8 +175,8 @@ enum ProblemPrompt {
         to check it. The transcription and the answer must describe the same curve: \
         if a derivative changes sign at a point, say that it crosses the axis there, \
         not that it only touches and stays below or above. When the two would disagree, \
-        trust the algebra and correct the figure reading. Then solve from your transcription. \
-        Otherwise "figure" is null.
+        trust the algebra and correct the figure reading. \(OptionFigures.transcriptionRule) \
+        Then solve from your transcription. Otherwise "figure" is null.
         - "needsFigure": true only if a part depends on a figure, diagram or graph \
         you could not see. Always false for Portuguese, French, English and \
         Philosophy, and for a written answer about a text or document. A \
