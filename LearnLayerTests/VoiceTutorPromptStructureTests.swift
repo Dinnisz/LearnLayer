@@ -7,7 +7,7 @@ struct VoiceTutorPromptStructureTests {
     private var system: String { VoiceTutorPrompt.system(language: "Portuguese") }
 
     @Test func versionIsBumpedAndDistinctFromTheOtherPrompts() {
-        #expect(VoiceTutorPrompt.version == "18")
+        #expect(VoiceTutorPrompt.version == "19")
         #expect(VoiceTutorPrompt.version != IllustrationPrompt.version)
         #expect(VoiceTutorPrompt.version != ProblemPrompt.version)
         #expect(VoiceTutorPrompt.version != ExplanationPrompt.version)

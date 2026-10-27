@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "25"
+    static let version = "26"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -155,7 +155,9 @@ enum ProblemPrompt {
         - A part that lists options ((A)–(D)): pick exactly one listed option and \
         start "answer.text" with its letter in brackets, "(B) …"; never hedge, never \
         say none fits, never name two. A "select the correct statements" part: the \
-        exact set of numerals.
+        exact set of numerals. In "steps", after the right option, say in one short \
+        sentence each why every other option is wrong. In Portuguese write "crusta", \
+        never "crosta".
         - Give every final answer in full: a numerical answer as the number itself \
         (solve equations numerically when the exam allows a calculator), never a \
         placeholder or "use the calculator".
