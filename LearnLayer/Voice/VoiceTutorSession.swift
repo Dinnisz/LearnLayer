@@ -321,26 +321,194 @@ final class VoiceTutorSession {
             return
         }
         phase = .thinking
-        startFiller()
+        VoiceLatency.begin()
         let context = context(transcript: trimmed)
         question = context.questionText
+        // Said at once, from the words alone (no model call); nothing for small talk or unclear words.
+        let opener = muted ? nil : VoiceTutorOpener.line(for: trimmed, questionText: context.questionText, variant: fillerCount)
+        fillerCount += 1
+        if let opener { startOpener(opener) }
         if AIGateway.hasCredentials() {
             Task { await SpeechPrice.refresh() }
         }
+        let languageCode = VoiceTutorProvider.localeIdentifier(for: context)
+        let generation = speechGeneration
+        let feed = VoiceTutorStreamFeed(keepOpening: opener == nil)
+        let (segments, sink) = AsyncStream<VoiceTutorStreamFeed.Segment>.makeStream()
+        var streaming: Task<Void, Never>?
         do {
-            let reply = try await VoiceTutorProvider.reply(for: context)
+            let reply = try await VoiceTutorProvider.reply(for: context, keepOpening: opener == nil) { [weak self] content in
+                guard let self, generation == self.speechGeneration, let segment = feed.feed(content) else { return }
+                if streaming == nil {
+                    streaming = Task { [weak self] in
+                        await self?.speakStream(segments, languageCode: languageCode, generation: generation)
+                    }
+                }
+                self.showPartial(feed.partial)
+                sink.yield(segment)
+            }
             try Task.checkCancellation()
+            if let streaming {
+                // The voice is already on its way: the rest of the words, and every mark, join it.
+                if let rest = feed.finish(reply) { sink.yield(rest) }
+                sink.finish()
+                showPartial(reply)
+                await withTaskCancellationHandler {
+                    await streaming.value
+                } onCancel: {
+                    streaming.cancel()
+                }
+                guard !Task.isCancelled, generation == speechGeneration else { return }
+                finishSpeaking(reply)
+                return
+            }
+            sink.finish()
             await finishFiller()
             try Task.checkCancellation()
             self.reply = reply
             revealed = 0
             phase = .presenting
-            await speak(reply, languageCode: VoiceTutorProvider.localeIdentifier(for: context))
+            await speak(reply, languageCode: languageCode)
         } catch is CancellationError {
+            sink.finish()
+            streaming?.cancel()
             return
         } catch {
+            sink.finish()
+            streaming?.cancel()
             guard !Task.isCancelled else { return }
             recoverFromError(error)
+        }
+    }
+
+    /// The reply as far as it has streamed: its words and marks, the cues for both.
+    private func showPartial(_ partial: VoiceTutorReply?) {
+        guard let partial else { return }
+        if phase != .presenting {
+            phase = .presenting
+            revealed = 0
+            explanationStartedAt = Date.timeIntervalSinceReferenceDate
+        }
+        reply = partial
+        spokenText = partial.spoken
+        spokenLength = (partial.spoken as NSString).length
+        cues = SpeechSync.schedule(spoken: partial.spoken, drawing: partial.drawing, alignment: nil)
+    }
+
+    /// Says the pieces of a streaming reply one after another, after the opener. With the paid
+    /// voice each piece is bought as soon as it arrives, so the next is ready when one ends.
+    private func speakStream(
+        _ segments: AsyncStream<VoiceTutorStreamFeed.Segment>, languageCode: String, generation: Int
+    ) async {
+        speaker.setMuted(muted)
+        let selection = SpeechVoicePlan.selection(
+            locale: languageCode, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
+        )
+        let premium = SpeechPlaybackPlan.engine(
+            hasAPIKey: AIGateway.hasCredentials(), attemptFailed: false, premiumVoice: AppPreferences.standard.premiumVoiceEnabled
+        ) == .openRouter
+        typealias Clip = (segment: VoiceTutorStreamFeed.Segment, text: String, audio: Task<Data?, Never>?)
+        let (clips, clipSink) = AsyncStream<Clip>.makeStream()
+        let buyer = Task { [weak self] in
+            for await segment in segments {
+                let text = SpokenText.forSpeech(segment.text, model: selection.model)
+                guard !text.isEmpty else { continue }
+                let audio: Task<Data?, Never>? = premium
+                    ? Task { [weak self] in await self?.premiumClip(text, selection: selection) }
+                    : nil
+                clipSink.yield((segment, text, audio))
+            }
+            clipSink.finish()
+        }
+        await finishFiller()
+        var paidFailed = false
+        for await clip in clips {
+            guard !Task.isCancelled, generation == speechGeneration else { break }
+            let start = clip.segment.startUTF16
+            let length = (clip.text as NSString).length
+            speaking = true
+            VoiceLatency.heard(answer: true)
+            if !paidFailed, let audio = await clip.audio?.value {
+                guard !Task.isCancelled, generation == speechGeneration else { break }
+                do {
+                    try await speaker.play(mp3: audio, muted: muted, spokenLength: length) { [weak self] fraction, _ in
+                        let through = start + Int((min(max(fraction, 0), 1) * Double(length)).rounded(.down))
+                        self?.noteSpeech(fraction: 0, duration: 0, throughUTF16: through)
+                    } onLevel: { [weak self] level in
+                        self?.level = level
+                    }
+                    continue
+                } catch {
+                    guard !Task.isCancelled else { break }
+                }
+            }
+            if clip.audio != nil {
+                paidFailed = true
+                if notice == nil {
+                    notice = String(localized: "The paid voice isn’t available, so this Mac is speaking.")
+                }
+            }
+            await speaker.speakLocally(clip.text, locale: languageCode) { _, _ in
+            } onLevel: { [weak self] level in
+                Task { @MainActor in self?.level = level }
+            } onRange: { [weak self] range in
+                Task { @MainActor in self?.noteSpeech(fraction: 0, duration: 0, throughUTF16: start + NSMaxRange(range)) }
+            }
+        }
+        buyer.cancel()
+        if generation == speechGeneration { speaking = false }
+    }
+
+    /// One piece of a streaming reply in the paid voice, nil when it cannot be had. Charged like the whole reply.
+    private func premiumClip(_ text: String, selection: SpeechVoicePlan.Selection) async -> Data? {
+        let language = selection.languageCode ?? "en"
+        if let shared = await SharedAnswerCache.lookupAudio(spoken: text, voice: selection.voice, language: language) {
+            return shared
+        }
+        guard let hold = VoiceTutorSpend.reserve(text: text, model: selection.model) else {
+            notice = String(localized: "The cost cap would be passed by the paid voice, so this Mac is speaking.")
+            return nil
+        }
+        defer { VoiceTutorSpend.abandon(hold) }
+        do {
+            let synthesis = try await voices.synthesize(
+                text: text, model: selection.model, voiceID: selection.voice,
+                apiKey: KeychainStore.openRouterKey ?? "", languageCode: selection.languageCode
+            )
+            VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
+            VoiceMeter.standard.recordVoicedExplanation()
+            let audio = synthesis.audio, voice = selection.voice
+            Task.detached(priority: .utility) {
+                await SharedAnswerCache.publishAudio(audio, spoken: text, voice: voice, language: language)
+            }
+            return audio
+        } catch {
+            return nil
+        }
+    }
+
+    /// The opener: the Mac's pt-PT voice, or the paid voice's clip when it is already saved
+    /// (never bought for this). The answer waits for it to end.
+    private func startOpener(_ line: String) {
+        filler?.cancel()
+        let selection = SpeechVoicePlan.selection(
+            locale: VoiceTutorOpener.locale, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
+        )
+        let premium = SpeechPlaybackPlan.engine(
+            hasAPIKey: AIGateway.hasCredentials(), attemptFailed: false, premiumVoice: AppPreferences.standard.premiumVoiceEnabled
+        ) == .openRouter
+        filler = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            VoiceLatency.heard(answer: false)
+            if premium, let saved = SpeechAudioCache.cached(text: line, voice: selection.voice) {
+                do {
+                    try await self.speaker.play(mp3: saved, muted: self.muted, spokenLength: (line as NSString).length) { _, _ in }
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                }
+            }
+            await self.speaker.speakLocally(line, locale: VoiceTutorOpener.locale) { _, _ in }
         }
     }
 
@@ -373,6 +541,7 @@ final class VoiceTutorSession {
                 notice = String(localized: "The paid voice isn’t available, so this Mac is speaking.")
             }
             speaking = true
+            VoiceLatency.heard(answer: true)
             await speaker.speakLocally(text, locale: languageCode) { _, _ in
             } onLevel: { [weak self] level in
                 Task { @MainActor in self?.level = level }
@@ -383,6 +552,11 @@ final class VoiceTutorSession {
             speaking = false
         }
         guard !Task.isCancelled, generation == speechGeneration else { return }
+        finishSpeaking(reply)
+    }
+
+    /// Every mark shown once the words are said, and listening again in a conversation.
+    private func finishSpeaking(_ reply: VoiceTutorReply) {
         level = 0
         activeMarks = []
         spokenSentence = nil
@@ -441,43 +615,6 @@ final class VoiceTutorSession {
         } onCancel: {
             Task { @MainActor in speaker.stop() }
         }
-    }
-
-    /// Says a few words at once, so thinking is never silent. It ends by itself, and the
-    /// reply waits for it rather than cutting it off. It uses the very voice the reply
-    /// will use (`SpeechVoicePlan`, the paid voice when that works, else the Mac's).
-    private func startFiller() {
-        guard !muted else { return }
-        let phrase = ThinkingFiller.phrase(at: fillerCount)
-        fillerCount += 1
-        filler?.cancel()
-        filler = Task { [weak self] in
-            guard let self, !Task.isCancelled else { return }
-            await self.speakFiller(phrase)
-        }
-    }
-
-    private func speakFiller(_ phrase: String) async {
-        let locale = ThinkingFiller.locale
-        let selection = SpeechVoicePlan.selection(
-            locale: locale, storedVoice: AISettings.speechVoiceID, model: AISettings.speechModel
-        )
-        let text = SpokenText.forSpeech(phrase, model: selection.model)
-        guard !text.isEmpty else { return }
-        if SpeechPlaybackPlan.engine(
-                hasAPIKey: AIGateway.hasCredentials(), attemptFailed: false, premiumVoice: AppPreferences.standard.premiumVoiceEnabled
-            ) == .openRouter,
-           let audio = await fillerAudio(text, selection: selection) {
-            guard !Task.isCancelled else { return }
-            do {
-                try await speaker.play(mp3: audio, muted: muted, spokenLength: (text as NSString).length) { _, _ in }
-                return
-            } catch {
-                guard !Task.isCancelled else { return }
-            }
-        }
-        guard !Task.isCancelled else { return }
-        await speaker.speakLocally(text, locale: locale) { _, _ in }
     }
 
     /// The paid voice's clip for a filler phrase: saved after the first time, so each of the
@@ -574,6 +711,7 @@ final class VoiceTutorSession {
             try Task.checkCancellation()
             guard generation == speechGeneration else { return true }
             speaking = true
+            VoiceLatency.heard(answer: true)
             let spokenLength = (text as NSString).length
             let measured = await SpeechFileDuration.measure(synthesis.audio)
             let decoded = measured.seconds

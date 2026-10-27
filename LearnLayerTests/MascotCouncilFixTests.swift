@@ -9,7 +9,7 @@ struct MascotCouncilFixTests {
     private var system: String { VoiceTutorPrompt.system(language: "Portuguese") }
 
     @Test func versionIsTwenty() {
-        #expect(VoiceTutorPrompt.version == "21")
+        #expect(VoiceTutorPrompt.version == "22")
     }
 
     @Test func marksGoOnTheFigureItself() {

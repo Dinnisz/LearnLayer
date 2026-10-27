@@ -445,14 +445,25 @@ struct OpenRouterClient {
     func voiceTutor(
         transcript: String, question: String, page: String, subject: String?, language: String,
         questionLabel: String? = nil, workContext: String? = nil, focus: VoiceTutorFocus = .unspecified,
-        directive: String? = nil
+        directive: String? = nil, onContent: ((String) -> Void)? = nil
     ) async throws -> VoiceTutorReply {
         let request = Self.voiceTutorRequest(
             transcript: transcript, question: question, page: page, subject: subject, language: language,
             questionLabel: questionLabel, workContext: workContext, focus: focus, directive: directive
         )
         return try await Self.voiceTurn(user: request.user) { user, maxTokens in
-            try await complete(
+            // Only the first call streams: a retry or a continuation is a new JSON, read whole.
+            if let onContent, user == request.user {
+                do {
+                    return try await complete(
+                        system: request.system, user: user,
+                        schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: maxTokens, onContent: onContent
+                    ).content
+                } catch Failure.stream {
+                    // A broken stream: ask once more without streaming, as the solution does.
+                }
+            }
+            return try await complete(
                 system: request.system, user: user,
                 schemaName: "voiceTutor", schema: VoiceTutorPrompt.schema, maxTokens: maxTokens
             ).content

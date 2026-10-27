@@ -11,7 +11,7 @@ private let guardLog = Logger(subsystem: "LearnLayer", category: "VoiceTutorGuar
 
 /// The spoken turn: short words for the ear, and marks the app draws itself.
 enum VoiceTutorPrompt {
-    static let version = "21"
+    static let version = "22"
 
     /// Added to the user message when the first reply was empty, unreadable, or a word or two.
     static let retryNote = """
@@ -22,7 +22,7 @@ enum VoiceTutorPrompt {
     /// Added when the first reply used the whole token budget without an answer.
     static let shortNote = """
         Your previous reply ran out of room. Answer again briefly: at most six short \
-        sentences of "spoken" and at most four marks in "drawing". Put "spoken" first.
+        sentences of "spoken" and at most four marks in "drawing".
         """
 
     static let continuationNote = """
@@ -81,6 +81,9 @@ enum VoiceTutorPrompt {
         When the user message includes "Alínea" and "Work shown on screen", that alínea and \
         its solution steps and figures are already in the message: refer to them; do not claim \
         the page lacks that item.
+
+        Write the JSON keys in this order: "opening", then "drawing", then "spoken", so the \
+        marks are ready before the first words are said aloud.
 
         "drawing": the marks drawn while you speak. \
         Formulas and symbols go only here, never in "spoken". \
@@ -250,7 +253,7 @@ enum VoiceTutorPrompt {
     static let schema: [String: Any] = [
         "type": "object",
         "additionalProperties": false,
-        "required": ["opening", "spoken", "drawing"],
+        "required": ["opening", "drawing", "spoken"],
         "properties": [
             "opening": ["type": ["string", "null"]],
             "spoken": ["type": "string"],
@@ -316,8 +319,12 @@ struct VoiceTutorContext: Equatable {
 }
 
 enum VoiceTutorProvider {
-    static func reply(for context: VoiceTutorContext) async throws -> VoiceTutorReply {
-        let reply: VoiceTutorReply
+    /// `keepOpening` false drops the model's opening (the app already said its own).
+    /// `onContent` gets the reply text so far while it streams.
+    static func reply(
+        for context: VoiceTutorContext, keepOpening: Bool = true, onContent: ((String) -> Void)? = nil
+    ) async throws -> VoiceTutorReply {
+        var reply: VoiceTutorReply
         if ExplanationProvider.usesMock {
             reply = VoiceTutorReply(
                 spoken: "A letra a é o coeficiente.",
@@ -335,9 +342,11 @@ enum VoiceTutorProvider {
                 questionLabel: context.questionLabel,
                 workContext: context.workContext,
                 focus: context.focus,
-                directive: context.directive
+                directive: context.directive,
+                onContent: onContent
             )
         }
+        if !keepOpening { reply.opening = nil }
         // The opening goes in front of the answer here, once the marks are placed, so the
         // session speaks one text with one voice (the pt-PT speech path) from the first word.
         return completed(reply, for: context).speakingTheOpening()
