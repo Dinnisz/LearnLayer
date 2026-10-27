@@ -24,16 +24,18 @@ struct HomeRouteTests {
     }
 
     @Test func parsesTheOtherPlaces() {
-        #expect(parse("learnlayer://brain") == .brain)
-        #expect(parse("learnlayer://topics") == .topics)
+        #expect(parse("learnlayer://memory") == .memory)
+        #expect(parse("learnlayer://documents") == .documents)
+        #expect(parse("learnlayer://brain") == .memory)
+        #expect(parse("learnlayer://topics") == .documents)
         #expect(parse("learnlayer://account") == .account)
-        #expect(parse("learnlayer://today") == .today)
-        #expect(parse("learnlayer://reviews") == .reviews)
+        #expect(parse("learnlayer://today") == .memory)
+        #expect(parse("learnlayer://reviews") == .memory)
         #expect(parse("learnlayer://plan") == .plan)
     }
 
     @Test func theOldFoldersNameStillWorks() {
-        #expect(parse("learnlayer://folders") == .topics)
+        #expect(parse("learnlayer://folders") == .documents)
     }
 
     @Test func ignoresCase() {
@@ -53,7 +55,7 @@ struct HomeRouteTests {
     }
 
     @Test func theRoutesAreTheTenOfThePlan() {
-        #expect(Set(HomeRoute.allCases.map(\.rawValue)) == ["today", "topics", "brain", "reviews", "account", "plan", "general", "permissions", "ai", "data"])
+        #expect(Set(HomeRoute.allCases.map(\.rawValue)) == ["memory", "documents", "account", "plan", "general", "permissions", "ai", "data"])
     }
 
     @Test func everySettingsRouteMatchesASettingsSection() {

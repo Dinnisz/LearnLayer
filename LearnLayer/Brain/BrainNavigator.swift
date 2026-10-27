@@ -18,9 +18,16 @@ final class BrainNavigator {
     var section: Section = .folders
     var openFolder: BrainSubject?
     var selectedConcept: String?
+    /// A document title the memory map should filter to, when opened from that document.
+    var memoryQuery = ""
 
     func showFolders() { section = .folders; openFolder = nil }
-    func showBrain() { section = .brain }
+    func showBrain() { section = .brain; memoryQuery = "" }
+
+    func showMemory(filtering query: String) {
+        section = .brain
+        memoryQuery = query
+    }
 
     func open(folder subject: BrainSubject) {
         section = .folders

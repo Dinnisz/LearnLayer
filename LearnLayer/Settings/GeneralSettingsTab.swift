@@ -41,7 +41,7 @@ struct GeneralSettingsTab: View {
                             .onChange(of: customSubject) { _, _ in applySubject() }
                     }
                 }
-                SettingsToggleRow(title: "Count down to an exam", isOn: $countsDownToExam)
+                SettingsToggleRow(title: "I have an exam", detail: "Explanations stay shorter the day before.", isOn: $countsDownToExam)
                     .onChange(of: countsDownToExam) { _, on in
                         store.setExamDate(on ? examDate : nil)
                     }

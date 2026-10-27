@@ -84,6 +84,20 @@ final class ReaderModel {
             sendsMaterial: QuestionPages.sendsMaterial(pages, for: examQuestion),
             passageLines: Passage.lines(of: pages)
         )
+        let standing = MemoryStore.shared.standingInstructions()
+        if PedagogicalFloor.requestsFullReveal(examQuestion.groupText + "\n" + examQuestion.text, standing: standing) {
+            session.choose(.solution)
+        }
+        MemoryStore.shared.record(QuestionRecord(
+            text: examQuestion.text,
+            documentName: block.page.document?.documentURL?.lastPathComponent,
+            page: examQuestion.pageIndex,
+            concepts: [ConceptSlug.make(examQuestion.text)],
+            kind: .exercise,
+            language: AISettings.studentLanguage,
+            explanationJSON: nil,
+            area: ConceptSlug.area(StudyStore.shared.currentSubject ?? "")
+        ))
         session.load()
         question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: block, backdrop: backdrop)
         if let statement, let pdfView = pdfView as? ReaderPDFView {

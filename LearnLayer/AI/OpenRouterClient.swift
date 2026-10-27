@@ -90,10 +90,10 @@ struct OpenRouterClient {
 
     func explanation(
         equation: String, context: String, history: String, language: String,
-        study: EquationStudyAction? = nil, parsed: ParsedStandaloneMath? = nil
+        study: EquationStudyAction? = nil, parsed: ParsedStandaloneMath? = nil, plan: String? = nil
     ) async throws -> ExplanationScript {
         try await explanationWithUsage(
-            equation: equation, context: context, history: history, language: language, study: study, parsed: parsed
+            equation: equation, context: context, history: history, language: language, study: study, parsed: parsed, plan: plan
         ).script
     }
 
@@ -271,11 +271,11 @@ struct OpenRouterClient {
     /// The script plus what OpenRouter reports it cost, in US dollars (used by the evaluation).
     func explanationWithUsage(
         equation: String, context: String, history: String, language: String,
-        study: EquationStudyAction? = nil, parsed: ParsedStandaloneMath? = nil
+        study: EquationStudyAction? = nil, parsed: ParsedStandaloneMath? = nil, plan: String? = nil
     ) async throws -> (script: ExplanationScript, cost: Double?) {
         let (content, cost) = try await complete(
             system: ExplanationPrompt.system(language: language),
-            user: ExplanationPrompt.user(equation: equation, context: context, history: history, study: study, parsed: parsed),
+            user: ExplanationPrompt.user(equation: equation, context: context, history: history, study: study, parsed: parsed, plan: plan),
             schemaName: "explanation", schema: ExplanationPrompt.schema
         )
         return (try Self.script(fromContent: content), cost)

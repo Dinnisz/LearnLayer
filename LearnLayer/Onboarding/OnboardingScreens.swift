@@ -558,7 +558,7 @@ private struct DoneScreen: View {
             VStack(alignment: .leading, spacing: 14) {
                 tip("cursorarrow.click.2", "Hold ⌥ and click any question.")
                 tip("mic", "Hold Control + Option to talk to me.")
-                tip("cursorarrow.motionlines", "Hover the notch for your reviews and topics.")
+                tip("cursorarrow.motionlines", "Hover the notch for documents and memory.")
             }
             .frame(maxWidth: 380, alignment: .leading)
         }

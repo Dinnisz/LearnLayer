@@ -8,14 +8,14 @@ dá pistas, e só mostra a resolução completa se o aluno pedir.
 - **v1 = leitor de PDF próprio (PDFKit)**, não overlay sobre outras apps.
   Dá coordenadas exatas do texto, sem OCR, sem permissão de Gravação de Ecrã.
   O overlay universal (ScreenCaptureKit + Vision) fica para a v2.
-- **Pedagogia: o modelo escolhe o modo.** Fórmulas para perceber → modo direto
-  (explica logo com traços e gráfico). Algo que o aluno consegue resolver → modo
-  guiado: pergunta → no máximo uma pista → "Show me" mostra o resto de uma vez.
-  Nunca mostrar a resolução de um exercício de imediato (evidência: Bastani et al., PNAS 2025).
+- **Pedagogia: o plano é da app, o texto é do modelo.** Fórmulas para perceber → modo direto
+  (explica logo com traços e gráfico). Um exercício começa numa pista; a resolução completa
+  fica a um toque, salvo se o aluno disser "mostra tudo".
+  Nunca abrir a resolução de um exercício de imediato (evidência: Bastani et al., PNAS 2025).
   Pouco texto e poucos popups: os traços e o gráfico fazem o trabalho.
 - **Silêncio por defeito:** nada aparece sem um gesto do aluno. `Esc` fecha tudo.
 - **No máximo um elemento de explicação aberto de cada vez.**
-- **Único elemento fixo:** a pílula no notch (disciplina + revisões de hoje).
+- **Único elemento fixo:** a pílula no notch (disciplina, sem números nem selos).
 - Interface em **inglês** como língua base (development region `en`).
   Todos os textos visíveis num String Catalog (`Localizable.xcstrings`), nunca
   escritos diretamente no código, para mais tarde acrescentar pt-PT sem refazer nada.
@@ -58,4 +58,4 @@ dá pistas, e só mostra a resolução completa se o aluno pedir.
 4. Bolha de pergunta junto ao cursor; arrastar a curva muda `a`.
 5. Pílula no notch.
 6. Deteção real de equações no PDF + LLM a gerar o JSON de passos.
-7. Memória do aluno, disciplinas, repetição espaçada.
+7. Memória em rede e mapa visual (perguntas, explicações e conceitos; sem repetição espaçada).

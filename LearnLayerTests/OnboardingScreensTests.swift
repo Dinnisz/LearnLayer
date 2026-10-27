@@ -172,13 +172,13 @@ struct OnboardingScreensTests {
         #expect(HomeRoute.parse(URL(string: "learnlayer://settings/permissions")!) == .permissions)
         #expect(handle("learnlayer://reviews"))
         #expect(opened == 1)
-        #expect(navigator.route == .reviews)
+        #expect(navigator.route == .memory)
         #expect(!handle("https://example.com/learnlayer://settings"))
         #expect(!handle("file:///tmp/a.pdf"))
         // Ours but unknown: swallowed, so it is not mistaken for a document, and it opens nothing.
         #expect(handle("learnlayer://nowhere"))
         #expect(opened == 1)
-        #expect(navigator.route == .reviews)
+        #expect(navigator.route == .memory)
     }
 
     @Test func infoPlistRegistersTheScheme() throws {
@@ -215,7 +215,9 @@ struct OnboardingScreensTests {
             let text = portuguese(strings[key])?.lowercased() ?? ""
             for word in brazilian { #expect(!text.contains(word), "“\(key)” reads Brazilian: \(word)") }
         }
-        #expect(portuguese(strings["Hover the notch for your reviews and topics."])?.contains("temas") == true)
+        let notch = portuguese(strings["Hover the notch for documents and memory."])?.lowercased() ?? ""
+        #expect(notch.contains("documentos") && notch.contains("memória"))
+        #expect(!notch.contains("exame"))
     }
 
     // MARK: Voice clips
