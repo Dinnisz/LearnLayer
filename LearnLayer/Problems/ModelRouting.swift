@@ -36,7 +36,8 @@ enum ModelRouting {
 
     static let planKey = "learnLayerPlan"
 
-    /// A/B switch for the routing. `current` is the routing above (A);
+    /// Routing switch, `cheapFirst` by default (23/23 vs 22/23 for `current`
+    /// at about the same cost in the October paid A/B). `current` is the routing above (A);
     /// `cheapFirst` (B) answers first with Gemini or Haiku-with-thinking and
     /// leaves Sonnet to the existing escalations (a failed answer/symbolic
     /// check, unreadable JSON, no text in time). Set with
@@ -49,7 +50,7 @@ enum ModelRouting {
     static let configKey = "learnLayerRouting"
 
     static var config: Config {
-        Config(rawValue: UserDefaults.standard.string(forKey: configKey) ?? "") ?? .current
+        Config(rawValue: UserDefaults.standard.string(forKey: configKey) ?? "") ?? .cheapFirst
     }
 
     /// No payments yet: everyone is on the paid routing unless set to free.
