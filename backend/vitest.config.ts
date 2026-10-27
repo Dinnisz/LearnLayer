@@ -2,7 +2,7 @@ import { defineWorkersConfig } from "@cloudflare/vitest-pool-workers/config";
 
 export default defineWorkersConfig({
   test: {
-    exclude: ["**/node_modules/**", "**/dist/**", "test/social.test.ts"],
+    exclude: ["**/node_modules/**", "**/dist/**", "test/social.test.ts", "test-pg/**"],
     poolOptions: {
       workers: {
         wrangler: { configPath: "./wrangler.toml" },
