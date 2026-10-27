@@ -6,10 +6,12 @@
 import Foundation
 
 /// The switches in Settings › General and Permissions. Every one defaults to
-/// on, so a fresh install behaves exactly like before Settings existed.
+/// on, so a fresh install behaves exactly like before Settings existed. The one
+/// exception is the premium voice, which costs money per explanation and is opt-in.
 struct AppPreferences {
     static let anywhereKey = "anywhereEnabled"
     static let voiceKey = "voiceEnabled"
+    static let premiumVoiceKey = "premiumVoiceEnabled"
     static let mascotKey = "mascotEnabled"
     static let languageKey = "appLanguage"
     private static let systemLanguagesKey = "AppleLanguages"
@@ -38,6 +40,13 @@ struct AppPreferences {
     var voiceEnabled: Bool {
         get { defaults.object(forKey: Self.voiceKey) as? Bool ?? true }
         nonmutating set { defaults.set(newValue, forKey: Self.voiceKey) }
+    }
+
+    /// Off until the student asks for it. The paid pt-PT voice is the largest single cost of an
+    /// explanation (about $0.024), so by default the Mac's own voice reads aloud for free.
+    var premiumVoiceEnabled: Bool {
+        get { defaults.object(forKey: Self.premiumVoiceKey) as? Bool ?? false }
+        nonmutating set { defaults.set(newValue, forKey: Self.premiumVoiceKey) }
     }
 
     var mascotEnabled: Bool {

@@ -205,7 +205,10 @@ struct OpenRouterClient {
         if let url {
             snapshot.save(to: url)
             UsageLog.append(
-                UsageEntry(date: Date(), model: model, cost: billed, tokens: usage.billedTokens),
+                UsageEntry(
+                    date: Date(), model: model, cost: billed, tokens: usage.billedTokens,
+                    kind: SpeechPrice.isSpeechModel(model) ? UsageEntry.voiceKind : nil
+                ),
                 to: UsageLog.fileURL(besideLedger: url)
             )
         }

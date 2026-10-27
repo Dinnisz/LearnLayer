@@ -14,8 +14,10 @@ enum SpeechEngine: Equatable {
 }
 
 enum SpeechPlaybackPlan {
-    static func engine(hasAPIKey: Bool, attemptFailed: Bool) -> SpeechEngine {
-        if attemptFailed || !hasAPIKey { return .system }
+    /// `premiumVoice` is the student's opt-in (`AppPreferences.premiumVoiceEnabled`).
+    /// Without it the Mac speaks, whatever key is saved, and nothing is billed.
+    static func engine(hasAPIKey: Bool, attemptFailed: Bool, premiumVoice: Bool = true) -> SpeechEngine {
+        if attemptFailed || !hasAPIKey || !premiumVoice { return .system }
         return .openRouter
     }
 }
@@ -105,6 +107,11 @@ enum SpeechPrice {
     private static var loadedRates: [String: Double] = [:]
     /// Set once a models-API read has been started, so a later utterance does not wait on it.
     static var didAttemptRefresh = false
+
+    /// An ElevenLabs model id: a speech call, billed per character, not a text call.
+    static func isSpeechModel(_ model: String) -> Bool {
+        model.lowercased().hasPrefix("elevenlabs/")
+    }
 
     static func modelID(_ stored: String) -> String {
         let trimmed = stored.trimmingCharacters(in: .whitespacesAndNewlines)

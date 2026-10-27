@@ -14,6 +14,7 @@ struct GeneralSettingsTab: View {
     @State private var language = AppPreferences.standard.language
     @State private var shownLanguage = AppPreferences.standard.language
     @AppStorage(AppPreferences.voiceKey) private var voiceEnabled = true
+    @AppStorage(AppPreferences.premiumVoiceKey) private var premiumVoiceEnabled = false
     @AppStorage(AppPreferences.mascotKey) private var mascotEnabled = true
     @AppStorage(MascotColor.storageKey) private var mascotColor = MascotColor.default.rawValue
 
@@ -55,6 +56,11 @@ struct GeneralSettingsTab: View {
             }
             SettingsGroup(header: "Tutor") {
                 SettingsToggleRow(title: "Voice", detail: "Read explanations aloud.", isOn: $voiceEnabled)
+                SettingsToggleRow(
+                    title: "Premium voice",
+                    detail: "A studio-quality Portuguese voice. It is counted apart from explanations. Off, your Mac reads aloud for free.",
+                    isOn: $premiumVoiceEnabled
+                )
                 SettingsToggleRow(title: "Mascot", detail: "Show the animated mascot while it explains.", isOn: $mascotEnabled)
                 SettingsRow(title: "Mascot colour") {
                     HStack(spacing: 10) {
