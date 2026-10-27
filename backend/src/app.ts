@@ -14,10 +14,12 @@ import {
   verifyPaddleSignature,
 } from "./crypto";
 import { postGate } from "./gate";
-import { emailDomain, log } from "./log";
+import { alert, emailDomain, log } from "./log";
+import { canonicalEmail } from "./email";
+import { registerProdRoutes } from "./prod";
 import { clearOidcCache } from "./oidc";
 import { acceptPostedIdentity, appleConfigured, beginOAuth, finishApple, finishGoogle, googleConfigured, postedName, providerFlags } from "./oauth";
-import { applyPaddleNotification, createCheckout, createCustomerPortal, type PaddleNotification } from "./paddle";
+import { applyPaddleNotification, cancelSubscription, createCheckout, createCustomerPortal, type PaddleNotification } from "./paddle";
 import { proxyModel, spendGateName } from "./proxy";
 import { repoFor, resetMemory } from "./db/repo";
 import type { Env, Repo, Subscription, User } from "./types";
@@ -41,11 +43,28 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (headers) {
       for (const [key, value] of Object.entries(headers)) c.res.headers.set(key, value);
     }
-    if (c.req.path === "/health") return;
+    if (c.req.path.startsWith("/health")) return;
     log("http", { method: c.req.method, path: c.req.path, status: c.res.status, ms: Date.now() - started });
   });
 
   app.get("/health", (c) => c.json({ ok: true, service: "learnlayer-api" }));
+
+  // Readiness: also proves the database answers. Point uptime checks here.
+  app.get("/health/ready", async (c) => {
+    const started = Date.now();
+    try {
+      await repoFor(c.env).ping();
+      return c.json({ ok: true, service: "learnlayer-api", db: "ok", ms: Date.now() - started });
+    } catch (error) {
+      alert(c.env, "health.db_down", { message: error instanceof Error ? error.message : "unknown" }, c.executionCtx);
+      return c.json({ ok: false, service: "learnlayer-api", db: "down" }, 503);
+    }
+  });
+
+  app.onError((error, c) => {
+    alert(c.env, "http.unhandled", { method: c.req.method, path: c.req.path, message: error.message });
+    return c.json({ error: { code: "internal", message: "Something went wrong. Try again." } }, 500);
+  });
 
   app.get("/v1/plans", (c) => {
     const config = loadConfig(c.env);
@@ -65,7 +84,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const ip = c.req.header("cf-connecting-ip") ?? "local";
     const ipLimit = await postGate(c.env, `auth-ip:${ip}`, "/rate", { limit: config.authPerHour, windowMs: 60 * 60 * 1000 });
     if (!ipLimit.ok) return fail(c, 429, "rate_limited", "Too many attempts. Wait a minute and try again.");
-    const emailLimit = await postGate(c.env, `auth:${email}`, "/rate", { limit: config.authPerHour, windowMs: 60 * 60 * 1000 });
+    const emailLimit = await postGate(c.env, `auth:${canonicalEmail(email)}`, "/rate", { limit: config.authPerHour, windowMs: 60 * 60 * 1000 });
     if (!emailLimit.ok) return fail(c, 429, "rate_limited", "Too many attempts. Wait a minute and try again.");
 
     const repo = repoFor(c.env);
@@ -287,6 +306,14 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (opened instanceof Response) return opened;
     const body = await readJson(c);
     if (normalizeEmail(body.confirm) !== opened.user.email) return fail(c, 400, "confirm_email", "Type your email to confirm.");
+    // Stop billing first: if Paddle can't confirm the cancel, keep the account so the
+    // user isn't charged for something that no longer exists.
+    const sub = await opened.repo.getSubscription(opened.user.id);
+    const canceled = await cancelSubscription(c.env, sub?.paddleSubscriptionId ?? null);
+    if (canceled === "failed") {
+      alert(c.env, "account.delete.cancel_failed", { userId: opened.user.id }, c.executionCtx);
+      return fail(c, 502, "cancel_failed", "We couldn’t cancel your subscription. Nothing was deleted. Try again.");
+    }
     await opened.repo.deleteAccount(opened.user.id);
     setCookies(c, clearSessionCookies(cookieSecure(c.env, c.req.url)));
     log("account.deleted", { userId: opened.user.id });
@@ -308,9 +335,20 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const eventId = notification.event_id;
     if (!eventId) return fail(c, 400, "bad_request", "The webhook had no event id.");
     const repo = repoFor(c.env);
-    if (await repo.hasPaddleEvent(eventId)) return c.json({ ok: true, duplicate: true });
-    const applied = await applyPaddleNotification(repo, notification, new Date());
-    await repo.recordPaddleEvent(eventId, notification.event_type ?? "unknown", new Date());
+    // Claim first, then apply: two concurrent deliveries of one event can't both apply it.
+    // If applying throws, the claim is released so Paddle's retry can try again.
+    if (!(await repo.claimPaddleEvent(eventId, notification.event_type ?? "unknown", new Date()))) {
+      return c.json({ ok: true, duplicate: true });
+    }
+    let applied: boolean;
+    try {
+      applied = await applyPaddleNotification(repo, notification, new Date());
+    } catch (error) {
+      await repo.releasePaddleEvent(eventId);
+      alert(c.env, "billing.webhook.failed", { eventId, type: notification.event_type ?? "" }, c.executionCtx);
+      throw error;
+    }
+    await repo.finishPaddleEvent(eventId, new Date());
     log("billing.webhook", { eventId, type: notification.event_type ?? "", applied });
     return c.json({ ok: true, applied });
   });
@@ -326,6 +364,8 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (opened instanceof Response) return opened;
     return proxyModel(c, opened.repo, { userId: opened.user.id, plan: opened.plan }, "speech");
   });
+
+  registerProdRoutes(app, { openAccount, fail, readJson });
 
   app.post("/v1/test/reset", async (c) => {
     if (c.env.ENVIRONMENT !== "test") return c.notFound();
@@ -400,7 +440,7 @@ export function effectivePlan(sub: Subscription | null, plans: { free: PlanConfi
   return plans.free;
 }
 
-async function openAccount(c: AuthContext) {
+export async function openAccount(c: AuthContext) {
   const secret = requireSecret(c.env);
   if (secret instanceof Response) return secret;
   const auth = await readAuth(c, secret);
@@ -414,7 +454,7 @@ async function openAccount(c: AuthContext) {
   if (!user) return fail(c, 401, "unauthorized", "Sign in again.");
   const config = loadConfig(c.env);
   const plan = effectivePlan(await repo.getSubscription(user.id), config.plans, new Date());
-  return { repo, user, plan, userId: user.id };
+  return { repo, user, plan, userId: user.id, deviceId: auth.viaCookie ? null : auth.deviceId };
 }
 
 async function issueTokens(repo: Repo, user: User, deviceId: string, secret: string, accessTtl: number, refreshTtl: number, now: Date) {
@@ -449,6 +489,8 @@ async function readAuth(c: AuthContext, secret: string): Promise<Principal | Res
   if (match) {
     const claims = await verifyAccessToken(match[1], secret);
     if (!claims) return fail(c, 401, "unauthorized", "Sign in again.");
+    // A revoked device's access token stops working before it expires.
+    if (claims.did && !(await repoFor(c.env).isDeviceActive(claims.did))) return fail(c, 401, "unauthorized", "Sign in again.");
     return { userId: claims.sub, deviceId: claims.did, viaCookie: false };
   }
   const raw = readCookie(c.req.header("cookie"), "ll_session");

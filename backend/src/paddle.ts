@@ -119,3 +119,29 @@ export async function applyPaddleNotification(repo: Repo, notification: PaddleNo
   await repo.upsertSubscription(subscription);
   return true;
 }
+
+export type CancelResult = "canceled" | "skipped" | "failed";
+
+/**
+ * Cancels a subscription immediately, used before an account is erased so nobody is
+ * billed for a deleted account. Without an API key (tests, local) there is nothing to
+ * cancel. Live hosts stay refused like the rest of this sandbox-only build.
+ */
+export async function cancelSubscription(env: Env, subscriptionId: string | null): Promise<CancelResult> {
+  if (!subscriptionId) return "skipped";
+  if (!env.PADDLE_API_KEY) return "skipped";
+  if (!isSandboxPaddle(env)) return "failed";
+  try {
+    const response = await fetch(`${paddleBase(env)}/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.PADDLE_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ effective_from: "immediately" }),
+    });
+    // Already canceled counts as done.
+    if (response.ok) return "canceled";
+    const text = await response.text();
+    return text.includes("subscription_locked_canceled") || text.includes("already_canceled") ? "canceled" : "failed";
+  } catch {
+    return "failed";
+  }
+}

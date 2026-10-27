@@ -31,8 +31,21 @@ enum AIGateway {
     private static let openRouterChat = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
     private static let openRouterSpeech = URL(string: "https://openrouter.ai/api/v1/audio/speech")!
 
-    static func baseURL(environment: [String: String] = ProcessInfo.processInfo.environment) -> URL {
-        absoluteURL(environment["LEARNLAYER_API_BASE"], fallback: productionBase)
+    /// Plain http is only for a local `wrangler dev`. Release builds refuse it, so a
+    /// stray LEARNLAYER_API_BASE can't send tokens and questions unencrypted.
+    #if DEBUG
+    static let allowsInsecureAPIBase = true
+    #else
+    static let allowsInsecureAPIBase = false
+    #endif
+
+    static func baseURL(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        allowInsecure: Bool = allowsInsecureAPIBase
+    ) -> URL {
+        let url = absoluteURL(environment["LEARNLAYER_API_BASE"], fallback: productionBase)
+        if !allowInsecure, url.scheme?.lowercased() != "https" { return productionBase }
+        return url
     }
 
     /// The marketing site. Login, account and checkout live here, not in the app.
