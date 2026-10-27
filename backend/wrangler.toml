@@ -24,7 +24,7 @@ RATE_IP_PER_MINUTE = "90"
 AUTH_PER_HOUR = "8"
 # Public ids stay empty until they are set in the dashboard or in .dev.vars.
 # A real value in git would point every deploy at one person’s OAuth client.
-SITE_ORIGIN = "https://learnlayer-api-test.dinnisz.workers.dev"
+SITE_ORIGIN = ""
 GOOGLE_CLIENT_ID = ""
 GOOGLE_CLIENT_SECRET = ""
 APPLE_SERVICES_ID = ""
