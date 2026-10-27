@@ -62,7 +62,7 @@ struct PlanSettingsTab: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(currentID == "paid" ? "Monthly" : "Free").font(.system(size: 15, weight: .semibold))
-                    Text("A daily limit and %lld explanations a month.", allowance)
+                    Text("A daily limit and \(allowance) explanations a month.")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
