@@ -15,6 +15,9 @@ final class AccountModel {
     private(set) var plans: [PlanOffer] = []
     var isPresentingSignIn = false
     var banner: String?
+    /// Set when the server has newer terms or privacy versions than this account accepted.
+    var pendingConsent: ConsentVersions?
+    private(set) var devices: [RemoteDevice] = []
     private let client = BackendClient.live
 
     var isSignedIn: Bool { SessionStore.hasRefreshToken }
@@ -37,6 +40,10 @@ final class AccountModel {
         do {
             let me = try await client.me(accessToken: token)
             snapshot = me
+            SessionStore.rememberUserID(me.user.id)
+            if let status = try? await client.consents(accessToken: token) {
+                pendingConsent = Self.consentToAsk(status)
+            }
             let stored: ModelRouting.Plan = me.plan.id == "paid" ? .paid : .free
             UserDefaults.standard.set(stored.rawValue, forKey: ModelRouting.planKey)
             if me.usage.monthlyRequests >= me.usage.monthlyLimit || me.usage.dailyRequests >= me.usage.dailyLimit {
@@ -55,7 +62,86 @@ final class AccountModel {
         }
         SessionStore.clear()
         snapshot = nil
+        devices = []
+        pendingConsent = nil
         UserDefaults.standard.removeObject(forKey: ModelRouting.planKey)
+    }
+
+    // MARK: Consents, devices, export, delete
+
+    static func consentToAsk(_ status: ConsentStatus) -> ConsentVersions? {
+        status.upToDate ? nil : status.current
+    }
+
+    /// Records the versions shown in the sheet. A 409 means they changed meanwhile; ask again.
+    func acceptConsent() async -> Bool {
+        guard let versions = pendingConsent, let token = await SessionCoordinator.shared.accessToken(force: false) else { return false }
+        do {
+            try await client.acceptConsents(versions, accessToken: token)
+            pendingConsent = nil
+            return true
+        } catch let failure as BackendFailure where failure.code == "stale_version" {
+            if let status = try? await client.consents(accessToken: token) { pendingConsent = Self.consentToAsk(status) }
+            return false
+        } catch {
+            banner = String(localized: "Couldn’t reach LearnLayer. Try again.")
+            return false
+        }
+    }
+
+    /// Without the current terms the account can't be used, so declining signs out.
+    func declineConsent() async {
+        pendingConsent = nil
+        await signOut()
+    }
+
+    func loadDevices() async {
+        guard isSignedIn, let token = await SessionCoordinator.shared.accessToken(force: false) else {
+            devices = []
+            return
+        }
+        if let list = try? await client.devices(accessToken: token) {
+            devices = list.filter { !$0.revoked }.sorted { ($0.current ? 0 : 1, $0.name) < ($1.current ? 0 : 1, $1.name) }
+        }
+    }
+
+    func revoke(_ device: RemoteDevice) async {
+        guard let token = await SessionCoordinator.shared.accessToken(force: false) else { return }
+        do {
+            try await client.revokeDevice(device.id, accessToken: token)
+            await loadDevices()
+        } catch {
+            banner = String(localized: "Couldn’t remove that device. Try again.")
+        }
+    }
+
+    func exportData() async -> Data? {
+        guard let token = await SessionCoordinator.shared.accessToken(force: false) else { return nil }
+        return try? await client.exportAccount(accessToken: token)
+    }
+
+    enum DeleteResult: Equatable { case deleted, wrongEmail, billing, failed }
+
+    /// Deletes the account on the server, then forgets the session and the sync keys here.
+    func deleteAccount(confirmEmail: String) async -> DeleteResult {
+        guard let token = await SessionCoordinator.shared.accessToken(force: false) else { return .failed }
+        let userID = SessionStore.load()?.user.id ?? ""
+        do {
+            try await client.deleteAccount(confirmEmail: confirmEmail.trimmingCharacters(in: .whitespacesAndNewlines), accessToken: token)
+        } catch let failure as BackendFailure where failure.code == "confirm_email" {
+            return .wrongEmail
+        } catch let failure as BackendFailure where failure.code == "cancel_failed" {
+            return .billing
+        } catch {
+            return .failed
+        }
+        if !userID.isEmpty { BrainSyncController.shared.forget(userID: userID) }
+        SessionStore.clear()
+        snapshot = nil
+        devices = []
+        pendingConsent = nil
+        UserDefaults.standard.removeObject(forKey: ModelRouting.planKey)
+        return .deleted
     }
 
     /// Opens the website, which is where the account is created. The callback comes back as a URL.

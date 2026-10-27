@@ -34,6 +34,9 @@ struct HomeWindowView: View {
         .sheet(isPresented: $account.isPresentingSignIn) {
             SignInView()
         }
+        .sheet(isPresented: Binding(get: { account.pendingConsent != nil && !account.isPresentingSignIn }, set: { _ in })) {
+            ConsentSheet()
+        }
     }
 
     @ViewBuilder private var detail: some View {

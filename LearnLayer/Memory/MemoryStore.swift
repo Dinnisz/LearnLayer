@@ -406,6 +406,25 @@ final class MemoryStore: @unchecked Sendable {
         )
     }
 
+    /// Every node and edge, tombstones included, so a deletion reaches the other Macs.
+    func syncGraph() -> BrainGraph {
+        lock.lock()
+        defer { lock.unlock() }
+        return BrainGraph(nodes: snapshot.nodes, edges: snapshot.edges)
+    }
+
+    /// Takes what another Mac sent. The newer change wins per node and per edge.
+    /// Returns how many records changed here.
+    @discardableResult
+    func mergeSynced(_ remote: BrainGraph) -> Int {
+        lock.lock()
+        defer { saveAndUnlock() }
+        let merged = BrainMerge.merge(local: BrainGraph(nodes: snapshot.nodes, edges: snapshot.edges), remote: remote)
+        snapshot.nodes = merged.graph.nodes
+        snapshot.edges = merged.graph.edges
+        return merged.changed
+    }
+
     func analyticsEvent(area: String, concept: String?, kind: ExplanationKind, plan: ExplanationPlan, hintCount: Int, replayCount: Int) -> ExplainAnalyticsEvent? {
         lock.lock()
         defer { lock.unlock() }

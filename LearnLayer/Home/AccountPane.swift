@@ -51,6 +51,10 @@ struct AccountPane: View {
                     }
                 }
             }
+            if account.isSignedIn {
+                AccountDevicesGroup()
+                AccountDataGroup()
+            }
             SettingsGroup(header: "Your data") {
                 SettingsRow(title: "Delete local data", detail: "Remove what LearnLayer saved on this Mac.", systemImage: "trash") {
                     Button("Open Data & Privacy") { HomeNavigator.shared.select(.data) }

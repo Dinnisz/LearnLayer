@@ -114,7 +114,7 @@ struct BackendClient: Sendable {
         try await send(path: "/v1/billing/checkout", method: "POST", body: ["interval": interval], token: accessToken, as: CheckoutLink.self)
     }
 
-    private struct OKBody: Decodable { var ok: Bool? }
+    struct OKBody: Decodable { var ok: Bool? }
     private struct PlanList: Decodable { var plans: [PlanOffer] }
     private struct ErrorBody: Decodable {
         struct Detail: Decodable { var code: String?; var message: String? }
@@ -122,23 +122,34 @@ struct BackendClient: Sendable {
     }
 
     private func send<T: Decodable>(path: String, method: String, body: [String: String]?, token: String?, as type: T.Type) async throws -> T {
-        let url = AIGateway.endpoint(path, base: baseURL)
-        var request = URLRequest(url: url, timeoutInterval: 30)
-        request.httpMethod = method
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        }
-        let (data, response) = try await session.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let data = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        return try await send(path: path, method: method, json: data, token: token, as: type)
+    }
+
+    /// Any JSON body. Throws `BackendFailure` for a non-2xx answer.
+    func send<T: Decodable>(path: String, method: String, json: Data?, token: String?, as type: T.Type) async throws -> T {
+        let (status, data) = try await raw(path: path, method: method, json: json, token: token)
         guard (200..<300).contains(status) else {
             let parsed = try? JSONDecoder().decode(ErrorBody.self, from: data)
             throw BackendFailure(status: status, code: parsed?.error?.code ?? "http", message: parsed?.error?.message ?? "")
         }
         if T.self == OKBody.self, data.isEmpty { return OKBody() as! T }
         return try Self.decoder.decode(T.self, from: data)
+    }
+
+    /// The status and body as they came, for callers that read an error body themselves.
+    func raw(path: String, method: String, json: Data?, token: String?) async throws -> (Int, Data) {
+        let url = AIGateway.endpoint(path, base: baseURL)
+        var request = URLRequest(url: url, timeoutInterval: 30)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let json {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = json
+        }
+        let (data, response) = try await session.data(for: request)
+        return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
     }
 
     static let decoder: JSONDecoder = {

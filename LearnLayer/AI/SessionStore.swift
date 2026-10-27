@@ -15,9 +15,20 @@ enum SessionStore {
     private static let verifierAccount = "pkce-verifier"
     private static let stateAccount = "pkce-state"
     private static let emailKey = "learnLayerAccountEmail"
+    private static let userIDKey = "learnLayerAccountUserID"
     private static var cached: AuthTokens?
 
     static var hasRefreshToken: Bool { itemExists(refreshAccount) }
+
+    /// Sessions saved before the id was kept learn it from `/v1/me`.
+    static func rememberUserID(_ id: String) {
+        guard !id.isEmpty else { return }
+        UserDefaults.standard.set(id, forKey: userIDKey)
+        if let current = cached, current.user.id != id {
+            cached = AuthTokens(accessToken: current.accessToken, refreshToken: current.refreshToken, accessExpiresAt: current.accessExpiresAt,
+                                user: AccountUser(id: id, email: current.user.email, name: current.user.name))
+        }
+    }
 
     static func needsRefresh(expiresAt: Date, now: Date) -> Bool {
         expiresAt.timeIntervalSince(now) < 60
@@ -28,7 +39,7 @@ enum SessionStore {
         guard let access = read(accessAccount), let refresh = read(refreshAccount), let expiry = read(expiryAccount),
               let date = formatter.date(from: expiry) else { return nil }
         let email = UserDefaults.standard.string(forKey: emailKey) ?? ""
-        let tokens = AuthTokens(accessToken: access, refreshToken: refresh, accessExpiresAt: date, user: AccountUser(id: "", email: email))
+        let tokens = AuthTokens(accessToken: access, refreshToken: refresh, accessExpiresAt: date, user: AccountUser(id: UserDefaults.standard.string(forKey: userIDKey) ?? "", email: email))
         cached = tokens
         return tokens
     }
@@ -41,6 +52,7 @@ enum SessionStore {
             return false
         }
         UserDefaults.standard.set(tokens.user.email, forKey: emailKey)
+        if !tokens.user.id.isEmpty { UserDefaults.standard.set(tokens.user.id, forKey: userIDKey) }
         cached = tokens
         return true
     }
@@ -51,6 +63,7 @@ enum SessionStore {
         delete(expiryAccount)
         clearHandoff()
         UserDefaults.standard.removeObject(forKey: emailKey)
+        UserDefaults.standard.removeObject(forKey: userIDKey)
         cached = nil
     }
 

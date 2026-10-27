@@ -6425,6 +6425,356 @@
           }
         }
       }
+    },
+    "Devices" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos"
+          }
+        }
+      }
+    },
+    "Removing a device signs it out. Its memory key stops working there." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover um dispositivo termina a sessão nele. A chave da memória deixa de funcionar lá."
+          }
+        }
+      }
+    },
+    "No devices to show yet." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há dispositivos para mostrar."
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover"
+          }
+        }
+      }
+    },
+    "Remove this device?" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover este dispositivo?"
+          }
+        }
+      }
+    },
+    "%@ will be signed out." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A sessão em %@ vai ser terminada."
+          }
+        }
+      }
+    },
+    "Last used %@" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usado pela última vez a %@"
+          }
+        }
+      }
+    },
+    "Account data" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados da conta"
+          }
+        }
+      }
+    },
+    "Download my data" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarregar os meus dados"
+          }
+        }
+      }
+    },
+    "A JSON file with what the server keeps about your account." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um ficheiro JSON com o que o servidor guarda sobre a tua conta."
+          }
+        }
+      }
+    },
+    "Download…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarregar…"
+          }
+        }
+      }
+    },
+    "Delete account" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar conta"
+          }
+        }
+      }
+    },
+    "Deletes your account and everything the server keeps about it." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apaga a tua conta e tudo o que o servidor guarda sobre ela."
+          }
+        }
+      }
+    },
+    "Delete account…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar conta…"
+          }
+        }
+      }
+    },
+    "Couldn’t save the file." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível guardar o ficheiro."
+          }
+        }
+      }
+    },
+    "Delete your account?" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar a tua conta?"
+          }
+        }
+      }
+    },
+    "This deletes your account, your devices, your synced memory and your subscription on the server. What is on this Mac stays until you delete it in Data & Privacy. This can’t be undone." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isto apaga a tua conta, os teus dispositivos, a memória sincronizada e a subscrição no servidor. O que está neste Mac fica até o apagares em Dados e privacidade. Não é possível desfazer."
+          }
+        }
+      }
+    },
+    "Type your email to confirm" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escreve o teu email para confirmar"
+          }
+        }
+      }
+    },
+    "That isn’t the email of this account." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esse não é o email desta conta."
+          }
+        }
+      }
+    },
+    "We couldn’t cancel your subscription. Nothing was deleted. Try again." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível cancelar a subscrição. Nada foi apagado. Tenta outra vez."
+          }
+        }
+      }
+    },
+    "Couldn’t remove that device. Try again." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível remover esse dispositivo. Tenta outra vez."
+          }
+        }
+      }
+    },
+    "Before you continue" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de continuar"
+          }
+        }
+      }
+    },
+    "To use your LearnLayer account, accept the Terms of Use and the Privacy Policy." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para usares a tua conta LearnLayer, aceita os Termos de Utilização e a Política de Privacidade."
+          }
+        }
+      }
+    },
+    "Read the Terms of Use" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler os Termos de Utilização"
+          }
+        }
+      }
+    },
+    "Read the Privacy Policy" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler a Política de Privacidade"
+          }
+        }
+      }
+    },
+    "Accept and continue" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceitar e continuar"
+          }
+        }
+      }
+    },
+    "Sync status" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado da sincronização"
+          }
+        }
+      }
+    },
+    "Sync now" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar agora"
+          }
+        }
+      }
+    },
+    "Not synced yet." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não sincronizado."
+          }
+        }
+      }
+    },
+    "Syncing…" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A sincronizar…"
+          }
+        }
+      }
+    },
+    "Synced %@." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizado a %@."
+          }
+        }
+      }
+    },
+    "Waiting for another of your Macs to share the key. Open LearnLayer there." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À espera de que outro dos teus Macs partilhe a chave. Abre o LearnLayer nesse Mac."
+          }
+        }
+      }
+    },
+    "Offline. Your memory stays on this Mac and syncs later." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem ligação. A tua memória fica neste Mac e sincroniza mais tarde."
+          }
+        }
+      }
+    },
+    "Sign in to sync your memory." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sessão para sincronizar a tua memória."
+          }
+        }
+      }
+    },
+    "Couldn’t sync. Your memory on this Mac is unchanged." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível sincronizar. A tua memória neste Mac não foi alterada."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
