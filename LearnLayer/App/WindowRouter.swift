@@ -17,6 +17,16 @@ extension Notification.Name {
 enum WindowRouter {
     /// Scene id of the one LearnLayer window.
     static let homeWindowID = "home"
+    /// Scene id of the PDF reader windows.
+    static let readerWindowID = "reader"
+
+    /// A study request that arrived while no reader window existed; the next reader takes it.
+    static var pendingStudy: [AnyHashable: Any]?
+
+    /// True while a reader window is on screen.
+    static var hasReaderWindow: Bool {
+        NSApp.windows.contains { $0.isVisible && $0.identifier?.rawValue.hasPrefix(readerWindowID) == true }
+    }
 
     /// How to open the one SwiftUI window. SwiftUI views fill this from `openWindow`.
     struct Openers {

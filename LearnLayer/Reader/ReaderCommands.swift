@@ -3,7 +3,9 @@
 //  LearnLayer
 //
 
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension FocusedValues {
     @Entry var reader: ReaderModel?
@@ -17,9 +19,18 @@ struct ReaderCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open…") { reader?.isImporterPresented = true }
-                .keyboardShortcut("o")
-                .disabled(reader == nil)
+            Button("Open…") {
+                if let reader {
+                    reader.isImporterPresented = true
+                } else {
+                    // No reader open (e.g. from the LearnLayer window): pick a PDF, then a reader opens for it.
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.pdf]
+                    panel.allowsMultipleSelection = false
+                    if panel.runModal() == .OK, let url = panel.url { DocumentInbox.shared.receive([url]) }
+                }
+            }
+            .keyboardShortcut("o")
         }
 
         CommandGroup(before: .toolbar) {
