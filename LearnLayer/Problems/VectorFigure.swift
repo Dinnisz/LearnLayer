@@ -91,6 +91,27 @@ nonisolated struct VectorFigure: @unchecked Sendable {
         var ink: NSColor = .white
         var accent: NSColor = .systemBlue
         var fontName = "STIXTwoText"
+        /// The few hues a coloured mark can keep (red, orange, green, blue, purple): colour that means something
+        /// on the page (a wire, a curve, a pen) stays distinguishable without leaving the system's palette.
+        var red: NSColor = .systemRed
+        var orange: NSColor = .systemOrange
+        var green: NSColor = .systemGreen
+        var purple: NSColor = .systemPurple
+
+        /// The palette colour nearest in hue to a saturated PDF colour.
+        func tint(for color: VectorFigure.Color) -> NSColor {
+            let source = NSColor(srgbRed: color.r, green: color.g, blue: color.b, alpha: 1)
+            var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+            source.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+            let degrees = hue * 360
+            switch degrees {
+            case ..<18, 335...: return red
+            case ..<70: return orange
+            case ..<170: return green
+            case ..<255: return accent
+            default: return purple
+            }
+        }
     }
 
     /// The size the figure has when drawn at `scale` points per page point.
@@ -101,7 +122,7 @@ nonisolated struct VectorFigure: @unchecked Sendable {
 
     /// Draws into `rect` of a flipped (top-left origin) context, uniformly scaled to fit and
     /// centred. Colours are mapped onto the theme: dark ink becomes the ink, anything saturated the
-    /// accent, light fills (paper) nothing.
+    /// a hue of the small palette, light fills (paper) nothing.
     func draw(in rect: CGRect, context: CGContext, theme: Theme = Theme()) {
         let box = bounds
         guard !box.isNull, box.width > 0, box.height > 0 else { return }
@@ -121,7 +142,7 @@ nonisolated struct VectorFigure: @unchecked Sendable {
                 var transform = place
                 guard let path = shape.path.copy(using: &transform) else { continue }
                 context.addPath(path)
-                context.setFillColor((Self.isAccent(fill) ? theme.accent : theme.ink).cgColor)
+                context.setFillColor((Self.isAccent(fill) ? theme.tint(for: fill) : theme.ink).cgColor)
                 context.fillPath()
                 continue
             }
@@ -152,7 +173,7 @@ nonisolated struct VectorFigure: @unchecked Sendable {
         let luminance = 0.299 * color.r + 0.587 * color.g + 0.114 * color.b
         let saturation = max(color.r, color.g, color.b) - min(color.r, color.g, color.b)
         if luminance > 0.93, saturation < 0.15 { return nil }
-        if saturation > 0.35 { return theme.accent.withAlphaComponent(filled ? 0.28 : 1) }
+        if saturation > 0.35 { return theme.tint(for: color).withAlphaComponent(filled ? 0.28 : 1) }
         if filled {
             // Small solid marks (arrowheads, junction dots) are ink; big areas only a tint.
             if luminance < 0.35 { return theme.ink.withAlphaComponent(share < 0.04 ? 1 : 0.16) }
@@ -226,10 +247,31 @@ nonisolated final class VectorPage: @unchecked Sendable {
         // Labels sit on or beside the drawing; a word further out is the statement's (the end of a line, say).
         var drawing = CGRect.null
         for index in taken { drawing = drawing.union(shapes[index].bounds) }
-        let inside = runs.indices.filter { index in
+        func isShortLabel(_ run: VectorFigure.Run) -> Bool {
+            run.glyphs > 0 && run.glyphs <= 10 && run.text.split(separator: " ").count <= 2
+        }
+        var inside = runs.indices.filter { index in
             let rect = runs[index].rect
             guard loose.contains(CGPoint(x: rect.midX, y: rect.midY)) else { return false }
             return drawing.isNull || rect.intersects(drawing.insetBy(dx: -(2.2 * rect.height + 4), dy: -(2.2 * rect.height + 4)))
+        }
+        // The Mac's box can stop short of a terminal name or a value at the edge ("a", "b", "2 kΩ", its Ω a run
+        // of its own): a short label touching the drawing, or a label already kept, belongs to the figure.
+        if !drawing.isNull {
+            var have = Set(inside)
+            for _ in 0..<2 {
+                for index in runs.indices where !have.contains(index) && isShortLabel(runs[index]) {
+                    let rect = runs[index].rect
+                    let reach = 1.2 * rect.height + 4
+                    let nearDrawing = rect.intersects(drawing.insetBy(dx: -reach, dy: -reach))
+                    let nearLabel = have.contains { other in
+                        isShortLabel(runs[other]) && abs(runs[other].rect.midY - rect.midY) < 0.6 * rect.height
+                            && rect.intersects(runs[other].rect.insetBy(dx: -0.5 * rect.height, dy: 0))
+                    }
+                    if nearDrawing || nearLabel { have.insert(index) }
+                }
+            }
+            inside = runs.indices.filter { have.contains($0) }
         }
         let prose = Self.proseRuns(inside.map { ($0, runs[$0]) })
         let keptRuns = Set(inside.filter { !prose.contains($0) })

@@ -98,15 +98,46 @@ struct VectorFigureTests {
         #expect(!figure.isDrawable)
     }
 
-    @Test func themeMapsPaperToNothingAndColoursToTheAccent() {
+    @Test func themeMapsPaperToNothingAndColoursToTheSmallPalette() {
         let theme = VectorFigure.Theme()
         #expect(VectorFigure.paint(.init(r: 1, g: 1, b: 1), filled: true, share: 0.5, theme: theme) == nil)
         #expect(VectorFigure.paint(.init(r: 0, g: 0, b: 0), filled: false, share: 0, theme: theme)?.alphaComponent == 1)
-        let blue = VectorFigure.paint(.init(r: 0.9, g: 0.1, b: 0.1), filled: false, share: 0, theme: theme)
-        #expect(blue?.alphaComponent == 1 && blue != theme.ink)
+        let red = VectorFigure.paint(.init(r: 0.9, g: 0.1, b: 0.1), filled: false, share: 0, theme: theme)
+        #expect(red?.alphaComponent == 1 && red != theme.ink)
         // A big dark area is a tint, a small dark mark is ink.
         #expect(VectorFigure.paint(.init(r: 0, g: 0, b: 0), filled: true, share: 0.5, theme: theme)?.alphaComponent ?? 1 < 0.3)
         #expect(VectorFigure.paint(.init(r: 0, g: 0, b: 0), filled: true, share: 0.01, theme: theme)?.alphaComponent == 1)
+    }
+
+    @Test func coloursKeepTheirMeaningInASmallPalette() {
+        let theme = VectorFigure.Theme()
+        let red = theme.tint(for: .init(r: 0.9, g: 0.1, b: 0.1))
+        let green = theme.tint(for: .init(r: 0.1, g: 0.7, b: 0.2))
+        let blue = theme.tint(for: .init(r: 0.1, g: 0.2, b: 0.9))
+        let orange = theme.tint(for: .init(r: 1, g: 0.55, b: 0.05))
+        #expect(red == theme.red && green == theme.green && blue == theme.accent && orange == theme.orange)
+        #expect(Set([red, green, blue, orange]).count == 4)
+        // Painted through the theme, a red wire and a green wire stay different colours, neither is ink.
+        let wire = VectorFigure.paint(.init(r: 0.9, g: 0.1, b: 0.1), filled: false, share: 0, theme: theme)
+        let other = VectorFigure.paint(.init(r: 0.1, g: 0.7, b: 0.2), filled: false, share: 0, theme: theme)
+        #expect(wire != other && wire != theme.ink && other != theme.ink)
+    }
+
+    @Test func keepsShortLabelsJustOutsideTheDetectedBox() throws {
+        let page = try page { context in
+            circuit(context)
+            label("a", at: CGPoint(x: 8, y: 91), size: 12, in: context)
+            // A value at the far edge, its unit a run of its own, and a stray letter far from the drawing.
+            label("2 k", at: CGPoint(x: 246, y: 91), size: 12, in: context)
+            label("W", at: CGPoint(x: 264, y: 91), size: 12, in: context)
+            label("Q", at: CGPoint(x: 285, y: 30), size: 12, in: context)
+        }
+        let figure = try #require(VectorPage.of(page)?.figure(in: CGRect(x: 30, y: 50, width: 210, height: 110)))
+        let texts = figure.labels.map(\.text)
+        #expect(texts.contains("a"))
+        #expect(texts.contains("2 k") && texts.contains("W"))
+        #expect(texts.contains("R1"))
+        #expect(!texts.contains("Q"))
     }
 
     @Test func placesAPictureOnItsPageFromLines() throws {
