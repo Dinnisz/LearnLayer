@@ -8,6 +8,9 @@ import ImageIO
 import Observation
 import SwiftUI
 import Vision
+import os
+
+private let anywhereLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "ClickMonitor")
 
 /// LearnLayer in any app: ⌥-click a question and the same stage as in the
 /// reader opens over that app, the question written out from its text.
@@ -33,6 +36,7 @@ final class AnywhereController {
     /// ⌥-click elsewhere says what to do, and listening starts by itself as
     /// soon as the permission is back.
     func startIfAllowed() {
+        anywhereLog.info("startIfAllowed: anywhereEnabled=\(AppPreferences.standard.anywhereEnabled, privacy: .public) AXIsProcessTrusted=\(AccessibilityReader.isTrusted, privacy: .public)")
         // Turned off in Settings: nothing is installed or watched.
         guard AppPreferences.standard.anywhereEnabled else {
             stopListening()
@@ -61,6 +65,7 @@ final class AnywhereController {
             }
         }
         model.isEnabled = monitor.start()
+        anywhereLog.info("startIfAllowed: tap running=\(self.model.isEnabled, privacy: .public)")
         if !model.isEnabled { watchWhileUntrusted(); return }
         refreshOwnWindowFrames()
         AccessibilityReader.enableRunningBrowsers()
@@ -92,8 +97,9 @@ final class AnywhereController {
         guard framesTimer == nil else { return }
         let update: @MainActor () -> Void = {
             let top = NSScreen.screens.first?.frame.maxY ?? 0
-            ClickMonitor.shared.ownWindowFrames = NSApp.windows
-                .filter { $0.isVisible && !($0 is StagePanel) }
+            let own = NSApp.windows.filter { $0.isVisible && !($0 is StagePanel) }
+            ClickMonitor.shared.ownWindowNumbers = Set(own.map(\.windowNumber))
+            ClickMonitor.shared.ownWindowFrames = own
                 .map { CGRect(x: $0.frame.minX, y: top - $0.frame.maxY, width: $0.frame.width, height: $0.frame.height) }
         }
         update()
@@ -166,6 +172,7 @@ final class AnywhereController {
     private var clickGeneration = 0
 
     private func optionClick(at point: CGPoint) {
+        anywhereLog.info("optionClick handled on main at \(point.x, privacy: .public),\(point.y, privacy: .public)")
         clickGeneration += 1
         let generation = clickGeneration
         if model.question != nil { finishClosing() }
