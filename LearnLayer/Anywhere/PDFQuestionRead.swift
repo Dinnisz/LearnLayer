@@ -1,0 +1,233 @@
+//
+//  PDFQuestionRead.swift
+//  LearnLayer
+//
+
+import AppKit
+import PDFKit
+
+/// A question read from the PDF a window shows (Preview, or any viewer that tells Accessibility which file it has
+/// open), found from where the student clicked: the page is placed on the screen from the lines the Mac read,
+/// the click becomes a point on the page, and the question there comes from the PDF's own text layer and paths.
+/// Its words are typeset by the app and its figures redrawn from the page's vectors; a picture of the page is
+/// only ever a stand-in for a figure that is itself a raster image, and is cut from the PDF, never from the screen.
+nonisolated struct PDFQuestionRead {
+    /// The question as the PDF's text layer has it, with the words of its figures left out of its text.
+    let exam: ExamQuestion
+    let transcription: QuestionTranscription
+    /// Each figure's box as a share of the question's area (top-left origin), in the order they sit.
+    let figureBoxes: [CGRect]
+    /// The question's area on the page, in screen points (global, top-left origin).
+    let screenFrame: CGRect
+    /// Asks the page for the drawing in a share of the question's area.
+    let lookup: VectorFigureLookup
+    /// The question's area drawn from the PDF, for a figure that is a picture (nil when it has none).
+    let picture: Data?
+    /// The question's width on screen, for placing shares.
+    let pictureWidth: CGFloat
+    /// What the model gets to see: the page's area, drawn from the PDF (empty when there is no figure).
+    let modelImages: [Data]
+    let page: PDFPage
+    let placement: PDFFigureSource.Placement
+
+    var hasFigure: Bool { !figureBoxes.isEmpty }
+
+    // MARK: Reading
+
+    /// The question at `point` (global, top-left) of a window showing `document`, from the lines read on a
+    /// picture of that window. Nil when the page can't be placed or the point is not in a question.
+    static func read(
+        lines: [QuestionLocator.Line], at point: CGPoint, in document: PDFDocument
+    ) -> PDFQuestionRead? {
+        guard let placement = PDFFigureSource.place(lines: lines, in: document), placement.residual <= 4 else { return nil }
+        let page = placement.page
+        let click = point.applying(placement.place)
+        guard page.bounds(for: .mediaBox).contains(click),
+              let question = question(at: click, on: page) else { return nil }
+        return make(question, on: page, placement: placement)
+    }
+
+    /// The question the page point is in: the nearest label above it whose area (down to the next label of its
+    /// column) holds the point.
+    static func question(at click: CGPoint, on page: PDFPage) -> ExamQuestion? {
+        let all = QuestionDetector.questions(on: page)
+        return all
+            .filter { $0.labelBounds.maxY >= click.y - 2 }
+            .sorted { $0.labelBounds.maxY - click.y < $1.labelBounds.maxY - click.y }
+            .first { questionArea(of: $0, among: all).insetBy(dx: -20, dy: 0).contains(click) }
+    }
+
+    /// Where a question is on the page: from just under its label to just above the next label of its column
+    /// (or where its own text ends), across the column. The detector's box follows the order the text is stored
+    /// in, which for a figure's labels is not the order they are printed in.
+    static func questionArea(of question: ExamQuestion, among all: [ExamQuestion]) -> CGRect {
+        let label = question.labelBounds
+        let top = label.maxY + 3
+        let column = all.filter { abs($0.labelBounds.minX - label.minX) < 60 && $0.labelBounds.midY < label.midY - 2 }
+        let bottom = column.map { $0.labelBounds.maxY + 2 }.max() ?? question.bounds.minY
+        let right = max(question.bounds.maxX, all.filter { abs($0.labelBounds.minX - label.minX) < 60 }.map(\.bounds.maxX).max() ?? 0)
+        let left = label.minX - 6
+        return CGRect(x: left, y: min(bottom, top - 10), width: max(right - left, 20), height: max(top - min(bottom, top - 10), 10))
+    }
+
+    static func make(_ question: ExamQuestion, on page: PDFPage, placement: PDFFigureSource.Placement) -> PDFQuestionRead? {
+        let area = questionArea(of: question, among: QuestionDetector.questions(on: page))
+        guard area.width > 20, area.height > 8 else { return nil }
+        let vectors = VectorPage.of(page)
+        // Figures: what the page draws in the question's area, whole with the labels that belong to it.
+        var figureRects: [CGRect] = []
+        for box in vectors?.drawnBoxes(in: area.insetBy(dx: 4, dy: 2)) ?? [] {
+            var rect = box
+            if let figure = vectors?.figure(in: box), figure.isDrawable { rect = box.union(figure.region).union(figure.bounds) }
+            figureRects.append(rect)
+        }
+        figureRects = merged(figureRects)
+
+        let text = statement(in: area, fallback: question.text, on: page, minus: figureRects)
+        var blocks = blocks(of: text, figures: [])
+        let shares = figureRects.map { share(of: $0, in: area) }
+        let figureBlocks = shares.map {
+            QuestionTranscription.Block(type: "figure", text: nil, box: [$0.minX, $0.minY, $0.width, $0.height].map(Double.init), caption: nil)
+        }
+        // Between the statement and its options, where the page has the drawing beside them.
+        let optionAt = blocks.firstIndex { Self.isOption($0.text ?? "") } ?? blocks.count
+        blocks.insert(contentsOf: figureBlocks, at: optionAt)
+
+        let scale = 1 / max(placement.pageUnitsPerPoint, 0.01)
+        let clean = ExamQuestion(
+            label: question.label, group: question.group, pageIndex: question.pageIndex, labelBounds: question.labelBounds,
+            bounds: area, text: text, groupText: question.groupLabels.count > 1 ? question.groupText : text,
+            groupLabels: question.groupLabels, groupBounds: question.groupBounds, startsOnPreviousPage: question.startsOnPreviousPage,
+            statementBounds: question.statementBounds
+        )
+        let lookup: VectorFigureLookup = { share in
+            let rect = CGRect(
+                x: area.minX + share.minX * area.width, y: area.maxY - (share.minY + share.height) * area.height,
+                width: share.width * area.width, height: share.height * area.height
+            )
+            guard let figure = VectorPage.of(page)?.figure(in: rect), figure.isDrawable else { return nil }
+            return VectorPick(figure: figure, scale: scale)
+        }
+        let screen = area.applying(placement.toScreen)
+        return PDFQuestionRead(
+            exam: clean, transcription: QuestionTranscription(blocks: blocks), figureBoxes: shares, screenFrame: screen, lookup: lookup,
+            picture: figureRects.isEmpty ? nil : render(area, on: page),
+            pictureWidth: area.width * scale,
+            modelImages: figureRects.isEmpty ? [] : (PageImage.jpeg(of: area, on: page).map { [$0] } ?? []),
+            page: page, placement: placement
+        )
+    }
+
+    // MARK: Text
+
+    /// The words of the question without those inside its figures: the area minus each figure's box, read
+    /// above, beside and below it, so no label of a circuit lands in the middle of a sentence.
+    static func statement(in region: CGRect, fallback: String, on page: PDFPage, minus figures: [CGRect]) -> String {
+        var pieces = [region.insetBy(dx: 2, dy: 1)]
+        for figure in figures {
+            pieces = pieces.flatMap { subtract(figure.insetBy(dx: -1, dy: -1), from: $0) }
+        }
+        // Reading order: top to bottom, and left to right on one level.
+        pieces.sort { abs($0.maxY - $1.maxY) > 2 ? $0.maxY > $1.maxY : $0.minX < $1.minX }
+        var out: [String] = []
+        for piece in pieces where piece.width > 3 && piece.height > 3 {
+            guard let string = page.selection(for: piece)?.string else { continue }
+            for line in string.split(whereSeparator: \.isNewline) {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if !trimmed.isEmpty, out.last != trimmed { out.append(trimmed) }
+            }
+        }
+        // A page number at the foot of the page is not the question's.
+        if let last = out.last, last.count <= 3, last.allSatisfy(\.isNumber) { out.removeLast() }
+        let text = TextNormalizer.normalize(out.joined(separator: "\n").replacingOccurrences(of: "ℎ", with: "h"))
+            // A subscript the page sets apart ("V 5") is the symbol's own ("V5").
+            .replacingOccurrences(of: #"\b([VIRCLPQU]) (\d)\b"#, with: "$1$2", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+        // A page whose text can't be read by area: the question's own text, labels and all, is better than none.
+        return text.count >= max(8, fallback.count / 4) ? text : fallback
+    }
+
+    /// What is left of `rect` when `hole` is taken out: the strips above, below and beside it.
+    static func subtract(_ hole: CGRect, from rect: CGRect) -> [CGRect] {
+        guard rect.intersects(hole) else { return [rect] }
+        var out: [CGRect] = []
+        if hole.maxY < rect.maxY { out.append(CGRect(x: rect.minX, y: hole.maxY, width: rect.width, height: rect.maxY - hole.maxY)) }
+        if hole.minY > rect.minY { out.append(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: hole.minY - rect.minY)) }
+        let bandMinY = max(rect.minY, hole.minY), bandMaxY = min(rect.maxY, hole.maxY)
+        if hole.minX > rect.minX { out.append(CGRect(x: rect.minX, y: bandMinY, width: hole.minX - rect.minX, height: bandMaxY - bandMinY)) }
+        if hole.maxX < rect.maxX { out.append(CGRect(x: hole.maxX, y: bandMinY, width: rect.maxX - hole.maxX, height: bandMaxY - bandMinY)) }
+        return out
+    }
+
+    /// The statement as a paragraph (its lines wrapped by the page, joined), and the options one to a line.
+    static func blocks(of text: String, figures: [QuestionTranscription.Block]) -> [QuestionTranscription.Block] {
+        var paragraphs: [[String]] = []
+        for raw in text.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "$", with: "")
+            guard !line.isEmpty else { continue }
+            if paragraphs.isEmpty || isOption(line) { paragraphs.append([line]) } else { paragraphs[paragraphs.count - 1].append(line) }
+        }
+        var blocks: [QuestionTranscription.Block] = []
+        var options: [String] = []
+        func flush() {
+            if !options.isEmpty { blocks.append(.init(type: "text", text: options.joined(separator: "\n"))); options = [] }
+        }
+        for paragraph in paragraphs {
+            let joined = paragraph.joined(separator: " ")
+            if isOption(joined) { options.append(joined) } else { flush(); blocks.append(.init(type: "text", text: joined)) }
+        }
+        flush()
+        return blocks + figures
+    }
+
+    /// "A. …", "B) …", "(c) …": a line that starts an option.
+    static func isOption(_ line: String) -> Bool {
+        line.range(of: #"^\s*\(?[A-Ha-h][.)]\s"#, options: .regularExpression) != nil
+    }
+
+    // MARK: Geometry
+
+    /// `rect` (page points) as a share of `area`, top-left origin.
+    static func share(of rect: CGRect, in area: CGRect) -> CGRect {
+        let clipped = rect.intersection(area)
+        guard !clipped.isNull else { return .zero }
+        return CGRect(
+            x: (clipped.minX - area.minX) / area.width, y: (area.maxY - clipped.maxY) / area.height,
+            width: clipped.width / area.width, height: clipped.height / area.height
+        )
+    }
+
+    /// Boxes that overlap or nearly touch are one figure.
+    static func merged(_ rects: [CGRect]) -> [CGRect] {
+        var list = rects
+        var changed = true
+        while changed {
+            changed = false
+            outer: for i in list.indices {
+                for j in list.indices where j > i && list[i].insetBy(dx: -3, dy: -3).intersects(list[j]) {
+                    list[i] = list[i].union(list[j])
+                    list.remove(at: j)
+                    changed = true
+                    break outer
+                }
+            }
+        }
+        return list.sorted { abs($0.maxY - $1.maxY) > 12 ? $0.maxY > $1.maxY : $0.minX < $1.minX }
+    }
+
+    /// `area` of `page` drawn at three times its size, as a JPEG: where a figure can't be redrawn (a scan, a photo),
+    /// this is cut from, so the crop comes from the PDF and not from the screen.
+    static func render(_ area: CGRect, on page: PDFPage) -> Data? {
+        let scale: CGFloat = min(3, 2400 / max(area.width, area.height))
+        let width = Int(area.width * scale), height = Int(area.height * scale)
+        guard width > 0, height > 0, let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        context.setFillColor(.white)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: -area.minX, y: -area.minY)
+        page.draw(with: .mediaBox, to: context)
+        return context.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .jpeg, properties: [.compressionFactor: 0.9]) }
+    }
+}
