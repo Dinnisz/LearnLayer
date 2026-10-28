@@ -413,11 +413,11 @@ final class AnywhereController {
             regionLog.info("pdf question: no PDF behind the window")
             return nil
         }
-        let lines = QuestionLocator.readLines(window.image, size: window.frame.size, accurate: false).map {
+        let lines = QuestionLocator.readLines(QuestionLocator.opaque(window.image), size: window.frame.size, accurate: false).map {
             QuestionLocator.Line(text: $0.text, rect: $0.rect.offsetBy(dx: window.frame.minX, dy: window.frame.minY))
         }
         guard let read = PDFQuestionRead.read(lines: lines, at: point, in: document) else {
-            regionLog.info("pdf question: \(url.lastPathComponent, privacy: .public) not placed or no question under the click (\(PDFFigureSource.diagnostic, privacy: .public))")
+            regionLog.info("pdf question: \(url.lastPathComponent, privacy: .public) read \(lines.count, privacy: .public) lines, not placed or no question under the click (\(PDFFigureSource.diagnostic, privacy: .public))")
             return nil
         }
         regionLog.info("pdf question \(url.lastPathComponent, privacy: .public) page \(document.index(for: read.page) + 1, privacy: .public) label \(read.exam.label, privacy: .public) figures \(read.figureBoxes.count, privacy: .public) anchors \(read.placement.anchors, privacy: .public) residual \(read.placement.residual, privacy: .public)")

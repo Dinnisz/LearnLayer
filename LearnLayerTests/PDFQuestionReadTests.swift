@@ -147,6 +147,26 @@ struct PDFQuestionReadTests {
         #expect(read.exam.label == "2")
     }
 
+    /// A window picture has an alpha channel (screencapture): read as it is, its clear background is black and
+    /// nothing is found. The reading flattens it on white first.
+    @Test func aPictureWithAlphaIsReadOnWhite() throws {
+        let width = 900, height = 160
+        let context = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.clear(CGRect(x: 0, y: 0, width: width, height: height))
+        let font = CTFontCreateWithName("Helvetica" as CFString, 40, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(
+            string: "Questao 1 equivalent resistance", attributes: [.font: font, .foregroundColor: CGColor(gray: 0, alpha: 1)]
+        ))
+        context.textPosition = CGPoint(x: 20, y: 60)
+        CTLineDraw(line, context)
+        let image = try #require(context.makeImage())
+        let lines = QuestionLocator.readLines(QuestionLocator.opaque(image), size: CGSize(width: width, height: height), accurate: false)
+        #expect(lines.contains { PDFFigureSource.fold($0.text).contains("equivalent") })
+    }
+
     @Test func aPageNotInTheDocumentIsNotPlaced() throws {
         let document = try document()
         let other = [

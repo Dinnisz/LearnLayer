@@ -330,7 +330,7 @@ nonisolated enum QuestionLocator {
     // MARK: Picture
 
     /// The picture on white: a transparent background would read as black.
-    private static func opaque(_ image: CGImage) -> CGImage {
+    static func opaque(_ image: CGImage) -> CGImage {
         switch image.alphaInfo {
         case .none, .noneSkipFirst, .noneSkipLast: return image
         default: break
