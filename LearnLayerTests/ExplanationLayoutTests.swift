@@ -131,6 +131,78 @@ struct ExplanationLayoutTests {
         #expect(MascotHome.point(corner: .topLeading, in: size, anchor: nan) == MascotPoint(x: inset, y: inset))
     }
 
+    @Test func theCornerClearsADockOnTheBottomLeftOrRight() {
+        let size = CGSize(width: 1440, height: 900)
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let margin = Double(MascotScreenClearance.margin)
+        let half = VoiceMascot.size / 2
+        let menuBar = 24.0
+
+        let bottomDock = CGRect(x: 0, y: 80, width: 1440, height: 900 - 80 - menuBar)
+        let bottom = MascotScreenClearance.overlap(viewOnScreen: screen, visibleFrame: bottomDock)
+        #expect(bottom.bottom == 80)
+        #expect(bottom.top == menuBar)
+        #expect(bottom.left == 0 && bottom.right == 0)
+        let lowered = MascotHome.point(corner: .bottomTrailing, in: size, anchor: nil, clearance: bottom)
+        #expect(lowered.x == 1440 - (20 + half))
+        #expect(lowered.y == 900 - (80 + margin + half))
+        // The whole body sits above the Dock, with the margin between them.
+        #expect(900 - (lowered.y + half) >= 80 + margin)
+
+        let leftDock = CGRect(x: 70, y: 0, width: 1440 - 70, height: 900 - menuBar)
+        let left = MascotScreenClearance.overlap(viewOnScreen: screen, visibleFrame: leftDock)
+        #expect(left.left == 70 && left.right == 0 && left.bottom == 0)
+        let leading = MascotHome.point(corner: .bottomLeading, in: size, anchor: nil, clearance: left)
+        #expect(leading.x == 70 + margin + half)
+        #expect(leading.y == 900 - (20 + half))
+
+        let rightDock = CGRect(x: 0, y: 0, width: 1440 - 70, height: 900 - menuBar)
+        let right = MascotScreenClearance.overlap(viewOnScreen: screen, visibleFrame: rightDock)
+        #expect(right.right == 70 && right.left == 0 && right.bottom == 0)
+        let trailing = MascotHome.point(corner: .bottomTrailing, in: size, anchor: nil, clearance: right)
+        #expect(trailing.x == 1440 - (70 + margin + half))
+        #expect(trailing.y == 900 - (20 + half))
+
+        // A menu bar taller than the usual 20pt inset moves a top corner down.
+        let topped = MascotHome.point(corner: .topTrailing, in: size, anchor: nil, clearance: bottom)
+        #expect(topped.y == menuBar + margin + half)
+    }
+
+    @Test func aHiddenDockAndAClearWindowLeaveTheCornerWhereItWas() {
+        let size = CGSize(width: 1440, height: 900)
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let inset = 20 + VoiceMascot.size / 2
+        // Auto-hide: the Dock takes no space, only the menu bar does.
+        let hidden = CGRect(x: 0, y: 0, width: 1440, height: 876)
+        let clearance = MascotScreenClearance.overlap(viewOnScreen: screen, visibleFrame: hidden)
+        #expect(clearance.bottom == 0 && clearance.left == 0 && clearance.right == 0)
+        #expect(clearance.top == 24)
+        let home = MascotHome.point(corner: .bottomTrailing, in: size, anchor: nil, clearance: clearance)
+        #expect(home == MascotPoint(x: 1440 - inset, y: 900 - inset))
+
+        // A window that already sits inside the visible frame is not moved.
+        let visible = CGRect(x: 0, y: 80, width: 1440, height: 796)
+        let window = CGRect(x: 120, y: 160, width: 800, height: 600)
+        #expect(MascotScreenClearance.overlap(viewOnScreen: window, visibleFrame: visible) == .none)
+        let stage = CGSize(width: 800, height: 600)
+        let plain = MascotHome.point(corner: .bottomTrailing, in: stage, anchor: nil)
+        let clear = MascotHome.point(corner: .bottomTrailing, in: stage, anchor: nil, clearance: .none)
+        #expect(clear == plain)
+    }
+
+    @Test func aRestingSpotUnderTheDockIsLiftedClearOfIt() {
+        let size = CGSize(width: 1440, height: 900)
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let visible = CGRect(x: 0, y: 80, width: 1440, height: 900 - 80 - 24)
+        let clearance = MascotScreenClearance.overlap(viewOnScreen: screen, visibleFrame: visible)
+        let margin = Double(MascotScreenClearance.margin)
+        let limit = 900 - (80 + margin + VoiceMascot.size / 2)
+        let buried = MascotHome.point(corner: .bottomTrailing, in: size, anchor: CGPoint(x: 400, y: 880), clearance: clearance)
+        #expect(buried == MascotPoint(x: 400, y: limit))
+        let mid = MascotHome.point(corner: .bottomTrailing, in: size, anchor: CGPoint(x: 400, y: 200), clearance: clearance)
+        #expect(mid == MascotPoint(x: 400, y: 200))
+    }
+
     @Test func draggingTheBodyAwayKeepsItInItsCornerUntilTheStageCloses() {
         let controller = MascotController()
         let saved = controller.corner
