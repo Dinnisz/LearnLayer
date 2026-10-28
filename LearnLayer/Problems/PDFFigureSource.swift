@@ -88,27 +88,82 @@ nonisolated struct PDFFigureSource {
         return resolveByGeometry(region: region, in: document)
     }
 
-    private static func resolveByText(region: QuestionRegion, wanted: [QuestionLocator.Line], in document: PDFDocument) -> PDFFigureSource? {
-        guard wanted.count >= 2 else { return nil }
-        // The page that holds most of the lines.
+    /// Where a page sits on screen, from lines of text that were read on the screen (global points, top-left origin).
+    struct Placement {
+        let page: PDFPage
+        let pageUnitsPerPoint: CGFloat
+        /// Screen (global, top-left) → page (y up).
+        let place: CGAffineTransform
+        let residual: CGFloat
+        let anchors: Int
+
+        /// Page (y up) → screen.
+        var toScreen: CGAffineTransform { place.inverted() }
+    }
+
+    /// The page of `document` that holds most of `lines`, and the straight scaling that puts them where they are in it.
+    /// The Mac's reading of a screen is rough (accents dropped, a letter wrong, a line cut short), so a line is
+    /// matched to the page's line it most resembles, and the pairs that don't agree on one scaling are dropped.
+    static func place(lines wanted: [QuestionLocator.Line], in document: PDFDocument) -> Placement? {
+        let seen = wanted.map { (line: $0, key: fold($0.text)) }.filter { $0.key.count >= 10 }
+        guard seen.count >= 3 else { diagnostic = "lines \(seen.count)"; return nil }
         var best: (page: PDFPage, anchors: [(screen: CGPoint, page: CGPoint)])?
         for index in 0..<document.pageCount {
             guard let page = document.page(at: index) else { continue }
-            let text = PageText.of(page)
+            let pageLines = PageLines.of(page).lines
+            guard pageLines.count >= 3 else { continue }
             var anchors: [(CGPoint, CGPoint)] = []
-            for line in wanted {
-                guard let box = text.bounds(ofLine: line.text) else { continue }
-                anchors.append((CGPoint(x: line.rect.midX, y: line.rect.midY), CGPoint(x: box.midX, y: box.midY)))
+            for (line, key) in seen {
+                var top: (score: Double, rect: CGRect)?
+                var second = 0.0
+                for candidate in pageLines {
+                    let score = similarity(key, candidate.key)
+                    if score > (top?.score ?? 0) { second = top?.score ?? 0; top = (score, candidate.rect) } else if score > second { second = score }
+                }
+                // Alike enough, and clearly more than the next one (a repeated line is no anchor).
+                guard let top, top.score >= 0.72, top.score - second >= 0.08 else { continue }
+                anchors.append((CGPoint(x: line.rect.minX, y: line.rect.midY), CGPoint(x: top.rect.minX, y: top.rect.midY)))
             }
-            if anchors.count > (best?.anchors.count ?? 1) { best = (page, anchors) }
+            if anchors.count > (best?.anchors.count ?? 2) { best = (page, anchors) }
         }
-        diagnostic = "lines \(wanted.count), best page anchors \(best?.anchors.count ?? 0)"
-        guard let best, best.anchors.count >= 2 else { return nil }
-        guard let fit = fit(best.anchors) else { diagnostic += ", no straight fit"; return nil }
-        return PDFFigureSource(
+        diagnostic = "lines \(seen.count), best page anchors \(best?.anchors.count ?? 0)"
+        guard let best, best.anchors.count >= 3 else { return nil }
+        guard let fit = fit(best.anchors), fit.used >= 3 else { diagnostic += ", no straight fit"; return nil }
+        return Placement(
             page: best.page, pageUnitsPerPoint: fit.scale,
             place: CGAffineTransform(a: fit.scale, b: 0, c: 0, d: -fit.scale, tx: fit.tx, ty: fit.ty),
-            frame: region.frame, residual: fit.residual
+            residual: fit.residual, anchors: fit.used
+        )
+    }
+
+    /// Letters and digits only, accents and case gone: what a rough reading and the page's text have in common.
+    static func fold(_ text: String) -> String {
+        String(text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).unicodeScalars
+            .filter { $0.isASCII && CharacterSet.alphanumerics.contains($0) }.map(Character.init))
+    }
+
+    /// 1 for equal strings, 0 for nothing alike: one minus the edit distance over the longer length.
+    static func similarity(_ a: String, _ b: String) -> Double {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard !x.isEmpty, !y.isEmpty else { return 0 }
+        // A line far shorter or longer than the other is not it.
+        guard Double(min(x.count, y.count)) / Double(max(x.count, y.count)) >= 0.6 else { return 0 }
+        var previous = Array(0...y.count)
+        for i in 1...x.count {
+            var row = [i] + [Int](repeating: 0, count: y.count)
+            for j in 1...y.count {
+                row[j] = min(previous[j] + 1, row[j - 1] + 1, previous[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1))
+            }
+            previous = row
+        }
+        return 1 - Double(previous[y.count]) / Double(max(x.count, y.count))
+    }
+
+    private static func resolveByText(region: QuestionRegion, wanted: [QuestionLocator.Line], in document: PDFDocument) -> PDFFigureSource? {
+        guard let placement = place(lines: wanted, in: document) else { return nil }
+        return PDFFigureSource(
+            page: placement.page, pageUnitsPerPoint: placement.pageUnitsPerPoint, place: placement.place,
+            frame: region.frame, residual: placement.residual
         )
     }
 
@@ -154,7 +209,7 @@ nonisolated struct PDFFigureSource {
     }
 
     /// Least squares for page = scale · (x, −y) + offset, dropping the worst line while it sits far off.
-    static func fit(_ anchors: [(screen: CGPoint, page: CGPoint)]) -> (scale: CGFloat, tx: CGFloat, ty: CGFloat, residual: CGFloat)? {
+    static func fit(_ anchors: [(screen: CGPoint, page: CGPoint)]) -> (scale: CGFloat, tx: CGFloat, ty: CGFloat, residual: CGFloat, used: Int)? {
         var set = anchors
         while set.count >= 2 {
             let n = CGFloat(set.count)
@@ -175,7 +230,7 @@ nonisolated struct PDFFigureSource {
                 return hypot(x - a.page.x, y - a.page.y)
             }
             let rms = sqrt(errors.map { $0 * $0 }.reduce(0, +) / n)
-            if rms <= 4 { return (scale, tx, ty, rms) }
+            if rms <= 4 { return (scale, tx, ty, rms, set.count) }
             guard set.count > 2, let worst = errors.enumerated().max(by: { $0.element < $1.element })?.offset else { return nil }
             set.remove(at: worst)
         }
@@ -242,4 +297,30 @@ private nonisolated final class PageText: @unchecked Sendable {
 
 extension PDFFigureSource {
     fileprivate static func normalizedForSearch(_ text: String) -> String { normalized(text) }
+}
+
+
+/// The text lines of a page, each with its box and its letters and digits alone, to match a rough reading against.
+private nonisolated final class PageLines: @unchecked Sendable {
+    let lines: [(key: String, rect: CGRect)]
+    private nonisolated(unsafe) static let cache = NSMapTable<PDFPage, PageLines>(keyOptions: .weakMemory, valueOptions: .strongMemory)
+
+    static func of(_ page: PDFPage) -> PageLines {
+        if let cached = cache.object(forKey: page) { return cached }
+        let made = PageLines(page)
+        cache.setObject(made, forKey: page)
+        return made
+    }
+
+    private init(_ page: PDFPage) {
+        var found: [(String, CGRect)] = []
+        if let whole = page.selection(for: page.bounds(for: .mediaBox)) {
+            for line in whole.selectionsByLine() {
+                let key = PDFFigureSource.fold(line.string ?? "")
+                let rect = line.bounds(for: page)
+                if key.count >= 10, rect.width > 8 { found.append((key, rect)) }
+            }
+        }
+        lines = found
+    }
 }

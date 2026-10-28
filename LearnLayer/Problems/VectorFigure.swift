@@ -276,6 +276,7 @@ nonisolated final class VectorPage: @unchecked Sendable {
         }
         // The Mac's box can stop short of a terminal name or a value at the edge ("a", "b", "2 kΩ", its Ω a run
         // of its own): a short label touching the drawing, or a label already kept, belongs to the figure.
+        var legendRuns = Set<Int>()
         if !drawing.isNull {
             var have = Set(inside)
             // A word set glyph by glyph ("Estado") joins one letter at a time, from the drawing outwards.
@@ -297,10 +298,29 @@ nonisolated final class VectorPage: @unchecked Sendable {
                     if (nearDrawing || nearLabel) && !isPartOfTextRow(index) { have.insert(index); grew = true }
                 }
             }
+            // A legend: a column of short lines (values of the parts) right of the drawing, level with it.
+            let legend = runs.indices.filter { index in
+                let rect = runs[index].rect
+                guard !have.contains(index), runs[index].glyphs > 0, runs[index].glyphs <= 14, !isPartOfTextRow(index) else { return false }
+                let beside = rect.minX >= drawing.maxX && rect.minX - drawing.maxX < 90
+                return beside && rect.midY >= drawing.minY - rect.height && rect.midY <= drawing.maxY + rect.height
+            }
+            var columns: [[Int]] = []
+            for index in legend.sorted(by: { runs[$0].rect.maxY > runs[$1].rect.maxY }) {
+                if let at = columns.firstIndex(where: { abs(runs[$0.first!].rect.minX - runs[index].rect.minX) < 3 }) { columns[at].append(index) } else { columns.append([index]) }
+            }
+            for column in columns where column.count >= 3 {
+                for start in column {
+                    let row = runs[start].rect
+                    // The rest of its line: "V", "1", "= 20 V".
+                    for index in runs.indices where abs(runs[index].rect.midY - row.midY) < 0.6 * row.height
+                        && runs[index].rect.minX >= row.minX - 1 && runs[index].rect.minX - row.minX < 90 { have.insert(index); legendRuns.insert(index) }
+                }
+            }
             inside = runs.indices.filter { have.contains($0) }
         }
         let prose = Self.proseRuns(inside.map { ($0, runs[$0]) })
-        let keptRuns = Set(inside.filter { !prose.contains($0) })
+        let keptRuns = Set(inside.filter { !prose.contains($0) || legendRuns.contains($0) })
         // What the labels reach (a rule under a signal name the Mac's box stopped short of) belongs too.
         for index in keptRuns { grown = grown.union(runs[index].rect) }
         growToTouching()

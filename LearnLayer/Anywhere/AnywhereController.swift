@@ -219,9 +219,20 @@ final class AnywhereController {
             var hasFigure = false
             var shown: (picture: Data, frame: CGRect)?
             var reading: PictureReading?
+            var pdf: PDFQuestionRead?
             if ScreenGrab.isAllowed, let window = ScreenGrab.windowPicture(at: point) {
                 let wantsFigure = (found?.hasImage ?? false) || ScreenGrab.mentionsFigure(found?.text ?? "")
-                if let region = QuestionLocator.locate(
+                // A PDF in the window: the question comes from the file itself, found from where the click fell.
+                pdf = Self.pdfQuestion(in: window, at: point)
+                if let read = pdf {
+                    found = ScreenQuestion(
+                        text: read.exam.text, frame: read.screenFrame, appName: window.owner, bundleID: nil,
+                        hasImage: read.hasFigure, method: "pdf"
+                    )
+                    images = read.modelImages
+                    hasFigure = read.hasFigure
+                }
+                if pdf == nil, let region = QuestionLocator.locate(
                     in: window.image, window: window.frame, at: point, known: found?.frame, wantsFigure: wantsFigure, accurate: found == nil
                 ) {
                     regionLog.info("click \(point.x, privacy: .public),\(point.y, privacy: .public) window \(String(describing: window.frame), privacy: .public) -> \(region.label ?? "no label", privacy: .public) part=\(region.part ?? "-", privacy: .public) region \(String(describing: region.frame), privacy: .public) figure=\(region.hasFigure, privacy: .public)")
@@ -252,13 +263,13 @@ final class AnywhereController {
                     }
                 }
             }
-            let question = found, pictures = images, isPicture = hasFigure, display = shown, picture = reading
+            let question = found, pictures = images, isPicture = hasFigure, display = shown, picture = reading, fromPDF = pdf
             await MainActor.run {
                 isDone = true
                 guard generation == self.clickGeneration else { return }
                 self.show(on: screen)
                 self.panel?.ignoresMouseEvents = false
-                self.opened(question, images: pictures, isPicture: isPicture, shown: display, reading: picture, at: point, on: screen)
+                self.opened(question, images: pictures, isPicture: isPicture, shown: display, reading: picture, pdf: fromPDF, at: point, on: screen)
             }
         }
     }
@@ -395,9 +406,39 @@ final class AnywhereController {
         return source.lookup
     }
 
+    /// The PDF behind the window under `point`, with the question the click fell in read from it. The last PDF
+    /// opened is kept, so its pages' text and vectors are not read again on the next click.
+    private nonisolated static func pdfQuestion(in window: (image: CGImage, frame: CGRect, owner: String), at point: CGPoint) -> PDFQuestionRead? {
+        guard let url = PDFFigureSource.documentURL(ofWindowAt: point), let document = openDocument(url) else {
+            regionLog.info("pdf question: no PDF behind the window")
+            return nil
+        }
+        let lines = QuestionLocator.readLines(window.image, size: window.frame.size, accurate: false).map {
+            QuestionLocator.Line(text: $0.text, rect: $0.rect.offsetBy(dx: window.frame.minX, dy: window.frame.minY))
+        }
+        guard let read = PDFQuestionRead.read(lines: lines, at: point, in: document) else {
+            regionLog.info("pdf question: \(url.lastPathComponent, privacy: .public) not placed or no question under the click (\(PDFFigureSource.diagnostic, privacy: .public))")
+            return nil
+        }
+        regionLog.info("pdf question \(url.lastPathComponent, privacy: .public) page \(document.index(for: read.page) + 1, privacy: .public) label \(read.exam.label, privacy: .public) figures \(read.figureBoxes.count, privacy: .public) anchors \(read.placement.anchors, privacy: .public) residual \(read.placement.residual, privacy: .public)")
+        return read
+    }
+
+    private nonisolated(unsafe) static var lastDocument: (url: URL, stamp: Date?, document: PDFDocument)?
+    private static let documentLock = NSLock()
+
+    private nonisolated static func openDocument(_ url: URL) -> PDFDocument? {
+        documentLock.lock(); defer { documentLock.unlock() }
+        let stamp = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        if let last = lastDocument, last.url == url, last.stamp == stamp { return last.document }
+        guard let document = PDFDocument(url: url) else { return nil }
+        lastDocument = (url, stamp, document)
+        return document
+    }
+
     private func opened(
         _ found: ScreenQuestion?, images: [Data], isPicture: Bool, shown: (picture: Data, frame: CGRect)?, reading: PictureReading? = nil,
-        at point: CGPoint, on screen: NSScreen
+        pdf: PDFQuestionRead? = nil, at point: CGPoint, on screen: NSScreen
     ) {
         AnywhereLog.record(found, at: point)
         guard let found else {
@@ -409,9 +450,10 @@ final class AnywhereController {
             }
             return
         }
-        let question = ExamQuestion(screen: found)
+        let question = pdf?.exam ?? ExamQuestion(screen: found)
         // The model reads the picture (a figure, or text it cannot trust), and its transcription is what is shown.
-        let transcribes = !images.isEmpty && shown != nil
+        // A question read from its PDF is shown from the PDF's own text and paths: no transcription is asked for.
+        let transcribes = pdf == nil && !images.isEmpty && shown != nil
         if transcribes { QuestionTranscription.request(for: images) }
         // A drawn figure is read by the figure model first (cheap), then solved from that reading.
         let session = QuestionSession(question: question, images: images, timing: nil, isPicture: isPicture && !images.isEmpty)
@@ -421,7 +463,16 @@ final class AnywhereController {
         var ink: NSImage
         var rendered: RenderedQuestion?
         var isPlaceholder = false
-        if transcribes, let cropped {
+        if let pdf, let typeset = RenderedQuestion.make(
+            pdf.transcription, picture: pdf.picture, detected: pdf.figureBoxes, width: width, pictureWidth: pdf.pictureWidth,
+            fontSize: fontSize(on: screen), vector: pdf.lookup
+        ) {
+            // Typeset from the PDF's text, its figures redrawn from the page's own paths, there at once.
+            ink = typeset.image
+            rendered = typeset
+            frame.size = ink.size
+            session.shownStatement = typeset.plainText
+        } else if transcribes, let cropped {
             // The Mac's own reading, typeset, until the model's arrives; bars when there is none to show.
             if let draft = Self.draft(from: reading?.ocrText ?? "", width: width, fontSize: fontSize(on: screen)) {
                 ink = draft.image
@@ -523,11 +574,14 @@ final class AnywhereController {
         session.onTranscription = settle
         // A reply that never comes (no key, offline): the crop, not a placeholder for ever.
         Task { @MainActor [weak session] in
+            var waited = 0.0
             while let session, model.question?.session === session, model.question?.isPlaceholder == true {
                 try? await Task.sleep(for: .milliseconds(500))
+                waited += 0.5
                 switch session.state {
                 case .failed, .needsKey: settle(nil)
-                default: break
+                // A stream that is slow or stuck must not leave the grey bars up for ever.
+                default: if waited >= 15 { settle(nil) }
                 }
             }
         }
