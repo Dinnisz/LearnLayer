@@ -40,6 +40,7 @@ enum CropExplainEvaluation {
         var state: String
         var solution: ProblemSolution?
         var droppedHighlights: [String]
+        var transcription: String?
     }
 
     private static func argument(_ name: String) -> String? {
@@ -63,7 +64,8 @@ enum CropExplainEvaluation {
             items = items.filter { names.contains($0.name) }
         }
         if let cap = argument("-costCap").flatMap(Double.init) { OpenRouterClient.costCap = cap }
-        let solve = ProcessInfo.processInfo.arguments.contains("-solve")
+        let arguments = ProcessInfo.processInfo.arguments
+        let solve = arguments.contains("-solve")
         SolutionProvider.bypassCache = true
         let out = URL(fileURLWithPath: outPath, isDirectory: true)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -78,6 +80,15 @@ enum CropExplainEvaluation {
             }
             try? crop.picture.write(to: out.appendingPathComponent("\(item.name)-crop.jpg"))
             print("\(item.name): crop \(crop.label ?? "-") figure \(crop.hasFigure) text \(crop.text.count) chars")
+            if arguments.contains("-fromSaved") {
+                if let saved = (try? Data(contentsOf: out.appendingPathComponent("solutions.json"))).flatMap({ try? JSONDecoder().decode([Record].self, from: $0) }),
+                   let line = saved.first(where: { $0.name == item.name })?.transcription?.split(separator: "\n").last,
+                   let blocks = try? JSONDecoder().decode([QuestionTranscription.Block].self, from: Data(line.utf8)) {
+                    let found = QuestionTranscription(blocks: blocks)
+                    writeTypeset(found, crop: crop, name: item.name, out: out)
+                }
+                continue
+            }
             guard solve else { continue }
             let estimate = OpenRouterClient.estimatedCallCost(model: AISettings.strongModel, imageCount: 1, maxTokens: 16_000)
             if OpenRouterClient.exceedsCap(estimate) { print("cost cap: not starting \(item.name)"); break }
@@ -106,6 +117,7 @@ enum CropExplainEvaluation {
         var label: String?
         var hasFigure: Bool
         var frame: CGRect
+        var figureBoxes: [CGRect] = []
     }
 
     /// The page drawn into a 900-point window at 2×, clicked on the line that starts with
@@ -146,7 +158,7 @@ enum CropExplainEvaluation {
         let tap = CGPoint(x: window.minX + line.rect.minX + min(line.rect.width, 150), y: window.minY + line.rect.midY)
         guard let region = QuestionLocator.locate(in: image, window: window, at: tap, known: nil, wantsFigure: false, accurate: true),
               let picture = region.picture else { return nil }
-        return Crop(picture: picture, text: region.text, label: region.label, hasFigure: region.hasFigure, frame: region.frame)
+        return Crop(picture: picture, text: region.text, label: region.label, hasFigure: region.hasFigure, frame: region.frame, figureBoxes: region.figureBoxes)
     }
 
     // MARK: Solve
@@ -158,6 +170,7 @@ enum CropExplainEvaluation {
         let found = ScreenQuestion(
             text: crop.text, frame: crop.frame, appName: "Eval", bundleID: nil, hasImage: crop.hasFigure, method: "region"
         )
+        QuestionTranscription.request(for: [crop.picture])
         let session = QuestionSession(question: ExamQuestion(screen: found), images: [crop.picture], timing: nil, isPicture: crop.hasFigure)
         session.load()
         var waited = 0.0
@@ -179,11 +192,45 @@ enum CropExplainEvaluation {
         if let part = session.part, let image = NSImage(data: crop.picture) {
             dropped = render(part: part, crop: image, ocrText: crop.text, statement: session.statementText, name: item.name, out: out)
         }
+        var note = "no transcription"
+        if let found = session.solution?.question {
+            let agrees = found.agrees(withReading: crop.text)
+            note = "blocks \(found.blocks.count) usable \(found.isUsable) agreesWithOCR \(agrees)"
+            writeTypeset(found, crop: crop, name: item.name, out: out)
+            if let data = try? JSONEncoder().encode(found.blocks), let text = String(data: data, encoding: .utf8) { note += "\n" + text }
+        }
+        print("\(item.name): \(note.prefix(60))")
         return Record(
             name: item.name, label: crop.label, cropText: crop.text, hasFigure: crop.hasFigure,
             seconds: Date().timeIntervalSince(start), cost: OpenRouterClient.spentThisRun - before,
-            model: session.firstModel, state: state, solution: session.solution, droppedHighlights: dropped
+            model: session.firstModel, state: state, solution: session.solution, droppedHighlights: dropped, transcription: note
         )
+    }
+
+    /// The transcription typeset as the panel draws it (white ink), on the panel's dark ground.
+    @MainActor
+    static func writeTypeset(_ found: QuestionTranscription, crop: Crop, name: String, out: URL) {
+        guard let typeset = RenderedQuestion.make(
+            found, picture: crop.picture, detected: crop.figureBoxes, width: min(max(crop.frame.width, 380), 720),
+            pictureWidth: crop.frame.width, fontSize: 18
+        ) else { print("\(name): renderer returned nil"); return }
+        let size = typeset.image.size
+        let pad: CGFloat = 24, scale: CGFloat = 2
+        let image = NSImage(size: CGSize(width: size.width + 2 * pad, height: size.height + 2 * pad), flipped: false) { rect in
+            NSColor(white: 0.12, alpha: 1).setFill()
+            rect.fill()
+            typeset.image.draw(in: CGRect(x: pad, y: pad, width: size.width, height: size.height))
+            return true
+        }
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(image.size.width * scale), pixelsHigh: Int(image.size.height * scale),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ), let graphics = NSGraphicsContext(bitmapImageRep: rep) else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = graphics
+        image.draw(in: CGRect(origin: .zero, size: CGSize(width: rep.pixelsWide, height: rep.pixelsHigh)))
+        NSGraphicsContext.restoreGraphicsState()
+        try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("\(name)-typeset.png"))
     }
 
     // MARK: Drawing
