@@ -27,6 +27,19 @@ struct StepExplanationTests {
         #expect(system.contains("never repeat \"title\""))
         #expect(system.contains("\"highlight\""))
         #expect(system.contains("\"focus\""))
+        // A step that reads from a figure must point at it; values printed there are not "quotes".
+        #expect(system.contains("MUST have a \"focus\""))
+        #expect(system.contains("do not recite the procedure"))
+    }
+
+    @Test func aCropStartingWithASubItemIsThatSubItem() {
+        func label(_ text: String) -> String {
+            ExamQuestion(screen: ScreenQuestion(text: text, frame: .zero, appName: "Test", bundleID: nil, hasImage: true, method: "region")).label
+        }
+        #expect(label("8.2. Qual dos diagramas seguintes") == "8.2")
+        #expect(label("4.1) Qual das equações") == "4.1")
+        #expect(label("4. Na Figura 2, está representado") == "4")
+        #expect(label("Questão 3 – Escolha a afirmação") == "3")
     }
 
     @Test func theSpokenLanguageFollowsTheRequest() {

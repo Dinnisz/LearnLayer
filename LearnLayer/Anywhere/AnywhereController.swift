@@ -679,7 +679,7 @@ extension ExamQuestion {
     }
 
     private static func leadingLabel(of text: String) -> String? {
-        let pattern = try! NSRegularExpression(pattern: #"^\s*(?:(?:Questão|Pergunta|Exercício|Question|Exercise|Problem)\s+(\d{1,2})|([IVX]+\.\d+)\)|\(?(\d{1,2})[\.\)]|\(?([a-h])\))"#)
+        let pattern = try! NSRegularExpression(pattern: #"^\s*(?:(?:Questão|Pergunta|Exercício|Question|Exercise|Problem)\s+(\d{1,2})|([IVX]+\.\d+)\)|\(?(\d{1,2}(?:\.\d{1,2})*)[\.\)]|\(?([a-h])\))"#)
         guard let match = pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
         for group in 1...4 {
             if let range = Range(match.range(at: group), in: text) { return String(text[range]) }

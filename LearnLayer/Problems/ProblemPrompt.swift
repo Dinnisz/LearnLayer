@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "28"
+    static let version = "29"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -103,19 +103,36 @@ enum ProblemPrompt {
         student: WHY this step is taken, the idea or concept behind it, the usual mistake \
         here, or an intuition; never repeat "title", "note" or the formula, never read \
         symbols or LaTeX aloud, say a quantity by its name or in words, no more than one \
-        short number; it must still make sense to someone who cannot see the card); \
+        short number; never narrate the calculation or announce its result (the card \
+        shows both), so do not open with "Calculate", "Divide", "Add", "Substitute" or \
+        "Check", and do not recite the procedure ("first … then …"): say what makes the \
+        step legitimate (why two resistors are in series, why a zero of the derivative \
+        is only a candidate) or what a student would get wrong. Not "the parallel gives \
+        1 kΩ"; but "two branches on the same two nodes see the same voltage, so the \
+        current splits and the result is smaller than either branch"; \
+        it must still make sense to someone who cannot see the card); \
         "highlight" (0 to 3 key words or short phrases of the question that this step's \
         idea turns on, copied character for character from the statement, each long \
         enough to occur once there, e.g. "partindo do repouso"; [] when none; not the \
-        data already in "quotes"); and "focus" (when the step is about a place in the \
-        question's picture — a printed figure, graph, circuit, table or a line of text — \
-        else null): {"x", "y", "w", "h"} the box around it as shares from 0 to 1 of the \
-        picture's width and height measured from its top-left corner, tight but never \
-        under 0.08 on a side; "mark" "circle" (to ring something) or "arrow" (to point at \
-        a place); "note" a label of at most 4 words for what is there ("v₀ = 12 m/s", \
-        "inclinação"); "on" "question" (or "statement" for the shared statement above it). \
-        Only give a "focus" you can place from the picture you were sent; a guess is worse \
-        than null. Colour the terms of the main variable with \\color{accent}{...} \
+        data already in "quotes"); and "focus" (the place in the question's picture the \
+        step is about: a component, value, label, curve, point, line, arrow or table \
+        cell of a printed figure, graph, circuit, diagram or table, or one phrase of the \
+        text when there is no figure): {"x", "y", "w", "h"} the box around it as shares \
+        from 0 to 1 of the picture's width and height measured from its top-left corner, \
+        tight around that one thing (a resistor with its label, one point, one stretch of \
+        a curve, never a whole region: a box wider or taller than 0.35 is too loose, \
+        pick the one element, and never under 0.08 on a side); "mark" "circle" \
+        (to ring something) or "arrow" (to point at a place); "note" a label of at most \
+        4 words in \(language) naming only what is inside the box ("v₀ = 12 m/s", \
+        "inclinação"); the box goes where the step's own data are: if they are printed \
+        in the text, the box is on that text, not on another part of the figure; "on" \
+        "question" (or "statement" for the shared statement above it). When the \
+        question comes with a figure, graph, circuit or table, EVERY step that reads or \
+        uses something from it MUST have a "focus" (answer options drawn as pictures \
+        count: ring the option, or the one arrow in it, the step is about): estimate the box from the picture's \
+        layout as carefully as you can, and value labels printed in a figure are read \
+        through "focus", not "quotes" (which only match the statement's text). Use null \
+        only for a step with no place in the picture (pure algebra, the final answer). Colour the terms of the main variable with \\color{accent}{...} \
         and those of the other with \\color{second}{...} when that helps. \
         "answerLatex": the final answer in LaTeX; a worded answer as \\text{…} with \
         the accented letters themselves (é, ç), never \\'e.
