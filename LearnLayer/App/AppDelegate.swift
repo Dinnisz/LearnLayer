@@ -4,6 +4,9 @@
 //
 
 import AppKit
+import os
+
+private let launchLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "Launch")
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -91,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         DataMigration.moveOutOfSandboxContainerIfNeeded()
+        launchLog.info("launch: screenCaptureAccess=\(CGPreflightScreenCaptureAccess(), privacy: .public) signedIn=\(SessionStore.hasRefreshToken, privacy: .public)")
         NotchPillController.shared.show()
         // Does nothing unless memory sync is on and the student is signed in.
         BrainSyncController.shared.start()
