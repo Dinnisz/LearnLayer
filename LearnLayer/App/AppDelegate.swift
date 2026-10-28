@@ -34,6 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { MainActor.assumeIsolated { StageCheck.run() } }
             return
         }
+        if VectorCheck.isRequested {
+            DispatchQueue.main.async { MainActor.assumeIsolated { VectorCheck.run() } }
+            return
+        }
         if MathCheck.isRequested {
             MathCheck.run()
             return

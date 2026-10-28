@@ -29,6 +29,9 @@ nonisolated struct QuestionRegion: Sendable {
     let picture: Data?
     /// Where its figures are in the picture, as shares of its width and height (top-left origin).
     var figureBoxes: [CGRect] = []
+    /// The text lines inside the region, in global points (top-left origin): fixed points to
+    /// find the same lines in the PDF it comes from.
+    var lines: [QuestionLocator.Line] = []
 }
 
 nonisolated enum QuestionLocator {
@@ -206,7 +209,8 @@ nonisolated enum QuestionLocator {
             hasFigure: hasFigure,
             text: text,
             picture: jpeg(of: image, cropping: crops, windowSize: size),
-            figureBoxes: shares(of: figuresPerCrop, in: crops)
+            figureBoxes: shares(of: figuresPerCrop, in: crops),
+            lines: inside.map { QuestionLocator.Line(text: $0.text, rect: $0.rect.offsetBy(dx: window.minX, dy: window.minY)) }
         )
     }
 
