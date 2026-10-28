@@ -203,4 +203,50 @@ struct VectorFigureTests {
         #expect(made.vectorFigureCount == 2 && made.croppedFigureCount == 2)
         #expect(made.figureKinds.filter { $0.hasPrefix("vector") }.count == 2)
     }
+
+    @Test func overlappingDetectedBoxesAreOneFigureAndGrowToTheirLabels() {
+        let lines: [(text: String, rect: CGRect)] = [
+            ("CLK", CGRect(x: 10, y: 100, width: 30, height: 12)),
+            ("Q1", CGRect(x: 10, y: 150, width: 16, height: 12)),
+            ("a) Preencha o seguinte diagrama temporal", CGRect(x: 10, y: 60, width: 250, height: 14)),
+        ]
+        // Two boxes that overlap are one; a waveform's name left of it and one under it are held.
+        let merged = QuestionLocator.consolidated(
+            [CGRect(x: 60, y: 100, width: 100, height: 20), CGRect(x: 100, y: 105, width: 100, height: 25)], lines: lines, lineHeight: 12
+        )
+        #expect(merged.count == 1)
+        #expect(merged[0].minX <= 10 && merged[0].maxX >= 200)
+        #expect(merged[0].maxY >= 162)
+        // A statement line between two figures keeps them apart.
+        let apart = QuestionLocator.consolidated(
+            [CGRect(x: 60, y: 10, width: 100, height: 40), CGRect(x: 60, y: 80, width: 100, height: 40)], lines: lines, lineHeight: 12
+        )
+        #expect(apart.count == 2)
+    }
+
+    @Test func aTitleSetGlyphByGlyphIsALabelNotASentence() throws {
+        let page = try page { context in
+            context.stroke(CGRect(x: 100, y: 50, width: 100, height: 100))
+            for (index, glyph) in ["S", "R", "G", "4"].enumerated() {
+                label(glyph, at: CGPoint(x: 130 + CGFloat(index) * 9, y: 135), size: 10, in: context)
+            }
+        }
+        let figure = try #require(VectorPage.of(page)?.figure(in: CGRect(x: 95, y: 45, width: 110, height: 110)))
+        #expect(figure.labels.count == 4)
+    }
+
+    @Test func aNameBesideTheDrawingIsKeptButAPieceOfAStatementLineIsNot() throws {
+        let page = try page { context in
+            circuit(context)
+            // A signal name a little left of the drawing, set letter by letter, and the start of a long line above it.
+            for (index, glyph) in ["E", "s", "t", "a", "d", "o"].enumerated() {
+                label(glyph, at: CGPoint(x: 8 + CGFloat(index) * 7, y: 40), size: 10, in: context)
+            }
+            label("a)", at: CGPoint(x: 8, y: 150), size: 10, in: context)
+            label("Fill in the following diagram assuming", at: CGPoint(x: 20, y: 150), size: 10, in: context)
+        }
+        let figure = try #require(VectorPage.of(page)?.figure(in: CGRect(x: 60, y: 30, width: 120, height: 100)))
+        #expect(figure.labels.filter { $0.rect.midY < 60 }.count == 6)
+        #expect(!figure.labels.contains { $0.rect.midY > 140 && $0.rect.minX < 30 })
+    }
 }

@@ -91,6 +91,7 @@ enum VectorCheck {
             guard let region = QuestionLocator.locate(in: image, window: window, at: click, known: nil, wantsFigure: false, accurate: true),
                   region.hasFigure, region.displayFrame == nil, let data = region.picture else { continue }
             let locateMs = Date().timeIntervalSince(start) * 1000
+            if ProcessInfo.processInfo.arguments.contains("-vectorBoxes") { print("BOXES \(question.label) frame=\(region.frame) boxes=\(region.figureBoxes)") }
 
             let placeStart = Date()
             let source = PDFFigureSource.resolve(region: region, in: document)

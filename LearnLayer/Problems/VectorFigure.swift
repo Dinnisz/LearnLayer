@@ -228,7 +228,7 @@ nonisolated final class VectorPage: @unchecked Sendable {
         // are much bigger than the box are the page's (a border, the paper), not the figure's.
         var grown = region
         var taken = Set<Int>()
-        let limit = CGSize(width: max(region.width * 1.5, region.width + 60), height: max(region.height * 1.5, region.height + 60))
+        let limit = CGSize(width: max(region.width * 2, region.width + 120), height: max(region.height * 2, region.height + 100))
         for _ in 0..<4 {
             var changed = false
             let reach = grown.insetBy(dx: -4, dy: -4)
@@ -250,6 +250,22 @@ nonisolated final class VectorPage: @unchecked Sendable {
         func isShortLabel(_ run: VectorFigure.Run) -> Bool {
             run.glyphs > 0 && run.glyphs <= 10 && run.text.split(separator: " ").count <= 2
         }
+        // A short run that is only a piece of a longer line of text ("a)", "val]" at the start of a statement
+        // line) is that line's, however close it sits to the drawing.
+        func isPartOfTextRow(_ start: Int) -> Bool {
+            var row: Set<Int> = [start]
+            var glyphs = runs[start].glyphs
+            var frontier = [start]
+            while let current = frontier.popLast(), glyphs <= 14 {
+                let a = runs[current].rect
+                for other in runs.indices where !row.contains(other) {
+                    let b = runs[other].rect
+                    guard abs(a.midY - b.midY) < 0.5 * max(a.height, b.height), max(b.minX - a.maxX, a.minX - b.maxX) < 1.2 * max(a.height, b.height) else { continue }
+                    row.insert(other); glyphs += runs[other].glyphs; frontier.append(other)
+                }
+            }
+            return glyphs > 14
+        }
         var inside = runs.indices.filter { index in
             let rect = runs[index].rect
             guard loose.contains(CGPoint(x: rect.midX, y: rect.midY)) else { return false }
@@ -259,16 +275,22 @@ nonisolated final class VectorPage: @unchecked Sendable {
         // of its own): a short label touching the drawing, or a label already kept, belongs to the figure.
         if !drawing.isNull {
             var have = Set(inside)
-            for _ in 0..<2 {
+            // A word set glyph by glyph ("Estado") joins one letter at a time, from the drawing outwards.
+            var grew = true
+            while grew {
+                grew = false
                 for index in runs.indices where !have.contains(index) && isShortLabel(runs[index]) {
                     let rect = runs[index].rect
-                    let reach = 1.2 * rect.height + 4
+                    // A name may sit a little further out when it is beside the drawing (a signal name left of its waveform);
+                    // one above or below it, or of two words, is the statement's.
+                    let beside = rect.maxX <= drawing.minX || rect.minX >= drawing.maxX
+                    let reach = (beside && !runs[index].text.contains(" ") ? 3 : 1.2) * rect.height + 4
                     let nearDrawing = rect.intersects(drawing.insetBy(dx: -reach, dy: -reach))
                     let nearLabel = have.contains { other in
                         isShortLabel(runs[other]) && abs(runs[other].rect.midY - rect.midY) < 0.6 * rect.height
                             && rect.intersects(runs[other].rect.insetBy(dx: -0.5 * rect.height, dy: 0))
                     }
-                    if nearDrawing || nearLabel { have.insert(index) }
+                    if (nearDrawing || nearLabel) && !isPartOfTextRow(index) { have.insert(index); grew = true }
                 }
             }
             inside = runs.indices.filter { have.contains($0) }
@@ -289,6 +311,8 @@ nonisolated final class VectorPage: @unchecked Sendable {
         let share = min(1, covered / area) + (unsupportedCover ? 0.5 : 0)
         let missing = unrenderedText.filter { loose.contains($0) }.count
         let labels = keptRuns.sorted().map { runs[$0] }
+        // The region holds every label it keeps, so nothing is clipped at its edge.
+        for label in labels { grown = grown.union(label.rect) }
         return VectorFigure(shapes: kept, labels: labels, region: grown, rasterShare: share, unreadableWords: missing)
     }
 
@@ -312,7 +336,10 @@ nonisolated final class VectorPage: @unchecked Sendable {
         let order = list.sorted { ($0.1.rect.midY, $0.1.rect.minX) < ($1.1.rect.midY, $1.1.rect.minX) }
         var chain: [Int] = []
         var last: CGRect?
-        func close() { if chain.count >= 4 { prose.formUnion(chain) }; chain = []; last = nil }
+        // Four runs in a row are a sentence only if they carry enough letters: a title set glyph by glyph
+        // ("SRG 4", "DIV 16") is a label.
+        let glyphsOf = Dictionary(uniqueKeysWithValues: list.map { ($0.0, $0.1.glyphs) })
+        func close() { if chain.count >= 4, chain.reduce(0, { $0 + (glyphsOf[$1] ?? 0) }) >= 14 { prose.formUnion(chain) }; chain = []; last = nil }
         for (index, run) in order {
             if let previous = last {
                 if abs(previous.midY - run.rect.midY) < 0.4 * previous.height, run.rect.minX - previous.maxX < 1.2 * previous.height, run.rect.minX >= previous.minX {

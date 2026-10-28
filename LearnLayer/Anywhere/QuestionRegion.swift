@@ -155,6 +155,8 @@ nonisolated enum QuestionLocator {
             }
         }
 
+        figures = Self.consolidated(figures, lines: lines.map { ($0.text, $0.rect) }, lineHeight: lineHeight)
+
         // Its width: the ink in the band.
         var region = ink.inkBounds(in: CGRect(x: max(0, left - lineHeight), y: top, width: right - max(0, left - lineHeight), height: bottom - top)) ?? CGRect(x: left, y: top, width: right - left, height: bottom - top)
         if let figureRight = figures.map(\.maxX).max(), figureRight > region.maxX {
@@ -193,7 +195,7 @@ nonisolated enum QuestionLocator {
                 crops.insert(stem, at: 0)
                 let stemLines = lines.filter { stem.contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY)) }
                 text = readingOrder(stemLines, lineHeight: lineHeight) + "\n" + text
-                let stemFigures = notButtons(ink.figures(in: stem, excluding: textRects))
+                let stemFigures = Self.consolidated(notButtons(ink.figures(in: stem, excluding: textRects)), lines: lines.map { ($0.text, $0.rect) }, lineHeight: lineHeight)
                 figuresPerCrop.insert(stemFigures, at: 0)
                 hasFigure = hasFigure || !stemFigures.isEmpty
             }
@@ -212,6 +214,58 @@ nonisolated enum QuestionLocator {
             figureBoxes: shares(of: figuresPerCrop, in: crops),
             lines: inside.map { QuestionLocator.Line(text: $0.text, rect: $0.rect.offsetBy(dx: window.minX, dy: window.minY)) }
         )
+    }
+
+    /// The ink the Mac found as figures, made whole: a box grows to hold the short labels beside it ("CLK", "Q1",
+    /// "X" sit just left of a waveform), and boxes that overlap, or stack with only a label between them, are one
+    /// figure. Statement text and option letters keep separate figures apart.
+    static func consolidated(_ found: [CGRect], lines: [(text: String, rect: CGRect)], lineHeight: CGFloat) -> [CGRect] {
+        guard !found.isEmpty else { return found }
+        func isLabel(_ text: String) -> Bool {
+            text.count <= 14 && QuestionBand.label(of: text) == nil && !QuestionBand.isOption(text)
+        }
+        func blocked(between a: CGRect, and b: CGRect) -> Bool {
+            let strip = CGRect(x: min(a.minX, b.minX), y: min(a.maxY, b.maxY), width: max(a.maxX, b.maxX) - min(a.minX, b.minX), height: max(0, max(a.minY, b.minY) - min(a.maxY, b.maxY)))
+            return lines.contains { !isLabel($0.text) && $0.rect.intersects(strip) }
+        }
+        var boxes = found
+        for index in boxes.indices {
+            for _ in 0..<5 {
+                let box = boxes[index]
+                for line in lines where isLabel(line.text) {
+                    let rowOverlap = line.rect.maxY > box.minY - 0.3 * lineHeight && line.rect.minY < box.maxY + 0.3 * lineHeight
+                    let gap = max(box.minX - line.rect.maxX, line.rect.minX - box.maxX)
+                    if rowOverlap, gap < 3 * lineHeight { boxes[index] = boxes[index].union(line.rect) }
+                    // A name under or over a waveform whose own line was too faint to count ("Q1", "Q0").
+                    let columnOverlap = line.rect.maxX > box.minX && line.rect.minX < box.maxX
+                    let rise = max(box.minY - line.rect.maxY, line.rect.minY - box.maxY)
+                    if columnOverlap, rise > 0, rise < 4 * lineHeight, !rowOverlap, line.text.count <= 8, line.rect.minX < box.minX + 0.3 * box.width,
+                       !blocked(between: box, and: line.rect) {
+                        boxes[index] = boxes[index].union(line.rect)
+                    }
+                }
+            }
+        }
+        var merged = true
+        while merged {
+            merged = false
+            outer: for i in boxes.indices {
+                for j in boxes.indices where j > i {
+                    let a = boxes[i], b = boxes[j]
+                    let overlapping = a.insetBy(dx: -2, dy: -2).intersects(b)
+                    let shared = min(a.maxX, b.maxX) - max(a.minX, b.minX)
+                    let stacked = shared > 0.3 * min(a.width, b.width)
+                        && max(a.minY, b.minY) - min(a.maxY, b.maxY) <= 2.5 * lineHeight && !blocked(between: a, and: b)
+                    if overlapping || stacked {
+                        boxes[i] = a.union(b)
+                        boxes.remove(at: j)
+                        merged = true
+                        break outer
+                    }
+                }
+            }
+        }
+        return boxes
     }
 
     /// The figures as shares of the stacked picture (see `jpeg`): the crops one under another, 8 points apart.
