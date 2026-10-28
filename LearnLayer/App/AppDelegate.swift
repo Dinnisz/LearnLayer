@@ -39,6 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await PaperEvaluation.run() }
             return
         }
+        if CropExplainEvaluation.isRequested {
+            Task { await CropExplainEvaluation.run() }
+            return
+        }
         if IllustrationCheck.isRequested {
             Task { await IllustrationCheck.run() }
             return
