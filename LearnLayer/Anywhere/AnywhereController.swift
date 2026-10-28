@@ -51,7 +51,7 @@ final class AnywhereController {
         if let untrustedMonitor { NSEvent.removeMonitor(untrustedMonitor); self.untrustedMonitor = nil }
         let monitor = ClickMonitor.shared
         monitor.onOptionClick = { [weak self] point in self?.optionClick(at: point) }
-        monitor.onEscape = { [weak self] in self?.escape() }
+        monitor.onEscape = { [weak self] in self?.handleEscapeOnce() }
         monitor.isOwnWindow = { point in
             let flipped = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
             return NSApp.windows.contains { $0.isVisible && $0.frame.contains(flipped) && !($0 is StagePanel) }
@@ -578,10 +578,52 @@ final class AnywhereController {
     private func hidePanel() {
         panel?.orderOut(nil)
         ClickMonitor.shared.interceptsEscape = false
+        removeEscapeMonitors()
+    }
+
+    // The event tap only sees key presses when Input Monitoring allows it, and says nothing
+    // when it doesn't, so Esc never arrived. These two don't depend on the tap: the local one
+    // while the stage is key (the usual case), the global one while another app is.
+    private var localEscapeMonitor: Any?
+    private var globalEscapeMonitor: Any?
+    private var lastEscape: TimeInterval = 0
+
+    private func installEscapeMonitors() {
+        if localEscapeMonitor == nil {
+            localEscapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard event.keyCode == 53, let self, self.panel?.isVisible == true else { return event }
+                anywhereLog.info("escape pressed: local monitor")
+                self.handleEscapeOnce()
+                return nil
+            }
+        }
+        if globalEscapeMonitor == nil, CGPreflightListenEventAccess() {
+            globalEscapeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard event.keyCode == 53 else { return }
+                anywhereLog.info("escape pressed: global monitor")
+                MainActor.assumeIsolated { self?.handleEscapeOnce() }
+            }
+        }
+    }
+
+    private func removeEscapeMonitors() {
+        if let localEscapeMonitor { NSEvent.removeMonitor(localEscapeMonitor) }
+        if let globalEscapeMonitor { NSEvent.removeMonitor(globalEscapeMonitor) }
+        localEscapeMonitor = nil
+        globalEscapeMonitor = nil
+    }
+
+    /// One key press can arrive through the tap and a monitor: act on it once.
+    private func handleEscapeOnce() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastEscape > 0.15 else { return }
+        lastEscape = now
+        escape()
     }
 
     private func show(on screen: NSScreen) {
         ClickMonitor.shared.interceptsEscape = true
+        installEscapeMonitors()
         let panel = self.panel ?? makePanel()
         panel.setFrame(screen.frame, display: true)
         panel.orderFrontRegardless()
