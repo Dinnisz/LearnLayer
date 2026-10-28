@@ -113,6 +113,17 @@ enum SolutionProvider {
         return saved
     }
 
+    /// The route a saved answer for this question was made on, so opening it again does not
+    /// ask the classifier a second time. Nil when no answer is saved. A question saved on both
+    /// routes (the classifier changed its mind) opens on the strong one.
+    static func savedRoute(groupText: String, figureNote: String?, images: [Data] = []) -> SolverRoute? {
+        for route in [SolverRoute.strong, .fast]
+        where cached(groupText: groupText, figureNote: figureNote, images: images, route: route) != nil {
+            return route
+        }
+        return nil
+    }
+
     /// The model that solves a question, after the cheap classifier. An obvious
     /// equation or unit, garbled text, near-identical choices, or a math, physics,
     /// chemistry, biology, or geology subject is strong and skips the call.
@@ -250,12 +261,23 @@ enum SolutionProvider {
         model chosen: String? = nil, after firstModel: String? = nil
     ) async throws -> ProblemSolution {
         let model = chosen ?? escalationModel(hasImages: !images.isEmpty, after: firstModel)
-        let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
         let saved = key(for: groupText, figureNote: figureNote, images: images, route: route)
-        DiskCache<ProblemSolution>.solutions.store(solution, for: saved)
-        DiskCache<Bool>.escalatedAnswers.store(true, for: saved)
-        return solution
+        // Closing and reopening a question while this runs would ask the stronger model twice.
+        let id = saved + "|" + model
+        if let running = confirmations[id] { return try await running.value }
+        let running = Task {
+            let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
+            DiskCache<ProblemSolution>.solutions.store(solution, for: saved)
+            DiskCache<Bool>.escalatedAnswers.store(true, for: saved)
+            return solution
+        }
+        confirmations[id] = running
+        defer { confirmations[id] = nil }
+        return try await running.value
     }
+
+    /// Stronger-model passes that are on their way, by question and model.
+    private static var confirmations: [String: Task<ProblemSolution, Error>] = [:]
 
     /// True when the saved answer for this question is the stronger model's second pass.
     static func wasEscalated(groupText: String, figureNote: String?, images: [Data], route: SolverRoute) -> Bool {

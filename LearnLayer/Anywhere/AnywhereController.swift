@@ -160,7 +160,14 @@ final class AnywhereController {
 
     // MARK: A click
 
+    /// Counts ⌥-clicks. Reading another app takes a moment, and a second click meanwhile
+    /// (a double click, a held key repeating) would open a second question, and ask for it twice.
+    /// Only the latest click's reading is opened.
+    private var clickGeneration = 0
+
     private func optionClick(at point: CGPoint) {
+        clickGeneration += 1
+        let generation = clickGeneration
         if model.question != nil { finishClosing() }
         // The panel stays away while reading: over the point, it would be
         // what the Accessibility API finds there.
@@ -181,6 +188,7 @@ final class AnywhereController {
             if let selection = AccessibilityReader.selection(), selection.frame.insetBy(dx: -6, dy: -6).contains(point) {
                 await MainActor.run {
                     isDone = true
+                    guard generation == self.clickGeneration else { return }
                     self.show(on: screen)
                     self.panel?.ignoresMouseEvents = false
                     self.openSelection(selection, on: screen)
@@ -225,6 +233,7 @@ final class AnywhereController {
             let question = found, pictures = images, isPicture = hasFigure, display = shown
             await MainActor.run {
                 isDone = true
+                guard generation == self.clickGeneration else { return }
                 self.show(on: screen)
                 self.panel?.ignoresMouseEvents = false
                 self.opened(question, images: pictures, isPicture: isPicture, shown: display, at: point, on: screen)

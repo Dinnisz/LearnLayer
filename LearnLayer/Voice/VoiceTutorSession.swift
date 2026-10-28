@@ -472,7 +472,10 @@ final class VoiceTutorSession {
     /// One piece of a streaming reply in the paid voice, nil when it cannot be had. Charged like the whole reply.
     private func premiumClip(_ text: String, selection: SpeechVoicePlan.Selection) async -> Data? {
         let language = selection.languageCode ?? "en"
+        // Said before (a step replayed): the saved clip, no request and no charge.
+        if let saved = SpeechAudioCache.cached(text: text, voice: selection.voice) { return saved }
         if let shared = await SharedAnswerCache.lookupAudio(spoken: text, voice: selection.voice, language: language) {
+            SpeechAudioCache.store(shared, text: text, voice: selection.voice)
             return shared
         }
         guard let hold = VoiceTutorSpend.reserve(text: text, model: selection.model) else {
@@ -481,10 +484,13 @@ final class VoiceTutorSession {
         }
         defer { VoiceTutorSpend.abandon(hold) }
         do {
-            let synthesis = try await voices.synthesize(
-                text: text, model: selection.model, voiceID: selection.voice,
-                apiKey: KeychainStore.openRouterKey ?? "", languageCode: selection.languageCode
-            )
+            let voices = voices, key = KeychainStore.openRouterKey ?? ""
+            let (synthesis, fresh) = try await SpeechAudioCache.audio(text: text, voice: selection.voice) {
+                try await voices.synthesize(
+                    text: text, model: selection.model, voiceID: selection.voice, apiKey: key, languageCode: selection.languageCode
+                )
+            }
+            guard fresh else { return synthesis.audio }
             VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
             VoiceMeter.standard.recordVoicedExplanation()
             let audio = synthesis.audio, voice = selection.voice
@@ -722,12 +728,13 @@ final class VoiceTutorSession {
         guard let hold = VoiceTutorSpend.reserve(text: text, model: selection.model) else { return nil }
         defer { VoiceTutorSpend.abandon(hold) }
         do {
-            let synthesis = try await voices.synthesize(
-                text: text, model: selection.model, voiceID: selection.voice,
-                apiKey: KeychainStore.openRouterKey ?? "", languageCode: selection.languageCode
-            )
-            VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
-            SpeechAudioCache.store(synthesis.audio, text: text, voice: selection.voice)
+            let voices = voices, key = KeychainStore.openRouterKey ?? ""
+            let (synthesis, fresh) = try await SpeechAudioCache.audio(text: text, voice: selection.voice) {
+                try await voices.synthesize(
+                    text: text, model: selection.model, voiceID: selection.voice, apiKey: key, languageCode: selection.languageCode
+                )
+            }
+            if fresh { VoiceTutorSpend.record(text: text, model: selection.model, hold: hold) }
             return synthesis.audio
         } catch {
             return nil
@@ -792,17 +799,27 @@ final class VoiceTutorSession {
             let key = KeychainStore.openRouterKey ?? ""
             let language = selection.languageCode ?? "en"
             let synthesis: SpeechSynthesis
-            if let shared = await SharedAnswerCache.lookupAudio(spoken: text, voice: selection.voice, language: language) {
+            if let saved = SpeechAudioCache.cached(text: text, voice: selection.voice) {
+                // Said before on this Mac: no request, no charge, and no character times (pauses pin the marks).
+                synthesis = SpeechSynthesis(audio: saved, alignment: nil)
+            } else if let shared = await SharedAnswerCache.lookupAudio(spoken: text, voice: selection.voice, language: language) {
                 // Someone already bought this clip: no charge, and no character times (pauses pin the marks).
+                SpeechAudioCache.store(shared, text: text, voice: selection.voice)
                 synthesis = SpeechSynthesis(audio: shared, alignment: nil)
             } else {
-                synthesis = try await voices.synthesize(
-                    text: text, model: selection.model, voiceID: selection.voice, apiKey: key, languageCode: selection.languageCode
-                )
-                VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
-                let audio = synthesis.audio, voice = selection.voice
-                Task.detached(priority: .utility) {
-                    await SharedAnswerCache.publishAudio(audio, spoken: text, voice: voice, language: language)
+                let voices = voices
+                let (made, fresh) = try await SpeechAudioCache.audio(text: text, voice: selection.voice) {
+                    try await voices.synthesize(
+                        text: text, model: selection.model, voiceID: selection.voice, apiKey: key, languageCode: selection.languageCode
+                    )
+                }
+                synthesis = made
+                if fresh {
+                    VoiceTutorSpend.record(text: text, model: selection.model, hold: hold)
+                    let audio = synthesis.audio, voice = selection.voice
+                    Task.detached(priority: .utility) {
+                        await SharedAnswerCache.publishAudio(audio, spoken: text, voice: voice, language: language)
+                    }
                 }
             }
             VoiceMeter.standard.recordVoicedExplanation()

@@ -14,6 +14,7 @@ const sse = [
   "",
 ].join("\n");
 let lastUpstream = "";
+let upstreamCalls = 0;
 
 beforeAll(() => {
   fetchMock.activate();
@@ -24,6 +25,7 @@ beforeAll(() => {
     .reply(
       200,
       (options) => {
+        upstreamCalls++;
         lastUpstream = String(options.body ?? "");
         const parsed = JSON.parse(lastUpstream || "{}") as { stream?: boolean };
         if (parsed.stream) return sse;
@@ -289,6 +291,32 @@ describe("plans, paddle, and the model proxy", () => {
     const usage = (await me.json<{ usage: { monthlyRequests: number; monthlyCostUsdMicros: number } }>()).usage;
     expect(usage.monthlyRequests).toBe(1);
     expect(usage.monthlyCostUsdMicros).toBe(1000);
+  });
+
+  it("makes exactly one upstream call per request, buffered or streamed, with no retry or second pass", async () => {
+    const tokens = await signIn("once@example.com");
+    const before = upstreamCalls;
+    const buffered = await chat(tokens.accessToken);
+    expect(buffered.status).toBe(200);
+    await buffered.text();
+    expect(upstreamCalls - before).toBe(1);
+
+    const streamed = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [], stream: true }),
+    });
+    await streamed.text();
+    expect(upstreamCalls - before).toBe(2);
+
+    // A request the gate refuses never reaches the upstream at all.
+    const refused = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: "not json",
+    });
+    expect(refused.status).toBe(400);
+    expect(upstreamCalls - before).toBe(2);
   });
 
   it("stops a free account on the monthly request limit", async () => {

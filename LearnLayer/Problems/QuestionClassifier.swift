@@ -29,6 +29,32 @@ enum QuestionClassifier {
         #endif
         if ExplanationProvider.usesMock { return (nil, "") }
         guard AIGateway.hasCredentials() else { return (nil, "") }
+        // The same question asked about again (the mascot's next turn, a reopened panel) keeps its
+        // verdict, and a call already on its way is shared instead of sent a second time.
+        let key = groupText + "\u{1F}" + QuestionImageCache.digest(images)
+        if let verdict = verdicts[key] { return verdict }
+        if let pending = pendingVerdicts[key] { return try await pending.value }
+        let pending = Task { try await ask(groupText: groupText, images: images) }
+        pendingVerdicts[key] = pending
+        defer { pendingVerdicts[key] = nil }
+        let verdict = try await pending.value
+        // A failed reading is not kept: asking again may work.
+        if verdict.classification != nil { verdicts[key] = verdict }
+        return verdict
+    }
+
+    private typealias Verdict = (classification: RouteDecision.Classification?, raw: String)
+    private static var verdicts: [String: Verdict] = [:]
+    private static var pendingVerdicts: [String: Task<Verdict, Error>] = [:]
+
+    #if DEBUG
+    static func resetForTesting() {
+        verdicts = [:]
+        pendingVerdicts = [:]
+    }
+    #endif
+
+    private static func ask(groupText: String, images: [Data]) async throws -> Verdict {
         let apiKey = KeychainStore.openRouterKey ?? ""
         let pictures = thumbnails(for: images, text: groupText)
         if pictures == nil { return (nil, "") }

@@ -103,6 +103,9 @@ enum AIGateway {
         hasLocalKey: Bool = KeychainStore.hasOpenRouterKey,
         hasSession: Bool = SessionStore.hasRefreshToken
     ) -> Bool {
+        #if DEBUG
+        if OpenRouterClient.transportOverride != nil { return true }
+        #endif
         if prefersLocalKey(arguments: arguments, environment: environment, hasLocalKey: hasLocalKey, hasSession: hasSession) {
             return true
         }
