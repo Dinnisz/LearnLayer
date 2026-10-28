@@ -39,6 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await PaperEvaluation.run() }
             return
         }
+        if FastTranscriptionEvaluation.isRequested {
+            Task { await FastTranscriptionEvaluation.run() }
+            return
+        }
         if CropExplainEvaluation.isRequested {
             Task { await CropExplainEvaluation.run() }
             return

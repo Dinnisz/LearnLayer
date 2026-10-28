@@ -65,6 +65,8 @@ enum ModelPrice {
         ("glm-5.3-flash", Rate(inputPerMillion: 0.0052, outputPerMillion: 0.1985, cacheReadPerMillion: 0.0052)),
         ("glm-5.3", Rate(inputPerMillion: 0.7, outputPerMillion: 2.2, cacheReadPerMillion: 0.7)),
         ("deepseek-v4.1-flash", Rate(inputPerMillion: 0.3, outputPerMillion: 1.2, cacheReadPerMillion: 0.3)),
+        ("qwen3.8-flash", Rate(inputPerMillion: 0.15, outputPerMillion: 0.47, cacheReadPerMillion: 0.15)),
+        ("qwen3.7-flash", Rate(inputPerMillion: 0.03, outputPerMillion: 0.13, cacheReadPerMillion: 0.03)),
         ("qwen3.7-plus", Rate(inputPerMillion: 0.32, outputPerMillion: 1.28, cacheReadPerMillion: 0.32)),
         ("gemini-3.8-flash", Rate(inputPerMillion: 0.825, outputPerMillion: 4.125, cacheReadPerMillion: 0.2)),
         ("gemini-3.5-flash-lite", Rate(inputPerMillion: 0.3, outputPerMillion: 2.5, cacheReadPerMillion: 0.1)),

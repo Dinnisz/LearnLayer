@@ -256,6 +256,7 @@ final class QuestionSession: SpotlightSession {
             self.isSlowToStart = true
         }
         hasStartedStreaming = false
+        startFastTranscription()
         task = Task { [weak self, figureNote, images, requestText, partLabels] in
             guard let self else { return }
             let outcome: RouteDecision.Outcome
@@ -374,15 +375,50 @@ final class QuestionSession: SpotlightSession {
 
     /// Called once with the question as the model read it from the picture (nil when it
     /// did not): from the stream as soon as that field is complete, else from the solution.
-    @ObservationIgnored var onTranscription: ((QuestionTranscription?) -> Void)?
+    @ObservationIgnored var onTranscription: ((QuestionTranscription?) -> Void)? {
+        didSet { if let pending = pendingTranscription, onTranscription != nil { settleTranscription(pending) } }
+    }
+    /// What the fast reading must pass to be shown at once (the app sets the check against the
+    /// Mac's own numbers); one that fails waits for the solve's transcription instead.
+    @ObservationIgnored var acceptsFastTranscription: (QuestionTranscription) -> Bool = { $0.isUsable }
     /// The transcription's text, once the app shows the question typeset from it.
     var shownStatement: String?
     @ObservationIgnored private var transcriptionSettled = false
+    /// A transcription that came before anyone was listening, handed over when someone is.
+    @ObservationIgnored private var pendingTranscription: QuestionTranscription??
+    @ObservationIgnored private var fastTask: Task<Void, Never>?
 
     private func settleTranscription(_ transcription: QuestionTranscription?) {
         guard !transcriptionSettled else { return }
+        guard let onTranscription else {
+            if pendingTranscription == nil { pendingTranscription = .some(transcription) }
+            return
+        }
         transcriptionSettled = true
-        onTranscription?(transcription)
+        pendingTranscription = nil
+        onTranscription(transcription)
+    }
+
+    /// The question read by the fast model, in parallel with the solve: shown as soon as it
+    /// arrives, unless the solve's own transcription already was, or it fails the check.
+    private func startFastTranscription() {
+        fastTask?.cancel()
+        fastTask = nil
+        guard !transcriptionSettled, QuestionTranscription.isRequested(for: images), FastTranscription.isAvailable else { return }
+        // A saved solve already has the question in it: nothing to race.
+        if let saved = SolutionProvider.savedRoute(groupText: requestText, figureNote: figureNote, images: images),
+           SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: saved)?.question?.isUsable == true {
+            return
+        }
+        fastTask = Task { [weak self, images] in
+            guard let found = await FastTranscription.transcription(for: images), !Task.isCancelled, let self else { return }
+            self.offerFastTranscription(found)
+        }
+    }
+
+    func offerFastTranscription(_ found: QuestionTranscription) {
+        guard !transcriptionSettled, found.isUsable, acceptsFastTranscription(found) else { return }
+        settleTranscription(found)
     }
 
     /// The "question" blocks once the reply has moved on to the next field (so they are whole).
@@ -535,6 +571,7 @@ final class QuestionSession: SpotlightSession {
     func cancel() {
         stopGuide()
         task?.cancel()
+        fastTask?.cancel()
         variantTask?.cancel()
         illustrationTask?.cancel()
         visualTask?.cancel()

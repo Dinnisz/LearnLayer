@@ -25,7 +25,7 @@ enum AIGateway {
     static let speechPath = "/v1/audio/speech"
     static let localKeyFlags: Set<String> = [
         "-useLocalKey", "-eval", "-evalExam", "-evalPapers", "-evalFigures", "-evalTry", "-evalVariants",
-        "-solve", "-illustrationCheck", "-voiceCheck", "-liveExplanation",
+        "-solve", "-illustrationCheck", "-voiceCheck", "-liveExplanation", "-evalFastTranscription",
     ]
 
     private static let openRouterChat = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
@@ -113,6 +113,9 @@ enum AIGateway {
     }
 
     static func requireCredential() throws -> String {
+        #if DEBUG
+        if OpenRouterClient.transportOverride != nil { return "" }
+        #endif
         guard hasCredentials() else { throw ExplanationProvider.Failure.missingKey }
         return KeychainStore.openRouterKey ?? ""
     }

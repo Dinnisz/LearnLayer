@@ -412,6 +412,14 @@ struct OpenRouterClient {
         }
     }
 
+    /// The question's blocks alone, from a small vision model (`FastTranscription`): the reply's text.
+    func fastQuestion(images: [Data]) async throws -> String {
+        try await complete(
+            system: FastTranscription.system, user: "Transcribe the question in the picture.", images: images,
+            schemaName: "fastQuestion", schema: FastTranscription.schema, maxTokens: 2000, timeout: 40
+        ).content
+    }
+
     /// Only a transcription of the figure(s) the questions rely on.
     func transcribeFigure(questions: String, images: [Data], language: String) async throws -> (figure: String, cost: Double?) {
         let (content, cost) = try await complete(
@@ -657,8 +665,9 @@ struct OpenRouterClient {
         defer { Self.abandon(hold) }
 
         #if DEBUG
-        var transport = await AIGateway.transport(passedKey: apiKey, purpose: .chat)
-        if let forced = Self.transportOverride { transport = forced }
+        // A scripted transport never touches the Keychain or the saved session.
+        let transport: AITransport
+        if let forced = Self.transportOverride { transport = forced } else { transport = await AIGateway.transport(passedKey: apiKey, purpose: .chat) }
         #else
         let transport = await AIGateway.transport(passedKey: apiKey, purpose: .chat)
         #endif
