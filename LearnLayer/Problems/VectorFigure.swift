@@ -229,19 +229,22 @@ nonisolated final class VectorPage: @unchecked Sendable {
         var grown = region
         var taken = Set<Int>()
         let limit = CGSize(width: max(region.width * 2, region.width + 120), height: max(region.height * 2, region.height + 100))
-        for _ in 0..<4 {
-            var changed = false
-            let reach = grown.insetBy(dx: -4, dy: -4)
-            for (index, shape) in shapes.enumerated() where shape.run == nil && !taken.contains(index) && !shape.isInvisible {
-                let box = shape.bounds
-                guard box.intersects(reach), box.width <= limit.width, box.height <= limit.height else { continue }
-                let union = grown.union(box)
-                guard union.width <= limit.width, union.height <= limit.height else { continue }
-                taken.insert(index)
-                if union != grown { grown = union; changed = true }
+        func growToTouching() {
+            for _ in 0..<4 {
+                var changed = false
+                let reach = grown.insetBy(dx: -4, dy: -4)
+                for (index, shape) in shapes.enumerated() where shape.run == nil && !taken.contains(index) && !shape.isInvisible {
+                    let box = shape.bounds
+                    guard box.intersects(reach), box.width <= limit.width, box.height <= limit.height else { continue }
+                    let union = grown.union(box)
+                    guard union.width <= limit.width, union.height <= limit.height else { continue }
+                    taken.insert(index)
+                    if union != grown { grown = union; changed = true }
+                }
+                if !changed { break }
             }
-            if !changed { break }
         }
+        growToTouching()
         let loose = grown.insetBy(dx: -4, dy: -4)
         // A run of words that reads as a sentence is the statement (shown as text), not a label.
         // Labels sit on or beside the drawing; a word further out is the statement's (the end of a line, say).
@@ -284,8 +287,9 @@ nonisolated final class VectorPage: @unchecked Sendable {
                     // A name may sit a little further out when it is beside the drawing (a signal name left of its waveform);
                     // one above or below it, or of two words, is the statement's.
                     let beside = rect.maxX <= drawing.minX || rect.minX >= drawing.maxX
-                    let reach = (beside && !runs[index].text.contains(" ") ? 3 : 1.2) * rect.height + 4
-                    let nearDrawing = rect.intersects(drawing.insetBy(dx: -reach, dy: -reach))
+                    let name = beside && !runs[index].text.contains(" ")
+                    let reachX = (name ? 2.5 : 1.2) * rect.height + 4, reachY = (name ? 4.5 : 1.2) * rect.height + 4
+                    let nearDrawing = rect.intersects(drawing.insetBy(dx: -reachX, dy: -reachY))
                     let nearLabel = have.contains { other in
                         isShortLabel(runs[other]) && abs(runs[other].rect.midY - rect.midY) < 0.6 * rect.height
                             && rect.intersects(runs[other].rect.insetBy(dx: -0.5 * rect.height, dy: 0))
@@ -297,6 +301,9 @@ nonisolated final class VectorPage: @unchecked Sendable {
         }
         let prose = Self.proseRuns(inside.map { ($0, runs[$0]) })
         let keptRuns = Set(inside.filter { !prose.contains($0) })
+        // What the labels reach (a rule under a signal name the Mac's box stopped short of) belongs too.
+        for index in keptRuns { grown = grown.union(runs[index].rect) }
+        growToTouching()
         let kept = shapes.enumerated().compactMap { index, shape -> VectorFigure.Shape? in
             if let run = shape.run { return keptRuns.contains(run) ? shape : nil }
             return taken.contains(index) ? shape : nil
