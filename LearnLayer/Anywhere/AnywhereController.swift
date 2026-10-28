@@ -410,7 +410,12 @@ final class AnywhereController {
         var rendered: RenderedQuestion?
         var isPlaceholder = false
         if transcribes, let cropped {
-            ink = RenderedQuestion.placeholder(size: cropped.frame.size)
+            // The Mac's own reading, typeset, until the model's arrives; bars when there is none to show.
+            if let draft = Self.draft(from: reading?.ocrText ?? "", width: width, fontSize: fontSize(on: screen)) {
+                ink = draft.image
+            } else {
+                ink = RenderedQuestion.placeholder(size: cropped.frame.size)
+            }
             frame.size = ink.size
             isPlaceholder = true
         } else if let typeset = RenderedQuestion.make(
@@ -446,6 +451,16 @@ final class AnywhereController {
         if isPlaceholder, let cropped {
             awaitTranscription(of: session, picture: cropped, reading: reading ?? PictureReading(figureBoxes: [], ocrText: ""), width: width, fontSize: fontSize(on: screen))
         }
+    }
+
+    /// What the Mac read from the picture, typeset, as a stand-in while the model reads it. Nil
+    /// when there is nothing readable (empty, or strings of stray symbols).
+    static func draft(from ocrText: String, width: CGFloat, fontSize: CGFloat) -> RenderedQuestion? {
+        let text = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !QuestionTranscription.looksGarbled(text) else { return nil }
+        return RenderedQuestion.make(
+            QuestionTranscription.fromPlainText(text), picture: nil, detected: [], width: width, pictureWidth: width, fontSize: fontSize
+        )
     }
 
     /// The crop with soft corners, for when nothing better than the crop can be shown.
@@ -490,6 +505,8 @@ final class AnywhereController {
                 self.model.question?.isPlaceholder = false
             }
         }
+        // The fast reading is shown only if it keeps the numbers the Mac read; else the solve's is waited for.
+        session.acceptsFastTranscription = { $0.isUsable && $0.agrees(withReading: reading.ocrText) }
         session.onTranscription = settle
         // A reply that never comes (no key, offline): the crop, not a placeholder for ever.
         Task { @MainActor [weak session] in

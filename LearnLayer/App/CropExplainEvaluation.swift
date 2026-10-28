@@ -43,7 +43,7 @@ enum CropExplainEvaluation {
         var transcription: String?
     }
 
-    private static func argument(_ name: String) -> String? {
+    static func argument(_ name: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: name), index + 1 < arguments.count else { return nil }
         return arguments[index + 1]
@@ -123,7 +123,7 @@ enum CropExplainEvaluation {
     /// The page drawn into a 900-point window at 2×, clicked on the line that starts with
     /// `item.label`.
     @MainActor
-    private static func crop(_ item: Item, in folder: URL) -> Crop? {
+    static func crop(_ item: Item, in folder: URL) -> Crop? {
         let url = item.pdf.hasPrefix("/") ? URL(fileURLWithPath: item.pdf) : folder.appendingPathComponent(item.pdf)
         guard let document = PDFDocument(url: url), let page = document.page(at: item.page - 1) else { return nil }
         let box = page.bounds(for: .mediaBox)

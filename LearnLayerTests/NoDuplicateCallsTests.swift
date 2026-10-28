@@ -13,13 +13,15 @@ nonisolated final class CountingURLProtocol: URLProtocol, @unchecked Sendable {
     private nonisolated(unsafe) static var seen: [Seen] = []
     private nonisolated(unsafe) static var solutionJSON = "{}"
     private nonisolated(unsafe) static var refusal: (status: Int, message: String)?
+    private nonisolated(unsafe) static var solutionDelay: TimeInterval = 0
     private static let lock = NSLock()
 
-    static func reset(solution: String, refusal: (status: Int, message: String)? = nil) {
+    static func reset(solution: String, refusal: (status: Int, message: String)? = nil, solutionDelay: TimeInterval = 0) {
         lock.withLock {
             seen = []
             solutionJSON = solution
             Self.refusal = refusal
+            Self.solutionDelay = solutionDelay
         }
     }
 
@@ -51,10 +53,11 @@ nonisolated final class CountingURLProtocol: URLProtocol, @unchecked Sendable {
         let isSpeech = body["messages"] == nil && body["input"] != nil
         let maxTokens = body["max_tokens"] as? Int ?? 0
         let kind = isSpeech ? "speech" : maxTokens == 180 ? "classify" : maxTokens == 16000 ? "solution" : maxTokens == 500 ? "visual" : "other"
-        let (refusal, solution) = Self.lock.withLock {
+        let (refusal, solution, delay) = Self.lock.withLock {
             Self.seen.append(Seen(kind: kind, model: model))
-            return (Self.refusal, Self.solutionJSON)
+            return (Self.refusal, Self.solutionJSON, kind == "solution" ? Self.solutionDelay : 0)
         }
+        if delay > 0 { Thread.sleep(forTimeInterval: delay) }
         func finish(_ status: Int, _ data: Data, type: String = "application/json") {
             let response = HTTPURLResponse(
                 url: request.url ?? URL(string: "https://test.invalid")!, statusCode: status, httpVersion: "HTTP/1.1",
@@ -105,6 +108,8 @@ struct NoDuplicateCallsTests {
     private func scripted(
         refusal: (status: Int, message: String)? = nil, _ body: () async throws -> Void
     ) async throws {
+        await ScriptedNetworkGate.shared.enter()
+        defer { ScriptedNetworkGate.shared.leave() }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ll-dedupe-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let configuration = URLSessionConfiguration.ephemeral

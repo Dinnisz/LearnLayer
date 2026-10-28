@@ -1,0 +1,360 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import LearnLayer
+
+/// Suites that script the network share its global switches (the URL protocol, the session and
+/// transport overrides, the cache folder), so only one of them runs at a time.
+@MainActor
+final class ScriptedNetworkGate {
+    static let shared = ScriptedNetworkGate()
+    private var busy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func enter() async {
+        if busy { await withCheckedContinuation { waiting.append($0) } } else { busy = true }
+    }
+
+    func leave() {
+        if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
+    }
+}
+
+/// The question typeset from the fast model or from the solve, whichever comes first; one call per
+/// question picture. The solve's network is a scripted URLProtocol and the fast model's reply is
+/// scripted too, so nothing is spent and the caches live in a temporary folder.
+@Suite(.serialized) @MainActor
+struct FastTranscriptionTests {
+    private static let solveQuestion = #"[{"type":"text","text":"Calcula 12 e 30 e 4 e 7 no circuito (solve).","box":[0,0,1,0.2],"caption":null}]"#
+    private static let solutionJSON = #"{"question":\#(solveQuestion),"subject":"Física","parts":[{"label":"1","asks":"Calcula.","hint":"Pensa.","answer":"42","steps":[],"uses":[]}]}"#
+    private static let fastReply = #"{"question":[{"type":"text","text":"Calcula 12 e 30 e 4 e 7 no circuito (fast).","box":[40,20,960,180],"caption":null},{"type":"figure","text":"stray","box":[500,200,900,700],"caption":"Figura 1"}]}"#
+    private static let ocr = "Calcula 12 e 30 e 4 e 7 no circuito"
+
+    private func question() -> ExamQuestion {
+        let text = "1. Calcula 12 e 30 e 4 e 7 no circuito."
+        return ExamQuestion(label: "1", group: "1", pageIndex: 0, labelBounds: .zero, bounds: .zero, text: text, groupText: text, groupLabels: ["1"])
+    }
+
+    /// A picture no other test has used, so the question's cache entries are its own.
+    private func picture() -> [Data] {
+        let images = [Data("picture-\(UUID().uuidString)".utf8)]
+        QuestionTranscription.request(for: images)
+        return images
+    }
+
+    /// Runs `body` with a scripted network and fast model, an empty cache folder and fresh counters.
+    private func scripted(
+        solveDelay: TimeInterval = 0, fast: (([Data]) async throws -> String)? = { _ in FastTranscriptionTests.fastReply },
+        transport: AITransport.Kind = .local, _ body: () async throws -> Void
+    ) async throws {
+        await ScriptedNetworkGate.shared.enter()
+        defer { ScriptedNetworkGate.shared.leave() }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ll-fast-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [CountingURLProtocol.self]
+        CountingURLProtocol.reset(solution: Self.solutionJSON, solutionDelay: solveDelay)
+        DiskCacheLocation.override = folder
+        DiskCache<ProblemSolution>.solutions.resetForTesting()
+        DiskCache<Bool>.escalatedAnswers.resetForTesting()
+        DiskCache<VisualAid>.visualAids.resetForTesting()
+        FastTranscription.resetForTesting()
+        FastTranscription.fetcher = fast
+        FastTranscription.isEnabled = true
+        OpenRouterClient.sessionOverride = URLSession(configuration: configuration)
+        OpenRouterClient.transportOverride = AITransport(url: URL(string: "https://test.invalid/v1")!, bearer: "test", kind: transport)
+        QuestionClassifier.mock = nil
+        QuestionClassifier.resetForTesting()
+        APICallLog.reset()
+        defer {
+            FastTranscription.fetcher = nil
+            FastTranscription.isEnabled = true
+            OpenRouterClient.sessionOverride = nil
+            OpenRouterClient.transportOverride = nil
+            DiskCacheLocation.override = nil
+            DiskCache<ProblemSolution>.solutions.resetForTesting()
+            DiskCache<Bool>.escalatedAnswers.resetForTesting()
+            DiskCache<VisualAid>.visualAids.resetForTesting()
+            FastTranscription.resetForTesting()
+            QuestionClassifier.resetForTesting()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try await body()
+    }
+
+    /// What the panel is told, and when: the session's one hand-over of the question.
+    private final class Handover {
+        var received: [QuestionTranscription?] = []
+        var text: String? { received.first??.plainText }
+    }
+
+    private func listening(_ session: QuestionSession, accepting: ((QuestionTranscription) -> Bool)? = nil) -> Handover {
+        let handover = Handover()
+        if let accepting { session.acceptsFastTranscription = accepting }
+        session.onTranscription = { handover.received.append($0) }
+        return handover
+    }
+
+    private func wait(_ what: @autoclosure () -> Bool, seconds: Double = 5) async throws {
+        var waited = 0.0
+        while !what(), waited < seconds {
+            try await Task.sleep(for: .milliseconds(20))
+            waited += 0.02
+        }
+    }
+
+    private func settled(_ session: QuestionSession) async throws {
+        try await wait({ if case .loading = session.state { return false }; return true }())
+        try await Task.sleep(for: .milliseconds(300))
+    }
+
+    // MARK: Reading the reply
+
+    @Test func readsTheObjectTheBareArrayAndAFencedReply() throws {
+        let object = try #require(FastTranscription.transcription(fromContent: Self.fastReply))
+        #expect(object.blocks.count == 2)
+        let bare = try #require(FastTranscription.transcription(fromContent: #"[{"type":"text","text":"A) 5 Ω","box":null,"caption":null}]"#))
+        #expect(bare.plainText == "A) 5 Ω")
+        let fenced = try #require(FastTranscription.transcription(fromContent: "```json\n" + Self.fastReply + "\n```"))
+        #expect(fenced == object)
+    }
+
+    @Test func boxesComeFromCornersOnAThousandScaleAsShares() throws {
+        let found = try #require(FastTranscription.transcription(fromContent: Self.fastReply))
+        let text = try #require(found.blocks[0].box)
+        #expect(zip(text, [0.04, 0.02, 0.92, 0.16]).allSatisfy { abs($0 - $1) < 1e-9 })
+        // A figure carries no text, whatever the model put there, and its box is a usable rectangle.
+        #expect(found.blocks[1].text == nil)
+        #expect(found.blocks[1].rect != nil)
+        // Shares are tolerated; an empty or inverted box is no box.
+        let shares = try #require(FastTranscription.share(of: [0.1, 0.2, 0.5, 0.6]))
+        #expect(zip(shares, [0.1, 0.2, 0.4, 0.4]).allSatisfy { abs($0 - $1) < 1e-9 })
+        #expect(FastTranscription.share(of: [500, 500, 400, 600]) == nil)
+        #expect(FastTranscription.share(of: [1, 2, 3]) == nil)
+    }
+
+    @Test func aReplyWithNoQuestionInItIsNothing() {
+        #expect(FastTranscription.transcription(fromContent: "I cannot help with that.") == nil)
+        #expect(FastTranscription.transcription(fromContent: #"{"answer":"42"}"#) == nil)
+        #expect(FastTranscription.transcription(fromContent: #"{"question":[]}"#)?.isUsable == false)
+    }
+
+    @Test func theFastModelIsPricedAsTheCheapModelItIs() {
+        let price = ModelPrice.estimate(model: FastTranscription.model, promptTokens: 10_000, completionTokens: 2_000, cachedTokens: 0, totalTokens: 12_000)
+        #expect(price < 0.005)  // unknown models are priced as Sonnet (about $0.04 here)
+    }
+
+    // MARK: The race
+
+    @Test func theFastReadingIsShownFirstAndTheSolveDoesNotReplaceIt() async throws {
+        try await scripted(solveDelay: 0.6) {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            let handover = listening(session)
+            session.load()
+            try await wait(!handover.received.isEmpty)
+            // Shown while the solve has not answered yet.
+            #expect(handover.received.count == 1)
+            #expect(handover.text?.contains("(fast)") == true)
+            if case .loading = session.state {} else { Issue.record("the solve should still be loading: \(session.state)") }
+            try await settled(session)
+            #expect(handover.received.count == 1)
+            #expect(handover.text?.contains("(fast)") == true)
+            // The solve still runs: its steps quote its own reading.
+            // (The existing check of an unconfirmed answer may ask the stronger model once more.)
+            #expect(CountingURLProtocol.count("solution") >= 1)
+            #expect(session.part?.answer.text == "42")
+        }
+    }
+
+    @Test func theSolvesReadingIsShownWhenTheFastModelIsSlower() async throws {
+        try await scripted(fast: { _ in
+            try await Task.sleep(for: .seconds(2))
+            return Self.fastReply
+        }) {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            let handover = listening(session)
+            session.load()
+            try await settled(session)
+            #expect(handover.received.count == 1)
+            #expect(handover.text?.contains("(solve)") == true)
+            // The fast reading arrives after that and changes nothing.
+            try await Task.sleep(for: .seconds(2))
+            #expect(handover.received.count == 1)
+            #expect(handover.text?.contains("(solve)") == true)
+        }
+    }
+
+    @Test func aFastReadingThatLosesTheMacsNumbersWaitsForTheSolve() async throws {
+        let wrongDigits = #"{"question":[{"type":"text","text":"Calcula 18 e 80 e 9 no circuito (fast).","box":[0,0,1000,200],"caption":null}]}"#
+        try await scripted(solveDelay: 0.3, fast: { _ in wrongDigits }) {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            let handover = listening(session, accepting: { $0.isUsable && $0.agrees(withReading: Self.ocr) })
+            session.load()
+            try await settled(session)
+            #expect(handover.received.count == 1)
+            #expect(handover.text?.contains("(solve)") == true)
+        }
+    }
+
+    @Test func aFailedFastCallFallsBackToTheSolve() async throws {
+        struct Offline: Error {}
+        try await scripted(fast: { _ in throw Offline() }) {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            let handover = listening(session)
+            session.load()
+            try await settled(session)
+            #expect(handover.received.count == 1)
+            #expect(handover.text?.contains("(solve)") == true)
+        }
+    }
+
+    @Test func anUnreadableFastReplyFallsBackToTheSolve() async throws {
+        try await scripted(fast: { _ in "Sorry, I can't read this." }) {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            let handover = listening(session)
+            session.load()
+            try await settled(session)
+            #expect(handover.text?.contains("(solve)") == true)
+        }
+    }
+
+    @Test func aReadingThatCameBeforeThePanelWasListeningIsHandedOverOnce() async throws {
+        try await scripted(solveDelay: 0.3) {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            session.load()
+            try await Task.sleep(for: .milliseconds(150))
+            let handover = listening(session)
+            #expect(handover.received.count == 1)
+            try await settled(session)
+            #expect(handover.received.count == 1)
+            #expect(handover.text?.contains("(fast)") == true)
+        }
+    }
+
+    // MARK: One call per question
+
+    @Test func aQuestionIsReadByTheFastModelOnceHoweverOftenItIsOpened() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; return Self.fastReply }) {
+            let images = picture()
+            for _ in 0..<3 {
+                let session = QuestionSession(question: question(), images: images, isPicture: true, subject: "")
+                let handover = listening(session)
+                session.load()
+                try await wait(!handover.received.isEmpty)
+                session.cancel()
+            }
+            #expect(calls.value == 1)
+            // A new launch: memory is gone, the saved reading is not.
+            FastTranscription.resetForTesting()
+            _ = await FastTranscription.transcription(for: images)
+            #expect(calls.value == 1)
+            // Another picture is another question.
+            _ = await FastTranscription.transcription(for: picture())
+            #expect(calls.value == 2)
+        }
+    }
+
+    @Test func twoOpeningsAtOnceShareOneFastCall() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in
+            calls.value += 1
+            try await Task.sleep(for: .milliseconds(150))
+            return Self.fastReply
+        }) {
+            let images = picture()
+            async let first = FastTranscription.transcription(for: images)
+            async let second = FastTranscription.transcription(for: images)
+            let both = await [first, second]
+            #expect(both.allSatisfy { $0?.isUsable == true })
+            #expect(calls.value == 1)
+        }
+    }
+
+    @Test func aFailedFastCallIsNotRepeatedForTheSameQuestion() async throws {
+        struct Offline: Error {}
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; throw Offline() }) {
+            let images = picture()
+            for _ in 0..<3 { #expect(await FastTranscription.transcription(for: images) == nil) }
+            #expect(calls.value == 1)
+        }
+    }
+
+    @Test func aSavedSolveHasTheQuestionSoTheFastModelIsNotAsked() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; return Self.fastReply }) {
+            let images = picture()
+            // First opening: the race, then both are saved.
+            let first = QuestionSession(question: question(), images: images, isPicture: true, subject: "")
+            _ = listening(first)
+            first.load()
+            try await settled(first)
+            #expect(calls.value == 1)
+            // Reopened with a fresh launch's memory: the saved solve answers, nothing is asked.
+            FastTranscription.resetForTesting()
+            QuestionClassifier.resetForTesting()
+            let before = CountingURLProtocol.requests.count
+            let again = QuestionSession(question: question(), images: images, isPicture: true, subject: "")
+            let handover = listening(again)
+            again.load()
+            try await settled(again)
+            #expect(calls.value == 1)
+            #expect(CountingURLProtocol.requests.count == before)
+            #expect(handover.received.count == 1)
+        }
+    }
+
+    @Test func theRealCallAsksTheFastModelOnceWithThePictureAndNeverThinks() async throws {
+        try await scripted(fast: nil) {
+            let images = picture()
+            let found = await FastTranscription.transcription(for: images)
+            #expect(found?.isUsable == true)
+            let seen = CountingURLProtocol.requests.filter { $0.kind == "other" }
+            #expect(seen.count == 1)
+            #expect(seen.first?.model == FastTranscription.model)
+            #expect(CountingURLProtocol.requests.count == 1)
+            _ = await FastTranscription.transcription(for: images)
+            #expect(CountingURLProtocol.requests.count == 1)
+        }
+    }
+
+    // MARK: When it is not asked
+
+    @Test func aSignedInCopyLeavesItToTheSolve() async throws {
+        try await scripted(fast: nil, transport: .backend) {
+            let images = picture()
+            #expect(!FastTranscription.isAvailable)
+            #expect(await FastTranscription.transcription(for: images) == nil)
+            #expect(CountingURLProtocol.requests.isEmpty)
+        }
+    }
+
+    @Test func aPageQuestionNotAskedToTranscribeIsNotRead() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; return Self.fastReply }) {
+            // Shown as the page itself: no transcription is asked of the solve, nor of the fast model.
+            let session = QuestionSession(question: question(), images: [Data("page-\(UUID().uuidString)".utf8)], isPicture: true, subject: "")
+            session.load()
+            try await settled(session)
+            #expect(calls.value == 0)
+        }
+    }
+
+    @Test func theRaceCanBeSwitchedOff() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; return Self.fastReply }) {
+            FastTranscription.isEnabled = false
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            let handover = listening(session)
+            session.load()
+            try await settled(session)
+            #expect(calls.value == 0)
+            #expect(handover.text?.contains("(solve)") == true)
+        }
+    }
+
+    private final class Counter: @unchecked Sendable {
+        var value = 0
+    }
+}
