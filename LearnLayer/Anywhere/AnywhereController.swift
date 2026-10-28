@@ -194,12 +194,16 @@ final class AnywhereController {
             // model, and only when its text isn't enough.
             var images: [Data] = []
             var hasFigure = false
+            var shown: (picture: Data, frame: CGRect)?
             if ScreenGrab.isAllowed, let window = ScreenGrab.windowPicture(at: point) {
                 let wantsFigure = (found?.hasImage ?? false) || ScreenGrab.mentionsFigure(found?.text ?? "")
                 if let region = QuestionLocator.locate(
                     in: window.image, window: window.frame, at: point, known: found?.frame, wantsFigure: wantsFigure, accurate: found == nil
                 ) {
                     hasFigure = region.hasFigure
+                    // What the panel shows is always the cropped picture, never
+                    // the OCR or accessibility text (formulas come out garbled).
+                    if let picture = region.picture { shown = (picture, region.frame) }
                     if let read = found {
                         let trimmed = read.trimmed(to: region)
                         found = trimmed
@@ -218,12 +222,12 @@ final class AnywhereController {
                     }
                 }
             }
-            let question = found, pictures = images, isPicture = hasFigure
+            let question = found, pictures = images, isPicture = hasFigure, display = shown
             await MainActor.run {
                 isDone = true
                 self.show(on: screen)
                 self.panel?.ignoresMouseEvents = false
-                self.opened(question, images: pictures, isPicture: isPicture, at: point, on: screen)
+                self.opened(question, images: pictures, isPicture: isPicture, shown: display, at: point, on: screen)
             }
         }
     }
@@ -342,7 +346,7 @@ final class AnywhereController {
         max(280, min(frame.width, screen.frame.width * 0.55))
     }
 
-    private func opened(_ found: ScreenQuestion?, images: [Data], isPicture: Bool, at point: CGPoint, on screen: NSScreen) {
+    private func opened(_ found: ScreenQuestion?, images: [Data], isPicture: Bool, shown: (picture: Data, frame: CGRect)?, at point: CGPoint, on screen: NSScreen) {
         AnywhereLog.record(found, at: point)
         guard let found else {
             model.notice = Notice(text: String(localized: "Couldn’t read this here."), at: local(point, on: screen))
@@ -357,13 +361,22 @@ final class AnywhereController {
         // A drawn figure is read by the figure model first (cheap), then solved from that reading.
         let session = QuestionSession(question: question, images: images, timing: nil, isPicture: isPicture && !images.isEmpty)
         session.load()
-        var frame = local(found.frame, on: screen)
-        let ink = WrittenInk.image(of: question.text, width: inkWidth(for: found.frame, on: screen), fontSize: fontSize(on: screen))
-        frame.size = ink.size
+        let cropped = shown.flatMap { crop in NSImage(data: crop.picture).map { (image: $0, frame: crop.frame) } }
+        var frame = local(cropped?.frame ?? found.frame, on: screen)
+        let ink: NSImage
+        if let cropped {
+            // The question as it is on the page, at the size it has there.
+            ink = cropped.image
+            ink.size = cropped.frame.size
+            frame.size = cropped.frame.size
+        } else {
+            ink = WrittenInk.image(of: question.text, width: inkWidth(for: found.frame, on: screen), fontSize: fontSize(on: screen))
+            frame.size = ink.size
+        }
         model.notice = nil
         model.source = found
         var active = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
-        active.inkBodySize = fontSize(on: screen)
+        active.inkBodySize = cropped == nil ? fontSize(on: screen) : 13
         active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
         model.question = active
         model.isClosing = false

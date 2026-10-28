@@ -47,6 +47,55 @@ struct QuestionCropTests {
         #expect(QuestionBand.label(of: "Resposta") == nil)
     }
 
+    @Test func optionsAreRecognisedAndNoisyParenthesesAreNotLabels() {
+        #expect(QuestionBand.isOption("(D)"))
+        #expect(QuestionBand.isOption("B. Rab = 21/13 kΩ"))
+        #expect(!QuestionBand.isOption("1 kW"))
+        #expect(QuestionBand.label(of: "(0) ;") == nil)
+        #expect(QuestionBand.label(of: "(2) x") == "(2)")
+    }
+
+    @Test func aSpanOfMostOfThePageOrASliverIsSuspect() {
+        #expect(QuestionBand.isSuspect(top: 0, bottom: 760, pageHeight: 800, lineHeight: 12))
+        #expect(QuestionBand.isSuspect(top: 200, bottom: 210, pageHeight: 800, lineHeight: 12))
+        #expect(!QuestionBand.isSuspect(top: 300, bottom: 360, pageHeight: 800, lineHeight: 12))
+    }
+
+    @Test func segmentFindsTheBlockAroundTheClickWithoutLabelsOrFooter() throws {
+        let lines = [
+            line("Título da folha", 20),
+            line("Considere o circuito da figura.", 200), line("Determine a corrente I.", 216), line("A. 1 A   B. 2 A", 232),
+            line("Considere agora o sinal x(t).", 330), line("Calcule a sua energia.", 346),
+            line("12", 700, x: 280, width: 10),
+        ]
+        let block = try #require(QuestionBand.segment(lines, at: CGPoint(x: 200, y: 340), pageHeight: 800))
+        #expect(block.top == 330 && block.bottom == 358)
+        let first = try #require(QuestionBand.segment(lines, at: CGPoint(x: 200, y: 220), pageHeight: 800))
+        #expect(first.top == 200 && first.bottom == 244)
+    }
+
+    @Test func segmentBridgesAFigureAndKeepsTheOptionsBelowIt() throws {
+        let lines = [
+            line("Questão 4 – Qual a tensão em R?", 200),
+            line("A. 1 V", 360), line("B. 2 V", 376),
+            line("Questão 5 – Outra", 450),
+        ]
+        let figure = CGRect(x: 80, y: 220, width: 200, height: 130)
+        let block = try #require(QuestionBand.segment(lines, at: CGPoint(x: 100, y: 205), pageHeight: 800, figures: [figure]))
+        #expect(block.top == 200 && block.bottom == 388)
+        // Without bridging, the figure's gap would cut the options off.
+        let cut = try #require(QuestionBand.segment(lines, at: CGPoint(x: 100, y: 205), pageHeight: 800))
+        #expect(cut.bottom == 212)
+    }
+
+    @Test func segmentStopsAtABreakInADensePage() throws {
+        // A dense page of evenly spaced lines with a break after line 3.
+        var lines: [QuestionBand.Line] = (0..<50).map { line("linha \($0)", 10 + CGFloat($0) * 15) }
+        lines.removeAll { $0.rect.minY > 60 && $0.rect.minY < 90 }
+        let block = try #require(QuestionBand.segment(lines, at: CGPoint(x: 100, y: 30), pageHeight: 800))
+        #expect(block.bottom <= 72)
+    }
+
     @Test func textReadAsOneBlockForThePageIsCutToTheQuestion() {
         let whole = """
         MAP45
