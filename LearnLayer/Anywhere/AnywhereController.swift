@@ -11,6 +11,7 @@ import Vision
 import os
 
 private let anywhereLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "ClickMonitor")
+private let regionLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "Anywhere")
 
 /// LearnLayer in any app: ⌥-click a question and the same stage as in the
 /// reader opens over that app, the question written out from its text.
@@ -178,6 +179,7 @@ final class AnywhereController {
         if model.question != nil { finishClosing() }
         // The panel stays away while reading: over the point, it would be
         // what the Accessibility API finds there.
+        let panelNumber = panel.flatMap { $0.isVisible ? $0.windowNumber : nil }
         hidePanel()
         let screen = screen(containing: point)
         model.isDimmed = false
@@ -191,6 +193,10 @@ final class AnywhereController {
         }
         // Reading another app's tree can take a moment: off the main thread.
         Task.detached(priority: .userInitiated) {
+            // ⌥-click with the stage open: ordering it out takes a moment in the window
+            // server, and until then the point (and the picture of the window) is the stage's,
+            // so the click read nothing and only seemed to close the panel.
+            if let panelNumber { ScreenGrab.waitUntilGone(windowNumber: panelNumber) }
             // ⌥-click on selected text explains that text.
             if let selection = AccessibilityReader.selection(), selection.frame.insetBy(dx: -6, dy: -6).contains(point) {
                 await MainActor.run {
@@ -203,6 +209,7 @@ final class AnywhereController {
                 return
             }
             var found = AccessibilityReader.question(at: point)
+            regionLog.info("click \(point.x, privacy: .public),\(point.y, privacy: .public) accessibility read=\(found != nil, privacy: .public) chars=\(found?.text.count ?? 0, privacy: .public) frame=\(String(describing: found?.frame), privacy: .public)")
             // With Screen Recording allowed, a picture of the window (read on
             // the Mac, never sent whole) tells where the question starts and
             // ends and whether it has a figure; only that region goes to the
@@ -216,6 +223,7 @@ final class AnywhereController {
                 if let region = QuestionLocator.locate(
                     in: window.image, window: window.frame, at: point, known: found?.frame, wantsFigure: wantsFigure, accurate: found == nil
                 ) {
+                    regionLog.info("click \(point.x, privacy: .public),\(point.y, privacy: .public) window \(String(describing: window.frame), privacy: .public) -> \(region.label ?? "no label", privacy: .public) part=\(region.part ?? "-", privacy: .public) region \(String(describing: region.frame), privacy: .public) figure=\(region.hasFigure, privacy: .public)")
                     hasFigure = region.hasFigure
                     // What the panel shows is always the cropped picture, never
                     // the OCR or accessibility text (formulas come out garbled).
@@ -501,13 +509,24 @@ final class AnywhereController {
         guard model.question != nil else { return }
         model.isClosing = true
         model.isDimmed = false
+        // The fade ends in `finishClosing`; if that never comes (an animation that did not
+        // run) the stage would stay, and Esc with it.
+        let closing = model.question?.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.model.isClosing, self.model.question?.id == closing else { return }
+            self.finishClosing()
+        }
     }
 
     /// Esc: a similar question steps back to the original, else close.
     func escape() {
+        // A reading still on its way must not open the stage after Esc.
+        clickGeneration += 1
         if let session = model.question?.session as? QuestionSession, session.mode == .variant {
             session.backToOriginal()
         } else if model.question != nil {
+            // Esc again while it is already closing: close now.
+            if model.isClosing { finishClosing(); return }
             requestClose()
         } else {
             model.notice = nil
@@ -721,6 +740,15 @@ extension ScreenQuestion {
             let focusIsWholeText = focus.count > part.count
             if part.count >= 12, clicked.isEmpty || focusIsWholeText || part.contains(clicked) { kept = part }
         }
+        // Text that still runs past the question, or starts at another one (Preview gives a whole
+        // page as one block): the question as the Mac read it from the picture, never the page.
+        if let wanted = number(region.label ?? ""), region.text.count >= 12 {
+            let ns = kept as NSString
+            let first = AccessibilityReader.topLabel.firstMatch(in: kept, range: NSRange(location: 0, length: ns.length))
+            let leading = first.flatMap { number(ns.substring(with: $0.range)) }
+            let pageSized = kept.count > max(600, region.text.count * 2)
+            if pageSized || (leading != nil && leading != wanted) { kept = region.text }
+        }
         if let part = region.part { kept = Self.keepingPart(part, of: kept) }
         var question = ScreenQuestion(
             text: kept, frame: frame, appName: appName, bundleID: bundleID,
@@ -839,6 +867,16 @@ nonisolated enum ScreenGrab {
 
     static func requestAccess() {
         _ = CGRequestScreenCaptureAccess()
+    }
+
+    /// Blocks (up to `timeout` seconds) until the window server no longer lists the window.
+    static func waitUntilGone(windowNumber: Int, timeout: TimeInterval = 0.5) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+            if !list.contains(where: { ($0[kCGWindowNumber as String] as? Int) == windowNumber }) { return }
+            Thread.sleep(forTimeInterval: 0.02)
+        }
     }
 
     static func mentionsFigure(_ text: String) -> Bool {

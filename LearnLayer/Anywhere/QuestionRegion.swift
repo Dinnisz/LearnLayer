@@ -48,8 +48,8 @@ nonisolated enum QuestionLocator {
     ) -> QuestionRegion? {
         let image = opaque(picture)
         let size = window.size
-        guard size.width > 40, size.height > 40, let ink = InkMap(image, size: size) else { return nil }
         let p = CGPoint(x: point.x - window.minX, y: point.y - window.minY)
+        guard size.width > 40, size.height > 40, let ink = InkMap(image, size: size, around: p.x) else { return nil }
         let bounds = CGRect(origin: .zero, size: size)
         let knownLocal = known.map { $0.offsetBy(dx: -window.minX, dy: -window.minY).intersection(bounds) }.flatMap { $0.isNull || $0.isEmpty ? nil : $0 }
         let lines = readLines(image, size: size, accurate: accurate)
@@ -69,8 +69,12 @@ nonisolated enum QuestionLocator {
 
         // The column's left edge: where the lines near the point start.
         let near = lines.filter { $0.rect.minX <= p.x && abs($0.rect.midY - p.y) < 500 }
-        let left = band.map { max(0, $0.columnLeft) } ?? max(0, near.map(\.rect.minX).min() ?? (knownLocal?.minX ?? p.x - 200))
-        let pageRight = min(size.width - 14, band?.columnRight ?? .infinity) // past the scroll bar, or the next column
+        // The page's own edges: the window around it (Preview's dark canvas) is ink to the
+        // map, and a crop that reaches it would make the whole crop one "figure".
+        let edges = ink.pageEdges(around: p.x)
+        let left = max(edges.left ?? 0, band.map { max(0, $0.columnLeft) } ?? max(0, near.map(\.rect.minX).min() ?? (knownLocal?.minX ?? p.x - 200)))
+        // past the scroll bar, or the next column; never left of the column's own start
+        let pageRight = max(left + 40, min(size.width - 14, band?.columnRight ?? .infinity, edges.right ?? .infinity))
 
         // A footer (page number) is never part of it.
         let footerTop = band?.footer ?? lines.filter { QuestionBand.isFooter($0.text) && $0.rect.minY > p.y }.map(\.rect.minY).min()
@@ -323,7 +327,10 @@ nonisolated struct InkMap {
     private let pixels: [UInt8]
     private let background: Int
 
-    init?(_ image: CGImage, size: CGSize) {
+    /// `around`: the page's background is read from the columns near that x, not the whole
+    /// window: a dark canvas around a white page (Preview) would otherwise be the background,
+    /// and the whole page "ink".
+    init?(_ image: CGImage, size: CGSize, around x: CGFloat? = nil) {
         let width = Int(size.width), height = Int(size.height)
         guard width > 0, height > 0 else { return nil }
         self.width = width
@@ -342,7 +349,10 @@ nonisolated struct InkMap {
         pixels = buffer
         // The background is the commonest grey.
         var counts = [Int](repeating: 0, count: 256)
-        for index in stride(from: 0, to: buffer.count, by: 7) { counts[Int(buffer[index])] += 1 }
+        let strip = x.map { max(0, Int($0) - 120)...min(width - 1, Int($0) + 120) } ?? 0...(width - 1)
+        for row in 0..<height {
+            for column in stride(from: strip.lowerBound, through: strip.upperBound, by: 3) { counts[Int(buffer[row * width + column])] += 1 }
+        }
         background = counts.indices.max { counts[$0] < counts[$1] } ?? 255
     }
 
@@ -355,6 +365,26 @@ nonisolated struct InkMap {
         guard from < to else { return false }
         for column in from...to where isInk(column, y) { return true }
         return false
+    }
+
+    /// The page's left and right edges around `x`: the nearest column on each side that is ink
+    /// over nearly the whole window's height (the canvas around a page, a scroll bar, a rule).
+    /// The column itself is the edge, so a crop can stop one point short of it.
+    func pageEdges(around x: CGFloat) -> (left: CGFloat?, right: CGFloat?) {
+        let start = min(width - 1, max(0, Int(x)))
+        func isEdge(_ column: Int) -> Bool {
+            var inked = 0, total = 0
+            for row in stride(from: 0, to: height, by: 3) {
+                total += 1
+                if isInk(column, row) { inked += 1 }
+            }
+            return total > 0 && Double(inked) / Double(total) >= 0.9
+        }
+        var right: CGFloat?
+        for column in start..<width where isEdge(column) { right = CGFloat(column) - 1; break }
+        var left: CGFloat?
+        for column in stride(from: start, through: 0, by: -1) where isEdge(column) { left = CGFloat(column) + 1; break }
+        return (left, right)
     }
 
     /// Walks up from `y` through ink until a blank strip `gap` high.
