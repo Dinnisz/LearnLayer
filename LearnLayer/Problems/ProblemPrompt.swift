@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "27"
+    static let version = "28"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -98,7 +98,24 @@ enum ProblemPrompt {
         character for character from the question's statement ("v0 = 12 m/s", \
         "30°"), long enough to occur only once there; [] when the step uses none. \
         Never reword, convert or invent a quote: one not found in the statement is \
-        dropped. Colour the terms of the main variable with \\color{accent}{...} \
+        dropped. Each card also has the mascot's voice, which EXPLAINS instead of reading: \
+        "say" (2–3 short spoken sentences in \(language), as a teacher talks beside the \
+        student: WHY this step is taken, the idea or concept behind it, the usual mistake \
+        here, or an intuition; never repeat "title", "note" or the formula, never read \
+        symbols or LaTeX aloud, say a quantity by its name or in words, no more than one \
+        short number; it must still make sense to someone who cannot see the card); \
+        "highlight" (0 to 3 key words or short phrases of the question that this step's \
+        idea turns on, copied character for character from the statement, each long \
+        enough to occur once there, e.g. "partindo do repouso"; [] when none; not the \
+        data already in "quotes"); and "focus" (when the step is about a place in the \
+        question's picture — a printed figure, graph, circuit, table or a line of text — \
+        else null): {"x", "y", "w", "h"} the box around it as shares from 0 to 1 of the \
+        picture's width and height measured from its top-left corner, tight but never \
+        under 0.08 on a side; "mark" "circle" (to ring something) or "arrow" (to point at \
+        a place); "note" a label of at most 4 words for what is there ("v₀ = 12 m/s", \
+        "inclinação"); "on" "question" (or "statement" for the shared statement above it). \
+        Only give a "focus" you can place from the picture you were sent; a guess is worse \
+        than null. Colour the terms of the main variable with \\color{accent}{...} \
         and those of the other with \\color{second}{...} when that helps. \
         "answerLatex": the final answer in LaTeX; a worded answer as \\text{…} with \
         the accented letters themselves (é, ç), never \\'e.
@@ -308,7 +325,7 @@ enum ProblemPrompt {
         let card: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["title", "note", "latex", "branches", "quotes"],
+            "required": ["title", "note", "latex", "branches", "quotes", "say", "highlight", "focus"],
             "properties": [
                 "title": ["type": "string"],
                 "note": nullableString,
@@ -320,6 +337,20 @@ enum ProblemPrompt {
                     "properties": ["title": ["type": "string"], "latex": ["type": "string"]],
                 ] as [String: Any]],
                 "quotes": ["type": "array", "items": ["type": "string"]],
+                "say": ["type": "string"],
+                "highlight": ["type": "array", "items": ["type": "string"]],
+                "focus": ["anyOf": [[
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["x", "y", "w", "h", "mark", "note", "on"],
+                    "properties": [
+                        "x": ["type": "number"], "y": ["type": "number"],
+                        "w": ["type": "number"], "h": ["type": "number"],
+                        "mark": ["type": "string", "enum": ["circle", "arrow"]],
+                        "note": ["type": "string"],
+                        "on": ["type": "string", "enum": ["question", "statement"]],
+                    ],
+                ] as [String: Any], ["type": "null"]]],
             ],
         ]
         let part: [String: Any] = [

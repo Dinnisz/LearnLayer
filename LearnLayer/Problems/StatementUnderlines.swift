@@ -77,10 +77,32 @@ struct QuoteUnderlineLayer: View {
         var image: NSImage
         var frame: CGRect
         var line: CGRect
+        /// Magnification, and whether the lens underlines the line (a focus box is marked
+        /// by `StepFocusMarks` instead).
+        var scale: CGFloat = QuoteLoupe.scale
+        var underlined = true
+    }
+
+    /// The spot the model placed for the explained step, in the crop it is on.
+    private func explainedFocus() -> (focus: ProblemSolution.Focus, image: NSImage, frame: CGRect, region: CGRect)? {
+        guard let step = session.mascotFocusStep, let part = session.part, part.stepFocus.indices.contains(step),
+              let focus = part.stepFocus[step] else { return nil }
+        let useStatement = focus.on?.lowercased() == "statement" && active.statement != nil
+        let image = useStatement ? active.statement?.image : active.ink
+        let frame = useStatement ? statementFrame : blockFrame
+        guard let image, frame.width > 1, frame.height > 1,
+              let region = StepFocusGeometry.rect(focus, in: frame.size) else { return nil }
+        return (focus, image, frame, region)
     }
 
     private func explainedDatum(steps: [[String]], colors: [String: Int]) -> Datum? {
         guard let step = session.mascotFocusStep else { return nil }
+        if let spot = explainedFocus() {
+            return Datum(
+                image: spot.image, frame: spot.frame, line: spot.region,
+                scale: StepFocusGeometry.zoom(for: spot.region, in: spot.frame.size), underlined: false
+            )
+        }
         let sources: [(Equation?, NSImage?, CGRect)] = [
             (active.block, active.ink, blockFrame),
             (active.statement, active.statement?.image, statementFrame),
@@ -98,8 +120,8 @@ struct QuoteUnderlineLayer: View {
     }
 
     var body: some View {
-        if let part = session.part, part.stepQuotes.contains(where: { !$0.isEmpty }) {
-            let steps = part.stepQuotes
+        if let part = session.part, part.stepMarks.contains(where: { !$0.isEmpty }) || part.stepFocus.contains(where: { $0 != nil }) {
+            let steps = part.stepMarks
             let colors = session.quoteColors
             let step = session.underlinedStep
             let datum = explainedDatum(steps: steps, colors: colors)
@@ -118,8 +140,16 @@ struct QuoteUnderlineLayer: View {
                     )
                 }
                 if magnifies, let datum {
-                    QuoteLoupe(image: datum.image, frame: datum.frame, line: datum.line)
+                    QuoteLoupe(image: datum.image, frame: datum.frame, line: datum.line, scale: datum.scale, underlined: datum.underlined)
                         .transition(.opacity)
+                }
+                if let spot = explainedFocus() {
+                    // On the magnified spot when the lens is out, else where it is printed.
+                    let region = magnifies ? StepFocusGeometry.scaled(spot.region, by: datum?.scale ?? 1) : spot.region
+                    StepFocusMarks(
+                        focus: spot.focus, region: region.offsetBy(dx: spot.frame.minX, dy: spot.frame.minY), bounds: spot.frame
+                    )
+                    .id("\(session.mascotFocusStep ?? -1)")
                 }
             }
             .allowsHitTesting(false)
@@ -155,9 +185,10 @@ struct QuoteLoupe: View {
     let line: CGRect
 
     static let scale: CGFloat = 1.7
+    var scale: CGFloat = QuoteLoupe.scale
+    var underlined = true
 
     var body: some View {
-        let scale = Self.scale
         let lens = line.insetBy(dx: -6, dy: -4)
         let lensSize = CGSize(width: lens.width * scale, height: lens.height * scale)
         let lensOrigin = CGPoint(x: line.midX - lensSize.width / 2, y: line.midY - lensSize.height / 2)
@@ -178,10 +209,12 @@ struct QuoteLoupe: View {
                         .frame(width: lensSize.width, height: lensSize.height)
                         .offset(x: lensOrigin.x, y: lensOrigin.y)
                 }
-            Capsule()
-                .fill(Color.accentColor)
-                .frame(width: max(line.width * scale, 4), height: 2.5)
-                .offset(x: line.midX - line.width * scale / 2, y: line.midY + line.height * scale / 2 + 1)
+            if underlined {
+                Capsule()
+                    .fill(Color.accentColor)
+                    .frame(width: max(line.width * scale, 4), height: 2.5)
+                    .offset(x: line.midX - line.width * scale / 2, y: line.midY + line.height * scale / 2 + 1)
+            }
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1)
                 .frame(width: lensSize.width, height: lensSize.height)

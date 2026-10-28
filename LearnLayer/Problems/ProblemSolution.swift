@@ -200,16 +200,31 @@ struct ProblemSolution: Codable {
         /// ("v0 = 12 m/s"), underlined there while the step is open. Nil in
         /// answers written before the field existed.
         var quotes: [String]?
+        /// What the mascot says for this step: the idea behind it, the usual mistake, the
+        /// intuition, in spoken words. Never the written text read back. Nil in answers
+        /// written before the field existed (the title and note are then read).
+        var say: String?
+        /// Key words of the question, copied word for word, underlined while the step is
+        /// explained: the ideas the step turns on, where `quotes` are its data.
+        var highlight: [String]?
+        /// The spot in the question's crop the step is about, with a mark and a short label.
+        var focus: Focus?
 
-        init(title: String, note: String? = nil, latex: String = "", branches: [Branch]? = nil, quotes: [String]? = nil) {
+        init(
+            title: String, note: String? = nil, latex: String = "", branches: [Branch]? = nil, quotes: [String]? = nil,
+            say: String? = nil, highlight: [String]? = nil, focus: Focus? = nil
+        ) {
             self.title = title
             self.note = note
             self.latex = latex
             self.branches = branches
             self.quotes = quotes
+            self.say = say
+            self.highlight = highlight
+            self.focus = focus
         }
 
-        private enum CodingKeys: String, CodingKey { case title, note, latex, branches, quotes }
+        private enum CodingKeys: String, CodingKey { case title, note, latex, branches, quotes, say, highlight, focus }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -218,7 +233,25 @@ struct ProblemSolution: Codable {
             latex = (try? container.decodeIfPresent(String.self, forKey: .latex)) ?? ""
             branches = try? container.decodeIfPresent([Branch].self, forKey: .branches)
             quotes = try? container.decodeIfPresent([String].self, forKey: .quotes)
+            say = try? container.decodeIfPresent(String.self, forKey: .say)
+            highlight = try? container.decodeIfPresent([String].self, forKey: .highlight)
+            focus = try? container.decodeIfPresent(Focus.self, forKey: .focus)
         }
+    }
+
+    /// A region of the question's crop and how to point at it. The box is normalised: x and y
+    /// from the crop's top-left, all four in 0...1 of its width and height.
+    struct Focus: Codable, Equatable {
+        var x: Double
+        var y: Double
+        var w: Double
+        var h: Double
+        /// "circle" or "arrow"; anything else is a circle.
+        var mark: String?
+        /// A short label for what is there ("v₀ = 12 m/s", "the slope"), a few words.
+        var note: String?
+        /// "question" (the default) or "statement": which lifted crop the box is in.
+        var on: String?
     }
 
     struct Branch: Codable {
