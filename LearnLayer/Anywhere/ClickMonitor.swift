@@ -5,6 +5,9 @@
 
 import AppKit
 import CoreGraphics
+import os
+
+private let clickLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "ClickMonitor")
 
 /// Watches for ⌥-click anywhere on the Mac. That click is kept from the app
 /// underneath (no link opens, no text is selected) and handed to LearnLayer;
@@ -27,6 +30,11 @@ final class ClickMonitor: @unchecked Sendable {
         get { lock.withLock { _ownWindowFrames } }
         set { lock.withLock { _ownWindowFrames = newValue } }
     }
+    /// Window numbers of those same windows, to tell them from the stage in the window server's list.
+    var ownWindowNumbers: Set<Int> {
+        get { lock.withLock { _ownWindowNumbers } }
+        set { lock.withLock { _ownWindowNumbers = newValue } }
+    }
     /// While the stage is over another app, Esc is LearnLayer's, whichever
     /// app has the keyboard.
     var interceptsEscape: Bool {
@@ -47,6 +55,7 @@ final class ClickMonitor: @unchecked Sendable {
 
     private let lock = NSLock()
     private var _ownWindowFrames: [CGRect] = []
+    private var _ownWindowNumbers: Set<Int> = []
     private var _interceptsEscape = false
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
@@ -60,22 +69,41 @@ final class ClickMonitor: @unchecked Sendable {
         ownWindowFrames.contains { $0.contains(point) }
     }
 
+    /// Like `landsOnOwnWindow`, but only when one of LearnLayer's windows is what the
+    /// click would really hit. A window of ours that is open but behind another app's
+    /// (Preview over the Home window) still has its frame here; going by frames alone
+    /// every ⌥-click inside that rectangle was dropped, with nothing said.
+    func landsOnVisibleOwnWindow(_ point: CGPoint) -> Bool {
+        guard landsOnOwnWindow(point) else { return false }
+        let numbers = ownWindowNumbers
+        // Not known yet: trust the frames.
+        guard !numbers.isEmpty else { return true }
+        return OwnWindowHit.isOwn(point, frontToBack: OwnWindowHit.onScreenWindows(), ownPID: getpid(), ownWindowNumbers: numbers)
+    }
+
     var isRunning: Bool { tap != nil }
 
     /// Needs the Accessibility permission; false when it isn't granted yet.
     @discardableResult
     func start() -> Bool {
         guard tap == nil else { return true }
-        guard isAllowedByUser() else { return false }
+        let allowed = isAllowedByUser()
+        let trusted = isTrusted()
+        clickLog.info("start: anywhereEnabled=\(allowed, privacy: .public) AXIsProcessTrusted=\(trusted, privacy: .public)")
+        guard allowed else { return false }
         // Without the permission (or with a stale one after a rebuild) an
         // active tap must never be installed: it can hold the Mac's input.
-        guard isTrusted() else { return false }
+        guard trusted else { return false }
         let mask = (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue) | (1 << CGEventType.keyDown.rawValue)
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
             eventsOfInterest: CGEventMask(mask), callback: clickCallback,
             userInfo: Unmanaged.passUnretained(self).toOpaque()
-        ) else { return false }
+        ) else {
+            clickLog.error("start: CGEvent.tapCreate returned nil")
+            return false
+        }
+        clickLog.info("start: tap created")
         self.tap = tap
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         self.source = source
@@ -91,7 +119,12 @@ final class ClickMonitor: @unchecked Sendable {
         thread.name = "LearnLayer.ClickMonitor"
         thread.qualityOfService = .userInteractive
         thread.start()
-        guard ready.wait(timeout: .now() + 2) == .success else { stop(); return false }
+        guard ready.wait(timeout: .now() + 2) == .success else {
+            clickLog.error("start: tap thread did not become ready in 2s")
+            stop()
+            return false
+        }
+        clickLog.info("start: tap enabled=\(CGEvent.tapIsEnabled(tap: tap), privacy: .public)")
         lock.withLock { health = TapHealth(lastBeat: ProcessInfo.processInfo.systemUptime) }
         startWatchdog()
         return true
@@ -121,6 +154,7 @@ final class ClickMonitor: @unchecked Sendable {
         }
         // Permission taken away while running: never turn the tap back on;
         // pull it now instead of waiting for the watchdog.
+        clickLog.error("tap disabled by the system; keepOff=\(keepOff, privacy: .public)")
         if keepOff || !isTrusted() {
             DispatchQueue.main.async { [weak self] in self?.check() }
             return
@@ -152,6 +186,7 @@ final class ClickMonitor: @unchecked Sendable {
         let trusted = isTrusted()
         let verdict = lock.withLock { health.verdict(at: now, trusted: trusted) }
         guard verdict != .healthy else { return }
+        clickLog.error("fail-safe pulled the tap: \(String(describing: verdict), privacy: .public) trusted=\(trusted, privacy: .public)")
         stop()
         onFailSafe?(verdict)
     }
@@ -166,9 +201,14 @@ private func clickCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGE
         monitor.tapWasDisabled()
     case .leftMouseDown:
         let flags = event.flags
-        if flags.contains(.maskAlternate), !flags.contains(.maskCommand), !flags.contains(.maskControl), !flags.contains(.maskShift),
-           !monitor.landsOnOwnWindow(event.location) {
-            let point = event.location
+        guard flags.contains(.maskAlternate) else { break }
+        let point = event.location
+        if flags.contains(.maskCommand) || flags.contains(.maskControl) || flags.contains(.maskShift) {
+            clickLog.info("option-click ignored: other modifiers \(flags.rawValue, privacy: .public)")
+        } else if monitor.landsOnVisibleOwnWindow(point) {
+            clickLog.info("option-click ignored: lands on own window at \(point.x, privacy: .public),\(point.y, privacy: .public) frames=\(String(describing: monitor.ownWindowFrames), privacy: .public)")
+        } else {
+            clickLog.info("option-click received at \(point.x, privacy: .public),\(point.y, privacy: .public)")
             monitor.swallowsMouseUpUntil = ProcessInfo.processInfo.systemUptime + 2
             DispatchQueue.main.async { monitor.onOptionClick?(point) }
             return nil
@@ -188,6 +228,39 @@ private func clickCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGE
         break
     }
     return Unmanaged.passUnretained(event)
+}
+
+/// Which window a click would hit, from the window server's front-to-back list.
+/// Kept apart so it can be tested.
+enum OwnWindowHit {
+    struct Entry: Equatable {
+        var number: Int
+        var pid: Int32
+        var frame: CGRect
+        var alpha: Double
+    }
+
+    /// The topmost window under `point` decides. LearnLayer's own windows that are
+    /// not in `ownWindowNumbers` (the see-through stage) are skipped, as are
+    /// invisible windows.
+    static func isOwn(_ point: CGPoint, frontToBack: [Entry], ownPID: Int32, ownWindowNumbers: Set<Int>) -> Bool {
+        for entry in frontToBack where entry.alpha > 0.01 && entry.frame.contains(point) {
+            if entry.pid == ownPID { if ownWindowNumbers.contains(entry.number) { return true } else { continue } }
+            return false
+        }
+        return false
+    }
+
+    static func onScreenWindows() -> [Entry] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap { info in
+            guard let number = info[kCGWindowNumber as String] as? Int,
+                  let pid = info[kCGWindowOwnerPID as String] as? Int32,
+                  let bounds = info[kCGWindowBounds as String] as? [String: CGFloat],
+                  let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
+            return Entry(number: number, pid: pid, frame: frame, alpha: info[kCGWindowAlpha as String] as? Double ?? 1)
+        }
+    }
 }
 
 /// The fail-safe's bookkeeping, kept apart so it can be tested.

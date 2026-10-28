@@ -26,6 +26,22 @@ struct AnywherePanelTests {
         #expect(!monitor.landsOnOwnWindow(CGPoint(x: 150, y: 150)))
     }
 
+    /// Root cause of "⌥-click does nothing": LearnLayer's Home window, open but behind
+    /// Preview, still counted as "own window", so every click on its rectangle was dropped.
+    @Test func ownWindowBehindAnotherAppDoesNotSwallowTheClick() {
+        let mine: Int32 = 10, preview: Int32 = 20
+        let frame = CGRect(x: 0, y: 0, width: 500, height: 500)
+        let point = CGPoint(x: 100, y: 100)
+        let behind = [OwnWindowHit.Entry(number: 2, pid: preview, frame: frame, alpha: 1),
+                      OwnWindowHit.Entry(number: 1, pid: mine, frame: frame, alpha: 1)]
+        #expect(!OwnWindowHit.isOwn(point, frontToBack: behind, ownPID: mine, ownWindowNumbers: [1]))
+        let front = Array(behind.reversed())
+        #expect(OwnWindowHit.isOwn(point, frontToBack: front, ownPID: mine, ownWindowNumbers: [1]))
+        // The see-through stage (not in the own numbers) never counts.
+        let stage = [OwnWindowHit.Entry(number: 3, pid: mine, frame: frame, alpha: 1)] + behind
+        #expect(!OwnWindowHit.isOwn(point, frontToBack: stage, ownPID: mine, ownWindowNumbers: [1]))
+    }
+
     @Test func escapeFlagRoundTrips() {
         let monitor = ClickMonitor()
         monitor.interceptsEscape = true
