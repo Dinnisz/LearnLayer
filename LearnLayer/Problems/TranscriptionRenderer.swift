@@ -170,7 +170,18 @@ final class RenderedQuestion {
                 figureIndex += 1
                 let model = block.rect
                 var rect: CGRect?
-                if let matched, usedDetected[matched] == 1 { rect = detected[matched] } else { rect = model?.insetBy(dx: -0.01, dy: -0.01) }
+                if let matched, usedDetected[matched] == 1 {
+                    // The detected box hugs the drawing; terminals, labels and a table of values sit just
+                    // outside it, to the sides. The model's box can reach into the text above the figure,
+                    // so only its width is used, and its height by no more than a little.
+                    rect = detected[matched]
+                    if let model, let found = rect {
+                        let minX = min(found.minX, model.minX), maxX = max(found.maxX, model.maxX)
+                        let minY = min(found.minY, max(model.minY, found.minY - 0.02))
+                        let maxY = max(found.maxY, min(model.maxY, found.maxY + 0.02))
+                        rect = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+                    }
+                } else { rect = model?.insetBy(dx: -0.01, dy: -0.01) }
                 if rect == nil, matches.isEmpty || matched == nil { rect = detected.first(where: { d in !items.contains { $0.source == d } }) }
                 guard let rect = rect?.intersection(CGRect(x: 0, y: 0, width: 1, height: 1)), !rect.isNull, let source else { continue }
                 let pictureHeight = pictureWidth * CGFloat(source.height) / CGFloat(max(source.width, 1))
