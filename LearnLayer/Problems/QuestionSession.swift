@@ -260,9 +260,14 @@ final class QuestionSession: SpotlightSession {
             guard let self else { return }
             let outcome: RouteDecision.Outcome
             do {
-                outcome = try await SolutionProvider.classifiedRoute(
-                    groupText: requestText, images: images, subject: self.subjectHint
-                )
+                if let saved = SolutionProvider.savedRoute(groupText: requestText, figureNote: figureNote, images: images) {
+                    // Opened before: the saved answer says which route it was made on, so no classifier call.
+                    outcome = RouteDecision.Outcome(needsStrongModel: saved == .strong, reason: "saved answer", kind: "saved")
+                } else {
+                    outcome = try await SolutionProvider.classifiedRoute(
+                        groupText: requestText, images: images, subject: self.subjectHint
+                    )
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 if OpenRouterClient.isBlocked(error) || OpenRouterClient.isSignedOut(error) {
@@ -1314,6 +1319,8 @@ final class QuestionSession: SpotlightSession {
         variantTask = Task { [question, requestText] in
             // A variant the app can't check is asked for again, then given up.
             for _ in 0..<3 {
+                // Leaving the similar question ends the loop; it must not ask again.
+                guard !Task.isCancelled else { return }
                 guard let variant = try? await SolutionProvider.variant(
                     groupText: requestText, label: question.label, asks: part.asks, formula: expression, avoiding: earlierVariants
                 ), !Task.isCancelled else { continue }

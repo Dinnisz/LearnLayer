@@ -49,8 +49,12 @@ struct OpenRouterSpeech: Sendable {
         guard !voice.isEmpty else { throw Failure.missingCredentials }
         let spoken = SpeechPrice.billedText(text, model: model)
         guard !spoken.isEmpty else { throw Failure.emptyAudio }
-        let transport = await AIGateway.transport(passedKey: apiKey, purpose: .speech)
+        var transport = await AIGateway.transport(passedKey: apiKey, purpose: .speech)
+        #if DEBUG
+        if let forced = OpenRouterClient.transportOverride { transport = forced }
+        #endif
         guard !transport.bearer.isEmpty else { throw Failure.missingCredentials }
+        APICallLog.note("speech", id: APICallLog.id(for: spoken), detail: "\(model) \(voice)")
         var request = URLRequest(url: transport.url, timeoutInterval: 45)
         request.httpMethod = "POST"
         request.setValue("Bearer \(transport.bearer)", forHTTPHeaderField: "Authorization")

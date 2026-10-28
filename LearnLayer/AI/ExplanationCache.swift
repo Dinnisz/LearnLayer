@@ -34,10 +34,21 @@ final class DiskCache<Value: Codable> {
     }
 
     private var fileURL: URL? {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+        #if DEBUG
+        if let directory = DiskCacheLocation.override { return directory.appendingPathComponent(fileName) }
+        #endif
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("LearnLayer", isDirectory: true)
             .appendingPathComponent(fileName)
     }
+
+    #if DEBUG
+    /// Tests: forget what is in memory so the next read comes from `DiskCacheLocation.override`.
+    func resetForTesting() {
+        entries = nil
+        inFlight = [:]
+    }
+    #endif
 
     static func key(for parts: String...) -> String {
         SHA256.hash(data: Data(parts.joined(separator: "\u{1F}").utf8))
@@ -102,3 +113,10 @@ final class DiskCache<Value: Codable> {
         try? data.write(to: fileURL, options: .atomic)
     }
 }
+
+#if DEBUG
+enum DiskCacheLocation {
+    /// Tests point the caches at a temporary folder, so they never touch the student's saved answers.
+    nonisolated(unsafe) static var override: URL?
+}
+#endif

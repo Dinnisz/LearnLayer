@@ -21,6 +21,21 @@ struct OpenRouterClient {
 
     private static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
 
+    #if DEBUG
+    /// Tests: a URLSession with a scripted protocol, and the transport to use in place of the Keychain
+    /// key or the signed-in session. Nothing reaches the network while these are set.
+    static var sessionOverride: URLSession?
+    static var transportOverride: AITransport?
+    #endif
+
+    private static var urlSession: URLSession {
+        #if DEBUG
+        sessionOverride ?? .shared
+        #else
+        .shared
+        #endif
+    }
+
     /// Some providers drop `response_format` on a stream and the model then
     /// writes a tool call (`<invoke name="respond">`) instead of JSON. Say so
     /// in the request, and read that markup back when it happens anyway.
@@ -574,10 +589,11 @@ struct OpenRouterClient {
                     maxTokens: maxTokens, timeout: timeout, onContent: onContent
                 )
             } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
-                Self.reasoningRequired.insert(model)
+                // Asked again only when the request changes; the same one gets the same refusal.
+                guard Self.reasoningRequired.insert(model).inserted else { throw Failure.http(status: 400, message: message) }
             } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("grammar is too large")
                 || message.localizedCaseInsensitiveContains("schema") && message.localizedCaseInsensitiveContains("too") {
-                Self.looseSchemas.insert(schemaName)
+                guard Self.looseSchemas.insert(schemaName).inserted else { throw Failure.http(status: 400, message: message) }
             }
         }
         return try await send(
@@ -640,8 +656,14 @@ struct OpenRouterClient {
         guard let hold = Self.reserve(estimate: estimate) else { throw Failure.costCap }
         defer { Self.abandon(hold) }
 
+        #if DEBUG
+        var transport = await AIGateway.transport(passedKey: apiKey, purpose: .chat)
+        if let forced = Self.transportOverride { transport = forced }
+        #else
         let transport = await AIGateway.transport(passedKey: apiKey, purpose: .chat)
+        #endif
         guard !transport.bearer.isEmpty else { throw Failure.signedOut }
+        APICallLog.note(schemaName, id: APICallLog.id(for: user), detail: model + (onContent != nil ? " stream" : ""))
         request.url = transport.url
         request.setValue("Bearer \(transport.bearer)", forHTTPHeaderField: "Authorization")
         if transport.kind == .backend {
@@ -681,7 +703,7 @@ struct OpenRouterClient {
         var current = request
         var refreshed = false
         while true {
-            let (data, response) = try await URLSession.shared.data(for: current)
+            let (data, response) = try await Self.urlSession.data(for: current)
             let http = (response as? HTTPURLResponse) ?? HTTPURLResponse(url: current.url ?? Self.endpoint, statusCode: 0, httpVersion: nil, headerFields: nil)!
             if http.statusCode == 401, fromGateway, !refreshed, let token = await AIGateway.forceRefresh() {
                 refreshed = true
@@ -696,7 +718,7 @@ struct OpenRouterClient {
         var current = request
         var refreshed = false
         while true {
-            let (bytes, response) = try await URLSession.shared.bytes(for: current)
+            let (bytes, response) = try await Self.urlSession.bytes(for: current)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 401, fromGateway, !refreshed, let token = await AIGateway.forceRefresh() {
                 refreshed = true
