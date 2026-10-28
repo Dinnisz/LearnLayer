@@ -214,9 +214,13 @@ private func clickCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGE
             return nil
         }
     case .keyDown:
-        if monitor.interceptsEscape, event.getIntegerValueField(.keyboardEventKeycode) == 53 {
-            DispatchQueue.main.async { monitor.onEscape?() }
-            return nil
+        if event.getIntegerValueField(.keyboardEventKeycode) == 53 {
+            let intercepts = monitor.interceptsEscape
+            clickLog.info("escape pressed: intercepted=\(intercepts, privacy: .public)")
+            if intercepts {
+                DispatchQueue.main.async { monitor.onEscape?() }
+                return nil
+            }
         }
     case .leftMouseUp:
         if monitor.swallowsMouseUpUntil > 0 {
