@@ -3,6 +3,7 @@
 //  LearnLayer
 //
 
+import AppKit
 import SwiftUI
 
 /// The tutor on the exercise stage: a layer over everything, taking no room in the
@@ -29,6 +30,9 @@ struct VoiceMascotExerciseOverlay: View {
     private let fontSize = 20.0
     @State private var dragOffset: CGSize = .zero
     @State private var chaser = MascotChaser()
+    /// The strip of this stage the Dock or menu bar covers. Zero while the stage sits inside
+    /// `NSScreen.visibleFrame`, including when the Dock auto-hides.
+    @State private var screenClearance = MascotScreenClearance.none
 
     private var mascot: MascotFrame {
         if let demo = mascotController?.demoFrame { return demo }
@@ -54,6 +58,7 @@ struct VoiceMascotExerciseOverlay: View {
     var body: some View {
         let base = mascot
         let perched = self.perched
+        let clearance = screenClearance
         GeometryReader { geometry in
             let origin = geometry.frame(in: .global).origin
             ZStack(alignment: .topLeading) {
@@ -65,12 +70,18 @@ struct VoiceMascotExerciseOverlay: View {
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isVisible || !base.animates)) { timeline in
                     scene(
                         base: base, perched: perched, size: geometry.size, origin: origin,
-                        now: timeline.date.timeIntervalSinceReferenceDate
+                        clearance: clearance, now: timeline.date.timeIntervalSinceReferenceDate
                     )
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
             .allowsHitTesting(isVisible)
+            .background {
+                MascotClearanceProbe { next in
+                    if next != screenClearance { screenClearance = next }
+                }
+                .allowsHitTesting(false)
+            }
         }
     }
 
@@ -84,8 +95,11 @@ struct VoiceMascotExerciseOverlay: View {
     }
 
     @ViewBuilder
-    private func scene(base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint, now: Double) -> some View {
-        let goal = self.goal(base: base, perched: perched, size: size, origin: origin, now: now)
+    private func scene(
+        base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint,
+        clearance: MascotScreenClearance, now: Double
+    ) -> some View {
+        let goal = self.goal(base: base, perched: perched, size: size, origin: origin, clearance: clearance, now: now)
         let position = chaser.advance(to: goal.point, smoothTime: goal.smoothTime, now: now, snap: !base.animates)
         // A figure's sphere is the body while it is out on its trip: this one waits unseen.
         let hidden = mascotController?.figureHoldsBody == true
@@ -134,8 +148,11 @@ struct VoiceMascotExerciseOverlay: View {
 
     /// Where the body's centre is heading. At rest: beside the content, or its corner.
     /// Explaining: just above the mark, the part of the figure or beside the datum.
-    private func goal(base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint, now: Double) -> Goal {
-        let home = homePoint(in: size, origin: origin)
+    private func goal(
+        base: MascotFrame, perched: Bool, size: CGSize, origin: CGPoint,
+        clearance: MascotScreenClearance, now: Double
+    ) -> Goal {
+        let home = homePoint(in: size, origin: origin, clearance: clearance)
         mascotController?.restingCenter = CGPoint(x: home.x + Double(origin.x), y: home.y + Double(origin.y))
         let here = chaser.position ?? home
         let holdsBody = mascotController?.figureHoldsBody == true
@@ -207,10 +224,13 @@ struct VoiceMascotExerciseOverlay: View {
         return candidate.startedAt <= now + MascotKinematics.arrivalLead && now <= candidate.startedAt + candidate.duration + 0.6
     }
 
-    /// The centre of the body at rest: beside the open explanation, else in its corner.
-    private func homePoint(in size: CGSize, origin: CGPoint) -> MascotPoint {
+    /// The centre of the body at rest: beside the open explanation, else in its corner,
+    /// kept inside the screen's visible frame so the Dock does not cover it.
+    private func homePoint(in size: CGSize, origin: CGPoint, clearance: MascotScreenClearance) -> MascotPoint {
         let anchor = mascotController?.restingAnchor.map { CGPoint(x: $0.x - origin.x, y: $0.y - origin.y) }
-        return MascotHome.point(corner: mascotController?.corner ?? .bottomTrailing, in: size, anchor: anchor)
+        return MascotHome.point(
+            corner: mascotController?.corner ?? .bottomTrailing, in: size, anchor: anchor, clearance: clearance
+        )
     }
 
     /// A soft trail of the places the body has just been, fading away.
@@ -226,6 +246,76 @@ struct VoiceMascotExerciseOverlay: View {
                 width: radius * 2, height: radius * 2
             )
             context.fill(Path(ellipseIn: rect), with: .color(Color.accentColor.opacity(0.2 * life * life)))
+        }
+    }
+}
+
+/// Reports how much of the stage the Dock and menu bar cover, and again whenever the
+/// screen or the Dock changes (`NSApplication.didChangeScreenParametersNotification`:
+/// Dock side, show and auto-hide) or the window moves onto that area.
+private struct MascotClearanceProbe: NSViewRepresentable {
+    var onChange: (MascotScreenClearance) -> Void
+
+    func makeNSView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.onChange = onChange
+        return view
+    }
+
+    func updateNSView(_ view: ProbeView, context: Context) {
+        view.onChange = onChange
+    }
+
+    final class ProbeView: NSView {
+        var onChange: ((MascotScreenClearance) -> Void)?
+        private var applied = MascotScreenClearance.none
+        private var tokens: [NSObjectProtocol] = []
+
+        override var isFlipped: Bool { true }
+
+        /// The stage under this probe keeps its own clicks; the probe only measures.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stopObserving()
+            guard let window else { return }
+            observe(NSApplication.didChangeScreenParametersNotification, object: nil)
+            observe(NSWindow.didMoveNotification, object: window)
+            observe(NSWindow.didResizeNotification, object: window)
+            publish()
+        }
+
+        override func layout() {
+            super.layout()
+            publish()
+        }
+
+        deinit { stopObserving() }
+
+        private func observe(_ name: Notification.Name, object: Any?) {
+            tokens.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.publish() }
+            })
+        }
+
+        private func stopObserving() {
+            for token in tokens { NotificationCenter.default.removeObserver(token) }
+            tokens.removeAll()
+        }
+
+        /// The part of this view that falls outside `visibleFrame` (the Dock and menu bar).
+        private func publish() {
+            guard bounds.width > 1, bounds.height > 1, let window else { return }
+            guard let screen = window.screen ?? NSScreen.main else { return }
+            let onScreen = window.convertToScreen(convert(bounds, to: nil))
+            let next = MascotScreenClearance.overlap(viewOnScreen: onScreen, visibleFrame: screen.visibleFrame)
+            guard next != applied else { return }
+            applied = next
+            // After the current layout pass: setting state from inside `layout` is dropped.
+            DispatchQueue.main.async { [weak self] in
+                self?.onChange?(next)
+            }
         }
     }
 }

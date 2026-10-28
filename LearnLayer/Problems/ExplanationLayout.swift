@@ -103,24 +103,68 @@ struct ExplanationLayout: Equatable {
     }
 }
 
+/// How much of a view the Dock and the menu bar cover. `viewOnScreen` and `visibleFrame`
+/// are AppKit screen rectangles (origin at the bottom left, y up); the result is the
+/// covered strip on each edge, in the view's own points (origin at the top left, y down).
+/// A Dock on the bottom, left or right, and a Dock that auto-hides, all show up here:
+/// auto-hide leaves `visibleFrame` the same as the screen on that edge, so the strip is zero.
+nonisolated struct MascotScreenClearance: Equatable, Sendable {
+    var left: CGFloat = 0
+    var top: CGFloat = 0
+    var right: CGFloat = 0
+    var bottom: CGFloat = 0
+
+    static let none = MascotScreenClearance()
+
+    /// Gap kept between the body and the Dock or the menu bar, past the covered strip.
+    static let margin: CGFloat = 12
+
+    static func overlap(viewOnScreen: CGRect, visibleFrame: CGRect) -> MascotScreenClearance {
+        MascotScreenClearance(
+            left: max(0, visibleFrame.minX - viewOnScreen.minX),
+            top: max(0, viewOnScreen.maxY - visibleFrame.maxY),
+            right: max(0, viewOnScreen.maxX - visibleFrame.maxX),
+            bottom: max(0, visibleFrame.minY - viewOnScreen.minY)
+        )
+    }
+
+    /// Distance from an edge to the body's centre. `base` is that distance with nothing
+    /// covering the edge (it already includes half the body). A covered strip pushes the
+    /// centre out to the visible edge, plus `margin`.
+    func centerInset(base: Double, overlap: CGFloat, half: Double) -> Double {
+        guard overlap > 0 else { return base }
+        return max(base, half + Double(overlap) + Double(Self.margin))
+    }
+}
+
 /// Where the tutor's body rests on the exercise stage: beside the open explanation when the
 /// stage gives a spot near it, else in the corner the student chose. There is one body;
 /// this only says where it waits, and a figure's trip starts from that same point.
+/// `clearance` is the part of the stage the Dock or menu bar covers, so a corner on that
+/// edge sits in `visibleFrame` instead of under the Dock.
 enum MascotHome {
     /// Kept this far from the stage's edges, so the whole body stays in view.
     static let edgeInset: CGFloat = 4
 
     /// `anchor`: the spot beside the content, in the stage's coordinates, or nil.
-    static func point(corner: MascotCorner, in size: CGSize, anchor: CGPoint?, mascotSize: Double = VoiceMascot.size) -> MascotPoint {
+    static func point(
+        corner: MascotCorner, in size: CGSize, anchor: CGPoint?,
+        mascotSize: Double = VoiceMascot.size, clearance: MascotScreenClearance = .none
+    ) -> MascotPoint {
+        let half = mascotSize / 2
         if let anchor, anchor.x.isFinite, anchor.y.isFinite {
-            let inset = mascotSize / 2 + Double(edgeInset)
-            let maxX = max(inset, Double(size.width) - inset)
-            let maxY = max(inset, Double(size.height) - inset)
-            return MascotPoint(x: min(max(Double(anchor.x), inset), maxX), y: min(max(Double(anchor.y), inset), maxY))
+            let inset = half + Double(edgeInset)
+            let minX = clearance.centerInset(base: inset, overlap: clearance.left, half: half)
+            let minY = clearance.centerInset(base: inset, overlap: clearance.top, half: half)
+            let maxX = max(minX, Double(size.width) - clearance.centerInset(base: inset, overlap: clearance.right, half: half))
+            let maxY = max(minY, Double(size.height) - clearance.centerInset(base: inset, overlap: clearance.bottom, half: half))
+            return MascotPoint(x: min(max(Double(anchor.x), minX), maxX), y: min(max(Double(anchor.y), minY), maxY))
         }
-        let inset = 20 + mascotSize / 2
-        let left = inset, right = Double(size.width) - inset
-        let top = inset, bottom = Double(size.height) - inset
+        let inset = 20 + half
+        let left = clearance.centerInset(base: inset, overlap: clearance.left, half: half)
+        let right = Double(size.width) - clearance.centerInset(base: inset, overlap: clearance.right, half: half)
+        let top = clearance.centerInset(base: inset, overlap: clearance.top, half: half)
+        let bottom = Double(size.height) - clearance.centerInset(base: inset, overlap: clearance.bottom, half: half)
         switch corner {
         case .bottomTrailing: return MascotPoint(x: right, y: bottom)
         case .bottomLeading: return MascotPoint(x: left, y: bottom)
