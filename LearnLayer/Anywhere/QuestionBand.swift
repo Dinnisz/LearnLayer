@@ -40,7 +40,7 @@ nonisolated enum QuestionBand {
     /// "Pergunta 3", "Questão 2", "3.", "(2)", "I.2)", "Exercício 4". A table
     /// row "Questão 1 2 3 4" is not one, and "2.5 m" or "1.1." are not either.
     static let labelPattern = try! NSRegularExpression(
-        pattern: #"^\s*(?:[*★✱•▪■]\s*)?((?:Questão|Questao|QUESTÃO|QUESTAO|Pergunta|PERGUNTA|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+\d{1,2}\b(?![ \t]+\d{1,2}(?:[ \t]|$))(?![.,]\d)|(?:[IVX]+|[Il1]{1,3})\.\s?\d+\)|\(?\d{1,2}[\.\)](?=\s|$))"#
+        pattern: #"^\s*(?:[*★✱•▪■]\s*)?((?:Questão|Questao|QUESTÃO|QUESTAO|Pergunta|PERGUNTA|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+\d{1,2}\b(?![ \t]+\d{1,2}(?:[ \t]|$))(?![.,]\d)|(?:[IVX]+|[Il1]{1,3})\.\s?\d+\)|\(?[1-9]\d?[\.\)](?=\s|$))"#
     )
 
     static let sectionPattern = try! NSRegularExpression(
@@ -67,6 +67,11 @@ nonisolated enum QuestionBand {
         let before = match.range(at: 1).location
         guard before > 0 else { return line.rect.minX }
         return line.rect.minX + line.rect.width * CGFloat(before) / CGFloat(ns.length)
+    }
+
+    /// An answer option ("A. 3 kΩ", "(B) 3e", "c) x = 2").
+    static func isOption(_ text: String) -> Bool {
+        text.range(of: #"^\s*\(?[A-Ea-e][.)](?:\s*\S|$)"#, options: .regularExpression) != nil
     }
 
     static func isSection(_ text: String) -> Bool {
@@ -166,6 +171,69 @@ nonisolated enum QuestionBand {
             columnLeft: columnLeft, columnRight: columnRight,
             text: readingOrder(inside.map { lines[$0] }, lineHeight: h), frame: frame
         )
+    }
+
+    /// The largest share of the page one question may take before the span
+    /// is distrusted (a missed label or an unbroken ink run makes it the page).
+    static let maxPageShare: CGFloat = 0.7
+
+    /// Whether a vertical span `top...bottom` looks wrong for one question:
+    /// most of the page, or less than a line and a half when text sits there.
+    static func isSuspect(top: CGFloat, bottom: CGFloat, pageHeight: CGFloat, lineHeight: CGFloat) -> Bool {
+        let height = bottom - top
+        return height > pageHeight * maxPageShare || height < lineHeight * 1.6
+    }
+
+    /// The vertical span of the block of lines around `point`, from the text
+    /// alone: the fallback when the numbering gave no (or a doubtful) span.
+    /// It grows up and down through lines that follow each other closely (or
+    /// are bridged by a `figure`), stops at another question's label, a new
+    /// section, and never takes the footer. If the block is still most of the
+    /// page it is retried with tighter spacing.
+    static func segment(_ lines: [Line], at point: CGPoint, pageHeight: CGFloat, figures: [CGRect] = []) -> (top: CGFloat, bottom: CGFloat)? {
+        let h = lineHeight(lines)
+        // The column under the point: lines sharing its horizontal span.
+        let under = lines.filter { $0.rect.minX - h <= point.x && $0.rect.maxX + h >= point.x }
+        guard let spanLeft = under.map(\.rect.minX).min(), let spanRight = under.map(\.rect.maxX).max() else { return nil }
+        let column = lines.filter { line in
+            let overlap = min(line.rect.maxX, spanRight) - max(line.rect.minX, spanLeft)
+            return overlap >= min(line.rect.width, spanRight - spanLeft) * 0.5 && !isFooter(line.text)
+        }.sorted { $0.rect.minY < $1.rect.minY }
+        guard !column.isEmpty else { return nil }
+        let anchor = column.indices.min { abs(column[$0].rect.midY - point.y) < abs(column[$1].rect.midY - point.y) } ?? 0
+
+        func bridged(_ from: CGFloat, _ to: CGFloat) -> Bool {
+            figures.contains { $0.minY <= to && $0.maxY >= from }
+        }
+        func span(gap: CGFloat) -> (top: CGFloat, bottom: CGFloat) {
+            var first = anchor, last = anchor
+            // Up, to the question's own label when it is reached.
+            if label(of: column[first].text) == nil {
+                while first > 0 {
+                    let above = column[first - 1].rect, here = column[first].rect
+                    if here.minY - above.maxY > gap, !bridged(above.maxY, here.minY) { break }
+                    if isSection(column[first - 1].text) { break }
+                    first -= 1
+                    if label(of: column[first].text) != nil { break }
+                }
+            }
+            // Down, to the next label or section.
+            while last < column.count - 1 {
+                let here = column[last].rect, below = column[last + 1].rect
+                if below.minY - here.maxY > gap, !bridged(here.maxY, below.minY) { break }
+                if label(of: column[last + 1].text) != nil || isSection(column[last + 1].text) { break }
+                last += 1
+            }
+            var bottom = column[last].rect.maxY
+            // A figure hanging under the last line belongs to it.
+            for figure in figures where figure.minY <= bottom + gap && figure.maxY > bottom { bottom = figure.maxY }
+            return (column[first].rect.minY, bottom)
+        }
+        var result = span(gap: 1.8 * h)
+        for factor in [1.4, 1.1] as [CGFloat] where result.bottom - result.top > pageHeight * maxPageShare {
+            result = span(gap: factor * h)
+        }
+        return result
     }
 
     /// Lines on the same row joined, rows top to bottom.

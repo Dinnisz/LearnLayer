@@ -86,10 +86,34 @@ nonisolated enum QuestionLocator {
         bottom = max(bottom, min(size.height, p.y + lineHeight))
         top = max(0, min(top, p.y - lineHeight))
 
+        // A span that is most of the page (a missed label, ink that never
+        // breaks) or a sliver (a line cut off): look at the text's own blocks
+        // around the click instead, bridging the figures in between.
+        if QuestionBand.isSuspect(top: top, bottom: bottom, pageHeight: size.height, lineHeight: lineHeight) {
+            let plain = lines.map { QuestionBand.Line(text: $0.text, rect: $0.rect) }
+            let columnBox = CGRect(x: left - lineHeight, y: 0, width: pageRight - left + lineHeight, height: size.height)
+            let wide = ink.figures(in: columnBox, excluding: lines.map { $0.rect.insetBy(dx: -2, dy: -lineHeight * 0.25) })
+            if let block = QuestionBand.segment(plain, at: p, pageHeight: size.height, figures: wide) {
+                let tooBig = bottom - top > size.height * QuestionBand.maxPageShare
+                let blockHeight = block.bottom - block.top
+                if tooBig ? blockHeight < bottom - top : blockHeight > bottom - top {
+                    top = max(0, block.top - lineHeight * 0.4)
+                    bottom = max(min(size.height, block.bottom + lineHeight * 0.3), min(size.height, p.y + lineHeight))
+                    if let footerTop, footerTop > p.y { bottom = min(bottom, footerTop - lineHeight * 0.3) }
+                    top = max(0, min(top, p.y - lineHeight))
+                }
+            }
+        }
+
         // The column's right edge: where its text ends. Lines starting far
         // to the right are a sidebar or an ad, not the question.
-        let column = lines.filter {
-            $0.rect.midY >= top && $0.rect.midY <= bottom && $0.rect.minX <= left + 0.6 * (size.width - left)
+        // A line far to the right on the row of one in the column (the last
+        // option of "(A) … (B) … (C) … (D) …") is still the question's.
+        let nearLeft = lines.filter { $0.rect.minX <= left + 0.6 * (size.width - left) }
+        let column = lines.filter { line in
+            line.rect.midY >= top && line.rect.midY <= bottom
+                && (line.rect.minX <= left + 0.6 * (size.width - left) || QuestionBand.isOption(line.text)
+                    || nearLeft.contains { abs($0.rect.midY - line.rect.midY) < lineHeight * 0.6 && $0.rect.maxX < line.rect.minX })
         }
         let textRight = column.map(\.rect.maxX).max() ?? pageRight
         let right = min(pageRight, textRight + 2 * lineHeight)
@@ -133,11 +157,18 @@ nonisolated enum QuestionLocator {
         let inside = lines.filter { line in
             region.contains(CGPoint(x: line.rect.midX, y: line.rect.midY)) && !(footerTop.map { line.rect.minY >= $0 - 1 } ?? false)
         }
+        // Words inside the figure itself (a circuit's "1 kΩ", "a", "b") are
+        // part of the drawing, not of the statement: keep options and labels.
+        let drawn = figures.map { $0.insetBy(dx: -4, dy: -4) }
+        let prose = inside.filter { line in
+            QuestionBand.label(of: line.text) != nil || QuestionBand.isOption(line.text)
+                || !drawn.contains { $0.intersects(line.rect) && line.text.count <= 14 }
+        }
         return QuestionRegion(
             frame: region.offsetBy(dx: window.minX, dy: window.minY),
             label: band?.label,
             hasFigure: !figures.isEmpty,
-            text: readingOrder(inside, lineHeight: lineHeight),
+            text: readingOrder(prose, lineHeight: lineHeight),
             picture: jpeg(of: image, cropping: region, windowSize: size)
         )
     }
