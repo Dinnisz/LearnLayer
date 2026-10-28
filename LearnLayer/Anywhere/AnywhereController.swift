@@ -1038,9 +1038,16 @@ nonisolated enum ScreenGrab {
         process.arguments = ["-l\(found.id)", "-x", "-o", "-t", "png", file.path]
         try? process.run()
         process.waitUntilExit()
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else { return nil }
+        guard let image = decodedPicture(at: file) else { return nil }
         return (image, found.frame, found.owner)
+    }
+
+    /// The picture in `file`, with its bytes and pixels taken now: one that reads its file when first drawn
+    /// finds it gone (the capture's file is deleted right after), and is blank.
+    static func decodedPicture(at file: URL) -> CGImage? {
+        guard let data = try? Data(contentsOf: file),
+              let source = CGImageSourceCreateWithData(data as CFData, nil)
+        else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
     }
 }

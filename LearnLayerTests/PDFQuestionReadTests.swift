@@ -167,6 +167,25 @@ struct PDFQuestionReadTests {
         #expect(lines.contains { PDFFigureSource.fold($0.text).contains("equivalent") })
     }
 
+    /// The window's capture is read after its file is deleted: the picture must already hold its pixels.
+    @Test func aCapturedPictureSurvivesItsFileBeingDeleted() throws {
+        let side = 64
+        let context = try #require(CGContext(
+            data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        let rep = NSBitmapImageRep(cgImage: try #require(context.makeImage()))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("LearnLayer-test-\(UUID().uuidString).png")
+        try #require(rep.representation(using: .png, properties: [:])).write(to: file)
+        let image = try #require(ScreenGrab.decodedPicture(at: file))
+        try FileManager.default.removeItem(at: file)
+        let read = NSBitmapImageRep(cgImage: image)
+        let pixel = try #require(read.colorAt(x: 10, y: 10)?.usingColorSpace(.deviceRGB))
+        #expect(pixel.redComponent > 0.8 && pixel.greenComponent < 0.4 && pixel.alphaComponent > 0.9)
+    }
+
     @Test func aPageNotInTheDocumentIsNotPlaced() throws {
         let document = try document()
         let other = [
