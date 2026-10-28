@@ -15,6 +15,12 @@ nonisolated struct QuestionRegion: Sendable {
     let frame: CGRect
     /// The label it starts with ("3.", "Questão 2"), when it has one.
     let label: String?
+    /// The numbered part tapped ("2.1") when the question has parts: the
+    /// region and picture are that part, under the statement it shares.
+    var part: String? = nil
+    /// Where the picture is shown: the region's, or for a part under its
+    /// statement the stacked pictures' size (nil when it is the region's).
+    var displayFrame: CGRect? = nil
     /// A figure, a graph or a table is drawn in it.
     let hasFigure: Bool
     /// Its text as read from the picture, line by line.
@@ -80,7 +86,8 @@ nonisolated enum QuestionLocator {
             bottom = end - lineHeight * 0.3
         } else {
             let from = max(p.y, knownLocal?.maxY ?? p.y)
-            bottom = ink.blockBottom(from: from, gap: (band == nil ? 2.5 : 4) * lineHeight, x: left...pageRight)
+            // The last question of a page runs to its last ink: a wide gap (a figure's rows) does not end it.
+            bottom = ink.blockBottom(from: from, gap: (band == nil ? 2.5 : 6) * lineHeight, x: left...pageRight)
         }
         if let footerTop, footerTop > p.y { bottom = min(bottom, footerTop - lineHeight * 0.3) }
         bottom = max(bottom, min(size.height, p.y + lineHeight))
@@ -164,12 +171,32 @@ nonisolated enum QuestionLocator {
             QuestionBand.label(of: line.text) != nil || QuestionBand.isOption(line.text)
                 || !drawn.contains { $0.intersects(line.rect) && line.text.count <= 14 }
         }
+        var crops = [region]
+        var text = readingOrder(prose, lineHeight: lineHeight)
+        var hasFigure = !figures.isEmpty
+        // A numbered part (2.1) is cropped alone; what its siblings share (the
+        // statement, a function's definition, a figure) goes above it.
+        if band?.part != nil, let stemBox = band?.stemFrame {
+            let box = CGRect(x: max(0, left - lineHeight), y: max(0, stemBox.minY - lineHeight * 0.4), width: pageRight - max(0, left - lineHeight), height: min(stemBox.maxY - lineHeight * 0.7, region.minY - 1) - max(0, stemBox.minY - lineHeight * 0.4))
+            if let found = ink.inkBounds(in: box), box.height > lineHeight {
+                let stem = CGRect(x: min(found.minX, region.minX) - 8, y: box.minY, width: max(found.maxX, region.maxX) - min(found.minX, region.minX) + 16, height: min(found.maxY + 6, box.maxY) - box.minY).intersection(bounds)
+                crops.insert(stem, at: 0)
+                let stemLines = lines.filter { stem.contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY)) }
+                text = readingOrder(stemLines, lineHeight: lineHeight) + "\n" + text
+                hasFigure = hasFigure || !notButtons(ink.figures(in: stem, excluding: textRects)).isEmpty
+            }
+        }
         return QuestionRegion(
             frame: region.offsetBy(dx: window.minX, dy: window.minY),
             label: band?.label,
-            hasFigure: !figures.isEmpty,
-            text: readingOrder(prose, lineHeight: lineHeight),
-            picture: jpeg(of: image, cropping: region, windowSize: size)
+            part: band?.part,
+            displayFrame: crops.count > 1
+                ? CGRect(x: crops[0].minX + window.minX, y: crops[0].minY + window.minY,
+                         width: crops.map(\.width).max() ?? 0, height: crops.map(\.height).reduce(0, +) + 8)
+                : nil,
+            hasFigure: hasFigure,
+            text: text,
+            picture: jpeg(of: image, cropping: crops, windowSize: size)
         )
     }
 
@@ -228,24 +255,33 @@ nonisolated enum QuestionLocator {
         return context.makeImage() ?? image
     }
 
-    /// The region cropped from the picture, at most 1400 pixels wide or high.
-    private static func jpeg(of image: CGImage, cropping region: CGRect, windowSize: CGSize) -> Data? {
+    /// The regions cropped from the picture and stacked, at most 1400 pixels wide or high.
+    private static func jpeg(of image: CGImage, cropping regions: [CGRect], windowSize: CGSize) -> Data? {
         let scale = CGFloat(image.width) / windowSize.width
-        let pixels = CGRect(x: region.minX * scale, y: region.minY * scale, width: region.width * scale, height: region.height * scale).integral
-        guard let cropped = image.cropping(to: pixels) else { return nil }
-        let shrink = min(1, 1400 / CGFloat(max(cropped.width, cropped.height)))
-        var output = cropped
-        if shrink < 1 {
-            let width = Int(CGFloat(cropped.width) * shrink), height = Int(CGFloat(cropped.height) * shrink)
-            guard let context = CGContext(
-                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-            ) else { return nil }
-            context.interpolationQuality = .high
-            context.draw(cropped, in: CGRect(x: 0, y: 0, width: width, height: height))
-            guard let smaller = context.makeImage() else { return nil }
-            output = smaller
+        let pieces = regions.compactMap { region in
+            image.cropping(to: CGRect(x: region.minX * scale, y: region.minY * scale, width: region.width * scale, height: region.height * scale).integral)
         }
+        guard !pieces.isEmpty else { return nil }
+        let gap = pieces.count > 1 ? Int(8 * scale) : 0
+        let width = pieces.map(\.width).max() ?? 0
+        let height = pieces.map(\.height).reduce(0, +) + gap * (pieces.count - 1)
+        let shrink = min(1, 1400 / CGFloat(max(width, height)))
+        let outWidth = max(1, Int(CGFloat(width) * shrink)), outHeight = max(1, Int(CGFloat(height) * shrink))
+        guard let context = CGContext(
+            data: nil, width: outWidth, height: outHeight, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        context.setFillColor(.white)
+        context.fill(CGRect(x: 0, y: 0, width: outWidth, height: outHeight))
+        context.interpolationQuality = .high
+        var y = CGFloat(outHeight)
+        for piece in pieces {
+            let h = CGFloat(piece.height) * shrink
+            y -= h
+            context.draw(piece, in: CGRect(x: 0, y: y, width: CGFloat(piece.width) * shrink, height: h))
+            y -= CGFloat(gap) * shrink
+        }
+        guard let output = context.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: output).representation(using: .jpeg, properties: [.compressionFactor: 0.75])
     }
 }

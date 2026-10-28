@@ -19,22 +19,30 @@ nonisolated enum QuestionBand {
 
     struct Band: Sendable {
         /// Indices into the lines given, top to bottom.
-        let lines: [Int]
+        var lines: [Int]
         /// The label it starts with.
         let label: String
         /// The start label's top.
-        let top: CGFloat
+        var top: CGFloat
         /// The next question's (or section's) top, when there is one below.
-        let end: CGFloat?
+        var end: CGFloat?
         /// The page's footer top (page number, "Página 3/16"), when one is below.
         let footer: CGFloat?
         /// Left and right of the question's column.
         let columnLeft: CGFloat
         let columnRight: CGFloat?
         /// Its text, rows top to bottom.
-        let text: String
+        var text: String
         /// The lines' union.
-        let frame: CGRect
+        var frame: CGRect
+        /// The sub-item tapped ("2.1") when the question has numbered parts;
+        /// then `lines`, `top`, `end`, `text` and `frame` are that part's alone.
+        var part: String? = nil
+        /// What the parts share: the question's lines above its first part
+        /// (the statement, a function's definition, a figure).
+        var stem: [Int] = []
+        var stemText: String = ""
+        var stemFrame: CGRect? = nil
     }
 
     /// "Pergunta 3", "Questão 2", "3.", "(2)", "I.2)", "Exercício 4". A table
@@ -42,6 +50,30 @@ nonisolated enum QuestionBand {
     static let labelPattern = try! NSRegularExpression(
         pattern: #"^\s*(?:[*★✱•▪■]\s*)?((?:Questão|Questao|QUESTÃO|QUESTAO|Pergunta|PERGUNTA|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+\d{1,2}\b(?![ \t]+\d{1,2}(?:[ \t]|$))(?![.,]\d)|(?:[IVX]+|[Il1]{1,3})\.\s?\d+\)|\(?[1-9]\d?[\.\)](?=\s|$))"#
     )
+
+    /// A numbered part of question N: "2.1.", "★ 2.2)", or one of two alternative
+    /// items, "5.(AE2018)". It needs the closing
+    /// dot or parenthesis, so a measure ("2.5 m") is not one.
+    static let partPattern = try! NSRegularExpression(
+        pattern: #"^\s*(?:[*★✱•▪■]\s*)?(\d{1,2})\.(?:(\d{1,2})(?:\.|\))|\((AE\d{4})\))(?=\s|$)"#
+    )
+
+    /// "2.1" for a line starting "2.1. Averigue…", when it belongs to question `number`.
+    static func partLabel(of text: String, in number: Int) -> String? {
+        let ns = text as NSString
+        guard let m = partPattern.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)),
+              Int(ns.substring(with: m.range(at: 1))) == number else { return nil }
+        let tail = m.range(at: 2).location != NSNotFound ? ns.substring(with: m.range(at: 2)) : "(" + ns.substring(with: m.range(at: 3)) + ")"
+        return ns.substring(with: m.range(at: 1)) + "." + tail
+    }
+
+    /// "8.5" for any line starting "8.5." / "5.(AE2018)": a part whose own
+    /// question label sits on another page.
+    static func anyPart(of text: String) -> String? {
+        let ns = text as NSString
+        guard let m = partPattern.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        return partLabel(of: text, in: Int(ns.substring(with: m.range(at: 1))) ?? -1)
+    }
 
     static let sectionPattern = try! NSRegularExpression(
         pattern: #"^\s*(?:GRUPO|Grupo|Group|GROUP|PARTE|Parte|Part|PART|Section|SECTION|Secção|Seccao|SECÇÃO|SECCAO)\s+(?:[IVX]+|[A-D]|\d{1,2})\b"#
@@ -63,8 +95,11 @@ nonisolated enum QuestionBand {
     /// characters' share of the line's width.
     static func labelX(_ line: Line) -> CGFloat {
         let ns = line.text as NSString
-        guard let match = labelPattern.firstMatch(in: line.text, range: NSRange(location: 0, length: ns.length)), ns.length > 0 else { return line.rect.minX }
-        let before = match.range(at: 1).location
+        let whole = NSRange(location: 0, length: ns.length)
+        // A part ("2.1.") starts where its digits do, after any mark.
+        let start = labelPattern.firstMatch(in: line.text, range: whole)?.range(at: 1) ?? partPattern.firstMatch(in: line.text, range: whole)?.range(at: 1)
+        guard let start, ns.length > 0 else { return line.rect.minX }
+        let before = start.location
         guard before > 0 else { return line.rect.minX }
         return line.rect.minX + line.rect.width * CGFloat(before) / CGFloat(ns.length)
     }
@@ -97,13 +132,26 @@ nonisolated enum QuestionBand {
     /// The question at `point`, or nil when no question label is above it in
     /// its column (the header, or a page with no numbered questions).
     static func select(_ lines: [Line], at point: CGPoint) -> Band? {
+        // A page that continues a question (its own label is on the page
+        // before) has only numbered parts: those are then the labels. Where a
+        // page numbers its parts (1.4.), a "(1)" inside a table or a list is
+        // an item of the question, not a question.
+        let numbersParts = lines.contains { anyPart(of: $0.text) != nil }
+        let plain: (String) -> String? = { text in
+            let found = label(of: text)
+            return numbersParts && found?.hasPrefix("(") == true ? nil : found
+        }
+        return select(lines, at: point, labelling: plain) ?? select(lines, at: point, labelling: { plain($0) ?? anyPart(of: $0) })
+    }
+
+    private static func select(_ lines: [Line], at point: CGPoint, labelling label: (String) -> String?) -> Band? {
         let h = lineHeight(lines)
         // Labels, and the columns their left edges make (an indented "1."
         // inside a question is a list item: only the leftmost labels of a
         // column count).
         // Two labels on one row are a table's cells ("(2) igual | (2) 1379"),
         // or an answer grid, not questions.
-        let candidates = lines.indices.filter { label(of: lines[$0].text) != nil }
+        let candidates = lines.indices.filter { label(lines[$0].text) != nil }
         let labelled = candidates.filter { i in
             !candidates.contains { j in j != i && abs(lines[j].rect.midY - lines[i].rect.midY) < h * 0.5 }
         }
@@ -127,20 +175,21 @@ nonisolated enum QuestionBand {
             rect.maxX > columnLeft - 2 * h && (columnRight.map { rect.minX < $0 } ?? true)
         }
         let labels = labelled
-            .filter { labelX(lines[$0]) >= columnLeft - h && labelX(lines[$0]) <= columnLeft + 1.2 * h && inColumn(lines[$0].rect) }
+            .filter { labelX(lines[$0]) >= columnLeft - h && labelX(lines[$0]) <= columnLeft + (anyPart(of: lines[$0].text) != nil ? 4 : 1.2) * h && inColumn(lines[$0].rect) }
             .sorted { lines[$0].rect.minY < lines[$1].rect.minY }
         guard let start = labels.last(where: { lines[$0].rect.minY <= point.y + h * 0.5 }) else { return nil }
         let startRect = lines[start].rect
-        let startLabel = label(of: lines[start].text) ?? ""
+        let startLabel = label(lines[start].text) ?? ""
 
         let after = labels.filter { lines[$0].rect.minY > startRect.minY + h * 0.5 }
         // The next question: the next number when the numbering can be
         // followed; otherwise the next label at the same indent (a list of
         // options "I.", "II." read as "1." sits further in).
         let startX = labelX(lines[start])
-        let sameIndent = after.filter { abs(labelX(lines[$0]) - startX) <= h }
+        // (A label further left, a question after a part, ends it too.)
+        let sameIndent = after.filter { labelX(lines[$0]) <= startX + h }
         var endIndex = sameIndent.first ?? after.first
-        if let n = number(in: startLabel), let next = after.first(where: { number(in: label(of: lines[$0].text)) == n + 1 }) {
+        if let n = number(in: startLabel), let next = after.first(where: { number(in: label(lines[$0].text)) == n + 1 }) {
             endIndex = [next, endIndex].compactMap { $0 }.min { lines[$0].rect.minY < lines[$1].rect.minY }
         }
         let section = lines.indices
@@ -164,13 +213,46 @@ nonisolated enum QuestionBand {
             if let footer, r.minY >= footer - 1 { return false }
             return inColumn(r)
         }
-        let frame = inside.reduce(CGRect.null) { $0.union(lines[$1].rect) }
-        return Band(
-            lines: inside.sorted { lines[$0].rect.minY < lines[$1].rect.minY },
-            label: startLabel, top: startRect.minY, end: end, footer: footer,
-            columnLeft: columnLeft, columnRight: columnRight,
-            text: readingOrder(inside.map { lines[$0] }, lineHeight: h), frame: frame
+        let ordered = inside.sorted { lines[$0].rect.minY < lines[$1].rect.minY }
+        func union(_ indices: [Int]) -> CGRect { indices.reduce(CGRect.null) { $0.union(lines[$1].rect) } }
+        func text(_ indices: [Int]) -> String { readingOrder(indices.map { lines[$0] }, lineHeight: h) }
+        var band = Band(
+            lines: ordered, label: startLabel, top: startRect.minY, end: end, footer: footer,
+            columnLeft: columnLeft, columnRight: columnRight, text: text(ordered), frame: union(ordered)
         )
+
+        // A question with numbered parts (2.1, 2.2): a tap inside a part
+        // gives that part alone, with the statement above as its context; a
+        // tap on the statement gives the statement alone.
+        guard let n = number(in: startLabel), startLabel.range(of: #"^\d+\.\d+$"#, options: .regularExpression) == nil else { return band }
+        let parts = ordered.filter { partLabel(of: lines[$0].text, in: n) != nil && labelX(lines[$0]) <= columnLeft + 6 * h }
+        guard let firstPart = parts.first else { return band }
+        let firstTop = lines[firstPart].rect.minY
+        let stem = ordered.filter { lines[$0].rect.midY < firstTop - h * 0.1 }
+        if point.y < firstTop - h * 0.5 {
+            band.lines = stem
+            band.end = firstTop
+            band.text = text(stem)
+            band.frame = union(stem)
+            return band
+        }
+        let tapped = parts.last(where: { lines[$0].rect.minY <= point.y + h * 0.5 }) ?? firstPart
+        let tappedTop = lines[tapped].rect.minY
+        let nextTop = parts.first(where: { lines[$0].rect.minY > tappedTop + h * 0.5 }).map { lines[$0].rect.minY }
+        let mine = ordered.filter { i in lines[i].rect.midY >= tappedTop - h * 0.3 && (nextTop.map { lines[i].rect.midY < $0 - h * 0.1 } ?? true) }
+        band.part = partLabel(of: lines[tapped].text, in: n)
+        band.lines = mine
+        band.top = tappedTop
+        band.end = nextTop ?? end
+        band.text = text(mine)
+        band.frame = union(mine)
+        band.stem = stem
+        band.stemText = text(stem)
+        if !stem.isEmpty {
+            let u = union(stem)
+            band.stemFrame = CGRect(x: u.minX, y: u.minY, width: u.width, height: max(u.height, firstTop - u.minY))
+        }
+        return band
     }
 
     /// The largest share of the page one question may take before the span

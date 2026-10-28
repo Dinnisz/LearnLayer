@@ -203,7 +203,7 @@ final class AnywhereController {
                     hasFigure = region.hasFigure
                     // What the panel shows is always the cropped picture, never
                     // the OCR or accessibility text (formulas come out garbled).
-                    if let picture = region.picture { shown = (picture, region.frame) }
+                    if let picture = region.picture { shown = (picture, region.displayFrame ?? region.frame) }
                     if let read = found {
                         let trimmed = read.trimmed(to: region)
                         found = trimmed
@@ -611,12 +611,32 @@ extension ScreenQuestion {
             let focusIsWholeText = focus.count > part.count
             if part.count >= 12, clicked.isEmpty || focusIsWholeText || part.contains(clicked) { kept = part }
         }
+        if let part = region.part { kept = Self.keepingPart(part, of: kept) }
         var question = ScreenQuestion(
             text: kept, frame: frame, appName: appName, bundleID: bundleID,
             hasImage: hasImage || region.hasFigure, method: method + "+region"
         )
         question.focus = focus
         return question
+    }
+}
+
+extension ScreenQuestion {
+    /// A question's text cut to one numbered part ("2.1"): the statement
+    /// above the first part, then that part alone (not its siblings).
+    nonisolated static func keepingPart(_ part: String, of text: String) -> String {
+        let ns = text as NSString
+        let marker = #"(?m)^[ \t]*(?:[*★✱•▪■]\s*)?"#
+        let all = try! NSRegularExpression(pattern: marker + #"\d{1,2}\.(?:\d{1,2}[.)]|\(AE\d{4}\))"#)
+            .matches(in: text, range: NSRange(location: 0, length: ns.length))
+        let own = try! NSRegularExpression(pattern: marker + NSRegularExpression.escapedPattern(for: part) + #"(?![0-9])"#)
+        guard let mine = own.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)),
+              let first = all.first else { return text }
+        let next = all.first { $0.range.location > mine.range.location }
+        let stem = ns.substring(to: first.range.location).trimmingCharacters(in: .whitespacesAndNewlines)
+        let end = next?.range.location ?? ns.length
+        let body = ns.substring(with: NSRange(location: mine.range.location, length: end - mine.range.location)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return stem.isEmpty ? body : stem + "\n" + body
     }
 }
 
