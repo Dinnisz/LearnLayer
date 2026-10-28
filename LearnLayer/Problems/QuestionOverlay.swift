@@ -174,26 +174,15 @@ struct QuestionOverlay: View {
 
                 // Every stage has the tutor: a question or a selected passage. One sphere, in a
                 // layer over the rest that takes no room; only the sphere takes clicks. A click
-                // explains the steps on screen; with none, it starts or stops Talk.
+                // stops an explanation under way; otherwise it listens (a second click cancels).
+                // Only "Explain It to Me" starts the step-by-step explanation.
                 if mascotOn, let voice = voiceTutor {
                     VoiceMascotExerciseOverlay(
                         session: voice, orbSpace: tutorOrbSpace, isVisible: isShown && arrived,
                         onTap: {
-                            guard let question = active.session as? QuestionSession else { return false }
-                            // Each step is said in pt-PT while the body is on it.
-                            let pointer = question.plan.pointer
-                            mascotController?.prefersFigure = pointer
-                            if !question.isGuiding, let first = question.guideSteps.first {
-                                voice.beginReadout(firstStep: question.narratedStep(first, pointer: pointer), subject: question.routeSubject)
-                            }
-                            let prepare = StepPreparer { [weak voice, weak question] step in
-                                guard let text = question?.narratedStep(step, pointer: pointer) else { return }
-                                voice?.prepareNarration(text)
-                            }
-                            return question.mascotClicked(reduceMotion: reduceMotion, prepare: prepare) { [weak voice, weak question] step in
-                                guard let text = question?.narratedStep(step, pointer: pointer) else { return }
-                                await voice?.narrate(text)
-                            }
+                            guard let question = active.session as? QuestionSession, question.isGuiding else { return false }
+                            question.stopGuide()
+                            return true
                         }
                     )
                         .opacity(isShown && arrived ? 1 : 0)

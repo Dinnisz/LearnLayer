@@ -10,7 +10,8 @@ import SwiftUI
 /// layout, that only the sphere itself answers clicks on. It rests, small, beside the
 /// open explanation (in a corner when there is none, or once dragged there) and
 /// breathes. It never sets off by itself: opening the solution leaves it at rest. A
-/// click makes it explain the steps (`onTap`, `MascotGuide`): it travels to the part of
+/// click makes it listen to the student's question (a second click cancels). Only the
+/// "Explain It to Me" action makes it explain the steps (`MascotGuide`): it travels to the part of
 /// the figure each step is about while the figure magnifies it, else beside the step's
 /// data in the statement, with the data underlined as it gets there. When the voice
 /// explains a mark it goes beside that mark. It is always the same sphere, never a pen
@@ -20,8 +21,8 @@ struct VoiceMascotExerciseOverlay: View {
     var session: VoiceTutorSession
     var orbSpace: Namespace.ID
     var isVisible: Bool
-    /// A click on the sphere. Returns true when it was used (the steps are explained, or
-    /// that stops); false hands it to the voice tutor, which starts or stops Talk.
+    /// A click on the sphere. Returns true when it was used (an explanation under way
+    /// stops); false hands it to the voice tutor, which starts or stops listening.
     var onTap: (() -> Bool)? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -134,6 +135,18 @@ struct VoiceMascotExerciseOverlay: View {
                 .accessibilityLabel(session.conversationActive ? "Parar conversa" : "Falar com o tutor")
                 .accessibilityAddTraits(.isButton)
                 .position(x: CGFloat(position.x) + dragOffset.width, y: CGFloat(position.y) + dragOffset.height)
+            // Listening for the student's question: a brief word until they start to speak.
+            if session.phase == .listening, session.partial.isEmpty, !hidden {
+                Text("Tell me")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .allowsHitTesting(false)
+                    .position(x: CGFloat(position.x) + dragOffset.width, y: CGFloat(position.y) + dragOffset.height - VoiceMascot.size * 0.9)
+                    .transition(.opacity)
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
     }

@@ -1873,6 +1873,16 @@
         }
       }
     },
+    "Tell me" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diz-me"
+          }
+        }
+      }
+    },
     "Mute" : {
       "localizations" : {
         "pt-PT" : {
