@@ -37,6 +37,11 @@ final class RenderedQuestion {
         var rect: CGRect
     }
 
+    /// How many figures were redrawn from the PDF's own paths, and how many are crops of the picture.
+    private(set) var vectorFigureCount = 0
+    private(set) var croppedFigureCount = 0
+    private(set) var figureKinds: [String] = []
+
     private var texts: [TextBlock] = []
     private var formulas: [FormulaBlock] = []
     /// A figure crop: where it is in the picture, and where it is drawn.
@@ -138,9 +143,11 @@ final class RenderedQuestion {
     /// - picture: the question's crop (JPEG), which figures are cut from.
     /// - detected: the figures found on the Mac, as shares of the picture.
     /// - width: how wide the question is drawn, in points; `pictureWidth` is the crop's own, in points.
+    /// - vector: where the figure's drawing can be read from the PDF itself; a figure it answers for is
+    ///   redrawn in the app's ink instead of cropped.
     static func make(
         _ transcription: QuestionTranscription, picture: Data?, detected: [CGRect], width: CGFloat, pictureWidth: CGFloat,
-        fontSize: CGFloat = 18
+        fontSize: CGFloat = 18, vector: VectorFigureLookup? = nil
     ) -> RenderedQuestion? {
         guard transcription.isUsable else { return nil }
         let source = picture.flatMap { NSBitmapImageRep(data: $0)?.cgImage }
@@ -163,7 +170,18 @@ final class RenderedQuestion {
         for match in matches.compactMap({ $0 }) { usedDetected[match, default: 0] += 1 }
         var figureIndex = 0
 
+        var vectorCount = 0, cropCount = 0
+        var kinds: [String] = []
+        var pendingOptions: [FigureCell] = []
+        /// Option drawings (A)–(D) that came one after another: one aligned grid, not a stack.
+        func flushOptions() {
+            defer { pendingOptions = [] }
+            guard !pendingOptions.isEmpty else { return }
+            items.append(Self.optionGrid(pendingOptions, inner: inner))
+        }
+
         for block in transcription.blocks {
+            if !block.isFigure { flushOptions() }
             switch block.type {
             case "figure":
                 let matched = matches[figureIndex]
@@ -183,21 +201,44 @@ final class RenderedQuestion {
                     }
                 } else { rect = model?.insetBy(dx: -0.01, dy: -0.01) }
                 if rect == nil, matches.isEmpty || matched == nil { rect = detected.first(where: { d in !items.contains { $0.source == d } }) }
-                guard let rect = rect?.intersection(CGRect(x: 0, y: 0, width: 1, height: 1)), !rect.isNull, let source else { continue }
-                let pictureHeight = pictureWidth * CGFloat(source.height) / CGFloat(max(source.width, 1))
+                guard let rect = rect?.intersection(CGRect(x: 0, y: 0, width: 1, height: 1)), !rect.isNull else { continue }
+                let pictureHeight = pictureWidth * CGFloat(source?.height ?? 1) / CGFloat(max(source?.width ?? 1, 1))
                 let padded = rect.insetBy(dx: -6 / max(pictureWidth, 1), dy: -6 / max(pictureHeight, 1)).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-                let pixels = CGRect(
-                    x: padded.minX * CGFloat(source.width), y: padded.minY * CGFloat(source.height),
-                    width: padded.width * CGFloat(source.width), height: padded.height * CGFloat(source.height)
-                ).integral
-                guard let cut = source.cropping(to: pixels), cut.width > 8, cut.height > 8 else { continue }
-                // At the size it has on the page, no wider than the column.
-                let natural = CGSize(width: padded.width * pictureWidth, height: padded.height * pictureHeight)
-                let fit = min(1.15, (inner - 12) / max(natural.width, 1))
-                let drawn = CGSize(width: natural.width * fit, height: natural.height * fit)
+                var cell: FigureCell?
+                if let picked = vector?(padded) {
+                    // Drawn from the PDF's own paths, cut to the ink: no crop, no plate.
+                    let natural = picked.figure.size(scale: picked.scale)
+                    cell = FigureCell(art: .vector(picked.figure), natural: natural, source: padded, label: nil)
+                } else if let source {
+                    let pixels = CGRect(
+                        x: padded.minX * CGFloat(source.width), y: padded.minY * CGFloat(source.height),
+                        width: padded.width * CGFloat(source.width), height: padded.height * CGFloat(source.height)
+                    ).integral
+                    if let cut = source.cropping(to: pixels), cut.width > 8, cut.height > 8 {
+                        // At the size it has on the page, no wider than the column.
+                        cell = FigureCell(
+                            art: .crop(cut), natural: CGSize(width: padded.width * pictureWidth, height: padded.height * pictureHeight),
+                            source: padded, label: nil
+                        )
+                    }
+                }
+                guard var cell else { continue }
+                switch cell.art {
+                case let .vector(figure): vectorCount += 1; kinds.append("vector:\(figure.kind.rawValue)")
+                case .crop: cropCount += 1; kinds.append("crop")
+                }
+                cell.box = block.rect
                 let caption = block.caption.flatMap { $0.isEmpty ? nil : $0 }
+                if let letter = caption.flatMap(Self.optionLetter) {
+                    cell.label = "(\(letter))"
+                    pendingOptions.append(cell)
+                    continue
+                }
+                flushOptions()
+                let fit = min(1.15, (inner - 12) / max(cell.natural.width, 1))
+                let drawn = CGSize(width: cell.natural.width * fit, height: cell.natural.height * fit)
                 items.append(RenderedEntry(
-                    item: .figure(cut, drawn, caption),
+                    item: .figure(cell.art, drawn, caption),
                     size: CGSize(width: drawn.width + 12, height: drawn.height + 12 + (caption == nil ? 0 : 22)), box: block.rect, source: padded
                 ))
             case "formula":
@@ -223,6 +264,7 @@ final class RenderedQuestion {
                 append(text, as: block, font: font, paragraph: paragraph, inner: inner, plain: &plain, items: &items)
             }
         }
+        flushOptions()
         guard !items.isEmpty else { return nil }
 
         let total = items.map(\.size.height).reduce(0, +) + spacing * CGFloat(items.count - 1) + 2 * margin
@@ -268,24 +310,34 @@ final class RenderedQuestion {
                 math.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
                 rendered.formulas.append(FormulaBlock(plainStart: start, plainLength: length, rect: rect))
                 if let box = entry.box { rendered.spans.append((Double(box.minY)...Double(box.maxY), rect.insetBy(dx: -4, dy: -3))) }
-            case let .figure(cut, drawnSize, caption):
+            case let .figure(art, drawnSize, caption):
                 let plate = CGRect(x: margin, y: top, width: drawnSize.width + 12, height: drawnSize.height + 12)
-                NSColor.white.setFill()
-                NSBezierPath(roundedRect: plate, xRadius: 10, yRadius: 10).fill()
-                let picture = NSImage(cgImage: cut, size: drawnSize)
                 let content = CGRect(x: plate.minX + 6, y: plate.minY + 6, width: drawnSize.width, height: drawnSize.height)
-                picture.draw(in: content, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                art.draw(plate: plate, content: content, in: cg)
                 if let caption {
                     let label = NSAttributedString(string: caption, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.white.withAlphaComponent(0.85)])
                     label.draw(at: CGPoint(x: plate.minX + 4, y: plate.maxY + 3))
                 }
                 if let source = entry.source { rendered.figures.append((source, content)) }
+            case let .options(grid):
+                for cell in grid.cells {
+                    let area = cell.frame.offsetBy(dx: margin, dy: top)
+                    let label = NSAttributedString(string: cell.label, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.white.withAlphaComponent(0.85)])
+                    label.draw(at: CGPoint(x: area.minX + 4, y: area.minY))
+                    let plate = CGRect(x: area.minX, y: area.minY + 22, width: cell.drawn.width + 12, height: cell.drawn.height + 12)
+                    let content = plate.insetBy(dx: 6, dy: 6)
+                    cell.art.draw(plate: plate, content: content, in: cg)
+                    rendered.figures.append((cell.source, content))
+                }
             }
             y = top + entry.size.height + spacing
         }
         NSGraphicsContext.restoreGraphicsState()
         let output = NSImage(size: size)
         output.addRepresentation(bitmap)
+        rendered.vectorFigureCount = vectorCount
+        rendered.croppedFigureCount = cropCount
+        rendered.figureKinds = kinds
         return RenderedQuestion(carrying: rendered, image: output)
     }
 
@@ -295,6 +347,49 @@ final class RenderedQuestion {
         formulas = other.formulas
         figures = other.figures
         spans = other.spans
+        vectorFigureCount = other.vectorFigureCount
+        croppedFigureCount = other.croppedFigureCount
+        figureKinds = other.figureKinds
+    }
+
+    // MARK: Option drawings
+
+    /// "A", "(B)", "c)" → the letter, for an option drawn as a picture.
+    private static func optionLetter(_ caption: String) -> String? {
+        let trimmed = caption.trimmingCharacters(in: CharacterSet(charactersIn: " ()[].:"))
+        guard trimmed.count == 1, let letter = trimmed.uppercased().first, ("A"..."E").contains(letter) else { return nil }
+        return String(letter)
+    }
+
+    /// (A)–(D) drawn side by side in equal cells, so the options line up and compare at one scale:
+    /// two columns for four (one row when they are small), else as many as there are.
+    fileprivate static func optionGrid(_ cells: [FigureCell], inner: CGFloat) -> RenderedEntry {
+        let gap: CGFloat = 14, labelHeight: CGFloat = 22, pad: CGFloat = 12
+        guard !cells.isEmpty else { return RenderedEntry(item: .options(OptionGrid(cells: [])), size: .zero, box: nil, source: nil) }
+        func columnsFit(_ columns: Int) -> CGFloat {
+            let width = (inner - gap * CGFloat(columns - 1)) / CGFloat(columns) - pad
+            return cells.map { width / max($0.natural.width, 1) }.min() ?? 1
+        }
+        var columns = cells.count <= 3 ? cells.count : 2
+        if cells.count == 4, columnsFit(4) >= 0.95 { columns = 4 }
+        if columns > 1, columnsFit(columns) < 0.5 { columns = max(1, columns - 1) }
+        let scale = min(1.15, columnsFit(columns))
+        let cellWidth = (inner - gap * CGFloat(columns - 1)) / CGFloat(columns)
+        var placed: [OptionGrid.Cell] = []
+        var y: CGFloat = 0
+        for start in stride(from: 0, to: cells.count, by: columns) {
+            let row = Array(cells[start..<min(start + columns, cells.count)])
+            let height = (row.map { $0.natural.height * scale }.max() ?? 0) + pad + labelHeight
+            for (index, cell) in row.enumerated() {
+                let frame = CGRect(x: CGFloat(index) * (cellWidth + gap), y: y, width: cellWidth, height: height)
+                placed.append(OptionGrid.Cell(
+                    art: cell.art, label: cell.label ?? "", drawn: CGSize(width: cell.natural.width * scale, height: cell.natural.height * scale),
+                    frame: frame, source: cell.source
+                ))
+            }
+            y += height + gap
+        }
+        return RenderedEntry(item: .options(OptionGrid(cells: placed)), size: CGSize(width: inner, height: max(0, y - gap)), box: nil, source: nil)
     }
 
     // MARK: Pieces
@@ -392,7 +487,45 @@ fileprivate struct SpanBounds {
 fileprivate enum RenderedItem {
     case text(NSTextStorage, NSLayoutManager, NSTextContainer, [(plain: NSRange, attributed: NSRange)], [(NSRange, NSImage, SpanBounds)], CGSize, Int, Int)
     case formula(NSImage, CGSize, Int, Int)
-    case figure(CGImage, CGSize, String?)
+    case figure(FigureArt, CGSize, String?)
+    case options(OptionGrid)
+}
+
+/// How a figure is drawn: a crop of the page on a white plate, or its own paths in the app's ink.
+fileprivate enum FigureArt {
+    case crop(CGImage)
+    case vector(VectorFigure)
+
+    func draw(plate: CGRect, content: CGRect, in context: CGContext) {
+        switch self {
+        case let .crop(cut):
+            NSColor.white.setFill()
+            NSBezierPath(roundedRect: plate, xRadius: 10, yRadius: 10).fill()
+            NSImage(cgImage: cut, size: content.size).draw(in: content, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        case let .vector(figure):
+            figure.draw(in: content, context: context)
+        }
+    }
+}
+
+fileprivate struct FigureCell {
+    var art: FigureArt
+    var natural: CGSize
+    var source: CGRect
+    var label: String?
+    var box: CGRect?
+}
+
+/// Where each option drawing sits, relative to the grid's top-left.
+fileprivate struct OptionGrid {
+    struct Cell {
+        var art: FigureArt
+        var label: String
+        var drawn: CGSize
+        var frame: CGRect
+        var source: CGRect
+    }
+    var cells: [Cell]
 }
 
 fileprivate struct RenderedEntry {

@@ -6,6 +6,7 @@
 import AppKit
 import ImageIO
 import Observation
+import PDFKit
 import SwiftUI
 import Vision
 import os
@@ -229,7 +230,7 @@ final class AnywhereController {
                     // the OCR or accessibility text (formulas come out garbled).
                     if let picture = region.picture {
                         shown = (picture, region.displayFrame ?? region.frame)
-                        reading = PictureReading(figureBoxes: region.figureBoxes, ocrText: region.text)
+                        reading = PictureReading(figureBoxes: region.figureBoxes, ocrText: region.text, vector: Self.vectorLookup(for: region, at: point))
                     }
                     if let read = found {
                         let trimmed = read.trimmed(to: region)
@@ -381,6 +382,17 @@ final class AnywhereController {
     struct PictureReading {
         var figureBoxes: [CGRect]
         var ocrText: String
+        /// Where the PDF behind the window can give a figure's own drawing (nil: crop it).
+        var vector: VectorFigureLookup?
+    }
+
+    /// The PDF the window shows (through Accessibility's `AXDocument`), placed under the region's picture.
+    /// Nil for anything else: a web page, a scanned PDF whose lines the text layer doesn't have.
+    private nonisolated static func vectorLookup(for region: QuestionRegion, at point: CGPoint) -> VectorFigureLookup? {
+        guard region.hasFigure, let url = PDFFigureSource.documentURL(ofWindowAt: point), let document = PDFDocument(url: url),
+              let source = PDFFigureSource.resolve(region: region, in: document) else { return nil }
+        regionLog.info("vector source \(url.lastPathComponent, privacy: .public) page \(document.index(for: source.page) + 1, privacy: .public) scale \(source.pageUnitsPerPoint, privacy: .public) residual \(source.residual, privacy: .public)")
+        return source.lookup
     }
 
     private func opened(
@@ -485,7 +497,8 @@ final class AnywhereController {
             let typeset = transcription.flatMap { found -> RenderedQuestion? in
                 guard found.isUsable, found.agrees(withReading: reading.ocrText) else { return nil }
                 return RenderedQuestion.make(
-                    found, picture: data, detected: reading.figureBoxes, width: width, pictureWidth: picture.frame.width, fontSize: fontSize
+                    found, picture: data, detected: reading.figureBoxes, width: width, pictureWidth: picture.frame.width, fontSize: fontSize,
+                    vector: reading.vector
                 )
             }
             withAnimation(.easeInOut(duration: 0.3)) {
