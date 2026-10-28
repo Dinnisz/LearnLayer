@@ -52,6 +52,41 @@ struct StatementUnderlines: View {
     }
 }
 
+/// The same underlines on a question the app typeset from its transcription: the quotes are
+/// looked up in the text it drew, so they are under the words the student reads.
+struct RenderedUnderlines: View {
+    let rendered: RenderedQuestion
+    /// Where the typeset question is drawn now.
+    let frame: CGRect
+    let underlines: [StatementQuotes.Underline]
+
+    private struct Line: Identifiable {
+        var id: String
+        var rect: CGRect
+    }
+
+    var body: some View {
+        let scaleX = frame.width / max(1, rendered.image.size.width), scaleY = frame.height / max(1, rendered.image.size.height)
+        let lines = underlines.flatMap { underline in
+            rendered.rects(ofQuote: underline.quote).enumerated().map { index, rect in
+                Line(id: "\(underline.quote)#\(index)", rect: CGRect(x: rect.minX * scaleX, y: rect.minY * scaleY, width: rect.width * scaleX, height: rect.height * scaleY))
+            }
+        }
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(lines) { line in
+                Capsule()
+                    .fill(Color.accentColor)
+                    .frame(width: max(line.rect.width, 4), height: 2.5)
+                    .position(x: frame.minX + line.rect.midX, y: frame.minY + line.rect.maxY + 2)
+                    .transition(.opacity)
+            }
+        }
+        .allowsHitTesting(false)
+        .animation(.easeInOut(duration: 0.2), value: underlines)
+    }
+}
+
 /// The underlines on the lifted part and on its group statement, for the
 /// step hovered or open, the one the mascot is explaining, and for what the
 /// voice is saying now. While the mascot explains a step that has no part in
@@ -86,10 +121,17 @@ struct QuoteUnderlineLayer: View {
     /// The spot the model placed for the explained step, in the crop it is on.
     private func explainedFocus() -> (focus: ProblemSolution.Focus, image: NSImage, frame: CGRect, region: CGRect)? {
         guard let step = session.mascotFocusStep, let part = session.part, part.stepFocus.indices.contains(step),
-              let focus = part.stepFocus[step] else { return nil }
-        let useStatement = focus.on?.lowercased() == "statement" && active.statement != nil
+              let placed = part.stepFocus[step] else { return nil }
+        let useStatement = placed.on?.lowercased() == "statement" && active.statement != nil
         let image = useStatement ? active.statement?.image : active.ink
         let frame = useStatement ? statementFrame : blockFrame
+        // The box is on the model's picture; the question is drawn typeset now, so it is moved to
+        // where that part of the picture went (and dropped if it went nowhere).
+        var focus = placed
+        if !useStatement, let rendered = active.rendered {
+            guard let moved = rendered.focus(focus) else { return nil }
+            focus = moved
+        }
         guard let image, frame.width > 1, frame.height > 1,
               let region = StepFocusGeometry.rect(focus, in: frame.size) else { return nil }
         return (focus, image, frame, region)
@@ -107,6 +149,15 @@ struct QuoteUnderlineLayer: View {
             (active.block, active.ink, blockFrame),
             (active.statement, active.statement?.image, statementFrame),
         ]
+        if let rendered = active.rendered, blockFrame.width > 1, blockFrame.height > 1 {
+            let scale = CGSize(width: blockFrame.width / max(1, rendered.image.size.width), height: blockFrame.height / max(1, rendered.image.size.height))
+            for underline in StatementQuotes.underlines(steps: steps, step: step, statement: rendered.plainText, colors: colors) {
+                if let line = rendered.rects(ofQuote: underline.quote).first {
+                    let fitted = CGRect(x: line.minX * scale.width, y: line.minY * scale.height, width: line.width * scale.width, height: line.height * scale.height)
+                    return Datum(image: active.ink, frame: blockFrame, line: fitted)
+                }
+            }
+        }
         for (equation, image, frame) in sources {
             guard let equation, let image, frame.width > 1, frame.height > 1 else { continue }
             let underlines = StatementQuotes.underlines(steps: steps, step: step, statement: equation.text, colors: colors)
@@ -131,6 +182,12 @@ struct QuoteUnderlineLayer: View {
                     StatementUnderlines(
                         equation: block, frame: blockFrame,
                         underlines: StatementQuotes.underlines(steps: steps, step: step, spoken: spoken, statement: block.text, colors: colors)
+                    )
+                }
+                if let rendered = active.rendered {
+                    RenderedUnderlines(
+                        rendered: rendered, frame: blockFrame,
+                        underlines: StatementQuotes.underlines(steps: steps, step: step, spoken: spoken, statement: rendered.plainText, colors: colors)
                     )
                 }
                 if let statement = active.statement {

@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "29"
+    static let version = "30"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -242,7 +242,7 @@ enum ProblemPrompt {
         """
     }
 
-    static func user(groupText: String, labels: [String], figureNote: String?) -> String {
+    static func user(groupText: String, labels: [String], figureNote: String?, transcribing: Bool = false) -> String {
         var message = "Exam questions (read from the PDF's text, so some symbols may be garbled):\n" + groupText
         if !labels.isEmpty {
             message += "\n\nUse exactly these labels for the parts, one part each: " + labels.joined(separator: ", ")
@@ -251,6 +251,7 @@ enum ProblemPrompt {
         if let figureNote, !figureNote.isEmpty {
             message += "\n\nWhat the figure shows, as described by the student:\n" + figureNote
         }
+        if transcribing { message += QuestionTranscription.instruction }
         return message
     }
 
@@ -440,8 +441,9 @@ enum ProblemPrompt {
         return [
             "type": "object",
             "additionalProperties": false,
-            "required": ["subject", "figure", "parts", "checks", "graph", "needsFigure", "timing", "formulas", "drawing"],
+            "required": ["question", "subject", "figure", "parts", "checks", "graph", "needsFigure", "timing", "formulas", "drawing"],
             "properties": [
+                "question": ["anyOf": [["type": "array", "items": QuestionTranscription.blockSchema], ["type": "null"]]],
                 "figure": ["type": ["string", "null"]],
                 "subject": ["type": "string"],
                 "parts": ["type": "array", "items": part],

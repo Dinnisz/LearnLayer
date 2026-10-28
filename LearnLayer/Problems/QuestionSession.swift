@@ -372,6 +372,30 @@ final class QuestionSession: SpotlightSession {
         SolutionProvider.firstChoice(route: route, images: images, subject: subjectHint).model
     }
 
+    /// Called once with the question as the model read it from the picture (nil when it
+    /// did not): from the stream as soon as that field is complete, else from the solution.
+    @ObservationIgnored var onTranscription: ((QuestionTranscription?) -> Void)?
+    /// The transcription's text, once the app shows the question typeset from it.
+    var shownStatement: String?
+    @ObservationIgnored private var transcriptionSettled = false
+
+    private func settleTranscription(_ transcription: QuestionTranscription?) {
+        guard !transcriptionSettled else { return }
+        transcriptionSettled = true
+        onTranscription?(transcription)
+    }
+
+    /// The "question" blocks once the reply has moved on to the next field (so they are whole).
+    static func streamedQuestion(_ content: String) -> QuestionTranscription? {
+        guard content.contains("\"question\""), content.contains("\"subject\""),
+              let object = PartialJSON.value(of: content) as? [String: Any], object["subject"] != nil,
+              let blocks = object["question"] as? [Any],
+              let data = try? JSONSerialization.data(withJSONObject: blocks),
+              let decoded = try? JSONDecoder().decode([QuestionTranscription.Block].self, from: data)
+        else { return nil }
+        return QuestionTranscription(blocks: decoded)
+    }
+
     /// The reply so far: read again at most ten times a second.
     private func received(_ content: String) {
         if !hasStartedStreaming {
@@ -380,6 +404,9 @@ final class QuestionSession: SpotlightSession {
         }
         guard case .loading = state, Date().timeIntervalSince(lastParse) > 0.1 else { return }
         lastParse = Date()
+        if !transcriptionSettled, QuestionTranscription.isRequested(for: images), let found = Self.streamedQuestion(content) {
+            settleTranscription(found)
+        }
         let label = partLabels.contains(question.label) ? question.label : partLabels.first
         if let part = StreamedPart(partialSolution: content, label: label), part != streamed { streamed = part }
     }
@@ -527,6 +554,7 @@ final class QuestionSession: SpotlightSession {
             #endif
         }
         self.solution = solution
+        settleTranscription(solution.question)
         // Confirmed unless a check fails; a missing check is no reason to pay
         // the stronger model (a figure was already read by it).
         isConfirmed = solution.checks.allSatisfy { Verifier.outcome(of: $0) != .failed }

@@ -79,6 +79,8 @@ struct QuestionOverlay: View {
                     .position(x: blockFrame.midX, y: blockFrame.midY)
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                     .opacity(isShown && !practising ? 1 : 0)
+                    .modifier(ReadingPulse(isActive: active.isPlaceholder))
+                    .animation(.easeInOut(duration: 0.25), value: active.isPlaceholder)
                     .gesture(inkDrag(.question, size: blockFrame.size))
                     .onTapGesture { tapInk() }
                     .contextMenu { inkMenu(.question) }
@@ -1050,7 +1052,7 @@ struct ActiveQuestion: Identifiable {
     /// The question or passage on its PDF page; nil for one read from another app.
     let block: Equation?
     /// Its text in white: the ink lifted from the page, or written out by the app.
-    let ink: NSImage
+    var ink: NSImage
     /// The dimmed page behind; nil over another app, whose window blurs what is behind it.
     var backdrop: NSImage?
     /// The group's statement, lifted too when the question is one of its parts.
@@ -1062,6 +1064,10 @@ struct ActiveQuestion: Identifiable {
     /// points for a page's ink, points for text the app wrote out), so the
     /// stage can size it by the letters a student sees.
     var inkBodySize: CGFloat = 15
+    /// The question as the app typeset it from the model's transcription, when it is what `ink` shows.
+    var rendered: RenderedQuestion?
+    /// `ink` is a soft placeholder while the question is being read.
+    var isPlaceholder = false
 
     init(session: any SpotlightSession, sourceFrame: CGRect, block: Equation, backdrop: NSImage) {
         self.session = session
@@ -1337,5 +1343,20 @@ struct IllustrationPanel: View {
                 Text("Drawing…").foregroundStyle(.white.opacity(0.6))
             }
         }
+    }
+}
+
+
+/// A soft breathing of the placeholder while the question is read; still with Reduce Motion.
+private struct ReadingPulse: ViewModifier {
+    let isActive: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dim = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isActive && dim && !reduceMotion ? 0.55 : 1)
+            .animation(isActive && !reduceMotion ? .easeInOut(duration: 1.1).repeatForever(autoreverses: true) : .default, value: dim)
+            .onAppear { dim = true }
     }
 }

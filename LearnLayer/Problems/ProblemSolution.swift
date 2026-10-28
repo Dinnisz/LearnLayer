@@ -24,6 +24,8 @@ struct ProblemSolution: Codable {
     var figure: String?
     /// Formulas the solution relies on, kept at hand beside it.
     var formulas: [Formula]?
+    /// The question as read from its picture, typeset by the app (see `QuestionTranscription`).
+    var question: QuestionTranscription?
 
     /// Formulas a step of this part actually names or writes. A formula that
     /// only another part of the group uses stays off this part's stage.
@@ -293,12 +295,15 @@ struct ProblemSolution: Codable {
 extension ProblemSolution {
     // In the order the reply is written (see ProblemPrompt).
     private enum CodingKeys: String, CodingKey {
-        case subject, figure, parts, checks, graph, needsFigure, timing, formulas, drawing, confidence
+        case question, subject, figure, parts, checks, graph, needsFigure, timing, formulas, drawing, confidence
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         subject = try container.decodeIfPresent(String.self, forKey: .subject) ?? ""
+        if let blocks = try? container.decodeIfPresent([QuestionTranscription.Block].self, forKey: .question) {
+            question = QuestionTranscription(blocks: blocks)
+        }
         parts = try container.decode([Part].self, forKey: .parts)
         checks = (try? container.decodeIfPresent([ExplanationScript.Check].self, forKey: .checks)) ?? []
         graph = try? container.decodeIfPresent(ExplanationScript.Graph.self, forKey: .graph)

@@ -203,6 +203,7 @@ final class AnywhereController {
             var images: [Data] = []
             var hasFigure = false
             var shown: (picture: Data, frame: CGRect)?
+            var reading: PictureReading?
             if ScreenGrab.isAllowed, let window = ScreenGrab.windowPicture(at: point) {
                 let wantsFigure = (found?.hasImage ?? false) || ScreenGrab.mentionsFigure(found?.text ?? "")
                 if let region = QuestionLocator.locate(
@@ -211,14 +212,19 @@ final class AnywhereController {
                     hasFigure = region.hasFigure
                     // What the panel shows is always the cropped picture, never
                     // the OCR or accessibility text (formulas come out garbled).
-                    if let picture = region.picture { shown = (picture, region.displayFrame ?? region.frame) }
+                    if let picture = region.picture {
+                        shown = (picture, region.displayFrame ?? region.frame)
+                        reading = PictureReading(figureBoxes: region.figureBoxes, ocrText: region.text)
+                    }
                     if let read = found {
                         let trimmed = read.trimmed(to: region)
                         found = trimmed
                         // A figure, or text the app didn't expose (options
                         // drawn apart, a formula as a picture): the region too.
                         let missesText = region.text.count > 80 && trimmed.text.count < region.text.count / 2
-                        if let picture = region.picture, region.hasFigure || wantsFigure || missesText { images = [picture] }
+                        // Text with formulas run into stray symbols is not shown as it is: the model reads the picture.
+                        let garbled = QuestionTranscription.looksGarbled(trimmed.text)
+                        if let picture = region.picture, region.hasFigure || wantsFigure || missesText || garbled { images = [picture] }
                     } else if region.text.count >= 12 {
                         // Nothing readable through Accessibility: the region's
                         // text, and its picture to check that text against.
@@ -230,13 +236,13 @@ final class AnywhereController {
                     }
                 }
             }
-            let question = found, pictures = images, isPicture = hasFigure, display = shown
+            let question = found, pictures = images, isPicture = hasFigure, display = shown, picture = reading
             await MainActor.run {
                 isDone = true
                 guard generation == self.clickGeneration else { return }
                 self.show(on: screen)
                 self.panel?.ignoresMouseEvents = false
-                self.opened(question, images: pictures, isPicture: isPicture, shown: display, at: point, on: screen)
+                self.opened(question, images: pictures, isPicture: isPicture, shown: display, reading: picture, at: point, on: screen)
             }
         }
     }
@@ -355,7 +361,17 @@ final class AnywhereController {
         max(280, min(frame.width, screen.frame.width * 0.55))
     }
 
-    private func opened(_ found: ScreenQuestion?, images: [Data], isPicture: Bool, shown: (picture: Data, frame: CGRect)?, at point: CGPoint, on screen: NSScreen) {
+    /// What the Mac read from the picture of the question, to check the model's transcription against
+    /// and to cut the figures from.
+    struct PictureReading {
+        var figureBoxes: [CGRect]
+        var ocrText: String
+    }
+
+    private func opened(
+        _ found: ScreenQuestion?, images: [Data], isPicture: Bool, shown: (picture: Data, frame: CGRect)?, reading: PictureReading? = nil,
+        at point: CGPoint, on screen: NSScreen
+    ) {
         AnywhereLog.record(found, at: point)
         guard let found else {
             model.notice = Notice(text: String(localized: "Couldn’t read this here."), at: local(point, on: screen))
@@ -367,31 +383,109 @@ final class AnywhereController {
             return
         }
         let question = ExamQuestion(screen: found)
+        // The model reads the picture (a figure, or text it cannot trust), and its transcription is what is shown.
+        let transcribes = !images.isEmpty && shown != nil
+        if transcribes { QuestionTranscription.request(for: images) }
         // A drawn figure is read by the figure model first (cheap), then solved from that reading.
         let session = QuestionSession(question: question, images: images, timing: nil, isPicture: isPicture && !images.isEmpty)
-        session.load()
         let cropped = shown.flatMap { crop in NSImage(data: crop.picture).map { (image: $0, frame: crop.frame) } }
         var frame = local(cropped?.frame ?? found.frame, on: screen)
-        let ink: NSImage
-        if let cropped {
-            // The question as it is on the page, at the size it has there.
-            ink = cropped.image
+        let width = min(max(cropped?.frame.width ?? inkWidth(for: found.frame, on: screen), 380), 720)
+        var ink: NSImage
+        var rendered: RenderedQuestion?
+        var isPlaceholder = false
+        if transcribes, let cropped {
+            ink = RenderedQuestion.placeholder(size: cropped.frame.size)
+            frame.size = ink.size
+            isPlaceholder = true
+        } else if let typeset = RenderedQuestion.make(
+            QuestionTranscription.fromPlainText(found.text), picture: nil, detected: [], width: width, pictureWidth: width,
+            fontSize: fontSize(on: screen)
+        ) {
+            // The question's own text (nothing garbled), typeset: never the raw crop.
+            ink = typeset.image
+            rendered = typeset
+            frame.size = ink.size
+            session.shownStatement = typeset.plainText
+        } else if let cropped {
+            ink = Self.softened(cropped.image)
             ink.size = cropped.frame.size
             frame.size = cropped.frame.size
         } else {
             ink = WrittenInk.image(of: question.text, width: inkWidth(for: found.frame, on: screen), fontSize: fontSize(on: screen))
             frame.size = ink.size
         }
+        session.load()
         model.notice = nil
         model.source = found
         var active = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
-        active.inkBodySize = cropped == nil ? fontSize(on: screen) : 13
+        active.inkBodySize = rendered?.bodySize ?? (cropped == nil ? fontSize(on: screen) : 13)
+        active.rendered = rendered
+        active.isPlaceholder = isPlaceholder
         active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
         model.question = active
         model.isClosing = false
         model.isDimmed = true
         NotchPillController.shared.island.question = session
         panel?.makeKeyAndOrderFront(nil)
+        if isPlaceholder, let cropped {
+            awaitTranscription(of: session, picture: cropped, reading: reading ?? PictureReading(figureBoxes: [], ocrText: ""), width: width, fontSize: fontSize(on: screen))
+        }
+    }
+
+    /// The crop with soft corners, for when nothing better than the crop can be shown.
+    static func softened(_ image: NSImage) -> NSImage {
+        let size = image.size
+        return NSImage(size: size, flipped: true) { rect in
+            NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10).addClip()
+            image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            return true
+        }
+    }
+
+    /// While the model reads the picture the question is a soft placeholder; when it has, the
+    /// question is drawn typeset in its place. If the reading fails, or disagrees with the numbers
+    /// the Mac read, the crop is shown with soft corners.
+    private func awaitTranscription(
+        of session: QuestionSession, picture: (image: NSImage, frame: CGRect), reading: PictureReading, width: CGFloat, fontSize: CGFloat
+    ) {
+        let settle: (QuestionTranscription?) -> Void = { [weak self, weak session] transcription in
+            guard let self, let session, self.model.question?.session === session, self.model.question?.isPlaceholder == true else { return }
+            let data = picture.image.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0) }?.representation(using: .jpeg, properties: [.compressionFactor: 0.9])
+            let typeset = transcription.flatMap { found -> RenderedQuestion? in
+                guard found.isUsable, found.agrees(withReading: reading.ocrText) else { return nil }
+                return RenderedQuestion.make(
+                    found, picture: data, detected: reading.figureBoxes, width: width, pictureWidth: picture.frame.width, fontSize: fontSize
+                )
+            }
+            withAnimation(.easeInOut(duration: 0.3)) {
+                if let typeset {
+                    session.shownStatement = typeset.plainText
+                    self.model.question?.ink = typeset.image
+                    self.model.question?.rendered = typeset
+                    self.model.question?.inkBodySize = typeset.bodySize
+                    self.model.question?.sourceFrame.size = typeset.image.size
+                } else {
+                    let crop = Self.softened(picture.image)
+                    crop.size = picture.frame.size
+                    self.model.question?.ink = crop
+                    self.model.question?.inkBodySize = 13
+                    self.model.question?.sourceFrame.size = picture.frame.size
+                }
+                self.model.question?.isPlaceholder = false
+            }
+        }
+        session.onTranscription = settle
+        // A reply that never comes (no key, offline): the crop, not a placeholder for ever.
+        Task { @MainActor [weak session] in
+            while let session, model.question?.session === session, model.question?.isPlaceholder == true {
+                try? await Task.sleep(for: .milliseconds(500))
+                switch session.state {
+                case .failed, .needsKey: settle(nil)
+                default: break
+                }
+            }
+        }
     }
 
     // MARK: Closing
