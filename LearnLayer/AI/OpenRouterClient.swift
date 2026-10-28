@@ -379,7 +379,7 @@ struct OpenRouterClient {
     ) async throws -> (solution: ProblemSolution, cost: Double?) {
         let (content, cost) = try await complete(
             system: ProblemPrompt.system(language: language),
-            user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote),
+            user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote, transcribing: QuestionTranscription.isRequested(for: images)),
             images: images,
             // Thinking (for models that require it), cards and checks all come out
             // of this budget; a cut-off answer can't be read at all.
@@ -400,7 +400,7 @@ struct OpenRouterClient {
     ) async throws -> (solution: ProblemSolution, cost: Double?) {
         let (content, cost) = try await complete(
             system: ProblemPrompt.system(language: language),
-            user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote),
+            user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote, transcribing: QuestionTranscription.isRequested(for: images)),
             images: images, schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: 16000, onContent: onContent
         )
         do {

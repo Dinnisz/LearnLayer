@@ -156,9 +156,12 @@ extension ProblemSolution.Part {
 }
 
 extension QuestionSession {
-    /// The statement the model was given, which its quotes are checked against.
+    /// The statement the model was given, which its quotes are checked against. When the app
+    /// shows the question as the model transcribed it, that is the text the student reads,
+    /// and the one the quotes are checked against.
     var statementText: String {
-        question.groupText.isEmpty ? question.text : question.groupText
+        if let shownStatement { return shownStatement }
+        return question.groupText.isEmpty ? question.text : question.groupText
     }
 
     /// A colour for each piece of data the part's steps quote from the statement.

@@ -1,0 +1,170 @@
+//
+//  QuestionTranscription.swift
+//  LearnLayer
+//
+
+import Foundation
+import CoreGraphics
+import CryptoKit
+
+/// The question as the solving model read it from the picture, in order: prose with
+/// inline maths, display formulas, and where the figures are. The app typesets it, so
+/// the student never sees the raw crop or the Mac's own (garbled) reading of it.
+/// It comes in the same reply as the solution, so it costs no call of its own.
+nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
+    nonisolated struct Block: Codable, Equatable, Sendable {
+        /// "text", "formula" or "figure".
+        var type: String
+        /// Prose with `$…$` for typeset maths (text), or LaTeX (formula).
+        var text: String?
+        /// Where it is in the picture: x, y, width, height as shares (0 to 1) of the picture.
+        var box: [Double]?
+        /// A figure's label ("A", "Figura 1"), shown under it.
+        var caption: String?
+
+        init(type: String, text: String? = nil, box: [Double]? = nil, caption: String? = nil) {
+            self.type = type
+            self.text = text
+            self.box = box
+            self.caption = caption
+        }
+
+        private enum CodingKeys: String, CodingKey { case type, text, box, caption }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            type = ((try? container.decodeIfPresent(String.self, forKey: .type)) ?? "text").lowercased()
+            text = try? container.decodeIfPresent(String.self, forKey: .text)
+            box = try? container.decodeIfPresent([Double].self, forKey: .box)
+            caption = try? container.decodeIfPresent(String.self, forKey: .caption)
+        }
+
+        /// The box as a rectangle in the unit square, kept inside it; nil when it is not one.
+        var rect: CGRect? {
+            guard let box, box.count == 4, box.allSatisfy(\.isFinite) else { return nil }
+            let x = min(max(box[0], 0), 1), y = min(max(box[1], 0), 1)
+            let w = min(max(box[2], 0), 1 - x), h = min(max(box[3], 0), 1 - y)
+            guard w > 0.01, h > 0.005 else { return nil }
+            return CGRect(x: x, y: y, width: w, height: h)
+        }
+
+        var isFigure: Bool { type == "figure" }
+    }
+
+    var blocks: [Block]
+
+    /// What is worth showing: at least one block with something in it.
+    var isUsable: Bool {
+        blocks.contains { $0.isFigure || !($0.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// The text the highlights are looked up in: prose with the `$` marks dropped and formulas
+    /// as their LaTeX, one block per line. What the student reads is what a quote must match.
+    var plainText: String {
+        blocks.compactMap { block -> String? in
+            guard !block.isFigure, let text = block.text else { return nil }
+            return text.replacingOccurrences(of: "$", with: "")
+        }.joined(separator: "\n")
+    }
+
+    // MARK: Checking it against the Mac's reading
+
+    /// A transcription that drops or changes the numbers the Mac read is not shown: a wrong
+    /// digit stated with confidence is worse than a clean crop. Vision gets digits right even
+    /// where it garbles formulas, so its numbers are the check. With too few numbers to
+    /// judge by, the transcription stands.
+    func agrees(withReading reading: String) -> Bool {
+        let expected = Self.numbers(in: reading)
+        guard expected.count >= 3 else { return true }
+        let shown = Set(Self.numbers(in: blocks.compactMap(\.text).joined(separator: " ")))
+        let missing = expected.filter { !shown.contains($0) }.count
+        return Double(missing) / Double(expected.count) <= 0.4
+    }
+
+    static func numbers(in text: String) -> [String] {
+        guard let pattern = try? NSRegularExpression(pattern: #"\d+(?:[.,]\d+)?"#) else { return [] }
+        let ns = text as NSString
+        return pattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).map {
+            ns.substring(with: $0.range).replacingOccurrences(of: ",", with: ".")
+        }
+    }
+
+    /// Text the app read through Accessibility that is clearly not prose: formulas that came out
+    /// as strings of stray symbols and one-letter lines. Such text is not shown as it is.
+    static func looksGarbled(_ text: String) -> Bool {
+        let scalars = text.unicodeScalars.filter { !$0.properties.isWhitespace }
+        guard scalars.count >= 12 else { return false }
+        let plain = CharacterSet.letters.union(.decimalDigits).union(CharacterSet(charactersIn: ".,;:!?()'\"-–—%/°+=<>[]{}ºª€$"))
+        let odd = scalars.filter { !plain.contains($0) }.count
+        let shortLines = text.split(separator: "\n").filter { $0.trimmingCharacters(in: .whitespaces).count <= 2 }.count
+        return Double(odd) / Double(scalars.count) > 0.06 || shortLines >= 4
+    }
+
+    /// The question's own text as blocks, when nothing was read from a picture: paragraphs
+    /// split at blank lines or at a numbered option.
+    static func fromPlainText(_ text: String) -> QuestionTranscription {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }
+        let blocks = lines.filter { !$0.isEmpty }.map { Block(type: "text", text: $0.replacingOccurrences(of: "$", with: "")) }
+        return QuestionTranscription(blocks: blocks)
+    }
+
+    // MARK: Which requests ask for it
+
+    private nonisolated(unsafe) static var requested: Set<String> = []
+    private static let lock = NSLock()
+
+    /// The picture of a question shown by the app itself asks the model to transcribe it; a
+    /// question read from a PDF page, shown as the page, does not (no tokens spent on it).
+    static func request(for images: [Data]) {
+        guard !images.isEmpty else { return }
+        lock.lock(); defer { lock.unlock() }
+        requested.insert(Self.digest(images))
+    }
+
+    static func isRequested(for images: [Data]) -> Bool {
+        guard !images.isEmpty else { return false }
+        lock.lock(); defer { lock.unlock() }
+        return requested.contains(Self.digest(images))
+    }
+
+    private static func digest(_ images: [Data]) -> String {
+        images.map { SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() }.joined(separator: "|")
+    }
+
+    // MARK: What the model is told
+
+    static let instruction = """
+
+
+    The picture is the question as the student sees it, and the student sees it ONLY through your \
+    "question" field, so transcribe it faithfully, in the language it is printed in, and write \
+    "question" FIRST, before "subject": an array of blocks in reading order, each \
+    {"type", "text", "box", "caption"}:
+    - "text": a paragraph, an option ("A) …") or a heading, as printed, with its label. Plain numbers, \
+    units and simple symbols (12 m/s, 30°, v₀, x²) are plain Unicode; use $…$ only for what needs \
+    typesetting (fractions, roots, integrals, limits, sums, matrices, long expressions), as LaTeX \
+    SwiftMath can draw. Never invent or fix anything, and copy every number exactly. \
+    A highlight or quote later can only be words outside $…$.
+    - "formula": a display formula on its own line, as LaTeX (no $).
+    - "figure": a drawing, circuit, graph, table image or diagram, with NO text (set "text" null); \
+    "caption" its printed label or null. An option drawn as a picture is a "figure" with "caption" \
+    its letter.
+    "box" is where the block is in the picture: [x, y, width, height] as shares from 0 to 1 of the \
+    picture's width and height from its top-left, tight around it (always set, for figures too). \
+    Words printed inside a figure (labels, values) belong to the figure, not to a text block. \
+    "question" is never null here. Then solve as usual: the "quotes" and "highlight" of a step are \
+    copied from your own transcription's text, character for character.
+    """
+
+    static let blockSchema: [String: Any] = [
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "text", "box", "caption"],
+        "properties": [
+            "type": ["type": "string", "enum": ["text", "formula", "figure"]],
+            "text": ["type": ["string", "null"]],
+            "box": ["type": ["array", "null"], "items": ["type": "number"]],
+            "caption": ["type": ["string", "null"]],
+        ],
+    ]
+}

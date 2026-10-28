@@ -27,6 +27,8 @@ nonisolated struct QuestionRegion: Sendable {
     let text: String
     /// The region alone as a JPEG: what the question needs, not the window.
     let picture: Data?
+    /// Where its figures are in the picture, as shares of its width and height (top-left origin).
+    var figureBoxes: [CGRect] = []
 }
 
 nonisolated enum QuestionLocator {
@@ -172,6 +174,7 @@ nonisolated enum QuestionLocator {
                 || !drawn.contains { $0.intersects(line.rect) && line.text.count <= 14 }
         }
         var crops = [region]
+        var figuresPerCrop = [figures]
         var text = readingOrder(prose, lineHeight: lineHeight)
         var hasFigure = !figures.isEmpty
         // A numbered part (2.1) is cropped alone; what its siblings share (the
@@ -183,7 +186,9 @@ nonisolated enum QuestionLocator {
                 crops.insert(stem, at: 0)
                 let stemLines = lines.filter { stem.contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY)) }
                 text = readingOrder(stemLines, lineHeight: lineHeight) + "\n" + text
-                hasFigure = hasFigure || !notButtons(ink.figures(in: stem, excluding: textRects)).isEmpty
+                let stemFigures = notButtons(ink.figures(in: stem, excluding: textRects))
+                figuresPerCrop.insert(stemFigures, at: 0)
+                hasFigure = hasFigure || !stemFigures.isEmpty
             }
         }
         return QuestionRegion(
@@ -196,8 +201,32 @@ nonisolated enum QuestionLocator {
                 : nil,
             hasFigure: hasFigure,
             text: text,
-            picture: jpeg(of: image, cropping: crops, windowSize: size)
+            picture: jpeg(of: image, cropping: crops, windowSize: size),
+            figureBoxes: shares(of: figuresPerCrop, in: crops)
         )
+    }
+
+    /// The figures as shares of the stacked picture (see `jpeg`): the crops one under another, 8 points apart.
+    private static func shares(of figures: [[CGRect]], in crops: [CGRect]) -> [CGRect] {
+        guard !crops.isEmpty, figures.count == crops.count else { return [] }
+        let gap: CGFloat = crops.count > 1 ? 8 : 0
+        let width = crops.map(\.width).max() ?? 1
+        let height = crops.map(\.height).reduce(0, +) + gap * CGFloat(crops.count - 1)
+        guard width > 0, height > 0 else { return [] }
+        var found: [CGRect] = []
+        var top: CGFloat = 0
+        for (crop, inCrop) in zip(crops, figures) {
+            for figure in inCrop {
+                let part = figure.intersection(crop)
+                guard !part.isNull, part.width > 4, part.height > 4 else { continue }
+                found.append(CGRect(
+                    x: (part.minX - crop.minX) / width, y: (top + part.minY - crop.minY) / height,
+                    width: part.width / width, height: part.height / height
+                ))
+            }
+            top += crop.height + gap
+        }
+        return found
     }
 
     // MARK: Text
