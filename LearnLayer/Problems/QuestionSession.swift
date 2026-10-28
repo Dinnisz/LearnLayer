@@ -920,7 +920,7 @@ final class QuestionSession: SpotlightSession {
         guard let first = steps.first else { return false }
         guideTask?.cancel()
         let beats = steps.map {
-            MascotGuide.beat(characters: stepText($0)?.count ?? 0, quotes: verifiedQuotes(step: $0).count, reduceMotion: reduceMotion)
+            MascotGuide.beat(characters: beatCharacters($0), quotes: verifiedQuotes(step: $0).count, reduceMotion: reduceMotion)
         }
         guide(to: first)
         guideTask = Task { [weak self] in
@@ -988,6 +988,8 @@ final class QuestionSession: SpotlightSession {
         if let cards = part.cards, !cards.isEmpty {
             guard cards.indices.contains(step) else { return nil }
             let card = cards[step]
+            // The model's own spoken explanation: the idea, not the written text read back.
+            if let said = card.say?.trimmingCharacters(in: .whitespacesAndNewlines), !said.isEmpty { return said }
             let words = [card.title, card.note ?? ""]
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { !$0.isEmpty }
@@ -996,6 +998,12 @@ final class QuestionSession: SpotlightSession {
             return words.isEmpty ? LatexText.unicode(card.latex) : words
         }
         return part.steps.indices.contains(step) ? part.steps[step] : nil
+    }
+
+    /// The model wrote what to say for this step (see `ProblemSolution.Card.say`).
+    func hasSpokenExplanation(_ step: Int) -> Bool {
+        guard let cards = part?.cards, cards.indices.contains(step) else { return false }
+        return cards[step].say?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     }
 
     /// How many steps the open part has.
@@ -1017,6 +1025,8 @@ final class QuestionSession: SpotlightSession {
     /// What the mascot says for a step: a cue to what to look at, then the step itself.
     func narratedStep(_ step: Int, pointer: Bool) -> String? {
         guard let text = spokenStepText(step) else { return nil }
+        // An explanation already says what to look at; the cue is for steps read from the card.
+        if hasSpokenExplanation(step) { return text }
         return MascotGuide.narration(
             step: text, quotes: verifiedQuotes(step: step).map(\.quote),
             hasFigure: hasFigureOnScreen, pointer: pointer, language: .current
@@ -1058,6 +1068,11 @@ final class QuestionSession: SpotlightSession {
             return [card.title, LatexText.unicode(card.latex), card.note ?? ""].joined(separator: " ")
         }
         return part.steps.indices.contains(step) ? part.steps[step] : nil
+    }
+
+    /// What the mascot says or the step writes, for the length of its beat.
+    private func beatCharacters(_ step: Int) -> Int {
+        (hasSpokenExplanation(step) ? spokenStepText(step) : stepText(step))?.count ?? 0
     }
 
     /// How much each step has to read, for its beat.

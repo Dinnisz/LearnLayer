@@ -137,6 +137,22 @@ extension ProblemSolution.Part {
         if let cards, !cards.isEmpty { return cards.map { $0.quotes ?? [] } }
         return steps.map { _ in [] }
     }
+
+    /// What is underlined in the statement for each step: its data, then the key words it
+    /// turns on (`highlight`), once each.
+    var stepMarks: [[String]] {
+        guard let cards, !cards.isEmpty else { return stepQuotes }
+        return cards.map { card in
+            var seen: Set<String> = []
+            return ((card.quotes ?? []) + (card.highlight ?? [])).filter { seen.insert(StatementQuotes.key($0)).inserted }
+        }
+    }
+
+    /// The spot in the crop each step is about, when the model placed one.
+    var stepFocus: [ProblemSolution.Focus?] {
+        guard let cards, !cards.isEmpty else { return steps.map { _ in nil } }
+        return cards.map(\.focus)
+    }
 }
 
 extension QuestionSession {
@@ -148,7 +164,7 @@ extension QuestionSession {
     /// A colour for each piece of data the part's steps quote from the statement.
     var quoteColors: [String: Int] {
         guard let part else { return [:] }
-        return StatementQuotes.palette(steps: part.stepQuotes, statement: statementText)
+        return StatementQuotes.palette(steps: part.stepMarks, statement: statementText)
     }
 
     /// A step's quotes that are in the statement, with their colours, in the step's order.
