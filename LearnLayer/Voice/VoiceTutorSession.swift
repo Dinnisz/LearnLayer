@@ -336,6 +336,22 @@ final class VoiceTutorSession {
         if AIGateway.hasCredentials() {
             Task { await SpeechPrice.refresh() }
         }
+        // A doubt asked over a question: the mascot answers that doubt on the question itself,
+        // enlarging and pointing at what it talks about (`QuestionSession.teach`).
+        if let lessonQuestion = (reader?.question?.session as? QuestionSession) ?? standaloneQuestion?(),
+           lessonQuestion.canTeachWithLesson, AIGateway.hasCredentials() || MascotLessonProvider.override != nil {
+            expandedQuestion?.stopGuide()
+            expandedQuestion = nil
+            lessonQuestion.stopGuide()
+            let taught = await lessonQuestion.teach(doubt: trimmed, voice: self)
+            guard !Task.isCancelled else { return }
+            if taught {
+                await finishFiller()
+                phase = .idle
+                if conversationActive { beginListening() }
+                return
+            }
+        }
         let languageCode = openerLanguage.locale
         let generation = speechGeneration
         let feed = VoiceTutorStreamFeed(keepOpening: opener == nil)

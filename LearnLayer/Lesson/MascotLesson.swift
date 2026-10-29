@@ -1,0 +1,304 @@
+//
+//  MascotLesson.swift
+//  LearnLayer
+//
+
+import CoreGraphics
+import Foundation
+
+/// What the mascot says and shows when the student taps «Explica-me» or asks a doubt in the
+/// panel: a short script of beats. The model picks from a closed set of verbs and targets the app
+/// can find on the question; the app plays the script and draws everything (CLAUDE.md: the
+/// model never writes animation code).
+nonisolated struct MascotLesson: Codable, Equatable, Sendable {
+    var beats: [Beat]
+    var summary: Summary?
+
+    static let maximumBeats = 9
+    static let maximumShowsPerBeat = 3
+
+    /// One spoken unit (one or two short sentences) and what is shown while it is said.
+    struct Beat: Codable, Equatable, Sendable {
+        /// "explain", "wrong" (a common wrong reasoning, crossed out), "check" or "play" (numbers).
+        var kind: String
+        var say: String
+        var show: [Show]
+        var calc: Calc?
+        var check: Check?
+
+        init(kind: String = "explain", say: String, show: [Show] = [], calc: Calc? = nil, check: Check? = nil) {
+            self.kind = kind
+            self.say = say
+            self.show = show
+            self.calc = calc
+            self.check = check
+        }
+
+        private enum CodingKeys: String, CodingKey { case kind, say, show, calc, check }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            kind = (try? container.decodeIfPresent(String.self, forKey: .kind)) ?? "explain"
+            say = (try? container.decodeIfPresent(String.self, forKey: .say)) ?? ""
+            show = (try? container.decodeIfPresent([Show].self, forKey: .show)) ?? []
+            calc = try? container.decodeIfPresent(Calc.self, forKey: .calc)
+            check = try? container.decodeIfPresent(Check.self, forKey: .check)
+        }
+    }
+
+    /// One thing drawn on the question while its beat is said.
+    struct Show: Codable, Equatable, Sendable {
+        /// zoom, highlight, underline, circle, crossOut, point, arrow.
+        var op: String
+        /// Where: an option letter, words copied from the question, or a box on the picture.
+        var option: String?
+        var quote: String?
+        /// A word printed inside the figure ("3 mA", "R2"), from the figure's own list of labels.
+        var label: String?
+        var box: Box?
+        /// A label of a few words next to the mark (arrow, circle, point).
+        var note: String?
+
+        init(op: String, option: String? = nil, quote: String? = nil, label: String? = nil, box: Box? = nil, note: String? = nil) {
+            self.op = op
+            self.option = option
+            self.quote = quote
+            self.label = label
+            self.box = box
+            self.note = note
+        }
+
+        static let operations: Set<String> = ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow"]
+    }
+
+    /// A box as shares (0...1) of the picture the model was shown, from its top-left corner.
+    struct Box: Codable, Equatable, Sendable {
+        var x: Double
+        var y: Double
+        var w: Double
+        var h: Double
+    }
+
+    /// A line of arithmetic shown on a small card, and the datum that flies into it.
+    struct Calc: Codable, Equatable, Sendable {
+        /// "6 ÷ 2 = 3 A": numbers the app can check.
+        var line: String
+        /// Words copied from the question whose chip flies into the card; nil for none.
+        var fly: String?
+    }
+
+    /// A question with two answers the student taps halfway through.
+    struct Check: Codable, Equatable, Sendable {
+        var ask: String
+        var options: [String]
+        /// 0 or 1.
+        var correct: Int
+        /// Said after the right tap and after the wrong one.
+        var right: String
+        var wrong: String
+    }
+
+    /// The last sentence, with the words the idea turns on (underlined where they are written).
+    struct Summary: Codable, Equatable, Sendable {
+        var say: String
+        var key: String?
+    }
+
+    // MARK: Decoding
+
+    static func decode(from content: String) throws -> MascotLesson {
+        let text = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let start = text.firstIndex(of: "{"), end = text.lastIndex(of: "}")
+        guard let start, let end, start < end else { throw LessonFailure.unreadable }
+        let data = Data(text[start...end].utf8)
+        var lesson = try JSONDecoder().decode(MascotLesson.self, from: data)
+        lesson.beats = lesson.beats.filter { !$0.say.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard !lesson.beats.isEmpty else { throw LessonFailure.empty }
+        return lesson
+    }
+
+    enum LessonFailure: Error { case unreadable, empty }
+
+    private enum CodingKeys: String, CodingKey { case beats, summary }
+
+    init(beats: [Beat], summary: Summary? = nil) {
+        self.beats = beats
+        self.summary = summary
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        beats = (try? container.decodeIfPresent([Beat].self, forKey: .beats)) ?? []
+        summary = try? container.decodeIfPresent(Summary.self, forKey: .summary)
+    }
+
+    // MARK: Guards
+
+    /// The script the app is willing to play. It never trusts the model: unknown verbs go, so
+    /// do arithmetic lines that are wrong, a check that is not a clean two-way question and beats that
+    /// only say again what the written solution says.
+    func sanitized(solutionTexts: [String] = []) -> MascotLesson {
+        var kept: [Beat] = []
+        var checks = 0
+        for var beat in beats.prefix(Self.maximumBeats + 3) {
+            beat.say = beat.say.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !beat.say.isEmpty else { continue }
+            beat.show = Array(beat.show.filter { Show.operations.contains($0.op) && $0.hasTarget }.prefix(Self.maximumShowsPerBeat))
+            if let calc = beat.calc, !CalcCheck.isSound(calc.line) { beat.calc = nil }
+            if let check = beat.check {
+                let usable = check.options.count == 2 && (0...1).contains(check.correct)
+                    && !check.ask.isEmpty && !check.right.isEmpty && !check.wrong.isEmpty
+                if usable && checks == 0 { checks += 1 } else { beat.check = nil }
+            }
+            if beat.check == nil, beat.kind == "check" { beat.kind = "explain" }
+            kept.append(beat)
+        }
+        // A beat that repeats the solution is dropped, but never so many that the lesson is hollow.
+        if !solutionTexts.isEmpty {
+            let fresh = kept.filter { RepeatGuard.overlap(of: $0.say, with: solutionTexts) < RepeatGuard.limit }
+            if fresh.count >= min(3, kept.count) { kept = fresh }
+        }
+        kept = Array(kept.prefix(Self.maximumBeats))
+        // A check is only worth it after a few beats.
+        if kept.count < 5 {
+            for index in kept.indices where kept[index].check != nil {
+                kept[index].check = nil
+                if kept[index].kind == "check" { kept[index].kind = "explain" }
+            }
+        }
+        var lesson = MascotLesson(beats: kept, summary: summary)
+        if var closing = lesson.summary {
+            closing.say = closing.say.trimmingCharacters(in: .whitespacesAndNewlines)
+            if closing.say.isEmpty { lesson.summary = nil } else {
+                if let key = closing.key, !closing.say.localizedCaseInsensitiveContains(key) { closing.key = nil }
+                lesson.summary = closing
+            }
+        }
+        return lesson
+    }
+
+    /// Everything said aloud, in order: the beats, then the closing sentence.
+    var spokenUnits: [String] {
+        beats.map(\.say) + (summary.map { [$0.say] } ?? [])
+    }
+}
+
+extension MascotLesson.Show {
+    var hasTarget: Bool {
+        if let option, !option.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+        if let quote, !quote.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+        if let label, !label.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+        return box != nil
+    }
+}
+
+/// How much of a spoken line is only the written solution said again.
+nonisolated enum RepeatGuard {
+    /// Share of a line's content words found in one solution text, from which it counts as a repeat.
+    static let limit = 0.7
+
+    private static let filler: Set<String> = [
+        "the", "a", "an", "of", "to", "is", "and", "in", "it", "we", "that", "this", "so", "o", "a", "os", "as", "de", "da", "do",
+        "e", "que", "um", "uma", "em", "no", "na", "se", "por", "para", "com", "é", "são", "ao", "dos", "das", "nos", "nas",
+    ]
+
+    static func words(_ text: String) -> [String] {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { $0.count > 1 && !filler.contains($0) }
+    }
+
+    /// The largest share (0...1) of `line`'s content words that one of `texts` also holds.
+    static func overlap(of line: String, with texts: [String]) -> Double {
+        let mine = Set(words(line))
+        guard mine.count >= 4 else { return 0 }
+        var best = 0.0
+        for text in texts {
+            let theirs = Set(words(text))
+            guard !theirs.isEmpty else { continue }
+            best = max(best, Double(mine.intersection(theirs).count) / Double(mine.count))
+        }
+        return best
+    }
+}
+
+/// "6 ÷ 2 = 3 A": a line of plain arithmetic is evaluated; if it does not add up it is not shown.
+/// A line with letters on the left of "=" ("v = 6 ÷ 2") is read on its right-hand side only.
+nonisolated enum CalcCheck {
+    static func isSound(_ line: String) -> Bool {
+        let parts = line.components(separatedBy: "=")
+        guard parts.count >= 2 else { return true }
+        // Every "= value" after an expression made of numbers must equal that expression.
+        var values: [Double] = []
+        for part in parts {
+            guard let value = evaluate(part) else { continue }
+            values.append(value)
+        }
+        guard values.count >= 2 else { return true }
+        let first = values[0]
+        return values.dropFirst().allSatisfy { abs($0 - first) <= max(1e-6, abs(first) * 0.005) }
+    }
+
+    /// The number a piece of text is worth, when all it holds is numbers, brackets and + − × ÷ ·,
+    /// with an optional trailing unit; nil when it is not plain arithmetic.
+    static func evaluate(_ text: String) -> Double? {
+        var cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "×", with: "*").replacingOccurrences(of: "·", with: "*")
+            .replacingOccurrences(of: "÷", with: "/").replacingOccurrences(of: "−", with: "-")
+            .replacingOccurrences(of: "–", with: "-").replacingOccurrences(of: ",", with: ".")
+        // A trailing unit: letters, Ω, °, % after the last digit or bracket.
+        if let regex = try? NSRegularExpression(pattern: #"^(.*[\d\)])\s*[A-Za-zΩµμ°%/²³\s]*$"#),
+           let match = regex.firstMatch(in: cleaned, range: NSRange(cleaned.startIndex..., in: cleaned)),
+           let range = Range(match.range(at: 1), in: cleaned) {
+            cleaned = String(cleaned[range])
+        }
+        guard !cleaned.isEmpty, cleaned.allSatisfy({ "0123456789.+-*/() ".contains($0) }),
+              cleaned.contains(where: \.isNumber) else { return nil }
+        var parser = Parser(Array(cleaned.filter { $0 != " " }))
+        guard let value = parser.expression(), parser.atEnd, value.isFinite else { return nil }
+        return value
+    }
+
+    private struct Parser {
+        let characters: [Character]
+        var index = 0
+        init(_ characters: [Character]) { self.characters = characters }
+        var atEnd: Bool { index >= characters.count }
+
+        mutating func expression() -> Double? {
+            guard var value = term() else { return nil }
+            while index < characters.count, characters[index] == "+" || characters[index] == "-" {
+                let op = characters[index]
+                index += 1
+                guard let next = term() else { return nil }
+                value = op == "+" ? value + next : value - next
+            }
+            return value
+        }
+
+        mutating func term() -> Double? {
+            guard var value = factor() else { return nil }
+            while index < characters.count, characters[index] == "*" || characters[index] == "/" {
+                let op = characters[index]
+                index += 1
+                guard let next = factor() else { return nil }
+                if op == "/" { guard next != 0 else { return nil }; value /= next } else { value *= next }
+            }
+            return value
+        }
+
+        mutating func factor() -> Double? {
+            guard index < characters.count else { return nil }
+            if characters[index] == "-" { index += 1; return factor().map { -$0 } }
+            if characters[index] == "(" {
+                index += 1
+                guard let value = expression(), index < characters.count, characters[index] == ")" else { return nil }
+                index += 1
+                return value
+            }
+            let start = index
+            while index < characters.count, characters[index].isNumber || characters[index] == "." { index += 1 }
+            return Double(String(characters[start..<index]))
+        }
+    }
+}

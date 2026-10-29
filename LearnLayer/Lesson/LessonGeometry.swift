@@ -1,0 +1,152 @@
+//
+//  LessonGeometry.swift
+//  LearnLayer
+//
+
+import AppKit
+import CoreGraphics
+import Foundation
+
+/// Where things are on the question the student is looking at, as shares (0...1) of its picture,
+/// so a lesson's marks land on the exact option, value or part of the figure it names.
+/// Built from the question the app typeset (`RenderedQuestion`, PR #80: lines, option cells and
+/// vector figures) or from the text of a PDF page (`Equation`). Pure data: easy to test.
+struct LessonGeometry {
+    /// The picture's size, in the units `quoteRects` and `optionRects` answer in.
+    var size: CGSize
+    /// The text the quotes are copied from.
+    var text: String
+    /// The lines a quote is on, in `size` units; empty when it is not found.
+    var quoteRects: (String) -> [CGRect]
+    /// Option drawings (A)–(D) by letter, in `size` units.
+    var optionRects: [String: CGRect] = [:]
+    /// Printed figures, in `size` units.
+    var figureRects: [CGRect] = []
+    /// Words printed inside a figure and where each is drawn, in `size` units.
+    var figureLabels: [(text: String, rect: CGRect)] = []
+
+    /// The smallest and largest box a model's `box` may be, as shares of the picture.
+    static let smallestBox = 0.025
+    static let largestBoxArea = 0.6
+
+    /// The options written as text ("A. 6,5 kΩ", "(B) 21/13 kΩ"): letter → the whole line.
+    var optionLines: [String: String] {
+        Self.optionLines(in: text)
+    }
+
+    static func optionLines(in text: String) -> [String: String] {
+        guard let regex = try? NSRegularExpression(pattern: #"^\s*[\(\[]?([A-Ea-e])[\)\]\.:]\s*(\S.*)$"#) else { return [:] }
+        var found: [String: String] = [:]
+        for line in text.components(separatedBy: .newlines) {
+            let ns = line as NSString
+            guard let match = regex.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else { continue }
+            let letter = ns.substring(with: match.range(at: 1)).uppercased()
+            if found[letter] == nil { found[letter] = ns.substring(with: match.range(at: 2)).trimmingCharacters(in: .whitespaces) }
+        }
+        // One lone "a." in prose is not a list of options.
+        return found.count >= 2 ? found : [:]
+    }
+
+    /// The option letters the question has, drawn or written, in order.
+    var optionLetters: [String] {
+        Set(optionRects.keys).union(optionLines.keys).sorted()
+    }
+
+    /// The box a `show` names, as shares of the picture, or nil when it cannot be found: no mark
+    /// is better than a wrong one.
+    func region(for show: MascotLesson.Show) -> CGRect? {
+        guard size.width > 1, size.height > 1 else { return nil }
+        if let letter = show.option?.trimmingCharacters(in: CharacterSet(charactersIn: " ()[].:")).uppercased().first.map(String.init),
+           !letter.isEmpty {
+            if let rect = optionRects[letter] { return normalized(rect) }
+            if let line = optionLines[letter] {
+                // The letter and its text: the line the option is on.
+                let rects = quoteRects(line)
+                if let union = Self.union(rects) { return normalized(union) }
+            }
+        }
+        if let label = show.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty,
+           let rect = labelRect(label) {
+            return normalized(rect)
+        }
+        if let quote = show.quote?.trimmingCharacters(in: .whitespacesAndNewlines), !quote.isEmpty {
+            let rects = quoteRects(quote)
+            if let union = Self.union(rects) { return normalized(union) }
+            // A figure's word named as a quote.
+            if let rect = labelRect(quote) { return normalized(rect) }
+        }
+        if let box = show.box { return Self.box(box) }
+        return nil
+    }
+
+    private static func squeezed(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .filter { !$0.isWhitespace && !"ωΩ".contains($0) }
+    }
+
+    /// Where a word printed in a figure is drawn: the label that reads exactly so, else the
+    /// neighbouring labels on one line that read so together ("3" "mA").
+    func labelRect(_ text: String) -> CGRect? {
+        let wanted = Self.squeezed(text)
+        guard !wanted.isEmpty else { return nil }
+        let exact = figureLabels.filter { Self.squeezed($0.text) == wanted }
+        // Two labels that read the same ("2 kΩ" twice): which one is meant is not known, so none.
+        if exact.count == 1 { return exact[0].rect }
+        if exact.count > 1 { return nil }
+        for start in figureLabels.indices {
+            var joined = "", rect = CGRect.null
+            for label in figureLabels[start..<min(start + 4, figureLabels.count)] {
+                if !rect.isNull, abs(label.rect.midY - rect.midY) > max(rect.height, label.rect.height) * 0.7 { break }
+                joined += Self.squeezed(label.text)
+                rect = rect.isNull ? label.rect : rect.union(label.rect)
+                if joined == wanted { return rect }
+                if !wanted.hasPrefix(joined) { break }
+            }
+        }
+        return nil
+    }
+
+    /// The share of the picture a box covers, or nil when it is not a believable box.
+    static func box(_ box: MascotLesson.Box) -> CGRect? {
+        let values = [box.x, box.y, box.w, box.h]
+        guard values.allSatisfy(\.isFinite), box.w >= smallestBox, box.h >= smallestBox,
+              box.x < 1, box.y < 1, box.x + box.w > 0, box.y + box.h > 0, box.w * box.h <= largestBoxArea else { return nil }
+        let rect = CGRect(x: box.x, y: box.y, width: box.w, height: box.h).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        return rect.isNull || rect.isEmpty ? nil : rect
+    }
+
+    private func normalized(_ rect: CGRect) -> CGRect? {
+        let shares = CGRect(
+            x: rect.minX / size.width, y: rect.minY / size.height, width: rect.width / size.width, height: rect.height / size.height
+        ).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        return shares.isNull || shares.isEmpty ? nil : shares
+    }
+
+    private static func union(_ rects: [CGRect]) -> CGRect? {
+        guard var result = rects.first else { return nil }
+        for rect in rects.dropFirst() { result = result.union(rect) }
+        return result
+    }
+}
+
+extension LessonGeometry {
+    /// The question the app typeset: exact rectangles for any words, for each option drawing and for each figure.
+    @MainActor
+    static func make(rendered: RenderedQuestion) -> LessonGeometry {
+        LessonGeometry(
+            size: rendered.image.size, text: rendered.plainText,
+            quoteRects: { rendered.rects(ofQuote: $0) },
+            optionRects: rendered.optionCellRects, figureRects: rendered.plainFigureRects,
+            figureLabels: rendered.figureLabels
+        )
+    }
+
+    /// A question lifted from a PDF page: its text, found on the page.
+    @MainActor
+    static func make(equation: Equation, size: CGSize) -> LessonGeometry {
+        LessonGeometry(
+            size: size, text: equation.text,
+            quoteRects: { equation.lineRects(ofQuote: $0, in: size) }
+        )
+    }
+}
