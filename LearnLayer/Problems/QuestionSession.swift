@@ -239,7 +239,37 @@ final class QuestionSession: SpotlightSession {
 
     // MARK: Loading
 
+    /// The solve has been asked for (by `load()`): a second choice finds it on its way or done.
+    @ObservationIgnored private(set) var hasStartedSolve = false
+    /// Set when the panel opens without a call: the stronger model's check waits for an answer to be wanted.
+    @ObservationIgnored private var defersConfirmation = false
+
+    /// Opens the panel with no paid call. A saved answer is read from disk (free); anything else
+    /// waits for the student's first choice, and only the question's own display may be fetched.
+    func openQuietly() {
+        defersConfirmation = true
+        guard !hasStartedSolve else { return }
+        if SolutionProvider.savedRoute(groupText: requestText, figureNote: figureNote, images: images) != nil {
+            load()
+        } else {
+            startFastTranscription()
+        }
+    }
+
+    /// The student chose something that needs the solution: starts it once, never again.
+    private func solveOnFirstChoice() {
+        guard !hasStartedSolve, solution == nil else { return }
+        load()
+    }
+
+    /// A hint needs no verified answer; every other choice does.
+    private func confirmIfAnswerWanted() {
+        guard !isConfirmed, !defersConfirmation || (mode != nil && mode != .hint) else { return }
+        confirm()
+    }
+
     func load() {
+        hasStartedSolve = true
         task?.cancel()
         // No audio and no transcript: don't guess six answers. Ask for the words.
         if needsTranscript {
@@ -286,7 +316,7 @@ final class QuestionSession: SpotlightSession {
             if let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route) {
                 self.show(saved)
                 let escalated = SolutionProvider.wasEscalated(groupText: requestText, figureNote: figureNote, images: images, route: route)
-                if self.firstModelIsStrong || escalated { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() }
+                if self.firstModelIsStrong || escalated { self.markSolvedByStrongerModel() } else { self.confirmIfAnswerWanted() }
                 return
             }
             #if DEBUG
@@ -303,7 +333,7 @@ final class QuestionSession: SpotlightSession {
                 guard !Task.isCancelled else { return }
                 self.show(solution)
                 // The stronger model's answer isn't sent to itself again.
-                if self.firstModelIsStrong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirm() } else { self.publishToSharedCache() }
+                if self.firstModelIsStrong { self.markSolvedByStrongerModel() } else if !self.isConfirmed { self.confirmIfAnswerWanted() } else { self.publishToSharedCache() }
             } catch ExplanationProvider.Failure.missingKey {
                 self.state = .needsKey
             } catch let error where OpenRouterClient.isSignedOut(error) {
@@ -718,6 +748,9 @@ final class QuestionSession: SpotlightSession {
         // Asking for something new never sets the mascot off; a tour of the old steps ends.
         stopGuide()
         self.mode = mode
+        solveOnFirstChoice()
+        // The check by the stronger model waits for a choice that needs a right answer.
+        if defersConfirmation, mode != .hint, solution != nil { confirmIfAnswerWanted() }
         attemptResult = nil
         // The rows change, so a pointer left on an old one no longer counts.
         hoveredStep = nil
@@ -1501,6 +1534,7 @@ final class QuestionSession: SpotlightSession {
 
     func startAsking() {
         mode = .followUp
+        solveOnFirstChoice()
         askFocusID += 1
     }
 

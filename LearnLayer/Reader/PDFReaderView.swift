@@ -47,9 +47,6 @@ struct PDFReaderView: NSViewRepresentable {
                 backdrop: pdfView.snapshotVisiblePages(liftingOut: equation)
             )
         }
-        pdfView.onRestOnEquation = { text, context in
-            ExplanationProvider.prefetch(equationText: text, context: context)
-        }
         pdfView.onGeometryChange = { [model, unowned pdfView] settled in
             model.reader(didChangeGeometry: pdfView, settled: settled)
         }
@@ -290,30 +287,10 @@ final class ReaderPDFView: PDFView {
         let location = convert(event.locationInWindow, from: nil)
         if examQuestion(at: location) != nil {
             NSCursor.pointingHand.set()
-        } else if let (page, _, match) = equation(at: location) {
+        } else if equation(at: location) != nil {
             NSCursor.pointingHand.set()
-            scheduleHover(on: match, page: page)
         } else {
-            hoverTimer?.invalidate()
-            hoveredBounds = nil
             super.mouseMoved(with: event)
-        }
-    }
-
-    /// Called once the pointer has rested on an equation for a moment, with its text and context.
-    var onRestOnEquation: ((String, String) -> Void)?
-    private var hoverTimer: Timer?
-    private var hoveredBounds: CGRect?
-
-    private func scheduleHover(on match: EquationDetector.Match, page: PDFPage) {
-        guard hoveredBounds != match.bounds else { return }
-        hoveredBounds = match.bounds
-        hoverTimer?.invalidate()
-        hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.hoveredBounds == match.bounds else { return }
-                self.onRestOnEquation?(match.text, EquationDetector.context(around: match.bounds, on: page))
-            }
         }
     }
 

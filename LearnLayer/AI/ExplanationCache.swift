@@ -14,7 +14,7 @@ extension DiskCache where Value == ExplanationScript {
 }
 
 /// Remembers recent answers so asking again is instant, and shares a request
-/// that is already on its way (from a hover prefetch) instead of sending a
+/// that is already on its way (a second click, a reopened panel) instead of sending a
 /// second one. Kept on disk inside the app's container.
 final class DiskCache<Value: Codable> {
     private struct Entry: Codable {

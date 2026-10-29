@@ -39,7 +39,11 @@ final class SelectionSession: SpotlightSession {
         self.image = image
     }
 
+    /// The first choice starts the request; opening the panel makes none.
+    private(set) var hasStartedLoading = false
+
     func load() {
+        hasStartedLoading = true
         task?.cancel()
         state = .loading
         task = Task { [passage, context, image] in
@@ -63,7 +67,10 @@ final class SelectionSession: SpotlightSession {
 
     func cancel() { task?.cancel() }
 
-    func choose(_ mode: Mode) { self.mode = mode }
+    func choose(_ mode: Mode) {
+        self.mode = mode
+        if !hasStartedLoading { load() }
+    }
 
     var graph: ExplanationScript.Graph? { help?.graph?.isDrawable == true ? help?.graph : nil }
 

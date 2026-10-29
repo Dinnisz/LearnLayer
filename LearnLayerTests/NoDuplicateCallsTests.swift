@@ -164,6 +164,91 @@ struct NoDuplicateCallsTests {
         }
     }
 
+    /// Waits for the solve a choice started, then a moment more so a stray second call would show.
+    private func settle(_ session: QuestionSession) async throws {
+        for _ in 0..<200 {
+            if case .ready = session.state { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        try await Task.sleep(for: .milliseconds(400))
+    }
+
+    @Test func openingWithoutAChoiceMakesNoCall() async throws {
+        try await scripted {
+            let session = QuestionSession(question: question(), subject: "")
+            session.openQuietly()
+            try await Task.sleep(for: .milliseconds(600))
+            #expect(CountingURLProtocol.requests.isEmpty)
+            #expect(APICallLog.count("classify") == 0)
+            #expect(APICallLog.count("solution") == 0)
+            #expect(session.mode == nil)
+            #expect(session.hasStartedSolve == false)
+            session.cancel()
+        }
+    }
+
+    @Test func theFirstChoiceStartsOneSolveAndLaterChoicesReuseIt() async throws {
+        try await scripted {
+            let session = QuestionSession(question: question(), subject: "")
+            defer { session.cancel() }
+            session.openQuietly()
+            session.choose(.hint)
+            session.choose(.solution)
+            session.choose(.tryIt)
+            try await settle(session)
+            #expect(CountingURLProtocol.count("classify") == 1)
+            #expect(CountingURLProtocol.count("solution") == 1)
+            #expect(session.part?.answer.text == "O autor defende a mudança.")
+        }
+    }
+
+    @Test func aHintAloneNeverCallsTheStrongerModel() async throws {
+        try await scripted {
+            // An unfinished answer ("2,2xx %") is not confirmed, so the stronger model would be asked to redo it.
+            CountingURLProtocol.reset(
+                solution: #"{"subject":"História A","parts":[{"label":"1","asks":"Calcula.","hint":"Soma.","answer":"2,2xx %","steps":[],"uses":[]}]}"#
+            )
+            let session = QuestionSession(question: question(), subject: "")
+            defer { session.cancel() }
+            session.openQuietly()
+            session.choose(.hint)
+            try await settle(session)
+            #expect(CountingURLProtocol.count("solution") == 1)
+            #expect(!session.isConfirming)
+            #expect(!session.isConfirmed)
+            // Asking for the answer now sends the one check.
+            session.choose(.solution)
+            try await settle(session)
+            #expect(CountingURLProtocol.count("solution") == 2)
+        }
+    }
+
+    @Test func aSavedAnswerOpensWithoutACall() async throws {
+        try await scripted {
+            try await opened(QuestionSession(question: question(), subject: ""))
+            let before = CountingURLProtocol.requests.count
+            QuestionClassifier.resetForTesting()
+            let again = QuestionSession(question: question(), subject: "")
+            defer { again.cancel() }
+            again.openQuietly()
+            try await settle(again)
+            #expect(again.part?.answer.text == "O autor defende a mudança.")
+            #expect(CountingURLProtocol.requests.count == before)
+        }
+    }
+
+    @Test func aPassageAskedAboutMakesNoCallUntilAChoice() async throws {
+        try await scripted {
+            let session = SelectionSession(passage: "Texto \(UUID().uuidString)", context: "")
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(CountingURLProtocol.requests.isEmpty)
+            #expect(session.hasStartedLoading == false)
+            session.choose(.hint)
+            #expect(session.hasStartedLoading)
+            session.cancel()
+        }
+    }
+
     @Test func reopeningTheQuestionUsesTheSavedAnswerAndAsksNothing() async throws {
         try await scripted {
             try await opened(QuestionSession(question: question(), subject: ""))
