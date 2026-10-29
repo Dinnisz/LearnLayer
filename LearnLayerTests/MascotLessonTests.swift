@@ -1,0 +1,362 @@
+//
+//  MascotLessonTests.swift
+//  LearnLayerTests
+//
+
+import AppKit
+import Foundation
+import Testing
+@testable import LearnLayer
+
+/// The mascot's lesson: what the app accepts from the model, where marks land on the question,
+/// how it is played, and that one tap is one call. No network.
+@Suite(.serialized) @MainActor
+struct MascotLessonTests {
+    // MARK: Decoding and guards
+
+    private let reply = """
+        Here you go:
+        {"beats":[
+          {"kind":"wrong","say":"Quase toda a gente pensa que a corrente se divide ao meio.","show":[{"op":"crossOut","option":"C","quote":null,"box":null,"note":null},{"op":"zoom","option":"C","quote":null,"box":null,"note":null}],"calc":null,"check":null},
+          {"kind":"explain","say":"Imagina dois canos lado a lado.","show":[{"op":"wiggle","option":null,"quote":"12 V","box":null,"note":null}],"calc":null,"check":null},
+          {"kind":"play","say":"Com números pequenos fica claro.","show":[],"calc":{"line":"6 ÷ 2 = 4 A","fly":"12 V"},"check":null},
+          {"kind":"play","say":"Agora com a fonte a doze volts.","show":[],"calc":{"line":"12 ÷ 3 = 4 A","fly":null},"check":null},
+          {"kind":"check","say":"Antes de continuarmos, diz-me:","show":[],"calc":null,"check":{"ask":"Mais resistência dá mais corrente?","options":["Sim","Não"],"correct":1,"right":"Isso mesmo.","wrong":"Não, dá menos."}},
+          {"kind":"explain","say":"Por isso a resposta é a B.","show":[{"op":"circle","option":"B","quote":null,"box":null,"note":null}],"calc":null,"check":null}
+        ],
+        "summary":{"say":"Mais resistência, menos corrente.","key":"menos corrente"}}
+        """
+
+    @Test func aLessonIsReadFromTheModelsReplyEvenWithWordsAroundIt() throws {
+        let lesson = try MascotLesson.decode(from: reply)
+        #expect(lesson.beats.count == 6)
+        #expect(lesson.beats[0].show.map(\.op) == ["crossOut", "zoom"])
+        #expect(lesson.summary?.key == "menos corrente")
+        #expect(throws: (any Error).self) { try MascotLesson.decode(from: "no json here") }
+        #expect(throws: (any Error).self) { try MascotLesson.decode(from: #"{"beats":[{"say":"  "}],"summary":null}"#) }
+    }
+
+    @Test func theAppDropsWhatItCannotDrawOrTrust() throws {
+        let lesson = try MascotLesson.decode(from: reply).sanitized()
+        // "wiggle" is not a verb the app draws.
+        #expect(lesson.beats[1].show.isEmpty)
+        // 6 ÷ 2 is not 4: the line is not shown. 12 ÷ 3 = 4 is.
+        #expect(lesson.beats[2].calc == nil)
+        #expect(lesson.beats[3].calc?.line == "12 ÷ 3 = 4 A")
+        // Six beats: the check stays.
+        #expect(lesson.beats[4].check?.options.count == 2)
+    }
+
+    @Test func aCheckIsOnlyForLongLessonsAndOnlyOne() throws {
+        var lesson = try MascotLesson.decode(from: reply)
+        lesson.beats.removeLast(2)
+        #expect(lesson.sanitized().beats.allSatisfy { $0.check == nil })
+        var twice = try MascotLesson.decode(from: reply)
+        twice.beats.insert(twice.beats[4], at: 5)
+        #expect(twice.sanitized().beats.compactMap(\.check).count == 1)
+        var broken = try MascotLesson.decode(from: reply)
+        broken.beats[4].check?.options = ["só uma"]
+        let cleaned = broken.sanitized()
+        #expect(cleaned.beats[4].check == nil && cleaned.beats[4].kind == "explain")
+    }
+
+    @Test func theClosingKeyMustBeInTheClosingSentence() {
+        let lesson = MascotLesson(
+            beats: [.init(say: "Olá.")], summary: .init(say: "A ideia é simples.", key: "outra coisa")
+        ).sanitized()
+        #expect(lesson.summary?.key == nil)
+    }
+
+    @Test func aBeatThatRetellsTheSolutionIsDropped() {
+        let solution = ["Associamos as resistências em paralelo e calculamos a resistência equivalente total do circuito"]
+        let retold = "Associamos as resistências em paralelo e calculamos a resistência equivalente do circuito"
+        #expect(RepeatGuard.overlap(of: retold, with: solution) > RepeatGuard.limit)
+        #expect(RepeatGuard.overlap(of: "Imagina dois canos lado a lado, a água escolhe o caminho mais fácil.", with: solution) < 0.3)
+        let lesson = MascotLesson(beats: [
+            .init(say: retold),
+            .init(say: "Imagina dois canos lado a lado, a água escolhe o caminho mais fácil."),
+            .init(say: "Se uma das resistências fosse zero, a corrente fugia toda por ali."),
+            .init(say: "Por isso o total é sempre menor do que a mais pequena."),
+        ]).sanitized(solutionTexts: solution)
+        #expect(lesson.beats.count == 3)
+        #expect(!lesson.beats.contains { $0.say == retold })
+    }
+
+    @Test func aCalculationIsCheckedBeforeItIsShown() {
+        #expect(CalcCheck.isSound("6 ÷ 2 = 3 A"))
+        #expect(CalcCheck.isSound("I = 12 / 4 = 3 A"))
+        #expect(CalcCheck.isSound("2 × (3 + 1) = 8"))
+        #expect(CalcCheck.isSound("1,5 + 1,5 = 3 kΩ"))
+        #expect(!CalcCheck.isSound("6 ÷ 2 = 4 A"))
+        #expect(!CalcCheck.isSound("2 + 2 = 5"))
+        #expect(CalcCheck.isSound("R = 2 Ω"))
+    }
+
+    // MARK: Where marks land
+
+    private func sample() -> QuestionTranscription {
+        QuestionTranscription(blocks: [
+            .init(type: "text", text: "Questão 1 - Uma fonte de 12 V alimenta duas resistências de 3 kΩ em paralelo. A corrente total é:"),
+            .init(type: "text", text: "A. 2 mA"),
+            .init(type: "text", text: "B. 8 mA"),
+            .init(type: "text", text: "C. 1,5 mA"),
+            .init(type: "text", text: "D. Nenhuma das anteriores"),
+        ])
+    }
+
+    @Test func optionsAndQuotesAreFoundOnTheTypesetQuestion() throws {
+        let rendered = try #require(RenderedQuestion.make(sample(), picture: nil, detected: [], width: 520, pictureWidth: 520))
+        let geometry = LessonGeometry.make(rendered: rendered)
+        #expect(geometry.optionLetters == ["A", "B", "C", "D"])
+        let c = try #require(geometry.region(for: .init(op: "zoom", option: "C")))
+        let b = try #require(geometry.region(for: .init(op: "zoom", option: "b")))
+        let value = try #require(geometry.region(for: .init(op: "highlight", quote: "12 V")))
+        // C is below B, and both are below the sentence holding the 12 V.
+        #expect(c.minY > b.minY && b.minY > value.minY)
+        #expect(c.minX >= 0 && c.maxX <= 1 && c.maxY <= 1)
+        // A quote the question does not have is dropped, not guessed.
+        #expect(geometry.region(for: .init(op: "highlight", quote: "50 ohm")) == nil)
+        #expect(geometry.region(for: .init(op: "circle", option: "F")) == nil)
+    }
+
+    @Test func anOptionIsGrownDownToTheNextOne() {
+        let lines: [String: CGRect] = [
+            "x1": CGRect(x: 10, y: 10, width: 200, height: 20), "x2": CGRect(x: 10, y: 40, width: 200, height: 20),
+            "x3": CGRect(x: 10, y: 100, width: 200, height: 20),
+        ]
+        let geometry = LessonGeometry(
+            size: CGSize(width: 400, height: 200), text: "A. x1\nB. x2\nC. x3", quoteRects: { lines[$0].map { [$0] } ?? [] }
+        )
+        // B ends where its line ends, plus the 8 points before C starts at 100? No: the gap is too big to be B's own.
+        let b = geometry.region(for: .init(op: "zoom", option: "B"))!
+        #expect(abs(b.maxY * 200 - 60) < 0.01)
+        let a = geometry.region(for: .init(op: "zoom", option: "A"))!
+        #expect(abs(a.maxY * 200 - 38) < 0.01)
+    }
+
+    @Test func aBoxMustBeBelievable() {
+        let geometry = LessonGeometry(size: CGSize(width: 400, height: 300), text: "", quoteRects: { _ in [] })
+        let good = geometry.region(for: .init(op: "arrow", box: .init(x: 0.5, y: 0.2, w: 0.1, h: 0.1)))
+        #expect(good != nil && abs(good!.minX - 0.5) < 1e-9 && abs(good!.width - 0.1) < 1e-9)
+        #expect(geometry.region(for: .init(op: "arrow", box: .init(x: 0, y: 0, w: 1, h: 1))) == nil)
+        #expect(geometry.region(for: .init(op: "arrow", box: .init(x: 0.2, y: 0.2, w: 0.001, h: 0.2))) == nil)
+        #expect(geometry.region(for: .init(op: "arrow", box: .init(x: .nan, y: 0.2, w: 0.1, h: 0.2))) == nil)
+        #expect(geometry.region(for: .init(op: "arrow", box: .init(x: 1.2, y: 0.2, w: 0.1, h: 0.2))) == nil)
+    }
+
+    @Test func aBoxOnEmptySpaceIsDroppedAndOneThatIsOffIsSnappedToTheInk() {
+        // 10 × 10 cells; ink in cells x 2...3, y 2...3 only.
+        var alpha = [UInt8](repeating: 0, count: 100)
+        for y in 2...3 { for x in 2...3 { alpha[y * 10 + x] = 255 } }
+        var geometry = LessonGeometry(size: CGSize(width: 100, height: 100), text: "", quoteRects: { _ in [] })
+        geometry.ink = QuestionInkMap(width: 10, height: 10, alpha: alpha)
+        // Far from any ink.
+        #expect(geometry.region(for: .init(op: "zoom", box: .init(x: 0.6, y: 0.5, w: 0.2, h: 0.2))) == nil)
+        // A wide box around the ink shrinks to it (plus a hair).
+        let snapped = geometry.region(for: .init(op: "zoom", box: .init(x: 0.1, y: 0.1, w: 0.4, h: 0.4)))
+        #expect(snapped != nil && snapped!.width < 0.25 && snapped!.minX > 0.1 && snapped!.minX < 0.2)
+    }
+
+    @Test func theQuestionInkMapSeesTheQuestionsOwnPicture() throws {
+        let image = NSImage(size: CGSize(width: 200, height: 100), flipped: false) { _ in
+            NSColor.white.setFill()
+            NSRect(x: 20, y: 10, width: 40, height: 20).fill()
+            return true
+        }
+        let mask = try #require(QuestionInkMap(image))
+        // y is from the top: the square is in the bottom third of the picture.
+        #expect(mask.tightBounds(in: CGRect(x: 0, y: 0, width: 1, height: 0.5)) == nil)
+        let found = try #require(mask.tightBounds(in: CGRect(x: 0, y: 0.5, width: 0.6, height: 0.5)))
+        #expect(abs(found.minX - 0.1) < 0.02 && abs(found.width - 0.2) < 0.03)
+    }
+
+    @Test func aWordPrintedInAFigureIsFoundExactlyOrNotAtAll() {
+        let geometry = LessonGeometry(
+            size: CGSize(width: 400, height: 200), text: "", quoteRects: { _ in [] },
+            figureLabels: [
+                ("3", CGRect(x: 100, y: 50, width: 8, height: 12)), ("mA", CGRect(x: 110, y: 50, width: 16, height: 12)),
+                ("1 k", CGRect(x: 200, y: 20, width: 20, height: 12)),
+                ("2 k", CGRect(x: 30, y: 90, width: 20, height: 12)), ("2 k", CGRect(x: 250, y: 120, width: 20, height: 12)),
+            ]
+        )
+        // Two neighbouring pieces on one line read as one word.
+        let joined = geometry.region(for: .init(op: "zoom", label: "3 mA"))
+        #expect(joined != nil && abs(joined!.minX - 0.25) < 1e-9 && joined!.width > 0.05)
+        // The Ω is not in the figure's text; the model's "1 kΩ" still finds "1 k".
+        #expect(geometry.region(for: .init(op: "circle", label: "1 kΩ")) != nil)
+        // Two "2 k" in the figure: not guessed.
+        #expect(geometry.region(for: .init(op: "circle", label: "2 kΩ")) == nil)
+        #expect(geometry.region(for: .init(op: "circle", label: "9 V")) == nil)
+    }
+
+    @Test func aVectorFigureReportsWhereItsWordsAreDrawn() throws {
+        let transcription = QuestionTranscription(blocks: [.init(type: "text", text: "Dado o circuito:")])
+        let rendered = try #require(RenderedQuestion.make(transcription, picture: nil, detected: [], width: 400, pictureWidth: 400))
+        // No figure, so no labels, and nothing breaks.
+        #expect(rendered.figureLabels.isEmpty)
+    }
+
+    @Test func optionLinesAreOnlyAListWhenThereAreSeveral() {
+        #expect(LessonGeometry.optionLines(in: "Texto.\nA. um\nB) dois\n(C) três").keys.sorted() == ["A", "B", "C"])
+        #expect(LessonGeometry.optionLines(in: "a. única linha").isEmpty)
+    }
+
+    @Test func theLensGrowsTheThingAndStaysInsideTheQuestion() {
+        let bounds = CGSize(width: 500, height: 300)
+        let near = LessonLens.make(region: CGRect(x: 440, y: 250, width: 50, height: 20), in: bounds)
+        #expect(near.scale >= 1 && near.scale <= 2.6)
+        #expect(near.center.x + near.size.width / 2 <= bounds.width && near.center.y + near.size.height / 2 <= bounds.height)
+        // A mark on the enlarged part follows it; one elsewhere stays.
+        let inside = near.placed(CGRect(x: 445, y: 255, width: 20, height: 10))
+        #expect(inside.width == 20 * near.scale)
+        let elsewhere = CGRect(x: 10, y: 10, width: 20, height: 10)
+        #expect(near.placed(elsewhere) == elsewhere)
+    }
+
+    // MARK: The prompt
+
+    @Test func thePromptForbidsRetellingAndNamesPortugalPortuguese() {
+        let pt = MascotLessonPrompt.system(language: .pt)
+        #expect(pt.contains("European Portuguese (pt-PT)"))
+        #expect(pt.contains("NEVER RETELL THE SOLUTION"))
+        #expect(pt.contains("crossOut") && pt.contains("\"option\"") && pt.contains("\"quote\"") && pt.contains("\"box\""))
+        let en = MascotLessonPrompt.system(language: .en)
+        #expect(!en.contains("pt-PT") && !en.contains("você"))
+        let user = MascotLessonPrompt.user(
+            doubt: "porque não é a C?", question: "Q", options: ["A": "2 mA"], optionLetters: ["A", "B"], subject: "Circuitos",
+            work: "Step 1: parallel", hasPicture: true
+        )
+        #expect(user.contains("porque não é a C?") && user.contains("ALREADY SHOWN") && user.contains("A: 2 mA"))
+        let tap = MascotLessonPrompt.user(doubt: nil, question: "Q", options: [:], optionLetters: [], subject: nil, work: nil, hasPicture: false)
+        #expect(tap.contains("Explica-me") && tap.contains("no written solution yet"))
+        #expect(JSONSerialization.isValidJSONObject(MascotLessonPrompt.schema))
+    }
+
+    @Test func anOpenQuestionIsTaughtByTheCheapModelAndAnUnsolvedOneByItsRoute() {
+        func request(work: String?, strong: Bool) -> LessonRequest {
+            LessonRequest(
+                doubt: nil, questionText: "q", optionLines: [:], optionLetters: [], subject: nil, work: work, solutionTexts: [],
+                picture: nil, language: .pt, needsStrongModel: strong
+            )
+        }
+        #expect(request(work: "steps", strong: true).modelID == AISettings.defaultModel)
+        #expect(request(work: nil, strong: true).modelID == AISettings.strongModel)
+        #expect(request(work: nil, strong: false).modelID == AISettings.defaultModel)
+        #expect(request(work: "a", strong: false).key == request(work: "b", strong: true).key)
+        var asked = request(work: "a", strong: false)
+        asked.doubt = " Porque não é a C? "
+        #expect(asked.key != request(work: "a", strong: false).key)
+    }
+
+    // MARK: Playing it
+
+    private func playedLesson() throws -> MascotLesson {
+        try MascotLesson.decode(from: reply).sanitized()
+    }
+
+    @Test func eachBeatShowsItsOwnMarksWhileItsWordsAreSaid() async throws {
+        let rendered = try #require(RenderedQuestion.make(sample(), picture: nil, detected: [], width: 520, pictureWidth: 520))
+        let geometry = LessonGeometry.make(rendered: rendered)
+        let run = LessonRun()
+        run.pace = 0.01
+        var said: [(String, [String])] = []
+        let lesson = try playedLesson()
+        let checking = Task { @MainActor in
+            while run.check == nil { try? await Task.sleep(for: .milliseconds(5)) }
+            run.answerCheck(1)
+        }
+        await run.play(lesson, geometry: geometry, voiceIsOn: true, narrate: { text in
+            said.append((text, run.marks.map(\.op)))
+        }, prepare: { _ in })
+        checking.cancel()
+        // The first beat is said with option C struck out and enlarged.
+        #expect(said[0].1 == ["crossOut", "zoom"])
+        // Beat two's wiggle was dropped; beat three has no marks but a flying 12 V.
+        #expect(said[1].1.isEmpty)
+        #expect(run.history.first?.ops == ["crossOut", "zoom"])
+        // The check was asked, the right answer was said after the tap, then the rest and the summary.
+        #expect(said.map(\.0).contains("Mais resistência dá mais corrente?"))
+        #expect(said.map(\.0).contains("Isso mesmo."))
+        #expect(!said.map(\.0).contains("Não, dá menos."))
+        #expect(said.last?.0 == "Mais resistência, menos corrente.")
+        // Over, the question is clean.
+        #expect(run.marks.isEmpty && run.calcLines.isEmpty && !run.isPlaying)
+    }
+
+    @Test func oneThingIsEnlargedAtATime() async throws {
+        let lesson = MascotLesson(beats: [.init(say: "x", show: [
+            .init(op: "zoom", quote: "12 V"), .init(op: "zoom", option: "B"), .init(op: "circle", option: "A"),
+        ])])
+        let rendered = try #require(RenderedQuestion.make(sample(), picture: nil, detected: [], width: 520, pictureWidth: 520))
+        let run = LessonRun()
+        run.pace = 0.01
+        var seen: [String] = []
+        await run.play(lesson, geometry: .make(rendered: rendered), voiceIsOn: true, narrate: { _ in seen = run.marks.map(\.op) }, prepare: { _ in })
+        #expect(seen.filter { $0 == "zoom" }.count == 1)
+        #expect(seen.contains("circle"))
+    }
+
+    @Test func stoppingEndsTheLessonAndAnUnansweredCheckDoesNotHangIt() async throws {
+        let run = LessonRun()
+        run.pace = 0.01
+        var count = 0
+        let lesson = MascotLesson(beats: (0..<5).map { .init(say: "beat \($0)") })
+        await run.play(lesson, geometry: nil, voiceIsOn: true, narrate: { _ in
+            count += 1
+            if count == 2 { run.stop() }
+        }, prepare: { _ in })
+        #expect(count == 2)
+        #expect(!run.isPlaying)
+    }
+
+    // MARK: One tap, one call
+
+    private func session() -> QuestionSession {
+        let text = "1. Calcula 12 e 30 no circuito."
+        let question = ExamQuestion(label: "1", group: "1", pageIndex: 0, labelBounds: .zero, bounds: .zero, text: text, groupText: text, groupLabels: ["1"])
+        return QuestionSession(question: question, images: [], isPicture: false, subject: "")
+    }
+
+    @Test func theSameRequestIsBoughtOnceEvenWhenAskedTogether() async throws {
+        let session = session()
+        var calls = 0
+        MascotLessonProvider.override = { _ in
+            calls += 1
+            try await Task.sleep(for: .milliseconds(80))
+            return MascotLesson(beats: [.init(say: "Imagina dois canos.")])
+        }
+        defer { MascotLessonProvider.override = nil }
+        let request = LessonRequest(
+            doubt: nil, questionText: "q \(UUID())", optionLines: [:], optionLetters: [], subject: nil, work: "steps",
+            solutionTexts: [], picture: nil, language: .pt, needsStrongModel: false
+        )
+        async let first = session.lesson(for: request)
+        async let second = session.lesson(for: request)
+        let both = try await [first, second]
+        let again = try await session.lesson(for: request)
+        #expect(calls == 1)
+        #expect(both[0] == both[1] && both[0] == again)
+    }
+
+    @Test func aLessonThatCannotBeMadeLetsTheStepsBeReadTheOldWay() async {
+        let session = session()
+        // No source (the question is not drawn yet): it cannot teach, and says so.
+        let taught = await session.teach(doubt: nil, voice: nil)
+        #expect(!taught)
+        #expect(!session.isGuiding)
+    }
+
+    @Test func tappingTheMascotStopsALessonThatIsPlaying() async throws {
+        let session = session()
+        let ink = NSImage(size: CGSize(width: 200, height: 80))
+        session.lessonSource = {
+            LessonSource(geometry: LessonGeometry(size: ink.size, text: "q", quoteRects: { _ in [] }), ink: ink)
+        }
+        MascotLessonProvider.override = { _ in MascotLesson(beats: (0..<4).map { .init(say: "beat \($0) com algumas palavras") }) }
+        defer { MascotLessonProvider.override = nil }
+        session.explainWithLesson(voice: nil) {}
+        #expect(session.isGuiding)
+        session.stopGuide()
+        #expect(!session.isGuiding && session.lessonRun == nil)
+    }
+}

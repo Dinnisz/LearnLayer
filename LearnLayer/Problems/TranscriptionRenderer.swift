@@ -48,6 +48,13 @@ final class RenderedQuestion {
     private var figures: [(source: CGRect, drawn: CGRect)] = []
     /// Where each block that knows its place in the picture is drawn.
     private var spans: [(source: ClosedRange<Double>, drawn: CGRect)] = []
+    /// Each option drawing (A)–(D) by letter, with its label, in the image's points.
+    private(set) var optionCellRects: [String: CGRect] = [:]
+    /// The printed figures that are not options, in the image's points.
+    private(set) var plainFigureRects: [CGRect] = []
+    /// The words printed inside a figure drawn from the PDF's own paths ("3 mA", "R2", "a"), where
+    /// each is drawn, in the image's points.
+    private(set) var figureLabels: [(text: String, rect: CGRect)] = []
 
     fileprivate init(image: NSImage, plainText: String, bodySize: CGFloat) {
         self.image = image
@@ -319,6 +326,8 @@ final class RenderedQuestion {
                     label.draw(at: CGPoint(x: plate.minX + 4, y: plate.maxY + 3))
                 }
                 if let source = entry.source { rendered.figures.append((source, content)) }
+                rendered.plainFigureRects.append(plate)
+                if case let .vector(figure) = art { rendered.figureLabels += Self.labels(of: figure, drawnIn: content) }
             case let .options(grid):
                 for cell in grid.cells {
                     let area = cell.frame.offsetBy(dx: margin, dy: top)
@@ -328,6 +337,9 @@ final class RenderedQuestion {
                     let content = plate.insetBy(dx: 6, dy: 6)
                     cell.art.draw(plate: plate, content: content, in: cg)
                     rendered.figures.append((cell.source, content))
+                    if case let .vector(figure) = cell.art { rendered.figureLabels += Self.labels(of: figure, drawnIn: content) }
+                    let letter = cell.label.trimmingCharacters(in: CharacterSet(charactersIn: " ()[].:")).uppercased()
+                    if !letter.isEmpty { rendered.optionCellRects[letter] = CGRect(x: area.minX, y: area.minY, width: plate.width, height: plate.maxY - area.minY) }
                 }
             }
             y = top + entry.size.height + spacing
@@ -350,6 +362,28 @@ final class RenderedQuestion {
         vectorFigureCount = other.vectorFigureCount
         croppedFigureCount = other.croppedFigureCount
         figureKinds = other.figureKinds
+        optionCellRects = other.optionCellRects
+        figureLabels = other.figureLabels
+        plainFigureRects = other.plainFigureRects
+    }
+
+    /// Where the words of a vector figure land when it is drawn into `content` (as `VectorFigure.draw` fits it).
+    fileprivate static func labels(of figure: VectorFigure, drawnIn content: CGRect) -> [(text: String, rect: CGRect)] {
+        let box = figure.bounds
+        guard box.width > 0, box.height > 0 else { return [] }
+        let scale = min(content.width / box.width, content.height / box.height)
+        let originX = content.minX + (content.width - box.width * scale) / 2
+        let originY = content.minY + (content.height - box.height * scale) / 2
+        return figure.labels.compactMap { run in
+            let text = run.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return nil }
+            let rect = CGRect(
+                x: originX + (run.rect.minX - box.minX) * scale, y: originY + (box.maxY - run.rect.maxY) * scale,
+                width: run.rect.width * scale, height: run.rect.height * scale
+            )
+            guard rect.width > 0.5, rect.height > 0.5, rect.intersects(content.insetBy(dx: -4, dy: -4)) else { return nil }
+            return (text, rect)
+        }
     }
 
     // MARK: Option drawings

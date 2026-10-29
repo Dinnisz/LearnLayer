@@ -60,7 +60,7 @@ struct QuestionOverlay: View {
             let practising = (active.session as? QuestionSession)?.mode == .variant
             // Under the question (or the similar question drawn in its place).
             let workTop = (practising ? stage.question.minY + variantHeight : stage.question.maxY) + stage.gap
-            let workHeight = max(stage.isCompact ? 80 : 160, geometry.size.height - workTop - (stage.isCompact ? 8 : 16))
+            let workHeight = max(stage.isCompact ? 80 : 160, geometry.size.height - active.bottomInset - workTop - (stage.isCompact ? 8 : 16))
             // Where the tutor's body waits while the explanation is open: beside it, in window coordinates.
             let restSpot = mascotRestSpot(
                 layout: layout, margin: stage.margin, workTop: workTop, origin: geometry.frame(in: .global).origin
@@ -119,6 +119,14 @@ struct QuestionOverlay: View {
                     )
                 }
 
+                // The mascot's lesson: enlarges, rings, strikes out and points at the exact part it is talking about.
+                if let question = active.session as? QuestionSession, let run = question.lessonRun, isShown, !practising {
+                    LessonLayer(
+                        run: run, image: active.ink, frame: blockFrame,
+                        origin: geometry.frame(in: .global).origin, bounds: geometry.size
+                    )
+                }
+
                 // The tutor's marks on the figure: the printed point, angle, option or ion it names.
                 if let voice = voiceTutor, let reply = voice.reply, isShown, !practising {
                     let sources = [
@@ -168,7 +176,7 @@ struct QuestionOverlay: View {
                         sideColumn
                             .frame(width: stage.sideWidth, alignment: .leading)
                     }
-                    .frame(width: stage.sideWidth, height: geometry.size.height - stage.top - 16, alignment: .top)
+                    .frame(width: stage.sideWidth, height: geometry.size.height - active.bottomInset - stage.top - 16, alignment: .top)
                     .offset(x: geometry.size.width - stage.margin - stage.sideWidth, y: stage.top)
                     .opacity(isShown && arrived ? 1 : 0)
                     .transition(.opacity)
@@ -212,6 +220,7 @@ struct QuestionOverlay: View {
             #endif
         }
         .onAppear {
+            syncLessonSource()
             askCenter.handler = { ask(about: $0) }
             #if DEBUG
             if StageCheck.isRunning {
@@ -233,6 +242,7 @@ struct QuestionOverlay: View {
                 withAnimation(.spring(response: 0.5, dampingFraction: 0.86)) { arrived = true }
             }
         }
+        .onChange(of: active.ink) { syncLessonSource() }
         .onChange(of: isClosing) {
             guard isClosing else { return }
             if let question = active.session as? QuestionSession, question.mode == .solution, question.isConfirmed {
@@ -247,6 +257,14 @@ struct QuestionOverlay: View {
                 if !reduceMotion { arrived = false }
             } completion: { onClosed() }
         }
+    }
+
+    /// The question as it is now, for the mascot's lesson to draw on.
+    private func syncLessonSource() {
+        guard let question = active.session as? QuestionSession else { return }
+        let snapshot = active
+        let text = question.question.groupText
+        question.lessonSource = { LessonSource(active: snapshot, fallbackText: text) }
     }
 
     /// The body's resting spot beside the open explanation while it explains the steps
@@ -983,9 +1001,33 @@ struct QuestionPanel: View {
         }
     }
 
-    /// The same as a click on the mascot: each step on screen is said in pt-PT while its
-    /// figure spot and data are marked; a second press stops it.
+    /// «Explica-me»: the mascot teaches the question in its own way, pointing at the exact parts
+    /// while it speaks (`MascotLesson`). Without a key, or when the lesson cannot be made, it
+    /// reads the steps as before. A second press stops it.
     private func explainSteps() {
+        #if DEBUG
+        // `-lessonDoubt "<words>"`: asks the mascot this doubt instead, as if it had been said.
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-lessonDoubt"), index + 1 < arguments.count, !session.isGuiding {
+            voiceTutor?.ask(typed: arguments[index + 1])
+            return
+        }
+        #endif
+        if session.isGuiding {
+            session.stopGuide()
+            return
+        }
+        if session.canTeachWithLesson, AIGateway.hasCredentials() || MascotLessonProvider.override != nil {
+            voiceTutor?.beginReadout(firstStep: nil, subject: session.routeSubject)
+            session.explainWithLesson(voice: voiceTutor) { readSteps() }
+        } else {
+            readSteps()
+        }
+    }
+
+    /// The same as a click on the mascot: each step on screen is said while its figure spot and
+    /// data are marked; a second press stops it.
+    private func readSteps() {
         let pointer = session.plan.pointer
         mascotController?.prefersFigure = pointer
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -1060,6 +1102,8 @@ struct ActiveQuestion: Identifiable {
     var statementFrame: CGRect = .null
     /// Space kept free at the top (the menu bar and notch, over another app).
     var topInset: CGFloat = 0
+    /// Space kept free at the bottom (the Dock), so the buttons under the work are never behind it.
+    var bottomInset: CGFloat = 0
     /// The size of the question's body text in the ink's own units (PDF
     /// points for a page's ink, points for text the app wrote out), so the
     /// stage can size it by the letters a student sees.
@@ -1269,7 +1313,7 @@ struct Stage {
         let height = source.height + (sourceStatement.isNull ? 0 : sourceStatement.height + gap)
         // Sized by its letters, never wider than the column nor taller than its
         // share of the height; the ink is rendered sharp enough for this.
-        let available = size.height - active.topInset
+        let available = size.height - active.topInset - active.bottomInset
         let fits = leftWidth / max(1, width)
         var scale: CGFloat
         switch phase {

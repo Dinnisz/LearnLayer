@@ -1,0 +1,161 @@
+//
+//  QuestionSession+Lesson.swift
+//  LearnLayer
+//
+
+import AppKit
+import Foundation
+
+/// The question the lesson is drawn on: its picture and where things are on it.
+struct LessonSource {
+    var geometry: LessonGeometry
+    var ink: NSImage
+
+    init(geometry: LessonGeometry, ink: NSImage) {
+        self.geometry = geometry
+        self.ink = ink
+    }
+
+    /// The question as the stage shows it now: typeset by the app, lifted from a PDF page, or a crop.
+    @MainActor
+    init(active: ActiveQuestion, fallbackText: String) {
+        ink = active.ink
+        let size = active.ink.size
+        let mask = QuestionInkMap(active.ink)
+        if let rendered = active.rendered {
+            geometry = .make(rendered: rendered)
+        } else if let block = active.block {
+            geometry = .make(equation: block, size: size)
+        } else {
+            geometry = LessonGeometry(size: size, text: fallbackText, quoteRects: { _ in [] })
+        }
+        geometry.ink = mask
+    }
+}
+
+extension QuestionSession {
+    /// A lesson is playing, or being fetched.
+    var isLessonActive: Bool { lessonLoading || lessonRun?.isPlaying == true }
+
+    /// Whether the mascot can teach this question on its picture.
+    var canTeachWithLesson: Bool { lessonSource?() != nil }
+
+    /// What the lesson is told about the question and what the student already read.
+    func lessonRequest(source: LessonSource, doubt: String?) -> LessonRequest {
+        let geometry = source.geometry
+        let text = geometry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? question.groupText : geometry.text
+        var seen = Set<String>()
+        let counts = Dictionary(geometry.figureLabels.map { ($0.text, 1) }, uniquingKeysWith: +)
+        let labels = geometry.figureLabels.map(\.text).filter { seen.insert($0).inserted }.prefix(40)
+            .map { counts[$0, default: 1] > 1 ? "\($0) (printed \(counts[$0, default: 1]) times: use a box)" : $0 }
+        let work = solution == nil ? nil : VoiceTutorWorkContext.workContext(session: self)
+        return LessonRequest(
+            doubt: doubt, questionText: text, optionLines: geometry.optionLines, optionLetters: geometry.optionLetters,
+            subject: routeSubject, work: work, solutionTexts: solutionWording, figureLabels: labels,
+            picture: MascotLessonProvider.picture(of: source.ink), language: .current, needsStrongModel: route == .strong
+        )
+    }
+
+    /// The words of the written solution, to keep the mascot from saying them again.
+    var solutionWording: [String] {
+        guard let part else { return [] }
+        var texts: [String] = []
+        for card in part.cards ?? [] { texts += [card.title, card.note ?? "", card.say ?? ""] }
+        texts += part.steps
+        texts.append(part.answer.text)
+        return texts.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// One lesson, bought once: the same request is served from memory, and a request already on
+    /// its way is joined instead of asked again.
+    func lesson(for request: LessonRequest) async throws -> MascotLesson {
+        let key = request.key
+        if let saved = lessonCache[key] { return saved }
+        if let flying = lessonFlights[key] { return try await flying.value }
+        let task = Task { try await MascotLessonProvider.fetch(request) }
+        lessonFlights[key] = task
+        defer { lessonFlights[key] = nil }
+        let lesson = try await task.value
+        lessonCache[key] = lesson
+        return lesson
+    }
+
+    /// Teaches: fetches the lesson (listen first: the student's doubt, or none for «Explica-me») and
+    /// plays it on the question with the voice. Returns false when it could not teach, so the caller
+    /// can fall back; true when it taught or was stopped.
+    func teach(doubt: String?, voice: VoiceTutorSession?) async -> Bool {
+        guard let source = lessonSource?() else { return false }
+        let request = lessonRequest(source: source, doubt: doubt)
+        lessonLoading = true
+        let lesson: MascotLesson
+        do {
+            lesson = try await self.lesson(for: request)
+        } catch is CancellationError {
+            lessonLoading = false
+            return true
+        } catch {
+            #if DEBUG
+            LessonDebugLog.write("FAILED \(error)")
+            #endif
+            lessonLoading = false
+            return false
+        }
+        lessonLoading = false
+        guard !Task.isCancelled else { return true }
+        let run = LessonRun()
+        lessonRun = run
+        lessonVoice = voice
+        #if DEBUG
+        LessonDebugLog.write("LESSON doubt=\(doubt ?? "-") options=\(source.geometry.optionLetters) labels=\(source.geometry.figureLabels.map(\.text)) model=\(request.modelID)\n"
+            + String(decoding: (try? JSONEncoder().encode(lesson)) ?? Data(), as: UTF8.self))
+        #endif
+        await run.play(
+            lesson, geometry: source.geometry, voiceIsOn: !(voice?.muted ?? true),
+            narrate: { await voice?.narrate($0) }, prepare: { voice?.prepareNarration($0) }
+        )
+        #if DEBUG
+        LessonDebugLog.write("PLAYED history=\(run.history.map { "\($0.beat):\($0.ops.joined(separator: "+"))" }) dropped=\(run.droppedMarks)")
+        #endif
+        if lessonRun === run { lessonRun = nil }
+        return true
+    }
+
+    /// «Explica-me»: one lesson, started by the student's tap. `fallback` reads the steps the old
+    /// way when the lesson could not be made (no key, offline).
+    func explainWithLesson(voice: VoiceTutorSession?, fallback: @escaping @MainActor () -> Void) {
+        stopLesson()
+        // The button and the mascot answer the tap at once, while the lesson is being fetched.
+        lessonLoading = true
+        lessonTask = Task { [weak self] in
+            guard let self else { return }
+            let taught = await self.teach(doubt: nil, voice: voice)
+            if !taught, !Task.isCancelled { fallback() }
+        }
+    }
+
+    func stopLesson() {
+        lessonTask?.cancel()
+        lessonTask = nil
+        let playing = lessonRun?.isPlaying == true
+        lessonRun?.stop()
+        lessonRun = nil
+        lessonLoading = false
+        if playing { lessonVoice?.skip() }
+    }
+}
+
+#if DEBUG
+/// Debug builds append every lesson and what was drawn for it to /tmp/ll-lessons.log.
+enum LessonDebugLog {
+    static func write(_ text: String) {
+        let line = "[\(Date())] \(text)\n"
+        if let handle = FileHandle(forWritingAtPath: "/tmp/ll-lessons.log") {
+            handle.seekToEndOfFile()
+            handle.write(Data(line.utf8))
+            try? handle.close()
+        } else {
+            try? line.write(toFile: "/tmp/ll-lessons.log", atomically: true, encoding: .utf8)
+        }
+    }
+}
+#endif

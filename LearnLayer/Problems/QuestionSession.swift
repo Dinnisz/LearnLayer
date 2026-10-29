@@ -989,7 +989,17 @@ final class QuestionSession: SpotlightSession {
     private(set) var guideStep: Int?
     private var guideTask: Task<Void, Never>?
 
-    var isGuiding: Bool { guideStep != nil }
+    /// The mascot's lesson (`QuestionSession+Lesson`): the script being played on the question,
+    /// the question it is drawn on, the lessons already bought and the ones on their way.
+    var lessonRun: LessonRun?
+    var lessonLoading = false
+    @ObservationIgnored var lessonTask: Task<Void, Never>?
+    @ObservationIgnored weak var lessonVoice: VoiceTutorSession?
+    @ObservationIgnored var lessonSource: (() -> LessonSource?)?
+    @ObservationIgnored var lessonCache: [String: MascotLesson] = [:]
+    @ObservationIgnored var lessonFlights: [String: Task<MascotLesson, Error>] = [:]
+
+    var isGuiding: Bool { guideStep != nil || isLessonActive }
 
     /// The step the tutor's body goes to (the part of the figure, else the data in the
     /// statement): the one it is explaining after a click, and none otherwise. Steps coming
@@ -1050,6 +1060,7 @@ final class QuestionSession: SpotlightSession {
         guideTask?.cancel()
         guideTask = nil
         guideStep = nil
+        stopLesson()
     }
 
     /// The mascot on `step`: a step still to come in is brought on screen first.

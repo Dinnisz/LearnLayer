@@ -49,6 +49,15 @@ final class AnywhereController {
             return
         }
         voice.standaloneQuestion = { [weak self] in self?.model.question?.session as? QuestionSession }
+        #if DEBUG
+        // `-lessonReplay <lesson.json>`: the mascot plays this recorded lesson instead of asking the model.
+        if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-lessonReplay"),
+           index + 1 < ProcessInfo.processInfo.arguments.count,
+           let data = FileManager.default.contents(atPath: ProcessInfo.processInfo.arguments[index + 1]),
+           let recorded = try? MascotLesson.decode(from: String(decoding: data, as: UTF8.self)) {
+            MascotLessonProvider.override = { _ in recorded }
+        }
+        #endif
         if let untrustedMonitor { NSEvent.removeMonitor(untrustedMonitor); self.untrustedMonitor = nil }
         let monitor = ClickMonitor.shared
         monitor.onOptionClick = { [weak self] point in self?.optionClick(at: point) }
@@ -309,6 +318,7 @@ final class AnywhereController {
         var active = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
         active.inkBodySize = fontSize(on: screen)
         active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
+        active.bottomInset = max(0, screen.visibleFrame.minY - screen.frame.minY)
         model.question = active
         model.isClosing = false
         model.isDimmed = true
@@ -369,6 +379,7 @@ final class AnywhereController {
         let frame = CGRect(x: (screen.frame.width - size.width) / 2, y: (screen.frame.height - size.height) / 2, width: size.width, height: size.height)
         var active = ActiveQuestion(session: session, sourceFrame: frame, ink: image)
         active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
+        active.bottomInset = max(0, screen.visibleFrame.minY - screen.frame.minY)
         model.question = active
         model.isClosing = false
         model.isDimmed = true
@@ -505,6 +516,7 @@ final class AnywhereController {
         active.rendered = rendered
         active.isPlaceholder = isPlaceholder
         active.topInset = screen.frame.maxY - screen.visibleFrame.maxY
+        active.bottomInset = max(0, screen.visibleFrame.minY - screen.frame.minY)
         model.question = active
         model.isClosing = false
         model.isDimmed = true
