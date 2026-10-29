@@ -69,7 +69,7 @@ final class ReaderModel {
         isClosingExplanation = false
     }
 
-    /// Opens a clicked exam question. Its group starts solving at once.
+    /// Opens a clicked exam question. Nothing is solved until the student chooses.
     func work(on examQuestion: ExamQuestion, block: Equation, statement: Equation? = nil, sourceFrame: CGRect, backdrop: NSImage) {
         finishClosingIfNeeded()
         guard explanation == nil, question == nil else { return }
@@ -98,7 +98,7 @@ final class ReaderModel {
             explanationJSON: nil,
             area: ConceptSlug.area(StudyStore.shared.currentSubject ?? "")
         ))
-        session.load()
+        session.openQuietly()
         question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: block, backdrop: backdrop)
         if let statement, let pdfView = pdfView as? ReaderPDFView {
             question?.statement = statement
@@ -120,7 +120,6 @@ final class ReaderModel {
         let session = SelectionSession(
             passage: passage.text, context: passage.context, image: PageImage.jpeg(of: passage.boundsOnPage, on: passage.page)
         )
-        session.load()
         question = ActiveQuestion(session: session, sourceFrame: sourceFrame, block: passage, backdrop: backdrop)
         isClosingQuestion = false
     }

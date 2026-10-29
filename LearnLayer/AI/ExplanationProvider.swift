@@ -39,13 +39,6 @@ enum ExplanationProvider {
         ))
     }
 
-    /// Starts fetching quietly while the pointer rests on an equation, so the
-    /// click that usually follows finds the answer ready (or on its way).
-    static func prefetch(equationText: String, context: String) {
-        guard !usesMock, AIGateway.hasCredentials() else { return }
-        Task { _ = try? await script(equationText: equationText, context: context, model: AISettings.model) }
-    }
-
     static func script(
         equationText: String, context: String, studyAction: EquationStudyAction? = nil, model: String,
         documentName: String? = nil, page: Int? = nil

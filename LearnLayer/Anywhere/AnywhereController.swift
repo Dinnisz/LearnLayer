@@ -301,7 +301,6 @@ final class AnywhereController {
     private func openSelection(_ selection: (text: String, frame: CGRect, context: String, appName: String), on screen: NSScreen) {
         let text = TextNormalizer.normalize(selection.text)
         let session = SelectionSession(passage: text, context: TextNormalizer.normalize(selection.context), image: nil)
-        session.load()
         let ink = WrittenInk.image(of: text, width: inkWidth(for: selection.frame, on: screen), fontSize: fontSize(on: screen))
         var frame = local(selection.frame, on: screen)
         frame.size = ink.size
@@ -362,7 +361,7 @@ final class AnywhereController {
         let screenQuestion = ScreenQuestion(text: text, frame: .zero, appName: "Screen", bundleID: nil, hasImage: true, method: "capture")
         let question = ExamQuestion(screen: screenQuestion)
         let session = QuestionSession(question: question, images: [jpeg], timing: nil, isPicture: true)
-        session.load()
+        session.openQuietly()
         show(on: screen)
         model.notice = nil
         model.source = screenQuestion
@@ -498,7 +497,7 @@ final class AnywhereController {
             ink = WrittenInk.image(of: question.text, width: inkWidth(for: found.frame, on: screen), fontSize: fontSize(on: screen))
             frame.size = ink.size
         }
-        session.load()
+        session.openQuietly()
         model.notice = nil
         model.source = found
         var active = ActiveQuestion(session: session, sourceFrame: frame, ink: ink)
