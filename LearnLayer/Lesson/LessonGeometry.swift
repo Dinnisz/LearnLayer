@@ -22,6 +22,8 @@ struct LessonGeometry {
     var optionRects: [String: CGRect] = [:]
     /// Printed figures, in `size` units.
     var figureRects: [CGRect] = []
+    /// Where the picture has ink; a model's box is checked against it.
+    var ink: QuestionInkMap?
     /// Words printed inside a figure and where each is drawn, in `size` units.
     var figureLabels: [(text: String, rect: CGRect)] = []
 
@@ -59,10 +61,8 @@ struct LessonGeometry {
         if let letter = show.option?.trimmingCharacters(in: CharacterSet(charactersIn: " ()[].:")).uppercased().first.map(String.init),
            !letter.isEmpty {
             if let rect = optionRects[letter] { return normalized(rect) }
-            if let line = optionLines[letter] {
-                // The letter and its text: the line the option is on.
-                let rects = quoteRects(line)
-                if let union = Self.union(rects) { return normalized(union) }
+            if let line = optionLines[letter], let union = Self.union(quoteRects(line)) {
+                return normalized(grown(union, letter: letter))
             }
         }
         if let label = show.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty,
@@ -75,7 +75,12 @@ struct LessonGeometry {
             // A figure's word named as a quote.
             if let rect = labelRect(quote) { return normalized(rect) }
         }
-        if let box = show.box { return Self.box(box) }
+        if let box = show.box, let rect = Self.box(box) {
+            guard let ink else { return rect }
+            // On empty space: no mark. Slightly off: snapped to the ink that is there.
+            guard let tight = ink.tightBounds(in: rect) else { return nil }
+            return tight.insetBy(dx: -0.008, dy: -0.012).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
         return nil
     }
 
@@ -104,6 +109,24 @@ struct LessonGeometry {
             }
         }
         return nil
+    }
+
+    /// An option written as text, grown down to just above the next option: a tall formula (a fraction)
+    /// is taller than the line the app found for it.
+    private func grown(_ rect: CGRect, letter: String) -> CGRect {
+        var nextTop: CGFloat?
+        for (other, line) in optionLines where other != letter {
+            guard let found = Self.union(quoteRects(line)), found.minY > rect.minY + 1 else { continue }
+            nextTop = min(nextTop ?? found.minY, found.minY)
+        }
+        for figure in figureRects where figure.minY > rect.minY + 1 && figure.minX < rect.maxX + 40 {
+            nextTop = min(nextTop ?? figure.minY, figure.minY)
+        }
+        guard let nextTop else { return rect }
+        let room = nextTop - 2 - rect.maxY
+        // Only into a gap that is the option's own: no more than about one more line of it.
+        guard room > 0, room <= rect.height * 1.6 else { return rect }
+        return CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + room)
     }
 
     /// The share of the picture a box covers, or nil when it is not a believable box.

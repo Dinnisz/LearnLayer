@@ -13,6 +13,9 @@ import Foundation
 nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     var beats: [Beat]
     var summary: Summary?
+    /// What the model chose to teach and the mistake it builds on: not spoken, kept for the log.
+    var angle: String?
+    var mistake: String?
 
     static let maximumBeats = 9
     static let maximumShowsPerBeat = 3
@@ -119,7 +122,7 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
 
     enum LessonFailure: Error { case unreadable, empty }
 
-    private enum CodingKeys: String, CodingKey { case beats, summary }
+    private enum CodingKeys: String, CodingKey { case beats, summary, angle, mistake }
 
     init(beats: [Beat], summary: Summary? = nil) {
         self.beats = beats
@@ -130,6 +133,8 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         beats = (try? container.decodeIfPresent([Beat].self, forKey: .beats)) ?? []
         summary = try? container.decodeIfPresent(Summary.self, forKey: .summary)
+        angle = try? container.decodeIfPresent(String.self, forKey: .angle)
+        mistake = try? container.decodeIfPresent(String.self, forKey: .mistake)
     }
 
     // MARK: Guards
@@ -140,7 +145,7 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     func sanitized(solutionTexts: [String] = []) -> MascotLesson {
         var kept: [Beat] = []
         var checks = 0
-        for var beat in beats.prefix(Self.maximumBeats + 3) {
+        for var beat in beats.prefix(Self.maximumBeats + 3).flatMap(Self.splittingLong) {
             beat.say = beat.say.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !beat.say.isEmpty else { continue }
             beat.show = Array(beat.show.filter { Show.operations.contains($0.op) && $0.hasTarget }.prefix(Self.maximumShowsPerBeat))
@@ -167,6 +172,8 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
             }
         }
         var lesson = MascotLesson(beats: kept, summary: summary)
+        lesson.angle = angle
+        lesson.mistake = mistake
         if var closing = lesson.summary {
             closing.say = closing.say.trimmingCharacters(in: .whitespacesAndNewlines)
             if closing.say.isEmpty { lesson.summary = nil } else {
@@ -175,6 +182,31 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
             }
         }
         return lesson
+    }
+
+    /// A beat of more than `longBeatWords` words is said in two: its marks, then the rest, so the
+    /// picture changes as often as the voice moves on. The calculation and the check stay with the last part.
+    static let longBeatWords = 30
+
+    static func splittingLong(_ beat: Beat) -> [Beat] {
+        let words = beat.say.split(whereSeparator: \.isWhitespace).count
+        guard words > longBeatWords else { return [beat] }
+        var sentences: [String] = []
+        beat.say.enumerateSubstrings(in: beat.say.startIndex..., options: .bySentences) { text, _, _, _ in
+            if let text { sentences.append(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        guard sentences.count >= 2 else { return [beat] }
+        var count = 0, cut = sentences.count - 1
+        for (index, sentence) in sentences.enumerated() {
+            count += sentence.split(whereSeparator: \.isWhitespace).count
+            if count * 2 >= words { cut = min(index + 1, sentences.count - 1); break }
+        }
+        let first = sentences[..<cut].joined(separator: " "), rest = sentences[cut...].joined(separator: " ")
+        guard !first.isEmpty, !rest.isEmpty else { return [beat] }
+        return [
+            Beat(kind: beat.kind == "check" ? "explain" : beat.kind, say: first, show: beat.show),
+            Beat(kind: beat.kind, say: rest, show: [], calc: beat.calc, check: beat.check),
+        ]
     }
 
     /// Everything said aloud, in order: the beats, then the closing sentence.

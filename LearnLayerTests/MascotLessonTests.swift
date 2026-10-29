@@ -119,6 +119,21 @@ struct MascotLessonTests {
         #expect(geometry.region(for: .init(op: "circle", option: "F")) == nil)
     }
 
+    @Test func anOptionIsGrownDownToTheNextOne() {
+        let lines: [String: CGRect] = [
+            "x1": CGRect(x: 10, y: 10, width: 200, height: 20), "x2": CGRect(x: 10, y: 40, width: 200, height: 20),
+            "x3": CGRect(x: 10, y: 100, width: 200, height: 20),
+        ]
+        let geometry = LessonGeometry(
+            size: CGSize(width: 400, height: 200), text: "A. x1\nB. x2\nC. x3", quoteRects: { lines[$0].map { [$0] } ?? [] }
+        )
+        // B ends where its line ends, plus the 8 points before C starts at 100? No: the gap is too big to be B's own.
+        let b = geometry.region(for: .init(op: "zoom", option: "B"))!
+        #expect(abs(b.maxY * 200 - 60) < 0.01)
+        let a = geometry.region(for: .init(op: "zoom", option: "A"))!
+        #expect(abs(a.maxY * 200 - 38) < 0.01)
+    }
+
     @Test func aBoxMustBeBelievable() {
         let geometry = LessonGeometry(size: CGSize(width: 400, height: 300), text: "", quoteRects: { _ in [] })
         let good = geometry.region(for: .init(op: "arrow", box: .init(x: 0.5, y: 0.2, w: 0.1, h: 0.1)))
@@ -127,6 +142,32 @@ struct MascotLessonTests {
         #expect(geometry.region(for: .init(op: "arrow", box: .init(x: 0.2, y: 0.2, w: 0.001, h: 0.2))) == nil)
         #expect(geometry.region(for: .init(op: "arrow", box: .init(x: .nan, y: 0.2, w: 0.1, h: 0.2))) == nil)
         #expect(geometry.region(for: .init(op: "arrow", box: .init(x: 1.2, y: 0.2, w: 0.1, h: 0.2))) == nil)
+    }
+
+    @Test func aBoxOnEmptySpaceIsDroppedAndOneThatIsOffIsSnappedToTheInk() {
+        // 10 × 10 cells; ink in cells x 2...3, y 2...3 only.
+        var alpha = [UInt8](repeating: 0, count: 100)
+        for y in 2...3 { for x in 2...3 { alpha[y * 10 + x] = 255 } }
+        var geometry = LessonGeometry(size: CGSize(width: 100, height: 100), text: "", quoteRects: { _ in [] })
+        geometry.ink = QuestionInkMap(width: 10, height: 10, alpha: alpha)
+        // Far from any ink.
+        #expect(geometry.region(for: .init(op: "zoom", box: .init(x: 0.6, y: 0.5, w: 0.2, h: 0.2))) == nil)
+        // A wide box around the ink shrinks to it (plus a hair).
+        let snapped = geometry.region(for: .init(op: "zoom", box: .init(x: 0.1, y: 0.1, w: 0.4, h: 0.4)))
+        #expect(snapped != nil && snapped!.width < 0.25 && snapped!.minX > 0.1 && snapped!.minX < 0.2)
+    }
+
+    @Test func theQuestionInkMapSeesTheQuestionsOwnPicture() throws {
+        let image = NSImage(size: CGSize(width: 200, height: 100), flipped: false) { _ in
+            NSColor.white.setFill()
+            NSRect(x: 20, y: 10, width: 40, height: 20).fill()
+            return true
+        }
+        let mask = try #require(QuestionInkMap(image))
+        // y is from the top: the square is in the bottom third of the picture.
+        #expect(mask.tightBounds(in: CGRect(x: 0, y: 0, width: 1, height: 0.5)) == nil)
+        let found = try #require(mask.tightBounds(in: CGRect(x: 0, y: 0.5, width: 0.6, height: 0.5)))
+        #expect(abs(found.minX - 0.1) < 0.02 && abs(found.width - 0.2) < 0.03)
     }
 
     @Test func aWordPrintedInAFigureIsFoundExactlyOrNotAtAll() {

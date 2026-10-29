@@ -21,6 +21,7 @@ struct LessonSource {
     init(active: ActiveQuestion, fallbackText: String) {
         ink = active.ink
         let size = active.ink.size
+        let mask = QuestionInkMap(active.ink)
         if let rendered = active.rendered {
             geometry = .make(rendered: rendered)
         } else if let block = active.block {
@@ -28,6 +29,7 @@ struct LessonSource {
         } else {
             geometry = LessonGeometry(size: size, text: fallbackText, quoteRects: { _ in [] })
         }
+        geometry.ink = mask
     }
 }
 
@@ -92,6 +94,9 @@ extension QuestionSession {
             lessonLoading = false
             return true
         } catch {
+            #if DEBUG
+            LessonDebugLog.write("FAILED \(error)")
+            #endif
             lessonLoading = false
             return false
         }

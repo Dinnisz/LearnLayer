@@ -30,6 +30,10 @@ struct LessonRequest {
 
     /// Haiku teaches a solved question; a question nobody solved yet follows the usual route.
     var modelID: String {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-lessonModel"), index + 1 < arguments.count { return arguments[index + 1] }
+        #endif
         guard work?.isEmpty ?? true else { return AISettings.defaultModel }
         return VoiceTutorRouting.modelID(needsStrongModel: needsStrongModel)
     }
@@ -64,6 +68,9 @@ enum MascotLessonProvider {
                     images: request.picture.map { [$0] } ?? [], schemaName: "lesson", schema: MascotLessonPrompt.schema,
                     maxTokens: MascotLessonPrompt.maxTokens, timeout: 60
                 )
+                #if DEBUG
+                LessonDebugLog.write("RAW \(content.prefix(4000))")
+                #endif
                 let lesson = try MascotLesson.decode(from: content)
                 return lesson.sanitized(solutionTexts: request.solutionTexts)
             } catch is CancellationError {

@@ -73,14 +73,16 @@ nonisolated enum MascotLessonPrompt {
         - "check": null, except for at most one beat in a lesson of five or more beats: {"ask", "options", "correct", "right", "wrong"}: "say" is a short lead-in ("Antes de continuarmos, diz-me:"), "ask" is the question, said aloud, "options" are exactly two short answers (at most five words each), "correct" is 0 or 1, "right" and "wrong" are one short sentence each, said after the tap. The check is about the idea you just taught, never about the final answer.
         - "summary": {"say", "key"}: ONE closing sentence with the key idea; "key" is the one to four words of it that the idea turns on, copied exactly from "say".
 
-        RULE 4 — LISTEN FIRST, ANSWER WHAT WAS ASKED. When "Student asked" holds words, answer exactly that doubt and nothing else: two to four beats, no check, a summary only if it adds something. \
-        Otherwise (the student tapped "Explica-me") give a lesson of five to eight beats.
+        RULE 4 — LISTEN FIRST, ANSWER WHAT WAS ASKED. When "Student asked" holds words, answer exactly that doubt and nothing else: three or four beats (never fewer than three), each pointing at what it talks about, no check, and a summary sentence. \
+        Otherwise (the student tapped "Explica-me") give a lesson of six to eight beats (never fewer than five).
 
         MULTIPLE CHOICE: the first beat is kind "wrong": the most tempting wrong reasoning, say in words what answer it gives, and strike out the option that holds exactly that value (never an option the reasoning does not lead to) and enlarge while you say why it fails. Then why the right option holds, with that option enlarged. A second wrong option only if it fails for a different, specific reason. Take the flaw of each option from its own line in the work shown. \
         NUMERIC QUESTIONS: lead with what each given value means in plain words (zoom on it), then an analogy or a simpler-number beat; put the real numbers in "calc". \
         FIGURE QUESTIONS: point at the part of the figure you talk about (box or arrow), one part at a time. Never invent geometry or labels that the question or the work shown does not state.
 
-        Write the keys of the JSON in this order: "beats", then "summary".
+        Write the keys of the JSON in this order: "angle", "mistake", "beats", "summary". \
+        "angle" (not spoken): one sentence naming the way in you chose — the analogy, limit case or simpler numbers — and why it is NOT the written solution's route. \
+        "mistake" (not spoken): the most tempting wrong reasoning for this question and the exact wrong answer it gives. Build the lesson on these two.
         """
 
     static func user(
@@ -160,10 +162,13 @@ nonisolated enum MascotLessonPrompt {
             ] as [String: Any], ["type": "null"]],
         ]
         return [
-            "type": "object", "additionalProperties": false, "required": ["beats", "summary"],
-            "properties": ["beats": ["type": "array", "items": beat], "summary": summary],
+            "type": "object", "additionalProperties": false, "required": ["angle", "mistake", "beats", "summary"],
+            "properties": [
+                "angle": ["type": "string"], "mistake": ["type": "string"],
+                "beats": ["type": "array", "items": beat], "summary": summary,
+            ],
         ]
     }()
 
-    static let maxTokens = 3000
+    static let maxTokens = 5000
 }
