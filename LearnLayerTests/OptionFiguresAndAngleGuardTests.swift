@@ -35,7 +35,7 @@ struct OptionFiguresAndAngleGuardTests {
         #expect(OptionFigures.transcriptionRule.contains("describe EVERY option separately"))
         #expect(ProblemPrompt.system(language: "Portuguese").contains("describe EVERY option separately"))
         #expect(FigureTranscription.version == "2")
-        #expect(ProblemPrompt.version == "27")
+        #expect(ProblemPrompt.version == "30")
     }
 
     @Test func stepExpansionKeepsAnglesWhereTheStepsPutThem() {
