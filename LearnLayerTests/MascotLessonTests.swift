@@ -432,6 +432,32 @@ struct MascotLessonTests {
         #expect(!session.isGuiding)
     }
 
+    #if DEBUG
+    @Test func theLessonIsOnlyOfferedOnceTheSolutionExistsAndIsAskedWithIt() async throws {
+        let session = session()
+        let ink = NSImage(size: CGSize(width: 200, height: 80))
+        session.lessonSource = {
+            LessonSource(geometry: LessonGeometry(size: ink.size, text: "q", quoteRects: { _ in [] }), ink: ink)
+        }
+        var calls = 0
+        MascotLessonProvider.override = { request in
+            calls += 1
+            #expect(request.work?.isEmpty == false && !request.solutionTexts.isEmpty)
+            return MascotLesson(beats: (0..<4).map { .init(say: "beat \($0) com algumas palavras") })
+        }
+        defer { MascotLessonProvider.override = nil }
+        // No solution yet: no lesson, no call, and the doubt/tap falls back to the old way.
+        #expect(!session.canTeachWithLesson)
+        #expect(await session.teach(doubt: nil, voice: nil) == false)
+        #expect(calls == 0)
+        let json = #"{"subject":"Física","parts":[{"label":"1","asks":"x","hint":"h","answer":"22 m/s","cards":[{"title":"Dados","note":"Os dados.","latex":""}]}]}"#
+        session.debugShow(try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8)))
+        #expect(session.canTeachWithLesson)
+        #expect(await session.teach(doubt: nil, voice: nil))
+        #expect(calls == 1)
+    }
+    #endif
+
     @Test func tappingTheMascotStopsALessonThatIsPlaying() async throws {
         let session = session()
         let ink = NSImage(size: CGSize(width: 200, height: 80))

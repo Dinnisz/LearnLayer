@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: a second way into the question, told what the written
 /// solution already says so that it does not say it again.
 nonisolated enum MascotLessonPrompt {
-    static let version = "4"
+    static let version = "5"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -34,7 +34,8 @@ nonisolated enum MascotLessonPrompt {
         Warm and direct, like a friend who is good at this. No Markdown, no bullets, no emoji.
 
         RULE 1 — NEVER RETELL THE SOLUTION. The message lists what is "ALREADY SHOWN": the written \
-        steps and the answer. The student has read that and it did not work. Do not read it out, do not \
+        steps and the answer. It is your input and it is correct: take from it the right answer, the one idea it turns on and the step \
+        a student most likely stumbles on, so that you never mislead; then teach that idea differently and better than the page does. The student has read that and it did not work. Do not read it out, do not \
         paraphrase it step by step, do not follow its order. Come in by another door, and use ideas, \
         analogies or steps that are NOT in the solution. Choose the doors that fit this question: \
         (1) the most common wrong reasoning, shown first and shown why it fails; \
