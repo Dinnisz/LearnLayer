@@ -61,14 +61,17 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
         var box: Box?
         /// A label of a few words next to the mark (arrow, circle, point).
         var note: String?
+        /// A line of the written solution on screen, by the number printed beside it (from 1).
+        var step: Int?
 
-        init(op: String, option: String? = nil, quote: String? = nil, label: String? = nil, box: Box? = nil, note: String? = nil) {
+        init(op: String, option: String? = nil, quote: String? = nil, label: String? = nil, box: Box? = nil, note: String? = nil, step: Int? = nil) {
             self.op = op
             self.option = option
             self.quote = quote
             self.label = label
             self.box = box
             self.note = note
+            self.step = step
         }
 
         static let operations: Set<String> = ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow"]
@@ -173,7 +176,8 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
         }
         // A beat that repeats the solution is dropped, but never so many that the lesson is hollow.
         if !solutionTexts.isEmpty {
-            let fresh = kept.filter { RepeatGuard.overlap(of: $0.say, with: solutionTexts) < RepeatGuard.limit }
+            // A beat that points at a line of the solution is meant to be about it, in its own words.
+            let fresh = kept.filter { $0.show.contains { $0.step != nil } || RepeatGuard.overlap(of: $0.say, with: solutionTexts) < RepeatGuard.limit }
             if fresh.count >= min(3, kept.count) { kept = fresh }
         }
         kept = Array(kept.prefix(Self.maximumBeats))
@@ -256,7 +260,12 @@ extension MascotLesson.Show {
         if let option, !option.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         if let quote, !quote.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         if let label, !label.trimmingCharacters(in: .whitespaces).isEmpty { return true }
-        return box != nil
+        return box != nil || (step ?? 0) > 0
+    }
+
+    /// Points at a line of the written solution, not at a place on the question.
+    var isStepOnly: Bool {
+        (step ?? 0) > 0 && option == nil && (quote ?? "").isEmpty && (label ?? "").isEmpty && box == nil
     }
 }
 

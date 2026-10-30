@@ -18,6 +18,15 @@ enum LessonSnap {
         Task { await play() }
     }
 
+    /// `-solutionFixture <solution.json>`: the recorded written solution, as it is on screen.
+    private static func showFixture(on session: QuestionSession) {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-solutionFixture"), index + 1 < arguments.count,
+              let data = FileManager.default.contents(atPath: arguments[index + 1]),
+              let solution = try? JSONDecoder().decode(ProblemSolution.self, from: data) else { return }
+        session.debugShow(solution)
+    }
+
     private static func play() async {
         StageCheck.isRunning = true
         let arguments = ProcessInfo.processInfo.arguments
@@ -42,6 +51,7 @@ enum LessonSnap {
             var request: LessonRequest?
             let probe = QuestionSession(question: question)
             probe.debugSetMode(.solution)
+            Self.showFixture(on: probe)
             StageCheck.snapshot(
                 session: probe, question: question.groupText, exam: question, page: page, size: size,
                 to: output.appendingPathComponent("probe.png"),
@@ -65,12 +75,15 @@ enum LessonSnap {
             let session = QuestionSession(question: question)
             let run = LessonRun()
             session.debugSetMode(.solution)
+            // `-solutionFixture <solution.json>`: the recorded written solution, as on screen.
+            Self.showFixture(on: session)
             session.lessonRun = run
             let name = target == lesson.beats.count ? "closing" : "beat-\(target + 1)"
             StageCheck.snapshot(
                 session: session, question: question.groupText, exam: question, page: page, size: size,
                 to: output.appendingPathComponent(name + ".png"),
                 pose: { source in
+                    if target == 0 { print("  part: \(session.part?.label ?? "nil") state: \(session.state) label: \(question.label)") }
                     if target == 0 { print("  figure labels: \(source.geometry.figureLabels.map { $0.text.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: ".") + "=" + $0.text })") }
                     run.pose(lesson, beat: target, geometry: source.geometry)
                 }, settlePasses: 20, viaRenderer: !arguments.contains("-viaWindow")

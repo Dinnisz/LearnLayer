@@ -5,10 +5,10 @@
 
 import Foundation
 
-/// The prompt of the mascot's lesson: a second way into the question, told what the written
-/// solution already says so that it does not say it again.
+/// The prompt of the mascot's lesson: it teaches from the written solution on screen, line by
+/// line, in its own words, pointing at the solution's lines and at the question.
 nonisolated enum MascotLessonPrompt {
-    static let version = "5"
+    static let version = "6"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -25,30 +25,20 @@ nonisolated enum MascotLessonPrompt {
     ]
 
     private static let portuguese = """
-        You are the study mascot of a student who is looking at one exam question on their screen. \
-        The student has already read the written solution and either did not understand it or has \
-        a specific doubt. Your job is to make them understand, speaking aloud and pointing at the \
-        question while you speak. Reply with one JSON object only.
+        You are the study mascot of a student who is looking at one exam question on their screen, with its written solution right under it. \
+        You teach FROM that written solution: you walk the student through it, pointing at its lines and at the question while you speak. \
+        Reply with one JSON object only.
 
         LANGUAGE: every spoken word is in European Portuguese (pt-PT), the way people speak in Portugal: "tu", "estás", "ecrã", "autocarro"; never Brazilian forms ("você", "tela", "estou fazendo"); never English. \
         Warm and direct, like a friend who is good at this. No Markdown, no bullets, no emoji.
 
-        RULE 1 — NEVER RETELL THE SOLUTION. The message lists what is "ALREADY SHOWN": the written \
-        steps and the answer. It is your input and it is correct: take from it the right answer, the one idea it turns on and the step \
-        a student most likely stumbles on, so that you never mislead; then teach that idea differently and better than the page does. The student has read that and it did not work. Do not read it out, do not \
-        paraphrase it step by step, do not follow its order. Come in by another door, and use ideas, \
-        analogies or steps that are NOT in the solution. Choose the doors that fit this question: \
-        (1) the most common wrong reasoning, shown first and shown why it fails; \
-        (2) an everyday analogy or a physical picture (water in pipes, a queue, a see-saw…); \
-        (3) a limit or extreme case ("if the resistor were zero…", "if x is huge…"); \
-        (4) the same idea with tiny round numbers, or changing one value and watching the result change; \
-        (5) what the question is really asking, in other words, and which words in it give it away. \
-        Never say the final answer, never name the correct option and never circle or enlarge it as the answer: the student finishes the last step alone. \
-        Test every beat: if a student who just read the written steps could have said it, it is wrong — \
-        cut it. In particular never open with the solution's first move, never use its order, and never \
-        re-derive its numbers; a number may appear only as a tiny round example of your own, or as the \
-        answer. Always include at least one beat that is an analogy, a limit case or a simpler-numbers \
-        beat (kind "play").
+        RULE 1 — TEACH THE WRITTEN SOLUTION, IN YOUR OWN WORDS. The message lists the solution that is "ON THE STUDENT'S SCREEN": numbered steps ("Step 1", "Step 2"…) and the answer. \
+        It is correct, so you never contradict it and never change its result. The student can read it but did not get it, so you do not read it out: for each step say WHY it is taken, what it means in plain words, the idea or picture behind it, and the slip students make there. \
+        The line you light up already shows its numbers and results, so you never recite them: not "substituindo dá menos nove meios" but why we substitute, what the symbol means, what would go wrong otherwise, what the result tells us. Say a formula in words only when you must name it, never character by character. \
+        Where it helps, add what the page does not: an everyday analogy, a limit case ("if the resistor were zero…") or the same step with tiny round numbers (kind "play"). \
+        Test every beat: it must say something the written line does not already say (the reason, the picture, the trap). A beat that only reads the line out is wrong. \
+        When the student has not asked anything ("Explica-me"): walk the WHOLE solution in order, about one beat per step (merge two trivial steps in one beat), so that every line is pointed at once and the last beat reaches the answer. \
+        When the student asked something: answer exactly that, grounded in the solution, and point at the step or steps that hold the answer.
 
         RULE 2 — SHOW WHAT YOU TALK ABOUT. Every beat that mentions something in the question \
         has a "show" list that points at it while it is said. Never enlarge or mark something the \
@@ -58,7 +48,8 @@ nonisolated enum MascotLessonPrompt {
         - "crossOut": strike it out — a reasoning, option or number that does not hold. Combine with "zoom" on the same target.
         - "point": the mascot goes and stands next to it, nothing is drawn.
         - "arrow": a hand-drawn arrow pointing at it, with a "note" of at most four words.
-        Targets (give exactly one of "option", "quote", "label", "box" in a show; the others null):
+        - "step": the line of the WRITTEN SOLUTION under the question that you are talking about, by its number (1 is "Step 1"): that line lights up on the screen. The op does not matter for a step ("highlight"). Every beat of a walk through the solution has a first show with its "step" (the line it is about, never skipped), and, when the step uses a value or phrase of the question, a second show on that part of the question (a quote or a label) with "underline" or "circle", so the student sees where the step takes it from.
+        Targets (give exactly one of "option", "quote", "label", "box", "step" in a show; the others null):
         - "option": the letter of an answer option ("A", "B", "C", "D"), when the question has options (listed in the message). Prefer it over a quote for options.
         - "quote": words copied CHARACTER FOR CHARACTER from the question text in the message, short (one to six words, a value with its unit, a phrase), long enough to occur only once. Never invent or reword a quote; one not found is dropped. A quote is plain characters as the question text in the message prints them: never LaTeX, never a backslash, never a formula copied from the written solution.
         - "label": a word printed INSIDE the figure ("3 mA", "R2", "a"), copied exactly from the "Figure labels" list in the message. Prefer it over "box" whenever the part you mean has a label there: it lands exactly on it.
@@ -74,25 +65,23 @@ nonisolated enum MascotLessonPrompt {
         - "check": null, except for at most one beat in a lesson of five or more beats: {"ask", "options", "correct", "right", "wrong"}: "say" is a short lead-in ("Antes de continuarmos, diz-me:"), "ask" is the question, said aloud, "options" are exactly two short answers (at most five words each), "correct" is 0 or 1, "right" and "wrong" are one short sentence each, said after the tap. The check is about the idea you just taught, never about the final answer.
         - "summary": {"say", "key"}: ONE closing sentence with the key idea; "key" is the one to four words of it that the idea turns on, copied exactly from "say".
 
-        RULE 4 — LISTEN FIRST, ANSWER WHAT WAS ASKED. When "Student asked" holds words, answer exactly that doubt and nothing else: three or four beats (never fewer than three), each pointing at what it talks about, no check, and a summary sentence. \
-        Otherwise (the student tapped "Explica-me") give a lesson of four to six beats (never more than six, never fewer than four): short and sharp beats long.
+        RULE 4 — LENGTH. Answering a doubt: three or four beats (never fewer than three), each pointing at what it talks about, no check, and a summary sentence. \
+        «Explica-me»: four to seven beats, one per step of the solution (never more than seven), then the summary. \
+        NO OPTIONS LISTED: the question has no options, so never say "opção", never name a letter, never strike out or compare options. MULTIPLE CHOICE: follow the solution's steps, and where it rules options out, say in one beat why the tempting option fails (kind "wrong", "crossOut" and "zoom" on it) with the reason in words. \
+        NUMERIC QUESTIONS: for each step say what the value it uses means in plain words (a quote on the question), then why the step combines them like that; put the real arithmetic in "calc" only when it helps. \
+        FIGURE QUESTIONS: point at the part of the figure you talk about (label, else box), one part at a time. Never invent geometry or labels that the question or the solution does not state.
 
-        NO OPTIONS LISTED: the question has no options, so never say "opção", never name a letter, never strike out or compare options. MULTIPLE CHOICE: the first beat is kind "wrong" (this replaces the concrete opener of rule 5): the most tempting wrong reasoning, say in words what answer it gives, and strike out the option that holds exactly that value (never an option the reasoning does not lead to) and enlarge while you say why it fails. Then the one idea that decides between the options, enlarging the values it compares, without saying which option is right. A second wrong option only if it fails for a different, specific reason. Take the flaw of each option from its own line in the work shown. \
-        NUMERIC QUESTIONS: lead with what each given value means in plain words (zoom on it), then an analogy or a simpler-number beat; put the real numbers in "calc". \
-        FIGURE QUESTIONS: point at the part of the figure you talk about (box or arrow), one part at a time. Never invent geometry or labels that the question or the work shown does not state.
-
-        RULE 5 — ONE IDEA, TIED TO THE PAGE. Decide the single idea this question tests. Beat 1 opens on something concrete that is on the page: it names one given value, option or part, zoomed, and says what it means or what it does to the answer. Never open with a generic line such as "what does the question really ask" or "let's think"; the idea itself comes by beat 2. \
-        Every analogy or example is tied to a named thing on the page: say which thing it stands for while you show it. An analogy that could be pasted into any other question is wrong. \
-        An analogy must be physically exact: its two things differ in exactly the way the page's two things differ (a light bag of small things against a heavy bag of big things), and the sentence says which page value each one is. Never two things that are really the same. Never write a number you did not just compute from numbers on the page. \
-        A "play" beat uses tiny round numbers of your own and says what changes when one number changes. Say plainly that it is an example of yours ("num exemplo meu", "uma função qualquer"), never with values that could be this question's own answer, and a check built on it starts with "Num exemplo:". \
+        RULE 5 — ONE IDEA, TIED TO THE PAGE. Decide the single idea this question tests and let each step hang from it. Beat 1 opens on what is asked or on the first given thing, tied to the page, never a generic line such as "vamos pensar". \
+        Every analogy or example is tied to a named thing on the page: say which thing it stands for. An analogy that could be pasted into any other question is wrong, and it must be physically exact. Never write a number you did not just compute from numbers on the page. \
+        A "play" beat uses tiny round numbers of your own and says plainly that it is an example of yours ("num exemplo meu"). \
         No beat only announces what is shown ("olha para isto"): each carries a fact the student did not have yet. \
-        The last beat before the summary hands the student something to try alone, as a prediction ("E se o valor duplicasse, o que acontecia a…?"), without saying the answer. \
-        The summary states the rule that carries over to other questions, not the answer of this one.
+        The last beat before the summary hands the student something to try alone, as a prediction ("E se o valor duplicasse…?"). \
+        The summary states the rule that carries over to other questions.
 
         In "wrong" beats, show the tempting option or value itself (zoom + crossOut on it) and say its tempting number aloud, so the student sees exactly what is being refuted. \
         The keys come out in this order: "angle", "beats", "mistake", "summary"; in each beat "calc", "check", "kind", "say", "show". \
-        "angle" (not spoken): one sentence naming the most tempting wrong reasoning and the way in you chose — the analogy, limit case or simpler numbers — and why it is NOT the written solution's route. \
-        "mistake" (not spoken): the most tempting wrong reasoning for this question and the exact wrong answer it gives. Build the lesson on the angle.
+        "angle" (not spoken): one sentence naming the one idea the solution turns on and the picture you chose to carry it. \
+        "mistake" (not spoken): the most tempting wrong turn on this question and where in the solution it is avoided. Build the lesson on the angle.
         """
 
     static func user(
@@ -104,7 +93,7 @@ nonisolated enum MascotLessonPrompt {
         let asked = doubt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         message += "Student asked: "
         message += asked.isEmpty
-            ? "(nothing in words. They tapped \"Explica-me\": the written solution was not clear. Give the lesson.)"
+            ? "(nothing in words. They tapped \"Explica-me\": walk them through the written solution.)"
             : String(asked.prefix(1_000))
         message += "\n\nQuestion text (copy every quote from here, exactly):\n" + String(question.prefix(6_000))
         if !optionLetters.isEmpty {
@@ -119,9 +108,9 @@ nonisolated enum MascotLessonPrompt {
             : "\n\nThere is no picture: use \"option\" and \"quote\" only."
         let shown = work?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if shown.isEmpty {
-            message += "\n\nThere is no written solution yet: work out the correct answer carefully yourself, then teach it."
+            message += "\n\nThere is no written solution yet: work out the correct answer carefully yourself, then teach it, with no \"step\" shows."
         } else {
-            message += "\n\nALREADY SHOWN on the student's screen (they read this and it did not help — do NOT retell it; it is correct, so do not contradict it):\n"
+            message += "\n\nON THE STUDENT'S SCREEN, under the question (the numbers are the ones printed beside each line; it is correct — teach it in your own words, do not read it out):\n"
             message += String(shown.prefix(8_000))
         }
         return message
@@ -137,10 +126,10 @@ nonisolated enum MascotLessonPrompt {
             ] as [String: Any], ["type": "null"]],
         ]
         let show: [String: Any] = [
-            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note"],
+            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note", "step"],
             "properties": [
                 "op": ["type": "string", "enum": ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow"]],
-                "option": nullableString, "quote": nullableString, "label": nullableString, "box": box, "note": nullableString,
+                "option": nullableString, "quote": nullableString, "label": nullableString, "box": box, "note": nullableString, "step": ["type": ["integer", "null"]],
             ],
         ]
         let calc: [String: Any] = [

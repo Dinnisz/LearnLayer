@@ -50,7 +50,7 @@ struct QuestionOverlay: View {
             )
             let stage = Stage(
                 active: active, size: geometry.size, hasSide: hasSideContent && !wantsColumns, arrived: arrived,
-                phase: phase, panelHeight: panelHeight, lessonFocus: lessonFocus
+                phase: phase, panelHeight: panelHeight
             )
             let layout = ExplanationLayout.make(
                 windowWidth: geometry.size.width, margin: stage.margin, stackedWidth: stage.workWidth,
@@ -170,23 +170,8 @@ struct QuestionOverlay: View {
                     .padding(.vertical, stage.isCompact ? 0 : 4)
                 }
                 .offset(x: stage.margin, y: workTop)
-                .opacity(isShown && arrived && !lessonFocus ? 1 : 0)
+                .opacity(isShown && arrived ? 1 : 0)
                 .allowsHitTesting(!lessonFocus)
-
-                // The lesson hides the written solution; this is how the student stops it.
-                if lessonFocus, isShown, arrived {
-                    Button { (active.session as? QuestionSession)?.stopGuide() } label: {
-                        Text("Stop Explaining")
-                            .font(.system(size: stage.isCompact ? 12 : 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .background(Color.accentColor.opacity(0.85), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .position(x: stage.margin + 60, y: stage.question.maxY + stage.gap + 14)
-                    .transition(.opacity)
-                }
 
                 // Graphs and formulas to keep at hand, in their own column.
                 if stage.hasSide {
@@ -196,7 +181,7 @@ struct QuestionOverlay: View {
                     }
                     .frame(width: stage.sideWidth, height: geometry.size.height - active.bottomInset - stage.top - 16, alignment: .top)
                     .offset(x: geometry.size.width - stage.margin - stage.sideWidth, y: stage.top)
-                    .opacity(isShown && arrived && !lessonFocus ? 1 : 0)
+                    .opacity(isShown && arrived ? 1 : 0)
                     .transition(.opacity)
                 }
 
@@ -1324,8 +1309,7 @@ struct Stage {
 
     /// `panelHeight`: the work's own height, which the compact question makes room for.
     init(
-        active: ActiveQuestion, size: CGSize, hasSide wantsSide: Bool, arrived: Bool, phase: Phase = .reading, panelHeight: CGFloat = 0,
-        lessonFocus: Bool = false
+        active: ActiveQuestion, size: CGSize, hasSide wantsSide: Bool, arrived: Bool, phase: Phase = .reading, panelHeight: CGFloat = 0
     ) {
         let compact = Self.isCompact(size)
         let edge: CGFloat = compact ? 12 : 28
@@ -1369,12 +1353,6 @@ struct Stage {
             let room = (available - 2 * edge - spacing - panelHeight) / max(1, height)
             let smallest = min(scale, Self.smallestSize / max(1, pointsPerScale))
             if panelHeight > 0 { scale = max(smallest, min(scale, room)) }
-            // The mascot's lesson: the written solution steps aside and the question grows to be read,
-            // up to its reading size, leaving the right half free for what the mascot enlarges.
-            if lessonFocus {
-                let grown = min(Self.readingSize / max(1, pointsPerScale), 0.55 * leftWidth / max(1, width), available * 0.6 / max(1, height))
-                scale = max(scale, grown)
-            }
         }
         questionPointSize = pointsPerScale * scale
         // The ink has a small margin around the text; let the text, not it, line up.
