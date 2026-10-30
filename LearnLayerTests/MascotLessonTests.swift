@@ -310,6 +310,23 @@ struct MascotLessonTests {
         #expect(!LessonLens.make(region: region, in: bounds, room: nil).detached)
     }
 
+    @Test func theLensIsNeverCutAtTheWindowEdgeAndShowsTheCircuitAroundAFigureWord() {
+        // Clamped: a lens whose centre is near the top-left corner moves in, with a margin.
+        let stage = CGRect(x: -40, y: -10, width: 1000, height: 700)
+        let corner = LessonLens(region: CGRect(x: 0, y: 0, width: 40, height: 14), scale: 2, center: CGPoint(x: -60, y: -20)).clamped(to: stage)
+        #expect(corner.rect.minX >= stage.minX + 14 - 0.001 && corner.rect.minY >= stage.minY + 14 - 0.001)
+        let far = LessonLens(region: CGRect(x: 0, y: 0, width: 40, height: 14), scale: 2, center: CGPoint(x: 2000, y: 2000)).clamped(to: stage)
+        #expect(far.rect.maxX <= stage.maxX - 14 + 0.001 && far.rect.maxY <= stage.maxY - 14 + 0.001)
+        // A word printed in a figure is enlarged with its neighbourhood, not alone; a wide part is left as it is.
+        let geometry = LessonGeometry(size: CGSize(width: 400, height: 300), text: "", quoteRects: { _ in [] })
+        let word = CGRect(x: 0.5, y: 0.5, width: 0.05, height: 0.04)
+        let around = geometry.figureContext(word, namedAsLabel: true)
+        #expect(around.width > word.width * 4 && around.contains(word))
+        #expect(geometry.figureContext(word) == word)
+        let wide = CGRect(x: 0.1, y: 0.1, width: 0.6, height: 0.1)
+        #expect(geometry.figureContext(wide, namedAsLabel: true) == wide)
+    }
+
     // MARK: The prompt
 
     @Test func thePromptForbidsRetellingAndNamesPortugalPortuguese() {

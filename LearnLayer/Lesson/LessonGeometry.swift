@@ -131,6 +131,26 @@ struct LessonGeometry {
         return wide.width <= 0.85 ? wide : rect
     }
 
+    /// What a lens shows when a part of a figure is enlarged: a lone label or symbol is a glyph with no
+    /// meaning, so the enlarged part is the neighbourhood of that label inside its figure (the source, its
+    /// signs and the branches round it), cut at the figure's own edge. Anything else stays as it is.
+    func figureContext(_ rect: CGRect, namedAsLabel: Bool = false) -> CGRect {
+        guard size.width > 1, size.height > 1 else { return rect }
+        let box = CGRect(x: rect.minX * size.width, y: rect.minY * size.height, width: rect.width * size.width, height: rect.height * size.height)
+        // A figure drawn by the app, else the picture itself when the part is a word printed in a figure.
+        let whole = CGRect(origin: .zero, size: size)
+        let isLabel = namedAsLabel || figureLabels.contains { $0.rect.intersects(box) }
+        guard let figure = figureRects.first(where: { $0.contains(CGPoint(x: box.midX, y: box.midY)) }) ?? (isLabel ? whole : nil),
+              box.width < size.width * 0.4, box.height < size.height * 0.4 else { return rect }
+        let around = box.insetBy(dx: -Self.contextX, dy: -Self.contextY).intersection(figure)
+        guard !around.isNull else { return rect }
+        return CGRect(x: around.minX / size.width, y: around.minY / size.height, width: around.width / size.width, height: around.height / size.height)
+    }
+
+    /// How far round a label the figure is shown, in the picture's units.
+    static let contextX: CGFloat = 98
+    static let contextY: CGFloat = 36
+
     private static func squeezed(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
             .filter { !$0.isWhitespace && !"ωΩ".contains($0) }

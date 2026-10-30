@@ -177,7 +177,7 @@ final class LessonRun {
             if let rect = geometry.region(for: show) {
                 // An enlarged formula is shown whole: the box the model drew only says which part of it.
                 let drawn = show.op == "zoom" && show.box != nil && show.quote == nil && show.label == nil && show.option == nil
-                    ? geometry.lineAround(rect) : rect
+                    ? geometry.lineAround(rect) : (show.op == "zoom" ? geometry.figureContext(rect, namedAsLabel: show.label != nil) : rect)
                 placed.append(Mark(op: show.op, rect: drawn, note: show.note?.trimmingCharacters(in: .whitespacesAndNewlines)))
             } else {
                 droppedMarks += 1
