@@ -389,7 +389,7 @@ private struct MarkView: View {
             if mark.note?.isEmpty == false {
                 StepFocusMarks(focus: Self.focus(mark, mark: "circle"), region: placed, bounds: frame, overshoot: 60, inkIn: inkIn)
             } else {
-                HandDrawnMark(style: .circle, rect: placed.insetBy(dx: -min(6, max(2, placed.width * 0.06)), dy: -3), color: .accentColor, delay: 0.1)
+                HandDrawnMark(style: .circle, rect: placed.insetBy(dx: -min(3.5, max(1.5, placed.width * 0.035)), dy: -3), color: .accentColor, delay: 0.1)
             }
         case "arrow":
             StepFocusMarks(focus: Self.focus(mark, mark: "arrow"), region: placed, bounds: frame, overshoot: 60, inkIn: inkIn)
