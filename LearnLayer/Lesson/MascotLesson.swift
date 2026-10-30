@@ -63,8 +63,11 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
         var note: String?
         /// A line of the written solution on screen, by the number printed beside it (from 1).
         var step: Int?
+        /// "statement": the box is on the group's statement picture (the circuit or graph above the part), not on the question.
+        var on: String?
 
-        init(op: String, option: String? = nil, quote: String? = nil, label: String? = nil, box: Box? = nil, note: String? = nil, step: Int? = nil) {
+        init(op: String, option: String? = nil, quote: String? = nil, label: String? = nil, box: Box? = nil, note: String? = nil, step: Int? = nil, on: String? = nil) {
+            self.on = on
             self.op = op
             self.option = option
             self.quote = quote
@@ -264,6 +267,8 @@ extension MascotLesson.Show {
     }
 
     /// Points at a line of the written solution, not at a place on the question.
+    var isOnStatement: Bool { on == "statement" && box != nil }
+
     var isStepOnly: Bool {
         (step ?? 0) > 0 && option == nil && (quote ?? "").isEmpty && (label ?? "").isEmpty && box == nil
     }

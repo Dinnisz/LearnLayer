@@ -504,6 +504,22 @@ struct MascotLessonTests {
         #expect(run.step == 1 && run.droppedMarks == 1)
     }
 
+    @Test @MainActor func aBoxOnTheStatementFigureMarksTheStatementNotTheQuestion() throws {
+        let json = #"{"beats":[{"kind":"explain","say":"Repara na entrada do flip-flop.","show":[{"op":"arrow","box":{"x":0.4,"y":0.3,"w":0.2,"h":0.3},"note":"K decide","on":"statement"}]}],"summary":null}"#
+        let lesson = try MascotLesson.decode(from: json)
+        #expect(lesson.beats[0].show[0].isOnStatement)
+        let question = LessonGeometry(size: CGSize(width: 100, height: 50), text: "q", quoteRects: { _ in [] })
+        let statement = LessonGeometry(size: CGSize(width: 200, height: 100), text: "", quoteRects: { _ in [] })
+        let run = LessonRun()
+        run.pose(lesson, beat: 0, geometry: question, statement: statement)
+        #expect(run.marks.count == 1 && run.marks[0].onStatement && run.marks[0].op == "circle" && run.marks[0].note == nil && run.droppedMarks == 0)
+        #expect(run.primaryOnStatement)
+        // No statement picture: the mark is dropped, never drawn on the question's own picture.
+        let alone = LessonRun()
+        alone.pose(lesson, beat: 0, geometry: question)
+        #expect(alone.marks.isEmpty && alone.droppedMarks == 1)
+    }
+
     @Test func aBeatAboutAStepIsNotDroppedForSharingWordsWithIt() {
         let solution = ["Substituir valores: usam-se as percentagens como massas relativas e as massas molares do hidrogénio e do oxigénio."]
         let line = "Usam-se as percentagens como massas relativas e as massas molares do hidrogénio e do oxigénio."

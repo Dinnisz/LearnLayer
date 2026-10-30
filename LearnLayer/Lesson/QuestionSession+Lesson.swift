@@ -10,10 +10,18 @@ import Foundation
 struct LessonSource {
     var geometry: LessonGeometry
     var ink: NSImage
+    /// The group's statement drawn above the part (its circuit or graph), where a box can point.
+    var statementInk: NSImage?
+    var statementGeometry: LessonGeometry?
 
-    init(geometry: LessonGeometry, ink: NSImage) {
+    init(geometry: LessonGeometry, ink: NSImage, statementInk: NSImage? = nil) {
         self.geometry = geometry
         self.ink = ink
+        self.statementInk = statementInk
+        if let statementInk {
+            statementGeometry = LessonGeometry(size: statementInk.size, text: "", quoteRects: { _ in [] })
+            statementGeometry?.ink = QuestionInkMap(statementInk)
+        }
     }
 
     /// The question as the stage shows it now: typeset by the app, lifted from a PDF page, or a crop.
@@ -30,6 +38,11 @@ struct LessonSource {
             geometry = LessonGeometry(size: size, text: fallbackText, quoteRects: { _ in [] })
         }
         geometry.ink = mask
+        if let statement = active.statement?.image {
+            statementInk = statement
+            statementGeometry = LessonGeometry(size: statement.size, text: "", quoteRects: { _ in [] })
+            statementGeometry?.ink = QuestionInkMap(statement)
+        }
     }
 }
 
@@ -59,7 +72,8 @@ extension QuestionSession {
         return LessonRequest(
             doubt: doubt, questionText: text, optionLines: geometry.optionLines, optionLetters: geometry.optionLetters,
             subject: routeSubject, work: work, solutionTexts: solutionWording, figureLabels: labels,
-            picture: MascotLessonProvider.picture(of: source.ink), language: .current, needsStrongModel: route == .strong,
+            picture: MascotLessonProvider.picture(of: source.ink),
+            statementPicture: source.statementInk.flatMap { MascotLessonProvider.picture(of: $0, grid: true) }, language: .current, needsStrongModel: route == .strong,
             // The answer is written on screen: the lesson may reach it, so nothing is held back.
             correctOption: nil
         )
@@ -125,7 +139,7 @@ extension QuestionSession {
             + String(decoding: (try? JSONEncoder().encode(lesson)) ?? Data(), as: UTF8.self))
         #endif
         await run.play(
-            lesson, geometry: source.geometry, voiceIsOn: !(voice?.muted ?? true),
+            lesson, geometry: source.geometry, statement: source.statementGeometry, voiceIsOn: !(voice?.muted ?? true),
             narrate: { await voice?.narrate($0) }, prepare: { voice?.prepareNarration($0) }
         )
         #if DEBUG

@@ -17,6 +17,8 @@ final class LessonRun {
         var op: String
         var rect: CGRect
         var note: String?
+        /// Drawn on the group's statement picture, not on the question.
+        var onStatement = false
     }
 
     /// A datum from the question that flies into the calculation.
@@ -62,6 +64,7 @@ final class LessonRun {
     var zoom: Mark? { marks.first { $0.op == "zoom" } }
     /// Where the mascot stands: the first thing this beat talks about.
     var primary: CGRect? { marks.first?.rect }
+    var primaryOnStatement: Bool { marks.first?.onStatement == true }
 
     /// Seconds a line stays up when the voice is off (or fails to start): the time to read it.
     static func readingSeconds(_ text: String) -> Double { max(1.6, 0.9 + Double(text.count) * 0.055) }
@@ -71,7 +74,7 @@ final class LessonRun {
     /// the next line's voice ahead of time.
     @MainActor
     func play(
-        _ lesson: MascotLesson, geometry: LessonGeometry?, voiceIsOn: Bool,
+        _ lesson: MascotLesson, geometry: LessonGeometry?, statement: LessonGeometry? = nil, voiceIsOn: Bool,
         narrate: @escaping @MainActor (String) async -> Void, prepare: @escaping @MainActor (String) -> Void
     ) async {
         isPlaying = true
@@ -79,7 +82,7 @@ final class LessonRun {
         let beats = lesson.beats
         for (index, beat) in beats.enumerated() {
             if cancelled { return }
-            let placed = resolve(beat.show, geometry: geometry)
+            let placed = resolve(beat.show, geometry: geometry, statement: statement)
             begin(beat: index, say: beat.say, marks: placed, steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry)
             if index + 1 < beats.count { prepare(beats[index + 1].say) } else if let closing = lesson.summary { prepare(closing.say) }
             await say(beat.say, narrate: narrate, voiceIsOn: voiceIsOn)
@@ -153,7 +156,7 @@ final class LessonRun {
         shows.compactMap { show in show.step.flatMap { $0 > 0 ? $0 - 1 : nil } }
     }
 
-    fileprivate func resolve(_ shows: [MascotLesson.Show], geometry: LessonGeometry?) -> [Mark] {
+    fileprivate func resolve(_ shows: [MascotLesson.Show], geometry: LessonGeometry?, statement: LessonGeometry? = nil) -> [Mark] {
         guard let geometry else {
             droppedMarks += shows.count
             return []
@@ -161,6 +164,16 @@ final class LessonRun {
         var placed: [Mark] = []
         for show in shows {
             if show.isStepOnly { continue }
+            if show.isOnStatement {
+                // A box on the statement's figure: snapped to its ink, ringed or underlined (never enlarged, no note chip: it would land on the part's own drawing).
+                if let statement, show.op != "zoom", show.op != "crossOut",
+                   let rect = statement.region(for: MascotLesson.Show(op: show.op, box: show.box)) {
+                    placed.append(Mark(op: show.op == "arrow" ? "circle" : show.op, rect: rect, note: nil, onStatement: true))
+                } else {
+                    droppedMarks += 1
+                }
+                continue
+            }
             if let rect = geometry.region(for: show) {
                 // An enlarged formula is shown whole: the box the model drew only says which part of it.
                 let drawn = show.op == "zoom" && show.box != nil && show.quote == nil && show.label == nil && show.option == nil
@@ -240,13 +253,13 @@ extension LessonRun {
     /// Freezes the run at one beat (`lesson.beats.count` = the closing sentence), with the
     /// arithmetic lines of the beats before it, for the offscreen snapshots (`-lessonSnap`).
     @MainActor
-    func pose(_ lesson: MascotLesson, beat target: Int, geometry: LessonGeometry) {
+    func pose(_ lesson: MascotLesson, beat target: Int, geometry: LessonGeometry, statement: LessonGeometry? = nil) {
         isPlaying = true
         calcLines = []
         history = []
         for index in 0..<min(target + 1, lesson.beats.count) {
             let beat = lesson.beats[index]
-            begin(beat: index, say: beat.say, marks: resolve(beat.show, geometry: geometry), steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry)
+            begin(beat: index, say: beat.say, marks: resolve(beat.show, geometry: geometry, statement: statement), steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry)
             if index == target, let asked = beat.check {
                 marks = []
                 check = PendingCheck(ask: asked.ask, options: asked.options)

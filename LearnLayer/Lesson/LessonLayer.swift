@@ -76,6 +76,8 @@ struct LessonLayer: View {
     var bounds: CGSize = .zero
     /// The statement's frame, when it is drawn beside the question: the lens stays clear of it too.
     var statement: CGRect?
+    /// The statement's picture, for marks the mascot draws on its figure.
+    var statementImage: NSImage?
     /// The written solution stands under the question: the lens and the card keep out of that column.
     var solutionBelow = false
     /// Draws part of the question again from its page, sharp enough for the lens (area, pixels per unit).
@@ -112,7 +114,12 @@ struct LessonLayer: View {
                 LensView(image: image, frame: frame, lens: lens, sharp: sharp)
             }
             ForEach(marks) { mark in
-                if mark.op != "zoom", mark.op != "point" {
+                if mark.op != "zoom", mark.op != "point", mark.onStatement, let statement, let statementImage {
+                    let share = mark.rect
+                    let rect = CGRect(x: share.minX * statement.width, y: share.minY * statement.height, width: share.width * statement.width, height: share.height * statement.height)
+                    MarkView(mark: mark, rect: rect, frame: statement, ink: Self.inkMap(of: statementImage))
+                        .id(mark.id)
+                } else if mark.op != "zoom", mark.op != "point", !mark.onStatement {
                     let rect = absolute(mark.rect)
                     MarkView(mark: mark, rect: lens?.placed(rect) ?? rect, frame: frame, ink: Self.inkMap(of: image))
                         .id(mark.id)
@@ -127,8 +134,8 @@ struct LessonLayer: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(run.check != nil)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.86), value: run.beat)
-        .onChange(of: run.primary, initial: true) { _, share in report(share.map(absolute), lens: lens) }
-        .onChange(of: run.beat) { report(run.primary.map(absolute), lens: lens) }
+        .onChange(of: run.primary, initial: true) { _, share in report(primaryRegion(share, lens: lens, absolute: absolute), lens: lens) }
+        .onChange(of: run.beat) { report(primaryRegion(run.primary, lens: lens, absolute: absolute), lens: lens) }
         .onDisappear { mascotController?.setDataFocus(nil) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(run.saying)
@@ -214,6 +221,16 @@ struct LessonLayer: View {
         ]
         let inside = CGRect(x: half, y: half, width: max(0, bounds.width - 2 * half), height: max(0, bounds.height - 2 * half))
         return candidates.first { inside.contains($0) && !box($0).intersects(card) } ?? spot
+    }
+
+    /// The first mark's place in the question's coordinates (a mark on the statement is shifted by where the statement stands).
+    private func primaryRegion(_ share: CGRect?, lens: LessonLens?, absolute: (CGRect) -> CGRect) -> CGRect? {
+        guard let share else { return nil }
+        guard run.primaryOnStatement, let statement else { return absolute(share) }
+        return CGRect(
+            x: share.minX * statement.width + statement.minX - frame.minX, y: share.minY * statement.height + statement.minY - frame.minY,
+            width: share.width * statement.width, height: share.height * statement.height
+        )
     }
 
     /// Tells the mascot where to wait: beside the thing this beat is about, level with it.
