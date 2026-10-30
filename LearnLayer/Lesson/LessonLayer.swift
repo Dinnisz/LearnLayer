@@ -483,7 +483,7 @@ private struct CalcCard: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text(verbatim: line)
-                    .font(.system(size: 17, weight: .medium, design: .rounded))
+                    .font(.custom("STIXTwoText", size: 21))
                     .foregroundStyle(.white)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
