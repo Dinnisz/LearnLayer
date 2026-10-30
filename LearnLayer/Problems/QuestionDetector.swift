@@ -219,7 +219,7 @@ enum QuestionDetector {
                 statementBounds = statement.bounds(for: page).insetBy(dx: -6, dy: -4)
             }
 
-            var bounds = block.bounds(for: page).insetBy(dx: -6, dy: -4)
+            var bounds = withFigureEdge(block.bounds(for: page).insetBy(dx: -6, dy: -4), on: page)
             var body = TextNormalizer.normalize(withoutFooters(readingOrder(text, range: blockRange, on: page))).trimmingCharacters(in: .whitespacesAndNewlines)
             let labelBounds = labelSelection.bounds(for: page)
             // A figure straddling two questions stores its labels after the next question's mark:
@@ -241,6 +241,17 @@ enum QuestionDetector {
             ))
         }
         return withGroups(questions, carried: carried)
+    }
+
+    /// A figure's frame runs a little below its lowest label (a pin, an axis number): the crop takes that edge in
+    /// when the strip under the text holds no text of its own (so never a line of the next question).
+    private static func withFigureEdge(_ bounds: CGRect, on page: PDFPage) -> CGRect {
+        let strip = CGRect(x: bounds.minX, y: bounds.minY - 10, width: bounds.width, height: 10)
+            .intersection(page.bounds(for: .mediaBox))
+        guard strip.height > 4 else { return bounds }
+        let text = page.selection(for: strip)?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard text.isEmpty else { return bounds }
+        return CGRect(x: bounds.minX, y: strip.minY, width: bounds.width, height: bounds.height + (bounds.minY - strip.minY))
     }
 
     /// The question's own lines, when some of the selection are stray: above its label and inside the
