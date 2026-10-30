@@ -135,6 +135,48 @@ struct Equation {
         return []
     }
 
+    /// The line of an option written "(B) …" or "B. …", from its letter to the next option's letter or the end of
+    /// the line, for options whose formulas the page's text spells differently from the question's (a PDF that
+    /// sets "x + 3y − 33 = 0" in a math font gives out "x  3 y  33  0"), so no quote of them is found.
+    func lineRectsOnPage(ofOptionLabel letter: String) -> [CGRect] {
+        guard let pageText = page.string, letter.count == 1 else { return [] }
+        let ns = pageText as NSString
+        let patterns = ["\\(\(letter)\\)", "(?m)^\\s*\(letter)\\.\\s"]
+        let next = try? NSRegularExpression(pattern: #"\([A-Ea-e]\)|(?m)^\s*[A-Ea-e]\.\s"#)
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
+            for match in regex.matches(in: pageText, range: NSRange(location: 0, length: ns.length)) {
+                let lineEnd = NSMaxRange(ns.lineRange(for: match.range)) - 1
+                guard lineEnd > NSMaxRange(match.range) else { continue }
+                var end = lineEnd
+                let after = NSRange(location: NSMaxRange(match.range), length: lineEnd - NSMaxRange(match.range))
+                if let other = next?.firstMatch(in: pageText, range: after) { end = other.range.location }
+                guard let selection = page.selection(for: NSRange(location: match.range.location, length: end - match.range.location)) else { continue }
+                let rects = selection.selectionsByLine().map { $0.bounds(for: page) }
+                    .filter { !$0.isEmpty && boundsOnPage.intersects($0) }
+                    .map { line in
+                        CGRect(x: line.minX, y: line.minY + line.height * 0.2, width: line.width, height: line.height * 0.62)
+                            .intersection(boundsOnPage)
+                    }
+                    .filter { !$0.isNull && !$0.isEmpty }
+                if !rects.isEmpty { return rects }
+            }
+        }
+        return []
+    }
+
+    func lineRects(ofOptionLabel letter: String, in size: CGSize) -> [CGRect] {
+        guard boundsOnPage.width > 0, boundsOnPage.height > 0 else { return [] }
+        let scaleX = size.width / boundsOnPage.width
+        let scaleY = size.height / boundsOnPage.height
+        return lineRectsOnPage(ofOptionLabel: letter).map { onPage in
+            CGRect(
+                x: (onPage.minX - boundsOnPage.minX) * scaleX, y: (boundsOnPage.maxY - onPage.maxY) * scaleY,
+                width: onPage.width * scaleX, height: onPage.height * scaleY
+            )
+        }
+    }
+
     /// `lineRectsOnPage(ofQuote:)` where the equation is drawn at `size` (origin top-left).
     func lineRects(ofQuote quote: String, in size: CGSize) -> [CGRect] {
         guard boundsOnPage.width > 0, boundsOnPage.height > 0 else { return [] }
