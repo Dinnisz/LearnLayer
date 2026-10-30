@@ -37,8 +37,12 @@ extension QuestionSession {
     /// A lesson is playing, or being fetched.
     var isLessonActive: Bool { lessonLoading || lessonRun?.isPlaying == true }
 
-    /// Whether the mascot can teach this question on its picture.
-    var canTeachWithLesson: Bool { lessonSource?() != nil }
+    /// The written solution is there to teach from (the one already on screen, never solved again).
+    var hasSolutionToTeachFrom: Bool { !solutionWording.isEmpty }
+
+    /// Whether the mascot can teach this question on its picture: only once the solution exists,
+    /// because the lesson is built from it and costs no solving call of its own.
+    var canTeachWithLesson: Bool { hasSolutionToTeachFrom && lessonSource?() != nil }
 
     /// What the lesson is told about the question and what the student already read.
     func lessonRequest(source: LessonSource, doubt: String?) -> LessonRequest {
@@ -91,7 +95,7 @@ extension QuestionSession {
     /// plays it on the question with the voice. Returns false when it could not teach, so the caller
     /// can fall back; true when it taught or was stopped.
     func teach(doubt: String?, voice: VoiceTutorSession?) async -> Bool {
-        guard let source = lessonSource?() else { return false }
+        guard hasSolutionToTeachFrom, let source = lessonSource?() else { return false }
         let request = lessonRequest(source: source, doubt: doubt)
         lessonLoading = true
         let lesson: MascotLesson
