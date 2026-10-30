@@ -91,7 +91,9 @@ enum OpenQuestionLaunch {
             await pause(1.5)
             if let session = reader.question?.session as? QuestionSession {
                 session.choose(.solution)
-                await pause(3)
+                // The solve can take a while (and a first Keychain prompt): wait for the written solution.
+                for _ in 0..<1200 where !session.hasSolutionToTeachFrom { await pause(0.5) }
+                await pause(1)
                 session.explainWithLesson(voice: nil) {}
             }
         }

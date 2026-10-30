@@ -466,7 +466,9 @@ struct MascotLessonTests {
         defer { MascotLessonProvider.override = nil }
         // No solution yet: no lesson, no call, and the doubt/tap falls back to the old way.
         #expect(!session.canTeachWithLesson)
+        session.lessonLoading = true
         #expect(await session.teach(doubt: nil, voice: nil) == false)
+        #expect(!session.lessonLoading, "a refused lesson must not leave the button on «stop»")
         #expect(calls == 0)
         let json = #"{"subject":"Física","parts":[{"label":"1","asks":"x","hint":"h","answer":"22 m/s","cards":[{"title":"Dados","note":"Os dados.","latex":""}]}]}"#
         session.debugShow(try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8)))

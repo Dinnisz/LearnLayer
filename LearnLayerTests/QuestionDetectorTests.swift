@@ -7,6 +7,21 @@ import Testing
 
 @Suite @MainActor
 struct QuestionDetectorTests {
+    @Test func paddingStaysOffTheNextLinesTop() {
+        let text = CGRect(x: 50, y: 700, width: 300, height: 12)
+        let padded = text.insetBy(dx: -6, dy: -4)
+        // The next label's top is 2 pt under the text: the padding shrinks to 1 pt.
+        let next = CGRect(x: 50, y: 686, width: 10, height: 12)
+        let trimmed = QuestionDetector.withoutNextLineSliver(padded, text: text, nextLabel: next)
+        #expect(trimmed.minY == text.minY - 1)
+        #expect(trimmed.maxY == padded.maxY)
+        // A roomy gap, or a figure under the text, keeps the usual padding.
+        let far = CGRect(x: 50, y: 650, width: 10, height: 12)
+        #expect(QuestionDetector.withoutNextLineSliver(padded, text: text, nextLabel: far) == padded)
+        let withFigure = CGRect(x: 44, y: 600, width: 312, height: 112)
+        #expect(QuestionDetector.withoutNextLineSliver(withFigure, text: text, nextLabel: next) == withFigure)
+    }
+
     @Test func detectsLabelsInTheExamTestPDF() throws {
         let url = try #require(Self.testPDFURL(named: "exam.pdf"))
         let document = try #require(PDFDocument(url: url))

@@ -113,7 +113,10 @@ extension QuestionSession {
     /// plays it on the question with the voice. Returns false when it could not teach, so the caller
     /// can fall back; true when it taught or was stopped.
     func teach(doubt: String?, voice: VoiceTutorSession?) async -> Bool {
-        guard hasSolutionToTeachFrom, let source = lessonSource?() else { return false }
+        guard hasSolutionToTeachFrom, let source = lessonSource?() else {
+            lessonLoading = false
+            return false
+        }
         let request = lessonRequest(source: source, doubt: doubt)
         lessonLoading = true
         let lesson: MascotLesson

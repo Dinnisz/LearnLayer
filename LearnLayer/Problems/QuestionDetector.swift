@@ -220,6 +220,10 @@ enum QuestionDetector {
             }
 
             var bounds = withFigureEdge(block.bounds(for: page).insetBy(dx: -6, dy: -4), on: page)
+            if labelled.indices.contains(index + 1), labelled[index + 1].mark.location == nextBoundary,
+               let next = page.selection(for: labelled[index + 1].mark.labelRange) {
+                bounds = Self.withoutNextLineSliver(bounds, text: block.bounds(for: page), nextLabel: next.bounds(for: page))
+            }
             var body = TextNormalizer.normalize(withoutFooters(readingOrder(text, range: blockRange, on: page))).trimmingCharacters(in: .whitespacesAndNewlines)
             let labelBounds = labelSelection.bounds(for: page)
             // A figure straddling two questions stores its labels after the next question's mark:
@@ -374,6 +378,17 @@ enum QuestionDetector {
         return nil
     }
     private static let topSiblingPattern = try! NSRegularExpression(pattern: QuestionLabels.topPattern)
+
+    /// The 4 pt of padding under a question reaches into the next line when the lines are tight:
+    /// keep the padding off the next label's top (never the question's own text or a figure's edge).
+    static func withoutNextLineSliver(_ bounds: CGRect, text: CGRect, nextLabel: CGRect) -> CGRect {
+        let padded = bounds.minY < text.minY && text.minY - bounds.minY <= 4.5
+        guard padded, nextLabel.maxY < text.minY + 4.5, nextLabel.maxY > bounds.minY else { return bounds }
+        var trimmed = bounds
+        trimmed.size.height -= max(nextLabel.maxY, text.minY - 1) - bounds.minY
+        trimmed.origin.y = max(nextLabel.maxY, text.minY - 1)
+        return trimmed
+    }
 
     /// "1.2.1." or "1.2.1)" → "1.2.1".
     static func withoutTrailingMark(_ label: String) -> String {
