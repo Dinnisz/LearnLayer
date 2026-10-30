@@ -67,6 +67,26 @@ struct LessonLens: Equatable {
         return moved
     }
 
+    /// `room` cut down so it touches none of `occupied`: for each rect that overlaps it, the largest of the
+    /// four pieces left beside, above or below that rect is kept. Nil when what is left is too small to read from.
+    static func free(_ room: CGRect, avoiding occupied: [CGRect], minimum: CGSize = CGSize(width: 200, height: 60)) -> CGRect? {
+        var room = room
+        for block in occupied where block.intersects(room) {
+            // (A CGRect's width and height are absolute, so a piece with nothing left is dropped by its extent.)
+            let left = block.minX - room.minX, right = room.maxX - block.maxX
+            let above = block.minY - room.minY, below = room.maxY - block.maxY
+            var pieces: [CGRect] = []
+            if left >= minimum.width { pieces.append(CGRect(x: room.minX, y: room.minY, width: left, height: room.height)) }
+            if right >= minimum.width { pieces.append(CGRect(x: block.maxX, y: room.minY, width: right, height: room.height)) }
+            if above >= minimum.height { pieces.append(CGRect(x: room.minX, y: room.minY, width: room.width, height: above)) }
+            if below >= minimum.height { pieces.append(CGRect(x: room.minX, y: block.maxY, width: room.width, height: below)) }
+            pieces = pieces.filter { $0.width >= minimum.width && $0.height >= minimum.height }
+            guard let best = pieces.max(by: { $0.width * $0.height < $1.width * $1.height }) else { return nil }
+            room = best
+        }
+        return room
+    }
+
     /// `rect` as it looks when it lies in the enlarged part, else as it is.
     func placed(_ rect: CGRect) -> CGRect {
         guard rect.intersects(region.insetBy(dx: -6, dy: -4)) else { return rect }
@@ -93,6 +113,9 @@ struct LessonLayer: View {
     var statementImage: NSImage?
     /// The written solution stands under the question: the lens and the card keep out of that column.
     var solutionBelow = false
+    /// Everything else on the stage, in window coordinates (the written solution and its Answer box, the
+    /// buttons, the side column): the lens only stands in room none of it takes.
+    var occupied: [CGRect] = []
     /// Draws part of the question again from its page, sharp enough for the lens (area, pixels per unit).
     var sharp: ((CGRect, CGFloat) -> CGImage?)?
 
@@ -119,7 +142,11 @@ struct LessonLayer: View {
             CGRect(x: share.minX * size.width, y: share.minY * size.height, width: share.width * size.width, height: share.height * size.height)
         }
         let stage = CGRect(x: -frame.minX, y: -frame.minY, width: bounds.width, height: bounds.height)
+        let taken = occupied.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY).insetBy(dx: -10, dy: -10) }
+        // A lens that would still touch the question's own content, or any other, is left out: the
+        // part is then marked where it stands, never covered.
         let lens = run.zoom.map { LessonLens.make(region: absolute($0.rect), in: size, room: lensRoom).clamped(to: stage) }
+            .flatMap { lens in taken.contains { $0.intersects(lens.rect) } ? nil : lens }
         ZStack(alignment: .topLeading) {
             if let lens {
                 Dim(hole: lens.region, bounds: size, lens: lens, reduceMotion: reduceMotion)
@@ -163,14 +190,16 @@ struct LessonLayer: View {
         let right = bounds.width * 0.62 - frame.minX
         let top = 12 - frame.minY
         let bottom = bounds.height - 120 - frame.minY
-        if right - left >= 200, bottom - top >= 60 {
-            return CGRect(x: left, y: top, width: right - left, height: bottom - top)
+        let taken = occupied.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY).insetBy(dx: -10, dy: -10) }
+        if right - left >= 200, bottom - top >= 60,
+           let beside = LessonLens.free(CGRect(x: left, y: top, width: right - left, height: bottom - top), avoiding: taken) {
+            return beside
         }
         // A question as wide as the stage leaves nothing beside it: the strip under it (below the
         // "Stop Explaining" pill) is free, so the enlarged part still stands clear of the words.
         let under = frame.height + 56
         guard !solutionBelow, bottom - under >= 90 else { return nil }
-        return CGRect(x: 0, y: under, width: min(max(frame.width, 360), bounds.width * 0.7), height: bottom - under)
+        return LessonLens.free(CGRect(x: 0, y: under, width: min(max(frame.width, 360), bounds.width * 0.7), height: bottom - under), avoiding: taken)
     }
 
     /// The card under the question that holds the arithmetic, the check or the closing sentence.

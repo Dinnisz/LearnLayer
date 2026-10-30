@@ -327,6 +327,17 @@ struct MascotLessonTests {
         #expect(geometry.figureContext(wide, namedAsLabel: true) == wide)
     }
 
+    @Test func theLensRoomNeverTakesWhatThePanelOccupies() {
+        let strip = CGRect(x: 0, y: 200, width: 500, height: 300)
+        // An Answer box and the steps fill the left of the strip: the room is what is left of them.
+        let answer = CGRect(x: 0, y: 190, width: 300, height: 130)
+        let free = LessonLens.free(strip, avoiding: [answer])
+        #expect(free != nil && !free!.intersects(answer))
+        // The steps take the whole strip: there is no room, so no lens.
+        #expect(LessonLens.free(strip, avoiding: [CGRect(x: -10, y: 190, width: 600, height: 400)]) == nil)
+        #expect(LessonLens.free(strip, avoiding: []) == strip)
+    }
+
     // MARK: The prompt
 
     @Test func thePromptForbidsRetellingAndNamesPortugalPortuguese() {

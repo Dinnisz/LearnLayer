@@ -40,6 +40,15 @@ struct QuestionOverlay: View {
 
     private var session: any SpotlightSession { active.session }
 
+    /// What the work and the side column take on the stage while the lesson runs, so the lens stays clear.
+    private func lessonOccupied(stage: Stage, panelWidth: CGFloat, workTop: CGFloat, workHeight: CGFloat, size: CGSize) -> [CGRect] {
+        var rects = [CGRect(x: stage.margin, y: workTop, width: panelWidth, height: min(max(panelHeight, 1), workHeight))]
+        if stage.hasSide {
+            rects.append(CGRect(x: size.width - stage.margin - stage.sideWidth, y: stage.top, width: stage.sideWidth, height: size.height - active.bottomInset - stage.top))
+        }
+        return rects
+    }
+
     var body: some View {
         GeometryReader { geometry in
             // The solution with its figure: the words on the left, the figures on the right
@@ -127,6 +136,7 @@ struct QuestionOverlay: View {
                         statement: active.statement == nil ? nil : stage.statement,
                         statementImage: active.statement?.image,
                         solutionBelow: question.mode == .solution,
+                        occupied: lessonOccupied(stage: stage, panelWidth: panelWidth, workTop: workTop, workHeight: workHeight, size: geometry.size),
                         sharp: active.block.map { block in { area, density in block.sharpInk(area: area, frame: blockFrame.size, pixelsPerUnit: density) } }
                     )
                 }
