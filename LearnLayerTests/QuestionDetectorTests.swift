@@ -15,6 +15,16 @@ struct QuestionDetectorTests {
         #expect(Set(labels).isSuperset(of: ["I.1", "I.2", "I.3", "II.1", "II.2"]))
     }
 
+    @Test func theCropKeepsAFigureEdgeUnderItsLowestLabelWhenNothingElseIsThere() throws {
+        let page = try #require(Self.page("""
+        1. Considere o circuito da figura e indique o valor da tensão pedida no enunciado.
+        """))
+        let question = try #require(QuestionDetector.questions(on: page).first)
+        let text = try #require(page.selection(for: page.bounds(for: .mediaBox))).bounds(for: page)
+        // The usual 4-point air under the text, plus the strip that is free of text.
+        #expect(question.bounds.minY <= text.minY - 4 - 9)
+    }
+
     @Test func detectsDecimalItemsOnAGeneratedPage() throws {
         let page = try #require(Self.page("""
         GRUPO 2
