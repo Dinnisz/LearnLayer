@@ -182,7 +182,7 @@ struct SolutionOverview: View {
                     // There from the start and kept while the steps come in under it.
                     .opacity(session.showsFinalAnswer ? 1 : 0)
             }
-            LazyVStack(alignment: .leading, spacing: compact ? 1 : 4) {
+            VStack(alignment: .leading, spacing: compact ? 1 : 4) {
                 ForEach(Array(steps.prefix(session.visibleSolutionSteps).enumerated()), id: \.offset) { index, step in
                     row(step, index: index)
                         .transition(reduceMotion ? .opacity : .asymmetric(
@@ -197,7 +197,8 @@ struct SolutionOverview: View {
     }
 
     private func row(_ step: ProblemSolution.Card, index: Int) -> some View {
-        let selected = session.selectedStep == index
+        let taught = session.lessonStep == index
+        let selected = session.selectedStep == index || taught
         // The step just come in, or the one the mascot or the voice is on, has its number lit.
         let lit = selected || session.revealingStep == index || session.mascotFocusStep == index
             || session.spokenStep == index
@@ -251,7 +252,10 @@ struct SolutionOverview: View {
         }
         .padding(.horizontal, compact ? 4 : 6)
         .padding(.vertical, compact ? 1 : 5)
-        .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(selected ? 0.07 : 0)))
+        .background(RoundedRectangle(cornerRadius: 9).fill(taught ? Color.accentColor.opacity(0.22) : .white.opacity(selected ? 0.07 : 0)))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.accentColor.opacity(taught ? 0.9 : 0), lineWidth: 1.5))
+        .opacity(session.lessonStep == nil || taught ? 1 : 0.45)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.86), value: taught)
         .contentShape(Rectangle())
         .onHover { session.hover(step: index, $0) }
         .onTapGesture { session.select(step: index) }

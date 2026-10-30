@@ -40,6 +40,8 @@ final class LessonRun {
     /// Where the closing sentence's key words are written in the question, when they are.
     private(set) var closingKeyRect: CGRect?
     private(set) var isPlaying = false
+    /// The line of the written solution the beat is about (from 0), lit on the stage; nil for none.
+    private(set) var step: Int?
     /// The words being said now, for the view's accessibility label.
     private(set) var saying = ""
 
@@ -78,7 +80,7 @@ final class LessonRun {
         for (index, beat) in beats.enumerated() {
             if cancelled { return }
             let placed = resolve(beat.show, geometry: geometry)
-            begin(beat: index, say: beat.say, marks: placed, calc: beat.calc, geometry: geometry)
+            begin(beat: index, say: beat.say, marks: placed, steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry)
             if index + 1 < beats.count { prepare(beats[index + 1].say) } else if let closing = lesson.summary { prepare(closing.say) }
             await say(beat.say, narrate: narrate, voiceIsOn: voiceIsOn)
             if cancelled { return }
@@ -109,10 +111,12 @@ final class LessonRun {
         if target > elapsed { try? await Task.sleep(for: .seconds(target - elapsed)) }
     }
 
-    fileprivate func begin(beat index: Int, say text: String, marks placed: [Mark], calc: MascotLesson.Calc?, geometry: LessonGeometry?) {
+    fileprivate func begin(beat index: Int, say text: String, marks placed: [Mark], steps: [Int] = [], calc: MascotLesson.Calc?, geometry: LessonGeometry?) {
         beat = index
         saying = text
         marks = placed
+        // A beat that names no line stays on the line before it: the voice goes on about the same step.
+        step = steps.first ?? step
         closing = nil
         closingKeyRect = nil
         check = nil
@@ -133,6 +137,7 @@ final class LessonRun {
     fileprivate func beginClosing(_ summary: MascotLesson.Summary, geometry: LessonGeometry?) {
         beat = Int.max
         saying = summary.say
+        step = nil
         marks = []
         flight = nil
         check = nil
@@ -143,6 +148,11 @@ final class LessonRun {
         }
     }
 
+    /// The lines of the written solution a beat points at, from 0.
+    static func steps(of shows: [MascotLesson.Show]) -> [Int] {
+        shows.compactMap { show in show.step.flatMap { $0 > 0 ? $0 - 1 : nil } }
+    }
+
     fileprivate func resolve(_ shows: [MascotLesson.Show], geometry: LessonGeometry?) -> [Mark] {
         guard let geometry else {
             droppedMarks += shows.count
@@ -150,6 +160,7 @@ final class LessonRun {
         }
         var placed: [Mark] = []
         for show in shows {
+            if show.isStepOnly { continue }
             if let rect = geometry.region(for: show) {
                 // An enlarged formula is shown whole: the box the model drew only says which part of it.
                 let drawn = show.op == "zoom" && show.box != nil && show.quote == nil && show.label == nil && show.option == nil
@@ -212,6 +223,7 @@ final class LessonRun {
     private func finish() {
         answerCheck(nil)
         isPlaying = false
+        step = nil
         marks = []
         flight = nil
         check = nil
@@ -234,7 +246,7 @@ extension LessonRun {
         history = []
         for index in 0..<min(target + 1, lesson.beats.count) {
             let beat = lesson.beats[index]
-            begin(beat: index, say: beat.say, marks: resolve(beat.show, geometry: geometry), calc: beat.calc, geometry: geometry)
+            begin(beat: index, say: beat.say, marks: resolve(beat.show, geometry: geometry), steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry)
             if index == target, let asked = beat.check {
                 marks = []
                 check = PendingCheck(ask: asked.ask, options: asked.options)

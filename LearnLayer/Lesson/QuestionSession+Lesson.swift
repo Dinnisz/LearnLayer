@@ -34,6 +34,9 @@ struct LessonSource {
 }
 
 extension QuestionSession {
+    /// The line of the written solution the lesson is on now (from 0), lit in the solution.
+    var lessonStep: Int? { lessonRun?.step }
+
     /// A lesson is playing, or being fetched.
     var isLessonActive: Bool { lessonLoading || lessonRun?.isPlaying == true }
 
@@ -57,7 +60,8 @@ extension QuestionSession {
             doubt: doubt, questionText: text, optionLines: geometry.optionLines, optionLetters: geometry.optionLetters,
             subject: routeSubject, work: work, solutionTexts: solutionWording, figureLabels: labels,
             picture: MascotLessonProvider.picture(of: source.ink), language: .current, needsStrongModel: route == .strong,
-            correctOption: Self.optionLetter(in: part?.answer.text)
+            // The answer is written on screen: the lesson may reach it, so nothing is held back.
+            correctOption: nil
         )
     }
 

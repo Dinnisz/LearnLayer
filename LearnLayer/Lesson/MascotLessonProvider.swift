@@ -27,7 +27,7 @@ struct LessonRequest {
 
     var key: String {
         let doubt = doubt?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-        return APICallLog.id(for: [MascotLessonPrompt.version, language.rawValue, questionText, doubt].joined(separator: "|"))
+        return APICallLog.id(for: [MascotLessonPrompt.version, language.rawValue, questionText, doubt, work ?? ""].joined(separator: "|"))
     }
 
     /// Haiku teaches a solved question; a question nobody solved yet follows the usual route.

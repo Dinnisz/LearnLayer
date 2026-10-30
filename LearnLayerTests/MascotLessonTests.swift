@@ -302,8 +302,8 @@ struct MascotLessonTests {
     @Test func thePromptForbidsRetellingAndNamesPortugalPortuguese() {
         let pt = MascotLessonPrompt.system(language: .pt)
         #expect(pt.contains("European Portuguese (pt-PT)"))
-        #expect(pt.contains("NEVER RETELL THE SOLUTION"))
-        #expect(pt.contains("Never say the final answer") && pt.contains("physically exact"))
+        #expect(pt.contains("TEACH THE WRITTEN SOLUTION, IN YOUR OWN WORDS") && pt.contains("\"step\""))
+        #expect(pt.contains("physically exact"))
         #expect(MascotLesson.minimumBeats == 3)
         #expect(pt.contains("crossOut") && pt.contains("\"option\"") && pt.contains("\"quote\"") && pt.contains("\"box\""))
         let en = MascotLessonPrompt.system(language: .en)
@@ -470,6 +470,31 @@ struct MascotLessonTests {
         #expect(session.isGuiding)
         session.stopGuide()
         #expect(!session.isGuiding && session.lessonRun == nil)
+    }
+}
+
+@Suite struct MascotLessonSolutionStepTests {
+    @Test @MainActor func aShowCanPointAtALineOfTheWrittenSolution() throws {
+        let json = #"{"beats":[{"kind":"explain","say":"Este passo escolhe a fórmula porque a pergunta fala de átomos.","show":[{"op":"highlight","step":2},{"op":"underline","quote":"átomos"}]}],"summary":null}"#
+        let lesson = try MascotLesson.decode(from: json)
+        let shows = lesson.beats[0].show
+        #expect(shows[0].isStepOnly && shows[0].hasTarget && !shows[1].isStepOnly)
+        #expect(LessonRun.steps(of: shows) == [1])
+        // A step-only show is no place on the question: nothing is drawn or dropped for it.
+        let run = LessonRun()
+        run.pose(lesson, beat: 0, geometry: LessonGeometry(size: CGSize(width: 100, height: 50), text: "átomos", quoteRects: { _ in [] }))
+        #expect(run.step == 1 && run.droppedMarks == 1)
+    }
+
+    @Test func aBeatAboutAStepIsNotDroppedForSharingWordsWithIt() {
+        let solution = ["Substituir valores: usam-se as percentagens como massas relativas e as massas molares do hidrogénio e do oxigénio."]
+        let line = "Usam-se as percentagens como massas relativas e as massas molares do hidrogénio e do oxigénio."
+        let pointing = MascotLesson.Beat(say: line, show: [.init(op: "highlight", step: 1)])
+        let plain = MascotLesson.Beat(say: line)
+        let others = (0..<3).map { MascotLesson.Beat(say: "Outra ideia diferente número \($0) sobre pesos e bolas.") }
+        let kept = MascotLesson(beats: [pointing, plain] + others).sanitized(solutionTexts: solution)
+        #expect(kept.beats.contains { $0.say == line && !$0.show.isEmpty })
+        #expect(!kept.beats.contains { $0.say == line && $0.show.isEmpty })
     }
 }
 
