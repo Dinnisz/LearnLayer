@@ -76,8 +76,22 @@ struct LessonLayer: View {
     var bounds: CGSize = .zero
     /// The statement's frame, when it is drawn beside the question: the lens stays clear of it too.
     var statement: CGRect?
+    /// Draws part of the question again from its page, sharp enough for the lens (area, pixels per unit).
+    var sharp: ((CGRect, CGFloat) -> CGImage?)?
 
     @Environment(\.mascotController) private var mascotController
+
+    /// The coarse ink map of the question's picture, kept for the picture it was made from.
+    @MainActor private static var inkMaps: [ObjectIdentifier: QuestionInkMap] = [:]
+
+    @MainActor private static func inkMap(of image: NSImage) -> QuestionInkMap? {
+        let key = ObjectIdentifier(image)
+        if let kept = inkMaps[key] { return kept }
+        guard let map = QuestionInkMap(image) else { return nil }
+        if inkMaps.count > 4 { inkMaps.removeAll() }
+        inkMaps[key] = map
+        return map
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -93,12 +107,12 @@ struct LessonLayer: View {
                 Dim(hole: lens.region, bounds: size, lens: lens, reduceMotion: reduceMotion)
                     .frame(width: size.width, height: size.height)
                     .position(x: frame.midX, y: frame.midY)
-                LensView(image: image, frame: frame, lens: lens)
+                LensView(image: image, frame: frame, lens: lens, sharp: sharp)
             }
             ForEach(marks) { mark in
                 if mark.op != "zoom", mark.op != "point" {
                     let rect = absolute(mark.rect)
-                    MarkView(mark: mark, rect: lens?.placed(rect) ?? rect, frame: frame)
+                    MarkView(mark: mark, rect: lens?.placed(rect) ?? rect, frame: frame, ink: Self.inkMap(of: image))
                         .id(mark.id)
                 }
             }
@@ -254,6 +268,7 @@ private struct LensView: View {
     let image: NSImage
     let frame: CGRect
     let lens: LessonLens
+    var sharp: ((CGRect, CGFloat) -> CGImage?)?
 
     /// The part of the picture that lies in `area` (the question's frame units), cut in pixels, and the
     /// part of `area` it really covers: near the picture's edge there is less than was asked for.
@@ -290,7 +305,8 @@ private struct LensView: View {
             ZStack(alignment: .topLeading) {
                 Color.black.opacity(0.92)
                 if let cut = Self.crop(image, frame: frame, area: area) {
-                    Image(decorative: cut.piece, scale: 1)
+                    // At twice the lens' scale: crisp on a Retina screen, where the stored ink is only 4x the page.
+                    Image(decorative: sharp?(cut.covers, lens.scale * 2) ?? cut.piece, scale: 1)
                         .resizable()
                         .interpolation(.high)
                         .frame(width: cut.covers.width * lens.scale, height: cut.covers.height * lens.scale)
@@ -325,6 +341,17 @@ private struct MarkView: View {
     let mark: LessonRun.Mark
     let rect: CGRect
     let frame: CGRect
+    var ink: QuestionInkMap?
+
+    /// Ink of the question in a box in stage coordinates.
+    private var inkIn: ((CGRect) -> Double)? {
+        guard let ink, frame.width > 1, frame.height > 1 else { return nil }
+        return { box in
+            let local = CGRect(x: (box.minX - frame.minX) / frame.width, y: (box.minY - frame.minY) / frame.height,
+                               width: box.width / frame.width, height: box.height / frame.height)
+            return ink.coverage(of: local)
+        }
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -342,12 +369,12 @@ private struct MarkView: View {
             HandDrawnMark(style: .underline, rect: placed.insetBy(dx: -2, dy: 0), color: .accentColor, delay: 0.05)
         case "circle":
             if mark.note?.isEmpty == false {
-                StepFocusMarks(focus: Self.focus(mark, mark: "circle"), region: placed, bounds: frame)
+                StepFocusMarks(focus: Self.focus(mark, mark: "circle"), region: placed, bounds: frame, overshoot: 60, inkIn: inkIn)
             } else {
                 HandDrawnMark(style: .circle, rect: placed.insetBy(dx: -min(6, max(2, placed.width * 0.06)), dy: -3), color: .accentColor, delay: 0.1)
             }
         case "arrow":
-            StepFocusMarks(focus: Self.focus(mark, mark: "arrow"), region: placed, bounds: frame)
+            StepFocusMarks(focus: Self.focus(mark, mark: "arrow"), region: placed, bounds: frame, overshoot: 60, inkIn: inkIn)
         case "crossOut":
             StrikeOut(rect: placed)
         default:

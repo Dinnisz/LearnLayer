@@ -212,6 +212,39 @@ struct QuestionDetectorTests {
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
+    /// A figure that straddles two questions stores its labels after the next question's mark:
+    /// they must not become part of that question (its picture, its text, where quotes are found).
+    @Test func figureLabelOfThePreviousQuestionIsNotTheNextQuestions() throws {
+        var mediaBox = CGRect(x: 0, y: 0, width: 595, height: 842)
+        let data = NSMutableData()
+        let consumer = try #require(CGDataConsumer(data: data as CFMutableData))
+        let context = try #require(CGContext(consumer: consumer, mediaBox: &mediaBox, nil))
+        context.beginPDFPage(nil)
+        func draw(_ text: String, x: CGFloat, y: CGFloat) {
+            let attributed = NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.black])
+            context.textPosition = CGPoint(x: x, y: y)
+            CTLineDraw(CTLineCreateWithAttributedString(attributed), context)
+        }
+        draw("Questão 1 – Qual é a resistência vista de a e b:", x: 72, y: 700)
+        draw("A. 6,5 kΩ", x: 72, y: 670)
+        draw("D. Nenhuma das respostas anteriores", x: 72, y: 640)
+        draw("Questão 2 – Escolha os parâmetros do equivalente de Thévenin.", x: 72, y: 560)
+        draw("A. 1,2 kΩ e 9 V", x: 72, y: 530)
+        // The first question's figure, whose lowest label comes last in the text layer.
+        draw("2 kΩ do circuito", x: 400, y: 640)
+        context.endPDFPage()
+        context.closePDF()
+        let document = try #require(PDFDocument(data: data as Data))
+        Self.retainedDocuments.append(document)
+        let page = try #require(document.page(at: 0))
+        let questions = QuestionDetector.questions(on: page)
+        let second = try #require(questions.first { $0.label == "2" })
+        #expect(!second.text.contains("circuito"))
+        let first = try #require(questions.first { $0.label == "1" })
+        // Its top is its own heading, not the figure label that sat inside the first question.
+        #expect(second.bounds.maxY < first.bounds.minY + 30)
+    }
+
     private static func page(_ text: String) -> PDFPage? {
         let data = NSMutableData()
         var mediaBox = CGRect(x: 0, y: 0, width: 595, height: 842)

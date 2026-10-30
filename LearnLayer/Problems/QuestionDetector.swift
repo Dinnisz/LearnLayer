@@ -219,18 +219,42 @@ enum QuestionDetector {
                 statementBounds = statement.bounds(for: page).insetBy(dx: -6, dy: -4)
             }
 
+            var bounds = block.bounds(for: page).insetBy(dx: -6, dy: -4)
+            var body = TextNormalizer.normalize(withoutFooters(readingOrder(text, range: blockRange, on: page))).trimmingCharacters(in: .whitespacesAndNewlines)
+            let labelBounds = labelSelection.bounds(for: page)
+            // A figure straddling two questions stores its labels after the next question's mark:
+            // lines above this label, inside the previous question's height, are that figure's.
+            if let previous = questions.last, previous.pageIndex == pageIndex,
+               let own = Self.withoutStrayLines(of: block, label: labelBounds, previous: previous.bounds, on: page) {
+                bounds = own.bounds
+                body = TextNormalizer.normalize(withoutFooters(own.text)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
             questions.append(ExamQuestion(
                 label: item.label,
                 group: item.group,
                 pageIndex: pageIndex,
-                labelBounds: labelSelection.bounds(for: page),
-                bounds: block.bounds(for: page).insetBy(dx: -6, dy: -4),
-                text: TextNormalizer.normalize(withoutFooters(readingOrder(text, range: blockRange, on: page))).trimmingCharacters(in: .whitespacesAndNewlines),
+                labelBounds: labelBounds,
+                bounds: bounds,
+                text: body,
                 groupText: TextNormalizer.normalize(withoutFooters(groupText)).trimmingCharacters(in: .whitespacesAndNewlines),
                 statementBounds: statementBounds
             ))
         }
         return withGroups(questions, carried: carried)
+    }
+
+    /// The question's own lines, when some of the selection are stray: above its label and inside the
+    /// vertical span of the question before (a figure that straddles the two). Nil when nothing is stray.
+    private static func withoutStrayLines(of block: PDFSelection, label: CGRect, previous: CGRect, on page: PDFPage) -> (bounds: CGRect, text: String)? {
+        let lines = block.selectionsByLine()
+        let stray: (PDFSelection) -> Bool = { line in
+            let box = line.bounds(for: page)
+            return box.midY > label.maxY + 2 && box.midY >= previous.minY && box.midY <= previous.maxY
+        }
+        guard lines.contains(where: stray), lines.contains(where: { !stray($0) }) else { return nil }
+        let kept = lines.filter { !stray($0) }
+        let bounds = kept.reduce(CGRect.null) { $0.union($1.bounds(for: page)) }.union(label).insetBy(dx: -6, dy: -4)
+        return (bounds, kept.compactMap(\.string).joined(separator: "\n"))
     }
 
     /// Each question knows the labels of its whole group, for the model.
