@@ -213,6 +213,23 @@ struct MascotLessonTests {
         #expect(near.placed(elsewhere) == elsewhere)
     }
 
+    @Test func theLensStandsInTheFreeRoomBesideTheQuestionWhenThereIsSome() {
+        let bounds = CGSize(width: 500, height: 300)
+        let room = CGRect(x: 528, y: 0, width: 420, height: 400)
+        let region = CGRect(x: 20, y: 120, width: 60, height: 24)
+        let side = LessonLens.make(region: region, in: bounds, room: room)
+        #expect(side.detached)
+        #expect(side.rect.minX >= room.minX && side.rect.maxX <= room.maxX && side.rect.minY >= room.minY && side.rect.maxY <= room.maxY)
+        #expect(side.scale >= 1.6 && side.scale <= 2.6)
+        // A mark on the part follows it into the lens, centred as the part is.
+        let moved = side.placed(CGRect(x: 40, y: 124, width: 10, height: 10))
+        #expect(moved.minX > room.minX)
+        // No room, or a strip too narrow to read from: the lens stays over the question, inside it.
+        let narrow = LessonLens.make(region: region, in: bounds, room: CGRect(x: 528, y: 0, width: 120, height: 400))
+        #expect(!narrow.detached && narrow.center.x - narrow.size.width / 2 >= 0)
+        #expect(!LessonLens.make(region: region, in: bounds, room: nil).detached)
+    }
+
     // MARK: The prompt
 
     @Test func thePromptForbidsRetellingAndNamesPortugalPortuguese() {

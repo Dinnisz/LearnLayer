@@ -13,6 +13,8 @@ struct LessonLens: Equatable {
     var scale: CGFloat
     /// Where the lens is, centred, in the question's frame.
     var center: CGPoint
+    /// True when the lens sits in the free room beside the question instead of over it.
+    var detached = false
 
     var size: CGSize { CGSize(width: (region.width + 16) * scale, height: (region.height + 3) * scale) }
 
@@ -27,6 +29,22 @@ struct LessonLens: Equatable {
         let x = min(max(region.midX, half.width + 4), max(half.width + 4, bounds.width - half.width - 4))
         let y = min(max(region.midY, half.height + 2), max(half.height + 2, bounds.height - half.height - 2))
         return LessonLens(region: region, scale: scale, center: CGPoint(x: x, y: y))
+    }
+
+    var rect: CGRect { CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height) }
+
+    /// The lens in the free room to the right of the question, so it never covers the question's own
+    /// words, and never leaves the stage. `room` is that free strip in the question's coordinates;
+    /// nil, or too narrow to read from, falls back to `make(region:in:)`.
+    static func make(region: CGRect, in bounds: CGSize, room: CGRect?) -> LessonLens {
+        guard let room, room.width >= 200, room.height >= 60 else { return make(region: region, in: bounds) }
+        let across = max(region.width + 16, 1), down = max(region.height + 3, 1)
+        let fits = min(room.width / across, room.height / down)
+        let scale = max(1, min(2.6, max(1.6, 420 / across), fits))
+        let size = CGSize(width: across * scale, height: down * scale)
+        let x = room.minX + size.width / 2
+        let y = min(max(region.midY, room.minY + size.height / 2), max(room.minY + size.height / 2, room.maxY - size.height / 2))
+        return LessonLens(region: region, scale: scale, center: CGPoint(x: x, y: y), detached: true)
     }
 
     /// `rect` as it looks when it lies in the enlarged part, else as it is.
@@ -60,7 +78,7 @@ struct LessonLayer: View {
         let absolute: (CGRect) -> CGRect = { share in
             CGRect(x: share.minX * size.width, y: share.minY * size.height, width: share.width * size.width, height: share.height * size.height)
         }
-        let lens = run.zoom.map { LessonLens.make(region: absolute($0.rect), in: size) }
+        let lens = run.zoom.map { LessonLens.make(region: absolute($0.rect), in: size, room: lensRoom) }
         ZStack(alignment: .topLeading) {
             if let lens {
                 Dim(hole: lens.region, bounds: size, lens: lens, reduceMotion: reduceMotion)
@@ -76,59 +94,84 @@ struct LessonLayer: View {
                 }
             }
             if let flight = run.flight, !run.calcLines.isEmpty {
-                FlyingDatum(text: flight.text, from: absolute(flight.from), frame: frame, cardSlot: cardFrame)
+                FlyingDatum(text: flight.text, from: absolute(flight.from), frame: frame, cardSlot: cardFrame(lens: lens))
                     .id(flight.id)
             }
-            card
+            card(lens: lens)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(run.check != nil)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.86), value: run.beat)
-        .onChange(of: run.primary, initial: true) { _, share in report(share.map(absolute)) }
+        .onChange(of: run.primary, initial: true) { _, share in report(share.map(absolute), lens: lens) }
+        .onChange(of: run.beat) { report(run.primary.map(absolute), lens: lens) }
         .onDisappear { mascotController?.setDataFocus(nil) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(run.saying)
     }
 
+    /// The free strip beside the question, in the question's own coordinates: clear of the formulas
+    /// column and of the mascot's lane, and above the Dock. Nil when the stage is unknown.
+    private var lensRoom: CGRect? {
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        let left = frame.width + 28
+        let right = bounds.width * 0.62 - frame.minX
+        let top = 12 - frame.minY
+        let bottom = bounds.height - 120 - frame.minY
+        guard right - left >= 200, bottom - top >= 60 else { return nil }
+        return CGRect(x: left, y: top, width: right - left, height: bottom - top)
+    }
+
     /// The card under the question that holds the arithmetic, the check or the closing sentence.
-    private var cardFrame: CGRect {
+    private func cardFrame(lens: LessonLens?) -> CGRect {
         let width: CGFloat = 320
+        // Under a lens that stands beside the question, so the two never overlap.
+        if let lens, lens.detached {
+            return CGRect(x: frame.minX + lens.rect.minX, y: frame.minY + lens.rect.maxY + 14, width: width, height: 60)
+        }
         // Beside the question when the stage has room there (clear of the mascot's lane), else under it.
-        let right = frame.maxX + 150
+        let right = frame.maxX + 28
         if bounds.width > 0, right + width <= bounds.width * 0.66 {
             return CGRect(x: right, y: frame.minY + 8, width: width, height: 60)
         }
         return CGRect(x: frame.minX, y: frame.maxY + 14, width: min(max(frame.width, 280), 460), height: 60)
     }
 
-    @ViewBuilder private var card: some View {
+    @ViewBuilder private func card(lens: LessonLens?) -> some View {
+        let slot = cardFrame(lens: lens)
         if let check = run.check {
             CheckCard(check: check, material: !reduceTransparency) { run.answerCheck($0) }
-                .frame(width: cardFrame.width, alignment: .leading)
-                .offset(x: cardFrame.minX, y: cardFrame.minY)
+                .frame(width: slot.width, alignment: .leading)
+                .offset(x: slot.minX, y: slot.minY)
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
         } else if let closing = run.closing {
             CaptionCard(summary: closing, material: !reduceTransparency)
-                .frame(width: cardFrame.width, alignment: .leading)
-                .offset(x: cardFrame.minX, y: cardFrame.minY)
+                .frame(width: slot.width, alignment: .leading)
+                .offset(x: slot.minX, y: slot.minY)
                 .transition(.opacity)
         } else if !run.calcLines.isEmpty {
             CalcCard(lines: run.calcLines, material: !reduceTransparency)
-                .frame(width: cardFrame.width, alignment: .leading)
-                .offset(x: cardFrame.minX, y: cardFrame.minY)
+                .frame(width: slot.width, alignment: .leading)
+                .offset(x: slot.minX, y: slot.minY)
                 .transition(.opacity)
         }
     }
 
     /// Tells the mascot where to wait: beside the thing this beat is about, level with it.
-    private func report(_ region: CGRect?) {
+    private func report(_ region: CGRect?, lens: LessonLens?) {
         guard let mascotController else { return }
         guard let region else {
             mascotController.setDataFocus(nil)
             return
         }
-        let line = region.offsetBy(dx: frame.minX, dy: frame.minY)
-        let spot = MascotGuide.spot(beside: line, text: frame, bounds: bounds, bodySize: VoiceMascot.size)
+        // Beside the enlarged part when it stands apart from the question, so it is never covered.
+        let stands = lens.flatMap { $0.detached ? $0.rect : nil } ?? region
+        let line = stands.offsetBy(dx: frame.minX, dy: frame.minY)
+        var spot = MascotGuide.spot(beside: line, text: frame, bounds: bounds, bodySize: VoiceMascot.size)
+        if lens?.detached == true {
+            let half = CGFloat(VoiceMascot.size / 2)
+            let right = line.maxX + 10 + half
+            spot.x = right + half <= bounds.width ? right : max(half, line.minX - 10 - half)
+        }
         let center = MascotPoint(x: Double(spot.x + origin.x), y: Double(spot.y + origin.y))
         let shown = MascotPoint(x: Double(line.midX + origin.x), y: Double(line.midY + origin.y))
         let startedAt = Date().timeIntervalSinceReferenceDate
@@ -154,44 +197,50 @@ private struct Dim: View {
                             .position(lens.center)
                             .blendMode(.destinationOut)
                     }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .frame(width: hole.width + 8, height: hole.height + 4)
+                            .position(x: hole.midX, y: hole.midY)
+                            .blendMode(.destinationOut)
+                    }
                     .compositingGroup()
             }
             .transition(.opacity)
     }
 }
 
-/// The enlarged part: the same ink, larger, in a lifted rounded lens with the accent's edge.
+/// The enlarged part: the same ink, cropped to the part and drawn larger in a lifted rounded lens
+/// with the accent's edge. Beside the question, a thin line ties it to where it came from.
 private struct LensView: View {
     let image: NSImage
     let frame: CGRect
     let lens: LessonLens
 
     var body: some View {
-        let lensRect = CGRect(
-            x: lens.center.x - lens.size.width / 2, y: lens.center.y - lens.size.height / 2, width: lens.size.width, height: lens.size.height
-        )
-        let anchor = UnitPoint(x: lens.region.midX / max(frame.width, 1), y: lens.region.midY / max(frame.height, 1))
+        let lensRect = lens.rect
+        let cropX = lens.region.minX - 8, cropY = lens.region.minY - 1.5
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.black.opacity(0.92))
-                .frame(width: lensRect.width, height: lensRect.height)
-                .offset(x: lensRect.minX, y: lensRect.minY)
-                .shadow(color: .black.opacity(0.5), radius: 10, y: 3)
-            Image(nsImage: image)
-                .resizable()
-                .interpolation(.high)
-                .frame(width: frame.width, height: frame.height)
-                .scaleEffect(lens.scale, anchor: anchor)
-                .offset(x: lens.center.x - lens.region.midX, y: lens.center.y - lens.region.midY)
-                .mask(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .frame(width: lensRect.width, height: lensRect.height)
-                        .offset(x: lensRect.minX, y: lensRect.minY)
+            if lens.detached {
+                Path { path in
+                    path.move(to: CGPoint(x: lens.region.maxX + 4, y: lens.region.midY))
+                    path.addLine(to: CGPoint(x: lensRect.minX, y: lensRect.midY))
                 }
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.accentColor.opacity(0.7), lineWidth: 1.5)
-                .frame(width: lensRect.width, height: lensRect.height)
-                .offset(x: lensRect.minX, y: lensRect.minY)
+                .stroke(Color.accentColor.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [2, 5]))
+            }
+            ZStack(alignment: .topLeading) {
+                Color.black.opacity(0.92)
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: frame.width * lens.scale, height: frame.height * lens.scale)
+                    .offset(x: -cropX * lens.scale, y: -cropY * lens.scale)
+            }
+            .frame(width: lensRect.width, height: lensRect.height, alignment: .topLeading)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.accentColor.opacity(0.7), lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.5), radius: 10, y: 3)
+            .offset(x: lensRect.minX, y: lensRect.minY)
         }
         .frame(width: frame.width, height: frame.height, alignment: .topLeading)
         .position(x: frame.midX, y: frame.midY)
