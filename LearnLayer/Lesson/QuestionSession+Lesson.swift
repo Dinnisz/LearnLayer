@@ -106,7 +106,7 @@ extension QuestionSession {
         lessonRun = run
         lessonVoice = voice
         #if DEBUG
-        LessonDebugLog.write("LESSON doubt=\(doubt ?? "-") options=\(source.geometry.optionLetters) labels=\(source.geometry.figureLabels.map(\.text)) model=\(request.modelID)\n"
+        LessonDebugLog.write("LESSON doubt=\(doubt ?? "-") options=\(source.geometry.optionLetters) labels=\(source.geometry.figureLabels.map(\.text)) text=\(source.geometry.text.debugDescription) model=\(request.modelID)\n"
             + String(decoding: (try? JSONEncoder().encode(lesson)) ?? Data(), as: UTF8.self))
         #endif
         await run.play(
