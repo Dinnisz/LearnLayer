@@ -287,6 +287,8 @@ struct MascotLessonTests {
         let pt = MascotLessonPrompt.system(language: .pt)
         #expect(pt.contains("European Portuguese (pt-PT)"))
         #expect(pt.contains("NEVER RETELL THE SOLUTION"))
+        #expect(pt.contains("Never say the final answer") && pt.contains("physically exact"))
+        #expect(MascotLesson.minimumBeats == 3)
         #expect(pt.contains("crossOut") && pt.contains("\"option\"") && pt.contains("\"quote\"") && pt.contains("\"box\""))
         let en = MascotLessonPrompt.system(language: .en)
         #expect(!en.contains("pt-PT") && !en.contains("você"))
@@ -426,5 +428,35 @@ struct MascotLessonTests {
         #expect(session.isGuiding)
         session.stopGuide()
         #expect(!session.isGuiding && session.lessonRun == nil)
+    }
+}
+
+@Suite struct MascotLessonRoundEightTests {
+    private func lesson(_ beats: [MascotLesson.Beat]) -> MascotLesson { MascotLesson(beats: beats) }
+
+    @Test func theCorrectOptionIsNeverMarkedAndAnInventedUnitDropsTheCalc() {
+        var wrong = MascotLesson.Beat(kind: "explain", say: "Olha para as duas.", show: [
+            .init(op: "zoom", option: "B"), .init(op: "zoom", option: "C"),
+        ])
+        wrong.calc = MascotLesson.Calc(line: "65 ÷ 16 ≈ 4 átomos por grama", fly: nil)
+        let cleaned = lesson([wrong]).sanitized(withholding: "B")
+        #expect(cleaned.beats[0].show.map(\.option) == ["C"])
+        #expect(cleaned.beats[0].calc == nil)
+        #expect(lesson([wrong]).sanitized().beats[0].show.count == 2)
+    }
+
+    @Test func theOptionLetterComesFromTheWrittenAnswer() {
+        #expect(QuestionSession.optionLetter(in: "(b) 2,4") == "B")
+        #expect(QuestionSession.optionLetter(in: "x = 3") == nil)
+    }
+}
+
+@Suite struct MascotLessonQuoteLengthTests {
+    @Test func aLongQuoteIsCutToItsFirstSixWords() {
+        let long = "átomos de hidrogénio e o número de átomos de oxigénio"
+        let beat = MascotLesson.Beat(say: "Repara.", show: [.init(op: "zoom", quote: long)])
+        let cleaned = MascotLesson(beats: [beat]).sanitized()
+        #expect(cleaned.beats[0].show[0].quote == "átomos de hidrogénio e o número")
+        #expect(long.hasPrefix(cleaned.beats[0].show[0].quote ?? "?"))
     }
 }
