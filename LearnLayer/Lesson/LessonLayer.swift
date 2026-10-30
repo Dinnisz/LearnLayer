@@ -74,6 +74,8 @@ struct LessonLayer: View {
     let frame: CGRect
     var origin: CGPoint = .zero
     var bounds: CGSize = .zero
+    /// The statement's frame, when it is drawn beside the question: the lens stays clear of it too.
+    var statement: CGRect?
 
     @Environment(\.mascotController) private var mascotController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -120,7 +122,7 @@ struct LessonLayer: View {
     /// column and of the mascot's lane, and above the Dock. Nil when the stage is unknown.
     private var lensRoom: CGRect? {
         guard bounds.width > 0, bounds.height > 0 else { return nil }
-        let left = frame.width + 28
+        let left = max(frame.width, (statement?.maxX ?? 0) - frame.minX) + 28
         let right = bounds.width * 0.62 - frame.minX
         let top = 12 - frame.minY
         let bottom = bounds.height - 120 - frame.minY
@@ -286,6 +288,17 @@ private struct LensView: View {
                         .interpolation(.high)
                         .frame(width: cut.covers.width * lens.scale, height: cut.covers.height * lens.scale)
                         .offset(x: (cut.covers.minX - area.minX) * lens.scale, y: (cut.covers.minY - area.minY) * lens.scale)
+                        // The air either side is only there for ascenders: a neighbour's half-letter fades out instead of being cut.
+                        .mask(alignment: .topLeading) {
+                            let edge = min(0.45, LessonLens.padX / max(area.width, 1))
+                            LinearGradient(
+                                stops: [.init(color: .clear, location: 0), .init(color: .black, location: edge),
+                                        .init(color: .black, location: 1 - edge), .init(color: .clear, location: 1)],
+                                startPoint: .leading, endPoint: .trailing
+                            )
+                            .frame(width: lensRect.width, height: lensRect.height)
+                            .offset(x: -(cut.covers.minX - area.minX) * lens.scale, y: -(cut.covers.minY - area.minY) * lens.scale)
+                        }
                 }
             }
             .frame(width: lensRect.width, height: lensRect.height, alignment: .topLeading)
