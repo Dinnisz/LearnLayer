@@ -266,6 +266,24 @@ struct ProblemSolution: Codable {
         var text: String
         /// The same result in ASCII for checking ("sigma/(2*eps0)*(sqrt(R^2+z^2)-abs(z))"), or nil when it is not a formula.
         var expression: String?
+
+        init(text: String, expression: String?) {
+            self.text = text
+            self.expression = Self.formula(expression)
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            text = try container.decode(String.self, forKey: .text)
+            expression = Self.formula(try container.decodeIfPresent(String.self, forKey: .expression))
+        }
+
+        /// A model that cannot write JSON null writes the word: that is no formula (it was plotted as a curve).
+        private static func formula(_ raw: String?) -> String? {
+            guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !raw.isEmpty, !["null", "none", "nil", "n/a", "-"].contains(raw.lowercased()) else { return nil }
+            return raw
+        }
     }
 
     /// The part with this label, however the brackets are written ("c)", "(c)", "c").

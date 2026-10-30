@@ -42,9 +42,22 @@ nonisolated enum StatementQuotes {
             switch character {
             case "Ω", "Ω": "[ΩΩW]"
             case "µ", "μ": "[µμ]?"
-            default: NSRegularExpression.escapedPattern(for: String(character))
+            default:
+                if let italic = mathItalic(character) { "[\(character)\\x{\(String(italic.value, radix: 16))}]" }
+                else { NSRegularExpression.escapedPattern(for: String(character)) }
             }
         }.joined()
+    }
+
+    /// The mathematical italic letter a PDF may print for a plain one (a formula typeset in Cambria Math or
+    /// STIX writes "𝑅𝑇ℎ" where the typeset question's text, and so the model's quote, has "RTh").
+    private static func mathItalic(_ character: Character) -> Unicode.Scalar? {
+        guard character.isASCII, let scalar = character.unicodeScalars.first else { return nil }
+        switch scalar.value {
+        case 0x41...0x5A: return Unicode.Scalar(0x1D434 + scalar.value - 0x41)
+        case 0x61...0x7A: return scalar.value == 0x68 ? Unicode.Scalar(0x210E) : Unicode.Scalar(0x1D44E + scalar.value - 0x61)
+        default: return nil
+        }
     }
 
     /// Nothing that continues a word or a number sits just outside the match.
