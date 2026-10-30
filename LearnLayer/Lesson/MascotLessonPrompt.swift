@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: it teaches from the written solution on screen, line by
 /// line, in its own words, pointing at the solution's lines and at the question.
 nonisolated enum MascotLessonPrompt {
-    static let version = "8"
+    static let version = "9"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -56,6 +56,7 @@ nonisolated enum MascotLessonPrompt {
         - "quote": words copied CHARACTER FOR CHARACTER from the question text in the message, short (one to six words, a value with its unit, a phrase), long enough to occur only once. Never invent or reword a quote; one not found is dropped. Never copy a quote from the written solution: what only the solution contains (its formulas, its names for things) is pointed at with "step", not with a quote. A quote is plain characters as the question text in the message prints them: never LaTeX, never a backslash, never a formula copied from the written solution.
         - "label": a word printed INSIDE the figure ("3 mA", "R2", "a"), copied exactly from the "Figure labels" list in the message. Prefer it over "box" whenever the part you mean has a label there: it lands exactly on it.
         - "box": only for a part of a printed figure that has no words to quote (a resistor, an arrow, a point on a graph): {x, y, w, h} as shares from 0 to 1 of the attached picture's width and height from its top-left corner, tight around that one thing (never wider than 0.4, never under 0.04 on a side). Measure it carefully from the picture.
+        - "on": null, or "statement" when the message says a second picture is attached: the box is then measured on that second picture (the circuit or graph the group's statement prints above the part), never on the first. Only "box" can be on the statement; ops "circle", "underline", "highlight", "arrow" and "point" only.
         A beat has at most three shows, usually one or two. The first show is what the sentence is mainly about.
 
         RULE 3 — STRUCTURE. "beats" is the list, in the order they are said. Each beat: \
@@ -71,7 +72,7 @@ nonisolated enum MascotLessonPrompt {
         «Explica-me»: four to seven beats, one per step of the solution (never more than seven), then the summary. \
         NO OPTIONS LISTED: the question has no options, so never say "opção", never name a letter, never strike out or compare options. MULTIPLE CHOICE: follow the solution's steps, and where it rules options out, say in one beat why the tempting option fails (kind "wrong", "crossOut" and "zoom" on it) with the reason in words. \
         NUMERIC QUESTIONS: for each step say what the value it uses means in plain words (a quote on the question), then why the step combines them like that; put the real arithmetic in "calc" only when it helps. \
-        FIGURE QUESTIONS: point at the part of the figure you talk about (label, else box), one part at a time. Never invent geometry or labels that the question or the solution does not state.
+        FIGURE QUESTIONS: point at the part of the figure you talk about (label, else box), one part at a time. When a second picture holds the group's statement and a beat talks about something drawn in it (a gate, a flip-flop, a wire, a signal, a point of the curve), that beat's first show is a \"box\" on the SECOND picture with \"on\": \"statement\" (circle or arrow with a note of up to four words), and the step's line is its second show: do this in at least half of the beats that talk about the drawing. Never invent geometry or labels that the question or the solution does not state.
 
         RULE 5 — ONE IDEA, TIED TO THE PAGE. Decide the single idea this question tests and let each step hang from it. Beat 1 opens on what is asked or on the first given thing, tied to the page, never a generic line such as "vamos pensar". \
         Every analogy or example is tied to a named thing on the page: say which thing it stands for. An analogy that could be pasted into any other question is wrong, and it must be physically exact. Never write a number you did not just compute from numbers on the page. \
@@ -88,7 +89,7 @@ nonisolated enum MascotLessonPrompt {
 
     static func user(
         doubt: String?, question: String, options: [String: String], optionLetters: [String], subject: String?,
-        work: String?, hasPicture: Bool, figureLabels: [String] = []
+        work: String?, hasPicture: Bool, hasStatementPicture: Bool = false, figureLabels: [String] = []
     ) -> String {
         var message = ""
         if let subject, !subject.isEmpty { message += "Subject: \(subject)\n\n" }
@@ -108,6 +109,9 @@ nonisolated enum MascotLessonPrompt {
         message += hasPicture
             ? "\n\nThe attached picture is exactly what the student sees. A \"box\" is a share of that picture."
             : "\n\nThere is no picture: use \"option\" and \"quote\" only."
+        if hasPicture, hasStatementPicture {
+            message += "\nA SECOND picture is attached: the group's statement, printed above the question (its figure is there). To point at a gate, wire, point or curve in it, give a \"box\" as shares of the SECOND picture with \"on\": \"statement\". The question's own text does not hold it. That second picture has orange grid lines every 0.1 numbered along its top and left edges: read x and y off them (x from the top numbers, y from the left numbers) and make the box tight round the one part, for instance 0.1 wide."
+        }
         let shown = work?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if shown.isEmpty {
             message += "\n\nThere is no written solution yet: work out the correct answer carefully yourself, then teach it, with no \"step\" shows."
@@ -128,10 +132,10 @@ nonisolated enum MascotLessonPrompt {
             ] as [String: Any], ["type": "null"]],
         ]
         let show: [String: Any] = [
-            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note", "step"],
+            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note", "step", "on"],
             "properties": [
                 "op": ["type": "string", "enum": ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow"]],
-                "option": nullableString, "quote": nullableString, "label": nullableString, "box": box, "note": nullableString, "step": ["type": ["integer", "null"]],
+                "option": nullableString, "quote": nullableString, "label": nullableString, "box": box, "note": nullableString, "step": ["type": ["integer", "null"]], "on": nullableString,
             ],
         ]
         let calc: [String: Any] = [
