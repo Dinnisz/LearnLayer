@@ -201,6 +201,50 @@ struct MascotLessonTests {
         #expect(LessonGeometry.optionLines(in: "a. única linha").isEmpty)
     }
 
+    @Test func anOptionTakesItsLetterInAndStaysOffItsNeighbour() {
+        let lines: [String: CGRect] = [
+            "x1": CGRect(x: 60, y: 10, width: 80, height: 16), "x2": CGRect(x: 60, y: 40, width: 80, height: 16),
+            "x3": CGRect(x: 160, y: 40, width: 80, height: 16),
+        ]
+        let geometry = LessonGeometry(
+            size: CGSize(width: 400, height: 200), text: "A. x1\nB. x2\nC. x3", quoteRects: { lines[$0].map { [$0] } ?? [] }
+        )
+        // A's letter lies about two lines and a half left of its words.
+        let a = geometry.region(for: .init(op: "zoom", option: "A"))!
+        #expect(abs(a.minX * 400 - 21.6) < 0.01 && abs(a.maxX * 400 - 140) < 0.01)
+        // C sits right of B on the same row: its letter does not reach into B.
+        let c = geometry.region(for: .init(op: "zoom", option: "C"))!
+        #expect(c.minX * 400 >= 142 - 0.01)
+    }
+
+    @Test func aTallOptionIsGrownOnlyWhenItsInkReachesTheLineEdge() {
+        let lines: [String: CGRect] = ["x1": CGRect(x: 10, y: 10, width: 100, height: 20), "x2": CGRect(x: 10, y: 44, width: 100, height: 20)]
+        // Ink down to row 16 (y 32): past the 30 where the line ends, so the first option is taller than its line.
+        var alpha = [UInt8](repeating: 0, count: 100 * 100)
+        for row in 5..<17 { for column in 5..<55 { alpha[row * 100 + column] = 255 } }
+        for row in 22..<32 { for column in 5..<55 { alpha[row * 100 + column] = 255 } }
+        var geometry = LessonGeometry(
+            size: CGSize(width: 200, height: 200), text: "A. x1\nB. x2", quoteRects: { lines[$0].map { [$0] } ?? [] }
+        )
+        geometry.ink = QuestionInkMap(width: 100, height: 100, alpha: alpha)
+        let a = geometry.region(for: .init(op: "zoom", option: "A"))!
+        #expect(a.maxY * 200 > 30.5)
+    }
+
+    @Test func aPlainOptionIsNotGrownIntoAnEmptyGap() {
+        let lines: [String: CGRect] = ["x1": CGRect(x: 10, y: 10, width: 100, height: 20), "x2": CGRect(x: 10, y: 44, width: 100, height: 20)]
+        // Ink only where the two lines are: 100 × 100 grid, rows 5–13 (words end at y 26, above the line edge) and 22–32 (the lines at 10–30 and 44–64 of a 200-high picture).
+        var alpha = [UInt8](repeating: 0, count: 100 * 100)
+        for row in 5..<13 { for column in 5..<55 { alpha[row * 100 + column] = 255 } }
+        for row in 22..<32 { for column in 5..<55 { alpha[row * 100 + column] = 255 } }
+        var geometry = LessonGeometry(
+            size: CGSize(width: 200, height: 200), text: "A. x1\nB. x2", quoteRects: { lines[$0].map { [$0] } ?? [] }
+        )
+        geometry.ink = QuestionInkMap(width: 100, height: 100, alpha: alpha)
+        let a = geometry.region(for: .init(op: "zoom", option: "A"))!
+        #expect(abs(a.maxY * 200 - 30) < 0.01)
+    }
+
     @Test func theLensGrowsTheThingAndStaysInsideTheQuestion() {
         let bounds = CGSize(width: 500, height: 300)
         let near = LessonLens.make(region: CGRect(x: 440, y: 250, width: 50, height: 20), in: bounds)

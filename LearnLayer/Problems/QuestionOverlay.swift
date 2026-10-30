@@ -659,6 +659,7 @@ struct QuestionPanel: View {
             }
             dependencies(of: part)
             if answerIsAbove(part) { wideAnswer(part) }
+            explainEntry
             if let figureWidth {
                 HStack(alignment: .top, spacing: columnGap) {
                     SolutionOverview(session: session, part: part, compact: true, showsAnswer: !answerIsAbove(part))
@@ -856,6 +857,7 @@ struct QuestionPanel: View {
                     .frame(width: 300)
             }
         }
+        explainEntry
         SolutionOverview(session: session, part: part, compact: compact, showsAnswer: session.part.map { !answerIsAbove($0) } ?? true)
     }
 
@@ -957,6 +959,24 @@ struct QuestionPanel: View {
     }
 
     /// The other options, small, so the student can switch.
+    /// The mascot's explanation, one tap from the answer: it used to sit in the footer, under every step.
+    /// The written resolution comes in on its own; the mascot explains it only when asked.
+    @ViewBuilder
+    private var explainEntry: some View {
+        if session.mode == .solution, !session.guideSteps.isEmpty || session.isGuiding {
+            Button { explainSteps() } label: {
+                Text(session.isGuiding ? "Stop Explaining" : "Explain It to Me")
+                    .font(.system(size: compact ? 12 : 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Color.accentColor.opacity(0.85), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 2)
+        }
+    }
+
     private var footer: some View {
         Group {
             if compact {
@@ -991,10 +1011,6 @@ struct QuestionPanel: View {
         if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Show the graph") { session.toggleGraph() } }
         if session.canDrawTiming {
             Button(session.showsTiming ? "Hide Waveforms" : "Draw Waveforms") { session.toggleTiming() }
-        }
-        if session.mode == .solution, !session.guideSteps.isEmpty || session.isGuiding {
-            // The written resolution comes in on its own; the mascot explains it only when asked.
-            Button(session.isGuiding ? "Stop Explaining" : "Explain It to Me") { explainSteps() }
         }
         if !session.solvedByStrongerModel, !session.isConfirming {
             Button("Explain Better") { session.solveWithStrongerModel() }
