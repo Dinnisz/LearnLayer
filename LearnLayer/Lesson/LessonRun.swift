@@ -151,7 +151,10 @@ final class LessonRun {
         var placed: [Mark] = []
         for show in shows {
             if let rect = geometry.region(for: show) {
-                placed.append(Mark(op: show.op, rect: rect, note: show.note?.trimmingCharacters(in: .whitespacesAndNewlines)))
+                // An enlarged formula is shown whole: the box the model drew only says which part of it.
+                let drawn = show.op == "zoom" && show.box != nil && show.quote == nil && show.label == nil && show.option == nil
+                    ? geometry.lineAround(rect) : rect
+                placed.append(Mark(op: show.op, rect: drawn, note: show.note?.trimmingCharacters(in: .whitespacesAndNewlines)))
             } else {
                 droppedMarks += 1
             }

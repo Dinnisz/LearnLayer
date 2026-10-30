@@ -58,10 +58,10 @@ enum MascotLessonProvider {
     /// The lesson for a request: the recorded one when replaying, else one model call.
     static func fetch(_ request: LessonRequest) async throws -> MascotLesson {
         if let override {
-            return try await override(request).sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption)
+            return try await override(request).sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption, hasOptions: !request.optionLetters.isEmpty)
         }
         #if DEBUG
-        if let recorded = replayedLesson { return try recorded.sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption) }
+        if let recorded = replayedLesson { return try recorded.sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption, hasOptions: !request.optionLetters.isEmpty) }
         #endif
         return try await lesson(for: request)
     }
@@ -86,7 +86,7 @@ enum MascotLessonProvider {
                 #if DEBUG
                 LessonDebugLog.write("RAW \(content.prefix(4000))")
                 #endif
-                let lesson = try MascotLesson.decode(from: content).sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption)
+                let lesson = try MascotLesson.decode(from: content).sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption, hasOptions: !request.optionLetters.isEmpty)
                 // One beat is not a lesson: ask once more, and play what came back only if the second try is no better.
                 if lesson.beats.count < MascotLesson.minimumBeats, attempt == 0 { lastError = MascotLesson.LessonFailure.empty; continue }
                 return lesson

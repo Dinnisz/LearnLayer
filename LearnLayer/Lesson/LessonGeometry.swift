@@ -113,6 +113,21 @@ struct LessonGeometry {
         return nil
     }
 
+    /// A box the model drew on a printed formula, widened to the whole line of ink it sits on, so the
+    /// lens shows the formula and not a fragment cut through a letter; the mark itself keeps the exact
+    /// box. A box on a figure stays as it is, a row across a figure is not one thing.
+    func lineAround(_ rect: CGRect) -> CGRect {
+        guard let ink, size.width > 1, size.height > 1 else { return rect }
+        let box = CGRect(x: rect.minX * size.width, y: rect.minY * size.height, width: rect.width * size.width, height: rect.height * size.height)
+        guard !figureRects.contains(where: { $0.intersects(box) }), !figureLabels.contains(where: { $0.rect.intersects(box) }) else { return rect }
+        let band = CGRect(x: 0, y: rect.minY, width: 1, height: rect.height)
+        guard let row = ink.tightBounds(in: band) else { return rect }
+        let wide = rect.union(CGRect(x: row.minX - 0.01, y: rect.minY, width: row.width + 0.02, height: rect.height))
+            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        // A line that fills the picture is no closer-up than the picture.
+        return wide.width <= 0.85 ? wide : rect
+    }
+
     private static func squeezed(_ text: String) -> String {
         text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
             .filter { !$0.isWhitespace && !"ωΩ".contains($0) }
