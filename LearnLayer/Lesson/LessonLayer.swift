@@ -16,15 +16,22 @@ struct LessonLens: Equatable {
     /// True when the lens sits in the free room beside the question instead of over it.
     var detached = false
 
-    var size: CGSize { CGSize(width: (region.width + 16) * scale, height: (region.height + 3) * scale) }
+    /// Air round the enlarged part: a line's box is as tight as its letters, so a little more shows
+    /// the ascenders and the next row is not let in.
+    static let padX: CGFloat = 8
+    static let padY: CGFloat = 4
+    /// How far a line's box sits below the ink of its words, in the question's own units.
+    static let inkLift: CGFloat = 2.5
+
+    var size: CGSize { CGSize(width: (region.width + 16) * scale, height: (region.height + 2 * Self.padY) * scale) }
 
     /// How big to enlarge `region` in a question drawn in `bounds`: its width up to about half of the
     /// question's, but between 1.5 and 2.6 times, and never more than fits.
     static func make(region: CGRect, in bounds: CGSize) -> LessonLens {
-        let fits = min((bounds.width - 12) / max(region.width + 16, 1), (bounds.height - 8) / max(region.height + 3, 1))
+        let fits = min((bounds.width - 12) / max(region.width + 16, 1), (bounds.height - 8) / max(region.height + 2 * padY, 1))
         let wanted = 0.8 * bounds.width / max(region.width, 1)
         let scale = max(1, min(2.4, max(1.8, wanted), fits))
-        let half = CGSize(width: (region.width + 16) * scale / 2, height: (region.height + 3) * scale / 2)
+        let half = CGSize(width: (region.width + 16) * scale / 2, height: (region.height + 2 * Self.padY) * scale / 2)
         // Kept inside the question, so it grows toward the room there is.
         let x = min(max(region.midX, half.width + 4), max(half.width + 4, bounds.width - half.width - 4))
         let y = min(max(region.midY, half.height + 2), max(half.height + 2, bounds.height - half.height - 2))
@@ -38,7 +45,7 @@ struct LessonLens: Equatable {
     /// nil, or too narrow to read from, falls back to `make(region:in:)`.
     static func make(region: CGRect, in bounds: CGSize, room: CGRect?) -> LessonLens {
         guard let room, room.width >= 200, room.height >= 60 else { return make(region: region, in: bounds) }
-        let across = max(region.width + 16, 1), down = max(region.height + 3, 1)
+        let across = max(region.width + 16, 1), down = max(region.height + 2 * padY, 1)
         let fits = min(room.width / across, room.height / down)
         let scale = max(1, min(2.6, max(1.6, 420 / across), fits))
         let size = CGSize(width: across * scale, height: down * scale)
@@ -216,9 +223,26 @@ private struct LensView: View {
     let frame: CGRect
     let lens: LessonLens
 
+    /// The part of the picture that lies in `area` (the question's frame units), cut in pixels, and the
+    /// part of `area` it really covers: near the picture's edge there is less than was asked for.
+    static func crop(_ image: NSImage, frame: CGRect, area: CGRect) -> (piece: CGImage, covers: CGRect)? {
+        guard frame.width > 1, frame.height > 1, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let covers = area.intersection(CGRect(x: 0, y: 0, width: frame.width, height: frame.height))
+        guard !covers.isNull, covers.width > 0.5, covers.height > 0.5 else { return nil }
+        let px = CGFloat(cg.width) / frame.width, py = CGFloat(cg.height) / frame.height
+        let rect = CGRect(x: covers.minX * px, y: covers.minY * py, width: covers.width * px, height: covers.height * py).integral
+            .intersection(CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        guard !rect.isEmpty, let piece = cg.cropping(to: rect) else { return nil }
+        return (piece, covers)
+    }
+
     var body: some View {
         let lensRect = lens.rect
-        let cropX = lens.region.minX - 8, cropY = lens.region.minY - 1.5
+        // A line's box sits a little below the ink of its words: the picture is read that much higher.
+        let area = CGRect(
+            x: lens.region.minX - LessonLens.padX, y: lens.region.minY - LessonLens.padY - LessonLens.inkLift,
+            width: lens.region.width + 2 * LessonLens.padX, height: lens.region.height + 2 * LessonLens.padY
+        )
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         ZStack(alignment: .topLeading) {
             if lens.detached {
@@ -230,11 +254,13 @@ private struct LensView: View {
             }
             ZStack(alignment: .topLeading) {
                 Color.black.opacity(0.92)
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: frame.width * lens.scale, height: frame.height * lens.scale)
-                    .offset(x: -cropX * lens.scale, y: -cropY * lens.scale)
+                if let cut = Self.crop(image, frame: frame, area: area) {
+                    Image(decorative: cut.piece, scale: 1)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: cut.covers.width * lens.scale, height: cut.covers.height * lens.scale)
+                        .offset(x: (cut.covers.minX - area.minX) * lens.scale, y: (cut.covers.minY - area.minY) * lens.scale)
+                }
             }
             .frame(width: lensRect.width, height: lensRect.height, alignment: .topLeading)
             .clipShape(shape)

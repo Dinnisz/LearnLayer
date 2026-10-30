@@ -62,7 +62,7 @@ struct LessonGeometry {
            !letter.isEmpty {
             if let rect = optionRects[letter] { return normalized(rect) }
             if let line = optionLines[letter], let union = Self.union(quoteRects(line)) {
-                return normalized(grown(union, letter: letter))
+                return normalized(withLetter(grown(union, letter: letter), letter: letter, lineHeight: union.height))
             }
         }
         if let label = show.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty,
@@ -126,7 +126,29 @@ struct LessonGeometry {
         let room = nextTop - 2 - rect.maxY
         // Only into a gap that is the option's own: no more than about one more line of it.
         guard room > 0, room <= rect.height * 1.6 else { return rect }
+        // A plain one-line option does not reach its line's lower edge: growing it would only push a
+        // mark's centre below the words. A tall formula (a fraction) has ink right at that edge.
+        if let ink {
+            let edge = CGRect(
+                x: rect.minX / size.width, y: (rect.maxY - 1.5) / size.height,
+                width: rect.width / size.width, height: 2 / size.height
+            )
+            if ink.tightBounds(in: edge) == nil { return rect }
+        }
         return CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + room)
+    }
+
+    /// The option's own letter ("C.") sits just left of the words the line was found by: take it in, so
+    /// an enlarged option reads whole, but never into a neighbouring option on the same row.
+    private func withLetter(_ rect: CGRect, letter: String, lineHeight: CGFloat) -> CGRect {
+        var left = max(0, rect.minX - lineHeight * 2.4)
+        for (other, line) in optionLines where other != letter {
+            guard let found = Self.union(quoteRects(line)), found.minX < rect.minX,
+                  found.maxY > rect.minY, found.minY < rect.maxY else { continue }
+            left = max(left, found.maxX + 2)
+        }
+        guard left < rect.minX else { return rect }
+        return CGRect(x: left, y: rect.minY, width: rect.maxX - left, height: rect.height)
     }
 
     /// The share of the picture a box covers, or nil when it is not a believable box.
