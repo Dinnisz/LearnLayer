@@ -318,14 +318,17 @@ struct MascotLessonTests {
         #expect(JSONSerialization.isValidJSONObject(MascotLessonPrompt.schema))
     }
 
-    @Test func anOpenQuestionIsTaughtByTheCheapModelAndAnUnsolvedOneByItsRoute() {
+    @Test func aSolvedWalkIsTaughtByTheStrongModelADoubtByTheCheapOneAndAnUnsolvedByItsRoute() {
         func request(work: String?, strong: Bool) -> LessonRequest {
             LessonRequest(
                 doubt: nil, questionText: "q", optionLines: [:], optionLetters: [], subject: nil, work: work, solutionTexts: [],
                 picture: nil, language: .pt, needsStrongModel: strong
             )
         }
-        #expect(request(work: "steps", strong: true).modelID == AISettings.defaultModel)
+        #expect(request(work: "steps", strong: false).modelID == AISettings.strongModel)
+        var doubtful = request(work: "steps", strong: true)
+        doubtful.doubt = "porquê?"
+        #expect(doubtful.modelID == AISettings.defaultModel)
         #expect(request(work: nil, strong: true).modelID == AISettings.strongModel)
         #expect(request(work: nil, strong: false).modelID == AISettings.defaultModel)
         // The solution is part of what is taught: a new one is a new lesson; the route is not.
