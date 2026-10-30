@@ -255,6 +255,7 @@ struct SolutionOverview: View {
         .background(RoundedRectangle(cornerRadius: 9).fill(taught ? Color.accentColor.opacity(0.22) : .white.opacity(selected ? 0.07 : 0)))
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.accentColor.opacity(taught ? 0.9 : 0), lineWidth: 1.5))
         .opacity(session.lessonStep == nil || taught ? 1 : 0.45)
+        .id(index)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.86), value: taught)
         .contentShape(Rectangle())
         .onHover { session.hover(step: index, $0) }
@@ -341,6 +342,8 @@ struct FitToHeight<Content: View>: View {
     var reportsFit = false
     /// Told the content's own height, unscaled.
     var onNaturalHeight: ((CGFloat) -> Void)?
+    /// A row id (`SolutionOverview.rowID`) to bring into view when the panel scrolls.
+    var focus: Int?
     @ViewBuilder let content: Content
 
     @State private var natural: CGFloat = 0
@@ -354,7 +357,13 @@ struct FitToHeight<Content: View>: View {
         let needsScroll = natural * scale > height + 1
         Group {
             if needsScroll {
-                ScrollView(.vertical, showsIndicators: false) { scaled }
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical, showsIndicators: false) { scaled }
+                        .onChange(of: focus) { _, row in
+                            guard let row else { return }
+                            withAnimation(.spring(response: 0.5, dampingFraction: 0.9)) { proxy.scrollTo(row, anchor: .center) }
+                        }
+                }
             } else {
                 scaled
             }
