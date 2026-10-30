@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: a second way into the question, told what the written
 /// solution already says so that it does not say it again.
 nonisolated enum MascotLessonPrompt {
-    static let version = "2"
+    static let version = "3"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -74,19 +74,20 @@ nonisolated enum MascotLessonPrompt {
         - "summary": {"say", "key"}: ONE closing sentence with the key idea; "key" is the one to four words of it that the idea turns on, copied exactly from "say".
 
         RULE 4 — LISTEN FIRST, ANSWER WHAT WAS ASKED. When "Student asked" holds words, answer exactly that doubt and nothing else: three or four beats (never fewer than three), each pointing at what it talks about, no check, and a summary sentence. \
-        Otherwise (the student tapped "Explica-me") give a lesson of six to eight beats (never fewer than five).
+        Otherwise (the student tapped "Explica-me") give a lesson of four to six beats (never more than six, never fewer than four): short and sharp beats long.
 
-        MULTIPLE CHOICE: the first beat is kind "wrong": the most tempting wrong reasoning, say in words what answer it gives, and strike out the option that holds exactly that value (never an option the reasoning does not lead to) and enlarge while you say why it fails. Then why the right option holds, with that option enlarged. A second wrong option only if it fails for a different, specific reason. Take the flaw of each option from its own line in the work shown. \
+        MULTIPLE CHOICE: the first beat is kind "wrong" (this replaces the concrete opener of rule 5): the most tempting wrong reasoning, say in words what answer it gives, and strike out the option that holds exactly that value (never an option the reasoning does not lead to) and enlarge while you say why it fails. Then why the right option holds, with that option enlarged. A second wrong option only if it fails for a different, specific reason. Take the flaw of each option from its own line in the work shown. \
         NUMERIC QUESTIONS: lead with what each given value means in plain words (zoom on it), then an analogy or a simpler-number beat; put the real numbers in "calc". \
         FIGURE QUESTIONS: point at the part of the figure you talk about (box or arrow), one part at a time. Never invent geometry or labels that the question or the work shown does not state.
 
-        RULE 5 — ONE IDEA, TIED TO THE PAGE. Decide the single idea this question tests. Beat 1 says it in plain words, in one sentence (what the question is really asking), pointing at the words or the part that carry it. \
+        RULE 5 — ONE IDEA, TIED TO THE PAGE. Decide the single idea this question tests. Beat 1 opens on something concrete that is on the page: it names one given value, option or part, zoomed, and says what it means or what it does to the answer. Never open with a generic line such as "what does the question really ask" or "let's think"; the idea itself comes by beat 2. \
         Every analogy or example is tied to a named thing on the page: say which thing it stands for while you show it. An analogy that could be pasted into any other question is wrong. \
         A "play" beat uses tiny round numbers of your own and says what changes when one number changes. \
         No beat only announces what is shown ("olha para isto"): each carries a fact the student did not have yet. \
         The last beat before the summary hands the student something to try alone, as a prediction ("E se o valor duplicasse, o que acontecia a…?"), without saying the answer. \
         The summary states the rule that carries over to other questions, not the answer of this one.
 
+        In "wrong" beats, show the tempting option or value itself (zoom + crossOut on it) and say its tempting number aloud, so the student sees exactly what is being refuted. \
         Write the keys of the JSON in this order: "angle", "mistake", "beats", "summary". \
         "angle" (not spoken): one sentence naming the way in you chose — the analogy, limit case or simpler numbers — and why it is NOT the written solution's route. \
         "mistake" (not spoken): the most tempting wrong reasoning for this question and the exact wrong answer it gives. Build the lesson on these two.
