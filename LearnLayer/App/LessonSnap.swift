@@ -89,6 +89,7 @@ enum LessonSnap {
                 to: output.appendingPathComponent(name + ".png"),
                 pose: { source in
                     if target == 0 { print("  part: \(session.part?.label ?? "nil") state: \(session.state) label: \(question.label)") }
+                    if target == 0 { print("  options: \(source.geometry.optionLetters) lines=\(source.geometry.optionLines) rects=\(source.geometry.optionRects.keys.sorted()) text=\(source.geometry.text.debugDescription)") }
                     if target == 0 { print("  figure labels: \(source.geometry.figureLabels.map { $0.text.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: ".") + "=" + $0.text })") }
                     run.pose(lesson, beat: target, geometry: source.geometry)
                 }, settlePasses: 20, viaRenderer: !arguments.contains("-viaWindow")

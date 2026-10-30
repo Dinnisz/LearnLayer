@@ -28,6 +28,15 @@ struct StatementQuotesTests {
         #expect(StatementQuotes.ranges(of: "3 kΩ", in: sheet).isEmpty)
     }
 
+    @Test func plainLettersMatchTheMathItalicOnesAPDFPrints() {
+        let page = "A. \u{1D445}\u{1D447}\u{210E} = 3 \u{1D458}Ω \u{1D452} \u{1D449}\u{1D447}\u{210E} = 6 \u{1D449}\nB. other"
+        let found = StatementQuotes.ranges(of: "RTℎ = 3 kΩ e VTℎ = 6 V", in: page)
+        #expect(found.count == 1)
+        // Plain letters still match plain letters, and a different letter does not match.
+        #expect(StatementQuotes.ranges(of: "RTℎ = 3", in: "RTℎ = 3").count == 1)
+        #expect(StatementQuotes.ranges(of: "XTℎ = 3", in: page).isEmpty)
+    }
+
     @Test func aQuoteNotInTheStatementIsNotFound() {
         #expect(StatementQuotes.ranges(of: "v0 = 15 m/s", in: statement).isEmpty)
         #expect(StatementQuotes.ranges(of: "12 metros por segundo", in: statement).isEmpty)

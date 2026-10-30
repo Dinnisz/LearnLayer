@@ -17,6 +17,13 @@ struct FunctionPlotTests {
         #expect(graph?.isDrawable == true)
     }
 
+    @Test func theWordNullIsNotAnAnswerFormulaAndIsNeverPlotted() {
+        let nulled = part(#"{"label":"2","asks":"Escolha.","answer":{"text":"(B) 2 kΩ","expression":"null"}}"#)
+        #expect(nulled.answer.expression == nil)
+        #expect(part(#"{"label":"2","asks":"x","answer":{"text":"y","expression":" None "}}"#).answer.expression == nil)
+        #expect(part(#"{"label":"2","asks":"x","answer":{"text":"y","expression":"2*x+1"}}"#).answer.expression == "2*x+1")
+    }
+
     @Test func usesTheIntervalTheQuestionGives() {
         let question = "Considere a função f(x) = x^2 no intervalo [0, 4]."
         let graph = FunctionPlot.graph(question: question, subject: "Matemática A", part: part(#"{"label":"1.","asks":"Esboce.","answer":{"text":""}}"#))
