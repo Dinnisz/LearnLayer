@@ -30,13 +30,15 @@ struct LessonRequest {
         return APICallLog.id(for: [MascotLessonPrompt.version, language.rawValue, questionText, doubt, work ?? ""].joined(separator: "|"))
     }
 
-    /// Haiku teaches a solved question; a question nobody solved yet follows the usual route.
+    /// The whole walk through a solved question is the lesson, so it is Sonnet's (its quotes land on the page and
+    /// it gives the why, where Haiku's were dropped or procedural); a doubt about a solved one is Haiku's.
+    /// A question nobody solved yet follows the usual route.
     var modelID: String {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "-lessonModel"), index + 1 < arguments.count { return arguments[index + 1] }
         #endif
-        guard work?.isEmpty ?? true else { return AISettings.defaultModel }
+        guard work?.isEmpty ?? true else { return doubt == nil ? AISettings.strongModel : AISettings.defaultModel }
         return VoiceTutorRouting.modelID(needsStrongModel: needsStrongModel)
     }
 }
