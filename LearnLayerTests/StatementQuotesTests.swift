@@ -19,6 +19,15 @@ struct StatementQuotesTests {
         #expect(ranges.first.map { text($0, in: statement) } == "v0 = 12 m/s")
     }
 
+    @Test func ohmAndMicroSignsMatchWhatTheSymbolFontGivesOut() {
+        let sheet = "1 kW\n2 kW\nR1 = 15 kW e C = 100 F"
+        #expect(StatementQuotes.ranges(of: "1 kΩ", in: sheet).map { text($0, in: sheet) } == ["1 kW"])
+        #expect(StatementQuotes.ranges(of: "15 kΩ", in: sheet).count == 1)
+        #expect(StatementQuotes.ranges(of: "100 µF", in: sheet).map { text($0, in: sheet) } == ["100 F"])
+        #expect(StatementQuotes.ranges(of: "100 µF", in: "C = 100 µF").count == 1)
+        #expect(StatementQuotes.ranges(of: "3 kΩ", in: sheet).isEmpty)
+    }
+
     @Test func aQuoteNotInTheStatementIsNotFound() {
         #expect(StatementQuotes.ranges(of: "v0 = 15 m/s", in: statement).isEmpty)
         #expect(StatementQuotes.ranges(of: "12 metros por segundo", in: statement).isEmpty)

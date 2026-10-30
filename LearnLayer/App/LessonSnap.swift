@@ -70,7 +70,10 @@ enum LessonSnap {
             StageCheck.snapshot(
                 session: session, question: question.groupText, exam: question, page: page, size: size,
                 to: output.appendingPathComponent(name + ".png"),
-                pose: { source in run.pose(lesson, beat: target, geometry: source.geometry) }, settlePasses: 20, viaRenderer: !arguments.contains("-viaWindow")
+                pose: { source in
+                    if target == 0 { print("  figure labels: \(source.geometry.figureLabels.map { $0.text.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: ".") + "=" + $0.text })") }
+                    run.pose(lesson, beat: target, geometry: source.geometry)
+                }, settlePasses: 20, viaRenderer: !arguments.contains("-viaWindow")
             )
             print("lessonSnap: \(name) marks=\(run.marks.map(\.op)) dropped=\(run.droppedMarks)")
         }
