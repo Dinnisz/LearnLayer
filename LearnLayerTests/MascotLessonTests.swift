@@ -157,6 +157,22 @@ struct MascotLessonTests {
         #expect(snapped != nil && snapped!.width < 0.25 && snapped!.minX > 0.1 && snapped!.minX < 0.2)
     }
 
+    @Test func anEnlargedFormulaIsShownWholeButAFigureBoxIsNot() {
+        // 20 × 10 cells; one line of ink in row 2, cells x 3...15, and a separate row 6 at x 3...5.
+        var alpha = [UInt8](repeating: 0, count: 200)
+        for x in 3...15 { alpha[2 * 20 + x] = 255 }
+        for x in 3...5 { alpha[6 * 20 + x] = 255 }
+        var geometry = LessonGeometry(size: CGSize(width: 200, height: 100), text: "", quoteRects: { _ in [] })
+        geometry.ink = QuestionInkMap(width: 20, height: 10, alpha: alpha)
+        let part = CGRect(x: 0.3, y: 0.2, width: 0.2, height: 0.1)
+        let whole = geometry.lineAround(part)
+        #expect(whole.minX < 0.17 && whole.maxX > 0.78 && abs(whole.minY - part.minY) < 1e-9 && abs(whole.height - part.height) < 1e-9)
+        // Another line is not let in: the band is the box's own height.
+        #expect(geometry.lineAround(CGRect(x: 0.1, y: 0.6, width: 0.2, height: 0.1)).maxX < 0.4)
+        geometry.figureRects = [CGRect(x: 0, y: 0, width: 200, height: 40)]
+        #expect(geometry.lineAround(part) == part)
+    }
+
     @Test func theQuestionInkMapSeesTheQuestionsOwnPicture() throws {
         let image = NSImage(size: CGSize(width: 200, height: 100), flipped: false) { _ in
             NSColor.white.setFill()
@@ -458,5 +474,24 @@ struct MascotLessonTests {
         let cleaned = MascotLesson(beats: [beat]).sanitized()
         #expect(cleaned.beats[0].show[0].quote == "átomos de hidrogénio e o número")
         #expect(long.hasPrefix(cleaned.beats[0].show[0].quote ?? "?"))
+    }
+}
+
+@Suite struct MascotLessonNineTests {
+    @Test func aQuestionWithoutOptionsLosesBeatsThatTalkAboutOptionsAndLatexQuotes() {
+        let beats = [
+            MascotLesson.Beat(say: "Repara no termo A barra B.", show: [.init(op: "zoom", quote: "AB\\bar{C}"), .init(op: "underline", quote: "ABC")]),
+            MascotLesson.Beat(say: "A opção B tem um C negado.", show: [.init(op: "crossOut", option: "B")]),
+            MascotLesson.Beat(say: "Imagina B desligado."),
+        ]
+        let cleaned = MascotLesson(beats: beats).sanitized(hasOptions: false)
+        #expect(cleaned.beats.map(\.say) == ["Repara no termo A barra B.", "Imagina B desligado."])
+        #expect(cleaned.beats[0].show.map(\.quote) == ["ABC"])
+        #expect(MascotLesson(beats: beats).sanitized().beats.count == 3)
+    }
+
+    @Test func theVoiceNeverReadsLatex() {
+        #expect(MascotLesson.spokenWithoutLatex("o termo A\\bar{B}, e o que sobra?") == "o termo A B negado, e o que sobra?")
+        #expect(MascotLesson.spokenWithoutLatex("sem comandos") == "sem comandos")
     }
 }

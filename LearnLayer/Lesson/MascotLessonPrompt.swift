@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: a second way into the question, told what the written
 /// solution already says so that it does not say it again.
 nonisolated enum MascotLessonPrompt {
-    static let version = "3"
+    static let version = "4"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -59,7 +59,7 @@ nonisolated enum MascotLessonPrompt {
         - "arrow": a hand-drawn arrow pointing at it, with a "note" of at most four words.
         Targets (give exactly one of "option", "quote", "label", "box" in a show; the others null):
         - "option": the letter of an answer option ("A", "B", "C", "D"), when the question has options (listed in the message). Prefer it over a quote for options.
-        - "quote": words copied CHARACTER FOR CHARACTER from the question text in the message, short (one to six words, a value with its unit, a phrase), long enough to occur only once. Never invent or reword a quote; one not found is dropped.
+        - "quote": words copied CHARACTER FOR CHARACTER from the question text in the message, short (one to six words, a value with its unit, a phrase), long enough to occur only once. Never invent or reword a quote; one not found is dropped. A quote is plain characters as the question text in the message prints them: never LaTeX, never a backslash, never a formula copied from the written solution.
         - "label": a word printed INSIDE the figure ("3 mA", "R2", "a"), copied exactly from the "Figure labels" list in the message. Prefer it over "box" whenever the part you mean has a label there: it lands exactly on it.
         - "box": only for a part of a printed figure that has no words to quote (a resistor, an arrow, a point on a graph): {x, y, w, h} as shares from 0 to 1 of the attached picture's width and height from its top-left corner, tight around that one thing (never wider than 0.4, never under 0.04 on a side). Measure it carefully from the picture.
         A beat has at most three shows, usually one or two. The first show is what the sentence is mainly about.
@@ -69,21 +69,21 @@ nonisolated enum MascotLessonPrompt {
         - "say": one or two SHORT spoken sentences, at most 22 words in all (it is spoken while the picture changes; a long beat loses the picture). Spoken language: ("Repara que…", "Imagina que…"). \
         No LaTeX, no symbols, no formulas written out: say a formula in words; numbers and units the way they are spoken ("doze metros por segundo"). Do not say a letter of an option unless that option is in "show".
         - "kind": "explain" (default), "wrong" (a wrong reasoning or option and why it fails — use "crossOut"), "play" (numbers: simpler values, or one value changed and what happens), "check" (see below).
-        - "calc": null, or {"line", "fly"}: "line" is one line of plain arithmetic with round numbers, no words (a unit of at most four letters only if the page prints it), at most about 30 characters, like "6 ÷ 2 = 3 A" — every number must really add up, it is checked and dropped if not; "fly" is words copied exactly from the question (a value with its unit) whose chip flies into the line to show where the number comes from, or null. At most two beats with a calc.
+        - "calc": null, or {"line", "fly"}: "line" is one line of plain arithmetic with round numbers, no words (a unit of at most four letters only if the page prints it), at most about 30 characters, like "6 ÷ 2 = 3 A" — every number must really add up, it is checked and dropped if not; "fly" is words copied exactly from the question (a value with its unit) whose chip flies into the line to show where the number comes from, or null. At most two beats with a calc, and none at all unless the question itself asks to compute with numbers (never for a yes/no, a proof, a "show that" or a conceptual question).
         - "check": null, except for at most one beat in a lesson of five or more beats: {"ask", "options", "correct", "right", "wrong"}: "say" is a short lead-in ("Antes de continuarmos, diz-me:"), "ask" is the question, said aloud, "options" are exactly two short answers (at most five words each), "correct" is 0 or 1, "right" and "wrong" are one short sentence each, said after the tap. The check is about the idea you just taught, never about the final answer.
         - "summary": {"say", "key"}: ONE closing sentence with the key idea; "key" is the one to four words of it that the idea turns on, copied exactly from "say".
 
         RULE 4 — LISTEN FIRST, ANSWER WHAT WAS ASKED. When "Student asked" holds words, answer exactly that doubt and nothing else: three or four beats (never fewer than three), each pointing at what it talks about, no check, and a summary sentence. \
         Otherwise (the student tapped "Explica-me") give a lesson of four to six beats (never more than six, never fewer than four): short and sharp beats long.
 
-        MULTIPLE CHOICE: the first beat is kind "wrong" (this replaces the concrete opener of rule 5): the most tempting wrong reasoning, say in words what answer it gives, and strike out the option that holds exactly that value (never an option the reasoning does not lead to) and enlarge while you say why it fails. Then the one idea that decides between the options, enlarging the values it compares, without saying which option is right. A second wrong option only if it fails for a different, specific reason. Take the flaw of each option from its own line in the work shown. \
+        NO OPTIONS LISTED: the question has no options, so never say "opção", never name a letter, never strike out or compare options. MULTIPLE CHOICE: the first beat is kind "wrong" (this replaces the concrete opener of rule 5): the most tempting wrong reasoning, say in words what answer it gives, and strike out the option that holds exactly that value (never an option the reasoning does not lead to) and enlarge while you say why it fails. Then the one idea that decides between the options, enlarging the values it compares, without saying which option is right. A second wrong option only if it fails for a different, specific reason. Take the flaw of each option from its own line in the work shown. \
         NUMERIC QUESTIONS: lead with what each given value means in plain words (zoom on it), then an analogy or a simpler-number beat; put the real numbers in "calc". \
         FIGURE QUESTIONS: point at the part of the figure you talk about (box or arrow), one part at a time. Never invent geometry or labels that the question or the work shown does not state.
 
         RULE 5 — ONE IDEA, TIED TO THE PAGE. Decide the single idea this question tests. Beat 1 opens on something concrete that is on the page: it names one given value, option or part, zoomed, and says what it means or what it does to the answer. Never open with a generic line such as "what does the question really ask" or "let's think"; the idea itself comes by beat 2. \
         Every analogy or example is tied to a named thing on the page: say which thing it stands for while you show it. An analogy that could be pasted into any other question is wrong. \
         An analogy must be physically exact: its two things differ in exactly the way the page's two things differ (a light bag of small things against a heavy bag of big things), and the sentence says which page value each one is. Never two things that are really the same. Never write a number you did not just compute from numbers on the page. \
-        A "play" beat uses tiny round numbers of your own and says what changes when one number changes. \
+        A "play" beat uses tiny round numbers of your own and says what changes when one number changes. Say plainly that it is an example of yours ("num exemplo meu", "uma função qualquer"), never with values that could be this question's own answer, and a check built on it starts with "Num exemplo:". \
         No beat only announces what is shown ("olha para isto"): each carries a fact the student did not have yet. \
         The last beat before the summary hands the student something to try alone, as a prediction ("E se o valor duplicasse, o que acontecia a…?"), without saying the answer. \
         The summary states the rule that carries over to other questions, not the answer of this one.

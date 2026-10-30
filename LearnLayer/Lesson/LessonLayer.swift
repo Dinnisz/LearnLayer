@@ -126,8 +126,14 @@ struct LessonLayer: View {
         let right = bounds.width * 0.62 - frame.minX
         let top = 12 - frame.minY
         let bottom = bounds.height - 120 - frame.minY
-        guard right - left >= 200, bottom - top >= 60 else { return nil }
-        return CGRect(x: left, y: top, width: right - left, height: bottom - top)
+        if right - left >= 200, bottom - top >= 60 {
+            return CGRect(x: left, y: top, width: right - left, height: bottom - top)
+        }
+        // A question as wide as the stage leaves nothing beside it: the strip under it (below the
+        // "Stop Explaining" pill) is free, so the enlarged part still stands clear of the words.
+        let under = frame.height + 56
+        guard bottom - under >= 90 else { return nil }
+        return CGRect(x: 0, y: under, width: min(max(frame.width, 360), bounds.width * 0.7), height: bottom - under)
     }
 
     /// The card under the question that holds the arithmetic, the check or the closing sentence.
@@ -197,7 +203,8 @@ struct LessonLayer: View {
         // Beside the enlarged part when it stands apart from the question, so it is never covered.
         let stands = lens.flatMap { $0.detached ? $0.rect : nil } ?? region
         let line = stands.offsetBy(dx: frame.minX, dy: frame.minY)
-        var spot = MascotGuide.spot(beside: line, text: frame, bounds: bounds, bodySize: VoiceMascot.size)
+        // Past both the question and the statement drawn beside it, so the sphere never sits on the statement's words.
+        var spot = MascotGuide.spot(beside: line, text: statement.map { frame.union($0) } ?? frame, bounds: bounds, bodySize: VoiceMascot.size)
         if lens?.detached == true {
             let half = CGFloat(VoiceMascot.size / 2)
             let right = line.maxX + 10 + half

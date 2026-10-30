@@ -142,12 +142,14 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     /// The script the app is willing to play. It never trusts the model: unknown verbs go, so
     /// do arithmetic lines that are wrong, a check that is not a clean two-way question and beats that
     /// only say again what the written solution says.
-    func sanitized(solutionTexts: [String] = [], withholding correctOption: String? = nil) -> MascotLesson {
+    func sanitized(solutionTexts: [String] = [], withholding correctOption: String? = nil, hasOptions: Bool = true) -> MascotLesson {
         var kept: [Beat] = []
         var checks = 0
         for var beat in beats.prefix(Self.maximumBeats + 3).flatMap(Self.splittingLong) {
-            beat.say = beat.say.trimmingCharacters(in: .whitespacesAndNewlines)
+            beat.say = Self.spokenWithoutLatex(beat.say).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !beat.say.isEmpty else { continue }
+            // A question without options has none to talk about: a beat that does is the model making them up.
+            if !hasOptions, Self.speaksOfOptions(beat.say) { continue }
             // A quote longer than six words is cut to its first six (still verbatim): a long one made a lens
             // wider than the stage, with its ends cut off.
             for index in beat.show.indices {
@@ -157,7 +159,7 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
             }
             // The right option is the student's to find: nothing in the lesson enlarges or marks it.
             beat.show = Array(beat.show.filter {
-                Show.operations.contains($0.op) && $0.hasTarget
+                Show.operations.contains($0.op) && $0.hasTarget && ($0.quote?.contains("\\") != true)
                     && (correctOption == nil || $0.option?.uppercased() != correctOption)
             }.prefix(Self.maximumShowsPerBeat))
             if let calc = beat.calc, !CalcCheck.isSound(calc.line) || Self.hasInventedWords(calc.line) { beat.calc = nil }
@@ -198,6 +200,20 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     /// A beat of more than `longBeatWords` words is said in two: its marks, then the rest, so the
     /// picture changes as often as the voice moves on. The calculation and the check stay with the last part.
     static let longBeatWords = 30
+
+    /// The voice must never read a backslash: "A\\bar{B}" is said "A B negado", any other command is dropped.
+    static func spokenWithoutLatex(_ text: String) -> String {
+        guard text.contains("\\") else { return text }
+        var spoken = text.replacingOccurrences(of: #"\\(?:bar|overline|neg)\{([^}]*)\}"#, with: " $1 negado ", options: .regularExpression)
+        spoken = spoken.replacingOccurrences(of: #"\\[A-Za-z]+"#, with: " ", options: .regularExpression)
+        spoken = spoken.replacingOccurrences(of: "{", with: "").replacingOccurrences(of: "}", with: "")
+        return spoken.replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+([,.;:?!])"#, with: "$1", options: .regularExpression)
+    }
+
+    static func speaksOfOptions(_ text: String) -> Bool {
+        text.range(of: #"\bop[çc][ãõa][oe]s?\b|\boptions?\b"#, options: [.regularExpression, .caseInsensitive, .diacriticInsensitive]) != nil
+    }
 
     /// A calculation line is numbers and short units ("kΩ", "m/s"); a word like "átomos por grama" is the model inventing a unit.
     static func hasInventedWords(_ line: String) -> Bool {
