@@ -329,6 +329,17 @@ private struct LensView: View {
                             .frame(width: lensRect.width, height: lensRect.height)
                             .offset(x: -(cut.covers.minX - area.minX) * lens.scale, y: -(cut.covers.minY - area.minY) * lens.scale)
                         }
+                        // Likewise above and below: the next row's ascenders are not let in.
+                        .mask(alignment: .topLeading) {
+                            let edge = min(0.4, LessonLens.padY / max(area.height, 1))
+                            LinearGradient(
+                                stops: [.init(color: .clear, location: 0), .init(color: .clear, location: edge * 0.35), .init(color: .black, location: edge),
+                                        .init(color: .black, location: 1 - edge), .init(color: .clear, location: 1 - edge * 0.35), .init(color: .clear, location: 1)],
+                                startPoint: .top, endPoint: .bottom
+                            )
+                            .frame(width: lensRect.width, height: lensRect.height)
+                            .offset(x: -(cut.covers.minX - area.minX) * lens.scale, y: -(cut.covers.minY - area.minY) * lens.scale)
+                        }
                 }
             }
             .frame(width: lensRect.width, height: lensRect.height, alignment: .topLeading)
