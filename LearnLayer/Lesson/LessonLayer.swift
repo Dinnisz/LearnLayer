@@ -183,7 +183,9 @@ struct LessonLayer: View {
         if let check = run.check {
             CheckCard(check: check, material: !reduceTransparency) { run.answerCheck($0) }
                 .frame(width: slot.width, alignment: .leading)
-                .offset(x: slot.minX, y: slot.minY)
+                // Taller than the arithmetic card (question, two buttons): start a little higher so it
+                // ends before the caption of the figure that sits at its right.
+                .offset(x: slot.minX, y: max(0, slot.minY - (lens?.detached == true ? 0 : 22)))
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
         } else if let closing = run.closing {
             CaptionCard(summary: closing, material: !reduceTransparency)
