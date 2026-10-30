@@ -36,6 +36,10 @@ struct HomeWindowView: View {
         .onAppear {
             WindowRouter.registered = WindowRouter.Openers(home: { openWindow(id: WindowRouter.homeWindowID) })
             if !DocumentInbox.shared.pending.isEmpty { openReaderIfNeeded() }
+            #if DEBUG
+            // `-openQuestion` needs a reader window; Home is the one opened at launch.
+            if OpenQuestionLaunch.isRequested { openReaderIfNeeded() }
+            #endif
         }
         .onReceive(NotificationCenter.default.publisher(for: .learnLayerDocumentsArrived)) { _ in openReaderIfNeeded() }
         .onReceive(NotificationCenter.default.publisher(for: .learnLayerOpenStudy)) { note in

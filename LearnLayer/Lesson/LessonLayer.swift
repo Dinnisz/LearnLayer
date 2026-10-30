@@ -21,7 +21,7 @@ struct LessonLens: Equatable {
     static let padX: CGFloat = 8
     static let padY: CGFloat = 4
     /// How far a line's box sits below the ink of its words, in the question's own units.
-    static let inkLift: CGFloat = 2.5
+    static let inkLift: CGFloat = 1
 
     var size: CGSize { CGSize(width: (region.width + 16) * scale, height: (region.height + 2 * Self.padY) * scale) }
 
@@ -47,7 +47,7 @@ struct LessonLens: Equatable {
         guard let room, room.width >= 200, room.height >= 60 else { return make(region: region, in: bounds) }
         let across = max(region.width + 16, 1), down = max(region.height + 2 * padY, 1)
         let fits = min(room.width / across, room.height / down)
-        let scale = max(1, min(2.6, max(1.6, 420 / across), fits))
+        let scale = max(1, min(4.5, max(1.6, 300 / across), fits))
         let size = CGSize(width: across * scale, height: down * scale)
         let x = room.minX + size.width / 2
         let y = min(max(region.midY, room.minY + size.height / 2), max(room.minY + size.height / 2, room.maxY - size.height / 2))
@@ -134,6 +134,10 @@ struct LessonLayer: View {
         // Under a lens that stands beside the question, so the two never overlap.
         if let lens, lens.detached {
             return CGRect(x: frame.minX + lens.rect.minX, y: frame.minY + lens.rect.maxY + 14, width: width, height: 60)
+        }
+        // In the same free strip the lens uses, so the card never lands on the rows under the question.
+        if let room = lensRoom {
+            return CGRect(x: frame.minX + room.minX, y: frame.minY + room.minY + 8, width: width, height: 60)
         }
         // Beside the question when the stage has room there (clear of the mascot's lane), else under it.
         let right = frame.maxX + 28
@@ -324,22 +328,17 @@ private struct StrikeOut: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.black.opacity(0.5))
+                .fill(Color.black.opacity(0.35))
                 .frame(width: rect.width + 8, height: rect.height + 4)
                 .position(x: rect.midX, y: rect.midY)
+            // One line through the words, never a cross: the struck part must stay readable.
             Path { path in
-                if rect.width / max(rect.height, 1) > 2.6 {
-                    path.move(to: CGPoint(x: rect.minX - 3, y: rect.midY + 1.5))
-                    path.addLine(to: CGPoint(x: rect.maxX + 3, y: rect.midY - 1.5))
-                } else {
-                    path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-                    path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-                    path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
-                    path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-                }
+                let overhang = max(3, rect.height * 0.15)
+                path.move(to: CGPoint(x: rect.minX - overhang, y: rect.midY + rect.height * 0.06))
+                path.addLine(to: CGPoint(x: rect.maxX + overhang, y: rect.midY - rect.height * 0.06))
             }
             .trim(from: 0, to: reduceMotion ? 1 : progress)
-            .stroke(Color.white, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            .stroke(Color.white, style: StrokeStyle(lineWidth: max(2, min(3, rect.height * 0.14)), lineCap: .round))
             .opacity(reduceMotion ? progress : 1)
         }
         .allowsHitTesting(false)

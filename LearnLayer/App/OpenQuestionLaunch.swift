@@ -86,6 +86,15 @@ enum OpenQuestionLaunch {
             ?? NSImage(size: NSSize(width: 1, height: 1))
         let frame = pdfReader?.frameInView(of: block) ?? pdfView.convert(question.bounds, from: page)
         reader.work(on: question, block: block, statement: statement, sourceFrame: frame, backdrop: backdrop)
+        // `-autoLesson`: the written solution, then the mascot's lesson (silent, no tap needed).
+        if arguments.contains("-autoLesson") {
+            await pause(1.5)
+            if let session = reader.question?.session as? QuestionSession {
+                session.choose(.solution)
+                await pause(3)
+                session.explainWithLesson(voice: nil) {}
+            }
+        }
         await waitUntilSessionReady(reader: reader, label: label)
         NSApp.activate()
         reader.pdfView?.window?.makeKeyAndOrderFront(nil)

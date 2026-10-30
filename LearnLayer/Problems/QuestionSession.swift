@@ -268,6 +268,15 @@ final class QuestionSession: SpotlightSession {
         confirm()
     }
 
+    #if DEBUG
+    private static let solutionFixture: ProblemSolution? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-solutionFixture"), index + 1 < arguments.count,
+              let data = FileManager.default.contents(atPath: arguments[index + 1]) else { return nil }
+        return try? JSONDecoder().decode(ProblemSolution.self, from: data)
+    }()
+    #endif
+
     func load() {
         hasStartedSolve = true
         task?.cancel()
@@ -276,6 +285,13 @@ final class QuestionSession: SpotlightSession {
             state = .ready
             return
         }
+        #if DEBUG
+        // `-solutionFixture <solution.json>`: show this recorded solution, no session, no call.
+        if let fixture = Self.solutionFixture {
+            show(fixture)
+            return
+        }
+        #endif
         state = .loading
         streamed = nil
         isSlowToStart = false
