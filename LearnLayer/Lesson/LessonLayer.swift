@@ -47,11 +47,24 @@ struct LessonLens: Equatable {
         guard let room, room.width >= 200, room.height >= 60 else { return make(region: region, in: bounds) }
         let across = max(region.width + 16, 1), down = max(region.height + 2 * padY, 1)
         let fits = min(room.width / across, room.height / down)
-        let scale = max(1, min(4.5, max(1.6, 300 / across), fits))
+        let scale = max(1, min(3, max(1.6, 300 / across), fits))
         let size = CGSize(width: across * scale, height: down * scale)
         let x = room.minX + size.width / 2
         let y = min(max(region.midY, room.minY + size.height / 2), max(room.minY + size.height / 2, room.maxY - size.height / 2))
         return LessonLens(region: region, scale: scale, center: CGPoint(x: x, y: y), detached: true)
+    }
+
+    /// The lens moved, if need be, so it lies wholly inside the window (`stage`, in the question's own
+    /// coordinates) with a margin, and is never cut at an edge.
+    func clamped(to stage: CGRect, margin: CGFloat = 14) -> LessonLens {
+        guard stage.width > 0 else { return self }
+        let half = CGSize(width: size.width / 2, height: size.height / 2)
+        var moved = self
+        moved.center = CGPoint(
+            x: min(max(center.x, stage.minX + margin + half.width), max(stage.minX + margin + half.width, stage.maxX - margin - half.width)),
+            y: min(max(center.y, stage.minY + margin + half.height), max(stage.minY + margin + half.height, stage.maxY - margin - half.height))
+        )
+        return moved
     }
 
     /// `rect` as it looks when it lies in the enlarged part, else as it is.
@@ -105,7 +118,8 @@ struct LessonLayer: View {
         let absolute: (CGRect) -> CGRect = { share in
             CGRect(x: share.minX * size.width, y: share.minY * size.height, width: share.width * size.width, height: share.height * size.height)
         }
-        let lens = run.zoom.map { LessonLens.make(region: absolute($0.rect), in: size, room: lensRoom) }
+        let stage = CGRect(x: -frame.minX, y: -frame.minY, width: bounds.width, height: bounds.height)
+        let lens = run.zoom.map { LessonLens.make(region: absolute($0.rect), in: size, room: lensRoom).clamped(to: stage) }
         ZStack(alignment: .topLeading) {
             if let lens {
                 Dim(hole: lens.region, bounds: size, lens: lens, reduceMotion: reduceMotion)
