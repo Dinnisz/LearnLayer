@@ -123,7 +123,8 @@ struct QuestionOverlay: View {
                 if let question = active.session as? QuestionSession, let run = question.lessonRun, isShown, !practising {
                     LessonLayer(
                         run: run, image: active.ink, frame: blockFrame,
-                        origin: geometry.frame(in: .global).origin, bounds: geometry.size
+                        origin: geometry.frame(in: .global).origin, bounds: geometry.size,
+                        statement: active.statement == nil ? nil : stage.statement
                     )
                 }
 
