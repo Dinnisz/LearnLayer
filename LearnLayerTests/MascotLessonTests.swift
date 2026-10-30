@@ -134,6 +134,19 @@ struct MascotLessonTests {
         #expect(abs(a.maxY * 200 - 38) < 0.01)
     }
 
+    @Test func anOptionWhoseFormulaIsSpelledDifferentlyOnThePageIsFoundByItsLetter() {
+        // The page's text for "x+3y−33=0" is "x  3 y  33  0": no quote of it is found, but its line is.
+        let line = CGRect(x: 20, y: 60, width: 150, height: 18)
+        let geometry = LessonGeometry(
+            size: CGSize(width: 400, height: 200), text: "A. 3x−y−9=0\nB. x+3y−33=0", quoteRects: { _ in [] },
+            optionLabelRects: { $0 == "B" ? [line] : [] }
+        )
+        let found = geometry.region(for: .init(op: "zoom", option: "B"))
+        #expect(found != nil)
+        #expect(geometry.region(for: .init(op: "zoom", option: "A")) == nil)
+        #expect(abs((found?.minX ?? 0) * 400 - 20) < 0.01)
+    }
+
     @Test func aBoxMustBeBelievable() {
         let geometry = LessonGeometry(size: CGSize(width: 400, height: 300), text: "", quoteRects: { _ in [] })
         let good = geometry.region(for: .init(op: "arrow", box: .init(x: 0.5, y: 0.2, w: 0.1, h: 0.1)))

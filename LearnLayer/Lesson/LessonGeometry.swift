@@ -18,6 +18,8 @@ struct LessonGeometry {
     var text: String
     /// The lines a quote is on, in `size` units; empty when it is not found.
     var quoteRects: (String) -> [CGRect]
+    /// Where an option's own line is on the page, found by its letter, when its words cannot be found as a quote.
+    var optionLabelRects: (String) -> [CGRect] = { _ in [] }
     /// Option drawings (A)–(D) by letter, in `size` units.
     var optionRects: [String: CGRect] = [:]
     /// Printed figures, in `size` units.
@@ -88,6 +90,7 @@ struct LessonGeometry {
             if let line = optionLines[letter], let union = Self.union(quoteRects(line)) {
                 return normalized(withLetter(grown(union, letter: letter), letter: letter, lineHeight: union.height))
             }
+            if let union = Self.union(optionLabelRects(letter)) { return normalized(union) }
         }
         if let label = show.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty,
            let rect = labelRect(label) {
@@ -235,7 +238,8 @@ extension LessonGeometry {
     static func make(equation: Equation, size: CGSize) -> LessonGeometry {
         LessonGeometry(
             size: size, text: equation.text,
-            quoteRects: { equation.lineRects(ofQuote: $0, in: size) }
+            quoteRects: { equation.lineRects(ofQuote: $0, in: size) },
+            optionLabelRects: { equation.lineRects(ofOptionLabel: $0, in: size) }
         )
     }
 }
