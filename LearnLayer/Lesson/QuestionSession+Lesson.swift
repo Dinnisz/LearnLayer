@@ -52,8 +52,15 @@ extension QuestionSession {
         return LessonRequest(
             doubt: doubt, questionText: text, optionLines: geometry.optionLines, optionLetters: geometry.optionLetters,
             subject: routeSubject, work: work, solutionTexts: solutionWording, figureLabels: labels,
-            picture: MascotLessonProvider.picture(of: source.ink), language: .current, needsStrongModel: route == .strong
+            picture: MascotLessonProvider.picture(of: source.ink), language: .current, needsStrongModel: route == .strong,
+            correctOption: Self.optionLetter(in: part?.answer.text)
         )
+    }
+
+    /// "(B) 2,4" -> "B"; nil when the answer is not a lettered option.
+    static func optionLetter(in answer: String?) -> String? {
+        guard let answer, let match = answer.range(of: #"^\s*\(?([A-Ea-e])\)"#, options: .regularExpression) else { return nil }
+        return answer[match].filter(\.isLetter).uppercased()
     }
 
     /// The words of the written solution, to keep the mascot from saying them again.

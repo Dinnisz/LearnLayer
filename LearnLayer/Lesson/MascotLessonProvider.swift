@@ -22,6 +22,8 @@ struct LessonRequest {
     var picture: Data?
     var language: TutorLanguage
     var needsStrongModel: Bool
+    /// The letter of the option the written answer names ("B"), kept off-limits for the mascot's marks.
+    var correctOption: String?
 
     var key: String {
         let doubt = doubt?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
@@ -56,10 +58,10 @@ enum MascotLessonProvider {
     /// The lesson for a request: the recorded one when replaying, else one model call.
     static func fetch(_ request: LessonRequest) async throws -> MascotLesson {
         if let override {
-            return try await override(request).sanitized(solutionTexts: request.solutionTexts)
+            return try await override(request).sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption)
         }
         #if DEBUG
-        if let recorded = replayedLesson { return try recorded.sanitized(solutionTexts: request.solutionTexts) }
+        if let recorded = replayedLesson { return try recorded.sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption) }
         #endif
         return try await lesson(for: request)
     }
@@ -84,8 +86,10 @@ enum MascotLessonProvider {
                 #if DEBUG
                 LessonDebugLog.write("RAW \(content.prefix(4000))")
                 #endif
-                let lesson = try MascotLesson.decode(from: content)
-                return lesson.sanitized(solutionTexts: request.solutionTexts)
+                let lesson = try MascotLesson.decode(from: content).sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption)
+                // One beat is not a lesson: ask once more, and play what came back only if the second try is no better.
+                if lesson.beats.count < MascotLesson.minimumBeats, attempt == 0 { lastError = MascotLesson.LessonFailure.empty; continue }
+                return lesson
             } catch is CancellationError {
                 throw CancellationError()
             } catch let error as MascotLesson.LessonFailure {

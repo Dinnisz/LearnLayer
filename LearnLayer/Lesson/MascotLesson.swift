@@ -142,14 +142,25 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     /// The script the app is willing to play. It never trusts the model: unknown verbs go, so
     /// do arithmetic lines that are wrong, a check that is not a clean two-way question and beats that
     /// only say again what the written solution says.
-    func sanitized(solutionTexts: [String] = []) -> MascotLesson {
+    func sanitized(solutionTexts: [String] = [], withholding correctOption: String? = nil) -> MascotLesson {
         var kept: [Beat] = []
         var checks = 0
         for var beat in beats.prefix(Self.maximumBeats + 3).flatMap(Self.splittingLong) {
             beat.say = beat.say.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !beat.say.isEmpty else { continue }
-            beat.show = Array(beat.show.filter { Show.operations.contains($0.op) && $0.hasTarget }.prefix(Self.maximumShowsPerBeat))
-            if let calc = beat.calc, !CalcCheck.isSound(calc.line) { beat.calc = nil }
+            // A quote longer than six words is cut to its first six (still verbatim): a long one made a lens
+            // wider than the stage, with its ends cut off.
+            for index in beat.show.indices {
+                guard let quote = beat.show[index].quote else { continue }
+                let words = quote.split(separator: " ", omittingEmptySubsequences: true)
+                if words.count > Self.maximumQuoteWords { beat.show[index].quote = words.prefix(Self.maximumQuoteWords).joined(separator: " ") }
+            }
+            // The right option is the student's to find: nothing in the lesson enlarges or marks it.
+            beat.show = Array(beat.show.filter {
+                Show.operations.contains($0.op) && $0.hasTarget
+                    && (correctOption == nil || $0.option?.uppercased() != correctOption)
+            }.prefix(Self.maximumShowsPerBeat))
+            if let calc = beat.calc, !CalcCheck.isSound(calc.line) || Self.hasInventedWords(calc.line) { beat.calc = nil }
             if let check = beat.check {
                 let usable = check.options.count == 2 && (0...1).contains(check.correct)
                     && !check.ask.isEmpty && !check.right.isEmpty && !check.wrong.isEmpty
@@ -187,6 +198,15 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     /// A beat of more than `longBeatWords` words is said in two: its marks, then the rest, so the
     /// picture changes as often as the voice moves on. The calculation and the check stay with the last part.
     static let longBeatWords = 30
+
+    /// A calculation line is numbers and short units ("kΩ", "m/s"); a word like "átomos por grama" is the model inventing a unit.
+    static func hasInventedWords(_ line: String) -> Bool {
+        line.split(whereSeparator: { !$0.isLetter }).contains { $0.count > 4 }
+    }
+
+    /// Fewer beats than this is a hollow reply; the provider asks again once.
+    static let minimumBeats = 3
+    static let maximumQuoteWords = 6
 
     static func splittingLong(_ beat: Beat) -> [Beat] {
         let words = beat.say.split(whereSeparator: \.isWhitespace).count

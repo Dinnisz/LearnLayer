@@ -685,10 +685,10 @@ struct OpenRouterClient {
 
         if let onContent {
             body["stream"] = true
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
             return try await stream(request, maxTokens: maxTokens, hold: hold, fromGateway: fromGateway, onContent: onContent)
         }
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
 
         let (data, http) = try await perform(request, fromGateway: fromGateway)
         let status = http.statusCode
