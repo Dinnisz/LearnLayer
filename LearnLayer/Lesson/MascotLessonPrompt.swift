@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: it teaches from the written solution on screen, line by
 /// line, in its own words, pointing at the solution's lines and at the question.
 nonisolated enum MascotLessonPrompt {
-    static let version = "7"
+    static let version = "8"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -45,6 +45,7 @@ nonisolated enum MascotLessonPrompt {
         has a "show" list that points at it while it is said. Never enlarge or mark something the \
         sentence does not talk about. Verbs ("op"):
         - "zoom": enlarge that part so it is easy to read and the rest of the question dims. Use it when you talk about an option, a value, a label or a phrase.
+        - Aim marks at the thing the sentence is about: a value, a condition, a phrase that holds the data or the idea. Never at the question's command words ("Averigue se…", "Determine…", "Indique…") after beat 1, and never at a phrase only to have something to point at: when the beat is about a step of the solution and the question holds nothing it uses, show just the step.
         - "highlight": a soft blue fill behind it. "underline": a line under it. "circle": a ring round it.
         - "crossOut": strike it out — a reasoning, option or number that does not hold. Combine with "zoom" on the same target.
         - "point": the mascot goes and stands next to it, nothing is drawn.
