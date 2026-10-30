@@ -264,7 +264,10 @@ struct MascotLessonTests {
         let side = LessonLens.make(region: region, in: bounds, room: room)
         #expect(side.detached)
         #expect(side.rect.minX >= room.minX && side.rect.maxX <= room.maxX && side.rect.minY >= room.minY && side.rect.maxY <= room.maxY)
-        #expect(side.scale >= 1.6 && side.scale <= 2.6)
+        #expect(side.scale >= 1.6 && side.scale <= 4.5)
+        // A short word is magnified enough to read in a question drawn small, but the lens stays a lens.
+        let word = LessonLens.make(region: CGRect(x: 20, y: 120, width: 28, height: 14), in: bounds, room: room)
+        #expect(word.scale >= 3 && word.scale <= 4.5 && word.size.width <= 320)
         // A mark on the part follows it into the lens, centred as the part is.
         let moved = side.placed(CGRect(x: 40, y: 124, width: 10, height: 10))
         #expect(moved.minX > room.minX)

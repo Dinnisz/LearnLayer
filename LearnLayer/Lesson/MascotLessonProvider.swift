@@ -43,11 +43,24 @@ enum MascotLessonProvider {
     /// Replaces the network: a recorded lesson for tests and the offline replay (`-lessonReplay`).
     nonisolated(unsafe) static var override: ((LessonRequest) async throws -> MascotLesson)?
 
+    #if DEBUG
+    /// `-lessonReplay <lesson.json>` on any launch path (the reader as well as ⌥-click): never asks the model.
+    private static let replayedLesson: MascotLesson? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-lessonReplay"), index + 1 < arguments.count,
+              let data = FileManager.default.contents(atPath: arguments[index + 1]) else { return nil }
+        return try? MascotLesson.decode(from: String(decoding: data, as: UTF8.self))
+    }()
+    #endif
+
     /// The lesson for a request: the recorded one when replaying, else one model call.
     static func fetch(_ request: LessonRequest) async throws -> MascotLesson {
         if let override {
             return try await override(request).sanitized(solutionTexts: request.solutionTexts)
         }
+        #if DEBUG
+        if let recorded = replayedLesson { return try recorded.sanitized(solutionTexts: request.solutionTexts) }
+        #endif
         return try await lesson(for: request)
     }
 
