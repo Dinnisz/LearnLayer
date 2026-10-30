@@ -45,8 +45,32 @@ struct LessonGeometry {
             let letter = ns.substring(with: match.range(at: 1)).uppercased()
             if found[letter] == nil { found[letter] = ns.substring(with: match.range(at: 2)).trimmingCharacters(in: .whitespaces) }
         }
+        // The options of a multiple choice often share one line: "(A) 6,5   (B) 2,4   (C) 0,41   (D) 0,15".
+        for (letter, option) in inlineOptions(in: text) { found[letter] = option }
         // One lone "a." in prose is not a list of options.
         return found.count >= 2 ? found : [:]
+    }
+
+    /// Options written side by side, each with its own bracketed capital letter, possibly with a line
+    /// break after the letter ("(A)\n6,5 (B) 2,4 (C) 0,41 (D) 0,15"). The last run of (A), (B), (C)… counts.
+    private static func inlineOptions(in text: String) -> [String: String] {
+        guard let marker = try? NSRegularExpression(pattern: #"\(([A-E])\)"#) else { return [:] }
+        let ns = text as NSString
+        let marks = marker.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        guard let start = marks.lastIndex(where: { ns.substring(with: $0.range(at: 1)) == "A" }) else { return [:] }
+        let run = marks[start...]
+        // Letters must run A, B, C… so "(A)" in running prose is not taken for a list.
+        guard run.count >= 2,
+              run.enumerated().allSatisfy({ ns.substring(with: $0.element.range(at: 1)).unicodeScalars.first?.value == 65 + UInt32($0.offset) })
+        else { return [:] }
+        var found: [String: String] = [:]
+        for (offset, mark) in run.enumerated() {
+            let from = mark.range.upperBound
+            let end = offset + 1 < run.count ? marks[start + offset + 1].range.location : ns.length
+            let body = ns.substring(with: NSRange(location: from, length: end - from)).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !body.isEmpty { found[ns.substring(with: mark.range(at: 1))] = body }
+        }
+        return found
     }
 
     /// The option letters the question has, drawn or written, in order.
@@ -68,6 +92,11 @@ struct LessonGeometry {
         if let label = show.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty,
            let rect = labelRect(label) {
             return normalized(rect)
+        }
+        // A word of the printed text named as a label ("Figura 2").
+        if let label = show.label?.trimmingCharacters(in: .whitespacesAndNewlines), !label.isEmpty,
+           let union = Self.union(quoteRects(label)) {
+            return normalized(union)
         }
         if let quote = show.quote?.trimmingCharacters(in: .whitespacesAndNewlines), !quote.isEmpty {
             let rects = quoteRects(quote)

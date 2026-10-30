@@ -137,7 +137,8 @@ struct LessonLayer: View {
         }
         // In the same free strip the lens uses, so the card never lands on the rows under the question.
         if let room = lensRoom {
-            return CGRect(x: frame.minX + room.minX, y: frame.minY + room.minY + 8, width: width, height: 60)
+            // Level with the top of the question, where the eye already is, not at the top of the window.
+            return CGRect(x: frame.minX + room.minX, y: frame.minY + max(room.minY, 0) + 8, width: width, height: 60)
         }
         // Beside the question when the stage has room there (the mascot steps aside, see `clearOfCard`),
         // else under it, where the pill and the written steps already sit.
@@ -269,7 +270,10 @@ private struct LensView: View {
         ZStack(alignment: .topLeading) {
             if lens.detached {
                 Path { path in
-                    path.move(to: CGPoint(x: lens.region.maxX + 4, y: lens.region.midY))
+                    // From the question's edge, not from the part: a line from the part would run
+                    // through the words that sit to its right on the same row.
+                    let start = max(lens.region.maxX + 4, frame.width + 2)
+                    path.move(to: CGPoint(x: start, y: lens.region.midY))
                     path.addLine(to: CGPoint(x: lensRect.minX, y: lensRect.midY))
                 }
                 .stroke(Color.accentColor.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [2, 5]))
@@ -320,7 +324,7 @@ private struct MarkView: View {
             if mark.note?.isEmpty == false {
                 StepFocusMarks(focus: Self.focus(mark, mark: "circle"), region: placed, bounds: frame)
             } else {
-                HandDrawnMark(style: .circle, rect: placed.insetBy(dx: -6, dy: -4), color: .accentColor, delay: 0.1)
+                HandDrawnMark(style: .circle, rect: placed.insetBy(dx: -min(6, max(2, placed.width * 0.06)), dy: -3), color: .accentColor, delay: 0.1)
             }
         case "arrow":
             StepFocusMarks(focus: Self.focus(mark, mark: "arrow"), region: placed, bounds: frame)

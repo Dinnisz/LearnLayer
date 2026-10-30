@@ -199,6 +199,10 @@ struct MascotLessonTests {
     @Test func optionLinesAreOnlyAListWhenThereAreSeveral() {
         #expect(LessonGeometry.optionLines(in: "Texto.\nA. um\nB) dois\n(C) três").keys.sorted() == ["A", "B", "C"])
         #expect(LessonGeometry.optionLines(in: "a. única linha").isEmpty)
+        let inline = LessonGeometry.optionLines(in: "Prova.\n(A) 6,5   (B) 2,4   (C) 0,41   (D) 0,15")
+        #expect(inline == ["A": "6,5", "B": "2,4", "C": "0,41", "D": "0,15"])
+        #expect(LessonGeometry.optionLines(in: "Ver (A) e depois (C) do texto").isEmpty)
+        #expect(LessonGeometry.optionLines(in: "é\n(A)\n6,5 (B) 2,4 (C) 0,41 (D) 0,15")["B"] == "2,4")
     }
 
     @Test func anOptionTakesItsLetterInAndStaysOffItsNeighbour() {
