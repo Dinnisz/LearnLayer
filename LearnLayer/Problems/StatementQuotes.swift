@@ -27,12 +27,24 @@ nonisolated enum StatementQuotes {
     static func ranges(of quote: String, in statement: String) -> [NSRange] {
         let words = quote.split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty, !statement.isEmpty else { return [] }
-        let pattern = words.map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: #"\s+"#)
+        let pattern = words.map { symbolTolerant(String($0)) }.joined(separator: #"\s+"#)
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let ns = statement as NSString
         return regex.matches(in: statement, range: NSRange(location: 0, length: ns.length)).map(\.range).filter { range in
             isBoundary(before: range.location, in: ns) && isBoundary(after: NSMaxRange(range), in: ns)
         }
+    }
+
+    /// A word as a pattern. Circuit sheets set their ohm and micro signs in the Symbol font, so the PDF's
+    /// text reads "1 kW" for "1 kΩ" and "100 F" for "100 µF": the signs match what the font gives out.
+    private static func symbolTolerant(_ word: String) -> String {
+        word.map { character -> String in
+            switch character {
+            case "Ω", "Ω": "[ΩΩW]"
+            case "µ", "μ": "[µμ]?"
+            default: NSRegularExpression.escapedPattern(for: String(character))
+            }
+        }.joined()
     }
 
     /// Nothing that continues a word or a number sits just outside the match.
