@@ -17,7 +17,7 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     var angle: String?
     var mistake: String?
 
-    static let maximumBeats = 9
+    static let maximumBeats = 7
     static let maximumShowsPerBeat = 3
 
     /// One spoken unit (one or two short sentences) and what is shown while it is said.

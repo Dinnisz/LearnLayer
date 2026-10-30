@@ -139,9 +139,10 @@ struct LessonLayer: View {
         if let room = lensRoom {
             return CGRect(x: frame.minX + room.minX, y: frame.minY + room.minY + 8, width: width, height: 60)
         }
-        // Beside the question when the stage has room there (clear of the mascot's lane), else under it.
+        // Beside the question when the stage has room there (the mascot steps aside, see `clearOfCard`),
+        // else under it, where the pill and the written steps already sit.
         let right = frame.maxX + 28
-        if bounds.width > 0, right + width <= bounds.width * 0.66 {
+        if bounds.width > 0, right + width <= bounds.width - 24 {
             return CGRect(x: right, y: frame.minY + 8, width: width, height: 60)
         }
         return CGRect(x: frame.minX, y: frame.maxY + 14, width: min(max(frame.width, 280), 460), height: 60)
@@ -167,6 +168,22 @@ struct LessonLayer: View {
         }
     }
 
+    /// The mascot's spot, moved to the other side of the thing it points at when it would sit on the card.
+    private func clearOfCard(_ spot: CGPoint, line: CGRect, lens: LessonLens?) -> CGPoint {
+        let half = CGFloat(VoiceMascot.size / 2)
+        let card = cardFrame(lens: lens).insetBy(dx: -8, dy: -8)
+        func box(_ point: CGPoint) -> CGRect { CGRect(x: point.x - half, y: point.y - half, width: half * 2, height: half * 2) }
+        guard box(spot).intersects(card) else { return spot }
+        // Stay in the same lane (clear of the question's words), just below or above the card.
+        let candidates = [
+            CGPoint(x: spot.x, y: card.maxY + half),
+            CGPoint(x: spot.x, y: card.minY - half),
+            CGPoint(x: line.maxX + 10 + half, y: spot.y),
+        ]
+        let inside = CGRect(x: half, y: half, width: max(0, bounds.width - 2 * half), height: max(0, bounds.height - 2 * half))
+        return candidates.first { inside.contains($0) && !box($0).intersects(card) } ?? spot
+    }
+
     /// Tells the mascot where to wait: beside the thing this beat is about, level with it.
     private func report(_ region: CGRect?, lens: LessonLens?) {
         guard let mascotController else { return }
@@ -183,6 +200,7 @@ struct LessonLayer: View {
             let right = line.maxX + 10 + half
             spot.x = right + half <= bounds.width ? right : max(half, line.minX - 10 - half)
         }
+        spot = clearOfCard(spot, line: line, lens: lens)
         let center = MascotPoint(x: Double(spot.x + origin.x), y: Double(spot.y + origin.y))
         let shown = MascotPoint(x: Double(line.midX + origin.x), y: Double(line.midY + origin.y))
         let startedAt = Date().timeIntervalSinceReferenceDate
