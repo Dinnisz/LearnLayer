@@ -44,7 +44,12 @@ enum LessonSnap {
         print("lessonSnap: bounds \(question.bounds) label \(question.labelBounds) page \(question.pageIndex) statement \(String(describing: question.statementBounds))")
         let output = URL(fileURLWithPath: outPath)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        let size = CGSize(width: 1440, height: 900)
+        var size = CGSize(width: 1440, height: 900)
+        // `-snapSize 1280x640`: a short window.
+        if let at = arguments.firstIndex(of: "-snapSize"), at + 1 < arguments.count {
+            let parts = arguments[at + 1].split(separator: "x").compactMap { Double($0) }
+            if parts.count == 2 { size = CGSize(width: parts[0], height: parts[1]) }
+        }
         var lesson: MascotLesson
         if lessonPath == "live" {
             // One paid call (Haiku unless -lessonModel says otherwise), asked exactly as the app asks it.

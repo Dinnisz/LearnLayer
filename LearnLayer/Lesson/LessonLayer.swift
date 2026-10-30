@@ -76,6 +76,8 @@ struct LessonLayer: View {
     var bounds: CGSize = .zero
     /// The statement's frame, when it is drawn beside the question: the lens stays clear of it too.
     var statement: CGRect?
+    /// The written solution stands under the question: the lens and the card keep out of that column.
+    var solutionBelow = false
     /// Draws part of the question again from its page, sharp enough for the lens (area, pixels per unit).
     var sharp: ((CGRect, CGFloat) -> CGImage?)?
 
@@ -146,7 +148,7 @@ struct LessonLayer: View {
         // A question as wide as the stage leaves nothing beside it: the strip under it (below the
         // "Stop Explaining" pill) is free, so the enlarged part still stands clear of the words.
         let under = frame.height + 56
-        guard bottom - under >= 90 else { return nil }
+        guard !solutionBelow, bottom - under >= 90 else { return nil }
         return CGRect(x: 0, y: under, width: min(max(frame.width, 360), bounds.width * 0.7), height: bottom - under)
     }
 
@@ -167,6 +169,11 @@ struct LessonLayer: View {
         let right = frame.maxX + 28
         if bounds.width > 0, right + width <= bounds.width - 24 {
             return CGRect(x: right, y: frame.minY + 8, width: width, height: 60)
+        }
+        // The written solution fills the strip under the question: the chip goes in its top corner, over
+        // the window's free right side, level with the question.
+        if solutionBelow, bounds.width > 0 {
+            return CGRect(x: max(frame.minX, bounds.width - width - 24), y: frame.minY + 8, width: width, height: 60)
         }
         return CGRect(x: frame.minX, y: frame.maxY + 14, width: min(max(frame.width, 280), 460), height: 60)
     }
@@ -315,8 +322,8 @@ private struct LensView: View {
                         .mask(alignment: .topLeading) {
                             let edge = min(0.45, LessonLens.padX / max(area.width, 1))
                             LinearGradient(
-                                stops: [.init(color: .clear, location: 0), .init(color: .black, location: edge),
-                                        .init(color: .black, location: 1 - edge), .init(color: .clear, location: 1)],
+                                stops: [.init(color: .clear, location: 0), .init(color: .clear, location: edge * 0.35), .init(color: .black, location: edge),
+                                        .init(color: .black, location: 1 - edge), .init(color: .clear, location: 1 - edge * 0.35), .init(color: .clear, location: 1)],
                                 startPoint: .leading, endPoint: .trailing
                             )
                             .frame(width: lensRect.width, height: lensRect.height)
