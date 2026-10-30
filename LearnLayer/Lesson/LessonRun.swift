@@ -109,7 +109,7 @@ final class LessonRun {
         if target > elapsed { try? await Task.sleep(for: .seconds(target - elapsed)) }
     }
 
-    private func begin(beat index: Int, say text: String, marks placed: [Mark], calc: MascotLesson.Calc?, geometry: LessonGeometry?) {
+    fileprivate func begin(beat index: Int, say text: String, marks placed: [Mark], calc: MascotLesson.Calc?, geometry: LessonGeometry?) {
         beat = index
         saying = text
         marks = placed
@@ -130,7 +130,7 @@ final class LessonRun {
         }
     }
 
-    private func beginClosing(_ summary: MascotLesson.Summary, geometry: LessonGeometry?) {
+    fileprivate func beginClosing(_ summary: MascotLesson.Summary, geometry: LessonGeometry?) {
         beat = Int.max
         saying = summary.say
         marks = []
@@ -143,7 +143,7 @@ final class LessonRun {
         }
     }
 
-    private func resolve(_ shows: [MascotLesson.Show], geometry: LessonGeometry?) -> [Mark] {
+    fileprivate func resolve(_ shows: [MascotLesson.Show], geometry: LessonGeometry?) -> [Mark] {
         guard let geometry else {
             droppedMarks += shows.count
             return []
@@ -222,3 +222,25 @@ final class LessonRun {
         beat = -1
     }
 }
+
+#if DEBUG
+extension LessonRun {
+    /// Freezes the run at one beat (`lesson.beats.count` = the closing sentence), with the
+    /// arithmetic lines of the beats before it, for the offscreen snapshots (`-lessonSnap`).
+    @MainActor
+    func pose(_ lesson: MascotLesson, beat target: Int, geometry: LessonGeometry) {
+        isPlaying = true
+        calcLines = []
+        history = []
+        for index in 0..<min(target + 1, lesson.beats.count) {
+            let beat = lesson.beats[index]
+            begin(beat: index, say: beat.say, marks: resolve(beat.show, geometry: geometry), calc: beat.calc, geometry: geometry)
+            if index == target, let asked = beat.check {
+                marks = []
+                check = PendingCheck(ask: asked.ask, options: asked.options)
+            }
+        }
+        if target >= lesson.beats.count, let closing = lesson.summary { beginClosing(closing, geometry: geometry) }
+    }
+}
+#endif

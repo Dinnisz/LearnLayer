@@ -77,13 +77,81 @@ struct StepFocusMarks: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var progress: CGFloat = 0
 
+    /// How far past the crop's bottom edge the label and arrow may reach (the lesson's: the room under a
+    /// question is free, while above a spot they would cover the question's own words).
+    var overshoot: CGFloat = 0
+
+    /// How much ink the question has in a box of the crop (stage coordinates), 0...1; nil = no map.
+    var inkIn: ((CGRect) -> Double)?
+
+    private enum Side: CaseIterable { case below, above, trailing, leading }
+
+    /// The gap that puts the label just outside the crop on that side, where nothing is written.
+    private func edgeGap(_ side: Side) -> CGFloat {
+        switch side {
+        case .below: return max(bounds.maxY - region.maxY, 0) + 22
+        case .above: return max(region.minY - bounds.minY, 0) + 22
+        case .trailing: return max(bounds.maxX - region.maxX, 0) + 12
+        case .leading: return max(region.minX - bounds.minX, 0) + 12
+        }
+    }
+
+    private struct Placement {
+        var side: Side
+        var tail: CGPoint
+        var label: CGPoint
+        var cost: Double
+    }
+
+    /// Where the arrow starts and the label sits: the side of the spot where they cover the least of
+    /// the question's ink (the free room under the crop counts), under the spot when it is a tie.
+    private func placement(note: String?, arrow: Bool) -> Placement {
+        let width = CGFloat((note ?? "").count) * 7.5 + 20, height: CGFloat = 26
+        let near: CGFloat = arrow ? 30 : 12
+        var best: Placement?
+        for (order, choice) in (Side.allCases.flatMap { side in [(side, near), (side, near + 40), (side, edgeGap(side) )] }).enumerated() {
+            let (side, gap) = choice
+            let tail: CGPoint, label: CGPoint
+            switch side {
+            case .below:
+                tail = CGPoint(x: region.midX, y: region.maxY + gap)
+                label = CGPoint(x: region.midX, y: region.maxY + gap + 4 + height / 2)
+            case .above:
+                tail = CGPoint(x: region.midX, y: region.minY - gap)
+                label = CGPoint(x: region.midX, y: region.minY - gap - 4 - height / 2)
+            case .trailing:
+                tail = CGPoint(x: region.maxX + gap, y: region.midY)
+                label = CGPoint(x: region.maxX + gap + 4 + width / 2, y: region.midY)
+            case .leading:
+                tail = CGPoint(x: region.minX - gap, y: region.midY)
+                label = CGPoint(x: region.minX - gap - 4 - width / 2, y: region.midY)
+            }
+            let box = note == nil ? CGRect.null : CGRect(x: label.x - width / 2, y: label.y - height / 2, width: width, height: height)
+            let run: CGRect
+            switch side {
+            case .below: run = arrow ? CGRect(x: region.midX - 3, y: region.maxY, width: 6, height: gap) : .null
+            case .above: run = arrow ? CGRect(x: region.midX - 3, y: region.minY - gap, width: 6, height: gap) : .null
+            case .trailing: run = arrow ? CGRect(x: region.maxX, y: region.midY - 3, width: gap, height: 6) : .null
+            case .leading: run = arrow ? CGRect(x: region.minX - gap, y: region.midY - 3, width: gap, height: 6) : .null
+            }
+            var cost = Double(order) * 0.02 + (gap > near ? 0.1 + Double(gap) / 2000 : 0)
+            for (index, part) in [box, run].enumerated() where !part.isNull {
+                // The label must not cover words; a thin arrow may cross a drawing.
+                cost += (inkIn?(part.insetBy(dx: -3, dy: -2)) ?? 0) * (index == 0 ? 40 : 6)
+                // Off the stage's room: the crop's width, and its bottom plus the free strip under it.
+                if part.minX < bounds.minX - 4 || part.maxX > bounds.maxX + 4 || part.maxY > bounds.maxY + overshoot || part.minY < bounds.minY - 4 { cost += 10 }
+            }
+            if best == nil || cost < best!.cost { best = Placement(side: side, tail: tail, label: label, cost: cost) }
+        }
+        return best!
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             if StepFocusGeometry.isArrow(focus) {
                 let tip = CGPoint(x: region.midX, y: region.midY)
-                // From the side with more room, ending on the middle of the spot.
-                let fromAbove = region.minY - bounds.minY > bounds.maxY - region.maxY
-                let tail = CGPoint(x: region.midX - 34, y: fromAbove ? region.minY - 34 : region.maxY + 34)
+                // From the side where it covers the least, ending on the spot.
+                let tail = placement(note: focus.note?.trimmingCharacters(in: .whitespacesAndNewlines), arrow: true).tail
                 FocusArrow(tail: tail, tip: arrowTip(from: tail, to: tip))
                     .trim(from: 0, to: reduceMotion ? 1 : progress)
                     .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
@@ -91,7 +159,7 @@ struct StepFocusMarks: View {
                 HandDrawnMark(style: .circle, rect: region.insetBy(dx: -6, dy: -6), color: .accentColor, delay: 0.1)
             }
             if let note = focus.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
-                let below = bounds.maxY - region.maxY >= region.minY - bounds.minY
+                let place = placement(note: note, arrow: StepFocusGeometry.isArrow(focus))
                 Text(verbatim: note)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
@@ -100,7 +168,7 @@ struct StepFocusMarks: View {
                     .background(.ultraThinMaterial, in: Capsule())
                     .overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1))
                     .fixedSize()
-                    .position(labelCenter(note: note, below: below))
+                    .position(place.label)
                     .opacity(progress)
             }
         }
@@ -116,11 +184,5 @@ struct StepFocusMarks: View {
         let length = max(hypot(dx, dy), 1)
         let reach = min(region.width, region.height) / 2
         return CGPoint(x: centre.x - dx / length * reach, y: centre.y - dy / length * reach)
-    }
-
-    private func labelCenter(note: String, below: Bool) -> CGPoint {
-        let width = CGFloat(note.count) * 7.5 + 20
-        let x = min(max(region.midX, bounds.minX + width / 2), max(bounds.minX + width / 2, bounds.maxX - width / 2))
-        return CGPoint(x: x, y: below ? region.maxY + 22 : region.minY - 22)
     }
 }

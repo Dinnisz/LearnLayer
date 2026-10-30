@@ -124,7 +124,8 @@ struct QuestionOverlay: View {
                     LessonLayer(
                         run: run, image: active.ink, frame: blockFrame,
                         origin: geometry.frame(in: .global).origin, bounds: geometry.size,
-                        statement: active.statement == nil ? nil : stage.statement
+                        statement: active.statement == nil ? nil : stage.statement,
+                        sharp: active.block.map { block in { area, density in block.sharpInk(area: area, frame: blockFrame.size, pixelsPerUnit: density) } }
                     )
                 }
 

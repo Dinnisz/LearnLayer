@@ -48,25 +48,49 @@ struct Equation {
     /// Renders the page area at high resolution, then turns dark ink into
     /// opaque white and the paper into transparency.
     private static func whiteInk(of page: PDFPage, in bounds: CGRect) -> NSImage {
-        let scale: CGFloat = 4
+        guard let cg = whiteInkImage(of: page, in: bounds, scale: 4) else { return NSImage(size: bounds.size) }
+        return NSImage(cgImage: cg, size: bounds.size)
+    }
+
+    nonisolated(unsafe) private static let sharpCache = NSCache<NSString, CGImage>()
+
+    /// The ink of `area` of the question's picture (in the picture's own units, `frame` its size) drawn
+    /// again from the page at `pixelsPerUnit`, so an enlarged part stays crisp. Nil when nothing is there.
+    func sharpInk(area: CGRect, frame: CGSize, pixelsPerUnit: CGFloat) -> CGImage? {
+        guard frame.width > 1, frame.height > 1 else { return nil }
+        let b = boundsOnPage
+        let page = CGRect(
+            x: b.minX + area.minX / frame.width * b.width, y: b.maxY - area.maxY / frame.height * b.height,
+            width: area.width / frame.width * b.width, height: area.height / frame.height * b.height
+        ).intersection(b)
+        guard !page.isNull, page.width > 0.5, page.height > 0.5 else { return nil }
+        let scale = min(16, max(4, pixelsPerUnit * frame.width / b.width))
+        let key = "\(pageIndex)|\(Int(page.minX * 10))|\(Int(page.minY * 10))|\(Int(page.width * 10))|\(Int(page.height * 10))|\(Int(scale))|\(ObjectIdentifier(self.page).hashValue)" as NSString
+        if let hit = Self.sharpCache.object(forKey: key) { return hit }
+        guard let image = Self.whiteInkImage(of: self.page, in: page, scale: scale) else { return nil }
+        Self.sharpCache.setObject(image, forKey: key)
+        return image
+    }
+
+    private static func whiteInkImage(of page: PDFPage, in bounds: CGRect, scale: CGFloat) -> CGImage? {
         let width = Int((bounds.width * scale).rounded(.up))
         let height = Int((bounds.height * scale).rounded(.up))
         guard let bitmap = CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
-        ) else { return NSImage(size: bounds.size) }
+        ) else { return nil }
         bitmap.setFillColor(.white)
         bitmap.fill(CGRect(x: 0, y: 0, width: width, height: height))
         bitmap.scaleBy(x: scale, y: scale)
         bitmap.translateBy(x: -bounds.minX, y: -bounds.minY)
         page.draw(with: .mediaBox, to: bitmap)
 
-        guard let rendered = bitmap.makeImage() else { return NSImage(size: bounds.size) }
+        guard let rendered = bitmap.makeImage() else { return nil }
         let ink = CIImage(cgImage: rendered)
             .applyingFilter("CIColorInvert")
             .applyingFilter("CIMaskToAlpha")
-        guard let output = CIContext().createCGImage(ink, from: ink.extent) else { return NSImage(size: bounds.size) }
-        return NSImage(cgImage: output, size: bounds.size)
+        guard let output = CIContext().createCGImage(ink, from: ink.extent) else { return nil }
+        return output
     }
 
     /// Where `target` sits on the page: the first occurrence of the exact text

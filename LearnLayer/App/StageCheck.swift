@@ -282,7 +282,10 @@ enum StageCheck {
     /// The question is lifted from the PDF's ink when its page is given (as
     /// the reader shows it at 130 %), else written out.
     @MainActor
-    static func snapshot(session: QuestionSession, question: String, exam: ExamQuestion? = nil, page: PDFPage? = nil, size: CGSize, to url: URL) {
+    static func snapshot(
+        session: QuestionSession, question: String, exam: ExamQuestion? = nil, page: PDFPage? = nil, size: CGSize, to url: URL,
+        pose: ((LessonSource) -> Void)? = nil, settlePasses: Int = 6, viaRenderer: Bool = false
+    ) {
         let png: Data? = autoreleasepool { () -> Data? in
         var active: ActiveQuestion
         if let exam, let page {
@@ -300,9 +303,11 @@ enum StageCheck {
             active = ActiveQuestion(session: session, sourceFrame: CGRect(origin: CGPoint(x: 40, y: 40), size: ink.size), ink: ink)
             active.inkBodySize = 17
         }
+        pose?(LessonSource(active: active, fallbackText: question))
         let view = QuestionOverlay(active: active, isClosing: false, onRequestClose: {}, onClosed: {})
             .frame(width: size.width, height: size.height)
             .background(Color(white: 0.12))
+        if viaRenderer { return Self.png(of: view) }
         let host = NSHostingView(rootView: view)
         host.frame = CGRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -311,7 +316,7 @@ enum StageCheck {
         // A few passes, so measured heights settle. `run(until:)` from
         // applicationDidFinishLaunching never returns; this loop is bounded
         // and only runs after launch has returned to the main run loop.
-        for _ in 0..<6 {
+        for _ in 0..<settlePasses {
             host.layoutSubtreeIfNeeded()
             // Never pump RunLoop.main from @MainActor code: Release builds can deadlock at 0% CPU.
             Thread.sleep(forTimeInterval: 0.12)

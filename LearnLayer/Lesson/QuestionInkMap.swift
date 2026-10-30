@@ -46,6 +46,16 @@ struct QuestionInkMap {
         self.alpha = alpha
     }
 
+    /// How much of `box` (shares of the picture) has ink, 0...1; outside the picture there is none.
+    func coverage(of box: CGRect) -> Double {
+        let x0 = max(0, Int((box.minX * CGFloat(width)).rounded(.down))), x1 = min(width, Int((box.maxX * CGFloat(width)).rounded(.up)))
+        let y0 = max(0, Int((box.minY * CGFloat(height)).rounded(.down))), y1 = min(height, Int((box.maxY * CGFloat(height)).rounded(.up)))
+        guard x1 > x0, y1 > y0 else { return 0 }
+        var inked = 0
+        for y in y0..<y1 { for x in x0..<x1 where alpha[y * width + x] > Self.threshold { inked += 1 } }
+        return Double(inked) / Double((x1 - x0) * (y1 - y0))
+    }
+
     /// The smallest box (shares of the picture) around the ink inside `box`, or nil when the box
     /// holds next to none.
     func tightBounds(in box: CGRect) -> CGRect? {

@@ -43,6 +43,10 @@ final class QuestionSession: SpotlightSession {
     private(set) var isConfirming = false
     /// Nil until the student picks an option.
     private(set) var mode: Mode?
+    #if DEBUG
+    /// The offscreen snapshots open the solution stage without asking the model for one.
+    func debugSetMode(_ mode: Mode) { self.mode = mode }
+    #endif
     private(set) var revealedSteps = 0
     private(set) var attemptResult: AttemptResult?
     private(set) var showsGraph = false

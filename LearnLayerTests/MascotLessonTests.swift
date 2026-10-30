@@ -495,3 +495,15 @@ struct MascotLessonTests {
         #expect(MascotLesson.spokenWithoutLatex("sem comandos") == "sem comandos")
     }
 }
+
+@Suite struct InkCoverageTests {
+    @Test func coverageIsTheShareOfInkInABox() {
+        // 4x2 grid, ink only in the left half.
+        let map = QuestionInkMap(width: 4, height: 2, alpha: [255, 255, 0, 0, 255, 255, 0, 0])
+        #expect(map.coverage(of: CGRect(x: 0, y: 0, width: 0.5, height: 1)) == 1)
+        #expect(map.coverage(of: CGRect(x: 0.5, y: 0, width: 0.5, height: 1)) == 0)
+        #expect(map.coverage(of: CGRect(x: 0, y: 0, width: 1, height: 1)) == 0.5)
+        // Outside the picture there is nothing written.
+        #expect(map.coverage(of: CGRect(x: 2, y: 2, width: 1, height: 1)) == 0)
+    }
+}
