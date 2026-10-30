@@ -22,7 +22,7 @@ struct QuestionDetectorTests {
         let question = try #require(QuestionDetector.questions(on: page).first)
         let text = try #require(page.selection(for: page.bounds(for: .mediaBox))).bounds(for: page)
         // The usual 4-point air under the text, plus the strip that is free of text.
-        #expect(question.bounds.minY <= text.minY - 4 - 9)
+        #expect(question.bounds.minY <= text.minY - 4 - 19)
     }
 
     @Test func detectsDecimalItemsOnAGeneratedPage() throws {
