@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: it teaches from the written solution on screen, line by
 /// line, in its own words, pointing at the solution's lines and at the question.
 nonisolated enum MascotLessonPrompt {
-    static let version = "6"
+    static let version = "7"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -36,6 +36,7 @@ nonisolated enum MascotLessonPrompt {
         It is correct, so you never contradict it and never change its result. The student can read it but did not get it, so you do not read it out: for each step say WHY it is taken, what it means in plain words, the idea or picture behind it, and the slip students make there. \
         The line you light up already shows its numbers and results, so you never recite them: not "substituindo dá menos nove meios" but why we substitute, what the symbol means, what would go wrong otherwise, what the result tells us. Say a formula in words only when you must name it, never character by character. \
         Where it helps, add what the page does not: an everyday analogy, a limit case ("if the resistor were zero…") or the same step with tiny round numbers (kind "play"). \
+        In a conceptual question (physics, chemistry, circuits, logic) at least one beat gives ONE concrete picture from everyday life, or a limit case, for the idea the steps turn on (a capacitor as a bucket that fills until it is full, a resistor as a narrow pipe), says which thing on the page it stands for, and ends by going back to that thing. Never two pictures in one beat. \
         Test every beat: it must say something the written line does not already say (the reason, the picture, the trap). A beat that only reads the line out is wrong. \
         When the student has not asked anything ("Explica-me"): walk the WHOLE solution in order, about one beat per step (merge two trivial steps in one beat), so that every line is pointed at once and the last beat reaches the answer. \
         When the student asked something: answer exactly that, grounded in the solution, and point at the step or steps that hold the answer.
@@ -51,7 +52,7 @@ nonisolated enum MascotLessonPrompt {
         - "step": the line of the WRITTEN SOLUTION under the question that you are talking about, by its number (1 is "Step 1"): that line lights up on the screen. The op does not matter for a step ("highlight"). Every beat of a walk through the solution has a first show with its "step" (the line it is about, never skipped), and, when the step uses a value or phrase of the question, a second show on that part of the question (a quote or a label) with "underline" or "circle", so the student sees where the step takes it from.
         Targets (give exactly one of "option", "quote", "label", "box", "step" in a show; the others null):
         - "option": the letter of an answer option ("A", "B", "C", "D"), when the question has options (listed in the message). Prefer it over a quote for options.
-        - "quote": words copied CHARACTER FOR CHARACTER from the question text in the message, short (one to six words, a value with its unit, a phrase), long enough to occur only once. Never invent or reword a quote; one not found is dropped. A quote is plain characters as the question text in the message prints them: never LaTeX, never a backslash, never a formula copied from the written solution.
+        - "quote": words copied CHARACTER FOR CHARACTER from the question text in the message, short (one to six words, a value with its unit, a phrase), long enough to occur only once. Never invent or reword a quote; one not found is dropped. Never copy a quote from the written solution: what only the solution contains (its formulas, its names for things) is pointed at with "step", not with a quote. A quote is plain characters as the question text in the message prints them: never LaTeX, never a backslash, never a formula copied from the written solution.
         - "label": a word printed INSIDE the figure ("3 mA", "R2", "a"), copied exactly from the "Figure labels" list in the message. Prefer it over "box" whenever the part you mean has a label there: it lands exactly on it.
         - "box": only for a part of a printed figure that has no words to quote (a resistor, an arrow, a point on a graph): {x, y, w, h} as shares from 0 to 1 of the attached picture's width and height from its top-left corner, tight around that one thing (never wider than 0.4, never under 0.04 on a side). Measure it carefully from the picture.
         A beat has at most three shows, usually one or two. The first show is what the sentence is mainly about.
