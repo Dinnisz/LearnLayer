@@ -312,7 +312,7 @@ struct MascotLessonTests {
             doubt: "porque não é a C?", question: "Q", options: ["A": "2 mA"], optionLetters: ["A", "B"], subject: "Circuitos",
             work: "Step 1: parallel", hasPicture: true
         )
-        #expect(user.contains("porque não é a C?") && user.contains("ALREADY SHOWN") && user.contains("A: 2 mA"))
+        #expect(user.contains("porque não é a C?") && user.contains("ON THE STUDENT'S SCREEN") && user.contains("A: 2 mA"))
         let tap = MascotLessonPrompt.user(doubt: nil, question: "Q", options: [:], optionLetters: [], subject: nil, work: nil, hasPicture: false)
         #expect(tap.contains("Explica-me") && tap.contains("no written solution yet"))
         #expect(JSONSerialization.isValidJSONObject(MascotLessonPrompt.schema))
@@ -328,7 +328,9 @@ struct MascotLessonTests {
         #expect(request(work: "steps", strong: true).modelID == AISettings.defaultModel)
         #expect(request(work: nil, strong: true).modelID == AISettings.strongModel)
         #expect(request(work: nil, strong: false).modelID == AISettings.defaultModel)
-        #expect(request(work: "a", strong: false).key == request(work: "b", strong: true).key)
+        // The solution is part of what is taught: a new one is a new lesson; the route is not.
+        #expect(request(work: "a", strong: false).key == request(work: "a", strong: true).key)
+        #expect(request(work: "a", strong: false).key != request(work: "b", strong: false).key)
         var asked = request(work: "a", strong: false)
         asked.doubt = " Porque não é a C? "
         #expect(asked.key != request(work: "a", strong: false).key)
