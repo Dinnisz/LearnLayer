@@ -31,7 +31,7 @@ struct AnswerBodyView: View {
                 switch piece {
                 case .prose(let line):
                     Text(verbatim: line)
-                        .font(LatexText.isProsePlain(line)
+                        .font(AnswerTextLayout.isProseLine(line)
                               ? .system(size: 17, weight: .medium)
                               : .custom("STIXTwoText-Italic_SemiBold-Italic", size: 22))
                         .fixedSize(horizontal: false, vertical: true)

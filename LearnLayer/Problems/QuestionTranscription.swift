@@ -81,6 +81,23 @@ nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
         return Double(missing) / Double(expected.count) <= 0.4
     }
 
+    /// This reading's words and formulas with `figures` (boxes in the PDF's own area, from which the app
+    /// redraws them) in place of its own figure blocks: the i-th figure takes the i-th place, any left over
+    /// goes before the first option (or last), and a figure the PDF has no drawing for is dropped.
+    func replacingFigures(with figures: [Block]) -> QuestionTranscription {
+        var out: [Block] = []
+        var next = 0
+        for block in blocks {
+            guard block.isFigure else { out.append(block); continue }
+            if next < figures.count { out.append(figures[next]); next += 1 }
+        }
+        if next < figures.count {
+            let at = out.firstIndex { PDFQuestionRead.isOption($0.text ?? "") } ?? out.count
+            out.insert(contentsOf: figures[next...], at: at)
+        }
+        return QuestionTranscription(blocks: out)
+    }
+
     static func numbers(in text: String) -> [String] {
         guard let pattern = try? NSRegularExpression(pattern: #"\d+(?:[.,]\d+)?"#) else { return [] }
         let ns = text as NSString
@@ -133,6 +150,18 @@ nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
 
     // MARK: What the model is told
 
+    /// Said in both prompts that read a question from a picture: the printed layout of a formula is its meaning.
+    static let structureRule = """
+    Keep the layout of every formula as printed, as LaTeX: a sum or product WITH its limits \
+    ($\\sum_{k=1}^{n} k^2 = \\frac{n(n+1)}{2}$), fractions ($\\frac{a}{b}$), roots, powers and indices on brackets \
+    or functions, limits, integrals with their bounds, a piecewise definition with its brace \
+    ($\\begin{cases} … & x>0 \\\\ … & x\\le 0 \\end{cases}$), inverse trigonometric functions \
+    ($\\operatorname{arcsen}\\frac{x}{\\sqrt{1+x^2}}$). Write every fraction with explicit braces, \
+    so its grouping is never in doubt: $\\frac{\\operatorname{arcsen} x}{1+x^2}$ (the function over the \
+    denominator) is not $\\operatorname{arcsen}\\frac{x}{1+x^2}$ (the function of the fraction). Never flatten a formula into loose tokens \
+    ("n k=1 k 2 = n(n + 1) 4", "1 (cosh x) x"): if text read by the Mac disagrees with the picture, the picture is right.
+    """
+
     static let instruction = """
 
 
@@ -144,7 +173,7 @@ nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
     units and simple symbols (12 m/s, 30°, v₀, x²) are plain Unicode; use $…$ only for what needs \
     typesetting (fractions, roots, integrals, limits, sums, matrices, long expressions), as LaTeX \
     SwiftMath can draw. Never invent or fix anything, and copy every number exactly. \
-    A highlight or quote later can only be words outside $…$.
+    A highlight or quote later can only be words outside $…$. \(structureRule)
     - "formula": a display formula on its own line, as LaTeX (no $).
     - "figure": a drawing, circuit, graph, table image or diagram, with NO text (set "text" null); \
     "caption" its printed label or null. An option drawn as a picture is a "figure" with "caption" \

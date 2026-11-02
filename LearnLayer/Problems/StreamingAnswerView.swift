@@ -20,8 +20,8 @@ struct StreamingAnswerView: View {
     var body: some View {
         Group {
             if session.isSlowToStart, session.streamed == nil {
-                // A thinking model writes nothing for a while: say so.
-                waiting("Thinking…")
+                // A thinking model writes nothing for a while: the phrase follows the real stage.
+                SolveProgressLine(clock: session.solveClock, startedAt: session.solveStartedAt)
             } else if session.expectsTextAnswer, !session.streamedPassage.text.isEmpty {
                 textAnswer
             } else {
@@ -40,12 +40,16 @@ struct StreamingAnswerView: View {
             HStack(alignment: .top, spacing: 32) {
                 passage(quotes).frame(width: columnWidth, alignment: .topLeading)
                 points(quotes).frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(.trailing, MascotClearance.trailing)
+                    .padding(.bottom, MascotClearance.bottom)
             }
         } else {
             VStack(alignment: .leading, spacing: 16) {
                 passage(quotes)
                 points(quotes)
             }
+            .padding(.trailing, MascotClearance.trailing)
+            .padding(.bottom, MascotClearance.bottom)
         }
     }
 
@@ -58,12 +62,16 @@ struct StreamingAnswerView: View {
             let to = text.index(text.startIndex, offsetByCharacters: quote.range.upperBound)
             text[from..<to].backgroundColor = Color.yellow.opacity(0.38)
         }
-        for marker in chunk.markers.reversed() where marker.offset <= length {
-            var label = AttributedString(" \(marker.number) ")
-            label.font = .system(size: 10).monospacedDigit()
+        // Footnote marks (small, raised) and line numbers, last first so offsets hold.
+        let inserts = (chunk.footnotes.map { ($0, true) } + chunk.markers.map { ($0, false) })
+            .filter { $0.0.offset <= length }
+            .sorted { $0.0.offset > $1.0.offset || ($0.0.offset == $1.0.offset && $0.1 && !$1.1) }
+        for (mark, isFootnote) in inserts {
+            var label = AttributedString(isFootnote ? "\(mark.number)" : " \(mark.number) ")
+            label.font = .system(size: isFootnote ? 9 : 10).monospacedDigit()
             label.foregroundColor = .white.opacity(0.45)
-            label.baselineOffset = 4
-            text.insert(label, at: text.index(text.startIndex, offsetByCharacters: marker.offset))
+            label.baselineOffset = isFootnote ? 6 : 4
+            text.insert(label, at: text.index(text.startIndex, offsetByCharacters: mark.offset))
         }
         return Text(text)
             .font(.system(size: 15))
@@ -126,7 +134,7 @@ struct StreamingAnswerView: View {
                         Text(verbatim: prose).font(.system(size: 17, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
-                    ProgressView().controlSize(.small)
+                    SolveProgressLine(clock: session.solveClock, startedAt: session.solveStartedAt)
                 }
             }
             .padding(.horizontal, 14)
@@ -135,7 +143,9 @@ struct StreamingAnswerView: View {
             .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.06)))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor.opacity(0.55)))
-            waiting("Writing the steps…")
+            if session.streamed?.answerText != nil || session.streamed?.answerLatex != nil {
+                SolveProgressLine(clock: session.solveClock, startedAt: session.solveStartedAt)
+            }
         }
     }
 

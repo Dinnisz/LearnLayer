@@ -383,7 +383,8 @@ struct OpenRouterClient {
             images: images,
             // Thinking (for models that require it), cards and checks all come out
             // of this budget; a cut-off answer can't be read at all.
-            schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: 16000
+            schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: ProblemPrompt.maxTokens(labels: labels),
+            reasoningCap: ProblemPrompt.reasoningCap
         )
         return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
     }
@@ -401,7 +402,8 @@ struct OpenRouterClient {
         let (content, cost) = try await complete(
             system: ProblemPrompt.system(language: language),
             user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote, transcribing: QuestionTranscription.isRequested(for: images)),
-            images: images, schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: 16000, onContent: onContent
+            images: images, schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: ProblemPrompt.maxTokens(labels: labels),
+            reasoningCap: ProblemPrompt.reasoningCap, onContent: onContent
         )
         do {
             return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
@@ -585,16 +587,28 @@ struct OpenRouterClient {
         ).content
     }
 
+    /// `briefJSON`, streamed: `onContent` gets the reply so far as it arrives (see `PartialJSON`).
+    /// Throws `Failure.stream` when the stream breaks, so the caller can ask again without streaming.
+    func streamedJSON(
+        system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int, timeout: TimeInterval,
+        onContent: @escaping (String) -> Void
+    ) async throws -> String {
+        try await complete(
+            system: system, user: user, images: images, schemaName: schemaName, schema: schema,
+            maxTokens: maxTokens, timeout: timeout, onContent: onContent
+        ).content
+    }
+
     /// Sends one request with a strict JSON schema and returns the reply's text.
     private func complete(
         system: String, user: String, images: [Data] = [], schemaName: String, schema: [String: Any], maxTokens: Int = 4000,
-        timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
+        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         for _ in 0..<3 {
             do {
                 return try await send(
                     system: system, user: user, images: images, schemaName: schemaName, schema: schema,
-                    maxTokens: maxTokens, timeout: timeout, onContent: onContent
+                    maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent
                 )
             } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
                 // Asked again only when the request changes; the same one gets the same refusal.
@@ -606,13 +620,29 @@ struct OpenRouterClient {
         }
         return try await send(
             system: system, user: user, images: images, schemaName: schemaName, schema: schema,
-            maxTokens: maxTokens, timeout: timeout, onContent: onContent
+            maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent
         )
+    }
+
+    /// The request's "reasoning" field. `cap` (a solve's) bounds the thinking whichever way it is on.
+    static func reasoning(budget: Int?, required: Bool, maxTokens: Int, cap: Int? = nil) -> [String: Any] {
+        if let budget, budget > 0 {
+            // Chosen for this model: the answer still keeps most of the budget.
+            return ["max_tokens": min(budget, maxTokens / 2, cap ?? .max)]
+        }
+        if required {
+            // This model must think first: cap that, so the answer itself
+            // keeps most of the token budget. 1 024 is the least a provider accepts.
+            return ["max_tokens": max(1024, min(4000, maxTokens / 4, cap ?? .max))]
+        }
+        // The answer is short and structured; thinking first only adds
+        // delay and eats the token budget.
+        return ["enabled": false]
     }
 
     private func send(
         system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int,
-        timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
+        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         var request = URLRequest(url: Self.endpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
@@ -646,18 +676,9 @@ struct OpenRouterClient {
                 ["role": "user", "content": OpenRouterMessages.userContent(text: user, images: images)],
             ]
         }
-        if let reasoningBudget, reasoningBudget > 0 {
-            // Chosen for this model: the answer still keeps most of the budget.
-            body["reasoning"] = ["max_tokens": min(reasoningBudget, maxTokens / 2)]
-        } else if Self.reasoningRequired.contains(model) {
-            // This model must think first: cap that, so the answer itself
-            // keeps most of the token budget.
-            body["reasoning"] = ["max_tokens": max(1024, min(4000, maxTokens / 4))]
-        } else {
-            // The answer is short and structured; thinking first only adds
-            // delay and eats the token budget.
-            body["reasoning"] = ["enabled": false]
-        }
+        body["reasoning"] = Self.reasoning(
+            budget: reasoningBudget, required: Self.reasoningRequired.contains(model), maxTokens: maxTokens, cap: reasoningCap
+        )
         let estimate = schemaName == "voiceTutor"
             ? Self.estimatedVoiceTutorCallCost(model: model, maxTokens: maxTokens)
             : Self.estimatedCallCost(model: model, imageCount: images.count, maxTokens: maxTokens)

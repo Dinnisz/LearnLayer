@@ -52,7 +52,9 @@ nonisolated final class CountingURLProtocol: URLProtocol, @unchecked Sendable {
         let model = body["model"] as? String ?? ""
         let isSpeech = body["messages"] == nil && body["input"] != nil
         let maxTokens = body["max_tokens"] as? Int ?? 0
-        let kind = isSpeech ? "speech" : maxTokens == 180 ? "classify" : maxTokens == 16000 ? "solution" : maxTokens == 500 ? "visual" : "other"
+        // A solve's budget depends on how many parts it asks for (`ProblemPrompt.maxTokens`).
+        let isSolution = maxTokens == 7000 || maxTokens == 16000
+        let kind = isSpeech ? "speech" : maxTokens == 180 ? "classify" : isSolution ? "solution" : maxTokens == 500 ? "visual" : "other"
         let (refusal, solution, delay) = Self.lock.withLock {
             Self.seen.append(Seen(kind: kind, model: model))
             return (Self.refusal, Self.solutionJSON, kind == "solution" ? Self.solutionDelay : 0)

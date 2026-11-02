@@ -519,6 +519,86 @@ struct MascotLessonTests {
         session.stopGuide()
         #expect(!session.isGuiding && session.lessonRun == nil)
     }
+
+    // MARK: Streamed
+
+    @Test func theStreamedGuardsKeepWhatTheWholeLessonKeeps() throws {
+        let raw = try MascotLesson.decode(from: reply)
+        // No solution, and one the first beat only says again.
+        for texts in [[], ["Quase toda a gente pensa que a corrente se divide ao meio."]] {
+            for count in [2, 4, 5, 6] {
+                let lesson = MascotLesson(beats: Array(raw.beats.prefix(count)), summary: raw.summary)
+                var stream = MascotLesson.Stream(solutionTexts: texts)
+                let streamed = lesson.beats.flatMap { stream.add($0) } + stream.finish()
+                #expect(streamed == lesson.sanitized(solutionTexts: texts).beats, "\(count) beats, solution \(texts.count)")
+            }
+        }
+        // A plain first beat is let through at once, before the rest has arrived.
+        var stream = MascotLesson.Stream(solutionTexts: ["outra coisa"])
+        #expect(stream.add(raw.beats[0]).count == 1)
+    }
+
+    @Test func theFirstBeatIsSaidBeforeTheLessonHasFinishedArriving() async throws {
+        let session = session()
+        let says = (0..<4).map { "Passo \($0): os dois canos levam a corrente." }
+        let beats = says.map { #"{"kind":"explain","say":"\#($0)","show":[],"calc":null,"check":null}"# }
+        let whole = #"{"angle":"canos","mistake":"metade","beats":["# + beats.joined(separator: ",")
+            + #"],"summary":{"say":"Mais caminhos, mais corrente.","key":"mais corrente"}}"#
+        var said: [String] = []
+        var ended = false
+        var saidBeforeTheEnd: [String] = []
+        var calls = 0
+        MascotLessonProvider.streamOverride = { _, onContent in
+            calls += 1
+            // Beat 0 and the start of beat 1 arrive, then the stream waits until something was said.
+            let first = whole.distance(from: whole.startIndex, to: whole.range(of: beats[1])!.lowerBound) + 12
+            onContent(String(whole.prefix(first)))
+            for _ in 0..<300 where said.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+            // The rest, in small pieces.
+            var length = first
+            while length < whole.count {
+                length = min(whole.count, length + 17)
+                onContent(String(whole.prefix(length)))
+                try await Task.sleep(for: .milliseconds(2))
+            }
+            ended = true
+            return whole
+        }
+        defer { MascotLessonProvider.streamOverride = nil }
+        let request = LessonRequest(
+            doubt: nil, questionText: "q \(UUID())", optionLines: [:], optionLetters: [], subject: nil, work: "steps",
+            solutionTexts: [], picture: nil, language: .pt, needsStrongModel: false
+        )
+        let run = LessonRun()
+        run.pace = 0.01
+        await run.play(session.lessonFeed(for: request), geometry: nil, voiceIsOn: true, narrate: { text in
+            said.append(text)
+            if !ended { saidBeforeTheEnd.append(text) }
+        }, prepare: { _ in })
+        #expect(saidBeforeTheEnd.first == says[0], "beat 0 must be said while the reply is still arriving")
+        #expect(ended)
+        #expect(said == says + ["Mais caminhos, mais corrente."])
+        // The whole lesson is kept: asked again, it is played from memory without a second call.
+        let again = try await session.lesson(for: request)
+        #expect(again.beats.map(\.say) == says && again.summary?.key == "mais corrente" && calls == 1)
+    }
+
+    @Test func stoppingWhileTheNextBeatIsStillComingEndsTheLesson() async throws {
+        let feed = LessonFeed()
+        feed.append(.init(say: "O primeiro."))
+        let run = LessonRun()
+        run.pace = 0.01
+        var said: [String] = []
+        await run.play(feed, geometry: nil, voiceIsOn: true, narrate: { text in
+            said.append(text)
+            // Stopped once the run is waiting for a beat that never comes.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(80))
+                run.stop()
+            }
+        }, prepare: { _ in })
+        #expect(said == ["O primeiro."] && !run.isPlaying)
+    }
 }
 
 @Suite struct MascotLessonSolutionStepTests {

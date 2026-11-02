@@ -16,7 +16,7 @@ import Foundation
 enum FastTranscription {
     /// Chosen on price and latency among the Qwen vision models on OpenRouter (October 2026).
     static let model = "qwen/qwen3.8-flash"
-    static let promptVersion = "fq2"
+    static let promptVersion = "fq3"
 
     /// Debug evaluations switch the race off to time the solve's own transcription.
     nonisolated(unsafe) static var isEnabled = true
@@ -134,7 +134,7 @@ enum FastTranscription {
     matrices, subscripts, long expressions), as LaTeX, and never write \\text{} in it. Units and \
     Greek letters (kΩ, µF, °, π) are always the Unicode character, never a LaTeX command. Each \
     option ("A.", "B." …) is a block of its own. Never invent or fix anything, and copy every \
-    number exactly.
+    number exactly. \(QuestionTranscription.structureRule)
     - "formula": a display formula on its own line, as LaTeX (no $).
     - "figure": a drawing, circuit, graph, table image or diagram, with NO text (set "text" null); \
     "caption" its printed label or null. An option drawn as a picture is a "figure" with "caption" \

@@ -59,6 +59,8 @@ final class LessonRun {
     private var cancelled: Bool { Task.isCancelled || stopped }
 
     @ObservationIgnored private var checkWaiter: CheckedContinuation<Int?, Never>?
+    /// The lesson being played, woken by `stop()` when the run waits for its next beat.
+    @ObservationIgnored private var feed: LessonFeed?
 
     /// The mark that enlarges something now, if any.
     var zoom: Mark? { marks.first { $0.op == "zoom" } }
@@ -77,14 +79,44 @@ final class LessonRun {
         _ lesson: MascotLesson, geometry: LessonGeometry?, statement: LessonGeometry? = nil, voiceIsOn: Bool,
         narrate: @escaping @MainActor (String) async -> Void, prepare: @escaping @MainActor (String) -> Void
     ) async {
+        await play(LessonFeed(lesson), geometry: geometry, statement: statement, voiceIsOn: voiceIsOn, narrate: narrate, prepare: prepare)
+    }
+
+    /// The same, for a lesson still arriving: each beat is played as soon as it is in the feed, and
+    /// the run waits for the next one when it is not there yet.
+    @MainActor
+    func play(
+        _ feed: LessonFeed, geometry: LessonGeometry?, statement: LessonGeometry? = nil, voiceIsOn: Bool,
+        narrate: @escaping @MainActor (String) async -> Void, prepare: @escaping @MainActor (String) -> Void
+    ) async {
         isPlaying = true
-        defer { finish() }
-        let beats = lesson.beats
-        for (index, beat) in beats.enumerated() {
-            if cancelled { return }
+        self.feed = feed
+        // The beat being said, and the last one whose voice was asked for (`feed.beats.count` = the closing).
+        var current = 0, prepared = 0
+        func prepareAhead() {
+            let next = current + 1
+            guard next > prepared else { return }
+            if next < feed.beats.count {
+                prepared = next
+                prepare(feed.beats[next].say)
+            } else if feed.isFinished, let closing = feed.summary {
+                prepared = next
+                prepare(closing.say)
+            }
+        }
+        // A beat that arrives while the one before it is being said gets its voice ready at once.
+        let watch = feed.observe { prepareAhead() }
+        defer {
+            feed.stopObserving(watch)
+            self.feed = nil
+            finish()
+        }
+        var index = 0
+        while let beat = await nextBeat(index, of: feed) {
             let placed = resolve(beat.show, geometry: geometry, statement: statement)
             begin(beat: index, say: beat.say, marks: placed, steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry)
-            if index + 1 < beats.count { prepare(beats[index + 1].say) } else if let closing = lesson.summary { prepare(closing.say) }
+            current = index
+            prepareAhead()
             await say(beat.say, narrate: narrate, voiceIsOn: voiceIsOn)
             if cancelled { return }
             if let asked = beat.check {
@@ -93,12 +125,24 @@ final class LessonRun {
             }
             // A beat is never over the instant its words are: the picture needs a moment to be read.
             try? await Task.sleep(for: .seconds(0.6 * pace))
+            index += 1
         }
-        if let closing = lesson.summary, !cancelled {
+        if let closing = feed.summary, !cancelled {
             beginClosing(closing, geometry: geometry)
             await say(closing.say, narrate: narrate, voiceIsOn: voiceIsOn)
             if !cancelled { try? await Task.sleep(for: .seconds(1.6 * pace)) }
         }
+    }
+
+    /// Beat `index` once it has arrived; nil when the lesson ended before it or the run was stopped.
+    @MainActor
+    private func nextBeat(_ index: Int, of feed: LessonFeed) async -> MascotLesson.Beat? {
+        while !cancelled {
+            if index < feed.beats.count { return feed.beats[index] }
+            if feed.isFinished { return nil }
+            await feed.changed()
+        }
+        return nil
     }
 
     @MainActor
@@ -222,6 +266,7 @@ final class LessonRun {
     func stop() {
         stopped = true
         answerCheck(nil)
+        feed?.wake()
     }
 
     /// The student tapped answer `index` (or nothing came: nil). Said only once.
@@ -245,6 +290,87 @@ final class LessonRun {
         calcLines = []
         saying = ""
         beat = -1
+    }
+}
+
+/// A lesson as it arrives: its beats in order, then its closing sentence. Every reader (the run
+/// playing it, a second tap joining the same call) reads it by index, so none misses a beat.
+final class LessonFeed {
+    private(set) var beats: [MascotLesson.Beat] = []
+    private(set) var summary: MascotLesson.Summary?
+    private(set) var isFinished = false
+    /// The whole lesson, once the reply was read to its end; nil while it arrives or when it broke off.
+    private(set) var lesson: MascotLesson?
+    private(set) var failure: Error?
+
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var observers: [UUID: () -> Void] = [:]
+
+    init() {}
+
+    /// A lesson that is already whole (the cache, a recorded one).
+    init(_ lesson: MascotLesson) { finish(lesson) }
+
+    func append(_ beat: MascotLesson.Beat) {
+        guard !isFinished else { return }
+        beats.append(beat)
+        notify()
+    }
+
+    /// The reply is in. `lesson.beats` starts with the beats already here.
+    func finish(_ lesson: MascotLesson) {
+        guard !isFinished else { return }
+        beats = lesson.beats
+        summary = lesson.summary
+        self.lesson = lesson
+        isFinished = true
+        notify()
+    }
+
+    /// The reply broke off: what arrived is played, without a closing.
+    func end(failure: Error) {
+        guard !isFinished else { return }
+        self.failure = failure
+        isFinished = true
+        notify()
+    }
+
+    /// The whole lesson, waited for; throws when it could not be made.
+    func whole() async throws -> MascotLesson {
+        while !isFinished { await changed() }
+        if let lesson { return lesson }
+        throw failure ?? MascotLesson.LessonFailure.unreadable
+    }
+
+    /// Returns at the next change (a beat, the end), at `wake()`, or when the task is cancelled.
+    func changed() async {
+        guard !isFinished else { return }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                waiters.append(continuation)
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.wake() }
+        }
+    }
+
+    func wake() {
+        let woken = waiters
+        waiters = []
+        woken.forEach { $0.resume() }
+    }
+
+    func observe(_ action: @escaping () -> Void) -> UUID {
+        let id = UUID()
+        observers[id] = action
+        return id
+    }
+
+    func stopObserving(_ id: UUID) { observers[id] = nil }
+
+    private func notify() {
+        wake()
+        observers.values.forEach { $0() }
     }
 }
 

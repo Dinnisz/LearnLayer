@@ -98,15 +98,28 @@ extension QuestionSession {
     /// One lesson, bought once: the same request is served from memory, and a request already on
     /// its way is joined instead of asked again.
     func lesson(for request: LessonRequest) async throws -> MascotLesson {
+        try await lessonFeed(for: request).whole()
+    }
+
+    /// The same, as it arrives: beats are in the feed as soon as the model has written them. The call
+    /// runs to its end even when the student stops the lesson, so what was paid for is kept.
+    func lessonFeed(for request: LessonRequest) -> LessonFeed {
         let key = request.key
-        if let saved = lessonCache[key] { return saved }
-        if let flying = lessonFlights[key] { return try await flying.value }
-        let task = Task { try await MascotLessonProvider.fetch(request) }
-        lessonFlights[key] = task
-        defer { lessonFlights[key] = nil }
-        let lesson = try await task.value
-        lessonCache[key] = lesson
-        return lesson
+        if let saved = lessonCache[key] { return LessonFeed(saved) }
+        if let flying = lessonFlights[key] { return flying }
+        let feed = LessonFeed()
+        lessonFlights[key] = feed
+        Task { [weak self] in
+            do {
+                try await MascotLessonProvider.stream(request, into: feed)
+            } catch {
+                feed.end(failure: error)
+            }
+            // A lesson that broke off is not kept: the next tap asks again.
+            if let lesson = feed.lesson { self?.lessonCache[key] = lesson }
+            self?.lessonFlights[key] = nil
+        }
+        return feed
     }
 
     /// Teaches: fetches the lesson (listen first: the student's doubt, or none for «Explica-me») and
@@ -119,33 +132,31 @@ extension QuestionSession {
         }
         let request = lessonRequest(source: source, doubt: doubt)
         lessonLoading = true
-        let lesson: MascotLesson
-        do {
-            lesson = try await self.lesson(for: request)
-        } catch is CancellationError {
+        // The lesson starts with its first beat; the rest is still being written while it is said.
+        let feed = lessonFeed(for: request)
+        while feed.beats.isEmpty, !feed.isFinished, !Task.isCancelled { await feed.changed() }
+        guard !Task.isCancelled else {
             lessonLoading = false
             return true
-        } catch {
+        }
+        guard !feed.beats.isEmpty else {
             #if DEBUG
-            LessonDebugLog.write("FAILED \(error)")
+            LessonDebugLog.write("FAILED \(feed.failure.map { "\($0)" } ?? "no beats")")
             #endif
             lessonLoading = false
             return false
         }
         lessonLoading = false
-        guard !Task.isCancelled else { return true }
         let run = LessonRun()
         lessonRun = run
         lessonVoice = voice
-        #if DEBUG
-        LessonDebugLog.write("LESSON doubt=\(doubt ?? "-") options=\(source.geometry.optionLetters) labels=\(source.geometry.figureLabels.map(\.text)) text=\(source.geometry.text.debugDescription) model=\(request.modelID)\n"
-            + String(decoding: (try? JSONEncoder().encode(lesson)) ?? Data(), as: UTF8.self))
-        #endif
         await run.play(
-            lesson, geometry: source.geometry, statement: source.statementGeometry, voiceIsOn: !(voice?.muted ?? true),
+            feed, geometry: source.geometry, statement: source.statementGeometry, voiceIsOn: !(voice?.muted ?? true),
             narrate: { await voice?.narrate($0) }, prepare: { voice?.prepareNarration($0) }
         )
         #if DEBUG
+        LessonDebugLog.write("LESSON doubt=\(doubt ?? "-") options=\(source.geometry.optionLetters) labels=\(source.geometry.figureLabels.map(\.text)) text=\(source.geometry.text.debugDescription) model=\(request.modelID)\n"
+            + String(decoding: (try? JSONEncoder().encode(MascotLesson(beats: feed.beats, summary: feed.summary))) ?? Data(), as: UTF8.self))
         LessonDebugLog.write("PLAYED history=\(run.history.map { "\($0.beat):\($0.ops.joined(separator: "+"))" }) dropped=\(run.droppedMarks)")
         #endif
         if lessonRun === run { lessonRun = nil }

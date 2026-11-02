@@ -79,15 +79,20 @@ final class QuestionSession: SpotlightSession {
     /// papers does not share one global name. Empty when this paper has none.
     private let subjectHint: String?
 
+    /// The text printed before the question on its page (and the page before): the poem or excerpt a
+    /// question about "o texto" or "o sujeito poético" reads. Sent only to a question that refers to a text.
+    let supportText: String?
+
     init(
         question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false,
-        sendsMaterial: Bool = false, passageLines: [PassageLine] = [], subject: String? = nil
+        sendsMaterial: Bool = false, passageLines: [PassageLine] = [], subject: String? = nil, supportText: String? = nil
     ) {
         self.question = question
         self.images = images
         self.timing = timing
         self.isPicture = isPicture
         self.sendsMaterial = sendsMaterial
+        self.supportText = supportText
         self.passageLines = passageLines.isEmpty
             ? question.groupText.components(separatedBy: "\n").map { PassageLine(number: nil, text: $0) }
             : passageLines
@@ -156,9 +161,13 @@ final class QuestionSession: SpotlightSession {
     /// The group's text, plus the measured timing diagram when there is one,
     /// and a listening transcript once the student has pasted it. A comparison
     /// of two texts also gets the printed lines from the pages that were sent,
-    /// so both excerpts are in the transcription and not only in a picture.
-    private var requestText: String {
+    /// so both excerpts are in the transcription and not only in a picture. A question that reads a text
+    /// printed above it gets that text as its "Texto de apoio".
+    var requestText: String {
         var text = question.groupText
+        if let support = Self.supportPassage(supportText, for: question.groupText) {
+            text += "\n\nTexto de apoio (printed before the question):\n" + support
+        }
         if let timing { text += "\n\nFor \(question.label): " + timing.description }
         if let transcript, !transcript.isEmpty {
             text += "\n\nTranscript of the recording, as given by the student:\n" + transcript
@@ -172,7 +181,34 @@ final class QuestionSession: SpotlightSession {
                 text += "\n\nPrinted source, with the exam's line numbers:\n" + String(passage.prefix(12_000))
             }
         }
+        // Its own key in the saved answers, apart from the group's combined one.
+        if solvesClickedPartOnly || solveLabels != partLabels { text += Self.onlyPartNote(question.label) }
         return text
+    }
+
+    /// The shared statement and the other parts go with a clicked part, to be read, not solved.
+    static func onlyPartNote(_ label: String) -> String {
+        "\n\nOnly part \(label) is asked. The statement and the other parts are context: do not solve, check or discuss them."
+    }
+
+    /// The passage to send with `question`: nil when the question doesn't refer to a text, or the
+    /// passage is empty or already in the question's group. The nearest 12 000 characters are kept.
+    static func supportPassage(_ support: String?, for question: String) -> String? {
+        let passage = (support ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !passage.isEmpty, refersToText(question) else { return nil }
+        let tail = String(passage.suffix(12_000))
+        if question.contains(String(tail.prefix(200))) { return nil }
+        return tail
+    }
+
+    /// "o sujeito poético", "o texto", "o excerto", "os versos", "linhas 3 a 5": the question reads a
+    /// printed text it doesn't itself contain.
+    static func refersToText(_ text: String) -> Bool {
+        let folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "pt")).lowercased()
+        let pattern = #"\b(sujeito poetico|eu (poetico|lirico)|poema|poesia|estrofes?|versos?|excertos?|fragmentos?|narrador|cronista|autora?|"#
+            + #"(d?o|no|deste|neste|desse|nesse) texto|textos? [ab12]\b|(linhas?|ll?\.|vv?\.) ?\d|"#
+            + #"the (text|passage|poem|extract|excerpt|speaker|narrator)|lines? \d)"#
+        return folded.range(of: pattern, options: .regularExpression) != nil
     }
 
     /// What the panel and the paper evaluation say when the recording is missing.
@@ -207,16 +243,55 @@ final class QuestionSession: SpotlightSession {
     /// A clicked stem ("4.") shows its first part (4.1).
     var part: ProblemSolution.Part? {
         guard let solution else { return nil }
-        if let stem = Self.stem(question.label, in: question.groupLabels),
+        return Self.part(question.label, in: solution, groupLabels: question.groupLabels, allowsCombined: true)
+    }
+
+    /// The part answering `label`: "3(iii)" also matches a part the model called "(iii)" or "iii".
+    /// A single part named otherwise is taken only when `allowsCombined` (a group answered as one).
+    static func part(
+        _ label: String, in solution: ProblemSolution, groupLabels: [String], allowsCombined: Bool
+    ) -> ProblemSolution.Part? {
+        if let stem = Self.stem(label, in: groupLabels),
            let first = solution.parts.first(where: { Self.stem(stem, in: [$0.label]) != nil }) {
             return first
         }
-        return solution.part(question.label) ?? (solution.parts.count == 1 ? solution.parts.first : nil)
+        if let found = solution.part(label) { return found }
+        if let open = label.lastIndex(of: "("), label.last == ")", open != label.startIndex {
+            let sub = plainLabel(String(label[open...]))
+            if let found = solution.parts.first(where: { plainLabel($0.label) == sub }) { return found }
+        }
+        return allowsCombined && solution.parts.count == 1 ? solution.parts.first : nil
+    }
+
+    private static func plainLabel(_ text: String) -> String {
+        text.lowercased().filter { !"()[]. ".contains($0) }
+    }
+
+    /// Set when the group's saved answer has no part of its own for the clicked one
+    /// (one combined part for (i)–(iv)): only the clicked part is asked and saved.
+    @ObservationIgnored private(set) var solvesClickedPartOnly = false
+
+    /// A part clicked in a group whose saved answer can't show it alone is solved on its own.
+    private func solveClickedPartAloneIfCombined() {
+        guard !solvesClickedPartOnly, partLabels.count > 1, partLabels.contains(question.label),
+              let route = SolutionProvider.savedRoute(groupText: requestText, figureNote: figureNote, images: images),
+              let saved = SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: route)
+        else { return }
+        if !Self.showsAlone(question.label, in: saved, groupLabels: question.groupLabels) {
+            solvesClickedPartOnly = true
+            solution = nil
+        }
+    }
+
+    /// Whether a group's answer has a part of its own for `label`.
+    static func showsAlone(_ label: String, in solution: ProblemSolution, groupLabels: [String]) -> Bool {
+        part(label, in: solution, groupLabels: groupLabels, allowsCombined: false) != nil
     }
 
     /// The labels the model answers. A stem ("4") whose parts (4.1, 4.2) are in
     /// the group is only their shared statement, not a part to solve.
     var partLabels: [String] {
+        if solvesClickedPartOnly { return [question.label] }
         var labels = question.groupLabels.filter { Self.stem($0, in: question.groupLabels) == nil }
         // A part whose label was glued to the next glyph ("2.3.@") can be missing
         // from the detected list while its line is still in the group text.
@@ -228,6 +303,21 @@ final class QuestionSession: SpotlightSession {
             labels.append(clicked)
         }
         return labels
+    }
+
+    /// The labels the solve asks for: the clicked part alone when it is one of the group's
+    /// parts (a call that solved (i)–(iv) for a click on (iii) cost four times as much).
+    /// A clicked statement ("3" over "3(i)"…, "4" over "4.1"…) still asks for its parts.
+    var solveLabels: [String] {
+        Self.solveLabels(clicked: question.label, partLabels: partLabels)
+    }
+
+    static func solveLabels(clicked: String, partLabels: [String]) -> [String] {
+        guard partLabels.count > 1, partLabels.contains(clicked) else { return partLabels }
+        let introducesOthers = partLabels.contains { other in
+            other != clicked && other.hasPrefix(clicked) && other.dropFirst(clicked.count).first?.isNumber == false
+        }
+        return introducesOthers ? partLabels : [clicked]
     }
 
     /// "4" when `label` ("4" or "4.") numbers a group that has parts "4.1", "4.2"… in `labels`;
@@ -296,8 +386,10 @@ final class QuestionSession: SpotlightSession {
             return
         }
         #endif
+        solveClickedPartAloneIfCombined()
         state = .loading
         streamed = nil
+        beginSolveProgress()
         isSlowToStart = false
         slowStartTask?.cancel()
         slowStartTask = Task { [weak self] in
@@ -307,7 +399,7 @@ final class QuestionSession: SpotlightSession {
         }
         hasStartedStreaming = false
         startFastTranscription()
-        task = Task { [weak self, figureNote, images, requestText, partLabels] in
+        task = Task { [weak self, figureNote, images, requestText, solveLabels] in
             guard let self else { return }
             let outcome: RouteDecision.Outcome
             do {
@@ -328,6 +420,7 @@ final class QuestionSession: SpotlightSession {
                 outcome = RouteDecision.Outcome(needsStrongModel: true, reason: "classifier failed", kind: "unclassified")
             }
             guard !Task.isCancelled else { return }
+            self.markSolveCall()
             let route: SolverRoute = outcome.needsStrongModel ? .strong : .fast
             self.route = route
             self.routeKind = outcome.kind
@@ -347,7 +440,7 @@ final class QuestionSession: SpotlightSession {
             #endif
             do {
                 let solution = try await SolutionProvider.solution(
-                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,
+                    groupText: requestText, labels: solveLabels, figureNote: figureNote, images: images, route: route,
                     subject: self.subjectHint, onPartial: { [weak self] content in self?.received(content) }
                 )
                 guard !Task.isCancelled else { return }
@@ -378,8 +471,9 @@ final class QuestionSession: SpotlightSession {
                 }
                 // The fast model's reply was unusable (cut off, malformed):
                 // the stronger model solves it instead.
+                self.markSolveChecking()
                 guard let confirmed = try? await SolutionProvider.confirmedSolution(
-                    groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,
+                    groupText: requestText, labels: solveLabels, figureNote: figureNote, images: images, route: route,
                     after: self.firstModelName
                 ) else {
                     if !Task.isCancelled { self.state = .failed(error.localizedDescription) }
@@ -488,6 +582,7 @@ final class QuestionSession: SpotlightSession {
             hasStartedStreaming = true
             isSlowToStart = false
         }
+        noteSolveStream(content)
         guard case .loading = state, Date().timeIntervalSince(lastParse) > 0.1 else { return }
         lastParse = Date()
         if !transcriptionSettled, QuestionTranscription.isRequested(for: images), let found = Self.streamedQuestion(content) {
@@ -609,7 +704,7 @@ final class QuestionSession: SpotlightSession {
     private func publishToSharedCache() {
         guard isConfirmed, let solution else { return }
         let text = requestText
-        let scoped = SharedAnswerCache.scoped(text, labels: partLabels)
+        let scoped = SharedAnswerCache.scoped(text, labels: solveLabels)
         Task.detached(priority: .utility) {
             await SharedAnswerCache.publish(
                 solution, kind: .solution, question: scoped,
@@ -702,8 +797,55 @@ final class QuestionSession: SpotlightSession {
             visualAid = nil
             visualForAnswer = answer
         }
+        solveClock.ready = true
         state = .ready
         if mode != nil { considerVisual() }
+    }
+
+    // MARK: Phrases while the solution is on its way
+
+    /// What the progress line may say. Stages stay nil until they really start.
+    private(set) var solveClock = SolveClock()
+    /// When `load()` began this attempt. The line measures its dwell from here.
+    private(set) var solveStartedAt = Date()
+
+    /// True while «Resolução» is waiting on the solve (the progress line and the thinking pose).
+    var isSolvingSolution: Bool {
+        mode == .solution && { if case .loading = state { return true }; return false }()
+    }
+
+    private func beginSolveProgress() {
+        solveStartedAt = Date()
+        solveClock = SolveClock(
+            hasFigure: SolveProgress.mentionsFigure(requestText) || !(figureNote ?? "").isEmpty,
+            kind: SolveKind.detect(requestText)
+        )
+    }
+
+    private func solveElapsed() -> TimeInterval {
+        max(0, Date().timeIntervalSince(solveStartedAt))
+    }
+
+    /// The model request is going out. A named figure may be spoken after the reading phrase.
+    private func markSolveCall() {
+        let elapsed = solveElapsed()
+        solveClock.note(\.solveCallAt, at: elapsed, when: true)
+        solveClock.note(\.figureAt, at: elapsed, when: solveClock.hasFigure)
+    }
+
+    /// The first answer failed and another pass is checking it. The solution is not on screen yet.
+    private func markSolveChecking() {
+        solveClock.note(\.checkingAt, at: solveElapsed(), when: true)
+    }
+
+    /// A figure or a formula showing up in the stream is that stage starting, not a guess.
+    private func noteSolveStream(_ content: String) {
+        let elapsed = solveElapsed()
+        if SolveProgress.figureStarted(in: content) {
+            solveClock.hasFigure = true
+            solveClock.note(\.figureAt, at: elapsed, when: true)
+        }
+        solveClock.note(\.equationsAt, at: elapsed, when: SolveProgress.equationsStarted(in: content))
     }
 
     private func isUsable(_ part: ProblemSolution.Part) -> Bool {
@@ -737,10 +879,10 @@ final class QuestionSession: SpotlightSession {
     private func confirm(model: String? = nil) {
         guard !isConfirming else { return }
         isConfirming = true
-        Task { [figureNote, images, requestText, partLabels, route, firstModel = firstModelName] in
+        Task { [figureNote, images, requestText, solveLabels, route, firstModel = firstModelName] in
             defer { isConfirming = false }
             guard let confirmed = try? await SolutionProvider.confirmedSolution(
-                groupText: requestText, labels: partLabels, figureNote: figureNote, images: images, route: route,
+                groupText: requestText, labels: solveLabels, figureNote: figureNote, images: images, route: route,
                 model: model, after: firstModel
             ) else { return }
             show(confirmed)
@@ -847,7 +989,7 @@ final class QuestionSession: SpotlightSession {
     private func localCurve(for part: ProblemSolution.Part) -> CompiledIllustration? {
         let key = part.label + "\n" + part.answer.text
         if let cached = localCurveCache, cached.key == key { return cached.drawing }
-        let drawing = FunctionGraph.illustration(
+        let drawing = curveIsDecorative ? nil : FunctionGraph.illustration(
             question: question.groupText, part: part, model: solution?.graph,
             language: SolutionProvider.language(of: question.groupText)
         ).map { CompiledIllustration($0) }
@@ -1017,7 +1159,7 @@ final class QuestionSession: SpotlightSession {
     @ObservationIgnored weak var lessonVoice: VoiceTutorSession?
     @ObservationIgnored var lessonSource: (() -> LessonSource?)?
     @ObservationIgnored var lessonCache: [String: MascotLesson] = [:]
-    @ObservationIgnored var lessonFlights: [String: Task<MascotLesson, Error>] = [:]
+    @ObservationIgnored var lessonFlights: [String: LessonFeed] = [:]
 
     var isGuiding: Bool { guideStep != nil || isLessonActive }
 
@@ -1642,15 +1784,37 @@ final class QuestionSession: SpotlightSession {
         // The sign table is already the figure. A second curve of one of its
         // rows sits in the steps and a short stage scrolls to hold it.
         if case .table = solutionFigure { return nil }
+        // An induction or a sum over the naturals has no curve to explain.
+        if curveIsDecorative { return nil }
+        // "g'(c) < 0": a curve that rises there contradicts the steps beside it,
+        // so it gives way to the sketch that falls.
+        let falls = GraphRelevance.statedFall(partText)
+        func agrees(_ graph: ExplanationScript.Graph) -> Bool {
+            falls.map { GraphRelevance.agrees(graph, falls: $0) } ?? true
+        }
         // A curve read from the formulas, with the endpoints and the crossing,
         // beats a model graph whose window hides them in a corner.
-        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part, model: solution?.graph),
-           local.marks.contains(where: { $0.role == "value" || $0.role == "crossing" }) {
-            return local.fittedToMarks()
+        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part, model: solution?.graph)?.fittedToMarks(),
+           local.marks.contains(where: { $0.role == "value" || $0.role == "crossing" }), agrees(local) {
+            return local
         }
-        if let given = solution?.graph, given.isDrawable { return given.fittedToMarks() }
-        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part) { return local }
-        return visualAid?.plot
+        if let given = solution?.graph, given.isDrawable, agrees(given.fittedToMarks()) { return given.fittedToMarks() }
+        if let local = FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part), agrees(local) { return local }
+        if let sketch = shapeSketch { return sketch }
+        if let plot = visualAid?.plot, agrees(plot) { return plot }
+        return nil
+    }
+
+    /// The text of this item and part, for deciding whether a curve explains it.
+    private var partText: String { GraphRelevance.text(question: question.text, part: part) }
+
+    private var curveIsDecorative: Bool { part != nil && GraphRelevance.isDecorative(partText) }
+
+    /// A derivative's sign or a limit with no formula to plot: the app sketches the shape.
+    private var shapeSketch: ExplanationScript.Graph? {
+        guard part != nil, FunctionGraph.accepts(subject: solution?.subject),
+              !FigureTopic.examPrintsCurve(question.groupText) else { return nil }
+        return GraphRelevance.sketch(partText)
     }
 
     /// The curve drawn beside the steps. Nil when that curve is already the
@@ -1677,6 +1841,7 @@ final class QuestionSession: SpotlightSession {
 
     private var needsVisualCheck: Bool {
         if evidenceAnswer != nil { return false }
+        if curveIsDecorative || shapeSketch != nil { return false }
         if solution?.graph?.isDrawable == true { return false }
         if functionCurveIsOnStage { return false }
         if FunctionPlot.graph(question: question.groupText, subject: solution?.subject, part: part) != nil { return false }

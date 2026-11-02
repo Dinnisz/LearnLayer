@@ -25,6 +25,7 @@ enum QuestionImageCache {
     /// Pictures cropped to the question (and its figures), at most 1100 px per side.
     static func modelImages(for question: ExamQuestion, on page: PDFPage, pages: [PDFPage]? = nil) -> [Data] {
         let listed = pages ?? QuestionPages.pages(for: question, on: page)
+        if QuestionPages.textSuffices(for: question, pages: listed) { return [] }
         return QuestionPages.images(for: question, on: page, pages: listed)
     }
 

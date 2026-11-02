@@ -187,6 +187,112 @@ struct QuestionDetectorTests {
         #expect(labels.contains("2(a)") && labels.contains("2(b)"))
     }
 
+    @Test func lowercaseRomanPartsAreSubParts() throws {
+        let page = try #require(Self.page("""
+        3. Considere a função f definida por ramos no conjunto dos números reais.
+        (i) A função f é contínua em x = 0? Justifique a resposta dada.
+        (ii) Estude a monotonia da função f no seu domínio.
+        (iii) Indique os extremos relativos da função f.
+        (iv) Determine o contradomínio da função f.
+        """))
+        let questions = QuestionDetector.questions(on: page)
+        let labels = questions.map(\.label)
+        for part in ["3(i)", "3(ii)", "3(iii)", "3(iv)"] { #expect(labels.contains(part), "missing \(part) in \(labels)") }
+        let ii = try #require(questions.first { $0.label == "3(ii)" })
+        #expect(ii.text.contains("monotonia"))
+        #expect(!ii.text.contains("extremos"))
+        #expect(ii.group == "3")
+        #expect(ii.groupText.contains("Considere a função"))
+    }
+
+    @Test func aRomanPartOpenedAloneKeepsItsGroupsStatement() throws {
+        let page = try #require(Self.page("""
+        3. Considere a função f definida por ramos no conjunto dos números reais.
+        (i) A função f é prolongável por continuidade em x = 0? Justifique.
+        (ii) Estude a monotonia da função f no seu domínio.
+        """))
+        let questions = QuestionDetector.questions(on: page)
+        let i = try #require(questions.first { $0.label == "3(i)" })
+        let stem = try #require(i.statementBounds, "3(i) has no statement")
+        #expect(i.statementPageIndex == nil)
+        // The statement is the stem above (i), not the part itself.
+        #expect(stem.minY > i.labelBounds.midY, "statement \(stem) reaches into (i) \(i.labelBounds)")
+        #expect(page.selection(for: stem)?.string?.contains("Considere a função") == true)
+        let statement = try #require(i.statement(on: page))
+        #expect(statement.page == page)
+        #expect(statement.pageIndex == i.pageIndex)
+        // Only (i) is asked; the statement only travels with it.
+        #expect(i.text.contains("prolongável") && !i.text.contains("monotonia"))
+    }
+
+    @Test func aPartOnTheNextPageKeepsTheStatementFromThePageBefore() {
+        let stem = CGRect(x: 66, y: 80, width: 460, height: 90)
+        let top = ExamQuestion(
+            label: "3", group: "3", pageIndex: 4, labelBounds: CGRect(x: 72, y: 156, width: 12, height: 14),
+            bounds: stem, text: "3. Considere a função f definida por", groupText: "3. Considere a função f definida por"
+        )
+        func part(_ label: String, group: String = "3") -> ExamQuestion {
+            ExamQuestion(
+                label: label, group: group, pageIndex: 5, labelBounds: CGRect(x: 72, y: 760, width: 20, height: 14),
+                bounds: CGRect(x: 66, y: 720, width: 460, height: 60), text: label, groupText: label
+            )
+        }
+        let carried = QuestionDetector.withCarriedStatement([part("3(i)"), part("3(ii)"), part("4", group: "4")], from: top, previousPageIndex: 4)
+        #expect(carried[0].statementBounds == stem && carried[0].statementPageIndex == 4)
+        #expect(carried[1].statementBounds == stem && carried[1].statementPageIndex == 4)
+        // Another group's question gets nothing.
+        #expect(carried[2].statementBounds == nil)
+
+        // A part on the page before already carrying its statement hands that one on (with its page).
+        var earlier = part("3(i)")
+        earlier.statementBounds = stem
+        earlier.statementPageIndex = 4
+        let handed = QuestionDetector.withCarriedStatement([part("3(ii)")], from: earlier, previousPageIndex: 5)
+        #expect(handed[0].statementBounds == stem && handed[0].statementPageIndex == 4)
+
+        // A part's own statement on its page is kept.
+        var own = part("3(iii)")
+        own.statementBounds = CGRect(x: 1, y: 2, width: 3, height: 4)
+        #expect(QuestionDetector.withCarriedStatement([own], from: top, previousPageIndex: 4)[0].statementPageIndex == nil)
+    }
+
+    @Test func aRomanPartsCropEndsAboveTheNextPart() throws {
+        let page = try #require(Self.page("""
+        3. Considere a função f definida por ramos no conjunto dos números reais.
+        (i) A função f é contínua em x = 0? Justifique a resposta dada.
+        (ii) Estude a monotonia da função f no seu domínio.
+        (iii) Indique os extremos relativos da função f.
+        (iv) Determine o contradomínio da função f.
+        """))
+        let questions = QuestionDetector.questions(on: page)
+        let iii = try #require(questions.first { $0.label == "3(iii)" })
+        let iv = try #require(questions.first { $0.label == "3(iv)" })
+        #expect(iii.bounds.minY >= iv.labelBounds.maxY, "3(iii) \(iii.bounds) reaches into (iv) \(iv.labelBounds)")
+        #expect(iii.bounds.contains(CGPoint(x: iii.labelBounds.midX, y: iii.labelBounds.midY)))
+        #expect(!iii.text.contains("Determine"))
+    }
+
+    @Test func aPartEndsAboveTheNextLabelBelowIt() {
+        let label = CGRect(x: 50, y: 700, width: 20, height: 12)
+        // A figure edge or padding running 10 pt into the next line stops at that line's top.
+        let reaching = CGRect(x: 44, y: 676, width: 312, height: 40)
+        let next = CGRect(x: 50, y: 680, width: 20, height: 12)
+        let trimmed = QuestionDetector.endingAbove(reaching, label: label, nextLabel: next)
+        #expect(trimmed.minY == next.maxY)
+        #expect(trimmed.maxY == reaching.maxY)
+        // A next label beside this one, or already below the crop, changes nothing.
+        let beside = CGRect(x: 300, y: 700, width: 20, height: 12)
+        #expect(QuestionDetector.endingAbove(reaching, label: label, nextLabel: beside) == reaching)
+        let below = CGRect(x: 50, y: 640, width: 20, height: 12)
+        #expect(QuestionDetector.endingAbove(reaching, label: label, nextLabel: below) == reaching)
+    }
+
+    @Test func aLoneRomanLookingLabelIsNotAPart() {
+        #expect(QuestionDetector.inRomanSequence(["a", "b", "i"]) == [true, true, false])
+        #expect(QuestionDetector.inRomanSequence(["v"]) == [false])
+        #expect(QuestionDetector.inRomanSequence(["i", "ii", "iii", "iv"]) == [true, true, true, true])
+    }
+
     @Test func aTwoColumnPageIsReadColumnByColumn() throws {
         let left = (1...5).map { "\($0)o) Pergunta \($0) da coluna esquerda com texto próprio\nsegunda linha \($0) da esquerda" }
         let right = (6...10).map { "\($0)o) Pergunta \($0) da coluna direita com texto próprio\nsegunda linha \($0) da direita" }

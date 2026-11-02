@@ -348,10 +348,39 @@ enum LatexText {
         matches(#"(\p{L}{3,})"#, in: text).count >= 6
     }
 
+    /// A command escaped twice (`\\text{…}`, `\\infty`) is the command, not a
+    /// line break followed by the word "text". A real `\\` has a space or a
+    /// command after it, never letters straight away.
+    static func undoubledCommands(_ latex: String) -> String {
+        latex.replacingOccurrences(of: #"(?<!\\)\\\\(?=[A-Za-z]{2,})"#, with: "\\\\", options: .regularExpression)
+    }
+
+    /// Letters that name a neighbourhood or a tolerance when written after a capital.
+    private static let neighbourhoodGreek = "delta|varepsilon|epsilon"
+    /// Greek names that are never a product of single-letter variables.
+    private static let greekNames = "alpha|beta|gamma|delta|varepsilon|epsilon|theta|lambda|sigma|omega"
+
+    /// A neighbourhood written without its underscore, V\delta(c), as V_{\delta}(c).
+    static func gluedSubscripts(_ latex: String) -> String {
+        latex.replacingOccurrences(of: #"(?<![A-Za-z\\])([A-Z])\\("# + neighbourhoodGreek + #")(?![A-Za-z])"#,
+                                   with: #"$1_{\\$2}"#, options: .regularExpression)
+    }
+
+    /// Maths the solver marked as LaTeX (between "$"), with the slips that
+    /// show up in it mended: a Greek name that lost its backslash ("delta",
+    /// "Vdelta(c)") is the letter again, and a neighbourhood gets its subscript.
+    static func mendedInline(_ latex: String) -> String {
+        var text = latex.replacingOccurrences(of: #"(?<![A-Za-z\\])([A-Z])("# + neighbourhoodGreek + #")(?![A-Za-z])"#,
+                                              with: #"$1_{\\$2}"#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"(?<![A-Za-z\\])("# + greekNames + #")(?![A-Za-z])"#,
+                                         with: #"\\$1"#, options: .regularExpression)
+        return gluedSubscripts(text)
+    }
+
     /// Readable Unicode for LaTeX: −9/2, lim x→3⁻, √(x+1), x². Nothing is
     /// dropped: an unknown command keeps its name.
     static func unicode(_ latex: String) -> String {
-        var text = MathView.withAccents(latex)
+        var text = MathView.withAccents(undoubledCommands(gluedSubscripts(latex)))
         let isTable = text.contains("\\begin{array}")
         text = text.replacingOccurrences(of: #"\\begin\{array\}\{[^{}]*\}"#, with: "", options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:begin|end)\{[a-z*]+\}|\\hline"#, with: "", options: .regularExpression)
@@ -389,7 +418,12 @@ enum LatexText {
             ("\\omega", "ω"), ("\\Omega", "Ω"), ("\\circ", "°"), ("\\degree", "°"), ("\\qquad", "  "), ("\\quad", " "),
             ("\\,", " "), ("\\;", " "), ("\\:", " "), ("\\!", ""), ("\\ ", " "), ("\\{", "{"), ("\\}", "}"), ("\\%", "%"),
             ("\\lvert", "|"), ("\\rvert", "|"), ("\\mid", "|"), ("\\mathbb{R}", "ℝ"), ("\\mathbb{N}", "ℕ"), ("\\mathbb{Z}", "ℤ"),
-            ("\\mathbb{C}", "ℂ"),
+            ("\\mathbb{C}", "ℂ"), ("\\mathbb{Q}", "ℚ"), ("\\xi", "ξ"), ("\\zeta", "ζ"), ("\\eta", "η"), ("\\iota", "ι"),
+            ("\\kappa", "κ"), ("\\nu", "ν"), ("\\upsilon", "υ"), ("\\chi", "χ"), ("\\psi", "ψ"), ("\\vartheta", "ϑ"),
+            ("\\Gamma", "Γ"), ("\\Theta", "Θ"), ("\\Lambda", "Λ"), ("\\Xi", "Ξ"), ("\\Pi", "Π"), ("\\Sigma", "Σ"),
+            ("\\Phi", "Φ"), ("\\Psi", "Ψ"), ("\\subset", "⊂"), ("\\supset", "⊃"), ("\\subseteq", "⊆"), ("\\supseteq", "⊇"),
+            ("\\forall", "∀"), ("\\exists", "∃"), ("\\nabla", "∇"), ("\\prod", "∏"), ("\\Leftarrow", "⇐"),
+            ("\\iff", "⇔"), ("\\implies", "⇒"), ("\\equiv", "≡"), ("\\sim", "∼"), ("\\simeq", "≃"), ("\\setminus", "∖"),
         ]
         text = text.replacingOccurrences(of: #"\\decimalcomma\s*|\{,\}"#, with: ",", options: .regularExpression)
         // Longest first, so \neq isn't read as \ne then "q".

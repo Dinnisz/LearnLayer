@@ -77,7 +77,10 @@ struct SignTableView: View {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if trimmed == "-" { return "−" }
         guard trimmed.contains("\\") || trimmed.contains("^") || trimmed.contains("_") else {
+            // A command that lost its backslash ("-pi/6") is still the symbol.
             return trimmed.replacingOccurrences(of: "-", with: "−")
+                .replacingOccurrences(of: #"(?<![A-Za-z])pi(?![A-Za-z])"#, with: "π", options: .regularExpression)
+                .replacingOccurrences(of: #"(?<![A-Za-z])infty(?![A-Za-z])"#, with: "∞", options: .regularExpression)
         }
         return LatexText.unicode(trimmed)
     }

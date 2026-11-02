@@ -12,4 +12,14 @@ struct StageLayoutTests {
         #expect(!Stage.isCompact(CGSize(width: 1440, height: 900)))
         #expect(Stage.compactWindowHeight == 420)
     }
+
+    @Test func formulasLeadTheSolutionsRightColumn() {
+        #expect(SideColumnItem.order(formulas: true, figure: true, graph: true, illustration: true)
+            == [.formulas, .figure, .graph, .illustration])
+        #expect(SideColumnItem.order(formulas: true, figure: true, graph: false, illustration: false)
+            == [.formulas, .figure])
+        #expect(SideColumnItem.order(formulas: false, figure: true, graph: true, illustration: false)
+            == [.figure, .graph])
+        #expect(SideColumnItem.order(formulas: false, figure: false, graph: false, illustration: false).isEmpty)
+    }
 }

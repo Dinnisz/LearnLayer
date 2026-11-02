@@ -46,6 +46,8 @@ final class MascotController {
         didSet { UserDefaults.standard.set(corner.rawValue, forKey: Self.cornerKey) }
     }
     private(set) var transient: MascotTransient?
+    /// True while a solution is still being worked out: the orb takes its thinking pose, and rests when it is done.
+    var isThinking = false
     private(set) var confetti = false
     /// Debug demo overrides the frame from the voice session.
     var demoFrame: MascotFrame?

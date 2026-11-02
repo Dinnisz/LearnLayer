@@ -251,9 +251,30 @@ enum ProblemPrompt {
         if let figureNote, !figureNote.isEmpty {
             message += "\n\nWhat the figure shows, as described by the student:\n" + figureNote
         }
+        if FlattenedMath.looksFlattened(groupText) { message += flattenedFractionRule }
         if transcribing { message += QuestionTranscription.instruction }
         return message
     }
+
+    /// The text layer read «arcsen x 1+x2» for a fraction: the solver weighed both groupings
+    /// at length (8 600 tokens for one call). It takes the picture's grouping once and goes on.
+    static let flattenedFractionRule = """
+
+
+    The text layer lost the layout of a fraction or root. Take the grouping from the picture \
+    (\\frac{\\arcsin x}{1+x^2} and \\arcsin\\frac{x}{1+x^2} are different functions); without a \
+    picture, take the most natural reading. Decide once, write it with explicit braces, and do not \
+    discuss the other reading.
+    """
+
+    /// The reply's budget: one part (the clicked one) needs far less room than a whole group.
+    /// Still room for a transcription, cards and capped thinking; a cut-off reply can't be read.
+    static func maxTokens(labels: [String]) -> Int {
+        labels.count == 1 ? 7000 : 16000
+    }
+
+    /// Thinking a solve may spend before its answer, for a model that thinks at all.
+    static let reasoningCap = 2000
 
     private static let signRow: [String: Any] = [
         "type": "object",

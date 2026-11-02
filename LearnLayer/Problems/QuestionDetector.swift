@@ -28,6 +28,16 @@ struct ExamQuestion {
     /// For a part ("(a)", "I.2"), where its group's shared statement sits on
     /// this page ("(2) Determine uma solução…"), so it is shown with the part.
     var statementBounds: CGRect?
+    /// The page `statementBounds` is on, when not this one (the statement ends on the page before).
+    var statementPageIndex: Int?
+
+    /// The group's shared statement, lifted with the part, on the page it is printed on.
+    func statement(on page: PDFPage) -> Equation? {
+        guard let statementBounds else { return nil }
+        let index = statementPageIndex ?? pageIndex
+        guard let statementPage = index == pageIndex ? page : page.document?.page(at: index) else { return nil }
+        return Equation(page: statementPage, pageIndex: index, bounds: statementBounds, text: "", context: "")
+    }
 }
 
 enum QuestionDetector {
@@ -56,9 +66,36 @@ enum QuestionDetector {
             ?? questions(on: previous).last {
             carried = (last.group, last.groupText)
         }
-        let found = detect(on: page, carried: carried)
+        var found = detect(on: page, carried: carried)
+        if let document = page.document, document.index(for: page) > 0,
+           let previous = document.page(at: document.index(for: page) - 1),
+           let last = questions(on: previous).last(where: { $0.group == carried?.label && !$0.label.contains("(") }) {
+            found = withCarriedStatement(found, from: last, previousPageIndex: document.index(for: previous))
+        }
         cache.setObject(Box(found), forKey: page)
         return found
+    }
+
+    /// Parts at the top of a page whose group's statement ("3. Considere a função f definida por…") is on the
+    /// page before show that statement too: the last question there is the statement itself ("3") or a part
+    /// that already carries it ("2.2").
+    static func withCarriedStatement(_ questions: [ExamQuestion], from last: ExamQuestion, previousPageIndex: Int) -> [ExamQuestion] {
+        let stem: (pageIndex: Int, bounds: CGRect)?
+        if let bounds = last.statementBounds {
+            stem = (last.statementPageIndex ?? last.pageIndex, bounds)
+        } else if last.label == last.group, !last.bounds.isNull, !last.bounds.isEmpty {
+            stem = (previousPageIndex, last.bounds)
+        } else {
+            stem = nil
+        }
+        guard let stem else { return questions }
+        return questions.map { question in
+            guard question.group == last.group, question.label != question.group, question.statementBounds == nil else { return question }
+            var question = question
+            question.statementBounds = stem.bounds
+            question.statementPageIndex = stem.pageIndex
+            return question
+        }
     }
 
     /// The ways exams number their questions, at the start of a line.
@@ -85,8 +122,28 @@ enum QuestionDetector {
         (.top, try! NSRegularExpression(pattern: QuestionLabels.topPattern)),
         (.top, QuestionLabels.midLineOrdinalExpression),
         // (a)   a)   PDF text often uses U+00A0 after the label, not ASCII space.
-        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h])\))\s+"#)),
+        // (i)   (ii)   (iv) as well, kept only when they run as a roman sequence.
+        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h]|"# + romanSubPattern + #")\))\s+"#)),
     ]
+    /// Lower-case roman part numbers, i to x; none of them is a letter a–h.
+    static let romanSubPattern = "i{1,3}|iv|vi{0,3}|ix|x"
+    private static let romanValues = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"]
+
+    /// 1 for "i", 4 for "iv"…; nil for a letter part.
+    static func romanSubValue(_ number: String) -> Int? {
+        romanValues.firstIndex(of: number).map { $0 + 1 }
+    }
+
+    /// Whether each part number belongs: a letter always, a roman one only
+    /// inside a run "(i)", "(ii)"…, so a lone "i)" or "v)" isn't a part.
+    static func inRomanSequence(_ numbers: [String]) -> [Bool] {
+        let values = numbers.map(romanSubValue)
+        return values.enumerated().map { index, value in
+            guard let value else { return true }
+            if value == 1 { return values.dropFirst(index + 1).contains(2) }
+            return values.prefix(index).contains(value - 1)
+        }
+    }
     private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PART|Part)\s+([IVX]+|[A-D])\b|^[ \t]*([IVX]+)\s+-\s"#)
     /// The marking scheme at the end of a paper ("COTAÇÕES"): a table of labels, not questions.
     private static let scoresPattern = try! NSRegularExpression(pattern: #"COTAÇÕES|Cotação \(em pontos\)|Cotações"#)
@@ -120,6 +177,10 @@ enum QuestionDetector {
             if let last = kept.last, abs(last.location - mark.location) < 2 || last.labelRange.location == mark.labelRange.location { return }
             kept.append(mark)
         }
+        let subs = marks.indices.filter { marks[$0].kind == .sub }
+        let romanKept = inRomanSequence(subs.map { marks[$0].number })
+        let strayRoman = Set(zip(subs, romanKept).filter { !$0.1 }.map(\.0))
+        marks = marks.indices.filter { !strayRoman.contains($0) }.map { marks[$0] }
         marks = withoutOptions(marks, in: text)
         // "13." over items in alternative isn't a question, but it still ends the one before.
         let alternativeHeadings = marks.enumerated().filter { index, mark in
@@ -232,6 +293,10 @@ enum QuestionDetector {
                let own = Self.withoutStrayLines(of: block, label: labelBounds, previous: previous.bounds, on: page) {
                 bounds = own.bounds
                 body = TextNormalizer.normalize(withoutFooters(own.text)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            if labelled.indices.contains(index + 1),
+               let next = page.selection(for: labelled[index + 1].mark.labelRange) {
+                bounds = Self.endingAbove(bounds, label: labelBounds, nextLabel: next.bounds(for: page))
             }
             questions.append(ExamQuestion(
                 label: item.label,
@@ -359,7 +424,7 @@ enum QuestionDetector {
         return ends.filter { $0 > start }.min() ?? text.length
     }
 
-    private static let subSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?[a-h]\))\s+"#)
+    private static let subSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(?:[a-h]|"# + romanSubPattern + #")\))\s+"#)
 
     /// The numbered or decimal item this alínea continues, when marks are in order.
     private static func owningTop(before location: Int, in marks: [Mark], text: NSString) -> String? {
@@ -387,6 +452,16 @@ enum QuestionDetector {
         var trimmed = bounds
         trimmed.size.height -= max(nextLabel.maxY, text.minY - 1) - bounds.minY
         trimmed.origin.y = max(nextLabel.maxY, text.minY - 1)
+        return trimmed
+    }
+
+    /// A part ends above the next part's label: a figure edge or the padding never shows half of "(iv) Determine".
+    /// Only when the next label is on a line below this one (not beside it).
+    static func endingAbove(_ bounds: CGRect, label: CGRect, nextLabel: CGRect) -> CGRect {
+        guard nextLabel.height > 0, nextLabel.maxY < label.minY + 1, nextLabel.maxY > bounds.minY else { return bounds }
+        var trimmed = bounds
+        trimmed.size.height -= nextLabel.maxY - bounds.minY
+        trimmed.origin.y = nextLabel.maxY
         return trimmed
     }
 

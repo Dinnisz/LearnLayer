@@ -1473,6 +1473,162 @@
         }
       }
     },
+    "Reading the circuit…" : {
+      "comment" : "Progress while the solution is being prepared, worded for the kind of exercise.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ler o circuito…"
+          }
+        }
+      }
+    },
+    "Analysing the graph…" : {
+      "comment" : "Progress while the solution is being prepared, worded for the kind of exercise.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A analisar o gráfico…"
+          }
+        }
+      }
+    },
+    "Analysing the function…" : {
+      "comment" : "Progress while the solution is being prepared, worded for the kind of exercise.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A analisar a função…"
+          }
+        }
+      }
+    },
+    "Reading the text…" : {
+      "comment" : "Progress while the solution is being prepared, worded for the kind of exercise.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ler o texto…"
+          }
+        }
+      }
+    },
+    "Reading the reaction…" : {
+      "comment" : "Progress while the solution is being prepared, worded for the kind of exercise.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ler a reação…"
+          }
+        }
+      }
+    },
+    "Identifying the loops…" : {
+      "comment" : "Progress while the solution is being prepared, worded for the kind of exercise.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A identificar as malhas…"
+          }
+        }
+      }
+    },
+    "Setting up the induction…" : {
+      "comment" : "Progress while the solution is being prepared, worded for the kind of exercise.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A montar a indução…"
+          }
+        }
+      }
+    },
+    "Balancing the equation…" : {
+      "comment" : "Progress while the solution is being prepared, worded for the kind of exercise.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A acertar a equação…"
+          }
+        }
+      }
+    },
+    "Reading the question…" : {
+      "comment" : "Progress while the solution is being prepared: the question is being read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ler o enunciado…"
+          }
+        }
+      }
+    },
+    "Reading the figure…" : {
+      "comment" : "Progress while the solution is being prepared: a printed figure is being read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A analisar a figura…"
+          }
+        }
+      }
+    },
+    "Setting up the equations…" : {
+      "comment" : "Progress while the solution is being prepared: equations have started to arrive.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A montar as equações…"
+          }
+        }
+      }
+    },
+    "Solving…" : {
+      "comment" : "Progress while the solution is being prepared: the solve itself is running.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A resolver…"
+          }
+        }
+      }
+    },
+    "Checking the result…" : {
+      "comment" : "Progress while the solution is being prepared: the result is being checked and is not on screen yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A verificar o resultado…"
+          }
+        }
+      }
+    },
     "Thinking…" : {
       "localizations" : {
         "pt-PT" : {

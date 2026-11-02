@@ -51,7 +51,7 @@ enum QuestionPages {
             // "a figura", "o documento" with no number: it could be anywhere on the page.
             guard unnumberedKinds(in: text).isEmpty, !question.bounds.isNull, !question.bounds.isEmpty else { return media }
             var rect = question.groupBounds.isNull ? question.bounds : question.groupBounds.union(question.bounds)
-            if let statement = question.statementBounds { rect = rect.union(statement) }
+            if let statement = question.statementBounds, question.statementPageIndex == nil { rect = rect.union(statement) }
             for band in bands where named.contains(band.reference) { rect = rect.union(band.rect) }
             if named.isEmpty, mentionsFigure(text) { return media }
             region = rect
@@ -99,6 +99,18 @@ enum QuestionPages {
             let below = others.filter { $0.maxY < bounds.minY - 1 }.map(\.maxY).max() ?? media.minY
             return (reference, CGRect(x: media.minX, y: below, width: media.width, height: above - below))
         }
+    }
+
+    /// The text layer already says all of it: one page, no figure, table or document
+    /// named, and maths that kept its layout. Such a question goes to the model
+    /// without its picture (about 2 000 prompt tokens, and a second reading of the
+    /// same words), as a PDF question read on screen already does (`PDFQuestionRead`).
+    static func textSuffices(for question: ExamQuestion, pages: [PDFPage]) -> Bool {
+        let text = question.groupText.isEmpty ? question.text : question.groupText
+        guard pages.count == 1, !question.startsOnPreviousPage, !text.isEmpty,
+              references(in: text).isEmpty, unnumberedKinds(in: text).isEmpty, !mentionsFigure(text)
+        else { return false }
+        return !FlattenedMath.looksFlattened(text) && !QuestionText.isGarbledMath(text) && !QuestionTranscription.looksGarbled(text)
     }
 
     /// Pages beyond the question's own (and the one its statement starts on)

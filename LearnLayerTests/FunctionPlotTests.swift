@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import LearnLayer
@@ -124,6 +125,152 @@ struct FunctionPlotTests {
         #expect(aid.plot == nil)
         let line = VisualAid(kind: .graph, expression: "2*x+1", variable: "x", xMin: -2, xMax: 2)
         #expect(line.plot?.isDrawable == true)
+    }
+}
+
+@Suite
+struct GraphRelevanceTests {
+    private func session(label: String, text: String, solution json: String) throws -> QuestionSession {
+        let question = ExamQuestion(
+            label: label, group: "1", pageIndex: 0, labelBounds: .zero, bounds: .zero,
+            text: text, groupText: text, groupLabels: [label]
+        )
+        let session = QuestionSession(question: question)
+        #if DEBUG
+        session.debugShow(try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8)))
+        #endif
+        return session
+    }
+
+    @Test func anInductionProofShowsNoCurve() throws {
+        let text = #"1.2. Prove, por indução matemática, que \sum_{k=1}^{n} k = \frac{n(n+1)}{2} para todo o n \in \mathbb{N}."#
+        let json = #"""
+        {"subject":"Matemática A","graph":{"xLabel":"n","yLabel":"S(n)","variable":"n","expression":"n*(n+1)/2","xMin":0,"xMax":10,"showsCar":false},
+         "parts":[{"label":"1.2","asks":"Prove por indução.","hint":"","answer":{"text":"Provado por indução.","expression":"n*(n+1)/2"},"steps":[],"uses":[],
+          "cards":[{"title":"Base","note":"n = 1","latex":"S(1)=1"},{"title":"Hereditariedade","note":"","latex":"S(n+1)=S(n)+(n+1)"}]}]}
+        """#
+        #expect(GraphRelevance.isDecorative(text))
+        let session = try session(label: "1.2", text: text, solution: json)
+        #if DEBUG
+        #expect(session.part?.label == "1.2")
+        #expect(session.graph == nil)
+        #expect(session.hasGraph == false)
+        #endif
+    }
+
+    @Test func aDerivativeSignWithNoFormulaGetsASketch() throws {
+        let text = "2.1. Sabe-se que g'(c) < 0. Justifique que g é decrescente numa vizinhança de c."
+        let json = #"""
+        {"subject":"Matemática A","parts":[{"label":"2.1","asks":"Justifique que g é decrescente perto de c.","hint":"","answer":{"text":"g é decrescente numa vizinhança de c."},"steps":[],"uses":[],
+          "cards":[{"title":"Sinal da derivada","note":"Como g'(c) < 0, g decresce perto de c.","latex":"g'(c)<0"}]}]}
+        """#
+        #expect(!GraphRelevance.isDecorative(text))
+        let session = try session(label: "2.1", text: text, solution: json)
+        #if DEBUG
+        let graph = try #require(session.graph)
+        #expect(session.hasGraph)
+        #expect(graph.yLabel == "g(x)")
+        let c = try #require(graph.marks.first { $0.label == "c" })
+        #expect(graph.y(at: graph.xMin) > graph.y(at: c.x))
+        #expect(graph.y(at: c.x) > graph.y(at: graph.xMax))
+        #expect(graph.marks.map(\.label) == ["c − δ", "c", "c + δ"])
+        #endif
+    }
+
+    /// The marks a sketch at a point c needs: c on the x axis, between c − δ and c + δ.
+    private func expectNeighbourhood(_ graph: ExplanationScript.Graph, falls: Bool) throws {
+        let c = try #require(graph.marks.first { $0.label == "c" })
+        #expect(c.role == "crossing")
+        #expect(c.y == 0)
+        #expect(c.x > graph.xMin && c.x < graph.xMax)
+        let left = try #require(graph.marks.first { $0.label == "c − δ" })
+        let right = try #require(graph.marks.first { $0.label == "c + δ" })
+        #expect(left.x < c.x && c.x < right.x)
+        #expect(left.x > graph.xMin && right.x < graph.xMax)
+        #expect(abs(graph.y(at: left.x) - left.y) < 1e-9)
+        #expect(abs(graph.y(at: right.x) - right.y) < 1e-9)
+        if falls {
+            #expect(graph.y(at: c.x - 0.1) > graph.y(at: c.x + 0.1))
+        } else {
+            #expect(graph.y(at: c.x - 0.1) < graph.y(at: c.x + 0.1))
+        }
+        #expect(GraphRelevance.agrees(graph, falls: falls))
+        #expect(!GraphRelevance.agrees(graph, falls: !falls))
+    }
+
+    /// CDI question 4: the model drew a curve that rises and then goes flat,
+    /// the opposite of g'(c) < 0. The sketch that falls through c replaces it.
+    @Test func aModelCurveThatContradictsTheSignGivesWayToTheSketch() throws {
+        let text = "4. Mostre que se g' é contínua em c e g'(c) < 0, então g é estritamente decrescente numa vizinhança V_δ(c)."
+        let json = #"""
+        {"subject":"Matemática A","graph":{"xLabel":"x","yLabel":"g(x)","variable":"x","expression":"2 - 2/(1 + x^2)","xMin":0,"xMax":6,"showsCar":false},
+         "parts":[{"label":"4","asks":"Mostre que g é estritamente decrescente perto de c.","hint":"","answer":{"text":"Como g'(c) < 0 e g' é contínua, g' < 0 em V_δ(c), logo g é estritamente decrescente aí."},"steps":[],"uses":[],
+          "cards":[{"title":"Sinal da derivada","note":"g'(c) < 0 e g' contínua: g' < 0 numa vizinhança de c.","latex":"g'(c)<0"}]}]}
+        """#
+        let session = try session(label: "4", text: text, solution: json)
+        #if DEBUG
+        let graph = try #require(session.graph)
+        #expect(graph.expression != "2 - 2/(1 + x^2)")
+        #expect(graph.yLabel == "g(x)")
+        try expectNeighbourhood(graph, falls: true)
+        #endif
+    }
+
+    @Test func aPositiveDerivativeAtCRises() throws {
+        let text = "4. Mostre que se g' é contínua em c e g'(c) > 0, então g é estritamente crescente numa vizinhança V_δ(c)."
+        let json = #"""
+        {"subject":"Matemática A","graph":{"xLabel":"x","yLabel":"g(x)","variable":"x","expression":"2/(1 + x^2)","xMin":0,"xMax":6,"showsCar":false},
+         "parts":[{"label":"4","asks":"Mostre que g é estritamente crescente perto de c.","hint":"","answer":{"text":"Como g'(c) > 0, g é estritamente crescente numa vizinhança de c."},"steps":[],"uses":[],
+          "cards":[{"title":"Sinal da derivada","note":"g'(c) > 0.","latex":"g'(c)>0"}]}]}
+        """#
+        let session = try session(label: "4", text: text, solution: json)
+        #if DEBUG
+        let graph = try #require(session.graph)
+        #expect(graph.expression != "2/(1 + x^2)")
+        try expectNeighbourhood(graph, falls: false)
+        #endif
+        try expectNeighbourhood(try #require(GraphRelevance.sketch(text)), falls: false)
+        try expectNeighbourhood(try #require(GraphRelevance.sketch(text.replacingOccurrences(of: "> 0", with: "< 0"))), falls: true)
+    }
+
+    @Test func aModelCurveThatAgreesWithTheSignIsKept() throws {
+        let text = "4. Sabe-se que g'(c) < 0. Mostre que g é decrescente perto de c."
+        let json = #"""
+        {"subject":"Matemática A","graph":{"xLabel":"x","yLabel":"g(x)","variable":"x","expression":"4 - x","xMin":0,"xMax":4,"showsCar":false},
+         "parts":[{"label":"4","asks":"Mostre que g é decrescente perto de c.","hint":"","answer":{"text":"g é decrescente perto de c."},"steps":[],"uses":[],
+          "cards":[{"title":"Sinal da derivada","note":"g'(c) < 0.","latex":"g'(c)<0"}]}]}
+        """#
+        let session = try session(label: "4", text: text, solution: json)
+        #if DEBUG
+        #expect(session.graph?.expression == "4 - x")
+        #endif
+    }
+
+    @Test func theSignDecidesTheDirection() throws {
+        let rises = try #require(GraphRelevance.sketch(#"Como f^{\prime}(x) > 0 em ]0, 2[, f é crescente."#))
+        #expect(rises.yLabel == "f(x)")
+        #expect(rises.y(at: rises.xMax) > rises.y(at: rises.xMin))
+        #expect(rises.marks.isEmpty)
+        #expect(GraphRelevance.statedFall("g'(c) < 0") == true)
+        #expect(GraphRelevance.statedFall(#"f^{\prime}(x) > 0"#) == false)
+        #expect(GraphRelevance.statedFall("O resultado é 3.") == nil)
+        // A second derivative is concavity, not this sketch.
+        #expect(GraphRelevance.sketch("f''(x) > 0") == nil)
+        #expect(GraphRelevance.sketch("O resultado é 3.") == nil)
+    }
+
+    @Test func aLimitGetsItsShape() throws {
+        let level = try #require(GraphRelevance.sketch(#"\lim_{x \to +\infty} h(x) = 2, logo y = 2 é assíntota."#))
+        #expect(level.yLabel == "h(x)")
+        #expect(abs(level.y(at: level.xMax) - 2) < 0.1)
+        #expect(level.marks.first?.label == "y = 2")
+        let wall = try #require(GraphRelevance.sketch("lim x→0 f(x) = +∞"))
+        #expect(wall.y(at: 0.1) > wall.y(at: 2))
+    }
+
+    @Test func aDerivativeOrLimitInASumIsNotDecoration() {
+        #expect(!GraphRelevance.isDecorative(#"\lim_{n \to \infty} \sum_{k=1}^{n} 1/k^2, n \in \mathbb{N}"#))
+        #expect(!GraphRelevance.isDecorative("Estude a monotonia da função f(x) = x^2."))
     }
 }
 

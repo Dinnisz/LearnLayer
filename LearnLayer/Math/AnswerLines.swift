@@ -36,6 +36,14 @@ enum AnswerLines {
                 index = skipSpacing(latex, from: latex.index(after: index))
                 continue
             }
+            if depth == 0, character == "\\", let next = partBreak(latex, at: index) {
+                // `\quad \text{(ii) …}`: the next part starts on its own line.
+                let piece = current.trimmingCharacters(in: .whitespaces)
+                if !piece.isEmpty { parts.append(piece) }
+                current = ""
+                index = next
+                continue
+            }
             if depth == 0, character == ",", isClauseBreak(latex, at: index) {
                 let piece = current.trimmingCharacters(in: .whitespaces)
                 if !piece.isEmpty { parts.append(piece) }
@@ -63,6 +71,14 @@ enum AnswerLines {
         guard next < latex.endIndex else { return true }
         let character = latex[next]
         return character == " " || character == "\\" || character == "," || character == ";"
+    }
+
+    /// A `\quad` or `\qquad` followed by a part label in words
+    /// (`\quad \text{(iii) …`) ends a clause. Returns where the label starts.
+    private static func partBreak(_ latex: String, at mark: String.Index) -> String.Index? {
+        latex.range(of: #"^\\q?quad(?![A-Za-z])\s*(?=\\text\{\s*\([a-z]{1,4}\))"#,
+                    options: [.regularExpression, .caseInsensitive],
+                    range: mark..<latex.endIndex)?.upperBound
     }
 
     private static func skipSpacing(_ latex: String, from start: String.Index) -> String.Index {

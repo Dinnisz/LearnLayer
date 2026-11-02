@@ -435,7 +435,8 @@ struct NoteText: View {
         if pieces.contains(where: \.isMath), expands {
             noteLine(pieces)
         } else {
-            let line = expands ? note : CodeText.oneLine(note)
+            // "$…$" maths as Unicode, never the marks themselves.
+            let line = NoteMath.plainText(expands ? note : CodeText.oneLine(note))
             let preview = line.contains("\\") || line.contains("^{") || line.contains("_{") ? LatexText.unicode(line) : line
             if expands, selected {
                 // The opened step's prose can be selected and asked about; the
@@ -454,7 +455,7 @@ struct NoteText: View {
     private func notePiece(_ piece: NoteMath.Piece) -> some View {
         Group {
             if piece.isMath {
-                MathView(latex: NoteMath.latex(piece.text), fontSize: fontSize + 2, inline: true)
+                MathView(latex: piece.isLatex ? piece.text : NoteMath.latex(piece.text), fontSize: fontSize + 2, inline: true)
             } else {
                 Text(verbatim: piece.text)
                     .font(.system(size: fontSize))

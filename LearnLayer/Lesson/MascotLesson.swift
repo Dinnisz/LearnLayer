@@ -151,47 +151,25 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     func sanitized(solutionTexts: [String] = [], withholding correctOption: String? = nil, hasOptions: Bool = true) -> MascotLesson {
         var kept: [Beat] = []
         var checks = 0
-        for var beat in beats.prefix(Self.maximumBeats + 3).flatMap(Self.splittingLong) {
-            beat.say = Self.spokenWithoutLatex(beat.say).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !beat.say.isEmpty else { continue }
-            // A question without options has none to talk about: a beat that does is the model making them up.
-            if !hasOptions, Self.speaksOfOptions(beat.say) { continue }
-            // A quote longer than six words is cut to its first six (still verbatim): a long one made a lens
-            // wider than the stage, with its ends cut off.
-            for index in beat.show.indices {
-                guard let quote = beat.show[index].quote else { continue }
-                let words = quote.split(separator: " ", omittingEmptySubsequences: true)
-                if words.count > Self.maximumQuoteWords { beat.show[index].quote = words.prefix(Self.maximumQuoteWords).joined(separator: " ") }
-            }
-            // The right option is the student's to find: nothing in the lesson enlarges or marks it.
-            beat.show = Array(beat.show.filter {
-                Show.operations.contains($0.op) && $0.hasTarget && ($0.quote?.contains("\\") != true)
-                    && (correctOption == nil || $0.option?.uppercased() != correctOption)
-            }.prefix(Self.maximumShowsPerBeat))
-            if let calc = beat.calc, !CalcCheck.isSound(calc.line) || Self.hasInventedWords(calc.line) { beat.calc = nil }
-            if let check = beat.check {
-                let usable = check.options.count == 2 && (0...1).contains(check.correct)
-                    && !check.ask.isEmpty && !check.right.isEmpty && !check.wrong.isEmpty
-                if usable && checks == 0 { checks += 1 } else { beat.check = nil }
-            }
-            if beat.check == nil, beat.kind == "check" { beat.kind = "explain" }
-            kept.append(beat)
+        for beat in beats.prefix(Self.maximumBeats + 3).flatMap(Self.splittingLong) {
+            if let beat = Self.cleaned(beat, withholding: correctOption, hasOptions: hasOptions, checks: &checks) { kept.append(beat) }
         }
         // A beat that repeats the solution is dropped, but never so many that the lesson is hollow.
         if !solutionTexts.isEmpty {
-            // A beat that points at a line of the solution is meant to be about it, in its own words.
-            let fresh = kept.filter { $0.show.contains { $0.step != nil } || RepeatGuard.overlap(of: $0.say, with: solutionTexts) < RepeatGuard.limit }
+            let fresh = kept.filter { !Self.repeats($0, solutionTexts: solutionTexts) }
             if fresh.count >= min(3, kept.count) { kept = fresh }
         }
         kept = Array(kept.prefix(Self.maximumBeats))
         // A check is only worth it after a few beats.
-        if kept.count < 5 {
-            for index in kept.indices where kept[index].check != nil {
-                kept[index].check = nil
-                if kept[index].kind == "check" { kept[index].kind = "explain" }
-            }
+        if kept.count < Self.minimumBeatsForCheck {
+            for index in kept.indices where kept[index].check != nil { kept[index] = Self.withoutCheck(kept[index]) }
         }
-        var lesson = MascotLesson(beats: kept, summary: summary)
+        return finished(kept)
+    }
+
+    /// This lesson's closing and notes around `beats`, the closing sentence cleaned.
+    func finished(_ beats: [Beat]) -> MascotLesson {
+        var lesson = MascotLesson(beats: beats, summary: summary)
         lesson.angle = angle
         lesson.mistake = mistake
         if var closing = lesson.summary {
@@ -202,6 +180,112 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
             }
         }
         return lesson
+    }
+
+    /// The guards that need only the beat itself; nil when nothing in it can be played.
+    /// `checks` counts the checks kept so far: only the first usable one stays.
+    static func cleaned(_ beat: Beat, withholding correctOption: String?, hasOptions: Bool, checks: inout Int) -> Beat? {
+        var beat = beat
+        beat.say = spokenWithoutLatex(beat.say).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !beat.say.isEmpty else { return nil }
+        // A question without options has none to talk about: a beat that does is the model making them up.
+        if !hasOptions, speaksOfOptions(beat.say) { return nil }
+        // A quote longer than six words is cut to its first six (still verbatim): a long one made a lens
+        // wider than the stage, with its ends cut off.
+        for index in beat.show.indices {
+            guard let quote = beat.show[index].quote else { continue }
+            let words = quote.split(separator: " ", omittingEmptySubsequences: true)
+            if words.count > maximumQuoteWords { beat.show[index].quote = words.prefix(maximumQuoteWords).joined(separator: " ") }
+        }
+        // The right option is the student's to find: nothing in the lesson enlarges or marks it.
+        beat.show = Array(beat.show.filter {
+            Show.operations.contains($0.op) && $0.hasTarget && ($0.quote?.contains("\\") != true)
+                && (correctOption == nil || $0.option?.uppercased() != correctOption)
+        }.prefix(maximumShowsPerBeat))
+        if let calc = beat.calc, !CalcCheck.isSound(calc.line) || hasInventedWords(calc.line) { beat.calc = nil }
+        if let check = beat.check {
+            let usable = check.options.count == 2 && (0...1).contains(check.correct)
+                && !check.ask.isEmpty && !check.right.isEmpty && !check.wrong.isEmpty
+            if usable && checks == 0 { checks += 1 } else { beat.check = nil }
+        }
+        if beat.check == nil, beat.kind == "check" { beat.kind = "explain" }
+        return beat
+    }
+
+    /// The beat only says again what the written solution says. One that points at a line of the
+    /// solution is meant to be about it, in its own words.
+    static func repeats(_ beat: Beat, solutionTexts: [String]) -> Bool {
+        !solutionTexts.isEmpty && !beat.show.contains { $0.step != nil }
+            && RepeatGuard.overlap(of: beat.say, with: solutionTexts) >= RepeatGuard.limit
+    }
+
+    static func withoutCheck(_ beat: Beat) -> Beat {
+        var beat = beat
+        beat.check = nil
+        if beat.kind == "check" { beat.kind = "explain" }
+        return beat
+    }
+
+    /// A lesson shorter than this has no check.
+    static let minimumBeatsForCheck = 5
+
+    /// `sanitized`, for a lesson still arriving: each beat is let through as soon as the guards can
+    /// tell it would be in the whole lesson, so the first one is played while the rest is written.
+    /// A beat whose fate depends on the beats after it (one that repeats the solution, a check in a
+    /// lesson that may stay short) waits, and the beats after it wait behind it.
+    struct Stream {
+        let solutionTexts: [String]
+        let correctOption: String?
+        let hasOptions: Bool
+        private var taken = 0
+        private var checks = 0
+        private var fresh = 0
+        private var emitted = 0
+        private var waiting: [Beat] = []
+
+        init(solutionTexts: [String] = [], withholding correctOption: String? = nil, hasOptions: Bool = true) {
+            self.solutionTexts = solutionTexts
+            self.correctOption = correctOption
+            self.hasOptions = hasOptions
+        }
+
+        /// One more beat from the reply, as the model wrote it; returns the beats now ready to play.
+        mutating func add(_ raw: Beat) -> [Beat] {
+            guard taken < MascotLesson.maximumBeats + 3 else { return [] }
+            taken += 1
+            for piece in MascotLesson.splittingLong(raw) {
+                guard let beat = MascotLesson.cleaned(piece, withholding: correctOption, hasOptions: hasOptions, checks: &checks) else { continue }
+                if !MascotLesson.repeats(beat, solutionTexts: solutionTexts) { fresh += 1 }
+                waiting.append(beat)
+            }
+            return drain(ended: false)
+        }
+
+        /// The reply is over: every beat still waiting is decided.
+        mutating func finish() -> [Beat] { drain(ended: true) }
+
+        private mutating func drain(ended: Bool) -> [Beat] {
+            var ready: [Beat] = []
+            while var beat = waiting.first {
+                guard emitted < MascotLesson.maximumBeats else { waiting.removeAll(); break }
+                if MascotLesson.repeats(beat, solutionTexts: solutionTexts) {
+                    // Three fresh beats make a lesson: from then on a repeat is dropped. Fewer, and only the end can tell.
+                    if fresh >= 3 { waiting.removeFirst(); continue }
+                    guard ended else { break }
+                }
+                if beat.check != nil {
+                    let kept = waiting.filter { !MascotLesson.repeats($0, solutionTexts: solutionTexts) || (ended && fresh < 3) }.count
+                    if min(MascotLesson.maximumBeats, emitted + kept) < MascotLesson.minimumBeatsForCheck {
+                        guard ended else { break }
+                        beat = MascotLesson.withoutCheck(beat)
+                    }
+                }
+                waiting.removeFirst()
+                ready.append(beat)
+                emitted += 1
+            }
+            return ready
+        }
     }
 
     /// A beat of more than `longBeatWords` words is said in two: its marks, then the rest, so the

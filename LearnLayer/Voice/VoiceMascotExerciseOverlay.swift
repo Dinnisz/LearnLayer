@@ -37,8 +37,10 @@ struct VoiceMascotExerciseOverlay: View {
 
     private var mascot: MascotFrame {
         if let demo = mascotController?.demoFrame { return demo }
+        var phase = session.phase
+        if mascotController?.isThinking == true, phase == .idle, !session.speaking { phase = .thinking }
         return VoiceMascot.frame(
-            phase: session.phase,
+            phase: phase,
             speaking: session.speaking,
             level: session.level,
             focus: session.focusMark,

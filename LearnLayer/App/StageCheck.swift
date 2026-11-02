@@ -294,7 +294,7 @@ enum StageCheck {
             active = ActiveQuestion(session: session, sourceFrame: CGRect(x: 40, y: 200, width: exam.bounds.width * zoom, height: exam.bounds.height * zoom),
                                     block: block, backdrop: NSImage(size: size))
             if let bounds = exam.statementBounds {
-                active.statement = Equation(page: page, pageIndex: exam.pageIndex, bounds: bounds, text: "", context: "")
+                active.statement = exam.statement(on: page)
                 active.statementFrame = CGRect(x: 40, y: 40, width: bounds.width * zoom, height: bounds.height * zoom)
             }
         } else {

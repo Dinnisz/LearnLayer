@@ -124,6 +124,54 @@ import Testing
         #expect(onPixels.height > reported.height)
     }
 
+    /// Notes that mark their maths with "$": the marks never show, and a
+    /// Greek name ("\delta", or "delta" that lost its backslash) is the letter.
+    private static let dollarNotes = [
+        "Como $g'$ é contínua em $c$ e $g'(c) < 0$, existe uma vizinhança onde $g' < 0$.",
+        "Sejam $x_1, x_2 \\in Vdelta(c)$ com $x_1 < x_2$.",
+        "Sendo $\\xi \\in ]x_1,x_2[ \\subset Vdelta(c)$, tem-se $g'(\\xi) < 0$.",
+    ]
+
+    @Test func dollarMathReadsAsUnicode() {
+        let plain = Self.dollarNotes.map(NoteMath.plainText)
+        for text in plain {
+            #expect(!text.contains("$"))
+            #expect(!text.contains("delta"))
+            #expect(!text.contains("\\"))
+        }
+        #expect(plain[0] == "Como g' é contínua em c e g'(c) < 0, existe uma vizinhança onde g' < 0.")
+        #expect(plain[1].contains("x₁, x₂ ∈ V_δ(c)"))
+        #expect(plain[2].contains("ξ ∈ ]x₁,x₂[ ⊂ V_δ(c)"))
+        #expect(plain[2].contains("g'(ξ) < 0"))
+    }
+
+    @Test func dollarMathIsTypesetAsWritten() {
+        for note in Self.dollarNotes {
+            let pieces = NoteMath.pieces(note)
+            #expect(pieces.contains { $0.isMath })
+            #expect(pieces.allSatisfy { !$0.text.contains("$") })
+            #expect(pieces.filter { $0.isMath }.allSatisfy { $0.isLatex })
+        }
+        let third = NoteMath.pieces(Self.dollarNotes[2]).filter(\.isMath).map(\.text)
+        #expect(third.first == "\\xi \\in ]x_1,x_2[ \\subset V_{\\delta}(c),")
+        #expect(NoteMath.pieces("Sejam \\(x_1 \\in V\\delta(c)\\).").filter(\.isMath).map(\.text) == ["x_1 \\in V_{\\delta}(c)."])
+    }
+
+    /// A note without "$" is read exactly as before.
+    @Test func aNoteWithoutDollarsIsUnchanged() {
+        let note = "f' < 0 em ]−∞, 0[ e f' > 0 em ]0, 3[: f decresce"
+        #expect(NoteMath.delimited(note) == nil)
+        #expect(NoteMath.plainText(note) == note)
+        #expect(NoteMath.pieces(note).allSatisfy { !$0.isLatex })
+    }
+
+    @Test func unicodeReadsSetsAndGluedNeighbourhoods() {
+        #expect(LatexText.unicode(#"\xi \in A \subset B"#) == "ξ ∈ A ⊂ B")
+        #expect(LatexText.unicode(#"x \in V_\delta(c)"#) == "x ∈ V_δ(c)")
+        #expect(LatexText.unicode(#"x \in V\delta(c)"#) == "x ∈ V_δ(c)")
+        #expect(LatexText.unicode(#"\forall \varepsilon > 0"#) == "∀ ε > 0")
+    }
+
     /// The reported size wins; the estimate only stands in for nothing.
     @Test func anItemIsPlacedAtItsOwnSize() {
         #expect(NoteLayout.placedSize(estimate: (70, 18), reported: (33, 15)) == (33, 15))

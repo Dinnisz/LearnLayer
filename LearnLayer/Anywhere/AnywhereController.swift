@@ -259,7 +259,7 @@ final class AnywhereController {
                         // drawn apart, a formula as a picture): the region too.
                         let missesText = region.text.count > 80 && trimmed.text.count < region.text.count / 2
                         // Text with formulas run into stray symbols is not shown as it is: the model reads the picture.
-                        let garbled = QuestionTranscription.looksGarbled(trimmed.text)
+                        let garbled = QuestionTranscription.looksGarbled(trimmed.text) || FlattenedMath.looksFlattened(trimmed.text)
                         if let picture = region.picture, region.hasFigure || wantsFigure || missesText || garbled { images = [picture] }
                     } else if region.text.count >= 12 {
                         // Nothing readable through Accessibility: the region's
@@ -464,9 +464,13 @@ final class AnywhereController {
         // The model reads the picture (a figure, or text it cannot trust), and its transcription is what is shown.
         // A question read from its PDF is shown from the PDF's own text and paths: no transcription is asked for.
         let transcribes = pdf == nil && !images.isEmpty && shown != nil
-        if transcribes { QuestionTranscription.request(for: images) }
+        // A PDF whose text layer lost the layout of a formula is read by the model too, from the page's picture.
+        let readsFlattened = pdf?.textIsFlattened == true && !images.isEmpty
+        if transcribes || readsFlattened { QuestionTranscription.request(for: images) }
         // A drawn figure is read by the figure model first (cheap), then solved from that reading.
-        let session = QuestionSession(question: question, images: images, timing: nil, isPicture: isPicture && !images.isEmpty)
+        let session = QuestionSession(
+            question: question, images: images, timing: nil, isPicture: isPicture && !images.isEmpty, supportText: pdf?.supportText
+        )
         let cropped = shown.flatMap { crop in NSImage(data: crop.picture).map { (image: $0, frame: crop.frame) } }
         var frame = local(cropped?.frame ?? found.frame, on: screen)
         let width = min(max(cropped?.frame.width ?? inkWidth(for: found.frame, on: screen), 380), 720)
@@ -508,6 +512,9 @@ final class AnywhereController {
             ink = WrittenInk.image(of: question.text, width: inkWidth(for: found.frame, on: screen), fontSize: fontSize(on: screen))
             frame.size = ink.size
         }
+        if readsFlattened, let pdf {
+            awaitModelReading(of: session, pdf: pdf, width: width, fontSize: fontSize(on: screen))
+        }
         session.openQuietly()
         model.notice = nil
         model.source = found
@@ -531,10 +538,34 @@ final class AnywhereController {
     /// when there is nothing readable (empty, or strings of stray symbols).
     static func draft(from ocrText: String, width: CGFloat, fontSize: CGFloat) -> RenderedQuestion? {
         let text = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !QuestionTranscription.looksGarbled(text) else { return nil }
+        guard !text.isEmpty, !QuestionTranscription.looksGarbled(text), !FlattenedMath.looksFlattened(text) else { return nil }
         return RenderedQuestion.make(
             QuestionTranscription.fromPlainText(text), picture: nil, detected: [], width: width, pictureWidth: width, fontSize: fontSize
         )
+    }
+
+    /// A question typeset from a PDF whose text lost the layout of a formula stays as it is until the model's
+    /// reading of the page arrives; that reading (LaTeX for the sums, fractions and braces), if it keeps the
+    /// numbers of the PDF's text, takes its place. If it never comes, the PDF's text stands.
+    private func awaitModelReading(of session: QuestionSession, pdf: PDFQuestionRead, width: CGFloat, fontSize: CGFloat) {
+        let reading = pdf.exam.text
+        let figures = pdf.transcription.blocks.filter(\.isFigure)
+        session.acceptsFastTranscription = { $0.isUsable && $0.agrees(withReading: reading) }
+        session.onTranscription = { [weak self, weak session] found in
+            guard let self, let session, self.model.question?.session === session,
+                  let found, found.isUsable, found.agrees(withReading: reading),
+                  let typeset = RenderedQuestion.make(
+                      found.replacingFigures(with: figures), picture: pdf.picture, detected: pdf.figureBoxes, width: width,
+                      pictureWidth: pdf.pictureWidth, fontSize: fontSize, vector: pdf.lookup
+                  ) else { return }
+            withAnimation(.easeInOut(duration: 0.3)) {
+                session.shownStatement = typeset.plainText
+                self.model.question?.ink = typeset.image
+                self.model.question?.rendered = typeset
+                self.model.question?.inkBodySize = typeset.bodySize
+                self.model.question?.sourceFrame.size = typeset.image.size
+            }
+        }
     }
 
     /// The crop with soft corners, for when nothing better than the crop can be shown.
@@ -936,11 +967,13 @@ extension ExamQuestion {
         )
     }
 
-    /// "a)", "(b)", "c." at the start of a line, where each part begins.
+    /// "a)", "(b)", "(iii)" at the start of a line, where each part begins.
     private static func partLabels(in text: String) -> [(label: String, location: Int)] {
-        let pattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?[a-h]\))[ \t]"#)
-        return pattern.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)).map {
-            ((text as NSString).substring(with: $0.range(at: 1)), $0.range.location)
+        let pattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h]|"# + QuestionDetector.romanSubPattern + #")\))[ \t]"#)
+        let matches = pattern.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length))
+        let kept = QuestionDetector.inRomanSequence(matches.map { (text as NSString).substring(with: $0.range(at: 2)) })
+        return zip(matches, kept).filter(\.1).map { match, _ in
+            ((text as NSString).substring(with: match.range(at: 1)), match.range.location)
         }
     }
 

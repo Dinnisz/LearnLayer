@@ -5,6 +5,14 @@
 
 import SwiftUI
 
+/// Room the answer text keeps free for the tutor mascot, which rests at the bottom-right
+/// of the stage. The side inset keeps lines from running under it while they scroll past;
+/// the bottom one clears the end of the content.
+enum MascotClearance {
+    static let trailing: CGFloat = 88
+    static let bottom: CGFloat = 72
+}
+
 /// A text answer built from the passage: a marker sweeps across each quote in
 /// turn, its key point flies into a list beside it once, then the answer's
 /// paragraphs appear, each marked with the points it uses. Hovering a point
@@ -50,6 +58,8 @@ struct EvidenceAnswerView: View {
                         paragraphs
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(.trailing, MascotClearance.trailing)
+                    .padding(.bottom, MascotClearance.bottom)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 16) {
@@ -57,6 +67,8 @@ struct EvidenceAnswerView: View {
                     keyPoints
                     paragraphs
                 }
+                .padding(.trailing, MascotClearance.trailing)
+                .padding(.bottom, MascotClearance.bottom)
             }
         }
         .task(id: answer) { await play() }
@@ -140,13 +152,16 @@ struct EvidenceAnswerView: View {
             let to = text.index(text.startIndex, offsetByCharacters: end)
             text[from..<to].backgroundColor = hovered == item.index && pulse ? Color.yellow.opacity(0.7) : marker
         }
-        // Line numbers, small and grey, where the printed lines 5, 10… start (last first, so offsets hold).
-        for marker in chunk.markers.reversed() where marker.offset <= length {
-            var label = AttributedString(" \(marker.number) ")
-            label.font = .system(size: 10).monospacedDigit()
+        // Footnote marks (small, raised) and line numbers, last first so offsets hold.
+        let inserts = (chunk.footnotes.map { ($0, true) } + chunk.markers.map { ($0, false) })
+            .filter { $0.0.offset <= length }
+            .sorted { $0.0.offset > $1.0.offset || ($0.0.offset == $1.0.offset && $0.1 && !$1.1) }
+        for (mark, isFootnote) in inserts {
+            var label = AttributedString(isFootnote ? "\(mark.number)" : " \(mark.number) ")
+            label.font = .system(size: isFootnote ? 9 : 10).monospacedDigit()
             label.foregroundColor = .white.opacity(0.45)
-            label.baselineOffset = 4
-            text.insert(label, at: text.index(text.startIndex, offsetByCharacters: marker.offset))
+            label.baselineOffset = isFootnote ? 6 : 4
+            text.insert(label, at: text.index(text.startIndex, offsetByCharacters: mark.offset))
         }
         return text
     }
@@ -235,7 +250,7 @@ struct EvidenceAnswerView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
                 ForEach(Array(answer.paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                    HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: paragraph.text)
                             .font(.system(size: 15))
                             .fixedSize(horizontal: false, vertical: true)
@@ -249,7 +264,6 @@ struct EvidenceAnswerView: View {
                                     .foregroundStyle(.black)
                             }
                         }
-                        .padding(.top, 3)
                     }
                 }
             }

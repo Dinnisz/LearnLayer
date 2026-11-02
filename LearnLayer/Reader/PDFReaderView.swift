@@ -28,9 +28,7 @@ struct PDFReaderView: NSViewRepresentable {
         pdfView.onClickQuestion = { [model, unowned pdfView] question, page, frame in
             let block = Equation(page: page, pageIndex: question.pageIndex, bounds: question.bounds, text: question.text, context: "")
             // A part lifts its group's statement with it ("(2) Determine…" above "(a)").
-            let statement = question.statementBounds.map {
-                Equation(page: page, pageIndex: question.pageIndex, bounds: $0, text: "", context: "")
-            }
+            let statement = question.statement(on: page)
             model.work(
                 on: question, block: block, statement: statement, sourceFrame: frame,
                 // The question flies to the stage: the page behind keeps its text.

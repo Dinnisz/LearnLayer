@@ -545,7 +545,16 @@ struct QuestionPanel: View {
         .onChange(of: session.askFocusID) { focus = .ask }
         .onChange(of: session.mode) {
             if session.mode == .hint { mascotController?.flash(.hint) }
+            syncSolveThinking()
         }
+        .onChange(of: session.isSolvingSolution) { syncSolveThinking() }
+        .onAppear { syncSolveThinking() }
+        .onDisappear { mascotController?.isThinking = false }
+    }
+
+    /// A small thinking pose while «Resolução» is still working. It rests again once the solution is up.
+    private func syncSolveThinking() {
+        mascotController?.isThinking = session.isSolvingSolution
     }
 
     @ViewBuilder
@@ -586,27 +595,18 @@ struct QuestionPanel: View {
                 VStack(alignment: .leading, spacing: 14) { work }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 24) {
-                    if let figure = session.solutionFigure {
-                        SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
-                    } else if session.expectsFigure {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text("Drawing…").foregroundStyle(.white.opacity(0.6))
-                        }
-                    }
-                    if session.showsGraph, let graph = session.sideGraph {
-                        CurveGraphView(graph: graph, session: session)
-                            .frame(height: 260)
-                            .transition(.opacity)
-                    }
-                    if session.showsIllustration {
-                        IllustrationPanel(session: session)
-                    }
-                    if !session.formulasAtHand.isEmpty {
-                        FormulaList(formulas: session.formulasAtHand)
+                    ForEach(SideColumnItem.order(
+                        formulas: !session.formulasAtHand.isEmpty,
+                        figure: session.solutionFigure != nil || session.expectsFigure,
+                        graph: session.showsGraph && session.sideGraph != nil,
+                        illustration: session.showsIllustration
+                    ), id: \.self) { item in
+                        sideColumnItem(item, width: figureWidth)
                     }
                 }
-                .frame(width: figureWidth, alignment: .top)
+                .frame(width: figureWidth, alignment: .topLeading)
+                // Whatever is too wide is cut at the column's edge, never drawn over the steps.
+                .clipped()
             }
             }
         } else {
@@ -731,7 +731,40 @@ struct QuestionPanel: View {
         }
     }
 
-    /// The solution's two columns hold the formulas under the figure.
+    /// One entry of the wide solution's right column, sized to the column.
+    @ViewBuilder
+    private func sideColumnItem(_ item: SideColumnItem, width: CGFloat) -> some View {
+        switch item {
+        case .formulas:
+            FormulaList(formulas: session.formulasAtHand, width: width)
+        case .figure:
+            if let figure = session.solutionFigure {
+                if case .table = figure {
+                    // A sign table is drawn at its own size, often wider than the column.
+                    FittedBox(maxWidth: width, maxHeight: .infinity) {
+                        SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
+                    }
+                } else {
+                    SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Drawing…").foregroundStyle(.white.opacity(0.6))
+                }
+            }
+        case .graph:
+            if let graph = session.sideGraph {
+                CurveGraphView(graph: graph, session: session)
+                    .frame(height: 260)
+                    .transition(.opacity)
+            }
+        case .illustration:
+            IllustrationPanel(session: session)
+        }
+    }
+
+    /// The solution's two columns hold the formulas above the figure.
     private var formulasBesideFigure: Bool {
         figureWidth != nil && session.mode == .solution && session.evidenceAnswer == nil
     }
@@ -1383,6 +1416,8 @@ struct Stage {
 /// Formulas the solution relies on, typeset, each under its name.
 struct FormulaList: View {
     let formulas: [ProblemSolution.Formula]
+    /// The column it sits in: each typeset formula shrinks to it instead of running past the edge.
+    var width: CGFloat? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -1394,11 +1429,32 @@ struct FormulaList: View {
                     Text(verbatim: formula.name)
                         .font(.system(size: 13))
                         .foregroundStyle(.white.opacity(0.6))
-                    MathView(latex: formula.latex, fontSize: 18)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let width, !LatexText.isProse(formula.latex) {
+                        FittedBox(maxWidth: width, maxHeight: .infinity) {
+                            MathView(latex: formula.latex, fontSize: 18)
+                        }
+                    } else {
+                        MathView(latex: formula.latex, fontSize: 18)
+                    }
                 }
             }
         }
+        .frame(maxWidth: width, alignment: .leading)
         .foregroundStyle(.white)
+    }
+}
+
+/// What the wide solution's right column holds, top to bottom: the formulas
+/// first, beside the answer, then the figure or table, the graph and the drawing.
+enum SideColumnItem: Hashable {
+    case formulas, figure, graph, illustration
+
+    static func order(formulas: Bool, figure: Bool, graph: Bool, illustration: Bool) -> [SideColumnItem] {
+        let items: [(shown: Bool, item: SideColumnItem)] = [
+            (formulas, .formulas), (figure, .figure), (graph, .graph), (illustration, .illustration),
+        ]
+        return items.filter { $0.shown }.map { $0.item }
     }
 }
 

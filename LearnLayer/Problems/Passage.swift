@@ -27,6 +27,8 @@ struct PassageChunk: Equatable {
     let text: String
     /// Character offsets where a numbered line (every fifth) starts, and its number.
     let markers: [Marker]
+    /// Footnote references that were glued to a word, and where they belong.
+    let footnotes: [Marker]
 
     struct Marker: Equatable {
         let offset: Int
@@ -35,9 +37,9 @@ struct PassageChunk: Equatable {
 
     /// The lines as one paragraph: a word split at a line end joined again.
     init(lines: [PassageLine]) {
-        var text = "", markers: [Marker] = []
+        var text = "", markers: [Marker] = [], footnotes: [Marker] = []
         for line in lines {
-            let piece = line.text.trimmingCharacters(in: .whitespaces)
+            let (piece, notes) = Passage.splittingFootnotes(line.text.trimmingCharacters(in: .whitespaces))
             guard !piece.isEmpty else { continue }
             if text.hasSuffix("-"), piece.first?.isLowercase == true {
                 text.removeLast()
@@ -45,10 +47,13 @@ struct PassageChunk: Equatable {
                 text += " "
             }
             if let number = line.number, number % 5 == 0 { markers.append(Marker(offset: text.count, number: number)) }
+            let base = text.count
             text += piece
+            footnotes += notes.map { Marker(offset: base + $0.offset, number: $0.number) }
         }
         self.text = text
         self.markers = markers
+        self.footnotes = footnotes
     }
 }
 
@@ -105,6 +110,30 @@ enum Passage {
     /// The lines of the pages a question was sent with, in order.
     static func lines(of pages: [PDFPage]) -> [PassageLine] {
         pages.flatMap { lines(of: $0) }
+    }
+
+    /// A line without the footnote digits printed against a word ("obreiras5"),
+    /// with where each belonged (offsets in the returned text).
+    static func splittingFootnotes(_ line: String) -> (text: String, notes: [PassageChunk.Marker]) {
+        let characters = Array(line)
+        var text = "", notes: [PassageChunk.Marker] = []
+        var index = 0
+        while index < characters.count {
+            let character = characters[index]
+            if character.isNumber, let previous = text.last, previous.isLetter {
+                var end = index
+                while end < characters.count, characters[end].isNumber { end += 1 }
+                let atEnd = end == characters.count || !characters[end].isLetter && !characters[end].isNumber
+                if end - index <= 2, atEnd, let number = Int(String(characters[index..<end])) {
+                    notes.append(PassageChunk.Marker(offset: text.count, number: number))
+                    index = end
+                    continue
+                }
+            }
+            text.append(character)
+            index += 1
+        }
+        return (text, notes)
     }
 
     // MARK: Finding quotes

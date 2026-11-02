@@ -17,9 +17,62 @@ enum NoteMath {
     struct Piece: Equatable {
         var isMath: Bool
         var text: String
+        /// Already LaTeX (it was marked with "$"), so it is typeset as written.
+        var isLatex = false
     }
 
     static func pieces(_ note: String) -> [Piece] {
+        guard let segments = delimited(note) else { return scannedPieces(note) }
+        // The marked stretches are the formulas; the words between them are read as usual.
+        var pieces: [Piece] = []
+        for segment in segments {
+            if segment.isMath {
+                let latex = LatexText.mendedInline(segment.text)
+                if latex.trimmingCharacters(in: .whitespaces).isEmpty {
+                    append(latex, isMath: false, to: &pieces)
+                } else if LatexText.commandsForSymbols(latex).unicodeScalars.allSatisfy(\.isASCII) {
+                    append(latex, isMath: true, isLatex: true, to: &pieces)
+                } else {
+                    append(LatexText.unicode(latex), isMath: false, to: &pieces)
+                }
+            } else {
+                for piece in scannedPieces(segment.text) {
+                    append(piece.text, isMath: piece.isMath, to: &pieces)
+                }
+            }
+        }
+        return absorbPunctuation(pieces)
+    }
+
+    /// The note as plain text, its "$…$" maths as Unicode: "$x_1 \in V_\delta(c)$" → "x₁ ∈ V_δ(c)".
+    static func plainText(_ note: String) -> String {
+        guard let segments = delimited(note) else { return note }
+        return segments.map { $0.isMath ? LatexText.unicode(LatexText.mendedInline($0.text)) : $0.text }.joined()
+    }
+
+    /// The note cut at its "$…$", "$$…$$" and "\(…\)" marks, or nil when it has none.
+    /// An escaped "\$" is a dollar sign.
+    static func delimited(_ note: String) -> [(isMath: Bool, text: String)]? {
+        let pattern = #"(?<!\\)\$\$?([^$]+?)\$\$?|\\\((.+?)\\\)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let string = note as NSString
+        let matches = regex.matches(in: note, range: NSRange(location: 0, length: string.length))
+        guard !matches.isEmpty else { return nil }
+        var segments: [(isMath: Bool, text: String)] = []
+        var last = 0
+        for match in matches {
+            if match.range.location > last {
+                segments.append((false, string.substring(with: NSRange(location: last, length: match.range.location - last))))
+            }
+            let inner = match.range(at: 1).location != NSNotFound ? match.range(at: 1) : match.range(at: 2)
+            segments.append((true, string.substring(with: inner)))
+            last = NSMaxRange(match.range)
+        }
+        if last < string.length { segments.append((false, string.substring(from: last))) }
+        return segments
+    }
+
+    private static func scannedPieces(_ note: String) -> [Piece] {
         let tokens = Token.scan(note)
         guard !tokens.isEmpty else { return [] }
         let parser = Parser(tokens: tokens)
@@ -120,13 +173,13 @@ enum NoteMath {
         return result
     }
 
-    private static func append(_ text: String, isMath: Bool, to pieces: inout [Piece]) {
+    private static func append(_ text: String, isMath: Bool, isLatex: Bool = false, to pieces: inout [Piece]) {
         guard !text.isEmpty else { return }
         if isMath {
             let trimmed = text.trimmingCharacters(in: .whitespaces)
             // The spaces around a formula belong to the words beside it.
             if text.first?.isWhitespace == true { append(" ", isMath: false, to: &pieces) }
-            pieces.append(Piece(isMath: true, text: trimmed))
+            pieces.append(Piece(isMath: true, text: trimmed, isLatex: isLatex))
             if text.last?.isWhitespace == true { append(" ", isMath: false, to: &pieces) }
         } else if let last = pieces.last, !last.isMath {
             pieces[pieces.count - 1].text += text

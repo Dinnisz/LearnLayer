@@ -29,6 +29,12 @@ nonisolated struct PDFQuestionRead {
     let modelImages: [Data]
     let page: PDFPage
     let placement: PDFFigureSource.Placement
+    /// The text layer lost the layout of a formula (a sum, a fraction, a brace): the model reads the page's
+    /// picture and the question is drawn from its LaTeX, with this read's text only as the stand-in.
+    let textIsFlattened: Bool
+    /// What the page prints before the question (with the page before when the question sits near the top):
+    /// the poem or excerpt a reading question is about. The session sends it only to a question that names a text.
+    let supportText: String?
 
     var hasFigure: Bool { !figureBoxes.isEmpty }
 
@@ -94,11 +100,12 @@ nonisolated struct PDFQuestionRead {
         blocks.insert(contentsOf: figureBlocks, at: optionAt)
 
         let scale = 1 / max(placement.pageUnitsPerPoint, 0.01)
+        let flattened = FlattenedMath.looksFlattened(text)
         let clean = ExamQuestion(
             label: question.label, group: question.group, pageIndex: question.pageIndex, labelBounds: question.labelBounds,
             bounds: area, text: text, groupText: question.groupLabels.count > 1 ? question.groupText : text,
             groupLabels: question.groupLabels, groupBounds: question.groupBounds, startsOnPreviousPage: question.startsOnPreviousPage,
-            statementBounds: question.statementBounds
+            statementBounds: question.statementBounds, statementPageIndex: question.statementPageIndex
         )
         let lookup: VectorFigureLookup = { share in
             let rect = CGRect(
@@ -113,9 +120,39 @@ nonisolated struct PDFQuestionRead {
             exam: clean, transcription: QuestionTranscription(blocks: blocks), figureBoxes: shares, screenFrame: screen, lookup: lookup,
             picture: figureRects.isEmpty ? nil : render(area, on: page),
             pictureWidth: area.width * scale,
-            modelImages: figureRects.isEmpty ? [] : (PageImage.jpeg(of: area, on: page).map { [$0] } ?? []),
-            page: page, placement: placement
+            modelImages: figureRects.isEmpty && !flattened ? [] : (PageImage.jpeg(of: area, on: page).map { [$0] } ?? []),
+            page: page, placement: placement, textIsFlattened: flattened,
+            supportText: supportText(before: question, on: page)
         )
+    }
+
+    // MARK: Support text
+
+    /// The page's text before the question; when that is short (the passage starts on the page before), the
+    /// previous page's text in front of it.
+    static func supportText(before question: ExamQuestion, on page: PDFPage) -> String? {
+        let own = textBefore(label: question.label, text: question.text, in: page.string ?? "") ?? ""
+        var support = own
+        if own.count < 400, let document = page.document {
+            let index = document.index(for: page)
+            if index > 0, let previous = document.page(at: index - 1)?.string { support = previous + "\n" + own }
+        }
+        let trimmed = TextNormalizer.normalize(support).trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// What `page` prints before the question: up to its first line, or else up to its label ("5." at the start
+    /// of a line). Nil when neither is found.
+    static func textBefore(label: String, text: String, in page: String) -> String? {
+        let first = text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        for length in [40, 20] where first.count >= length {
+            if let range = page.range(of: String(first.prefix(length))) { return String(page[..<range.lowerBound]) }
+        }
+        let escaped = NSRegularExpression.escapedPattern(for: label)
+        if let range = page.range(of: #"(?m)^\s*"# + escaped + #"[.)]\s"#, options: .regularExpression) {
+            return String(page[..<range.lowerBound])
+        }
+        return nil
     }
 
     // MARK: Text
