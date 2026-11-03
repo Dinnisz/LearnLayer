@@ -600,17 +600,23 @@ struct MascotLessonTests {
         #expect(JSONSerialization.isValidJSONObject(MascotLessonPrompt.schema))
     }
 
-    @Test func aSolvedWalkIsTaughtByTheStrongModelADoubtByTheCheapOneAndAnUnsolvedByItsRoute() {
+    @Test func aSolvedQuestionIsTaughtByTheLessonModelWithSonnetBehindItAndAnUnsolvedByItsRoute() {
         func request(work: String?, strong: Bool) -> LessonRequest {
             LessonRequest(
                 doubt: nil, questionText: "q", optionLines: [:], optionLetters: [], subject: nil, work: work, solutionTexts: [],
                 picture: nil, language: .pt, needsStrongModel: strong
             )
         }
-        #expect(request(work: "steps", strong: false).modelID == AISettings.strongModel)
+        #expect(AISettings.lessonModel == "deepseek/deepseek-v4.1-flash")
+        #expect(request(work: "steps", strong: false).modelID == AISettings.lessonModel)
         var doubtful = request(work: "steps", strong: true)
         doubtful.doubt = "porquê?"
-        #expect(doubtful.modelID == AISettings.defaultModel)
+        #expect(doubtful.modelID == AISettings.lessonModel)
+        // Sonnet is asked once, never again after itself; an unsolved question has no fallback.
+        #expect(doubtful.fallback?.modelID == AISettings.strongModel)
+        #expect(doubtful.fallback?.fallback == nil)
+        #expect(doubtful.fallback?.key == doubtful.key)
+        #expect(request(work: nil, strong: false).fallback == nil)
         #expect(request(work: nil, strong: true).modelID == AISettings.strongModel)
         #expect(request(work: nil, strong: false).modelID == AISettings.defaultModel)
         // The solution is part of what is taught: a new one is a new lesson; the route is not.
@@ -619,6 +625,29 @@ struct MascotLessonTests {
         var asked = request(work: "a", strong: false)
         asked.doubt = " Porque não é a C? "
         #expect(asked.key != request(work: "a", strong: false).key)
+    }
+
+    @Test func anExplanationMustLightEveryStepOfTheWrittenSolution() {
+        let work = "--- Part 1 ---\nAsks: x\nStep 1: Dados\n  Why: os dados\nStep 2: Lei de Ohm\nStep 3: Resultado\nAnswer: 2 A"
+        var request = LessonRequest(
+            doubt: nil, questionText: "q", optionLines: [:], optionLetters: [], subject: nil, work: work, solutionTexts: [],
+            picture: nil, language: .pt, needsStrongModel: false
+        )
+        func beat(_ steps: Int...) -> MascotLesson.Beat {
+            .init(say: "Repara.", show: steps.map { MascotLesson.Show(op: "highlight", step: $0) })
+        }
+        #expect(request.stepCount == 3)
+        #expect(request.isGoodEnough([beat(1), beat(2), beat(3)]))
+        #expect(request.isGoodEnough([beat(1, 2), beat(3), beat()]))
+        #expect(!request.isGoodEnough([beat(1), beat(3), beat()]), "step 2 is never lit")
+        #expect(!request.isGoodEnough([beat(1, 2, 3)]), "one beat is not a lesson")
+        // A doubt points only at the steps that hold its answer.
+        request.doubt = "porquê?"
+        #expect(request.isGoodEnough([beat(2), beat(), beat()]))
+        // No written steps: nothing to cover.
+        request.doubt = nil
+        request.work = "Answer: 2 A"
+        #expect(request.stepCount == 0 && request.isGoodEnough([beat(), beat(), beat()]))
     }
 
     // MARK: Playing it
