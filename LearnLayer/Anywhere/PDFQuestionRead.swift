@@ -89,8 +89,12 @@ nonisolated struct PDFQuestionRead {
         }
         figureRects = merged(figureRects)
 
-        let text = statement(in: area, fallback: question.text, on: page, minus: figureRects)
-        var blocks = blocks(of: text, figures: [])
+        let own = statement(in: area, fallback: question.text, on: page, minus: figureRects)
+        // A part ("3(ii)") goes with its group's statement above it, display formula and all: shown, read and solved with it.
+        let stem = stemArea(of: question, above: area)
+        let stemText = stem.map { statement(in: $0, fallback: "", on: page, minus: []) } ?? ""
+        let text = stemText.isEmpty ? own : stemText + "\n" + own
+        var blocks = blocks(of: own, figures: [])
         let shares = figureRects.map { share(of: $0, in: area) }
         let figureBlocks = shares.map {
             QuestionTranscription.Block(type: "figure", text: nil, box: [$0.minX, $0.minY, $0.width, $0.height].map(Double.init), caption: nil)
@@ -98,6 +102,7 @@ nonisolated struct PDFQuestionRead {
         // Between the statement and its options, where the page has the drawing beside them.
         let optionAt = blocks.firstIndex { Self.isOption($0.text ?? "") } ?? blocks.count
         blocks.insert(contentsOf: figureBlocks, at: optionAt)
+        if !stemText.isEmpty { blocks = Self.blocks(of: stemText, figures: []) + blocks }
 
         let scale = 1 / max(placement.pageUnitsPerPoint, 0.01)
         let flattened = FlattenedMath.looksFlattened(text)
@@ -115,15 +120,29 @@ nonisolated struct PDFQuestionRead {
             guard let figure = VectorPage.of(page)?.figure(in: rect), figure.isDrawable else { return nil }
             return VectorPick(figure: figure, scale: scale)
         }
-        let screen = area.applying(placement.toScreen)
+        let shownArea = stemText.isEmpty ? area : area.union(stem ?? area)
+        let screen = shownArea.applying(placement.toScreen)
+        // The model sees the statement's picture first, then the part's.
+        let stemImage = stemText.isEmpty ? nil : stem.flatMap { PageImage.jpeg(of: $0, on: page) }
         return PDFQuestionRead(
             exam: clean, transcription: QuestionTranscription(blocks: blocks), figureBoxes: shares, screenFrame: screen, lookup: lookup,
             picture: figureRects.isEmpty ? nil : render(area, on: page),
             pictureWidth: area.width * scale,
-            modelImages: figureRects.isEmpty && !flattened ? [] : (PageImage.jpeg(of: area, on: page).map { [$0] } ?? []),
+            modelImages: figureRects.isEmpty && !flattened ? [] : [stemImage, PageImage.jpeg(of: area, on: page)].compactMap { $0 },
             page: page, placement: placement, textIsFlattened: flattened,
             supportText: supportText(before: question, on: page)
         )
+    }
+
+    /// Where a part's shared statement is printed above it on the same page ("3. Considere a função f definida
+    /// por" and the formula under it), across the part's width; nil for a question that is not a part.
+    static func stemArea(of question: ExamQuestion, above area: CGRect) -> CGRect? {
+        guard question.label != question.group, question.statementPageIndex == nil,
+              let bounds = question.statementBounds, bounds.minY > area.minY else { return nil }
+        let left = min(bounds.minX, area.minX), right = max(bounds.maxX, area.maxX)
+        let bottom = max(bounds.minY, area.maxY)
+        guard bounds.maxY - bottom > 4 else { return nil }
+        return CGRect(x: left, y: bottom, width: right - left, height: bounds.maxY - bottom)
     }
 
     // MARK: Support text
