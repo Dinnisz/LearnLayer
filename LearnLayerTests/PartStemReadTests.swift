@@ -95,6 +95,20 @@ struct PartStemReadTests {
         #expect(read.modelImages.count == 2)
     }
 
+    @Test func aFlattenedQuestionHasThePageCropAsItsStandIn() throws {
+        let read = try read(at: CGPoint(x: 120, y: 393))
+        // Shown in place of «(cosh x) x» until the model's LaTeX arrives: the page's shown area, stem included.
+        let crop = try #require(read.crop.flatMap(NSImage.init(data:)))
+        let area = read.screenFrame
+        #expect(abs(crop.size.width / crop.size.height - area.width / area.height) < 0.05)
+    }
+
+    @Test func plainTextHasNoCrop() throws {
+        let plain = try read(at: CGPoint(x: 60, y: 323))
+        #expect(!plain.textIsFlattened)
+        #expect(plain.crop == nil)
+    }
+
     @Test func theLiftedQuestionCoversTheStem() throws {
         let read = try read(at: CGPoint(x: 120, y: 393))
         // The part's own area is `exam.bounds` (page points); on screen (zoom 1.2) the question reaches up to the stem.

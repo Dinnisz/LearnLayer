@@ -97,6 +97,30 @@ enum AIGateway {
         return false
     }
 
+    /// The fast transcription model is on OpenRouter only (the LearnLayer API does not list it). A Debug
+    /// build with a key in the Keychain asks it with that key even when LEARNLAYER_API_BASE is set or a
+    /// session is saved, so a click on a flattened formula is typeset at once; Release keeps `prefersLocalKey`.
+    static func fastModelUsesLocalKey(
+        arguments: [String],
+        environment: [String: String],
+        hasLocalKey: Bool,
+        hasSession: Bool
+    ) -> Bool {
+        if prefersLocalKey(arguments: arguments, environment: environment, hasLocalKey: hasLocalKey, hasSession: hasSession) {
+            return true
+        }
+        #if DEBUG
+        return hasLocalKey
+        #else
+        return false
+        #endif
+    }
+
+    /// Straight to OpenRouter with the Keychain key.
+    static func localTransport(key: String) -> AITransport {
+        AITransport(url: openRouterChat, bearer: key, kind: .local)
+    }
+
     static func hasCredentials(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         environment: [String: String] = ProcessInfo.processInfo.environment,

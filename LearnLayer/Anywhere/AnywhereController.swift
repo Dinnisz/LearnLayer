@@ -477,7 +477,11 @@ final class AnywhereController {
         var ink: NSImage
         var rendered: RenderedQuestion?
         var isPlaceholder = false
-        if let pdf, let typeset = RenderedQuestion.make(
+        if readsFlattened, let crop = pdf?.crop.flatMap(NSImage.init(data:)) {
+            // Text that lost a formula's layout is never shown as it is: the page itself, until the LaTeX arrives.
+            ink = Self.softened(crop)
+            ink.size = frame.size
+        } else if let pdf, let typeset = RenderedQuestion.make(
             pdf.transcription, picture: pdf.picture, detected: pdf.figureBoxes, width: width, pictureWidth: pdf.pictureWidth,
             fontSize: fontSize(on: screen), vector: pdf.lookup
         ) {

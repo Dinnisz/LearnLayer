@@ -28,15 +28,15 @@ enum FastTranscription {
     private static var failed: Set<String> = []
 
     /// The fast model is asked with the app's own key. The LearnLayer API only forwards the models
-    /// of the plan (and would swap an unknown one for Sonnet), so a signed-in copy leaves this
-    /// to the solve until the API lists the model.
+    /// of the plan (and would swap an unknown one for Sonnet), so a signed-in Release copy leaves this
+    /// to the solve until the API lists the model; a Debug build uses its Keychain key whenever it has one.
     static var isAvailable: Bool {
         guard isEnabled, !ExplanationProvider.usesMock else { return false }
         if fetcher != nil { return true }
         #if DEBUG
         if let forced = OpenRouterClient.transportOverride { return forced.kind == .local }
         #endif
-        return AIGateway.prefersLocalKey(
+        return AIGateway.fastModelUsesLocalKey(
             arguments: ProcessInfo.processInfo.arguments, environment: ProcessInfo.processInfo.environment,
             hasLocalKey: KeychainStore.hasOpenRouterKey, hasSession: SessionStore.hasRefreshToken
         )
@@ -84,7 +84,14 @@ enum FastTranscription {
 
     private static func reply(for images: [Data]) async throws -> String {
         if let fetcher { return try await fetcher(images) }
-        let client = OpenRouterClient(apiKey: try AIGateway.requireCredential(), model: model)
+        var key: String { KeychainStore.openRouterKey ?? "" }
+        #if DEBUG
+        // A scripted transport never touches the Keychain.
+        var client = OpenRouterClient(apiKey: OpenRouterClient.transportOverride == nil ? key : "", model: model)
+        #else
+        var client = OpenRouterClient(apiKey: key, model: model)
+        #endif
+        client.usesLocalKey = true
         return try await client.fastQuestion(images: images)
     }
 

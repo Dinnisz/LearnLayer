@@ -18,6 +18,8 @@ struct OpenRouterClient {
     var routeArea: String? = nil
     var routeName: String? = nil
     var routeHasFigure: Bool? = nil
+    /// Goes to OpenRouter with `apiKey` whatever the gateway would pick (the fast transcription model).
+    var usesLocalKey = false
 
     private static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
 
@@ -688,9 +690,12 @@ struct OpenRouterClient {
         #if DEBUG
         // A scripted transport never touches the Keychain or the saved session.
         let transport: AITransport
-        if let forced = Self.transportOverride { transport = forced } else { transport = await AIGateway.transport(passedKey: apiKey, purpose: .chat) }
+        if let forced = Self.transportOverride { transport = forced }
+        else if usesLocalKey, !apiKey.isEmpty { transport = AIGateway.localTransport(key: apiKey) }
+        else { transport = await AIGateway.transport(passedKey: apiKey, purpose: .chat) }
         #else
-        let transport = await AIGateway.transport(passedKey: apiKey, purpose: .chat)
+        let transport = usesLocalKey && !apiKey.isEmpty
+            ? AIGateway.localTransport(key: apiKey) : await AIGateway.transport(passedKey: apiKey, purpose: .chat)
         #endif
         guard !transport.bearer.isEmpty else { throw Failure.signedOut }
         APICallLog.note(schemaName, id: APICallLog.id(for: user), detail: model + (onContent != nil ? " stream" : ""))

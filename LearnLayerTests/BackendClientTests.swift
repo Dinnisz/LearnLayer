@@ -156,6 +156,26 @@ struct AIGatewayTests {
         #endif
     }
 
+    @Test func debugAsksTheFastModelWithItsKeyEvenWhenPointedAtTheAPI() {
+        let pointed = ["LEARNLAYER_API_BASE": "https://learnlayer-api-test.example.workers.dev"]
+        let unsignedWithKey = AIGateway.fastModelUsesLocalKey(arguments: ["LearnLayer"], environment: pointed, hasLocalKey: true, hasSession: false)
+        let signedWithKey = AIGateway.fastModelUsesLocalKey(arguments: ["LearnLayer"], environment: pointed, hasLocalKey: true, hasSession: true)
+        #expect(!AIGateway.fastModelUsesLocalKey(arguments: ["LearnLayer"], environment: pointed, hasLocalKey: false, hasSession: false))
+        #expect(!AIGateway.fastModelUsesLocalKey(arguments: ["LearnLayer", "-eval"], environment: [:], hasLocalKey: false, hasSession: true))
+        #expect(AIGateway.fastModelUsesLocalKey(arguments: ["LearnLayer", "-useLocalKey"], environment: pointed, hasLocalKey: true, hasSession: true))
+        #if DEBUG
+        #expect(unsignedWithKey)
+        #expect(signedWithKey)
+        #else
+        #expect(!unsignedWithKey)
+        #expect(!signedWithKey)
+        #endif
+        let local = AIGateway.localTransport(key: "sk-or-test")
+        #expect(local.kind == .local)
+        #expect(local.bearer == "sk-or-test")
+        #expect(local.url.host == "openrouter.ai")
+    }
+
     @Test func checkoutURLsStayOnPaddle() {
         #expect(AIGateway.isCheckoutURL(URL(string: "https://buy.paddle.com/checkout/abc")!))
         #expect(AIGateway.isCheckoutURL(URL(string: "https://sandbox-buy.paddle.com/checkout/abc")!))

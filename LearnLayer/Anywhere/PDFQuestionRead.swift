@@ -30,8 +30,10 @@ nonisolated struct PDFQuestionRead {
     let page: PDFPage
     let placement: PDFFigureSource.Placement
     /// The text layer lost the layout of a formula (a sum, a fraction, a brace): the model reads the page's
-    /// picture and the question is drawn from its LaTeX, with this read's text only as the stand-in.
+    /// picture and the question is drawn from its LaTeX; until then `crop` is shown in place of this read's text.
     let textIsFlattened: Bool
+    /// The shown area (with its stem) drawn from the page, when the text is flattened: the stand-in for the LaTeX.
+    let crop: Data?
     /// What the page prints before the question (with the page before when the question sits near the top):
     /// the poem or excerpt a reading question is about. The session sends it only to a question that names a text.
     let supportText: String?
@@ -130,6 +132,7 @@ nonisolated struct PDFQuestionRead {
             pictureWidth: area.width * scale,
             modelImages: figureRects.isEmpty && !flattened ? [] : [stemImage, PageImage.jpeg(of: area, on: page)].compactMap { $0 },
             page: page, placement: placement, textIsFlattened: flattened,
+            crop: flattened ? render(shownArea, on: page) : nil,
             supportText: supportText(before: question, on: page)
         )
     }
