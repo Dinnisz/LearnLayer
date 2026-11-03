@@ -44,6 +44,8 @@ final class RenderedQuestion {
 
     private var texts: [TextBlock] = []
     private var formulas: [FormulaBlock] = []
+    /// How many formula blocks were typeset (not written out as words).
+    var typesetFormulaCount: Int { formulas.count }
     /// A figure crop: where it is in the picture, and where it is drawn.
     private var figures: [(source: CGRect, drawn: CGRect)] = []
     /// Where each block that knows its place in the picture is drawn.
@@ -249,8 +251,9 @@ final class RenderedQuestion {
                     size: CGSize(width: drawn.width + 12, height: drawn.height + 12 + (caption == nil ? 0 : 22)), box: block.rect, source: padded
                 ))
             case "formula":
-                guard let latex = block.text, !latex.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
-                let source = latex
+                // A formula block is maths throughout; `$…$` / `$$…$$` around it are only marks.
+                guard let source = block.text?.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespacesAndNewlines),
+                      !source.isEmpty else { continue }
                 guard let math = mathImage(source, size: fontSize * 1.2, mode: .display) else {
                     // Not drawable: the words, never the raw LaTeX.
                     let words = LatexText.unicode(source)
@@ -441,6 +444,8 @@ final class RenderedQuestion {
     /// would trip the typesetter's assertion).
     private static func mathImage(_ latex: String, size: CGFloat, mode: MathMode) -> NSImage? {
         #if canImport(SwiftMath)
+        // \arcsen, \sen, \tg (what \operatorname{arcsen} is normalized to) are ours, not SwiftMath's.
+        MathSymbols.register()
         let cleaned = MathView.withAccents(LatexText.normalized(latex))
         guard !cleaned.isEmpty, !LatexText.wouldTripTypesetter(cleaned), !LatexText.isProse(cleaned) else { return nil }
         let math = MTMathImage(

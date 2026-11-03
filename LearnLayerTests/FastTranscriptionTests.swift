@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -131,6 +132,41 @@ struct FastTranscriptionTests {
         #expect(zip(shares, [0.1, 0.2, 0.4, 0.4]).allSatisfy { abs($0 - $1) < 1e-9 })
         #expect(FastTranscription.share(of: [500, 500, 400, 600]) == nil)
         #expect(FastTranscription.share(of: [1, 2, 3]) == nil)
+    }
+
+    @Test func aLineInBareLatexIsMarkedAsMaths() throws {
+        // A formula block is left as it came: the renderer typesets it whole.
+        let bare = #"{"question":[{"type":"formula","text":"\\frac{1}{x}","box":null,"caption":null}]}"#
+        let found = try #require(FastTranscription.transcription(fromContent: bare))
+        #expect(found.blocks[0].text == #"\frac{1}{x}"#)
+        // A text block: only when it is all maths, never a sentence with a command in it.
+        let line = try #require(FastTranscription.transcription(fromContent: #"[{"type":"text","text":"g(x) = \\frac{x}{1+x^2}","box":null,"caption":null},{"type":"text","text":"Seja \\alpha o ângulo","box":null,"caption":null}]"#))
+        #expect(line.blocks[0].text == #"$g(x) = \frac{x}{1+x^2}$"#)
+        #expect(line.blocks[1].text == #"Seja \alpha o ângulo"#)
+    }
+
+    @MainActor @Test func aPiecewiseFormulaBlockIsTypesetNotWrittenOut() throws {
+        let latex = #"f(x) = \begin{cases} \operatorname{arcsen}\left(\frac{x}{1+x^2}\right), & \text{se } x < 0, \\ (\cosh x)^{\frac{1}{x}}, & \text{se } x > 0. \end{cases}"#
+        for text in [latex, "$" + latex + "$", "$$" + latex + "$$"] {
+            let transcription = QuestionTranscription(blocks: [.init(type: "formula", text: text)])
+            let rendered = try #require(RenderedQuestion.make(transcription, picture: nil, detected: [], width: 500, pictureWidth: 500))
+            #expect(rendered.typesetFormulaCount == 1, "\(text)")
+            #expect(!rendered.plainText.contains("$"))
+        }
+        // As the app calls it for a PDF part: the stem, the formula and the part, with boxes, the area's picture,
+        // and the panel's width and type size.
+        let picture = NSImage(size: CGSize(width: 451, height: 220), flipped: false) { rect in
+            NSColor.white.setFill(); rect.fill(); return true
+        }
+        let jpeg = try #require(picture.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0) }?.representation(using: .jpeg, properties: [:]))
+        let reading = QuestionTranscription(blocks: [
+            .init(type: "text", text: #"3. Considere a função $f : \mathbb{R} \setminus \{0\} \to \mathbb{R}$ definida por"#, box: [0.15, 0, 0.47, 0.07]),
+            .init(type: "formula", text: "$" + latex + "$", box: [0.34, 0.13, 0.55, 0.28]),
+            .init(type: "text", text: #"(ii) A função $f$ é diferenciável em $\mathbb{R} \setminus \{0\}$? Justifique."#, box: [0.21, 0.52, 0.72, 0.25]),
+        ])
+        let rendered = try #require(RenderedQuestion.make(reading, picture: jpeg, detected: [], width: 520, pictureWidth: 451, fontSize: 15))
+        #expect(rendered.typesetFormulaCount == 1)
+        #expect(!rendered.plainText.contains("arcsen (x/"))
     }
 
     @Test func aReplyWithNoQuestionInItIsNothing() {

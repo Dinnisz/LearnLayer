@@ -126,8 +126,23 @@ enum FastTranscription {
         for index in blocks.indices {
             blocks[index].box = blocks[index].box.flatMap(Self.share(of:))
             if blocks[index].isFigure { blocks[index].text = nil }
+            // A text line that is only maths, written as bare LaTeX with no `$`, is typeset only
+            // once it is marked as maths. A formula block is maths already and needs no marks.
+            if blocks[index].type == "text", let latex = blocks[index].text?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !latex.contains("$"), latex.range(of: #"\\[A-Za-z]+"#, options: .regularExpression) != nil, Self.isOnlyLatex(latex) {
+                blocks[index].text = "$" + latex + "$"
+            }
         }
         return QuestionTranscription(blocks: blocks)
+    }
+
+    /// No words outside the LaTeX commands and their \text{…} pieces: "f(x) = \frac{x}{2}",
+    /// not "Seja \alpha o ângulo".
+    private static func isOnlyLatex(_ text: String) -> Bool {
+        let rest = text.replacingOccurrences(
+            of: #"\\(?:text|textbf|mathrm|operatorname|begin|end)\{[^{}]*\}|\\[A-Za-z]+"#, with: "", options: .regularExpression
+        )
+        return rest.range(of: #"\p{L}{3,}"#, options: .regularExpression) == nil
     }
 
     /// [x1, y1, x2, y2] (Qwen's own way to give a box, on a 0 to 1000 scale; shares are
