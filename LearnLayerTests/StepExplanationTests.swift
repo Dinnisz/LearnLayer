@@ -108,6 +108,68 @@ struct StepExplanationTests {
         #expect(scaled.midX == small.midX && scaled.midY == small.midY && scaled.width == 120)
     }
 
+    // MARK: Lens
+
+    @Test func theLensIsCentredOnItsTargetAndCoversItWhole() {
+        let target = CGRect(x: 200, y: 100, width: 120, height: 20)
+        let stage = CGRect(x: 0, y: 0, width: 1000, height: 600)
+        let lens = StepFocusGeometry.lens(for: target, scale: 1.7, in: stage)
+        #expect(abs(lens.midX - target.midX) < 0.001 && abs(lens.midY - target.midY) < 0.001)
+        #expect(lens.contains(target))
+        let pad = StepFocusGeometry.lensPadding
+        #expect(abs(lens.width - (target.width + 2 * pad.width) * 1.7) < 0.001)
+        #expect(abs(lens.height - (target.height + 2 * pad.height) * 1.7) < 0.001)
+        // With no stage it is simply centred.
+        let free = StepFocusGeometry.lens(for: target, scale: 2, in: .null)
+        #expect(abs(free.midX - target.midX) < 0.001 && abs(free.midY - target.midY) < 0.001)
+    }
+
+    @Test func aLensNearAnEdgeIsMovedInsideTheStageNotCut() {
+        let stage = CGRect(x: 12, y: 12, width: 800, height: 500)
+        // "the local maxima and…" at the stage's left edge, and a spot at its bottom-right corner.
+        for target in [CGRect(x: 0, y: 20, width: 260, height: 18), CGRect(x: 760, y: 480, width: 60, height: 30)] {
+            let lens = StepFocusGeometry.lens(for: target, scale: 2.4, in: stage)
+            #expect(stage.contains(lens), "the lens is never clipped by the stage")
+            #expect(lens.width > target.width && lens.height > target.height, "and keeps its size")
+        }
+        // Larger than the stage: shrunk to it, still inside.
+        let huge = StepFocusGeometry.lens(for: CGRect(x: 100, y: 100, width: 600, height: 300), scale: 2.4, in: stage)
+        #expect(stage.contains(huge))
+    }
+
+    @Test func theZoomAnchorCarriesTheTargetToTheLensCentre() {
+        let target = CGRect(x: 10, y: 30, width: 200, height: 20)
+        for scale: CGFloat in [1.7, 2.4] {
+            let stage = CGRect(x: 40, y: 0, width: 700, height: 400)
+            let lens = StepFocusGeometry.lens(for: target, scale: scale, in: stage)
+            let p = StepFocusGeometry.zoomAnchor(target: target, lens: lens, scale: scale)
+            // scaleEffect about p moves a point x to p + scale * (x - p).
+            let mapped = CGPoint(x: p.x + scale * (target.midX - p.x), y: p.y + scale * (target.midY - p.y))
+            #expect(abs(mapped.x - lens.midX) < 0.001 && abs(mapped.y - lens.midY) < 0.001)
+        }
+        // An unmoved lens magnifies about the target's own centre.
+        let centred = StepFocusGeometry.lens(for: target, scale: 2, in: .null)
+        let p = StepFocusGeometry.zoomAnchor(target: target, lens: centred, scale: 2)
+        #expect(abs(p.x - target.midX) < 0.001 && abs(p.y - target.midY) < 0.001)
+    }
+
+    @Test func aFocusChipNeverLandsOnTheLens() {
+        // A small figure crop with a lens round its minimum that spills past the crop on every side
+        // but the top: before, the chip sat just above the scaled spot and on the lens' top edge.
+        let crop = CGRect(x: 110, y: 110, width: 345, height: 250)
+        let spot = CGRect(x: 260, y: 270, width: 70, height: 50)
+        let lens = StepFocusGeometry.lens(for: spot, scale: 2.4, in: CGRect(x: 0, y: 0, width: 1400, height: 900))
+        let note = "minimum near x = 3"
+        for region in [lens, spot] {
+            let place = StepFocusMarks.placement(note: note, arrow: false, region: region, bounds: crop, avoiding: lens)
+            #expect(!place.box.isNull)
+            #expect(!place.box.intersects(lens), "the chip is clear of the lens")
+        }
+        // Without a lens the old choice stands: under the spot when the room is free.
+        let plain = StepFocusMarks.placement(note: note, arrow: false, region: spot, bounds: CGRect(x: 0, y: 0, width: 800, height: 600))
+        #expect(plain.side == .below)
+    }
+
     // MARK: Speech
 
     #if DEBUG

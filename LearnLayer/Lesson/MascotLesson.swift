@@ -64,10 +64,19 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
         /// A line of the written solution on screen, by the number printed beside it (from 1).
         var step: Int?
         /// "statement": the box is on the group's statement picture (the circuit or graph above the part), not on the question.
+        /// "graph": `point` is on the app's own plotted graph beside the question.
         var on: String?
+        /// With `on: "graph"`: a point of the plotted graph in its own x and y, ringed where the graph draws it.
+        var point: GraphPoint?
+        /// With `op: "pitfall"`: the wrong move students typically make at `step`, and why it is wrong.
+        var mistake: String?
+        var why: String?
 
-        init(op: String, option: String? = nil, quote: String? = nil, label: String? = nil, box: Box? = nil, note: String? = nil, step: Int? = nil, on: String? = nil) {
+        init(op: String, option: String? = nil, quote: String? = nil, label: String? = nil, box: Box? = nil, note: String? = nil, step: Int? = nil, on: String? = nil, point: GraphPoint? = nil, mistake: String? = nil, why: String? = nil) {
+            self.mistake = mistake
+            self.why = why
             self.on = on
+            self.point = point
             self.op = op
             self.option = option
             self.quote = quote
@@ -77,7 +86,7 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
             self.step = step
         }
 
-        static let operations: Set<String> = ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow"]
+        static let operations: Set<String> = ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow", "pitfall"]
     }
 
     /// A box as shares (0...1) of the picture the model was shown, from its top-left corner.
@@ -86,6 +95,12 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
         var y: Double
         var w: Double
         var h: Double
+    }
+
+    /// A point of the plotted graph, in the graph's own x and y (not shares of a picture).
+    struct GraphPoint: Codable, Equatable, Sendable {
+        var x: Double
+        var y: Double
     }
 
     /// A line of arithmetic shown on a small card, and the datum that flies into it.
@@ -151,8 +166,9 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     func sanitized(solutionTexts: [String] = [], withholding correctOption: String? = nil, hasOptions: Bool = true) -> MascotLesson {
         var kept: [Beat] = []
         var checks = 0
+        var pitfalls = 0
         for beat in beats.prefix(Self.maximumBeats + 3).flatMap(Self.splittingLong) {
-            if let beat = Self.cleaned(beat, withholding: correctOption, hasOptions: hasOptions, checks: &checks) { kept.append(beat) }
+            if let beat = Self.cleaned(beat, withholding: correctOption, hasOptions: hasOptions, checks: &checks, pitfalls: &pitfalls) { kept.append(beat) }
         }
         // A beat that repeats the solution is dropped, but never so many that the lesson is hollow.
         if !solutionTexts.isEmpty {
@@ -183,8 +199,8 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
     }
 
     /// The guards that need only the beat itself; nil when nothing in it can be played.
-    /// `checks` counts the checks kept so far: only the first usable one stays.
-    static func cleaned(_ beat: Beat, withholding correctOption: String?, hasOptions: Bool, checks: inout Int) -> Beat? {
+    /// `checks` counts the checks kept so far: only the first usable one stays; `pitfalls` the same for «Watch out» tags.
+    static func cleaned(_ beat: Beat, withholding correctOption: String?, hasOptions: Bool, checks: inout Int, pitfalls: inout Int) -> Beat? {
         var beat = beat
         beat.say = spokenWithoutLatex(beat.say).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !beat.say.isEmpty else { return nil }
@@ -202,6 +218,15 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
             Show.operations.contains($0.op) && $0.hasTarget && ($0.quote?.contains("\\") != true)
                 && (correctOption == nil || $0.option?.uppercased() != correctOption)
         }.prefix(maximumShowsPerBeat))
+        // A «Watch out» tag needs its step, the mistake and the reason, and a lesson has one at most.
+        beat.show = beat.show.compactMap { show in
+            guard show.op == "pitfall" else { return show }
+            guard let pitfall = show.pitfall, pitfalls == 0 else { return nil }
+            pitfalls += 1
+            var kept = show
+            (kept.mistake, kept.why) = (pitfall.mistake, pitfall.why)
+            return kept
+        }
         if let calc = beat.calc, !CalcCheck.isSound(calc.line) || hasInventedWords(calc.line) { beat.calc = nil }
         if let check = beat.check {
             let usable = check.options.count == 2 && (0...1).contains(check.correct)
@@ -239,6 +264,7 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
         let hasOptions: Bool
         private var taken = 0
         private var checks = 0
+        private var pitfalls = 0
         private var fresh = 0
         private var emitted = 0
         private var waiting: [Beat] = []
@@ -254,7 +280,7 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
             guard taken < MascotLesson.maximumBeats + 3 else { return [] }
             taken += 1
             for piece in MascotLesson.splittingLong(raw) {
-                guard let beat = MascotLesson.cleaned(piece, withholding: correctOption, hasOptions: hasOptions, checks: &checks) else { continue }
+                guard let beat = MascotLesson.cleaned(piece, withholding: correctOption, hasOptions: hasOptions, checks: &checks, pitfalls: &pitfalls) else { continue }
                 if !MascotLesson.repeats(beat, solutionTexts: solutionTexts) { fresh += 1 }
                 waiting.append(beat)
             }
@@ -347,15 +373,38 @@ extension MascotLesson.Show {
         if let option, !option.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         if let quote, !quote.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         if let label, !label.trimmingCharacters(in: .whitespaces).isEmpty { return true }
-        return box != nil || (step ?? 0) > 0
+        return box != nil || (step ?? 0) > 0 || isOnGraph
     }
 
     /// Points at a line of the written solution, not at a place on the question.
     var isOnStatement: Bool { on == "statement" && box != nil }
 
-    var isStepOnly: Bool {
-        (step ?? 0) > 0 && option == nil && (quote ?? "").isEmpty && (label ?? "").isEmpty && box == nil
+    /// Points at a point of the app's plotted graph, by the graph's own x and y.
+    var isOnGraph: Bool {
+        guard on == "graph", let point else { return false }
+        return point.x.isFinite && point.y.isFinite
     }
+
+    /// A «Watch out» tag: the step (from 0) it hangs on, the mistake and why, cleaned; nil when one is missing.
+    var pitfall: LessonPitfall? {
+        guard op == "pitfall", let step, step > 0 else { return nil }
+        let mistake = MascotLesson.spokenWithoutLatex(mistake ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let why = MascotLesson.spokenWithoutLatex(why ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !mistake.isEmpty, !why.isEmpty else { return nil }
+        return LessonPitfall(step: step - 1, mistake: mistake, why: why)
+    }
+
+    var isStepOnly: Bool {
+        (step ?? 0) > 0 && option == nil && (quote ?? "").isEmpty && (label ?? "").isEmpty && box == nil && !isOnGraph
+    }
+}
+
+/// A common mistake, tagged «Watch out» on the step of the written solution where students make it.
+nonisolated struct LessonPitfall: Equatable, Sendable {
+    /// The line of the written solution, from 0.
+    var step: Int
+    var mistake: String
+    var why: String
 }
 
 /// How much of a spoken line is only the written solution said again.

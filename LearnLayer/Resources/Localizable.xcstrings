@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Common mistake" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erro comum"
+          }
+        }
+      }
+    },
     "LearnLayer actions" : {
       "comment" : "VoiceOver label of the open notch’s row of glyphs.",
       "extractionState" : "manual",
@@ -264,6 +274,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dados de estudo"
+          }
+        }
+      }
+    },
+    "Watch out" : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuidado"
           }
         }
       }

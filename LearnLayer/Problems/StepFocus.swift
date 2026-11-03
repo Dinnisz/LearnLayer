@@ -38,6 +38,31 @@ nonisolated enum StepFocusGeometry {
         return CGRect(x: region.midX - width / 2, y: region.midY - height / 2, width: width, height: height)
     }
 
+    /// The air a lens keeps round what it shows, before it is scaled.
+    static let lensPadding = CGSize(width: 6, height: 4)
+
+    /// The lens that shows `target` magnified by `scale`: centred on it, covering it with a little
+    /// air, and moved (never cut) so it lies inside `stage`; only a lens larger than the stage is
+    /// made smaller. A null or empty stage leaves it where it is.
+    static func lens(for target: CGRect, scale: CGFloat, in stage: CGRect, padding: CGSize = lensPadding) -> CGRect {
+        var width = (target.width + 2 * padding.width) * max(scale, 1)
+        var height = (target.height + 2 * padding.height) * max(scale, 1)
+        let centred = CGRect(x: target.midX - width / 2, y: target.midY - height / 2, width: width, height: height)
+        guard !stage.isNull, !stage.isInfinite, stage.width > 0, stage.height > 0 else { return centred }
+        width = min(width, stage.width)
+        height = min(height, stage.height)
+        let x = min(max(target.midX - width / 2, stage.minX), stage.maxX - width)
+        let y = min(max(target.midY - height / 2, stage.minY), stage.maxY - height)
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// The point to magnify about so that `target`'s centre lands on `lens`' centre: the lens'
+    /// own centre when it was not moved, else the point that carries the content along with it.
+    static func zoomAnchor(target: CGRect, lens: CGRect, scale: CGFloat) -> CGPoint {
+        guard abs(scale - 1) > 0.001 else { return CGPoint(x: target.midX, y: target.midY) }
+        return CGPoint(x: (lens.midX - scale * target.midX) / (1 - scale), y: (lens.midY - scale * target.midY) / (1 - scale))
+    }
+
     static func isArrow(_ focus: ProblemSolution.Focus) -> Bool {
         focus.mark?.lowercased() == "arrow"
     }
@@ -84,10 +109,16 @@ struct StepFocusMarks: View {
     /// How much ink the question has in a box of the crop (stage coordinates), 0...1; nil = no map.
     var inkIn: ((CGRect) -> Double)?
 
-    private enum Side: CaseIterable { case below, above, trailing, leading }
+    /// False when the spot is already shown in a lens: the lens is its one mark, so only the label
+    /// is drawn (never a ring or an arrow on top of the magnified part).
+    var showsMark = true
+    /// A lens on the stage (stage coordinates) the label must never cover.
+    var avoiding: CGRect = .null
+
+    enum Side: CaseIterable { case below, above, trailing, leading }
 
     /// The gap that puts the label just outside the crop on that side, where nothing is written.
-    private func edgeGap(_ side: Side) -> CGFloat {
+    private static func edgeGap(_ side: Side, region: CGRect, bounds: CGRect) -> CGFloat {
         switch side {
         case .below: return max(bounds.maxY - region.maxY, 0) + 22
         case .above: return max(region.minY - bounds.minY, 0) + 22
@@ -96,20 +127,36 @@ struct StepFocusMarks: View {
         }
     }
 
-    private struct Placement {
+    struct Placement {
         var side: Side
         var tail: CGPoint
         var label: CGPoint
+        /// The label's box, null without a note.
+        var box: CGRect
         var cost: Double
     }
 
-    /// Where the arrow starts and the label sits: the side of the spot where they cover the least of
-    /// the question's ink (the free room under the crop counts), under the spot when it is a tie.
+    /// The size a label is given while it is placed.
+    static func labelSize(_ note: String?) -> CGSize {
+        CGSize(width: CGFloat((note ?? "").count) * 7.5 + 20, height: 26)
+    }
+
     private func placement(note: String?, arrow: Bool) -> Placement {
-        let width = CGFloat((note ?? "").count) * 7.5 + 20, height: CGFloat = 26
+        Self.placement(note: note, arrow: arrow, region: region, bounds: bounds, overshoot: overshoot, avoiding: avoiding, inkIn: inkIn)
+    }
+
+    /// Where the arrow starts and the label sits: the side of the spot where they cover the least of
+    /// the question's ink (the free room under the crop counts), under the spot when it is a tie. A
+    /// label never lands on `avoiding` (a lens) while any side is clear of it.
+    static func placement(
+        note: String?, arrow: Bool, region: CGRect, bounds: CGRect, overshoot: CGFloat = 0,
+        avoiding: CGRect = .null, inkIn: ((CGRect) -> Double)? = nil
+    ) -> Placement {
+        let width = labelSize(note).width, height = labelSize(note).height
         let near: CGFloat = arrow ? 30 : 12
+        let keepOut = avoiding.isNull ? CGRect.null : avoiding.insetBy(dx: -6, dy: -6)
         var best: Placement?
-        for (order, choice) in (Side.allCases.flatMap { side in [(side, near), (side, near + 40), (side, edgeGap(side) )] }).enumerated() {
+        for (order, choice) in (Side.allCases.flatMap { side in [(side, near), (side, near + 40), (side, edgeGap(side, region: region, bounds: bounds))] }).enumerated() {
             let (side, gap) = choice
             let tail: CGPoint, label: CGPoint
             switch side {
@@ -141,14 +188,18 @@ struct StepFocusMarks: View {
                 // Off the stage's room: the crop's width, and its bottom plus the free strip under it.
                 if part.minX < bounds.minX - 4 || part.maxX > bounds.maxX + 4 || part.maxY > bounds.maxY + overshoot || part.minY < bounds.minY - 4 { cost += 10 }
             }
-            if best == nil || cost < best!.cost { best = Placement(side: side, tail: tail, label: label, cost: cost) }
+            // On the lens: worse than leaving the crop, so it is only ever a last resort.
+            if !box.isNull, !keepOut.isNull, box.intersects(keepOut) { cost += 100 }
+            if best == nil || cost < best!.cost { best = Placement(side: side, tail: tail, label: label, box: box, cost: cost) }
         }
         return best!
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if StepFocusGeometry.isArrow(focus) {
+            if !showsMark {
+                EmptyView()
+            } else if StepFocusGeometry.isArrow(focus) {
                 let tip = CGPoint(x: region.midX, y: region.midY)
                 // From the side where it covers the least, ending on the spot.
                 let tail = placement(note: focus.note?.trimmingCharacters(in: .whitespacesAndNewlines), arrow: true).tail
@@ -159,14 +210,15 @@ struct StepFocusMarks: View {
                 HandDrawnMark(style: .circle, rect: region.insetBy(dx: -6, dy: -6), color: .accentColor, delay: 0.1)
             }
             if let note = focus.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
-                let place = placement(note: note, arrow: StepFocusGeometry.isArrow(focus))
+                let place = placement(note: note, arrow: showsMark && StepFocusGeometry.isArrow(focus))
                 Text(verbatim: note)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1))
+                    .overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.5), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.25), radius: 4, y: 1)
                     .fixedSize()
                     .position(place.label)
                     .opacity(progress)

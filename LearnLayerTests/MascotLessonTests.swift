@@ -5,6 +5,7 @@
 
 import AppKit
 import Foundation
+import PDFKit
 import Testing
 @testable import LearnLayer
 
@@ -336,6 +337,246 @@ struct MascotLessonTests {
         // The steps take the whole strip: there is no room, so no lens.
         #expect(LessonLens.free(strip, avoiding: [CGRect(x: -10, y: 190, width: 600, height: 400)]) == nil)
         #expect(LessonLens.free(strip, avoiding: []) == strip)
+    }
+
+    // MARK: One kind of evidence per part
+
+    @Test func aQuestionThatReadsClearlyWhenEnlargedIsEnlargedWholeElseTheLens() {
+        let stage = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let question = CGRect(x: 22, y: 40, width: 700, height: 180)
+        #expect(LessonEvidence.choose(enlargedPointSize: 17, enlargedQuestion: question, stage: stage) == .enlargeQuestion)
+        #expect(LessonEvidence.choose(enlargedPointSize: LessonEvidence.legibleSize, enlargedQuestion: question, stage: stage) == .enlargeQuestion)
+        // Too small even enlarged (a long question squeezed to fit): the lens.
+        #expect(LessonEvidence.choose(enlargedPointSize: 12, enlargedQuestion: question, stage: stage) == .lens)
+        // Large enough, but it would not lie on the stage.
+        let tall = CGRect(x: 22, y: 40, width: 700, height: 900)
+        #expect(LessonEvidence.choose(enlargedPointSize: 17, enlargedQuestion: tall, stage: stage) == .lens)
+        #expect(LessonEvidence.choose(enlargedPointSize: 17, enlargedQuestion: .null, stage: stage) == .lens)
+    }
+
+    @Test func aLensedQuoteIsNeverAlsoUnderlinedAndNoChipLandsOnTheLens() throws {
+        let size = CGSize(width: 1000, height: 200)
+        // Shares of the picture: the quote, its underline, a ring far away with a note, and one just beside the lens.
+        let quote = CGRect(x: 0.2, y: 0.2, width: 0.2, height: 0.1)
+        let zoom = LessonRun.Mark(op: "zoom", rect: quote, note: nil)
+        let underline = LessonRun.Mark(op: "underline", rect: quote, note: nil)
+        let far = LessonRun.Mark(op: "circle", rect: CGRect(x: 0.85, y: 0.7, width: 0.05, height: 0.1), note: "far")
+        let lens = try #require(LessonLens.centered(on: CGRect(x: 200, y: 40, width: 200, height: 20), stage: CGRect(x: -20, y: -200, width: 1400, height: 800)))
+        // Just right of the lens, close enough for its chip to reach it.
+        let nearX = (lens.rect.maxX + 20) / size.width
+        let near = LessonRun.Mark(op: "circle", rect: CGRect(x: nearX, y: 0.2, width: 0.03, height: 0.1), note: "near")
+        let shown = LessonEvidence.marks([zoom, underline, far, near], lens: lens, size: size)
+        #expect(!shown.contains { $0.id == underline.id })
+        #expect(shown.contains { $0.id == zoom.id })
+        #expect(shown.first { $0.id == far.id }?.note == "far")
+        #expect(shown.first { $0.id == near.id }?.note == nil)
+        // Every mark still drawn on the question stays off the lens.
+        for mark in shown where mark.op != "zoom" {
+            let rect = CGRect(x: mark.rect.minX * size.width, y: mark.rect.minY * size.height, width: mark.rect.width * size.width, height: mark.rect.height * size.height)
+            #expect(!rect.intersects(lens.rect))
+        }
+    }
+
+    @Test func withoutALensThePartIsUnderlinedOrRingedInPlaceOnce() {
+        let size = CGSize(width: 1000, height: 200)
+        let quote = CGRect(x: 0.2, y: 0.2, width: 0.2, height: 0.1)
+        let words = LessonEvidence.marks([LessonRun.Mark(op: "zoom", rect: quote, note: nil)], lens: nil, size: size)
+        #expect(words.map(\.op) == ["underline"])
+        let figure = LessonEvidence.marks([LessonRun.Mark(op: "zoom", rect: quote, note: nil, onFigure: true)], lens: nil, size: size)
+        #expect(figure.map(\.op) == ["circle"])
+        // Already ringed: not underlined as well.
+        let ring = LessonRun.Mark(op: "circle", rect: quote.insetBy(dx: 0.01, dy: 0.01), note: nil)
+        let once = LessonEvidence.marks([LessonRun.Mark(op: "zoom", rect: quote, note: nil), ring], lens: nil, size: size)
+        #expect(once.map(\.op) == ["circle"])
+    }
+
+    @Test func onALegibleQuestionQuotedWordsAreColouredAndOnlyValuesOrFiguresRinged() {
+        func mark(_ op: String, _ quote: String?, note: String? = nil, onFigure: Bool = false) -> LessonRun.Mark {
+            LessonRun.Mark(op: op, rect: CGRect(x: 0.2, y: 0.2, width: 0.3, height: 0.1), note: note, onFigure: onFigure, quote: quote)
+        }
+        let run = "1000 € a 5% ao ano"
+        // Words: tinted whichever verb the lesson used; never ringed or underlined.
+        for op in ["zoom", "underline", "circle"] {
+            #expect(LessonEvidence.inPlaceOp(mark(op, run), legible: true) == "tint")
+            #expect(LessonEvidence.inPlaceOp(mark(op, "local maxima and minima"), legible: true) == "tint")
+        }
+        // A lone value, or a part of a figure: ringed.
+        for value in ["5%", "1000 €", "3 mA", "x", "R2", "f(x)", "x³"] {
+            #expect(LessonEvidence.inPlaceOp(mark("zoom", value), legible: true) == "circle", "\(value)")
+        }
+        #expect(LessonEvidence.inPlaceOp(mark("zoom", nil, onFigure: true), legible: true) == "circle")
+        // A box the model ringed stays ringed; one it enlarged on words is coloured.
+        #expect(LessonEvidence.inPlaceOp(mark("circle", nil), legible: true) == "circle")
+        #expect(LessonEvidence.inPlaceOp(mark("zoom", nil), legible: true) == "tint")
+        // Too small to read: words are underlined in place, a run of them is never ringed (its loop
+        // would cut through the letters either side).
+        #expect(LessonEvidence.inPlaceOp(mark("circle", run), legible: false) == "underline")
+        #expect(LessonEvidence.inPlaceOp(mark("zoom", "5%"), legible: false) == "circle")
+        // Other verbs are kept.
+        for op in ["highlight", "crossOut", "arrow", "point"] {
+            #expect(LessonEvidence.inPlaceOp(mark(op, run), legible: true) == op)
+        }
+    }
+
+    @Test func aSingleValueIsANumberWithItsUnitOrAShortSymbolNotWords() {
+        for value in ["5%", "1000 €", "3 mA", "12 V", "x", "R2", "f(x)", "x³", "Δt"] {
+            #expect(LessonEvidence.isSingleValue(value), "\(value)")
+        }
+        for words in ["1000 € a 5% ao ano", "local", "second derivative", "x³ −− 3x² −− 9x ++", "", "   "] {
+            #expect(!LessonEvidence.isSingleValue(words), "\(words)")
+        }
+    }
+
+    @Test func aLegibleQuestionShowsEachQuoteOnceColouredInPlace() {
+        let size = CGSize(width: 1000, height: 200)
+        let quote = CGRect(x: 0.2, y: 0.2, width: 0.3, height: 0.1)
+        let pieces = [CGRect(x: 0.2, y: 0.2, width: 0.3, height: 0.1)]
+        let zoom = LessonRun.Mark(op: "zoom", rect: quote, note: nil, quote: "1000 € a 5% ao ano", pieces: pieces)
+        let shown = LessonEvidence.marks([zoom], lens: nil, size: size, legible: true)
+        #expect(shown.map(\.op) == ["tint"])
+        #expect(shown.first?.pieces == pieces)
+        // Also underlined by the lesson on the same words: coloured once, not enlarged as well.
+        let underline = LessonRun.Mark(op: "underline", rect: quote.insetBy(dx: 0.01, dy: 0.01), note: nil, quote: "1000 € a 5% ao ano")
+        let once = LessonEvidence.marks([zoom, underline], lens: nil, size: size, legible: true)
+        #expect(once.map(\.op) == ["tint"])
+        // The same marks on a question that is not enlarged keep the old evidence.
+        #expect(LessonEvidence.marks([zoom], lens: nil, size: size).map(\.op) == ["underline"])
+    }
+
+    @Test func aQuotedMarkCarriesTheRunsOfItsOwnWords() async throws {
+        // The quote wraps: one run at the end of the first line, one at the start of the second.
+        let runs = [CGRect(x: 300, y: 10, width: 100, height: 20), CGRect(x: 0, y: 40, width: 60, height: 20)]
+        let geometry = LessonGeometry(
+            size: CGSize(width: 400, height: 100), text: "Se eu investir 1000 € a 5% ao ano",
+            quoteRects: { $0 == "1000 € a 5% ao ano" ? runs : [] }
+        )
+        // Shares are worked out in floating point (20 / 100 is 0.20000000000000004): equal within a hair.
+        func near(_ a: [CGRect], _ b: [CGRect]) -> Bool {
+            a.count == b.count && zip(a, b).allSatisfy { a, b in
+                [a.minX - b.minX, a.minY - b.minY, a.width - b.width, a.height - b.height].allSatisfy { abs($0) < 1e-9 }
+            }
+        }
+        let pieces = geometry.quotePieces("  1000 € a 5% ao ano ")
+        #expect(near(pieces, [CGRect(x: 0.75, y: 0.1, width: 0.25, height: 0.2), CGRect(x: 0, y: 0.4, width: 0.15, height: 0.2)]), "\(pieces)")
+        #expect(geometry.quotePieces("not there").isEmpty)
+        let lesson = MascotLesson(beats: [.init(say: "x", show: [.init(op: "zoom", quote: "1000 € a 5% ao ano")])])
+        let run = LessonRun()
+        run.pace = 0.01
+        var seen: [LessonRun.Mark] = []
+        await run.play(lesson, geometry: geometry, voiceIsOn: true, narrate: { _ in seen = run.marks }, prepare: { _ in })
+        #expect(seen.first?.pieces.count == 2)
+        #expect(seen.first?.quote == "1000 € a 5% ao ano")
+    }
+
+    @Test func aTintColoursItsWordsWholeButNotTheNextLine() {
+        // A 10 × 10 picture: the quote's letters on rows 2–4 (row 2 their ascenders), the next line on rows 7–8.
+        var alpha = [UInt8](repeating: 0, count: 100)
+        for row in [2, 3, 4, 7, 8] { for column in 2...7 { alpha[row * 10 + column] = 255 } }
+        let ink = QuestionInkMap(width: 10, height: 10, alpha: alpha)
+        // The run as a line is found: trimmed to the letters' middle, so the ascenders are outside it.
+        let piece = CGRect(x: 0.2, y: 0.3, width: 0.6, height: 0.2)
+        let mark = LessonRun.Mark(op: "tint", rect: piece, note: nil, quote: "local maxima and minima", pieces: [piece])
+        let areas = LessonEvidence.tintAreas(mark, ink: ink)
+        #expect(areas.count == 1)
+        if let area = areas.first {
+            #expect(area.minY < piece.minY - 0.01, "\(area)")
+            #expect(area.maxY <= 0.5 + 1e-9, "\(area)")
+            #expect(abs(area.minX - piece.minX) < 1e-9 && abs(area.width - piece.width) < 1e-9)
+        }
+        // Without an ink map the run's whole line is coloured.
+        #expect(LessonEvidence.tintAreas(mark, ink: nil).first.map { $0.minY < piece.minY && $0.maxY > piece.maxY } == true)
+        #expect(LessonEvidence.visible([mark], ink: ink).map(\.op) == ["tint"])
+        // A run with no ink under it colours nothing: it is underlined, so the part is still marked.
+        let blank = CGRect(x: 0.2, y: 0.55, width: 0.6, height: 0.05)
+        let lost = LessonRun.Mark(op: "tint", rect: blank, note: nil, quote: "local maxima and minima", pieces: [blank])
+        #expect(LessonEvidence.tintAreas(lost, ink: ink).isEmpty)
+        #expect(LessonEvidence.visible([lost], ink: ink).map(\.op) == ["underline"])
+        #expect(LessonEvidence.visible([lost], ink: nil).map(\.op) == ["tint"])
+    }
+
+    @Test func anInPlaceRingGoesRoundTheWholeQuoteWithRoomAtItsEnds() {
+        // "1000 € a 5% ao ano" on a line: the drawn loop goes round every corner of the quote, so neither
+        // the "1" it starts with nor its last "o" is cut.
+        for quote in [CGRect(x: 140, y: 30, width: 150, height: 18), CGRect(x: 60, y: 40, width: 40, height: 10)] {
+            let box = LessonEvidence.ringBox(for: quote)
+            let ring = MarkRect(x: box.minX, y: box.minY, width: box.width, height: box.height)
+            let words = InkMask(boxes: [MarkRect(x: quote.minX, y: quote.minY, width: quote.width, height: quote.height)], width: 400, height: 120)
+            #expect(PenRing.encloses(ring, ink: words, margin: 1))
+            // At least 4 points of room past each end, at the line's middle.
+            let ends = InkMask(boxes: [MarkRect(x: quote.minX - 4, y: quote.midY - 0.5, width: quote.width + 8, height: 1)], width: 400, height: 120)
+            #expect(PenRing.encloses(ring, ink: ends, margin: 0))
+            // Centred on the quote, and no bigger than going round it needs.
+            let loop = PenRing.outerBounds(of: ring)
+            #expect(abs(loop.x + loop.width / 2 - quote.midX) < 4)
+            #expect(loop.width <= quote.width * 1.6 + 16 && loop.height <= quote.height * 3.4)
+        }
+    }
+
+    @Test func theLensIsCentredOnThePartCoversItAndIsNeverCut() throws {
+        let stage = CGRect(x: -30, y: -40, width: 1200, height: 800)
+        // Room enough round its centre for the lens at full size.
+        let region = CGRect(x: 300, y: 200, width: 260, height: 18)
+        let lens = try #require(LessonLens.centered(on: region, stage: stage))
+        #expect(abs(lens.rect.midX - region.midX) < 0.001 && abs(lens.rect.midY - region.midY) < 0.001)
+        #expect(lens.rect.contains(region.insetBy(dx: -LessonLens.padX, dy: -LessonLens.padY)))
+        #expect(stage.contains(lens.rect))
+        #expect(lens.scale >= 1.4)
+        // A part at the very edge of the stage cannot be lensed without being cut: none.
+        #expect(LessonLens.centered(on: CGRect(x: -28, y: 20, width: 80, height: 18), stage: stage) == nil)
+        // A wide line only 40 points from the edge: centred, even 1.4x would run off the stage, so none either.
+        #expect(LessonLens.centered(on: CGRect(x: 10, y: 20, width: 260, height: 18), stage: stage) == nil)
+        // Something just below the part: the lens shrinks to stay clear of it, still centred and still useful.
+        let below = CGRect(x: 0, y: 230, width: 800, height: 200)
+        let clear = try #require(LessonLens.centered(on: region, stage: stage, avoiding: [below]))
+        #expect(!clear.rect.intersects(below) && abs(clear.rect.midX - region.midX) < 0.001)
+        #expect(clear.scale >= 1.4 && clear.scale < lens.scale)
+        #expect(LessonLens.centered(on: region, stage: stage, avoiding: [region]) == nil)
+    }
+
+    @Test func theLensRedrawsFromThePageOnlyWhenTheInkIsThePagesOwn() {
+        let page = PDFPage()
+        let block = Equation(page: page, pageIndex: 0, bounds: CGRect(x: 0, y: 0, width: 200, height: 80), text: "", context: "")
+        // The page's own ink maps box for box onto the page: the lens may draw it again, sharper.
+        #expect(ActiveQuestion.lensPage(block: block, typeset: false)?.page === page)
+        // A typeset transcription lays the question out anew: the same box on the page is another part
+        // (often blank, an empty dark lens), so the lens enlarges the picture on screen instead.
+        #expect(ActiveQuestion.lensPage(block: block, typeset: true) == nil)
+        #expect(ActiveQuestion.lensPage(block: nil, typeset: false) == nil)
+        let read = ScreenQuestion(text: "Question 1", frame: CGRect(x: 0, y: 0, width: 200, height: 80), appName: "Preview", bundleID: nil, hasImage: false, method: "block")
+        let session = QuestionSession(question: ExamQuestion(screen: read), images: [], timing: nil, isPicture: false)
+        var active = ActiveQuestion(session: session, sourceFrame: CGRect(x: 0, y: 0, width: 200, height: 80), block: block, backdrop: NSImage(size: CGSize(width: 10, height: 10)))
+        #expect(active.lensPage?.page === page)
+        active.isPlaceholder = true
+        #expect(active.lensPage == nil)
+    }
+
+    @Test func aCardIsMovedOffTheLens() {
+        let stage = CGRect(x: 0, y: 0, width: 1200, height: 800)
+        let lens = CGRect(x: 100, y: 100, width: 300, height: 60)
+        let card = CGRect(x: 120, y: 120, width: 320, height: 130)
+        let moved = LessonLens.clear(card, of: lens, within: stage)
+        #expect(!moved.intersects(lens) && stage.contains(moved) && moved.size == card.size)
+        // Already clear: left where it is.
+        let away = CGRect(x: 600, y: 400, width: 320, height: 130)
+        #expect(LessonLens.clear(away, of: lens, within: stage) == away)
+        // No room below: beside it instead, still clear.
+        let low = CGRect(x: 100, y: 700, width: 300, height: 60)
+        let beside = LessonLens.clear(CGRect(x: 120, y: 690, width: 320, height: 100), of: low, within: stage)
+        #expect(!beside.intersects(low) && stage.contains(beside))
+    }
+
+    @Test func theAnswerCardIsOfferedMoreThanItsIdealWidth() {
+        // About 15% more to the right than the card that still broke "máx. local (−1 10)" (1.18 × ideal, 600 at most).
+        #expect(AnswerCard.slack >= 1.18 * 1.15 - 0.001 && AnswerCard.slack <= 1.4)
+        #expect(AnswerCard.maxWidth >= 600 * 1.15)
+        let wider = HuggingWidth.width(ideal: 300, limit: 1000, slack: AnswerCard.slack)
+        #expect(wider >= 300 * 1.18 * 1.15 - 0.01 && wider <= 300 * 1.4)
+        // Still hugs: a short answer is not stretched to the column.
+        #expect(HuggingWidth.width(ideal: 120, limit: 747, slack: AnswerCard.slack) < 747 / 2)
+        // Never past the step column, nor past the most it may be.
+        #expect(HuggingWidth.width(ideal: 500, limit: min(AnswerCard.maxWidth, 530), slack: AnswerCard.slack) == 530)
+        #expect(HuggingWidth.width(ideal: 600, limit: min(AnswerCard.maxWidth, 2000), slack: AnswerCard.slack) == AnswerCard.maxWidth)
+        #expect(HuggingWidth.width(ideal: 300, limit: 600, slack: 1) == 300)
     }
 
     // MARK: The prompt

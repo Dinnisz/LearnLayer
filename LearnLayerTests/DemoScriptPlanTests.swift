@@ -32,6 +32,15 @@ struct DemoScriptPlanTests {
         #expect(bad == DemoScriptPlan())
     }
 
+    @Test func demoLanguageMapsToTheSettingsValue() {
+        #expect(DemoScriptPlan.parse(["-demoLanguage", "en"]).languageSetting == "en")
+        #expect(DemoScriptPlan.parse(["-demoLanguage", "pt"]).languageSetting == "pt-PT")
+        #expect(DemoScriptPlan.parse(["-demoLanguage", "fr"]).languageSetting == nil)
+        #expect(DemoScriptPlan.parse([]).languageSetting == nil)
+        #expect(TutorLanguage.resolve(setting: "en", preferred: ["pt-PT"]) == .en)
+        #expect(TutorLanguage.resolve(setting: "pt-PT", preferred: ["en-US"]) == .pt)
+    }
+
     @Test func parsesOpenDelay() {
         #expect(DemoScriptPlan.parse(["-demoOpenDelay", "2.5"]).openDelay == 2.5)
         #expect(DemoScriptPlan.parse([]).openDelay == 0)

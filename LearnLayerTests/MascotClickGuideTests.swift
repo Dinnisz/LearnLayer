@@ -276,9 +276,23 @@ struct MascotClickGuideTests {
     }
 
     @Test func narrationIsEuropeanPortuguese() {
+        let defaults = UserDefaults.standard
+        let saved = defaults.string(forKey: TutorLanguage.settingKey)
+        defer { defaults.set(saved, forKey: TutorLanguage.settingKey) }
+        defaults.set("pt-PT", forKey: TutorLanguage.settingKey)
         #expect(VoiceTutorSession.narrationLocale == "pt-PT")
         let pick = SpeechVoicePlan.selection(locale: VoiceTutorSession.narrationLocale, storedVoice: "", model: AISettings.speechModel)
         #expect(pick.voice == SpeechVoicePlan.europeanPortugueseVoice)
+    }
+
+    @Test func narrationFollowsTheAppLanguage() {
+        let defaults = UserDefaults.standard
+        let saved = defaults.string(forKey: TutorLanguage.settingKey)
+        defer { defaults.set(saved, forKey: TutorLanguage.settingKey) }
+        defaults.set("en", forKey: TutorLanguage.settingKey)
+        #expect(VoiceTutorSession.narrationLocale == "en-US")
+        defaults.set("pt-PT", forKey: TutorLanguage.settingKey)
+        #expect(VoiceTutorSession.narrationLocale == "pt-PT")
     }
 
     @Test func withNothingToExplainTheClickGoesToTalk() throws {

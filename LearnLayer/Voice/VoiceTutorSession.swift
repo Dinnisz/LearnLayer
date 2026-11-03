@@ -635,9 +635,9 @@ final class VoiceTutorSession {
         if conversationActive { beginListening() }
     }
 
-    /// The Portuguese narration locale. The readout speaks `TutorLanguage.current` (Settings ›
-    /// Language): Joana's pt-PT voice, or Kokoro Heart on this Mac in English.
-    static let narrationLocale = "pt-PT"
+    /// The narration locale. It follows `TutorLanguage.current` (Settings › Language): Joana's
+    /// pt-PT voice, or Kokoro Heart on this Mac in English.
+    static var narrationLocale: String { TutorLanguage.current.locale }
 
     /// Says one step aloud after a click on the mascot, and returns when it has been said
     /// (or at once when cancelled: a second click stops the voice too). Sentence by sentence:
@@ -645,7 +645,9 @@ final class VoiceTutorSession {
     /// the next is ready when one ends. Joana's pt-PT voice on OpenRouter, each clip bought once
     /// and then played from the cache; the Mac's pt-PT voice when there is no key or it fails.
     /// Waits for the opener of `beginReadout` first.
-    func narrate(_ text: String) async {
+    /// `progress` hears the share of the whole step said and the seconds since the voice began,
+    /// from each clip's audio clock or the Mac voice's word callbacks.
+    func narrate(_ text: String, progress: (@MainActor (_ fraction: Double, _ elapsed: Double) -> Void)? = nil) async {
         guard !muted, !Task.isCancelled else { return }
         let language = TutorLanguage.current
         let selection = SpeechVoicePlan.selection(
@@ -675,22 +677,34 @@ final class VoiceTutorSession {
                 }
             }
             var paidFailed = false
+            let lengths = sentences.map { Double(($0 as NSString).length) }
+            let whole = max(lengths.reduce(0, +), 1)
+            var said = 0.0
+            var began: Date?
             for (index, sentence) in sentences.enumerated() {
                 guard !Task.isCancelled else { return }
                 if index == 0 { VoiceLatency.heard(answer: true) }
+                let before = said
+                let report: @MainActor (Double) -> Void = { fraction in
+                    let start = began ?? Date()
+                    began = start
+                    progress?((before + fraction * lengths[index]) / whole, Date().timeIntervalSince(start))
+                }
+                said += lengths[index]
                 if !paidFailed, let audio = await clips[index]?.value {
                     guard !Task.isCancelled else { return }
                     do {
                         try await speaker.play(
                             mp3: audio, muted: muted, spokenLength: (sentence as NSString).length
-                        ) { _, _ in } onLevel: { [weak self] level in self?.level = level }
+                        ) { fraction, _ in report(fraction) } onLevel: { [weak self] level in self?.level = level }
                         continue
                     } catch {
                         guard !Task.isCancelled else { return }
                     }
                 }
                 if clips[index] != nil { paidFailed = true }
-                await speaker.speakLocally(sentence, locale: language.locale) { _, _ in
+                await speaker.speakLocally(sentence, locale: language.locale) { fraction, _ in
+                    Task { @MainActor in report(fraction) }
                 } onLevel: { [weak self] level in
                     Task { @MainActor in self?.level = level }
                 }

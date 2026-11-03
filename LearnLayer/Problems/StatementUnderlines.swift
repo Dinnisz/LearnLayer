@@ -109,13 +109,25 @@ struct QuoteUnderlineLayer: View {
     /// The datum the mascot explains, where it is drawn: its text's image and frame, and
     /// its first line in that frame's own coordinates.
     private struct Datum: Equatable {
+        enum Source { case block, rendered, statement, focus }
+
         var image: NSImage
         var frame: CGRect
         var line: CGRect
-        /// Magnification, and whether the lens underlines the line (a focus box is marked
-        /// by `StepFocusMarks` instead).
         var scale: CGFloat = QuoteLoupe.scale
-        var underlined = true
+        /// The text it is in, and the quote it is: while it is magnified, that quote is not also
+        /// underlined there (one mark per target).
+        var source: Source = .focus
+        var underline: StatementQuotes.Underline?
+    }
+
+    /// The underlines for one text: without the quote the lens already shows, when it is in that text, nor
+    /// any the lesson rings or enlarges on this beat.
+    private func underlines(_ all: [StatementQuotes.Underline], in source: Datum.Source, magnified datum: Datum?) -> [StatementQuotes.Underline] {
+        let evidence = session.lessonRun?.evidenceQuotes ?? []
+        let all = all.filter { !StatementQuotes.isEvidence($0.quote, evidence) }
+        guard let datum, datum.source == source else { return all }
+        return StatementQuotes.excluding(datum.underline, from: all)
     }
 
     /// The spot the model placed for the explained step, in the crop it is on.
@@ -140,10 +152,7 @@ struct QuoteUnderlineLayer: View {
     private func explainedDatum(steps: [[String]], colors: [String: Int]) -> Datum? {
         guard let step = session.mascotFocusStep else { return nil }
         if let spot = explainedFocus() {
-            return Datum(
-                image: spot.image, frame: spot.frame, line: spot.region,
-                scale: StepFocusGeometry.zoom(for: spot.region, in: spot.frame.size), underlined: false
-            )
+            return Datum(image: spot.image, frame: spot.frame, line: spot.region, scale: StepFocusGeometry.zoom(for: spot.region, in: spot.frame.size))
         }
         let sources: [(Equation?, NSImage?, CGRect)] = [
             (active.block, active.ink, blockFrame),
@@ -154,16 +163,16 @@ struct QuoteUnderlineLayer: View {
             for underline in StatementQuotes.underlines(steps: steps, step: step, statement: rendered.plainText, colors: colors) {
                 if let line = rendered.rects(ofQuote: underline.quote).first {
                     let fitted = CGRect(x: line.minX * scale.width, y: line.minY * scale.height, width: line.width * scale.width, height: line.height * scale.height)
-                    return Datum(image: active.ink, frame: blockFrame, line: fitted)
+                    return Datum(image: active.ink, frame: blockFrame, line: fitted, source: .rendered, underline: underline)
                 }
             }
         }
-        for (equation, image, frame) in sources {
+        for (source, (equation, image, frame)) in zip([Datum.Source.block, .statement], sources) {
             guard let equation, let image, frame.width > 1, frame.height > 1 else { continue }
             let underlines = StatementQuotes.underlines(steps: steps, step: step, statement: equation.text, colors: colors)
             for underline in underlines {
                 if let line = equation.lineRects(ofQuote: underline.quote, in: frame.size).first {
-                    return Datum(image: image, frame: frame, line: line)
+                    return Datum(image: image, frame: frame, line: line, source: source, underline: underline)
                 }
             }
         }
@@ -177,34 +186,38 @@ struct QuoteUnderlineLayer: View {
             let step = session.underlinedStep
             let datum = explainedDatum(steps: steps, colors: colors)
             let magnifies = datum != nil && !reduceMotion && mascotController?.figureHasFocus != true
+            let magnified = magnifies ? datum : nil
+            // The lens, in stage coordinates: centred on the datum and kept wholly on the stage.
+            let lens = magnified.map { QuoteLoupe.lensRect(line: $0.line, scale: $0.scale, frame: $0.frame, bounds: bounds).offsetBy(dx: $0.frame.minX, dy: $0.frame.minY) }
             ZStack(alignment: .topLeading) {
                 if let block = active.block {
                     StatementUnderlines(
                         equation: block, frame: blockFrame,
-                        underlines: StatementQuotes.underlines(steps: steps, step: step, spoken: spoken, statement: block.text, colors: colors)
+                        underlines: underlines(StatementQuotes.underlines(steps: steps, step: step, spoken: spoken, statement: block.text, colors: colors), in: .block, magnified: magnified)
                     )
                 }
                 if let rendered = active.rendered {
                     RenderedUnderlines(
                         rendered: rendered, frame: blockFrame,
-                        underlines: StatementQuotes.underlines(steps: steps, step: step, spoken: spoken, statement: rendered.plainText, colors: colors)
+                        underlines: underlines(StatementQuotes.underlines(steps: steps, step: step, spoken: spoken, statement: rendered.plainText, colors: colors), in: .rendered, magnified: magnified)
                     )
                 }
                 if let statement = active.statement {
                     StatementUnderlines(
                         equation: statement, frame: statementFrame,
-                        underlines: StatementQuotes.underlines(steps: steps, step: step, spoken: spoken, statement: statement.text, colors: colors)
+                        underlines: underlines(StatementQuotes.underlines(steps: steps, step: step, spoken: spoken, statement: statement.text, colors: colors), in: .statement, magnified: magnified)
                     )
                 }
-                if magnifies, let datum {
-                    QuoteLoupe(image: datum.image, frame: datum.frame, line: datum.line, scale: datum.scale, underlined: datum.underlined)
+                if let datum = magnified {
+                    QuoteLoupe(image: datum.image, frame: datum.frame, line: datum.line, scale: datum.scale, bounds: bounds)
                         .transition(.opacity)
                 }
                 if let spot = explainedFocus() {
-                    // On the magnified spot when the lens is out, else where it is printed.
-                    let region = magnifies ? StepFocusGeometry.scaled(spot.region, by: datum?.scale ?? 1) : spot.region
+                    // Magnified, the lens is the spot's one mark and only its label is added, clear of
+                    // the lens; else it is ringed (or pointed at) where it is printed.
                     StepFocusMarks(
-                        focus: spot.focus, region: region.offsetBy(dx: spot.frame.minX, dy: spot.frame.minY), bounds: spot.frame
+                        focus: spot.focus, region: lens ?? spot.region.offsetBy(dx: spot.frame.minX, dy: spot.frame.minY), bounds: spot.frame,
+                        showsMark: lens == nil, avoiding: lens ?? .null
                     )
                     .id("\(session.mascotFocusStep ?? -1)")
                 }
@@ -233,7 +246,8 @@ struct QuoteUnderlineLayer: View {
 }
 
 /// The datum the mascot is explaining, magnified in place like a loupe over the lifted
-/// text: the same ink, a little larger, in a rounded lens, underlined in the accent.
+/// text: the same ink, a little larger, in a rounded lens edged in the accent. The lens is
+/// its one mark: it is never underlined or ringed as well.
 struct QuoteLoupe: View {
     let image: NSImage
     /// Where the lifted text is drawn.
@@ -243,39 +257,54 @@ struct QuoteLoupe: View {
 
     static let scale: CGFloat = 1.7
     var scale: CGFloat = QuoteLoupe.scale
-    var underlined = true
+    /// The stage's size, so the lens is moved inside it rather than cut at its edge.
+    var bounds: CGSize = .zero
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    /// How far the lens keeps from the stage's edges.
+    static let stageMargin: CGFloat = 12
+
+    /// The lens in the text's own coordinates: centred on `line`, covering it, inside the stage.
+    static func lensRect(line: CGRect, scale: CGFloat, frame: CGRect, bounds: CGSize) -> CGRect {
+        let stage = bounds.width > 1 && bounds.height > 1
+            ? CGRect(x: -frame.minX, y: -frame.minY, width: bounds.width, height: bounds.height).insetBy(dx: stageMargin, dy: stageMargin)
+            : CGRect.null
+        return StepFocusGeometry.lens(for: line, scale: scale, in: stage)
+    }
 
     var body: some View {
-        let lens = line.insetBy(dx: -6, dy: -4)
-        let lensSize = CGSize(width: lens.width * scale, height: lens.height * scale)
-        let lensOrigin = CGPoint(x: line.midX - lensSize.width / 2, y: line.midY - lensSize.height / 2)
-        let anchor = UnitPoint(x: line.midX / max(frame.width, 1), y: line.midY / max(frame.height, 1))
+        let lens = Self.lensRect(line: line, scale: scale, frame: frame, bounds: bounds)
+        let point = StepFocusGeometry.zoomAnchor(target: line, lens: lens, scale: scale)
+        let anchor = UnitPoint(x: point.x / max(frame.width, 1), y: point.y / max(frame.height, 1))
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         ZStack(alignment: .topLeading) {
-            // Hides the ink under the lens, so the datum shows once, larger.
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.black.opacity(0.88))
-                .frame(width: lensSize.width, height: lensSize.height)
-                .offset(x: lensOrigin.x, y: lensOrigin.y)
+            // Hides the ink under the lens, so the datum shows once, larger: a soft material, not a
+            // black hole (an opaque dark fill with Reduce Transparency).
+            Group {
+                if reduceTransparency {
+                    shape.fill(Color(white: 0.1))
+                } else {
+                    shape.fill(.regularMaterial).overlay(shape.fill(Color.black.opacity(0.3)))
+                }
+            }
+            .frame(width: lens.width, height: lens.height)
+            .shadow(color: .black.opacity(0.35), radius: 10, y: 3)
+            .offset(x: lens.minX, y: lens.minY)
             Image(nsImage: image)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: frame.width, height: frame.height)
                 .scaleEffect(scale, anchor: anchor)
                 .mask(alignment: .topLeading) {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .frame(width: lensSize.width, height: lensSize.height)
-                        .offset(x: lensOrigin.x, y: lensOrigin.y)
+                    shape
+                        .frame(width: lens.width, height: lens.height)
+                        .offset(x: lens.minX, y: lens.minY)
                 }
-            if underlined {
-                Capsule()
-                    .fill(Color.accentColor)
-                    .frame(width: max(line.width * scale, 4), height: 2.5)
-                    .offset(x: line.midX - line.width * scale / 2, y: line.midY + line.height * scale / 2 + 1)
-            }
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1)
-                .frame(width: lensSize.width, height: lensSize.height)
-                .offset(x: lensOrigin.x, y: lensOrigin.y)
+            shape
+                .strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1.5)
+                .frame(width: lens.width, height: lens.height)
+                .offset(x: lens.minX, y: lens.minY)
         }
         .frame(width: frame.width, height: frame.height, alignment: .topLeading)
         .position(x: frame.midX, y: frame.midY)
@@ -283,10 +312,16 @@ struct QuoteLoupe: View {
     }
 }
 
-/// The data a step uses, each in its colour and underlined like the statement.
+/// The data a step uses, its letters in the accent as the quoted words are coloured on the question:
+/// the same text in the same colour makes the link, with no line under it.
 struct StepQuotes: View {
     let quotes: [(quote: String, color: Int)]
     var fontSize: CGFloat = 12
+
+    /// Quotes are coloured, never underlined (the question colours them in place the same way).
+    static let underlined = false
+    /// The question's own serif face (the questions are set in Times), so the quote reads as the same words.
+    static let face = "Times New Roman"
 
     var body: some View {
         if !quotes.isEmpty {
@@ -295,9 +330,9 @@ struct StepQuotes: View {
                 let color = QuoteColor.color(item.element.color)
                 return line + separator + Text(verbatim: item.element.quote)
                     .foregroundStyle(color)
-                    .underline(true, color: color)
+                    .underline(Self.underlined, color: color)
             }
-            .font(.system(size: fontSize, weight: .medium))
+            .font(.custom(Self.face, size: fontSize))
             .fixedSize(horizontal: false, vertical: true)
         }
     }

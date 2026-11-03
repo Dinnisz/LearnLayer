@@ -19,6 +19,36 @@ final class LessonRun {
         var note: String?
         /// Drawn on the group's statement picture, not on the question.
         var onStatement = false
+        /// A part of a figure, not words: when it is not enlarged it is ringed, never underlined.
+        var onFigure = false
+        /// The words of the question it marks, when the lesson named them.
+        var quote: String? = nil
+        /// The quote's own runs (one per line), as shares of the picture: what a `tint` colours.
+        var pieces: [CGRect] = []
+        /// A point of the app's plotted graph (its own x and y), ringed by the graph itself: then `rect`
+        /// means nothing and the question draws nothing for it.
+        var graphPoint: CGPoint? = nil
+
+        var onGraph: Bool { graphPoint != nil }
+    }
+
+    /// The point of the plotted graph this beat rings, in the graph's own x and y.
+    var graphRing: CGPoint? { marks.first(where: \.onGraph)?.graphPoint }
+
+    /// The marks drawn on the question or its statement (a ring on the graph is the graph's to draw).
+    var pictureMarks: [Mark] { marks.filter { !$0.onGraph } }
+
+    /// The quotes ringed or enlarged on this beat: each is shown once, so it is underlined nowhere else
+    /// (the statement, a step's data) while it is.
+    var evidenceQuotes: Set<String> {
+        Set(marks.filter { $0.op == "zoom" || $0.op == "circle" }.compactMap { $0.quote.map(StatementQuotes.key) }.filter { !$0.isEmpty })
+    }
+
+    /// The quotes marked on the question on this beat (coloured, ringed, enlarged...), as keys, in order:
+    /// a step's card lists only these, in these words.
+    var questionQuotes: [String] {
+        var seen: Set<String> = []
+        return pictureMarks.compactMap { $0.quote.map(StatementQuotes.key) }.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     /// A datum from the question that flies into the calculation.
@@ -46,6 +76,83 @@ final class LessonRun {
     private(set) var step: Int?
     /// The words being said now, for the view's accessibility label.
     private(set) var saying = ""
+    /// The lesson's «Watch out» tag, once its beat has arrived: folded on its step until its beat is said.
+    private(set) var pitfall: LessonPitfall?
+    /// The tag is open now: its beat is being said.
+    private(set) var pitfallIsActive = false
+
+    /// The written solution's formula moving from the line the lesson was on to the one it moves to.
+    struct Morph: Equatable {
+        let id = UUID()
+        /// Lines of the written solution, from 0.
+        var from: Int
+        var to: Int
+        /// The beat that moved the lesson to the new line.
+        var beat: Int
+        var started: Date
+        /// One row's seconds.
+        var duration: Double
+        /// When each row plays, from `started`: kept in step with the beat's voice.
+        var pacing: EquationMorph.Pacing? = nil
+        /// Snapshots only (`-lessonSnapFrames`): the share of the animation drawn, held still.
+        var frozen: Double? = nil
+
+        var total: Double { pacing?.total ?? duration }
+
+        func progress(at date: Date) -> Double {
+            if let frozen { return min(max(frozen, 0), 1) }
+            guard total > 0 else { return 1 }
+            return min(max(date.timeIntervalSince(started) / total, 0), 1)
+        }
+    }
+    private(set) var morph: Morph?
+
+    /// How long a formula takes to become the next line: part of the beat that moves to it, so it
+    /// has settled well before the voice moves on.
+    static func morphSeconds(_ text: String) -> Double { min(2.4, max(0.9, readingSeconds(text) * 0.4)) }
+
+    /// Rows of a block worked out from line `from` to line `to` (1 for a single line). Set by the
+    /// session, which has the lines; the rows are paced across the beat's voice.
+    @ObservationIgnored var morphStages: (_ from: Int, _ to: Int) -> Int = { _, _ in 1 }
+    /// Seconds the voice of a line will take, when known before it is said (a clip already
+    /// measured); nil falls back to the speaking rate.
+    @ObservationIgnored var voiceSeconds: (String) -> Double? = { _ in nil }
+    @ObservationIgnored var clock: () -> Date = Date.init
+    @ObservationIgnored private var pacer: MorphPacer?
+    /// The voice is on: a move waits for it to be heard (at most `MorphPacer.voiceWait`).
+    @ObservationIgnored var voiceIsOn = false
+    /// The move made by the beat being said has not heard its voice yet, and was asked for then.
+    @ObservationIgnored private var awaitingVoice: Date?
+
+    /// The written solution's line the final answer is worked out on (its last); nil for none.
+    @ObservationIgnored var answerStep: Int?
+    /// The lesson has been on the answer's line and moved on from it.
+    private(set) var answerReached = false
+    /// While a lesson plays, the answer card waits for the lesson to work the answer out: until
+    /// its line has come in (its move landed), or the closing.
+    var hidesAnswer: Bool {
+        guard isPlaying, closing == nil, !answerReached, let answerStep else { return false }
+        guard step == answerStep else { return true }
+        guard let morph, morph.to == answerStep else { return false }
+        return morph.progress(at: clock()) < 1
+    }
+
+    /// The narrator's progress through the beat being said: `fraction` of its text spoken,
+    /// `elapsed` seconds since the voice began (from the audio clock or the Mac voice's word
+    /// callbacks). Rows not yet begun move to when the voice reaches them.
+    func voiceProgressed(fraction: Double, elapsed: Double) {
+        guard var pacer, var morph, morph.frozen == nil else { return }
+        // The move waited for the voice: it starts as the voice is first heard, unless its wait ran out.
+        if let asked = awaitingVoice {
+            awaitingVoice = nil
+            if clock() < morph.started { morph.started = max(asked, clock().addingTimeInterval(-max(0, elapsed))) }
+        }
+        let now = clock().timeIntervalSince(morph.started)
+        pacer.heard(fraction: fraction, elapsed: elapsed, at: now)
+        let pacing = pacer.pacing(now: now)
+        self.pacer = pacer
+        if pacing != morph.pacing || morph != self.morph { morph.pacing = pacing; self.morph = morph }
+    }
 
     /// How many marks could not be placed (their words were not on the question).
     private(set) var droppedMarks = 0
@@ -63,10 +170,10 @@ final class LessonRun {
     @ObservationIgnored private var feed: LessonFeed?
 
     /// The mark that enlarges something now, if any.
-    var zoom: Mark? { marks.first { $0.op == "zoom" } }
-    /// Where the mascot stands: the first thing this beat talks about.
-    var primary: CGRect? { marks.first?.rect }
-    var primaryOnStatement: Bool { marks.first?.onStatement == true }
+    var zoom: Mark? { pictureMarks.first { $0.op == "zoom" } }
+    /// Where the mascot stands: the first thing this beat talks about on the question or its statement.
+    var primary: CGRect? { pictureMarks.first?.rect }
+    var primaryOnStatement: Bool { pictureMarks.first?.onStatement == true }
 
     /// Seconds a line stays up when the voice is off (or fails to start): the time to read it.
     static func readingSeconds(_ text: String) -> Double { max(1.6, 0.9 + Double(text.count) * 0.055) }
@@ -90,6 +197,7 @@ final class LessonRun {
         narrate: @escaping @MainActor (String) async -> Void, prepare: @escaping @MainActor (String) -> Void
     ) async {
         isPlaying = true
+        self.voiceIsOn = voiceIsOn
         self.feed = feed
         // The beat being said, and the last one whose voice was asked for (`feed.beats.count` = the closing).
         var current = 0, prepared = 0
@@ -114,10 +222,26 @@ final class LessonRun {
         var index = 0
         while let beat = await nextBeat(index, of: feed) {
             let placed = resolve(beat.show, geometry: geometry, statement: statement)
-            begin(beat: index, say: beat.say, marks: placed, steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry)
+            learnPitfall(from: feed.beats)
+            begin(beat: index, say: beat.say, marks: placed, steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry, pitfall: Self.pitfall(of: beat.show))
+            if let morph, morph.beat == index {
+                // Once it has played, the line is drawn as it is (nothing ticks for a finished morph).
+                // The voice can move its rows later, so the end is looked up again after each wait.
+                let id = morph.id
+                Task { @MainActor [weak self] in
+                    while let self, let morph = self.morph, morph.id == id {
+                        let left = morph.started.timeIntervalSince(self.clock()) + morph.total
+                        if left <= 0 { self.morph = nil; break }
+                        try? await Task.sleep(for: .seconds(left + 0.1))
+                    }
+                }
+            }
             current = index
             prepareAhead()
             await say(beat.say, narrate: narrate, voiceIsOn: voiceIsOn)
+            if cancelled { return }
+            // A block's last row may still be coming in as the voice ends: the beat waits for it.
+            await settleMorph(of: index)
             if cancelled { return }
             if let asked = beat.check {
                 await ask(asked, voiceIsOn: voiceIsOn, narrate: narrate)
@@ -145,6 +269,14 @@ final class LessonRun {
         return nil
     }
 
+    /// Returns once beat `index`'s formula move has played, waiting at most `MorphPacer.maximumOverrun`.
+    @MainActor
+    private func settleMorph(of index: Int) async {
+        guard !cancelled, let morph, morph.beat == index, morph.frozen == nil else { return }
+        let left = morph.started.timeIntervalSince(clock()) + morph.total
+        if left > 0 { try? await Task.sleep(for: .seconds(min(left, MorphPacer.maximumOverrun * pace))) }
+    }
+
     @MainActor
     private func say(_ text: String, narrate: @MainActor (String) async -> Void, voiceIsOn: Bool) async {
         let started = Date()
@@ -158,12 +290,33 @@ final class LessonRun {
         if target > elapsed { try? await Task.sleep(for: .seconds(target - elapsed)) }
     }
 
-    fileprivate func begin(beat index: Int, say text: String, marks placed: [Mark], steps: [Int] = [], calc: MascotLesson.Calc?, geometry: LessonGeometry?) {
+    fileprivate func begin(beat index: Int, say text: String, marks placed: [Mark], steps: [Int] = [], calc: MascotLesson.Calc?, geometry: LessonGeometry?, pitfall: LessonPitfall? = nil) {
         beat = index
         saying = text
         marks = placed
         // A beat that names no line stays on the line before it: the voice goes on about the same step.
+        let previous = step
         step = steps.first ?? step
+        if let previous, previous == answerStep, step != previous { answerReached = true }
+        if let previous, let step, step != previous {
+            var pacer = MorphPacer(
+                stages: morphStages(previous, step), stageLength: Self.morphSeconds(text) * pace,
+                voice: (voiceSeconds(text) ?? MorphPacer.speakingSeconds(text)) * pace
+            )
+            let pacing = pacer.pacing(now: 0)
+            self.pacer = pacer
+            // With the voice on, the first row waits until the voice is heard (or its wait runs out).
+            let asked = clock()
+            awaitingVoice = voiceIsOn ? asked : nil
+            morph = Morph(
+                from: previous, to: step, beat: index, started: asked.addingTimeInterval(voiceIsOn ? MorphPacer.voiceWait * pace : 0),
+                duration: pacer.stageLength, pacing: pacing
+            )
+        } else {
+            pacer = nil
+            awaitingVoice = nil
+        }
+        pitfallIsActive = pitfall != nil && pitfall == self.pitfall
         closing = nil
         closingKeyRect = nil
         check = nil
@@ -185,14 +338,27 @@ final class LessonRun {
         beat = Int.max
         saying = summary.say
         step = nil
+        morph = nil
+        pitfallIsActive = false
         marks = []
         flight = nil
         check = nil
         closing = summary
         if let key = summary.key, let geometry {
             closingKeyRect = geometry.region(for: MascotLesson.Show(op: "underline", quote: key))
-            if let rect = closingKeyRect { marks = [Mark(op: "underline", rect: rect, note: nil)] }
+            if let rect = closingKeyRect { marks = [Mark(op: "underline", rect: rect, note: nil, quote: key, pieces: geometry.quotePieces(key))] }
         }
+    }
+
+    /// The «Watch out» tag a beat opens, if it has one.
+    static func pitfall(of shows: [MascotLesson.Show]) -> LessonPitfall? {
+        shows.lazy.compactMap(\.pitfall).first
+    }
+
+    /// The lesson's tag, from the beats arrived so far: the first one (the guards keep one at most).
+    fileprivate func learnPitfall(from beats: [MascotLesson.Beat]) {
+        guard pitfall == nil else { return }
+        pitfall = beats.lazy.compactMap { Self.pitfall(of: $0.show) }.first
     }
 
     /// The lines of the written solution a beat points at, from 0.
@@ -208,6 +374,18 @@ final class LessonRun {
         var placed: [Mark] = []
         for show in shows {
             if show.isStepOnly { continue }
+            if show.isOnGraph, let point = show.point {
+                // A point of the plotted graph: ringed there by the graph, whatever the verb (nothing is struck out on it).
+                if show.op == "crossOut" {
+                    droppedMarks += 1
+                } else {
+                    placed.append(Mark(
+                        op: "circle", rect: .zero, note: show.note?.trimmingCharacters(in: .whitespacesAndNewlines),
+                        graphPoint: CGPoint(x: point.x, y: point.y)
+                    ))
+                }
+                continue
+            }
             if show.isOnStatement {
                 // A box on the statement's figure: snapped to its ink, ringed or underlined (never enlarged, no note chip: it would land on the part's own drawing).
                 if let statement, show.op != "zoom", show.op != "crossOut",
@@ -220,12 +398,27 @@ final class LessonRun {
             }
             if let rect = geometry.region(for: show) {
                 // An enlarged formula is shown whole: the box the model drew only says which part of it.
-                let drawn = show.op == "zoom" && show.box != nil && show.quote == nil && show.label == nil && show.option == nil
+                let boxOnly = show.box != nil && show.quote == nil && show.label == nil && show.option == nil
+                let drawn = show.op == "zoom" && boxOnly
                     ? geometry.lineAround(rect) : (show.op == "zoom" ? geometry.figureContext(rect, namedAsLabel: show.label != nil) : rect)
-                placed.append(Mark(op: show.op, rect: drawn, note: show.note?.trimmingCharacters(in: .whitespacesAndNewlines)))
+                // Widened to its figure's neighbourhood, or a box that `lineAround` keeps as it is (it lies on a figure).
+                let onFigure = show.op == "zoom" && (show.label != nil || (boxOnly ? drawn == rect && geometry.ink != nil : drawn != rect))
+                let quote = show.quote?.trimmingCharacters(in: .whitespacesAndNewlines)
+                // The words' own runs, when the mark was found by them (not by an option or a figure's label).
+                let byWords = show.option == nil && show.label == nil && quote?.isEmpty == false
+                placed.append(Mark(
+                    op: show.op, rect: drawn, note: show.note?.trimmingCharacters(in: .whitespacesAndNewlines), onFigure: onFigure,
+                    quote: quote?.isEmpty == false ? quote : nil,
+                    pieces: byWords ? geometry.quotePieces(quote ?? "") : []
+                ))
             } else {
                 droppedMarks += 1
             }
+        }
+        // A quote ringed or enlarged on this beat is not underlined or highlighted on it as well.
+        let evidence = Set(placed.filter { $0.op == "zoom" || $0.op == "circle" }.compactMap { $0.quote.map(StatementQuotes.key) })
+        placed.removeAll { mark in
+            (mark.op == "underline" || mark.op == "highlight") && mark.quote.map { StatementQuotes.isEvidence($0, evidence) } == true
         }
         // One thing is enlarged at a time.
         if let first = placed.firstIndex(where: { $0.op == "zoom" }) {
@@ -281,7 +474,12 @@ final class LessonRun {
     private func finish() {
         answerCheck(nil)
         isPlaying = false
+        answerReached = false
+        awaitingVoice = nil
         step = nil
+        morph = nil
+        pitfall = nil
+        pitfallIsActive = false
         marks = []
         flight = nil
         check = nil
@@ -381,17 +579,102 @@ extension LessonRun {
     @MainActor
     func pose(_ lesson: MascotLesson, beat target: Int, geometry: LessonGeometry, statement: LessonGeometry? = nil) {
         isPlaying = true
+        answerReached = false
         calcLines = []
         history = []
+        step = nil
+        morph = nil
+        learnPitfall(from: lesson.beats)
         for index in 0..<min(target + 1, lesson.beats.count) {
             let beat = lesson.beats[index]
-            begin(beat: index, say: beat.say, marks: resolve(beat.show, geometry: geometry, statement: statement), steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry)
+            begin(beat: index, say: beat.say, marks: resolve(beat.show, geometry: geometry, statement: statement), steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry, pitfall: Self.pitfall(of: beat.show))
             if index == target, let asked = beat.check {
                 marks = []
                 check = PendingCheck(ask: asked.ask, options: asked.options)
             }
         }
         if target >= lesson.beats.count, let closing = lesson.summary { beginClosing(closing, geometry: geometry) }
+        // A still picture shows the formula where the beat leaves it, unless a frame is asked for.
+        if var held = morph, held.beat == target { held.frozen = 1; morph = held } else { morph = nil }
+    }
+
+    /// The posed beat's formula held at `progress` (0...1) of its move, for a frame of `-lessonSnapFrames`;
+    /// nil lets it play.
+    @MainActor
+    func holdMorph(at progress: Double?) {
+        morph?.frozen = progress
     }
 }
 #endif
+
+/// Paces the rows of a block across the voice of the beat that works it out: the first row
+/// starts with the beat, the last has come in as the voice reaches `spread` of the line (where
+/// it usually says the result), and the rows between are spread evenly. What sets the voice's length, first to last:
+/// the narrator's progress through the actual audio (`heard`), a length known before it plays
+/// (`voice` from `LessonRun.voiceSeconds`), or the speaking rate (`speakingSeconds`).
+nonisolated struct MorphPacer: Sendable {
+    /// pt-PT read aloud, in characters a second (the Mac's and Joana's voices both say about 14–15).
+    static let charactersPerSecond = 14.5
+    /// The rows are spread over this share of the voice: the last has settled before it ends.
+    static let spread = 0.8
+    /// A row's move never takes less than this, however quick the voice.
+    static let shortestRow = 0.6
+    /// The voice's length is believed within these bounds.
+    static let voiceRange = 0.8...40.0
+    /// The beat waits this long at most for its last row after the voice ends.
+    static let maximumOverrun = 3.0
+    /// A move waits this long at most for its voice to be heard before it starts without it.
+    static let voiceWait = 2.0
+
+    var stages: Int
+    /// One row's move, in seconds.
+    var stageLength: Double
+    /// Seconds the voice takes, best known so far.
+    var voice: Double
+    /// When the voice began, in seconds from the start of the morph (0 until it is heard).
+    var voiceStart = 0.0
+    /// The rows' timing last given: rows it had begun by now keep their start and length.
+    private var planned: [(start: Double, length: Double)] = []
+
+    init(stages: Int, stageLength: Double, voice: Double) {
+        self.stages = max(1, stages)
+        self.stageLength = stageLength
+        self.voice = min(max(voice, Self.voiceRange.lowerBound), Self.voiceRange.upperBound)
+    }
+
+    /// Seconds to say `text` at the pt-PT speaking rate.
+    static func speakingSeconds(_ text: String) -> Double {
+        let spoken = text.filter { !$0.isWhitespace || $0 == " " }.count
+        return min(max(Double(spoken) / charactersPerSecond, voiceRange.lowerBound), voiceRange.upperBound)
+    }
+
+    /// The narrator has said `fraction` of the line `elapsed` seconds after it began, `now`
+    /// seconds into the morph. Early on the share is too small to tell the length by.
+    mutating func heard(fraction: Double, elapsed: Double, at now: Double) {
+        guard fraction.isFinite, elapsed.isFinite, elapsed >= 0 else { return }
+        voiceStart = max(0, now - elapsed)
+        if fraction >= 0.08 {
+            voice = min(max(elapsed / min(fraction, 1), Self.voiceRange.lowerBound), Self.voiceRange.upperBound)
+        }
+    }
+
+    /// The rows' timing as known `now` seconds into the morph: rows already begun stay where they
+    /// are, the others start when the voice reaches them, never before `now` and never before the
+    /// row above has played.
+    mutating func pacing(now: Double) -> EquationMorph.Pacing {
+        let first = stages > 1 ? min(stageLength, max(Self.shortestRow, voice * Self.spread / Double(stages))) : stageLength
+        let fixed = planned.prefix { $0.start <= now }
+        var starts: [Double] = [], lengths: [Double] = []
+        for row in 0..<stages {
+            if row < fixed.count { starts.append(fixed[row].start); lengths.append(fixed[row].length); continue }
+            let length = row == 0 ? first : first * EquationMorph.stageShare
+            let lastStart = voice * Self.spread - first * EquationMorph.stageShare
+            let reached = row == 0 ? 0 : voiceStart + lastStart * Double(row) / Double(stages - 1)
+            let afterAbove = row == 0 ? 0 : starts[row - 1] + lengths[row - 1]
+            starts.append(max(reached, afterAbove, row == 0 ? 0 : now))
+            lengths.append(length)
+        }
+        planned = zip(starts, lengths).map { (start: $0.0, length: $0.1) }
+        return EquationMorph.Pacing(starts: starts, lengths: lengths)
+    }
+}

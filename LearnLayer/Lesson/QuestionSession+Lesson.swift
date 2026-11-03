@@ -150,9 +150,14 @@ extension QuestionSession {
         let run = LessonRun()
         lessonRun = run
         lessonVoice = voice
+        let lines = (part?.cards ?? []).map(\.latex)
+        run.morphStages = { from, to in
+            lines.indices.contains(from) && lines.indices.contains(to) ? EquationMorph.stages(from: lines[from], to: lines[to]) : 1
+        }
+        run.answerStep = lines.isEmpty ? nil : lines.count - 1
         await run.play(
             feed, geometry: source.geometry, statement: source.statementGeometry, voiceIsOn: !(voice?.muted ?? true),
-            narrate: { await voice?.narrate($0) }, prepare: { voice?.prepareNarration($0) }
+            narrate: { [weak run] text in await voice?.narrate(text) { run?.voiceProgressed(fraction: $0, elapsed: $1) } }, prepare: { voice?.prepareNarration($0) }
         )
         #if DEBUG
         LessonDebugLog.write("LESSON doubt=\(doubt ?? "-") options=\(source.geometry.optionLetters) labels=\(source.geometry.figureLabels.map(\.text)) text=\(source.geometry.text.debugDescription) model=\(request.modelID)\n"

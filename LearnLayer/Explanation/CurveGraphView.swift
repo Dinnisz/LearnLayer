@@ -16,6 +16,8 @@ protocol GraphControlling: AnyObject {
     var runID: Int { get }
     /// The 1-based step on screen. Marks from a later step stay hidden.
     var graphStep: Int { get }
+    /// A point of the graph (its own x and y) the mascot's lesson rings now; nil for none.
+    var graphRing: CGPoint? { get }
     func setParameterValue(_ value: Double)
     func setAreaEnd(_ value: Double)
     func replayCar()
@@ -23,6 +25,7 @@ protocol GraphControlling: AnyObject {
 
 extension GraphControlling {
     var graphStep: Int { .max }
+    var graphRing: CGPoint? { nil }
 }
 
 struct CurveGraphView: View {
@@ -53,6 +56,58 @@ struct CurveGraphView: View {
     /// The plot inside the drawing area, with room above for the y label and to the right for the x label.
     static func plotRect(in size: CGSize) -> CGRect {
         CGRect(x: 14, y: 32, width: size.width - 52, height: size.height - 42)
+    }
+
+    /// The ring round a point of the graph (its own x and y) a lesson points at, in the drawing area
+    /// the axes use: centred where the plot draws that point. Nil when the point lies off the plot.
+    static func ringBox(graph: ExplanationScript.Graph, yRange: ClosedRange<Double>, at point: CGPoint, size: CGSize, diameter: CGFloat = 34) -> CGRect? {
+        let x = Double(point.x), y = Double(point.y)
+        let xSlack = (graph.xMax - graph.xMin) * 0.02, ySlack = (yRange.upperBound - yRange.lowerBound) * 0.02
+        guard x.isFinite, y.isFinite, graph.xMax > graph.xMin, yRange.upperBound > yRange.lowerBound,
+              x >= graph.xMin - xSlack, x <= graph.xMax + xSlack,
+              y >= yRange.lowerBound - ySlack, y <= yRange.upperBound + ySlack else { return nil }
+        let center = PlotMapping(graph: graph, yRange: yRange, plot: plotRect(in: size)).point(x: x, y: y)
+        // The pen's loop wobbles and overruns its start, so it is not centred on its box: the box moves
+        // by the difference, so the loop as drawn is centred on the point.
+        let loop = PenRing.outerBounds(of: MarkRect(x: 0, y: 0, width: Double(diameter), height: Double(diameter)))
+        let dx = CGFloat(loop.x + loop.width / 2) - diameter / 2, dy = CGFloat(loop.y + loop.height / 2) - diameter / 2
+        return CGRect(x: center.x - diameter / 2 - dx, y: center.y - diameter / 2 - dy, width: diameter, height: diameter)
+    }
+
+    /// Everything the ring drawn in `box` (`ringBox`) covers, its stroke included.
+    static func ringBounds(_ box: CGRect) -> CGRect {
+        let loop = PenRing.outerBounds(of: MarkRect(x: box.minX, y: box.minY, width: box.width, height: box.height))
+        return CGRect(x: loop.x, y: loop.y, width: loop.width, height: loop.height)
+    }
+
+    /// Where a mark's label stands beside a ring round its point (`ring`, what the loop covers): at
+    /// `proposed` when clear of it, else moved straight up (or down, for a label under its point) to
+    /// just past the ring, so the ring never runs through its words.
+    static func labelCenter(_ proposed: CGPoint, size: CGSize, point: CGPoint, clearOf ring: CGRect?, gap: CGFloat = 3) -> CGPoint {
+        guard let ring else { return proposed }
+        let box = CGRect(x: proposed.x - size.width / 2, y: proposed.y - size.height / 2, width: size.width, height: size.height)
+        guard box.intersects(ring) else { return proposed }
+        let y = proposed.y <= point.y ? ring.minY - gap - size.height / 2 : ring.maxY + gap + size.height / 2
+        return CGPoint(x: proposed.x, y: y)
+    }
+
+    /// Where a mark's label stands: at `proposed`, unless its box (`size`) runs into the y axis's
+    /// title (`title`), then just right of the title on the same line, so the two never overlap.
+    static func labelCenter(_ proposed: CGPoint, size: CGSize, clearOf title: CGRect, gap: CGFloat = 6) -> CGPoint {
+        let box = CGRect(x: proposed.x - size.width / 2, y: proposed.y - size.height / 2, width: size.width, height: size.height)
+        guard box.intersects(title.insetBy(dx: -gap / 2, dy: -gap / 2)) else { return proposed }
+        return CGPoint(x: title.maxX + gap + size.width / 2, y: proposed.y)
+    }
+
+    /// The y axis's title, as it stands above the plot (an estimate of its box: 20 pt serif).
+    static func yTitleBox(_ label: String, plot: CGRect) -> CGRect {
+        let width = CGFloat(max(1, label.count)) * 10 + 4, height: CGFloat = 26
+        return CGRect(x: plot.minX - width / 2, y: plot.minY - 18 - height / 2, width: width, height: height)
+    }
+
+    /// The box of a mark's label (13 pt serif), an estimate from its length.
+    static func markLabelSize(_ label: String) -> CGSize {
+        CGSize(width: CGFloat(label.count) * 7 + 4, height: 17)
     }
 
     /// Where `x` sits on the curve, in the drawing area the axes use.
@@ -161,7 +216,8 @@ struct CurveGraphView: View {
                     CurveShape(curve: curve, xMin: graph.xMin, xMax: graph.xMax, mapping: mapping, upTo: curveProgress)
                         .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 }
-                marks(mapping: mapping, drawn: curveProgress >= 1 || reduceMotion)
+                let ring = curveProgress >= 1 ? session.graphRing.flatMap { Self.ringBox(graph: graph, yRange: yRange, at: $0, size: geometry.size) } : nil
+                marks(mapping: mapping, drawn: curveProgress >= 1 || reduceMotion, ring: ring.map(Self.ringBounds))
                 if let x = spotlight, curveProgress >= (x - graph.xMin) / (graph.xMax - graph.xMin),
                    let point = Self.spotlightPoint(graph: graph, x: x, parameter: parameterValue, size: geometry.size) {
                     Circle()
@@ -169,6 +225,11 @@ struct CurveGraphView: View {
                         .frame(width: 11, height: 11)
                         .position(point)
                         .transition(.opacity)
+                }
+                // The point the mascot's lesson talks about, ringed where the plot draws it, once the curve is drawn.
+                if let point = session.graphRing, let ring {
+                    HandDrawnMark(style: .circle, rect: ring, color: .accentColor, delay: 0.1)
+                        .id("\(point.x),\(point.y)")
                 }
                 Text(verbatim: graph.yLabel)
                     .font(.system(size: 20, design: .serif).italic())
@@ -229,7 +290,7 @@ struct CurveGraphView: View {
 
     /// Endpoint values, the asked level, and the crossing inside the interval.
     @ViewBuilder
-    private func marks(mapping: PlotMapping, drawn: Bool) -> some View {
+    private func marks(mapping: PlotMapping, drawn: Bool, ring: CGRect?) -> some View {
         let visible = graph.marks.filter { mark in
             guard let step = mark.step else { return true }
             return step <= session.graphStep
@@ -257,8 +318,15 @@ struct CurveGraphView: View {
                 .opacity(0.9)
             }
         }
+        let title = Self.yTitleBox(graph.yLabel, plot: mapping.plot)
         ForEach(Array(visible.enumerated()), id: \.offset) { _, mark in
             let point = mapping.point(x: mark.x, y: mark.y)
+            // A ringed point's label stands past the ring; one at the top of the plot moves aside from the y axis's title.
+            let size = Self.markLabelSize(mark.label)
+            let label = Self.labelCenter(
+                Self.labelCenter(CGPoint(x: point.x, y: point.y - (mark.role == "crossing" ? -18 : 16)), size: size, point: point, clearOf: ring),
+                size: size, clearOf: title
+            )
             ZStack {
                 Circle()
                     .fill(mark.role == "crossing" ? Color.accentColor : Color.white)
@@ -268,7 +336,7 @@ struct CurveGraphView: View {
                     .font(.system(size: 13, design: .serif))
                     .foregroundStyle(.white)
                     .fixedSize()
-                    .position(x: point.x, y: point.y - (mark.role == "crossing" ? -18 : 16))
+                    .position(label)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

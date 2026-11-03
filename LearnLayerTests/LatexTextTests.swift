@@ -175,6 +175,19 @@ struct LatexTextTests {
         #expect(LatexText.unicode(#"g\sen \theta"#).contains("sen θ"))
     }
 
+    /// "or" between solutions keeps only the operator's own spacing, written any way.
+    @Test func orBetweenSolutionsIsSpacedEvenly() {
+        #expect(LatexText.tightConnectives(#"x = -1 \quad \vee \quad x = 3"#) == #"x = -1 \vee x = 3"#)
+        #expect(LatexText.tightConnectives(#"x=-1\ \lor\ x=3"#) == #"x=-1 \vee x=3"#)
+        #expect(LatexText.tightConnectives(#"a \qquad\vee~b"#) == #"a \vee b"#)
+        // A row break before it stays a row break; \veebar is another command.
+        #expect(LatexText.tightConnectives(#"a \\ \vee b"#) == #"a \\ \vee b"#)
+        #expect(LatexText.tightConnectives(#"p \veebar q"#) == #"p \veebar q"#)
+        // The typeset line and a solution's lines both get it.
+        #expect(LatexText.normalized(#"x = -1 \quad \vee \quad x = 3"#) == #"x = -1 \vee x = 3"#)
+        #expect(ProblemSolution.Card(title: "", latex: #"x=1 \quad\vee\quad x=2"#).latex == #"x=1 \vee x=2"#)
+    }
+
     /// The renderer drops "'": f'(x) is set as f^{\prime}(x), as TeX does.
     @Test func aPrimeIsASuperscriptPrime() {
         #expect(LatexText.normalized("f'(x)") == #"f^{\prime}(x)"#)

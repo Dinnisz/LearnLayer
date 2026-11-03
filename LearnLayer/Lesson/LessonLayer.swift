@@ -87,6 +87,45 @@ struct LessonLens: Equatable {
         return room
     }
 
+    /// A lens centred exactly on `region` (the question's own coordinates), covering it whole with its
+    /// padding, as large as `stage` allows round that centre without being cut, and touching none of
+    /// `occupied`. Nil when even the smallest useful lens would not fit there: the part is then marked in place.
+    static func centered(
+        on region: CGRect, stage: CGRect, avoiding occupied: [CGRect] = [], margin: CGFloat = 8,
+        preferred: CGFloat = 2.2, minimum: CGFloat = 1.4
+    ) -> LessonLens? {
+        guard region.width > 0, region.height > 0 else { return nil }
+        let across = region.width + 2 * padX, down = region.height + 2 * padY
+        let center = CGPoint(x: region.midX, y: region.midY)
+        var scale = preferred
+        if stage.width > 0, stage.height > 0 {
+            let halfX = min(center.x - stage.minX, stage.maxX - center.x) - margin
+            let halfY = min(center.y - stage.minY, stage.maxY - center.y) - margin
+            scale = min(scale, 2 * halfX / across, 2 * halfY / down)
+        }
+        while scale >= minimum {
+            let lens = LessonLens(region: region, scale: scale, center: center)
+            if !occupied.contains(where: { $0.intersects(lens.rect) }) { return lens }
+            scale -= 0.1
+        }
+        return nil
+    }
+
+    /// `card` moved, if need be, so it does not touch the lens: below it, else beside or above it,
+    /// whichever first lies inside `stage` (a stage of no size takes the first).
+    static func clear(_ card: CGRect, of lens: CGRect, within stage: CGRect, gap: CGFloat = 12) -> CGRect {
+        guard card.intersects(lens.insetBy(dx: -gap / 2, dy: -gap / 2)) else { return card }
+        let size = card.size
+        let candidates = [
+            CGRect(origin: CGPoint(x: card.minX, y: lens.maxY + gap), size: size),
+            CGRect(origin: CGPoint(x: lens.maxX + gap, y: card.minY), size: size),
+            CGRect(origin: CGPoint(x: card.minX, y: lens.minY - gap - size.height), size: size),
+            CGRect(origin: CGPoint(x: lens.minX - gap - size.width, y: card.minY), size: size),
+        ]
+        guard stage.width > 0, stage.height > 0 else { return candidates[0] }
+        return candidates.first { stage.contains($0) } ?? candidates[0]
+    }
+
     /// `rect` as it looks when it lies in the enlarged part, else as it is.
     func placed(_ rect: CGRect) -> CGRect {
         guard rect.intersects(region.insetBy(dx: -6, dy: -4)) else { return rect }
@@ -94,6 +133,183 @@ struct LessonLens: Equatable {
             x: center.x + (rect.minX - region.midX) * scale, y: center.y + (rect.minY - region.midY) * scale,
             width: rect.width * scale, height: rect.height * scale
         )
+    }
+}
+
+/// How the lesson shows the part it talks about. Exactly one kind per part: the part enlarged in a
+/// lens, or underlined / ringed where it stands, never both on the same words.
+enum LessonEvidence: Equatable {
+    /// The whole question is enlarged as a click on it does (`Stage` at its reading size) and marked in place.
+    case enlargeQuestion
+    /// The question keeps its size; the one part is enlarged in a lens.
+    case lens
+
+    /// Body text at least this large reads clearly without a lens. (`Stage.readingSize`, 17 pt, is the
+    /// most a click enlarges the question to.)
+    static let legibleSize: CGFloat = 16
+
+    /// The whole question when, enlarged as a click enlarges it, its body text is `enlargedPointSize`
+    /// points, at least `legibleSize`, and it lies wholly on `stage`; else the lens.
+    static func choose(enlargedPointSize: CGFloat, enlargedQuestion: CGRect, stage: CGRect) -> LessonEvidence {
+        guard enlargedPointSize >= legibleSize, !enlargedQuestion.isNull, !enlargedQuestion.isEmpty,
+              stage.insetBy(dx: -0.5, dy: -0.5).contains(enlargedQuestion) else { return .lens }
+        return .enlargeQuestion
+    }
+
+    /// How far round a mark its note's chip may stand (`StepFocusMarks`' overshoot).
+    static let chipReach: CGFloat = 60
+
+    /// The marks drawn on the question (shares of a picture of `size`) beside `lens`:
+    /// - with a lens, nothing else is drawn where the lens stands, and a mark whose note's chip could
+    ///   land on the lens keeps its ring without the chip;
+    /// - without one, the part that would have been enlarged is underlined (words) or ringed (a figure)
+    ///   in place, unless another mark already marks it.
+    /// - `legible`: the whole question is enlarged and reads clearly (`enlargeQuestion`): quoted words are
+    ///   coloured in place (`inPlaceOp`).
+    static func marks(_ marks: [LessonRun.Mark], lens: LessonLens?, size: CGSize, legible: Bool = false) -> [LessonRun.Mark] {
+        func absolute(_ share: CGRect) -> CGRect {
+            CGRect(x: share.minX * size.width, y: share.minY * size.height, width: share.width * size.width, height: share.height * size.height)
+        }
+        func inPlace(_ mark: LessonRun.Mark) -> LessonRun.Mark {
+            var placed = mark
+            placed.op = inPlaceOp(mark, legible: legible)
+            return placed
+        }
+        guard let lens else {
+            return marks.compactMap { mark in
+                guard mark.op == "zoom" else { return inPlace(mark) }
+                let marked = marks.contains { other in
+                    other.op != "zoom" && !other.onStatement && overlaps(other.rect, mark.rect)
+                }
+                if marked { return nil }
+                return inPlace(mark)
+            }
+        }
+        return marks.compactMap { mark in
+            guard mark.op != "zoom", !mark.onStatement else { return mark }
+            let rect = absolute(mark.rect)
+            if rect.intersects(lens.rect) { return nil }
+            var kept = inPlace(mark)
+            if mark.note?.isEmpty == false, rect.insetBy(dx: -chipReach, dy: -chipReach).intersects(lens.rect) { kept.note = nil }
+            return kept
+        }
+    }
+
+    /// How a part is marked where it stands (`zoom`, `underline` and `circle`; any other verb is kept):
+    /// - a part of a figure, a lone value ("5%", "1000 €", "x") or a ring with a note: ringed;
+    /// - words on a question that reads clearly: their own letters coloured in the accent (`tint`);
+    /// - words on one that does not: underlined, never ringed, since a loop round a run of words runs
+    ///   through the letters either side of it.
+    static func inPlaceOp(_ mark: LessonRun.Mark, legible: Bool) -> String {
+        guard ["zoom", "underline", "circle"].contains(mark.op), !mark.onStatement else { return mark.op }
+        if mark.onFigure { return "circle" }
+        let words = legible ? "tint" : "underline"
+        guard let quote = mark.quote else {
+            // A box the model drew: a ring stays a ring (it may be on a drawing), anything else is words.
+            return mark.op == "circle" ? "circle" : words
+        }
+        if isSingleValue(quote) { return "circle" }
+        if mark.op == "circle", mark.note?.isEmpty == false { return "circle" }
+        return words
+    }
+
+    /// One number with at most its unit ("5%", "1000 €", "3 mA", "x³") or one short symbol ("x", "R2",
+    /// "f(x)"): a value a ring goes round, not a run of words.
+    static func isSingleValue(_ quote: String) -> Bool {
+        let tokens = quote.split(whereSeparator: \.isWhitespace)
+        guard !tokens.isEmpty, tokens.count <= 2 else { return false }
+        if tokens.joined().contains(where: \.isNumber) { return true }
+        guard tokens.count == 1 else { return false }
+        // No word in it: no run of three letters or more.
+        var run = 0, longest = 0
+        for character in tokens[0] {
+            run = character.isLetter ? run + 1 : 0
+            longest = max(longest, run)
+        }
+        return longest < 3
+    }
+
+    /// What a `tint` colours, as shares of the picture: each run of the quote (`pieces`, else the mark's
+    /// box) grown to its whole line, since a found line is trimmed to about its letters' middle (the tops of
+    /// "l" and "f", a superscript, fall outside it), then cut to the ink that is really there, so no
+    /// neighbouring line is coloured. A run with no ink under it is left out; without an ink map, the line.
+    static func tintAreas(_ mark: LessonRun.Mark, ink: QuestionInkMap?) -> [CGRect] {
+        (mark.pieces.isEmpty ? [mark.rect] : mark.pieces).compactMap { piece in
+            let line = CGRect(
+                x: piece.minX, y: piece.minY - piece.height * tintReach,
+                width: piece.width, height: piece.height * (1 + 2 * tintReach)
+            ).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard !line.isNull, !line.isEmpty else { return nil }
+            guard let ink else { return line }
+            guard let letters = ink.tightBounds(in: line) else { return nil }
+            return CGRect(x: line.minX, y: letters.minY, width: line.width, height: letters.height).intersection(line)
+        }
+    }
+
+    /// How far above and below a found run its line reaches, as a share of the run's height.
+    static let tintReach: CGFloat = 0.25
+
+    /// What the `tint`s among `marks` recolour, in the question's own coordinates (`size` its size): each
+    /// run's letters with a hair of air, so their antialiased edges are taken in too. The question's
+    /// picture leaves these out while the accent's letters stand in them, so no white edge shows round
+    /// the blue (a pale rim that read as a bolder weight and a glow).
+    static func tintCuts(_ marks: [LessonRun.Mark], ink: QuestionInkMap?, size: CGSize) -> [CGRect] {
+        marks.filter { $0.op == "tint" && !$0.onStatement }.flatMap { mark in
+            tintAreas(mark, ink: ink).map { share in
+                CGRect(x: share.minX * size.width, y: share.minY * size.height, width: share.width * size.width, height: share.height * size.height)
+                    .insetBy(dx: -0.5, dy: -1)
+            }
+        }
+    }
+
+    /// A `tint` with no ink under any of its runs would colour nothing and leave the part unmarked: it
+    /// is underlined instead, so a gesture always shows something.
+    static func visible(_ marks: [LessonRun.Mark], ink: QuestionInkMap?) -> [LessonRun.Mark] {
+        guard let ink else { return marks }
+        return marks.map { mark in
+            guard mark.op == "tint", tintAreas(mark, ink: ink).isEmpty else { return mark }
+            var underlined = mark
+            underlined.op = "underline"
+            return underlined
+        }
+    }
+
+    /// The box to ring `quote` with in place. The inside of the pen's loop (`PenRing`, at its narrowest
+    /// wobble, less half the stroke) goes round the whole quote, its corners `corner` points clear and its
+    /// ends at least `reach` points clear, so no letter at either end is cut. An ellipse round a long line
+    /// must be taller or wider than it; of the ellipses that fit, the one that grows least, height counting
+    /// double since it runs into the lines above and below.
+    static func ringBox(for quote: CGRect, reach: CGFloat = 4, corner: CGFloat = 2) -> CGRect {
+        guard quote.width > 0, quote.height > 0 else { return quote }
+        let halfWidth = quote.width / 2 + corner, halfHeight = quote.height / 2 + corner
+        var best: (cost: CGFloat, x: CGFloat, y: CGFloat)?
+        // (halfWidth / x)² + (halfHeight / y)² = 1: `share` is the corner's part on the vertical axis.
+        for step in 5...95 {
+            let share = CGFloat(step) / 100
+            let x = max(halfWidth / (1 - share).squareRoot(), quote.width / 2 + reach)
+            let y = halfHeight / share.squareRoot()
+            let cost = (x - quote.width / 2) + 2 * (y - quote.height / 2)
+            if best == nil || cost < best!.cost { best = (cost, x, y) }
+        }
+        guard let inner = best else { return quote }
+        // From the inside of the stroke to the loop's centre line at its narrowest wobble, with room
+        // for the chords between its samples, then to the box `PenRing` grows its ellipse from.
+        let pad = PenRing.ellipse(of: MarkRect(x: 0, y: 0, width: 0, height: 0))
+        let stroke = CGFloat(PenRing.lineWidth) / 2 + 0.5
+        let radiusX = (inner.x + stroke) / narrowestWobble, radiusY = (inner.y + stroke) / narrowestWobble
+        let width = max(1, 2 * (radiusX - CGFloat(pad.radiusX))), height = max(1, 2 * (radiusY - CGFloat(pad.radiusY)))
+        return CGRect(x: quote.midX - width / 2, y: quote.midY - height / 2, width: width, height: height)
+    }
+
+    /// The least the pen's loop reaches, as a share of its ellipse (`PenRing.points`).
+    private static let narrowestWobble: CGFloat = 0.955
+
+    /// Two boxes that are the same part: they share at least a third of the smaller one.
+    static func overlaps(_ a: CGRect, _ b: CGRect) -> Bool {
+        let common = a.intersection(b)
+        guard !common.isNull, !common.isEmpty else { return false }
+        let smaller = min(a.width * a.height, b.width * b.height)
+        return smaller > 0 && common.width * common.height >= smaller / 3
     }
 }
 
@@ -118,6 +334,9 @@ struct LessonLayer: View {
     var occupied: [CGRect] = []
     /// Draws part of the question again from its page, sharp enough for the lens (area, pixels per unit).
     var sharp: ((CGRect, CGFloat) -> CGImage?)?
+    /// False when the whole question is already enlarged (`LessonEvidence.enlargeQuestion`): no lens, the
+    /// part is marked where it stands.
+    var magnifies = true
 
     @Environment(\.mascotController) private var mascotController
 
@@ -135,34 +354,46 @@ struct LessonLayer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
+    /// The runs of the question its picture leaves out on this beat, for the `tint`s that colour them
+    /// (`QuoteTintCutout`), in the picture's own coordinates (`size`). Only a question marked where it
+    /// stands (`magnifies` false) is tinted, so there is no lens to reckon with.
+    @MainActor static func tintCuts(_ run: LessonRun, image: NSImage, size: CGSize) -> [CGRect] {
+        let ink = inkMap(of: image)
+        let marks = LessonEvidence.visible(LessonEvidence.marks(run.pictureMarks, lens: nil, size: size, legible: true), ink: ink)
+        return LessonEvidence.tintCuts(marks, ink: ink, size: size)
+    }
+
     var body: some View {
-        let marks = run.marks
         let size = frame.size
         let absolute: (CGRect) -> CGRect = { share in
             CGRect(x: share.minX * size.width, y: share.minY * size.height, width: share.width * size.width, height: share.height * size.height)
         }
-        let stage = CGRect(x: -frame.minX, y: -frame.minY, width: bounds.width, height: bounds.height)
+        let stage = CGRect(x: -frame.minX, y: -frame.minY, width: bounds.width, height: bounds.height).insetBy(dx: 6, dy: 6)
         let taken = occupied.map { $0.offsetBy(dx: -frame.minX, dy: -frame.minY).insetBy(dx: -10, dy: -10) }
-        // A lens that would still touch the question's own content, or any other, is left out: the
-        // part is then marked where it stands, never covered.
-        let lens = run.zoom.map { LessonLens.make(region: absolute($0.rect), in: size, room: lensRoom).clamped(to: stage) }
-            .flatMap { lens in taken.contains { $0.intersects(lens.rect) } ? nil : lens }
+        let ink = Self.inkMap(of: image)
+        // Centred on the part, never cut and clear of everything else on the stage. A part with next to
+        // no ink (an empty stretch of a figure) would only show a dark box: it is ringed in place instead.
+        let lens = magnifies ? run.zoom.flatMap { zoom -> LessonLens? in
+            guard let ink, ink.coverage(of: zoom.rect) >= 0.01 else { return nil }
+            return LessonLens.centered(on: absolute(zoom.rect), stage: stage, avoiding: taken)
+        } : nil
+        // One kind of evidence per part: what the lens shows is not also underlined or ringed.
+        let marks = LessonEvidence.visible(LessonEvidence.marks(run.pictureMarks, lens: lens, size: size, legible: !magnifies), ink: ink)
+        let lensOnStage = lens.map { $0.rect.offsetBy(dx: frame.minX, dy: frame.minY) }
         ZStack(alignment: .topLeading) {
             if let lens {
-                Dim(hole: lens.region, bounds: size, lens: lens, reduceMotion: reduceMotion)
-                    .frame(width: size.width, height: size.height)
-                    .position(x: frame.midX, y: frame.midY)
                 LensView(image: image, frame: frame, lens: lens, sharp: sharp)
             }
             ForEach(marks) { mark in
                 if mark.op != "zoom", mark.op != "point", mark.onStatement, let statement, let statementImage {
                     let share = mark.rect
                     let rect = CGRect(x: share.minX * statement.width, y: share.minY * statement.height, width: share.width * statement.width, height: share.height * statement.height)
-                    MarkView(mark: mark, rect: rect, frame: statement, ink: Self.inkMap(of: statementImage))
-                        .id(mark.id)
+                    if lensOnStage.map({ !$0.intersects(rect.offsetBy(dx: statement.minX, dy: statement.minY)) }) ?? true {
+                        MarkView(mark: mark, rect: rect, frame: statement, ink: Self.inkMap(of: statementImage))
+                            .id(mark.id)
+                    }
                 } else if mark.op != "zoom", mark.op != "point", !mark.onStatement {
-                    let rect = absolute(mark.rect)
-                    MarkView(mark: mark, rect: lens?.placed(rect) ?? rect, frame: frame, ink: Self.inkMap(of: image))
+                    MarkView(mark: mark, rect: absolute(mark.rect), frame: frame, ink: ink, image: image)
                         .id(mark.id)
                 }
             }
@@ -204,6 +435,15 @@ struct LessonLayer: View {
 
     /// The card under the question that holds the arithmetic, the check or the closing sentence.
     private func cardFrame(lens: LessonLens?) -> CGRect {
+        let slot = freeCardFrame(lens: lens)
+        guard let lens, !lens.detached else { return slot }
+        // Never on the lens: tested as tall as the tallest card (the check), then moved clear of it.
+        let tall = CGRect(x: slot.minX, y: slot.minY, width: slot.width, height: 130)
+        let moved = LessonLens.clear(tall, of: lens.rect.offsetBy(dx: frame.minX, dy: frame.minY), within: CGRect(origin: .zero, size: bounds))
+        return CGRect(x: moved.minX, y: moved.minY, width: slot.width, height: slot.height)
+    }
+
+    private func freeCardFrame(lens: LessonLens?) -> CGRect {
         let width: CGFloat = 320
         // Under a lens that stands beside the question, so the two never overlap.
         if let lens, lens.detached {
@@ -235,7 +475,7 @@ struct LessonLayer: View {
                 .frame(width: slot.width, alignment: .leading)
                 // Taller than the arithmetic card (question, two buttons): start a little higher so it
                 // ends before the caption of the figure that sits at its right.
-                .offset(x: slot.minX, y: max(0, slot.minY - (lens?.detached == true ? 0 : 22)))
+                .offset(x: slot.minX, y: max(0, slot.minY - (lens == nil ? 22 : 0)))
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
         } else if let closing = run.closing {
             CaptionCard(summary: closing, material: !reduceTransparency)
@@ -283,8 +523,8 @@ struct LessonLayer: View {
             mascotController.setDataFocus(nil)
             return
         }
-        // Beside the enlarged part when it stands apart from the question, so it is never covered.
-        let stands = lens.flatMap { $0.detached ? $0.rect : nil } ?? region
+        // Beside the lens when there is one, so it never sits on the enlarged part.
+        let stands = lens?.rect ?? region
         let line = stands.offsetBy(dx: frame.minX, dy: frame.minY)
         // Past both the question and the statement drawn beside it, so the sphere never sits on the statement's words.
         var spot = MascotGuide.spot(beside: line, text: statement.map { frame.union($0) } ?? frame, bounds: bounds, bodySize: VoiceMascot.size)
@@ -301,38 +541,8 @@ struct LessonLayer: View {
     }
 }
 
-/// The question dims, except the part being enlarged.
-private struct Dim: View {
-    let hole: CGRect
-    let bounds: CGSize
-    let lens: LessonLens
-    let reduceMotion: Bool
-
-    var body: some View {
-        Rectangle()
-            .fill(Color.black.opacity(0.55))
-            .mask {
-                Rectangle()
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .frame(width: lens.size.width, height: lens.size.height)
-                            .position(lens.center)
-                            .blendMode(.destinationOut)
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .frame(width: hole.width + 8, height: hole.height + 4)
-                            .position(x: hole.midX, y: hole.midY)
-                            .blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
-            }
-            .transition(.opacity)
-    }
-}
-
 /// The enlarged part: the same ink, cropped to the part and drawn larger in a lifted rounded lens
-/// with the accent's edge. Beside the question, a thin line ties it to where it came from.
+/// with the accent's edge, centred on the part itself. The rest of the question is never dimmed.
 private struct LensView: View {
     let image: NSImage
     let frame: CGRect
@@ -359,20 +569,13 @@ private struct LensView: View {
             x: lens.region.minX - LessonLens.padX, y: lens.region.minY - LessonLens.padY - LessonLens.inkLift,
             width: lens.region.width + 2 * LessonLens.padX, height: lens.region.height + 2 * LessonLens.padY
         )
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         ZStack(alignment: .topLeading) {
-            if lens.detached {
-                Path { path in
-                    // From the question's edge, not from the part: a line from the part would run
-                    // through the words that sit to its right on the same row.
-                    let start = max(lens.region.maxX + 4, frame.width + 2)
-                    path.move(to: CGPoint(x: start, y: lens.region.midY))
-                    path.addLine(to: CGPoint(x: lensRect.minX, y: lensRect.midY))
-                }
-                .stroke(Color.accentColor.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [2, 5]))
-            }
             ZStack(alignment: .topLeading) {
-                Color.black.opacity(0.92)
+                // Opaque, so the words under the lens do not show through, but a soft dark grey with
+                // the accent's tint rather than black.
+                Color(white: 0.13)
+                Color.accentColor.opacity(0.1)
                 if let cut = Self.crop(image, frame: frame, area: area) {
                     // At twice the lens' scale: crisp on a Retina screen, where the stored ink is only 4x the page.
                     Image(decorative: sharp?(cut.covers, lens.scale * 2) ?? cut.piece, scale: 1)
@@ -406,8 +609,8 @@ private struct LensView: View {
             }
             .frame(width: lensRect.width, height: lensRect.height, alignment: .topLeading)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(Color.accentColor.opacity(0.7), lineWidth: 1.5))
-            .shadow(color: .black.opacity(0.5), radius: 10, y: 3)
+            .overlay(shape.strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 1))
+            .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
             .offset(x: lensRect.minX, y: lensRect.minY)
         }
         .frame(width: frame.width, height: frame.height, alignment: .topLeading)
@@ -422,6 +625,8 @@ private struct MarkView: View {
     let rect: CGRect
     let frame: CGRect
     var ink: QuestionInkMap?
+    /// The question's picture, whose letters a `tint` colours.
+    var image: NSImage?
 
     /// Ink of the question in a box in stage coordinates.
     private var inkIn: ((CGRect) -> Double)? {
@@ -447,11 +652,16 @@ private struct MarkView: View {
                 .transition(.opacity)
         case "underline":
             HandDrawnMark(style: .underline, rect: placed.insetBy(dx: -2, dy: 0), color: .accentColor, delay: 0.05)
+        case "tint":
+            if let image {
+                // The quote's own runs (a mark without them, a box or the closing's words, its box), to their letters' ink.
+                QuoteTint(image: image, frame: frame, pieces: LessonEvidence.tintCuts([mark], ink: ink, size: frame.size))
+            }
         case "circle":
             if mark.note?.isEmpty == false {
                 StepFocusMarks(focus: Self.focus(mark, mark: "circle"), region: placed, bounds: frame, overshoot: 60, inkIn: inkIn)
             } else {
-                HandDrawnMark(style: .circle, rect: placed.insetBy(dx: -min(3.5, max(1.5, placed.width * 0.035)), dy: -3), color: .accentColor, delay: 0.1)
+                HandDrawnMark(style: .circle, rect: LessonEvidence.ringBox(for: placed), color: .accentColor, delay: 0.1)
             }
         case "arrow":
             StepFocusMarks(focus: Self.focus(mark, mark: "arrow"), region: placed, bounds: frame, overshoot: 60, inkIn: inkIn)
@@ -493,6 +703,47 @@ private struct StrikeOut: View {
         .allowsHitTesting(false)
         .onAppear {
             withAnimation(reduceMotion ? .easeIn(duration: 0.25) : .easeInOut(duration: 0.5).delay(0.15)) { progress = 1 }
+        }
+    }
+}
+
+/// Quoted words coloured in place: the accent poured through the question's own letters inside each
+/// run of the quote, so exactly its glyphs turn blue, crisp, with nothing drawn round them. The
+/// question's picture leaves the same runs out (`QuoteTintCutout`), so no white edge shows round the blue.
+private struct QuoteTint: View {
+    let image: NSImage
+    /// Where the question is drawn.
+    let frame: CGRect
+    /// The quote's runs (`LessonEvidence.tintCuts`), in the question's own coordinates.
+    let pieces: [CGRect]
+
+    var body: some View {
+        // The whole picture, sized as the question draws it, so the blue letters lie exactly on its own.
+        Color.accentColor
+            .frame(width: frame.width, height: frame.height)
+            .mask { Image(nsImage: image).resizable().interpolation(.high) }
+            .mask {
+                Canvas { context, _ in
+                    for piece in pieces { context.fill(Path(piece), with: .color(.black)) }
+                }
+            }
+            .position(x: frame.midX, y: frame.midY)
+            .allowsHitTesting(false)
+    }
+}
+
+/// The question's picture with the runs a `tint` recolours left out (`LessonEvidence.tintCuts`), as a
+/// mask: the blue letters stand there alone, with no white edge of the letters under them.
+struct QuoteTintCutout: View {
+    /// The runs left out, in the picture's own coordinates.
+    let cuts: [CGRect]
+
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))
+            // Cleared, not even-odd: two runs that touch leave both out.
+            context.blendMode = .clear
+            for cut in cuts { context.fill(Path(cut), with: .color(.black)) }
         }
     }
 }

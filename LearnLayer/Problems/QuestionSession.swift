@@ -1097,6 +1097,9 @@ final class QuestionSession: SpotlightSession {
     /// Marks on the function graph appear from the step that uses them.
     var graphStep: Int { figureStep }
 
+    /// The point of the side graph the mascot's lesson rings on this beat.
+    var graphRing: CGPoint? { lessonRun?.graphRing }
+
     /// The figure shows the answer: in the solution unless a step is picked.
     var figureRevealed: Bool {
         if mode == .solution, mascotFocusStep != nil { return false }
@@ -1141,8 +1144,9 @@ final class QuestionSession: SpotlightSession {
     var cascadeFinished: Bool { cascadingCount == nil }
 
     /// The final answer is on screen from the moment the solution opens and stays there,
-    /// while the steps come in under it: it never fades out, waits or comes back.
-    var showsFinalAnswer: Bool { part != nil }
+    /// while the steps come in under it. Only a lesson playing holds it back, until the lesson
+    /// has worked it out (`LessonRun.hidesAnswer`).
+    var showsFinalAnswer: Bool { part != nil && lessonRun?.hidesAnswer != true }
 
     // MARK: The mascot explaining, on a click
 

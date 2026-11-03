@@ -116,6 +116,15 @@ struct LessonGeometry {
         return nil
     }
 
+    /// The boxes of the quote's own words (one per line or run), as shares of the picture: what is
+    /// coloured when the quote is tinted in place, so no neighbouring word is.
+    func quotePieces(_ quote: String) -> [CGRect] {
+        guard size.width > 1, size.height > 1 else { return [] }
+        let trimmed = quote.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        return quoteRects(trimmed).compactMap(normalized)
+    }
+
     /// A box the model drew on a printed formula, widened to the whole line of ink it sits on, so the
     /// lens shows the formula and not a fragment cut through a letter; the mark itself keeps the exact
     /// box. A box on a figure stays as it is, a row across a figure is not one thing.

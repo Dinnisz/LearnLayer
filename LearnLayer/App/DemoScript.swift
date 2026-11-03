@@ -21,6 +21,15 @@ struct DemoScriptPlan: Equatable {
     /// Seconds the plain PDF page stays before the question opens.
     var openDelay: Double = 0
 
+    /// The Settings › Language value `-demoLanguage` stands for ("en", "pt-PT"); nil when not given.
+    var languageSetting: String? {
+        switch language {
+        case "en": return "en"
+        case "pt": return "pt-PT"
+        default: return nil
+        }
+    }
+
     static func parse(_ arguments: [String]) -> DemoScriptPlan {
         func value(_ flag: String) -> String? {
             guard let index = arguments.firstIndex(of: flag), index + 1 < arguments.count else { return nil }
@@ -53,10 +62,10 @@ enum DemoScript {
             OpenRouterClient.costCap = Double(arguments[index + 1])
         }
         let plan = DemoScriptPlan.parse(arguments)
-        if arguments.contains("-demoLanguage") {
-            // Narration is fixed to pt-PT (`VoiceTutorSession.narrationLocale`) and the written
-            // language follows the system (`AISettings.studentLanguage`): nothing to set.
-            print("demoScript: no language setting")
+        if let setting = plan.languageSetting {
+            // Settings › Language for this run, so the narration voice and the written language agree.
+            UserDefaults.standard.set(setting, forKey: TutorLanguage.settingKey)
+            print("demoScript: language set to \(setting)")
         }
         guard let session = reader.question?.session as? QuestionSession else {
             fputs("demoScript: no open question (use -openQuestion <paper> <label>)\n", stderr)

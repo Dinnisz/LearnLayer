@@ -218,7 +218,7 @@ struct ProblemSolution: Codable {
         ) {
             self.title = title
             self.note = note
-            self.latex = latex
+            self.latex = LatexText.tightConnectives(latex)
             self.branches = branches
             self.quotes = quotes
             self.say = say
@@ -232,7 +232,8 @@ struct ProblemSolution: Codable {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
             note = try? container.decodeIfPresent(String.self, forKey: .note)
-            latex = (try? container.decodeIfPresent(String.self, forKey: .latex)) ?? ""
+            // Written as the morph and the typeset line both lay it out.
+            latex = LatexText.tightConnectives((try? container.decodeIfPresent(String.self, forKey: .latex)) ?? "")
             branches = try? container.decodeIfPresent([Branch].self, forKey: .branches)
             quotes = try? container.decodeIfPresent([String].self, forKey: .quotes)
             say = try? container.decodeIfPresent(String.self, forKey: .say)

@@ -57,7 +57,19 @@ struct QuestionOverlay: View {
             let wantsColumns = ExplanationLayout.wantsSideBySide(
                 windowWidth: geometry.size.width, hasFigure: solutionWithFigure, compact: Stage.isCompact(geometry.size)
             )
-            let stage = Stage(
+            // The question as a click on it enlarges it (the reading size). While the mascot teaches, it
+            // is shown so when that reads clearly, and marked in place; else it keeps its size and the
+            // part the mascot names is enlarged in a lens.
+            let enlarged = Stage(
+                active: active, size: geometry.size, hasSide: hasSideContent && !wantsColumns, arrived: arrived,
+                phase: .reading, panelHeight: panelHeight
+            )
+            let evidence = LessonEvidence.choose(
+                enlargedPointSize: enlarged.questionPointSize, enlargedQuestion: enlarged.question,
+                stage: CGRect(x: 0, y: 0, width: geometry.size.width, height: geometry.size.height - active.bottomInset)
+            )
+            let enlargesQuestion = evidence == .enlargeQuestion && (lessonFocus || phase == .reading)
+            let stage = enlargesQuestion ? enlarged : Stage(
                 active: active, size: geometry.size, hasSide: hasSideContent && !wantsColumns, arrived: arrived,
                 phase: phase, panelHeight: panelHeight
             )
@@ -81,10 +93,15 @@ struct QuestionOverlay: View {
                     .onTapGesture(perform: onRequestClose)
 
                 let blockFrame = stage.block
+                // The words the lesson colours are left out here: its blue letters stand in their place.
+                let tintCuts = (active.session as? QuestionSession)?.lessonRun.map { run in
+                    enlargesQuestion && isShown && !practising ? LessonLayer.tintCuts(run, image: active.ink, size: blockFrame.size) : []
+                } ?? []
                 Image(nsImage: active.ink)
                     .resizable()
                     .interpolation(.high)
                     .frame(width: blockFrame.width, height: blockFrame.height)
+                    .mask { QuoteTintCutout(cuts: tintCuts) }
                     .position(x: blockFrame.midX, y: blockFrame.midY)
                     .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
                     .opacity(isShown && !practising ? 1 : 0)
@@ -137,7 +154,8 @@ struct QuestionOverlay: View {
                         statementImage: active.statement?.image,
                         solutionBelow: question.mode == .solution,
                         occupied: lessonOccupied(stage: stage, panelWidth: panelWidth, workTop: workTop, workHeight: workHeight, size: geometry.size),
-                        sharp: active.block.map { block in { area, density in block.sharpInk(area: area, frame: blockFrame.size, pixelsPerUnit: density) } }
+                        sharp: active.lensPage.map { block in { area, density in block.sharpInk(area: area, frame: blockFrame.size, pixelsPerUnit: density) } },
+                        magnifies: !enlargesQuestion
                     )
                 }
 
@@ -927,8 +945,9 @@ struct QuestionPanel: View {
     private func wideAnswer(_ part: ProblemSolution.Part) -> some View {
         SolutionAnswer(session: session, part: part)
             .modifier(AnswerCard(compact: compact))
-            // There from the start and kept while the steps come in under it.
+            // There from the start and kept while the steps come in under it; a lesson holds it back until it works it out.
             .opacity(session.showsFinalAnswer ? 1 : 0)
+            .animation(.easeInOut(duration: 0.35), value: session.showsFinalAnswer)
     }
 
     /// The student's question and its answer.
@@ -1183,6 +1202,13 @@ struct ActiveQuestion: Identifiable {
     var rendered: RenderedQuestion?
     /// `ink` is a soft placeholder while the question is being read.
     var isPlaceholder = false
+
+    /// The page the lens may draw part of `ink` again from, sharper. Only `block.image` maps box for box
+    /// onto the page: the app's typeset transcription (and the placeholder) lays the question out anew, so
+    /// the same box on the page is another part, often blank, and the lens showed an empty dark plate.
+    var lensPage: Equation? { Self.lensPage(block: block, typeset: rendered != nil || isPlaceholder) }
+
+    static func lensPage(block: Equation?, typeset: Bool) -> Equation? { typeset ? nil : block }
 
     init(session: any SpotlightSession, sourceFrame: CGRect, block: Equation, backdrop: NSImage) {
         self.session = session
@@ -1494,9 +1520,13 @@ private struct ReadingPulse: ViewModifier {
     @State private var dim = false
 
     func body(content: Content) -> some View {
+        // Scoped to the opacity: on the whole view, the animation also carried the question's slide to the
+        // stage made in the same update, so it was left drawn where it lay on the page while its marks and
+        // the work under it stood in their places.
         content
-            .opacity(isActive && dim && !reduceMotion ? 0.55 : 1)
-            .animation(isActive && !reduceMotion ? .easeInOut(duration: 1.1).repeatForever(autoreverses: true) : .default, value: dim)
+            .animation(isActive && !reduceMotion ? .easeInOut(duration: 1.1).repeatForever(autoreverses: true) : .default) {
+                $0.opacity(isActive && dim && !reduceMotion ? 0.55 : 1)
+            }
             .onAppear { dim = true }
     }
 }

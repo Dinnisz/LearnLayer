@@ -81,6 +81,32 @@ struct StatementQuotesTests {
         #expect(StatementQuotes.ranges(of: "(x+1)", in: "seja f(x) = (x+1)^2").count == 1)
     }
 
+    @Test func signsMatchDoubledUnicodeOrPlainAndSuperscriptsTheirDigits() {
+        // A page set in a math font gives out each sign twice; the model copies whichever text it was given.
+        let doubled = "1. Find the local maxima and minima of f(x) == x³ −− 3x² −− 9x ++ 5."
+        let plain = "1. Find the local maxima and minima of f(x) = x3 - 3x2 - 9x + 5."
+        let caret = "f(x) = x^3 − 3x^2 − 9x + 5"
+        let tight = "f(x)=x³−3x²−9x+5"
+        for quote in ["x³ −− 3x² −− 9x ++", "x³ − 3x² − 9x +"] {
+            for source in [doubled, plain, caret, tight] {
+                #expect(StatementQuotes.ranges(of: quote, in: source).count == 1, "\(quote) in \(source)")
+            }
+        }
+        for source in [doubled, plain, tight] {
+            #expect(StatementQuotes.ranges(of: "x3 - 3x2 - 9x +", in: source).count == 1, "x3 - 3x2 - 9x + in \(source)")
+        }
+        #expect(StatementQuotes.ranges(of: "x³ −− 3x² −− 9x ++", in: doubled).map { text($0, in: doubled) } == ["x³ −− 3x² −− 9x ++"])
+        #expect(StatementQuotes.ranges(of: "x³ − 3x²", in: plain).map { text($0, in: plain) } == ["x3 - 3x2"])
+        #expect(StatementQuotes.ranges(of: "f(x) == x³", in: plain).count == 1)
+        // A match neither starts nor ends on the spaces round a sign.
+        #expect(StatementQuotes.ranges(of: "−− 9x ++", in: doubled).map { text($0, in: doubled) } == ["−− 9x ++"])
+        // Tolerant of how a sign is printed, not of which sign or digit it is.
+        #expect(StatementQuotes.ranges(of: "x³ + 3x²", in: plain).isEmpty)
+        #expect(StatementQuotes.ranges(of: "x² − 3x²", in: plain).isEmpty)
+        #expect(StatementQuotes.ranges(of: "9x − 5", in: plain).isEmpty)
+        #expect(StatementQuotes.ranges(of: "−−", in: "   ").isEmpty)
+    }
+
     // MARK: Colours
 
     @Test func coloursFollowFirstUseAndSkipQuotesNotInTheStatement() {
@@ -234,5 +260,21 @@ struct StatementQuotesTests {
         #expect(StatementQuotes.underlines(steps: steps, step: nil, spoken: first, statement: statement).isEmpty)
         #expect(StatementQuotes.sentence(at: 500, in: spoken) == nil)
         #expect(StatementQuotes.sentence(at: -1, in: spoken) == nil)
+    }
+
+    // MARK: One evidence per target
+
+    @Test func aMagnifiedQuoteIsNotAlsoUnderlined() throws {
+        let source = "Se eu investir 1000 € a 5% ao ano, com juros compostos anualmente, quanto terei ao fim de 10 anos?"
+        let steps = [["1000 € a 5% ao ano,", "5% ao ano, com juros compostos", "10 anos"]]
+        let lines = StatementQuotes.underlines(steps: steps, step: 0, statement: source)
+        #expect(lines.map(\.quote) == ["1000 € a 5% ao ano,", "5% ao ano, com juros compostos", "10 anos"])
+        let lens = try #require(lines.first)
+        let left = StatementQuotes.excluding(lens, from: lines)
+        // The magnified quote and the one that runs into the same words are dropped; the rest stay.
+        #expect(left.map(\.quote) == ["10 anos"])
+        #expect(!left.contains { NSIntersectionRange($0.range, lens.range).length > 0 })
+        // Nothing magnified: every underline is kept.
+        #expect(StatementQuotes.excluding(nil, from: lines) == lines)
     }
 }

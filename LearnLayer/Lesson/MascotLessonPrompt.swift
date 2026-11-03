@@ -57,6 +57,7 @@ nonisolated enum MascotLessonPrompt {
         - "label": a word printed INSIDE the figure ("3 mA", "R2", "a"), copied exactly from the "Figure labels" list in the message. Prefer it over "box" whenever the part you mean has a label there: it lands exactly on it.
         - "box": only for a part of a printed figure that has no words to quote (a resistor, an arrow, a point on a graph): {x, y, w, h} as shares from 0 to 1 of the attached picture's width and height from its top-left corner, tight around that one thing (never wider than 0.4, never under 0.04 on a side). Measure it carefully from the picture.
         - "on": null, or "statement" when the message says a second picture is attached: the box is then measured on that second picture (the circuit or graph the group's statement prints above the part), never on the first. Only "box" can be on the statement; ops "circle", "underline", "highlight", "arrow" and "point" only.
+        - "pitfall": a small "Watch out" tag on a step of the written solution, opened while its beat is said: {"op": "pitfall", "step": N, "mistake", "why"}. "mistake" is the wrong move students typically make at that step, in at most twelve words ("substituting the critical points into f′ instead of f"); "why" is one short sentence on why it is wrong; both in the language you speak, plain words, no LaTeX. Only for a real, well-known mistake that the step is exactly where students make it; never invent one to fill the lesson. At most one pitfall in a lesson, usually none. "mistake" and "why" are null in every other show.
         A beat has at most three shows, usually one or two. The first show is what the sentence is mainly about.
 
         RULE 3 — STRUCTURE. "beats" is the list, in the order they are said. Each beat: \
@@ -132,10 +133,11 @@ nonisolated enum MascotLessonPrompt {
             ] as [String: Any], ["type": "null"]],
         ]
         let show: [String: Any] = [
-            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note", "step", "on"],
+            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note", "step", "on", "mistake", "why"],
             "properties": [
-                "op": ["type": "string", "enum": ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow"]],
+                "op": ["type": "string", "enum": ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow", "pitfall"]],
                 "option": nullableString, "quote": nullableString, "label": nullableString, "box": box, "note": nullableString, "step": ["type": ["integer", "null"]], "on": nullableString,
+                "mistake": nullableString, "why": nullableString,
             ],
         ]
         let calc: [String: Any] = [

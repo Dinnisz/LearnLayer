@@ -11,7 +11,7 @@ enum LatexText {
     /// Shorthand the renderer doesn't read, in the form it does: \tfrac and
     /// \dfrac as \frac, \frac92 as \frac{9}{2}, "\ " as a space.
     static func normalized(_ latex: String) -> String {
-        var text = commandsForSymbols(trimStrayTrailingBackslash(latex))
+        var text = commandsForSymbols(trimStrayTrailingBackslash(tightConnectives(latex)))
         text = text.replacingOccurrences(of: #"\\(?:tfrac|dfrac|cfrac|nicefrac|sfrac|flatfrac)(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:dbinom|tbinom)(?![A-Za-z])"#, with: #"\\binom"#, options: .regularExpression)
         // \frac92, \frac1{x}, \frac{x}2: a single digit or letter without braces.
@@ -227,6 +227,16 @@ enum LatexText {
         replace(#"\\(?:hspace|vspace|kern|mkern|hskip|vskip)\*?(?:\s*\{[^{}]*\}|\s*[+-]?[0-9.]+\s*(?:pt|em|mu|mm|cm|ex|in|pc)?)"#, "")
         replace(#"\\DeclareMathOperator\*?\{"# + inner + #"\}\{"# + inner + #"\}"#, "")
         return text
+    }
+
+    /// "or" between two solutions (`x = -1 \quad \vee \quad x = 3`) with the operator's own
+    /// spacing: the renderer drops a space written before it and keeps the one after, so a
+    /// `\quad` around it left a wide gap on one side only.
+    static func tightConnectives(_ latex: String) -> String {
+        let space = #"(?:\s|~|(?<!\\)\\(?:q?quad(?![A-Za-z])|[,;:> ]))*"#
+        return latex.replacingOccurrences(
+            of: space + #"\\(?:vee|lor)(?![A-Za-z])"# + space, with: #" \\vee "#, options: .regularExpression
+        )
     }
 
     /// Binary operators the renderer spaces against the atom before them.

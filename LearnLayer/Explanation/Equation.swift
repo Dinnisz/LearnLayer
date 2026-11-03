@@ -121,7 +121,11 @@ struct Equation {
     /// any run of them on the page. Empty when the page doesn't hold it here.
     func lineRectsOnPage(ofQuote quote: String) -> [CGRect] {
         guard let pageText = page.string else { return [] }
-        for found in StatementQuotes.ranges(of: quote, in: pageText) {
+        let characters = page.numberOfCharacters
+        for match in StatementQuotes.ranges(of: quote, in: pageText) {
+            let found = StatementQuotes.aligned(match, quote: quote) { range in
+                NSMaxRange(range) <= characters ? page.selection(for: range)?.string : nil
+            }
             guard let selection = page.selection(for: found) else { continue }
             let rects = selection.selectionsByLine().map { $0.bounds(for: page) }
                 .filter { !$0.isEmpty && boundsOnPage.intersects($0) }

@@ -15,6 +15,8 @@ struct SolutionSteps: View {
 
     @FocusState private var isFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// When the student last moved on one step: its formula grows out of the one before.
+    @State private var advancedAt: Date?
 
     /// Cards when the solver wrote them; its plain steps otherwise.
     private var steps: [ProblemSolution.Card] {
@@ -54,7 +56,16 @@ struct SolutionSteps: View {
         .onKeyPress(.space) { advance(); return .handled }
         .onKeyPress(.leftArrow) { back(); return .handled }
         .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.88), value: current)
+        .onChange(of: current, moved)
     }
+
+    /// One step on: its formula morphs from the one before. Any other move shows it as it is.
+    private func moved(from old: Int, to new: Int) {
+        let forward: Bool = new == old + 1 && new >= 2
+        advancedAt = forward ? Date() : nil
+    }
+
+    static let morphSeconds = 1.2
 
     private func advance() { session.nextStep() }
     private func back() { session.previousStep() }
@@ -97,11 +108,11 @@ struct SolutionSteps: View {
                     }
                 }
                 if !step.latex.trimmingCharacters(in: .whitespaces).isEmpty {
-                    MathView(latex: step.latex, fontSize: 21)
+                    formula(step, number: number)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 4)
                 }
-                StepQuotes(quotes: session.verifiedQuotes(step: number - 1), fontSize: 13)
+                StepQuotes(quotes: session.shownQuotes(step: number - 1), fontSize: 13)
                 if let branches = step.branches, !branches.isEmpty {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(branches.enumerated()), id: \.offset) { _, branch in
@@ -114,6 +125,16 @@ struct SolutionSteps: View {
                     }
                 }
             }
+        }
+    }
+
+    /// The step's formula; just moved on to, it grows out of the step before's.
+    @ViewBuilder private func formula(_ step: ProblemSolution.Card, number: Int) -> some View {
+        let previous = number >= 2 ? steps[number - 2].latex : ""
+        if let advancedAt, !previous.trimmingCharacters(in: .whitespaces).isEmpty {
+            EquationMorphView(from: previous, to: step.latex, fontSize: 21, started: advancedAt, duration: Self.morphSeconds, alignment: .center)
+        } else {
+            MathView(latex: step.latex, fontSize: 21)
         }
     }
 
@@ -163,6 +184,8 @@ struct SolutionOverview: View {
     var showsAnswer = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The «Watch out» tag the student opened with a tap.
+    @State private var openPitfall: Int?
 
     private var steps: [ProblemSolution.Card] {
         if let cards = part.cards, !cards.isEmpty { return cards }
@@ -179,8 +202,9 @@ struct SolutionOverview: View {
             if showsAnswer {
                 SolutionAnswer(session: session, part: part)
                     .modifier(AnswerCard(compact: compact))
-                    // There from the start and kept while the steps come in under it.
+                    // There from the start and kept while the steps come in under it; a lesson holds it back until it works it out.
                     .opacity(session.showsFinalAnswer ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.35), value: session.showsFinalAnswer)
             }
             VStack(alignment: .leading, spacing: compact ? 1 : 4) {
                 ForEach(Array(steps.prefix(session.visibleSolutionSteps).enumerated()), id: \.offset) { index, step in
@@ -192,6 +216,8 @@ struct SolutionOverview: View {
             }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.9), value: session.selectedStep)
+        // The steps under an opening «Watch out» glide down with it rather than jump.
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : PitfallTag.spring, value: session.lessonRun?.pitfallIsActive == true || openPitfall != nil)
         .animation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(response: 0.45, dampingFraction: 0.86), value: session.visibleSolutionSteps)
         .task(id: session.solutionKey) { await session.runCascade(reduceMotion: reduceMotion) }
     }
@@ -207,6 +233,8 @@ struct SolutionOverview: View {
         let formula = ExamNotation.trig(inLatex: step.latex, language: notationLanguage)
         // In a short window the formula waits until the step is opened, unless it is all the step says.
         let showsFormula = !compact || selected || step.title.isEmpty
+        // While a lesson is on another step, this one is dimmed: all but its «Watch out» tag.
+        let faded = session.lessonStep == nil || taught ? 1.0 : 0.45
         return HStack(alignment: .top, spacing: 10) {
             Text(verbatim: "\(index + 1)")
                 .font(.system(size: 12, weight: .semibold).monospacedDigit())
@@ -214,9 +242,10 @@ struct SolutionOverview: View {
                 .frame(width: 20, height: 20)
                 .background(Circle().fill(Color.accentColor.opacity(lit ? 0.9 : 0.35)))
                 .padding(.top, 1)
+                .opacity(faded)
             VStack(alignment: .leading, spacing: 4) {
                 if !step.title.isEmpty {
-                    Text(verbatim: step.title).font(.system(size: compact ? 13 : 14, weight: .semibold))
+                    Text(verbatim: step.title).font(.system(size: compact ? 13 : 14, weight: .semibold)).opacity(faded)
                 }
                 // A formula that only repeats an option's letter ("(C)") says nothing.
                 if showsFormula, !formula.trimmingCharacters(in: .whitespaces).isEmpty,
@@ -224,18 +253,40 @@ struct SolutionOverview: View {
                    LatexText.unicode(formula).range(of: #"^\(?[A-Ea-e]\)?\.?$"#, options: .regularExpression) == nil {
                     let formulaSize: CGFloat = selected ? 19 : (compact ? 16 : 17)
                     let reserved = NoteLayout.pieceSize(text: formula, isMath: true, fontSize: Double(formulaSize))
-                    MathView(latex: formula, fontSize: formulaSize)
-                        .frame(maxWidth: .infinity, minHeight: CGFloat(reserved.height), alignment: .leading)
+                    Group {
+                        if let morph = session.lessonRun?.morph, morph.to == index, steps.indices.contains(morph.from) {
+                            // The lesson moved here from another line: that line becomes this one.
+                            EquationMorphView(
+                                from: ExamNotation.trig(inLatex: steps[morph.from].latex, language: notationLanguage), to: formula,
+                                fontSize: formulaSize, started: morph.started, duration: morph.duration, frozen: morph.frozen, pacing: morph.pacing
+                            )
+                        } else {
+                            MathView(latex: formula, fontSize: formulaSize)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: CGFloat(reserved.height), alignment: .leading)
+                    // A block's last row keeps the gap between its rows from the line below it.
+                    .padding(.bottom, EquationMorph.isMultiline(formula) ? formulaSize * 0.6 : 0)
+                    .opacity(faded)
                 }
                 if !note.isEmpty, !compact || selected || step.title.isEmpty {
                     // One grey line in a short window until the step is opened.
                     // A tall window shows the whole reason: the right of the
                     // stage is empty, so the line must not end in an ellipsis.
                     NoteText(note: note, fontSize: compact ? 12 : 13, selected: selected, expands: selected || !compact)
+                        .opacity(faded)
+                }
+                if let pitfall = session.lessonRun?.pitfall, pitfall.step == index {
+                    PitfallTag(
+                        pitfall: pitfall, fontSize: compact ? 12 : 13,
+                        isOpen: session.lessonRun?.pitfallIsActive == true || openPitfall == index,
+                        toggle: { openPitfall = openPitfall == index ? nil : index }
+                    )
+                    // Not dimmed with its step: the tag is there to be found while the lesson is elsewhere.
                 }
                 if selected {
                     // The data it uses, in the colours they are underlined with in the statement.
-                    StepQuotes(quotes: session.verifiedQuotes(step: index), fontSize: compact ? 12 : 13)
+                    StepQuotes(quotes: session.shownQuotes(step: index), fontSize: compact ? 12 : 13).opacity(faded)
                 }
                 if selected, let branches = step.branches, !branches.isEmpty {
                     HStack(alignment: .top, spacing: 14) {
@@ -247,6 +298,7 @@ struct SolutionOverview: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
+                    .opacity(faded)
                 }
             }
         }
@@ -254,7 +306,6 @@ struct SolutionOverview: View {
         .padding(.vertical, compact ? 1 : 5)
         .background(RoundedRectangle(cornerRadius: 9).fill(taught ? Color.accentColor.opacity(0.22) : .white.opacity(selected ? 0.07 : 0)))
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.accentColor.opacity(taught ? 0.9 : 0), lineWidth: 1.5))
-        .opacity(session.lessonStep == nil || taught ? 1 : 0.45)
         .id(index)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.86), value: taught)
         .contentShape(Rectangle())
@@ -274,6 +325,63 @@ struct SolutionOverview: View {
                 && !plain.contains("="))
         guard words else { return false }
         return NoteMath.sameSentence(plain, LatexText.unicode(note))
+    }
+}
+
+/// «Watch out»: the mistake students typically make at a step. A small amber tag, folded; open while
+/// its lesson beat is said or after a tap, with the mistake and why it is wrong. It sits in the step's
+/// own column, so it never covers the lens, the step's chips or the answer card, and dims nothing.
+struct PitfallTag: View {
+    let pitfall: LessonPitfall
+    var fontSize: CGFloat
+    var isOpen: Bool
+    var toggle: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The theme's one warm colour: a mistake to avoid, not a wrong answer.
+    static let amber = Color(red: 1, green: 0.72, blue: 0.28)
+
+    /// Opening and closing: the steps below glide with it.
+    static let spring = Animation.spring(response: 0.35, dampingFraction: 0.9)
+    /// The "why" is the quieter second line: smaller than the mistake, in the secondary grey.
+    static func whySize(_ fontSize: CGFloat) -> CGFloat { fontSize - 1.5 }
+    static let lineSpacing: CGFloat = 2.5
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: fontSize - 3, weight: .semibold))
+                Text("Watch out").font(.system(size: fontSize - 1.5, weight: .semibold))
+            }
+            .foregroundStyle(Self.amber)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Self.amber.opacity(0.16)))
+            .overlay(Capsule().strokeBorder(Self.amber.opacity(0.4), lineWidth: 0.5))
+            if isOpen {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: pitfall.mistake)
+                        .font(.system(size: fontSize, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.92))
+                    Text(verbatim: pitfall.why)
+                        .font(.system(size: Self.whySize(fontSize)))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+                .lineSpacing(Self.lineSpacing)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 9)
+                .padding(.vertical, 1)
+                .overlay(alignment: .leading) { Capsule().fill(Self.amber.opacity(0.8)).frame(width: 2) }
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98, anchor: .topLeading)))
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { toggle() }
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : Self.spring, value: isOpen)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text("Common mistake"))
     }
 }
 
@@ -501,15 +609,19 @@ struct NoteText: View {
     }
 }
 
-/// The final answer's box: it hugs the answer (up to `maxWidth`, wrapping past it),
-/// never stretched across the window, with soft fill, a thin accent edge and a shadow.
+/// The final answer's box: it hugs the answer (up to `maxWidth`, and never wider than the step
+/// column it stands in, wrapping past that), with soft fill, a thin accent edge and a shadow.
 struct AnswerCard: ViewModifier {
     var compact: Bool
-    static let maxWidth: CGFloat = 520
+    static let maxWidth: CGFloat = 690
+    /// A typeset answer reports a width short of what it needs ("máx. local (−1 10)" and
+    /// "Máximo local: (−1, 10), Mínimo local: (3, −22)" broke before their last number): the card
+    /// grows that much more to the right.
+    static let slack: CGFloat = 1.36
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        HuggingWidth(maxWidth: Self.maxWidth) {
+        HuggingWidth(maxWidth: Self.maxWidth, slack: Self.slack) {
             content
                 .padding(.horizontal, compact ? 12 : 16)
                 .padding(.vertical, compact ? 6 : 12)
@@ -526,11 +638,16 @@ struct AnswerCard: ViewModifier {
 /// offered, so text wraps past that width and short content leaves no empty band.
 struct HuggingWidth: Layout {
     var maxWidth: CGFloat
+    /// How much wider than its ideal width the child is offered, still within the limit.
+    var slack: CGFloat = 1
+
+    static func width(ideal: CGFloat, limit: CGFloat, slack: CGFloat) -> CGFloat {
+        min(ideal * max(1, slack), limit)
+    }
 
     private func width(_ proposal: ProposedViewSize, _ child: LayoutSubview) -> CGFloat {
         let limit = min(maxWidth, proposal.width ?? maxWidth)
-        let ideal = child.sizeThatFits(.unspecified).width
-        return min(ideal, limit)
+        return Self.width(ideal: child.sizeThatFits(.unspecified).width, limit: limit, slack: slack)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

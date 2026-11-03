@@ -83,16 +83,20 @@ nonisolated enum PenRing {
     static let lineWidth = 2.2
 
     /// A loop a little larger than `rect`, wobbling, that does not quite close on itself.
-    static func points(in rect: MarkRect, samples: Int = 72) -> [(x: Double, y: Double)] {
+    /// `roundness` 2 is an ellipse; higher fills out its corners (a superellipse), for a loop round a
+    /// long run of words that has to take in the letters at its ends.
+    static func points(in rect: MarkRect, samples: Int = 72, roundness: Double = 2) -> [(x: Double, y: Double)] {
         let (centerX, centerY, radiusX, radiusY) = ellipse(of: rect)
         let start = -0.65 * Double.pi
         let sweep = 2.18 * Double.pi
         let count = max(samples, 8)
+        let power = 2 / max(roundness, 1)
+        func shaped(_ value: Double) -> Double { power == 1 ? value : (value < 0 ? -1 : 1) * pow(abs(value), power) }
         return (0...count).map { index in
             let fraction = Double(index) / Double(count)
             let angle = start + sweep * fraction
             let wobble = 1 + 0.045 * sin(angle * 3 + 0.7) + 0.05 * fraction
-            return (centerX + radiusX * wobble * cos(angle), centerY + radiusY * wobble * sin(angle))
+            return (centerX + radiusX * wobble * shaped(cos(angle)), centerY + radiusY * wobble * shaped(sin(angle)))
         }
     }
 
@@ -110,8 +114,8 @@ nonisolated enum PenRing {
     }
 
     /// Everything the loop for `rect` covers, the stroke width included.
-    static func outerBounds(of rect: MarkRect) -> MarkRect {
-        let loop = points(in: rect)
+    static func outerBounds(of rect: MarkRect, roundness: Double = 2) -> MarkRect {
+        let loop = points(in: rect, roundness: roundness)
         let half = lineWidth / 2
         let xs = loop.map(\.x)
         let ys = loop.map(\.y)
