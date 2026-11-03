@@ -31,5 +31,11 @@ enum DebugLaunch {
             || arguments.contains("-mathCheck") || arguments.contains("-vectorCheck") || arguments.contains("-voiceCheck")
             || arguments.contains("-mascotDemo") || arguments.contains("-openQuestion")
     }
+
+    /// Runs from the reader window's launch task, so a reader must open at launch.
+    static var needsReaderWindow: Bool {
+        OpenQuestionLaunch.isRequested || SelfTest.isRequested || VoiceCheck.isRequested || DemoScript.isRequested
+            || ProcessInfo.processInfo.arguments.contains("-layoutCheck")
+    }
 }
 #endif
