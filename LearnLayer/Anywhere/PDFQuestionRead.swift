@@ -142,6 +142,17 @@ nonisolated struct PDFQuestionRead {
         )
     }
 
+    /// The model's pictures of the other questions and parts on `read`'s page whose text lost a formula's layout:
+    /// what a click on each would send the fast model, to read ahead (`FastTranscription.prefetch`).
+    static func flattenedModelImages(onPageOf read: PDFQuestionRead) -> [[Data]] {
+        QuestionDetector.questions(on: read.page).compactMap { question in
+            guard question.label != read.exam.label,
+                  let other = make(question, on: read.page, placement: read.placement),
+                  other.textIsFlattened, !other.modelImages.isEmpty else { return nil }
+            return other.modelImages
+        }
+    }
+
     /// The page areas the model's pictures are drawn from, exactly: the part's statement (when it has one), then the
     /// clicked question's own area with its figures. No margin, so a sibling part or the next question's first line,
     /// a few points away, is not in the picture for the model to read as part of this one.

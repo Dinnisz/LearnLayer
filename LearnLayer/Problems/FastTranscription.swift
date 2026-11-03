@@ -18,6 +18,18 @@ enum FastTranscription {
     static let model = "qwen/qwen3.8-flash"
     static let promptVersion = "fq4"
 
+    // Timing knobs. A question's blocks fit well inside `maxTokens`; `timeout` is the first request's own limit
+    // (short, so a stalled provider leaves time for the retry elsewhere), `placeholderLimit` how long the soft
+    // placeholder waits before the crop stands in, and the most that request and its retry take together.
+    static let maxTokens = 1200
+    static let timeout: TimeInterval = 6
+    static let placeholderLimit: TimeInterval = 12
+    /// Pictures sent larger than this (long side, pixels) are scaled down first, as JPEG at `imageQuality`.
+    static let maxImagePixels: CGFloat = 1000
+    static let imageQuality: CGFloat = 0.7
+    /// How many questions of a page are read ahead at once (`prefetch`).
+    static let prefetchWidth = 2
+
     /// Debug evaluations switch the race off to time the solve's own transcription.
     nonisolated(unsafe) static var isEnabled = true
 
@@ -77,13 +89,14 @@ enum FastTranscription {
         }
     }
 
-    /// The reading of `images` if it is of the clicked part (`isOfPart`); one of another part is set aside and the
-    /// model asked once more, that answer kept nowhere. Nil when neither is of the part.
-    static func transcription(for images: [Data], ofPart isOfPart: (QuestionTranscription) -> Bool) async -> QuestionTranscription? {
+    /// The reading of `images` if the caller `accepts` it (the clicked part, the numbers the Mac read); one it sets
+    /// aside is asked for once more, and that answer, if accepted, is saved in its place. Nil when neither is accepted.
+    static func transcription(for images: [Data], accepting accepts: (QuestionTranscription) -> Bool) async -> QuestionTranscription? {
         guard let found = await transcription(for: images) else { return nil }
-        if isOfPart(found) { return found }
+        if accepts(found) { return found }
         guard let content = try? await reply(for: images), let again = transcription(fromContent: content),
-              again.isUsable, isOfPart(again) else { return nil }
+              again.isUsable, accepts(again) else { return nil }
+        cache.store(again, for: key(for: images))
         return again
     }
 
@@ -92,7 +105,31 @@ enum FastTranscription {
         var errorDescription: String? { "The fast reading had no question in it." }
     }
 
+    /// Reads the questions of a page ahead of a click, `prefetchWidth` at a time, into the cache a click reads
+    /// from: one already read, failed or on its way is not asked again, and a click on one still coming joins it.
+    static func prefetch(_ imageSets: [[Data]]) async {
+        guard isAvailable else { return }
+        var seen: Set<String> = []
+        let pending = imageSets.filter { images in
+            let key = key(for: images)
+            return !images.isEmpty && seen.insert(key).inserted && cache.cachedScript(for: key) == nil && !failed.contains(key)
+        }
+        for start in stride(from: 0, to: pending.count, by: prefetchWidth) {
+            await withTaskGroup(of: Void.self) { group in
+                for images in pending[start..<min(start + prefetchWidth, pending.count)] {
+                    group.addTask { _ = await transcription(for: images) }
+                }
+            }
+        }
+    }
+
+    /// The pictures as sent: none larger than `maxImagePixels`.
+    static func fitted(_ images: [Data]) -> [Data] {
+        images.map { PageImage.fitted($0, maxPixels: maxImagePixels, quality: imageQuality) }
+    }
+
     private static func reply(for images: [Data]) async throws -> String {
+        let images = fitted(images)
         if let fetcher { return try await fetcher(images) }
         var key: String { KeychainStore.openRouterKey ?? "" }
         #if DEBUG
@@ -102,7 +139,44 @@ enum FastTranscription {
         var client = OpenRouterClient(apiKey: key, model: model)
         #endif
         client.usesLocalKey = true
-        return try await client.fastQuestion(images: images)
+        let asking = client
+        return try await firstWholeQuestion { onContent in try await asking.fastQuestion(images: images, onContent: onContent) }
+    }
+
+    /// The reply of `call` (which streams to its `onContent`) as soon as its "question" array has closed, or the
+    /// whole reply if that comes first. The call itself runs to its end either way, so its cost is still counted.
+    static func firstWholeQuestion(_ call: @escaping (_ onContent: @escaping (String) -> Void) async throws -> String) async throws -> String {
+        let gate = ReplyGate()
+        return try await withCheckedThrowingContinuation { continuation in
+            gate.continuation = continuation
+            Task { @MainActor in
+                do {
+                    let content = try await call { partial in
+                        if let closed = closedQuestion(in: partial) { gate.finish(.success(closed)) }
+                    }
+                    gate.finish(.success(content))
+                } catch {
+                    gate.finish(.failure(error))
+                }
+            }
+        }
+    }
+
+    /// The streamed reply so far, when its "question" array (or the bare array) has closed: the JSON to read.
+    static func closedQuestion(in partial: String) -> String? {
+        let text = partial.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.hasSuffix("]") || text.hasSuffix("}") else { return nil }
+        return [text, text + "}"].first { transcription(fromContent: $0) != nil }
+    }
+
+    /// Resumes its continuation once: the first of the closed array and the whole reply.
+    private final class ReplyGate {
+        var continuation: CheckedContinuation<String, Error>?
+        func finish(_ result: Result<String, Error>) {
+            guard let continuation else { return }
+            self.continuation = nil
+            continuation.resume(with: result)
+        }
     }
 
     // MARK: Reading the reply

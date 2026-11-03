@@ -477,10 +477,19 @@ final class AnywhereController {
         var ink: NSImage
         var rendered: RenderedQuestion?
         var isPlaceholder = false
+        var flattenedCrop: NSImage?
         if readsFlattened, let crop = pdf?.crop.flatMap(NSImage.init(data:)) {
             // Text that lost a formula's layout is never shown as it is: the page itself, until the LaTeX arrives.
-            ink = Self.softened(crop)
-            ink.size = frame.size
+            let page = Self.softened(crop)
+            page.size = frame.size
+            if FastTranscription.isAvailable {
+                // The fast reading is on its way: a soft placeholder, the page only if the reading does not come.
+                flattenedCrop = page
+                ink = RenderedQuestion.placeholder(size: frame.size)
+                isPlaceholder = true
+            } else {
+                ink = page
+            }
         } else if let pdf, let typeset = RenderedQuestion.make(
             pdf.transcription, picture: pdf.picture, detected: pdf.figureBoxes, width: width, pictureWidth: pdf.pictureWidth,
             fontSize: fontSize(on: screen), vector: pdf.lookup
@@ -517,8 +526,11 @@ final class AnywhereController {
             frame.size = ink.size
         }
         if readsFlattened, let pdf {
-            awaitModelReading(of: session, pdf: pdf, width: width, fontSize: fontSize(on: screen))
+            awaitModelReading(of: session, pdf: pdf, crop: flattenedCrop.map { ($0, frame.size) }, width: width, fontSize: fontSize(on: screen))
+            prefetchPage(of: pdf)
         }
+        // The placeholder is never smaller than its bars; the crop, if it comes to that, keeps its own size.
+        if flattenedCrop != nil { frame.size = ink.size }
         session.openQuietly()
         model.notice = nil
         model.source = found
@@ -533,7 +545,7 @@ final class AnywhereController {
         model.isDimmed = true
         NotchPillController.shared.island.question = session
         panel?.makeKeyAndOrderFront(nil)
-        if isPlaceholder, let cropped {
+        if isPlaceholder, flattenedCrop == nil, let cropped {
             awaitTranscription(of: session, picture: cropped, reading: reading ?? PictureReading(figureBoxes: [], ocrText: ""), width: width, fontSize: fontSize(on: screen))
         }
     }
@@ -551,27 +563,64 @@ final class AnywhereController {
     /// A question typeset from a PDF whose text lost the layout of a formula stays as it is until the model's
     /// reading of the page arrives; that reading (LaTeX for the sums, fractions and braces), if it keeps the
     /// numbers of the PDF's text, takes its place. If it never comes, the PDF's text stands.
-    private func awaitModelReading(of session: QuestionSession, pdf: PDFQuestionRead, width: CGFloat, fontSize: CGFloat) {
+    /// With `crop`, a soft placeholder is shown meanwhile and the crop (at its size) takes its place if the reading
+    /// fails, is set aside, or takes longer than `FastTranscription.placeholderLimit`; a reading accepted later still replaces it.
+    private func awaitModelReading(
+        of session: QuestionSession, pdf: PDFQuestionRead, crop: (image: NSImage, size: CGSize)?, width: CGFloat, fontSize: CGFloat
+    ) {
         let reading = pdf.exam.text
         let figures = pdf.transcription.blocks.filter(\.isFigure)
         // A reading of a sibling part (the model read the wrong one) is never shown for the part clicked: the crop stays.
         let part = QuestionTranscription.part(ofLabel: pdf.exam.label, group: pdf.exam.group)
+        let showCrop: () -> Void = { [weak self, weak session] in
+            guard let self, let session, let crop, self.model.question?.session === session,
+                  self.model.question?.isPlaceholder == true else { return }
+            withAnimation(.easeInOut(duration: 0.3)) {
+                self.model.question?.ink = crop.image
+                self.model.question?.sourceFrame.size = crop.size
+                self.model.question?.isPlaceholder = false
+            }
+        }
         session.fastTranscriptionPart = part
         session.acceptsFastTranscription = { $0.isUsable && $0.isOf(part: part) && $0.agrees(withReading: reading) }
+        session.onFastTranscriptionMissed = showCrop
         session.onTranscription = { [weak self, weak session] found in
-            guard let self, let session, self.model.question?.session === session,
-                  let found, found.isUsable, found.isOf(part: part), found.agrees(withReading: reading),
+            guard let self, let session, self.model.question?.session === session else { return }
+            guard let found, found.isUsable, found.isOf(part: part), found.agrees(withReading: reading),
                   let typeset = RenderedQuestion.make(
                       found.replacingFigures(with: figures), picture: pdf.picture, detected: pdf.figureBoxes, width: width,
                       pictureWidth: pdf.pictureWidth, fontSize: fontSize, vector: pdf.lookup
-                  ) else { return }
+                  ) else { return showCrop() }
             withAnimation(.easeInOut(duration: 0.3)) {
                 session.shownStatement = typeset.plainText
                 self.model.question?.ink = typeset.image
                 self.model.question?.rendered = typeset
                 self.model.question?.inkBodySize = typeset.bodySize
                 self.model.question?.sourceFrame.size = typeset.image.size
+                self.model.question?.isPlaceholder = false
             }
+        }
+        guard crop != nil else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(FastTranscription.placeholderLimit))
+            showCrop()
+        }
+    }
+
+    /// Pages whose other questions have been read ahead (`prefetchPage`), once each.
+    private static var prefetchedPages: Set<String> = []
+
+    /// When a question of a PDF page is read, the fast model reads the page's other questions whose text lost a
+    /// formula's layout too, in the background, so clicking one of them finds its LaTeX ready (or joins the call).
+    private func prefetchPage(of pdf: PDFQuestionRead) {
+        guard FastTranscription.isAvailable, let document = pdf.page.document else { return }
+        let index = document.index(for: pdf.page)
+        let pageKey = (document.documentURL?.path ?? String(describing: ObjectIdentifier(document))) + "#\(index)"
+        guard Self.prefetchedPages.insert(pageKey).inserted else { return }
+        let read = pdf
+        Task.detached(priority: .utility) {
+            let sets = PDFQuestionRead.flattenedModelImages(onPageOf: read)
+            await FastTranscription.prefetch(sets)
         }
     }
 
@@ -586,13 +635,14 @@ final class AnywhereController {
     }
 
     /// While the model reads the picture the question is a soft placeholder; when it has, the
-    /// question is drawn typeset in its place. If the reading fails, or disagrees with the numbers
-    /// the Mac read, the crop is shown with soft corners.
+    /// question is drawn typeset in its place. If the reading fails, disagrees with the numbers the Mac
+    /// read, or takes longer than `FastTranscription.placeholderLimit`, the crop is shown with soft corners;
+    /// a reading accepted later (the solve's) still replaces it.
     private func awaitTranscription(
         of session: QuestionSession, picture: (image: NSImage, frame: CGRect), reading: PictureReading, width: CGFloat, fontSize: CGFloat
     ) {
         let settle: (QuestionTranscription?) -> Void = { [weak self, weak session] transcription in
-            guard let self, let session, self.model.question?.session === session, self.model.question?.isPlaceholder == true else { return }
+            guard let self, let session, self.model.question?.session === session else { return }
             let data = picture.image.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0) }?.representation(using: .jpeg, properties: [.compressionFactor: 0.9])
             let typeset = transcription.flatMap { found -> RenderedQuestion? in
                 guard found.isUsable, found.agrees(withReading: reading.ocrText) else { return nil }
@@ -601,6 +651,8 @@ final class AnywhereController {
                     vector: reading.vector
                 )
             }
+            // The crop is shown once; after that only a typeset reading replaces what is there.
+            guard typeset != nil || self.model.question?.isPlaceholder == true else { return }
             withAnimation(.easeInOut(duration: 0.3)) {
                 if let typeset {
                     session.shownStatement = typeset.plainText
@@ -618,8 +670,9 @@ final class AnywhereController {
                 self.model.question?.isPlaceholder = false
             }
         }
-        // The fast reading is shown only if it keeps the numbers the Mac read; else the solve's is waited for.
+        // The fast reading is shown only if it keeps the numbers the Mac read; else the crop, until the solve's.
         session.acceptsFastTranscription = { $0.isUsable && $0.agrees(withReading: reading.ocrText) }
+        session.onFastTranscriptionMissed = { settle(nil) }
         session.onTranscription = settle
         // A reply that never comes (no key, offline): the crop, not a placeholder for ever.
         Task { @MainActor [weak session] in
@@ -630,7 +683,7 @@ final class AnywhereController {
                 switch session.state {
                 case .failed, .needsKey: settle(nil)
                 // A stream that is slow or stuck must not leave the grey bars up for ever.
-                default: if waited >= 15 { settle(nil) }
+                default: if waited >= FastTranscription.placeholderLimit { settle(nil) }
                 }
             }
         }

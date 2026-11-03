@@ -523,7 +523,7 @@ final class QuestionSession: SpotlightSession {
         didSet { if let pending = pendingTranscription, onTranscription != nil { settleTranscription(pending) } }
     }
     /// What the fast reading must pass to be shown at once (the app sets the check against the
-    /// Mac's own numbers); one that fails waits for the solve's transcription instead.
+    /// Mac's own numbers); one that fails is asked for once more, then waits for the solve's transcription instead.
     @ObservationIgnored var acceptsFastTranscription: (QuestionTranscription) -> Bool = { $0.isUsable }
     /// The part clicked ("ii"), when the picture is of one: a fast reading of another part is set aside and the
     /// fast model asked once more. Nil: any part.
@@ -559,15 +559,26 @@ final class QuestionSession: SpotlightSession {
         }
         let part = fastTranscriptionPart
         fastTask = Task { [weak self, images] in
-            guard let found = await FastTranscription.transcription(for: images, ofPart: { $0.isOf(part: part) }),
-                  !Task.isCancelled, let self else { return }
-            self.offerFastTranscription(found)
+            // The app's check is read when the reading comes: it may be set after the question opened.
+            let found = await FastTranscription.transcription(for: images, accepting: { [weak self] found in
+                found.isUsable && found.isOf(part: part) && self?.acceptsFastTranscription(found) == true
+            })
+            guard !Task.isCancelled, let self else { return }
+            if let found, self.offerFastTranscription(found) { return }
+            self.onFastTranscriptionMissed?()
         }
     }
 
-    func offerFastTranscription(_ found: QuestionTranscription) {
-        guard !transcriptionSettled, found.isUsable, acceptsFastTranscription(found) else { return }
+    /// Called when the fast reading failed or was set aside: the app shows the crop rather than wait on.
+    @ObservationIgnored var onFastTranscriptionMissed: (() -> Void)?
+
+    /// False when the reading is not shown (unusable, or it fails the check); true once a transcription is settled.
+    @discardableResult
+    func offerFastTranscription(_ found: QuestionTranscription) -> Bool {
+        guard !transcriptionSettled else { return true }
+        guard found.isUsable, acceptsFastTranscription(found) else { return false }
         settleTranscription(found)
+        return true
     }
 
     /// The "question" blocks once the reply has moved on to the next field (so they are whole).

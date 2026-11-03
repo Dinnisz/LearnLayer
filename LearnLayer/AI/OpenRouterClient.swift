@@ -20,6 +20,8 @@ struct OpenRouterClient {
     var routeHasFigure: Bool? = nil
     /// Goes to OpenRouter with `apiKey` whatever the gateway would pick (the fast transcription model).
     var usesLocalKey = false
+    /// The fast transcription asks the quickest provider first (`tuneForLatency`); its retry, any.
+    var sortsByLatency = true
 
     private static let endpoint = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
 
@@ -417,11 +419,55 @@ struct OpenRouterClient {
     }
 
     /// The question's blocks alone, from a small vision model (`FastTranscription`): the reply's text.
-    func fastQuestion(images: [Data]) async throws -> String {
-        try await complete(
-            system: FastTranscription.system, user: "Transcribe the question in the picture.", images: images,
-            schemaName: "fastQuestion", schema: FastTranscription.schema, maxTokens: 2000, timeout: 40
-        ).content
+    /// With `onContent` it streams; a broken stream is asked once more, whole. A busy or failing provider
+    /// (429, 5xx, a timeout) is asked once more at once with OpenRouter's default routing, in what is left
+    /// of `FastTranscription.placeholderLimit`.
+    func fastQuestion(images: [Data], onContent: ((String) -> Void)? = nil) async throws -> String {
+        let start = Date()
+        func ask(_ client: OpenRouterClient, _ onContent: ((String) -> Void)?, timeout: TimeInterval) async throws -> String {
+            try await client.complete(
+                system: FastTranscription.system, user: "Transcribe the question in the picture.", images: images,
+                schemaName: Self.fastQuestionSchema, schema: FastTranscription.schema,
+                maxTokens: FastTranscription.maxTokens, timeout: timeout, onContent: onContent
+            ).content
+        }
+        func attempt(_ client: OpenRouterClient, timeout: TimeInterval) async throws -> String {
+            guard let onContent else { return try await ask(client, nil, timeout: timeout) }
+            do {
+                return try await ask(client, onContent, timeout: timeout)
+            } catch Failure.stream {
+                return try await ask(client, nil, timeout: timeout)
+            }
+        }
+        do {
+            return try await attempt(self, timeout: FastTranscription.timeout)
+        } catch where Self.isProviderHiccup(error) {
+            let left = FastTranscription.placeholderLimit - Date().timeIntervalSince(start)
+            guard left >= 1 else { throw error }
+            var anyProvider = self
+            anyProvider.sortsByLatency = false
+            return try await attempt(anyProvider, timeout: left)
+        }
+    }
+
+    static let fastQuestionSchema = "fastQuestion"
+
+    /// Rate limited, a provider's own error, or no answer in time: another provider may well answer.
+    static func isProviderHiccup(_ error: Error) -> Bool {
+        if let urlError = error as? URLError { return urlError.code == .timedOut }
+        if case Failure.http(let status, _) = error { return status == 429 || (500..<600).contains(status) }
+        if case Failure.gateway(let status, _, _) = error { return status == 429 || (500..<600).contains(status) }
+        return false
+    }
+
+    /// The on-click question reading waits on nothing it can skip: the provider that answers first (`quickest`;
+    /// the others still stand behind it), and no thinking (none sent back either), unless the model insists on it.
+    static func tuneForLatency(_ body: inout [String: Any], quickest: Bool = true) {
+        if quickest { body["provider"] = ["sort": "latency", "allow_fallbacks": true] }
+        if var reasoning = body["reasoning"] as? [String: Any], reasoning["enabled"] as? Bool == false {
+            reasoning["exclude"] = true
+            body["reasoning"] = reasoning
+        }
     }
 
     /// Only a transcription of the figure(s) the questions rely on.
@@ -681,6 +727,7 @@ struct OpenRouterClient {
         body["reasoning"] = Self.reasoning(
             budget: reasoningBudget, required: Self.reasoningRequired.contains(model), maxTokens: maxTokens, cap: reasoningCap
         )
+        if schemaName == Self.fastQuestionSchema { Self.tuneForLatency(&body, quickest: sortsByLatency) }
         let estimate = schemaName == "voiceTutor"
             ? Self.estimatedVoiceTutorCallCost(model: model, maxTokens: maxTokens)
             : Self.estimatedCallCost(model: model, imageCount: images.count, maxTokens: maxTokens)

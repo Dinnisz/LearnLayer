@@ -46,4 +46,25 @@ enum PageImage {
         guard let image = context.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.45])
     }
+
+    /// `data` at most `maxPixels` on its long side, as a JPEG at `quality`; the same bytes when it already fits
+    /// (or is not a picture), so nothing is encoded twice.
+    static func fitted(_ data: Data, maxPixels: CGFloat, quality: CGFloat) -> Data {
+        guard let source = NSBitmapImageRep(data: data), source.pixelsWide > 0, source.pixelsHigh > 0,
+              CGFloat(max(source.pixelsWide, source.pixelsHigh)) > maxPixels, let cgImage = source.cgImage else { return data }
+        let scale = maxPixels / CGFloat(max(source.pixelsWide, source.pixelsHigh))
+        let width = max(1, Int((CGFloat(source.pixelsWide) * scale).rounded()))
+        let height = max(1, Int((CGFloat(source.pixelsHigh) * scale).rounded()))
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return data }
+        // Small print must stay legible to the model.
+        context.interpolationQuality = .high
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let image = context.makeImage(),
+              let jpeg = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: quality])
+        else { return data }
+        return jpeg
+    }
 }

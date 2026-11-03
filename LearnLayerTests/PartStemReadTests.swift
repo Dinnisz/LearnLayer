@@ -170,6 +170,28 @@ struct PartStemReadTests {
         #expect(QuestionTranscription.part(ofLabel: read.exam.label, group: read.exam.group) == "ii")
     }
 
+    @Test func theOtherFlattenedPartsOfThePageAreReadAheadAsAClickWouldSendThem() throws {
+        // Kept alive: a page holds its document weakly.
+        let document = try document()
+        let zoom: CGFloat = 1.2, offset = CGPoint(x: 200, y: 60)
+        func click(_ page: CGPoint) throws -> PDFQuestionRead {
+            let point = CGPoint(x: offset.x + page.x * zoom, y: offset.y + (600 - page.y) * zoom)
+            return try #require(PDFQuestionRead.read(lines: screenLines(zoom: zoom, offset: offset), at: point, in: document))
+        }
+        let two = try click(CGPoint(x: 120, y: 393))
+        let ahead = PDFQuestionRead.flattenedModelImages(onPageOf: two)
+        #expect(!ahead.isEmpty)
+        #expect(!ahead.contains(two.modelImages))
+        #expect(ahead.allSatisfy { !$0.isEmpty })
+        // A later click on (iii) sends exactly one of those, so it finds the reading made ahead (same cache key).
+        let three = try click(CGPoint(x: 120, y: 359))
+        #expect(three.exam.label == "3(iii)")
+        #expect(ahead.contains(three.modelImages))
+        // A question whose text kept its layout is never read ahead.
+        let four = try click(CGPoint(x: 60, y: 323))
+        #expect(!four.textIsFlattened)
+    }
+
     @Test func plainTextHasNoCrop() throws {
         let plain = try read(at: CGPoint(x: 60, y: 323))
         #expect(!plain.textIsFlattened)

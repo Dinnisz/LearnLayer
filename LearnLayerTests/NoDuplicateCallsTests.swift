@@ -8,12 +8,16 @@ nonisolated final class CountingURLProtocol: URLProtocol, @unchecked Sendable {
     struct Seen {
         var kind: String
         var model: String
+        /// The request's JSON body.
+        var body: [String: Any] = [:]
     }
 
     private nonisolated(unsafe) static var seen: [Seen] = []
     private nonisolated(unsafe) static var solutionJSON = "{}"
     private nonisolated(unsafe) static var refusal: (status: Int, message: String)?
     private nonisolated(unsafe) static var solutionDelay: TimeInterval = 0
+    /// How many more requests the refusal answers; nil: all of them.
+    private nonisolated(unsafe) static var refusalsLeft: Int?
     private static let lock = NSLock()
 
     static func reset(solution: String, refusal: (status: Int, message: String)? = nil, solutionDelay: TimeInterval = 0) {
@@ -22,6 +26,15 @@ nonisolated final class CountingURLProtocol: URLProtocol, @unchecked Sendable {
             solutionJSON = solution
             Self.refusal = refusal
             Self.solutionDelay = solutionDelay
+            refusalsLeft = nil
+        }
+    }
+
+    /// The next `times` requests get `status`; the ones after are answered as usual.
+    static func refuseNext(_ times: Int, status: Int, message: String) {
+        lock.withLock {
+            refusal = (status, message)
+            refusalsLeft = times
         }
     }
 
@@ -56,8 +69,12 @@ nonisolated final class CountingURLProtocol: URLProtocol, @unchecked Sendable {
         let isSolution = maxTokens == 7000 || maxTokens == 16000
         let kind = isSpeech ? "speech" : maxTokens == 180 ? "classify" : isSolution ? "solution" : maxTokens == 500 ? "visual" : "other"
         let (refusal, solution, delay) = Self.lock.withLock {
-            Self.seen.append(Seen(kind: kind, model: model))
-            return (Self.refusal, Self.solutionJSON, kind == "solution" ? Self.solutionDelay : 0)
+            Self.seen.append(Seen(kind: kind, model: model, body: body))
+            var refusal = Self.refusal
+            if let left = Self.refusalsLeft {
+                if left > 0 { Self.refusalsLeft = left - 1 } else { refusal = nil }
+            }
+            return (refusal, Self.solutionJSON, kind == "solution" ? Self.solutionDelay : 0)
         }
         if delay > 0 { Thread.sleep(forTimeInterval: delay) }
         func finish(_ status: Int, _ data: Data, type: String = "application/json") {
