@@ -551,14 +551,22 @@ final class QuestionSession: SpotlightSession {
     private func startFastTranscription() {
         fastTask?.cancel()
         fastTask = nil
-        guard !transcriptionSettled, QuestionTranscription.isRequested(for: images), FastTranscription.isAvailable else { return }
+        LocalQuestionReader.warmUp()
+        let local = LocalQuestionReader.isEnabled && FormulaReader.isAvailable
+        guard !transcriptionSettled, QuestionTranscription.isRequested(for: images), local || FastTranscription.isAvailable else { return }
         // A saved solve already has the question in it: nothing to race.
         if let saved = SolutionProvider.savedRoute(groupText: requestText, figureNote: figureNote, images: images),
            SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: saved)?.question?.isUsable == true {
             return
         }
         let part = fastTranscriptionPart
-        fastTask = Task { [weak self, images] in
+        fastTask = Task { [weak self, images, requestText] in
+            // The Mac's own reading first: shown at once when it is sure of every formula.
+            if local, let found = await LocalQuestionReader.transcription(for: images, referenceText: requestText) {
+                guard !Task.isCancelled, let self else { return }
+                if found.isUsable, found.isOf(part: part), self.acceptsFastTranscription(found), self.offerFastTranscription(found) { return }
+            }
+            guard !Task.isCancelled, FastTranscription.isAvailable else { return }
             // The app's check is read when the reading comes: it may be set after the question opened.
             let found = await FastTranscription.transcription(for: images, accepting: { [weak self] found in
                 found.isUsable && found.isOf(part: part) && self?.acceptsFastTranscription(found) == true

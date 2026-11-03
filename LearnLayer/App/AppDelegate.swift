@@ -54,6 +54,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await FastTranscriptionEvaluation.run() }
             return
         }
+        if LocalOCREvaluation.isRequested {
+            DispatchQueue.main.async { MainActor.assumeIsolated { LocalOCREvaluation.run() } }
+            return
+        }
         if CropExplainEvaluation.isRequested {
             Task { await CropExplainEvaluation.run() }
             return

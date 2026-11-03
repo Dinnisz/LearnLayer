@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A1B2C3D4E5F60718293A4B03 /* SwiftMath in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4E5F60718293A4B02 /* SwiftMath */; };
+		D7E8F90A1B2C3D4E5F607103 /* onnxruntime in Frameworks */ = {isa = PBXBuildFile; productRef = D7E8F90A1B2C3D4E5F607102 /* onnxruntime */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -44,6 +45,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3D4E5F60718293A4B03 /* SwiftMath in Frameworks */,
+				D7E8F90A1B2C3D4E5F607103 /* onnxruntime in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -96,6 +98,7 @@
 			name = LearnLayer;
 			packageProductDependencies = (
 				A1B2C3D4E5F60718293A4B02 /* SwiftMath */,
+				D7E8F90A1B2C3D4E5F607102 /* onnxruntime */,
 			);
 			productName = LearnLayer;
 			productReference = C5251CBD307911570034DA46 /* LearnLayer.app */;
@@ -155,6 +158,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A1B2C3D4E5F60718293A4B01 /* XCRemoteSwiftPackageReference "SwiftMath" */,
+				D7E8F90A1B2C3D4E5F607101 /* XCRemoteSwiftPackageReference "onnxruntime-swift-package-manager" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = C5251CBE307911570034DA46 /* Products */;
@@ -500,6 +504,14 @@
 				minimumVersion = 1.7.3;
 			};
 		};
+		D7E8F90A1B2C3D4E5F607101 /* XCRemoteSwiftPackageReference "onnxruntime-swift-package-manager" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/microsoft/onnxruntime-swift-package-manager";
+			requirement = {
+				kind = exactVersion;
+				version = 1.19.2;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -507,6 +519,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A1B2C3D4E5F60718293A4B01 /* XCRemoteSwiftPackageReference "SwiftMath" */;
 			productName = SwiftMath;
+		};
+		D7E8F90A1B2C3D4E5F607102 /* onnxruntime */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D7E8F90A1B2C3D4E5F607101 /* XCRemoteSwiftPackageReference "onnxruntime-swift-package-manager" */;
+			productName = onnxruntime;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

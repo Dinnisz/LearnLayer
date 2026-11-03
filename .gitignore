@@ -30,3 +30,6 @@ DerivedData/
 # Local run notes
 .night/
 .eval/
+
+# Formula model (fetched by Tools/fetch-mathocr-model.sh, ~120 MB)
+LearnLayer/Resources/MathOCR/*.onnx
