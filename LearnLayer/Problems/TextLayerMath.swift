@@ -1,0 +1,68 @@
+//
+//  TextLayerMath.swift
+//  LearnLayer
+//
+
+import Foundation
+
+/// Spots a PDF text layer whose maths or figure came out as debris, which `FlattenedMath` does not catch:
+/// the pieces of a tall bracket («⌠ | { | ⌡»), a matrix read row by row («( \1 0−1 1 0−1 \ )», «0 2 0»),
+/// an exponent glued to its base («eAt», «= x2»), a circuit's labels in the sentence («X 1 CLK 1J 1K C1 Q1»).
+/// Such text is not shown as it is: the question is read from its picture (`LocalQuestionReader`, then the
+/// cloud's fast reading).
+nonisolated enum TextLayerMath {
+    /// Pieces of a bracket, brace or integral drawn in parts (U+239B…U+23B3), and the integral's two halves.
+    private static let bracketPieces = CharacterSet(charactersIn: "\u{2320}\u{2321}")
+        .union(CharacterSet(charactersIn: ("\u{239B}" as Unicode.Scalar)...("\u{23B3}" as Unicode.Scalar)))
+
+    /// Short words of prose that are not maths, in Portuguese and English.
+    private static let shortWords: Set<String> = [
+        "a", "o", "e", "é", "à", "ao", "as", "os", "de", "da", "do", "em", "um", "se", "no", "na", "ou", "que",
+        "an", "of", "to", "in", "is", "if", "or", "on", "at", "be", "by", "it",
+    ]
+
+    static func looksGarbled(_ text: String) -> Bool {
+        if text.unicodeScalars.contains(where: bracketPieces.contains) { return true }
+        func has(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
+        // A backslash before a digit, a space or a bracket is a matrix's bracket, not LaTeX («\{0}» is a set).
+        if has(#"\\(?=[\s\d)]|$)"#) { return true }
+        // An exponent set on the line: «eAt», «= x2».
+        if has(#"\be[A-Z][a-z]\b"#) || has(#"=\s*[a-z][23](?![\w(])"#) { return true }
+        let tokens = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        // Bars that stand alone are the middle of a tall bracket.
+        if tokens.filter({ $0 == "|" }).count >= 2 { return true }
+        // A matrix row: three or more lone digits in a row.
+        if run(in: tokens, length: 3, where: { $0.range(of: #"^[−-]?\d$"#, options: .regularExpression) != nil }) { return true }
+        // A figure's labels: «CLK», «1J», «C1», «Q0», «Z», at least two with a letter and a digit.
+        if labelRun(in: tokens) { return true }
+        // Maths with no word of prose for a long stretch; an option's letter («B)») starts a new one.
+        return run(in: tokens, length: 8) { token in
+            let bare = token.trimmingCharacters(in: .punctuationCharacters)
+            let isOption = token.range(of: #"^\(?[A-Ha-h][.)]$"#, options: .regularExpression) != nil
+            return token.count <= 2 && !isOption && !shortWords.contains(bare.lowercased())
+        }
+    }
+
+    private static func run(in tokens: [String], length: Int, where matches: (String) -> Bool) -> Bool {
+        var count = 0
+        for token in tokens {
+            count = matches(token) ? count + 1 : 0
+            if count >= length { return true }
+        }
+        return false
+    }
+
+    private static func labelRun(in tokens: [String]) -> Bool {
+        var count = 0, mixed = 0
+        for token in tokens {
+            guard token.range(of: #"^(?:CLK|[A-Z]{1,2}\d{1,2}|\d{1,2}[A-Z]{1,2}|[A-Z]|\d)$"#, options: .regularExpression) != nil else {
+                count = 0; mixed = 0
+                continue
+            }
+            count += 1
+            if token.contains(where: \.isNumber), token.contains(where: \.isLetter) { mixed += 1 }
+            if count >= 4, mixed >= 2 { return true }
+        }
+        return false
+    }
+}

@@ -87,18 +87,20 @@ nonisolated struct PDFQuestionRead {
         guard area.width > 20, area.height > 8 else { return nil }
         let vectors = VectorPage.of(page)
         // Figures: what the page draws in the question's area, whole with the labels that belong to it.
-        var figureRects: [CGRect] = []
-        for box in vectors?.drawnBoxes(in: area.insetBy(dx: 4, dy: 2)) ?? [] {
-            var rect = box
-            if let figure = vectors?.figure(in: box), figure.isDrawable { rect = box.union(figure.region).union(figure.bounds) }
-            figureRects.append(rect)
+        func figures(in region: CGRect) -> [CGRect] {
+            merged((vectors?.drawnBoxes(in: region.insetBy(dx: 4, dy: 2)) ?? []).map { box in
+                guard let figure = vectors?.figure(in: box), figure.isDrawable else { return box }
+                return box.union(figure.region).union(figure.bounds)
+            })
         }
-        figureRects = merged(figureRects)
+        let figureRects = figures(in: area)
 
-        let own = statement(in: area, fallback: question.text, on: page, minus: figureRects)
         // A part ("3(ii)") goes with its group's statement above it, display formula and all: shown, read and solved with it.
         let stem = stemArea(of: question, above: area)
-        let stemText = stem.map { statement(in: $0, fallback: "", on: page, minus: []) } ?? ""
+        // The stem's own drawing (a circuit above the parts): its labels are not words of the statement.
+        let stemFigures = stem.map(figures(in:)) ?? []
+        let own = statement(in: area, fallback: question.text, on: page, minus: figureRects + stemFigures)
+        let stemText = stem.map { statement(in: $0, fallback: "", on: page, minus: stemFigures + figureRects) } ?? ""
         let text = stemText.isEmpty ? own : stemText + "\n" + own
         var blocks = blocks(of: own, figures: [])
         let shares = figureRects.map { share(of: $0, in: area) }
@@ -111,7 +113,9 @@ nonisolated struct PDFQuestionRead {
         if !stemText.isEmpty { blocks = Self.blocks(of: stemText, figures: []) + blocks }
 
         let scale = 1 / max(placement.pageUnitsPerPoint, 0.01)
-        let flattened = FlattenedMath.looksFlattened(text)
+        // Also read from the picture: a text layer with maths debris or figure labels in it, and a stem whose
+        // drawing has no place among the blocks of the part's area.
+        let flattened = FlattenedMath.looksFlattened(text) || TextLayerMath.looksGarbled(text) || !stemFigures.isEmpty
         let clean = ExamQuestion(
             label: question.label, group: question.group, pageIndex: question.pageIndex, labelBounds: question.labelBounds,
             bounds: area, text: text, groupText: question.groupLabels.count > 1 ? question.groupText : text,

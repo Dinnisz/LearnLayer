@@ -110,7 +110,8 @@ enum QuestionPages {
         guard pages.count == 1, !question.startsOnPreviousPage, !text.isEmpty,
               references(in: text).isEmpty, unnumberedKinds(in: text).isEmpty, !mentionsFigure(text)
         else { return false }
-        return !FlattenedMath.looksFlattened(text) && !QuestionText.isGarbledMath(text) && !QuestionTranscription.looksGarbled(text)
+        return !FlattenedMath.looksFlattened(text) && !TextLayerMath.looksGarbled(text)
+            && !QuestionText.isGarbledMath(text) && !QuestionTranscription.looksGarbled(text)
     }
 
     /// Pages beyond the question's own (and the one its statement starts on)
