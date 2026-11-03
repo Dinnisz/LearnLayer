@@ -524,7 +524,12 @@ final class QuestionSession: SpotlightSession {
     }
     /// What the fast reading must pass to be shown at once (the app sets the check against the
     /// Mac's own numbers); one that fails is asked for once more, then waits for the solve's transcription instead.
-    @ObservationIgnored var acceptsFastTranscription: (QuestionTranscription) -> Bool = { $0.isUsable }
+    var acceptsFastTranscription: (QuestionTranscription) -> Bool {
+        get { { [rejectsFastTranscription] in rejectsFastTranscription($0) == nil } }
+        set { rejectsFastTranscription = { newValue($0) ? nil : "the app's check" } }
+    }
+    /// The same check, saying which test a reading fails (for the log); nil when it passes.
+    @ObservationIgnored var rejectsFastTranscription: (QuestionTranscription) -> String? = { $0.isUsable ? nil : "isUsable" }
     /// The part clicked ("ii"), when the picture is of one: a fast reading of another part is set aside and the
     /// fast model asked once more. Nil: any part.
     @ObservationIgnored var fastTranscriptionPart: String?
@@ -559,22 +564,36 @@ final class QuestionSession: SpotlightSession {
            SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: saved)?.question?.isUsable == true {
             return
         }
-        let part = fastTranscriptionPart
-        fastTask = Task { [weak self, images, requestText] in
-            // The Mac's own reading first: shown at once when it is sure of every formula.
-            if local, let found = await LocalQuestionReader.transcription(for: images, referenceText: requestText) {
-                guard !Task.isCancelled, let self else { return }
-                if found.isUsable, found.isOf(part: part), self.acceptsFastTranscription(found), self.offerFastTranscription(found) { return }
+        fastTask = Task { [weak self] in
+            guard let found = await self?.readPicture() else {
+                guard !Task.isCancelled else { return }
+                self?.onFastTranscriptionMissed?()
+                return
             }
-            guard !Task.isCancelled, FastTranscription.isAvailable else { return }
-            // The app's check is read when the reading comes: it may be set after the question opened.
-            let found = await FastTranscription.transcription(for: images, accepting: { [weak self] found in
-                found.isUsable && found.isOf(part: part) && self?.acceptsFastTranscription(found) == true
-            })
             guard !Task.isCancelled, let self else { return }
-            if let found, self.offerFastTranscription(found) { return }
+            if self.offerFastTranscription(found.transcription) { return }
             self.onFastTranscriptionMissed?()
         }
+    }
+
+    /// What the Mac reads of the question before the cloud does (`PDFQuestionRead.localPieces`); nil: `images`.
+    @ObservationIgnored var localPieces: [LocalQuestionReader.Piece]?
+
+    /// The question read from its picture as the panel reads it when it opens: the Mac's own reading first, the
+    /// cloud's if that is not sure soon (`QuestionReading`). `-timeRead` calls this to time a click's reading.
+    func readPicture(trace: QuestionReading.Trace? = nil) async -> (transcription: QuestionTranscription, source: QuestionReading.Source)? {
+        let part = fastTranscriptionPart
+        // The app's check is read when a reading comes: it may be set after the question opened.
+        return await QuestionReading.read(
+            images: images, pieces: localPieces, referenceText: requestText,
+            useLocal: LocalQuestionReader.isEnabled && FormulaReader.isAvailable, useCloud: FastTranscription.isAvailable,
+            rejection: { [weak self] found in
+                if let reason = found.rejection(part: part, reading: nil) { return reason }
+                guard let self else { return "question closed" }
+                return self.rejectsFastTranscription(found)
+            },
+            trace: trace
+        )
     }
 
     /// Called when the fast reading failed or was set aside: the app shows the crop rather than wait on.

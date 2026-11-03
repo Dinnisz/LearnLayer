@@ -17,10 +17,13 @@ struct FormulaReaderTests {
         .init(raw: raw, minLogprob: minLogprob, meanLogprob: minLogprob, seconds: 0)
     }
 
-    @Test(.enabled(if: FormulaReader.isAvailable)) func readsTwoExamCrops() throws {
-        let first = try FormulaReader.shared.read(crop("crop_002.png"))
+    /// Read off the main actor, as the app does: the model's load would otherwise hold the main thread for seconds.
+    @Test(.enabled(if: FormulaReader.isAvailable)) func readsTwoExamCrops() async throws {
+        let crops = try (crop("crop_002.png"), crop("crop_004.png"))
+        let (first, second) = try await Task.detached {
+            (try FormulaReader.shared.read(crops.0), try FormulaReader.shared.read(crops.1))
+        }.value
         #expect(FormulaCleanup.clean(first.raw, pageText: "se x ≤0.") == "\\text{se } x \\leq 0 .")
-        let second = try FormulaReader.shared.read(crop("crop_004.png"))
         #expect(FormulaCleanup.clean(second.raw, pageText: "B = A \\ Q.") == "B = A \\setminus \\mathbb { Q } .")
         #expect(first.minLogprob >= FormulaConfidence.minLogprob)
     }

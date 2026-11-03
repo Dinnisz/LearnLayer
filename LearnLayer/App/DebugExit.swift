@@ -29,7 +29,7 @@ enum DebugLaunch {
         return arguments.contains("-selfTest") || arguments.contains("-evalDir")
             || arguments.contains("-layoutCheck") || arguments.contains("-stageCheck")
             || arguments.contains("-mathCheck") || arguments.contains("-vectorCheck") || arguments.contains("-voiceCheck")
-            || arguments.contains("-mascotDemo") || arguments.contains("-openQuestion")
+            || arguments.contains("-mascotDemo") || arguments.contains("-openQuestion") || arguments.contains("-timeRead")
     }
 
     /// Runs from the reader window's launch task, so a reader must open at launch.

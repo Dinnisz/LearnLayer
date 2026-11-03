@@ -71,6 +71,12 @@ enum FastTranscription {
     static func transcription(for images: [Data]) async -> QuestionTranscription? {
         guard !images.isEmpty, isAvailable else { return nil }
         let key = key(for: images)
+        #if DEBUG
+        if bypassesCache {
+            guard let content = try? await reply(for: images), let found = transcription(fromContent: content), found.isUsable else { return nil }
+            return found
+        }
+        #endif
         if let saved = cache.cachedScript(for: key) { return saved }
         guard !failed.contains(key) else { return nil }
         do {
@@ -89,16 +95,45 @@ enum FastTranscription {
         }
     }
 
+    /// The reading already kept for `images` (memory or disk), without asking anything; nil when there is none.
+    static func cachedTranscription(for images: [Data]) -> QuestionTranscription? {
+        guard !images.isEmpty else { return nil }
+        #if DEBUG
+        if bypassesCache { return nil }
+        #endif
+        return cache.cachedScript(for: key(for: images))
+    }
+
     /// The reading of `images` if the caller `accepts` it (the clicked part, the numbers the Mac read); one it sets
-    /// aside is asked for once more, and that answer, if accepted, is saved in its place. Nil when neither is accepted.
+    /// aside is asked for once more, in what is left of `placeholderLimit` (at least `minimumRetry`), and that
+    /// answer, if accepted, is saved in its place. Nil when neither is accepted.
     static func transcription(for images: [Data], accepting accepts: (QuestionTranscription) -> Bool) async -> QuestionTranscription? {
+        let start = Date()
         guard let found = await transcription(for: images) else { return nil }
         if accepts(found) { return found }
-        guard let content = try? await reply(for: images), let again = transcription(fromContent: content),
-              again.isUsable, accepts(again) else { return nil }
+        let left = placeholderLimit - Date().timeIntervalSince(start)
+        guard left >= minimumRetry, let content = try? await reply(for: images, within: left),
+              let again = transcription(fromContent: content), again.isUsable, accepts(again) else { return nil }
+        #if DEBUG
+        if bypassesCache { return again }
+        #endif
         cache.store(again, for: key(for: images))
         return again
     }
+
+    /// Whether a question's placeholder gives way to its crop: the session ended without a reading (failed, no
+    /// key), or `placeholderLimit` has gone by since it was shown.
+    static func placeholderGivesWay(elapsed: TimeInterval, sessionEnded: Bool) -> Bool {
+        sessionEnded || elapsed >= placeholderLimit
+    }
+
+    /// The least time worth asking again in, when the first reading was set aside.
+    static let minimumRetry: TimeInterval = 3
+
+    #if DEBUG
+    /// `-timeReadNoCache`: every reading is asked for, none kept or taken from the cache.
+    nonisolated(unsafe) static var bypassesCache = false
+    #endif
 
     enum Failure: LocalizedError {
         case unusable
@@ -128,7 +163,7 @@ enum FastTranscription {
         images.map { PageImage.fitted($0, maxPixels: maxImagePixels, quality: imageQuality) }
     }
 
-    private static func reply(for images: [Data]) async throws -> String {
+    private static func reply(for images: [Data], within limit: TimeInterval = placeholderLimit) async throws -> String {
         let images = fitted(images)
         if let fetcher { return try await fetcher(images) }
         var key: String { KeychainStore.openRouterKey ?? "" }
@@ -140,7 +175,7 @@ enum FastTranscription {
         #endif
         client.usesLocalKey = true
         let asking = client
-        return try await firstWholeQuestion { onContent in try await asking.fastQuestion(images: images, onContent: onContent) }
+        return try await firstWholeQuestion { onContent in try await asking.fastQuestion(images: images, within: limit, onContent: onContent) }
     }
 
     /// The reply of `call` (which streams to its `onContent`) as soon as its "question" array has closed, or the
@@ -261,4 +296,81 @@ enum FastTranscription {
         "required": ["question"],
         "properties": ["question": ["type": "array", "items": QuestionTranscription.blockSchema]],
     ]
+}
+
+/// A wait bounded by the clock: `run` gives up on its work (cancelling it) once `limit` has gone by, or once
+/// `firstContent` has with no word of the reply yet, and throws a timeout then, without waiting for the work
+/// to notice. A request's own timeout does not do this: any byte (a keep-alive comment too) restarts it.
+nonisolated enum FastDeadline {
+    final class Progress: @unchecked Sendable {
+        private let lock = NSLock()
+        private var saw = false
+        var sawContent: Bool {
+            get { lock.withLock { saw } }
+            set { lock.withLock { saw = newValue } }
+        }
+    }
+
+    static func expired(elapsed: TimeInterval, sawContent: Bool, limit: TimeInterval, firstContent: TimeInterval?) -> Bool {
+        if elapsed >= limit { return true }
+        guard let firstContent, !sawContent else { return false }
+        return elapsed >= firstContent
+    }
+
+    /// The clock is watched off the main actor: a busy main thread does not hold back the timeout.
+    static func run<T>(
+        limit: TimeInterval, firstContent: TimeInterval?, tick: Duration = .milliseconds(100),
+        _ work: @escaping (Progress) async throws -> T
+    ) async throws -> T {
+        let progress = Progress()
+        let start = Date()
+        let gate = Gate<T>()
+        return try await withCheckedThrowingContinuation { continuation in
+            gate.open(continuation)
+            let task = Task {
+                do { gate.finish(.success(try await work(progress))) } catch { gate.finish(.failure(error)) }
+            }
+            gate.watch(Task.detached {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: tick)
+                    guard !Task.isCancelled, gate.isOpen else { return }
+                    if expired(elapsed: Date().timeIntervalSince(start), sawContent: progress.sawContent, limit: limit, firstContent: firstContent) {
+                        task.cancel()
+                        gate.finish(.failure(URLError(.timedOut)))
+                        return
+                    }
+                }
+            })
+        }
+    }
+
+    private final class Gate<T>: @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: CheckedContinuation<T, Error>?
+        private var watcher: Task<Void, Never>?
+
+        var isOpen: Bool { lock.withLock { continuation != nil } }
+
+        func open(_ continuation: CheckedContinuation<T, Error>) {
+            lock.withLock { self.continuation = continuation }
+        }
+
+        /// A watcher that comes after the work has finished is stopped at once.
+        func watch(_ task: Task<Void, Never>) {
+            let finished = lock.withLock { () -> Bool in
+                watcher = task
+                return continuation == nil
+            }
+            if finished { task.cancel() }
+        }
+
+        func finish(_ result: Result<T, Error>) {
+            let (ready, watcher) = lock.withLock { () -> (CheckedContinuation<T, Error>?, Task<Void, Never>?) in
+                defer { continuation = nil }
+                return (continuation, self.watcher)
+            }
+            watcher?.cancel()
+            ready?.resume(with: result)
+        }
+    }
 }

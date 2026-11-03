@@ -26,6 +26,7 @@ enum AIGateway {
     static let localKeyFlags: Set<String> = [
         "-useLocalKey", "-eval", "-evalExam", "-evalPapers", "-evalFigures", "-evalTry", "-evalVariants",
         "-solve", "-illustrationCheck", "-voiceCheck", "-liveExplanation", "-evalFastTranscription",
+        "-timeRead",
     ]
 
     private static let openRouterChat = URL(string: "https://openrouter.ai/api/v1/chat/completions")!

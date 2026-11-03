@@ -49,6 +49,12 @@ nonisolated final class FormulaReader: @unchecked Sendable {
 
     private let lock = NSLock()
     private var loaded: Loaded?
+    /// Its own lock: `load` holds `lock` for the whole load, and asking must not wait for it.
+    private let flagLock = NSLock()
+    private var isLoadedFlag = false
+
+    /// Whether the models are in memory (a reading starts at once, not after a load of seconds).
+    var isLoaded: Bool { flagLock.withLock { isLoadedFlag } }
 
     /// Loads the models ahead of the first reading.
     func warmUp() async {
@@ -71,6 +77,7 @@ nonisolated final class FormulaReader: @unchecked Sendable {
         let (tokens, special) = try Self.tokenizer(tokenizerURL)
         let result = Loaded(env: env, encoder: encoder, decoder: decoder, tokens: tokens, special: special)
         loaded = result
+        flagLock.withLock { isLoadedFlag = true }
         #if DEBUG
         print("FormulaReader: loaded in \(Int(Date().timeIntervalSince(start) * 1000)) ms (encoder \(encoderEP), decoder \(decoderEP))")
         #endif

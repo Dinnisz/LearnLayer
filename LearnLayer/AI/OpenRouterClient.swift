@@ -421,8 +421,11 @@ struct OpenRouterClient {
     /// The question's blocks alone, from a small vision model (`FastTranscription`): the reply's text.
     /// With `onContent` it streams; a broken stream is asked once more, whole. A busy or failing provider
     /// (429, 5xx, a timeout) is asked once more at once with OpenRouter's default routing, in what is left
-    /// of `FastTranscription.placeholderLimit`.
-    func fastQuestion(images: [Data], onContent: ((String) -> Void)? = nil) async throws -> String {
+    /// of `limit`. The limits are by the clock (`FastDeadline`): the provider's keep-alive comments reset a
+    /// request's own timeout, so a stalled provider would otherwise hold the question for as long as it likes.
+    func fastQuestion(
+        images: [Data], within limit: TimeInterval = FastTranscription.placeholderLimit, onContent: ((String) -> Void)? = nil
+    ) async throws -> String {
         let start = Date()
         func ask(_ client: OpenRouterClient, _ onContent: ((String) -> Void)?, timeout: TimeInterval) async throws -> String {
             try await client.complete(
@@ -431,24 +434,32 @@ struct OpenRouterClient {
                 maxTokens: FastTranscription.maxTokens, timeout: timeout, onContent: onContent
             ).content
         }
-        func attempt(_ client: OpenRouterClient, timeout: TimeInterval) async throws -> String {
-            guard let onContent else { return try await ask(client, nil, timeout: timeout) }
-            do {
-                return try await ask(client, onContent, timeout: timeout)
-            } catch Failure.stream {
-                return try await ask(client, nil, timeout: timeout)
+        func attempt(_ client: OpenRouterClient, timeout: TimeInterval, limit: TimeInterval, firstContent: TimeInterval?) async throws -> String {
+            try await FastDeadline.run(limit: limit, firstContent: firstContent) { progress in
+                guard let onContent else { return try await ask(client, nil, timeout: timeout) }
+                do {
+                    return try await ask(client, { progress.sawContent = true; onContent($0) }, timeout: timeout)
+                } catch Failure.stream {
+                    return try await ask(client, nil, timeout: timeout)
+                }
             }
         }
         do {
-            return try await attempt(self, timeout: FastTranscription.timeout)
+            // No word within `timeout` and the quickest provider is given up for any other; words coming, it has the whole limit.
+            return try await attempt(self, timeout: FastTranscription.timeout, limit: limit, firstContent: FastTranscription.timeout)
         } catch where Self.isProviderHiccup(error) {
-            let left = FastTranscription.placeholderLimit - Date().timeIntervalSince(start)
+            let left = limit - Date().timeIntervalSince(start)
             guard left >= 1 else { throw error }
             var anyProvider = self
             anyProvider.sortsByLatency = false
-            return try await attempt(anyProvider, timeout: left)
+            return try await attempt(anyProvider, timeout: left, limit: left, firstContent: nil)
         }
     }
+
+    #if DEBUG
+    /// `-timeRead`: the provider and model that wrote the last streamed reply, as OpenRouter names them.
+    nonisolated(unsafe) static var lastStreamProvider: String?
+    #endif
 
     static let fastQuestionSchema = "fastQuestion"
 
@@ -826,6 +837,8 @@ struct OpenRouterClient {
             let choices: [Choice]?
             let usage: ReportedUsage?
             let error: ErrorBody?
+            let provider: String?
+            let model: String?
         }
         var content = "", finish: String?, done = false
         var running = ReportedUsage()
@@ -841,6 +854,9 @@ struct OpenRouterClient {
                 if payload == "[DONE]" { done = true; break }
                 guard let chunk = try? JSONDecoder().decode(Chunk.self, from: Data(payload.utf8)) else { continue }
                 if let error = chunk.error { throw Failure.stream("error mid-stream: \(error.message)") }
+                #if DEBUG
+                if let provider = chunk.provider { Self.lastStreamProvider = provider + " / " + (chunk.model ?? model) }
+                #endif
                 if let reason = chunk.choices?.first?.finish_reason { finish = reason }
                 if let usage = chunk.usage { running.merge(usage) }
                 if let piece = chunk.choices?.first?.delta?.content, !piece.isEmpty, !toolCallSettled {

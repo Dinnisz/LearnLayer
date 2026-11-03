@@ -526,8 +526,9 @@ final class AnywhereController {
             frame.size = ink.size
         }
         if readsFlattened, let pdf {
+            // The Mac reads the statement and the part each from its own picture, or a clean one from the PDF's words.
+            if !pdf.localPieces.isEmpty { session.localPieces = pdf.localPieces }
             awaitModelReading(of: session, pdf: pdf, crop: flattenedCrop.map { ($0, frame.size) }, width: width, fontSize: fontSize(on: screen))
-            prefetchPage(of: pdf)
         }
         // The placeholder is never smaller than its bars; the crop, if it comes to that, keeps its own size.
         if flattenedCrop != nil { frame.size = ink.size }
@@ -547,6 +548,36 @@ final class AnywhereController {
         panel?.makeKeyAndOrderFront(nil)
         if isPlaceholder, flattenedCrop == nil, let cropped {
             awaitTranscription(of: session, picture: cropped, reading: reading ?? PictureReading(figureBoxes: [], ocrText: ""), width: width, fontSize: fontSize(on: screen))
+        }
+        // The page's other questions are read ahead only once this one is no longer waiting: never in its way.
+        let fallback = placeholderFallback
+        placeholderFallback = nil
+        watchPlaceholder(of: session, fallback: fallback) { [weak self] in
+            if readsFlattened, let pdf { self?.prefetchPage(of: pdf) }
+        }
+    }
+
+    /// What replaces the placeholder of the question being opened when its reading does not come in time.
+    private var placeholderFallback: (() -> Void)?
+
+    /// Every placeholder gives way within `FastTranscription.placeholderLimit` by the clock, or as soon as the
+    /// session fails, to `fallback` (the crop); then, once the question shows something real, `then` runs.
+    private func watchPlaceholder(of session: QuestionSession, fallback: (() -> Void)?, then: @escaping () -> Void) {
+        let start = Date()
+        Task { @MainActor [weak self, weak session] in
+            while let self, let session, self.model.question?.session === session, self.model.question?.isPlaceholder == true {
+                let ended: Bool
+                switch session.state {
+                case .failed, .needsKey: ended = true
+                default: ended = false
+                }
+                if FastTranscription.placeholderGivesWay(elapsed: Date().timeIntervalSince(start), sessionEnded: ended) {
+                    fallback?()
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            then()
         }
     }
 
@@ -568,10 +599,9 @@ final class AnywhereController {
     private func awaitModelReading(
         of session: QuestionSession, pdf: PDFQuestionRead, crop: (image: NSImage, size: CGSize)?, width: CGFloat, fontSize: CGFloat
     ) {
-        let reading = pdf.exam.text
         let figures = pdf.transcription.blocks.filter(\.isFigure)
         // A reading of a sibling part (the model read the wrong one) is never shown for the part clicked: the crop stays.
-        let part = QuestionTranscription.part(ofLabel: pdf.exam.label, group: pdf.exam.group)
+        let part = pdf.part
         let showCrop: () -> Void = { [weak self, weak session] in
             guard let self, let session, let crop, self.model.question?.session === session,
                   self.model.question?.isPlaceholder == true else { return }
@@ -582,11 +612,11 @@ final class AnywhereController {
             }
         }
         session.fastTranscriptionPart = part
-        session.acceptsFastTranscription = { $0.isUsable && $0.isOf(part: part) && $0.agrees(withReading: reading) }
+        session.rejectsFastTranscription = pdf.rejection
         session.onFastTranscriptionMissed = showCrop
         session.onTranscription = { [weak self, weak session] found in
             guard let self, let session, self.model.question?.session === session else { return }
-            guard let found, found.isUsable, found.isOf(part: part), found.agrees(withReading: reading),
+            guard let found, pdf.accepts(found),
                   let typeset = RenderedQuestion.make(
                       found.replacingFigures(with: figures), picture: pdf.picture, detected: pdf.figureBoxes, width: width,
                       pictureWidth: pdf.pictureWidth, fontSize: fontSize, vector: pdf.lookup
@@ -600,11 +630,7 @@ final class AnywhereController {
                 self.model.question?.isPlaceholder = false
             }
         }
-        guard crop != nil else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(FastTranscription.placeholderLimit))
-            showCrop()
-        }
+        placeholderFallback = showCrop
     }
 
     /// Pages whose other questions have been read ahead (`prefetchPage`), once each.
@@ -671,22 +697,12 @@ final class AnywhereController {
             }
         }
         // The fast reading is shown only if it keeps the numbers the Mac read; else the crop, until the solve's.
-        session.acceptsFastTranscription = { $0.isUsable && $0.agrees(withReading: reading.ocrText) }
+        session.rejectsFastTranscription = { $0.rejection(part: nil, reading: reading.ocrText) }
         session.onFastTranscriptionMissed = { settle(nil) }
         session.onTranscription = settle
-        // A reply that never comes (no key, offline): the crop, not a placeholder for ever.
-        Task { @MainActor [weak session] in
-            var waited = 0.0
-            while let session, model.question?.session === session, model.question?.isPlaceholder == true {
-                try? await Task.sleep(for: .milliseconds(500))
-                waited += 0.5
-                switch session.state {
-                case .failed, .needsKey: settle(nil)
-                // A stream that is slow or stuck must not leave the grey bars up for ever.
-                default: if waited >= FastTranscription.placeholderLimit { settle(nil) }
-                }
-            }
-        }
+        // A reply that never comes (no key, offline), or a stream that is slow or stuck: the crop, not the grey
+        // bars for ever (`watchPlaceholder`).
+        placeholderFallback = { settle(nil) }
     }
 
     // MARK: Closing

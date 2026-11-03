@@ -101,6 +101,19 @@ nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
         return partLabels == [part]
     }
 
+    /// Which check a reading fails, said for a log ("isOf(part: i), labels []"); nil when it may be shown.
+    /// `reading` is the Mac's text whose numbers it must keep (nil: no such check).
+    func rejection(part: String?, reading: String?) -> String? {
+        if !isUsable { return "isUsable" }
+        if !isOf(part: part) { return "isOf(part: \(part ?? "-")), labels [\(partLabels.sorted().joined(separator: ", "))]" }
+        if let reading, !agrees(withReading: reading) {
+            let shown = Set(Self.numbers(in: blocks.compactMap(\.text).joined(separator: " ")))
+            let missing = Self.numbers(in: reading).filter { !shown.contains($0) }
+            return "agrees(withReading:), missing \(missing.joined(separator: " ")) of \(Self.numbers(in: reading).joined(separator: " "))"
+        }
+        return nil
+    }
+
     /// The part a question's label names ("3(ii)" in group "3" is "ii"); nil for a whole question or a label
     /// whose part is not a letter or a roman numeral.
     static func part(ofLabel label: String, group: String) -> String? {
@@ -124,6 +137,24 @@ nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
             out.insert(contentsOf: figures[next...], at: at)
         }
         return QuestionTranscription(blocks: out)
+    }
+
+    /// Readings of pictures stacked one under the other as one question, in order: each block's box (a share of
+    /// its own picture) brought to a share of the whole, from `share`, where that picture sits in it. A block
+    /// with no box (the PDF's own words) is given its picture's place.
+    static func stacked(_ pieces: [(transcription: QuestionTranscription, share: CGRect)]) -> QuestionTranscription {
+        var blocks: [Block] = []
+        for (transcription, share) in pieces {
+            for var block in transcription.blocks {
+                let own = block.rect ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+                block.box = [
+                    share.minX + own.minX * share.width, share.minY + own.minY * share.height,
+                    own.width * share.width, own.height * share.height,
+                ].map(Double.init)
+                blocks.append(block)
+            }
+        }
+        return QuestionTranscription(blocks: blocks)
     }
 
     static func numbers(in text: String) -> [String] {
