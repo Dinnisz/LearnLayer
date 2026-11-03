@@ -16,7 +16,7 @@ import Foundation
 enum FastTranscription {
     /// Chosen on price and latency among the Qwen vision models on OpenRouter (October 2026).
     static let model = "qwen/qwen3.8-flash"
-    static let promptVersion = "fq3"
+    static let promptVersion = "fq4"
 
     /// Debug evaluations switch the race off to time the solve's own transcription.
     nonisolated(unsafe) static var isEnabled = true
@@ -135,6 +135,10 @@ enum FastTranscription {
     static let system = """
     You transcribe an exam question from a picture, faithfully and fast. Reply with one JSON object \
     {"question": [...]}: blocks in reading order, each {"type", "text", "box", "caption"}.
+    Transcribe only what is in the picture(s), all of it and nothing more: never add a part, an option or \
+    a line that is not printed there. Keep every word exactly as printed, in its language: a Portuguese \
+    "sen", "arcsen", "tg" or "cotg" stays "sen", "arcsen", "tg", "cotg" (in LaTeX \\operatorname{sen}, \
+    \\operatorname{arcsen}), never "sin", "arcsin" or "arcsec".
     - "text": a paragraph, an option ("A) …") or a heading, as printed, in the language it is printed \
     in, with its label. Plain numbers, units and simple symbols (12 m/s, 30°, v₀, x²) are plain \
     Unicode; use $…$ only for what needs typesetting (fractions, roots, integrals, limits, sums, \

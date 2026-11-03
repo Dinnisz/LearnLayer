@@ -27,6 +27,8 @@ nonisolated struct PDFQuestionRead {
     let pictureWidth: CGFloat
     /// What the model gets to see: the page's area, drawn from the PDF (empty when there is no figure).
     let modelImages: [Data]
+    /// The page areas `modelImages` are drawn from, in order (page points).
+    let modelRegions: [CGRect]
     let page: PDFPage
     let placement: PDFFigureSource.Placement
     /// The text layer lost the layout of a formula (a sum, a fraction, a brace): the model reads the page's
@@ -124,17 +126,26 @@ nonisolated struct PDFQuestionRead {
         }
         let shownArea = stemText.isEmpty ? area : area.union(stem ?? area)
         let screen = shownArea.applying(placement.toScreen)
-        // The model sees the statement's picture first, then the part's.
-        let stemImage = stemText.isEmpty ? nil : stem.flatMap { PageImage.jpeg(of: $0, on: page) }
+        // The model sees the statement's picture first, then the part's: nothing of the other parts or the next question.
+        let regions = modelRegions(stem: stemText.isEmpty ? nil : stem, area: area, figures: figureRects)
         return PDFQuestionRead(
             exam: clean, transcription: QuestionTranscription(blocks: blocks), figureBoxes: shares, screenFrame: screen, lookup: lookup,
             picture: figureRects.isEmpty ? nil : render(area, on: page),
             pictureWidth: area.width * scale,
-            modelImages: figureRects.isEmpty && !flattened ? [] : [stemImage, PageImage.jpeg(of: area, on: page)].compactMap { $0 },
+            modelImages: figureRects.isEmpty && !flattened ? [] : regions.compactMap { PageImage.jpeg(of: $0, on: page, margin: 0) },
+            modelRegions: figureRects.isEmpty && !flattened ? [] : regions,
             page: page, placement: placement, textIsFlattened: flattened,
             crop: flattened ? render(shownArea, on: page) : nil,
             supportText: supportText(before: question, on: page)
         )
+    }
+
+    /// The page areas the model's pictures are drawn from, exactly: the part's statement (when it has one), then the
+    /// clicked question's own area with its figures. No margin, so a sibling part or the next question's first line,
+    /// a few points away, is not in the picture for the model to read as part of this one.
+    static func modelRegions(stem: CGRect?, area: CGRect, figures: [CGRect]) -> [CGRect] {
+        let own = figures.reduce(area) { $0.union($1) }
+        return [stem, own].compactMap { $0 }
     }
 
     /// Where a part's shared statement is printed above it on the same page ("3. Considere a função f definida

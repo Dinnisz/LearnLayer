@@ -139,6 +139,16 @@ struct FastTranscriptionTests {
         #expect(FastTranscription.transcription(fromContent: #"{"question":[]}"#)?.isUsable == false)
     }
 
+    @Test func theFastModelIsToldToReadOnlyThePictureInItsOwnWords() {
+        let prompt = FastTranscription.system
+        #expect(prompt.contains("Transcribe only what is in the picture"))
+        #expect(prompt.contains("never add a part"))
+        #expect(prompt.contains("\"arcsen\""))
+        #expect(prompt.contains("never \"sin\", \"arcsin\" or \"arcsec\""))
+        // Readings saved under the old prompt are not reused.
+        #expect(FastTranscription.promptVersion == "fq4")
+    }
+
     @Test func theFastModelIsPricedAsTheCheapModelItIs() {
         let price = ModelPrice.estimate(model: FastTranscription.model, promptTokens: 10_000, completionTokens: 2_000, cachedTokens: 0, totalTokens: 12_000)
         #expect(price < 0.005)  // unknown models are priced as Sonnet (about $0.04 here)

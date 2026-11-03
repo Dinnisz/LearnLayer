@@ -95,6 +95,50 @@ struct PartStemReadTests {
         #expect(read.modelImages.count == 2)
     }
 
+    /// The words the page prints in a region the model's picture is drawn from.
+    private func printed(in read: PDFQuestionRead) -> [String] {
+        read.modelRegions.map { read.page.selection(for: $0)?.string ?? "" }
+    }
+
+    @Test func thePartsPicturesHoldTheStemAndThePartOnly() throws {
+        let read = try read(at: CGPoint(x: 120, y: 393))
+        let seen = printed(in: read)
+        #expect(seen.count == 2)
+        #expect(seen[0].contains("3. Considere"))
+        #expect(seen[0].contains("(cosh x)"))
+        #expect(seen[1].contains("(ii) A funcao"))
+        #expect(seen[1].contains("f' de f em x < 0."))
+        let all = seen.joined(separator: "\n")
+        #expect(!all.contains("(i) A funcao"))
+        #expect(!all.contains("(iii)"))
+        #expect(!all.contains("4. Sejam"))
+    }
+
+    @Test func aQuestionsPictureStopsBeforeTheNextQuestion() throws {
+        // Kept alive: a page holds its document weakly, and the detector reads nothing from a page without one.
+        let document = try document()
+        let page = try #require(document.page(at: 0))
+        let all = QuestionDetector.questions(on: page)
+        let two = try #require(all.first { $0.label == "2" })
+        let regions = PDFQuestionRead.modelRegions(stem: nil, area: PDFQuestionRead.questionArea(of: two, among: all), figures: [])
+        #expect(regions.count == 1)
+        let seen = regions.map { page.selection(for: $0)?.string ?? "" }.joined(separator: "\n")
+        #expect(seen.contains("2. Usando"))
+        #expect(seen.contains("n(n + 1)"))
+        #expect(!seen.contains("Considere"))
+    }
+
+    @Test func theModelsPicturesHaveNoMarginAboveOrBelow() throws {
+        let read = try read(at: CGPoint(x: 120, y: 393))
+        #expect(read.modelImages.count == read.modelRegions.count)
+        for (data, region) in zip(read.modelImages, read.modelRegions) {
+            let image = try #require(NSBitmapImageRep(data: data))
+            // The page is 520 points wide, drawn at 2 pixels a point: the picture is the region's height exactly.
+            #expect(abs(image.pixelsHigh - Int(region.height * 2)) <= 1)
+            #expect(image.pixelsWide == 1040)
+        }
+    }
+
     @Test func aFlattenedQuestionHasThePageCropAsItsStandIn() throws {
         let read = try read(at: CGPoint(x: 120, y: 393))
         // Shown in place of «(cosh x) x» until the model's LaTeX arrives: the page's shown area, stem included.

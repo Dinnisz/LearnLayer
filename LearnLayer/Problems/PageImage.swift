@@ -10,10 +10,10 @@ import PDFKit
 /// figure (a circuit, a graph, a table) and not only the text.
 enum PageImage {
     /// JPEG of `rect` on `page` (PDF points), widened to the page's width so a
-    /// figure beside the text is included. At most `maxPixels` on a side.
-    static func jpeg(of rect: CGRect, on page: PDFPage, maxPixels: CGFloat = 1600) -> Data? {
+    /// figure beside the text is included, and by `margin` above and below. At most `maxPixels` on a side.
+    static func jpeg(of rect: CGRect, on page: PDFPage, maxPixels: CGFloat = 1600, margin: CGFloat = 12) -> Data? {
         let media = page.bounds(for: .mediaBox)
-        let region = CGRect(x: media.minX, y: rect.minY - 12, width: media.width, height: rect.height + 24).intersection(media)
+        let region = CGRect(x: media.minX, y: rect.minY - margin, width: media.width, height: rect.height + 2 * margin).intersection(media)
         guard region.width > 0, region.height > 0 else { return nil }
         let scale = min(2, maxPixels / max(region.width, region.height))
         let width = Int(region.width * scale), height = Int(region.height * scale)
