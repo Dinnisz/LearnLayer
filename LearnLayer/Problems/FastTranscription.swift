@@ -77,6 +77,16 @@ enum FastTranscription {
         }
     }
 
+    /// The reading of `images` if it is of the clicked part (`isOfPart`); one of another part is set aside and the
+    /// model asked once more, that answer kept nowhere. Nil when neither is of the part.
+    static func transcription(for images: [Data], ofPart isOfPart: (QuestionTranscription) -> Bool) async -> QuestionTranscription? {
+        guard let found = await transcription(for: images) else { return nil }
+        if isOfPart(found) { return found }
+        guard let content = try? await reply(for: images), let again = transcription(fromContent: content),
+              again.isUsable, isOfPart(again) else { return nil }
+        return again
+    }
+
     enum Failure: LocalizedError {
         case unusable
         var errorDescription: String? { "The fast reading had no question in it." }

@@ -147,6 +147,29 @@ struct PartStemReadTests {
         #expect(abs(crop.size.width / crop.size.height - area.width / area.height) < 0.05)
     }
 
+    @Test func theCropIsTheStemWithThePartUnderItAndNotTheSiblingsBetween() throws {
+        let read = try read(at: CGPoint(x: 120, y: 393))
+        let regions = read.modelRegions
+        #expect(regions.count == 2)
+        // The crop is the model's two pictures stacked: as tall as both, shorter than the page from stem to part, (i) and all.
+        let stacked = PDFQuestionRead.stackedArea(of: regions)
+        #expect(abs(stacked.height - (regions[0].height + regions[1].height)) < 0.01)
+        #expect(regions[0].union(regions[1]).height > stacked.height + 10)
+        #expect(abs(read.screenFrame.height - stacked.height * 1.2) < 1)
+        #expect(abs(read.screenFrame.width - stacked.width * 1.2) < 1)
+        let bitmap = try #require(read.crop.flatMap(NSBitmapImageRep.init(data:)))
+        let scale = min(3, 2400 / max(stacked.width, stacked.height))
+        #expect(abs(bitmap.pixelsHigh - Int(stacked.height * scale)) <= 1)
+        // What it shows: the statement and (ii), never (i), which the page prints between them.
+        let seen = ScreenText.recognize(in: bitmap)
+        #expect(seen.contains("Considere"))
+        #expect(seen.contains("diferenci"))
+        #expect(!seen.contains("prolong"))
+        #expect(!seen.contains("Averigue"))
+        // The fast reading must carry this part's label.
+        #expect(QuestionTranscription.part(ofLabel: read.exam.label, group: read.exam.group) == "ii")
+    }
+
     @Test func plainTextHasNoCrop() throws {
         let plain = try read(at: CGPoint(x: 60, y: 323))
         #expect(!plain.textIsFlattened)

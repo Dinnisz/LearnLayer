@@ -554,10 +554,13 @@ final class AnywhereController {
     private func awaitModelReading(of session: QuestionSession, pdf: PDFQuestionRead, width: CGFloat, fontSize: CGFloat) {
         let reading = pdf.exam.text
         let figures = pdf.transcription.blocks.filter(\.isFigure)
-        session.acceptsFastTranscription = { $0.isUsable && $0.agrees(withReading: reading) }
+        // A reading of a sibling part (the model read the wrong one) is never shown for the part clicked: the crop stays.
+        let part = QuestionTranscription.part(ofLabel: pdf.exam.label, group: pdf.exam.group)
+        session.fastTranscriptionPart = part
+        session.acceptsFastTranscription = { $0.isUsable && $0.isOf(part: part) && $0.agrees(withReading: reading) }
         session.onTranscription = { [weak self, weak session] found in
             guard let self, let session, self.model.question?.session === session,
-                  let found, found.isUsable, found.agrees(withReading: reading),
+                  let found, found.isUsable, found.isOf(part: part), found.agrees(withReading: reading),
                   let typeset = RenderedQuestion.make(
                       found.replacingFigures(with: figures), picture: pdf.picture, detected: pdf.figureBoxes, width: width,
                       pictureWidth: pdf.pictureWidth, fontSize: fontSize, vector: pdf.lookup

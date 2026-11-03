@@ -525,6 +525,9 @@ final class QuestionSession: SpotlightSession {
     /// What the fast reading must pass to be shown at once (the app sets the check against the
     /// Mac's own numbers); one that fails waits for the solve's transcription instead.
     @ObservationIgnored var acceptsFastTranscription: (QuestionTranscription) -> Bool = { $0.isUsable }
+    /// The part clicked ("ii"), when the picture is of one: a fast reading of another part is set aside and the
+    /// fast model asked once more. Nil: any part.
+    @ObservationIgnored var fastTranscriptionPart: String?
     /// The transcription's text, once the app shows the question typeset from it.
     var shownStatement: String?
     @ObservationIgnored private var transcriptionSettled = false
@@ -554,8 +557,10 @@ final class QuestionSession: SpotlightSession {
            SolutionProvider.cached(groupText: requestText, figureNote: figureNote, images: images, route: saved)?.question?.isUsable == true {
             return
         }
+        let part = fastTranscriptionPart
         fastTask = Task { [weak self, images] in
-            guard let found = await FastTranscription.transcription(for: images), !Task.isCancelled, let self else { return }
+            guard let found = await FastTranscription.transcription(for: images, ofPart: { $0.isOf(part: part) }),
+                  !Task.isCancelled, let self else { return }
             self.offerFastTranscription(found)
         }
     }

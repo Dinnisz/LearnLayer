@@ -364,6 +364,75 @@ struct FastTranscriptionTests {
         }
     }
 
+    // MARK: The clicked part
+
+    private static let partThree = #"{"type":"text","text":"3. Considere a função f definida por","box":[0,0,1000,300],"caption":null}"#
+    private static let readsPartThree = #"{"question":[\#(partThree),{"type":"text","text":"(iii) Averigue a existência de extremos locais de $f$ em $x < 0$.","box":[0,300,1000,600],"caption":null}]}"#
+    private static let readsPartTwo = #"{"question":[\#(partThree),{"type":"text","text":"(ii) A função f é diferenciável? Determine f' em $x < 0$.","box":[0,300,1000,600],"caption":null}]}"#
+
+    @Test func aReadingIsOfThePartWhoseLabelItCarriesAndOfNoOther() throws {
+        let three = try #require(FastTranscription.transcription(fromContent: Self.readsPartThree))
+        let two = try #require(FastTranscription.transcription(fromContent: Self.readsPartTwo))
+        #expect(three.partLabels == ["iii"])
+        #expect(two.partLabels == ["ii"])
+        #expect(two.isOf(part: "ii"))
+        #expect(!three.isOf(part: "ii"))
+        // Nothing to check for a whole question.
+        #expect(three.isOf(part: nil))
+        // Two parts in one reading, or no label at all, is not the clicked part's.
+        #expect(!QuestionTranscription(blocks: two.blocks + [.init(type: "text", text: "(iii) Averigue.")]).isOf(part: "ii"))
+        #expect(!QuestionTranscription(blocks: [.init(type: "text", text: "A função f é diferenciável?")]).isOf(part: "ii"))
+        // "3(ii)" and "ii)" open a part; "f (x) = …", an option "A) …" and a "(i)" quoted mid-line do not.
+        #expect(QuestionTranscription(blocks: [.init(type: "text", text: "3(ii) Determine f'.")]).partLabels == ["ii"])
+        #expect(QuestionTranscription(blocks: [.init(type: "text", text: "ii) Determine f'.")]).partLabels == ["ii"])
+        #expect(QuestionTranscription(blocks: [.init(type: "text", text: "f (x) = x, se x > 0\nA) 2\nUse o resultado de (i).")]).partLabels.isEmpty)
+        #expect(QuestionTranscription.part(ofLabel: "3(ii)", group: "3") == "ii")
+        #expect(QuestionTranscription.part(ofLabel: "3", group: "3") == nil)
+    }
+
+    @Test func aReadingOfAnotherPartIsAskedForOnceMoreAndThatAnswerIsNotKept() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in
+            calls.value += 1
+            return calls.value == 1 ? Self.readsPartThree : Self.readsPartTwo
+        }) {
+            let images = picture()
+            let found = await FastTranscription.transcription(for: images, ofPart: { $0.isOf(part: "ii") })
+            #expect(found?.partLabels == ["ii"])
+            #expect(calls.value == 2)
+            // The retry's answer is kept nowhere: the saved reading is still the first one.
+            #expect(await FastTranscription.transcription(for: images)?.partLabels == ["iii"])
+            #expect(calls.value == 2)
+        }
+    }
+
+    @Test func aReadingOfAnotherPartTwiceIsNothing() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; return Self.readsPartThree }) {
+            let found = await FastTranscription.transcription(for: picture(), ofPart: { $0.isOf(part: "ii") })
+            #expect(found == nil)
+            #expect(calls.value == 2)
+        }
+    }
+
+    @Test func theSessionShowsOnlyTheClickedPartsReading() async throws {
+        let calls = Counter()
+        try await scripted(solveDelay: 0.6, fast: { _ in
+            calls.value += 1
+            return calls.value == 1 ? Self.readsPartThree : Self.readsPartTwo
+        }) {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            session.fastTranscriptionPart = "ii"
+            let handover = listening(session)
+            session.load()
+            try await wait(!handover.received.isEmpty)
+            #expect(handover.text?.contains("(ii) A função") == true)
+            #expect(handover.text?.contains("(iii)") == false)
+            try await settled(session)
+            #expect(handover.received.count == 1)
+        }
+    }
+
     private final class Counter: @unchecked Sendable {
         var value = 0
     }
