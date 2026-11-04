@@ -490,6 +490,10 @@ final class AnywhereController {
             } else {
                 ink = page
             }
+        } else if readsFlattened {
+            // No crop to stand in: still never the garbled text, only the placeholder until the reading arrives.
+            ink = RenderedQuestion.placeholder(size: frame.size)
+            isPlaceholder = true
         } else if let pdf, let typeset = RenderedQuestion.make(
             pdf.transcription, picture: pdf.picture, detected: pdf.figureBoxes, width: width, pictureWidth: pdf.pictureWidth,
             fontSize: fontSize(on: screen), vector: pdf.lookup

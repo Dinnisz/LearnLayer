@@ -7,7 +7,8 @@ import Foundation
 
 /// Spots a PDF text layer whose maths or figure came out as debris, which `FlattenedMath` does not catch:
 /// the pieces of a tall bracket («⌠ | { | ⌡»), a matrix read row by row («( \1 0−1 1 0−1 \ )», «0 2 0»),
-/// an exponent glued to its base («eAt», «= x2»), a circuit's labels in the sentence («X 1 CLK 1J 1K C1 Q1»).
+/// an exponent glued to its base («eAt», «= x2», «(−1)n»), a set or root the line cannot hold («{x∈R : …}»,
+/// «]−√2,√2[∪{2}»), a circuit's labels in the sentence («X 1 CLK 1J 1K C1 Q1»).
 /// Such text is not shown as it is: the question is read from its picture (`LocalQuestionReader`, then the
 /// cloud's fast reading).
 nonisolated enum TextLayerMath {
@@ -26,11 +27,21 @@ nonisolated enum TextLayerMath {
         func has(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
         // A backslash before a digit, a space or a bracket is a matrix's bracket, not LaTeX («\{0}» is a set).
         if has(#"\\(?=[\s\d)]|$)"#) { return true }
-        // An exponent set on the line: «eAt», «= x2».
-        if has(#"\be[A-Z][a-z]\b"#) || has(#"=\s*[a-z][23](?![\w(])"#) { return true }
+        // An exponent set on the line: «eAt», «= x2», «(2−x2)», «(−1)n», «(x+1)2».
+        if has(#"\be[A-Z][a-z]\b"#) || has(#"(?:=\s*|[−\-+*/·(])[a-z][23](?![\w(])"#) || has(#"\)(?:[a-z]|[23])(?![\w(])"#) {
+            return true
+        }
+        // A set or a root the line cannot hold: set-builder «{x∈R : …}», a union «[∪{2}», a root «√2» (its bar is lost).
+        if has(#"\{[^{}]*∈[^{}]*[:|]"#) || has(#"[\[\]{}()]\s*∪|∪\s*[\[\]{(]"#) || text.contains("√") { return true }
         let tokens = text.split(whereSeparator: \.isWhitespace).map(String.init)
         // Bars that stand alone are the middle of a tall bracket.
         if tokens.filter({ $0 == "|" }).count >= 2 { return true }
+        // A lone letter right after a closing brace or bracket is an exponent or index fallen off its line («} n»).
+        for (previous, token) in zip(tokens, tokens.dropFirst())
+        where token.count == 1 && token.first?.isLetter == true && !shortWords.contains(token.lowercased())
+            && (previous.last == "}" || previous.last == "]") {
+            return true
+        }
         // A matrix row: three or more lone digits in a row.
         if run(in: tokens, length: 3, where: { $0.range(of: #"^[−-]?\d$"#, options: .regularExpression) != nil }) { return true }
         // A figure's labels: «CLK», «1J», «C1», «Q0», «Z», at least two with a letter and a digit.
