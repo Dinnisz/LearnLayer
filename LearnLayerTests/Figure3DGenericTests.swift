@@ -184,4 +184,19 @@ struct Figure3DGenericTests {
         #expect(SolidCheck.values(in: "V = \\frac{7\\pi}{15}").contains { abs($0 - 7 * .pi / 15) < 1e-9 })
         #expect(SolidCheck.values(in: "V = 6 cubic units.") == [6])
     }
+
+    @Test func theStatementsAxisRepairsARevolution() throws {
+        #expect(SolidCheck.axis(in: "Calcule o volume do sólido obtido pela rotação, em torno do eixo Oy, da região") == .vertical(0))
+        #expect(SolidCheck.axis(in: "obtido pela rotação, em torno da reta y = −1, da região") == .horizontal(-1))
+        #expect(SolidCheck.axis(in: "rotating the region about the line x = 2") == .vertical(2))
+        #expect(SolidCheck.axis(in: "em torno do eixo Ox") == .horizontal(0))
+        #expect(SolidCheck.axis(in: "Calcule a área.") == nil)
+        let aboutOx = try #require(solid(#"{"kind":"revolution","f":"x^2","a":0,"b":2}"#))
+        let statement = "Calcule o volume do sólido obtido pela rotação, em torno do eixo Oy, da região limitada por y = x^2, pelo eixo Ox e pela reta x = 2."
+        let fixed = try #require(SolidCheck.repaired(aboutOx, statement: statement, answer: "V = 8π"))
+        #expect(fixed.kind == .revolution(f: SafeFormula("x^2", variables: ["x"])!, g: nil, axis: .vertical(0), a: 0, b: 2))
+        #expect(fixed.premade.flatMap { GenericSolid(params: $0.params) } == fixed)
+        // Turning it does not make 5π: no repair.
+        #expect(SolidCheck.repaired(aboutOx, statement: statement, answer: "V = 5π") == nil)
+    }
 }

@@ -105,6 +105,22 @@ struct GenericSolid: Equatable {
     var kind: Kind
     var planes: [Plane]
 
+    /// Back to the premade's params (for a repaired solid).
+    var premade: PremadeFigure? {
+        typealias Value = PremadeFigure.PremadeValue
+        guard case .revolution(let f, let g, let axis, let a, let b) = kind else { return nil }
+        var params: [String: Value] = ["kind": .string("revolution"), "f": .string(f.text), "a": .number(a), "b": .number(b)]
+        if let g { params["g"] = .string(g.text) }
+        switch axis {
+        case .horizontal(let k): params["axis"] = .string("x"); params["k"] = .number(k)
+        case .vertical(let k): params["axis"] = .string("y"); params["k"] = .number(k)
+        }
+        if !planes.isEmpty {
+            params["planes"] = .array(planes.map { .object([["x", "y", "z"][$0.axis]: .number($0.value)]) })
+        }
+        return PremadeFigure(type: Self.premadeType, params: params)
+    }
+
     init(kind: Kind, planes: [Plane] = []) {
         self.kind = kind
         self.planes = planes
@@ -826,6 +842,32 @@ enum SolidCheck {
             }
         }
         return found
+    }
+
+    /// The axis of rotation the statement names ("em torno do eixo Oy", "about the line y = -1"), if one.
+    static func axis(in statement: String) -> GenericSolid.Axis? {
+        let folded = statement.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+            .replacingOccurrences(of: "−", with: "-")
+        func number(after pattern: String) -> Double? {
+            guard let range = folded.range(of: pattern + #"\s*=\s*(-?\d+(?:[.,]\d+)?)"#, options: .regularExpression) else { return nil }
+            let text = folded[range].split(separator: "=").last.map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".") }
+            return text.flatMap(Double.init)
+        }
+        let around = #"(em torno d[ao]|about|around|rotating .{0,40}about|rotacao .{0,40}em torno d[ao])\s+"#
+        if let k = number(after: around + #"(the\s+)?(reta|line)\s+y"#) { return .horizontal(k) }
+        if let k = number(after: around + #"(the\s+)?(reta|line)\s+x"#) { return .vertical(k) }
+        if folded.range(of: around + #"(eixo\s+(oy|dos\s+yy|y)|(the\s+)?y-axis)"#, options: .regularExpression) != nil { return .vertical(0) }
+        if folded.range(of: around + #"(eixo\s+(ox|dos\s+xx|x)|(the\s+)?x-axis)"#, options: .regularExpression) != nil { return .horizontal(0) }
+        return nil
+    }
+
+    /// A revolution about another axis than the statement names, turned about that one when
+    /// its volume then is the answer's; nil when that does not make it agree.
+    static func repaired(_ solid: GenericSolid, statement: String, answer: String) -> GenericSolid? {
+        guard case .revolution(let f, let g, let axis, let a, let b) = solid.kind, let named = Self.axis(in: statement), named != axis else { return nil }
+        let turned = GenericSolid(kind: .revolution(f: f, g: g, axis: named, a: a, b: b), planes: solid.planes)
+        guard GenericSolidBuilder.build(turned) != nil, agrees(turned, answer: answer) == true else { return nil }
+        return turned
     }
 
     /// true: it matches; false: the answer gives a different volume; nil: nothing to check.

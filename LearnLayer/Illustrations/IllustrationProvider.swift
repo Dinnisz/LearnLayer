@@ -100,6 +100,23 @@ enum IllustrationProvider {
                     premade.params["kind"] = .string("revolution")
                     reply.premade = premade
                 }
+                #if DEBUG
+                print("[figure] attempt \(attempt) premade \(reply.premade.map { "\($0.type) \($0.params)" } ?? "nil"), \(reply.elements.count) elements")
+                #endif
+                // A question that wants its solid or circuit in 3D gets a 3D figure or none: a 2D stand-in
+                // (a sphere for a solid of sections, a flat curve) would show another object.
+                if FigureTopic.wants3D(groupText), Figure3DSpec(premade: reply.premade) == nil {
+                    guard attempt == 0 else { throw Failure.notDrawable }
+                    note = "This question's figure must be 3D: reply with premade \"solid3d\" (the solid from its equations) "
+                        + "or \"circuit\" (its netlist), \"elements\": [], \"template\": null."
+                    continue
+                }
+                // Turned about another axis than the statement names: about that one, when the volume then agrees.
+                if let premade = reply.premade, case .generic(let solid)? = Figure3DSpec(premade: premade)?.shape,
+                   SolidCheck.agrees(solid, answer: part.answer.text) == false,
+                   let fixed = SolidCheck.repaired(solid, statement: groupText, answer: part.answer.text)?.premade {
+                    reply.premade = fixed
+                }
                 // A solid must have the volume the answer gives (the right axis, both curves, the interval).
                 if let premade = reply.premade, case .generic(let solid)? = Figure3DSpec(premade: premade)?.shape,
                    SolidCheck.agrees(solid, answer: part.answer.text) == false {
