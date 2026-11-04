@@ -61,4 +61,32 @@ struct FigureTopicTests {
         #expect(FigureTopic.wants3D("Calcule a área da região limitada por y = x².") == false)
         #expect(FigureTopic.shouldDraw(topic: .function, modelAsked: false, questionText: volume, subjectAllows: true, diagramAid: false))
     }
+
+    /// The ICSE Q1 statement as the app read it before (math letters dropped, Ω as "W", values loose).
+    static let icseQ1Scrambled = "Questão 1 − O circuito da figura, visto dos terminais a e b, é equivalente a uma\nresistência de valor:\nA.  = 6,5 Ω\na\nB.  = 21/13 Ω\n1 kW\nC.  = 3 Ω\n2 kW 1,5 kW\nD. Nenhuma das respostas anteriores\nb"
+
+    @Test func scrambledCircuitStatementsAreCircuits() {
+        #expect(FigureTopic.isCircuit(Self.icseQ1Scrambled))
+        #expect(FigureTopic.wants3D(Self.icseQ1Scrambled))
+        #expect(FigureTopic.isCircuit("Considere o circuito da figura e escolha os parâmetros que caracterizam o seu equivalente de Thévenin, visto dos terminais a-b.\n1 kW\n2 kW\n3 mA"))
+        #expect(FigureTopic.isCircuit("O gerador de tensão foi ligado há muito tempo. V1 = 20 V, L5 = 10 mH, R2 = 75 kΩ"))
+        #expect(FigureTopic.isCircuit("Duas resistências de 4 Ω e 6 Ω estão ligadas em paralelo."))
+        #expect(FigureTopic.isCircuit("Find the equivalent resistance between terminals a and b."))
+        #expect(FigureTopic.isCircuit("A 10 μF capacitor charges through a 2 kΩ resistor from a 12 V battery."))
+    }
+
+    @Test func notCircuits() {
+        #expect(!FigureTopic.isCircuit("Considere a pilha implementada com uma lista ligada. Quantos nós tem?"))
+        #expect(!FigureTopic.isCircuit("Estude a natureza da série geométrica de razão 1/2."))
+        #expect(!FigureTopic.isCircuit("Um projétil é lançado a 20 m/s; despreze a resistência do ar."))
+        #expect(!FigureTopic.isCircuit("Uma lâmpada de 60 W está ligada durante 2 h. Qual a energia consumida?"))
+        #expect(!FigureTopic.isCircuit("Calcule o volume do sólido de revolução."))
+        #expect(!FigureTopic.isCircuit("Questão 2 A. f(x) = x² B. g(x) = 2x"))
+    }
+
+    @Test func symbolFontOhmsAreReadBackOnlyAboutResistance() {
+        #expect(TextNormalizer.symbolFontOhms("visto dos terminais a e b\n1 kW\n1,5 kW") == "visto dos terminais a e b\n1 kΩ\n1,5 kΩ")
+        #expect(TextNormalizer.symbolFontOhms("A resistência de 10 Ω dissipa 5 W.") == "A resistência de 10 Ω dissipa 5 W.")
+        #expect(TextNormalizer.symbolFontOhms("Uma lâmpada de 60 W.") == "Uma lâmpada de 60 W.")
+    }
 }

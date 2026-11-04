@@ -102,8 +102,34 @@ enum FigureTopic: String, Codable {
         let revolution = ["solido de revolucao", "solid of revolution", "volume of revolution"].contains { folded.contains($0) }
             || (folded.contains("volume") && (folded.contains("rotacao") || folded.contains("rotation") || folded.contains("revolution")
                 || (folded.contains("rotating") && folded.contains("about") && folded.contains("axis"))))
-        let circuit = ["circuito eletrico", "circuito electrico", "electric circuit", "electrical circuit"].contains { folded.contains($0) }
-        return revolution || circuit
+        return revolution || isCircuit(questionText)
+    }
+
+    /// An electric circuit, from the words, the units or the parts, even when the PDF's
+    /// text is scrambled (labels and values loose between the options, Ω read as "W").
+    static func isCircuit(_ questionText: String) -> Bool {
+        let folded = fold(questionText)
+        if ["circuito eletrico", "circuito electrico", "electric circuit", "electrical circuit", "resistencia equivalente",
+            "equivalent resistance", "equivalente de thevenin", "equivalente de norton", "thevenin equivalent", "norton equivalent",
+            "lei de ohm", "ohm's law", "leis de kirchhoff", "kirchhoff"].contains(where: { folded.contains($0) }) {
+            return true
+        }
+        let parts = ["resistencia", "resistor", "condensador", "capacitor", "bobina", "indutor", "inductor", "fonte de tensao",
+                     "fonte de corrente", "voltage source", "current source", "gerador de tensao", "pilha", "bateria", "battery",
+                     "amperimetro", "voltimetro", "ammeter", "voltmeter", "lampada", "interruptor"]
+        // Values with electrical units: 2 kΩ, 1,5 kW (Ω in the Symbol font), 10 mH, 3 mA, 12 V, 4 μF.
+        // W counts only when the statement is not about power or energy (there it is watts).
+        let aboutPower = ["potencia", "power", "energia", "energy", "consum", "kwh", "dissip"].contains { folded.contains($0) }
+        let unitPattern = aboutPower ? #"\d\s*(k|m|μ|u|n|p|M)?\s*(Ω|ohm|H\b|A\b|V\b|F\b)"# : #"\d\s*(k|m|μ|u|n|p|M)?\s*(Ω|ohm|W\b|H\b|A\b|V\b|F\b)"#
+        let units = questionText.ranges(of: try! Regex(unitPattern)).count
+        let ohms = questionText.filter { $0 == "Ω" }.count
+        let namesPart = parts.contains { folded.contains($0) }
+        let wiring = ["serie", "paralelo", "series", "parallel", "terminais", "terminals", "visto dos", "seen from", "malha", "mesh"]
+            .contains { folded.contains($0) }
+        let saysCircuit = folded.range(of: #"\b(circuito|circuit|circuits|circuitos)\b"#, options: .regularExpression) != nil
+        if saysCircuit && (namesPart || units > 0 || wiring) { return true }
+        if namesPart && (units > 0 || wiring) { return true }
+        return ohms >= 2
     }
 
     private static func fold(_ text: String) -> String {

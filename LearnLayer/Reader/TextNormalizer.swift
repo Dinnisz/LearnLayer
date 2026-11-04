@@ -36,6 +36,18 @@ enum TextNormalizer {
         return String(output)
     }
 
+    /// Circuit figures set in the Symbol font write Ω with the "W" key, so PDFKit reads
+    /// "1 kΩ" as "1 kW". In a statement about resistances (and not about power), a value
+    /// followed by W, kW or MW is read back as ohms.
+    static func symbolFontOhms(_ text: String) -> String {
+        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en"))
+        let aboutResistance = folded.contains("resist") || folded.contains("Ω") || folded.contains("ohm")
+            || folded.contains("terminais") || folded.contains("terminals") || folded.contains("thevenin") || folded.contains("norton")
+        let aboutPower = ["potencia", "power", "watt", "energia", "energy", "consumo", "lampada de", "kwh", "dissip", "aquec", "heat", "calor", "rendimento", "efficien"].contains { folded.contains($0) }
+        guard aboutResistance, !aboutPower else { return text }
+        return text.replacingOccurrences(of: #"(\d)(\s*)([kKmM]?)W\b"#, with: "$1$2$3Ω", options: .regularExpression)
+    }
+
     static func normalize(_ text: String) -> String {
         let characters = Array(mathLettersToPlain(text))
         var result = ""
@@ -71,7 +83,7 @@ enum TextNormalizer {
             }
             index += 1
         }
-        return joiningBrokenLines(result)
+        return symbolFontOhms(joiningBrokenLines(result))
             .replacingOccurrences(of: "ϵ", with: "ε")
             .replacingOccurrences(of: "\u{FFFD}", with: "")
             .precomposedStringWithCanonicalMapping

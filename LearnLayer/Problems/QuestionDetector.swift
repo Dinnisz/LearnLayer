@@ -542,18 +542,20 @@ enum QuestionDetector {
         var glyphs: [PDFReadingOrder.Glyph] = []
         var index = range.location
         while index < NSMaxRange(range) {
-            let ch = string.substring(with: NSRange(location: index, length: 1))
+            // A whole character: maths letters (𝑘, 𝑅) are two UTF-16 units, and half of one is dropped.
+            let unit = string.rangeOfComposedCharacterSequence(at: index)
+            let ch = TextNormalizer.mathLettersToPlain(string.substring(with: unit))
             if ch == "\n" || ch == "\r" {
                 glyphs.append(.init(x: 0, y: 0, character: "\n"))
-                index += 1
+                index = NSMaxRange(unit)
                 continue
             }
-            let bounds = page.selection(for: NSRange(location: index, length: 1))?.bounds(for: page)
+            let bounds = page.selection(for: unit)?.bounds(for: page)
             let placed = (bounds?.width ?? 0) > 0 || (bounds?.height ?? 0) > 0
             let x = placed ? Double(bounds!.minX) : Double(index)
             let y = placed ? Double(bounds!.midY) : 0
             glyphs.append(.init(x: x, y: y, character: ch))
-            index += 1
+            index = NSMaxRange(unit)
         }
         glyphs = PDFReadingOrder.inserting(operators(among: glyphs, on: page), into: glyphs)
         let assembled = PDFReadingOrder.stemBeforeOptions(PDFReadingOrder.assemble(glyphs))

@@ -140,7 +140,7 @@ enum ProblemPrompt {
         solid_of_revolution (params f, a, b), solid_washer_x_x2, solid_sphere_plane_cut, \
         solid3d (any solid from its equations: params kind "revolution" {f, g?, axis "x"|"y", k?, a, b}, "surface" {z(x,y), x:[x0,x1], y:[y0,y1]}, "parametric" {x,y,z in u,v; u, v ranges}, "bounded" {top, bottom?, x range, y range or ylow(x)/yhigh(x)}, "sections" {f, g?, a, b, section "square"|"semicircle"|"triangle"}; optional planes [{"x"|"y"|"z": c}]; ASCII formulas, prefer it over the fixed solid ids whenever they do not match exactly); \
         for electric circuits circuit_series_rc, circuit_parallel_resistors, \
-        circuit_series_lamp_switch, or circuit (params netlist). When the part is one of \
+        circuit_series_lamp_switch, or circuit (params netlist, values in SI units, terminals ["a","b"] when looking in from two terminals; the netlist copies the figure node by node). When the part is one of \
         these, a card may set "yaw" (degrees to turn the figure), "figureHighlight" (the \
         part id the step is about, e.g. "R1"; for solid3d the parts are region, curve, curve2, axis, surface, inner, ends, section (the disc, washer or shell), cutPlane) and "assembleStep" (how many parts are \
         shown); otherwise all three null. Colour the terms of the main variable with \\color{accent}{...} \

@@ -1551,8 +1551,17 @@ final class QuestionSession: SpotlightSession {
         illustrationState = .loading
         illustrationTask = Task { [question, solution] in
             do {
-                let drawn = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: solution?.figure)
+                var drawn = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: solution?.figure)
                 guard !Task.isCancelled else { return }
+                // A circuit is checked against the answer: the resistance between its terminals
+                // must be the one the solution gives (or the same in kΩ), else it is not shown.
+                if let premade = drawn.premade, CircuitSpec(premade: premade) != nil {
+                    guard let checked = CircuitCheck.reconcile(premade, answer: part.answer.text) else {
+                        illustrationState = .failed
+                        return
+                    }
+                    drawn.premade = checked
+                }
                 illustration = CompiledIllustration(drawn)
                 // Not drawable as asked (free-form refused, a template that doesn't compile): say so.
                 illustrationState = drawn.elements.isEmpty ? (drawn.rejected == true ? .failed : .empty) : .ready

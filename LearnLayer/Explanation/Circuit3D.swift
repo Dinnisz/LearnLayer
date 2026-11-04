@@ -13,6 +13,18 @@ import simd
 struct CircuitSpec: Equatable {
     enum Kind: String, CaseIterable {
         case battery, resistor, capacitor, lamp, `switch`, wire
+        /// A coil (a short in DC).
+        case inductor
+        /// An ideal current source: `value` amperes from `from` through itself to `to`.
+        case currentSource = "currentsource"
+
+        /// The kind a model wrote, in any case, with underscores or a common synonym.
+        init?(written: String) {
+            let key = written.lowercased().replacingOccurrences(of: "_", with: "").replacingOccurrences(of: " ", with: "")
+            let synonyms = ["coil": "inductor", "bobina": "inductor", "resistance": "resistor", "isource": "currentsource",
+                            "voltagesource": "battery", "source": "battery", "cell": "battery", "bulb": "lamp", "condensador": "capacitor"]
+            self.init(rawValue: synonyms[key] ?? key)
+        }
     }
 
     struct Component: Equatable {
@@ -41,6 +53,8 @@ struct CircuitSpec: Equatable {
     /// With a capacitor: it charges on screen with this time constant, in seconds of
     /// animation (the real RC is usually far too quick to watch). Nil: no charging.
     var chargeTau: Double?
+    /// The two open ends the question looks in from ("visto dos terminais a e b"), if any.
+    var terminals: [String]?
 
     static let templates: [String: CircuitSpec] = [
         seriesRC: CircuitSpec(nodes: ["a", "b", "c", "d"], components: [
@@ -107,7 +121,7 @@ struct CircuitSpec: Equatable {
         var used: Set<String> = []
         for (index, item) in list.prefix(24).enumerated() {
             guard let object = item.asObject,
-                  let kind = object["kind"]?.string.flatMap({ Kind(rawValue: $0.lowercased()) }),
+                  let kind = object["kind"]?.string.flatMap({ Kind(written: $0) }),
                   let from = object["from"]?.string, let to = object["to"]?.string, !from.isEmpty, !to.isEmpty, from != to
             else { continue }
             var id = object["id"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? "\(kind.rawValue)\(index + 1)"
@@ -129,8 +143,15 @@ struct CircuitSpec: Equatable {
             for node in [part.from, part.to] where !names.contains(node) { names.append(node) }
         }
         names = names.filter { name in parts.contains { $0.from == name || $0.to == name } }
+        // A terminal joined to nothing is still a node: it is where the question looks in.
+        let ends = (source["terminals"]?.asArray ?? []).compactMap(\.string)
         guard names.count <= 16 else { return nil }
         self.init(nodes: names, components: parts)
+        if ends.count == 2, ends.allSatisfy(names.contains) { terminals = ends }
+        // The app's own currents where it can solve the circuit, not the model's.
+        if parts.contains(where: { $0.kind == .battery || $0.kind == .currentSource }), let solved = CircuitSolver.currents(self) {
+            for index in components.indices { components[index].current = solved[components[index].id] }
+        }
         if hasCapacitor {
             if let tau = source["tau"]?.number, tau.isFinite, tau > 0 {
                 chargeTau = tau
@@ -141,6 +162,24 @@ struct CircuitSpec: Equatable {
     }
 
     var hasCapacitor: Bool { components.contains { $0.kind == .capacitor } }
+
+    /// Back to a premade the illustration pipeline carries (`circuit` with its netlist).
+    var premade: PremadeFigure {
+        typealias Value = PremadeFigure.PremadeValue
+        let parts: [Value] = components.map { part in
+            var object: [String: Value] = ["id": .string(part.id), "kind": .string(part.kind.rawValue),
+                                           "from": .string(part.from), "to": .string(part.to)]
+            if let value = part.value { object["value"] = .number(value) }
+            if let current = part.current { object["current"] = .number(current) }
+            if let bands = part.bands { object["bands"] = .array(bands.map(Value.string)) }
+            if !part.isClosed { object["closed"] = .bool(false) }
+            return .object(object)
+        }
+        var netlist: [String: Value] = ["nodes": .array(nodes.map(Value.string)), "components": .array(parts)]
+        if let terminals { netlist["terminals"] = .array(terminals.map(Value.string)) }
+        if let chargeTau { netlist["tau"] = .number(chargeTau) }
+        return PremadeFigure(type: Self.generic, params: ["netlist": .object(netlist)])
+    }
 
     /// One loop: as many components as nodes, every node joining exactly two.
     var isSingleLoop: Bool {
@@ -175,6 +214,8 @@ struct CircuitSpec: Equatable {
         case .battery: return engineering(value, unit: "V")
         case .resistor: return engineering(value, unit: "Ω")
         case .capacitor: return engineering(value, unit: "F")
+        case .inductor: return engineering(value, unit: "H")
+        case .currentSource: return engineering(value, unit: "A")
         case .lamp, .switch, .wire: return nil
         }
     }
@@ -419,6 +460,15 @@ final class Circuit3DController {
             pad.simdPosition = point(position, height: 0.02)
             content.addChildNode(pad)
         }
+        // The terminals the question looks in from: an open ring and the node's name.
+        for name in spec.terminals ?? [] {
+            guard let position = layout.nodes[name] else { continue }
+            let ring = SCNNode(geometry: SCNTorus(ringRadius: 0.16, pipeRadius: 0.03))
+            ring.geometry?.materials = [Self.lit(.white)]
+            ring.simdPosition = point(position, height: 0.05)
+            content.addChildNode(ring)
+            content.addChildNode(Self.text(name, at: point(position, height: 0.05) + SIMD3(-0.35, 0.35, 0), size: 0.34))
+        }
         for part in spec.components {
             let built = build(part)
             content.addChildNode(built.outer)
@@ -634,6 +684,32 @@ final class Circuit3DController {
             shape.addChildNode(hinge)
             lead(-0.5, -0.38)
             lead(0.38, 0.5)
+        case .inductor:
+            let copper = Self.lit(NSColor(white: 0.85, alpha: 1))
+            for index in 0..<5 {
+                let turn = SCNNode(geometry: SCNTorus(ringRadius: 0.14, pipeRadius: 0.03))
+                turn.geometry?.materials = [copper]
+                turn.simdPosition = SIMD3(-0.28 + Float(index) * 0.14, 0.16, 0)
+                turn.simdEulerAngles = SIMD3(0, 0, .pi / 2)
+                shape.addChildNode(turn)
+            }
+            lead(-0.5, -0.3)
+            lead(0.3, 0.5)
+        case .currentSource:
+            let ring = SCNNode(geometry: SCNCylinder(radius: 0.3, height: 0.12))
+            ring.geometry?.materials = [Self.lit(NSColor(white: 0.3, alpha: 1))]
+            ring.simdPosition = SIMD3(0, 0.08, 0)
+            shape.addChildNode(ring)
+            // The arrow along the source, from `from` to `to`.
+            let white = Self.lit(NSColor(white: 0.95, alpha: 1))
+            shape.addChildNode(Self.rod(from: SIMD3(-0.18, 0.16, 0), to: SIMD3(0.1, 0.16, 0), radius: 0.025, material: white))
+            let head = SCNNode(geometry: SCNCone(topRadius: 0, bottomRadius: 0.07, height: 0.14))
+            head.geometry?.materials = [white]
+            head.simdPosition = SIMD3(0.16, 0.16, 0)
+            head.simdEulerAngles = SIMD3(0, 0, -.pi / 2)
+            shape.addChildNode(head)
+            lead(-0.5, -0.3)
+            lead(0.3, 0.5)
         case .wire:
             break
         }

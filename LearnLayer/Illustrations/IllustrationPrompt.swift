@@ -25,7 +25,7 @@ enum IllustrationPrompt {
         solid_torus, solid_of_revolution {f, a, b}, solid_washer_x_x2, solid_sphere_plane_cut, \
         solid3d (any solid from its equations: params kind "revolution" {f, g?, axis "x"|"y", k?, a, b}, "surface" {z(x,y), x:[x0,x1], y:[y0,y1]}, "parametric" {x,y,z in u,v; u, v ranges}, "bounded" {top, bottom?, x range, y range or ylow(x)/yhigh(x)}, "sections" {f, g?, a, b, section "square"|"semicircle"|"triangle"}; optional planes [{"x"|"y"|"z": c}]; ASCII formulas, prefer it over the fixed solid ids whenever they do not match exactly); 3D, for \
         electric circuits: circuit_series_rc, circuit_parallel_resistors, circuit_series_lamp_switch, \
-        or circuit {netlist} — and \
+        or circuit {netlist: {components: [{id, kind battery|resistor|capacitor|inductor|lamp|switch|wire|current_source, from, to, value in SI units (V, Ω not kΩ, F, H, A)}], terminals?: ["a","b"]}}: copy the topology of the figure exactly, node by node; give "terminals" when the question looks in from two terminals (equivalent resistance, Thévenin, Norton); the app solves it and refuses a circuit that disagrees with the answer — and \
         "elements": [], "template": null. For a volume or solid of revolution, or an \
         electric circuit, the 3D premade wins: never functionGraph, integralArea, \
         revolutionVolume or simpleCircuit there. Unknown types are ignored; use "template" \
