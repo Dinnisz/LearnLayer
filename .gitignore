@@ -33,3 +33,5 @@ DerivedData/
 
 # Formula model (fetched by Tools/fetch-mathocr-model.sh, ~120 MB)
 LearnLayer/Resources/MathOCR/*.onnx
+LearnLayer/Resources/MathOCR/tokenizer.json
+LearnLayer/Resources/MathOCR/*.partial

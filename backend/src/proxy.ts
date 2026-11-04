@@ -177,9 +177,10 @@ export async function proxyModel(
     return new Response(bytes, { status: upstream.status, headers: passHeaders(upstream) });
   }
 
-  const tapped = tapSSE(upstream.body);
-  c.executionCtx.waitUntil((async () => {
-    const text = await tapped.finished;
+  // The ledger is settled before the stream closes, while the request is still open: work left
+  // for waitUntil after the last byte races the client's next call (and workerd refuses request
+  // streams once the response is done).
+  const tapped = tapSSE(upstream.body, async (text) => {
     const parsed = usageFromSSE(text);
     const usage: ReportedUsage = {
       promptTokens: parsed?.promptTokens ?? 0,
@@ -188,7 +189,8 @@ export async function proxyModel(
     };
     await settle(env, repo, usageId, estimate, usage, now);
     log("ai.done", { userId: account.userId, kind, model: choice.model, status: 200, ms: Date.now() - started, costUsdMicros: usage.costUsdMicros, stream: true });
-  })());
+  });
+  c.executionCtx.waitUntil(tapped.finished);
   return new Response(tapped.stream, { status: upstream.status, headers: passHeaders(upstream) });
 }
 
@@ -238,7 +240,11 @@ function passHeaders(upstream: Response): Headers {
   return headers;
 }
 
-export function tapSSE(source: ReadableStream<Uint8Array>): { stream: ReadableStream<Uint8Array>; finished: Promise<string> } {
+/** Passes the stream through, collecting its text; `onEnd` runs (and is awaited) before the stream closes. */
+export function tapSSE(
+  source: ReadableStream<Uint8Array>,
+  onEnd: (text: string) => Promise<void>,
+): { stream: ReadableStream<Uint8Array>; finished: Promise<string> } {
   let resolve: (text: string) => void = () => {};
   const finished = new Promise<string>((done) => {
     resolve = done;
@@ -251,8 +257,13 @@ export function tapSSE(source: ReadableStream<Uint8Array>): { stream: ReadableSt
         controller.enqueue(chunk);
         text += decoder.decode(chunk, { stream: true });
       },
-      flush() {
+      async flush() {
         text += decoder.decode();
+        try {
+          await onEnd(text);
+        } catch (error) {
+          log("ai.settle_failed", { message: error instanceof Error ? error.message : "settle failed" });
+        }
         resolve(text);
       },
     }),
