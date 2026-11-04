@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import simd
 @testable import LearnLayer
 
 /// The app's own DC analysis of a drawn circuit and its check against the solution.
@@ -110,5 +111,76 @@ struct Circuit3DSolveTests {
         let turned = try #require(CircuitSpec(premade: fixed))
         #expect(abs((CircuitSolver.openCircuitVoltage(turned, between: "a", and: "b") ?? 0) + 3) < 1e-9)
         #expect(CircuitCheck.volts(in: "V_{Th} = -3\\,\\text{V}") == [-3])
+    }
+
+    /// Round 12: the ring put 1 kΩ on top of 1.5 kΩ and ran a wire from a to b.
+    @Test func theIcseQ1BoardHasNoPartOnAnotherAndNoWireThroughANode() throws {
+        let spec = try circuit(#"""
+        {"netlist": {"terminals": ["a", "b"], "components": [
+          {"id": "R1", "kind": "resistor", "from": "a", "to": "n2", "value": 1500},
+          {"id": "R2", "kind": "resistor", "from": "a", "to": "m", "value": 1000},
+          {"id": "R3", "kind": "resistor", "from": "m", "to": "n2", "value": 2000},
+          {"id": "R4", "kind": "resistor", "from": "n2", "to": "b", "value": 2000}]}}
+        """#)
+        let start = Date()
+        let placement = CircuitPlacement.best(spec)
+        #expect(Date().timeIntervalSince(start) < 0.1)
+        var edges: [Set<String>] = []
+        for part in spec.components { edges.append([part.from, part.to]) }
+        let score = try #require(CircuitPlacement.score(placement.cells, edges: edges, terminals: ["a", "b"]))
+        #expect(score.0 < 100)
+        let layout = CircuitLayout(spec)
+        // Bodies apart from one another.
+        let centres = layout.bodies.values.map(\.center)
+        for (i, c) in centres.enumerated() {
+            for d in centres[(i + 1)...] { #expect(simd_distance(c, d) > 0.5) }
+        }
+    }
+
+    @Test func sixNodesAreLaidOutQuickly() throws {
+        let spec = try circuit(#"""
+        {"components": [
+          {"id": "B1", "kind": "battery", "from": "f", "to": "a", "value": 9},
+          {"id": "R1", "kind": "resistor", "from": "a", "to": "b", "value": 100},
+          {"id": "R2", "kind": "resistor", "from": "b", "to": "c", "value": 100},
+          {"id": "R3", "kind": "resistor", "from": "c", "to": "d", "value": 100},
+          {"id": "R4", "kind": "resistor", "from": "d", "to": "e", "value": 100},
+          {"id": "R5", "kind": "resistor", "from": "e", "to": "f", "value": 100},
+          {"id": "R6", "kind": "resistor", "from": "b", "to": "e", "value": 100}]}
+        """#)
+        let start = Date()
+        _ = CircuitLayout(spec)
+        #expect(Date().timeIntervalSince(start) < 0.1)
+    }
+
+    /// Round 12, ICSE Q3: the ground node joins three branches; no wire may end on the battery.
+    @Test func theIcseQ3BoardHasNoWireOnAnotherPart() throws {
+        let spec = try circuit(#"""
+        {"components": [
+          {"id": "V1", "kind": "battery", "from": "0", "to": "n1", "value": 20},
+          {"id": "R2", "kind": "resistor", "from": "n1", "to": "n2", "value": 75000},
+          {"id": "R4", "kind": "resistor", "from": "n2", "to": "0", "value": 50000},
+          {"id": "R3", "kind": "resistor", "from": "n2", "to": "n3", "value": 50000},
+          {"id": "L5", "kind": "inductor", "from": "n3", "to": "0", "value": 0.01}]}
+        """#)
+        let placement = CircuitPlacement.best(spec)
+        let edges = spec.components.map { Set([$0.from, $0.to]) }
+        let score = try #require(CircuitPlacement.score(placement.cells, edges: edges, terminals: []))
+        #expect(score.0 < 100)
+    }
+
+    /// Round 12, ICSE Q2: three parts in parallel between t and b sit between aligned nodes.
+    @Test func parallelBranchesAreBetweenAlignedNodes() throws {
+        let spec = try circuit(#"""
+        {"netlist": {"terminals": ["a", "b"], "components": [
+          {"id": "R1", "kind": "resistor", "from": "t", "to": "a", "value": 1000},
+          {"id": "R2", "kind": "resistor", "from": "t", "to": "b", "value": 2000},
+          {"id": "I1", "kind": "current_source", "from": "t", "to": "b", "value": 0.003},
+          {"id": "R3", "kind": "resistor", "from": "t", "to": "b", "value": 2000}]}}
+        """#)
+        let layout = CircuitLayout(spec)
+        let t = try #require(layout.nodes["t"]), b = try #require(layout.nodes["b"])
+        #expect(abs(t.x - b.x) < 1e-9 || abs(t.y - b.y) < 1e-9)
+        #expect(Set(layout.bodies.keys) == ["R1", "R2", "I1", "R3"])
     }
 }

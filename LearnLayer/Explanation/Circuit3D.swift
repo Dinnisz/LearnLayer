@@ -10,7 +10,7 @@ import simd
 /// A circuit the app lays out and builds from a small netlist alone: components between
 /// named nodes, each with its value and the current through it (passed in, never solved).
 /// Drawn by `Figure3DView` like the solids (`Figure3DSpec.Shape.circuit`).
-struct CircuitSpec: Equatable {
+struct CircuitSpec: Hashable {
     enum Kind: String, CaseIterable {
         case battery, resistor, capacitor, lamp, `switch`, wire
         /// A coil (a short in DC).
@@ -27,7 +27,7 @@ struct CircuitSpec: Equatable {
         }
     }
 
-    struct Component: Equatable {
+    struct Component: Hashable {
         var id: String
         var kind: Kind
         var from: String
@@ -293,11 +293,8 @@ struct CircuitLayout: Equatable {
     var bodies: [String: Placement] = [:]
 
     init(_ spec: CircuitSpec) {
-        let top = (spec.nodes.count + 1) / 2
-        for (index, node) in spec.nodes.enumerated() {
-            let cell = index < top ? SIMD2(Double(index), 0) : SIMD2(Double(top - 1 - (index - top)), 1)
-            nodes[node] = cell * Self.spacing
-        }
+        let placement = CircuitPlacement.best(spec)
+        for (node, cell) in placement.cells { nodes[node] = cell * Self.spacing }
         let middle = nodes.values.reduce(SIMD2<Double>(0, 0), +) / Double(max(nodes.count, 1))
         var pairs: [Set<String>: Int] = [:]
         for part in spec.components {
@@ -313,7 +310,13 @@ struct CircuitLayout: Equatable {
                 offset = across * side * Self.parallelStep * Double(rank)
             }
             var points = [a, a + offset]
-            if abs(a.x - b.x) > 1e-9, abs(a.y - b.y) > 1e-9 { points.append(SIMD2(b.x, a.y) + offset) }
+            if abs(a.x - b.x) > 1e-9, abs(a.y - b.y) > 1e-9 {
+                // The same L the search chose, which it drew from the pair's first name (sorted).
+                let first = [part.from, part.to].sorted()[0] == part.from
+                let (p, q) = first ? (a, b) : (b, a)
+                let corner = placement.verticalFirst.contains(pair) ? SIMD2(p.x, q.y) : SIMD2(q.x, p.y)
+                points.append(corner + offset)
+            }
             points += [b + offset, b]
             points = points.reduce(into: []) { kept, point in
                 if kept.last.map({ simd_distance($0, point) < 1e-9 }) != true { kept.append(point) }
@@ -832,4 +835,178 @@ final class Circuit3DController {
 
 private extension Array {
     var nonEmpty: Self? { isEmpty ? nil : self }
+}
+
+/// Where the nodes sit on the board: a small search over grid cells and the side each L-shaped
+/// wire turns, for a drawing that reads like the exam's (no part on top of another, no wire
+/// through a node it doesn't join, few crossings, the terminals on the left).
+enum CircuitPlacement {
+    struct Result {
+        var cells: [String: SIMD2<Double>]
+        /// Node pairs whose wire goes up or down first.
+        var verticalFirst: Set<Set<String>>
+    }
+
+    /// Up to this many nodes are searched; more keep the ring.
+    static let searchLimit = 6
+
+    static func ring(_ nodes: [String]) -> [String: SIMD2<Double>] {
+        let top = (nodes.count + 1) / 2
+        var cells: [String: SIMD2<Double>] = [:]
+        for (index, node) in nodes.enumerated() {
+            cells[node] = index < top ? SIMD2(Double(index), 0) : SIMD2(Double(top - 1 - (index - top)), 1)
+        }
+        return cells
+    }
+
+    /// The board is laid out again for the panel, the stage and each snapshot: once is enough.
+    private static var cache: [CircuitSpec: Result] = [:]
+    private static let lock = NSLock()
+
+    static func best(_ spec: CircuitSpec) -> Result {
+        lock.lock()
+        let saved = cache[spec]
+        lock.unlock()
+        if let saved { return saved }
+        let result = search(spec)
+        lock.lock()
+        if cache.count > 32 { cache.removeAll() }
+        cache[spec] = result
+        lock.unlock()
+        return result
+    }
+
+    private static func search(_ spec: CircuitSpec) -> Result {
+        let nodes = spec.nodes
+        var edges: [Set<String>] = []
+        var parallel: [Set<String>: Int] = [:]
+        for part in spec.components {
+            let pair: Set<String> = [part.from, part.to]
+            if pair.count == 2, !edges.contains(pair) { edges.append(pair) }
+            parallel[pair, default: 0] += 1
+        }
+        let ringCells = ring(nodes)
+        guard nodes.count >= 3, nodes.count <= searchLimit else { return Result(cells: ringCells, verticalFirst: []) }
+        // One spare column for four nodes or fewer; beyond that the search would be too slow for a click.
+        let columns = (nodes.count + 1) / 2 + (nodes.count <= 4 ? 1 : 0)
+        let grid = (0..<2).flatMap { row in (0..<columns).map { SIMD2(Double($0), Double(row)) } }
+        let terminals = Set(spec.terminals ?? [])
+        var best = (score: Double.infinity, result: Result(cells: ringCells, verticalFirst: []))
+        if let scored = score(ringCells, edges: edges, terminals: terminals, parallel: parallel) { best = (scored.0, Result(cells: ringCells, verticalFirst: scored.1)) }
+        var used = [Bool](repeating: false, count: grid.count)
+        var cells: [String: SIMD2<Double>] = [:]
+        func place(_ index: Int) {
+            if index == nodes.count {
+                if let scored = score(cells, edges: edges, terminals: terminals, parallel: parallel), scored.0 < best.score - 1e-9 {
+                    best = (scored.0, Result(cells: cells, verticalFirst: scored.1))
+                }
+                return
+            }
+            for (slot, cell) in grid.enumerated() where !used[slot] {
+                // Mirror images score the same (with no terminals to keep on the left): the first node
+                // only in the top row's left half.
+                if index == 0, terminals.isEmpty, cell.y > 0 || cell.x > Double(columns - 1) / 2 { continue }
+                used[slot] = true
+                cells[nodes[index]] = cell
+                place(index + 1)
+                used[slot] = false
+            }
+        }
+        place(0)
+        return best.result
+    }
+
+    private struct Segment {
+        var a: SIMD2<Double>
+        var b: SIMD2<Double>
+        var edge: Int
+        var isHorizontal: Bool { abs(a.y - b.y) < 1e-9 }
+    }
+
+    /// Lower is better; also the L wires that turn vertically first. Nil when no routing works at all.
+    /// `parallel`: how many parts join each pair; their branches step aside cleanly only between aligned nodes.
+    static func score(_ cells: [String: SIMD2<Double>], edges: [Set<String>], terminals: Set<String>,
+                      parallel: [Set<String>: Int] = [:]) -> (Double, Set<Set<String>>)? {
+        let ends = edges.map { edge -> (SIMD2<Double>, SIMD2<Double>) in
+            let pair = Array(edge).sorted()
+            return (cells[pair[0]] ?? .zero, cells[pair[1]] ?? .zero)
+        }
+        let diagonal = ends.indices.filter { abs(ends[$0].0.x - ends[$0].1.x) > 1e-9 && abs(ends[$0].0.y - ends[$0].1.y) > 1e-9 }
+        guard diagonal.count <= 4 else { return nil }
+        // Each edge's routes (one, or two for an L), their own cost, and the cost of every pair of routes.
+        let positions = Array(cells.values)
+        let options: [[[Segment]]] = ends.enumerated().map { index, pair in
+            let (a, b) = pair
+            let corners = diagonal.contains(index) ? [SIMD2(b.x, a.y), SIMD2(a.x, b.y)] : [nil]
+            return corners.map { corner in
+                let points = [a] + (corner.map { [$0] } ?? []) + [b]
+                return zip(points, points.dropFirst()).map { Segment(a: $0, b: $1, edge: index) }
+            }
+        }
+        let own: [[Double]] = options.map { routes in
+            routes.map { route in
+                route.reduce(0) { cost, s in
+                    // Through a node it does not join: it would look connected.
+                    let through = positions.filter { simd_distance($0, s.a) > 1e-9 && simd_distance($0, s.b) > 1e-9 && on($0, s) }.count
+                    return cost + simd_distance(s.a, s.b) * 0.2 + Double(through) * 100
+                }
+            }
+        }
+        func pairCost(_ r: [Segment], _ t: [Segment]) -> Double {
+            var cost = 0.0
+            for s in r { for u in t { cost += overlap(s, u) * 100 + (crosses(s, u) ? 4 : 0) } }
+            return cost
+        }
+        let count = ends.count
+        var table: [[[[Double]]]] = Array(repeating: Array(repeating: [], count: count), count: count)
+        for i in 0..<count { for j in (i + 1)..<max(count, i + 1) where j < count {
+            table[i][j] = options[i].map { r in options[j].map { t in pairCost(r, t) } }
+        } }
+        var bestScore = Double.infinity, bestBends: Set<Set<String>> = []
+        for mask in 0..<(1 << diagonal.count) {
+            let choice = (0..<count).map { index in diagonal.firstIndex(of: index).map { mask & (1 << $0) != 0 ? 1 : 0 } ?? 0 }
+            var total = 0.0
+            for i in 0..<count {
+                total += own[i][choice[i]]
+                for j in (i + 1)..<max(count, i + 1) where j < count { total += table[i][j][choice[i]][choice[j]] }
+            }
+            if total < bestScore {
+                bestScore = total
+                bestBends = Set(diagonal.filter { choice[$0] == 1 }.map { edges[$0] })
+            }
+        }
+        for index in diagonal { bestScore += Double(max((parallel[edges[index]] ?? 1) - 1, 0)) * 50 }
+        // The terminals on the left, a above b, as exams draw them.
+        let sorted = terminals.sorted()
+        for name in sorted { total(&bestScore, add: (cells[name]?.x ?? 0) * 1.5) }
+        if sorted.count == 2, let first = cells[sorted[0]], let second = cells[sorted[1]], first.y > second.y { bestScore += 1 }
+        return (bestScore, bestBends)
+    }
+
+    private static func total(_ score: inout Double, add: Double) { score += add }
+
+    private static func on(_ p: SIMD2<Double>, _ s: Segment) -> Bool {
+        let low = simd_min(s.a, s.b) - 1e-9, high = simd_max(s.a, s.b) + 1e-9
+        guard p.x >= low.x, p.x <= high.x, p.y >= low.y, p.y <= high.y else { return false }
+        return s.isHorizontal ? abs(p.y - s.a.y) < 1e-9 : abs(p.x - s.a.x) < 1e-9
+    }
+
+    private static func overlap(_ s: Segment, _ t: Segment) -> Double {
+        guard s.isHorizontal == t.isHorizontal else { return 0 }
+        if s.isHorizontal {
+            guard abs(s.a.y - t.a.y) < 1e-9 else { return 0 }
+            return max(0, min(max(s.a.x, s.b.x), max(t.a.x, t.b.x)) - max(min(s.a.x, s.b.x), min(t.a.x, t.b.x)))
+        }
+        guard abs(s.a.x - t.a.x) < 1e-9 else { return 0 }
+        return max(0, min(max(s.a.y, s.b.y), max(t.a.y, t.b.y)) - max(min(s.a.y, s.b.y), min(t.a.y, t.b.y)))
+    }
+
+    private static func crosses(_ s: Segment, _ t: Segment) -> Bool {
+        guard s.isHorizontal != t.isHorizontal else { return false }
+        let (h, v) = s.isHorizontal ? (s, t) : (t, s)
+        let x = v.a.x, y = h.a.y
+        let inH = x > min(h.a.x, h.b.x) + 1e-9 && x < max(h.a.x, h.b.x) - 1e-9
+        let inV = y > min(v.a.y, v.b.y) + 1e-9 && y < max(v.a.y, v.b.y) - 1e-9
+        return inH && inV
+    }
 }
