@@ -30,6 +30,7 @@ enum DebugLaunch {
             || arguments.contains("-layoutCheck") || arguments.contains("-stageCheck")
             || arguments.contains("-mathCheck") || arguments.contains("-vectorCheck") || arguments.contains("-voiceCheck")
             || arguments.contains("-mascotDemo") || arguments.contains("-openQuestion")
+            || arguments.contains("-figure3DDemo")
     }
 }
 #endif

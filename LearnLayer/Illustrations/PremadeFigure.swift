@@ -82,6 +82,8 @@ struct PremadeFigure: Codable, Equatable {
     }
 
     func compile(title: String, language: String) -> Illustration? {
+        // 3D figures carry a placeholder through the 2D pipeline; IllustrationView draws them in SceneKit.
+        if let spec = Figure3DSpec(premade: self) { return spec.placeholderIllustration(title: title, premade: self) }
         if let kind = Kind(rawValue: type) {
             switch kind {
             case .functionGraph: return compileFunction(title: title, language: language)

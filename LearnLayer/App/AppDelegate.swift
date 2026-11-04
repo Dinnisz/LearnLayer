@@ -28,6 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            let message = SelfTest.missingLayoutInput() {
             DebugExit.finish(message)
         }
+        if Figure3DDemo.isRequested {
+            DispatchQueue.main.async { MainActor.assumeIsolated { Figure3DDemo.run() } }
+            return
+        }
         if StageCheck.isRequested {
             // Snapshots must not run inside this method. RunLoop.main.run
             // nests the main run loop before launch returns and never comes back.

@@ -68,6 +68,20 @@ struct IllustrationView: View {
     private var usesLiveCanvas: Bool { isAnimated || hasParameters }
 
     var body: some View {
+        if let spec = Figure3DSpec(premade: compiled.scene.premade) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(verbatim: compiled.scene.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                Figure3DView(spec: spec)
+                    .frame(minHeight: 240)
+            }
+        } else {
+            flatBody
+        }
+    }
+
+    private var flatBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(verbatim: scene.title)
                 .font(.system(size: 13, weight: .semibold))
