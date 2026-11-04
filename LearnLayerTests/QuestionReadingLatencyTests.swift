@@ -103,24 +103,48 @@ struct QuestionReadingLatencyTests {
 
     // MARK: The Mac's head start
 
-    @Test func theMacGetsAHeadStartOnlyWhenItCanBeQuick() {
-        #expect(QuestionReading.headStart(modelLoaded: true, pictures: 1) == QuestionReading.localHeadStart)
-        // Still loading the model, or more than one picture: the cloud is asked at once.
-        #expect(QuestionReading.headStart(modelLoaded: false, pictures: 1) == 0)
-        #expect(QuestionReading.headStart(modelLoaded: true, pictures: 2) == 0)
-        // More formulas than the Mac reads quickly ends it as soon as Vision has counted them.
-        #expect(!QuestionReading.endsHeadStart(mathLines: QuestionReading.maxHeadStartFormulas))
-        #expect(QuestionReading.endsHeadStart(mathLines: QuestionReading.maxHeadStartFormulas + 1))
-    }
+    /// The cloud is asked once the Mac's reading is set aside (here a picture it can't open), not on a clock;
+    /// with no reader on the Mac, at once.
+    @Test func theCloudIsAskedWhenTheMacsReadingIsSetAsideOrAtOnceWithoutOne() async throws {
+        #expect(QuestionReading.localHeadStart == 3)
+        await ScriptedNetworkGate.shared.enter()
+        defer { ScriptedNetworkGate.shared.leave() }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ll-reading-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        DiskCacheLocation.override = folder
+        FastTranscription.resetForTesting()
+        FastTranscription.fetcher = { _ in
+            #"{"question":[{"type":"text","text":"(i) Estude f quanto à continuidade.","box":[0,0,1000,200],"caption":null}]}"#
+        }
+        defer {
+            FastTranscription.fetcher = nil
+            DiskCacheLocation.override = nil
+            FastTranscription.resetForTesting()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let rejection: (QuestionTranscription) -> String? = { $0.rejection(part: "i", reading: nil) }
 
-    @Test func theFirstCountOfMathLinesIsTheOneWaitedFor() async {
-        let early = QuestionReading.MathLines()
-        early.report(5)
-        early.report(0)
-        #expect(await early.wait() == 5)
-        let late = QuestionReading.MathLines()
-        Task.detached { try? await Task.sleep(for: .milliseconds(50)); late.report(2) }
-        #expect(await late.wait() == 2)
+        let afterLocal = QuestionReading.Trace()
+        let start = Date()
+        let found = await QuestionReading.read(
+            images: [Data("not-a-picture-\(UUID().uuidString)".utf8)], pieces: nil, referenceText: nil,
+            useLocal: true, useCloud: true, rejection: rejection, trace: afterLocal
+        )
+        #expect(found?.source == .cloud)
+        #expect(afterLocal.localAccepted == false)
+        #expect(afterLocal.headStart == QuestionReading.localHeadStart)
+        let localEnd = try #require(afterLocal.localEnd), cloudStart = try #require(afterLocal.cloudStart)
+        #expect(cloudStart >= localEnd)
+        #expect(Date().timeIntervalSince(start) < QuestionReading.localHeadStart)
+
+        let noLocal = QuestionReading.Trace()
+        _ = await QuestionReading.read(
+            images: [Data("not-a-picture-\(UUID().uuidString)".utf8)], pieces: nil, referenceText: nil,
+            useLocal: false, useCloud: true, rejection: rejection, trace: noLocal
+        )
+        #expect(noLocal.localStart == nil)
+        #expect(noLocal.headStart == 0)
+        #expect((noLocal.cloudStart ?? .infinity) < 500)
     }
 
     /// A reading the cloud already gave is the reading at once: no head start for the Mac, no call.

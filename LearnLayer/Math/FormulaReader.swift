@@ -8,7 +8,9 @@ import CoreGraphics
 import OnnxRuntimeBindings
 
 /// Reads a formula from a picture on the Mac: the Pix2Text MFR 1.5 model (an image encoder and a
-/// text decoder, as ONNX), greedy decoding, no network. The models load once, on first use.
+/// text decoder, as ONNX), greedy decoding, no network. The models load once, on first use. The decoder with a
+/// KV cache (`decoder_model_merged.onnx`, Tools/export-mathocr-past.py) feeds one token a step; without it, the
+/// pinned decoder re-reads the whole sequence for each token.
 nonisolated final class FormulaReader: @unchecked Sendable {
     struct Reading: Equatable, Sendable {
         /// The model's LaTeX, tokens spaced as it writes them ("\mathrm { s e ~ } x \leq 0 .").
@@ -34,6 +36,14 @@ nonisolated final class FormulaReader: @unchecked Sendable {
 
     static let shared = FormulaReader()
 
+    /// Which decoder reads: the cached one when it is in the app (`automatic`), or one of them (tests compare them).
+    enum Decoding { case automatic, plain, cached }
+    private let decoding: Decoding
+
+    init(decoding: Decoding = .automatic) {
+        self.decoding = decoding
+    }
+
     static let side = 384
     static let startID: Int64 = 1
     static let endID: Int64 = 2
@@ -45,8 +55,11 @@ nonisolated final class FormulaReader: @unchecked Sendable {
 
     /// The model files are in the app.
     static var isAvailable: Bool {
-        ["encoder_model.onnx", "decoder_model.onnx", "tokenizer.json"].allSatisfy { resource($0) != nil }
+        ["encoder_model.onnx", "tokenizer.json"].allSatisfy { resource($0) != nil } && (hasPlainDecoder || hasCachedDecoder)
     }
+
+    static var hasPlainDecoder: Bool { resource("decoder_model.onnx") != nil }
+    static var hasCachedDecoder: Bool { resource("decoder_model_merged.onnx") != nil }
 
     private static func resource(_ file: String) -> URL? {
         let name = (file as NSString).deletingPathExtension, ext = (file as NSString).pathExtension
@@ -57,13 +70,26 @@ nonisolated final class FormulaReader: @unchecked Sendable {
     private struct Loaded {
         var env: ORTEnv
         var encoder: ORTSession
-        var decoder: ORTSession
+        /// The decoder that re-reads the whole sequence; nil until needed when the cached one reads.
+        var decoder: ORTSession?
+        var cached: CachedDecoder?
         var tokens: [Int: String]
         var special: Set<Int>
     }
 
+    /// The merged decoder (optimum's `image-to-text-with-past`): past keys and values in, presents out.
+    private struct CachedDecoder {
+        var session: ORTSession
+        /// Its `past_key_values.*` inputs, one decoder and one encoder key and value per layer.
+        var pastNames: [String]
+        static let heads = 8
+        static let headSize = 32
+    }
+
     private let lock = NSLock()
     private var loaded: Loaded?
+    /// The cached decoder failed once (a model whose `use_cache_branch` is still bool): the plain one reads from then on.
+    private var cachedFailed = false
     /// Its own lock: `load` holds `lock` for the whole load, and asking must not wait for it.
     private let flagLock = NSLock()
     private var isLoadedFlag = false
@@ -81,22 +107,44 @@ nonisolated final class FormulaReader: @unchecked Sendable {
     private func load() throws -> Loaded {
         lock.lock(); defer { lock.unlock() }
         if let loaded { return loaded }
-        guard let encoderURL = Self.resource("encoder_model.onnx"), let decoderURL = Self.resource("decoder_model.onnx"),
-              let tokenizerURL = Self.resource("tokenizer.json") else { throw ReadError.missingModel }
+        let cachedURL = decoding == .plain ? nil : Self.resource("decoder_model_merged.onnx")
+        let plainURL = cachedURL == nil ? Self.resource("decoder_model.onnx") : nil
+        guard let encoderURL = Self.resource("encoder_model.onnx"), cachedURL != nil || plainURL != nil,
+              decoding != .cached || cachedURL != nil, let tokenizerURL = Self.resource("tokenizer.json") else { throw ReadError.missingModel }
         #if DEBUG
         let start = Date()
         #endif
         let env = try ORTEnv(loggingLevel: .warning)
         let (encoder, encoderEP) = try Self.session(env: env, path: encoderURL.path)
-        let (decoder, decoderEP) = try Self.session(env: env, path: decoderURL.path)
+        var decoder: ORTSession?, cached: CachedDecoder?, decoderEP = ""
+        if let cachedURL {
+            let (session, ep) = try Self.session(env: env, path: cachedURL.path)
+            let pastNames = try session.inputNames().filter { $0.hasPrefix("past_key_values.") }
+            // Four per layer (decoder and encoder, key and value).
+            guard !pastNames.isEmpty, pastNames.count % 4 == 0 else { throw ReadError.badOutput }
+            cached = CachedDecoder(session: session, pastNames: pastNames)
+            decoderEP = "\(ep), cached, \(pastNames.count / 4) layers"
+        } else if let plainURL {
+            (decoder, decoderEP) = try Self.session(env: env, path: plainURL.path)
+        }
         let (tokens, special) = try Self.tokenizer(tokenizerURL)
-        let result = Loaded(env: env, encoder: encoder, decoder: decoder, tokens: tokens, special: special)
+        let result = Loaded(env: env, encoder: encoder, decoder: decoder, cached: cached, tokens: tokens, special: special)
         loaded = result
         flagLock.withLock { isLoadedFlag = true }
         #if DEBUG
         print("FormulaReader: loaded in \(Int(Date().timeIntervalSince(start) * 1000)) ms (encoder \(encoderEP), decoder \(decoderEP))")
         #endif
         return result
+    }
+
+    /// The plain decoder, loaded on first need when the cached one was loaded instead.
+    private func plainDecoder() throws -> ORTSession {
+        lock.lock(); defer { lock.unlock() }
+        if let decoder = loaded?.decoder { return decoder }
+        guard let env = loaded?.env, decoding != .cached, let url = Self.resource("decoder_model.onnx") else { throw ReadError.missingModel }
+        let (decoder, _) = try Self.session(env: env, path: url.path)
+        loaded?.decoder = decoder
+        return decoder
     }
 
     /// CoreML when it takes the model, else the CPU.
@@ -144,31 +192,27 @@ nonisolated final class FormulaReader: @unchecked Sendable {
         guard let hidden = try model.encoder.run(withInputs: ["pixel_values": pixels], outputNames: ["last_hidden_state"], runOptions: nil)["last_hidden_state"]
         else { throw ReadError.badOutput }
 
-        var ids: [Int64] = [Self.startID]
-        var logprobs: [Double] = []
-        var stop = Stop.limit
-        while ids.count <= maxTokens {
-            if Date().timeIntervalSince(start) > maxSeconds { break }
-            if shouldStop?() == true { throw ReadError.stopped }
-            let data = NSMutableData(bytes: ids, length: ids.count * MemoryLayout<Int64>.size)
-            let input = try ORTValue(tensorData: data, elementType: .int64, shape: [1, NSNumber(value: ids.count)])
-            guard let output = try model.decoder.run(withInputs: ["input_ids": input, "encoder_hidden_states": hidden], outputNames: ["logits"], runOptions: nil)["logits"]
-            else { throw ReadError.badOutput }
-            let shape = try output.tensorTypeAndShapeInfo().shape.map(\.intValue)
-            guard let vocab = shape.last, vocab > 0 else { throw ReadError.badOutput }
-            let logits = try output.tensorData()
-            guard logits.length >= ids.count * vocab * MemoryLayout<Float>.size else { throw ReadError.badOutput }
-            // The last position's scores: its argmax, and that token's log-probability (logit − logsumexp).
-            let row = UnsafeBufferPointer(start: logits.bytes.assumingMemoryBound(to: Float.self) + (ids.count - 1) * vocab, count: vocab)
-            var best = 0
-            for index in row.indices where row[index] > row[best] { best = index }
-            let top = Double(row[best])
-            let sum = row.reduce(0.0) { $0 + exp(Double($1) - top) }
-            logprobs.append(-log(sum))
-            if Int64(best) == Self.endID { stop = .end; break }
-            ids.append(Int64(best))
-            if Self.endsInLoop(ids.dropFirst()) { stop = .repeated; break }
+        let greedy = { (step: ([Int64]) throws -> Logits) in
+            try Self.greedy(start: start, maxTokens: maxTokens, maxSeconds: maxSeconds, shouldStop: shouldStop, step: step)
         }
+        let decoded: (ids: [Int64], logprobs: [Double], stop: Stop)
+        if let cached = model.cached, !lock.withLock({ cachedFailed }) {
+            do {
+                decoded = try greedy(try Self.cachedSteps(cached, hidden: hidden))
+            } catch ReadError.stopped {
+                throw ReadError.stopped
+            } catch {
+                #if DEBUG
+                print("FormulaReader: the cached decoder failed (\(error)); the plain one reads from now on")
+                #endif
+                if decoding == .cached { throw error }
+                lock.withLock { cachedFailed = true }
+                decoded = try greedy(Self.plainSteps(try plainDecoder(), hidden: hidden))
+            }
+        } else {
+            decoded = try greedy(Self.plainSteps(try plainDecoder(), hidden: hidden))
+        }
+        let (ids, logprobs, stop) = decoded
         let raw = Self.decode(ids.dropFirst().map(Int.init), tokens: model.tokens, special: model.special)
         return Reading(
             raw: raw,
@@ -177,6 +221,80 @@ nonisolated final class FormulaReader: @unchecked Sendable {
             seconds: Date().timeIntervalSince(start),
             stop: stop
         )
+    }
+
+    /// A decoder's logits and how many positions they cover (the scores read are the last position's).
+    private typealias Logits = (value: ORTValue, positions: Int)
+
+    /// Greedy decoding from the start token: `step` gets the tokens so far and gives the logits for the next.
+    private static func greedy(
+        start: Date, maxTokens: Int, maxSeconds: Double, shouldStop: (@Sendable () -> Bool)?, step: ([Int64]) throws -> Logits
+    ) throws -> (ids: [Int64], logprobs: [Double], stop: Stop) {
+        var ids: [Int64] = [startID]
+        var logprobs: [Double] = []
+        var stop = Stop.limit
+        while ids.count <= maxTokens {
+            if Date().timeIntervalSince(start) > maxSeconds { break }
+            if shouldStop?() == true { throw ReadError.stopped }
+            let (output, positions) = try step(ids)
+            let shape = try output.tensorTypeAndShapeInfo().shape.map(\.intValue)
+            guard let vocab = shape.last, vocab > 0 else { throw ReadError.badOutput }
+            let logits = try output.tensorData()
+            guard logits.length >= positions * vocab * MemoryLayout<Float>.size else { throw ReadError.badOutput }
+            // The last position's scores: its argmax, and that token's log-probability (logit − logsumexp).
+            let row = UnsafeBufferPointer(start: logits.bytes.assumingMemoryBound(to: Float.self) + (positions - 1) * vocab, count: vocab)
+            var best = 0
+            for index in row.indices where row[index] > row[best] { best = index }
+            let top = Double(row[best])
+            let sum = row.reduce(0.0) { $0 + exp(Double($1) - top) }
+            logprobs.append(-log(sum))
+            if Int64(best) == endID { stop = .end; break }
+            ids.append(Int64(best))
+            if endsInLoop(ids.dropFirst()) { stop = .repeated; break }
+        }
+        return (ids, logprobs, stop)
+    }
+
+    private static func int64s(_ values: [Int64]) throws -> ORTValue {
+        let data = NSMutableData(bytes: values, length: values.count * MemoryLayout<Int64>.size)
+        return try ORTValue(tensorData: data, elementType: .int64, shape: [1, NSNumber(value: values.count)])
+    }
+
+    /// The pinned decoder: the whole sequence each step.
+    private static func plainSteps(_ decoder: ORTSession, hidden: ORTValue) -> ([Int64]) throws -> Logits {
+        { ids in
+            guard let output = try decoder.run(withInputs: ["input_ids": try int64s(ids), "encoder_hidden_states": hidden], outputNames: ["logits"], runOptions: nil)["logits"]
+            else { throw ReadError.badOutput }
+            return (output, ids.count)
+        }
+    }
+
+    /// The cached decoder: the first step reads the start token with empty pasts (`use_cache_branch` off) and
+    /// keeps every present; later steps read the last token, with the decoder pasts of the step before and the
+    /// encoder pasts of the first step (later steps give dummies for those).
+    private static func cachedSteps(_ decoder: CachedDecoder, hidden: ORTValue) throws -> ([Int64]) throws -> Logits {
+        let empty = try ORTValue(
+            tensorData: NSMutableData(length: MemoryLayout<Float>.size) ?? NSMutableData(), elementType: .float,
+            shape: [1, NSNumber(value: CachedDecoder.heads), 0, NSNumber(value: CachedDecoder.headSize)]
+        )
+        var past = Dictionary(uniqueKeysWithValues: decoder.pastNames.map { ($0, empty) })
+        let outputNames = Set(["logits"] + decoder.pastNames.map { $0.replacingOccurrences(of: "past_key_values.", with: "present.") })
+        return { ids in
+            let first = ids.count == 1
+            // uint8, not bool: the Objective-C bindings have no bool tensors (export-mathocr-past.py retypes it).
+            let branch = try ORTValue(tensorData: NSMutableData(bytes: [UInt8(first ? 0 : 1)], length: 1), elementType: .uInt8, shape: [1])
+            var inputs = past
+            inputs["input_ids"] = try int64s(first ? ids : [ids[ids.count - 1]])
+            inputs["encoder_hidden_states"] = hidden
+            inputs["use_cache_branch"] = branch
+            let outputs = try decoder.session.run(withInputs: inputs, outputNames: outputNames, runOptions: nil)
+            guard let logits = outputs["logits"] else { throw ReadError.badOutput }
+            for name in decoder.pastNames where first || name.contains(".decoder.") {
+                guard let present = outputs[name.replacingOccurrences(of: "past_key_values.", with: "present.")] else { throw ReadError.badOutput }
+                past[name] = present
+            }
+            return (logits, first ? ids.count : 1)
+        }
     }
 
     /// The shortest run of tokens that counts as a loop, and how many times running it must be said.

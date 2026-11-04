@@ -28,6 +28,22 @@ struct FormulaReaderTests {
         #expect(first.minLogprob >= FormulaConfidence.minLogprob)
     }
 
+    /// The decoder with a KV cache reads what the pinned one reads, with the same confidence.
+    @Test(.enabled(if: FormulaReader.isAvailable && FormulaReader.hasCachedDecoder && FormulaReader.hasPlainDecoder))
+    func theCachedDecoderReadsAsThePlainOne() async throws {
+        let crops = try [crop("crop_002.png"), crop("crop_004.png")]
+        let (cached, plain) = try await Task.detached {
+            let cached = FormulaReader(decoding: .cached), plain = FormulaReader(decoding: .plain)
+            return (try crops.map { try cached.read($0) }, try crops.map { try plain.read($0) })
+        }.value
+        for (fast, slow) in zip(cached, plain) {
+            #expect(fast.raw == slow.raw)
+            #expect(fast.stop == slow.stop)
+            #expect(abs(fast.minLogprob - slow.minLogprob) < 0.01)
+            #expect(abs(fast.meanLogprob - slow.meanLogprob) < 0.01)
+        }
+    }
+
     @Test func unbalancedParenthesesAreNotShown() {
         #expect(FormulaConfidence.accepts("( 1 - x ) \\, e ^ { x } < 1", reading: reading(), referenceText: "(1 −x) ex < 1"))
         #expect(!FormulaConfidence.accepts("1 ) ~ ( x + \\sqrt { x } ) ^ { 2 }", reading: reading(), referenceText: nil))

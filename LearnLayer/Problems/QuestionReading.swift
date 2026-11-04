@@ -10,25 +10,14 @@ import os
 private let readingLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "QuestionReading")
 
 /// The question read from its picture when it is opened: a reading the cloud already gave (its cache) at once;
-/// else the Mac's own reading (`LocalQuestionReader`) and the cloud's fast reading (`FastTranscription`), the
-/// cloud's held back by `headStart` while the Mac's has a fair chance of a sure answer. Whichever is accepted
-/// first is the reading; the other is not waited for (the cloud's still lands in its cache). A click and
-/// `-timeRead` run this same code.
+/// else the Mac's own reading (`LocalQuestionReader`) and, only once that is set aside or has run for
+/// `localHeadStart`, the cloud's fast reading (`FastTranscription`); with no reader on the Mac, the cloud's at
+/// once. Whichever is accepted first is the reading; the other is not waited for (the cloud's still lands in
+/// its cache). A click and `-timeRead` run this same code.
 enum QuestionReading {
-    /// How long the Mac's reading goes alone before the cloud is asked too: a sure local reading usually takes
-    /// less, and one that takes longer must not hold the cloud's back by its whole length.
-    nonisolated static let localHeadStart: TimeInterval = 2.5
-    /// More maths lines than this in the picture and the Mac's reading is too slow to wait for.
-    nonisolated static let maxHeadStartFormulas = 3
-
-    /// The head start the Mac's reading gets: none while the formula model is still loading (seconds by itself),
-    /// nor for more than one picture (read side by side, but still each with all its formulas).
-    nonisolated static func headStart(modelLoaded: Bool, pictures: Int) -> TimeInterval {
-        modelLoaded && pictures <= 1 ? localHeadStart : 0
-    }
-
-    /// Whether the count of maths lines Vision found ends the head start at once.
-    nonisolated static func endsHeadStart(mathLines: Int) -> Bool { mathLines > maxHeadStartFormulas }
+    /// How long the Mac's reading goes alone before the cloud is asked too, unless it is set aside sooner: a sure
+    /// local reading usually takes less, and one that takes longer must not hold the cloud's back by its whole length.
+    nonisolated static let localHeadStart: TimeInterval = 3
 
     enum Source: String { case local, cloud }
 
@@ -93,13 +82,9 @@ enum QuestionReading {
         }
         let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
         let pieces: [LocalQuestionReader.Piece] = pieces ?? (images.count == 1 ? [LocalQuestionReader.Piece(source: .picture(images[0]), share: whole)] : [])
-        let lead = Self.headStart(modelLoaded: FormulaReader.shared.isLoaded, pictures: pieces.filter(\.isPicture).count)
-        trace?.headStart = lead
-        let mathLines = MathLines()
         let local: Task<QuestionTranscription?, Never>? = useLocal && !pieces.isEmpty ? Task {
             trace?.localStart = now()
-            let outcome = await LocalQuestionReader.outcome(for: pieces, referenceText: referenceText, onMathLines: { mathLines.report($0) })
-            mathLines.report(0)
+            let outcome = await LocalQuestionReader.outcome(for: pieces, referenceText: referenceText)
             let reason: String?
             if let found = outcome.transcription { reason = rejects(found) } else { reason = outcome.rejection ?? "local: no reading" }
             trace?.localEnd = now()
@@ -109,18 +94,17 @@ enum QuestionReading {
             return reason == nil ? outcome.transcription : nil
         } : nil
         let cloud: Task<QuestionTranscription?, Never>? = useCloud && !images.isEmpty ? Task {
-            if let local, lead > 0 {
-                // The Mac's reading first, for a while: a sure one in that time and the cloud is never asked. Too many
-                // formulas for it to be quick, and the cloud is asked as soon as Vision has counted them.
+            if let local {
+                // The Mac's reading first: a sure one and the cloud is never asked; set aside, or not done within
+                // `localHeadStart`, and the cloud is asked.
+                trace?.headStart = localHeadStart
                 let early = await FirstOf.value(of: [
                     { () async -> Wait in .done(await local.value) },
-                    { () async -> Wait in try? await Task.sleep(for: .seconds(lead)); return .waited },
-                    { () async -> Wait in endsHeadStart(mathLines: await mathLines.wait()) ? .waited : .goOn },
-                ], where: { wait in
-                    if case .goOn = wait { return false }
-                    return true
-                })
+                    { () async -> Wait in try? await Task.sleep(for: .seconds(localHeadStart)); return .waited },
+                ])
                 if case .done(let found)? = early, found != nil { return nil }
+            } else {
+                trace?.headStart = 0
             }
             guard !Task.isCancelled, FastTranscription.isAvailable else { return nil }
             trace?.cloudStart = now()
@@ -148,7 +132,7 @@ enum QuestionReading {
         return (winner.1, winner.0)
     }
 
-    private enum Wait { case done(QuestionTranscription?), waited, goOn }
+    private enum Wait { case done(QuestionTranscription?), waited }
 
     // MARK: Read ahead
 
@@ -170,33 +154,6 @@ enum QuestionReading {
 
     static func isReadAhead(_ images: [Data]) -> Bool {
         prereads[FastTranscription.key(for: images)] != nil
-    }
-
-    /// The first count of maths lines the Mac's reading reports; a wait for it ends once one comes.
-    nonisolated final class MathLines: @unchecked Sendable {
-        private let lock = NSLock()
-        private var count: Int?
-        private var waiters: [CheckedContinuation<Int, Never>] = []
-
-        func report(_ value: Int) {
-            let ready: [CheckedContinuation<Int, Never>] = lock.withLock {
-                guard count == nil else { return [] }
-                count = value
-                defer { waiters = [] }
-                return waiters
-            }
-            for waiter in ready { waiter.resume(returning: value) }
-        }
-
-        func wait() async -> Int {
-            await withCheckedContinuation { continuation in
-                let known: Int? = lock.withLock {
-                    if count == nil { waiters.append(continuation) }
-                    return count
-                }
-                if let known { continuation.resume(returning: known) }
-            }
-        }
     }
 }
 
