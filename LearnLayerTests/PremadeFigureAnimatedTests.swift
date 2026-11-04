@@ -267,12 +267,18 @@ import Testing
 
     @Test func maclaurinCoefficientsAndApproximation() throws {
         let sine = try #require(PremadeFigure.taylorCoefficients("sin", degree: 5))
-        #expect(sine == [0, 1, 0, -1.0 / 6, 0, 1.0 / 120])
-        #expect(PremadeFigure.taylorCoefficients("cos", degree: 4) == [1, 0, -0.5, 0, 1.0 / 24])
-        #expect(PremadeFigure.taylorCoefficients("exp", degree: 3) == [1, 1, 0.5, 1.0 / 6])
-        #expect(PremadeFigure.taylorCoefficients("ln1p", degree: 3) == [0, 1, -0.5, 1.0 / 3])
-        #expect(PremadeFigure.taylorCoefficients("geometric", degree: 2) == [1, 1, 1])
-        #expect(PremadeFigure.taylorCoefficients("atan", degree: 3) == [0, 1, 0, -1.0 / 3])
+        let expectedSine: [Double] = [0, 1, 0, -1.0 / 6, 0, 1.0 / 120]
+        #expect(sine == expectedSine)
+        let expectedCosine: [Double] = [1, 0, -0.5, 0, 1.0 / 24]
+        #expect(PremadeFigure.taylorCoefficients("cos", degree: 4) == expectedCosine)
+        let expectedExp: [Double] = [1, 1, 0.5, 1.0 / 6]
+        #expect(PremadeFigure.taylorCoefficients("exp", degree: 3) == expectedExp)
+        let expectedLn1p: [Double] = [0, 1, -0.5, 1.0 / 3]
+        #expect(PremadeFigure.taylorCoefficients("ln1p", degree: 3) == expectedLn1p)
+        let expectedGeometric: [Double] = [1, 1, 1]
+        #expect(PremadeFigure.taylorCoefficients("geometric", degree: 2) == expectedGeometric)
+        let expectedAtan: [Double] = [0, 1, 0, -1.0 / 3]
+        #expect(PremadeFigure.taylorCoefficients("atan", degree: 3) == expectedAtan)
         let value = sine.enumerated().reduce(0.0) { $0 + $1.element * pow(0.5, Double($1.offset)) }
         #expect(abs(value - sin(0.5)) < 1e-4)
         #expect(PremadeFigure.taylorCoefficients("sec", degree: 3) == nil)
