@@ -211,10 +211,13 @@ struct ProblemSolution: Codable {
         var highlight: [String]?
         /// The spot in the question's crop the step is about, with a mark and a short label.
         var focus: Focus?
+        /// For a 3D figure beside the steps: the turn to show it at while this step is
+        /// explained, in degrees about the vertical. Nil lets it spin slowly by itself.
+        var yaw: Double?
 
         init(
             title: String, note: String? = nil, latex: String = "", branches: [Branch]? = nil, quotes: [String]? = nil,
-            say: String? = nil, highlight: [String]? = nil, focus: Focus? = nil
+            say: String? = nil, highlight: [String]? = nil, focus: Focus? = nil, yaw: Double? = nil
         ) {
             self.title = title
             self.note = note
@@ -224,9 +227,10 @@ struct ProblemSolution: Codable {
             self.say = say
             self.highlight = highlight
             self.focus = focus
+            self.yaw = yaw
         }
 
-        private enum CodingKeys: String, CodingKey { case title, note, latex, branches, quotes, say, highlight, focus }
+        private enum CodingKeys: String, CodingKey { case title, note, latex, branches, quotes, say, highlight, focus, yaw }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -239,6 +243,8 @@ struct ProblemSolution: Codable {
             say = try? container.decodeIfPresent(String.self, forKey: .say)
             highlight = try? container.decodeIfPresent([String].self, forKey: .highlight)
             focus = try? container.decodeIfPresent(Focus.self, forKey: .focus)
+            // A number or a numeric string ("90"); anything else is no turn.
+            yaw = (try? container.decodeIfPresent(PremadeFigure.PremadeValue.self, forKey: .yaw))?.number.flatMap { $0.isFinite ? $0 : nil }
         }
     }
 

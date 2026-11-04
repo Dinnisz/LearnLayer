@@ -69,13 +69,7 @@ struct IllustrationView: View {
 
     var body: some View {
         if let spec = Figure3DSpec(premade: compiled.scene.premade) {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(verbatim: compiled.scene.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                Figure3DView(spec: spec)
-                    .frame(minHeight: 240)
-            }
+            Figure3DPanelSlot(spec: spec, title: compiled.scene.title, followsFocus: followsFocus)
         } else {
             flatBody
         }

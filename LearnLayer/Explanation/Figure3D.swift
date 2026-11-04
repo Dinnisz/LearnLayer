@@ -8,43 +8,178 @@ import SceneKit
 import SwiftUI
 import simd
 
-/// A 3D figure the app builds from a template alone: a surface of revolution of
-/// `radius(x)` over `[a, b]` about the x-axis, with the 2D curve and the axes.
+/// A 3D figure the app builds from a template alone: the Calculus solids, each one or
+/// more profiles (x along the axis, r away from it) turned about the x-axis, with the
+/// profile curves in the accent colour and the axes.
 struct Figure3DSpec: Equatable {
+    enum Shape: Equatable {
+        case cone(radius: Double, height: Double)
+        case cylinder(radius: Double, height: Double)
+        case sphere(radius: Double)
+        /// Upright: z = (height / radius²)(x² + y²) up to `height`.
+        case paraboloid(radius: Double, height: Double)
+        /// Upright, lying flat: a tube of radius `minor` round a circle of radius `major`.
+        case torus(major: Double, minor: Double)
+        /// y = f(x) on [a, b] turned about the x-axis.
+        case revolution(f: String, a: Double, b: Double)
+        /// The region between y = f(x) and y = g(x) (f ≥ g ≥ 0) on [a, b] turned about the x-axis.
+        case washer(f: String, g: String, a: Double, b: Double)
+        /// A sphere cut by the plane x = `plane`: the cap beyond it and the circle it cuts.
+        case sphereCut(radius: Double, plane: Double)
+    }
+
     static let solidOfRevolutionSqrt = "solid_of_revolution_sqrt"
+    static let solidOfRevolution = "solid_of_revolution"
 
     var id: String
-    var a: Double
-    var b: Double
-    /// The curve as written beside it (a formula, not interface text).
-    var label: String
+    var shape: Shape
 
-    static let sqrtSolid = Figure3DSpec(id: solidOfRevolutionSqrt, a: 0, b: 4, label: "y = √x")
+    static let sqrtSolid = Figure3DSpec(id: solidOfRevolutionSqrt, shape: .revolution(f: "sqrt(x)", a: 0, b: 4))
 
-    init(id: String, a: Double, b: Double, label: String) {
+    /// Every template, by premade id.
+    static let templates: [String: Shape] = [
+        "solid_cone": .cone(radius: 1.5, height: 3),
+        "solid_cylinder": .cylinder(radius: 1.2, height: 3),
+        "solid_sphere": .sphere(radius: 2),
+        "solid_paraboloid": .paraboloid(radius: 2, height: 3),
+        "solid_torus": .torus(major: 2, minor: 0.7),
+        solidOfRevolution: .revolution(f: "sqrt(x)", a: 0, b: 4),
+        solidOfRevolutionSqrt: .revolution(f: "sqrt(x)", a: 0, b: 4),
+        "solid_washer_x_x2": .washer(f: "x", g: "x^2", a: 0, b: 1),
+        "solid_sphere_plane_cut": .sphereCut(radius: 2, plane: 1),
+    ]
+    static var ids: [String] { templates.keys.sorted() }
+
+    init(id: String, shape: Shape) {
         self.id = id
-        self.a = a
-        self.b = b
-        self.label = label
+        self.shape = shape
     }
 
-    /// The 3D figure a premade id names, or nil for every 2D premade.
+    /// The 3D figure a premade id names, with the sizes its params give, or nil for every 2D premade.
     init?(premade: PremadeFigure?) {
-        guard let premade, premade.type == Self.solidOfRevolutionSqrt else { return nil }
-        var spec = Self.sqrtSolid
-        if let a = premade.params["a"]?.number, let b = premade.params["b"]?.number, b > a, a >= 0 {
-            spec.a = a
-            spec.b = b
+        guard let premade, let template = Self.templates[premade.type] else { return nil }
+        let p = premade.params
+        func positive(_ key: String, _ fallback: Double) -> Double {
+            guard let value = p[key]?.number, value.isFinite, value > 0 else { return fallback }
+            return value
         }
-        self = spec
+        func function(_ key: String, _ fallback: String) -> String {
+            guard premade.type != Self.solidOfRevolutionSqrt, let text = p[key]?.string, PlottedFunction(text) != nil else { return fallback }
+            return text
+        }
+        func interval(_ a: Double, _ b: Double) -> (Double, Double) {
+            guard let low = p["a"]?.number, let high = p["b"]?.number, low.isFinite, high.isFinite, high > low else { return (a, b) }
+            return (low, high)
+        }
+        let shape: Shape
+        switch template {
+        case .cone(let r, let h): shape = .cone(radius: positive("r", r), height: positive("h", h))
+        case .cylinder(let r, let h): shape = .cylinder(radius: positive("r", r), height: positive("h", h))
+        case .sphere(let r): shape = .sphere(radius: positive("r", r))
+        case .paraboloid(let r, let h): shape = .paraboloid(radius: positive("r", r), height: positive("h", h))
+        case .torus(let major, let minor):
+            let big = positive("R", major), small = positive("r", minor)
+            shape = .torus(major: big, minor: small < big ? small : minor * big / major)
+        case .revolution(let f, let a, let b):
+            let (low, high) = interval(a, b)
+            shape = .revolution(f: function("f", f), a: premade.type == Self.solidOfRevolutionSqrt ? max(low, 0) : low, b: high)
+        case .washer(let f, let g, let a, let b):
+            let (low, high) = interval(a, b)
+            shape = .washer(f: function("f", f), g: function("g", g), a: low, b: high)
+        case .sphereCut(let r, let h):
+            let radius = positive("r", r)
+            let plane = p["h"]?.number.flatMap { abs($0) < radius ? $0 : nil } ?? min(h, radius * 0.5)
+            shape = .sphereCut(radius: radius, plane: plane)
+        }
+        self.init(id: premade.type, shape: shape)
     }
 
-    func radius(_ x: Double) -> Double {
-        sqrt(max(x, 0))
+    /// Lies with its axis up (a bowl, a ring on a table) rather than along x.
+    var isUpright: Bool {
+        switch shape {
+        case .paraboloid, .torus: true
+        default: false
+        }
     }
 
+    /// The figure as written beside it (a formula, not interface text).
+    var label: String {
+        func n(_ value: Double) -> String { String(format: "%g", value) }
+        switch shape {
+        case .cone(let r, let h): return "r = \(n(r)), h = \(n(h))"
+        case .cylinder(let r, let h): return "r = \(n(r)), h = \(n(h))"
+        case .sphere(let r): return "x² + y² + z² = \(n(r * r))"
+        case .paraboloid(let r, let h): return "z = \(n(h / (r * r)))(x² + y²)"
+        case .torus(let major, let minor): return "R = \(n(major)), r = \(n(minor))"
+        case .revolution(let f, let a, let b): return "y = \(f.replacingOccurrences(of: "sqrt(x)", with: "√x")), \(n(a)) ≤ x ≤ \(n(b))"
+        case .washer(let f, let g, let a, let b): return "y = \(f), y = \(g), \(n(a)) ≤ x ≤ \(n(b))"
+        case .sphereCut(let r, let h): return "x² + y² + z² = \(n(r * r)), x = \(n(h))"
+        }
+    }
+
+    /// The surfaces, the first the solid's own outside.
+    var parts: [Figure3DPart] {
+        func line(_ from: SIMD2<Double>, _ to: SIMD2<Double>) -> (Double) -> SIMD2<Double> { { from + (to - from) * $0 } }
+        func graph(_ text: String, _ a: Double, _ b: Double) -> (Double) -> SIMD2<Double> {
+            let f = PlottedFunction(text)
+            return { t in
+                let x = a + (b - a) * t
+                let r = abs(f?.value(x) ?? 0)
+                return SIMD2(x, r.isFinite ? r : 0)
+            }
+        }
+        /// The sphere's outline from angle φ0 to φ1 (0 at x = −r, π at x = r).
+        func arc(_ r: Double, _ phi0: Double, _ phi1: Double) -> (Double) -> SIMD2<Double> {
+            { t in let phi = phi0 + (phi1 - phi0) * t; return SIMD2(-r * cos(phi), r * sin(phi)) }
+        }
+        switch shape {
+        case .cone(let r, let h):
+            return [.init(.surface, traced: true, line([0, 0], [h, r])), .init(.end, line([h, 0], [h, r]))]
+        case .cylinder(let r, let h):
+            return [.init(.surface, traced: true, line([0, r], [h, r])), .init(.end, line([0, 0], [0, r])), .init(.end, line([h, 0], [h, r]))]
+        case .sphere(let r):
+            return [.init(.surface, traced: true, arc(r, 0, .pi))]
+        case .paraboloid(let r, let h):
+            return [.init(.surface, traced: true) { t in SIMD2(h * t * t, r * t) }, .init(.end, line([h, 0], [h, r]))]
+        case .torus(let major, let minor):
+            return [.init(.surface, traced: true) { t in SIMD2(minor * sin(2 * .pi * t), major + minor * cos(2 * .pi * t)) }]
+        case .revolution(let f, let a, let b):
+            return [.init(.surface, traced: true, graph(f, a, b))]
+        case .washer(let f, let g, let a, let b):
+            let outer = graph(f, a, b), inner = graph(g, a, b)
+            let middle = 0.5
+            // Flat ends only where the curves don't meet.
+            let ends = [0.0, 1.0].filter { abs(outer($0).y - inner($0).y) > 1e-6 }.map { Figure3DPart(.end, line(inner($0), outer($0))) }
+            return [
+                .init(.surface, traced: true, outer),
+                .init(.inner, traced: true, inner),
+                // One washer, halfway: the hole the inner curve leaves.
+                .init(.section, line(inner(middle), SIMD2(inner(middle).x, outer(middle).y))),
+            ] + ends
+        case .sphereCut(let r, let h):
+            let cut = acos(min(max(-h / r, -1), 1))
+            let rim = sqrt(max(r * r - h * h, 0))
+            return [.init(.surface, traced: true, arc(r, 0, cut)), .init(.cap, traced: true, arc(r, cut, .pi)), .init(.section, line([h, 0], [h, rim]))]
+        }
+    }
+
+    /// The solid's own outside.
     func mesh(rings: Int = 48, segments: Int = 64) -> RevolutionMesh {
-        RevolutionMesh(a: a, b: b, rings: rings, segments: segments, radius: radius)
+        parts[0].mesh(rings: rings, segments: segments)
+    }
+
+    /// Along the axis from `low` to `high`, and the widest radius.
+    var extent: (low: Double, high: Double, radius: Double) {
+        var low = Double.infinity, high = -Double.infinity, radius = 0.0
+        for part in parts {
+            for index in 0...32 {
+                let p = part.profile(Double(index) / 32)
+                low = min(low, p.x)
+                high = max(high, p.x)
+                radius = max(radius, p.y)
+            }
+        }
+        return (low, high, radius)
     }
 
     /// What the 2D pipeline carries for it: drawable, tagged, and routed to `Figure3DView`.
@@ -58,7 +193,59 @@ struct Figure3DSpec: Equatable {
     }
 }
 
-/// Vertices, outward normals and triangles of `radius(x)` turned about the x-axis.
+/// One surface of a solid: a profile `t ∈ [0, 1] → (x, r)` turned about the x-axis.
+struct Figure3DPart {
+    enum Role: Equatable {
+        /// The solid's outside.
+        case surface
+        /// A washer's hole.
+        case inner
+        /// A flat end.
+        case end
+        /// The part of a sphere beyond a cutting plane.
+        case cap
+        /// A cross-section: a disc, or a washer with its hole.
+        case section
+
+        /// Translucent surfaces don't write depth, so they are drawn from the inside out.
+        var drawOrder: Int {
+            switch self {
+            case .inner: 1
+            case .section: 2
+            case .end: 3
+            case .surface: 4
+            case .cap: 5
+            }
+        }
+
+        var opacity: CGFloat {
+            switch self {
+            case .surface: 0.45
+            case .inner: 0.35
+            case .end: 0.2
+            case .cap: 0.4
+            case .section: 0.6
+            }
+        }
+    }
+
+    let role: Role
+    /// The profile is drawn in the accent colour on the solid.
+    let traced: Bool
+    let profile: (Double) -> SIMD2<Double>
+
+    init(_ role: Role, traced: Bool = false, _ profile: @escaping (Double) -> SIMD2<Double>) {
+        self.role = role
+        self.traced = traced
+        self.profile = profile
+    }
+
+    func mesh(rings: Int = 48, segments: Int = 64) -> RevolutionMesh {
+        RevolutionMesh(rings: rings, segments: segments, profile: profile)
+    }
+}
+
+/// Vertices, normals and triangles of a profile turned about the x-axis.
 /// The seam is duplicated, so there are `(rings + 1) × (segments + 1)` vertices.
 struct RevolutionMesh {
     let rings: Int
@@ -67,21 +254,20 @@ struct RevolutionMesh {
     private(set) var normals: [SIMD3<Float>] = []
     private(set) var indices: [Int32] = []
 
-    init(a: Double, b: Double, rings: Int, segments: Int, radius: (Double) -> Double) {
+    init(rings: Int, segments: Int, profile: (Double) -> SIMD2<Double>) {
         self.rings = max(rings, 1)
         self.segments = max(segments, 3)
-        let h = max((b - a) * 1e-4, 1e-9)
+        let h = 1e-4
         for i in 0...self.rings {
-            let x = a + (b - a) * Double(i) / Double(self.rings)
-            let r = radius(x)
-            let x0 = max(a, x - h), x1 = min(b, x + h)
-            let slope = x1 > x0 ? (radius(x1) - radius(x0)) / (x1 - x0) : 0
+            let t = Double(i) / Double(self.rings)
+            let p = profile(t)
+            let tangent = profile(min(1, t + h)) - profile(max(0, t - h))
             for j in 0...self.segments {
                 let theta = 2 * Double.pi * Double(j) / Double(self.segments)
                 let c = cos(theta), s = sin(theta)
-                positions.append(SIMD3(Float(x), Float(r * c), Float(r * s)))
-                // (1, r'cosθ, r'sinθ) × (0, −sinθ, cosθ) points outward along (−r', cosθ, sinθ).
-                var normal = simd_normalize(SIMD3<Double>(-slope, c, s))
+                positions.append(SIMD3(Float(p.x), Float(p.y * c), Float(p.y * s)))
+                // The profile's tangent (dx, dr) turned a quarter: (−dr, dx), then about the axis.
+                var normal = simd_normalize(SIMD3<Double>(-tangent.y, tangent.x * c, tangent.x * s))
                 if !normal.x.isFinite || !normal.y.isFinite || !normal.z.isFinite { normal = SIMD3(-1, 0, 0) }
                 normals.append(SIMD3<Float>(normal))
             }
@@ -103,6 +289,25 @@ struct RevolutionMesh {
     }
 }
 
+/// What the mascot's step asks of a 3D figure beside the steps: while a step is explained
+/// it is enlarged, and turns to the step's yaw (radians about the vertical) or spins slowly.
+struct Figure3DFocus: Equatable {
+    var isExplaining: Bool
+    var targetYaw: Double?
+
+    init(step: Int?, yawDegrees: Double?) {
+        isExplaining = step != nil
+        targetYaw = step == nil ? nil : yawDegrees.flatMap { $0.isFinite ? $0 * .pi / 180 : nil }
+    }
+}
+
+/// The 3D figure the stage draws in place of its slot in the panel (in window coordinates).
+struct Figure3DStageRequest: Equatable {
+    var spec: Figure3DSpec
+    var panelFrame: CGRect
+    var isExplaining: Bool
+}
+
 /// The figure: drag to turn it. While the tutor explains it, it turns slowly by
 /// itself, or to `targetYaw` (radians about the vertical) when one is asked for.
 struct Figure3DView: View {
@@ -117,9 +322,97 @@ struct Figure3DView: View {
     }
 }
 
+/// The 3D figure in the solution panel. While the mascot explains a step, the stage
+/// (`Figure3DStageHost`) draws it enlarged instead, and this slot stays empty.
+struct Figure3DPanelSlot: View {
+    let spec: Figure3DSpec
+    let title: String
+    var followsFocus = false
+
+    @Environment(\.mascotController) private var mascotController
+    @State private var frame: CGRect = .zero
+    @State private var lowering: Task<Void, Never>?
+
+    private var isExplaining: Bool { followsFocus && (mascotController?.figure3DFocus.isExplaining ?? false) }
+    private var isStaged: Bool { followsFocus && mascotController?.stagedFigure3D?.spec == spec }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(verbatim: title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+            Group {
+                if isStaged { Color.clear } else { Figure3DView(spec: spec) }
+            }
+            .frame(maxWidth: .infinity, minHeight: 240)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                frame = $0
+                stage()
+            }
+        }
+        .onChange(of: isExplaining, initial: true) { stage() }
+        .onDisappear {
+            lowering?.cancel()
+            if isStaged { mascotController?.stagedFigure3D = nil }
+        }
+    }
+
+    /// Hands the figure to the stage for the step, and takes it back once it is home.
+    private func stage() {
+        guard followsFocus, let mascotController, frame.width > 1 else { return }
+        if isExplaining {
+            lowering?.cancel()
+            let request = Figure3DStageRequest(spec: spec, panelFrame: frame, isExplaining: true)
+            if mascotController.stagedFigure3D != request { mascotController.stagedFigure3D = request }
+        } else if var request = mascotController.stagedFigure3D, request.spec == spec {
+            let wasExplaining = request.isExplaining
+            request.panelFrame = frame
+            request.isExplaining = false
+            if mascotController.stagedFigure3D != request { mascotController.stagedFigure3D = request }
+            guard wasExplaining else { return }
+            lowering?.cancel()
+            lowering = Task {
+                try? await Task.sleep(for: Figure3DStage.returnDuration)
+                guard !Task.isCancelled, mascotController.stagedFigure3D?.isExplaining == false else { return }
+                mascotController.stagedFigure3D = nil
+            }
+        }
+    }
+}
+
+/// Over the explanation (under the tutor): the staged 3D figure rising from its slot to the
+/// middle of the screen while a step explains it, and going back when the step ends.
+struct Figure3DStageHost: View {
+    /// This view's top-left in window coordinates.
+    let origin: CGPoint
+
+    @Environment(\.mascotController) private var mascotController
+    @State private var raised = false
+
+    var body: some View {
+        if let mascotController, let request = mascotController.stagedFigure3D {
+            Figure3DStage(
+                spec: request.spec, isExplaining: raised,
+                targetYaw: raised ? mascotController.figure3DFocus.targetYaw : nil,
+                panelFrame: request.panelFrame.offsetBy(dx: -origin.x, dy: -origin.y)
+            )
+            .task(id: request.isExplaining) {
+                // A frame in the slot first, so it rises from there.
+                if request.isExplaining { try? await Task.sleep(for: .milliseconds(30)) }
+                guard !Task.isCancelled else { return }
+                raised = request.isExplaining
+            }
+            .onDisappear { raised = false }
+        }
+    }
+}
+
 /// The figure moving between its place in the panel and the middle of the screen,
 /// about half its size, with everything else dimmed while it is explained.
 struct Figure3DStage: View {
+    /// How long the way back to the panel takes, after which the panel draws it again.
+    static let returnDuration = Duration.milliseconds(700)
+
     let spec: Figure3DSpec
     var isExplaining: Bool
     var targetYaw: Double?
@@ -201,10 +494,7 @@ private struct Figure3DSceneView: NSViewRepresentable {
             spin.simdEulerAngles = SIMD3(0, -0.55, 0)
             scene.rootNode.addChildNode(tilt)
             tilt.addChildNode(spin)
-            let content = Figure3DScene.content(spec: spec)
-            // Turn about the middle of the solid, not the origin.
-            content.simdPosition = SIMD3(-Float(spec.a + spec.b) / 2, 0, 0)
-            spin.addChildNode(content)
+            spin.addChildNode(Figure3DScene.content(spec: spec))
         }
 
         func apply(isExplaining: Bool, targetYaw: Double?, reduceMotion: Bool) {
@@ -247,56 +537,65 @@ final class DraggableSCNView: SCNView {
     override func mouseUp(with event: NSEvent) { onDragEnd?() }
 }
 
-/// The nodes: the solid, the curve on it in the accent colour, the rim at `b`, and the axes.
+/// The nodes: the surfaces, the profiles on them in the accent colour, their rims, and the
+/// axes, centred and scaled to the same size whatever the solid.
 enum Figure3DScene {
     static func content(spec: Figure3DSpec) -> SCNNode {
-        let root = SCNNode()
-
-        let surfaceMaterial = SCNMaterial()
-        surfaceMaterial.diffuse.contents = NSColor.white
-        surfaceMaterial.specular.contents = NSColor(white: 1, alpha: 0.4)
-        surfaceMaterial.transparency = 0.45
-        surfaceMaterial.isDoubleSided = true
-        surfaceMaterial.writesToDepthBuffer = false
-        surfaceMaterial.blendMode = .alpha
-        let geometry = spec.mesh().geometry()
-        geometry.materials = [surfaceMaterial]
-        let surface = SCNNode(geometry: geometry)
-        surface.renderingOrder = 1
-        root.addChildNode(surface)
-
         let accent = flatMaterial(.controlAccentColor)
-        let curve = SCNNode()
-        let samples = 64
-        var previous: SIMD3<Float>?
-        for index in 0...samples {
-            let x = spec.a + (spec.b - spec.a) * Double(index) / Double(samples)
-            let point = SIMD3(Float(x), Float(spec.radius(x)), 0)
-            if let previous { curve.addChildNode(segment(from: previous, to: point, radius: 0.035, material: accent)) }
-            let joint = SCNNode(geometry: SCNSphere(radius: 0.035))
-            joint.geometry?.materials = [accent]
-            joint.simdPosition = point
-            curve.addChildNode(joint)
-            previous = point
-        }
-        curve.renderingOrder = 2
-        root.addChildNode(curve)
-
         let muted = flatMaterial(NSColor(white: 1, alpha: 0.75))
-        let rimRadius = spec.radius(spec.b)
-        if rimRadius > 0 {
-            let rim = SCNNode(geometry: SCNTorus(ringRadius: rimRadius, pipeRadius: 0.012))
-            rim.geometry?.materials = [muted]
-            rim.simdPosition = SIMD3(Float(spec.b), 0, 0)
-            rim.simdEulerAngles = SIMD3(0, 0, .pi / 2)
-            root.addChildNode(rim)
+
+        // Built along x; an upright solid is turned so its axis points up.
+        let solid = SCNNode()
+        var rims: Set<SIMD2<Float>> = []
+        for part in spec.parts {
+            let geometry = part.mesh().geometry()
+            geometry.materials = [surfaceMaterial(part.role)]
+            let surface = SCNNode(geometry: geometry)
+            surface.renderingOrder = part.role.drawOrder
+            solid.addChildNode(surface)
+            guard part.traced else { continue }
+            let points = (0...64).map { index -> SIMD3<Float> in
+                let p = part.profile(Double(index) / 64)
+                return SIMD3(Float(p.x), Float(p.y), 0)
+            }
+            let curve = SCNNode()
+            for (start, end) in zip(points, points.dropFirst()) where simd_distance(start, end) > 1e-5 {
+                curve.addChildNode(segment(from: start, to: end, radius: 0.035, material: accent))
+            }
+            for point in points {
+                let joint = SCNNode(geometry: SCNSphere(radius: 0.035))
+                joint.geometry?.materials = [accent]
+                joint.simdPosition = point
+                curve.addChildNode(joint)
+            }
+            curve.renderingOrder = 6
+            solid.addChildNode(curve)
+            for end in [points[0], points[points.count - 1]] where end.y > 0.02 {
+                rims.insert(SIMD2((end.x * 1000).rounded() / 1000, (end.y * 1000).rounded() / 1000))
+            }
+        }
+        for rim in rims {
+            let ring = SCNNode(geometry: SCNTorus(ringRadius: CGFloat(rim.y), pipeRadius: 0.012))
+            ring.geometry?.materials = [muted]
+            ring.simdPosition = SIMD3(rim.x, 0, 0)
+            ring.simdEulerAngles = SIMD3(0, 0, .pi / 2)
+            solid.addChildNode(ring)
         }
 
-        let reach = Float(max(rimRadius, 1) + 0.6)
+        let extent = spec.extent
+        let up: Float = spec.isUpright ? 1 : 0
+        let axis = SIMD3<Float>(1 - up, up, 0)
+        if spec.isUpright { solid.simdEulerAngles = SIMD3(0, 0, .pi / 2) }
+        let root = SCNNode()
+        root.addChildNode(solid)
+
+        let reach = Float(max(extent.radius, 1) + 0.6)
+        let across = SIMD3<Float>(up, 1 - up, 0)
+        let names = spec.isUpright ? ("z", "x", "y") : ("x", "y", "z")
         let axes: [(SIMD3<Float>, SIMD3<Float>, String)] = [
-            (SIMD3(Float(min(spec.a, 0)) - 0.6, 0, 0), SIMD3(Float(spec.b) + 1, 0, 0), "x"),
-            (SIMD3(0, -reach, 0), SIMD3(0, reach, 0), "y"),
-            (SIMD3(0, 0, -reach), SIMD3(0, 0, reach), "z"),
+            (axis * (Float(min(extent.low, 0)) - 0.6), axis * (Float(extent.high) + 1), names.0),
+            (-across * reach, across * reach, names.1),
+            (SIMD3(0, 0, -reach), SIMD3(0, 0, reach), names.2),
         ]
         for (start, end, name) in axes {
             root.addChildNode(segment(from: start, to: end, radius: 0.012, material: muted))
@@ -307,7 +606,27 @@ enum Figure3DScene {
             root.addChildNode(head)
             root.addChildNode(label(name, at: end + simd_normalize(end - start) * 0.35, material: muted))
         }
-        return root
+
+        // Turn about the middle of the solid, at the size of the first one (y = √x on [0, 4]).
+        let size = max((extent.high - extent.low) / 2, extent.radius, 0.5)
+        root.simdPosition = -axis * Float(extent.low + extent.high) / 2
+        let holder = SCNNode()
+        holder.simdScale = SIMD3(repeating: Float(2 / size))
+        holder.addChildNode(root)
+        return holder
+    }
+
+    /// Translucent white, or the accent for what a step is about (the cap, a cross-section).
+    private static func surfaceMaterial(_ role: Figure3DPart.Role) -> SCNMaterial {
+        let material = SCNMaterial()
+        let isAccent = role == .cap || role == .section
+        material.diffuse.contents = isAccent ? NSColor.controlAccentColor : NSColor.white
+        material.specular.contents = NSColor(white: 1, alpha: 0.4)
+        material.transparency = role.opacity
+        material.isDoubleSided = true
+        material.writesToDepthBuffer = false
+        material.blendMode = .alpha
+        return material
     }
 
     private static func flatMaterial(_ color: NSColor) -> SCNMaterial {
@@ -345,16 +664,26 @@ enum Figure3DScene {
 }
 
 #if DEBUG
-/// `-figure3DDemo` shows the figure in a mock solution panel; `-figure3DDemo explain`
-/// shows it enlarged and turning, as while the tutor explains it. No API calls.
+/// `-figure3DDemo [explain|mascot] [id]`, no API calls:
+/// - no mode: the figure in a mock solution panel;
+/// - `explain`: it rises to the middle, enlarged and turning, as while the tutor explains it;
+/// - `mascot`: a scripted explanation through the real focus path (`MascotController.focus`
+///   → `Figure3DPanelSlot` → `Figure3DStageHost`): a step that turns it to a yaw, one where
+///   it spins by itself, then back to the panel.
+/// `id` is any of `Figure3DSpec.ids` (default `solid_of_revolution_sqrt`).
 @MainActor
 enum Figure3DDemo {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-figure3DDemo") }
 
-    static var explains: Bool {
+    private static var options: [String] {
         let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "-figure3DDemo"), index + 1 < arguments.count else { return false }
-        return arguments[index + 1] == "explain"
+        guard let index = arguments.firstIndex(of: "-figure3DDemo") else { return [] }
+        return Array(arguments[(index + 1)...].prefix { !$0.hasPrefix("-") })
+    }
+
+    static var spec: Figure3DSpec {
+        let id = options.first { Figure3DSpec.templates[$0] != nil } ?? Figure3DSpec.solidOfRevolutionSqrt
+        return Figure3DSpec(premade: PremadeFigure(type: id, params: [:])) ?? .sqrtSolid
     }
 
     private static var window: NSWindow?
@@ -366,32 +695,52 @@ enum Figure3DDemo {
             backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: Figure3DDemoView(explains: explains))
+        window.contentView = options.contains("mascot")
+            ? NSHostingView(rootView: AnyView(Figure3DMascotDemoView(spec: spec)))
+            : NSHostingView(rootView: AnyView(Figure3DDemoView(spec: spec, explains: options.contains("explain"))))
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         self.window = window
     }
+
+    fileprivate static func panel(in size: CGSize) -> CGRect {
+        CGRect(x: size.width - 400, y: 70, width: 360, height: 270)
+    }
+}
+
+/// The mock panel box behind the figure, gone while the figure is away from it.
+private struct Figure3DDemoPanelBox: View {
+    let panel: CGRect
+    let isEmpty: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 14)
+            .fill(Color.black.opacity(0.82))
+            .frame(width: panel.width + 24, height: panel.height + 60)
+            .offset(x: panel.minX - 12, y: panel.minY - 44)
+            .opacity(isEmpty ? 0 : 1)
+            .animation(.easeInOut(duration: 0.25), value: isEmpty)
+    }
 }
 
 private struct Figure3DDemoView: View {
+    let spec: Figure3DSpec
     let explains: Bool
     @State private var isExplaining = false
 
     var body: some View {
         GeometryReader { proxy in
-            let panel = CGRect(x: proxy.size.width - 400, y: 70, width: 360, height: 270)
+            let panel = Figure3DDemo.panel(in: proxy.size)
             ZStack(alignment: .topLeading) {
                 Color(nsColor: .underPageBackgroundColor)
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(Color.black.opacity(0.82))
-                    .frame(width: panel.width + 24, height: panel.height + 60)
-                    .offset(x: panel.minX - 12, y: panel.minY - 44)
-                Text(verbatim: "y = √x, 0 ≤ x ≤ 4")
+                Figure3DDemoPanelBox(panel: panel, isEmpty: isExplaining)
+                Text(verbatim: spec.label)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
                     .offset(x: panel.minX, y: panel.minY - 30)
-                Figure3DStage(spec: .sqrtSolid, isExplaining: isExplaining, targetYaw: nil, panelFrame: panel)
+                    .opacity(isExplaining ? 0 : 1)
+                Figure3DStage(spec: spec, isExplaining: isExplaining, targetYaw: nil, panelFrame: panel)
             }
         }
         .task {
@@ -400,6 +749,62 @@ private struct Figure3DDemoView: View {
             isExplaining = true
         }
         .onExitCommand { isExplaining = false }
+    }
+}
+
+private struct Figure3DMascotDemoView: View {
+    let spec: Figure3DSpec
+    @State private var controller = MascotController()
+    @State private var caption = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The beats: no step, a step turned end-on (90°), a step that spins, then none.
+    private var script: [(step: Int?, yaw: Double?, caption: String, seconds: Double)] {
+        [
+            (nil, nil, "Here is \(spec.label).", 2.5),
+            (0, 90, "Look down the axis: every slice is a disc.", 4.5),
+            (1, nil, "Turned all the way round, the slices fill the solid.", 6),
+            (nil, nil, "Back beside the steps.", 3),
+        ]
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let panel = Figure3DDemo.panel(in: proxy.size)
+            let scene = CompiledIllustration(spec.placeholderIllustration(
+                title: spec.label, premade: PremadeFigure(type: spec.id, params: [:])
+            ))
+            ZStack(alignment: .topLeading) {
+                Color(nsColor: .underPageBackgroundColor)
+                Figure3DDemoPanelBox(panel: panel, isEmpty: controller.stagedFigure3D != nil)
+                IllustrationView(scene: scene, followsFocus: true)
+                    .frame(width: panel.width, height: panel.height + 30)
+                    .offset(x: panel.minX, y: panel.minY - 30)
+                Figure3DStageHost(origin: proxy.frame(in: .global).origin)
+                HStack(spacing: 12) {
+                    VoiceMascotView(frame: VoiceMascot.frame(
+                        phase: .presenting, speaking: true, level: 0.4, focus: nil, drawingCount: 0, reduceMotion: reduceMotion
+                    ))
+                    Text(verbatim: caption)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                        .animation(.easeInOut(duration: 0.2), value: caption)
+                }
+                .offset(x: 40, y: proxy.size.height - 120)
+            }
+        }
+        .environment(\.mascotController, controller)
+        .task {
+            for beat in script {
+                caption = beat.caption
+                controller.focus(step: beat.step, text: beat.caption, yaw: beat.yaw)
+                try? await Task.sleep(for: .seconds(beat.seconds))
+            }
+        }
+        .onExitCommand { controller.focus(step: nil) }
     }
 }
 #endif

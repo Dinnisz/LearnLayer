@@ -1340,6 +1340,12 @@ final class QuestionSession: SpotlightSession {
     }
 
     /// What a step writes: its title, formula and words.
+    /// The turn a step asks of a 3D figure, in degrees, when its card names one.
+    func stepYaw(_ step: Int) -> Double? {
+        guard let cards = part?.cards, cards.indices.contains(step) else { return nil }
+        return cards[step].yaw
+    }
+
     func stepText(_ step: Int) -> String? {
         guard let part else { return nil }
         if let cards = part.cards, !cards.isEmpty {

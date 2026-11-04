@@ -103,9 +103,21 @@ final class MascotController {
         focus(step: nil)
     }
 
+    /// The turn the step asks of a 3D figure, in degrees about the vertical (`Card.yaw`);
+    /// nil lets it spin slowly by itself.
+    private(set) var focusYaw: Double?
+    /// The 3D figure beside the steps while the stage draws it enlarged (or on its way back);
+    /// its own slot in the panel stays empty meanwhile.
+    var stagedFigure3D: Figure3DStageRequest?
+
+    /// What `focusStep` asks of a 3D figure beside the steps.
+    var figure3DFocus: Figure3DFocus { Figure3DFocus(step: focusStep, yawDegrees: focusYaw) }
+
     /// The explanation moved to `step` (or to none): the figure works out where that is.
-    func focus(step: Int?, text: String? = nil) {
+    func focus(step: Int?, text: String? = nil, yaw: Double? = nil) {
         focusText = step == nil ? nil : text
+        let yaw = step == nil ? nil : yaw
+        if yaw != focusYaw { focusYaw = yaw }
         guard step != focusStep else { return }
         focusStep = step
         if step == nil {

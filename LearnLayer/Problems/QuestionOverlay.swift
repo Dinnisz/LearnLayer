@@ -215,6 +215,10 @@ struct QuestionOverlay: View {
                     .transition(.opacity)
                 }
 
+                // A 3D figure beside the steps, enlarged in the middle while a step explains it;
+                // under the tutor, so the sphere stays bright and takes its clicks.
+                Figure3DStageHost(origin: geometry.frame(in: .global).origin)
+
                 // Every stage has the tutor: a question or a selected passage. One sphere, in a
                 // layer over the rest that takes no room; only the sphere takes clicks. A click
                 // stops an explanation under way; otherwise it listens (a second click cancels).
@@ -243,7 +247,9 @@ struct QuestionOverlay: View {
             .onChange(of: (active.session as? QuestionSession)?.mascotFocusStep, initial: true) { _, step in
                 guard !isClosing else { return }
                 let question = active.session as? QuestionSession
-                mascotController?.focus(step: step, text: step.flatMap { question?.stepText($0) })
+                mascotController?.focus(
+                    step: step, text: step.flatMap { question?.stepText($0) }, yaw: step.flatMap { question?.stepYaw($0) }
+                )
             }
             // The question steps back when the solution opens (and forward again).
             .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.88), value: phase)
