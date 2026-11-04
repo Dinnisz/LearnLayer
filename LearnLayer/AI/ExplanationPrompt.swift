@@ -8,7 +8,7 @@ import Foundation
 /// What the LLM is told, and the JSON schema its answer must follow.
 enum ExplanationPrompt {
     /// Bump when the prompt or schema changes, so cached answers are not reused.
-    static let version = "13"
+    static let version = "14"
 
     static func system(language: String) -> String {
         """
@@ -73,10 +73,11 @@ enum ExplanationPrompt {
         and leave "graph" null — the app draws it locally. 3D, only for volumes or \
         solids of revolution: solid_cone, solid_cylinder, solid_sphere, \
         solid_paraboloid, solid_torus, solid_of_revolution (params f, a, b), \
-        solid_washer_x_x2, solid_sphere_plane_cut; for electric circuits: \
+        solid_washer_x_x2, solid_sphere_plane_cut, \
+        solid3d (any solid from its equations: params kind "revolution" {f, g?, axis "x"|"y", k?, a, b}, "surface" {z(x,y), x:[x0,x1], y:[y0,y1]}, "parametric" {x,y,z in u,v; u, v ranges}, "bounded" {top, bottom?, x range, y range or ylow(x)/yhigh(x)}, "sections" {f, g?, a, b, section "square"|"semicircle"|"triangle"}; optional planes [{"x"|"y"|"z": c}]; ASCII formulas, prefer it over the fixed solid ids whenever they do not match exactly); for electric circuits: \
         circuit_series_rc, circuit_parallel_resistors, circuit_series_lamp_switch, \
         or circuit (params netlist). With a 3D one, a step may set "yaw" (degrees), \
-        "figureHighlight" (a part id) and "assembleStep" (parts shown); else null. \
+        "figureHighlight" (a part id; for solid3d the parts are region, curve, curve2, axis, surface, inner, ends, section (the disc, washer or shell), cutPlane) and "assembleStep" (parts shown); else null. \
         Use "needsFigure": true \
         only when a free-form sketch is required and no premade applies.
         - "solving": when the equation can be solved for an unknown, simplified or \

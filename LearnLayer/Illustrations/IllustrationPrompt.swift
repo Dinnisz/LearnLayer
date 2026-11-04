@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "18"
+    static let version = "19"
 
     static func system(language: String) -> String {
         """
@@ -22,7 +22,8 @@ enum IllustrationPrompt {
         integralArea, parabola, circle, unitCircle, \
         projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart; 3D, for \
         volumes and solids of revolution: solid_cone, solid_cylinder, solid_sphere, solid_paraboloid, \
-        solid_torus, solid_of_revolution {f, a, b}, solid_washer_x_x2, solid_sphere_plane_cut; 3D, for \
+        solid_torus, solid_of_revolution {f, a, b}, solid_washer_x_x2, solid_sphere_plane_cut, \
+        solid3d (any solid from its equations: params kind "revolution" {f, g?, axis "x"|"y", k?, a, b}, "surface" {z(x,y), x:[x0,x1], y:[y0,y1]}, "parametric" {x,y,z in u,v; u, v ranges}, "bounded" {top, bottom?, x range, y range or ylow(x)/yhigh(x)}, "sections" {f, g?, a, b, section "square"|"semicircle"|"triangle"}; optional planes [{"x"|"y"|"z": c}]; ASCII formulas, prefer it over the fixed solid ids whenever they do not match exactly); 3D, for \
         electric circuits: circuit_series_rc, circuit_parallel_resistors, circuit_series_lamp_switch, \
         or circuit {netlist} — and \
         "elements": [], "template": null. For a volume or solid of revolution, or an \

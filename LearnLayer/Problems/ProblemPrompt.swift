@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "32"
+    static let version = "33"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -137,11 +137,12 @@ enum ProblemPrompt {
         only for a step with no place in the picture (pure algebra, the final answer). \
         The figure beside the solution may be 3D: for volumes or solids of revolution \
         solid_cone, solid_cylinder, solid_sphere, solid_paraboloid, solid_torus, \
-        solid_of_revolution (params f, a, b), solid_washer_x_x2, solid_sphere_plane_cut; \
+        solid_of_revolution (params f, a, b), solid_washer_x_x2, solid_sphere_plane_cut, \
+        solid3d (any solid from its equations: params kind "revolution" {f, g?, axis "x"|"y", k?, a, b}, "surface" {z(x,y), x:[x0,x1], y:[y0,y1]}, "parametric" {x,y,z in u,v; u, v ranges}, "bounded" {top, bottom?, x range, y range or ylow(x)/yhigh(x)}, "sections" {f, g?, a, b, section "square"|"semicircle"|"triangle"}; optional planes [{"x"|"y"|"z": c}]; ASCII formulas, prefer it over the fixed solid ids whenever they do not match exactly); \
         for electric circuits circuit_series_rc, circuit_parallel_resistors, \
         circuit_series_lamp_switch, or circuit (params netlist). When the part is one of \
         these, a card may set "yaw" (degrees to turn the figure), "figureHighlight" (the \
-        part id the step is about, e.g. "R1") and "assembleStep" (how many parts are \
+        part id the step is about, e.g. "R1"; for solid3d the parts are region, curve, curve2, axis, surface, inner, ends, section (the disc, washer or shell), cutPlane) and "assembleStep" (how many parts are \
         shown); otherwise all three null. Colour the terms of the main variable with \\color{accent}{...} \
         and those of the other with \\color{second}{...} when that helps. \
         "answerLatex": the final answer in LaTeX; a worded answer as \\text{…} with \

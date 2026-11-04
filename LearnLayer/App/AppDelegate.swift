@@ -32,6 +32,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { MainActor.assumeIsolated { Figure3DDemo.run() } }
             return
         }
+        if HeadlessSolve.rendersOnly {
+            NSApp.setActivationPolicy(.prohibited)
+            DispatchQueue.main.async { MainActor.assumeIsolated { HeadlessSolve.renderOnly() } }
+            return
+        }
         if HeadlessSolve.isRequested {
             NSApp.setActivationPolicy(.prohibited)
             Task { await HeadlessSolve.run() }

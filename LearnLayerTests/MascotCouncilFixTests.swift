@@ -33,7 +33,7 @@ struct MascotCouncilFixTests {
     @Test func multipleChoiceExplainsEveryOtherOption() {
         #expect(system.contains("name EACH wrong option separately"))
         #expect(ProblemPrompt.system(language: "Portuguese").contains("why every other option is wrong"))
-        #expect(ProblemPrompt.version == "32")
+        #expect(ProblemPrompt.version == "33")
     }
 
     @Test func numbersAreKeptLightAndCrustIsSpelledCrusta() {
@@ -45,7 +45,7 @@ struct MascotCouncilFixTests {
             #expect(text.contains("never \"crosta\""))
         }
         #expect(ExplanationPrompt.system(language: "Portuguese").contains("never invent geometry"))
-        #expect(ExplanationPrompt.version == "13")
+        #expect(ExplanationPrompt.version == "14")
     }
 
     // MARK: Plot gating

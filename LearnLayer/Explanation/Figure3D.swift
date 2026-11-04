@@ -28,6 +28,8 @@ struct Figure3DSpec: Equatable {
         case sphereCut(radius: Double, plane: Double)
         /// A circuit on a board (Circuit3D.swift), not a solid: no parts, its own nodes.
         case circuit(CircuitSpec)
+        /// Any solid, surface or region from its equations (Figure3DGeneric.swift): its own nodes.
+        case generic(GenericSolid)
     }
 
     static let solidOfRevolutionSqrt = "solid_of_revolution_sqrt"
@@ -60,6 +62,11 @@ struct Figure3DSpec: Equatable {
     /// The 3D figure a premade id names, with the sizes its params give, or nil for every 2D premade.
     init?(premade: PremadeFigure?) {
         guard let premade else { return nil }
+        if premade.type == GenericSolid.premadeType {
+            guard let solid = GenericSolid(params: premade.params) else { return nil }
+            self.init(id: premade.type, shape: .generic(solid))
+            return
+        }
         if let circuit = CircuitSpec(premade: premade) {
             self.init(id: premade.type, shape: .circuit(circuit))
             return
@@ -99,6 +106,8 @@ struct Figure3DSpec: Equatable {
             shape = .sphereCut(radius: radius, plane: plane)
         case .circuit(let circuit):
             shape = .circuit(circuit)
+        case .generic(let solid):
+            shape = .generic(solid)
         }
         self.init(id: premade.type, shape: shape)
     }
@@ -124,6 +133,7 @@ struct Figure3DSpec: Equatable {
         case .washer(let f, let g, let a, let b): return "y = \(f), y = \(g), \(n(a)) ≤ x ≤ \(n(b))"
         case .sphereCut(let r, let h): return "x² + y² + z² = \(n(r * r)), x = \(n(h))"
         case .circuit(let circuit): return circuit.label
+        case .generic(let solid): return solid.label
         }
     }
 
@@ -170,7 +180,7 @@ struct Figure3DSpec: Equatable {
             let cut = acos(min(max(-h / r, -1), 1))
             let rim = sqrt(max(r * r - h * h, 0))
             return [.init(.surface, traced: true, arc(r, 0, cut)), .init(.cap, traced: true, arc(r, cut, .pi)), .init(.section, line([h, 0], [h, rim]))]
-        case .circuit:
+        case .circuit, .generic:
             return []
         }
     }
@@ -497,6 +507,7 @@ private struct Figure3DSceneView: NSViewRepresentable {
         private var applied: (Bool, Double?, Figure3DStepHooks?, Bool)?
         /// A circuit's own life (parts, dots, charge); nil for a solid.
         private var circuit: Circuit3DController?
+        private var generic: GenericFigure3DController?
         private var isExplaining = false
         private var targetYaw: Double?
         private var reduceMotion = false
@@ -523,6 +534,10 @@ private struct Figure3DSceneView: NSViewRepresentable {
                 let circuit = Circuit3DController(spec: netlist)
                 self.circuit = circuit
                 spin.addChildNode(circuit.root)
+            } else if case .generic(let solid) = spec.shape {
+                let generic = GenericFigure3DController(solid: solid)
+                self.generic = generic
+                spin.addChildNode(generic.root)
             } else {
                 spin.addChildNode(Figure3DScene.content(spec: spec))
             }
@@ -532,6 +547,7 @@ private struct Figure3DSceneView: NSViewRepresentable {
             if let applied, applied.0 == isExplaining, applied.1 == targetYaw, applied.2 == hooks, applied.3 == reduceMotion { return }
             applied = (isExplaining, targetYaw, hooks, reduceMotion)
             circuit?.apply(hooks: hooks, reduceMotion: reduceMotion)
+            generic?.apply(hooks: hooks, reduceMotion: reduceMotion)
             self.isExplaining = isExplaining
             self.targetYaw = targetYaw
             self.reduceMotion = reduceMotion
@@ -686,7 +702,7 @@ enum Figure3DScene {
         return material
     }
 
-    private static func flatMaterial(_ color: NSColor) -> SCNMaterial {
+    static func flatMaterial(_ color: NSColor) -> SCNMaterial {
         let material = SCNMaterial()
         material.diffuse.contents = color
         material.lightingModel = .constant
@@ -694,7 +710,7 @@ enum Figure3DScene {
     }
 
     /// A thin cylinder from `start` to `end` (a cylinder stands along its own y).
-    private static func segment(from start: SIMD3<Float>, to end: SIMD3<Float>, radius: CGFloat, material: SCNMaterial) -> SCNNode {
+    static func segment(from start: SIMD3<Float>, to end: SIMD3<Float>, radius: CGFloat, material: SCNMaterial) -> SCNNode {
         let length = simd_length(end - start)
         let cylinder = SCNCylinder(radius: radius, height: CGFloat(length))
         cylinder.radialSegmentCount = 12
@@ -705,7 +721,7 @@ enum Figure3DScene {
         return node
     }
 
-    private static func label(_ text: String, at position: SIMD3<Float>, material: SCNMaterial) -> SCNNode {
+    static func label(_ text: String, at position: SIMD3<Float>, material: SCNMaterial) -> SCNNode {
         let geometry = SCNText(string: text, extrusionDepth: 0)
         geometry.font = NSFont.systemFont(ofSize: 1, weight: .medium)
         geometry.flatness = 0.05

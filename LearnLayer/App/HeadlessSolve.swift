@@ -36,6 +36,39 @@ enum HeadlessSolve {
 
     private static let size = CGSize(width: 1200, height: 800)
 
+    static var rendersOnly: Bool { ProcessInfo.processInfo.arguments.contains("-render3D") }
+
+    /// `-render3D <outDir> name=<premade json> …`: each premade's 3D figure to outDir/name.png,
+    /// with no API call; a premade that is not 3D (or fails its checks) is reported, not drawn.
+    static func renderOnly() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-render3D"), index + 1 < arguments.count else {
+            fputs("render3D: pass -render3D <outDir> name=<premade json> …\n", stderr)
+            exit(EXIT_FAILURE)
+        }
+        let output = URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
+        var failures = 0
+        for entry in arguments[(index + 2)...] where entry.contains("=") {
+            let name = String(entry.prefix { $0 != "=" })
+            let json = String(entry.dropFirst(name.count + 1))
+            let folder = output.appendingPathComponent(name, isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let started = Date()
+            guard let premade = try? JSONDecoder().decode(PremadeFigure.self, from: Data(json.utf8)),
+                  let spec = Figure3DSpec(premade: premade), render3D(spec, to: folder) else {
+                fputs("render3D: \(name): not drawn (2D fallback)\n", stderr)
+                failures += 1
+                continue
+            }
+            let target = output.appendingPathComponent("\(name).png")
+            try? FileManager.default.removeItem(at: target)
+            try? FileManager.default.moveItem(at: folder.appendingPathComponent("figure.png"), to: target)
+            try? FileManager.default.removeItem(at: folder)
+            print("render3D: \(name) \(Int(Date().timeIntervalSince(started) * 1000)) ms → \(target.path)")
+        }
+        exit(failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE)
+    }
+
     static func run() async {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-solveHeadless"), index + 3 < arguments.count else {
@@ -174,6 +207,7 @@ enum HeadlessSolve {
         tilt.addChildNode(spin)
         var distance: Float = 10
         var circuit: Circuit3DController?
+        var generic: GenericFigure3DController?
         if case .circuit(let netlist) = spec.shape {
             let controller = Circuit3DController(spec: netlist)
             controller.apply(hooks: nil, reduceMotion: true)
@@ -186,6 +220,12 @@ enum HeadlessSolve {
                 let p = tilt.simdTransform * SIMD4(corner, 1)
                 return max(needed, p.z + abs(p.x) / tanH, p.z + abs(p.y) / tanV)
             }
+        } else if case .generic(let solid) = spec.shape {
+            spin.simdEulerAngles = SIMD3(0, -0.55, 0)
+            let controller = GenericFigure3DController(solid: solid)
+            controller.apply(hooks: nil, reduceMotion: true)
+            spin.addChildNode(controller.root)
+            generic = controller
         } else {
             spin.simdEulerAngles = SIMD3(0, -0.55, 0)
             spin.addChildNode(Figure3DScene.content(spec: spec))
@@ -196,7 +236,7 @@ enum HeadlessSolve {
         renderer.pointOfView = camera
         renderer.autoenablesDefaultLighting = true
         let image = renderer.snapshot(atTime: 0, with: size, antialiasingMode: .multisampling4X)
-        withExtendedLifetime(circuit) {}
+        withExtendedLifetime((circuit, generic)) {}
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return false }
         save(cgImage, to: output)
         return true
