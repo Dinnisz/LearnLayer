@@ -90,4 +90,25 @@ struct Circuit3DSolveTests {
         #expect(CircuitSolver.equivalentResistance(spec, between: "a", and: "b") == nil)
         #expect(CircuitCheck.verdict(spec, answer: "R = 20 Ω") == .refuse)
     }
+
+    /// ICSE Q2 as Haiku drew it, its source pointing up: the answer's V_Th = −3 V turns it round.
+    @Test func theTheveninVoltageIsCheckedAndTheOneSourceTurned() throws {
+        let json = #"""
+        {"netlist": {"terminals": ["a", "b"], "components": [
+          {"id": "R1", "kind": "resistor", "from": "a", "to": "t", "value": 1000},
+          {"id": "R2", "kind": "resistor", "from": "t", "to": "b", "value": 2000},
+          {"id": "R3", "kind": "resistor", "from": "t", "to": "b", "value": 2000},
+          {"id": "I1", "kind": "current_source", "from": "b", "to": "t", "value": 0.003}]}}
+        """#
+        let spec = try circuit(json)
+        let open = try #require(CircuitSolver.openCircuitVoltage(spec, between: "a", and: "b"))
+        #expect(abs(open - 3) < 1e-9)
+        #expect(CircuitCheck.verdict(spec, answer: "(B) R_Th = 2 kΩ e V_Th = 3 V") == .keep)
+        #expect(CircuitCheck.verdict(spec, answer: "(B) R_Th = 2 kΩ e V_Th = −3 V") == .flipSource)
+        #expect(CircuitCheck.verdict(spec, answer: "R_Th = 2 kΩ e V_Th = 9 V") == .refuse)
+        let fixed = try #require(CircuitCheck.reconcile(PremadeFigure.sample(CircuitSpec.generic, json), answer: "V_Th = −3 V, R_Th = 2 kΩ"))
+        let turned = try #require(CircuitSpec(premade: fixed))
+        #expect(abs((CircuitSolver.openCircuitVoltage(turned, between: "a", and: "b") ?? 0) + 3) < 1e-9)
+        #expect(CircuitCheck.volts(in: "V_{Th} = -3\\,\\text{V}") == [-3])
+    }
 }

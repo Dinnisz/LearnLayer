@@ -102,7 +102,17 @@ enum FigureTopic: String, Codable {
         let revolution = ["solido de revolucao", "solid of revolution", "volume of revolution"].contains { folded.contains($0) }
             || (folded.contains("volume") && (folded.contains("rotacao") || folded.contains("rotation") || folded.contains("revolution")
                 || (folded.contains("rotating") && folded.contains("about") && folded.contains("axis"))))
-        return revolution || isCircuit(questionText)
+        return revolution || isSolid(questionText) || isCircuit(questionText)
+    }
+
+    /// A solid's volume, a triple integral or a surface z = f(x, y): drawn by the generic 3D figure.
+    static func isSolid(_ questionText: String) -> Bool {
+        let folded = fold(questionText)
+        let volumeOfSolid = folded.contains("volume") && ["solido", "solid "].contains { folded.contains($0) }
+        let triple = ["integral tripla", "triple integral", "integrais triplos", "integral triplo"].contains { folded.contains($0) }
+        let surface = (folded.contains("superficie") || folded.contains("surface"))
+            && folded.range(of: #"\bz\s*=\s*[^=]"#, options: .regularExpression) != nil
+        return volumeOfSolid || triple || surface
     }
 
     /// An electric circuit, from the words, the units or the parts, even when the PDF's

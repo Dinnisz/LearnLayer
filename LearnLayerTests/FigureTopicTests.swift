@@ -89,4 +89,13 @@ struct FigureTopicTests {
         #expect(TextNormalizer.symbolFontOhms("A resistência de 10 Ω dissipa 5 W.") == "A resistência de 10 Ω dissipa 5 W.")
         #expect(TextNormalizer.symbolFontOhms("Uma lâmpada de 60 W.") == "Uma lâmpada de 60 W.")
     }
+
+    @Test func solidsAndSurfacesAskForThe3DFigure() {
+        #expect(FigureTopic.wants3D("Calcule o volume do sólido limitado pelos planos coordenados e pelo plano 2x + 3y + z = 6."))
+        #expect(FigureTopic.wants3D("A base de um sólido é a região limitada por y = √x. As secções são semicírculos. Calcule o volume do sólido."))
+        #expect(FigureTopic.wants3D("Esboce a superfície z = x² + y²."))
+        #expect(FigureTopic.wants3D("Calcule o integral triplo de f sobre E."))
+        #expect(!FigureTopic.wants3D("Um gás ocupa um volume de 2 L à pressão de 1 atm."))
+        #expect(!FigureTopic.wants3D("Calcule a área da superfície lateral do cilindro."))
+    }
 }

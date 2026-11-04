@@ -1549,12 +1549,22 @@ final class QuestionSession: SpotlightSession {
         guard !StageCheck.isRunning else { return }
         #endif
         illustrationState = .loading
-        illustrationTask = Task { [question, solution] in
+        illustrationTask = Task { [question, solution, images] in
             do {
-                var drawn = try await IllustrationProvider.illustration(groupText: question.groupText, part: part, figure: solution?.figure)
+                var drawn = try await IllustrationProvider.illustration(
+                    groupText: question.groupText, part: part, figure: solution?.figure, images: images
+                )
                 guard !Task.isCancelled else { return }
                 // A circuit is checked against the answer: the resistance between its terminals
                 // must be the one the solution gives (or the same in kΩ), else it is not shown.
+                #if DEBUG
+                if let premade = drawn.premade, let data = try? JSONEncoder().encode(premade) {
+                    print("[figure] premade \(String(decoding: data, as: UTF8.self))")
+                    if let spec = CircuitSpec(premade: premade) { print("[figure] circuit verdict \(CircuitCheck.verdict(spec, answer: part.answer.text))") }
+                } else {
+                    print("[figure] no premade; \(drawn.elements.count) elements, rejected \(drawn.rejected ?? false)")
+                }
+                #endif
                 if let premade = drawn.premade, CircuitSpec(premade: premade) != nil {
                     guard let checked = CircuitCheck.reconcile(premade, answer: part.answer.text) else {
                         illustrationState = .failed

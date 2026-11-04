@@ -321,7 +321,14 @@ struct CircuitLayout: Equatable {
             routes[part.id] = points
             guard part.kind != .wire else { continue }
             let segments = Array(zip(points, points.dropFirst()))
-            if let longest = segments.max(by: { simd_distance($0.0, $0.1) < simd_distance($1.0, $1.1) }), simd_distance(longest.0, longest.1) > 0 {
+            // A parallel branch carries its body on the leg that runs beside the others, not on a connecting wire.
+            let along = simd_length(b - a) > 0 ? simd_normalize(b - a) : SIMD2<Double>(1, 0)
+            let parallel = segments.filter { segment in
+                let d = segment.1 - segment.0
+                return simd_length(d) > 0 && abs(simd_dot(simd_normalize(d), along)) > 0.99
+            }
+            if let longest = (rank > 0 && !parallel.isEmpty ? parallel : segments)
+                .max(by: { simd_distance($0.0, $0.1) < simd_distance($1.0, $1.1) }), simd_distance(longest.0, longest.1) > 0 {
                 bodies[part.id] = Placement(center: (longest.0 + longest.1) / 2, direction: simd_normalize(longest.1 - longest.0))
             }
         }

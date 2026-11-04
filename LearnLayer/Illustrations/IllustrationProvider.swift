@@ -71,7 +71,9 @@ enum IllustrationProvider {
         }.count >= 3
     }
 
-    static func illustration(groupText: String, part: ProblemSolution.Part, figure: String?) async throws -> Illustration {
+    /// `images`: the question's pictures, sent only for a circuit (its netlist must copy the figure).
+    static func illustration(groupText: String, part: ProblemSolution.Part, figure: String?, images: [Data] = []) async throws -> Illustration {
+        let circuitImages = FigureTopic.isCircuit(groupText) ? images : []
         // A space figure is drawn by the app: an oblique box, the labelled
         // vertices and the line. A flat template would pile points that differ only in depth.
         if let drawn = part.space?.projectedIllustration(title: part.topic ?? part.asks, labelOrigin: false) {
@@ -85,10 +87,24 @@ enum IllustrationProvider {
         let fetched = try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label, answer: part.answer.text)) {
             if ExplanationProvider.usesMock, let sample = Illustration.loadSamples().first { return sample }
             let apiKey = try AIGateway.requireCredential()
-            let client = OpenRouterClient(apiKey: apiKey, model: AISettings.defaultModel)
+            // A circuit's netlist must copy the figure node by node: the stronger model reads it.
+            let client = OpenRouterClient(apiKey: apiKey, model: circuitImages.isEmpty ? AISettings.defaultModel : AISettings.strongModel)
             var note: String?
             for attempt in 0..<2 {
-                let reply = try await client.illustration(groupText: groupText, part: part, figure: figure, language: language, note: note)
+                let reply = try await client.illustration(
+                    groupText: groupText, part: part, figure: figure, language: language, note: note, images: circuitImages
+                )
+                // A circuit must have the resistance the answer gives between its terminals.
+                if let premade = reply.premade, let spec = CircuitSpec(premade: premade),
+                   CircuitCheck.verdict(spec, answer: part.answer.text) == .refuse {
+                    guard attempt == 0 else { throw Failure.notDrawable }
+                    let measured = spec.terminals.flatMap { CircuitSolver.equivalentResistance(spec, between: $0[0], and: $0[1]) }
+                    note = "Your circuit does not match the figure: between its terminals it measures "
+                        + (measured.map { CircuitSpec.engineering($0, unit: "Ω") } ?? "no resistance (they are not joined)")
+                        + ", but the answer is \(part.answer.text). Look at the figure again node by node (which node each "
+                        + "resistor starts and ends at) and reply with the corrected netlist, values in ohms."
+                    continue
+                }
                 let prepared = FigureRenderingPolicy.prepare(
                     reply, language: language, userRequestedFigure: true,
                     modelNeedsFigure: reply.needsFigure == true || part.figureTopic != nil

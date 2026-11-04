@@ -444,10 +444,13 @@ struct OpenRouterClient {
     }
 
     /// An illustration of one exam question part, for the app to draw.
-    func illustration(groupText: String, part: ProblemSolution.Part, figure: String?, language: String, note: String? = nil) async throws -> Illustration {
+    func illustration(
+        groupText: String, part: ProblemSolution.Part, figure: String?, language: String, note: String? = nil, images: [Data] = []
+    ) async throws -> Illustration {
         let (content, _) = try await complete(
             system: IllustrationPrompt.system(language: language),
             user: IllustrationPrompt.user(groupText: groupText, part: part, figure: figure) + (note.map { "\n\n" + $0 } ?? ""),
+            images: images,
             schemaName: "illustration", schema: IllustrationPrompt.schema, maxTokens: 8000
         )
         return try Self.decode(Illustration.self, fromContent: content)

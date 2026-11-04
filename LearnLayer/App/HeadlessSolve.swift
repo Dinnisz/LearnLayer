@@ -89,7 +89,11 @@ enum HeadlessSolve {
                 fputs("solveHeadless: \(error)\n", stderr)
                 exit(EXIT_FAILURE)
             }
-            DebugExit.finish("solveHeadless: \(output.path)")
+            // exit() can hang in the voice and model libraries' teardown: leave at once.
+            print("solveHeadless: \(output.path)")
+            fflush(stdout)
+            fflush(stderr)
+            _exit(EXIT_SUCCESS)
         }
         // SwiftUI still makes the home window at launch: nothing is meant to show.
         for window in NSApp.windows { window.orderOut(nil) }

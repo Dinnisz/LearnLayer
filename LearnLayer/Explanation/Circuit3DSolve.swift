@@ -142,6 +142,14 @@ enum CircuitSolver {
         return result.values.allSatisfy(\.isFinite) ? result : nil
     }
 
+    /// V(a) − V(b) with the terminals open, sources on; nil without a source or a solution.
+    static func openCircuitVoltage(_ spec: CircuitSpec, between a: String, and b: String) -> Double? {
+        guard spec.components.contains(where: { $0.kind == .battery || $0.kind == .currentSource }),
+              spec.nodes.contains(a), spec.nodes.contains(b),
+              let solved = analyse(spec, ground: b), let volts = solved.voltages[a], volts.isFinite else { return nil }
+        return volts
+    }
+
     /// The resistance seen between two nodes, sources turned off; nil when they aren't joined.
     static func equivalentResistance(_ spec: CircuitSpec, between a: String, and b: String) -> Double? {
         guard spec.nodes.contains(a), spec.nodes.contains(b), a != b,
@@ -160,6 +168,8 @@ enum CircuitCheck {
         case keep
         /// Every resistance was off by the same power of a thousand.
         case rescaled(Double)
+        /// The one source points the other way from the answer's Thévenin voltage.
+        case flipSource
         case refuse
     }
 
@@ -190,7 +200,23 @@ enum CircuitCheck {
         }
     }
 
-    static func agree(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 0.01 * max(abs(a), abs(b)) }
+    static func agree(_ a: Double, _ b: Double) -> Bool { abs(a - b) <= 0.01 * max(abs(a), abs(b)) + 1e-9 }
+
+    /// Volt values in an answer ("V_Th = −3 V", "9\,\text{V}"), in volts.
+    static func volts(in answer: String) -> [Double] {
+        var text = answer
+        for (from, to) in [("\\,", " "), ("\\text{", ""), ("\\mathrm{", ""), ("{", ""), ("}", ""), ("−", "-")] {
+            text = text.replacingOccurrences(of: from, with: to)
+        }
+        text = TextNormalizer.mathLettersToPlain(text)
+        guard let regex = try? NSRegularExpression(pattern: #"(-?\s*\d+(?:[.,]\d+)?)\s*(k|m)?\s*V\b"#) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+            guard let range = Range(match.range(at: 1), in: text),
+                  var value = Double(text[range].replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: ".")) else { return nil }
+            if let prefix = Range(match.range(at: 2), in: text).map({ String(text[$0]) }) { value *= prefix == "k" ? 1e3 : 1e-3 }
+            return value
+        }
+    }
 
     /// With terminals, the resistance between them must be one the answer gives.
     static func verdict(_ spec: CircuitSpec, answer: String) -> Verdict {
@@ -198,10 +224,20 @@ enum CircuitCheck {
         let written = ohms(in: answer)
         guard !written.isEmpty else { return .keep }
         guard let measured = CircuitSolver.equivalentResistance(spec, between: terminals[0], and: terminals[1]) else { return .refuse }
-        if written.contains(where: { agree($0, measured) }) { return .keep }
-        for factor in [1e3, 1e6, 1e-3] where written.contains(where: { agree($0, measured * factor) }) {
-            return .rescaled(factor)
+        var verdict: Verdict = .refuse
+        if written.contains(where: { agree($0, measured) }) {
+            verdict = .keep
+        } else if let factor = [1e3, 1e6, 1e-3].first(where: { factor in written.contains { agree($0, measured * factor) } }) {
+            verdict = .rescaled(factor)
         }
+        guard verdict != .refuse else { return .refuse }
+        // A Thévenin voltage in the answer must be the one between the terminals.
+        let voltages = volts(in: answer)
+        guard !voltages.isEmpty, case .keep = verdict,
+              let open = CircuitSolver.openCircuitVoltage(spec, between: terminals[0], and: terminals[1]) else { return verdict }
+        if voltages.contains(where: { agree($0, open) }) { return verdict }
+        let sources = spec.components.filter { $0.kind == .battery || $0.kind == .currentSource }
+        if sources.count == 1, voltages.contains(where: { agree($0, -open) }) { return .flipSource }
         return .refuse
     }
 
@@ -213,6 +249,17 @@ enum CircuitCheck {
             return premade
         case .refuse:
             return nil
+        case .flipSource:
+            for index in spec.components.indices where [.battery, .currentSource].contains(spec.components[index].kind) {
+                let part = spec.components[index]
+                spec.components[index].from = part.to
+                spec.components[index].to = part.from
+            }
+            // The currents follow the source.
+            if let solved = CircuitSolver.currents(spec) {
+                for index in spec.components.indices { spec.components[index].current = solved[spec.components[index].id] }
+            }
+            return spec.premade
         case .rescaled(let factor):
             for index in spec.components.indices where spec.components[index].kind == .resistor {
                 spec.components[index].value = spec.components[index].value.map { $0 * factor }
