@@ -38,6 +38,9 @@ enum FastTranscription {
 
     private static let cache = DiskCache<QuestionTranscription>(fileName: "fast-questions.json", maxEntries: 200)
     private static var failed: Set<String> = []
+    /// Questions whose reading ahead failed (`QuestionReading.isPrereading`): not read ahead again, but a click still
+    /// asks once, so a hiccup while the PDF was read ahead never leaves the question as its crop.
+    private static var failedAhead: Set<String> = []
 
     /// The fast model is asked with the app's own key. The LearnLayer API only forwards the models
     /// of the plan (and would swap an unknown one for Sonnet), so a signed-in Release copy leaves this
@@ -58,6 +61,7 @@ enum FastTranscription {
     /// Tests: forget what is in memory (a new launch); what is on disk stays.
     static func resetForTesting() {
         failed = []
+        failedAhead = []
         cache.resetForTesting()
     }
     #endif
@@ -73,21 +77,22 @@ enum FastTranscription {
         let key = key(for: images)
         #if DEBUG
         if bypassesCache {
-            guard let content = try? await reply(for: images), let found = transcription(fromContent: content), found.isUsable else { return nil }
+            guard let content = try? await reply(for: images), let found = transcription(fromContent: content), isKeepable(found) else { return nil }
             return found
         }
         #endif
-        if let saved = cache.cachedScript(for: key) { return saved }
-        guard !failed.contains(key) else { return nil }
+        if let saved = saved(for: key) { return saved }
+        let ahead = QuestionReading.isPrereading
+        guard !failed.contains(key), !(ahead && failedAhead.contains(key)) else { return nil }
         do {
             let found = try await cache.script(for: key) {
                 let content = try await reply(for: images)
-                guard let found = transcription(fromContent: content), found.isUsable else { throw Failure.unusable }
+                guard let found = transcription(fromContent: content), isKeepable(found) else { throw Failure.unusable }
                 return found
             }
             return found
         } catch {
-            failed.insert(key)
+            if ahead { failedAhead.insert(key) } else { failed.insert(key) }
             #if DEBUG
             print("Fast transcription failed: \(error.localizedDescription)")
             #endif
@@ -101,13 +106,28 @@ enum FastTranscription {
         #if DEBUG
         if bypassesCache { return nil }
         #endif
-        return cache.cachedScript(for: key(for: images))
+        return saved(for: key(for: images))
+    }
+
+    /// A reading to keep and show: usable, and all its maths typeset (`RenderedQuestion.untypesetMath`).
+    static func isKeepable(_ found: QuestionTranscription) -> Bool {
+        found.isUsable && RenderedQuestion.untypesetMath(in: found) == nil
+    }
+
+    /// The reading kept under `key`; one kept before its maths was checked, and that can't be typeset, is dropped.
+    private static func saved(for key: String) -> QuestionTranscription? {
+        guard let found = cache.cachedScript(for: key) else { return nil }
+        guard isKeepable(found) else {
+            cache.remove(key)
+            return nil
+        }
+        return found
     }
 
     /// Keeps an accepted reading of `images` that did not come from the fast model (the Mac's, read ahead), under the
     /// key a click looks up first, so the click finds it at once.
     static func store(_ found: QuestionTranscription, for images: [Data]) {
-        guard !images.isEmpty, found.isUsable else { return }
+        guard !images.isEmpty, isKeepable(found) else { return }
         #if DEBUG
         if bypassesCache { return }
         #endif
@@ -123,7 +143,7 @@ enum FastTranscription {
         if accepts(found) { return found }
         let left = placeholderLimit - Date().timeIntervalSince(start)
         guard left >= minimumRetry, let content = try? await reply(for: images, within: left),
-              let again = transcription(fromContent: content), again.isUsable, accepts(again) else { return nil }
+              let again = transcription(fromContent: content), isKeepable(again), accepts(again) else { return nil }
         #if DEBUG
         if bypassesCache { return again }
         #endif
@@ -157,12 +177,15 @@ enum FastTranscription {
         var seen: Set<String> = []
         let pending = imageSets.filter { images in
             let key = key(for: images)
-            return !images.isEmpty && seen.insert(key).inserted && cache.cachedScript(for: key) == nil && !failed.contains(key)
+            return !images.isEmpty && seen.insert(key).inserted && saved(for: key) == nil
+                && !failed.contains(key) && !failedAhead.contains(key)
         }
-        for start in stride(from: 0, to: pending.count, by: prefetchWidth) {
-            await withTaskGroup(of: Void.self) { group in
-                for images in pending[start..<min(start + prefetchWidth, pending.count)] {
-                    group.addTask { _ = await transcription(for: images) }
+        await QuestionReading.$isPrereading.withValue(true) {
+            for start in stride(from: 0, to: pending.count, by: prefetchWidth) {
+                await withTaskGroup(of: Void.self) { group in
+                    for images in pending[start..<min(start + prefetchWidth, pending.count)] {
+                        group.addTask { _ = await transcription(for: images) }
+                    }
                 }
             }
         }

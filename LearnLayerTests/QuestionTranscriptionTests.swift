@@ -93,7 +93,11 @@ struct QuestionTranscriptionTests {
             .init(type: "formula", text: "=3:\\; -"),
             .init(type: "formula", text: ""),
         ])
-        let rendered = try #require(RenderedQuestion.make(hostile, picture: nil, detected: [], width: 480, pictureWidth: 480))
+        // Maths the renderer can't draw is not written out as words: nothing is typeset, the caller shows the crop.
+        #expect(RenderedQuestion.untypesetMath(in: hostile) != nil)
+        #expect(RenderedQuestion.make(hostile, picture: nil, detected: [], width: 480, pictureWidth: 480) == nil)
+        let safe = QuestionTranscription(blocks: [.init(type: "text", text: "Calcula $x^2$ e $\\frac{1}{2}$")])
+        let rendered = try #require(RenderedQuestion.make(safe, picture: nil, detected: [], width: 480, pictureWidth: 480))
         #expect(rendered.image.size.height > 20)
     }
 

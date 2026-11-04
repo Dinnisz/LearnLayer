@@ -59,9 +59,14 @@ enum QuestionReading {
         let start = Date()
         func now() -> Double { Date().timeIntervalSince(start) * 1000 }
         defer { trace?.total = now() }
+        // Maths the renderer can't draw would be shown as its stripped LaTeX: such a reading is never one to show.
+        let rejects: (QuestionTranscription) -> String? = { found in
+            if let math = RenderedQuestion.untypesetMath(in: found) { return "maths that can't be typeset: \(math.prefix(120))" }
+            return rejection(found)
+        }
         // A reading the cloud already gave: no head start, no call.
         if useCloud, let saved = FastTranscription.cachedTranscription(for: images) {
-            if let reason = rejection(saved) {
+            if let reason = rejects(saved) {
                 readingLog.info("cached reading not accepted: \(reason, privacy: .public)")
                 trace?.cloudRejections.append("cache: \(reason)")
             } else {
@@ -77,7 +82,7 @@ enum QuestionReading {
         if !isPrereading, !images.isEmpty, let pending = prereads[FastTranscription.key(for: images)] {
             trace?.joinedPreread = true
             if let found = await pending.value {
-                if let reason = rejection(found.transcription) {
+                if let reason = rejects(found.transcription) {
                     trace?.cloudRejections.append("read ahead: \(reason)")
                 } else {
                     trace?.fromCache = true
@@ -96,7 +101,7 @@ enum QuestionReading {
             let outcome = await LocalQuestionReader.outcome(for: pieces, referenceText: referenceText, onMathLines: { mathLines.report($0) })
             mathLines.report(0)
             let reason: String?
-            if let found = outcome.transcription { reason = rejection(found) } else { reason = outcome.rejection ?? "local: no reading" }
+            if let found = outcome.transcription { reason = rejects(found) } else { reason = outcome.rejection ?? "local: no reading" }
             trace?.localEnd = now()
             trace?.localAccepted = reason == nil
             trace?.localRejection = reason
@@ -120,7 +125,7 @@ enum QuestionReading {
             guard !Task.isCancelled, FastTranscription.isAvailable else { return nil }
             trace?.cloudStart = now()
             let found = await FastTranscription.transcription(for: images, accepting: { found in
-                guard let reason = rejection(found) else { return true }
+                guard let reason = rejects(found) else { return true }
                 readingLog.info("cloud reading not accepted: \(reason, privacy: .public)")
                 trace?.cloudRejections.append("\(reason) · text: \(found.plainText.replacingOccurrences(of: "\n", with: " ⏎ ").prefix(300))")
                 return false

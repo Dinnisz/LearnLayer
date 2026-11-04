@@ -169,6 +169,49 @@ struct FastTranscriptionTests {
         #expect(!rendered.plainText.contains("arcsen (x/"))
     }
 
+    /// Pix2Text's reading of "3. Considere a função f definida por" (teste1a-CDI-1s-2223.pdf), as it was kept.
+    private static let pix2TextPiecewise = #"$f ( x ) = { \left\{ \begin{array} { l l } { \displaystyle { \frac { \pi \cos \left( e ^ { \frac { 1 } { x } } \right) } { 2 } } , } & { \mathrm { ~ s e ~ } x < 0 . } \\ { \arctan \left( \displaystyle { \frac { 1 } { x ^ { 2 } } } \right) , } & { \mathrm { ~ s e ~ } x > 0 ; } \end{array} \right. }$"#
+
+    @MainActor @Test func aFormulaReadersPiecewiseArrayIsTypesetAsCases() throws {
+        let normalized = LatexText.normalized(Self.pix2TextPiecewise.replacingOccurrences(of: "$", with: ""))
+        #expect(normalized.contains(#"\begin{cases}"#) && normalized.contains(#"\end{cases}"#))
+        #expect(!normalized.contains("array") && !normalized.contains("displaystyle") && !normalized.contains("~"))
+        let reading = QuestionTranscription(blocks: [
+            .init(type: "text", text: "3. Considere a função $f$ definida por"),
+            .init(type: "formula", text: Self.pix2TextPiecewise),
+        ])
+        #expect(RenderedQuestion.untypesetMath(in: reading) == nil)
+        let rendered = try #require(RenderedQuestion.make(reading, picture: nil, detected: [], width: 520, pictureWidth: 520, fontSize: 15))
+        // Typeset as one formula, not written out (`plainText` keeps a formula's source LaTeX, for quotes to be found in).
+        #expect(rendered.typesetFormulaCount == 1)
+    }
+
+    private static let undrawable = #"{"question":[{"type":"text","text":"3. Considere a função f definida por","box":null,"caption":null},{"type":"formula","text":"f(x) = \\unknowncommand{x}","box":null,"caption":null}]}"#
+
+    @MainActor @Test func mathTheRendererCantDrawIsNeverShownKeptOrAccepted() async throws {
+        let reading = try #require(FastTranscription.transcription(fromContent: Self.undrawable))
+        // Not written out as stripped LaTeX: nothing is typeset, and the app shows the placeholder or the crop.
+        #expect(RenderedQuestion.untypesetMath(in: reading) != nil)
+        #expect(RenderedQuestion.make(reading, picture: nil, detected: [], width: 520, pictureWidth: 520) == nil)
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; return Self.undrawable }) {
+            // The cloud's reading is a failed one: not kept, not returned.
+            let images = picture()
+            #expect(await FastTranscription.transcription(for: images) == nil)
+            #expect(FastTranscription.cachedTranscription(for: images) == nil)
+            #expect(calls.value == 1)
+            // Nor kept when the Mac read it ahead.
+            let ahead = picture()
+            FastTranscription.store(reading, for: ahead)
+            #expect(FastTranscription.cachedTranscription(for: ahead) == nil)
+            // A click's reading is not accepted: no reading, so the crop stands in.
+            let found = await QuestionReading.read(
+                images: picture(), pieces: [], referenceText: nil, useLocal: false, useCloud: true, rejection: { _ in nil }
+            )
+            #expect(found == nil)
+        }
+    }
+
     @Test func aReplyWithNoQuestionInItIsNothing() {
         #expect(FastTranscription.transcription(fromContent: "I cannot help with that.") == nil)
         #expect(FastTranscription.transcription(fromContent: #"{"answer":"42"}"#) == nil)
@@ -324,6 +367,31 @@ struct FastTranscriptionTests {
             let images = picture()
             for _ in 0..<3 { #expect(await FastTranscription.transcription(for: images) == nil) }
             #expect(calls.value == 1)
+        }
+    }
+
+    @Test func aReadingAheadThatFailedStillLetsAClickAsk() async throws {
+        struct Offline: Error {}
+        let calls = Counter(), offline = Counter()
+        try await scripted(fast: { _ in
+            calls.value += 1
+            if offline.value > 0 { throw Offline() }
+            return Self.fastReply
+        }) {
+            let images = picture()
+            offline.value = 1
+            // The PDF read ahead (the reader's, or Preview's in front) while the provider failed.
+            await QuestionReading.$isPrereading.withValue(true) { _ = await FastTranscription.transcription(for: images) }
+            #expect(calls.value == 1)
+            // Read ahead again: not asked.
+            await FastTranscription.prefetch([images])
+            await QuestionReading.$isPrereading.withValue(true) { _ = await FastTranscription.transcription(for: images) }
+            #expect(calls.value == 1)
+            // The click asks once, and its reading is kept for the next.
+            offline.value = 0
+            #expect(await FastTranscription.transcription(for: images)?.isUsable == true)
+            #expect(await FastTranscription.cachedTranscription(for: images)?.isUsable == true)
+            #expect(calls.value == 2)
         }
     }
 
