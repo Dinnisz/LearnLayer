@@ -32,6 +32,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { MainActor.assumeIsolated { Figure3DDemo.run() } }
             return
         }
+        if HeadlessSolve.isRequested {
+            NSApp.setActivationPolicy(.prohibited)
+            Task { await HeadlessSolve.run() }
+            return
+        }
         if StageCheck.isRequested {
             // Snapshots must not run inside this method. RunLoop.main.run
             // nests the main run loop before launch returns and never comes back.
