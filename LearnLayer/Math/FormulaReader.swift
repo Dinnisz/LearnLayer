@@ -17,16 +17,31 @@ nonisolated final class FormulaReader: @unchecked Sendable {
         var minLogprob: Double
         var meanLogprob: Double
         var seconds: Double
+        /// Why the decoding stopped: anything but its end token means the reading is not whole.
+        var stop: Stop = .end
     }
 
-    enum ReadError: Error { case missingModel, badImage, badOutput }
+    enum Stop: Equatable, Sendable {
+        /// The model's end token.
+        case end
+        /// The same tokens over and over (a crop of prose, a cut structure): stopped there, not at the cap.
+        case repeated
+        /// The token cap or the time limit.
+        case limit
+    }
+
+    enum ReadError: Error { case missingModel, badImage, badOutput, stopped }
 
     static let shared = FormulaReader()
 
     static let side = 384
     static let startID: Int64 = 1
     static let endID: Int64 = 2
-    static let maxTokens = 256
+    /// Far past any formula of a question: a brace of two rows with fractions and powers is 100–150 tokens.
+    static let maxTokens = 512
+    /// Only against a hung decoder. A loop is stopped by `endsInLoop` long before; a tighter clock cut whole
+    /// formulas mid-way when several crops are read side by side (teste1a: «\begin{cases} { x e ^ { 1 - x ^ { 2»).
+    static let maxSeconds = 30.0
 
     /// The model files are in the app.
     static var isAvailable: Bool {
@@ -116,16 +131,25 @@ nonisolated final class FormulaReader: @unchecked Sendable {
 
     // MARK: Reading
 
-    func read(_ image: CGImage) throws -> Reading {
+    /// `shouldStop`: asked before each token; true ends the reading at once (`ReadError.stopped`): its question
+    /// was given up (out of time, or another formula of it was rejected).
+    func read(
+        _ image: CGImage, maxTokens: Int = FormulaReader.maxTokens, maxSeconds: Double = FormulaReader.maxSeconds,
+        shouldStop: (@Sendable () -> Bool)? = nil
+    ) throws -> Reading {
         let start = Date()
         let model = try load()
+        if shouldStop?() == true { throw ReadError.stopped }
         let pixels = try ORTValue(tensorData: try Self.pixels(image), elementType: .float, shape: [1, 3, NSNumber(value: Self.side), NSNumber(value: Self.side)])
         guard let hidden = try model.encoder.run(withInputs: ["pixel_values": pixels], outputNames: ["last_hidden_state"], runOptions: nil)["last_hidden_state"]
         else { throw ReadError.badOutput }
 
         var ids: [Int64] = [Self.startID]
         var logprobs: [Double] = []
-        while ids.count <= Self.maxTokens {
+        var stop = Stop.limit
+        while ids.count <= maxTokens {
+            if Date().timeIntervalSince(start) > maxSeconds { break }
+            if shouldStop?() == true { throw ReadError.stopped }
             let data = NSMutableData(bytes: ids, length: ids.count * MemoryLayout<Int64>.size)
             let input = try ORTValue(tensorData: data, elementType: .int64, shape: [1, NSNumber(value: ids.count)])
             guard let output = try model.decoder.run(withInputs: ["input_ids": input, "encoder_hidden_states": hidden], outputNames: ["logits"], runOptions: nil)["logits"]
@@ -141,16 +165,36 @@ nonisolated final class FormulaReader: @unchecked Sendable {
             let top = Double(row[best])
             let sum = row.reduce(0.0) { $0 + exp(Double($1) - top) }
             logprobs.append(-log(sum))
-            if Int64(best) == Self.endID { break }
+            if Int64(best) == Self.endID { stop = .end; break }
             ids.append(Int64(best))
+            if Self.endsInLoop(ids.dropFirst()) { stop = .repeated; break }
         }
         let raw = Self.decode(ids.dropFirst().map(Int.init), tokens: model.tokens, special: model.special)
         return Reading(
             raw: raw,
             minLogprob: logprobs.min() ?? 0,
             meanLogprob: logprobs.isEmpty ? 0 : logprobs.reduce(0, +) / Double(logprobs.count),
-            seconds: Date().timeIntervalSince(start)
+            seconds: Date().timeIntervalSince(start),
+            stop: stop
         )
+    }
+
+    /// The shortest run of tokens that counts as a loop, and how many times running it must be said.
+    static let loopSpan = 8
+    static let loopRepeats = 3
+
+    /// The tokens end in one run of `loopSpan` tokens or more said `loopRepeats` times running. A shorter run
+    /// said over and over is caught too (a whole number of times, it makes a run as long). A formula repeats
+    /// short pieces («} }», «^ {», «\frac {») but not a long one three times; a decoder that has lost its place does.
+    static func endsInLoop<C: RandomAccessCollection>(_ ids: C) -> Bool where C.Element == Int64 {
+        let tokens = Array(ids)
+        var period = loopSpan
+        while period * loopRepeats <= tokens.count {
+            let from = tokens.count - period * loopRepeats
+            if (from + period..<tokens.count).allSatisfy({ tokens[$0] == tokens[$0 - period] }) { return true }
+            period += 1
+        }
+        return false
     }
 
     /// RGB on white, stretched to 384×384, scaled to [-1, 1], as NCHW float32.

@@ -37,6 +37,8 @@ nonisolated enum TextLayerMath {
         if has(#"\b[a-z]0{2,3}\b"#) { return true }
         // A set or a root the line cannot hold: set-builder «{x∈R : …}», a union «[∪{2}», a root «√2» (its bar is lost).
         if has(#"\{[^{}]*∈[^{}]*[:|]"#) || has(#"[\[\]{}()]\s*∪|∪\s*[\[\]{(]"#) || text.contains("√") { return true }
+        // A fraction set on the line: «(4 5 ,g(4 5 ))» is (4/5, g(4/5)), its bar lost and its digits apart.
+        if has(#"[(\[,;]\s*[−-]?\d+\s+\d+\s*[,;)\]]"#) { return true }
         let tokens = text.split(whereSeparator: \.isWhitespace).map(String.init)
         // Bars that stand alone are the middle of a tall bracket.
         if tokens.filter({ $0 == "|" }).count >= 2 { return true }
