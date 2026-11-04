@@ -137,8 +137,8 @@ enum ProblemPrompt {
         only for a step with no place in the picture (pure algebra, the final answer). \
         The figure beside the solution may be 3D: for volumes or solids of revolution \
         solid_cone, solid_cylinder, solid_sphere, solid_paraboloid, solid_torus, \
-        solid_of_revolution (params f, a, b), solid_washer_x_x2, solid_sphere_plane_cut, \
-        solid3d (any solid from its equations: params kind "revolution" {f, g?, axis "x"|"y", k?, a, b}, "surface" {z(x,y), x:[x0,x1], y:[y0,y1]}, "parametric" {x,y,z in u,v; u, v ranges}, "bounded" {top, bottom?, x range, y range or ylow(x)/yhigh(x)}, "sections" {f, g?, a, b, section "square"|"semicircle"|"triangle"}; optional planes [{"x"|"y"|"z": c}]; ASCII formulas, prefer it over the fixed solid ids whenever they do not match exactly); \
+        solid_sphere_plane_cut, \
+        solid3d (any solid from its equations: params kind "revolution" {f, g?, axis "x"|"y", k?, a, b}, "surface" {z(x,y), x:[x0,x1], y:[y0,y1]}, "parametric" {x,y,z in u,v; u, v ranges}, "bounded" {top, bottom?, x range, y range or ylow(x)/yhigh(x)}, "sections" {f, g?, a, b, section "square"|"semicircle"|"triangle"}; optional planes [{"x"|"y"|"z": c}]; ASCII formulas, always for a region turned about an axis, the app checks its volume against the answer); \
         for electric circuits circuit_series_rc, circuit_parallel_resistors, \
         circuit_series_lamp_switch, or circuit (params netlist, values in SI units, terminals ["a","b"] when looking in from two terminals; the netlist copies the figure node by node). When the part is one of \
         these, a card may set "yaw" (degrees to turn the figure), "figureHighlight" (the \

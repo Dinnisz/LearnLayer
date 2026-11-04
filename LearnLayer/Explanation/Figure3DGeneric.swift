@@ -757,3 +757,83 @@ final class GenericFigure3DController {
         }
     }
 }
+
+/// A drawn solid against the solution's answer: the app integrates the solid it will draw
+/// and the answer must give the same volume, so a solid turned about the wrong axis or
+/// missing a curve is never shown.
+enum SolidCheck {
+    /// The volume of the solid, by Simpson's rule; nil for a surface (no volume) or when undefined.
+    static func volume(_ solid: GenericSolid) -> Double? {
+        func simpson(_ a: Double, _ b: Double, _ n: Int = 400, _ f: (Double) -> Double) -> Double? {
+            let h = (b - a) / Double(n)
+            var sum = 0.0
+            for i in 0...n {
+                let value = f(a + Double(i) * h)
+                guard value.isFinite else { return nil }
+                sum += value * (i == 0 || i == n ? 1 : i % 2 == 1 ? 4 : 2)
+            }
+            return sum * h / 3
+        }
+        switch solid.kind {
+        case .revolution(let f, let g, let axis, let a, let b):
+            switch axis {
+            case .horizontal(let k):
+                return simpson(a, b) { x in
+                    let outer = abs(f.value(x: x) - k), inner = abs((g?.value(x: x) ?? 0) - k)
+                    return Double.pi * abs(outer * outer - inner * inner)
+                }
+            case .vertical(let k):
+                return simpson(a, b) { x in 2 * .pi * abs(x - k) * abs(f.value(x: x) - (g?.value(x: x) ?? 0)) }
+            }
+        case .bounded(let top, let bottom, let domain):
+            return simpson(domain.x.lowerBound, domain.x.upperBound, 200) { x in
+                let low = domain.y?.lowerBound ?? domain.yLow?.value(x: x) ?? .nan
+                let high = domain.y?.upperBound ?? domain.yHigh?.value(x: x) ?? .nan
+                guard low.isFinite, high.isFinite else { return .nan }
+                if abs(high - low) < 1e-12 { return 0 }
+                return simpson(low, high, 200) { y in top.value(["x": x, "y": y]) - bottom.value(["x": x, "y": y]) } ?? .nan
+            }
+        case .sections(let f, let g, let a, let b, let shape):
+            return simpson(a, b) { x in
+                let w = f.value(x: x) - g.value(x: x)
+                switch shape {
+                case .square: return w * w
+                case .semicircle: return Double.pi * w * w / 8
+                case .triangle: return 3.0.squareRoot() / 4 * w * w
+                }
+            }
+        case .surface, .parametric:
+            return nil
+        }
+    }
+
+    /// The values an answer gives ("V = 7π/15 (unidades de volume)", "V = 8π ≈ 25,13", "4\pi"): each
+    /// right-hand side read as a formula, and any decimal after ≈.
+    static func values(in answer: String) -> [Double] {
+        var text = answer
+        for (from, to) in [("\\pi", "π"), ("\\frac{", "("), ("}{", ")/("), ("\\,", " "), ("\\cdot", "*"), ("\\approx", "≈"),
+                           ("{", "("), ("}", ")"), ("−", "-"), ("$", "")] {
+            text = text.replacingOccurrences(of: from, with: to)
+        }
+        var found: [Double] = []
+        for piece in text.components(separatedBy: CharacterSet(charactersIn: "=≈")).dropFirst() {
+            // Without the units or a bracketed remark ("(unidades de volume)", "cubic units.").
+            var formula = piece.replacingOccurrences(of: #"\s*\((?=\s*[A-Za-zÀ-ú≈]).*$"#, with: "", options: .regularExpression)
+            formula = formula.replacingOccurrences(of: #"\s+(?!sqrt|pi\b)[A-Za-zÀ-ú]{2,}.*$"#, with: "", options: .regularExpression)
+            formula = formula.trimmingCharacters(in: CharacterSet(charactersIn: " .,;"))
+            if let value = SafeFormula(formula.replacingOccurrences(of: "π", with: "pi"), variables: [])?.value([:]), value.isFinite {
+                found.append(value)
+            }
+        }
+        return found
+    }
+
+    /// true: it matches; false: the answer gives a different volume; nil: nothing to check.
+    static func agrees(_ solid: GenericSolid, answer: String) -> Bool? {
+        guard let measured = volume(solid), measured > 0 else { return nil }
+        let given = values(in: answer).filter { $0 > 0 }
+        guard !given.isEmpty else { return nil }
+        // The decimal after ≈ is rounded: 2 % for it, 0.5 % otherwise.
+        return given.contains { abs($0 - measured) <= 0.02 * measured }
+    }
+}

@@ -1565,6 +1565,11 @@ final class QuestionSession: SpotlightSession {
                     print("[figure] no premade; \(drawn.elements.count) elements, rejected \(drawn.rejected ?? false)")
                 }
                 #endif
+                if let premade = drawn.premade, case .generic(let solid)? = Figure3DSpec(premade: premade)?.shape,
+                   SolidCheck.agrees(solid, answer: part.answer.text) == false {
+                    illustrationState = .failed
+                    return
+                }
                 if let premade = drawn.premade, CircuitSpec(premade: premade) != nil {
                     guard let checked = CircuitCheck.reconcile(premade, answer: part.answer.text) else {
                         illustrationState = .failed

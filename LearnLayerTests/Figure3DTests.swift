@@ -61,12 +61,20 @@ struct Figure3DTests {
     @Test func theGenericSolidTakesItsFunctionAndInterval() throws {
         let premade = PremadeFigure(type: Figure3DSpec.solidOfRevolution, params: ["f": .string("x^2"), "a": .number(1), "b": .number(2)])
         let spec = try #require(Figure3DSpec(premade: premade))
-        #expect(spec.shape == .revolution(f: "x^2", a: 1, b: 2))
-        let mesh = spec.mesh(rings: 10, segments: 8)
-        #expect(ring(mesh, 10).allSatisfy { abs($0.x - 2) < 1e-5 && abs(hypot($0.y, $0.z) - 4) < 1e-4 })
-        // A formula that does not parse keeps the template's.
-        let broken = Figure3DSpec(premade: PremadeFigure(type: Figure3DSpec.solidOfRevolution, params: ["f": .string("((x")]))
-        #expect(broken?.shape == .revolution(f: "sqrt(x)", a: 0, b: 4))
+        // Drawn by the generic figure, so its axis and second curve are honoured and its volume checked.
+        guard case .generic(let solid) = spec.shape, case .revolution(let f, nil, .horizontal(0), 1, 2) = solid.kind else {
+            Issue.record("not a generic revolution: \(spec.shape)")
+            return
+        }
+        #expect(f.text == "x^2")
+        // A formula that does not parse is not drawn at all (the 2D figure stays).
+        #expect(Figure3DSpec(premade: PremadeFigure(type: Figure3DSpec.solidOfRevolution, params: ["f": .string("((x")])) == nil)
+        // Its axis is the one the params give.
+        let aboutOy = Figure3DSpec(premade: PremadeFigure(type: Figure3DSpec.solidOfRevolution, params: ["f": .string("x^2"), "axis": .string("y"), "a": .number(0), "b": .number(2)]))
+        guard case .generic(let turned)? = aboutOy?.shape, case .revolution(_, _, .vertical(0), _, _) = turned.kind else {
+            Issue.record("axis y not honoured")
+            return
+        }
     }
 
     @Test func theWasherHasAnInnerSurfaceAndAHoleInItsSection() throws {

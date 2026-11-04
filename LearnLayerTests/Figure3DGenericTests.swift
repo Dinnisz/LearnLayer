@@ -155,4 +155,33 @@ struct Figure3DGenericTests {
         #expect(Figure3DSpec(premade: PremadeFigure(type: "solid_cone", params: [:])) != nil)
         #expect(Figure3DSpec(premade: PremadeFigure(type: GenericSolid.premadeType, params: [:])) == nil)
     }
+
+    // MARK: Volume against the answer
+
+    @Test func theVolumeOfEachRound10SolidMatchesItsAnswer() throws {
+        let washer = try #require(solid(#"{"kind":"revolution","f":"x","g":"x^2","axis":"x","k":-1,"a":0,"b":1}"#))
+        #expect(abs((SolidCheck.volume(washer) ?? 0) - 7 * .pi / 15) < 1e-6)
+        #expect(SolidCheck.agrees(washer, answer: "V = 7π/15 (unidades de volume)") == true)
+        let shell = try #require(solid(#"{"kind":"revolution","f":"x^2","axis":"y","a":0,"b":2}"#))
+        #expect(SolidCheck.agrees(shell, answer: "V = 8π (≈ 25,13 unidades de volume)") == true)
+        let tetra = try #require(solid(#"{"kind":"bounded","top":"6-2x-3y","x":[0,3],"ylow":"0","yhigh":"(6-2x)/3"}"#))
+        #expect(abs((SolidCheck.volume(tetra) ?? 0) - 6) < 1e-3)
+        let semicircles = try #require(solid(#"{"kind":"sections","f":"sqrt(x)","g":"-sqrt(x)","a":0,"b":4,"section":"semicircle"}"#))
+        #expect(SolidCheck.agrees(semicircles, answer: "V = 4\\pi") == true)
+    }
+
+    @Test func aSolidTurnedAboutTheWrongAxisOrMissingACurveIsRefused() throws {
+        // Round 10: y = x² about Oy drawn about Ox (32π/5), and the washer drawn without g or its line.
+        let aboutOx = try #require(solid(#"{"kind":"revolution","f":"x^2","axis":"x","a":0,"b":2}"#))
+        #expect(SolidCheck.agrees(aboutOx, answer: "V = 8π") == false)
+        let noWasher = try #require(solid(#"{"kind":"revolution","f":"x","axis":"x","a":0,"b":1}"#))
+        #expect(SolidCheck.agrees(noWasher, answer: "V = 7π/15") == false)
+        #expect(SolidCheck.agrees(noWasher, answer: "Ver os passos") == nil)
+    }
+
+    @Test func answerValuesAreRead() {
+        #expect(SolidCheck.values(in: "V = 8π ≈ 25,13 unidades de volume").contains { abs($0 - 8 * .pi) < 1e-9 })
+        #expect(SolidCheck.values(in: "V = \\frac{7\\pi}{15}").contains { abs($0 - 7 * .pi / 15) < 1e-9 })
+        #expect(SolidCheck.values(in: "V = 6 cubic units.") == [6])
+    }
 }

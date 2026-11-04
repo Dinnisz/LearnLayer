@@ -67,6 +67,21 @@ struct Figure3DSpec: Equatable {
             self.init(id: premade.type, shape: .generic(solid))
             return
         }
+        // A revolution by fixed id with its own curve goes through the generic figure,
+        // so its axis line and second curve are honoured and its volume can be checked.
+        if [Self.solidOfRevolution, "solid_washer_x_x2"].contains(premade.type),
+           premade.params["f"] != nil {
+            var params = premade.params
+            params["kind"] = .string("revolution")
+            if premade.type == "solid_washer_x_x2" {
+                params["g"] = params["g"] ?? .string("x^2")
+            }
+            params["a"] = params["a"] ?? .number(0)
+            params["b"] = params["b"] ?? .number(premade.type == "solid_washer_x_x2" ? 1 : 4)
+            guard let solid = GenericSolid(params: params) else { return nil }
+            self.init(id: premade.type, shape: .generic(solid))
+            return
+        }
         if let circuit = CircuitSpec(premade: premade) {
             self.init(id: premade.type, shape: .circuit(circuit))
             return

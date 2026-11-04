@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "20"
+    static let version = "21"
 
     static func system(language: String) -> String {
         """
@@ -22,8 +22,8 @@ enum IllustrationPrompt {
         integralArea, parabola, circle, unitCircle, \
         projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart; 3D, for \
         volumes and solids of revolution: solid_cone, solid_cylinder, solid_sphere, solid_paraboloid, \
-        solid_torus, solid_of_revolution {f, a, b}, solid_washer_x_x2, solid_sphere_plane_cut, \
-        solid3d (any solid from its equations: params kind "revolution" {f, g?, axis "x"|"y", k?, a, b}, "surface" {z(x,y), x:[x0,x1], y:[y0,y1]}, "parametric" {x,y,z in u,v; u, v ranges}, "bounded" {top, bottom?, x range, y range or ylow(x)/yhigh(x)}, "sections" {f, g?, a, b, section "square"|"semicircle"|"triangle"}; optional planes [{"x"|"y"|"z": c}]; ASCII formulas, prefer it over the fixed solid ids whenever they do not match exactly); 3D, for \
+        solid_torus, solid_sphere_plane_cut, \
+        solid3d (any solid from its equations: params kind "revolution" {f, g?, axis "x"|"y", k?, a, b}, "surface" {z(x,y), x:[x0,x1], y:[y0,y1]}, "parametric" {x,y,z in u,v; u, v ranges}, "bounded" {top, bottom?, x range, y range or ylow(x)/yhigh(x)}, "sections" {f, g?, a, b, section "square"|"semicircle"|"triangle"}; optional planes [{"x"|"y"|"z": c}]; ASCII formulas, always for a region turned about an axis, the app checks its volume against the answer); 3D, for \
         electric circuits: circuit_series_rc, circuit_parallel_resistors, circuit_series_lamp_switch, \
         or circuit {netlist: {components: [{id, kind battery|resistor|capacitor|inductor|lamp|switch|wire|current_source, from, to, value in SI units (V, Ω not kΩ, F, H, A)}], terminals?: ["a","b"]}}: copy the topology of the figure exactly, node by node; give "terminals" (named as in the figure, e.g. "a", "b") when the question looks in from two terminals; a current source runs from → to in the direction of its arrow (equivalent resistance, Thévenin, Norton); the app solves it and refuses a circuit that disagrees with the answer — and \
         "elements": [], "template": null. For a volume or solid of revolution, any solid's volume \

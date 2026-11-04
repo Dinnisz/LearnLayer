@@ -91,9 +91,25 @@ enum IllustrationProvider {
             let client = OpenRouterClient(apiKey: apiKey, model: circuitImages.isEmpty ? AISettings.defaultModel : AISettings.strongModel)
             var note: String?
             for attempt in 0..<2 {
-                let reply = try await client.illustration(
+                var reply = try await client.illustration(
                     groupText: groupText, part: part, figure: figure, language: language, note: note, images: circuitImages
                 )
+                // A volume the question asks to see in 3D: the 2D revolution animation becomes the generic solid.
+                if FigureTopic.wants3D(groupText), var premade = reply.premade, premade.type == "revolutionVolume" {
+                    premade.type = GenericSolid.premadeType
+                    premade.params["kind"] = .string("revolution")
+                    reply.premade = premade
+                }
+                // A solid must have the volume the answer gives (the right axis, both curves, the interval).
+                if let premade = reply.premade, case .generic(let solid)? = Figure3DSpec(premade: premade)?.shape,
+                   SolidCheck.agrees(solid, answer: part.answer.text) == false {
+                    guard attempt == 0 else { throw Failure.notDrawable }
+                    let measured = SolidCheck.volume(solid).map { String(format: "%.4g", $0) } ?? "?"
+                    note = "Your solid's volume is \(measured), but the answer is \(part.answer.text): the figure is not the "
+                        + "question's solid. Check the axis of rotation (\"axis\" and \"k\" for a line y = k or x = k), the "
+                        + "second curve \"g\" and the interval, and reply with premade \"solid3d\"."
+                    continue
+                }
                 // A circuit must have the resistance the answer gives between its terminals.
                 if let premade = reply.premade, let spec = CircuitSpec(premade: premade),
                    CircuitCheck.verdict(spec, answer: part.answer.text) == .refuse {
