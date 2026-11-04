@@ -87,11 +87,23 @@ enum FigureTopic: String, Codable {
         topic: FigureTopic?, modelAsked: Bool, questionText: String, subjectAllows: Bool, diagramAid: Bool
     ) -> Bool {
         guard subjectAllows else { return false }
+        if wants3D(questionText) { return true }
         if examPrintsCurve(questionText), topic == nil || topic == .function || topic == .other {
             return false
         }
         if topic?.drawsFromTemplate == true { return true }
         return modelAsked || diagramAid
+    }
+
+    /// A volume or solid of revolution, or an electric circuit: the 3D premade
+    /// figure explains it better than a plot of the curve.
+    static func wants3D(_ questionText: String) -> Bool {
+        let folded = fold(questionText)
+        let revolution = ["solido de revolucao", "solid of revolution", "volume of revolution"].contains { folded.contains($0) }
+            || (folded.contains("volume") && (folded.contains("rotacao") || folded.contains("rotation") || folded.contains("revolution")
+                || (folded.contains("rotating") && folded.contains("about") && folded.contains("axis"))))
+        let circuit = ["circuito eletrico", "circuito electrico", "electric circuit", "electrical circuit"].contains { folded.contains($0) }
+        return revolution || circuit
     }
 
     private static func fold(_ text: String) -> String {

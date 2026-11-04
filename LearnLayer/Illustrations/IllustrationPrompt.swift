@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "17"
+    static let version = "18"
 
     static func system(language: String) -> String {
         """
@@ -25,7 +25,9 @@ enum IllustrationPrompt {
         solid_torus, solid_of_revolution {f, a, b}, solid_washer_x_x2, solid_sphere_plane_cut; 3D, for \
         electric circuits: circuit_series_rc, circuit_parallel_resistors, circuit_series_lamp_switch, \
         or circuit {netlist} — and \
-        "elements": [], "template": null. Unknown types are ignored; use "template" \
+        "elements": [], "template": null. For a volume or solid of revolution, or an \
+        electric circuit, the 3D premade wins: never functionGraph, integralArea, \
+        revolutionVolume or simpleCircuit there. Unknown types are ignored; use "template" \
         or free-form instead. Set "needsFigure": true only when you must draw \
         free-form elements and no premade or template fits.
         - Animated premade figures: also "premade" {"type", "params"}, "elements": [], \

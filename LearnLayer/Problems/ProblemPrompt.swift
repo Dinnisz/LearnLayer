@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "31"
+    static let version = "32"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -80,7 +80,9 @@ enum ProblemPrompt {
         asks for, or a motion, a rate, a field or a titration — give one curve \
         (expression in "variable", other names in "parameters" with sensible values, \
         "draggable" the parameter worth dragging, "area" null, "showsCar" false). \
-        The app shows a curve it can plot and drops one it cannot. Otherwise null.
+        The app shows a curve it can plot and drops one it cannot. Null for a volume \
+        or solid of revolution and for an electric circuit: their 3D figure is shown \
+        instead. Otherwise null.
         - "cards": the worked solution, written the way a national-exam answer is \
         graded: every justification the marking scheme (critérios) would ask for, \
         in 3 to 6 substantial steps, each a real move (a derivative computed and \

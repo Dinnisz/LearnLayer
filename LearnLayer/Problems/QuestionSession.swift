@@ -928,7 +928,10 @@ final class QuestionSession: SpotlightSession {
             // covers a function, so it is not drawn a second time.
             let graphCoversFunction = solution?.graph?.isDrawable == true && (figureTopic == nil || figureTopic == .function)
             let drawsClosedForm = part.map { localCurve(for: $0) != nil } ?? false
-            if canDraw, part?.signTable == nil, part?.continuity == nil, !builtInFigureReady, !graphCoversFunction, !drawsClosedForm {
+            // A volume of revolution or a circuit still asks: its 3D figure wins over the curve.
+            let wants3D = FigureTopic.wants3D(question.groupText)
+            if canDraw, part?.signTable == nil, part?.continuity == nil, !builtInFigureReady,
+               wants3D || (!graphCoversFunction && !drawsClosedForm) {
                 fetchIllustration()
             }
         }
@@ -976,6 +979,10 @@ final class QuestionSession: SpotlightSession {
         }
         if let table = part.signTable, table.problems().isEmpty { return .table(table) }
         if let drawing = continuityDrawing(for: part) { return .drawing(drawing) }
+        // A 3D solid or circuit replaces the plot of the curve.
+        if let illustration, illustrationState == .ready, Figure3DSpec(premade: illustration.scene.premade) != nil {
+            return .drawing(gatedDrawing(illustration, for: part))
+        }
         if let local = localCurve(for: part) { return .drawing(local) }
         if canDraw, let illustration, illustrationState == .ready { return .drawing(gatedDrawing(illustration, for: part)) }
         return nil
