@@ -104,6 +104,16 @@ enum FastTranscription {
         return cache.cachedScript(for: key(for: images))
     }
 
+    /// Keeps an accepted reading of `images` that did not come from the fast model (the Mac's, read ahead), under the
+    /// key a click looks up first, so the click finds it at once.
+    static func store(_ found: QuestionTranscription, for images: [Data]) {
+        guard !images.isEmpty, found.isUsable else { return }
+        #if DEBUG
+        if bypassesCache { return }
+        #endif
+        cache.store(found, for: key(for: images))
+    }
+
     /// The reading of `images` if the caller `accepts` it (the clicked part, the numbers the Mac read); one it sets
     /// aside is asked for once more, in what is left of `placeholderLimit` (at least `minimumRetry`), and that
     /// answer, if accepted, is saved in its place. Nil when neither is accepted.

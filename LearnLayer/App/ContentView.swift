@@ -128,6 +128,7 @@ struct ContentView: View {
                 if reader.selectionEnd != nil { NotchPillController.shared.island.reader = reader }
             }
             .onDisappear {
+                reader.windowClosed()
                 removeEscapeMonitor()
                 removeTalkMonitor()
             }

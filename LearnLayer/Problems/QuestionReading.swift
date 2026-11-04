@@ -44,6 +44,8 @@ enum QuestionReading {
         var cloudAccepted: Bool?
         var cloudRejections: [String] = []
         var fromCache = false
+        /// The click found this question being read ahead (`DocumentPreread`) and waited for that reading.
+        var joinedPreread = false
         var winner: Source?
         var total: Double?
     }
@@ -69,6 +71,19 @@ enum QuestionReading {
                 trace?.fromCache = true
                 trace?.winner = .cloud
                 return (saved, .cloud)
+            }
+        }
+        // Being read ahead right now: the click waits for that same reading rather than start a second one.
+        if !isPrereading, !images.isEmpty, let pending = prereads[FastTranscription.key(for: images)] {
+            trace?.joinedPreread = true
+            if let found = await pending.value {
+                if let reason = rejection(found.transcription) {
+                    trace?.cloudRejections.append("read ahead: \(reason)")
+                } else {
+                    trace?.fromCache = true
+                    trace?.winner = found.source
+                    return found
+                }
             }
         }
         let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
@@ -129,6 +144,28 @@ enum QuestionReading {
     }
 
     private enum Wait { case done(QuestionTranscription?), waited, goOn }
+
+    // MARK: Read ahead
+
+    typealias Reading = (transcription: QuestionTranscription, source: Source)
+
+    /// Set while `DocumentPreread` reads: its own reading never waits for itself.
+    @TaskLocal static var isPrereading = false
+    /// The readings ahead still on their way, by `FastTranscription.key(for:)` of their pictures.
+    private static var prereads: [String: Task<Reading?, Never>] = [:]
+
+    /// A reading ahead of the question in `images`, for a click on it to join until it ends.
+    static func register(_ reading: Task<Reading?, Never>, for images: [Data]) {
+        prereads[FastTranscription.key(for: images)] = reading
+    }
+
+    static func unregister(_ images: [Data]) {
+        prereads[FastTranscription.key(for: images)] = nil
+    }
+
+    static func isReadAhead(_ images: [Data]) -> Bool {
+        prereads[FastTranscription.key(for: images)] != nil
+    }
 
     /// The first count of maths lines the Mac's reading reports; a wait for it ends once one comes.
     nonisolated final class MathLines: @unchecked Sendable {

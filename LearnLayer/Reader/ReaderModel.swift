@@ -27,6 +27,8 @@ final class ReaderModel {
 
     /// Access to the open file, held while its document is.
     private var access: SecurityScope?
+    /// The open PDF's questions read ahead, so a click finds them read (`DocumentPreread`).
+    @ObservationIgnored private var preread: DocumentPreread?
 
     var title: String {
         fileURL?.deletingPathExtension().lastPathComponent ?? "LearnLayer"
@@ -48,6 +50,9 @@ final class ReaderModel {
         fileURL = url
         access = scope
         StudyStore.shared.documentOpened(url)
+        let preread = DocumentPreread(url: url)
+        self.preread = preread
+        preread.start(visible: [0])
     }
 
     /// Opens the explanation for an equation. Only one can be open at a time.
@@ -128,6 +133,7 @@ final class ReaderModel {
     /// where its text now is. The dimmed page behind is redrawn a moment
     /// later, once the change settles.
     func reader(didChangeGeometry pdfView: ReaderPDFView, settled: Bool) {
+        if settled, let document { preread?.follow(visible: pdfView.visiblePages.map { document.index(for: $0) }) }
         if let current = explanation {
             explanation?.sourceFrame = pdfView.frameInView(of: current.equation)
             if settled { explanation?.backdrop = pdfView.snapshotVisiblePages(liftingOut: current.equation) }
@@ -242,7 +248,15 @@ final class ReaderModel {
         UTType(filenameExtension: url.pathExtension)?.conforms(to: .pdf) ?? false
     }
 
+    /// The window closed: its PDF is no longer read ahead.
+    func windowClosed() {
+        preread?.cancel()
+        preread = nil
+    }
+
     private func closeCurrentFile() {
+        preread?.cancel()
+        preread = nil
         access?.stop()
         access = nil
     }

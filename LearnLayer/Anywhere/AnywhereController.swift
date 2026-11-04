@@ -16,7 +16,7 @@ private let regionLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: 
 
 /// LearnLayer in any app: ⌥-click a question and the same stage as in the
 /// reader opens over that app, the question written out from its text.
-/// Nothing is read or sent before the click.
+/// Nothing is shown before the click; a PDF in front of Preview has its questions read ahead (`DocumentPreread`).
 @MainActor
 final class AnywhereController {
     static let shared = AnywhereController()
@@ -79,6 +79,7 @@ final class AnywhereController {
         anywhereLog.info("startIfAllowed: tap running=\(self.model.isEnabled, privacy: .public)")
         if !model.isEnabled { watchWhileUntrusted(); return }
         refreshOwnWindowFrames()
+        watchPreview()
         AccessibilityReader.enableRunningBrowsers()
         NotchPillController.shared.island.offersAnywhere = !model.isEnabled
     }
@@ -97,6 +98,7 @@ final class AnywhereController {
         if let untrustedMonitor { NSEvent.removeMonitor(untrustedMonitor); self.untrustedMonitor = nil }
         framesTimer?.invalidate()
         framesTimer = nil
+        stopWatchingPreview()
         model.isEnabled = false
         NotchPillController.shared.island.offersAnywhere = true
     }
@@ -637,21 +639,105 @@ final class AnywhereController {
         placeholderFallback = showCrop
     }
 
-    /// Pages whose other questions have been read ahead (`prefetchPage`), once each.
-    private static var prefetchedPages: Set<String> = []
-
-    /// When a question of a PDF page is read, the fast model reads the page's other questions whose text lost a
-    /// formula's layout too, in the background, so clicking one of them finds its LaTeX ready (or joins the call).
+    /// Once a question of a PDF is read, the PDF's other questions are read ahead from its page outward
+    /// (`DocumentPreread`), so clicking one of them finds its reading ready (or joins it).
     private func prefetchPage(of pdf: PDFQuestionRead) {
-        guard FastTranscription.isAvailable, let document = pdf.page.document else { return }
-        let index = document.index(for: pdf.page)
-        let pageKey = (document.documentURL?.path ?? String(describing: ObjectIdentifier(document))) + "#\(index)"
-        guard Self.prefetchedPages.insert(pageKey).inserted else { return }
-        let read = pdf
-        Task.detached(priority: .utility) {
-            let sets = PDFQuestionRead.flattenedModelImages(onPageOf: read)
-            await FastTranscription.prefetch(sets)
+        guard let document = pdf.page.document, let url = document.documentURL else { return }
+        preread(url, visible: [document.index(for: pdf.page)])
+    }
+
+    // MARK: Reading ahead the PDF in front
+
+    /// The PDF in front being read ahead: one at a time, so the one the student looks at is never behind another.
+    private var frontPreread: DocumentPreread?
+    private var previewTimer: Timer?
+    private var previewTicks = 0
+    private var isPlacingPreview = false
+
+    /// Reads `url` ahead from the pages in view, stopping the PDF read before it if it is another.
+    private func preread(_ url: URL, visible: [Int]) {
+        if let current = frontPreread, current.url == url {
+            current.follow(visible: visible)
+            return
         }
+        frontPreread?.cancel()
+        let preread = DocumentPreread(url: url)
+        frontPreread = preread
+        preread.start(visible: visible)
+    }
+
+    /// Every couple of seconds while ⌥-click is on: a Preview window showing a PDF in front starts its reading
+    /// ahead (the page in view first, placed from a picture of the window when Screen Recording is allowed); when
+    /// it is read by its window only, the pages in view are placed again now and then, for the window to follow.
+    private func watchPreview() {
+        guard previewTimer == nil else { return }
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkPreview() } }
+        RunLoop.main.add(timer, forMode: .common)
+        previewTimer = timer
+        checkPreview()
+    }
+
+    private func stopWatchingPreview() {
+        previewTimer?.invalidate()
+        previewTimer = nil
+        frontPreread?.cancel()
+        frontPreread = nil
+    }
+
+    private func checkPreview() {
+        previewTicks += 1
+        guard !isPlacingPreview, let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier == "com.apple.Preview" else { return }
+        let pid = app.processIdentifier
+        let current = frontPreread?.url
+        // A PDF read whole needs no placing after its first; one read by its window, every other tick.
+        let follows = frontPreread?.report.scope == .window && previewTicks % 2 == 0
+        isPlacingPreview = true
+        // Accessibility and the window's picture can take a moment: off the main thread.
+        Task.detached(priority: .utility) {
+            guard let front = Self.focusedPDF(of: pid), front.url != current || follows else {
+                await MainActor.run { self.isPlacingPreview = false }
+                return
+            }
+            let page = Self.visiblePage(of: front.url, in: front.frame)
+            await MainActor.run {
+                self.isPlacingPreview = false
+                if let page { self.preread(front.url, visible: [page]) } else if front.url != self.frontPreread?.url { self.preread(front.url, visible: []) }
+            }
+        }
+    }
+
+    /// The PDF in Preview's focused window and that window's frame (global, top-left), through Accessibility.
+    private nonisolated static func focusedPDF(of pid: pid_t) -> (url: URL, frame: CGRect)? {
+        let app = AXUIElementCreateApplication(pid)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value) == .success, let value,
+              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        let window = value as! AXUIElement
+        var document: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window, kAXDocumentAttribute as CFString, &document) == .success, let string = document as? String,
+              let url = URL(string: string), url.isFileURL, url.pathExtension.lowercased() == "pdf" else { return nil }
+        var position = CGPoint.zero, size = CGSize.zero
+        var raw: CFTypeRef?
+        if AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &raw) == .success, let raw {
+            AXValueGetValue(raw as! AXValue, .cgPoint, &position)
+        }
+        if AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &raw) == .success, let raw {
+            AXValueGetValue(raw as! AXValue, .cgSize, &size)
+        }
+        return (url, CGRect(origin: position, size: size))
+    }
+
+    /// The page of `url` the window shows, placed from the lines read on a picture of it (as a ⌥-click places it);
+    /// nil without Screen Recording or when it can't be placed.
+    private nonisolated static func visiblePage(of url: URL, in frame: CGRect) -> Int? {
+        guard ScreenGrab.isAllowed, frame.width > 40, frame.height > 40,
+              let window = ScreenGrab.windowPicture(at: CGPoint(x: frame.midX, y: frame.midY)),
+              let document = openDocument(url) else { return nil }
+        let lines = QuestionLocator.readLines(QuestionLocator.opaque(window.image), size: window.frame.size, accurate: false).map {
+            QuestionLocator.Line(text: $0.text, rect: $0.rect.offsetBy(dx: window.frame.minX, dy: window.frame.minY))
+        }
+        guard let placement = PDFFigureSource.place(lines: lines, in: document) else { return nil }
+        return document.index(for: placement.page)
     }
 
     /// The crop with soft corners, for when nothing better than the crop can be shown.

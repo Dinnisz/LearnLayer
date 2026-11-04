@@ -14,6 +14,8 @@ import PDFKit
 ///   -timeRead <pdf path> <label> [<label>...]
 ///   -timeReadNoCache     neither the fast-questions cache nor the Mac's in-memory readings are used
 ///   -timeReadLocalOnly   no cloud call (only the Mac's reading)
+///   -timeReadPrefetch    first read the PDF ahead as opening it does (`DocumentPreread`), then time the labels
+///                        (each should be a cache hit)
 ///   -costCap <dollars>   this launch stops spending once it has spent that
 /// Environment: LL_EVAL_KEY, the OpenRouter key; unset, the Keychain item.
 enum TimeRead {
@@ -53,12 +55,31 @@ enum TimeRead {
         }
         if arguments.contains("-timeReadLocalOnly") { FastTranscription.isEnabled = false }
         print("timeRead: \(path) · local reader \(LocalQuestionReader.isEnabled && FormulaReader.isAvailable ? "on" : "off") · cloud \(FastTranscription.isAvailable ? FastTranscription.model : "off") · cache \(noCache ? "bypassed" : "used")")
+        if arguments.contains("-timeReadPrefetch") {
+            await prefetch(document, firstLabel: labels[0])
+        }
         for label in labels {
             for pass in ["cold", "warm"] {
                 await time(label, pass: pass, in: document)
             }
         }
         DebugExit.finish(String(format: "timeRead done: $%.5f spent by this launch (as reported)", OpenRouterClient.spentThisRun))
+    }
+
+    /// `-timeReadPrefetch`: the reading ahead a PDF gets when it is opened (`DocumentPreread`), from the first label's
+    /// page, run to its end before the labels are timed.
+    private static func prefetch(_ document: PDFDocument, firstLabel: String) async {
+        guard let url = document.documentURL else { return }
+        let visible = find(firstLabel, in: document).map { document.index(for: $0.page) } ?? 0
+        let start = Date()
+        let preread = DocumentPreread(url: url)
+        preread.start(visible: [visible])
+        let report = await preread.finished()
+        print(String(
+            format: "[prefetch] %@ · %ld pages, %@ · %ld items read (%ld accepted, %ld already cached) · %ld cloud calls · $%.5f%@",
+            ms(since: start), report.pageCount, report.scope.map { $0 == .document ? "whole document" : "visible page ± \(PrereadPlan.neighbours)" } ?? "not run",
+            report.items, report.accepted, report.cached, report.cloudCalls, report.cost, report.stoppedByBudget ? " · stopped by the budget" : ""
+        ))
     }
 
     private static func ms(since start: Date) -> String { "\(Int(Date().timeIntervalSince(start) * 1000)) ms" }
@@ -75,11 +96,7 @@ enum TimeRead {
         let question = found.question, page = found.page
         print("\(tag) detect: \(ms(since: start)) · page \(document.index(for: page) + 1)")
         start = Date()
-        let height = page.bounds(for: .mediaBox).height
-        let placement = PDFFigureSource.Placement(
-            page: page, pageUnitsPerPoint: 1, place: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: height), residual: 0, anchors: 0
-        )
-        guard let read = PDFQuestionRead.make(question, on: page, placement: placement) else {
+        guard let read = PDFQuestionRead.make(question, on: page, placement: .unit(on: page)) else {
             print("\(tag) PDFQuestionRead.make gave nothing")
             return
         }
@@ -102,12 +119,7 @@ enum TimeRead {
         }
         // As `AnywhereController.opened` and `awaitModelReading` set the session up.
         QuestionTranscription.request(for: read.modelImages)
-        let session = QuestionSession(
-            question: read.exam, images: read.modelImages, timing: nil, isPicture: read.hasFigure, supportText: read.supportText
-        )
-        if !read.localPieces.isEmpty { session.localPieces = read.localPieces }
-        session.fastTranscriptionPart = read.part
-        session.rejectsFastTranscription = read.rejection
+        let session = QuestionSession.pictureReading(of: read)
         let trace = QuestionReading.Trace()
         OpenRouterClient.lastStreamProvider = nil
         // The main thread's longest stall while reading: what would hold the placeholder's own clock back.
@@ -135,7 +147,7 @@ enum TimeRead {
         }
         if let cloudStart = trace.cloudStart {
             let accepted = trace.cloudAccepted.map { $0 ? "accepted" : "not accepted" } ?? "still on its way when the race ended"
-            let via = trace.fromCache ? "cache hit" : (OpenRouterClient.lastStreamProvider ?? "cache, no stream")
+            let via = trace.joinedPreread ? "joined the reading ahead" : trace.fromCache ? "cache hit" :(OpenRouterClient.lastStreamProvider ?? "cache, no stream")
             print("\(tag) cloud call: \(ms(trace.cloudEnd.map { $0 - cloudStart })) (from \(ms(cloudStart))) · \(via) · \(accepted)")
         } else {
             print("\(tag) cloud call: not made")
