@@ -75,7 +75,8 @@ extension QuestionSession {
             picture: MascotLessonProvider.picture(of: source.ink),
             statementPicture: source.statementInk.flatMap { MascotLessonProvider.picture(of: $0, grid: true) }, language: .current, needsStrongModel: route == .strong,
             // The answer is written on screen: the lesson may reach it, so nothing is held back.
-            correctOption: nil
+            correctOption: nil,
+            figure3D: illustrationState == .ready ? Figure3DSpec(premade: illustration?.scene.premade)?.lessonDescription : nil
         )
     }
 
@@ -130,8 +131,14 @@ extension QuestionSession {
             lessonLoading = false
             return false
         }
-        let request = lessonRequest(source: source, doubt: doubt)
         lessonLoading = true
+        // A circuit or a solid is taught on its 3D figure too: asked for now if it is not there,
+        // waited for a few seconds at most (the lesson is still useful without it).
+        if FigureTopic.wants3D(question.groupText), mode == .solution {
+            if illustration == nil, illustrationState == nil { fetchIllustration() }
+            for _ in 0..<40 where illustrationState == .loading && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        let request = lessonRequest(source: source, doubt: doubt)
         // The lesson starts with its first beat; the rest is still being written while it is said.
         let feed = lessonFeed(for: request)
         while feed.beats.isEmpty, !feed.isFinished, !Task.isCancelled { await feed.changed() }

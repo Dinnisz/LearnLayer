@@ -244,6 +244,10 @@ struct QuestionOverlay: View {
             .onChange(of: voiceTutor?.spokenSentence, initial: true) { _, sentence in
                 (active.session as? QuestionSession)?.voiceSaid(sentence)
             }
+            .onChange(of: (active.session as? QuestionSession)?.lessonRun?.figure3D, initial: true) { _, figure in
+                guard !isClosing else { return }
+                if mascotController?.lessonFigure3D != figure { mascotController?.lessonFigure3D = figure }
+            }
             .onChange(of: (active.session as? QuestionSession)?.mascotFocusStep, initial: true) { _, step in
                 guard !isClosing else { return }
                 let question = active.session as? QuestionSession

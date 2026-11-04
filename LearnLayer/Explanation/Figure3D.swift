@@ -920,3 +920,26 @@ private struct Figure3DMascotDemoView: View {
     }
 }
 #endif
+
+extension Figure3DSpec {
+    /// What the mascot's lesson is told about the figure: what it is and the parts it can name.
+    var lessonDescription: String {
+        switch shape {
+        case .circuit(let circuit):
+            let parts = circuit.components.filter { $0.kind != .wire }.map { part in
+                "\(part.id): \(part.kind.rawValue)\(CircuitSpec.valueText(part).map { " " + $0 } ?? ""), \(part.from) → \(part.to)"
+            }
+            let terminals = circuit.terminals.map { " Terminals: \($0.joined(separator: ", "))." } ?? ""
+            return "an electric circuit on a board. Parts in order (id: kind value, from node → to node): "
+                + parts.joined(separator: "; ") + "." + terminals
+        case .generic(let solid):
+            let order = GenericSolidBuilder.build(solid)?.order ?? []
+            let meaning = ["region": "the flat region", "curve": "the curve f", "curve2": "the curve g", "axis": "the axis of rotation",
+                           "surface": "the solid's surface", "inner": "the inner surface (the hole, or the bottom)", "ends": "the flat ends or walls",
+                           "section": "one cross-section halfway (a disc, a washer or a shell)", "cutPlane": "a cutting plane"]
+            return "the solid \(label). Parts in order: " + order.map { "\($0) (\(meaning[$0] ?? $0))" }.joined(separator: "; ") + "."
+        default:
+            return "the solid \(label), drawn whole (no parts to name: use \"label\": null and \"assemble\": null; \"yaw\" turns it)."
+        }
+    }
+}

@@ -74,6 +74,8 @@ final class LessonRun {
     private(set) var isPlaying = false
     /// The line of the written solution the beat is about (from 0), lit on the stage; nil for none.
     private(set) var step: Int?
+    /// What the beat being said asks of the 3D figure beside the solution; nil sends it back to its place.
+    private(set) var figure3D: LessonFigure3D?
     /// The words being said now, for the view's accessibility label.
     private(set) var saying = ""
     /// The lesson's «Watch out» tag, once its beat has arrived: folded on its step until its beat is said.
@@ -221,7 +223,8 @@ final class LessonRun {
         }
         var index = 0
         while let beat = await nextBeat(index, of: feed) {
-            let placed = resolve(beat.show, geometry: geometry, statement: statement)
+            figure3D = LessonFigure3D(shows: beat.show)
+            let placed = resolve(beat.show.filter { !$0.isOnFigure3D }, geometry: geometry, statement: statement)
             learnPitfall(from: feed.beats)
             begin(beat: index, say: beat.say, marks: placed, steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry, pitfall: Self.pitfall(of: beat.show))
             if let morph, morph.beat == index {
@@ -474,6 +477,7 @@ final class LessonRun {
     private func finish() {
         answerCheck(nil)
         isPlaying = false
+        figure3D = nil
         answerReached = false
         awaitingVoice = nil
         step = nil
@@ -676,5 +680,28 @@ nonisolated struct MorphPacer: Sendable {
         }
         planned = zip(starts, lengths).map { (start: $0.0, length: $0.1) }
         return EquationMorph.Pacing(starts: starts, lengths: lengths)
+    }
+}
+
+/// A lesson beat's request to the 3D figure: it rises to the middle while the beat is said, turned
+/// to `yaw`, with `highlight` standing out and the first `assemble` parts shown.
+struct LessonFigure3D: Equatable {
+    var highlight: String?
+    var assemble: Int?
+    var yaw: Double?
+
+    /// From the beat's shows on the figure; nil when it has none (the figure stays in its place).
+    init?(shows: [MascotLesson.Show]) {
+        let onFigure = shows.filter(\.isOnFigure3D)
+        guard !onFigure.isEmpty else { return nil }
+        highlight = onFigure.lazy.compactMap { $0.label?.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+        assemble = onFigure.lazy.compactMap(\.assemble).first { $0 > 0 }
+        yaw = onFigure.lazy.compactMap(\.yaw).first { $0.isFinite }
+    }
+
+    init(highlight: String? = nil, assemble: Int? = nil, yaw: Double? = nil) {
+        self.highlight = highlight
+        self.assemble = assemble
+        self.yaw = yaw
     }
 }

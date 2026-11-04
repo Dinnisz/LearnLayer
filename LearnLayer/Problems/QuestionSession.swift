@@ -1542,7 +1542,7 @@ final class QuestionSession: SpotlightSession {
     }
 
     /// The drawing, asked for once (Draw It, or by itself beside the solution's steps).
-    private func fetchIllustration() {
+    func fetchIllustration() {
         guard illustration == nil, illustrationState != .loading, let part else { return }
         #if DEBUG
         // The stage check never asks a model: it draws what it was given.

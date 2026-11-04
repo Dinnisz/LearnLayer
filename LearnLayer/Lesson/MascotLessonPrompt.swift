@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: it teaches from the written solution on screen, line by
 /// line, in its own words, pointing at the solution's lines and at the question.
 nonisolated enum MascotLessonPrompt {
-    static let version = "9"
+    static let version = "11"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -90,7 +90,8 @@ nonisolated enum MascotLessonPrompt {
 
     static func user(
         doubt: String?, question: String, options: [String: String], optionLetters: [String], subject: String?,
-        work: String?, hasPicture: Bool, hasStatementPicture: Bool = false, figureLabels: [String] = []
+        work: String?, hasPicture: Bool, hasStatementPicture: Bool = false, figureLabels: [String] = [],
+        figure3D: String? = nil
     ) -> String {
         var message = ""
         if let subject, !subject.isEmpty { message += "Subject: \(subject)\n\n" }
@@ -113,6 +114,15 @@ nonisolated enum MascotLessonPrompt {
         if hasPicture, hasStatementPicture {
             message += "\nA SECOND picture is attached: the group's statement, printed above the question (its figure is there). To point at a gate, wire, point or curve in it, give a \"box\" as shares of the SECOND picture with \"on\": \"statement\". The question's own text does not hold it. That second picture has orange grid lines every 0.1 numbered along its top and left edges: read x and y off them (x from the top numbers, y from the left numbers) and make the box tight round the one part, for instance 0.1 wide."
         }
+        if let figure3D, !figure3D.isEmpty {
+            message += "\n\nA 3D FIGURE of this question is on screen beside the solution, built and checked by the app: " + figure3D
+                + "\nTo use it in a beat, add a show {\"op\": \"highlight\", \"on\": \"figure3d\", \"label\": <a part id above or null>, "
+                + "\"assemble\": <how many parts to show, in the order listed, or null for all>, \"yaw\": <degrees to turn it, or null>}: "
+                + "while that beat is said the figure rises to the middle, enlarged, with that part standing out. "
+                + "Use it for the beats that REASON about the whole (what is in series or in parallel, where the current goes, "
+                + "how the solid is made or cut, a disc or washer of the volume): about half of the beats. "
+                + "Beats that READ a value or a label stay on the printed question (label, quote, box), never on the figure."
+        }
         let shown = work?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if shown.isEmpty {
             message += "\n\nThere is no written solution yet: work out the correct answer carefully yourself, then teach it, with no \"step\" shows."
@@ -133,11 +143,12 @@ nonisolated enum MascotLessonPrompt {
             ] as [String: Any], ["type": "null"]],
         ]
         let show: [String: Any] = [
-            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note", "step", "on", "mistake", "why"],
+            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note", "step", "on", "mistake", "why", "assemble", "yaw"],
             "properties": [
                 "op": ["type": "string", "enum": ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow", "pitfall"]],
                 "option": nullableString, "quote": nullableString, "label": nullableString, "box": box, "note": nullableString, "step": ["type": ["integer", "null"]], "on": nullableString,
                 "mistake": nullableString, "why": nullableString,
+                "assemble": ["type": ["integer", "null"]], "yaw": ["type": ["number", "null"]],
             ],
         ]
         let calc: [String: Any] = [

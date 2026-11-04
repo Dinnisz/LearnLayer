@@ -71,6 +71,10 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
         /// With `op: "pitfall"`: the wrong move students typically make at `step`, and why it is wrong.
         var mistake: String?
         var why: String?
+        /// With `on: "figure3d"`: how many of the 3D figure's parts are shown (its assembly), and the
+        /// turn in degrees about the vertical; `label` names the part the beat is about.
+        var assemble: Int?
+        var yaw: Double?
 
         init(op: String, option: String? = nil, quote: String? = nil, label: String? = nil, box: Box? = nil, note: String? = nil, step: Int? = nil, on: String? = nil, point: GraphPoint? = nil, mistake: String? = nil, why: String? = nil) {
             self.mistake = mistake
@@ -370,11 +374,15 @@ nonisolated struct MascotLesson: Codable, Equatable, Sendable {
 
 extension MascotLesson.Show {
     var hasTarget: Bool {
+        if isOnFigure3D { return true }
         if let option, !option.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         if let quote, !quote.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         if let label, !label.trimmingCharacters(in: .whitespaces).isEmpty { return true }
         return box != nil || (step ?? 0) > 0 || isOnGraph
     }
+
+    /// Shown on the app's 3D figure beside the solution (a circuit or a solid), not on the question.
+    var isOnFigure3D: Bool { on == "figure3d" }
 
     /// Points at a line of the written solution, not at a place on the question.
     var isOnStatement: Bool { on == "statement" && box != nil }

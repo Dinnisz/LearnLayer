@@ -112,8 +112,15 @@ final class MascotController {
 
     /// What `focusStep` asks of a 3D figure beside the steps.
     var figure3DFocus: Figure3DFocus {
-        Figure3DFocus(step: focusStep, yawDegrees: focusYaw, highlight: focusHighlight, assembleStep: focusAssembleStep)
+        // A lesson beat about the figure raises it whatever step the body is on.
+        if let lessonFigure3D {
+            return Figure3DFocus(step: focusStep ?? 0, yawDegrees: lessonFigure3D.yaw, highlight: lessonFigure3D.highlight,
+                                 assembleStep: lessonFigure3D.assemble)
+        }
+        return Figure3DFocus(step: focusStep, yawDegrees: focusYaw, highlight: focusHighlight, assembleStep: focusAssembleStep)
     }
+    /// The lesson beat being said shows the 3D figure (`LessonRun.figure3D`); nil when it does not.
+    var lessonFigure3D: LessonFigure3D?
     /// For a 3D figure built in parts (a circuit): the part the step is about (`Card.figureHighlight`).
     private(set) var focusHighlight: String?
     /// For a 3D figure built in parts: how many are on the board for the step (`Card.assembleStep`).

@@ -26,10 +26,12 @@ struct LessonRequest {
     var needsStrongModel: Bool
     /// The letter of the option the written answer names ("B"), kept off-limits for the mascot's marks.
     var correctOption: String?
+    /// The 3D figure beside the solution and its parts (`Figure3DSpec.lessonDescription`), when there is one.
+    var figure3D: String? = nil
 
     var key: String {
         let doubt = doubt?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-        return APICallLog.id(for: [MascotLessonPrompt.version, language.rawValue, questionText, doubt, work ?? ""].joined(separator: "|"))
+        return APICallLog.id(for: [MascotLessonPrompt.version, language.rawValue, questionText, doubt, work ?? "", figure3D ?? ""].joined(separator: "|"))
     }
 
     /// The whole walk through a solved question is the lesson, so it is Sonnet's (its quotes land on the page and
@@ -126,7 +128,8 @@ enum MascotLessonProvider {
         MascotLessonPrompt.user(
             doubt: request.doubt, question: request.questionText, options: request.optionLines,
             optionLetters: request.optionLetters, subject: request.subject, work: request.work,
-            hasPicture: request.picture != nil, hasStatementPicture: request.statementPicture != nil, figureLabels: request.figureLabels
+            hasPicture: request.picture != nil, hasStatementPicture: request.statementPicture != nil, figureLabels: request.figureLabels,
+            figure3D: request.figure3D
         )
     }
 
