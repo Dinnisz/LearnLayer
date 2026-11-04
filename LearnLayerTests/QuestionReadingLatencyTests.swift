@@ -25,20 +25,25 @@ struct QuestionReadingLatencyTests {
 
     /// A provider that keeps the connection open and says nothing is given up on time, without waiting for it.
     @Test func stalledWorkTimesOutWithoutWaitingForIt() async {
-        let start = Date()
+        // The test moves the clock past the first-content limit, and the work stays stalled until the test
+        // lets it go: had `run` waited for it, the timeout could only come after `finished` was set.
+        let clock = SteppedClock()
+        let release = Latch()
+        let finished = Flag()
         do {
-            _ = try await FastDeadline.run(limit: 5, firstContent: 0.2, tick: .milliseconds(20)) { _ -> String in
+            _ = try await FastDeadline.run(limit: 5, firstContent: 0.2, tick: .milliseconds(20), now: { clock.now }) { _ -> String in
+                clock.now = 1
                 // Ignores cancellation, as a stream held open by keep-alive comments would until it notices.
-                await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-                    DispatchQueue.global().asyncAfter(deadline: .now() + 3) { done.resume() }
-                }
+                await release.wait()
+                finished.value = true
                 return "late"
             }
             Issue.record("expected a timeout")
         } catch {
             #expect((error as? URLError)?.code == .timedOut)
         }
-        #expect(Date().timeIntervalSince(start) < 1.5)
+        #expect(!finished.value)
+        release.open()
     }
 
     @Test func workThatStreamsKeepsGoingAndReturns() async throws {
@@ -75,14 +80,18 @@ struct QuestionReadingLatencyTests {
     // MARK: The first reading to come
 
     @Test func firstPassingValueWinsWithoutWaitingForTheSlowOne() async {
-        let start = Date()
+        // The slow one only returns once the test lets it go, after the answer: had `value` waited for it,
+        // it could never have returned (nor `slowFinished` stayed unset).
+        let release = Latch()
+        let slowFinished = Flag()
         let value = await FirstOf.value(of: [
-            { () async -> Int? in try? await Task.sleep(for: .seconds(3)); return 1 },
-            { () async -> Int? in try? await Task.sleep(for: .milliseconds(50)); return nil },
-            { () async -> Int? in try? await Task.sleep(for: .milliseconds(100)); return 2 },
+            { () async -> Int? in await release.wait(); slowFinished.value = true; return 1 },
+            { () async -> Int? in nil },
+            { () async -> Int? in 2 },
         ], where: { $0 != nil })
         #expect(value == .some(2))
-        #expect(Date().timeIntervalSince(start) < 1.5)
+        #expect(!slowFinished.value)
+        release.open()
     }
 
     @Test func noneAcceptedIsNil() async {
@@ -136,16 +145,17 @@ struct QuestionReadingLatencyTests {
         let images = [Data("picture-\(UUID().uuidString)".utf8)]
         #expect(await FastTranscription.transcription(for: images) != nil)
         let trace = QuestionReading.Trace()
-        let start = Date()
         let found = await QuestionReading.read(
             images: images, pieces: nil, referenceText: nil, useLocal: true, useCloud: true,
             rejection: { $0.rejection(part: "i", reading: nil) }, trace: trace
         )
         #expect(found?.source == .cloud)
         #expect(trace.fromCache)
+        // At once: returned before any wait (a read ahead to join, the Mac's head start) was set up.
+        #expect(!trace.joinedPreread)
+        #expect(trace.headStart == nil)
         #expect(trace.localStart == nil)
         #expect(calls.value == 1)
-        #expect(Date().timeIntervalSince(start) < 0.5)
     }
 
     // MARK: Why a reading is set aside
@@ -228,6 +238,44 @@ struct QuestionReadingLatencyTests {
 
     private final class Counter: @unchecked Sendable {
         var value = 0
+    }
+
+    private final class Flag: Sendable {
+        private let state = OSAllocatedUnfairLock(initialState: false)
+        var value: Bool {
+            get { state.withLock { $0 } }
+            set { state.withLock { $0 = newValue } }
+        }
+    }
+
+    /// Holds work back until the test opens it. Opens by itself after `backstop`, so a regression fails
+    /// the test's ordering check instead of hanging the run.
+    private final class Latch: Sendable {
+        private let state = OSAllocatedUnfairLock<(open: Bool, waiters: [CheckedContinuation<Void, Never>])>(initialState: (false, []))
+
+        init(backstop: TimeInterval = 20) {
+            DispatchQueue.global().asyncAfter(deadline: .now() + backstop) { [self] in open() }
+        }
+
+        func wait() async {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let resumeNow = state.withLock { state -> Bool in
+                    if state.open { return true }
+                    state.waiters.append(continuation)
+                    return false
+                }
+                if resumeNow { continuation.resume() }
+            }
+        }
+
+        func open() {
+            let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+                state.open = true
+                defer { state.waiters = [] }
+                return state.waiters
+            }
+            waiters.forEach { $0.resume() }
+        }
     }
 
     private final class SteppedClock: Sendable {
