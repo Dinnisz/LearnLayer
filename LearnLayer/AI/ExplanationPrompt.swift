@@ -70,7 +70,14 @@ enum ExplanationPrompt {
         \(language) ("acceleration", "initial position"). Shown when they point at it.
         - "premade": when a common figure fits (functionGraph, integralArea, \
         equationSteps, parabola, sineCosine, …), reply with {"type", "params"} only \
-        and leave "graph" null — the app draws it locally. Use "needsFigure": true \
+        and leave "graph" null — the app draws it locally. 3D, only for volumes or \
+        solids of revolution: solid_cone, solid_cylinder, solid_sphere, \
+        solid_paraboloid, solid_torus, solid_of_revolution (params f, a, b), \
+        solid_washer_x_x2, solid_sphere_plane_cut; for electric circuits: \
+        circuit_series_rc, circuit_parallel_resistors, circuit_series_lamp_switch, \
+        or circuit (params netlist). With a 3D one, a step may set "yaw" (degrees), \
+        "figureHighlight" (a part id) and "assembleStep" (parts shown); else null. \
+        Use "needsFigure": true \
         only when a free-form sketch is required and no premade applies.
         - "solving": when the equation can be solved for an unknown, simplified or \
         rearranged, solve it line by line like a worked solution on paper: the first \
@@ -121,12 +128,16 @@ enum ExplanationPrompt {
         let step: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["kind", "text", "answer", "marks"],
+            "required": ["kind", "text", "answer", "marks", "yaw", "figureHighlight", "assembleStep"],
             "properties": [
                 "kind": ["type": "string", "enum": ["question", "hint", "step", "animation"]],
                 "text": ["type": "string"],
                 "answer": nullableString,
                 "marks": ["type": "array", "items": mark],
+                // 3D premade only (null otherwise): degrees to turn it, the part id, parts shown.
+                "yaw": ["type": ["number", "null"]],
+                "figureHighlight": nullableString,
+                "assembleStep": ["type": ["integer", "null"]],
             ],
         ]
         let parameter: [String: Any] = [

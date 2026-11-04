@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "30"
+    static let version = "31"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -132,7 +132,15 @@ enum ProblemPrompt {
         count: ring the option, or the one arrow in it, the step is about): estimate the box from the picture's \
         layout as carefully as you can, and value labels printed in a figure are read \
         through "focus", not "quotes" (which only match the statement's text). Use null \
-        only for a step with no place in the picture (pure algebra, the final answer). Colour the terms of the main variable with \\color{accent}{...} \
+        only for a step with no place in the picture (pure algebra, the final answer). \
+        The figure beside the solution may be 3D: for volumes or solids of revolution \
+        solid_cone, solid_cylinder, solid_sphere, solid_paraboloid, solid_torus, \
+        solid_of_revolution (params f, a, b), solid_washer_x_x2, solid_sphere_plane_cut; \
+        for electric circuits circuit_series_rc, circuit_parallel_resistors, \
+        circuit_series_lamp_switch, or circuit (params netlist). When the part is one of \
+        these, a card may set "yaw" (degrees to turn the figure), "figureHighlight" (the \
+        part id the step is about, e.g. "R1") and "assembleStep" (how many parts are \
+        shown); otherwise all three null. Colour the terms of the main variable with \\color{accent}{...} \
         and those of the other with \\color{second}{...} when that helps. \
         "answerLatex": the final answer in LaTeX; a worded answer as \\text{…} with \
         the accented letters themselves (é, ç), never \\'e.
@@ -364,7 +372,7 @@ enum ProblemPrompt {
         let card: [String: Any] = [
             "type": "object",
             "additionalProperties": false,
-            "required": ["title", "note", "latex", "branches", "quotes", "say", "highlight", "focus"],
+            "required": ["title", "note", "latex", "branches", "quotes", "say", "highlight", "focus", "yaw", "figureHighlight", "assembleStep"],
             "properties": [
                 "title": ["type": "string"],
                 "note": nullableString,
@@ -390,6 +398,10 @@ enum ProblemPrompt {
                         "on": ["type": "string", "enum": ["question", "statement"]],
                     ],
                 ] as [String: Any], ["type": "null"]]],
+                // 3D figure only (null otherwise): degrees to turn it, the part id, parts shown.
+                "yaw": ["type": ["number", "null"]],
+                "figureHighlight": nullableString,
+                "assembleStep": ["type": ["integer", "null"]],
             ],
         ]
         let part: [String: Any] = [

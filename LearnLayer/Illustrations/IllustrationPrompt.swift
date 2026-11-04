@@ -8,7 +8,7 @@ import Foundation
 /// Asks the model for one illustration of an exam question, as an
 /// `Illustration`: the app draws and animates it.
 enum IllustrationPrompt {
-    static let version = "16"
+    static let version = "17"
 
     static func system(language: String) -> String {
         """
@@ -20,7 +20,11 @@ enum IllustrationPrompt {
         {"type", "params"} only — functionGraph, inclinedPlane, simpleCircuit, box \
         (a cube or prism), triangle, motionGraph (v–t or s–t), vectors, sineCosine, \
         integralArea, parabola, circle, unitCircle, \
-        projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart — and \
+        projectile, wave, lens, orbitalDiagram, ruffini, equationSteps, statsChart; 3D, for \
+        volumes and solids of revolution: solid_cone, solid_cylinder, solid_sphere, solid_paraboloid, \
+        solid_torus, solid_of_revolution {f, a, b}, solid_washer_x_x2, solid_sphere_plane_cut; 3D, for \
+        electric circuits: circuit_series_rc, circuit_parallel_resistors, circuit_series_lamp_switch, \
+        or circuit {netlist} — and \
         "elements": [], "template": null. Unknown types are ignored; use "template" \
         or free-form instead. Set "needsFigure": true only when you must draw \
         free-form elements and no premade or template fits.

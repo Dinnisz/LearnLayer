@@ -434,7 +434,17 @@ final class Circuit3DController {
         holder.simdScale = SIMD3(repeating: Float(4.6 / max(size.x, size.y, 1)))
         holder.addChildNode(content)
         root.addChildNode(holder)
+        let half = size / 2
+        frameCorners = [Float(-0.1), 1].flatMap { height in
+            [SIMD2<Float>(-1, -1), SIMD2(-1, 1), SIMD2(1, -1), SIMD2(1, 1)].map { corner in
+                holder.simdConvertPosition(SIMD3(corner.x * Float(half.x), height, corner.y * Float(half.y)), to: root)
+            }
+        }
     }
+
+    /// The board's box, with room for the parts standing on it, in `root`'s space: what the
+    /// camera fits while the circuit is explained.
+    private(set) var frameCorners: [SIMD3<Float>] = []
 
     func apply(hooks: Figure3DStepHooks?, reduceMotion: Bool) {
         let next = Circuit3DState(spec: spec, hooks: hooks)

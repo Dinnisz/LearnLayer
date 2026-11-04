@@ -429,6 +429,8 @@ struct Figure3DStageHost: View {
 struct Figure3DStage: View {
     /// How long the way back to the panel takes, after which the panel draws it again.
     static let returnDuration = Duration.milliseconds(700)
+    /// The enlarged frame is never narrower than this (width / height), so the camera can fit to it.
+    static let minExplainAspect: CGFloat = 1.25
 
     let spec: Figure3DSpec
     var isExplaining: Bool
@@ -443,7 +445,7 @@ struct Figure3DStage: View {
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width * 0.5
-            let height = min(proxy.size.height * 0.7, width * 0.8)
+            let height = min(proxy.size.height * 0.7, width / Self.minExplainAspect)
             let centred = CGRect(x: (proxy.size.width - width) / 2, y: (proxy.size.height - height) / 2, width: width, height: height)
             let frame = isExplaining ? centred : panelFrame
             ZStack(alignment: .topLeading) {
@@ -499,10 +501,12 @@ private struct Figure3DSceneView: NSViewRepresentable {
         private var targetYaw: Double?
         private var reduceMotion = false
         private static let turnKey = "turn"
+        /// Vertical, in degrees (SceneKit's default projection direction).
+        private static let fieldOfView: CGFloat = 35
 
         init(spec: Figure3DSpec) {
             camera.camera = SCNCamera()
-            camera.camera?.fieldOfView = 35
+            camera.camera?.fieldOfView = Self.fieldOfView
             camera.simdPosition = SIMD3(0, 0, 10)
             scene.rootNode.addChildNode(camera)
             let ambient = SCNNode()
@@ -544,13 +548,38 @@ private struct Figure3DSceneView: NSViewRepresentable {
 
         private func turn() {
             spin.removeAction(forKey: Self.turnKey)
-            if let targetYaw {
+            frameCamera()
+            if circuit != nil, isExplaining {
+                // A board reads best held still: to the step's yaw, or square on.
+                let action = SCNAction.rotateTo(x: 0, y: CGFloat(targetYaw ?? 0), z: 0, duration: reduceMotion ? 0 : 1.2, usesShortestUnitArc: true)
+                action.timingMode = .easeInEaseOut
+                spin.runAction(action, forKey: Self.turnKey)
+            } else if let targetYaw {
                 let action = SCNAction.rotateTo(x: 0, y: CGFloat(targetYaw), z: 0, duration: reduceMotion ? 0 : 1.2, usesShortestUnitArc: true)
                 action.timingMode = .easeInEaseOut
                 spin.runAction(action, forKey: Self.turnKey)
             } else if isExplaining, !reduceMotion {
                 spin.runAction(.repeatForever(.rotateBy(x: 0, y: 2 * .pi, z: 0, duration: 24)), forKey: Self.turnKey)
             }
+        }
+
+        /// The panel keeps the camera at 10; an explained circuit brings it in until the
+        /// board, at the yaw it turns to, fills the enlarged stage.
+        private func frameCamera() {
+            var distance: Float = 10
+            if let circuit, isExplaining {
+                let yaw = simd_quatf(angle: Float(targetYaw ?? 0), axis: SIMD3(0, 1, 0))
+                let tanV = tan(Float(Self.fieldOfView) * .pi / 360) * 0.9
+                let tanH = tanV * Float(Figure3DStage.minExplainAspect)
+                distance = circuit.frameCorners.reduce(0) { needed, corner in
+                    let p = tilt.simdTransform * SIMD4(yaw.act(corner), 1)
+                    return max(needed, p.z + abs(p.x) / tanH, p.z + abs(p.y) / tanV)
+                }
+            }
+            camera.removeAllActions()
+            let action = SCNAction.move(to: SCNVector3(0, 0, CGFloat(distance)), duration: reduceMotion ? 0 : 0.6)
+            action.timingMode = .easeInEaseOut
+            camera.runAction(action)
         }
     }
 }
