@@ -26,6 +26,8 @@ struct Figure3DSpec: Equatable {
         case washer(f: String, g: String, a: Double, b: Double)
         /// A sphere cut by the plane x = `plane`: the cap beyond it and the circle it cuts.
         case sphereCut(radius: Double, plane: Double)
+        /// A circuit on a board (Circuit3D.swift), not a solid: no parts, its own nodes.
+        case circuit(CircuitSpec)
     }
 
     static let solidOfRevolutionSqrt = "solid_of_revolution_sqrt"
@@ -57,7 +59,12 @@ struct Figure3DSpec: Equatable {
 
     /// The 3D figure a premade id names, with the sizes its params give, or nil for every 2D premade.
     init?(premade: PremadeFigure?) {
-        guard let premade, let template = Self.templates[premade.type] else { return nil }
+        guard let premade else { return nil }
+        if let circuit = CircuitSpec(premade: premade) {
+            self.init(id: premade.type, shape: .circuit(circuit))
+            return
+        }
+        guard let template = Self.templates[premade.type] else { return nil }
         let p = premade.params
         func positive(_ key: String, _ fallback: Double) -> Double {
             guard let value = p[key]?.number, value.isFinite, value > 0 else { return fallback }
@@ -90,6 +97,8 @@ struct Figure3DSpec: Equatable {
             let radius = positive("r", r)
             let plane = p["h"]?.number.flatMap { abs($0) < radius ? $0 : nil } ?? min(h, radius * 0.5)
             shape = .sphereCut(radius: radius, plane: plane)
+        case .circuit(let circuit):
+            shape = .circuit(circuit)
         }
         self.init(id: premade.type, shape: shape)
     }
@@ -114,6 +123,7 @@ struct Figure3DSpec: Equatable {
         case .revolution(let f, let a, let b): return "y = \(f.replacingOccurrences(of: "sqrt(x)", with: "√x")), \(n(a)) ≤ x ≤ \(n(b))"
         case .washer(let f, let g, let a, let b): return "y = \(f), y = \(g), \(n(a)) ≤ x ≤ \(n(b))"
         case .sphereCut(let r, let h): return "x² + y² + z² = \(n(r * r)), x = \(n(h))"
+        case .circuit(let circuit): return circuit.label
         }
     }
 
@@ -160,6 +170,8 @@ struct Figure3DSpec: Equatable {
             let cut = acos(min(max(-h / r, -1), 1))
             let rim = sqrt(max(r * r - h * h, 0))
             return [.init(.surface, traced: true, arc(r, 0, cut)), .init(.cap, traced: true, arc(r, cut, .pi)), .init(.section, line([h, 0], [h, rim]))]
+        case .circuit:
+            return []
         }
     }
 
@@ -294,10 +306,13 @@ struct RevolutionMesh {
 struct Figure3DFocus: Equatable {
     var isExplaining: Bool
     var targetYaw: Double?
+    /// For a figure built in parts (a circuit): the step's highlight and assembly; nil with no step.
+    var hooks: Figure3DStepHooks?
 
-    init(step: Int?, yawDegrees: Double?) {
+    init(step: Int?, yawDegrees: Double?, highlight: String? = nil, assembleStep: Int? = nil) {
         isExplaining = step != nil
         targetYaw = step == nil ? nil : yawDegrees.flatMap { $0.isFinite ? $0 * .pi / 180 : nil }
+        hooks = step == nil ? nil : Figure3DStepHooks(highlight: highlight, assembleUpTo: assembleStep)
     }
 }
 
@@ -314,11 +329,12 @@ struct Figure3DView: View {
     let spec: Figure3DSpec
     var isExplaining = false
     var targetYaw: Double?
+    var hooks: Figure3DStepHooks?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Figure3DSceneView(spec: spec, isExplaining: isExplaining, targetYaw: targetYaw, reduceMotion: reduceMotion)
+        Figure3DSceneView(spec: spec, isExplaining: isExplaining, targetYaw: targetYaw, hooks: hooks, reduceMotion: reduceMotion)
     }
 }
 
@@ -394,6 +410,7 @@ struct Figure3DStageHost: View {
             Figure3DStage(
                 spec: request.spec, isExplaining: raised,
                 targetYaw: raised ? mascotController.figure3DFocus.targetYaw : nil,
+                hooks: raised ? mascotController.figure3DFocus.hooks : nil,
                 panelFrame: request.panelFrame.offsetBy(dx: -origin.x, dy: -origin.y)
             )
             .task(id: request.isExplaining) {
@@ -416,6 +433,7 @@ struct Figure3DStage: View {
     let spec: Figure3DSpec
     var isExplaining: Bool
     var targetYaw: Double?
+    var hooks: Figure3DStepHooks? = nil
     /// The figure's place in the panel, in this view's coordinates.
     var panelFrame: CGRect
 
@@ -432,7 +450,7 @@ struct Figure3DStage: View {
                 Rectangle()
                     .fill(Color.black.opacity(isExplaining ? (reduceTransparency ? 1 : 0.72) : 0))
                     .allowsHitTesting(isExplaining)
-                Figure3DView(spec: spec, isExplaining: isExplaining, targetYaw: targetYaw)
+                Figure3DView(spec: spec, isExplaining: isExplaining, targetYaw: targetYaw, hooks: hooks)
                     .frame(width: frame.width, height: frame.height)
                     .offset(x: frame.minX, y: frame.minY)
             }
@@ -445,6 +463,7 @@ private struct Figure3DSceneView: NSViewRepresentable {
     let spec: Figure3DSpec
     let isExplaining: Bool
     let targetYaw: Double?
+    let hooks: Figure3DStepHooks?
     let reduceMotion: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(spec: spec) }
@@ -464,7 +483,7 @@ private struct Figure3DSceneView: NSViewRepresentable {
     }
 
     func updateNSView(_ view: DraggableSCNView, context: Context) {
-        context.coordinator.apply(isExplaining: isExplaining, targetYaw: targetYaw, reduceMotion: reduceMotion)
+        context.coordinator.apply(isExplaining: isExplaining, targetYaw: targetYaw, hooks: hooks, reduceMotion: reduceMotion)
     }
 
     final class Coordinator {
@@ -473,7 +492,9 @@ private struct Figure3DSceneView: NSViewRepresentable {
         /// Pitch (about x) holds the turntable; yaw (about its own y) turns the figure.
         private let tilt = SCNNode()
         private let spin = SCNNode()
-        private var applied: (Bool, Double?, Bool)?
+        private var applied: (Bool, Double?, Figure3DStepHooks?, Bool)?
+        /// A circuit's own life (parts, dots, charge); nil for a solid.
+        private var circuit: Circuit3DController?
         private var isExplaining = false
         private var targetYaw: Double?
         private var reduceMotion = false
@@ -494,12 +515,19 @@ private struct Figure3DSceneView: NSViewRepresentable {
             spin.simdEulerAngles = SIMD3(0, -0.55, 0)
             scene.rootNode.addChildNode(tilt)
             tilt.addChildNode(spin)
-            spin.addChildNode(Figure3DScene.content(spec: spec))
+            if case .circuit(let netlist) = spec.shape {
+                let circuit = Circuit3DController(spec: netlist)
+                self.circuit = circuit
+                spin.addChildNode(circuit.root)
+            } else {
+                spin.addChildNode(Figure3DScene.content(spec: spec))
+            }
         }
 
-        func apply(isExplaining: Bool, targetYaw: Double?, reduceMotion: Bool) {
-            if let applied, applied.0 == isExplaining, applied.1 == targetYaw, applied.2 == reduceMotion { return }
-            applied = (isExplaining, targetYaw, reduceMotion)
+        func apply(isExplaining: Bool, targetYaw: Double?, hooks: Figure3DStepHooks?, reduceMotion: Bool) {
+            if let applied, applied.0 == isExplaining, applied.1 == targetYaw, applied.2 == hooks, applied.3 == reduceMotion { return }
+            applied = (isExplaining, targetYaw, hooks, reduceMotion)
+            circuit?.apply(hooks: hooks, reduceMotion: reduceMotion)
             self.isExplaining = isExplaining
             self.targetYaw = targetYaw
             self.reduceMotion = reduceMotion
@@ -670,7 +698,8 @@ enum Figure3DScene {
 /// - `mascot`: a scripted explanation through the real focus path (`MascotController.focus`
 ///   → `Figure3DPanelSlot` → `Figure3DStageHost`): a step that turns it to a yaw, one where
 ///   it spins by itself, then back to the panel.
-/// `id` is any of `Figure3DSpec.ids` (default `solid_of_revolution_sqrt`).
+/// `id` is any of `Figure3DSpec.ids` or a named circuit (`circuit circuit_series_rc` for its
+/// panel; default `solid_of_revolution_sqrt`).
 @MainActor
 enum Figure3DDemo {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-figure3DDemo") }
@@ -682,8 +711,9 @@ enum Figure3DDemo {
     }
 
     static var spec: Figure3DSpec {
-        let id = options.first { Figure3DSpec.templates[$0] != nil } ?? Figure3DSpec.solidOfRevolutionSqrt
-        return Figure3DSpec(premade: PremadeFigure(type: id, params: [:])) ?? .sqrtSolid
+        // `circuit <id>` names the panel mode only: the generic `circuit` needs a netlist.
+        let ids = options.compactMap { Figure3DSpec(premade: PremadeFigure(type: $0, params: [:])) }
+        return ids.first ?? .sqrtSolid
     }
 
     private static var window: NSWindow?
@@ -758,14 +788,36 @@ private struct Figure3DMascotDemoView: View {
     @State private var caption = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private typealias Beat = (step: Int?, yaw: Double?, highlight: String?, assemble: Int?, caption: String, seconds: Double)
+
     /// The beats: no step, a step turned end-on (90°), a step that spins, then none.
-    private var script: [(step: Int?, yaw: Double?, caption: String, seconds: Double)] {
-        [
-            (nil, nil, "Here is \(spec.label).", 2.5),
-            (0, 90, "Look down the axis: every slice is a disc.", 4.5),
-            (1, nil, "Turned all the way round, the slices fill the solid.", 6),
-            (nil, nil, "Back beside the steps.", 3),
-        ]
+    /// A circuit: built part by part, its resistor, the current, the capacitor charging, then none.
+    private var script: [Beat] {
+        guard case .circuit(let circuit) = spec.shape else {
+            return [
+                (nil, nil, nil, nil, "Here is \(spec.label).", 2.5),
+                (0, 90, nil, nil, "Look down the axis: every slice is a disc.", 4.5),
+                (1, nil, nil, nil, "Turned all the way round, the slices fill the solid.", 6),
+                (nil, nil, nil, nil, "Back beside the steps.", 3),
+            ]
+        }
+        let parts = circuit.components
+        var beats: [Beat] = [(nil, nil, nil, nil, "Here is \(spec.label).", 2.5)]
+        for (index, part) in parts.enumerated() {
+            beats.append((index, 0, nil, index + 1, "Place the \(part.kind.rawValue) \(part.id).", 1.6))
+        }
+        var step = parts.count
+        if let resistor = parts.first(where: { $0.kind == .resistor }) {
+            beats.append((step, 30, resistor.id, nil, "\(resistor.id) sets the current: \(CircuitSpec.valueText(resistor) ?? "").", 4))
+            step += 1
+        }
+        beats.append((step, 0, nil, nil, "The current flows round the loop.", 5))
+        step += 1
+        if let capacitor = parts.first(where: { $0.kind == .capacitor }) {
+            beats.append((step, -20, capacitor.id, nil, "\(capacitor.id) charges: the current dies away.", 4 * (circuit.chargeTau ?? 2.5)))
+        }
+        beats.append((nil, nil, nil, nil, "Back beside the steps.", 3))
+        return beats
     }
 
     var body: some View {
@@ -800,7 +852,7 @@ private struct Figure3DMascotDemoView: View {
         .task {
             for beat in script {
                 caption = beat.caption
-                controller.focus(step: beat.step, text: beat.caption, yaw: beat.yaw)
+                controller.focus(step: beat.step, text: beat.caption, yaw: beat.yaw, highlight: beat.highlight, assembleStep: beat.assemble)
                 try? await Task.sleep(for: .seconds(beat.seconds))
             }
         }

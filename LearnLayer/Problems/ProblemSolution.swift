@@ -214,10 +214,17 @@ struct ProblemSolution: Codable {
         /// For a 3D figure beside the steps: the turn to show it at while this step is
         /// explained, in degrees about the vertical. Nil lets it spin slowly by itself.
         var yaw: Double?
+        /// For a 3D figure built in parts (a circuit): the part this step is about, by id,
+        /// raised while the rest dims. Not `highlight`, which holds the question's key words.
+        var figureHighlight: String?
+        /// For a 3D figure built in parts: how many of them (in order) are on the board while
+        /// this step is explained. Nil shows them all.
+        var assembleStep: Int?
 
         init(
             title: String, note: String? = nil, latex: String = "", branches: [Branch]? = nil, quotes: [String]? = nil,
-            say: String? = nil, highlight: [String]? = nil, focus: Focus? = nil, yaw: Double? = nil
+            say: String? = nil, highlight: [String]? = nil, focus: Focus? = nil, yaw: Double? = nil,
+            figureHighlight: String? = nil, assembleStep: Int? = nil
         ) {
             self.title = title
             self.note = note
@@ -228,9 +235,13 @@ struct ProblemSolution: Codable {
             self.highlight = highlight
             self.focus = focus
             self.yaw = yaw
+            self.figureHighlight = figureHighlight
+            self.assembleStep = assembleStep
         }
 
-        private enum CodingKeys: String, CodingKey { case title, note, latex, branches, quotes, say, highlight, focus, yaw }
+        private enum CodingKeys: String, CodingKey {
+            case title, note, latex, branches, quotes, say, highlight, focus, yaw, figureHighlight, assembleStep
+        }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -245,6 +256,11 @@ struct ProblemSolution: Codable {
             focus = try? container.decodeIfPresent(Focus.self, forKey: .focus)
             // A number or a numeric string ("90"); anything else is no turn.
             yaw = (try? container.decodeIfPresent(PremadeFigure.PremadeValue.self, forKey: .yaw))?.number.flatMap { $0.isFinite ? $0 : nil }
+            figureHighlight = (try? container.decodeIfPresent(String.self, forKey: .figureHighlight))
+                .flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.trimmingCharacters(in: .whitespaces) }
+            // A whole number of parts, as a number or a numeric string; anything else shows them all.
+            assembleStep = (try? container.decodeIfPresent(PremadeFigure.PremadeValue.self, forKey: .assembleStep))?.number
+                .flatMap { $0.isFinite && $0 >= 0 && $0 <= 1000 && $0 == $0.rounded() ? Int($0) : nil }
         }
     }
 

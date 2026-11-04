@@ -1346,6 +1346,12 @@ final class QuestionSession: SpotlightSession {
         return cards[step].yaw
     }
 
+    /// What a step asks of a 3D figure built in parts (a circuit), when its card names it.
+    func stepFigureHooks(_ step: Int) -> (highlight: String?, assembleStep: Int?) {
+        guard let cards = part?.cards, cards.indices.contains(step) else { return (nil, nil) }
+        return (cards[step].figureHighlight, cards[step].assembleStep)
+    }
+
     func stepText(_ step: Int) -> String? {
         guard let part else { return nil }
         if let cards = part.cards, !cards.isEmpty {

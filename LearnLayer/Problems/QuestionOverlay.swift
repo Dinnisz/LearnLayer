@@ -247,8 +247,10 @@ struct QuestionOverlay: View {
             .onChange(of: (active.session as? QuestionSession)?.mascotFocusStep, initial: true) { _, step in
                 guard !isClosing else { return }
                 let question = active.session as? QuestionSession
+                let hooks = step.flatMap { question?.stepFigureHooks($0) }
                 mascotController?.focus(
-                    step: step, text: step.flatMap { question?.stepText($0) }, yaw: step.flatMap { question?.stepYaw($0) }
+                    step: step, text: step.flatMap { question?.stepText($0) }, yaw: step.flatMap { question?.stepYaw($0) },
+                    highlight: hooks?.highlight, assembleStep: hooks?.assembleStep
                 )
             }
             // The question steps back when the solution opens (and forward again).

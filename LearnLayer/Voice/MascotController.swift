@@ -111,13 +111,23 @@ final class MascotController {
     var stagedFigure3D: Figure3DStageRequest?
 
     /// What `focusStep` asks of a 3D figure beside the steps.
-    var figure3DFocus: Figure3DFocus { Figure3DFocus(step: focusStep, yawDegrees: focusYaw) }
+    var figure3DFocus: Figure3DFocus {
+        Figure3DFocus(step: focusStep, yawDegrees: focusYaw, highlight: focusHighlight, assembleStep: focusAssembleStep)
+    }
+    /// For a 3D figure built in parts (a circuit): the part the step is about (`Card.figureHighlight`).
+    private(set) var focusHighlight: String?
+    /// For a 3D figure built in parts: how many are on the board for the step (`Card.assembleStep`).
+    private(set) var focusAssembleStep: Int?
 
     /// The explanation moved to `step` (or to none): the figure works out where that is.
-    func focus(step: Int?, text: String? = nil, yaw: Double? = nil) {
+    func focus(step: Int?, text: String? = nil, yaw: Double? = nil, highlight: String? = nil, assembleStep: Int? = nil) {
         focusText = step == nil ? nil : text
         let yaw = step == nil ? nil : yaw
         if yaw != focusYaw { focusYaw = yaw }
+        let highlight = step == nil ? nil : highlight
+        if highlight != focusHighlight { focusHighlight = highlight }
+        let assembleStep = step == nil ? nil : assembleStep
+        if assembleStep != focusAssembleStep { focusAssembleStep = assembleStep }
         guard step != focusStep else { return }
         focusStep = step
         if step == nil {
