@@ -136,7 +136,9 @@ struct ExplanationLayoutTests {
         let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
         let margin = Double(MascotScreenClearance.margin)
         let half = VoiceMascot.size / 2
-        let menuBar = 24.0
+        // CGFloat, as the clearance is: `#expect` compares a CGFloat with a Double through an
+        // implicit conversion inside its expansion, which fails even when both print 24.0.
+        let menuBar: CGFloat = 24
 
         let bottomDock = CGRect(x: 0, y: 80, width: 1440, height: 900 - 80 - menuBar)
         let bottom = MascotScreenClearance.overlap(viewOnScreen: screen, visibleFrame: bottomDock)
@@ -165,7 +167,7 @@ struct ExplanationLayoutTests {
 
         // A menu bar taller than the usual 20pt inset moves a top corner down.
         let topped = MascotHome.point(corner: .topTrailing, in: size, anchor: nil, clearance: bottom)
-        #expect(topped.y == menuBar + margin + half)
+        #expect(topped.y == Double(menuBar) + margin + half)
     }
 
     @Test func aHiddenDockAndAClearWindowLeaveTheCornerWhereItWas() {

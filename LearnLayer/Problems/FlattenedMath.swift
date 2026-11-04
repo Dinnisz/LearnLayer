@@ -18,6 +18,20 @@ nonisolated enum FlattenedMath {
         if text.unicodeScalars.contains(where: structuralSigns.contains) { return true }
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         if lines.contains(where: lineLooksFlattened) { return true }
+        // A PDF's text layer puts each piece of a display formula on a line of its own («n», «k=1», «k», «2»):
+        // the run of lines with no word of prose, read as one line.
+        var pieces: [String] = []
+        for line in lines + [""] {
+            let bare = line.replacingOccurrences(of: functionNames, with: " ", options: [.regularExpression, .caseInsensitive])
+            // An option ("A) 12 V") is a line of its own, never a piece of the formula above it.
+            let isOption = line.range(of: #"^\(?[A-Ea-e][.)]\s"#, options: .regularExpression) != nil
+            if !line.isEmpty, !isOption, bare.range(of: #"[A-Za-zÀ-ÿ]{4,}"#, options: .regularExpression) == nil {
+                pieces.append(line)
+                continue
+            }
+            if pieces.count >= 2, lineLooksFlattened(pieces.joined(separator: " ")) { return true }
+            pieces = []
+        }
         // The numerator and the denominator of a fraction, each on a line of its own.
         var run = 0
         for line in lines {

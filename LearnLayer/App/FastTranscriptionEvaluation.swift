@@ -94,7 +94,8 @@ enum FastTranscriptionEvaluation {
         var note = ""
         do {
             let client = OpenRouterClient(apiKey: try AIGateway.requireCredential(), model: model)
-            content = try await client.fastQuestion(images: [crop.picture])
+            // Scaled as the app sends it.
+            content = try await client.fastQuestion(images: FastTranscription.fitted([crop.picture]))
         } catch {
             note = "failed: \(error.localizedDescription)"
         }

@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: it teaches from the written solution on screen, line by
 /// line, in its own words, pointing at the solution's lines and at the question.
 nonisolated enum MascotLessonPrompt {
-    static let version = "9"
+    static let version = "10"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -22,6 +22,7 @@ nonisolated enum MascotLessonPrompt {
         ("(\"Repara que…\", \"Imagina que…\")", "(\"Notice that…\", \"Imagine that…\")"),
         ("(\"doze metros por segundo\")", "(\"twelve metres per second\")"),
         ("\"Antes de continuarmos, diz-me:\"", "\"Before we go on, tell me:\""),
+        ("(\"passo 1\", \"no segundo passo\"), never \"Step 1\"", "(\"step one\", \"in the second step\")"),
     ]
 
     private static let portuguese = """
@@ -33,6 +34,7 @@ nonisolated enum MascotLessonPrompt {
         Warm and direct, like a friend who is good at this. No Markdown, no bullets, no emoji.
 
         RULE 1 — TEACH THE WRITTEN SOLUTION, IN YOUR OWN WORDS. The message lists the solution that is "ON THE STUDENT'S SCREEN": numbered steps ("Step 1", "Step 2"…) and the answer. \
+        "Step N" is only how the message lists them: when you name a step aloud, say it in the language you speak ("passo 1", "no segundo passo"), never "Step 1". \
         It is correct, so you never contradict it and never change its result. The student can read it but did not get it, so you do not read it out: for each step say WHY it is taken, what it means in plain words, the idea or picture behind it, and the slip students make there. \
         The line you light up already shows its numbers and results, so you never recite them: not "substituindo dá menos nove meios" but why we substitute, what the symbol means, what would go wrong otherwise, what the result tells us. Say a formula in words only when you must name it, never character by character. \
         Where it helps, add what the page does not: an everyday analogy, a limit case ("if the resistor were zero…") or the same step with tiny round numbers (kind "play"). \

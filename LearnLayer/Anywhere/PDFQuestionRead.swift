@@ -17,7 +17,8 @@ nonisolated struct PDFQuestionRead {
     let transcription: QuestionTranscription
     /// Each figure's box as a share of the question's area (top-left origin), in the order they sit.
     let figureBoxes: [CGRect]
-    /// The question's area on the page, in screen points (global, top-left origin).
+    /// Where the question is shown, in screen points (global, top-left origin): its area, or a part's stem with
+    /// the part stacked under it (`stackedArea(of: modelRegions)`), from the stem's place on the page.
     let screenFrame: CGRect
     /// Asks the page for the drawing in a share of the question's area.
     let lookup: VectorFigureLookup
@@ -27,16 +28,40 @@ nonisolated struct PDFQuestionRead {
     let pictureWidth: CGFloat
     /// What the model gets to see: the page's area, drawn from the PDF (empty when there is no figure).
     let modelImages: [Data]
+    /// The page areas `modelImages` are drawn from, in order (page points).
+    let modelRegions: [CGRect]
     let page: PDFPage
     let placement: PDFFigureSource.Placement
     /// The text layer lost the layout of a formula (a sum, a fraction, a brace): the model reads the page's
-    /// picture and the question is drawn from its LaTeX, with this read's text only as the stand-in.
+    /// picture and the question is drawn from its LaTeX; until then `crop` is shown in place of this read's text.
     let textIsFlattened: Bool
+    /// The model's regions (the stem, then the part under it) drawn from the page, when the text is flattened:
+    /// the stand-in for the LaTeX, showing exactly what the model reads.
+    let crop: Data?
     /// What the page prints before the question (with the page before when the question sits near the top):
     /// the poem or excerpt a reading question is about. The session sends it only to a question that names a text.
     let supportText: String?
+    /// What the Mac reads before the cloud (`LocalQuestionReader`), one piece per model region: its picture, or
+    /// the PDF's words when that region's text is clean (a part under a garbled statement). Empty unless flattened.
+    let localPieces: [LocalQuestionReader.Piece]
 
     var hasFigure: Bool { !figureBoxes.isEmpty }
+
+    /// The part clicked ("i"), which a reading must be of; nil for a whole question.
+    var part: String? { QuestionTranscription.part(ofLabel: exam.label, group: exam.group) }
+
+    /// A reading of the picture that may stand for this question: of the part clicked, keeping the PDF's numbers.
+    func accepts(_ found: QuestionTranscription) -> Bool { rejection(found) == nil }
+
+    /// Why a reading may not stand for this question (the check it fails); nil when it may.
+    func rejection(_ found: QuestionTranscription) -> String? {
+        found.rejection(part: part, reading: exam.text)
+    }
+
+    /// Text the PDF's text layer garbled or flattened: read from the picture instead.
+    static func needsPicture(_ text: String) -> Bool {
+        FlattenedMath.looksFlattened(text) || TextLayerMath.looksGarbled(text)
+    }
 
     // MARK: Reading
 
@@ -81,16 +106,22 @@ nonisolated struct PDFQuestionRead {
         guard area.width > 20, area.height > 8 else { return nil }
         let vectors = VectorPage.of(page)
         // Figures: what the page draws in the question's area, whole with the labels that belong to it.
-        var figureRects: [CGRect] = []
-        for box in vectors?.drawnBoxes(in: area.insetBy(dx: 4, dy: 2)) ?? [] {
-            var rect = box
-            if let figure = vectors?.figure(in: box), figure.isDrawable { rect = box.union(figure.region).union(figure.bounds) }
-            figureRects.append(rect)
+        func figures(in region: CGRect) -> [CGRect] {
+            merged((vectors?.drawnBoxes(in: region.insetBy(dx: 4, dy: 2)) ?? []).map { box in
+                guard let figure = vectors?.figure(in: box), figure.isDrawable else { return box }
+                return box.union(figure.region).union(figure.bounds)
+            })
         }
-        figureRects = merged(figureRects)
+        let figureRects = figures(in: area)
 
-        let text = statement(in: area, fallback: question.text, on: page, minus: figureRects)
-        var blocks = blocks(of: text, figures: [])
+        // A part ("3(ii)") goes with its group's statement above it, display formula and all: shown, read and solved with it.
+        let stem = stemArea(of: question, above: area)
+        // The stem's own drawing (a circuit above the parts): its labels are not words of the statement.
+        let stemFigures = stem.map(figures(in:)) ?? []
+        let own = statement(in: area, fallback: question.text, on: page, minus: figureRects + stemFigures)
+        let stemText = stem.map { statement(in: $0, fallback: "", on: page, minus: stemFigures + figureRects) } ?? ""
+        let text = stemText.isEmpty ? own : stemText + "\n" + own
+        var blocks = blocks(of: own, figures: [])
         let shares = figureRects.map { share(of: $0, in: area) }
         let figureBlocks = shares.map {
             QuestionTranscription.Block(type: "figure", text: nil, box: [$0.minX, $0.minY, $0.width, $0.height].map(Double.init), caption: nil)
@@ -98,9 +129,14 @@ nonisolated struct PDFQuestionRead {
         // Between the statement and its options, where the page has the drawing beside them.
         let optionAt = blocks.firstIndex { Self.isOption($0.text ?? "") } ?? blocks.count
         blocks.insert(contentsOf: figureBlocks, at: optionAt)
+        let ownBlocks = blocks
+        let stemBlocks = Self.blocks(of: stemText, figures: [])
+        if !stemText.isEmpty { blocks = stemBlocks + blocks }
 
         let scale = 1 / max(placement.pageUnitsPerPoint, 0.01)
-        let flattened = FlattenedMath.looksFlattened(text)
+        // Also read from the picture: a text layer with maths debris or figure labels in it, and a stem whose
+        // drawing has no place among the blocks of the part's area.
+        let flattened = needsPicture(text) || !stemFigures.isEmpty
         let clean = ExamQuestion(
             label: question.label, group: question.group, pageIndex: question.pageIndex, labelBounds: question.labelBounds,
             bounds: area, text: text, groupText: question.groupLabels.count > 1 ? question.groupText : text,
@@ -115,15 +151,85 @@ nonisolated struct PDFQuestionRead {
             guard let figure = VectorPage.of(page)?.figure(in: rect), figure.isDrawable else { return nil }
             return VectorPick(figure: figure, scale: scale)
         }
-        let screen = area.applying(placement.toScreen)
+        // The model sees the statement's picture first, then the part's: nothing of the other parts or the next question.
+        let regions = modelRegions(stem: stemText.isEmpty ? nil : stem, area: area, figures: figureRects)
+        // Shown the same: the statement with the part stacked right under it, not the sibling parts printed between them.
+        let screen = stackedArea(of: regions).applying(placement.toScreen)
+        let images = figureRects.isEmpty && !flattened ? [] : regions.compactMap { PageImage.jpeg(of: $0, on: page, margin: 0) }
+        // Each region's own words, where they are clean: the statement's (with no drawing of its own), the part's.
+        var cleanTexts: [QuestionTranscription?] = []
+        if !stemText.isEmpty {
+            cleanTexts.append(needsPicture(stemText) || !stemFigures.isEmpty ? nil : QuestionTranscription(blocks: stemBlocks))
+        }
+        cleanTexts.append(needsPicture(own) ? nil : QuestionTranscription(blocks: ownBlocks))
         return PDFQuestionRead(
             exam: clean, transcription: QuestionTranscription(blocks: blocks), figureBoxes: shares, screenFrame: screen, lookup: lookup,
             picture: figureRects.isEmpty ? nil : render(area, on: page),
             pictureWidth: area.width * scale,
-            modelImages: figureRects.isEmpty && !flattened ? [] : (PageImage.jpeg(of: area, on: page).map { [$0] } ?? []),
+            modelImages: images,
+            modelRegions: figureRects.isEmpty && !flattened ? [] : regions,
             page: page, placement: placement, textIsFlattened: flattened,
-            supportText: supportText(before: question, on: page)
+            crop: flattened ? render(stacked: regions, on: page) : nil,
+            supportText: supportText(before: question, on: page),
+            localPieces: flattened ? localPieces(images: images, shares: stackedShares(of: regions), cleanTexts: cleanTexts) : []
         )
+    }
+
+    /// What the Mac reads of each model region: the picture, or the region's clean words. When every region's
+    /// words are clean (the text was judged garbled only across them), every picture is read. Empty when the
+    /// pictures, shares and texts do not line up.
+    static func localPieces(images: [Data], shares: [CGRect], cleanTexts: [QuestionTranscription?]) -> [LocalQuestionReader.Piece] {
+        guard !images.isEmpty, images.count == shares.count, images.count == cleanTexts.count else { return [] }
+        let allClean = cleanTexts.allSatisfy { $0 != nil }
+        return images.indices.map { index -> LocalQuestionReader.Piece in
+            if !allClean, let text = cleanTexts[index] { return LocalQuestionReader.Piece(source: .text(text), share: shares[index]) }
+            return LocalQuestionReader.Piece(source: .picture(images[index]), share: shares[index])
+        }
+    }
+
+    /// Where each of `regions`, stacked one under the other (`render(stacked:on:)`), sits in the stacked picture,
+    /// as shares of it from its top-left.
+    static func stackedShares(of regions: [CGRect]) -> [CGRect] {
+        let whole = stackedArea(of: regions)
+        guard !whole.isNull, whole.width > 0, whole.height > 0 else { return [] }
+        var top: CGFloat = 0
+        return regions.map { region in
+            defer { top += region.height }
+            return CGRect(
+                x: (region.minX - whole.minX) / whole.width, y: top / whole.height,
+                width: region.width / whole.width, height: region.height / whole.height
+            )
+        }
+    }
+
+    /// The model's pictures of the other questions and parts on `read`'s page whose text lost a formula's layout:
+    /// what a click on each would send the fast model, to read ahead (`FastTranscription.prefetch`).
+    static func flattenedModelImages(onPageOf read: PDFQuestionRead) -> [[Data]] {
+        QuestionDetector.questions(on: read.page).compactMap { question in
+            guard question.label != read.exam.label,
+                  let other = make(question, on: read.page, placement: read.placement),
+                  other.textIsFlattened, !other.modelImages.isEmpty else { return nil }
+            return other.modelImages
+        }
+    }
+
+    /// The page areas the model's pictures are drawn from, exactly: the part's statement (when it has one), then the
+    /// clicked question's own area with its figures. No margin, so a sibling part or the next question's first line,
+    /// a few points away, is not in the picture for the model to read as part of this one.
+    static func modelRegions(stem: CGRect?, area: CGRect, figures: [CGRect]) -> [CGRect] {
+        let own = figures.reduce(area) { $0.union($1) }
+        return [stem, own].compactMap { $0 }
+    }
+
+    /// Where a part's shared statement is printed above it on the same page ("3. Considere a função f definida
+    /// por" and the formula under it), across the part's width; nil for a question that is not a part.
+    static func stemArea(of question: ExamQuestion, above area: CGRect) -> CGRect? {
+        guard question.label != question.group, question.statementPageIndex == nil,
+              let bounds = question.statementBounds, bounds.minY > area.minY else { return nil }
+        let left = min(bounds.minX, area.minX), right = max(bounds.maxX, area.maxX)
+        let bottom = max(bounds.minY, area.maxY)
+        guard bounds.maxY - bottom > 4 else { return nil }
+        return CGRect(x: left, y: bottom, width: right - left, height: bounds.maxY - bottom)
     }
 
     // MARK: Support text
@@ -254,8 +360,16 @@ nonisolated struct PDFQuestionRead {
     /// `area` of `page` drawn at three times its size, as a JPEG: where a figure can't be redrawn (a scan, a photo),
     /// this is cut from, so the crop comes from the PDF and not from the screen.
     static func render(_ area: CGRect, on page: PDFPage) -> Data? {
-        let scale: CGFloat = min(3, 2400 / max(area.width, area.height))
-        let width = Int(area.width * scale), height = Int(area.height * scale)
+        render(stacked: [area], on: page)
+    }
+
+    /// `regions` of `page` drawn one under the other, in order, each where it sits across the page, as one JPEG:
+    /// a part's statement with the part right under it, without the sibling parts printed between them.
+    static func render(stacked regions: [CGRect], on page: PDFPage) -> Data? {
+        let whole = stackedArea(of: regions)
+        guard !whole.isNull else { return nil }
+        let scale: CGFloat = min(3, 2400 / max(whole.width, whole.height, 1))
+        let width = Int(whole.width * scale), height = Int(whole.height * scale)
         guard width > 0, height > 0, let context = CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
@@ -263,8 +377,24 @@ nonisolated struct PDFQuestionRead {
         context.setFillColor(.white)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         context.scaleBy(x: scale, y: scale)
-        context.translateBy(x: -area.minX, y: -area.minY)
-        page.draw(with: .mediaBox, to: context)
+        var top = whole.height
+        for region in regions {
+            context.saveGState()
+            context.translateBy(x: -whole.minX, y: top - region.maxY)
+            context.clip(to: region)
+            page.draw(with: .mediaBox, to: context)
+            context.restoreGState()
+            top -= region.height
+        }
         return context.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .jpeg, properties: [.compressionFactor: 0.9]) }
+    }
+
+    /// Where `regions` stacked one under the other stand on the page: from the first one's top, across all
+    /// their widths, as tall as their heights together. One region is itself.
+    static func stackedArea(of regions: [CGRect]) -> CGRect {
+        guard let first = regions.first else { return .null }
+        let left = regions.map(\.minX).min() ?? first.minX, right = regions.map(\.maxX).max() ?? first.maxX
+        let height = regions.reduce(0) { $0 + $1.height }
+        return CGRect(x: left, y: first.maxY - height, width: right - left, height: height)
     }
 }

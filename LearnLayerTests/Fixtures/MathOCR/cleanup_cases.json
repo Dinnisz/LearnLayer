@@ -1,0 +1,434 @@
+[
+ {
+  "id": "002",
+  "raw": "\\mathrm { s e ~ } x \\leq 0 .",
+  "pageText": "se x ≤0.",
+  "clean": "\\text{se } x \\leq 0 .",
+  "truth": "\\text{se } x \\leq 0.",
+  "minLogprob": -0.5113665461540222
+ },
+ {
+  "id": "004",
+  "raw": "B = A \\setminus \\mathbb { Q } .",
+  "pageText": "B = A \\ Q.",
+  "clean": "B = A \\setminus \\mathbb { Q } .",
+  "truth": "B = A \\setminus \\mathbb{Q}.",
+  "minLogprob": -0.010163577273488045
+ },
+ {
+  "id": "005",
+  "raw": "\\mathrm { s e } ~ x \\neq 0 .",
+  "pageText": "se x̸ = 0.",
+  "clean": "\\text{se} ~ x \\neq 0 .",
+  "truth": "\\text{se } x \\neq 0.",
+  "minLogprob": -0.41556042432785034
+ },
+ {
+  "id": "006",
+  "raw": "\\underset { x \\to - \\infty } { \\operatorname* { l i m } } \\, g ( x )",
+  "pageText": "lim\nx→−∞g(x)",
+  "clean": "\\lim_{ x \\to - \\infty } \\, g ( x )",
+  "truth": "\\lim_{x\\to -\\infty} g(x)",
+  "minLogprob": -0.009564409963786602
+ },
+ {
+  "id": "007",
+  "raw": "( 1 - x ) \\, e ^ { x } < 1",
+  "pageText": "(1 −x) ex < 1",
+  "clean": "( 1 - x ) \\, e ^ { x } < 1",
+  "truth": "(1-x)\\,e^{x} < 1",
+  "minLogprob": -1.680836794548668e-05
+ },
+ {
+  "id": "008",
+  "raw": "A = \\{ x \\in \\mathbb { R } : \\, | x ^ { 2 } - 2 | \\leq 2 x + 1 \\}",
+  "pageText": "A = {x ∈R : |x2 −2| ≤2x + 1}",
+  "clean": "A = \\{ x \\in \\mathbb { R } : \\, | x ^ { 2 } - 2 | \\leq 2 x + 1 \\}",
+  "truth": "A = \\{x \\in \\mathbb{R} : |x^2 - 2| \\leq 2x + 1\\}",
+  "minLogprob": -0.15147282183170319
+ },
+ {
+  "id": "010",
+  "raw": "\\underset { x \\to - \\infty } { \\operatorname* { l i m } } \\, f ( x )",
+  "pageText": "lim\nx→−∞f(x)",
+  "clean": "\\lim_{ x \\to - \\infty } \\, f ( x )",
+  "truth": "\\lim_{x\\to -\\infty} f(x)",
+  "minLogprob": -0.027676274999976158
+ },
+ {
+  "id": "011",
+  "raw": "y = | \\operatorname { a r c t g } ( x ) | ~ .",
+  "pageText": "y = | arctg(x)| .",
+  "clean": "y = | \\operatorname{arctg} ( x ) | ~ .",
+  "truth": "y = |\\operatorname{arctg}(x)|\\,.",
+  "minLogprob": -0.24347147345542908
+ },
+ {
+  "id": "012",
+  "raw": "{ v _ { n } } = \\frac { { \\left( { - 1 } \\right) ^ { n } } \\, n \\, { \\mathrm { a r c t g } } \\left( n \\right) } { 1 + n }",
+  "pageText": "vn = (−1)n n arctg(n)\n1 + n",
+  "clean": "{ v _ { n } } = \\frac { { \\left( { - 1 } \\right) ^ { n } } \\, n \\, { \\operatorname{arctg} } \\left( n \\right) } { 1 + n }",
+  "truth": "v_n = \\frac{(-1)^n\\, n \\operatorname{arctg}(n)}{1+n}",
+  "minLogprob": -0.670149028301239
+ },
+ {
+  "id": "013",
+  "raw": "u _ { n } = \\cfrac { 2 ^ { n } + n ^ { 3 } } { n ! + 2 ^ { n } }",
+  "pageText": "un = 2n + n3\nn! + 2n",
+  "clean": "u _ { n } = \\frac { 2 ^ { n } + n ^ { 3 } } { n ! + 2 ^ { n } }",
+  "truth": "u_n = \\frac{2^n + n^3}{n! + 2^n}",
+  "minLogprob": -0.024045392870903015
+ },
+ {
+  "id": "015",
+  "raw": "y = x ^ { 2 } - x - 6",
+  "pageText": "y = x2 −x −6",
+  "clean": "y = x ^ { 2 } - x - 6",
+  "truth": "y = x^2 - x - 6",
+  "minLogprob": -2.7418097943154862e-06
+ },
+ {
+  "id": "016",
+  "raw": "y = x - 3 \\, .",
+  "pageText": "y = x −3 .",
+  "clean": "y = x - 3 \\, .",
+  "truth": "y = x - 3\\,.",
+  "minLogprob": -0.00023505308490712196
+ },
+ {
+  "id": "021",
+  "raw": "\\frac { \\partial \\varphi } { \\partial x } ( 1 , 1 , 1 ) = 0 .",
+  "pageText": "∂φ\n∂x(1, 1, 1) = 0.",
+  "clean": "\\frac { \\partial \\varphi } { \\partial x } ( 1 , 1 , 1 ) = 0 .",
+  "truth": "\\frac{\\partial \\varphi}{\\partial x}(1,1,1)=0.",
+  "minLogprob": -0.2655307352542877
+ },
+ {
+  "id": "022",
+  "raw": "f ( x , y ) = ( x ^ { 2 } - 1 ) ( y ^ { 2 } - 2 y - 3 ) .",
+  "pageText": "f(x, y) = (x2 −1)(y2 −2y −3).",
+  "clean": "f ( x , y ) = ( x ^ { 2 } - 1 ) ( y ^ { 2 } - 2 y - 3 ) .",
+  "truth": "f(x,y)=(x^2-1)(y^2-2y-3).",
+  "minLogprob": -0.07786081731319427
+ },
+ {
+  "id": "023",
+  "raw": "\\boldsymbol { f } ( x , y , z ) = { \\boldsymbol { x } } ^ { 2 } + { \\boldsymbol { y } } ^ { 2 } + 2 { \\boldsymbol { z } } ^ { 2 } - y + 2",
+  "pageText": "f(x, y, z) = x2 + y2 + 2z2 −y + 2",
+  "clean": "f  ( x , y , z ) = {  x  } ^ { 2 } + {  y  } ^ { 2 } + 2 {  z  } ^ { 2 } - y + 2",
+  "truth": "f(x,y,z)=x^2+y^2+2z^2-y+2",
+  "minLogprob": -1.108829379081726
+ },
+ {
+  "id": "024",
+  "raw": "{ \\sf o n d e } \\ S = \\{ ( x , y , z ) \\in \\mathbb { R } ^ { 3 } : x ^ { 2 } + y ^ { 2 } + 4 z ^ { 2 } = 8 \\} .",
+  "pageText": "onde S = {(x, y, z) ∈R3 : x2 + y2 + 4z2 = 8}.",
+  "clean": "\\text{onde} \\ S = \\{ ( x , y , z ) \\in \\mathbb { R } ^ { 3 } : x ^ { 2 } + y ^ { 2 } + 4 z ^ { 2 } = 8 \\} .",
+  "truth": "\\text{onde } S=\\{(x,y,z)\\in\\mathbb{R}^3: x^2+y^2+4z^2=8\\}.",
+  "minLogprob": -0.3880366384983063
+ },
+ {
+  "id": "027",
+  "raw": "V = \\{ ( x , y , z ) \\in \\mathbb { R } ^ { 3 } : x ^ { 2 } + y ^ { 2 } + z ^ { 2 } \\leq 1 , x + y + z \\geq 1 , \\ x \\geq 0 , y \\geq 0 , z \\geq 0 \\}",
+  "pageText": "V = {(x, y, z) ∈R3 : x2 + y2 + z2 ≤1, x + y + z ≥1, x ≥0, y ≥0, z ≥0}",
+  "clean": "V = \\{ ( x , y , z ) \\in \\mathbb { R } ^ { 3 } : x ^ { 2 } + y ^ { 2 } + z ^ { 2 } \\leq 1 , x + y + z \\geq 1 , \\ x \\geq 0 , y \\geq 0 , z \\geq 0 \\}",
+  "truth": "V=\\{(x,y,z)\\in\\mathbb{R}^3: x^2+y^2+z^2\\le 1, x+y+z\\ge 1,\\ x\\ge 0, y\\ge 0, z\\ge 0\\}",
+  "minLogprob": -0.3337385952472687
+ },
+ {
+  "id": "029",
+  "raw": "( t + 1 ) \\, \\mathrm { e } ^ { y } + ( t \\mathrm { e } ^ { y } - 1 ) \\, \\frac { d y } { d t }",
+  "pageText": "(t + 1) ey + (tey −1) dy\ndt",
+  "clean": "( t + 1 ) \\, \\text{e} ^ { y } + ( t \\text{e} ^ { y } - 1 ) \\, \\frac { d y } { d t }",
+  "truth": "(t+1)\\,\\mathrm{e}^{y}+(t\\mathrm{e}^{y}-1)\\,\\frac{dy}{dt}",
+  "minLogprob": -0.014579545706510544
+ },
+ {
+  "id": "030",
+  "raw": "y ^ { \\prime \\prime \\prime } + 2 y ^ { \\prime \\prime } + 1 0 y ^ { \\prime } = 0 .",
+  "pageText": "y000 + 2y00 + 10y0 = 0.",
+  "clean": "y ''' + 2 y '' + 1 0 y ' = 0 .",
+  "truth": "y'''+2y''+10y'=0.",
+  "minLogprob": -0.0029666482005268335
+ },
+ {
+  "id": "031",
+  "raw": "y ^ { \\prime \\prime } + 2 y ^ { \\prime } + 1 0 y = t \\mathrm { e } ^ { t } + 1 .",
+  "pageText": "y00 + 2y0 + 10y = tet + 1.",
+  "clean": "y '' + 2 y ' + 1 0 y = t \\text{e} ^ { t } + 1 .",
+  "truth": "y''+2y'+10y=t\\mathrm{e}^{t}+1.",
+  "minLogprob": -0.007742987480014563
+ },
+ {
+  "id": "032",
+  "raw": "y ^ { \\prime \\prime } + 2 y ^ { \\prime } - 3 y = \\mathrm { e } ^ { t } - \\mathrm { e } ^ { - 3 t } + t .",
+  "pageText": "y′′ + 2y′ −3y = et −e−3t + t.",
+  "clean": "y '' + 2 y ' - 3 y = \\text{e} ^ { t } - \\text{e} ^ { - 3 t } + t .",
+  "truth": "y''+2y'-3y=\\mathrm{e}^{t}-\\mathrm{e}^{-3t}+t.",
+  "minLogprob": -0.02971060946583748
+ },
+ {
+  "id": "034",
+  "raw": "\\underset { t \\to + \\infty } { \\operatorname* { l i m } } \\, y ( t ) = 0 .",
+  "pageText": "lim\nt→+∞y(t) = 0.",
+  "clean": "\\lim_{ t \\to + \\infty } \\, y ( t ) = 0 .",
+  "truth": "\\lim_{t\\to+\\infty}y(t)=0.",
+  "minLogprob": -0.07025008648633957
+ },
+ {
+  "id": "035",
+  "raw": "\\underset { t \\to + \\infty } { \\operatorname* { l i m } } \\, y ( t ) = 1 .",
+  "pageText": "lim\nt→+∞y(t) = 1.",
+  "clean": "\\lim_{ t \\to + \\infty } \\, y ( t ) = 1 .",
+  "truth": "\\lim_{t\\to+\\infty}y(t)=1.",
+  "minLogprob": -0.10503392666578293
+ },
+ {
+  "id": "036",
+  "raw": "y = - \\operatorname { c o s } ( x ) ,",
+  "pageText": "y = −cos(x),",
+  "clean": "y = - \\cos ( x ) ,",
+  "truth": "y=-\\cos(x),",
+  "minLogprob": -7.152555099310121e-07
+ },
+ {
+  "id": "041",
+  "raw": "\\mathrm { ( d ) } \\ \\ x ^ { 3 / 2 } e ^ { x }",
+  "pageText": "(d) x3/2ex",
+  "clean": "\\text{( d )} \\ \\ x ^ { 3 / 2 } e ^ { x }",
+  "truth": "(d)\\ x^{3/2}e^{x}",
+  "minLogprob": -1.0594450235366821
+ },
+ {
+  "id": "042",
+  "raw": "\\mathrm { ( b ) } \\, \\: | x | \\operatorname { s e n } { x }",
+  "pageText": "(b) |x| sen x",
+  "clean": "\\text{( b )} \\, \\: | x | \\operatorname{sen} { x }",
+  "truth": "(b)\\ |x|\\operatorname{sen}x",
+  "minLogprob": -0.6841601729393005
+ },
+ {
+  "id": "043",
+  "raw": "( \\mathrm { e ) ~ \\ t g } \\, x - x \\, \\, ^ { * }",
+  "pageText": "(e) tg x −x *",
+  "clean": "( \\text{e )   \\ tg} \\, x - x \\, \\, ^ { * }",
+  "truth": "(e)\\ \\operatorname{tg}x-x\\ *",
+  "minLogprob": -0.5772506594657898
+ },
+ {
+  "id": "044",
+  "raw": "\\mathrm { ( a ) } \\, \\ g ( x ) = f ( x ^ { 2 } )",
+  "pageText": "(a) g(x) = f(x2)",
+  "clean": "\\text{( a )} \\, \\ g ( x ) = f ( x ^ { 2 } )",
+  "truth": "(a)\\ g(x)=f(x^2)",
+  "minLogprob": -0.3503791093826294
+ },
+ {
+  "id": "047",
+  "raw": ": \\operatorname* { l i m } _ { x \\to 0 } f ^ { \\prime } ( x ) \\mathrm { ~ n a o ~ e x i s t e . }",
+  "pageText": "e lim\nx→0 f′(x) n˜ao existe.",
+  "clean": "\\lim _ { x \\to 0 } f ' ( x ) \\text{nao   existe .}",
+  "truth": "\\lim_{x\\to 0}f'(x)\\text{ não existe.}",
+  "minLogprob": -0.4576868712902069
+ },
+ {
+  "id": "048",
+  "raw": "1 ) ~ ( x + \\sqrt { x } ) ^ { 2 }",
+  "pageText": "1) (x + √x)2",
+  "clean": "1 ) ~ ( x + \\sqrt { x } ) ^ { 2 }",
+  "truth": "1)\\ (x+\\sqrt{x})^2",
+  "minLogprob": -0.3690231740474701
+ },
+ {
+  "id": "049",
+  "raw": "2 5 ) \\, \\, \\, e ^ { x } \\operatorname { s e n } x",
+  "pageText": "25) ex sen x",
+  "clean": "2 5 ) \\, \\, \\, e ^ { x } \\operatorname{sen} x",
+  "truth": "25)\\ e^{x}\\operatorname{sen}x",
+  "minLogprob": -0.2240801900625229
+ },
+ {
+  "id": "050",
+  "raw": "2 7 ) \\; \\; x \\sqrt { 1 + 3 x }",
+  "pageText": "27) x√1 + 3x",
+  "clean": "2 7 ) \\; \\; x \\sqrt { 1 + 3 x }",
+  "truth": "27)\\ x\\sqrt{1+3x}",
+  "minLogprob": -0.14589139819145203
+ },
+ {
+  "id": "051",
+  "raw": "2 9 ) \\: \\: e ^ { \\operatorname { c o s } x } \\operatorname { s e n } x",
+  "pageText": "29) ecos x sen x",
+  "clean": "2 9 ) \\: \\: e ^ { \\cos x } \\operatorname{sen} x",
+  "truth": "29)\\ e^{\\cos x}\\operatorname{sen}x",
+  "minLogprob": -0.6973375082015991
+ },
+ {
+  "id": "052",
+  "raw": "1 3 ) \\, \\, \\, e ^ { x + 1 } \\operatorname { c o s } ( e ^ { x } )",
+  "pageText": "13) ex+1 cos(ex)",
+  "clean": "1 3 ) \\, \\, \\, e ^ { x + 1 } \\cos ( e ^ { x } )",
+  "truth": "13)\\ e^{x+1}\\cos(e^{x})",
+  "minLogprob": -0.05973394215106964
+ },
+ {
+  "id": "058",
+  "raw": "\\frac { 1 } { k ^ { 3 } } \\ \\leq \\ \\frac { 3 } { 2 }",
+  "pageText": "X\n1\n1\nk3 ≤3\n2",
+  "clean": "\\frac { 1 } { k ^ { 3 } } \\ \\leq \\ \\frac { 3 } { 2 }",
+  "truth": "\\frac{1}{k^3} \\leq \\frac{3}{2}",
+  "minLogprob": -0.4899684488773346
+ },
+ {
+  "id": "059",
+  "raw": "\\underset { t \\to + \\infty } { \\operatorname* { l i m } } \\, y ( t ) \\mathrm { ~ s e j a ~ f i n i t o } .",
+  "pageText": "lim\nt→+∞y(t) seja ﬁnito.",
+  "clean": "\\lim_{ t \\to + \\infty } \\, y ( t ) \\text{seja   finito} .",
+  "truth": "\\lim_{t\\to+\\infty} y(t) \\text{ seja finito.}",
+  "minLogprob": -0.16827774047851562
+ },
+ {
+  "id": "060",
+  "raw": "y ( t ) = c _ { 1 } \\, \\mathrm { e } ^ { - t } + c _ { 2 } \\, \\mathrm { e } ^ { 2 t } ,",
+  "pageText": "y(t) = c1 e−t + c2 e2t,",
+  "clean": "y ( t ) = c _ { 1 } \\, \\text{e} ^ { - t } + c _ { 2 } \\, \\text{e} ^ { 2 t } ,",
+  "truth": "y(t) = c_1 \\mathrm{e}^{-t} + c_2 \\mathrm{e}^{2t},",
+  "minLogprob": -0.27244195342063904
+ },
+ {
+  "id": "061",
+  "raw": "y ^ { \\prime \\prime \\prime } + b y ^ { \\prime \\prime } + c y ^ { \\prime } = 1 + t .",
+  "pageText": "y′′′ + by′′ + cy′ = 1 + t.",
+  "clean": "y ''' + b y '' + c y ' = 1 + t .",
+  "truth": "y''' + by'' + cy' = 1 + t.",
+  "minLogprob": -0.004854203201830387
+ },
+ {
+  "id": "063",
+  "raw": "\\mathrm { ~ ( b ) ~ ( 1 , 5 ~ v a l . ) ~ } y ^ { \\prime \\prime } + 3 y ^ { \\prime } + 2 y = \\delta ( t - 2 ) .",
+  "pageText": "(b) (1,5 val.) y′′ + 3y′ + 2y = δ(t −2).",
+  "clean": "\\text{( b )   ( 1 , 5   val . ) } y '' + 3 y ' + 2 y = \\delta ( t - 2 ) .",
+  "truth": "\\text{(b) (1,5 val.) } y'' + 3y' + 2y = \\delta(t-2).",
+  "minLogprob": -0.2373662143945694
+ },
+ {
+  "id": "064",
+  "raw": "S = \\{ ( x , y , z ) \\in \\mathbb { R } ^ { 3 } : z = 1 6 - x ^ { 2 } - y ^ { 2 } \\, \\wedge \\, 1 \\leq x ^ { 2 } + y ^ { 2 } \\leq 9 \\} .",
+  "pageText": "S = {(x, y, z) ∈R3 : z = 16 −x2 −y2 ∧1 ≤x2 + y2 ≤9}.",
+  "clean": "S = \\{ ( x , y , z ) \\in \\mathbb { R } ^ { 3 } : z = 1 6 - x ^ { 2 } - y ^ { 2 } \\, \\wedge \\, 1 \\leq x ^ { 2 } + y ^ { 2 } \\leq 9 \\} .",
+  "truth": "S = \\{(x,y,z) \\in \\mathbb{R}^3 : z = 16 - x^2 - y^2 \\wedge 1 \\leq x^2 + y^2 \\leq 9\\}.",
+  "minLogprob": -0.4650298058986664
+ },
+ {
+  "id": "066",
+  "raw": "x \\in \\, ] 0 , 2 [",
+  "pageText": "x ∈]0, 2[",
+  "clean": "x \\in \\, ] 0 , 2 [",
+  "truth": "x \\in ]0,2[",
+  "minLogprob": -0.0009681067313067615
+ },
+ {
+  "id": "067",
+  "raw": "u ( 0 , t ) = u ( 2 , t ) = 0 ,",
+  "pageText": "u(0, t) = u(2, t) = 0,",
+  "clean": "u ( 0 , t ) = u ( 2 , t ) = 0 ,",
+  "truth": "u(0,t) = u(2,t) = 0,",
+  "minLogprob": -0.0025299943517893553
+ },
+ {
+  "id": "068",
+  "raw": "x \\in \\, ] 0 , 2 [",
+  "pageText": "x ∈]0, 2[",
+  "clean": "x \\in \\, ] 0 , 2 [",
+  "truth": "x \\in ]0,2[",
+  "minLogprob": -0.0009681067313067615
+ },
+ {
+  "id": "069",
+  "raw": "\\mathrm { \\ p a r a \\ } ( x , y ) = ( 0 , 0 )",
+  "pageText": "para (x, y) = (0, 0)",
+  "clean": "\\text{\\ para \\} ( x , y ) = ( 0 , 0 )",
+  "truth": "\\text{para } (x,y) = (0,0)",
+  "minLogprob": -0.12979283928871155
+ },
+ {
+  "id": "070",
+  "raw": "C = \\{ ( t \\operatorname { s e n } t , \\ 2 t \\operatorname { c o s } t , \\ 2 t + 3 ) : t \\in \\mathbb { R } ) \\}",
+  "pageText": "C = {(t sen t, 2t cos t, 2t + 3) : t ∈R)}",
+  "clean": "C = \\{ ( t \\operatorname{sen} t , \\ 2 t \\cos t , \\ 2 t + 3 ) : t \\in \\mathbb { R } ) \\}",
+  "truth": "C = \\{(t\\operatorname{sen} t,\\ 2t\\cos t,\\ 2t+3) : t \\in \\mathbb{R}\\}",
+  "minLogprob": -0.29629847407341003
+ },
+ {
+  "id": "071",
+  "raw": "\\left\\{ ( x , y , z ) \\in \\mathbb { R } ^ { 3 } : F ( x , y , z ) = 0 \\right\\}",
+  "pageText": "\b\n(x, y, z) ∈R3 : F(x, y, z) = 0",
+  "clean": "\\left\\{ ( x , y , z ) \\in \\mathbb { R } ^ { 3 } : F ( x , y , z ) = 0 \\right\\}",
+  "truth": "\\{(x,y,z) \\in \\mathbb{R}^3 : F(x,y,z) = 0\\}",
+  "minLogprob": -1.0081090927124023
+ },
+ {
+  "id": "072",
+  "raw": "( { \\frac { \\pi } { 2 } } , 0 , \\pi + 3 )",
+  "pageText": "( π\n2 , 0, π + 3)",
+  "clean": "( { \\frac { \\pi } { 2 } } , 0 , \\pi + 3 )",
+  "truth": "(\\frac{\\pi}{2}, 0, \\pi+3)",
+  "minLogprob": -0.13582973182201385
+ },
+ {
+  "id": "074",
+  "raw": "f ( x , y ) = g \\left( g ( x , y ) - 2 , \\mathrm { ~ } 2 - g ( x , y ) \\right)",
+  "pageText": "f(x, y) = g (g(x, y) −2, 2 −g(x, y))",
+  "clean": "f ( x , y ) = g \\left( g ( x , y ) - 2 ,  2 - g ( x , y ) \\right)",
+  "truth": "f(x,y) = g\\left(g(x,y) - 2,\\ 2 - g(x,y)\\right)",
+  "minLogprob": -0.5721685886383057
+ },
+ {
+  "id": "075",
+  "raw": "\\cfrac { \\partial f } { \\partial y } ( - 1 , 1 ) = a ^ { 2 } - b ^ { 2 } .",
+  "pageText": "∂f\n∂y (−1, 1) = a2 −b2.",
+  "clean": "\\frac { \\partial f } { \\partial y } ( - 1 , 1 ) = a ^ { 2 } - b ^ { 2 } .",
+  "truth": "\\frac{\\partial f}{\\partial y}(-1,1) = a^2 - b^2.",
+  "minLogprob": -0.0465543195605278
+ },
+ {
+  "id": "a_q3_cases",
+  "raw": "f ( x ) = \\begin{cases} { \\phantom { - } \\operatorname { a r c s e n } \\left( \\frac { x } { 1 + x ^ { 2 } } \\right) \\, , } & { \\mathrm { s e ~ } x < 0 , } \\\\ { \\left( \\operatorname { c o s h } x \\right) ^ { \\frac { 1 } { x } } \\, , } & { \\mathrm { s e ~ } x > 0 . } \\\\ \\end{cases}",
+  "pageText": "",
+  "clean": "f ( x ) = \\begin{cases}\\operatorname{arcsen} \\left( \\frac { x } { 1 + x ^ { 2 } } \\right) \\, , & \\text{se } x < 0 , \\\\ \\left( \\cosh x \\right) ^ { \\frac { 1 } { x } } \\, , & \\text{se } x > 0 .\\end{cases}",
+  "truth": "f(x)=\\begin{cases}\\operatorname{arcsen}\\left(\\frac{x}{1+x^2}\\right), & \\text{se } x<0,\\\\ (\\cosh x)^{\\frac{1}{x}}, & \\text{se } x>0.\\end{cases}",
+  "minLogprob": -0.30073490738868713
+ },
+ {
+  "id": "b_q3_cases",
+  "raw": "f ( x ) = \\left\\{ \\begin{aligned} { } & { { } \\frac { \\pi \\operatorname { c o s } ( e ^ { \\frac { 1 } { x } } ) } { 2 } \\, , } & { \\mathrm { s e ~ } } & { { } x < 0 . } \\\\ { } & { { } \\operatorname { a r c t a n } \\left( \\frac { 1 } { x ^ { 2 } } \\right) \\, , } & { \\mathrm { s e ~ } } & { { } x > 0 ; } \\\\ \\end{aligned} \\right.",
+  "pageText": "",
+  "clean": "f ( x ) = \\begin{cases}\\frac { \\pi \\cos ( e ^ { \\frac { 1 } { x } } ) } { 2 } \\, , & \\text{se } x < 0 . \\\\ \\arctan \\left( \\frac { 1 } { x ^ { 2 } } \\right) \\, , & \\text{se } x > 0 ;\\end{cases}",
+  "truth": "f(x)=\\begin{cases}\\frac{\\pi\\cos(e^{\\frac{1}{x}})}{2}, & \\text{se } x<0.\\\\ \\arctan\\left(\\frac{1}{x^2}\\right), & \\text{se } x>0;\\end{cases}",
+  "minLogprob": -0.5134159922599792
+ },
+ {
+  "id": "a_sum",
+  "raw": "\\begin{aligned} { \\sum _ { k = 1 } ^ { n } \\left( \\frac { k } { 2 } \\right) = \\frac { n ( n + 1 ) } { 4 } \\, , \\qquad n \\in \\mathbb { R } } \\\\ \\end{aligned}",
+  "pageText": "",
+  "clean": "\\sum _ { k = 1 } ^ { n } \\left( \\frac { k } { 2 } \\right) = \\frac { n ( n + 1 ) } { 4 } \\, , \\qquad n \\in \\mathbb { R }",
+  "truth": "\\sum_{k=1}^{n}\\frac{k}{2}=\\frac{n(n+1)}{4}",
+  "minLogprob": -1.646591067314148
+ },
+ {
+  "id": "a_set",
+  "raw": "A = \\{ x \\in \\mathbb { R } : \\, | x ^ { 2 } - 2 | \\leq 2 x + 1 \\} \\quad \\mathrm { e } \\quad B =",
+  "pageText": "",
+  "clean": "A = \\{ x \\in \\mathbb { R } : \\, | x ^ { 2 } - 2 | \\leq 2 x + 1 \\} \\quad \\text{e} \\quad B =",
+  "truth": "A=\\{x\\in\\mathbb{R}:|x^2-2|\\le 2x+1\\}",
+  "minLogprob": -1.0552520751953125
+ },
+ {
+  "id": "b_g_cases",
+  "raw": "g ( x ) = \\begin{cases} { x e ^ { 1 - x ^ { 2 } } \\, , } & { \\mathrm { s e ~ } x \\leq 0 . } \\\\ { \\operatorname { s e n } ( \\operatorname { a r c c o s } ( x ) ) \\, , } & { \\mathrm { s e ~ } 0 < x < 1 ; } \\\\ \\end{cases}",
+  "pageText": "",
+  "clean": "g ( x ) = \\begin{cases}x e ^ { 1 - x ^ { 2 } } \\, , & \\text{se } x \\leq 0 . \\\\ \\operatorname{sen} ( \\arccos ( x ) ) \\, , & \\text{se } 0 < x < 1 ;\\end{cases}",
+  "truth": "g(x)=\\begin{cases}xe^{1-x^2}, & \\text{se } x\\le 0.\\\\ \\operatorname{sen}(\\arccos(x)), & \\text{se } 0<x<1;\\end{cases}",
+  "minLogprob": -0.05598417669534683
+ }
+]

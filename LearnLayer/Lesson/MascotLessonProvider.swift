@@ -26,22 +26,52 @@ struct LessonRequest {
     var needsStrongModel: Bool
     /// The letter of the option the written answer names ("B"), kept off-limits for the mascot's marks.
     var correctOption: String?
+    /// Set on the copy that is asked again of Sonnet (`fallback`).
+    var modelOverride: String? = nil
 
     var key: String {
         let doubt = doubt?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
         return APICallLog.id(for: [MascotLessonPrompt.version, language.rawValue, questionText, doubt, work ?? ""].joined(separator: "|"))
     }
 
-    /// The whole walk through a solved question is the lesson, so it is Sonnet's (its quotes land on the page and
-    /// it gives the why, where Haiku's were dropped or procedural); a doubt about a solved one is Haiku's.
-    /// A question nobody solved yet follows the usual route.
+    /// A solved question («Explica-me» or a doubt about it) is taught by `AISettings.lessonModel`, with Sonnet
+    /// behind it (`fallback`). A question nobody solved yet follows the usual route.
     var modelID: String {
+        if let modelOverride { return modelOverride }
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "-lessonModel"), index + 1 < arguments.count { return arguments[index + 1] }
         #endif
-        guard work?.isEmpty ?? true else { return doubt == nil ? AISettings.strongModel : AISettings.defaultModel }
+        guard work?.isEmpty ?? true else { return AISettings.lessonModel }
         return VoiceTutorRouting.modelID(needsStrongModel: needsStrongModel)
+    }
+
+    /// The same request asked of Sonnet, when the lesson model's reply is not good enough; nil when this
+    /// request is not on the lesson model (Sonnet is asked once, never again after itself).
+    var fallback: LessonRequest? {
+        guard modelOverride == nil, modelID == AISettings.lessonModel else { return nil }
+        var copy = self
+        copy.modelOverride = AISettings.strongModel
+        return copy
+    }
+
+    /// How many lines the written solution numbers ("Step 1:", "Step 2:"…), 0 when there is none.
+    var stepCount: Int {
+        guard let work else { return 0 }
+        return work.split(separator: "\n").compactMap { line -> Int? in
+            guard line.hasPrefix("Step "), let colon = line.firstIndex(of: ":") else { return nil }
+            return Int(line[line.index(line.startIndex, offsetBy: 5)..<colon])
+        }.max() ?? 0
+    }
+
+    /// Whether these beats are a lesson worth playing: enough of them and, for «Explica-me» on a written
+    /// solution, every step of it lit at least once.
+    func isGoodEnough(_ beats: [MascotLesson.Beat]) -> Bool {
+        guard beats.count >= MascotLesson.minimumBeats else { return false }
+        let count = stepCount
+        guard doubt == nil, count > 0 else { return true }
+        let shown = Set(beats.flatMap { $0.show.compactMap(\.step) })
+        return (1...count).allSatisfy(shown.contains)
     }
 }
 
@@ -76,7 +106,8 @@ enum MascotLessonProvider {
 
     /// The lesson for a request, into `feed` as it is written: a beat goes in as soon as its object is
     /// closed in the reply, so the first one is said while the model writes the rest. A stream that
-    /// breaks before its first beat is asked again the old way (`lesson(for:)`, with its retry).
+    /// breaks before its first beat is asked again the old way (`lesson(for:)`, with its retry); on the lesson
+    /// model, a failure or a weak reply known before the first beat is Sonnet's to answer instead.
     static func stream(_ request: LessonRequest, into feed: LessonFeed) async throws {
         var recorded = override != nil
         #if DEBUG
@@ -87,6 +118,7 @@ enum MascotLessonProvider {
             solutionTexts: request.solutionTexts, withholding: request.correctOption, hasOptions: !request.optionLetters.isEmpty
         ))
         let onContent: (String) -> Void = { content in reader.read(content).forEach(feed.append) }
+        var tooWeak = false
         do {
             let content: String
             if let streamOverride {
@@ -103,17 +135,30 @@ enum MascotLessonProvider {
             LessonDebugLog.write("RAW streamed \(content.prefix(4000))")
             #endif
             let whole = try MascotLesson.decode(from: content)
-            reader.read(content, ended: true).forEach(feed.append)
-            feed.finish(whole.finished(feed.beats))
+            let last = reader.read(content, ended: true)
+            // Nothing is being said yet: a reply short of a lesson, or one that skips a step, is Sonnet's to give.
+            tooWeak = feed.beats.isEmpty && request.fallback != nil && !request.isGoodEnough(last)
+            if !tooWeak {
+                last.forEach(feed.append)
+                feed.finish(whole.finished(feed.beats))
+            }
         } catch {
-            if feed.beats.isEmpty, Self.isWorthAskingAgain(error) {
-                feed.finish(try await lesson(for: request))
+            // Before the first beat, a broken reply is asked again: of Sonnet when it was the lesson model's.
+            let again = error is CancellationError ? nil : request.fallback ?? (Self.isWorthAskingAgain(error) ? request : nil)
+            if feed.beats.isEmpty, let again {
+                feed.finish(try await lesson(for: again))
                 return
             }
             guard !feed.beats.isEmpty else { throw error }
             // Beats are being said already: the ones read are played to the end, without a closing.
             reader.finish().forEach(feed.append)
             feed.end(failure: error)
+        }
+        if tooWeak, let fallback = request.fallback {
+            #if DEBUG
+            LessonDebugLog.write("FALLBACK streamed lesson → \(fallback.modelID)")
+            #endif
+            feed.finish(try await lesson(for: fallback))
         }
     }
 
@@ -130,13 +175,30 @@ enum MascotLessonProvider {
         )
     }
 
-    /// One call, not streamed. A reply that cannot be read is asked for once more; a good one never is.
+    /// One call, not streamed. On the lesson model, a call that fails or a reply that is short or skips a step
+    /// is asked of Sonnet once; otherwise a reply that cannot be read is asked for once more.
     static func lesson(for request: LessonRequest) async throws -> MascotLesson {
+        guard let fallback = request.fallback else { return try await ask(request, attempts: 2) }
+        do {
+            let lesson = try await ask(request, attempts: 1)
+            if request.isGoodEnough(lesson.beats) { return lesson }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {}
+        #if DEBUG
+        LessonDebugLog.write("FALLBACK lesson → \(fallback.modelID)")
+        #endif
+        return try await ask(fallback, attempts: 2)
+    }
+
+    /// One call to the request's model; a reply that cannot be read, or is short of a lesson, is asked for again
+    /// while `attempts` last, and the last short one is played rather than none.
+    private static func ask(_ request: LessonRequest, attempts: Int) async throws -> MascotLesson {
         let apiKey = try AIGateway.requireCredential()
         let client = OpenRouterClient(apiKey: apiKey, model: request.modelID)
         let user = userText(for: request)
         var lastError: Error = MascotLesson.LessonFailure.unreadable
-        for attempt in 0..<2 {
+        for attempt in 0..<attempts {
             do {
                 let content = try await client.briefJSON(
                     system: MascotLessonPrompt.system(language: request.language), user: user,
@@ -148,13 +210,13 @@ enum MascotLessonProvider {
                 #endif
                 let lesson = try MascotLesson.decode(from: content).sanitized(solutionTexts: request.solutionTexts, withholding: request.correctOption, hasOptions: !request.optionLetters.isEmpty)
                 // One beat is not a lesson: ask once more, and play what came back only if the second try is no better.
-                if lesson.beats.count < MascotLesson.minimumBeats, attempt == 0 { lastError = MascotLesson.LessonFailure.empty; continue }
+                if lesson.beats.count < MascotLesson.minimumBeats, attempt + 1 < attempts { lastError = MascotLesson.LessonFailure.empty; continue }
                 return lesson
             } catch is CancellationError {
                 throw CancellationError()
             } catch let error as MascotLesson.LessonFailure {
                 lastError = error
-                if attempt == 0 { continue }
+                if attempt + 1 < attempts { continue }
             } catch {
                 throw error
             }

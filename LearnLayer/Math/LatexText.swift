@@ -12,6 +12,7 @@ enum LatexText {
     /// \dfrac as \frac, \frac92 as \frac{9}{2}, "\ " as a space.
     static func normalized(_ latex: String) -> String {
         var text = commandsForSymbols(trimStrayTrailingBackslash(tightConnectives(latex)))
+        text = spacedTokensClosed(casesFromArray(text))
         text = text.replacingOccurrences(of: #"\\(?:tfrac|dfrac|cfrac|nicefrac|sfrac|flatfrac)(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
         text = text.replacingOccurrences(of: #"\\(?:dbinom|tbinom)(?![A-Za-z])"#, with: #"\\binom"#, options: .regularExpression)
         // \frac92, \frac1{x}, \frac{x}2: a single digit or letter without braces.
@@ -56,6 +57,30 @@ enum LatexText {
         // Commands the renderer rejects, written as ones it accepts.
         // Before the spacing pass: a rewritten "\:" can sit in front of \times.
         return avoidingTypesetterAssertion(rewritingUnsupportedCommands(dropTrailingLoneBackslash(text)))
+    }
+
+    /// `\left\{ \begin{array}{ll} … \end{array} \right.`, how a formula reader (Pix2Text) writes a function by
+    /// branches, as `\begin{cases} … \end{cases}`, which the renderer draws; the cells' own braces stay as groups.
+    static func casesFromArray(_ latex: String) -> String {
+        let cases = latex.replacingOccurrences(
+            of: #"(?s)\\left\s*(?:\\\{|\\lbrace(?![A-Za-z]))\s*\\begin\s*\{array\}\s*\{[^{}]*\}((?:(?!\\end\s*\{array\}).)*)\\end\s*\{array\}\s*\\right\s*\."#,
+            with: #"\\begin{cases}$1\\end{cases}"#, options: .regularExpression
+        )
+        // "= { \begin{cases} … \end{cases} }": the group around it is only the reader's.
+        return cases.replacingOccurrences(
+            of: #"(?s)(?<!\\)\{\s*(\\begin\{cases\}(?:(?!\\end\{cases\}).)*\\end\{cases\})\s*\}"#, with: "$1", options: .regularExpression
+        )
+    }
+
+    /// A formula reader's spaced tokens, as the renderer reads them: "\mathrm { ~ s e ~ }" → "\mathrm{\; s e \; }",
+    /// "e ^ { x }" → "e^{ x }". `\displaystyle` and `\textstyle` go (a formula block is in display already), and a
+    /// tie `~` is a space command.
+    static func spacedTokensClosed(_ latex: String) -> String {
+        var text = latex.replacingOccurrences(of: #"\\(?:displaystyle|textstyle)(?![A-Za-z])\s*"#, with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"(?<!\\)~"#, with: #"\\; "#, options: .regularExpression)
+        text = text.replacingOccurrences(of: #"(\\[A-Za-z]+)\s+\{"#, with: "$1{", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"(?<!\\)\s*([\^_])\s+"#, with: "$1", options: .regularExpression)
+        return text
     }
 
     /// Solver lines sometimes end with a stray `\`; trim that without touching
