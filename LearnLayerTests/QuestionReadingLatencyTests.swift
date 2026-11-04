@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import os
 import Testing
 @testable import LearnLayer
 
@@ -41,8 +42,12 @@ struct QuestionReadingLatencyTests {
     }
 
     @Test func workThatStreamsKeepsGoingAndReturns() async throws {
-        let value = try await FastDeadline.run(limit: 2, firstContent: 0.1, tick: .milliseconds(20)) { progress -> String in
+        // The test moves the clock: on a slow machine the work may only start after 0.1 s of
+        // real time, which is not what this checks. Words first, then past the first-content limit.
+        let clock = SteppedClock()
+        let value = try await FastDeadline.run(limit: 2, firstContent: 0.1, tick: .milliseconds(20), now: { clock.now }) { progress -> String in
             progress.sawContent = true
+            clock.now = 0.5
             try await Task.sleep(for: .milliseconds(300))
             return "read"
         }
@@ -223,6 +228,14 @@ struct QuestionReadingLatencyTests {
 
     private final class Counter: @unchecked Sendable {
         var value = 0
+    }
+
+    private final class SteppedClock: Sendable {
+        private let time = OSAllocatedUnfairLock(initialState: 0.0)
+        var now: TimeInterval {
+            get { time.withLock { $0 } }
+            set { time.withLock { $0 = newValue } }
+        }
     }
 
     private func close(_ a: [Double], _ b: [Double]) -> Bool {

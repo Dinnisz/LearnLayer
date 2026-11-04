@@ -149,9 +149,17 @@ struct SolutionRevealTests {
 
     @Test func theStepComingInIsUnderlinedAndDrawnButTheMascotStaysPut() async throws {
         let session = try session()
-        let run = Task { await session.runCascade(reduceMotion: true) }
+        // A clock the cascade steps itself, held once two steps are in: a slow machine
+        // cannot carry it past the moment checked here.
+        let clock = SteppedClock()
+        let run = Task {
+            await session.runCascade(reduceMotion: true, now: { clock.now }) { seconds in
+                if session.visibleSolutionSteps >= 2 { try? await Task.sleep(for: .seconds(3600)) }
+                clock.now += seconds
+            }
+        }
         defer { run.cancel() }
-        for _ in 0..<200 where session.visibleSolutionSteps < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<500 where session.visibleSolutionSteps < 2 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(session.visibleSolutionSteps == 2)
         #expect(session.revealingStep == 1)
         #expect(session.underlinedStep == 1)
@@ -212,6 +220,10 @@ struct SolutionRevealTests {
         // After a hint the mascot stays put until it is clicked.
         #expect(session.mascotFocusStep == nil)
         #expect(session.guideSteps == [0])
+    }
+
+    private final class SteppedClock: @unchecked Sendable {
+        var now: TimeInterval = 0
     }
     #endif
 }

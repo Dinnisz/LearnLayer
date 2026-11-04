@@ -1405,7 +1405,12 @@ final class QuestionSession: SpotlightSession {
 
     /// Brings the whole solution's steps in one after another, then its answer. Picks up
     /// where it was when the view showing it comes back; a solution already in stays in.
-    func runCascade(reduceMotion: Bool) async {
+    /// `now` and `sleep` are the clock it runs on; tests give it one they step themselves.
+    func runCascade(
+        reduceMotion: Bool,
+        now: () -> TimeInterval = { Date().timeIntervalSinceReferenceDate },
+        sleep: (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) }
+    ) async {
         guard cascadingCount != nil else { return }
         let key = solutionKey
         if cascadeKey != key {
@@ -1417,13 +1422,13 @@ final class QuestionSession: SpotlightSession {
             characters: stepCharacters, quotes: (0..<stepCount).map { verifiedQuotes(step: $0).count },
             reduceMotion: reduceMotion
         )
-        var start = Date().timeIntervalSinceReferenceDate - schedule.resumeElapsed(shown: cascadeShown)
+        var start = now() - schedule.resumeElapsed(shown: cascadeShown)
         while !Task.isCancelled, cascadeKey == key, !cascadeDone {
-            var elapsed = Date().timeIntervalSinceReferenceDate - start
+            var elapsed = now() - start
             if cascadeShown > schedule.shown(at: elapsed) {
                 // The voice brought a step in early: the next one gets its whole beat from here.
                 elapsed = schedule.resumeElapsed(shown: cascadeShown)
-                start = Date().timeIntervalSinceReferenceDate - elapsed
+                start = now() - elapsed
             }
             cascadeShown = max(cascadeShown, schedule.shown(at: elapsed))
             guard !schedule.showsAnswer(at: elapsed), let next = schedule.nextEvent(after: elapsed) else {
@@ -1431,7 +1436,7 @@ final class QuestionSession: SpotlightSession {
                 cascadeDone = true
                 break
             }
-            try? await Task.sleep(for: .seconds(max(0.02, next - elapsed)))
+            await sleep(max(0.02, next - elapsed))
         }
     }
 

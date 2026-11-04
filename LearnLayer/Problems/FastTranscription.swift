@@ -351,12 +351,14 @@ nonisolated enum FastDeadline {
     }
 
     /// The clock is watched off the main actor: a busy main thread does not hold back the timeout.
+    /// `now` is that clock, in seconds; tests give it one they move themselves.
     static func run<T>(
         limit: TimeInterval, firstContent: TimeInterval?, tick: Duration = .milliseconds(100),
+        now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSinceReferenceDate },
         _ work: @escaping (Progress) async throws -> T
     ) async throws -> T {
         let progress = Progress()
-        let start = Date()
+        let start = now()
         let gate = Gate<T>()
         return try await withCheckedThrowingContinuation { continuation in
             gate.open(continuation)
@@ -367,7 +369,7 @@ nonisolated enum FastDeadline {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: tick)
                     guard !Task.isCancelled, gate.isOpen else { return }
-                    if expired(elapsed: Date().timeIntervalSince(start), sawContent: progress.sawContent, limit: limit, firstContent: firstContent) {
+                    if expired(elapsed: now() - start, sawContent: progress.sawContent, limit: limit, firstContent: firstContent) {
                         task.cancel()
                         gate.finish(.failure(URLError(.timedOut)))
                         return

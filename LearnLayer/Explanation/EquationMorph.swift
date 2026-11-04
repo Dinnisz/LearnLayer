@@ -1205,7 +1205,14 @@ extension EquationMorphView {
                 ) else { return false }
                 NSGraphicsContext.saveGraphicsState()
                 NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-                image.draw(in: CGRect(x: 0, y: 0, width: image.size.width * Self.scale, height: image.size.height * Self.scale))
+                let rect = CGRect(x: 0, y: 0, width: image.size.width * Self.scale, height: image.size.height * Self.scale)
+                // The formula's own drawing: an NSImage reuses a bitmap it cached on an earlier draw
+                // (another scale, or a headless context that drew it blank), and its ink is not this one's.
+                if let rep = image.representations.first(where: { $0 is NSCustomImageRep }) {
+                    rep.draw(in: rect)
+                } else {
+                    image.draw(in: rect)
+                }
                 NSGraphicsContext.restoreGraphicsState()
                 return true
             }
