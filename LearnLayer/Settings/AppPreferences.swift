@@ -42,10 +42,10 @@ struct AppPreferences {
         nonmutating set { defaults.set(newValue, forKey: Self.voiceKey) }
     }
 
-    /// Off until the student asks for it. The paid pt-PT voice is the largest single cost of an
-    /// explanation (about $0.024), so by default the Mac's own voice reads aloud for free.
+    /// On unless the student turns it off: in Portuguese (Portugal) the tutor speaks with the ElevenLabs
+    /// pt-PT voice (about $0.024 an explanation); in English Kokoro reads aloud on the Mac, for free.
     var premiumVoiceEnabled: Bool {
-        get { defaults.object(forKey: Self.premiumVoiceKey) as? Bool ?? false }
+        get { defaults.object(forKey: Self.premiumVoiceKey) as? Bool ?? true }
         nonmutating set { defaults.set(newValue, forKey: Self.premiumVoiceKey) }
     }
 

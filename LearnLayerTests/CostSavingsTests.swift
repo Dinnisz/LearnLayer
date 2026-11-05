@@ -179,13 +179,14 @@ struct PromptPrefixTests {
 
 @Suite @MainActor
 struct VoiceOptInTests {
-    @Test func premiumVoiceIsOffUntilTheStudentTurnsItOn() {
+    /// Portuguese (Portugal) speaks with the ElevenLabs voice unless the student turns it off.
+    @Test func premiumVoiceIsOnUntilTheStudentTurnsItOff() {
         let defaults = suite()
         let preferences = AppPreferences(defaults: defaults)
         #expect(preferences.voiceEnabled)
-        #expect(!preferences.premiumVoiceEnabled)
-        preferences.premiumVoiceEnabled = true
-        #expect(AppPreferences(defaults: defaults).premiumVoiceEnabled)
+        #expect(preferences.premiumVoiceEnabled)
+        preferences.premiumVoiceEnabled = false
+        #expect(!AppPreferences(defaults: defaults).premiumVoiceEnabled)
     }
 
     @Test func withoutOptInTheMacSpeaksEvenWithAKey() {

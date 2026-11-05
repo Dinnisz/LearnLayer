@@ -14,7 +14,7 @@ struct GeneralSettingsTab: View {
     @State private var language = AppPreferences.standard.language
     @State private var shownLanguage = AppPreferences.standard.language
     @AppStorage(AppPreferences.voiceKey) private var voiceEnabled = true
-    @AppStorage(AppPreferences.premiumVoiceKey) private var premiumVoiceEnabled = false
+    @AppStorage(AppPreferences.premiumVoiceKey) private var premiumVoiceEnabled = true
     @AppStorage(AppPreferences.mascotKey) private var mascotEnabled = true
     @AppStorage(MascotColor.storageKey) private var mascotColor = MascotColor.default.rawValue
 
