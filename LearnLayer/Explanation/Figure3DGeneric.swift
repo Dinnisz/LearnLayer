@@ -755,7 +755,8 @@ final class GenericFigure3DController {
         applied = .some(hooks)
         let count = min(max(hooks?.assembleUpTo ?? order.count, 1), order.count)
         let visible = Set(order.prefix(count))
-        let highlight = part(named: hooks?.highlight).flatMap { visible.contains($0) ? $0 : nil }
+        // "curve,section" names two parts.
+        let highlighted = Set(CircuitMerge.ids(in: hooks?.highlight).compactMap { part(named: $0) }.filter(visible.contains))
         let duration = reduceMotion ? 0 : 0.35
         for (name, list) in nodes {
             for node in list {
@@ -764,7 +765,7 @@ final class GenericFigure3DController {
                     node.opacity = 0
                     node.isHidden = false
                 }
-                let target: CGFloat = !shows ? 0 : (highlight == nil || highlight == name ? 1 : 0.3)
+                let target: CGFloat = !shows ? 0 : (highlighted.isEmpty || highlighted.contains(name) ? 1 : 0.3)
                 node.runAction(.sequence([
                     .fadeOpacity(to: target, duration: duration),
                     .run { if !shows { $0.isHidden = true } },

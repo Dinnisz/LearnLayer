@@ -36,6 +36,13 @@ enum HeadlessSolve {
 
     private static let size = CGSize(width: 1200, height: 800)
 
+    /// `-render3DHooks "R1,R2"`: a step's highlight applied to the figure before the picture.
+    static var debugHooks: Figure3DStepHooks? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-render3DHooks"), index + 1 < arguments.count else { return nil }
+        return Figure3DStepHooks(highlight: arguments[index + 1], assembleUpTo: nil)
+    }
+
     static var rendersOnly: Bool { ProcessInfo.processInfo.arguments.contains("-render3D") }
 
     /// `-render3D <outDir> name=<premade json> …`: each premade's 3D figure to outDir/name.png,
@@ -214,7 +221,7 @@ enum HeadlessSolve {
         var generic: GenericFigure3DController?
         if case .circuit(let netlist) = spec.shape {
             let controller = Circuit3DController(spec: netlist)
-            controller.apply(hooks: nil, reduceMotion: true)
+            controller.apply(hooks: Self.debugHooks, reduceMotion: Self.debugHooks == nil)
             spin.addChildNode(controller.root)
             circuit = controller
             // Square on, the board filling the frame.
@@ -227,7 +234,7 @@ enum HeadlessSolve {
         } else if case .generic(let solid) = spec.shape {
             spin.simdEulerAngles = SIMD3(0, -0.55, 0)
             let controller = GenericFigure3DController(solid: solid)
-            controller.apply(hooks: nil, reduceMotion: true)
+            controller.apply(hooks: Self.debugHooks, reduceMotion: Self.debugHooks == nil)
             spin.addChildNode(controller.root)
             generic = controller
         } else {
@@ -239,7 +246,16 @@ enum HeadlessSolve {
         renderer.scene = scene
         renderer.pointOfView = camera
         renderer.autoenablesDefaultLighting = true
-        let image = renderer.snapshot(atTime: 0, with: size, antialiasingMode: .multisampling4X)
+        // With hooks, the step's own animations (a part popping in, a join) play before the picture.
+        var time: TimeInterval = 0
+        if debugHooks != nil {
+            for _ in 0..<40 {
+                time += 0.05
+                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+                renderer.render(atTime: time)
+            }
+        }
+        let image = renderer.snapshot(atTime: time, with: size, antialiasingMode: .multisampling4X)
         withExtendedLifetime((circuit, generic)) {}
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return false }
         save(cgImage, to: output)

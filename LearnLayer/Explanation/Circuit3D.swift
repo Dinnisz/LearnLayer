@@ -411,6 +411,10 @@ struct Circuit3DState: Equatable {
     var visible: [String]
     /// A visible component the step is about; the others dim.
     var highlight: String?
+    /// Every visible component the step names ("R1,R2" names two).
+    var highlighted: Set<String>
+    /// Two or more resistors the step joins: drawn as one equivalent resistor of the value the app computes.
+    var merge: CircuitMerge?
     /// Dots run: the whole circuit is there and the step is about all of it or the capacitor.
     var flowing: Bool
     /// The capacitor charges: on its own step, or over and over with no step.
@@ -420,12 +424,16 @@ struct Circuit3DState: Equatable {
     init(spec: CircuitSpec, hooks: Figure3DStepHooks?) {
         let count = min(max(hooks?.assembleUpTo ?? spec.components.count, 0), spec.components.count)
         let visible = spec.components.prefix(count).map(\.id)
-        let highlight = hooks?.highlight.flatMap { visible.contains($0) ? $0 : nil }
+        let named = CircuitMerge.ids(in: hooks?.highlight).filter(visible.contains)
+        let highlight = named.first
         self.visible = visible
         self.highlight = highlight
+        highlighted = Set(named)
+        merge = named.count >= 2 ? CircuitMerge(spec: spec, ids: named) : nil
         let isComplete = count == spec.components.count
         let onCapacitor = spec.components.contains { $0.id == highlight && $0.kind == .capacitor }
-        flowing = isComplete && (highlight == nil || onCapacitor)
+        // The current runs whenever the whole circuit is on the board: it is what is being explained.
+        flowing = isComplete
         charging = isComplete && spec.chargeTau != nil && spec.hasCapacitor && (hooks == nil || onCapacitor)
         loopsCharging = charging && hooks == nil
     }
@@ -459,6 +467,7 @@ final class Circuit3DController {
         middle = (bounds.min + bounds.max) / 2
 
         let content = SCNNode()
+        holderNode = content
         let size = bounds.max - bounds.min + SIMD2(1.6, 1.6)
         let board = SCNNode(geometry: SCNBox(width: CGFloat(size.x), height: 0.06, length: CGFloat(size.y), chamferRadius: 0.08))
         board.geometry?.materials = [Self.glass(white: 1, transparency: 0.12)]
@@ -507,6 +516,12 @@ final class Circuit3DController {
     private(set) var frameCorners: [SIMD3<Float>] = []
 
     func apply(hooks: Figure3DStepHooks?, reduceMotion: Bool) {
+        // The first time the board is explained, it is built in front of the student, part by part.
+        if hooks != nil, hooks?.assembleUpTo == nil, !reduceMotion, !hasBeenExplained {
+            hasBeenExplained = true
+            // After this pass has set the parts out, so it does not show them again at once.
+            if Self.assembled.insert(spec).inserted { DispatchQueue.main.async { [weak self] in self?.assembleInOrder() } }
+        }
         let next = Circuit3DState(spec: spec, hooks: hooks)
         let previous = state
         guard next != previous || reduceMotion != self.reduceMotion else { return }
@@ -524,12 +539,29 @@ final class Circuit3DController {
                 outer.removeAllActions()
                 outer.isHidden = true
             }
-            let isLit = next.highlight == nil || next.highlight == part.id
-            inner.runAction(.group([
-                .fadeOpacity(to: isLit ? 1 : 0.25, duration: reduceMotion ? 0 : 0.3),
-                .move(to: SCNVector3(0, next.highlight == part.id ? 0.14 : 0, 0), duration: reduceMotion ? 0 : 0.35),
-            ]))
+            let isLit = next.highlighted.isEmpty || next.highlighted.contains(part.id)
+            let isMerged = next.merge?.ids.contains(part.id) == true
+            if isMerged, let merge = next.merge, let place = placement(of: merge) {
+                // Joined parts slide up into their equivalent, shrinking, and are gone when it appears.
+                let into = place.middle - outer.simdPosition
+                let slide = SCNAction.group([
+                    .move(to: SCNVector3(into), duration: reduceMotion ? 0 : 0.45),
+                    .scale(to: 0.3, duration: reduceMotion ? 0 : 0.45),
+                    .fadeOpacity(to: 0, duration: reduceMotion ? 0 : 0.45),
+                ])
+                slide.timingMode = .easeIn
+                inner.runAction(slide)
+            } else {
+                inner.runAction(.group([
+                    .fadeOpacity(to: isLit ? 1 : 0.25, duration: reduceMotion ? 0 : 0.3),
+                    .move(to: SCNVector3(0, isLit && !next.highlighted.isEmpty ? 0.14 : 0, 0), duration: reduceMotion ? 0 : 0.35),
+                    .scale(to: 1, duration: reduceMotion ? 0 : 0.3),
+                ]))
+            }
+            flows[part.id]?.runAction(.fadeOpacity(to: isLit ? 1 : 0.3, duration: reduceMotion ? 0 : 0.3))
         }
+        showMerge(next.merge, previous: previous?.merge)
+
         if next.charging, previous?.charging != true || previous?.highlight != next.highlight {
             chargeStart = CACurrentMediaTime()
         } else if !next.charging {
@@ -580,6 +612,77 @@ final class Circuit3DController {
         for plate in plates {
             plate.emission.contents = Self.accent.blended(withFraction: 1 - charge, of: .black) ?? Self.accent
         }
+    }
+
+    /// Circuits already built once in front of the student in this run of the app.
+    private static var assembled: Set<CircuitSpec> = []
+    private var mergeNode: SCNNode?
+    private var holderNode: SCNNode?
+    private var hasBeenExplained = false
+
+    /// Each part pops in after the one before it, the wires and dots following.
+    private func assembleInOrder() {
+        for (index, part) in spec.components.enumerated() {
+            guard let outer = parts[part.id]?.outer, !outer.isHidden else { continue }
+            appear(outer, after: 0.18 * Double(index))
+        }
+    }
+
+    /// Where a join's equivalent resistor stands: over the parts it replaces, raised, between its two nodes.
+    private func placement(of merge: CircuitMerge) -> (middle: SIMD3<Float>, a: SIMD3<Float>, b: SIMD3<Float>, direction: SIMD3<Float>, rise: Float)? {
+        guard merge.ends.count == 2, let first = layout.nodes[merge.ends[0]], let second = layout.nodes[merge.ends[1]] else { return nil }
+        let a = point(first, height: Self.wireHeight), b = point(second, height: Self.wireHeight)
+        let rise: Float = 0.75
+        let bodies = merge.ids.compactMap { parts[$0]?.outer.simdPosition }
+        let over = bodies.isEmpty ? (a + b) / 2 : bodies.reduce(SIMD3<Float>(repeating: 0), +) / Float(bodies.count)
+        var direction = SIMD3<Float>(b.x - a.x, 0, b.z - a.z)
+        direction = simd_length(direction) > 1e-4 ? simd_normalize(direction) : SIMD3(1, 0, 0)
+        return (SIMD3(over.x, rise, over.z), a, b, direction, rise)
+    }
+
+    /// The equivalent resistor over the parts a step joins, with the value the app computed.
+    private func showMerge(_ merge: CircuitMerge?, previous: CircuitMerge?) {
+        guard merge != previous else { return }
+        mergeNode?.removeFromParentNode()
+        mergeNode = nil
+        guard let merge else { return }
+        guard let (middle, a, b, direction, rise) = placement(of: merge) else { return }
+        let node = SCNNode()
+        let ceramic = Self.lit(Self.accent.blended(withFraction: 0.55, of: .white) ?? Self.accent)
+        let lead = Self.lit(Self.accent)
+        let body = SCNNode()
+        body.simdPosition = middle
+        body.simdEulerAngles = SIMD3(0, atan2(-direction.z, direction.x), 0)
+        body.addChildNode(Self.along(SCNCylinder(radius: 0.16, height: 0.9), at: 0, height: 0, material: ceramic))
+        for x: Float in [-0.45, 0.45] {
+            let end = SCNNode(geometry: SCNSphere(radius: 0.19))
+            end.geometry?.materials = [ceramic]
+            end.simdPosition = SIMD3(x, 0, 0)
+            body.addChildNode(end)
+        }
+        node.addChildNode(body)
+        let leftEnd = middle - direction * 0.6, rightEnd = middle + direction * 0.6
+        for (from, to) in [(a, a + SIMD3(0, rise, 0)), (a + SIMD3(0, rise, 0), leftEnd), (rightEnd, b + SIMD3(0, rise, 0)), (b + SIMD3(0, rise, 0), b)]
+        where simd_distance(from, to) > 1e-4 {
+            node.addChildNode(Self.rod(from: from, to: to, radius: 0.03, material: lead))
+        }
+        node.addChildNode(Self.text("Req = " + CircuitSpec.engineering(merge.ohms, unit: "Ω"), at: middle + SIMD3(0, 0.7, 0), size: 0.3))
+        holderNode?.addChildNode(node)
+        mergeNode = node
+        appear(node, after: reduceMotion ? 0 : 0.4)
+    }
+
+    /// Pops `node` in after `delay` seconds, by actions alone (SceneKit runs none on a hidden node).
+    private func appear(_ node: SCNNode, after delay: TimeInterval) {
+        node.removeAllActions()
+        node.opacity = 0
+        node.simdScale = SIMD3(repeating: reduceMotion ? 1 : 0.01)
+        let grow = SCNAction.scale(to: 1.08, duration: 0.22)
+        grow.timingMode = .easeOut
+        let settle = SCNAction.scale(to: 1, duration: 0.12)
+        settle.timingMode = .easeInEaseOut
+        let show: SCNAction = reduceMotion ? .fadeIn(duration: 0.2) : .group([.fadeIn(duration: 0.15), .sequence([grow, settle])])
+        node.runAction(.sequence([.wait(duration: delay), show]))
     }
 
     private func popIn(_ node: SCNNode) {
@@ -1008,5 +1111,38 @@ enum CircuitPlacement {
         let inH = x > min(h.a.x, h.b.x) + 1e-9 && x < max(h.a.x, h.b.x) - 1e-9
         let inV = y > min(v.a.y, v.b.y) + 1e-9 && y < max(v.a.y, v.b.y) - 1e-9
         return inH && inV
+    }
+}
+
+/// Resistors a step joins into one: the two nodes where the group meets the rest of the
+/// circuit, and the resistance between them, worked out by the app on the group alone.
+struct CircuitMerge: Equatable {
+    var ids: [String]
+    var ohms: Double
+    /// The two nodes the equivalent resistor joins.
+    var ends: [String] = []
+
+    /// "R1,R2", "R1+R2", "R1 R2" → ["R1", "R2"].
+    static func ids(in text: String?) -> [String] {
+        guard let text else { return [] }
+        var seen = Set<String>()
+        return text.split(whereSeparator: { ",+ ;|&".contains($0) }).map(String.init).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
+    /// Nil unless every part is a resistor with a value and the group meets the rest at exactly two nodes.
+    init?(spec: CircuitSpec, ids: [String]) {
+        let group = spec.components.filter { ids.contains($0.id) }
+        guard group.count == ids.count, group.count >= 2,
+              group.allSatisfy({ $0.kind == .resistor && ($0.value ?? 0) > 0 }) else { return nil }
+        let nodes = Set(group.flatMap { [$0.from, $0.to] })
+        let outside = spec.components.filter { !ids.contains($0.id) }
+        let terminals = Set(spec.terminals ?? [])
+        let boundary = nodes.filter { node in terminals.contains(node) || outside.contains { $0.from == node || $0.to == node } }.sorted()
+        guard boundary.count == 2 else { return nil }
+        let alone = CircuitSpec(nodes: Array(nodes), components: group)
+        guard let ohms = CircuitSolver.equivalentResistance(alone, between: boundary[0], and: boundary[1]) else { return nil }
+        self.ids = group.map(\.id)
+        self.ohms = ohms
+        ends = boundary
     }
 }

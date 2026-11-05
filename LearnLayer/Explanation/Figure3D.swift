@@ -506,6 +506,18 @@ private struct Figure3DSceneView: NSViewRepresentable {
         let coordinator = context.coordinator
         view.onDrag = { dx, dy in coordinator.drag(dx: dx, dy: dy) }
         view.onDragEnd = { coordinator.resume() }
+        // Hidden until its shaders are built and a frame is drawn: before that the Metal layer could
+        // show a frame of garbage (a pink flash) as the stage made a new view.
+        view.alphaValue = 0
+        view.prepare([coordinator.scene]) { [weak view] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                guard let view else { return }
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.15
+                    view.animator().alphaValue = 1
+                }
+            }
+        }
         return view
     }
 

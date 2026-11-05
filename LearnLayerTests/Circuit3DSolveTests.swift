@@ -183,4 +183,23 @@ struct Circuit3DSolveTests {
         #expect(abs(t.x - b.x) < 1e-9 || abs(t.y - b.y) < 1e-9)
         #expect(Set(layout.bodies.keys) == ["R1", "R2", "I1", "R3"])
     }
+
+    /// A lesson beat that joins resistors: the app works out the equivalent between the two nodes
+    /// where the group meets the rest (ICSE Q1: 1 kΩ + 2 kΩ in series, then ∥ 1.5 kΩ).
+    @Test func joinedResistorsShowTheirEquivalent() throws {
+        let spec = try circuit(icseQ1)
+        #expect(CircuitMerge.ids(in: "R1, R2") == ["R1", "R2"])
+        #expect(CircuitMerge.ids(in: "R1+R2+R1") == ["R1", "R2"])
+        let series = try #require(CircuitMerge(spec: spec, ids: ["R1", "R2"]))
+        #expect(abs(series.ohms - 3000) < 1e-6)
+        let block = try #require(CircuitMerge(spec: spec, ids: ["R1", "R2", "R3"]))
+        #expect(abs(block.ohms - 1000) < 1e-6)
+        let all = try #require(CircuitMerge(spec: spec, ids: ["R1", "R2", "R3", "R4"]))
+        #expect(abs(all.ohms - 3000) < 1e-6)
+        // R1 and R4 do not meet the rest at two nodes: no join, only a highlight.
+        #expect(CircuitMerge(spec: spec, ids: ["R1", "R4"]) == nil)
+        let state = Circuit3DState(spec: spec, hooks: .init(highlight: "R1,R2"))
+        #expect(state.highlighted == ["R1", "R2"] && state.merge?.ids == ["R1", "R2"])
+        #expect(state.flowing == (spec.components.count == state.visible.count))
+    }
 }

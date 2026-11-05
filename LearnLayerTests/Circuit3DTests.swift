@@ -64,7 +64,8 @@ struct Circuit3DTests {
         // A highlight only names a part already on the board.
         #expect(Circuit3DState(spec: spec, hooks: .init(highlight: "C1", assembleUpTo: 2)).highlight == nil)
         let resistor = Circuit3DState(spec: spec, hooks: .init(highlight: "R1"))
-        #expect(resistor.highlight == "R1" && !resistor.flowing)
+        // The current runs while a part is explained too: it is what the step is about.
+        #expect(resistor.highlight == "R1" && resistor.flowing)
         let capacitor = Circuit3DState(spec: spec, hooks: .init(highlight: "C1"))
         #expect(capacitor.flowing && capacitor.charging && !capacitor.loopsCharging)
         let flow = Circuit3DState(spec: spec, hooks: .init())
