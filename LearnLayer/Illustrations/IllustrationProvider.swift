@@ -87,9 +87,10 @@ enum IllustrationProvider {
         let fetched = try await DiskCache<Illustration>.illustrations.script(for: key(groupText: groupText, label: part.label, answer: part.answer.text)) {
             if ExplanationProvider.usesMock, let sample = Illustration.loadSamples().first { return sample }
             let apiKey = try AIGateway.requireCredential()
-            // A circuit's netlist must copy the figure node by node: the fast solver reads the picture well
-            // (Haiku misread it), at a fraction of the stronger model's cost; the app checks it anyway.
-            let client = OpenRouterClient(apiKey: apiKey, model: circuitImages.isEmpty ? AISettings.defaultModel : ModelRouting.gemini)
+            // A 3D figure (a solid, a circuit) goes to the fast solver: Haiku misread circuits and often
+            // left a solid out on the first try; the app checks the figure against the answer anyway.
+            let wants3D = FigureTopic.wants3D(groupText)
+            let client = OpenRouterClient(apiKey: apiKey, model: wants3D ? ModelRouting.gemini : AISettings.defaultModel)
             var note: String?
             for attempt in 0..<2 {
                 var reply = try await client.illustration(
