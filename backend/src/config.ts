@@ -31,6 +31,8 @@ export interface AppConfig {
 export const HAIKU = "anthropic/claude-haiku-5.5";
 export const SONNET = "anthropic/claude-sonnet-5.5";
 export const GEMINI = "google/gemini-3.8-flash";
+/** The mascot's lesson («Explica-me»): the app asks it by name, with Sonnet as its own fallback. */
+export const DEEPSEEK = "deepseek/deepseek-v4.1-flash";
 export const SPEECH_TURBO = "elevenlabs/eleven-v4-turbo";
 export const SPEECH_FLASH = "elevenlabs/eleven-flash-v2.5";
 
@@ -60,7 +62,7 @@ export function loadConfig(env: Env): AppConfig {
         dailyRequestLimit: num(env.FREE_DAILY_REQUESTS, 8),
         monthlyRequestLimit: num(env.FREE_MONTHLY_REQUESTS, 30),
         monthlyCostLimitUsdMicros: num(env.FREE_MONTHLY_COST_MICROS, 400_000),
-        chatModels: [HAIKU, GEMINI],
+        chatModels: [HAIKU, GEMINI, DEEPSEEK],
         speechModels: [SPEECH_FLASH],
       },
       plus: {
@@ -72,7 +74,7 @@ export function loadConfig(env: Env): AppConfig {
         dailyRequestLimit: num(env.PAID_DAILY_REQUESTS, 35),
         monthlyRequestLimit: num(env.PAID_MONTHLY_REQUESTS, 350),
         monthlyCostLimitUsdMicros: num(env.PAID_MONTHLY_COST_MICROS, 8_000_000),
-        chatModels: [HAIKU, GEMINI, SONNET],
+        chatModels: [HAIKU, GEMINI, DEEPSEEK, SONNET],
         speechModels: [SPEECH_TURBO, SPEECH_FLASH],
       },
       pro: {
@@ -84,7 +86,7 @@ export function loadConfig(env: Env): AppConfig {
         dailyRequestLimit: num(env.PRO_DAILY_REQUESTS, 100),
         monthlyRequestLimit: num(env.PRO_MONTHLY_REQUESTS, 1000),
         monthlyCostLimitUsdMicros: num(env.PRO_MONTHLY_COST_MICROS, 20_000_000),
-        chatModels: [HAIKU, GEMINI, SONNET],
+        chatModels: [HAIKU, GEMINI, DEEPSEEK, SONNET],
         speechModels: [SPEECH_TURBO, SPEECH_FLASH],
       },
     },

@@ -1,6 +1,6 @@
 import { planForPrice, priceFor } from "../src/paddle";
 import { describe, expect, it } from "vitest";
-import { GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_TURBO, loadConfig } from "../src/config";
+import { DEEPSEEK, GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_TURBO, loadConfig } from "../src/config";
 import { HAIKU_REASONING_BUDGET, choice, enforceModel } from "../src/routing";
 import type { Area, Env, SolverRoute } from "../src/types";
 
@@ -58,6 +58,13 @@ describe("model routing", () => {
       hasFigure: false,
     });
     expect(enforced.model).toBe(GEMINI);
+  });
+
+  it("keeps the lesson's DeepSeek on every plan instead of rewriting it to Sonnet", () => {
+    for (const plan of [config.plans.free, config.plans.plus, config.plans.pro]) {
+      const enforced = enforceModel({ requested: DEEPSEEK, plan, purpose: "chat", area: null, route: null, hasFigure: false });
+      expect(enforced).toEqual({ model: DEEPSEEK, reasoningBudget: null });
+    }
   });
 
   it("downgrades free speech to Flash", () => {

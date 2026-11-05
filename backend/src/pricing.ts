@@ -4,6 +4,7 @@ export function estimateChatMicros(model: string): number {
   if (id.includes("sonnet")) return 40_000;
   if (id.includes("gemini")) return 20_000;
   if (id.includes("haiku")) return 3_000;
+  if (id.includes("deepseek")) return 15_000;
   return 40_000;
 }
 
