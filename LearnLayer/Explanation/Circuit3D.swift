@@ -1135,9 +1135,16 @@ struct CircuitMerge: Equatable {
         guard group.count == ids.count, group.count >= 2,
               group.allSatisfy({ $0.kind == .resistor && ($0.value ?? 0) > 0 }) else { return nil }
         let nodes = Set(group.flatMap { [$0.from, $0.to] })
-        let outside = spec.components.filter { !ids.contains($0.id) }
+        // An open part (a current source turned off, a capacitor in DC, an open switch) joins nothing.
+        let outside = spec.components.filter { part in
+            !ids.contains(part.id) && part.kind != .currentSource && part.kind != .capacitor && !(part.kind == .switch && !part.isClosed)
+        }
         let terminals = Set(spec.terminals ?? [])
-        let boundary = nodes.filter { node in terminals.contains(node) || outside.contains { $0.from == node || $0.to == node } }.sorted()
+        // Where the group meets the rest, a terminal, or a loose end of the whole circuit.
+        func degree(_ node: String) -> Int { spec.components.reduce(0) { $0 + ($1.from == node ? 1 : 0) + ($1.to == node ? 1 : 0) } }
+        let boundary = nodes.filter { node in
+            terminals.contains(node) || outside.contains { $0.from == node || $0.to == node } || degree(node) == 1
+        }.sorted()
         guard boundary.count == 2 else { return nil }
         let alone = CircuitSpec(nodes: Array(nodes), components: group)
         guard let ohms = CircuitSolver.equivalentResistance(alone, between: boundary[0], and: boundary[1]) else { return nil }

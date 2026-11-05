@@ -76,6 +76,9 @@ final class LessonRun {
     private(set) var step: Int?
     /// What the beat being said asks of the 3D figure beside the solution; nil sends it back to its place.
     private(set) var figure3D: LessonFigure3D?
+    /// What the 3D figure shows for a beat on a step of the solution (from 0), worked out by the app
+    /// from the steps; nil leaves it to the beat's own shows.
+    @ObservationIgnored var figureForBeat: ((MascotLesson.Beat, Int?) -> LessonFigure3D?)?
     /// The words being said now, for the view's accessibility label.
     private(set) var saying = ""
     /// The lesson's «Watch out» tag, once its beat has arrived: folded on its step until its beat is said.
@@ -223,7 +226,7 @@ final class LessonRun {
         }
         var index = 0
         while let beat = await nextBeat(index, of: feed) {
-            figure3D = LessonFigure3D(shows: beat.show)
+            figure3D = figureForBeat?(beat, Self.steps(of: beat.show).first ?? step) ?? LessonFigure3D(shows: beat.show)
             let placed = resolve(beat.show.filter { !$0.isOnFigure3D }, geometry: geometry, statement: statement)
             learnPitfall(from: feed.beats)
             begin(beat: index, say: beat.say, marks: placed, steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry, pitfall: Self.pitfall(of: beat.show))

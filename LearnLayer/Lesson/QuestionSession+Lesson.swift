@@ -161,6 +161,30 @@ extension QuestionSession {
             lines.indices.contains(from) && lines.indices.contains(to) ? EquationMorph.stages(from: lines[from], to: lines[to]) : 1
         }
         run.answerStep = lines.isEmpty ? nil : lines.count - 1
+        // The 3D figure follows the solution's steps: a beat on a step that reduces the circuit (or works
+        // with a part of the solid) raises it with that done; a beat naming the figure's parts by id
+        // (without saying "figure3d") shows them too.
+        let plan = figureStepPlan
+        let partIDs: Set<String> = {
+            guard let spec = Figure3DSpec(premade: illustration?.scene.premade) else { return [] }
+            switch spec.shape {
+            case .circuit(let circuit): return Set(circuit.components.map(\.id))
+            case .generic(let solid): return Set(GenericSolidBuilder.build(solid)?.order ?? [])
+            default: return []
+            }
+        }()
+        run.figureForBeat = { beat, step in
+            // The step's own reduction first: it is the app's reading of the solution, not the model's.
+            if let step, plan.indices.contains(step), let highlight = plan[step] { return LessonFigure3D(highlight: highlight) }
+            if let explicit = LessonFigure3D(shows: beat.show) { return explicit }
+            if let named = beat.show.lazy.compactMap(\.label).first(where: { label in
+                let ids = CircuitMerge.ids(in: label)
+                return !ids.isEmpty && ids.allSatisfy(partIDs.contains)
+            }) {
+                return LessonFigure3D(highlight: named)
+            }
+            return nil
+        }
         await run.play(
             feed, geometry: source.geometry, statement: source.statementGeometry, voiceIsOn: !(voice?.muted ?? true),
             narrate: { [weak run] text in await voice?.narrate(text) { run?.voiceProgressed(fraction: $0, elapsed: $1) } }, prepare: { voice?.prepareNarration($0) }
