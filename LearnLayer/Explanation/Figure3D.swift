@@ -349,7 +349,8 @@ struct Figure3DFocus: Equatable {
     var hooks: Figure3DStepHooks?
 
     init(step: Int?, yawDegrees: Double?, highlight: String? = nil, assembleStep: Int? = nil, join: String? = nil) {
-        isExplaining = step != nil
+        // Raised only for a step that does something to it (turns it, lights or joins parts, builds it).
+        isExplaining = step != nil && (yawDegrees != nil || highlight != nil || assembleStep != nil)
         targetYaw = step == nil ? nil : yawDegrees.flatMap { $0.isFinite ? $0 * .pi / 180 : nil }
         hooks = step == nil ? nil : Figure3DStepHooks(highlight: highlight, assembleUpTo: assembleStep, join: join)
     }

@@ -127,8 +127,11 @@ struct Figure3DTests {
     @Test func theFocusEnlargesTheFigureForAStepAndTurnsItToTheStepsYaw() {
         let resting = Figure3DFocus(step: nil, yawDegrees: 90)
         #expect(!resting.isExplaining && resting.targetYaw == nil)
-        let spinning = Figure3DFocus(step: 1, yawDegrees: nil)
-        #expect(spinning.isExplaining && spinning.targetYaw == nil)
+        // A step that asks nothing of the figure leaves it in its place (the explanation goes on in the steps).
+        let plain = Figure3DFocus(step: 1, yawDegrees: nil)
+        #expect(!plain.isExplaining && plain.targetYaw == nil)
+        let lit = Figure3DFocus(step: 1, yawDegrees: nil, highlight: "R1")
+        #expect(lit.isExplaining && lit.targetYaw == nil)
         let turned = Figure3DFocus(step: 0, yawDegrees: 90)
         #expect(turned.isExplaining && abs((turned.targetYaw ?? 0) - .pi / 2) < 1e-12)
         #expect(Figure3DFocus(step: 0, yawDegrees: .nan).targetYaw == nil)

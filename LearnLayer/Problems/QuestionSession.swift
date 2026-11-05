@@ -1356,8 +1356,10 @@ final class QuestionSession: SpotlightSession {
     /// What a step asks of a 3D figure built in parts (a circuit), when its card names it.
     func stepFigureHooks(_ step: Int) -> (highlight: String?, assembleStep: Int?) {
         guard let cards = part?.cards, cards.indices.contains(step) else { return (nil, nil) }
-        // What the step itself does to the figure (a circuit reduced, a solid's part) when its card says nothing.
-        let derived = figureStepPlan.indices.contains(step) ? figureStepPlan[step] : nil
+        // What the step itself does to the figure (a circuit reduced, a solid's part) when its card says nothing:
+        // only on a step where it changes, so the others leave the figure in its place.
+        let plan = figureStepPlan
+        let derived = plan.indices.contains(step) && plan[step] != (step > 0 ? plan[step - 1] : nil) ? plan[step] : nil
         return (cards[step].figureHighlight ?? derived, cards[step].assembleStep)
     }
 
