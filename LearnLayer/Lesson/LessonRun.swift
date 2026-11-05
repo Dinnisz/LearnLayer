@@ -78,7 +78,10 @@ final class LessonRun {
     private(set) var figure3D: LessonFigure3D?
     /// What the 3D figure shows for a beat on a step of the solution (from 0), worked out by the app
     /// from the steps; nil leaves it to the beat's own shows.
-    @ObservationIgnored var figureForBeat: ((MascotLesson.Beat, Int?) -> LessonFigure3D?)?
+    @ObservationIgnored var figureForBeat: ((MascotLesson.Beat, Int?) -> LessonFigureBeat?)?
+    /// The figure a beat ends on, shown once the voice is this far into it (or its reading time is).
+    @ObservationIgnored private var figureLater: (beat: Int, figure: LessonFigure3D)?
+    static let figureJoinFraction = 0.4
     /// The words being said now, for the view's accessibility label.
     private(set) var saying = ""
     /// The lesson's «Watch out» tag, once its beat has arrived: folded on its step until its beat is said.
@@ -146,6 +149,11 @@ final class LessonRun {
     /// `elapsed` seconds since the voice began (from the audio clock or the Mac voice's word
     /// callbacks). Rows not yet begun move to when the voice reaches them.
     func voiceProgressed(fraction: Double, elapsed: Double) {
+        // The figure's join lands as the voice gets to it.
+        if let pending = figureLater, pending.beat == beat, fraction >= Self.figureJoinFraction {
+            figure3D = pending.figure
+            figureLater = nil
+        }
         guard var pacer, var morph, morph.frozen == nil else { return }
         // The move waited for the voice: it starts as the voice is first heard, unless its wait ran out.
         if let asked = awaitingVoice {
@@ -226,7 +234,21 @@ final class LessonRun {
         }
         var index = 0
         while let beat = await nextBeat(index, of: feed) {
-            figure3D = figureForBeat?(beat, Self.steps(of: beat.show).first ?? step) ?? LessonFigure3D(shows: beat.show)
+            let planned = figureForBeat?(beat, Self.steps(of: beat.show).first ?? step)
+                ?? LessonFigure3D(shows: beat.show).map { LessonFigureBeat(start: $0) }
+            figure3D = planned?.start
+            figureLater = planned?.end.map { (index, $0) }
+            if let later = figureLater {
+                // Without a voice to follow (or one that never reports), the join comes at its share of the reading time.
+                let wait = (voiceSeconds(beat.say) ?? MorphPacer.speakingSeconds(beat.say)) * Self.figureJoinFraction * pace
+                    + (voiceIsOn ? 0.8 * pace : 0)
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(wait))
+                    guard let self, let pending = self.figureLater, pending.beat == later.beat else { return }
+                    self.figure3D = pending.figure
+                    self.figureLater = nil
+                }
+            }
             let placed = resolve(beat.show.filter { !$0.isOnFigure3D }, geometry: geometry, statement: statement)
             learnPitfall(from: feed.beats)
             begin(beat: index, say: beat.say, marks: placed, steps: Self.steps(of: beat.show), calc: beat.calc, geometry: geometry, pitfall: Self.pitfall(of: beat.show))
@@ -481,6 +503,7 @@ final class LessonRun {
         answerCheck(nil)
         isPlaying = false
         figure3D = nil
+        figureLater = nil
         answerReached = false
         awaitingVoice = nil
         step = nil
@@ -692,6 +715,8 @@ struct LessonFigure3D: Equatable {
     var highlight: String?
     var assemble: Int?
     var yaw: Double?
+    /// The highlighted resistors joined so far ("" none, nil all): the join itself waits for the voice.
+    var join: String?
 
     /// From the beat's shows on the figure; nil when it has none (the figure stays in its place).
     init?(shows: [MascotLesson.Show]) {
@@ -702,9 +727,16 @@ struct LessonFigure3D: Equatable {
         yaw = onFigure.lazy.compactMap(\.yaw).first { $0.isFinite }
     }
 
-    init(highlight: String? = nil, assemble: Int? = nil, yaw: Double? = nil) {
+    init(highlight: String? = nil, assemble: Int? = nil, yaw: Double? = nil, join: String? = nil) {
         self.highlight = highlight
         self.assemble = assemble
         self.yaw = yaw
+        self.join = join
     }
+}
+
+/// A beat's figure: shown as the beat starts, then (when it joins parts) what it ends on.
+struct LessonFigureBeat: Equatable {
+    var start: LessonFigure3D
+    var end: LessonFigure3D?
 }

@@ -175,13 +175,18 @@ extension QuestionSession {
         }()
         run.figureForBeat = { beat, step in
             // The step's own reduction first: it is the app's reading of the solution, not the model's.
-            if let step, plan.indices.contains(step), let highlight = plan[step] { return LessonFigure3D(highlight: highlight) }
-            if let explicit = LessonFigure3D(shows: beat.show) { return explicit }
+            // It starts from the step before (its block still joined, the new parts lit) and joins as it is said.
+            if let step, plan.indices.contains(step), let highlight = plan[step] {
+                let before = step > 0 && plan.indices.contains(step - 1) ? plan[step - 1] : nil
+                guard before != highlight else { return LessonFigureBeat(start: LessonFigure3D(highlight: highlight)) }
+                return LessonFigureBeat(start: LessonFigure3D(highlight: highlight, join: before ?? ""), end: LessonFigure3D(highlight: highlight))
+            }
+            if let explicit = LessonFigure3D(shows: beat.show) { return LessonFigureBeat(start: explicit) }
             if let named = beat.show.lazy.compactMap(\.label).first(where: { label in
                 let ids = CircuitMerge.ids(in: label)
                 return !ids.isEmpty && ids.allSatisfy(partIDs.contains)
             }) {
-                return LessonFigure3D(highlight: named)
+                return LessonFigureBeat(start: LessonFigure3D(highlight: named))
             }
             return nil
         }

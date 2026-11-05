@@ -58,4 +58,21 @@ struct Figure3DStepsTests {
         #expect(Figure3DSteps.solidPart(for: "Rotação em torno do eixo Ox", among: parts) == "axis")
         #expect(Figure3DSteps.solidPart(for: "V = 8π", among: parts) == nil)
     }
+
+    /// A step's join comes in two moves: the new parts lit beside the block already joined, then all joined.
+    @Test func aJoinStartsFromTheStepBefore() throws {
+        let spec = try circuit(#"""
+        {"netlist": {"terminals": ["a", "b"], "components": [
+          {"id": "R1", "kind": "resistor", "from": "a", "to": "n2", "value": 1500},
+          {"id": "R2", "kind": "resistor", "from": "a", "to": "m", "value": 1000},
+          {"id": "R3", "kind": "resistor", "from": "m", "to": "n2", "value": 2000},
+          {"id": "R4", "kind": "resistor", "from": "n2", "to": "b", "value": 2000}]}}
+        """#)
+        let start = Circuit3DState(spec: spec, hooks: .init(highlight: "R1,R2,R3", join: "R2,R3"))
+        #expect(start.highlighted == ["R1", "R2", "R3"] && start.merge?.ids == ["R2", "R3"])
+        let lit = Circuit3DState(spec: spec, hooks: .init(highlight: "R2,R3", join: ""))
+        #expect(lit.highlighted == ["R2", "R3"] && lit.merge == nil)
+        let end = Circuit3DState(spec: spec, hooks: .init(highlight: "R1,R2,R3"))
+        #expect(end.merge.map { abs($0.ohms - 1000) < 1e-6 } == true)
+    }
 }

@@ -115,7 +115,7 @@ final class MascotController {
         // A lesson beat about the figure raises it whatever step the body is on.
         if let lessonFigure3D {
             return Figure3DFocus(step: focusStep ?? 0, yawDegrees: lessonFigure3D.yaw, highlight: lessonFigure3D.highlight,
-                                 assembleStep: lessonFigure3D.assemble)
+                                 assembleStep: lessonFigure3D.assemble, join: lessonFigure3D.join)
         }
         return Figure3DFocus(step: focusStep, yawDegrees: focusYaw, highlight: focusHighlight, assembleStep: focusAssembleStep)
     }

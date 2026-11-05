@@ -403,6 +403,8 @@ struct Figure3DStepHooks: Equatable {
     var highlight: String?
     /// The first this many components, in order; nil for all.
     var assembleUpTo: Int?
+    /// Which of the highlighted resistors are joined into one ("R2,R3"); nil joins all of them, "" none.
+    var join: String? = nil
 }
 
 /// What the circuit shows for a step's hooks (nil: no step, as in the panel).
@@ -429,7 +431,8 @@ struct Circuit3DState: Equatable {
         self.visible = visible
         self.highlight = highlight
         highlighted = Set(named)
-        merge = named.count >= 2 ? CircuitMerge(spec: spec, ids: named) : nil
+        let joined = hooks?.join.map { CircuitMerge.ids(in: $0).filter(visible.contains) } ?? named
+        merge = joined.count >= 2 ? CircuitMerge(spec: spec, ids: joined) : nil
         let isComplete = count == spec.components.count
         let onCapacitor = spec.components.contains { $0.id == highlight && $0.kind == .capacitor }
         // The current runs whenever the whole circuit is on the board: it is what is being explained.

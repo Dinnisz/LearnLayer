@@ -334,10 +334,10 @@ struct Figure3DFocus: Equatable {
     /// For a figure built in parts (a circuit): the step's highlight and assembly; nil with no step.
     var hooks: Figure3DStepHooks?
 
-    init(step: Int?, yawDegrees: Double?, highlight: String? = nil, assembleStep: Int? = nil) {
+    init(step: Int?, yawDegrees: Double?, highlight: String? = nil, assembleStep: Int? = nil, join: String? = nil) {
         isExplaining = step != nil
         targetYaw = step == nil ? nil : yawDegrees.flatMap { $0.isFinite ? $0 * .pi / 180 : nil }
-        hooks = step == nil ? nil : Figure3DStepHooks(highlight: highlight, assembleUpTo: assembleStep)
+        hooks = step == nil ? nil : Figure3DStepHooks(highlight: highlight, assembleUpTo: assembleStep, join: join)
     }
 }
 
