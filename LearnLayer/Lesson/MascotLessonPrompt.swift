@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: it teaches from the written solution on screen, line by
 /// line, in its own words, pointing at the solution's lines and at the question.
 nonisolated enum MascotLessonPrompt {
-    static let version = "11"
+    static let version = "12"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -116,8 +116,7 @@ nonisolated enum MascotLessonPrompt {
         }
         if let figure3D, !figure3D.isEmpty {
             message += "\n\nA 3D FIGURE of this question is on screen beside the solution, built and checked by the app: " + figure3D
-                + "\nTo use it in a beat, add a show {\"op\": \"highlight\", \"on\": \"figure3d\", \"label\": <a part id above or null>, "
-                + "\"assemble\": <how many parts to show, in the order listed, or null for all>, \"yaw\": <degrees to turn it, or null>}: "
+                + "\nTo use it in a beat, add a show {\"op\": \"highlight\", \"on\": \"figure3d\", \"label\": <a part id above, or null>}: "
                 + "while that beat is said the figure rises to the middle, enlarged, with that part standing out. "
                 + "Use it for the beats that REASON about the whole (what is in series or in parallel, where the current goes, "
                 + "how the solid is made or cut, a disc or washer of the volume): about half of the beats. "
@@ -143,12 +142,11 @@ nonisolated enum MascotLessonPrompt {
             ] as [String: Any], ["type": "null"]],
         ]
         let show: [String: Any] = [
-            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note", "step", "on", "mistake", "why", "assemble", "yaw"],
+            "type": "object", "additionalProperties": false, "required": ["op", "option", "quote", "label", "box", "note", "step", "on", "mistake", "why"],
             "properties": [
                 "op": ["type": "string", "enum": ["zoom", "highlight", "underline", "circle", "crossOut", "point", "arrow", "pitfall"]],
                 "option": nullableString, "quote": nullableString, "label": nullableString, "box": box, "note": nullableString, "step": ["type": ["integer", "null"]], "on": nullableString,
                 "mistake": nullableString, "why": nullableString,
-                "assemble": ["type": ["integer", "null"]], "yaw": ["type": ["number", "null"]],
             ],
         ]
         let calc: [String: Any] = [

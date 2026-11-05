@@ -11,7 +11,7 @@ struct LessonFigure3DTests {
         let json = #"""
         {"beats": [
           {"kind": "explain", "say": "O 1 kΩ e o 2 kΩ estão em série.", "show": [
-            {"op": "highlight", "on": "figure3d", "label": "R2", "assemble": 3, "yaw": 20, "option": null, "quote": null, "box": null, "note": null, "step": null, "mistake": null, "why": null},
+            {"op": "highlight", "on": "figure3d", "label": "R2", "option": null, "quote": null, "box": null, "note": null, "step": null, "mistake": null, "why": null},
             {"op": "highlight", "step": 1}]},
           {"kind": "explain", "say": "Lê o valor no enunciado.", "show": [{"op": "circle", "label": "2 kΩ"}]}]}
         """#
@@ -19,17 +19,26 @@ struct LessonFigure3DTests {
         #expect(lesson.beats.count == 2)
         #expect(lesson.beats[0].show.contains { $0.isOnFigure3D })
         let figure = try #require(LessonFigure3D(shows: lesson.beats[0].show))
-        #expect(figure == LessonFigure3D(highlight: "R2", assemble: 3, yaw: 20))
+        #expect(figure == LessonFigure3D(highlight: "R2"))
         #expect(LessonFigure3D(shows: lesson.beats[1].show) == nil)
 
         let controller = MascotController()
         #expect(!controller.figure3DFocus.isExplaining)
         controller.lessonFigure3D = figure
         #expect(controller.figure3DFocus.isExplaining)
-        #expect(controller.figure3DFocus.hooks == Figure3DStepHooks(highlight: "R2", assembleUpTo: 3))
-        #expect(abs((controller.figure3DFocus.targetYaw ?? 0) - 20 * .pi / 180) < 1e-9)
+        #expect(controller.figure3DFocus.hooks == Figure3DStepHooks(highlight: "R2", assembleUpTo: nil))
         controller.lessonFigure3D = nil
         #expect(!controller.figure3DFocus.isExplaining)
+    }
+
+    /// The lesson's JSON stays as long as before: the figure adds no field to every mark (round of 5 Nov,
+    /// two extra fields cut DeepSeek off at its token cap and sent the lesson to Sonnet).
+    @Test func theSchemaAddsNoFieldPerMark() throws {
+        let schema = MascotLessonPrompt.schema
+        let beats = try #require(schema["properties"] as? [String: Any])["beats"] as? [String: Any]
+        let beat = try #require((beats?["items"] as? [String: Any])?["properties"] as? [String: Any])
+        let show = try #require((beat["show"] as? [String: Any])?["items"] as? [String: Any])
+        #expect((show["required"] as? [String])?.count == 10)
     }
 
     @Test func theLessonIsToldTheFiguresParts() throws {

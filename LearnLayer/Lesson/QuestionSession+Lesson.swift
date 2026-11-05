@@ -132,11 +132,10 @@ extension QuestionSession {
             return false
         }
         lessonLoading = true
-        // A circuit or a solid is taught on its 3D figure too: asked for now if it is not there,
-        // waited for a few seconds at most (the lesson is still useful without it).
+        // A circuit or a solid is taught on its 3D figure too when it is already on its way: waited
+        // for 2 s at most, never asked for here (the lesson is still useful without it).
         if FigureTopic.wants3D(question.groupText), mode == .solution {
-            if illustration == nil, illustrationState == nil { fetchIllustration() }
-            for _ in 0..<40 where illustrationState == .loading && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+            for _ in 0..<10 where illustrationState == .loading && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
         }
         let request = lessonRequest(source: source, doubt: doubt)
         // The lesson starts with its first beat; the rest is still being written while it is said.
