@@ -57,4 +57,15 @@ struct Space3DTests {
         guard case .space = spec.shape else { Issue.record("not a space figure"); return }
         #expect(spec.lessonDescription.contains("intersection"))
     }
+
+    @Test func aSolidsEdgesComeFromItsName() throws {
+        var figure = try JSONDecoder().decode(SpaceFigure.self, from: Data(Self.json.utf8))
+        figure.edges = nil
+        let pyramid = figure.inferringEdges(statement: "Considere a pirâmide quadrangular [ABCDV], com A(2, 0, 0)")
+        #expect(pyramid.edges == ["AB", "BC", "CD", "DA", "VA", "VB", "VC", "VD"])
+        let corners = [("A", 2.0, 0.0, 0.0), ("B", 2, 2, 0), ("C", 0, 2, 0), ("D", 0, 0, 0), ("E", 2, 0, 2), ("F", 2, 2, 2), ("G", 0, 2, 2), ("H", 0, 0, 2)]
+        let cube = SpaceFigure(points: corners.map { .init(name: $0.0, x: $0.1, y: $0.2, z: $0.3) }, edges: nil, line: nil, plane: nil)
+        #expect(cube.inferringEdges(statement: "Considere o cubo [ABCDEFGH]").edges?.count == 12)
+        #expect(figure.inferringEdges(statement: "Os pontos A, B e V").edges == nil)
+    }
 }

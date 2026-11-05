@@ -248,3 +248,39 @@ final class Space3DController {
         }
     }
 }
+
+extension SpaceFigure {
+    /// The solid's edges when the solver gave none, from the statement and the points themselves:
+    /// "pirâmide [ABCDV]" is its base's cycle and the apex to each corner; eight points of a box with
+    /// faces on the axes' planes (a cube, a cuboid) are its twelve edges. Only edges between named points.
+    func inferringEdges(statement: String) -> SpaceFigure {
+        guard (edges ?? []).isEmpty else { return self }
+        var figure = self
+        let names = Set(points.map(\.name))
+        let folded = statement.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        // [ABCDV]: the solid's name lists its vertices.
+        let brackets = (try? NSRegularExpression(pattern: #"\[([A-Z](?:[A-Z]){2,9})\]"#))?
+            .matches(in: statement, range: NSRange(statement.startIndex..., in: statement))
+            .compactMap { Range($0.range(at: 1), in: statement).map { statement[$0].map(String.init) } } ?? []
+        for letters in brackets where letters.allSatisfy(names.contains) {
+            if folded.contains("piramide") || folded.contains("pyramid"), letters.count >= 4 {
+                let base = Array(letters.dropLast()), apex = letters.last!
+                figure.edges = zip(base, base.dropFirst() + [base[0]]).map { $0 + $1 } + base.map { apex + $0 }
+                return figure
+            }
+        }
+        // A box with faces on the axes' planes: corners that differ in one coordinate only.
+        if points.count == 8 {
+            var found: [String] = []
+            for (i, a) in points.enumerated() {
+                for b in points[(i + 1)...] {
+                    let d = b.vector - a.vector
+                    let moving = [d.x, d.y, d.z].filter { abs($0) > 1e-9 }.count
+                    if moving == 1 { found.append(a.name + b.name) }
+                }
+            }
+            if found.count == 12 { figure.edges = found }
+        }
+        return figure
+    }
+}

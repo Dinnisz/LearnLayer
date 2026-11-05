@@ -974,7 +974,7 @@ final class QuestionSession: SpotlightSession {
         case .complex:
             if let drawing = complexDrawing(for: part) { return .drawing(drawing) }
         case .space:
-            if let space = part.space?.validated() { return .space(space) }
+            if let space = part.space?.validated() { return .space(space.inferringEdges(statement: question.groupText)) }
         default: break
         }
         if let table = part.signTable, table.problems().isEmpty { return .table(table) }
@@ -1363,7 +1363,8 @@ final class QuestionSession: SpotlightSession {
 
     /// The 3D figure beside the solution: the space figure the app checked, else the drawing's 3D premade.
     var figure3DSpec: Figure3DSpec? {
-        if figureTopic == .space, let space = part?.space?.validated(), Space3DScene(space) != nil {
+        if figureTopic == .space, let space = part?.space?.validated()?.inferringEdges(statement: question.groupText),
+           Space3DScene(space) != nil {
             return Figure3DSpec(id: Figure3DSpec.spaceType, shape: .space(space))
         }
         guard illustrationState == .ready else { return nil }
