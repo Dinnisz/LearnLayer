@@ -30,7 +30,11 @@ struct Figure3DSpec: Equatable {
         case circuit(CircuitSpec)
         /// Any solid, surface or region from its equations (Figure3DGeneric.swift): its own nodes.
         case generic(GenericSolid)
+        /// Points, edges, a line and a plane in Oxyz (Space3D.swift): its own nodes.
+        case space(SpaceFigure)
     }
+
+    static let spaceType = "space3d"
 
     static let solidOfRevolutionSqrt = "solid_of_revolution_sqrt"
     static let solidOfRevolution = "solid_of_revolution"
@@ -62,6 +66,13 @@ struct Figure3DSpec: Equatable {
     /// The 3D figure a premade id names, with the sizes its params give, or nil for every 2D premade.
     init?(premade: PremadeFigure?) {
         guard let premade else { return nil }
+        if premade.type == Self.spaceType {
+            // The solver's own space figure, carried as params (for -render3D and tests).
+            guard let data = try? JSONEncoder().encode(premade.params),
+                  let figure = try? JSONDecoder().decode(SpaceFigure.self, from: data), Space3DScene(figure) != nil else { return nil }
+            self.init(id: premade.type, shape: .space(figure))
+            return
+        }
         if premade.type == GenericSolid.premadeType {
             guard let solid = GenericSolid(params: premade.params) else { return nil }
             self.init(id: premade.type, shape: .generic(solid))
@@ -123,6 +134,8 @@ struct Figure3DSpec: Equatable {
             shape = .circuit(circuit)
         case .generic(let solid):
             shape = .generic(solid)
+        case .space(let figure):
+            shape = .space(figure)
         }
         self.init(id: premade.type, shape: shape)
     }
@@ -149,6 +162,7 @@ struct Figure3DSpec: Equatable {
         case .sphereCut(let r, let h): return "x² + y² + z² = \(n(r * r)), x = \(n(h))"
         case .circuit(let circuit): return circuit.label
         case .generic(let solid): return solid.label
+        case .space: return ""
         }
     }
 
@@ -195,7 +209,7 @@ struct Figure3DSpec: Equatable {
             let cut = acos(min(max(-h / r, -1), 1))
             let rim = sqrt(max(r * r - h * h, 0))
             return [.init(.surface, traced: true, arc(r, 0, cut)), .init(.cap, traced: true, arc(r, cut, .pi)), .init(.section, line([h, 0], [h, rim]))]
-        case .circuit, .generic:
+        case .circuit, .generic, .space:
             return []
         }
     }
@@ -379,9 +393,11 @@ struct Figure3DPanelSlot: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+            if !title.isEmpty {
+                Text(verbatim: title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+            }
             Group {
                 if isStaged { Color.clear } else { Figure3DView(spec: spec) }
             }
@@ -535,6 +551,7 @@ private struct Figure3DSceneView: NSViewRepresentable {
         /// A circuit's own life (parts, dots, charge); nil for a solid.
         private var circuit: Circuit3DController?
         private var generic: GenericFigure3DController?
+        private var space: Space3DController?
         private var isExplaining = false
         private var targetYaw: Double?
         private var reduceMotion = false
@@ -565,6 +582,10 @@ private struct Figure3DSceneView: NSViewRepresentable {
                 let generic = GenericFigure3DController(solid: solid)
                 self.generic = generic
                 spin.addChildNode(generic.root)
+            } else if case .space(let figure) = spec.shape, let model = Space3DScene(figure) {
+                let space = Space3DController(model: model)
+                self.space = space
+                spin.addChildNode(space.root)
             } else {
                 spin.addChildNode(Figure3DScene.content(spec: spec))
             }
@@ -575,6 +596,7 @@ private struct Figure3DSceneView: NSViewRepresentable {
             applied = (isExplaining, targetYaw, hooks, reduceMotion)
             circuit?.apply(hooks: hooks, reduceMotion: reduceMotion)
             generic?.apply(hooks: hooks, reduceMotion: reduceMotion)
+            space?.apply(hooks: hooks, reduceMotion: reduceMotion)
             self.isExplaining = isExplaining
             self.targetYaw = targetYaw
             self.reduceMotion = reduceMotion
@@ -950,6 +972,10 @@ extension Figure3DSpec {
                            "surface": "the solid's surface", "inner": "the inner surface (the hole, or the bottom)", "ends": "the flat ends or walls",
                            "section": "one cross-section halfway (a disc, a washer or a shell)", "cutPlane": "a cutting plane"]
             return "the solid \(label). Parts in order: " + order.map { "\($0) (\(meaning[$0] ?? $0))" }.joined(separator: "; ") + "."
+        case .space(let figure):
+            guard let model = Space3DScene(figure) else { return "" }
+            return "a 3D figure in Oxyz (x toward the student, y right, z up). Parts: " + model.parts.joined(separator: ", ")
+                + " (\"normal\" is the plane's normal vector and \"intersection\" the point where the line meets the plane, both shown only when named)."
         default:
             return "the solid \(label), drawn whole (no parts to name: use \"label\": null and \"assemble\": null; \"yaw\" turns it)."
         }

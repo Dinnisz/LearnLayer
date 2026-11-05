@@ -76,7 +76,7 @@ extension QuestionSession {
             statementPicture: source.statementInk.flatMap { MascotLessonProvider.picture(of: $0, grid: true) }, language: .current, needsStrongModel: route == .strong,
             // The answer is written on screen: the lesson may reach it, so nothing is held back.
             correctOption: nil,
-            figure3D: illustrationState == .ready ? Figure3DSpec(premade: illustration?.scene.premade)?.lessonDescription : nil
+            figure3D: figure3DSpec?.lessonDescription
         )
     }
 
@@ -166,10 +166,11 @@ extension QuestionSession {
         // (without saying "figure3d") shows them too.
         let plan = figureStepPlan
         let partIDs: Set<String> = {
-            guard let spec = Figure3DSpec(premade: illustration?.scene.premade) else { return [] }
+            guard let spec = figure3DSpec else { return [] }
             switch spec.shape {
             case .circuit(let circuit): return Set(circuit.components.map(\.id))
             case .generic(let solid): return Set(GenericSolidBuilder.build(solid)?.order ?? [])
+            case .space(let figure): return Set(Space3DScene(figure)?.parts ?? [])
             default: return []
             }
         }()

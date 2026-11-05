@@ -1361,9 +1361,18 @@ final class QuestionSession: SpotlightSession {
         return (cards[step].figureHighlight ?? derived, cards[step].assembleStep)
     }
 
+    /// The 3D figure beside the solution: the space figure the app checked, else the drawing's 3D premade.
+    var figure3DSpec: Figure3DSpec? {
+        if figureTopic == .space, let space = part?.space?.validated(), Space3DScene(space) != nil {
+            return Figure3DSpec(id: Figure3DSpec.spaceType, shape: .space(space))
+        }
+        guard illustrationState == .ready else { return nil }
+        return Figure3DSpec(premade: illustration?.scene.premade)
+    }
+
     /// For each step, what the 3D figure beside the solution shows there, read from the steps (`Figure3DSteps`).
     var figureStepPlan: [String?] {
-        guard illustrationState == .ready, let spec = Figure3DSpec(premade: illustration?.scene.premade), let cards = part?.cards else { return [] }
+        guard let spec = figure3DSpec, let cards = part?.cards else { return [] }
         return Figure3DSteps.plan(for: spec, steps: cards.map { ($0.latex, [$0.title, $0.note ?? ""].joined(separator: " ")) })
     }
 

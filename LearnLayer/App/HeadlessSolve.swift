@@ -161,7 +161,12 @@ enum HeadlessSolve {
             write(SignTableView(table: table).padding(24), to: output)
         case .space(let space):
             result.figureKind = "space"
-            write(SpaceFigureView(figure: space), to: output)
+            if Space3DScene(space) != nil {
+                result.is3D = true
+                guard render3D(Figure3DSpec(id: Figure3DSpec.spaceType, shape: .space(space)), to: output) else { finish("3D snapshot failed") }
+            } else {
+                write(SpaceFigureView(figure: space), to: output)
+            }
         case .drawing(let drawing):
             let scene = drawing.scene
             result.figureKind = "drawing"
@@ -219,6 +224,7 @@ enum HeadlessSolve {
         var distance: Float = 10
         var circuit: Circuit3DController?
         var generic: GenericFigure3DController?
+        var space: Space3DController?
         if case .circuit(let netlist) = spec.shape {
             let controller = Circuit3DController(spec: netlist)
             controller.apply(hooks: Self.debugHooks, reduceMotion: Self.debugHooks == nil)
@@ -231,6 +237,12 @@ enum HeadlessSolve {
                 let p = tilt.simdTransform * SIMD4(corner, 1)
                 return max(needed, p.z + abs(p.x) / tanH, p.z + abs(p.y) / tanV)
             }
+        } else if case .space(let figure) = spec.shape, let model = Space3DScene(figure) {
+            spin.simdEulerAngles = SIMD3(0, -0.55, 0)
+            let controller = Space3DController(model: model)
+            controller.apply(hooks: Self.debugHooks, reduceMotion: true)
+            spin.addChildNode(controller.root)
+            space = controller
         } else if case .generic(let solid) = spec.shape {
             spin.simdEulerAngles = SIMD3(0, -0.55, 0)
             let controller = GenericFigure3DController(solid: solid)
@@ -256,7 +268,7 @@ enum HeadlessSolve {
             }
         }
         let image = renderer.snapshot(atTime: time, with: size, antialiasingMode: .multisampling4X)
-        withExtendedLifetime((circuit, generic)) {}
+        withExtendedLifetime((circuit, generic, space)) {}
         guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return false }
         save(cgImage, to: output)
         return true

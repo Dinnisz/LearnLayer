@@ -431,7 +431,12 @@ struct SolutionFigureView: View {
                 // The figure the steps are about: the tutor's body points at each step's part of it.
                 IllustrationView(scene: drawing, revealed: revealed, step: step, playsWhenVisible: onScreen, followsFocus: true)
             case .space(let space):
-                SpaceFigureView(figure: space, step: step)
+                // In real 3D, so the mascot can raise and turn it; the flat drawing when it can't be built.
+                if Space3DScene(space) != nil {
+                    Figure3DPanelSlot(spec: Figure3DSpec(id: Figure3DSpec.spaceType, shape: .space(space)), title: "", followsFocus: true)
+                } else {
+                    SpaceFigureView(figure: space, step: step)
+                }
             }
         }
         .onAppear { onScreen = true }

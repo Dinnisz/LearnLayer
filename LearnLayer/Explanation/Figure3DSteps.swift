@@ -19,9 +19,48 @@ enum Figure3DSteps {
         case .generic(let solid):
             let order = GenericSolidBuilder.build(solid)?.order ?? []
             return steps.map { solidPart(for: $0.formula + " " + $0.words, among: order) }
+        case .space(let figure):
+            guard let model = Space3DScene(figure) else { return steps.map { _ in nil } }
+            return steps.map { spaceParts(formula: $0.formula, words: $0.words, in: model) }
         default:
             return steps.map { _ in nil }
         }
+    }
+
+    /// What a step of analytic geometry is about: the points and edges its formula names (A, \overrightarrow{AB}),
+    /// the plane, the line, the normal vector, the meeting point; nil when it names none of them.
+    static func spaceParts(formula: String, words: String, in model: Space3DScene) -> String? {
+        let parts = Set(model.parts)
+        // Words inside \text{} are words, not names.
+        let maths = formula.replacingOccurrences(of: #"\\text\{[^}]*\}"#, with: " ", options: .regularExpression)
+        let text = (words + " " + formula).folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        var found: [String] = []
+        func add(_ name: String) { if parts.contains(name), !found.contains(name) { found.append(name) } }
+        // Edges and vectors between two named points: \overrightarrow{AB}, [AB], AB.
+        let names = model.figure.points.map(\.name).sorted { $0.count > $1.count }
+        if let pairs = try? NSRegularExpression(pattern: #"(?:overrightarrow\{|vec\{|\[)?([A-Z][0-9']?)([A-Z][0-9']?)(?:\}|\])?"#) {
+            for match in pairs.matches(in: maths, range: NSRange(maths.startIndex..., in: maths)) {
+                guard let r1 = Range(match.range(at: 1), in: maths), let r2 = Range(match.range(at: 2), in: maths) else { continue }
+                let a = String(maths[r1]), b = String(maths[r2])
+                guard names.contains(a), names.contains(b) else { continue }
+                if parts.contains(a + b) { add(a + b) } else if parts.contains(b + a) { add(b + a) } else { add(a); add(b) }
+            }
+        }
+        // Single points: a capital name standing alone in the formula ("A(1, 2, 3)", "V =").
+        if let single = try? NSRegularExpression(pattern: #"(?<![A-Za-z\\])([A-Z][0-9']?)(?![A-Za-z])"#) {
+            for match in single.matches(in: maths, range: NSRange(maths.startIndex..., in: maths)) {
+                if let r = Range(match.range(at: 1), in: maths), names.contains(String(maths[r])) { add(String(maths[r])) }
+            }
+        }
+        if ["normal", "\\vec{n}", "\\vec n", "\\overrightarrow{n}"].contains(where: text.contains) { add(Space3DScene.normal); add(Space3DScene.plane) }
+        if text.contains("interse") || text.contains("intersect") { add(Space3DScene.line); add(Space3DScene.plane); add(Space3DScene.intersection) }
+        if text.contains("plano") || text.contains("plane") || maths.range(of: #"[xyz]\s*[+-].*[xyz].*=\s*0"#, options: .regularExpression) != nil {
+            add(Space3DScene.plane)
+        }
+        if text.contains("reta") || text.contains("recta") || text.contains(" line") || maths.contains("(x,y,z)") || maths.contains("(x, y, z)") {
+            add(Space3DScene.line)
+        }
+        return found.isEmpty ? nil : found.joined(separator: ",")
     }
 
     /// The solid's part a step works with, from its words: the disc or washer (the radii), the
