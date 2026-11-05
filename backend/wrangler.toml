@@ -88,7 +88,7 @@ SPEND_KILL_MICROS = "2000000"
 SPEND_KILL_SWITCH = "0"
 RATE_USER_PER_MINUTE = "30"
 RATE_IP_PER_MINUTE = "90"
-AUTH_PER_HOUR = "8"
+AUTH_PER_HOUR = "30"
 SITE_ORIGIN = "https://learnlayer-api-test.dinnisz.workers.dev"
 # Paddle sandbox: Plus is PADDLE_PRICE_MONTHLY / _YEARLY, Pro is PADDLE_PRICE_PRO_*.
 # The client token is Paddle.js's public token. PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET are secrets.

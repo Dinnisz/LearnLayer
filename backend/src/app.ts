@@ -521,7 +521,8 @@ async function limitAuth(c: AuthContext): Promise<Response | null> {
   const config = loadConfig(c.env);
   const ip = c.req.header("cf-connecting-ip") ?? "local";
   const limit = await postGate(c.env, `auth-ip:${ip}`, "/rate", { limit: config.authPerHour, windowMs: 60 * 60 * 1000 });
-  if (!limit.ok) return fail(c, 429, "rate_limited", "Too many attempts. Wait a minute and try again.");
+  // The window is an hour: the message says so rather than "a minute".
+  if (!limit.ok) return fail(c, 429, "rate_limited", "Too many sign-in attempts. Try again in an hour.");
   return null;
 }
 
