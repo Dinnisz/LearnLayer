@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import Testing
@@ -133,10 +134,98 @@ struct FastTranscriptionTests {
         #expect(FastTranscription.share(of: [1, 2, 3]) == nil)
     }
 
+    @Test func aLineInBareLatexIsMarkedAsMaths() throws {
+        // A formula block is left as it came: the renderer typesets it whole.
+        let bare = #"{"question":[{"type":"formula","text":"\\frac{1}{x}","box":null,"caption":null}]}"#
+        let found = try #require(FastTranscription.transcription(fromContent: bare))
+        #expect(found.blocks[0].text == #"\frac{1}{x}"#)
+        // A text block: only when it is all maths, never a sentence with a command in it.
+        let line = try #require(FastTranscription.transcription(fromContent: #"[{"type":"text","text":"g(x) = \\frac{x}{1+x^2}","box":null,"caption":null},{"type":"text","text":"Seja \\alpha o ângulo","box":null,"caption":null}]"#))
+        #expect(line.blocks[0].text == #"$g(x) = \frac{x}{1+x^2}$"#)
+        #expect(line.blocks[1].text == #"Seja \alpha o ângulo"#)
+    }
+
+    @MainActor @Test func aPiecewiseFormulaBlockIsTypesetNotWrittenOut() throws {
+        let latex = #"f(x) = \begin{cases} \operatorname{arcsen}\left(\frac{x}{1+x^2}\right), & \text{se } x < 0, \\ (\cosh x)^{\frac{1}{x}}, & \text{se } x > 0. \end{cases}"#
+        for text in [latex, "$" + latex + "$", "$$" + latex + "$$"] {
+            let transcription = QuestionTranscription(blocks: [.init(type: "formula", text: text)])
+            let rendered = try #require(RenderedQuestion.make(transcription, picture: nil, detected: [], width: 500, pictureWidth: 500))
+            #expect(rendered.typesetFormulaCount == 1, "\(text)")
+            #expect(!rendered.plainText.contains("$"))
+        }
+        // As the app calls it for a PDF part: the stem, the formula and the part, with boxes, the area's picture,
+        // and the panel's width and type size.
+        let picture = NSImage(size: CGSize(width: 451, height: 220), flipped: false) { rect in
+            NSColor.white.setFill(); rect.fill(); return true
+        }
+        let jpeg = try #require(picture.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0) }?.representation(using: .jpeg, properties: [:]))
+        let reading = QuestionTranscription(blocks: [
+            .init(type: "text", text: #"3. Considere a função $f : \mathbb{R} \setminus \{0\} \to \mathbb{R}$ definida por"#, box: [0.15, 0, 0.47, 0.07]),
+            .init(type: "formula", text: "$" + latex + "$", box: [0.34, 0.13, 0.55, 0.28]),
+            .init(type: "text", text: #"(ii) A função $f$ é diferenciável em $\mathbb{R} \setminus \{0\}$? Justifique."#, box: [0.21, 0.52, 0.72, 0.25]),
+        ])
+        let rendered = try #require(RenderedQuestion.make(reading, picture: jpeg, detected: [], width: 520, pictureWidth: 451, fontSize: 15))
+        #expect(rendered.typesetFormulaCount == 1)
+        #expect(!rendered.plainText.contains("arcsen (x/"))
+    }
+
+    /// Pix2Text's reading of "3. Considere a função f definida por" (teste1a-CDI-1s-2223.pdf), as it was kept.
+    private static let pix2TextPiecewise = #"$f ( x ) = { \left\{ \begin{array} { l l } { \displaystyle { \frac { \pi \cos \left( e ^ { \frac { 1 } { x } } \right) } { 2 } } , } & { \mathrm { ~ s e ~ } x < 0 . } \\ { \arctan \left( \displaystyle { \frac { 1 } { x ^ { 2 } } } \right) , } & { \mathrm { ~ s e ~ } x > 0 ; } \end{array} \right. }$"#
+
+    @MainActor @Test func aFormulaReadersPiecewiseArrayIsTypesetAsCases() throws {
+        let normalized = LatexText.normalized(Self.pix2TextPiecewise.replacingOccurrences(of: "$", with: ""))
+        #expect(normalized.contains(#"\begin{cases}"#) && normalized.contains(#"\end{cases}"#))
+        #expect(!normalized.contains("array") && !normalized.contains("displaystyle") && !normalized.contains("~"))
+        let reading = QuestionTranscription(blocks: [
+            .init(type: "text", text: "3. Considere a função $f$ definida por"),
+            .init(type: "formula", text: Self.pix2TextPiecewise),
+        ])
+        #expect(RenderedQuestion.untypesetMath(in: reading) == nil)
+        let rendered = try #require(RenderedQuestion.make(reading, picture: nil, detected: [], width: 520, pictureWidth: 520, fontSize: 15))
+        // Typeset as one formula, not written out (`plainText` keeps a formula's source LaTeX, for quotes to be found in).
+        #expect(rendered.typesetFormulaCount == 1)
+    }
+
+    private static let undrawable = #"{"question":[{"type":"text","text":"3. Considere a função f definida por","box":null,"caption":null},{"type":"formula","text":"f(x) = \\unknowncommand{x}","box":null,"caption":null}]}"#
+
+    @MainActor @Test func mathTheRendererCantDrawIsNeverShownKeptOrAccepted() async throws {
+        let reading = try #require(FastTranscription.transcription(fromContent: Self.undrawable))
+        // Not written out as stripped LaTeX: nothing is typeset, and the app shows the placeholder or the crop.
+        #expect(RenderedQuestion.untypesetMath(in: reading) != nil)
+        #expect(RenderedQuestion.make(reading, picture: nil, detected: [], width: 520, pictureWidth: 520) == nil)
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; return Self.undrawable }) {
+            // The cloud's reading is a failed one: not kept, not returned.
+            let images = picture()
+            #expect(await FastTranscription.transcription(for: images) == nil)
+            #expect(FastTranscription.cachedTranscription(for: images) == nil)
+            #expect(calls.value == 1)
+            // Nor kept when the Mac read it ahead.
+            let ahead = picture()
+            FastTranscription.store(reading, for: ahead)
+            #expect(FastTranscription.cachedTranscription(for: ahead) == nil)
+            // A click's reading is not accepted: no reading, so the crop stands in.
+            let found = await QuestionReading.read(
+                images: picture(), pieces: [], referenceText: nil, useLocal: false, useCloud: true, rejection: { _ in nil }
+            )
+            #expect(found == nil)
+        }
+    }
+
     @Test func aReplyWithNoQuestionInItIsNothing() {
         #expect(FastTranscription.transcription(fromContent: "I cannot help with that.") == nil)
         #expect(FastTranscription.transcription(fromContent: #"{"answer":"42"}"#) == nil)
         #expect(FastTranscription.transcription(fromContent: #"{"question":[]}"#)?.isUsable == false)
+    }
+
+    @Test func theFastModelIsToldToReadOnlyThePictureInItsOwnWords() {
+        let prompt = FastTranscription.system
+        #expect(prompt.contains("Transcribe only what is in the picture"))
+        #expect(prompt.contains("never add a part"))
+        #expect(prompt.contains("\"arcsen\""))
+        #expect(prompt.contains("never \"sin\", \"arcsin\" or \"arcsec\""))
+        // Readings saved under the old prompt are not reused.
+        #expect(FastTranscription.promptVersion == "fq4")
     }
 
     @Test func theFastModelIsPricedAsTheCheapModelItIs() {
@@ -281,6 +370,31 @@ struct FastTranscriptionTests {
         }
     }
 
+    @Test func aReadingAheadThatFailedStillLetsAClickAsk() async throws {
+        struct Offline: Error {}
+        let calls = Counter(), offline = Counter()
+        try await scripted(fast: { _ in
+            calls.value += 1
+            if offline.value > 0 { throw Offline() }
+            return Self.fastReply
+        }) {
+            let images = picture()
+            offline.value = 1
+            // The PDF read ahead (the reader's, or Preview's in front) while the provider failed.
+            await QuestionReading.$isPrereading.withValue(true) { _ = await FastTranscription.transcription(for: images) }
+            #expect(calls.value == 1)
+            // Read ahead again: not asked.
+            await FastTranscription.prefetch([images])
+            await QuestionReading.$isPrereading.withValue(true) { _ = await FastTranscription.transcription(for: images) }
+            #expect(calls.value == 1)
+            // The click asks once, and its reading is kept for the next.
+            offline.value = 0
+            #expect(await FastTranscription.transcription(for: images)?.isUsable == true)
+            #expect(await FastTranscription.cachedTranscription(for: images)?.isUsable == true)
+            #expect(calls.value == 2)
+        }
+    }
+
     @Test func aSavedSolveHasTheQuestionSoTheFastModelIsNotAsked() async throws {
         let calls = Counter()
         try await scripted(fast: { _ in calls.value += 1; return Self.fastReply }) {
@@ -351,6 +465,264 @@ struct FastTranscriptionTests {
             try await settled(session)
             #expect(calls.value == 0)
             #expect(handover.text?.contains("(solve)") == true)
+        }
+    }
+
+    // MARK: The clicked part
+
+    private static let partThree = #"{"type":"text","text":"3. Considere a função f definida por","box":[0,0,1000,300],"caption":null}"#
+    private static let readsPartThree = #"{"question":[\#(partThree),{"type":"text","text":"(iii) Averigue a existência de extremos locais de $f$ em $x < 0$.","box":[0,300,1000,600],"caption":null}]}"#
+    private static let readsPartTwo = #"{"question":[\#(partThree),{"type":"text","text":"(ii) A função f é diferenciável? Determine f' em $x < 0$.","box":[0,300,1000,600],"caption":null}]}"#
+
+    @Test func aReadingIsOfThePartWhoseLabelItCarriesAndOfNoOther() throws {
+        let three = try #require(FastTranscription.transcription(fromContent: Self.readsPartThree))
+        let two = try #require(FastTranscription.transcription(fromContent: Self.readsPartTwo))
+        #expect(three.partLabels == ["iii"])
+        #expect(two.partLabels == ["ii"])
+        #expect(two.isOf(part: "ii"))
+        #expect(!three.isOf(part: "ii"))
+        // Nothing to check for a whole question.
+        #expect(three.isOf(part: nil))
+        // Two parts in one reading, or no label at all, is not the clicked part's.
+        #expect(!QuestionTranscription(blocks: two.blocks + [.init(type: "text", text: "(iii) Averigue.")]).isOf(part: "ii"))
+        #expect(!QuestionTranscription(blocks: [.init(type: "text", text: "A função f é diferenciável?")]).isOf(part: "ii"))
+        // "3(ii)" and "ii)" open a part; "f (x) = …", an option "A) …" and a "(i)" quoted mid-line do not.
+        #expect(QuestionTranscription(blocks: [.init(type: "text", text: "3(ii) Determine f'.")]).partLabels == ["ii"])
+        #expect(QuestionTranscription(blocks: [.init(type: "text", text: "ii) Determine f'.")]).partLabels == ["ii"])
+        #expect(QuestionTranscription(blocks: [.init(type: "text", text: "f (x) = x, se x > 0\nA) 2\nUse o resultado de (i).")]).partLabels.isEmpty)
+        #expect(QuestionTranscription.part(ofLabel: "3(ii)", group: "3") == "ii")
+        #expect(QuestionTranscription.part(ofLabel: "3", group: "3") == nil)
+    }
+
+    @Test func aReadingOfAnotherPartIsAskedForOnceMoreAndTheRightOneIsKept() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in
+            calls.value += 1
+            return calls.value == 1 ? Self.readsPartThree : Self.readsPartTwo
+        }) {
+            let images = picture()
+            let found = await FastTranscription.transcription(for: images, accepting: { $0.isOf(part: "ii") })
+            #expect(found?.partLabels == ["ii"])
+            #expect(calls.value == 2)
+            // The accepted retry is saved in place of the reading set aside.
+            #expect(await FastTranscription.transcription(for: images)?.partLabels == ["ii"])
+            #expect(calls.value == 2)
+        }
+    }
+
+    @Test func aReadingMissingTheNumbersIsAskedForOnceMoreAndTheGoodOneIsShownAndKept() async throws {
+        let stemOnly = #"{"question":[{"type":"text","text":"Calcula no circuito (fast).","box":[0,0,1000,200],"caption":null}]}"#
+        let calls = Counter()
+        try await scripted(fast: { _ in
+            calls.value += 1
+            return calls.value == 1 ? stemOnly : Self.fastReply
+        }) {
+            let images = picture()
+            let session = QuestionSession(question: question(), images: images, isPicture: true, subject: "")
+            let handover = listening(session, accepting: { $0.isUsable && $0.agrees(withReading: Self.ocr) })
+            let missed = Counter()
+            session.onFastTranscriptionMissed = { missed.value += 1 }
+            session.openQuietly()
+            try await wait(missed.value > 0 || !handover.received.isEmpty)
+            #expect(missed.value == 0)
+            #expect(handover.text?.contains("(fast)") == true && handover.text?.contains("12") == true)
+            #expect(calls.value == 2)
+            // Saved: opening it again asks nothing and finds the good reading.
+            FastTranscription.resetForTesting()
+            #expect(await FastTranscription.transcription(for: images)?.agrees(withReading: Self.ocr) == true)
+            #expect(calls.value == 2)
+        }
+    }
+
+    @Test func aReadingOfAnotherPartTwiceIsNothing() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; return Self.readsPartThree }) {
+            let found = await FastTranscription.transcription(for: picture(), accepting: { $0.isOf(part: "ii") })
+            #expect(found == nil)
+            #expect(calls.value == 2)
+        }
+    }
+
+    @Test func theSessionShowsOnlyTheClickedPartsReading() async throws {
+        let calls = Counter()
+        try await scripted(solveDelay: 0.6, fast: { _ in
+            calls.value += 1
+            return calls.value == 1 ? Self.readsPartThree : Self.readsPartTwo
+        }) {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            session.fastTranscriptionPart = "ii"
+            let handover = listening(session)
+            session.load()
+            try await wait(!handover.received.isEmpty)
+            #expect(handover.text?.contains("(ii) A função") == true)
+            #expect(handover.text?.contains("(iii)") == false)
+            try await settled(session)
+            #expect(handover.received.count == 1)
+        }
+    }
+
+    // MARK: Speed
+
+    @Test func theOnClickCallAsksTheQuickestProviderStreamsAndNeverThinks() async throws {
+        try await scripted(fast: nil) {
+            #expect(await FastTranscription.transcription(for: picture())?.isUsable == true)
+            let body = try #require(CountingURLProtocol.requests.first { $0.model == FastTranscription.model }?.body)
+            #expect((body["provider"] as? [String: Any])?["sort"] as? String == "latency")
+            #expect((body["provider"] as? [String: Any])?["allow_fallbacks"] as? Bool == true)
+            let reasoning = try #require(body["reasoning"] as? [String: Any])
+            #expect(reasoning["enabled"] as? Bool == false)
+            #expect(reasoning["exclude"] as? Bool == true)
+            #expect(body["max_tokens"] as? Int == FastTranscription.maxTokens)
+            #expect(body["stream"] as? Bool == true)
+        }
+    }
+
+    @Test func aBusyQuickestProviderIsAskedOnceMoreWithDefaultRouting() async throws {
+        try await scripted(fast: nil) {
+            CountingURLProtocol.refuseNext(1, status: 429, message: "Provider returned error")
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            let handover = listening(session, accepting: { $0.isUsable && $0.agrees(withReading: Self.ocr) })
+            let missed = Counter()
+            session.onFastTranscriptionMissed = { missed.value += 1 }
+            session.openQuietly()
+            try await wait(missed.value > 0 || !handover.received.isEmpty)
+            #expect(missed.value == 0)
+            #expect(handover.received.count == 1)
+            let fast = CountingURLProtocol.requests.filter { $0.model == FastTranscription.model }
+            #expect(fast.count == 2)
+            #expect((fast.first?.body["provider"] as? [String: Any])?["sort"] as? String == "latency")
+            #expect(fast.last?.body["provider"] == nil)
+            #expect(fast.last?.body["stream"] as? Bool == true)
+        }
+    }
+
+    @Test func aRefusalThatIsNotABusyProviderIsNotAskedAgain() async throws {
+        try await scripted(fast: nil) {
+            CountingURLProtocol.refuseNext(1, status: 400, message: "Bad request")
+            #expect(await FastTranscription.transcription(for: picture()) == nil)
+            #expect(CountingURLProtocol.requests.filter { $0.model == FastTranscription.model }.count == 1)
+        }
+    }
+
+    @Test func theSolveIsNotSentToTheQuickestProvider() async throws {
+        try await scripted {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            _ = listening(session)
+            session.load()
+            try await settled(session)
+            let solve = try #require(CountingURLProtocol.requests.first { $0.kind == "solution" })
+            #expect(solve.body["provider"] == nil)
+        }
+    }
+
+    @Test func aModelThatMustThinkKeepsItsBudget() {
+        var body: [String: Any] = ["reasoning": OpenRouterClient.reasoning(budget: nil, required: true, maxTokens: FastTranscription.maxTokens)]
+        OpenRouterClient.tuneForLatency(&body)
+        #expect((body["reasoning"] as? [String: Any])?["exclude"] == nil)
+        #expect((body["provider"] as? [String: Any])?["sort"] as? String == "latency")
+    }
+
+    private func jpeg(width: Int, height: Int) throws -> Data {
+        let context = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        context.setFillColor(.white)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let image = try #require(context.makeImage())
+        return try #require(NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.9]))
+    }
+
+    private final class Sent: @unchecked Sendable {
+        var images: [Data] = []
+    }
+
+    @Test func picturesLargerThanTheCapAreScaledDownBeforeTheyAreSent() async throws {
+        let stem = try jpeg(width: 1190, height: 187), line = try jpeg(width: 1190, height: 39), small = try jpeg(width: 800, height: 120)
+        let fitted = FastTranscription.fitted([stem, line, small])
+        let sizes = fitted.compactMap(NSBitmapImageRep.init(data:)).map { [$0.pixelsWide, $0.pixelsHigh] }
+        #expect(sizes.count == 3)
+        #expect(sizes.first?.first == 1000 && abs((sizes.first?.last ?? 0) - 157) <= 1)
+        #expect(sizes.dropFirst().first?.first == 1000 && abs((sizes.dropFirst().first?.last ?? 0) - 33) <= 1)
+        // One that fits, or anything that is not a picture, goes as it is.
+        #expect(fitted.last == small)
+        #expect(FastTranscription.fitted([Data("not a picture".utf8)]) == [Data("not a picture".utf8)])
+        let sent = Sent()
+        try await scripted(fast: { images in sent.images = images; return Self.fastReply }) {
+            _ = await FastTranscription.transcription(for: [stem, line])
+            #expect(sent.images.count == 2)
+            #expect(sent.images.compactMap(NSBitmapImageRep.init(data:)).allSatisfy { max($0.pixelsWide, $0.pixelsHigh) <= 1000 })
+        }
+    }
+
+    @Test func theReplyIsReadAsSoonAsItsQuestionArrayCloses() async throws {
+        let closed = #"{"question":[{"type":"text","text":"Calcula 12.","box":null,"caption":null}]"#
+        #expect(FastTranscription.closedQuestion(in: #"{"question":[{"type":"text","text":"Calcula"#) == nil)
+        #expect(FastTranscription.closedQuestion(in: #"{"question":[{"type":"text","text":"Calcula 12.","box":[1,2,3,4]"#) == nil)
+        #expect(FastTranscription.closedQuestion(in: #"{"question":[{"type":"text","text":"Calcula 12.","box":null,"caption":null}"#) == nil)
+        #expect(FastTranscription.closedQuestion(in: closed) != nil)
+        let start = Date()
+        let content = try await FastTranscription.firstWholeQuestion { onContent in
+            onContent(closed)
+            try await Task.sleep(for: .seconds(3))
+            return closed + "}"
+        }
+        #expect(Date().timeIntervalSince(start) < 1)
+        #expect(FastTranscription.transcription(fromContent: content)?.plainText == "Calcula 12.")
+    }
+
+    /// Opens a question quietly (no choice yet) with the fast model scripted: whether the app heard of a miss,
+    /// how many readings it was handed, and whether anything else was asked meanwhile.
+    private func openedQuietly(fast: @escaping ([Data]) async throws -> String) async throws -> (missed: Bool, received: Int, otherCalls: Int) {
+        var result = (missed: false, received: 0, otherCalls: 0)
+        try await scripted(fast: fast) {
+            let session = QuestionSession(question: question(), images: picture(), isPicture: true, subject: "")
+            let handover = listening(session, accepting: { $0.isUsable && $0.agrees(withReading: Self.ocr) })
+            let missed = Counter()
+            session.onFastTranscriptionMissed = { missed.value += 1 }
+            session.openQuietly()
+            try await wait(missed.value > 0 || !handover.received.isEmpty)
+            try await Task.sleep(for: .milliseconds(100))
+            result = (missed.value > 0, handover.received.count, CountingURLProtocol.requests.count)
+        }
+        return result
+    }
+
+    @Test func theAppHearsAtOnceWhenTheFastReadingFailsOrIsSetAsideSoTheCropCanStandIn() async throws {
+        struct Offline: Error {}
+        let wrongDigits = #"{"question":[{"type":"text","text":"Calcula 18 e 80 e 9 no circuito (fast).","box":[0,0,1000,200],"caption":null}]}"#
+        let failed = try await openedQuietly { _ in throw Offline() }
+        #expect(failed.missed && failed.received == 0)
+        let rejected = try await openedQuietly { _ in wrongDigits }
+        #expect(rejected.missed && rejected.received == 0)
+        let shown = try await openedQuietly { _ in Self.fastReply }
+        #expect(!shown.missed && shown.received == 1)
+        // The reading starts at the click and waits on nothing: no classifier, no solve.
+        #expect(failed.otherCalls == 0 && rejected.otherCalls == 0 && shown.otherCalls == 0)
+    }
+
+    @Test func aPageIsReadAheadTwoAtATimeOnceEachAndAClickJoinsOrFindsIt() async throws {
+        let calls = Counter(), running = Counter(), most = Counter()
+        try await scripted(fast: { _ in
+            calls.value += 1
+            running.value += 1
+            most.value = max(most.value, running.value)
+            try await Task.sleep(for: .milliseconds(150))
+            running.value -= 1
+            return Self.fastReply
+        }) {
+            let a = picture(), b = picture(), c = picture()
+            let ahead = Task { await FastTranscription.prefetch([a, b, c, a]) }
+            // A click on one still on its way joins that call.
+            try await Task.sleep(for: .milliseconds(40))
+            #expect(await FastTranscription.transcription(for: a)?.isUsable == true)
+            await ahead.value
+            #expect(calls.value == 3)
+            #expect(most.value <= FastTranscription.prefetchWidth)
+            // Opened later: already read, nothing asked; reading the page ahead again asks nothing either.
+            for images in [a, b, c] { #expect(await FastTranscription.transcription(for: images)?.isUsable == true) }
+            await FastTranscription.prefetch([a, b, c])
+            #expect(calls.value == 3)
         }
     }
 

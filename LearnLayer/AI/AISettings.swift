@@ -10,6 +10,9 @@ enum AISettings {
     static let defaultModel = "anthropic/claude-haiku-5.5"
     /// Used for "Explain better", and when the default model's maths fails the checks.
     static let strongModel = "anthropic/claude-sonnet-5.5"
+    /// The mascot's lesson on a solved question («Explica-me» and a doubt): cheap, with Sonnet behind it
+    /// when its reply cannot be played or skips a step of the solution.
+    static let lessonModel = "deepseek/deepseek-v4.1-flash"
     static let modelKey = "openRouterModel"
     static let figureModelKey = "openRouterFigureModel"
     static let speechModelKey = "openRouterSpeechModel"

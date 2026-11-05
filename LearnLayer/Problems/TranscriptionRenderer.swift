@@ -44,6 +44,8 @@ final class RenderedQuestion {
 
     private var texts: [TextBlock] = []
     private var formulas: [FormulaBlock] = []
+    /// How many formula blocks were typeset (not written out as words).
+    var typesetFormulaCount: Int { formulas.count }
     /// A figure crop: where it is in the picture, and where it is drawn.
     private var figures: [(source: CGRect, drawn: CGRect)] = []
     /// Where each block that knows its place in the picture is drawn.
@@ -156,7 +158,9 @@ final class RenderedQuestion {
         _ transcription: QuestionTranscription, picture: Data?, detected: [CGRect], width: CGFloat, pictureWidth: CGFloat,
         fontSize: CGFloat = 18, vector: VectorFigureLookup? = nil
     ) -> RenderedQuestion? {
-        guard transcription.isUsable else { return nil }
+        // Maths SwiftMath can't draw is never written out as its stripped LaTeX: nothing is typeset, and the
+        // caller shows the placeholder or the crop.
+        guard transcription.isUsable, untypesetMath(in: transcription) == nil else { return nil }
         let source = picture.flatMap { NSBitmapImageRep(data: $0)?.cgImage }
         let margin: CGFloat = 6, spacing: CGFloat = 12
         let inner = max(160, width - 2 * margin)
@@ -249,10 +253,11 @@ final class RenderedQuestion {
                     size: CGSize(width: drawn.width + 12, height: drawn.height + 12 + (caption == nil ? 0 : 22)), box: block.rect, source: padded
                 ))
             case "formula":
-                guard let latex = block.text, !latex.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
-                let source = latex
+                // A formula block is maths throughout; `$…$` / `$$…$$` around it are only marks.
+                guard let source = block.text?.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespacesAndNewlines),
+                      !source.isEmpty else { continue }
                 guard let math = mathImage(source, size: fontSize * 1.2, mode: .display) else {
-                    // Not drawable: the words, never the raw LaTeX.
+                    // Mostly words (`untypesetMath` has turned away anything else): written as words.
                     let words = LatexText.unicode(source)
                     append(words, as: block, font: font, paragraph: paragraph, inner: inner, plain: &plain, items: &items)
                     continue
@@ -437,10 +442,37 @@ final class RenderedQuestion {
 
     private enum MathMode { case text, display }
 
+    /// The first piece of maths in `transcription` that SwiftMath can't draw (a formula block, or `$…$` in a line);
+    /// nil when all of it can. Mostly words (`LatexText.isProse`) are written as words, which is no failure. A
+    /// reading with such maths is not shown, kept or accepted (`QuestionReading`, `FastTranscription`).
+    static func untypesetMath(in transcription: QuestionTranscription) -> String? {
+        for block in transcription.blocks where !block.isFigure {
+            guard let text = block.text else { continue }
+            if block.type == "formula" {
+                let source = text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !source.isEmpty, mathImage(source, size: 18, mode: .display) == nil, !isWords(source) { return source }
+                continue
+            }
+            let parts = text.components(separatedBy: "$")
+            for (index, part) in parts.enumerated() where index % 2 == 1 && index < parts.count - (parts.count % 2 == 0 ? 1 : 0) {
+                guard !part.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
+                if mathImage(part, size: 18, mode: .text) == nil, !isWords(part) { return part }
+            }
+        }
+        return nil
+    }
+
+    /// LaTeX that is mostly words, written as words rather than typeset.
+    private static func isWords(_ latex: String) -> Bool {
+        LatexText.isProse(MathView.withAccents(LatexText.normalized(latex)))
+    }
+
     /// The formula drawn by SwiftMath, in white; nil if it can't be (an error, or LaTeX that
     /// would trip the typesetter's assertion).
     private static func mathImage(_ latex: String, size: CGFloat, mode: MathMode) -> NSImage? {
         #if canImport(SwiftMath)
+        // \arcsen, \sen, \tg (what \operatorname{arcsen} is normalized to) are ours, not SwiftMath's.
+        MathSymbols.register()
         let cleaned = MathView.withAccents(LatexText.normalized(latex))
         guard !cleaned.isEmpty, !LatexText.wouldTripTypesetter(cleaned), !LatexText.isProse(cleaned) else { return nil }
         let math = MTMathImage(
@@ -449,6 +481,24 @@ final class RenderedQuestion {
         let (error, image) = math.asImage()
         guard error == nil, let image, image.size.width > 0, image.size.height > 0 else { return nil }
         return image
+        #else
+        return nil
+        #endif
+    }
+
+    /// How far inline maths reaches under its baseline, in the picture `mathImage` draws for it (as tall as the
+    /// formula's ascent and descent); nil when that can't be told, and the formula is centred on the maths axis.
+    private static func mathDescent(_ latex: String, size: CGFloat, imageHeight: CGFloat) -> CGFloat? {
+        #if canImport(SwiftMath)
+        let label = MTMathUILabel(frame: .zero)
+        label.fontSize = size
+        label.labelMode = .text
+        label.latex = MathView.withAccents(LatexText.normalized(latex))
+        guard label.error == nil, label.mathList != nil else { return nil }
+        label.frame = CGRect(origin: .zero, size: label.fittingSize)
+        label.layout()
+        guard let display = label.displayList, abs(display.ascent + display.descent - imageHeight) < 1 else { return nil }
+        return display.descent
         #else
         return nil
         #endif
@@ -473,8 +523,10 @@ final class RenderedQuestion {
             blockPlain += part
             if isMath, let math = mathImage(part, size: font.pointSize * 1.12, mode: .text) {
                 let height = math.size.height
-                // Its middle on the maths axis, a quarter of an em over the baseline.
-                let up = font.pointSize * 0.25 - height / 2
+                // On the words' baseline, as TeX sets it ("$x = 0$" no lower than the text around it); else its
+                // middle on the maths axis, a quarter of an em over the baseline.
+                let up = mathDescent(part, size: font.pointSize * 1.12, imageHeight: height).map { -$0 }
+                    ?? font.pointSize * 0.25 - height / 2
                 let attachment = NSTextAttachment()
                 // An empty picture of its size keeps the gap; the formula is drawn into it afterwards.
                 attachment.image = NSImage(size: math.size)

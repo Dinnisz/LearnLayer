@@ -100,6 +100,8 @@ struct ModelRoutingTests {
         #expect(ModelPrice.rate(for: "google/gemini-3.8-flash").outputPerMillion == 4.125)
         #expect(ModelPrice.rate(for: "z-ai/glm-5.3-flash").inputPerMillion == 0.0052)
         #expect(ModelPrice.rate(for: "anthropic/claude-haiku-5.5").outputPerMillion == 0.5)
+        #expect(ModelPrice.rate(for: "deepseek/deepseek-v4.1-flash").inputPerMillion == 0.045)
+        #expect(ModelPrice.rate(for: AISettings.lessonModel).outputPerMillion == 0.50)
     }
 }
 

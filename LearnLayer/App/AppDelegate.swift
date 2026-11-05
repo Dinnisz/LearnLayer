@@ -68,6 +68,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await FastTranscriptionEvaluation.run() }
             return
         }
+        if TimeRead.isRequested {
+            Task { await TimeRead.run() }
+            return
+        }
+        if LocalOCREvaluation.isRequested {
+            DispatchQueue.main.async { MainActor.assumeIsolated { LocalOCREvaluation.run() } }
+            return
+        }
         if CropExplainEvaluation.isRequested {
             Task { await CropExplainEvaluation.run() }
             return
@@ -118,6 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DataMigration.moveOutOfSandboxContainerIfNeeded()
         launchLog.info("launch: screenCaptureAccess=\(CGPreflightScreenCaptureAccess(), privacy: .public) signedIn=\(SessionStore.hasRefreshToken, privacy: .public)")
         NotchPillController.shared.show()
+        // The formula model takes seconds to load: in the background now, not on the first question.
+        LocalQuestionReader.warmUp()
         // Does nothing unless memory sync is on and the student is signed in.
         BrainSyncController.shared.start()
         // The first-run card comes before anything that needs a permission.

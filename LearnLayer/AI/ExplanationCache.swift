@@ -86,6 +86,17 @@ final class DiskCache<Value: Codable> {
         save()
     }
 
+    /// Forgets an answer that turned out not to be one to keep.
+    func remove(_ key: String) {
+        loadIfNeeded()
+        guard entries?.removeValue(forKey: key) != nil, let fileURL else { return }
+        // Not `save()`: its merge would bring the entry back from the file.
+        if let data = try? Data(contentsOf: fileURL), var onDisk = try? JSONDecoder().decode([String: Entry].self, from: data),
+           onDisk.removeValue(forKey: key) != nil, let encoded = try? JSONEncoder().encode(onDisk) {
+            try? encoded.write(to: fileURL, options: .atomic)
+        }
+    }
+
     private func loadIfNeeded() {
         guard entries == nil else { return }
         guard let fileURL, let data = try? Data(contentsOf: fileURL),

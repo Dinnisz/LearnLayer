@@ -427,52 +427,93 @@ enum SelfTest {
         guard let data = try? Data(contentsOf: directory.appendingPathComponent("EvalLayout.json")),
               let items = try? JSONDecoder().decode([LayoutItem].self, from: data)
         else { return }
+        // Progress must show up while the run is going, not when it ends.
+        setvbuf(stdout, nil, _IONBF, 0)
+        print("layoutCheck: \(items.count) items, output \(output.path)")
         await pause(1.5)
         for (index, item) in items.enumerated() {
+            print("layoutCheck [\(index + 1)/\(items.count)] \(item.label): opening \(item.pdf)")
             reader.open(directory.appendingPathComponent(item.pdf))
-            NSApp.activate()
-            guard let window = reader.pdfView?.window else { continue }
-            window.makeKeyAndOrderFront(nil)
+            // A window that is not on screen swallows the click and the run stalls.
+            guard let window = await visibleReaderWindow(reader: reader, timeout: 10) else {
+                print("layoutCheck \(item.label): SKIP, no visible reader window after 10 s")
+                continue
+            }
             let frame = window.frame
             window.setFrame(CGRect(x: frame.minX, y: frame.minY, width: item.width, height: 820), display: true)
             await pause(1.0)
             guard let page = reader.pdfView?.document?.page(at: item.page),
                   let question = QuestionDetector.questions(on: page).first(where: { $0.label == item.label })
-            else { continue }
+            else {
+                print("layoutCheck \(item.label): SKIP, question not found on page \(item.page)")
+                continue
+            }
             reader.pdfView?.go(to: question.bounds, on: page)
             await pause(0.6)
+            print("layoutCheck \(item.label): clicking")
             click(reader: reader, pointOnPage: CGPoint(x: question.labelBounds.midX, y: question.labelBounds.midY), pageIndex: item.page)
             await pause(1.0)
             print("layoutCheck \(item.label): opened=\(reader.question != nil) label=\(question.labelBounds) page=\(item.page)")
             let session = reader.question?.session as? QuestionSession
-            switch item.show ?? "solution" {
-            case "options": break
-            case "draw":
+            let show = item.show ?? "solution"
+            if show != "options" {
+                print("layoutCheck \(item.label): waiting for solution")
                 session?.choose(.solution)
-                for _ in 0..<300 where session?.solution == nil { await pause(0.5) }
-                // The snapshot shows the whole solution, not the steps still coming in.
-                session?.finishCascade()
-                session?.toggleIllustration()
-                for _ in 0..<120 where session?.illustrationState == .loading { await pause(0.5) }
-            case "timing":
-                session?.choose(.solution)
-                for _ in 0..<300 where session?.solution == nil { await pause(0.5) }
-                // The snapshot shows the whole solution, not the steps still coming in.
-                session?.finishCascade()
-                for _ in 0..<20 where session?.hasMoreSolution == true { session?.nextStep() }
-            default:
-                session?.choose(.solution)
-                for _ in 0..<300 where session?.solution == nil { await pause(0.5) }
-                // The snapshot shows the whole solution, not the steps still coming in.
-                session?.finishCascade()
-                for _ in 0..<20 where session?.hasMoreSolution == true { session?.nextStep() }
-                if session?.hasGraph == true { session?.toggleGraph() }
+                if await wait(seconds: 120, until: { session?.solution != nil }) {
+                    // The snapshot shows the whole solution, not the steps still coming in.
+                    session?.finishCascade()
+                    switch show {
+                    case "draw":
+                        print("layoutCheck \(item.label): waiting for illustration")
+                        session?.toggleIllustration()
+                        if !(await wait(seconds: 60, until: { session?.illustrationState != .loading })) {
+                            print("layoutCheck \(item.label): illustration timed out after 60 s")
+                        }
+                    case "timing":
+                        for _ in 0..<20 where session?.hasMoreSolution == true { session?.nextStep() }
+                    default:
+                        for _ in 0..<20 where session?.hasMoreSolution == true { session?.nextStep() }
+                        if session?.hasGraph == true { session?.toggleGraph() }
+                    }
+                } else {
+                    print("layoutCheck \(item.label): solution timed out after 120 s")
+                }
             }
             await pause(1.5)
-            snapshot(String(format: "%02d-", index) + item.label.replacingOccurrences(of: "/", with: "-") + "-\(Int(item.width))", reader: reader, to: output)
+            let name = String(format: "%02d-", index) + item.label.replacingOccurrences(of: "/", with: "-") + "-\(Int(item.width))"
+            snapshot(name, reader: reader, to: output)
+            print("layoutCheck \(item.label): wrote \(name).png")
             pressEscape(reader: reader)
             await pause(0.8)
         }
+        print("layoutCheck: done")
+    }
+
+    /// The reader's window once it exists, brought on screen and made key. The view can
+    /// get its window a moment after the launch task starts, so this waits for it.
+    private static func visibleReaderWindow(reader: ReaderModel, timeout: Double) async -> NSWindow? {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let window = reader.pdfView?.window {
+                NSApp.activate(ignoringOtherApps: true)
+                if window.isMiniaturized { window.deminiaturize(nil) }
+                window.makeKeyAndOrderFront(nil)
+                window.orderFrontRegardless()
+                if window.isVisible { return window }
+            }
+            await pause(0.25)
+        }
+        return nil
+    }
+
+    /// Polls `condition` until it holds or `seconds` pass. False on timeout.
+    private static func wait(seconds: Double, until condition: () -> Bool) async -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !condition() {
+            if Date() >= deadline { return false }
+            await pause(0.5)
+        }
+        return true
     }
 
     private static func pause(_ seconds: Double) async {

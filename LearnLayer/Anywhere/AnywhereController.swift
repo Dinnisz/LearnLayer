@@ -16,7 +16,7 @@ private let regionLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: 
 
 /// LearnLayer in any app: ⌥-click a question and the same stage as in the
 /// reader opens over that app, the question written out from its text.
-/// Nothing is read or sent before the click.
+/// Nothing is shown before the click; a PDF in front of Preview has its questions read ahead (`DocumentPreread`).
 @MainActor
 final class AnywhereController {
     static let shared = AnywhereController()
@@ -79,6 +79,7 @@ final class AnywhereController {
         anywhereLog.info("startIfAllowed: tap running=\(self.model.isEnabled, privacy: .public)")
         if !model.isEnabled { watchWhileUntrusted(); return }
         refreshOwnWindowFrames()
+        watchPreview()
         AccessibilityReader.enableRunningBrowsers()
         NotchPillController.shared.island.offersAnywhere = !model.isEnabled
     }
@@ -97,6 +98,7 @@ final class AnywhereController {
         if let untrustedMonitor { NSEvent.removeMonitor(untrustedMonitor); self.untrustedMonitor = nil }
         framesTimer?.invalidate()
         framesTimer = nil
+        stopWatchingPreview()
         model.isEnabled = false
         NotchPillController.shared.island.offersAnywhere = true
     }
@@ -477,7 +479,24 @@ final class AnywhereController {
         var ink: NSImage
         var rendered: RenderedQuestion?
         var isPlaceholder = false
-        if let pdf, let typeset = RenderedQuestion.make(
+        var flattenedCrop: NSImage?
+        if readsFlattened, let crop = pdf?.crop.flatMap(NSImage.init(data:)) {
+            // Text that lost a formula's layout is never shown as it is: the page itself, until the LaTeX arrives.
+            let page = Self.softened(crop)
+            page.size = frame.size
+            if FastTranscription.isAvailable {
+                // The fast reading is on its way: a soft placeholder, the page only if the reading does not come.
+                flattenedCrop = page
+                ink = RenderedQuestion.placeholder(size: frame.size)
+                isPlaceholder = true
+            } else {
+                ink = page
+            }
+        } else if readsFlattened {
+            // No crop to stand in: still never the garbled text, only the placeholder until the reading arrives.
+            ink = RenderedQuestion.placeholder(size: frame.size)
+            isPlaceholder = true
+        } else if let pdf, let typeset = RenderedQuestion.make(
             pdf.transcription, picture: pdf.picture, detected: pdf.figureBoxes, width: width, pictureWidth: pdf.pictureWidth,
             fontSize: fontSize(on: screen), vector: pdf.lookup
         ) {
@@ -513,8 +532,12 @@ final class AnywhereController {
             frame.size = ink.size
         }
         if readsFlattened, let pdf {
-            awaitModelReading(of: session, pdf: pdf, width: width, fontSize: fontSize(on: screen))
+            // The Mac reads the statement and the part each from its own picture, or a clean one from the PDF's words.
+            if !pdf.localPieces.isEmpty { session.localPieces = pdf.localPieces }
+            awaitModelReading(of: session, pdf: pdf, crop: flattenedCrop.map { ($0, frame.size) }, width: width, fontSize: fontSize(on: screen))
         }
+        // The placeholder is never smaller than its bars; the crop, if it comes to that, keeps its own size.
+        if flattenedCrop != nil { frame.size = ink.size }
         session.openQuietly()
         model.notice = nil
         model.source = found
@@ -529,8 +552,38 @@ final class AnywhereController {
         model.isDimmed = true
         NotchPillController.shared.island.question = session
         panel?.makeKeyAndOrderFront(nil)
-        if isPlaceholder, let cropped {
+        if isPlaceholder, flattenedCrop == nil, let cropped {
             awaitTranscription(of: session, picture: cropped, reading: reading ?? PictureReading(figureBoxes: [], ocrText: ""), width: width, fontSize: fontSize(on: screen))
+        }
+        // The page's other questions are read ahead only once this one is no longer waiting: never in its way.
+        let fallback = placeholderFallback
+        placeholderFallback = nil
+        watchPlaceholder(of: session, fallback: fallback) { [weak self] in
+            if readsFlattened, let pdf { self?.prefetchPage(of: pdf) }
+        }
+    }
+
+    /// What replaces the placeholder of the question being opened when its reading does not come in time.
+    private var placeholderFallback: (() -> Void)?
+
+    /// Every placeholder gives way within `FastTranscription.placeholderLimit` by the clock, or as soon as the
+    /// session fails, to `fallback` (the crop); then, once the question shows something real, `then` runs.
+    private func watchPlaceholder(of session: QuestionSession, fallback: (() -> Void)?, then: @escaping () -> Void) {
+        let start = Date()
+        Task { @MainActor [weak self, weak session] in
+            while let self, let session, self.model.question?.session === session, self.model.question?.isPlaceholder == true {
+                let ended: Bool
+                switch session.state {
+                case .failed, .needsKey: ended = true
+                default: ended = false
+                }
+                if FastTranscription.placeholderGivesWay(elapsed: Date().timeIntervalSince(start), sessionEnded: ended) {
+                    fallback?()
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            then()
         }
     }
 
@@ -547,25 +600,144 @@ final class AnywhereController {
     /// A question typeset from a PDF whose text lost the layout of a formula stays as it is until the model's
     /// reading of the page arrives; that reading (LaTeX for the sums, fractions and braces), if it keeps the
     /// numbers of the PDF's text, takes its place. If it never comes, the PDF's text stands.
-    private func awaitModelReading(of session: QuestionSession, pdf: PDFQuestionRead, width: CGFloat, fontSize: CGFloat) {
-        let reading = pdf.exam.text
+    /// With `crop`, a soft placeholder is shown meanwhile and the crop (at its size) takes its place if the reading
+    /// fails, is set aside, or takes longer than `FastTranscription.placeholderLimit`; a reading accepted later still replaces it.
+    private func awaitModelReading(
+        of session: QuestionSession, pdf: PDFQuestionRead, crop: (image: NSImage, size: CGSize)?, width: CGFloat, fontSize: CGFloat
+    ) {
         let figures = pdf.transcription.blocks.filter(\.isFigure)
-        session.acceptsFastTranscription = { $0.isUsable && $0.agrees(withReading: reading) }
+        // A reading of a sibling part (the model read the wrong one) is never shown for the part clicked: the crop stays.
+        let part = pdf.part
+        let showCrop: () -> Void = { [weak self, weak session] in
+            guard let self, let session, let crop, self.model.question?.session === session,
+                  self.model.question?.isPlaceholder == true else { return }
+            withAnimation(.easeInOut(duration: 0.3)) {
+                self.model.question?.ink = crop.image
+                self.model.question?.sourceFrame.size = crop.size
+                self.model.question?.isPlaceholder = false
+            }
+        }
+        session.fastTranscriptionPart = part
+        session.rejectsFastTranscription = pdf.rejection
+        session.onFastTranscriptionMissed = showCrop
         session.onTranscription = { [weak self, weak session] found in
-            guard let self, let session, self.model.question?.session === session,
-                  let found, found.isUsable, found.agrees(withReading: reading),
+            guard let self, let session, self.model.question?.session === session else { return }
+            guard let found, pdf.accepts(found),
                   let typeset = RenderedQuestion.make(
                       found.replacingFigures(with: figures), picture: pdf.picture, detected: pdf.figureBoxes, width: width,
                       pictureWidth: pdf.pictureWidth, fontSize: fontSize, vector: pdf.lookup
-                  ) else { return }
+                  ) else { return showCrop() }
             withAnimation(.easeInOut(duration: 0.3)) {
                 session.shownStatement = typeset.plainText
                 self.model.question?.ink = typeset.image
                 self.model.question?.rendered = typeset
                 self.model.question?.inkBodySize = typeset.bodySize
                 self.model.question?.sourceFrame.size = typeset.image.size
+                self.model.question?.isPlaceholder = false
             }
         }
+        placeholderFallback = showCrop
+    }
+
+    /// Once a question of a PDF is read, the PDF's other questions are read ahead from its page outward
+    /// (`DocumentPreread`), so clicking one of them finds its reading ready (or joins it).
+    private func prefetchPage(of pdf: PDFQuestionRead) {
+        guard let document = pdf.page.document, let url = document.documentURL else { return }
+        preread(url, visible: [document.index(for: pdf.page)])
+    }
+
+    // MARK: Reading ahead the PDF in front
+
+    /// The PDF in front being read ahead: one at a time, so the one the student looks at is never behind another.
+    private var frontPreread: DocumentPreread?
+    private var previewTimer: Timer?
+    private var previewTicks = 0
+    private var isPlacingPreview = false
+
+    /// Reads `url` ahead from the pages in view, stopping the PDF read before it if it is another.
+    private func preread(_ url: URL, visible: [Int]) {
+        if let current = frontPreread, current.url == url {
+            current.follow(visible: visible)
+            return
+        }
+        frontPreread?.cancel()
+        let preread = DocumentPreread(url: url)
+        frontPreread = preread
+        preread.start(visible: visible)
+    }
+
+    /// Every couple of seconds while ⌥-click is on: a Preview window showing a PDF in front starts its reading
+    /// ahead (the page in view first, placed from a picture of the window when Screen Recording is allowed); when
+    /// it is read by its window only, the pages in view are placed again now and then, for the window to follow.
+    private func watchPreview() {
+        guard previewTimer == nil else { return }
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.checkPreview() } }
+        RunLoop.main.add(timer, forMode: .common)
+        previewTimer = timer
+        checkPreview()
+    }
+
+    private func stopWatchingPreview() {
+        previewTimer?.invalidate()
+        previewTimer = nil
+        frontPreread?.cancel()
+        frontPreread = nil
+    }
+
+    private func checkPreview() {
+        previewTicks += 1
+        guard !isPlacingPreview, let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier == "com.apple.Preview" else { return }
+        let pid = app.processIdentifier
+        let current = frontPreread?.url
+        // A PDF read whole needs no placing after its first; one read by its window, every other tick.
+        let follows = frontPreread?.report.scope == .window && previewTicks % 2 == 0
+        isPlacingPreview = true
+        // Accessibility and the window's picture can take a moment: off the main thread.
+        Task.detached(priority: .utility) {
+            guard let front = Self.focusedPDF(of: pid), front.url != current || follows else {
+                await MainActor.run { self.isPlacingPreview = false }
+                return
+            }
+            let page = Self.visiblePage(of: front.url, in: front.frame)
+            await MainActor.run {
+                self.isPlacingPreview = false
+                if let page { self.preread(front.url, visible: [page]) } else if front.url != self.frontPreread?.url { self.preread(front.url, visible: []) }
+            }
+        }
+    }
+
+    /// The PDF in Preview's focused window and that window's frame (global, top-left), through Accessibility.
+    private nonisolated static func focusedPDF(of pid: pid_t) -> (url: URL, frame: CGRect)? {
+        let app = AXUIElementCreateApplication(pid)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value) == .success, let value,
+              CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        let window = value as! AXUIElement
+        var document: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window, kAXDocumentAttribute as CFString, &document) == .success, let string = document as? String,
+              let url = URL(string: string), url.isFileURL, url.pathExtension.lowercased() == "pdf" else { return nil }
+        var position = CGPoint.zero, size = CGSize.zero
+        var raw: CFTypeRef?
+        if AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &raw) == .success, let raw {
+            AXValueGetValue(raw as! AXValue, .cgPoint, &position)
+        }
+        if AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &raw) == .success, let raw {
+            AXValueGetValue(raw as! AXValue, .cgSize, &size)
+        }
+        return (url, CGRect(origin: position, size: size))
+    }
+
+    /// The page of `url` the window shows, placed from the lines read on a picture of it (as a ⌥-click places it);
+    /// nil without Screen Recording or when it can't be placed.
+    private nonisolated static func visiblePage(of url: URL, in frame: CGRect) -> Int? {
+        guard ScreenGrab.isAllowed, frame.width > 40, frame.height > 40,
+              let window = ScreenGrab.windowPicture(at: CGPoint(x: frame.midX, y: frame.midY)),
+              let document = openDocument(url) else { return nil }
+        let lines = QuestionLocator.readLines(QuestionLocator.opaque(window.image), size: window.frame.size, accurate: false).map {
+            QuestionLocator.Line(text: $0.text, rect: $0.rect.offsetBy(dx: window.frame.minX, dy: window.frame.minY))
+        }
+        guard let placement = PDFFigureSource.place(lines: lines, in: document) else { return nil }
+        return document.index(for: placement.page)
     }
 
     /// The crop with soft corners, for when nothing better than the crop can be shown.
@@ -579,13 +751,14 @@ final class AnywhereController {
     }
 
     /// While the model reads the picture the question is a soft placeholder; when it has, the
-    /// question is drawn typeset in its place. If the reading fails, or disagrees with the numbers
-    /// the Mac read, the crop is shown with soft corners.
+    /// question is drawn typeset in its place. If the reading fails, disagrees with the numbers the Mac
+    /// read, or takes longer than `FastTranscription.placeholderLimit`, the crop is shown with soft corners;
+    /// a reading accepted later (the solve's) still replaces it.
     private func awaitTranscription(
         of session: QuestionSession, picture: (image: NSImage, frame: CGRect), reading: PictureReading, width: CGFloat, fontSize: CGFloat
     ) {
         let settle: (QuestionTranscription?) -> Void = { [weak self, weak session] transcription in
-            guard let self, let session, self.model.question?.session === session, self.model.question?.isPlaceholder == true else { return }
+            guard let self, let session, self.model.question?.session === session else { return }
             let data = picture.image.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0) }?.representation(using: .jpeg, properties: [.compressionFactor: 0.9])
             let typeset = transcription.flatMap { found -> RenderedQuestion? in
                 guard found.isUsable, found.agrees(withReading: reading.ocrText) else { return nil }
@@ -594,6 +767,8 @@ final class AnywhereController {
                     vector: reading.vector
                 )
             }
+            // The crop is shown once; after that only a typeset reading replaces what is there.
+            guard typeset != nil || self.model.question?.isPlaceholder == true else { return }
             withAnimation(.easeInOut(duration: 0.3)) {
                 if let typeset {
                     session.shownStatement = typeset.plainText
@@ -611,22 +786,13 @@ final class AnywhereController {
                 self.model.question?.isPlaceholder = false
             }
         }
-        // The fast reading is shown only if it keeps the numbers the Mac read; else the solve's is waited for.
-        session.acceptsFastTranscription = { $0.isUsable && $0.agrees(withReading: reading.ocrText) }
+        // The fast reading is shown only if it keeps the numbers the Mac read; else the crop, until the solve's.
+        session.rejectsFastTranscription = { $0.rejection(part: nil, reading: reading.ocrText) }
+        session.onFastTranscriptionMissed = { settle(nil) }
         session.onTranscription = settle
-        // A reply that never comes (no key, offline): the crop, not a placeholder for ever.
-        Task { @MainActor [weak session] in
-            var waited = 0.0
-            while let session, model.question?.session === session, model.question?.isPlaceholder == true {
-                try? await Task.sleep(for: .milliseconds(500))
-                waited += 0.5
-                switch session.state {
-                case .failed, .needsKey: settle(nil)
-                // A stream that is slow or stuck must not leave the grey bars up for ever.
-                default: if waited >= 15 { settle(nil) }
-                }
-            }
-        }
+        // A reply that never comes (no key, offline), or a stream that is slow or stuck: the crop, not the grey
+        // bars for ever (`watchPlaceholder`).
+        placeholderFallback = { settle(nil) }
     }
 
     // MARK: Closing

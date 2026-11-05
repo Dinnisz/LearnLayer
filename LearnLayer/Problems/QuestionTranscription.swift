@@ -81,6 +81,47 @@ nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
         return Double(missing) / Double(expected.count) <= 0.4
     }
 
+    /// The part labels ("(ii)", "b)", "3(iii)") that open a block or a line of one, as "ii", "b", "iii".
+    var partLabels: Set<String> {
+        guard let pattern = try? NSRegularExpression(pattern: #"(?m)^\s*(?:\d+\s*\.?\s*)?\(?([ivx]+|[a-z])\)(?=\s|$)"#) else { return [] }
+        var found: Set<String> = []
+        for text in blocks.compactMap(\.text) {
+            let ns = text as NSString
+            for match in pattern.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+                found.insert(ns.substring(with: match.range(at: 1)))
+            }
+        }
+        return found
+    }
+
+    /// A reading of the clicked part `part` ("ii"): it carries that part's label and no other, so a reading of a
+    /// sibling part is never shown in its place. With no part to check (nil), any reading is.
+    func isOf(part: String?) -> Bool {
+        guard let part else { return true }
+        return partLabels == [part]
+    }
+
+    /// Which check a reading fails, said for a log ("isOf(part: i), labels []"); nil when it may be shown.
+    /// `reading` is the Mac's text whose numbers it must keep (nil: no such check).
+    func rejection(part: String?, reading: String?) -> String? {
+        if !isUsable { return "isUsable" }
+        if !isOf(part: part) { return "isOf(part: \(part ?? "-")), labels [\(partLabels.sorted().joined(separator: ", "))]" }
+        if let reading, !agrees(withReading: reading) {
+            let shown = Set(Self.numbers(in: blocks.compactMap(\.text).joined(separator: " ")))
+            let missing = Self.numbers(in: reading).filter { !shown.contains($0) }
+            return "agrees(withReading:), missing \(missing.joined(separator: " ")) of \(Self.numbers(in: reading).joined(separator: " "))"
+        }
+        return nil
+    }
+
+    /// The part a question's label names ("3(ii)" in group "3" is "ii"); nil for a whole question or a label
+    /// whose part is not a letter or a roman numeral.
+    static func part(ofLabel label: String, group: String) -> String? {
+        guard label != group, label.hasPrefix(group) else { return nil }
+        let token = label.dropFirst(group.count).trimmingCharacters(in: CharacterSet(charactersIn: "(). ")).lowercased()
+        return token.range(of: #"^([ivx]+|[a-z])$"#, options: .regularExpression) != nil ? token : nil
+    }
+
     /// This reading's words and formulas with `figures` (boxes in the PDF's own area, from which the app
     /// redraws them) in place of its own figure blocks: the i-th figure takes the i-th place, any left over
     /// goes before the first option (or last), and a figure the PDF has no drawing for is dropped.
@@ -96,6 +137,24 @@ nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
             out.insert(contentsOf: figures[next...], at: at)
         }
         return QuestionTranscription(blocks: out)
+    }
+
+    /// Readings of pictures stacked one under the other as one question, in order: each block's box (a share of
+    /// its own picture) brought to a share of the whole, from `share`, where that picture sits in it. A block
+    /// with no box (the PDF's own words) is given its picture's place.
+    static func stacked(_ pieces: [(transcription: QuestionTranscription, share: CGRect)]) -> QuestionTranscription {
+        var blocks: [Block] = []
+        for (transcription, share) in pieces {
+            for var block in transcription.blocks {
+                let own = block.rect ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+                block.box = [
+                    share.minX + own.minX * share.width, share.minY + own.minY * share.height,
+                    own.width * share.width, own.height * share.height,
+                ].map(Double.init)
+                blocks.append(block)
+            }
+        }
+        return QuestionTranscription(blocks: blocks)
     }
 
     static func numbers(in text: String) -> [String] {

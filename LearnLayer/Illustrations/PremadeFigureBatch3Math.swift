@@ -285,15 +285,24 @@ struct SequenceSpec {
             return .oscillates
         case .general:
             // Far out, decade by decade, each with its neighbour: so (−1)ⁿ cannot pass for a limit or for ∞.
-            let far = [1e6, 1e6 + 1, 1e9, 1e9 + 1, 1e12, 1e12 + 1].map { term(Int($0)) }
-            guard far.allSatisfy(\.isFinite) else { return .oscillates }
-            let agrees = abs(far[5] - far[4]) < 1e-3 * max(1, abs(far[5])) && abs(far[3] - far[2]) < 1e-2 * max(1, abs(far[3]))
-            if agrees, abs(far[4] - far[2]) < 1e-3 * max(1, abs(far[4])), abs(far[2] - far[0]) < 1e-2 * max(1, abs(far[2])) {
+            let points: [Int] = [1_000_000, 1_000_001, 1_000_000_000, 1_000_000_001, 1_000_000_000_000, 1_000_000_000_001]
+            let far: [Double] = points.map { (n: Int) -> Double in term(n) }
+            guard far.allSatisfy({ (value: Double) -> Bool in value.isFinite }) else { return .oscillates }
+            // |a − b| < tolerance · max(1, |scale|)
+            func close(_ a: Double, _ b: Double, _ tolerance: Double, scale: Double) -> Bool {
+                let gap: Double = abs(a - b)
+                let bound: Double = tolerance * max(1, abs(scale))
+                return gap < bound
+            }
+            let agrees: Bool = close(far[5], far[4], 1e-3, scale: far[5]) && close(far[3], far[2], 1e-2, scale: far[3])
+            if agrees, close(far[4], far[2], 1e-3, scale: far[4]), close(far[2], far[0], 1e-2, scale: far[2]) {
                 return .converges(far[4])
             }
-            let sameSign = far.allSatisfy { $0 * far[0] > 0 }
+            let anchor: Double = far[0]
+            let sameSign: Bool = far.allSatisfy { (value: Double) -> Bool in value * anchor > 0 }
             // Growing in one direction, and every decade adds at least as much as the one before (ln n, √n, n², …).
-            let first = abs(far[2]) - abs(far[0]), second = abs(far[4]) - abs(far[2])
+            let first: Double = abs(far[2]) - abs(far[0])
+            let second: Double = abs(far[4]) - abs(far[2])
             if sameSign, first > 0, second >= 0.9 * first { return .diverges(far[4] > 0 ? 1 : -1) }
             return .oscillates
         }

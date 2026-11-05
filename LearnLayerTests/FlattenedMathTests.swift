@@ -20,6 +20,23 @@ struct FlattenedMathTests {
         #expect(FlattenedMath.looksFlattened("Calcule\n1\nx\n2\n= 3"))
     }
 
+    /// PDFKit's text of teste1a CDI-I: each piece of a display formula on a line of its own.
+    @Test(arguments: [
+        "2. Usando o princípio de indução matemática, demonstre a seguinte afirmação:\nn\nk=1\nk\n2\n=\nn(n + 1)\n4 , n ∈N.",
+        "3. Considere a função f : R \\{0}→R definida por\nf (x) = arcsen x\n1+x2 , se x < 0,\n1\n(cosh x)\nx, se x > 0.\n(ii) A função f é diferenciável em R\\{0}? Justifique.",
+    ])
+    func displayFormulaSplitIntoLinesIsSpotted(_ text: String) {
+        #expect(FlattenedMath.looksFlattened(text))
+    }
+
+    @Test(arguments: [
+        "Qual é a resistência equivalente?\nA) 12 V\nB) 24 V\nC) 36 V",
+        "Resolva a equação\nx = 2y + 3\ny = 1",
+    ])
+    func optionsAndPlainEquationsOnLinesOfTheirOwnAreLeftAlone(_ text: String) {
+        #expect(!FlattenedMath.looksFlattened(text))
+    }
+
     @Test(arguments: [
         "Determine o valor de x quando t = 2 s.",
         "Um carro parte do repouso e acelera a 3 m/s durante 4 s.",
