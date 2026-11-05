@@ -75,4 +75,31 @@ struct Figure3DStepsTests {
         let end = Circuit3DState(spec: spec, hooks: .init(highlight: "R1,R2,R3"))
         #expect(end.merge.map { abs($0.ohms - 1000) < 1e-6 } == true)
     }
+
+    // MARK: Volumes
+
+    @Test func integralsAreReadFromLatexAndWorkedOut() throws {
+        let disc = try #require(LatexIntegral(#"V = \pi \int_{0}^{4} \left(\sqrt{x}\right)^2 \, dx = 8\pi"#))
+        #expect(abs((disc.value ?? 0) - 8 * .pi) < 1e-6)
+        let washer = try #require(LatexIntegral(#"V = \pi\int_0^1 \left[(x+1)^2 - (x^2+1)^2\right] dx"#))
+        #expect(abs((washer.value ?? 0) - 7 * .pi / 15) < 1e-6)
+        let shell = try #require(LatexIntegral(#"V = 2\pi \int_{0}^{2} x \cdot x^{2} \, dx"#))
+        #expect(abs((shell.value ?? 0) - 8 * .pi) < 1e-6)
+        let section = try #require(LatexIntegral(#"V = \int_0^4 \frac{\pi}{2} x \, dx"#))
+        #expect(abs((section.value ?? 0) - 4 * .pi) < 1e-6)
+        #expect(LatexIntegral("x = 2") == nil)
+    }
+
+    @Test func theStepThatWritesTheVolumeSendsTheSliceAlong() throws {
+        let premade = PremadeFigure.sample(GenericSolid.premadeType, #"{"kind":"revolution","f":"x^2","axis":"y","a":0,"b":2}"#)
+        let spec = try #require(Figure3DSpec(premade: premade))
+        let plan = Figure3DSteps.plan(for: spec, steps: [
+            (#"\text{Método das cascas}"#, "Escolha do método: cascas cilíndricas"),
+            (#"V = 2\pi \int_{0}^{2} x \cdot x^{2} \, dx"#, "Montar a integral"),
+            (#"V = 2\pi \int_{0}^{2} x^{2} \, dx"#, "Um integral errado não move nada"),
+        ])
+        #expect(plan[0] == "section")
+        #expect(plan[1] == "sweep,section")
+        #expect(plan[2] != "sweep,section")
+    }
 }

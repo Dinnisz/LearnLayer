@@ -18,7 +18,16 @@ enum Figure3DSteps {
             return CircuitReduction.plan(circuit, steps: steps.map(\.formula)).map { $0.map { $0.joined(separator: ",") } }
         case .generic(let solid):
             let order = GenericSolidBuilder.build(solid)?.order ?? []
-            return steps.map { solidPart(for: $0.formula + " " + $0.words, among: order) }
+            let volume = SolidCheck.volume(solid)
+            return steps.map { step in
+                // The step that writes the volume's integral (checked: the app works it out and gets the
+                // drawn solid's volume) sends a slice along [a, b]; others light the part they name.
+                if let volume, volume > 0, let integral = LatexIntegral(step.formula), let value = integral.value,
+                   abs(value - volume) <= 0.005 * volume, [GenericSolidKindCheck.sweeps(solid)].allSatisfy({ $0 }) {
+                    return [GenericSolidBuilder.sweep, "section"].joined(separator: ",")
+                }
+                return solidPart(for: step.formula + " " + step.words, among: order)
+            }
         case .space(let figure):
             guard let model = Space3DScene(figure) else { return steps.map { _ in nil } }
             return steps.map { spaceParts(formula: $0.formula, words: $0.words, in: model) }
@@ -160,5 +169,15 @@ enum CircuitReduction {
             if let r = Range(match.range, in: text), let value = Double(text[r]) { plain.append(value) }
         }
         return found + plain
+    }
+}
+
+enum GenericSolidKindCheck {
+    /// The kinds whose slices the app can show travelling: discs, washers, shells and sections.
+    static func sweeps(_ solid: GenericSolid) -> Bool {
+        switch solid.kind {
+        case .revolution, .sections: return true
+        default: return false
+        }
     }
 }

@@ -341,6 +341,9 @@ enum GenericSolidBuilder {
                           "f": "curve", "g": "curve2", "hole": "inner", "base": "region"]
 
     static let curveSamples = 96
+    /// The slice that travels [a, b] on the step that writes the volume's integral (`Figure3DSteps`).
+    static let sweep = "sweep"
+    static let sweepCount = 16
     static let turnSamples = 64
     static let gridSamples = 72
 
@@ -524,6 +527,13 @@ enum GenericSolidBuilder {
         if fCurve[mid].y.isFinite, gCurve[mid].y.isFinite {
             pieces.append(GenericPiece(name: "section", look: .accentFace, mesh: revolve(segment(gCurve[mid], fCurve[mid]))))
         }
+        // The same slice at points along [a, b], each with its own radii: shown one after another,
+        // the slice travels the interval without ever showing a wrong radius.
+        for i in 0..<sweepCount {
+            let index = Int((Double(i) / Double(sweepCount - 1) * Double(xs.count - 1)).rounded())
+            guard fCurve[index].y.isFinite, gCurve[index].y.isFinite else { continue }
+            pieces.append(GenericPiece(name: sweep, look: .accentFace, mesh: revolve(segment(gCurve[index], fCurve[index]))))
+        }
         return pieces
     }
 
@@ -657,10 +667,16 @@ enum GenericSolidBuilder {
             return scene(x, (j == 0 ? g : f).value(x: x), 0)
         }
         let mid = xs.count / 2
-        let section = GridMesh(rows: steps + 1, columns: 2) { i, j in
-            let x = xs[mid], w = widths[mid]
-            let (across, height) = j == 0 ? (w / 2, 0.0) : outline(w, Double(i) / Double(steps))
-            return scene(x, g.value(x: x) + across, height)
+        func slice(at index: Int) -> GridMesh {
+            GridMesh(rows: steps + 1, columns: 2) { i, j in
+                let x = xs[index], w = widths[index]
+                let (across, height) = j == 0 ? (w / 2, 0.0) : outline(w, Double(i) / Double(steps))
+                return scene(x, g.value(x: x) + across, height)
+            }
+        }
+        let section = slice(at: mid)
+        let travelling = (0..<sweepCount).map { i in
+            GenericPiece(name: sweep, look: .accentFace, mesh: slice(at: Int((Double(i) / Double(sweepCount - 1) * Double(xs.count - 1)).rounded())))
         }
         func curve(_ formula: SafeFormula) -> [SIMD3<Float>] {
             xs.compactMap { x in
@@ -674,7 +690,7 @@ enum GenericSolidBuilder {
             GenericPiece(name: "curve2", look: .accentLine, line: curve(g)),
             GenericPiece(name: "surface", look: .surface, mesh: mesh),
             GenericPiece(name: "section", look: .accentFace, mesh: section),
-        ]
+        ] + travelling
     }
 }
 
@@ -739,11 +755,39 @@ final class GenericFigure3DController {
             root.addChildNode(node)
             nodes[piece.name, default: []].append(node)
         }
+        // The travelling slices wait for the step that writes the integral.
+        for node in nodes[GenericSolidBuilder.sweep] ?? [] { node.opacity = 0 }
     }
 
     var isEmpty: Bool { order.isEmpty }
 
     /// The part a step names, through the aliases; nil for none or an unknown one.
+    /// The slice travels from a to b, one exact slice after another, and the solid fills in behind it;
+    /// with Reduce Motion, three slices fade in in place.
+    private func playSweep(_ on: Bool, reduceMotion: Bool) {
+        let slices = nodes[GenericSolidBuilder.sweep] ?? []
+        for node in slices { node.removeAllActions(); node.opacity = 0 }
+        guard on, !slices.isEmpty else { return }
+        if reduceMotion {
+            for index in [0, slices.count / 2, slices.count - 1] { slices[index].runAction(.fadeOpacity(to: 0.8, duration: 0.3)) }
+            return
+        }
+        let step = 1.8 / Double(slices.count)
+        for (index, node) in slices.enumerated() {
+            let isLast = index == slices.count - 1
+            node.runAction(.sequence([
+                .wait(duration: step * Double(index)),
+                .fadeOpacity(to: 0.9, duration: step * 0.4),
+                isLast ? .wait(duration: 0) : .wait(duration: step * 0.6),
+                isLast ? .wait(duration: 0) : .fadeOpacity(to: 0, duration: step * 0.6),
+            ]))
+        }
+        for node in nodes["surface"] ?? [] {
+            node.opacity = 0.15
+            node.runAction(.fadeOpacity(to: 1, duration: 1.8))
+        }
+    }
+
     func part(named name: String?) -> String? {
         guard let name else { return nil }
         let key = GenericSolidBuilder.aliases[name] ?? name
@@ -753,12 +797,14 @@ final class GenericFigure3DController {
     func apply(hooks: Figure3DStepHooks?, reduceMotion: Bool) {
         if let applied, applied == hooks { return }
         applied = .some(hooks)
+        let sweeping = CircuitMerge.ids(in: hooks?.highlight).contains(GenericSolidBuilder.sweep)
+        playSweep(sweeping, reduceMotion: reduceMotion)
         let count = min(max(hooks?.assembleUpTo ?? order.count, 1), order.count)
         let visible = Set(order.prefix(count))
         // "curve,section" names two parts.
         let highlighted = Set(CircuitMerge.ids(in: hooks?.highlight).compactMap { part(named: $0) }.filter(visible.contains))
         let duration = reduceMotion ? 0 : 0.35
-        for (name, list) in nodes {
+        for (name, list) in nodes where name != GenericSolidBuilder.sweep && !(sweeping && name == "surface") {
             for node in list {
                 let shows = visible.contains(name)
                 if shows, node.isHidden {
