@@ -119,18 +119,18 @@ struct EvidenceAnswerView: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(answer.chunks.enumerated()), id: \.offset) { number, chunk in
                 if number > 0 {
-                    Text(verbatim: "[…]").font(.system(size: 13)).foregroundStyle(.white.opacity(0.45))
+                    Text(verbatim: "[…]").stageFont(size: 13).foregroundStyle(.white.opacity(0.45))
                 }
                 // Where the piece comes from ("Documento 2"), from its first quote's source.
                 if let source = answer.located.first(where: { $0.chunk == number })?.evidence.source,
                    let name = source.split(separator: ",").first.map(String.init), !name.isEmpty,
                    answer.chunks.count > 1 {
                     Text(verbatim: name)
-                        .font(.system(size: 12, weight: .semibold))
+                        .stageFont(size: 12, weight: .semibold)
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 Text(attributed(chunk, number: number))
-                    .font(.system(size: 15))
+                    .stageFont(size: 15)
                     .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -180,18 +180,18 @@ struct EvidenceAnswerView: View {
     private var keyPoints: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Key points")
-                .font(.system(size: 13, weight: .semibold))
+                .stageFont(size: 13, weight: .semibold)
                 .foregroundStyle(Color.accentColor)
             ForEach(Array(answer.located.prefix(now.flown).enumerated()), id: \.element.index) { number, item in
                 VStack(alignment: .leading, spacing: 4) {
                     flyingChip(item, number: number + 1, source: false)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: item.evidence.why)
-                            .font(.system(size: 13))
+                            .stageFont(size: 13)
                             .foregroundStyle(.white.opacity(0.7))
                             .fixedSize(horizontal: false, vertical: true)
                         if let source = item.evidence.source, !source.isEmpty {
-                            Text(verbatim: source).font(.system(size: 11)).foregroundStyle(.white.opacity(0.45))
+                            Text(verbatim: source).stageFont(size: 11).foregroundStyle(.white.opacity(0.45))
                         }
                     }
                     .padding(.leading, 12)
@@ -226,12 +226,12 @@ struct EvidenceAnswerView: View {
     private func chip(_ item: LocatedEvidence, number: Int) -> some View {
         HStack(spacing: 6) {
             Text(verbatim: "\(number)")
-                .font(.system(size: 11, weight: .bold).monospacedDigit())
-                .frame(width: 18, height: 18)
+                .stageFont(size: 11, weight: .bold, monospacedDigit: true)
+                .stageFrame(width: 18, height: 18)
                 .background(Circle().fill(Color.yellow.opacity(0.75)))
                 .foregroundStyle(.black)
             Text(verbatim: item.evidence.point)
-                .font(.system(size: 14, weight: .semibold))
+                .stageFont(size: 14, weight: .semibold)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10)
@@ -247,19 +247,19 @@ struct EvidenceAnswerView: View {
         if now.showsAnswer {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Answer")
-                    .font(.system(size: 13, weight: .semibold))
+                    .stageFont(size: 13, weight: .semibold)
                     .foregroundStyle(Color.accentColor)
                 ForEach(Array(answer.paragraphs.enumerated()), id: \.offset) { _, paragraph in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: paragraph.text)
-                            .font(.system(size: 15))
+                            .stageFont(size: 15)
                             .fixedSize(horizontal: false, vertical: true)
                         // Which key points this paragraph uses.
                         HStack(spacing: 3) {
                             ForEach(paragraph.uses.compactMap(listNumber), id: \.self) { number in
                                 Text(verbatim: "\(number)")
-                                    .font(.system(size: 9, weight: .bold).monospacedDigit())
-                                    .frame(width: 14, height: 14)
+                                    .stageFont(size: 9, weight: .bold, monospacedDigit: true)
+                                    .stageFrame(width: 14, height: 14)
                                     .background(Circle().fill(Color.yellow.opacity(0.75)))
                                     .foregroundStyle(.black)
                             }

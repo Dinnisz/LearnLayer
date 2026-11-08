@@ -85,24 +85,75 @@ nonisolated struct PDFQuestionRead {
         return all
             .filter { $0.labelBounds.maxY >= click.y - 2 }
             .sorted { $0.labelBounds.maxY - click.y < $1.labelBounds.maxY - click.y }
-            .first { questionArea(of: $0, among: all).insetBy(dx: -20, dy: 0).contains(click) }
+            .first { questionArea(of: $0, among: all, on: page).insetBy(dx: -20, dy: 0).contains(click) }
     }
 
     /// Where a question is on the page: from just under its label to just above the next label of its column
     /// (or where its own text ends), across the column. The detector's box follows the order the text is stored
     /// in, which for a figure's labels is not the order they are printed in.
-    static func questionArea(of question: ExamQuestion, among all: [ExamQuestion]) -> CGRect {
-        let label = question.labelBounds
+    static func questionArea(of question: ExamQuestion, among all: [ExamQuestion], on page: PDFPage? = nil) -> CGRect {
+        let typical = typicalLabelHeight(all)
+        let label = lineBox(question.labelBounds, typical: typical)
         let top = label.maxY + 3
-        let column = all.filter { abs($0.labelBounds.minX - label.minX) < 60 && $0.labelBounds.midY < label.midY - 2 }
-        let bottom = column.map { $0.labelBounds.maxY + 2 }.max() ?? question.bounds.minY
-        let right = max(question.bounds.maxX, all.filter { abs($0.labelBounds.minX - label.minX) < 60 }.map(\.bounds.maxX).max() ?? 0)
+        // A group's statement clicked with its parts under it: the whole group, down to the next question.
+        let wholeGroup = isGroupStem(question, among: all)
+        let column = all.filter {
+            abs($0.labelBounds.minX - label.minX) < 60 && lineBox($0.labelBounds, typical: typical).midY < label.midY - 2
+                && !(wholeGroup && $0.group == question.group)
+        }
+        let ownEnd = wholeGroup ? all.filter { $0.group == question.group }.map(\.bounds.minY).min() ?? question.bounds.minY : question.bounds.minY
+        var bottom = column.map { lineBox($0.labelBounds, typical: typical).maxY + 2 }.max() ?? ownEnd
+        // The last question ends where the paper does ("FIM", "COTAÇÕES"), not at the marking table under it.
+        if let page, let end = endMarkTop(on: page, below: top), end > bottom { bottom = end + 2 }
+        let floor = min(bottom, top - 10)
+        var right = max(question.bounds.maxX, all.filter { abs($0.labelBounds.minX - label.minX) < 60 }.map(\.bounds.maxX).max() ?? 0)
+        if wholeGroup {
+            right = max(right, all.filter { $0.group == question.group }.map(\.bounds.maxX).max() ?? right)
+        } else {
+            // Parts set in a grid ("(a) … (d) … (g)"): the part ends where the next one on its rows begins.
+            let beside = all.filter { other in
+                let box = lineBox(other.labelBounds, typical: typical)
+                return box.minX > label.maxX + 20 && box.midY < top && box.midY > floor
+            }
+            if let next = beside.map(\.labelBounds.minX).min() { right = min(right, next - 4) }
+        }
         let left = label.minX - 6
-        return CGRect(x: left, y: min(bottom, top - 10), width: max(right - left, 20), height: max(top - min(bottom, top - 10), 10))
+        return CGRect(x: left, y: floor, width: max(right - left, 20), height: max(top - floor, 10))
+    }
+
+    /// The top of the line that ends the paper ("FIM", "COTAÇÕES", "END OF TEST") under `top` on `page`.
+    static func endMarkTop(on page: PDFPage, below top: CGFloat) -> CGFloat? {
+        guard let raw = page.string else { return nil }
+        let text = raw as NSString
+        let marks = endMark.matches(in: raw, range: NSRange(location: 0, length: text.length))
+        return marks.compactMap { page.selection(for: $0.range(at: 1))?.bounds(for: page) }
+            .filter { $0.maxY < top }.map(\.maxY).max()
+    }
+
+    private static let endMark = try! NSRegularExpression(
+        pattern: #"(?m)^[ \t]*(FIM|Fim|FIM DA PROVA|COTAÇÕES|Cotações|END OF TEST|END OF EXAM|THE END)[ \t]*$"#
+    )
+
+    /// A group's statement ("5.") whose parts ("5.1.", "5.2.") are printed under it on this page.
+    static func isGroupStem(_ question: ExamQuestion, among all: [ExamQuestion]) -> Bool {
+        question.label == question.group && all.contains { $0.group == question.group && $0.label != question.label }
+    }
+
+    /// The usual height of a label on the page: a label stretched by a tall bracket next to it ("(f)  (e^{2x} …)^8")
+    /// is brought back to it.
+    static func typicalLabelHeight(_ all: [ExamQuestion]) -> CGFloat {
+        let heights = all.map(\.labelBounds.height).filter { $0 > 1 }.sorted()
+        return heights.isEmpty ? 12 : heights[heights.count / 2]
+    }
+
+    /// `box` as tall as one line of text, around its middle, when a tall glyph stretched it.
+    static func lineBox(_ box: CGRect, typical: CGFloat) -> CGRect {
+        guard box.height > typical * 1.6 else { return box }
+        return CGRect(x: box.minX, y: box.midY - typical / 2, width: box.width, height: typical)
     }
 
     static func make(_ question: ExamQuestion, on page: PDFPage, placement: PDFFigureSource.Placement) -> PDFQuestionRead? {
-        let area = questionArea(of: question, among: QuestionDetector.questions(on: page))
+        let area = questionArea(of: question, among: QuestionDetector.questions(on: page), on: page)
         guard area.width > 20, area.height > 8 else { return nil }
         let vectors = VectorPage.of(page)
         // Figures: what the page draws in the question's area, whole with the labels that belong to it.
@@ -115,10 +166,13 @@ nonisolated struct PDFQuestionRead {
         let figureRects = figures(in: area)
 
         // A part ("3(ii)") goes with its group's statement above it, display formula and all: shown, read and solved with it.
-        let stem = stemArea(of: question, above: area)
+        let stem = stemArea(of: question, above: area, among: QuestionDetector.questions(on: page))
         // The stem's own drawing (a circuit above the parts): its labels are not words of the statement.
-        let stemFigures = stem.map(figures(in:)) ?? []
-        let own = statement(in: area, fallback: question.text, on: page, minus: figureRects + stemFigures)
+        // Kept to the statement's area: a drawing whose box reaches down past it is not the part's.
+        let stemFigures = stem.map { area in figures(in: area).map { $0.intersection(area) }.filter { !$0.isNull && !$0.isEmpty } } ?? []
+        let own = isGroupStem(question, among: QuestionDetector.questions(on: page))
+            ? groupStatement(of: question, in: area, on: page, minus: figureRects)
+            : statement(in: area, fallback: question.text, on: page, minus: figureRects + stemFigures)
         let stemText = stem.map { statement(in: $0, fallback: "", on: page, minus: stemFigures + figureRects) } ?? ""
         let text = stemText.isEmpty ? own : stemText + "\n" + own
         var blocks = blocks(of: own, figures: [])
@@ -223,11 +277,16 @@ nonisolated struct PDFQuestionRead {
 
     /// Where a part's shared statement is printed above it on the same page ("3. Considere a função f definida
     /// por" and the formula under it), across the part's width; nil for a question that is not a part.
-    static func stemArea(of question: ExamQuestion, above area: CGRect) -> CGRect? {
+    static func stemArea(of question: ExamQuestion, above area: CGRect, among all: [ExamQuestion] = []) -> CGRect? {
         guard question.label != question.group, question.statementPageIndex == nil,
               let bounds = question.statementBounds, bounds.minY > area.minY else { return nil }
         let left = min(bounds.minX, area.minX), right = max(bounds.maxX, area.maxX)
-        let bottom = max(bounds.minY, area.maxY)
+        // The statement ends above the group's first part, even when the text layer stores the parts' labels
+        // inside it ("5.1. 5.2. Mostre …").
+        let typical = typicalLabelHeight(all)
+        let firstPart = all.filter { $0.group == question.group && $0.label != question.group && $0.pageIndex == question.pageIndex }
+            .map { lineBox($0.labelBounds, typical: typical).maxY + 2 }.max()
+        let bottom = max(bounds.minY, area.maxY, firstPart ?? -.infinity)
         guard bounds.maxY - bottom > 4 else { return nil }
         return CGRect(x: left, y: bottom, width: right - left, height: bounds.maxY - bottom)
     }
@@ -280,13 +339,39 @@ nonisolated struct PDFQuestionRead {
                 if !trimmed.isEmpty, out.last != trimmed { out.append(trimmed) }
             }
         }
-        // A page number at the foot of the page is not the question's.
+        // A page number at the foot of the page is not the question's ("4", "Página 1", "Page 2 of 3").
         if let last = out.last, last.count <= 3, last.allSatisfy(\.isNumber) { out.removeLast() }
+        if let last = out.last, last.range(of: #"^(?:Página|Pagina|Page|Pág\.)\s*\d+(?:\s*(?:/|de|of)\s*\d+)?$"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            out.removeLast()
+        }
         let text = TextNormalizer.normalize(out.joined(separator: "\n").replacingOccurrences(of: "ℎ", with: "h"))
             // A subscript the page sets apart ("V 5") is the symbol's own ("V5").
             .replacingOccurrences(of: #"\b([VIRCLPQU]) (\d)\b"#, with: "$1$2", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
         // A page whose text can't be read by area: the question's own text, labels and all, is better than none.
         return text.count >= max(8, fallback.count / 4) ? text : fallback
+    }
+
+    /// A group's statement and each of its parts, read one area at a time and in the order they are printed: the
+    /// text layer may store the parts' labels before their words ("1.1. 1.2. Determine … Indique …").
+    static func groupStatement(of question: ExamQuestion, in area: CGRect, on page: PDFPage, minus figures: [CGRect]) -> String {
+        let all = QuestionDetector.questions(on: page)
+        let parts = all.filter { $0.group == question.group && $0.label != question.label }
+        let typical = typicalLabelHeight(all)
+        let firstPartTop = parts.map { lineBox($0.labelBounds, typical: typical).maxY + 2 }.max() ?? area.minY
+        let stemArea = CGRect(x: area.minX, y: firstPartTop, width: area.width, height: max(area.maxY - firstPartTop, 1))
+        var pieces = [statement(in: stemArea, fallback: question.text, on: page, minus: figures)]
+        // Top to bottom, left to right on one row (a grid of parts).
+        let ordered = parts.sorted {
+            abs($0.labelBounds.midY - $1.labelBounds.midY) > typical / 2 ? $0.labelBounds.midY > $1.labelBounds.midY : $0.labelBounds.minX < $1.labelBounds.minX
+        }
+        for part in ordered {
+            let partArea = questionArea(of: part, among: all, on: page).intersection(area)
+            guard !partArea.isNull else { continue }
+            // A drawing whose box reaches over the part's own label (the statement's figure above it) is not in its way.
+            let text = statement(in: partArea, fallback: part.text, on: page, minus: figures.filter { !$0.intersects(part.labelBounds) })
+            if !text.isEmpty { pieces.append(text) }
+        }
+        return pieces.joined(separator: "\n")
     }
 
     /// What is left of `rect` when `hole` is taken out: the strips above, below and beside it.
@@ -307,7 +392,7 @@ nonisolated struct PDFQuestionRead {
         for raw in text.split(whereSeparator: \.isNewline) {
             let line = raw.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "$", with: "")
             guard !line.isEmpty else { continue }
-            if paragraphs.isEmpty || isOption(line) { paragraphs.append([line]) } else { paragraphs[paragraphs.count - 1].append(line) }
+            if paragraphs.isEmpty || isOption(line) || isPartLine(line) { paragraphs.append([line]) } else { paragraphs[paragraphs.count - 1].append(line) }
         }
         var blocks: [QuestionTranscription.Block] = []
         var options: [String] = []
@@ -320,6 +405,11 @@ nonisolated struct PDFQuestionRead {
         }
         flush()
         return blocks + figures
+    }
+
+    /// "5.1. …", "(ii) …": a line that starts a part of the group, a paragraph of its own.
+    static func isPartLine(_ line: String) -> Bool {
+        line.range(of: #"^\s*(?:\d{1,2}\.\d{1,2}\.?|\((?:i{1,3}|iv|vi{0,3}|ix|x)\))\s"#, options: .regularExpression) != nil
     }
 
     /// "A. …", "B) …", "(c) …": a line that starts an option.

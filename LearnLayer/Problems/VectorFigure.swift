@@ -785,6 +785,8 @@ nonisolated final class GlyphFont: @unchecked Sendable {
     private var embedded: CTFont?
     private var isSymbolic = false
     private var isStandardSymbol = false
+    /// The font's codes are Mac Roman's (what Core Graphics writes): 0xA1 is «°», not WinAnsi's «¡».
+    private var isMacRoman = false
     private var cache: [Int: Glyph?] = [:]
 
     private nonisolated(unsafe) static let stix: CTFont = CTFontCreateWithName("STIXTwoText" as CFString, 1, nil)
@@ -828,6 +830,14 @@ nonisolated final class GlyphFont: @unchecked Sendable {
             }
         }
         isStandardSymbol = embedded == nil && baseName.contains("Symbol")
+        var encodingName: UnsafePointer<CChar>?
+        var encodingDictionary: CGPDFDictionaryRef?
+        if CGPDFDictionaryGetName(dictionary, "Encoding", &encodingName), let encodingName {
+            isMacRoman = String(cString: encodingName) == "MacRomanEncoding"
+        } else if CGPDFDictionaryGetDictionary(dictionary, "Encoding", &encodingDictionary), let encodingDictionary,
+                  CGPDFDictionaryGetName(encodingDictionary, "BaseEncoding", &encodingName), let encodingName {
+            isMacRoman = String(cString: encodingName) == "MacRomanEncoding"
+        }
     }
 
     private func readSimpleWidths(_ dictionary: CGPDFDictionaryRef) {
@@ -899,7 +909,7 @@ nonisolated final class GlyphFont: @unchecked Sendable {
                 }
                 return nil
             }
-            guard let scalar = Self.unicode(of: code, symbol: isStandardSymbol) else { return nil }
+            guard let scalar = Self.unicode(of: code, symbol: isStandardSymbol, macRoman: isMacRoman) else { return nil }
             var utf16 = Array(String(Character(scalar)).utf16)
             var glyphs = [CGGlyph](repeating: 0, count: utf16.count)
             if CTFontGetGlyphsForCharacters(Self.stix, &utf16, &glyphs, utf16.count), glyphs[0] != 0 {
@@ -929,7 +939,11 @@ nonisolated final class GlyphFont: @unchecked Sendable {
         0xE5: 0x2211, 0xD5: 0x220F, 0xA2: 0x2032, 0xB2: 0x2033, 0xB8: 0xF7, 0x2D: 0x2212,
     ]
 
-    private static func unicode(of code: Int, symbol: Bool) -> UnicodeScalar? {
+    static func unicode(of code: Int, symbol: Bool, macRoman: Bool = false) -> UnicodeScalar? {
+        if macRoman, !symbol, (0x80...0xFF).contains(code),
+           let decoded = String(bytes: [UInt8(code)], encoding: .macOSRoman)?.unicodeScalars.first {
+            return decoded
+        }
         if symbol {
             if (0x61...0x7A).contains(code) { return greekLower[code - 0x61].unicodeScalars.first }
             if (0x41...0x5A).contains(code) { return greekUpper[code - 0x41].unicodeScalars.first }

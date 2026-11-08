@@ -68,4 +68,14 @@ struct AnywherePanelTests {
         #expect(health.verdict(at: 102, trusted: true) == .keptTimingOut)
         #expect(!health.tooManyTimeouts(at: 120))
     }
+
+    /// MAP2 (TeX fonts with lost glyphs): Preview's text is garbled, and the Mac's reading of the same picture reads
+    /// λ as 1, so no draft is shown until the model's reading arrives. Clean window text keeps the draft.
+    @Test func noDraftWhenTheWindowTextIsGarbled() {
+        let ocr = "5) (2.0) Sej& A E M3x3 (R) tal que PA (I) (2 - 1) (3 - 1)'. Escreva A-I como combin4ao lineu das"
+        let screen = "5) (2.0)SejaA2M3 3(R)talquepA( )=(2 )(3 )2. EscrevaA 1 comocombinaÁ„olineardas matrizesA2;AeI,ecalculeopolinÛmiocaracterÌsticodeA 1"
+        #expect(AnywhereController.draftText(ocr: ocr, screen: screen) == nil)
+        let clean = "Qual é a capital de Portugal? Justifique a sua resposta."
+        #expect(AnywhereController.draftText(ocr: clean, screen: clean) == clean)
+    }
 }

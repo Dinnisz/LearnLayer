@@ -17,7 +17,8 @@ enum QuestionLabels {
 
     /// "(1)   1.   2)   1o)   1.º)" followed by text, or alone on its line before a sentence.
     /// An ordinal mark after the number ("o", "º", "°") is how many Portuguese papers number items.
-    static let topPattern = #"(?m)^[ \t]*(\(?(\d{1,2})(?:[\.\)]|\.?[ºo°]\)))(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu}))"#
+    /// A label with its marks glued on («6)(3.0)Seja», the text layer of a TeX paper) is one too.
+    static let topPattern = #"(?m)^[ \t]*(\(?(\d{1,2})(?:[\.\)]|\.?[ºo°]\)))(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu})|(?<=\))(?=\(\d{1,2}(?:[.,]\d{1,2})?\)))"#
 
     /// An ordinal label ("2o)") that sits after other text on its line, as the second column's
     /// number does when the text layer stores both columns on one line.
@@ -38,6 +39,8 @@ enum QuestionLabels {
     /// A name with arguments ("g(x)", "f'(x)") or anything math-like.
     static func isShortFormula(_ text: String) -> Bool {
         if isMathLike(text) { return true }
+        // "|x|": an absolute value is a formula, however few letters it has.
+        if text.filter({ $0 == "|" }).count >= 2 { return true }
         let scalars = Array(text.unicodeScalars)
         for (index, scalar) in scalars.enumerated() where scalar == "(" && index > 0 {
             if CharacterSet.letters.contains(scalars[index - 1]) || scalars[index - 1] == "'" { return true }

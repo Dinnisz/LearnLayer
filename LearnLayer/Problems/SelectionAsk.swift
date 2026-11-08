@@ -202,10 +202,10 @@ struct SelectionAskButton: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: "questionmark.bubble")
-                    .font(.system(size: 11, weight: .semibold))
+                    .stageFont(size: 11, weight: .semibold)
                 Text("Ask")
             }
-            .font(.system(size: 13, weight: .medium))
+            .stageFont(size: 13, weight: .medium)
             .foregroundStyle(.white)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)

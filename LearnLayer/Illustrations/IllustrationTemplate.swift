@@ -575,9 +575,11 @@ struct TemplateBuilder {
     /// Ticks with numbers along both axes of a plot. `clearance` is the gap
     /// between a tick label and the axis, in world units; a small picture
     /// needs more, or a y number sits on an x number and on the curve.
+    /// `curves`: every curve drawn (`curveY`, the main one, when not given); an x number the
+    /// curve runs through goes above the axis instead, or is left out when it would sit on ink there too.
     mutating func ticks(x xRange: ClosedRange<Double>, y yRange: ClosedRange<Double>, axisX: Double, axisY: Double,
                         wx: (Double) -> Double, wy: (Double) -> Double, clearance: Double = 0.55,
-                        curveY: ((Double) -> Double)? = nil) {
+                        curveY: ((Double) -> Double)? = nil, curves: [(Double) -> Double]? = nil) {
         struct Box {
             var minX, maxX, minY, maxY: Double
             func hits(_ other: Box) -> Bool {
@@ -587,6 +589,43 @@ struct TemplateBuilder {
         var occupied: [Box] = []
         tickObstacles.removeAll()
         let lineHeight = 0.58
+        let ink = curves ?? curveY.map { [$0] } ?? []
+        /// Whether a drawn curve passes through `box` (world units), sampled across its width.
+        func inkCrosses(_ box: Box) -> Bool {
+            let span = xRange.upperBound - xRange.lowerBound
+            let worldSpan = wx(xRange.upperBound) - wx(xRange.lowerBound)
+            guard span > 0, worldSpan > 0, !ink.isEmpty else { return false }
+            let low = box.minY - 0.04, high = box.maxY + 0.04
+            for curve in ink {
+                /// The drawn height at a world x, nil where nothing is drawn (the plot cuts the curve at its window).
+                func drawn(_ sx: Double) -> Double? {
+                    let x = xRange.lowerBound + (sx - wx(xRange.lowerBound)) / worldSpan * span
+                    guard x >= xRange.lowerBound, x <= xRange.upperBound else { return nil }
+                    let height = curve(x)
+                    guard height.isFinite, height >= yRange.lowerBound, height <= yRange.upperBound else { return nil }
+                    return wy(height)
+                }
+                var previous: (sx: Double, sy: Double)?
+                for index in 0...24 {
+                    let sx = box.minX - 0.04 + (box.maxX - box.minX + 0.08) * Double(index) / 24
+                    guard let sy = drawn(sx) else { previous = nil; continue }
+                    if sy >= low, sy <= high { return true }
+                    // From under the box to over it between two samples: a steep stretch crosses it, a
+                    // jump (a branch ending at the point) does not. Halving the gap tells them apart.
+                    if var a = previous, (a.sy < low) != (sy < low) {
+                        var b = (sx: sx, sy: sy)
+                        for _ in 0..<12 {
+                            let mid = (a.sx + b.sx) / 2
+                            guard let my = drawn(mid) else { break }
+                            if my >= low, my <= high { return true }
+                            if (my < low) == (a.sy < low) { a = (mid, my) } else { b = (mid, my) }
+                        }
+                    }
+                    previous = (sx, sy)
+                }
+            }
+            return false
+        }
         let xStep = Self.step(for: xRange.upperBound - xRange.lowerBound)
         var value = (xRange.lowerBound / xStep).rounded(.up) * xStep
         while value <= xRange.upperBound + 1e-9 {
@@ -595,11 +634,20 @@ struct TemplateBuilder {
                 let width = width(of: text)
                 line(wx(value), axisY - 0.07, wx(value), axisY + 0.07, color: "muted")
                 let x = min(max(0.08, wx(value) - width / 2), 9.9 - width)
-                // Under the axis, but not off the bottom of a short picture.
-                let y = max(0.36, axisY - clearance)
+                func box(at y: Double) -> Box {
+                    Box(minX: x - 0.06, maxX: x + width + 0.06, minY: y - lineHeight / 2, maxY: y + lineHeight / 2)
+                }
+                // Under the axis, but not off the bottom of a short picture; above it where the
+                // curve runs under the axis there; no number where it runs on both sides.
+                let below = max(0.36, axisY - clearance)
+                let above = axisY + clearance
+                guard let y = [below, above].first(where: { !inkCrosses(box(at: $0)) }) else {
+                    value += xStep
+                    continue
+                }
                 // Centred on its tick, so a number drawn wider than estimated stays under it.
                 label(Self.n(x + width / 2), Self.n(y), text, color: "muted", counted: false, anchor: "center")
-                let box = Box(minX: x - 0.06, maxX: x + width + 0.06, minY: y - lineHeight / 2, maxY: y + lineHeight / 2)
+                let box = box(at: y)
                 occupied.append(box)
                 tickObstacles.append(LabelPlacer.Rect(minX: box.minX, minY: box.minY, maxX: box.maxX, maxY: box.maxY))
             }
@@ -832,7 +880,8 @@ struct TemplateBuilder {
         axis(left - 0.2, axisY, right + 0.3, axisY, name: xAxis)
         axis(axisX, bottom - 0.2, axisX, top + 0.3, name: yAxis)
         let curveAtX = { (x: Double) in primary.evaluate(["x": x]) }
-        ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy, curveY: curveAtX)
+        let drawnCurves = drawn.map { curve in { (x: Double) in curve.evaluate(["x": x]) } }
+        ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy, curveY: curveAtX, curves: drawnCurves)
 
         /// World y of a height expression, NaN (a gap) outside the plot.
         func worldY(_ height: String) -> String {
@@ -1393,14 +1442,21 @@ extension TemplateBuilder {
         let axisX = (xLow...xHigh).contains(0) ? wx(0) : left0
         axis(left0 - 0.2, axisY, right + 0.3, axisY, name: "x")
         axis(axisX, bottom0 - 0.2, axisX, top + 0.3, name: "y")
-        ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy)
+        // The numbers stay off the branches: an x number goes above the axis where a branch runs under it.
+        let branches = { (x: Double) in x < a ? leftBranch.evaluate(["x": x]) : x > a ? rightBranch.evaluate(["x": x]) : .nan }
+        ticks(x: xLow...xHigh, y: yLow...yHigh, axisX: axisX, axisY: axisY, wx: wx, wy: wy, curveY: branches)
         // A guide at the point, broken around the x-axis numbers (the tick "3"
         // sits under the axis) so the dash does not strike that label.
         let tickGap = 1.05
         if axisY - tickGap > bottom0 + 0.05 {
             line(wx(a), bottom0 + 0.05, wx(a), axisY - tickGap, color: "muted", dashed: true)
         }
-        line(wx(a), axisY + 0.45, wx(a), min(top, 5.45), color: "muted", dashed: true)
+        // Above the point's own number when it moved above the axis.
+        let upperGuide = tickObstacles.first { $0.minX <= wx(a) && $0.maxX >= wx(a) && $0.minY > axisY }.map { $0.maxY + 0.1 } ?? axisY + 0.45
+        let guideTop = min(top, 5.45)
+        if guideTop - upperGuide > 0.2 {
+            line(wx(a), upperGuide, wx(a), guideTop, color: "muted", dashed: true)
+        }
         func worldY(_ height: String) -> String {
             "\(Self.n(bottom0)) + ((\(height)) - (\(Self.n(yLow))))*\(Self.n(sy)) + 0*sqrt(((\(Self.n(yHigh))) - (\(height)))*((\(height)) - (\(Self.n(yLow)))))"
         }
@@ -1414,7 +1470,7 @@ extension TemplateBuilder {
         // Each limit's words in the nearest spot clear of the branches, the
         // guides, the axes, their numbers and the ends.
         var strokes = Self.axisStrokes(axisX: axisX, axisY: axisY, left: left0, right: right, bottom: bottom0, top: top)
-        strokes.append([(wx(a), axisY + 0.45), (wx(a), min(top, 5.45))])
+        if guideTop - upperGuide > 0.2 { strokes.append([(wx(a), upperGuide), (wx(a), guideTop)]) }
         if axisY - tickGap > bottom0 + 0.05 { strokes.append([(wx(a), bottom0 + 0.05), (wx(a), axisY - tickGap)]) }
         strokes += Self.curveStrokes((0...160).map { index in
             let x = xLow + (a - xLow) * Double(index) / 160 * 0.999

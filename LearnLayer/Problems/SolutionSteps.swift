@@ -72,9 +72,9 @@ struct SolutionSteps: View {
 
     private func number(_ number: Int, active: Bool) -> some View {
         Text(verbatim: "\(number)")
-            .font(.system(size: 13, weight: .semibold).monospacedDigit())
+            .stageFont(size: 13, weight: .semibold, monospacedDigit: true)
             .foregroundStyle(.white)
-            .frame(width: 24, height: 24)
+            .stageFrame(width: 24, height: 24)
             .background(Circle().fill(Color.accentColor.opacity(active ? 0.9 : 0.3)))
     }
 
@@ -83,7 +83,7 @@ struct SolutionSteps: View {
         HStack(spacing: 10) {
             self.number(number, active: false)
             Text(verbatim: step.title.isEmpty ? CodeText.oneLine(step.note ?? "") : step.title)
-                .font(.system(size: 14))
+                .stageFont(size: 14)
                 .foregroundStyle(.white.opacity(0.55))
                 .lineLimit(1)
         }
@@ -96,7 +96,7 @@ struct SolutionSteps: View {
             self.number(number, active: true)
             VStack(alignment: .leading, spacing: 8) {
                 if !step.title.isEmpty {
-                    Text(verbatim: step.title).font(.system(size: 16, weight: .semibold))
+                    Text(verbatim: step.title).stageFont(size: 16, weight: .semibold)
                 }
                 if let note = step.note, !note.isEmpty {
                     ProseAndCode(text: note) { prose in
@@ -117,7 +117,7 @@ struct SolutionSteps: View {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(branches.enumerated()), id: \.offset) { _, branch in
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(verbatim: branch.title).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                                Text(verbatim: branch.title).stageFont(size: 12).foregroundStyle(.white.opacity(0.6))
                                 MathView(latex: branch.latex, fontSize: 18)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,7 +164,7 @@ struct SolutionSteps: View {
             }
         }
         .buttonStyle(.plain)
-        .font(.system(size: 14))
+        .stageFont(size: 14)
         .foregroundStyle(.white.opacity(0.7))
         .padding(.top, 2)
     }
@@ -237,15 +237,15 @@ struct SolutionOverview: View {
         let faded = session.lessonStep == nil || taught ? 1.0 : 0.45
         return HStack(alignment: .top, spacing: 10) {
             Text(verbatim: "\(index + 1)")
-                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                .stageFont(size: 12, weight: .semibold, monospacedDigit: true)
                 .foregroundStyle(.white)
-                .frame(width: 20, height: 20)
+                .stageFrame(width: 20, height: 20)
                 .background(Circle().fill(Color.accentColor.opacity(lit ? 0.9 : 0.35)))
                 .padding(.top, 1)
                 .opacity(faded)
             VStack(alignment: .leading, spacing: 4) {
                 if !step.title.isEmpty {
-                    Text(verbatim: step.title).font(.system(size: compact ? 13 : 14, weight: .semibold)).opacity(faded)
+                    Text(verbatim: step.title).stageFont(size: compact ? 13 : 14, weight: .semibold).opacity(faded)
                 }
                 // A formula that only repeats an option's letter ("(C)") says nothing.
                 if showsFormula, !formula.trimmingCharacters(in: .whitespaces).isEmpty,
@@ -292,7 +292,7 @@ struct SolutionOverview: View {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(Array(branches.enumerated()), id: \.offset) { _, branch in
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(verbatim: branch.title).font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                                Text(verbatim: branch.title).stageFont(size: 12).foregroundStyle(.white.opacity(0.6))
                                 MathView(latex: ExamNotation.trig(inLatex: branch.latex, language: notationLanguage), fontSize: 17)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -351,8 +351,8 @@ struct PitfallTag: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: fontSize - 3, weight: .semibold))
-                Text("Watch out").font(.system(size: fontSize - 1.5, weight: .semibold))
+                Image(systemName: "exclamationmark.triangle.fill").stageFont(size: fontSize - 3, weight: .semibold)
+                Text("Watch out").stageFont(size: fontSize - 1.5, weight: .semibold)
             }
             .foregroundStyle(Self.amber)
             .padding(.horizontal, 6)
@@ -362,10 +362,10 @@ struct PitfallTag: View {
             if isOpen {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: pitfall.mistake)
-                        .font(.system(size: fontSize, weight: .medium))
+                        .stageFont(size: fontSize, weight: .medium)
                         .foregroundStyle(.white.opacity(0.92))
                     Text(verbatim: pitfall.why)
-                        .font(.system(size: Self.whySize(fontSize)))
+                        .stageFont(size: Self.whySize(fontSize))
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 .lineSpacing(Self.lineSpacing)
@@ -393,7 +393,7 @@ struct SolutionAnswer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Answer")
-                .font(.system(size: 13, weight: .semibold))
+                .stageFont(size: 13, weight: .semibold)
                 .foregroundStyle(Color.accentColor)
             AnswerBodyView(
                 text: part.answer.text,
@@ -405,7 +405,7 @@ struct SolutionAnswer: View {
                     session.isConfirming ? "Double-checking this answer…" : "I couldn’t check every step of this. Double-check it.",
                     systemImage: "exclamationmark.triangle"
                 )
-                .font(.system(size: 12))
+                .stageFont(size: 12)
                 .foregroundStyle(.white.opacity(0.6))
             }
         }
@@ -557,7 +557,7 @@ struct NoteText: View {
                 SelectableText(text: preview, fontSize: fontSize, opacity: 0.8)
             } else {
                 Text(verbatim: preview)
-                    .font(.system(size: fontSize))
+                    .stageFont(size: fontSize)
                     .foregroundStyle(.white.opacity(expands ? 0.8 : 0.55))
                     .lineLimit(expands ? nil : 1)
                     .fixedSize(horizontal: false, vertical: expands)
@@ -571,7 +571,7 @@ struct NoteText: View {
                 MathView(latex: piece.isLatex ? piece.text : NoteMath.latex(piece.text), fontSize: fontSize + 2, inline: true)
             } else {
                 Text(verbatim: piece.text)
-                    .font(.system(size: fontSize))
+                    .stageFont(size: fontSize)
                     .foregroundStyle(.white.opacity(0.8))
                     .fixedSize(horizontal: true, vertical: true)
             }

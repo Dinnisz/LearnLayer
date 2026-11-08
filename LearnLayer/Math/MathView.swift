@@ -32,7 +32,17 @@ struct MathView: View {
     /// A typeset formula always hugs its image and shrinks to the column.
     var inline = false
 
+    @Environment(\.stageScale) private var stageScale
+
     var body: some View {
+        // Sized once for the stage (`StageScale`); what it draws inside is already at that size.
+        content.environment(\.stageScale, 1)
+    }
+
+    private var size: CGFloat { fontSize * stageScale }
+
+    @ViewBuilder
+    private var content: some View {
         #if canImport(SwiftMath)
         if let rows = LatexText.tableRows(latex) {
             // A variation or sign table: a grid of typeset cells.
@@ -40,7 +50,7 @@ struct MathView: View {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     GridRow {
                         ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                            MathView(latex: cell.isEmpty ? "\\;" : cell, fontSize: fontSize * 0.8)
+                            MathView(latex: cell.isEmpty ? "\\;" : cell, fontSize: size * 0.8)
                         }
                     }
                     if index == 0 { Divider().overlay(Color.white.opacity(0.4)) }
@@ -49,23 +59,23 @@ struct MathView: View {
         } else if LatexText.isProse(latex) {
             // Words, not maths: wrapped in the interface font, never cut off.
             Text(verbatim: LatexText.unicode(latex))
-                .font(.system(size: fontSize * 0.75))
+                .font(.system(size: size * 0.75))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: inline, vertical: true)
                 .frame(maxWidth: inline ? nil : .infinity, alignment: .leading)
                 .onAppear { report(scale: 1) }
         } else if let pieces = LatexText.accentedTextPieces(MathView.withAccents(latex)) {
             // Accented words in a text font, the maths between them typeset.
-            WordsAndMath(pieces: pieces, fontSize: fontSize)
+            WordsAndMath(pieces: pieces, fontSize: size)
                 .shadow(color: .black.opacity(0.7), radius: 4)
         } else {
-            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: fontSize, reportsRenderedSize: reportsRenderedSize)
+            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: size, reportsRenderedSize: reportsRenderedSize)
                 // With no box behind it, a soft shadow keeps it clear of the blurred page.
                 .shadow(color: .black.opacity(0.7), radius: 4)
         }
         #else
         Text(verbatim: latex)
-            .font(.system(size: fontSize * 0.8, design: .monospaced))
+            .font(.system(size: size * 0.8, design: .monospaced))
             .foregroundStyle(.white)
             .fixedSize(horizontal: false, vertical: true)
         #endif

@@ -261,7 +261,7 @@ final class AnywhereController {
                         // drawn apart, a formula as a picture): the region too.
                         let missesText = region.text.count > 80 && trimmed.text.count < region.text.count / 2
                         // Text with formulas run into stray symbols is not shown as it is: the model reads the picture.
-                        let garbled = QuestionTranscription.looksGarbled(trimmed.text) || FlattenedMath.looksFlattened(trimmed.text)
+                        let garbled = Self.textNeedsPicture(trimmed.text)
                         if let picture = region.picture, region.hasFigure || wantsFigure || missesText || garbled { images = [picture] }
                     } else if region.text.count >= 12 {
                         // Nothing readable through Accessibility: the region's
@@ -391,13 +391,14 @@ final class AnywhereController {
 
     // MARK: Sizes
 
-    /// Text set at a size that reads like the page on this screen.
+    /// Text set at a size that reads like the page on this screen. A big screen's stage draws the
+    /// question larger (`StageScale`), so its ink is set larger too, to stay sharp there.
     private func fontSize(on screen: NSScreen) -> CGFloat {
-        min(24, max(15, (screen.frame.height / 50).rounded()))
+        min(24 * StageScale.factor(height: screen.frame.height), max(15, (screen.frame.height / 50).rounded()))
     }
 
     private func inkWidth(for frame: CGRect, on screen: NSScreen) -> CGFloat {
-        max(280, min(frame.width, screen.frame.width * 0.55))
+        max(280 * StageScale.factor(height: screen.frame.height), min(frame.width, screen.frame.width * 0.55))
     }
 
     /// What the Mac read from the picture of the question, to check the model's transcription against
@@ -507,7 +508,7 @@ final class AnywhereController {
             session.shownStatement = typeset.plainText
         } else if transcribes, let cropped {
             // The Mac's own reading, typeset, until the model's arrives; bars when there is none to show.
-            if let draft = Self.draft(from: reading?.ocrText ?? "", width: width, fontSize: fontSize(on: screen)) {
+            if let draft = Self.draft(from: reading?.ocrText ?? "", screenText: found.text, width: width, fontSize: fontSize(on: screen)) {
                 ink = draft.image
             } else {
                 ink = RenderedQuestion.placeholder(size: cropped.frame.size)
@@ -587,11 +588,26 @@ final class AnywhereController {
         }
     }
 
+    /// Text read from the window (Accessibility or the Mac's own reading) that cannot be shown as it is: stray
+    /// symbols, a formula that lost its layout, or a TeX text layer with lost glyphs (Preview gives the PDF's own
+    /// text layer, «SejaA2M3 3(R)talquepA( )…combinaÁ„o»). The picture is read by the model instead.
+    nonisolated static func textNeedsPicture(_ text: String) -> Bool {
+        QuestionTranscription.looksGarbled(text) || PDFQuestionRead.needsPicture(text)
+    }
+
+    /// The Mac's reading worth showing while the model reads the picture; nil for the placeholder. Never when the
+    /// window's own text is a garbled formula: the Mac reads the same formula from the picture no better, only
+    /// plausibly wrong («(2 - 1)(3 - 1)'» for (2−λ)(3−λ)², «tr (A')»).
+    nonisolated static func draftText(ocr ocrText: String, screen screenText: String) -> String? {
+        let text = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !textNeedsPicture(text), !textNeedsPicture(screenText) else { return nil }
+        return text
+    }
+
     /// What the Mac read from the picture, typeset, as a stand-in while the model reads it. Nil
     /// when there is nothing readable (empty, or strings of stray symbols).
-    static func draft(from ocrText: String, width: CGFloat, fontSize: CGFloat) -> RenderedQuestion? {
-        let text = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !QuestionTranscription.looksGarbled(text), !FlattenedMath.looksFlattened(text) else { return nil }
+    static func draft(from ocrText: String, screenText: String, width: CGFloat, fontSize: CGFloat) -> RenderedQuestion? {
+        guard let text = draftText(ocr: ocrText, screen: screenText) else { return nil }
         return RenderedQuestion.make(
             QuestionTranscription.fromPlainText(text), picture: nil, detected: [], width: width, pictureWidth: width, fontSize: fontSize
         )

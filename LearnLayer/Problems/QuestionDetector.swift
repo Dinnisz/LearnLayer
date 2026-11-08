@@ -124,6 +124,8 @@ enum QuestionDetector {
         // (a)   a)   PDF text often uses U+00A0 after the label, not ASCII space.
         // (i)   (ii)   (iv) as well, kept only when they run as a roman sequence.
         (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h]|"# + romanSubPattern + #")\))\s+"#)),
+        // (f)x+cos x   (i)ex: a part in a grid of formulas, its formula set right against the label.
+        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(([a-i])\))(?=[\p{L}\d(|√])"#)),
     ]
     /// Lower-case roman part numbers, i to x; none of them is a letter a–h.
     static let romanSubPattern = "i{1,3}|iv|vi{0,3}|ix|x"
@@ -140,6 +142,8 @@ enum QuestionDetector {
         let values = numbers.map(romanSubValue)
         return values.enumerated().map { index, value in
             guard let value else { return true }
+            // "(i)" after "(h)" is the ninth letter, not the first roman number.
+            if value == 1, numbers.prefix(index).contains("h") { return true }
             if value == 1 { return values.dropFirst(index + 1).contains(2) }
             return values.prefix(index).contains(value - 1)
         }
@@ -159,6 +163,8 @@ enum QuestionDetector {
 
     private static func detect(on page: PDFPage, carried: (label: String, text: String)?) -> [ExamQuestion] {
         guard var raw = page.string, let document = page.document else { return [] }
+        let visual = withVisualLineBreaks(raw, on: page)
+        raw = visual.text
         // The marking scheme ("COTAÇÕES") ends the questions; a last item above it stays.
         if let scores = scoresPattern.firstMatch(in: raw, range: NSRange(location: 0, length: (raw as NSString).length)) {
             raw = (raw as NSString).substring(to: scores.range.location)
@@ -181,7 +187,7 @@ enum QuestionDetector {
         let romanKept = inRomanSequence(subs.map { marks[$0].number })
         let strayRoman = Set(zip(subs, romanKept).filter { !$0.1 }.map(\.0))
         marks = marks.indices.filter { !strayRoman.contains($0) }.map { marks[$0] }
-        marks = withoutOptions(marks, in: text)
+        marks = withoutOptions(marks, in: text, separated: visual.breaks)
         // "13." over items in alternative isn't a question, but it still ends the one before.
         let alternativeHeadings = marks.enumerated().filter { index, mark in
             mark.kind == .top && index + 1 < marks.count && marks[index + 1].kind == .alternative && marks[index + 1].number == mark.number
@@ -591,7 +597,49 @@ enum QuestionDetector {
     /// short "(a)" is a row to match or a gap to fill, answered with its
     /// question; a header row "(a) (b) (c) (d)" is never a part. Pages that
     /// number their questions "(1)", "(2)" keep them.
-    private static func withoutOptions(_ marks: [Mark], in text: NSString) -> [Mark] {
+    /// A label the text layer stores after other words on the same line ("…dx. 2. Let F", "1.1. 1.2. Determine")
+    /// that the page prints at the start of a line of its own: the space before it becomes a line break, so the
+    /// label patterns, which look at line starts, find it. The text keeps its length, so every range still holds.
+    /// `breaks`: where a line break was put in.
+    static func withVisualLineBreaks(_ raw: String, on page: PDFPage) -> (text: String, breaks: Set<Int>) {
+        let text = raw as NSString
+        let candidates = midLineLabel.matches(in: raw, range: NSRange(location: 0, length: text.length))
+        guard !candidates.isEmpty else { return (raw, []) }
+        let out = NSMutableString(string: raw)
+        var breaks = Set<Int>()
+        for match in candidates {
+            let label = match.range(at: 1)
+            let space = label.location - 1
+            guard space > 0 else { continue }
+            var previous = space - 1
+            while previous > 0, CharacterSet.whitespaces.contains(UnicodeScalar(text.character(at: previous)) ?? " ") { previous -= 1 }
+            guard let labelBox = page.selection(for: label)?.bounds(for: page),
+                  let before = page.selection(for: NSRange(location: previous, length: 1))?.bounds(for: page),
+                  !labelBox.isEmpty, !before.isEmpty else { continue }
+            if startsVisualLine(label: labelBox, after: before) {
+                out.replaceCharacters(in: NSRange(location: space, length: 1), with: "\n")
+                breaks.insert(space)
+            }
+        }
+        return (out as String, breaks)
+    }
+
+    /// The label is printed below the glyph stored before it, or back at the left of the line: a line of its own.
+    static func startsVisualLine(label: CGRect, after previous: CGRect) -> Bool {
+        let lineHeight = max(min(label.height, previous.height), 4)
+        let below = label.midY < previous.midY - lineHeight * 0.6
+        let backLeft = label.minX < previous.minX - 40 && abs(label.midY - previous.midY) > lineHeight * 0.3
+        return below || backLeft
+    }
+
+    /// "2.", "1.2." or "(b)" after a space in the middle of a stored line, followed by a space.
+    private static let midLineLabel = try! NSRegularExpression(
+        pattern: #"(?<=\S[ \t\x{00A0}])(\d{1,2}(?:\.\d{1,2})?\.|\([a-h]\))(?=[ \t\x{00A0}])"#
+    )
+
+    /// `separated`: line breaks put in before labels the page prints on lines of their own. A part label right
+    /// before one ("(a)⏎(b)⏎Figure 1 … Find the maximum height …") has its words stored further on: still a part.
+    private static func withoutOptions(_ marks: [Mark], in text: NSString, separated: Set<Int> = []) -> [Mark] {
         let numbered = marks.contains { mark in
             switch mark.kind {
             case .roman, .alternative, .decimal, .nested, .named: return true
@@ -612,7 +660,8 @@ enum QuestionDetector {
                 continue
             // A real part keeps its text, however short ("(c) g(x)"); a header row, a gap
             // in a sentence and rows to match are not parts.
-            case .sub where !QuestionLabels.isSubItem(body: body, instructions: instructions, numbered: numbered):
+            case .sub where !separated.contains(afterLabel + (body.hasPrefix(" ") ? 1 : 0)) && !separated.contains(afterLabel)
+                && !QuestionLabels.isSubItem(body: body, instructions: instructions, numbered: numbered):
                 continue
             default:
                 kept.append(mark)

@@ -56,7 +56,7 @@ struct SignTableView: View {
         if isVariation, isInterval {
             // The arrow fills its interval, rising or falling.
             Text(verbatim: text)
-                .font(.system(size: fontSize * 1.5, weight: .light))
+                .stageFont(size: fontSize * 1.5, weight: .light)
                 .foregroundStyle(Color.accentColor)
                 .padding(.horizontal, 8)
         } else if isVariation {

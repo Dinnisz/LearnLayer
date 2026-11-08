@@ -323,6 +323,8 @@ struct StepQuotes: View {
     /// The question's own serif face (the questions are set in Times), so the quote reads as the same words.
     static let face = "Times New Roman"
 
+    @Environment(\.stageScale) private var stageScale
+
     var body: some View {
         if !quotes.isEmpty {
             quotes.enumerated().reduce(Text(verbatim: "")) { line, item in
@@ -332,7 +334,7 @@ struct StepQuotes: View {
                     .foregroundStyle(color)
                     .underline(Self.underlined, color: color)
             }
-            .font(.custom(Self.face, size: fontSize))
+            .font(.custom(Self.face, size: fontSize * stageScale))
             .fixedSize(horizontal: false, vertical: true)
         }
     }

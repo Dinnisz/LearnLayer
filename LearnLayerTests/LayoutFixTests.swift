@@ -111,6 +111,37 @@ struct LayoutFixTests {
         #expect(wide.withReadableCurve().xMax == 4)
     }
 
+    /// The exam's arcsen(x/(1+x²)) / (cosh x)^(1/x) at 0: the left branch dips under the x axis,
+    /// where the tick "−2" used to sit on it. No axis number lies on a drawn branch.
+    @Test func continuityTickNumbersStayOffTheBranches() throws {
+        let continuity = Continuity(
+            point: 0, pointText: "0",
+            left: "asin(x/(1+x^2))", right: "cosh(x)^(1/x)",
+            value: nil, closedSide: nil
+        )
+        let drawing = try #require(IllustrationTemplate.continuityIllustration(continuity, title: "f", language: "Portuguese (Portugal)"))
+        let numbers = drawing.elements.compactMap { element -> LabelBox? in
+            guard element.color == "muted", let text = element.text, Double(text.replacingOccurrences(of: "−", with: "-")) != nil,
+                  let box = TemplateBuilder.labelBox(of: element, height: 0.58) else { return nil }
+            return LabelBox(text: text, minX: box.minX, maxX: box.maxX, minY: box.minY, maxY: box.maxY)
+        }
+        #expect(numbers.count >= 4)
+        let curves = drawing.elements.filter { $0.kind == .curve }
+        #expect(curves.count == 2)
+        for curve in curves {
+            let x = try Expression(try #require(curve.curveX)), y = try Expression(try #require(curve.curveY))
+            let from = try #require(Double(curve.from ?? "")), to = try #require(Double(curve.to ?? ""))
+            for index in 0...400 {
+                let s = from + (to - from) * Double(index) / 400
+                let px = x.evaluate(["s": s]), py = y.evaluate(["s": s])
+                guard px.isFinite, py.isFinite else { continue }
+                for number in numbers {
+                    #expect(!number.contains(px, py), "the tick \(number.text) sits on the curve at s = \(s)")
+                }
+            }
+        }
+    }
+
     @Test func continuityLabelsStayClearOfEachOtherAndTheAsymptote() {
         let continuity = Continuity(
             point: 3, pointText: "3",
