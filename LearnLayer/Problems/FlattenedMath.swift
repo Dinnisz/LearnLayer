@@ -43,13 +43,17 @@ nonisolated enum FlattenedMath {
 
     /// A line that is only a formula (no word of prose) and shows the marks of lost layout: a
     /// letter with its exponent apart («k 2»), a closing bracket followed by a stray term («(cosh x) x»),
-    /// a bound of a sum with no sign («n k=1»), a function with its exponent glued on («1+x2»).
+    /// a bound of a sum with no sign («n k=1»), a function with its exponent glued on («1+x2»),
+    /// an exponent glued between letters («e2t») or a derivative laid flat («dy dt»).
     static func lineLooksFlattened(_ line: String) -> Bool {
         guard isFormulaOnly(line) else { return false }
         func has(_ pattern: String) -> Bool { line.range(of: pattern, options: .regularExpression) != nil }
         if has(#"^[a-z]\s+[a-z]\s*=\s*\d"#) { return true }
         if has(#"\b[a-z]\s+\d\b"#) || has(#"\)\s+(?:\d\b|[a-z]\b)"#) || has(#"\b\d\s+\("#) { return true }
         if has(#"\b"# + functionNames + #"\b"#), has(#"\b\d*[+\-]?\d*[a-z]\d\b"#) || has(#"\s\d$"#) { return true }
+        // An exponent glued between two letters («ye2t» for y·e^{2t}, «y2et» for y²eᵗ) and a derivative's
+        // fraction laid flat («dy dt» for dy/dt): CDI3 2025/26, question 2, went to the model as such text.
+        if has(#"[a-zα-ω]\d+[a-zα-ω]"#) || has(#"\bd[a-z]\s+d[a-z]\b"#) { return true }
         return false
     }
 

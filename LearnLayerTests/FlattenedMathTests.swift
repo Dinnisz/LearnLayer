@@ -37,6 +37,25 @@ struct FlattenedMathTests {
         #expect(!FlattenedMath.looksFlattened(text))
     }
 
+    /// PDFKit's text of CDI3 tests: exponents glued between letters and dy/dt on two lines. The 2025/26
+    /// question went to the model as this text, without its picture, and was answered wrong (8 Nov 2026).
+    @Test(arguments: [
+        "(2) A equação seguinte é exacta.\nα2ye2t\n−y2et + eαt\n−2yet dy\ndt = 0.\n(a) (5,0 val.) Determine a sua solução particular y(t) que verifica y(0) = 1.",
+        "(1) (6,0 val.) Determine a solução geral da equação\ny\n−\nt sen (ty) + 1\nt−sen (ty) dy\ndt = 0 (para t > 0).",
+    ])
+    func gluedExponentsAndAFlatDerivativeAreSpotted(_ text: String) {
+        #expect(FlattenedMath.looksFlattened(text))
+    }
+
+    @Test(arguments: [
+        "Resolva dy/dt = 2y com y(0) = 1.",
+        "A reação produz CO2 e H2O.",
+        "Considere a matriz A2 e o vetor v.",
+    ])
+    func derivativesWithASlashAndChemistryAreLeftAlone(_ text: String) {
+        #expect(!FlattenedMath.looksFlattened(text))
+    }
+
     @Test(arguments: [
         "Determine o valor de x quando t = 2 s.",
         "Um carro parte do repouso e acelera a 3 m/s durante 4 s.",
