@@ -24,6 +24,7 @@ struct IllustrationView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.mascotController) private var mascotController
+    @Environment(\.stageScale) private var stageScale
     /// Where the figure is drawn in the window, for a sphere that starts from the tutor's body.
     @State private var canvasFrame: CGRect = .zero
     /// The picture itself in the window, and its own size (unscaled), for turning a point on
@@ -78,21 +79,21 @@ struct IllustrationView: View {
     private var flatBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(verbatim: scene.title)
-                .font(.system(size: 13, weight: .semibold))
+                .stageFont(size: 13, weight: .semibold)
                 .foregroundStyle(Color.accentColor)
             Group {
                 if isAnimated {
                     TimelineView(.animation(paused: !playing || !playsWhenVisible)) { timeline in
                         let time = currentTime(at: timeline.date)
                         Canvas { context, size in
-                            IllustrationRenderer(compiled: workingCompiled, values: values(time: time), size: size, time: time).draw(in: &context)
+                            IllustrationRenderer(compiled: workingCompiled, values: values(time: time), size: size, time: time, textScale: stageScale).draw(in: &context)
                             holdMascot(at: time)
                         }
                     }
                 } else if usesLiveCanvas {
                     Canvas { context, size in
                         let time = manualTime
-                        IllustrationRenderer(compiled: workingCompiled, values: values(time: time), size: size, time: time).draw(in: &context)
+                        IllustrationRenderer(compiled: workingCompiled, values: values(time: time), size: size, time: time, textScale: stageScale).draw(in: &context)
                     }
                 } else {
                     IllustrationRasterView(compiled: workingCompiled, revealed: revealed, step: step)
@@ -447,6 +448,8 @@ struct IllustrationRenderer {
     let values: [String: Double]
     let size: CGSize
     let time: Double
+    /// The stage's `StageScale` factor: on a big screen the labels may grow with the picture.
+    var textScale: CGFloat = 1
     /// Where labels already are this frame, and the strokes and dots they keep clear of.
     let room = LabelRoom()
 
@@ -777,7 +780,7 @@ struct IllustrationRenderer {
         height < fontSize * 1.9 && width > height * 2.5
     }
 
-    private func fontSize(_ size: CGFloat) -> CGFloat { min(size, max(9, size * fullScale / 46)) }
+    private func fontSize(_ size: CGFloat) -> CGFloat { min(size * textScale, max(9, size * fullScale / 46)) }
 
     /// A label's text as drawn, and its size: wrapped rather than cut when
     /// it is wider than the picture.

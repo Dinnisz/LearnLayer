@@ -219,7 +219,8 @@ enum StageCheck {
             session.debugShow(sample.solution, illustration: sample.illustration)
             session.choose(.solution)
             var fits: [String] = []
-            let nominalAnswer: CGFloat = session.part?.answerLatex.map { LatexText.isProse($0) ? 17.25 : 23 } ?? 17
+            // Asked for at the stage's scale (`StageScale`): larger on a big screen.
+            let nominalAnswer: CGFloat = (session.part?.answerLatex.map { LatexText.isProse($0) ? 17.25 : 23 } ?? 17) * StageScale.factor(height: size.height)
             var renderedAnswer = nominalAnswer
             // A short window may shrink the panel by a few percent instead of scrolling.
             let floor: CGFloat = Stage.isCompact(size) ? CGFloat(PanelFit.compactFloor) : 1
