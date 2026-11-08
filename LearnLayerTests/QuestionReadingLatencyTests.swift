@@ -249,11 +249,13 @@ struct QuestionReadingLatencyTests {
     }
 
     /// Holds work back until the test opens it. Opens by itself after `backstop`, so a regression fails
-    /// the test's ordering check instead of hanging the run.
+    /// the test's ordering check instead of hanging the run. The backstop is far longer than any test needs:
+    /// on a loaded CI runner (1722 tests at once) a test that takes 0.3 s here once took 119 s, and a 20 s
+    /// backstop opened the latch first and failed a passing test.
     private final class Latch: Sendable {
         private let state = OSAllocatedUnfairLock<(open: Bool, waiters: [CheckedContinuation<Void, Never>])>(initialState: (false, []))
 
-        init(backstop: TimeInterval = 20) {
+        init(backstop: TimeInterval = 300) {
             DispatchQueue.global().asyncAfter(deadline: .now() + backstop) { [self] in open() }
         }
 
