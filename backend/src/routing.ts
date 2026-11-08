@@ -24,29 +24,26 @@ export function parseRoute(value: string | undefined): SolverRoute | null {
 }
 
 /**
- * The Mac app's `ModelRouting.choice`, with one stricter rule: the free plan
- * never receives Sonnet. The app still sends Sonnet for free + area `other` +
- * a strong route; the server rewrites that to Haiku.
+ * The Mac app's `ModelRouting.cheapFirstChoice` (config B), on every plan: never Sonnet first.
+ * Gemini reads every question sent with a page image and answers physics, chemistry, biology
+ * and reading; maths, and a question whose subject is unknown, go to Haiku with thinking.
+ * Sonnet stays reachable on paid plans when the app asks for it by name (no routing headers),
+ * as "Explain better" and an escalated answer do.
  */
 export function choice(route: SolverRoute, area: Area, hasFigure: boolean, plan: PlanId): Choice {
+  void route;
+  void plan;
   const haikuThink: Choice = { model: HAIKU, reasoningBudget: HAIKU_REASONING_BUDGET };
-  const sonnetChoice: Choice = { model: SONNET, reasoningBudget: null };
   const geminiChoice: Choice = { model: GEMINI, reasoningBudget: null };
-  if (hasFigure) {
-    if (plan === "free") return geminiChoice;
-    return area === "math" || area === "other" ? sonnetChoice : geminiChoice;
-  }
-  if (plan === "free" && (area === "other" && route === "strong")) return haikuThink;
+  if (hasFigure) return geminiChoice;
   switch (area) {
     case "math":
-      return plan !== "free" ? sonnetChoice : haikuThink;
+    case "other":
+      return haikuThink;
+    case "physicsChemistry":
     case "biologyGeology":
     case "reading":
-      return plan === "free" ? haikuThink : geminiChoice;
-    case "physicsChemistry":
       return geminiChoice;
-    case "other":
-      return route === "fast" ? haikuThink : sonnetChoice;
   }
 }
 

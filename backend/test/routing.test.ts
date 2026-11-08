@@ -9,16 +9,24 @@ const routes: SolverRoute[] = ["fast", "strong"];
 const config = loadConfig({} as Env);
 
 describe("model routing", () => {
-  it("matches the paid plan table from the Mac app, for Plus and Pro alike", () => {
-    for (const plan of ["plus", "pro"] as const) {
-      expect(choice("strong", "math", false, plan)).toEqual({ model: SONNET, reasoningBudget: null });
-      expect(choice("strong", "physicsChemistry", false, plan)).toEqual({ model: GEMINI, reasoningBudget: null });
-      expect(choice("strong", "biologyGeology", false, plan)).toEqual({ model: GEMINI, reasoningBudget: null });
-      expect(choice("fast", "reading", false, plan)).toEqual({ model: GEMINI, reasoningBudget: null });
-      expect(choice("strong", "math", true, plan)).toEqual({ model: SONNET, reasoningBudget: null });
-      expect(choice("strong", "physicsChemistry", true, plan)).toEqual({ model: GEMINI, reasoningBudget: null });
-      expect(choice("strong", "other", false, plan)).toEqual({ model: SONNET, reasoningBudget: null });
+  it("routes cheap first on every plan, like the Mac app's config B", () => {
+    const haikuThink = { model: HAIKU, reasoningBudget: HAIKU_REASONING_BUDGET };
+    const gemini = { model: GEMINI, reasoningBudget: null };
+    for (const plan of ["free", "plus", "pro"] as const) {
+      for (const route of routes) {
+        expect(choice(route, "math", false, plan)).toEqual(haikuThink);
+        expect(choice(route, "other", false, plan)).toEqual(haikuThink);
+        expect(choice(route, "physicsChemistry", false, plan)).toEqual(gemini);
+        expect(choice(route, "biologyGeology", false, plan)).toEqual(gemini);
+        expect(choice(route, "reading", false, plan)).toEqual(gemini);
+        for (const area of areas) expect(choice(route, area, true, plan)).toEqual(gemini);
+      }
     }
+  });
+
+  it("keeps a paid client's explicit Sonnet request when no routing headers are sent", () => {
+    const enforced = enforceModel({ requested: SONNET, plan: config.plans.plus, purpose: "chat", area: null, route: null, hasFigure: false });
+    expect(enforced).toEqual({ model: SONNET, reasoningBudget: null });
   });
 
   it("keeps Sonnet off the free plan, including the app's other+strong case", () => {
