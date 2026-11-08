@@ -32,6 +32,9 @@ nonisolated enum TextLayerMath {
         if has(#"\be[A-Z][a-z]\b"#) || has(#"(?:=\s*|[−\-+*/·(])[a-z][23](?![\w(])"#) || has(#"\)(?:[a-z]|[23])(?![\w(])"#) {
             return true
         }
+        // Primes read as zeros by the PDF's font: «y00 + 2y0 + 10y = tet + 1» is y'' + 2y' + 10y = teᵗ + 1
+        // (CDI3 2024/25, ⌥-clicked in Preview on 8 Nov 2026). «y00»/«y000» is never a word or a number (lower case only: «S00», «Q00» are states of a circuit).
+        if has(#"\b[a-z]0{2,3}\b"#) { return true }
         // A set or a root the line cannot hold: set-builder «{x∈R : …}», a union «[∪{2}», a root «√2» (its bar is lost).
         if has(#"\{[^{}]*∈[^{}]*[:|]"#) || has(#"[\[\]{}()]\s*∪|∪\s*[\[\]{(]"#) || text.contains("√") { return true }
         let tokens = text.split(whereSeparator: \.isWhitespace).map(String.init)
