@@ -42,7 +42,8 @@ enum SolutionProvider {
     /// drawing code changes, and they were what made `-stage` miss the cache.
     static func cacheIdentity(
         groupText: String, figureNote: String?, images: [Data] = [], route: SolverRoute = .fast,
-        model: String? = nil, promptVersion: String = ProblemPrompt.version, renderingOnly: Bool
+        model: String? = nil, promptVersion: String = ProblemPrompt.version, renderingOnly: Bool,
+        language: TutorLanguage = .current
     ) -> String {
         // B's answers are its own: an A answer on disk must not stand in for one.
         let routing = ModelRouting.config == .cheapFirst ? "-B" : ""
@@ -54,7 +55,8 @@ enum SolutionProvider {
             )
         }
         let imagesKey = QuestionImageCache.digest(images)
-        return DiskCache<ProblemSolution>.key(for: prefix + route.rawValue, groupText, figureNote ?? "", imagesKey)
+        // The answer is written in the Settings language: switched, a saved one in the other language is not reused.
+        return DiskCache<ProblemSolution>.key(for: prefix + route.rawValue + "-" + language.rawValue, groupText, figureNote ?? "", imagesKey)
     }
 
     /// The model `route` actually calls. A figure page uses the figure model.

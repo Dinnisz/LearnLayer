@@ -152,4 +152,12 @@ struct Figure3DAuditTests {
         """#)
         #expect(figure.validated()?.edges == ["AA'"])
     }
+
+    // MARK: Cache
+
+    @Test func aSavedAnswerIsNotReusedInTheOtherLanguage() {
+        let english = SolutionProvider.cacheIdentity(groupText: "4. Calcule o volume", figureNote: nil, renderingOnly: false, language: .en)
+        let portuguese = SolutionProvider.cacheIdentity(groupText: "4. Calcule o volume", figureNote: nil, renderingOnly: false, language: .pt)
+        #expect(english != portuguese)
+    }
 }
