@@ -253,6 +253,14 @@ enum HeadlessSolve {
             spin.simdEulerAngles = SIMD3(0, -0.55, 0)
             spin.addChildNode(Figure3DScene.content(spec: spec))
         }
+        if circuit == nil {
+            // As the app frames it: the corners before the still's own turn, any turn fitting.
+            let turn = spin.simdEulerAngles
+            spin.simdEulerAngles = .zero
+            let corners = Figure3DFraming.corners(of: spin)
+            spin.simdEulerAngles = turn
+            distance = Figure3DFraming.distance(for: corners, pitch: tilt.simdEulerAngles.x, aspect: Float(size.width / size.height))
+        }
         camera.simdPosition = SIMD3(0, 0, distance)
         let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         renderer.scene = scene
