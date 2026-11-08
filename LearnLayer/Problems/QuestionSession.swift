@@ -541,8 +541,10 @@ final class QuestionSession: SpotlightSession {
     @ObservationIgnored private var pendingTranscription: QuestionTranscription??
     @ObservationIgnored private var fastTask: Task<Void, Never>?
 
-    private func settleTranscription(_ transcription: QuestionTranscription?) {
+    private func settleTranscription(_ found: QuestionTranscription?) {
         guard !transcriptionSettled else { return }
+        // The page's own spelling: a reading that writes «polinômio» for the printed «polinómio» is put right.
+        let transcription = found.map { $0.keepingSpelling(of: question.groupText) }
         guard let onTranscription else {
             if pendingTranscription == nil { pendingTranscription = .some(transcription) }
             return
