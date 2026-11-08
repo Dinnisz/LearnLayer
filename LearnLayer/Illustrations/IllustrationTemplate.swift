@@ -597,19 +597,31 @@ struct TemplateBuilder {
             guard span > 0, worldSpan > 0, !ink.isEmpty else { return false }
             let low = box.minY - 0.04, high = box.maxY + 0.04
             for curve in ink {
-                var previous: Double?
+                /// The drawn height at a world x, nil where nothing is drawn (the plot cuts the curve at its window).
+                func drawn(_ sx: Double) -> Double? {
+                    let x = xRange.lowerBound + (sx - wx(xRange.lowerBound)) / worldSpan * span
+                    guard x >= xRange.lowerBound, x <= xRange.upperBound else { return nil }
+                    let height = curve(x)
+                    guard height.isFinite, height >= yRange.lowerBound, height <= yRange.upperBound else { return nil }
+                    return wy(height)
+                }
+                var previous: (sx: Double, sy: Double)?
                 for index in 0...24 {
                     let sx = box.minX - 0.04 + (box.maxX - box.minX + 0.08) * Double(index) / 24
-                    let x = xRange.lowerBound + (sx - wx(xRange.lowerBound)) / worldSpan * span
-                    guard x >= xRange.lowerBound, x <= xRange.upperBound else { previous = nil; continue }
-                    let height = curve(x)
-                    // Only what is drawn: the plot cuts the curve at its window.
-                    guard height.isFinite, height >= yRange.lowerBound, height <= yRange.upperBound else { previous = nil; continue }
-                    let sy = wy(height)
+                    guard let sy = drawn(sx) else { previous = nil; continue }
                     if sy >= low, sy <= high { return true }
-                    // A steep stretch between two samples still crosses the box.
-                    if let previous, min(previous, sy) < low, max(previous, sy) > high { return true }
-                    previous = sy
+                    // From under the box to over it between two samples: a steep stretch crosses it, a
+                    // jump (a branch ending at the point) does not. Halving the gap tells them apart.
+                    if var a = previous, (a.sy < low) != (sy < low) {
+                        var b = (sx: sx, sy: sy)
+                        for _ in 0..<12 {
+                            let mid = (a.sx + b.sx) / 2
+                            guard let my = drawn(mid) else { break }
+                            if my >= low, my <= high { return true }
+                            if (my < low) == (a.sy < low) { a = (mid, my) } else { b = (mid, my) }
+                        }
+                    }
+                    previous = (sx, sy)
                 }
             }
             return false
