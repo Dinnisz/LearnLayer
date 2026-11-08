@@ -55,7 +55,7 @@ nonisolated enum QuestionLocator {
         guard size.width > 40, size.height > 40, let ink = InkMap(image, size: size, around: p.x) else { return nil }
         let bounds = CGRect(origin: .zero, size: size)
         let knownLocal = known.map { $0.offsetBy(dx: -window.minX, dy: -window.minY).intersection(bounds) }.flatMap { $0.isNull || $0.isEmpty ? nil : $0 }
-        let lines = readLines(image, size: size, accurate: accurate)
+        let lines = withGutterLabels(readLines(image, size: size, accurate: accurate), in: image, size: size)
 
         let heights = lines.map(\.rect.height).sorted()
         let lineHeight = heights.isEmpty ? 16 : max(8, heights[heights.count / 2])
@@ -309,6 +309,46 @@ nonisolated enum QuestionLocator {
             )
             return Line(text: text, rect: rect)
         }
+    }
+
+    /// Numbers set apart in a margin column ("1." far left of "Um corpo de massa…") are often dropped by the
+    /// page-wide reading, which kept one of them: the strip of that margin is read again on its own, enlarged,
+    /// and each number found there is added as a line of its own. Without them a question runs on into the next.
+    static func withGutterLabels(_ lines: [Line], in image: CGImage, size: CGSize) -> [Line] {
+        let lone = lines.filter { $0.text.trimmingCharacters(in: .whitespaces).range(of: #"^\(?\d{1,2}[.)]$"#, options: .regularExpression) != nil }
+        guard let first = lone.first, size.width > 0 else { return lines }
+        // The text column: lines starting right of the margin numbers, on a number's row.
+        let textStart = lines.filter { $0.rect.minX > first.rect.maxX + 4 && abs($0.rect.midY - first.rect.midY) < first.rect.height }
+            .map(\.rect.minX).min()
+        guard let textStart else { return lines }
+        let left = max(0, lone.map(\.rect.minX).min()! - 8), right = textStart - 2
+        guard right - left >= 8 else { return lines }
+        let scale = CGFloat(image.width) / size.width
+        let strip = CGRect(x: left * scale, y: 0, width: (right - left) * scale, height: CGFloat(image.height)).integral
+        guard let cropped = image.cropping(to: strip), let enlarged = Self.enlarged(cropped, by: 3) else { return lines }
+        let found = readLines(enlarged, size: CGSize(width: right - left, height: size.height), accurate: true)
+        var out = lines
+        for line in found {
+            let text = line.text.trimmingCharacters(in: .whitespaces)
+            guard text.range(of: #"^\(?\d{1,2}[.)]$"#, options: .regularExpression) != nil else { continue }
+            let rect = line.rect.offsetBy(dx: left, dy: 0)
+            if out.contains(where: { $0.rect.intersects(rect.insetBy(dx: 1, dy: 1)) }) { continue }
+            out.append(Line(text: text, rect: rect))
+        }
+        return out
+    }
+
+    private static func enlarged(_ image: CGImage, by factor: Int) -> CGImage? {
+        let width = image.width * factor, height = image.height * factor
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        context.interpolationQuality = .high
+        context.setFillColor(.white)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
     }
 
     /// Lines on the same row joined, rows top to bottom.
