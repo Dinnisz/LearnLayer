@@ -286,8 +286,10 @@ nonisolated final class VectorPage: @unchecked Sendable {
                 for index in runs.indices where !have.contains(index) && isShortLabel(runs[index]) {
                     let rect = runs[index].rect
                     // A name may sit a little further out when it is beside the drawing (a signal name left of its waveform);
-                    // one above or below it, or of two words, is the statement's.
-                    let beside = rect.maxX <= drawing.minX || rect.minX >= drawing.maxX
+                    // one above or below it, or of two words, is the statement's. Beside means level with the drawing:
+                    // a part's label under it and to the left ("(a)", "(b)" below the figure) is not a name of it.
+                    let level = rect.midY >= drawing.minY - rect.height && rect.midY <= drawing.maxY + rect.height
+                    let beside = level && (rect.maxX <= drawing.minX || rect.minX >= drawing.maxX)
                     let name = beside && !runs[index].text.contains(" ")
                     let reachX = (name ? 2.5 : 1.2) * rect.height + 4, reachY = (name ? 4.5 : 1.2) * rect.height + 4
                     let nearDrawing = rect.intersects(drawing.insetBy(dx: -reachX, dy: -reachY))

@@ -249,4 +249,23 @@ struct VectorFigureTests {
         #expect(figure.labels.filter { $0.rect.midY < 60 }.count == 6)
         #expect(!figure.labels.contains { $0.rect.midY > 140 && $0.rect.minX < 30 })
     }
+    /// "3. … (Figure 1)" with "(a) Find …" and "(b) Find …" printed under the drawing and to its left: the parts'
+    /// labels are not names of the figure, and its box stops at the drawing (08-physics-en, Q3).
+    @Test func partLabelsBelowAndLeftOfTheDrawingAreNotItsLabels() throws {
+        let page = try page { context in
+            context.setStrokeColor(CGColor(gray: 0, alpha: 1))
+            context.setLineWidth(1.5)
+            context.move(to: CGPoint(x: 60, y: 100)); context.addLine(to: CGPoint(x: 240, y: 100)); context.strokePath()
+            context.move(to: CGPoint(x: 70, y: 100)); context.addLine(to: CGPoint(x: 130, y: 150)); context.strokePath()
+            label("30°", at: CGPoint(x: 95, y: 104), size: 10, in: context)
+            label("(a)", at: CGPoint(x: 42, y: 72), size: 10, in: context)
+            label("Find the maximum height.", at: CGPoint(x: 80, y: 72), size: 10, in: context)
+            label("(b)", at: CGPoint(x: 42, y: 60), size: 10, in: context)
+            label("Find the horizontal range.", at: CGPoint(x: 80, y: 60), size: 10, in: context)
+        }
+        let figure = try #require(VectorPage.of(page)?.figure(in: CGRect(x: 58, y: 98, width: 184, height: 54)))
+        #expect(figure.labels.contains { $0.text == "30°" })
+        #expect(!figure.labels.contains { $0.text.contains("(a)") || $0.text.contains("(b)") })
+        #expect(figure.region.minY > 90)
+    }
 }
