@@ -377,6 +377,11 @@ struct OpenRouterClient {
         return (try Self.script(fromContent: content), cost)
     }
 
+    /// How long a solution asked without streaming may take. Nothing arrives until the whole answer is
+    /// written, and Sonnet thinking over a page image took longer than the 90 s of other calls (CDI3 2025/26
+    /// question 2, 8 Nov 2026): the stronger model's second pass then failed and the student got nothing.
+    static let plainSolutionTimeout: TimeInterval = 180
+
     /// A worked solution for a group of exam questions.
     func solution(
         groupText: String, labels: [String] = [], figureNote: String?, images: [Data] = [], language: String
@@ -388,7 +393,7 @@ struct OpenRouterClient {
             // Thinking (for models that require it), cards and checks all come out
             // of this budget; a cut-off answer can't be read at all.
             schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: ProblemPrompt.maxTokens(labels: labels),
-            reasoningCap: ProblemPrompt.reasoningCap
+            reasoningCap: ProblemPrompt.reasoningCap, timeout: Self.plainSolutionTimeout
         )
         return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
     }
@@ -401,13 +406,13 @@ struct OpenRouterClient {
     /// caller can ask again without streaming.
     func streamedSolution(
         groupText: String, labels: [String] = [], figureNote: String?, images: [Data] = [], language: String,
-        onContent: @escaping (String) -> Void
+        onContent: @escaping (String) -> Void, onThinking: (() -> Void)? = nil
     ) async throws -> (solution: ProblemSolution, cost: Double?) {
         let (content, cost) = try await complete(
             system: ProblemPrompt.system(language: language),
             user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote, transcribing: QuestionTranscription.isRequested(for: images)),
             images: images, schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: ProblemPrompt.maxTokens(labels: labels),
-            reasoningCap: ProblemPrompt.reasoningCap, onContent: onContent
+            reasoningCap: ProblemPrompt.reasoningCap, onContent: onContent, onThinking: onThinking
         )
         do {
             return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
@@ -664,13 +669,14 @@ struct OpenRouterClient {
     /// Sends one request with a strict JSON schema and returns the reply's text.
     private func complete(
         system: String, user: String, images: [Data] = [], schemaName: String, schema: [String: Any], maxTokens: Int = 4000,
-        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
+        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil,
+        onThinking: (() -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         for _ in 0..<3 {
             do {
                 return try await send(
                     system: system, user: user, images: images, schemaName: schemaName, schema: schema,
-                    maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent
+                    maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent, onThinking: onThinking
                 )
             } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
                 // Asked again only when the request changes; the same one gets the same refusal.
@@ -682,7 +688,7 @@ struct OpenRouterClient {
         }
         return try await send(
             system: system, user: user, images: images, schemaName: schemaName, schema: schema,
-            maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent
+            maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent, onThinking: onThinking
         )
     }
 
@@ -704,7 +710,8 @@ struct OpenRouterClient {
 
     private func send(
         system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int,
-        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
+        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil,
+        onThinking: (() -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         var request = URLRequest(url: Self.endpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
@@ -773,7 +780,7 @@ struct OpenRouterClient {
         if let onContent {
             body["stream"] = true
             request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
-            return try await stream(request, maxTokens: maxTokens, hold: hold, fromGateway: fromGateway, onContent: onContent)
+            return try await stream(request, maxTokens: maxTokens, hold: hold, fromGateway: fromGateway, onContent: onContent, onThinking: onThinking)
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
 
@@ -810,7 +817,11 @@ struct OpenRouterClient {
         }
     }
 
-    private func stream(_ request: URLRequest, maxTokens: Int, hold: CallHold?, fromGateway: Bool, onContent: (String) -> Void) async throws -> (content: String, cost: Double?) {
+    /// `onThinking` hears that the model is thinking (reasoning arriving before any text): it is at work, not stalled.
+    private func stream(
+        _ request: URLRequest, maxTokens: Int, hold: CallHold?, fromGateway: Bool, onContent: (String) -> Void,
+        onThinking: (() -> Void)? = nil
+    ) async throws -> (content: String, cost: Double?) {
         var current = request
         var refreshed = false
         while true {
@@ -832,7 +843,7 @@ struct OpenRouterClient {
         func consume(_ bytes: URLSession.AsyncBytes) async throws -> (content: String, cost: Double?) {
         struct Chunk: Decodable {
             struct Choice: Decodable {
-                struct Delta: Decodable { let content: String? }
+                struct Delta: Decodable { let content: String?; let reasoning: String? }
                 let delta: Delta?
                 let finish_reason: String?
             }
@@ -862,6 +873,7 @@ struct OpenRouterClient {
                 #endif
                 if let reason = chunk.choices?.first?.finish_reason { finish = reason }
                 if let usage = chunk.usage { running.merge(usage) }
+                if content.isEmpty, let thought = chunk.choices?.first?.delta?.reasoning, !thought.isEmpty { onThinking?() }
                 if let piece = chunk.choices?.first?.delta?.content, !piece.isEmpty, !toolCallSettled {
                     content += piece
                     switch StreamedReply.event(for: content) {

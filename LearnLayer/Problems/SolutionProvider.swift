@@ -179,14 +179,15 @@ enum SolutionProvider {
             }
             if let onPartial {
                 let area = ModelRouting.area(of: subject)
-                let streamed: (@escaping (String) -> Void) async throws -> ProblemSolution = { pass in
+                let streamed: (@escaping (String) -> Void, @escaping () -> Void) async throws -> ProblemSolution = { pass, thinking in
                     try await streamedRequest(
                         groupText: groupText, labels: labels, figureNote: figureNote, images: images,
-                        model: choice.model, reasoningBudget: choice.reasoningBudget, route: route, area: area, onPartial: pass
+                        model: choice.model, reasoningBudget: choice.reasoningBudget, route: route, area: area,
+                        onPartial: pass, onThinking: thinking
                     )
                 }
                 // Sonnet is the fallback, so only a cheaper model is given up on.
-                guard choice.model != AISettings.strongModel else { return try await streamed(onPartial) }
+                guard choice.model != AISettings.strongModel else { return try await streamed(onPartial, {}) }
                 return try await withFirstTextDeadline(ModelRouting.firstTextDeadline, onPartial: onPartial, run: streamed)
             }
             return try await request(
@@ -228,12 +229,16 @@ enum SolutionProvider {
 
     /// Runs `run`, cancelling it when nothing has arrived after `seconds`;
     /// that throws `NoTextInTime`, which the caller answers with Sonnet.
+    /// Thinking counts as arriving: the LearnLayer API may answer with a thinking model (Haiku) where the
+    /// app asked for one that writes at once, and its first words then come after 20–30 s of thought.
     static func withFirstTextDeadline<T>(
         _ seconds: TimeInterval, onPartial: @escaping (String) -> Void,
-        run: @escaping (@escaping (String) -> Void) async throws -> T
+        run: @escaping (@escaping (String) -> Void, @escaping () -> Void) async throws -> T
     ) async throws -> T {
         let flags = FirstTextFlags()
-        let work = Task { try await run { content in flags.arrived = true; onPartial(content) } }
+        let work = Task {
+            try await run({ content in flags.arrived = true; onPartial(content) }, { flags.arrived = true })
+        }
         let watchdog = Task {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled, !flags.arrived else { return }
@@ -298,7 +303,8 @@ enum SolutionProvider {
     /// more the plain way.
     private static func streamedRequest(
         groupText: String, labels: [String], figureNote: String?, images: [Data], model: String, reasoningBudget: Int? = nil,
-        route: SolverRoute? = nil, area: ModelRouting.Area? = nil, onPartial: @escaping (String) -> Void
+        route: SolverRoute? = nil, area: ModelRouting.Area? = nil, onPartial: @escaping (String) -> Void,
+        onThinking: @escaping () -> Void = {}
     ) async throws -> ProblemSolution {
         guard !ExplanationProvider.usesMock else {
             return try await request(
@@ -309,7 +315,7 @@ enum SolutionProvider {
         do {
             return try await client
                 .streamedSolution(groupText: groupText, labels: labels, figureNote: figureNote, images: images,
-                                  language: language(of: groupText), onContent: onPartial)
+                                  language: language(of: groupText), onContent: onPartial, onThinking: onThinking)
                 .solution.restricted(to: labels)
         } catch OpenRouterClient.Failure.stream(let reason) {
             #if DEBUG

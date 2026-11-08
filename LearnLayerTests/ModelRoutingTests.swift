@@ -69,7 +69,7 @@ struct ModelRoutingTests {
 
     @Test func noTextInTimeIsReported() async {
         await #expect(throws: SolutionProvider.NoTextInTime.self) {
-            _ = try await SolutionProvider.withFirstTextDeadline(0.05, onPartial: { _ in }) { _ in
+            _ = try await SolutionProvider.withFirstTextDeadline(0.05, onPartial: { _ in }) { _, _ in
                 try await Task.sleep(for: .seconds(3600))
                 return 1
             }
@@ -78,13 +78,31 @@ struct ModelRoutingTests {
 
     @Test func textInTimeKeepsTheAnswer() async throws {
         var seen: [String] = []
-        let value = try await SolutionProvider.withFirstTextDeadline(0.2, onPartial: { seen.append($0) }) { pass in
+        let value = try await SolutionProvider.withFirstTextDeadline(0.2, onPartial: { seen.append($0) }) { pass, _ in
             pass("{")
             try await Task.sleep(for: .seconds(0.4))
             return 7
         }
         #expect(value == 7)
         #expect(seen == ["{"])
+    }
+
+    /// The API answered with Haiku thinking for ~30 s where the app expected Gemini (CDI3 2025/26 Q2, 8 Nov 2026):
+    /// a model that is thinking is not given up on, and nothing of its thinking reaches the student's panel.
+    @Test func thinkingBeforeTheFirstWordsIsNotGivenUpOn() async throws {
+        var seen: [String] = []
+        let value = try await SolutionProvider.withFirstTextDeadline(0.1, onPartial: { seen.append($0) }) { pass, thinking in
+            thinking()
+            try await Task.sleep(for: .seconds(0.3))
+            pass("{")
+            return 3
+        }
+        #expect(value == 3)
+        #expect(seen == ["{"])
+    }
+
+    @Test func aSolutionAskedWithoutStreamingMayTakeLongerThanOtherCalls() {
+        #expect(OpenRouterClient.plainSolutionTimeout >= 180)
     }
 
     @Test func portuguesePromptRulesOutBrazilianForms() {
