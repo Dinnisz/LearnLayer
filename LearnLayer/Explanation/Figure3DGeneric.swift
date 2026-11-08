@@ -646,9 +646,11 @@ enum GenericSolidBuilder {
         func outline(_ w: Double, _ t: Double) -> (Double, Double) {
             switch shape {
             case .square:
-                if t < 1.0 / 3 { return (0, 3 * t * w) }
-                if t < 2.0 / 3 { return ((3 * t - 1) * w, w) }
-                return (w, (3 - 3 * t) * w)
+                // Standing up from the base whichever side g lies (height |w|, as the other shapes).
+                let side = abs(w)
+                if t < 1.0 / 3 { return (0, 3 * t * side) }
+                if t < 2.0 / 3 { return ((3 * t - 1) * w, side) }
+                return (w, (3 - 3 * t) * side)
             case .semicircle:
                 let angle = Double.pi * (1 - t)
                 return (w / 2 + w / 2 * cos(angle), abs(w) / 2 * sin(angle))
@@ -870,22 +872,42 @@ enum SolidCheck {
         }
     }
 
-    /// The values an answer gives ("V = 7π/15 (unidades de volume)", "V = 8π ≈ 25,13", "4\pi"): each
+    /// The values an answer gives ("V = 7π/15 (unidades de volume)", "V = 8π ≈ 25,13", "4\\pi", "8π u.v."): each
     /// right-hand side read as a formula, and any decimal after ≈.
-    static func values(in answer: String) -> [Double] {
+    static func values(in answer: String) -> [Double] { readings(in: answer).map(\.value) }
+
+    /// Each value, and whether it is rounded (written after ≈).
+    static func readings(in answer: String) -> [(value: Double, rounded: Bool)] {
         var text = answer
-        for (from, to) in [("\\pi", "π"), ("\\frac{", "("), ("}{", ")/("), ("\\,", " "), ("\\cdot", "*"), ("\\approx", "≈"),
+        // Words in \text{} / \mathrm{} are units ("u.v.", "cm^3"), never part of the value.
+        text = text.replacingOccurrences(of: #"\\(?:text|mathrm|textrm|operatorname)\s*\{[^}]*\}"#, with: " ", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"\\(?:dfrac|tfrac|cfrac)(?![A-Za-z])"#, with: #"\\frac"#, options: .regularExpression)
+        for (from, to) in [("\\pi", "π"), ("\\frac{", "("), ("}{", ")/("), ("\\,", " "), ("\\;", " "), ("\\ ", " "), ("\\!", ""),
+                           ("\\cdot", "*"), ("\\times", "*"), ("\\approx", "≈"), ("\\left", ""), ("\\right", ""),
                            ("{", "("), ("}", ")"), ("−", "-"), ("$", "")] {
             text = text.replacingOccurrences(of: from, with: to)
         }
-        var found: [Double] = []
-        for piece in text.components(separatedBy: CharacterSet(charactersIn: "=≈")).dropFirst() {
-            // Without the units or a bracketed remark ("(unidades de volume)", "cubic units.").
+        var found: [(value: Double, rounded: Bool)] = []
+        let scanner = text.unicodeScalars
+        var pieces: [(String, Bool)] = []
+        var current = "", rounded = false, started = false
+        for scalar in scanner {
+            if scalar == "=" || scalar == "≈" {
+                if started { pieces.append((current, rounded)) }
+                current = ""; rounded = scalar == "≈"; started = true
+            } else {
+                current.unicodeScalars.append(scalar)
+            }
+        }
+        if started { pieces.append((current, rounded)) }
+        for (piece, isRounded) in pieces {
+            // Without the units or a bracketed remark ("(unidades de volume)", "cubic units.", "u.v.", "cm³").
             var formula = piece.replacingOccurrences(of: #"\s*\((?=\s*[A-Za-zÀ-ú≈]).*$"#, with: "", options: .regularExpression)
             formula = formula.replacingOccurrences(of: #"\s+(?!sqrt|pi\b)[A-Za-zÀ-ú]{2,}.*$"#, with: "", options: .regularExpression)
+            formula = formula.replacingOccurrences(of: #"\s+[A-Za-z]\.\s*[A-Za-z]\..*$"#, with: "", options: .regularExpression)
             formula = formula.trimmingCharacters(in: CharacterSet(charactersIn: " .,;"))
             if let value = SafeFormula(formula.replacingOccurrences(of: "π", with: "pi"), variables: [])?.value([:]), value.isFinite {
-                found.append(value)
+                found.append((value, isRounded))
             }
         }
         return found
@@ -920,9 +942,26 @@ enum SolidCheck {
     /// true: it matches; false: the answer gives a different volume; nil: nothing to check.
     static func agrees(_ solid: GenericSolid, answer: String) -> Bool? {
         guard let measured = volume(solid), measured > 0 else { return nil }
-        let given = values(in: answer).filter { $0 > 0 }
+        return agrees(volume: measured, answer: answer)
+    }
+
+    /// A fixed solid (cone, sphere, torus…) against an answer about its volume: true, false, or nil when the
+    /// figure is checked elsewhere or the answer is not a volume (an area, a radius).
+    static func agrees(_ spec: Figure3DSpec, answer: String) -> Bool? {
+        if case .generic(let solid) = spec.shape { return agrees(solid, answer: answer) }
+        let volumes = spec.volumes.filter { $0.isFinite && $0 > 0 }
+        let folded = answer.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en")).lowercased()
+        guard !volumes.isEmpty, answer.range(of: #"\bV\s*(_\{?\w+\}?)?\s*="#, options: .regularExpression) != nil || folded.contains("volume") else { return nil }
+        let verdicts = volumes.map { agrees(volume: $0, answer: answer) }
+        if verdicts.contains(true) { return true }
+        return verdicts.contains(false) ? false : nil
+    }
+
+    /// true: the answer gives this volume; false: only other values; nil: none to check.
+    static func agrees(volume measured: Double, answer: String) -> Bool? {
+        let given = readings(in: answer).filter { $0.value > 0 }
         guard !given.isEmpty else { return nil }
         // The decimal after ≈ is rounded: 2 % for it, 0.5 % otherwise.
-        return given.contains { abs($0 - measured) <= 0.02 * measured }
+        return given.contains { abs($0.value - measured) <= ($0.rounded ? 0.02 : 0.005) * measured }
     }
 }

@@ -46,7 +46,8 @@ enum Figure3DSteps {
         var found: [String] = []
         func add(_ name: String) { if parts.contains(name), !found.contains(name) { found.append(name) } }
         // Edges and vectors between two named points: \overrightarrow{AB}, [AB], AB.
-        let names = model.figure.points.map(\.name).sorted { $0.count > $1.count }
+        // "O" names the origin in edges ("OA") even when it is not a drawn point.
+        let names = (model.figure.points.map(\.name) + ["O"]).sorted { $0.count > $1.count }
         if let pairs = try? NSRegularExpression(pattern: #"(?:overrightarrow\{|vec\{|\[)?([A-Z][0-9']?)([A-Z][0-9']?)(?:\}|\])?"#) {
             for match in pairs.matches(in: maths, range: NSRange(maths.startIndex..., in: maths)) {
                 guard let r1 = Range(match.range(at: 1), in: maths), let r2 = Range(match.range(at: 2), in: maths) else { continue }

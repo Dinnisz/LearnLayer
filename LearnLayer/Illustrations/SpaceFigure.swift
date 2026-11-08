@@ -50,12 +50,15 @@ struct SpaceFigure: Codable, Equatable {
     /// some of A…H is completed from the corners the data already fixes.
     func validated() -> SpaceFigure? {
         var figure = fillingRectangularBox()
-        // "O" is the origin, drawn once beside A. A point of that name is a
-        // second mark, and in this projection it lands inside the box.
+        // "O" is the origin, drawn once beside A: a point of that name at the origin, or anywhere in a
+        // box (where the exam's O is the origin and a misplaced one lands inside it), would be a second
+        // mark. It still names the origin for edges, lines and planes ("OA", "through O"). An O elsewhere
+        // with no box (a sphere's centre) is a point of its own.
+        let isBox = figure.edges == BoxCompletion.edges
         figure.points = figure.points.filter {
-            [$0.x, $0.y, $0.z].allSatisfy(\.isFinite) && !$0.name.isEmpty && $0.name != "O"
+            [$0.x, $0.y, $0.z].allSatisfy(\.isFinite) && !$0.name.isEmpty && !($0.name == "O" && (isBox || $0.vector.length < 1e-9))
         }
-        let named = Dictionary(figure.points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
+        let named = Self.namedVectors(figure.points)
         let scale = max(1, figure.points.map { $0.vector.length }.max() ?? 1)
         figure.edges = figure.edges?.filter { Self.ends(of: $0, in: named) != nil }
         if var line = figure.line {
@@ -141,11 +144,27 @@ struct SpaceFigure: Codable, Equatable {
         return figure
     }
 
-    /// "AB" or "A-B" → the two points; names may be longer than a letter ("A1B1" isn't read).
+    /// Each point by name, and "O" for the origin when no point of that name is given.
+    static func namedVectors(_ points: [Vertex]) -> [String: Vector3] {
+        var named = Dictionary(points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
+        if named["O"] == nil { named["O"] = Vector3(0, 0, 0) }
+        return named
+    }
+
+    /// "AB", "A-B", "AA'", "A1B1" → the two points.
     static func ends(of edge: String, in named: [String: Vector3]) -> (Vector3, Vector3)? {
-        let parts = edge.contains("-") ? edge.split(separator: "-").map(String.init) : edge.count == 2 ? edge.map(String.init) : []
-        guard parts.count == 2, let a = named[parts[0]], let b = named[parts[1]] else { return nil }
-        return (a, b)
+        if edge.contains("-") {
+            let parts = edge.split(separator: "-").map(String.init)
+            guard parts.count == 2, let a = named[parts[0]], let b = named[parts[1]] else { return nil }
+            return (a, b)
+        }
+        // Every split into two known names; one only, so "AB1" is never read two ways.
+        let characters = Array(edge)
+        let splits = (1..<max(characters.count, 1)).compactMap { cut -> (Vector3, Vector3)? in
+            guard let a = named[String(characters[..<cut])], let b = named[String(characters[cut...])] else { return nil }
+            return (a, b)
+        }
+        return splits.count == 1 ? splits[0] : nil
     }
 }
 

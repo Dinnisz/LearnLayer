@@ -196,7 +196,7 @@ final class Space3DController {
             }
         }
         // The solid's edges.
-        let named = Dictionary(model.figure.points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
+        let named = SpaceFigure.namedVectors(model.figure.points)
         for edge in model.figure.edges ?? [] {
             guard let (a, b) = SpaceFigure.ends(of: edge, in: named) else { continue }
             add(Figure3DScene.segment(from: place(a), to: place(b), radius: 0.02, material: white), as: edge)
@@ -264,7 +264,19 @@ extension SpaceFigure {
             .compactMap { Range($0.range(at: 1), in: statement).map { statement[$0].map(String.init) } } ?? []
         for letters in brackets where letters.allSatisfy(names.contains) {
             if folded.contains("piramide") || folded.contains("pyramid"), letters.count >= 4 {
-                let base = Array(letters.dropLast()), apex = letters.last!
+                // The apex is the vertex off the others' plane: last in [ABCDV], first in [VABCD].
+                let at = Dictionary(points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
+                // A base is flat: every corner on the plane of its first three.
+                func isFlat(_ base: [String]) -> Bool {
+                    let corners = base.compactMap { at[$0] }
+                    guard corners.count == base.count, corners.count >= 3 else { return false }
+                    let n = (corners[1] - corners[0]).cross(corners[2] - corners[0])
+                    guard n.length > 1e-9 else { return false }
+                    return corners.allSatisfy { abs(($0 - corners[0]).dot(n)) <= 1e-6 * n.length * max(1, ($0 - corners[0]).length) }
+                }
+                let apexFirst = !isFlat(Array(letters.dropLast())) && isFlat(Array(letters.dropFirst()))
+                let base = apexFirst ? Array(letters.dropFirst()) : Array(letters.dropLast())
+                let apex = apexFirst ? letters[0] : letters.last!
                 figure.edges = zip(base, base.dropFirst() + [base[0]]).map { $0 + $1 } + base.map { apex + $0 }
                 return figure
             }

@@ -120,10 +120,11 @@ enum IllustrationProvider {
                     reply.premade = fixed
                 }
                 // A solid must have the volume the answer gives (the right axis, both curves, the interval).
-                if let premade = reply.premade, case .generic(let solid)? = Figure3DSpec(premade: premade)?.shape,
-                   SolidCheck.agrees(solid, answer: part.answer.text) == false {
+                if let premade = reply.premade, let spec = Figure3DSpec(premade: premade),
+                   SolidCheck.agrees(spec, answer: part.answer.text) == false {
                     guard attempt == 0 else { throw Failure.notDrawable }
-                    let measured = SolidCheck.volume(solid).map { String(format: "%.4g", $0) } ?? "?"
+                    let volume: Double? = if case .generic(let solid) = spec.shape { SolidCheck.volume(solid) } else { spec.volumes.first }
+                    let measured = volume.map { String(format: "%.4g", $0) } ?? "?"
                     note = "Your solid's volume is \(measured), but the answer is \(part.answer.text): the figure is not the "
                         + "question's solid. Check the axis of rotation (\"axis\" and \"k\" for a line y = k or x = k), the "
                         + "second curve \"g\" and the interval, and reply with premade \"solid3d\"."

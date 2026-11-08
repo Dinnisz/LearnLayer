@@ -80,7 +80,8 @@ struct Figure3DSpec: Equatable {
         }
         // A revolution by fixed id with its own curve goes through the generic figure,
         // so its axis line and second curve are honoured and its volume can be checked.
-        if [Self.solidOfRevolution, "solid_washer_x_x2"].contains(premade.type),
+        // The √x template too: asked for another curve, it draws that curve, never √x under another label.
+        if [Self.solidOfRevolution, Self.solidOfRevolutionSqrt, "solid_washer_x_x2"].contains(premade.type),
            premade.params["f"] != nil {
             var params = premade.params
             params["kind"] = .string("revolution")
@@ -138,6 +139,29 @@ struct Figure3DSpec: Equatable {
             shape = .space(figure)
         }
         self.init(id: premade.type, shape: shape)
+    }
+
+    /// The volumes an answer may give for this solid (a cut sphere: the cap beyond the plane, or the rest);
+    /// empty for a figure checked elsewhere (generic solids, circuits, space figures).
+    var volumes: [Double] {
+        switch shape {
+        case .cone(let r, let h): return [Double.pi * r * r * h / 3]
+        case .cylinder(let r, let h): return [Double.pi * r * r * h]
+        case .sphere(let r): return [4 * Double.pi * r * r * r / 3]
+        case .paraboloid(let r, let h): return [Double.pi * r * r * h / 2]
+        case .torus(let major, let minor): return [2 * Double.pi * Double.pi * major * minor * minor]
+        case .sphereCut(let r, let h):
+            let cap = Double.pi * (r - h) * (r - h) * (2 * r + h) / 3
+            return [cap, 4 * Double.pi * r * r * r / 3 - cap]
+        case .revolution(let f, let a, let b), .washer(let f, _, let a, let b):
+            var g: SafeFormula?
+            if case .washer(_, let inner, _, _) = shape { g = SafeFormula(inner, variables: ["x"]) }
+            guard let outer = SafeFormula(f, variables: ["x"]) else { return [] }
+            let solid = GenericSolid(kind: .revolution(f: outer, g: g, axis: .horizontal(0), a: a, b: b))
+            return SolidCheck.volume(solid).map { [$0] } ?? []
+        case .circuit, .generic, .space:
+            return []
+        }
     }
 
     /// Lies with its axis up (a bowl, a ring on a table) rather than along x.
@@ -714,7 +738,8 @@ enum Figure3DScene {
 
         let reach = Float(max(extent.radius, 1) + 0.6)
         let across = SIMD3<Float>(up, 1 - up, 0)
-        let names = spec.isUpright ? ("z", "x", "y") : ("x", "y", "z")
+        // Upright (axis up): y to the right and x toward the viewer, so x, y, z stay right-handed.
+        let names = spec.isUpright ? ("z", "y", "x") : ("x", "y", "z")
         let axes: [(SIMD3<Float>, SIMD3<Float>, String)] = [
             (axis * (Float(min(extent.low, 0)) - 0.6), axis * (Float(extent.high) + 1), names.0),
             (-across * reach, across * reach, names.1),
