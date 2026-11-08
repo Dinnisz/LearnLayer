@@ -25,6 +25,7 @@ nonisolated enum TextLayerMath {
     static func looksGarbled(_ text: String) -> Bool {
         if text.unicodeScalars.contains(where: bracketPieces.contains) { return true }
         func has(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
+        if lostTeXSymbols(text) { return true }
         // A backslash before a digit, a space or a bracket is a matrix's bracket, not LaTeX («\{0}» is a set).
         if has(#"\\(?=[\s\d)]|$)"#) { return true }
         // An exponent set on the line: «eAt», «= x2», «(2−x2)», «(−1)n», «(x+1)2».
@@ -52,6 +53,18 @@ nonisolated enum TextLayerMath {
             let isOption = token.range(of: #"^\(?[A-Ha-h][.)]$"#, options: .regularExpression) != nil
             return token.count <= 2 && !isOption && !shortWords.contains(bare.lowercased())
         }
+    }
+
+    /// A TeX paper whose fonts carry no Unicode map: its symbols come out as other characters — a prime as
+    /// «f 0(x)», an arrow as «R ! R», «≠» as «6=», «∈» as «x 2 R», a root as «px2», «∀» as «8n» — an exponent
+    /// sits on the line («x3/2ex»), a symbol is lost («pA () = (2 )», «tg x  x»), and accents are read through the
+    /// wrong code page («combinaÁ„o», «polinÛmio»).
+    static func lostTeXSymbols(_ text: String) -> Bool {
+        func has(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
+        return has(#"\b[a-zA-Z] 0\("#) || has(#"[\w)] ! [\w(]"#) || has(#"(?<![\d.])6= ?[\w(−-]"#)
+            || has(#"\b[A-Za-z] 2 [A-Z]"#) || has(#"\bp[xyz]\d*\b"#) || has(#"\b8[a-z]\b"#)
+            || has(#"\b[a-z]\d/\d"#) || has(#"\p{Ll}[ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÛ„]"#)
+            || has(#"[A-Za-z] \(\s*\)"#) || has(#"\(\d+ \)"#) || has(#"\b[A-Za-z] {2,}[A-Za-z]\b"#)
     }
 
     private static func run(in tokens: [String], length: Int, where matches: (String) -> Bool) -> Bool {
