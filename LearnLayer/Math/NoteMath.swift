@@ -22,7 +22,7 @@ enum NoteMath {
     }
 
     static func pieces(_ note: String) -> [Piece] {
-        guard let segments = delimited(note) else { return scannedPieces(note) }
+        guard let segments = delimited(note) else { return scannedPieces(setDifferences(note)) }
         // The marked stretches are the formulas; the words between them are read as usual.
         var pieces: [Piece] = []
         for segment in segments {
@@ -36,7 +36,7 @@ enum NoteMath {
                     append(LatexText.unicode(latex), isMath: false, to: &pieces)
                 }
             } else {
-                for piece in scannedPieces(segment.text) {
+                for piece in scannedPieces(setDifferences(segment.text)) {
                     append(piece.text, isMath: piece.isMath, to: &pieces)
                 }
             }
@@ -46,8 +46,16 @@ enum NoteMath {
 
     /// The note as plain text, its "$…$" maths as Unicode: "$x_1 \in V_\delta(c)$" → "x₁ ∈ V_δ(c)".
     static func plainText(_ note: String) -> String {
-        guard let segments = delimited(note) else { return note }
-        return segments.map { $0.isMath ? LatexText.unicode(LatexText.mendedInline($0.text)) : $0.text }.joined()
+        guard let segments = delimited(note) else { return setDifferences(note) }
+        return segments.map { $0.isMath ? LatexText.unicode(LatexText.mendedInline($0.text)) : setDifferences($0.text) }.joined()
+    }
+
+    /// A set minus a set written in plain words, where the model's backslash is the difference and not
+    /// LaTeX's escaped brace: "R\{0}" and "R \setminus {0}" → "R∖{0}", never "R{0}".
+    static func setDifferences(_ text: String) -> String {
+        text.replacingOccurrences(of: #"\\setminus\s*"#, with: "∖", options: .regularExpression)
+            .replacingOccurrences(of: #"(?<=[A-Za-zℝℕℤℚℂ)\]])\s*\\\s*(?=\\?\{)"#, with: "∖", options: .regularExpression)
+            .replacingOccurrences(of: #"∖\\\{([^{}]*?)\\?\}"#, with: "∖{$1}", options: .regularExpression)
     }
 
     /// The note cut at its "$…$", "$$…$$" and "\(…\)" marks, or nil when it has none.

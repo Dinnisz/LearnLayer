@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "33"
+    static let version = "34"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -41,7 +41,10 @@ enum ProblemPrompt {
         then the rest; in each part "label", "topic", "figureTopic", "asks", \
         "evidence" (each item "quote", "source", "point", "why"), "paragraphs", \
         "answer", "answerLatex", "cards", then the rest. Rules:
-        - Write every text in \(language), keeping the exam's own notation (σ, ε₀, R, P4).
+        - Write every text in \(language), keeping the exam's own notation (σ, ε₀, R, P4): \
+        "topic", every card's "title" and "note", "say", "answer", hints, all of it, even when the exam \
+        is printed in another language. One answer never mixes languages; a word of the exam stays \
+        as printed only inside quotation marks.
         \(languageRule(language))- "parts": one per labelled part, in order, with its label exactly as printed \
         ("I.1"). "topic": the topic it tests, two to four words, the name a student \
         would use for that chapter ("Lei de Gauss", "Contadores síncronos"). \
