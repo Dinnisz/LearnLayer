@@ -130,7 +130,7 @@ extension SpaceFigure {
                 for index in polygon.indices { stroke(polygon[index], polygon[(index + 1) % polygon.count], .plane) }
             }
         }
-        let named = Dictionary(points.map { ($0.name, $0.vector) }, uniquingKeysWith: { first, _ in first })
+        let named = Self.namedVectors(points)
         for edge in edges ?? [] {
             guard let (a, b) = Self.ends(of: edge, in: named) else { continue }
             stroke(a, b, .edge, dashed: dashedEdge(a, b))

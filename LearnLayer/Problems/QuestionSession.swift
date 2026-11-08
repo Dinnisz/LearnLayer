@@ -338,6 +338,8 @@ final class QuestionSession: SpotlightSession {
     @ObservationIgnored private(set) var hasStartedSolve = false
     /// Set when the panel opens without a call: the stronger model's check waits for an answer to be wanted.
     @ObservationIgnored private var defersConfirmation = false
+    /// The shown answer mixes languages (`SolutionLanguageCheck`).
+    @ObservationIgnored private var languageMismatch = false
 
     /// Opens the panel with no paid call. A saved answer is read from disk (free); anything else
     /// waits for the student's first choice, and only the question's own display may be fetched.
@@ -359,7 +361,8 @@ final class QuestionSession: SpotlightSession {
 
     /// A hint needs no verified answer; every other choice does.
     private func confirmIfAnswerWanted() {
-        guard !isConfirmed, !defersConfirmation || (mode != nil && mode != .hint) else { return }
+        // An answer in two languages is on screen from the start (even a hint shows it): replaced at once.
+        guard !isConfirmed, languageMismatch || !defersConfirmation || (mode != nil && mode != .hint) else { return }
         confirm()
     }
 
@@ -801,6 +804,15 @@ final class QuestionSession: SpotlightSession {
             return ReadingAnswerCheck.needsEscalation(answer: part.answer.text, hasOptions: !options.isEmpty, question: asked)
         }) {
             isConfirmed = false
+        }
+        // Written partly in another language than the tutor's (titles in Portuguese under English
+        // notes): the stronger model writes it again, in one language.
+        languageMismatch = !solvedByStrongerModel && SolutionLanguageCheck.mismatch(solution, language: .current)
+        if languageMismatch {
+            isConfirmed = false
+            #if DEBUG
+            print("Answer in two languages: asking the stronger model.")
+            #endif
         }
         // A maths or physics answer from a cheaper model whose only checks restate its own
         // formula was never tested: the strong model solves it.
@@ -1636,8 +1648,8 @@ final class QuestionSession: SpotlightSession {
                     print("[figure] no premade; \(drawn.elements.count) elements, rejected \(drawn.rejected ?? false)")
                 }
                 #endif
-                if let premade = drawn.premade, case .generic(let solid)? = Figure3DSpec(premade: premade)?.shape,
-                   SolidCheck.agrees(solid, answer: part.answer.text) == false {
+                if let premade = drawn.premade, let spec = Figure3DSpec(premade: premade),
+                   SolidCheck.agrees(spec, answer: part.answer.text) == false {
                     illustrationState = .failed
                     return
                 }

@@ -80,7 +80,8 @@ struct Figure3DSpec: Equatable {
         }
         // A revolution by fixed id with its own curve goes through the generic figure,
         // so its axis line and second curve are honoured and its volume can be checked.
-        if [Self.solidOfRevolution, "solid_washer_x_x2"].contains(premade.type),
+        // The √x template too: asked for another curve, it draws that curve, never √x under another label.
+        if [Self.solidOfRevolution, Self.solidOfRevolutionSqrt, "solid_washer_x_x2"].contains(premade.type),
            premade.params["f"] != nil {
             var params = premade.params
             params["kind"] = .string("revolution")
@@ -138,6 +139,29 @@ struct Figure3DSpec: Equatable {
             shape = .space(figure)
         }
         self.init(id: premade.type, shape: shape)
+    }
+
+    /// The volumes an answer may give for this solid (a cut sphere: the cap beyond the plane, or the rest);
+    /// empty for a figure checked elsewhere (generic solids, circuits, space figures).
+    var volumes: [Double] {
+        switch shape {
+        case .cone(let r, let h): return [Double.pi * r * r * h / 3]
+        case .cylinder(let r, let h): return [Double.pi * r * r * h]
+        case .sphere(let r): return [4 * Double.pi * r * r * r / 3]
+        case .paraboloid(let r, let h): return [Double.pi * r * r * h / 2]
+        case .torus(let major, let minor): return [2 * Double.pi * Double.pi * major * minor * minor]
+        case .sphereCut(let r, let h):
+            let cap = Double.pi * (r - h) * (r - h) * (2 * r + h) / 3
+            return [cap, 4 * Double.pi * r * r * r / 3 - cap]
+        case .revolution(let f, let a, let b), .washer(let f, _, let a, let b):
+            var g: SafeFormula?
+            if case .washer(_, let inner, _, _) = shape { g = SafeFormula(inner, variables: ["x"]) }
+            guard let outer = SafeFormula(f, variables: ["x"]) else { return [] }
+            let solid = GenericSolid(kind: .revolution(f: outer, g: g, axis: .horizontal(0), a: a, b: b))
+            return SolidCheck.volume(solid).map { [$0] } ?? []
+        case .circuit, .generic, .space:
+            return []
+        }
     }
 
     /// Lies with its axis up (a bowl, a ring on a table) rather than along x.
@@ -590,7 +614,11 @@ private struct Figure3DSceneView: NSViewRepresentable {
             } else {
                 spin.addChildNode(Figure3DScene.content(spec: spec))
             }
+            if circuit == nil { contentCorners = Figure3DFraming.corners(of: spin) }
         }
+
+        /// The corners of every drawn thing's box, in the turntable's space (axes and their names too).
+        private var contentCorners: [SIMD3<Float>] = []
 
         func apply(isExplaining: Bool, targetYaw: Double?, hooks: Figure3DStepHooks?, reduceMotion: Bool) {
             if let applied, applied.0 == isExplaining, applied.1 == targetYaw, applied.2 == hooks, applied.3 == reduceMotion { return }
@@ -633,6 +661,11 @@ private struct Figure3DSceneView: NSViewRepresentable {
         /// board, at the yaw it turns to, fills the enlarged stage.
         private func frameCamera() {
             var distance: Float = 10
+            // A solid or space figure: back off only as far as needed for all of it (its axes' names
+            // included) to stay in frame at any turn the student or the spin gives it.
+            if circuit == nil {
+                distance = Figure3DFraming.distance(for: contentCorners, pitch: tilt.simdEulerAngles.x, aspect: Float(Figure3DStage.minExplainAspect))
+            }
             if let circuit, isExplaining {
                 let yaw = simd_quatf(angle: Float(targetYaw ?? 0), axis: SIMD3(0, 1, 0))
                 let tanV = tan(Float(Self.fieldOfView) * .pi / 360) * 0.9
@@ -647,6 +680,53 @@ private struct Figure3DSceneView: NSViewRepresentable {
             action.timingMode = .easeInEaseOut
             camera.runAction(action)
         }
+    }
+}
+
+/// How far the camera stands from a solid or space figure: 10, or further when part of it
+/// (an axis's name, a wide end) would leave the frame at some turn.
+enum Figure3DFraming {
+    static let baseDistance: Float = 10
+
+    /// The corners of every drawn thing's box, in `holder`'s space.
+    static func corners(of holder: SCNNode) -> [SIMD3<Float>] {
+        var result: [SIMD3<Float>] = []
+        func visit(_ node: SCNNode) {
+            if node.geometry is SCNText {
+                // A name faces the camera whatever the turn: its centre and half a letter each way.
+                let centre = SIMD3<Float>(holder.convertPosition(node.position, from: node.parent))
+                let half = 0.25 * max(node.simdScale.x, 0.32) / 0.32
+                for i in 0..<8 {
+                    result.append(centre + SIMD3(i & 1 == 0 ? -half : half, i & 2 == 0 ? -half : half, i & 4 == 0 ? -half : half))
+                }
+            } else if node.geometry != nil {
+                let (low, high) = node.boundingBox
+                for i in 0..<8 {
+                    let corner = SCNVector3(i & 1 == 0 ? low.x : high.x, i & 2 == 0 ? low.y : high.y, i & 4 == 0 ? low.z : high.z)
+                    let p = SIMD3<Float>(node.convertPosition(corner, to: holder))
+                    if p.x.isFinite, p.y.isFinite, p.z.isFinite { result.append(p) }
+                }
+            }
+            node.childNodes.forEach(visit)
+        }
+        holder.childNodes.forEach(visit)
+        return result
+    }
+
+    /// Every corner, turned to any yaw and tilted by `pitch`, inside a 35° view of this width / height.
+    static func distance(for corners: [SIMD3<Float>], pitch: Float, aspect: Float, fieldOfView: Float = 35) -> Float {
+        let tanV = tan(fieldOfView * .pi / 360) * 0.92
+        let tanH = tanV * aspect
+        let tilt = simd_quatf(angle: pitch, axis: SIMD3(1, 0, 0))
+        var distance = baseDistance
+        for step in 0..<24 {
+            let yaw = simd_quatf(angle: Float(step) * .pi / 12, axis: SIMD3(0, 1, 0))
+            for corner in corners {
+                let p = tilt.act(yaw.act(corner))
+                distance = max(distance, p.z + abs(p.x) / tanH, p.z + abs(p.y) / tanV)
+            }
+        }
+        return distance
     }
 }
 
@@ -714,7 +794,8 @@ enum Figure3DScene {
 
         let reach = Float(max(extent.radius, 1) + 0.6)
         let across = SIMD3<Float>(up, 1 - up, 0)
-        let names = spec.isUpright ? ("z", "x", "y") : ("x", "y", "z")
+        // Upright (axis up): y to the right and x toward the viewer, so x, y, z stay right-handed.
+        let names = spec.isUpright ? ("z", "y", "x") : ("x", "y", "z")
         let axes: [(SIMD3<Float>, SIMD3<Float>, String)] = [
             (axis * (Float(min(extent.low, 0)) - 0.6), axis * (Float(extent.high) + 1), names.0),
             (-across * reach, across * reach, names.1),
