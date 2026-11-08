@@ -17,7 +17,8 @@ enum QuestionLabels {
 
     /// "(1)   1.   2)   1o)   1.º)" followed by text, or alone on its line before a sentence.
     /// An ordinal mark after the number ("o", "º", "°") is how many Portuguese papers number items.
-    static let topPattern = #"(?m)^[ \t]*(\(?(\d{1,2})(?:[\.\)]|\.?[ºo°]\)))(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu}))"#
+    /// A label with its marks glued on («6)(3.0)Seja», the text layer of a TeX paper) is one too.
+    static let topPattern = #"(?m)^[ \t]*(\(?(\d{1,2})(?:[\.\)]|\.?[ºo°]\)))(?:[ \t]+(?=[\p{L}(\[])|[ \t]*\n(?=[ \t]*\p{Lu})|(?<=\))(?=\(\d{1,2}(?:[.,]\d{1,2})?\)))"#
 
     /// An ordinal label ("2o)") that sits after other text on its line, as the second column's
     /// number does when the text layer stores both columns on one line.

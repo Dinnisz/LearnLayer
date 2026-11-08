@@ -31,6 +31,20 @@ struct QuestionLabelsTests {
         #expect(labels(pattern, in: text) == ["1o)", "12º)", "3.º)", "4o)", "5)"])
     }
 
+    /// MAP2 23/24 (a TeX paper): the score glued to the label, words glued to each other.
+    @Test func aLabelWithItsScoreGluedOnIsFound() {
+        let pattern = try! NSRegularExpression(pattern: QuestionLabels.topPattern)
+        let text = """
+        1)(4.0)EmR4,considereU=L(f(1;0;0; 1);(1; 1;0; 1)g)
+        2)(4.0)DetermineafactorizaÁ„oCRdamatriz2
+        5) (2.0)SejaA2M3 3(R)talquepA( )=(2 )(3 )2.
+        6)(3.0)SejaA2Mn n(R)talque A R, tr(A2)=tr(A3)
+        7)(x) não é um rótulo
+        3)2 nem isto
+        """
+        #expect(labels(pattern, in: text) == ["1)", "2)", "5)", "6)"])
+    }
+
     @Test func aSecondColumnOrdinalAfterTextOnTheSameLineIsFound() {
         let text = "1o) texto da primeira coluna   2o) texto da segunda coluna"
         #expect(labels(QuestionLabels.midLineOrdinalExpression, in: text) == ["2o)"])

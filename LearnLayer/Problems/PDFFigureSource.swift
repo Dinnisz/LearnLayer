@@ -113,16 +113,14 @@ nonisolated struct PDFFigureSource {
             let pageLines = PageLines.of(page).lines
             guard pageLines.count >= 3 else { continue }
             var anchors: [(CGPoint, CGPoint)] = []
+            let keys = pageLines.map(\.key)
             for (line, key) in seen {
-                var top: (score: Double, rect: CGRect)?
-                var second = 0.0
-                for candidate in pageLines {
-                    let score = similarity(key, candidate.key)
-                    if score > (top?.score ?? 0) { second = top?.score ?? 0; top = (score, candidate.rect) } else if score > second { second = score }
-                }
-                // Alike enough, and clearly more than the next one (a repeated line is no anchor).
-                guard let top, top.score >= 0.72, top.score - second >= 0.08 else { continue }
-                anchors.append((CGPoint(x: line.rect.minX, y: line.rect.midY), CGPoint(x: top.rect.minX, y: top.rect.midY)))
+                guard let match = lineMatch(key, among: keys) else { continue }
+                let rect = pageLines[match.index].rect
+                // A line read whole or as its start is pinned by its left edge; its end, by its right edge.
+                anchors.append(match.edge == .end
+                    ? (CGPoint(x: line.rect.maxX, y: line.rect.midY), CGPoint(x: rect.maxX, y: rect.midY))
+                    : (CGPoint(x: line.rect.minX, y: line.rect.midY), CGPoint(x: rect.minX, y: rect.midY)))
             }
             if anchors.count > (best?.anchors.count ?? 2) { best = (page, anchors) }
         }
@@ -134,6 +132,42 @@ nonisolated struct PDFFigureSource {
             place: CGAffineTransform(a: fit.scale, b: 0, c: 0, d: -fit.scale, tx: fit.tx, ty: fit.ty),
             residual: fit.residual, anchors: fit.used
         )
+    }
+
+    /// Which part of a page line a line read on the screen is.
+    enum LineEdge: Equatable { case whole, start, end }
+
+    /// The page line (by index in `keys`) that the folded line `key` read on the screen is, and which part of it.
+    /// Alike enough, and clearly more than the next line (a repeated line is no anchor). A line the page has whole
+    /// may come in pieces from the Mac's reading («6) (3.0) Seja A E M (R) … tr (A3» and «e tr (A3) = tr (A ).
+    /// Mostre que», a page line apart, each too short for it): when nothing matches whole, a piece is matched to
+    /// the start or the end of a page line, by the same measures. A sparse page (MAP2's last: two questions, four
+    /// lines) has its third anchor so.
+    static func lineMatch(_ key: String, among keys: [String]) -> (index: Int, edge: LineEdge)? {
+        func best(_ score: (String) -> Double) -> (index: Int, score: Double, second: Double)? {
+            var top: (index: Int, score: Double)?
+            var second = 0.0
+            for (index, candidate) in keys.enumerated() {
+                let value = score(candidate)
+                if value > (top?.score ?? 0) { second = top?.score ?? 0; top = (index, value) } else if value > second { second = value }
+            }
+            return top.map { ($0.index, $0.score, second) }
+        }
+        func accepted(_ found: (index: Int, score: Double, second: Double)?) -> Int? {
+            guard let found, found.score >= 0.72, found.score - found.second >= 0.08 else { return nil }
+            return found.index
+        }
+        if let index = accepted(best({ similarity(key, $0) })) { return (index, .whole) }
+        guard key.count >= 12 else { return nil }
+        func piece(_ candidate: String, _ edge: LineEdge) -> Double {
+            guard candidate.count > key.count else { return 0 }
+            return similarity(key, String(edge == .start ? candidate.prefix(key.count) : candidate.suffix(key.count)))
+        }
+        let start = best { piece($0, .start) }, end = best { piece($0, .end) }
+        if (start?.score ?? 0) >= (end?.score ?? 0) {
+            return accepted(start).map { ($0, .start) }
+        }
+        return accepted(end).map { ($0, .end) }
     }
 
     /// Letters and digits only, accents and case gone: what a rough reading and the page's text have in common.
