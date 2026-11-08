@@ -118,7 +118,10 @@ nonisolated struct PDFQuestionRead {
             if let next = beside.map(\.labelBounds.minX).min() { right = min(right, next - 4) }
         }
         let left = label.minX - 6
-        return CGRect(x: left, y: floor, width: max(right - left, 20), height: max(top - floor, 10))
+        // Never above the bottom of the question's own line: the next label of the column can have its box stretched
+        // up into this line by a tall bracket beside it («(g) ln(arccos(1/√x))» under «(f) (e^{2x} + …)^8»).
+        let bottomEdge = min(floor, label.minY - 1)
+        return CGRect(x: left, y: bottomEdge, width: max(right - left, 20), height: max(top - bottomEdge, 10))
     }
 
     /// The top of the line that ends the paper ("FIM", "COTAÇÕES", "END OF TEST") under `top` on `page`.

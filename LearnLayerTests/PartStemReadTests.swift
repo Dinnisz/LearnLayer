@@ -128,6 +128,29 @@ struct PartStemReadTests {
         #expect(!seen.contains("Considere"))
     }
 
+    @Test func aGridPartKeepsItsWholeLineWhenTheLabelUnderItIsStretchedUp() {
+        // FichaCDI-I Cap3, 6(e)/(f)/(g): «(g) ln(arccos(1/√x))» has a tall bracket, so PDFKit's box for «(g)» reaches
+        // up to 678.9, into the line of «(f) (e^{2x} + arcsen(2x))^8» whose own box starts at 676.9.
+        func part(_ label: String, _ labelBox: CGRect) -> ExamQuestion {
+            ExamQuestion(
+                label: "6(\(label))", group: "6", pageIndex: 1, labelBounds: labelBox,
+                bounds: CGRect(x: labelBox.minX - 6, y: labelBox.minY - 2, width: 120, height: labelBox.height + 4),
+                text: "(\(label))", groupText: ""
+            )
+        }
+        let all = [
+            part("e", CGRect(x: 254.7, y: 694.4, width: 13.3, height: 11.6)),
+            part("f", CGRect(x: 255.4, y: 676.9, width: 23.1, height: 13.8)),
+            part("g", CGRect(x: 254.1, y: 660.7, width: 13.9, height: 18.2)),
+        ]
+        let area = PDFQuestionRead.questionArea(of: all[1], among: all)
+        // The whole line of (f), down to the bottom of its own label…
+        #expect(area.minY <= 676.9)
+        #expect(area.maxY >= 690.7)
+        // …and not the line of (g), whose glyphs end near 672.
+        #expect(area.minY > 672)
+    }
+
     @Test func theModelsPicturesHaveNoMarginAboveOrBelow() throws {
         let read = try read(at: CGPoint(x: 120, y: 393))
         #expect(read.modelImages.count == read.modelRegions.count)
