@@ -261,7 +261,7 @@ final class AnywhereController {
                         // drawn apart, a formula as a picture): the region too.
                         let missesText = region.text.count > 80 && trimmed.text.count < region.text.count / 2
                         // Text with formulas run into stray symbols is not shown as it is: the model reads the picture.
-                        let garbled = QuestionTranscription.looksGarbled(trimmed.text) || FlattenedMath.looksFlattened(trimmed.text)
+                        let garbled = Self.textNeedsPicture(trimmed.text)
                         if let picture = region.picture, region.hasFigure || wantsFigure || missesText || garbled { images = [picture] }
                     } else if region.text.count >= 12 {
                         // Nothing readable through Accessibility: the region's
@@ -588,11 +588,18 @@ final class AnywhereController {
         }
     }
 
+    /// Text read from the window (Accessibility or the Mac's own reading) that cannot be shown as it is: stray
+    /// symbols, a formula that lost its layout, or a TeX text layer with lost glyphs (Preview gives the PDF's own
+    /// text layer, «SejaA2M3 3(R)talquepA( )…combinaÁ„o»). The picture is read by the model instead.
+    nonisolated static func textNeedsPicture(_ text: String) -> Bool {
+        QuestionTranscription.looksGarbled(text) || PDFQuestionRead.needsPicture(text)
+    }
+
     /// What the Mac read from the picture, typeset, as a stand-in while the model reads it. Nil
     /// when there is nothing readable (empty, or strings of stray symbols).
     static func draft(from ocrText: String, width: CGFloat, fontSize: CGFloat) -> RenderedQuestion? {
         let text = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !QuestionTranscription.looksGarbled(text), !FlattenedMath.looksFlattened(text) else { return nil }
+        guard !text.isEmpty, !textNeedsPicture(text) else { return nil }
         return RenderedQuestion.make(
             QuestionTranscription.fromPlainText(text), picture: nil, detected: [], width: width, pictureWidth: width, fontSize: fontSize
         )

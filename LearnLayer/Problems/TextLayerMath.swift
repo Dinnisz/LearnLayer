@@ -58,13 +58,15 @@ nonisolated enum TextLayerMath {
     /// A TeX paper whose fonts carry no Unicode map: its symbols come out as other characters — a prime as
     /// «f 0(x)», an arrow as «R ! R», «≠» as «6=», «∈» as «x 2 R», a root as «px2», «∀» as «8n» — an exponent
     /// sits on the line («x3/2ex»), a symbol is lost («pA () = (2 )», «tg x  x»), and accents are read through the
-    /// wrong code page («combinaÁ„o», «polinÛmio»).
+    /// wrong code page («combinaÁ„o», «polinÛmio»), a matrix space loses its «×» («M3 3(R)»).
     static func lostTeXSymbols(_ text: String) -> Bool {
         func has(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
         return has(#"\b[a-zA-Z] 0\("#) || has(#"[\w)] ! [\w(]"#) || has(#"(?<![\d.])6= ?[\w(−-]"#)
             || has(#"\b[A-Za-z] 2 [A-Z]"#) || has(#"\bp[xyz]\d*\b"#) || has(#"\b8[a-z]\b"#)
             || has(#"\b[a-z]\d/\d"#) || has(#"\p{Ll}[ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÛ„]"#)
             || has(#"[A-Za-z] \(\s*\)"#) || has(#"\(\d+ \)"#) || has(#"\b[A-Za-z] {2,}[A-Za-z]\b"#)
+            // A space of matrices whose «×» is lost, with «∈» read as «2» before it, words glued: «A2M3 3(R)», «Mn n(R)».
+            || has(#"(?<![a-z])M[0-9a-z]{1,2} [0-9a-z]{1,2} ?\([RCKQ]\)"#)
     }
 
     private static func run(in tokens: [String], length: Int, where matches: (String) -> Bool) -> Bool {

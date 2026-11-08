@@ -26,6 +26,10 @@ struct TextLayerMathTests {
         "1. Esboce o gráfico de uma função contínua f : R ! R tal que f (0) = f (1) = 0",
         "(d) psenh(1/x2)",
         "2. f (x) = x, x 6= 0",
+        // The same MAP2 page as Preview's Accessibility (PDFKit) gives it: words glued, no space around «2».
+        "5) (2.0)SejaA2M3 3(R)talquepA( )=(2 )(3 )2. EscrevaA 1 comocombinaÁ„olineardas matrizesA2;AeI,ecalculeopolinÛmiocaracterÌsticodeA 1",
+        "6)(3.0)SejaA2Mn n(R)talque A R, tr(A2)=tr(A3)",
+        "6)(3.0)SejaA2Mn n(R)talque A R, tr(A2)=tr(A3) e tr(A3)=tr(A4). Mostreque\ntrA=carA:\n4",
     ])
     func garbledTextLayerIsSpotted(_ text: String) {
         #expect(TextLayerMath.looksGarbled(text))
@@ -44,6 +48,7 @@ struct TextLayerMathTests {
         "Sabe-se que tg α = 3/4 e que α ∈ ]π, 3π/2[. Determine o valor exato de cos α.",
         "Escreva uma função par(n) que devolva True se o número for par.",
         "Considere a função f, de domínio ℝ, definida por f(x) = x² − 6x + 5.",
+        "Seja A ∈ M3×3(R) uma matriz invertível.",
     ])
     func proseWithSimpleMathIsLeftAlone(_ text: String) {
         #expect(!TextLayerMath.looksGarbled(text))
