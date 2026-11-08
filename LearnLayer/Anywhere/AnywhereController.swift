@@ -508,7 +508,7 @@ final class AnywhereController {
             session.shownStatement = typeset.plainText
         } else if transcribes, let cropped {
             // The Mac's own reading, typeset, until the model's arrives; bars when there is none to show.
-            if let draft = Self.draft(from: reading?.ocrText ?? "", width: width, fontSize: fontSize(on: screen)) {
+            if let draft = Self.draft(from: reading?.ocrText ?? "", screenText: found.text, width: width, fontSize: fontSize(on: screen)) {
                 ink = draft.image
             } else {
                 ink = RenderedQuestion.placeholder(size: cropped.frame.size)
@@ -595,11 +595,19 @@ final class AnywhereController {
         QuestionTranscription.looksGarbled(text) || PDFQuestionRead.needsPicture(text)
     }
 
+    /// The Mac's reading worth showing while the model reads the picture; nil for the placeholder. Never when the
+    /// window's own text is a garbled formula: the Mac reads the same formula from the picture no better, only
+    /// plausibly wrong («(2 - 1)(3 - 1)'» for (2−λ)(3−λ)², «tr (A')»).
+    nonisolated static func draftText(ocr ocrText: String, screen screenText: String) -> String? {
+        let text = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !textNeedsPicture(text), !textNeedsPicture(screenText) else { return nil }
+        return text
+    }
+
     /// What the Mac read from the picture, typeset, as a stand-in while the model reads it. Nil
     /// when there is nothing readable (empty, or strings of stray symbols).
-    static func draft(from ocrText: String, width: CGFloat, fontSize: CGFloat) -> RenderedQuestion? {
-        let text = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !textNeedsPicture(text) else { return nil }
+    static func draft(from ocrText: String, screenText: String, width: CGFloat, fontSize: CGFloat) -> RenderedQuestion? {
+        guard let text = draftText(ocr: ocrText, screen: screenText) else { return nil }
         return RenderedQuestion.make(
             QuestionTranscription.fromPlainText(text), picture: nil, detected: [], width: width, pictureWidth: width, fontSize: fontSize
         )
