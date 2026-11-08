@@ -555,6 +555,7 @@ struct QuestionPanel: View {
 
     @Environment(\.voiceTutor) private var voiceTutor
     @Environment(\.mascotController) private var mascotController
+    @Environment(\.stageScale) private var stageScale
     @State private var attempt = ""
     @State private var figureNote = ""
     @State private var transcriptNote = ""
@@ -1010,6 +1011,8 @@ struct QuestionPanel: View {
         .stageFont(size: 15)
         .padding(.bottom, 4)
         .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.3)).frame(height: 1) }
+        // As wide as the column of words above it, never across the whole screen to the tutor.
+        .frame(maxWidth: ExplanationLayout.readableMeasure * stageScale, alignment: .leading)
     }
 
     /// A listening item with no recording in the paper: the student pastes the words.
