@@ -28,6 +28,34 @@ struct ExplanationLayoutTests {
         #expect(wide.panelWidth <= 1440 - 2 * 28 + 0.001)
     }
 
+    // MARK: Big screens
+
+    @Test func theLaptopScreenIsDrawnAtItsOwnSizeAndABigOneLarger() {
+        #expect(StageScale.factor(height: 956) == 1)
+        #expect(StageScale.factor(height: 900) == 1)
+        #expect(StageScale.factor(height: 360) == 1)
+        #expect(abs(StageScale.factor(height: 1440) - 1440 / 956) < 0.0001)
+        // A 5K screen stops at the largest step.
+        #expect(StageScale.factor(height: 2880) == StageScale.maximum)
+    }
+
+    @Test func aBigScreenGrowsTheColumnsWithTheLetters() throws {
+        let scale = StageScale.factor(height: 1440)
+        let margin = 28 * scale
+        let big = ExplanationLayout.make(
+            windowWidth: 2560, margin: margin, stackedWidth: 2560 - 2 * margin, hasFigure: true, compact: false, scale: scale
+        )
+        #expect(big.arrangement == .sideBySide)
+        #expect(abs(big.textWidth - ExplanationLayout.readableMeasure * scale) < 0.001)
+        #expect(abs(big.gutter - 32 * scale) < 0.001)
+        let figure = try #require(big.figureWidth)
+        #expect(figure > ExplanationLayout.wideFigureMaximum)
+        #expect(big.panelWidth <= 2560 - 2 * margin + 0.001)
+        // At scale 1 the laptop's layout is the one it always had.
+        let laptop = ExplanationLayout.make(windowWidth: 1470, margin: 28, stackedWidth: 1414, hasFigure: true, compact: false, scale: 1)
+        #expect(laptop == ExplanationLayout.make(windowWidth: 1470, margin: 28, stackedWidth: 1414, hasFigure: true, compact: false))
+    }
+
     @Test func theWordsKeepAReadableMeasureAndTheFigureTakesTheRest() throws {
         let huge = layout(width: 2560)
         #expect(huge.arrangement == .sideBySide)

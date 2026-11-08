@@ -204,7 +204,11 @@ enum StageCheck {
     /// The whole solution, then with each step picked, at each window size;
     /// whether it fits (whole, scaled down, or only scrolled) is printed.
     private static func solutionSnapshots(_ sample: Sample, lines: [PassageLine], to output: URL) {
-        for size in [CGSize(width: 1440, height: 900), CGSize(width: 1370, height: 830), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360)] {
+        // The MacBook's screen and a 1440p monitor's too (`StageScale`).
+        for size in [
+            CGSize(width: 1440, height: 900), CGSize(width: 1370, height: 830), CGSize(width: 1100, height: 800), CGSize(width: 480, height: 360),
+            CGSize(width: 1470, height: 956), CGSize(width: 2560, height: 1440),
+        ] {
             // Before the solution: the question at its reading size.
             let reading = QuestionSession(question: question(sample), passageLines: lines)
             reading.debugShow(sample.solution, illustration: sample.illustration)
@@ -298,10 +302,12 @@ enum StageCheck {
                 active.statementFrame = CGRect(x: 40, y: 40, width: bounds.width * zoom, height: bounds.height * zoom)
             }
         } else {
-            let inkWidth = min(640, size.width - 80)
-            let ink = WrittenInk.image(of: question, width: inkWidth, fontSize: 17)
+            // Set as the screen would set it: larger on a big one.
+            let scale = StageScale.factor(height: size.height)
+            let inkWidth = min(640 * scale, size.width - 80)
+            let ink = WrittenInk.image(of: question, width: inkWidth, fontSize: 17 * scale)
             active = ActiveQuestion(session: session, sourceFrame: CGRect(origin: CGPoint(x: 40, y: 40), size: ink.size), ink: ink)
-            active.inkBodySize = 17
+            active.inkBodySize = 17 * scale
         }
         pose?(LessonSource(active: active, fallbackText: question))
         let view = QuestionOverlay(active: active, isClosing: false, onRequestClose: {}, onClosed: {})

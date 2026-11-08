@@ -51,18 +51,21 @@ struct QuestionOverlay: View {
 
     var body: some View {
         GeometryReader { geometry in
+            // Larger on a big screen, exactly as laid out on the laptop's (`StageScale`).
+            let stageScale = StageScale.factor(height: geometry.size.height)
             // The solution with its figure: the words on the left, the figures on the right
             // (`ExplanationLayout`). A short window does the same, or the figure stacked on
             // the steps scrolls; a narrow one stacks them.
             let wantsColumns = ExplanationLayout.wantsSideBySide(
-                windowWidth: geometry.size.width, hasFigure: solutionWithFigure, compact: Stage.isCompact(geometry.size)
+                windowWidth: geometry.size.width, hasFigure: solutionWithFigure, compact: Stage.isCompact(geometry.size),
+                scale: stageScale
             )
             // The question as a click on it enlarges it (the reading size). While the mascot teaches, it
             // is shown so when that reads clearly, and marked in place; else it keeps its size and the
             // part the mascot names is enlarged in a lens.
             let enlarged = Stage(
                 active: active, size: geometry.size, hasSide: hasSideContent && !wantsColumns, arrived: arrived,
-                phase: .reading, panelHeight: panelHeight
+                phase: .reading, panelHeight: panelHeight, scale: stageScale
             )
             let evidence = LessonEvidence.choose(
                 enlargedPointSize: enlarged.questionPointSize, enlargedQuestion: enlarged.question,
@@ -71,11 +74,11 @@ struct QuestionOverlay: View {
             let enlargesQuestion = evidence == .enlargeQuestion && (lessonFocus || phase == .reading)
             let stage = enlargesQuestion ? enlarged : Stage(
                 active: active, size: geometry.size, hasSide: hasSideContent && !wantsColumns, arrived: arrived,
-                phase: phase, panelHeight: panelHeight
+                phase: phase, panelHeight: panelHeight, scale: stageScale
             )
             let layout = ExplanationLayout.make(
                 windowWidth: geometry.size.width, margin: stage.margin, stackedWidth: stage.workWidth,
-                hasFigure: solutionWithFigure, compact: stage.isCompact
+                hasFigure: solutionWithFigure, compact: stage.isCompact, scale: stageScale
             )
             let panelWidth = layout.panelWidth
             let practising = (active.session as? QuestionSession)?.mode == .variant
@@ -236,6 +239,7 @@ struct QuestionOverlay: View {
                 }
             }
             .environment(\.selectionAsk, offersSelectionAsk ? askCenter : nil)
+            .environment(\.stageScale, stageScale)
             .animation(.easeInOut(duration: 0.2), value: session.showsGraph)
             .animation(.easeInOut(duration: 0.2), value: stage.hasSide)
             .onChange(of: restSpot, initial: true) { mascotController?.contentAnchor = restSpot }
@@ -363,7 +367,7 @@ struct QuestionOverlay: View {
             }
             if session.showsGraph, let graph = session.sideGraph {
                 CurveGraphView(graph: graph, session: session)
-                    .frame(height: 280)
+                    .stageFrame(height: 280)
                     .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
             }
         }
@@ -567,7 +571,7 @@ struct QuestionPanel: View {
                 sessionBody
             }
         }
-        .font(.system(size: 17))
+        .stageFont(size: 17)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
@@ -662,9 +666,9 @@ struct QuestionPanel: View {
         } else if let part = session.part {
             if let figure = session.solution?.figure, !figure.isEmpty {
                 DisclosureGroup {
-                    Text(verbatim: figure).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: figure).stageFont(size: 14).fixedSize(horizontal: false, vertical: true)
                 } label: {
-                    Text("How I read the figure").font(.system(size: 14)).foregroundStyle(.white.opacity(0.6))
+                    Text("How I read the figure").stageFont(size: 14).foregroundStyle(.white.opacity(0.6))
                 }
             }
             // A similar question stands alone: no links back to the exam's parts.
@@ -679,7 +683,7 @@ struct QuestionPanel: View {
             }
             if !extrasAtSide, !figureColumn, session.showsGraph, let graph = session.sideGraph {
                 CurveGraphView(graph: graph, session: session)
-                    .frame(height: 260)
+                    .stageFrame(height: 260)
                     .transition(.opacity)
             }
             if !extrasAtSide, !figureColumn, session.showsIllustration, figureWidth == nil {
@@ -704,9 +708,9 @@ struct QuestionPanel: View {
         VStack(alignment: .leading, spacing: 4) {
             if let figure = session.solution?.figure, !figure.isEmpty {
                 DisclosureGroup {
-                    Text(verbatim: figure).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: figure).stageFont(size: 14).fixedSize(horizontal: false, vertical: true)
                 } label: {
-                    Text("How I read the figure").font(.system(size: 14)).foregroundStyle(.white.opacity(0.6))
+                    Text("How I read the figure").stageFont(size: 14).foregroundStyle(.white.opacity(0.6))
                 }
             }
             dependencies(of: part)
@@ -786,7 +790,7 @@ struct QuestionPanel: View {
         case .graph:
             if let graph = session.sideGraph {
                 CurveGraphView(graph: graph, session: session)
-                    .frame(height: 260)
+                    .stageFrame(height: 260)
                     .transition(.opacity)
             }
         case .illustration:
@@ -809,9 +813,9 @@ struct QuestionPanel: View {
         ForEach(part.uses.filter { $0 != session.question.group || session.question.label == $0 }, id: \.self) { label in
             if let earlier = session.solution?.part(label) {
                 DisclosureGroup {
-                    ProseAndCode(text: earlier.answer.text) { Text(verbatim: $0).font(.system(size: 15)) }
+                    ProseAndCode(text: earlier.answer.text) { Text(verbatim: $0).stageFont(size: 15) }
                 } label: {
-                    Text("Uses your result from \(label)").font(.system(size: 14)).foregroundStyle(.white.opacity(0.6))
+                    Text("Uses your result from \(label)").stageFont(size: 14).foregroundStyle(.white.opacity(0.6))
                 }
             }
         }
@@ -837,14 +841,14 @@ struct QuestionPanel: View {
             ProseAndCode(text: part.asks) { Text(verbatim: $0).foregroundStyle(.white.opacity(0.75)) }
             TextField("Your answer", text: $attempt)
                 .textFieldStyle(.plain)
-                .font(.system(size: 17, design: .monospaced))
+                .stageFont(size: 17, design: .monospaced)
                 .focused($focus, equals: .attempt)
                 .onSubmit { session.check(attempt: attempt) }
                 .padding(.bottom, 4)
                 .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.4)).frame(height: 1) }
                 .onAppear { focus = .attempt }
             Text("Use \(session.answerNames.joined(separator: ", ")); * for ×, ^ for powers, sqrt(), abs().")
-                .font(.system(size: 12))
+                .stageFont(size: 12)
                 .foregroundStyle(.white.opacity(0.5))
             switch session.attemptResult {
             case .matches:
@@ -888,11 +892,11 @@ struct QuestionPanel: View {
                 if session.showsVariantAnswer, let answer = session.variantAnswer.map({ ProblemVariant.format($0) }) ?? session.variantExample {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(variant.kind == .function ? "One answer" : "Answer")
-                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.accentColor)
+                            .stageFont(size: 13, weight: .semibold).foregroundStyle(Color.accentColor)
                         Text(verbatim: answer + (variant.unit.isEmpty ? "" : " " + variant.unit))
-                            .font(.system(size: 20, weight: .medium).monospacedDigit())
+                            .stageFont(size: 20, weight: .medium, monospacedDigit: true)
                         Text("Same steps as the solution, with these numbers.")
-                            .font(.system(size: 13)).foregroundStyle(.white.opacity(0.6))
+                            .stageFont(size: 13).foregroundStyle(.white.opacity(0.6))
                     }
                 }
                 HStack(spacing: 14) {
@@ -910,7 +914,7 @@ struct QuestionPanel: View {
                     Button("Another One") { session.tryVariant() }
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 14))
+                .stageFont(size: 14)
                 .foregroundStyle(Color.accentColor)
             }
         }
@@ -939,7 +943,7 @@ struct QuestionPanel: View {
                 }
             case .drawing, .space:
                 SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
-                    .frame(width: 300)
+                    .stageFrame(width: 300)
             }
         }
         explainEntry
@@ -966,7 +970,7 @@ struct QuestionPanel: View {
     @ViewBuilder
     private var followUp: some View {
         if let question = session.followUpQuestion {
-            Text(verbatim: question).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white.opacity(0.8))
+            Text(verbatim: question).stageFont(size: 15, weight: .semibold).foregroundStyle(.white.opacity(0.8))
             if session.isAnsweringFollowUp {
                 thinking
             } else {
@@ -1003,7 +1007,7 @@ struct QuestionPanel: View {
                     ownQuestion = ""
                 }
         }
-        .font(.system(size: 15))
+        .stageFont(size: 15)
         .padding(.bottom, 4)
         .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.3)).frame(height: 1) }
     }
@@ -1012,9 +1016,9 @@ struct QuestionPanel: View {
     private var transcriptRequest: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(LocalizedStringKey(QuestionSession.audioNeededTitle))
-                .font(.system(size: 17, weight: .semibold))
+                .stageFont(size: 17, weight: .semibold)
             Text(LocalizedStringKey(QuestionSession.audioNeededDetail))
-                .font(.system(size: 15))
+                .stageFont(size: 15)
                 .foregroundStyle(.white.opacity(0.75))
             TextField("Paste the transcript…", text: $transcriptNote, axis: .vertical)
                 .textFieldStyle(.plain)
@@ -1023,7 +1027,7 @@ struct QuestionPanel: View {
                 .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.4)).frame(height: 1) }
             Button("Answer from this transcript") { session.provideTranscript(transcriptNote) }
                 .buttonStyle(.plain)
-                .font(.system(size: 14))
+                .stageFont(size: 14)
                 .foregroundStyle(Color.accentColor)
                 .disabled(transcriptNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
@@ -1034,7 +1038,7 @@ struct QuestionPanel: View {
     private var figure: some View {
         if session.needsFigure {
             Text("This question uses a figure I can’t read yet. Describe it once (charges and positions):")
-                .font(.system(size: 15))
+                .stageFont(size: 15)
                 .foregroundStyle(.white.opacity(0.75))
             TextField("e.g. q1 = +2 µC at (0, 1) m …", text: $figureNote)
                 .textFieldStyle(.plain)
@@ -1052,7 +1056,7 @@ struct QuestionPanel: View {
         if session.mode == .solution, !session.guideSteps.isEmpty || session.isGuiding {
             Button { explainSteps() } label: {
                 Text(session.isGuiding ? "Stop Explaining" : "Explain It to Me")
-                    .font(.system(size: compact ? 12 : 13, weight: .semibold))
+                    .stageFont(size: compact ? 12 : 13, weight: .semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
@@ -1076,7 +1080,7 @@ struct QuestionPanel: View {
             }
         }
         .buttonStyle(.plain)
-        .font(.system(size: compact ? 12 : 13))
+        .stageFont(size: compact ? 12 : 13)
         .foregroundStyle(.white.opacity(0.55))
     }
 
@@ -1158,10 +1162,10 @@ struct SuggestionRow: View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "arrow.turn.down.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .stageFont(size: 12, weight: .semibold)
                     .foregroundStyle(Color.accentColor)
                 Text(verbatim: text)
-                    .font(.system(size: 15))
+                    .stageFont(size: 15)
                     .foregroundStyle(isHovered ? Color.accentColor : .white.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
@@ -1254,7 +1258,7 @@ struct VariantStage: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Text("Similar question")
-                    .font(.system(size: 12, weight: .semibold))
+                    .stageFont(size: 12, weight: .semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3)
@@ -1263,7 +1267,7 @@ struct VariantStage: View {
                     session.backToOriginal()
                 } label: {
                     Label("Original", systemImage: "arrow.uturn.backward")
-                        .font(.system(size: 12, weight: .medium))
+                        .stageFont(size: 12, weight: .medium)
                         .foregroundStyle(.white.opacity(0.75))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 3)
@@ -1276,12 +1280,12 @@ struct VariantStage: View {
             case .ready:
                 if let variant = session.variant {
                     Text(verbatim: session.variantText)
-                        .font(.system(size: 21))
+                        .stageFont(size: 21)
                         .fixedSize(horizontal: false, vertical: true)
                     TextField(variant.unit.isEmpty ? String(localized: "Your answer") : String(localized: "Your answer in \(variant.unit)"),
                               text: $attempt)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 18, design: .monospaced))
+                        .stageFont(size: 18, design: .monospaced)
                         .focused($isFocused)
                         .onSubmit { session.checkVariant(attempt) }
                         .padding(.bottom, 4)
@@ -1292,7 +1296,7 @@ struct VariantStage: View {
                         Text(variant.kind == .function
                              ? "A function of \(variant.variable ?? "t"), like exp(-t)*cos(3*t)."
                              : "A number; 2.5e-3 for 2.5 × 10⁻³.")
-                            .font(.system(size: 12))
+                            .stageFont(size: 12)
                             .foregroundStyle(.white.opacity(0.5))
                         Spacer()
                         switch session.variantResult {
@@ -1307,7 +1311,7 @@ struct VariantStage: View {
                             EmptyView()
                         }
                     }
-                    .font(.system(size: 14))
+                    .stageFont(size: 14)
                 }
             case .failed:
                 EmptyView()
@@ -1391,22 +1395,24 @@ struct Stage {
     let questionPointSize: CGFloat
 
     /// `panelHeight`: the work's own height, which the compact question makes room for.
+    /// `scale`: the stage's `StageScale` factor (1 on the laptop): sizes, margins and measures grow with it.
     init(
-        active: ActiveQuestion, size: CGSize, hasSide wantsSide: Bool, arrived: Bool, phase: Phase = .reading, panelHeight: CGFloat = 0
+        active: ActiveQuestion, size: CGSize, hasSide wantsSide: Bool, arrived: Bool, phase: Phase = .reading, panelHeight: CGFloat = 0,
+        scale stageScale: CGFloat = 1
     ) {
         let compact = Self.isCompact(size)
-        let edge: CGFloat = compact ? 12 : 28
-        let spacing: CGFloat = compact ? 8 : 16
+        let edge: CGFloat = (compact ? 12 : 28) * stageScale
+        let spacing: CGFloat = (compact ? 8 : 16) * stageScale
         isCompact = compact
         margin = edge
         gap = spacing
         top = edge + active.topInset
-        hasSide = wantsSide && size.width >= 1000
-        sideWidth = hasSide ? min(440, size.width * 0.34) : 0
-        let leftWidth = size.width - 2 * margin - (hasSide ? sideWidth + 36 : 0)
+        hasSide = wantsSide && size.width >= 1000 * stageScale
+        sideWidth = hasSide ? min(440 * stageScale, size.width * 0.34) : 0
+        let leftWidth = size.width - 2 * margin - (hasSide ? sideWidth + 36 * stageScale : 0)
         // With nothing in the right column, the steps use the window. A side
         // column keeps the steps in a readable measure.
-        workWidth = min(hasSide ? 720 : leftWidth, leftWidth)
+        workWidth = min(hasSide ? 720 * stageScale : leftWidth, leftWidth)
         let source = active.sourceFrame, sourceStatement = active.statement == nil ? CGRect.null : active.statementFrame
         // Points of body text per unit of scale, as the source frame shows it.
         let pointsPerScale = active.inkBodySize * source.width / max(1, active.ink.size.width)
@@ -1429,12 +1435,12 @@ struct Stage {
         var scale: CGFloat
         switch phase {
         case .reading:
-            scale = min(Self.readingSize / max(1, pointsPerScale), fits, available * 0.45 / max(1, height))
+            scale = min(Self.readingSize * stageScale / max(1, pointsPerScale), fits, available * 0.45 / max(1, height))
         case .compact:
-            scale = min(Self.compactSize / max(1, pointsPerScale), fits, available * 0.3 / max(1, height))
+            scale = min(Self.compactSize * stageScale / max(1, pointsPerScale), fits, available * 0.3 / max(1, height))
             // Room for the work under it, down to the smallest readable size.
             let room = (available - 2 * edge - spacing - panelHeight) / max(1, height)
-            let smallest = min(scale, Self.smallestSize / max(1, pointsPerScale))
+            let smallest = min(scale, Self.smallestSize * stageScale / max(1, pointsPerScale))
             if panelHeight > 0 { scale = max(smallest, min(scale, room)) }
         }
         questionPointSize = pointsPerScale * scale
@@ -1460,12 +1466,12 @@ struct FormulaList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Formulas")
-                .font(.system(size: 13, weight: .semibold))
+                .stageFont(size: 13, weight: .semibold)
                 .foregroundStyle(Color.accentColor)
             ForEach(Array(formulas.enumerated()), id: \.offset) { _, formula in
                 VStack(alignment: .leading, spacing: 6) {
                     Text(verbatim: formula.name)
-                        .font(.system(size: 13))
+                        .stageFont(size: 13)
                         .foregroundStyle(.white.opacity(0.6))
                         .fixedSize(horizontal: false, vertical: true)
                     if let width, !LatexText.isProse(formula.latex) {

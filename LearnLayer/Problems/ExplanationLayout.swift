@@ -49,8 +49,8 @@ struct ExplanationLayout: Equatable {
 
     /// Whether the figures may go beside the words. They do, unless the words would then
     /// be too narrow to read (`make` decides that).
-    static func wantsSideBySide(windowWidth: CGFloat, hasFigure: Bool, compact: Bool) -> Bool {
-        hasFigure && (compact || windowWidth >= sideBySideMinimumWidth)
+    static func wantsSideBySide(windowWidth: CGFloat, hasFigure: Bool, compact: Bool, scale: CGFloat = 1) -> Bool {
+        hasFigure && (compact || windowWidth >= sideBySideMinimumWidth * scale)
     }
 
     /// - Parameters:
@@ -60,22 +60,23 @@ struct ExplanationLayout: Equatable {
     ///   - hasFigure: the explanation has a figure, a graph or a drawing to show.
     ///   - compact: a short window (`Stage.isCompact`).
     ///   - mascotSize: the body's side, in points.
+    ///   - scale: the stage's `StageScale` factor: every measure here grows with the letters.
     static func make(
         windowWidth: CGFloat, margin: CGFloat, stackedWidth: CGFloat, hasFigure: Bool, compact: Bool,
-        mascotSize: CGFloat = CGFloat(VoiceMascot.size)
+        mascotSize: CGFloat = CGFloat(VoiceMascot.size), scale: CGFloat = 1
     ) -> ExplanationLayout {
         let content = max(0, windowWidth - 2 * margin)
-        let gutter: CGFloat = compact ? 12 : 32
-        if wantsSideBySide(windowWidth: windowWidth, hasFigure: hasFigure, compact: compact) {
+        let gutter: CGFloat = (compact ? 12 : 32) * scale
+        if wantsSideBySide(windowWidth: windowWidth, hasFigure: hasFigure, compact: compact, scale: scale) {
             let share = compact ? compactFigureShare : figureShare
-            let cap = compact ? compactFigureMaximum : figureMaximum
-            let measure = compact ? compactReadableMeasure : readableMeasure
+            let cap = (compact ? compactFigureMaximum : figureMaximum) * scale
+            let measure = (compact ? compactReadableMeasure : readableMeasure) * scale
             var figure = min(cap, content * share)
             let text = min(measure, content - gutter - figure)
-            if text >= (compact ? compactTextMinimum : textMinimum) {
+            if text >= (compact ? compactTextMinimum : textMinimum) * scale {
                 if !compact, text >= measure {
                     // The words are at their measure: the figure takes the spare room.
-                    figure = max(figure, min(wideFigureMaximum, content - gutter - text))
+                    figure = max(figure, min(wideFigureMaximum * scale, content - gutter - text))
                 }
                 let panel = text + gutter + figure
                 return ExplanationLayout(

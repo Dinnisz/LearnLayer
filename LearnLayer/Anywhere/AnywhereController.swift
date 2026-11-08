@@ -391,13 +391,14 @@ final class AnywhereController {
 
     // MARK: Sizes
 
-    /// Text set at a size that reads like the page on this screen.
+    /// Text set at a size that reads like the page on this screen. A big screen's stage draws the
+    /// question larger (`StageScale`), so its ink is set larger too, to stay sharp there.
     private func fontSize(on screen: NSScreen) -> CGFloat {
-        min(24, max(15, (screen.frame.height / 50).rounded()))
+        min(24 * StageScale.factor(height: screen.frame.height), max(15, (screen.frame.height / 50).rounded()))
     }
 
     private func inkWidth(for frame: CGRect, on screen: NSScreen) -> CGFloat {
-        max(280, min(frame.width, screen.frame.width * 0.55))
+        max(280 * StageScale.factor(height: screen.frame.height), min(frame.width, screen.frame.width * 0.55))
     }
 
     /// What the Mac read from the picture of the question, to check the model's transcription against

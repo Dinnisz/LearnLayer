@@ -74,7 +74,7 @@ struct StreamingAnswerView: View {
             text.insert(label, at: text.index(text.startIndex, offsetByCharacters: mark.offset))
         }
         return Text(text)
-            .font(.system(size: 15))
+            .stageFont(size: 15)
             .lineSpacing(4)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -83,7 +83,7 @@ struct StreamingAnswerView: View {
     private func points(_ quotes: [(evidence: StreamedPart.Evidence, range: Range<Int>)]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Key points")
-                .font(.system(size: 13, weight: .semibold))
+                .stageFont(size: 13, weight: .semibold)
                 .foregroundStyle(Color.accentColor)
             // A point shows once its quote is found and the point itself has arrived.
             let ready = quotes.filter { ($0.evidence.point ?? "").isEmpty == false }
@@ -93,12 +93,12 @@ struct StreamingAnswerView: View {
                 ForEach(Array(ready.enumerated()), id: \.offset) { number, item in
                     HStack(spacing: 6) {
                         Text(verbatim: "\(number + 1)")
-                            .font(.system(size: 11, weight: .bold).monospacedDigit())
-                            .frame(width: 18, height: 18)
+                            .stageFont(size: 11, weight: .bold, monospacedDigit: true)
+                            .stageFrame(width: 18, height: 18)
                             .background(Circle().fill(Color.yellow.opacity(0.75)))
                             .foregroundStyle(.black)
                         Text(verbatim: item.evidence.point ?? "")
-                            .font(.system(size: 14, weight: .semibold))
+                            .stageFont(size: 14, weight: .semibold)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, 10)
@@ -109,11 +109,11 @@ struct StreamingAnswerView: View {
             }
             if let paragraphs = session.streamed?.paragraphs, !paragraphs.isEmpty {
                 Text("Answer")
-                    .font(.system(size: 13, weight: .semibold))
+                    .stageFont(size: 13, weight: .semibold)
                     .foregroundStyle(Color.accentColor)
                     .padding(.top, 8)
                 ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                    ProseAndCode(text: paragraph) { Text(verbatim: $0).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true) }
+                    ProseAndCode(text: paragraph) { Text(verbatim: $0).stageFont(size: 15).fixedSize(horizontal: false, vertical: true) }
                 }
             }
         }
@@ -125,13 +125,13 @@ struct StreamingAnswerView: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Answer")
-                    .font(.system(size: 13, weight: .semibold))
+                    .stageFont(size: 13, weight: .semibold)
                     .foregroundStyle(Color.accentColor)
                 if let latex = session.streamed?.answerLatex {
                     MathView(latex: latex, fontSize: 23).frame(maxWidth: .infinity, alignment: .leading)
                 } else if let text = session.streamed?.answerText {
                     ProseAndCode(text: text, fontSize: 14) { prose in
-                        Text(verbatim: prose).font(.system(size: 17, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: prose).stageFont(size: 17, weight: .medium).fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     SolveProgressLine(clock: session.solveClock, startedAt: session.solveStartedAt)
@@ -155,7 +155,7 @@ struct StreamingAnswerView: View {
             ProgressView().controlSize(.small)
             Text(title).foregroundStyle(.white.opacity(0.6))
         }
-        .font(.system(size: 14))
+        .stageFont(size: 14)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

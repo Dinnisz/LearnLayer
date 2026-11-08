@@ -82,13 +82,14 @@ struct CodeBlockView: View {
     var fontSize: CGFloat = 13
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.stageScale) private var stageScale
 
     var body: some View {
         let dark = colorScheme == .dark
         ScrollView(.horizontal, showsIndicators: false) {
             Text(CodeTheme.attributed(block.tokens, dark: dark))
-                .font(.system(size: fontSize, design: .monospaced))
-                .lineSpacing(fontSize * 0.25)
+                .stageFont(size: fontSize, design: .monospaced)
+                .lineSpacing(fontSize * 0.25 * stageScale)
                 .fixedSize(horizontal: true, vertical: true)
                 .textSelection(.enabled)
                 .padding(.horizontal, 12)

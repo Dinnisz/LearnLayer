@@ -785,7 +785,8 @@ nonisolated enum EquationMorph {
 struct EquationMorphView: View {
     let from: String
     let to: String
-    var fontSize: CGFloat
+    /// The size asked for; drawn at `fontSize`, larger on a big screen's stage (`StageScale`).
+    var nominalSize: CGFloat
     var started: Date
     /// One stage's seconds, when no `pacing` is given.
     var duration: Double
@@ -797,9 +798,32 @@ struct EquationMorphView: View {
     var pacing: EquationMorph.Pacing? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.stageScale) private var stageScale
     @State private var finished = false
 
+    init(
+        from: String, to: String, fontSize: CGFloat, started: Date, duration: Double, frozen: Double? = nil,
+        alignment: Alignment = .leading, pacing: EquationMorph.Pacing? = nil
+    ) {
+        self.from = from
+        self.to = to
+        nominalSize = fontSize
+        self.started = started
+        self.duration = duration
+        self.frozen = frozen
+        self.alignment = alignment
+        self.pacing = pacing
+    }
+
+    private var fontSize: CGFloat { nominalSize * stageScale }
+
     var body: some View {
+        // The formulas inside are drawn at `fontSize` already.
+        morph.environment(\.stageScale, 1)
+    }
+
+    @ViewBuilder
+    private var morph: some View {
         let schedule = self.schedule
         Group {
             if let frozen {

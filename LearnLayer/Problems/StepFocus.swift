@@ -212,7 +212,7 @@ struct StepFocusMarks: View {
             if let note = focus.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
                 let place = placement(note: note, arrow: showsMark && StepFocusGeometry.isArrow(focus))
                 Text(verbatim: note)
-                    .font(.system(size: 13, weight: .semibold))
+                    .stageFont(size: 13, weight: .semibold)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)

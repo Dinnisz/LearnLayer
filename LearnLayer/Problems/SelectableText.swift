@@ -16,13 +16,14 @@ struct SelectableText: View {
     var source: SelectionSource = .explanation
 
     @Environment(\.selectionAsk) private var center
+    @Environment(\.stageScale) private var stageScale
     @State private var id = UUID()
     @State private var selection: (text: String, end: CGPoint)?
 
     var body: some View {
         if let center {
             SelectableTextView(
-                text: text, fontSize: fontSize, opacity: opacity, isOwner: center.owner == id,
+                text: text, fontSize: fontSize * stageScale, opacity: opacity, isOwner: center.owner == id,
                 onSelect: { picked in
                     if let picked, SelectionAsk(picked.text, source: source) != nil {
                         selection = picked
@@ -44,7 +45,7 @@ struct SelectableText: View {
             .animation(.easeOut(duration: 0.15), value: center.owner == id && selection != nil)
         } else {
             Text(verbatim: text)
-                .font(.system(size: fontSize))
+                .stageFont(size: fontSize)
                 .foregroundStyle(.white.opacity(opacity))
                 .fixedSize(horizontal: false, vertical: true)
         }
