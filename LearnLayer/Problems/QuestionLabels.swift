@@ -38,6 +38,8 @@ enum QuestionLabels {
     /// A name with arguments ("g(x)", "f'(x)") or anything math-like.
     static func isShortFormula(_ text: String) -> Bool {
         if isMathLike(text) { return true }
+        // "|x|": an absolute value is a formula, however few letters it has.
+        if text.filter({ $0 == "|" }).count >= 2 { return true }
         let scalars = Array(text.unicodeScalars)
         for (index, scalar) in scalars.enumerated() where scalar == "(" && index > 0 {
             if CharacterSet.letters.contains(scalars[index - 1]) || scalars[index - 1] == "'" { return true }

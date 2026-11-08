@@ -124,6 +124,8 @@ enum QuestionDetector {
         // (a)   a)   PDF text often uses U+00A0 after the label, not ASCII space.
         // (i)   (ii)   (iv) as well, kept only when they run as a roman sequence.
         (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h]|"# + romanSubPattern + #")\))\s+"#)),
+        // (f)x+cos x   (i)ex: a part in a grid of formulas, its formula set right against the label.
+        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(([a-i])\))(?=[\p{L}\d(|√])"#)),
     ]
     /// Lower-case roman part numbers, i to x; none of them is a letter a–h.
     static let romanSubPattern = "i{1,3}|iv|vi{0,3}|ix|x"
@@ -140,6 +142,8 @@ enum QuestionDetector {
         let values = numbers.map(romanSubValue)
         return values.enumerated().map { index, value in
             guard let value else { return true }
+            // "(i)" after "(h)" is the ninth letter, not the first roman number.
+            if value == 1, numbers.prefix(index).contains("h") { return true }
             if value == 1 { return values.dropFirst(index + 1).contains(2) }
             return values.prefix(index).contains(value - 1)
         }
@@ -159,6 +163,7 @@ enum QuestionDetector {
 
     private static func detect(on page: PDFPage, carried: (label: String, text: String)?) -> [ExamQuestion] {
         guard var raw = page.string, let document = page.document else { return [] }
+        raw = withVisualLineBreaks(raw, on: page)
         // The marking scheme ("COTAÇÕES") ends the questions; a last item above it stays.
         if let scores = scoresPattern.firstMatch(in: raw, range: NSRange(location: 0, length: (raw as NSString).length)) {
             raw = (raw as NSString).substring(to: scores.range.location)
@@ -591,6 +596,41 @@ enum QuestionDetector {
     /// short "(a)" is a row to match or a gap to fill, answered with its
     /// question; a header row "(a) (b) (c) (d)" is never a part. Pages that
     /// number their questions "(1)", "(2)" keep them.
+    /// A label the text layer stores after other words on the same line ("…dx. 2. Let F", "1.1. 1.2. Determine")
+    /// that the page prints at the start of a line of its own: the space before it becomes a line break, so the
+    /// label patterns, which look at line starts, find it. The text keeps its length, so every range still holds.
+    static func withVisualLineBreaks(_ raw: String, on page: PDFPage) -> String {
+        let text = raw as NSString
+        let candidates = midLineLabel.matches(in: raw, range: NSRange(location: 0, length: text.length))
+        guard !candidates.isEmpty else { return raw }
+        let out = NSMutableString(string: raw)
+        for match in candidates {
+            let label = match.range(at: 1)
+            let space = label.location - 1
+            guard space > 0 else { continue }
+            var previous = space - 1
+            while previous > 0, CharacterSet.whitespaces.contains(UnicodeScalar(text.character(at: previous)) ?? " ") { previous -= 1 }
+            guard let labelBox = page.selection(for: label)?.bounds(for: page),
+                  let before = page.selection(for: NSRange(location: previous, length: 1))?.bounds(for: page),
+                  !labelBox.isEmpty, !before.isEmpty else { continue }
+            if startsVisualLine(label: labelBox, after: before) { out.replaceCharacters(in: NSRange(location: space, length: 1), with: "\n") }
+        }
+        return out as String
+    }
+
+    /// The label is printed below the glyph stored before it, or back at the left of the line: a line of its own.
+    static func startsVisualLine(label: CGRect, after previous: CGRect) -> Bool {
+        let lineHeight = max(min(label.height, previous.height), 4)
+        let below = label.midY < previous.midY - lineHeight * 0.6
+        let backLeft = label.minX < previous.minX - 40 && abs(label.midY - previous.midY) > lineHeight * 0.3
+        return below || backLeft
+    }
+
+    /// "2." or "1.2." after a space in the middle of a stored line, followed by a space.
+    private static let midLineLabel = try! NSRegularExpression(
+        pattern: #"(?<=\S[ \t\x{00A0}])(\d{1,2}(?:\.\d{1,2})?\.)(?=[ \t\x{00A0}])"#
+    )
+
     private static func withoutOptions(_ marks: [Mark], in text: NSString) -> [Mark] {
         let numbered = marks.contains { mark in
             switch mark.kind {
