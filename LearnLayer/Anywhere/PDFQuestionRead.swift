@@ -168,7 +168,8 @@ nonisolated struct PDFQuestionRead {
         // A part ("3(ii)") goes with its group's statement above it, display formula and all: shown, read and solved with it.
         let stem = stemArea(of: question, above: area, among: QuestionDetector.questions(on: page))
         // The stem's own drawing (a circuit above the parts): its labels are not words of the statement.
-        let stemFigures = stem.map(figures(in:)) ?? []
+        // Kept to the statement's area: a drawing whose box reaches down past it is not the part's.
+        let stemFigures = stem.map { area in figures(in: area).map { $0.intersection(area) }.filter { !$0.isNull && !$0.isEmpty } } ?? []
         let own = isGroupStem(question, among: QuestionDetector.questions(on: page))
             ? groupStatement(of: question, in: area, on: page, minus: figureRects)
             : statement(in: area, fallback: question.text, on: page, minus: figureRects + stemFigures)
@@ -366,7 +367,8 @@ nonisolated struct PDFQuestionRead {
         for part in ordered {
             let partArea = questionArea(of: part, among: all, on: page).intersection(area)
             guard !partArea.isNull else { continue }
-            let text = statement(in: partArea, fallback: part.text, on: page, minus: figures)
+            // A drawing whose box reaches over the part's own label (the statement's figure above it) is not in its way.
+            let text = statement(in: partArea, fallback: part.text, on: page, minus: figures.filter { !$0.intersects(part.labelBounds) })
             if !text.isEmpty { pieces.append(text) }
         }
         return pieces.joined(separator: "\n")

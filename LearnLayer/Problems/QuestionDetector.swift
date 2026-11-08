@@ -163,7 +163,8 @@ enum QuestionDetector {
 
     private static func detect(on page: PDFPage, carried: (label: String, text: String)?) -> [ExamQuestion] {
         guard var raw = page.string, let document = page.document else { return [] }
-        raw = withVisualLineBreaks(raw, on: page)
+        let visual = withVisualLineBreaks(raw, on: page)
+        raw = visual.text
         // The marking scheme ("COTAÇÕES") ends the questions; a last item above it stays.
         if let scores = scoresPattern.firstMatch(in: raw, range: NSRange(location: 0, length: (raw as NSString).length)) {
             raw = (raw as NSString).substring(to: scores.range.location)
@@ -186,7 +187,7 @@ enum QuestionDetector {
         let romanKept = inRomanSequence(subs.map { marks[$0].number })
         let strayRoman = Set(zip(subs, romanKept).filter { !$0.1 }.map(\.0))
         marks = marks.indices.filter { !strayRoman.contains($0) }.map { marks[$0] }
-        marks = withoutOptions(marks, in: text)
+        marks = withoutOptions(marks, in: text, separated: visual.breaks)
         // "13." over items in alternative isn't a question, but it still ends the one before.
         let alternativeHeadings = marks.enumerated().filter { index, mark in
             mark.kind == .top && index + 1 < marks.count && marks[index + 1].kind == .alternative && marks[index + 1].number == mark.number
@@ -599,11 +600,13 @@ enum QuestionDetector {
     /// A label the text layer stores after other words on the same line ("…dx. 2. Let F", "1.1. 1.2. Determine")
     /// that the page prints at the start of a line of its own: the space before it becomes a line break, so the
     /// label patterns, which look at line starts, find it. The text keeps its length, so every range still holds.
-    static func withVisualLineBreaks(_ raw: String, on page: PDFPage) -> String {
+    /// `breaks`: where a line break was put in.
+    static func withVisualLineBreaks(_ raw: String, on page: PDFPage) -> (text: String, breaks: Set<Int>) {
         let text = raw as NSString
         let candidates = midLineLabel.matches(in: raw, range: NSRange(location: 0, length: text.length))
-        guard !candidates.isEmpty else { return raw }
+        guard !candidates.isEmpty else { return (raw, []) }
         let out = NSMutableString(string: raw)
+        var breaks = Set<Int>()
         for match in candidates {
             let label = match.range(at: 1)
             let space = label.location - 1
@@ -613,9 +616,12 @@ enum QuestionDetector {
             guard let labelBox = page.selection(for: label)?.bounds(for: page),
                   let before = page.selection(for: NSRange(location: previous, length: 1))?.bounds(for: page),
                   !labelBox.isEmpty, !before.isEmpty else { continue }
-            if startsVisualLine(label: labelBox, after: before) { out.replaceCharacters(in: NSRange(location: space, length: 1), with: "\n") }
+            if startsVisualLine(label: labelBox, after: before) {
+                out.replaceCharacters(in: NSRange(location: space, length: 1), with: "\n")
+                breaks.insert(space)
+            }
         }
-        return out as String
+        return (out as String, breaks)
     }
 
     /// The label is printed below the glyph stored before it, or back at the left of the line: a line of its own.
@@ -626,12 +632,14 @@ enum QuestionDetector {
         return below || backLeft
     }
 
-    /// "2." or "1.2." after a space in the middle of a stored line, followed by a space.
+    /// "2.", "1.2." or "(b)" after a space in the middle of a stored line, followed by a space.
     private static let midLineLabel = try! NSRegularExpression(
-        pattern: #"(?<=\S[ \t\x{00A0}])(\d{1,2}(?:\.\d{1,2})?\.)(?=[ \t\x{00A0}])"#
+        pattern: #"(?<=\S[ \t\x{00A0}])(\d{1,2}(?:\.\d{1,2})?\.|\([a-h]\))(?=[ \t\x{00A0}])"#
     )
 
-    private static func withoutOptions(_ marks: [Mark], in text: NSString) -> [Mark] {
+    /// `separated`: line breaks put in before labels the page prints on lines of their own. A part label right
+    /// before one ("(a)⏎(b)⏎Figure 1 … Find the maximum height …") has its words stored further on: still a part.
+    private static func withoutOptions(_ marks: [Mark], in text: NSString, separated: Set<Int> = []) -> [Mark] {
         let numbered = marks.contains { mark in
             switch mark.kind {
             case .roman, .alternative, .decimal, .nested, .named: return true
@@ -652,7 +660,8 @@ enum QuestionDetector {
                 continue
             // A real part keeps its text, however short ("(c) g(x)"); a header row, a gap
             // in a sentence and rows to match are not parts.
-            case .sub where !QuestionLabels.isSubItem(body: body, instructions: instructions, numbered: numbered):
+            case .sub where !separated.contains(afterLabel + (body.hasPrefix(" ") ? 1 : 0)) && !separated.contains(afterLabel)
+                && !QuestionLabels.isSubItem(body: body, instructions: instructions, numbered: numbered):
                 continue
             default:
                 kept.append(mark)

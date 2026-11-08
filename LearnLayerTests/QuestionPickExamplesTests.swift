@@ -73,6 +73,26 @@ struct QuestionPickExamplesTests {
         #expect(!f.exam.text.contains("arctg(x4)"))
     }
 
+    /// "(a) (b) Figure 1 … Find the maximum height … Find the range": parts whose labels the text layer stores
+    /// before the caption keep their own words, and the group shows them.
+    @Test func partsStoredBeforeTheirWordsKeepThem() throws {
+        let projectile = try page("projectile-parts")
+        let labels = Set(QuestionDetector.questions(on: projectile).map(\.label))
+        #expect(Set(["3(a)", "3(b)", "4"]).isSubset(of: labels))
+        let a = try read("3(a)", on: projectile)
+        #expect(a.exam.text.contains("maximum height"))
+        #expect(!a.exam.text.contains("horizontal range"))
+        let group = try read("3", on: projectile).exam.text
+        #expect(group.contains("maximum height") && group.contains("horizontal range"))
+        #expect(!group.contains("projectile is launched straight up"))
+    }
+
+    /// A Core Graphics PDF's figure text is Mac Roman: «30°», never «30¡».
+    @Test func macRomanFigureTextKeepsTheDegreeSign() {
+        #expect(GlyphFont.unicode(of: 0xA1, symbol: false, macRoman: true) == "°")
+        #expect(GlyphFont.unicode(of: 0xA1, symbol: false) == "¡")
+    }
+
     /// A TeX paper's broken symbols send the question to its picture instead of showing «SejaA2Mn».
     @Test func lostTeXSymbolsAreReadFromThePicture() throws {
         let garbled = try page("garbled-latex")
