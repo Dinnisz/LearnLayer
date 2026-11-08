@@ -8,7 +8,7 @@ import Foundation
 /// The prompt of the mascot's lesson: it teaches from the written solution on screen, line by
 /// line, in its own words, pointing at the solution's lines and at the question.
 nonisolated enum MascotLessonPrompt {
-    static let version = "13"
+    static let version = "14"
 
     static func system(language: TutorLanguage) -> String {
         let pt = portuguese
@@ -123,8 +123,9 @@ nonisolated enum MascotLessonPrompt {
                 + "in a circuit, the current running. \"label\" may name several parts, \"R1,R2\": when they are resistors "
                 + "in series or in parallel the figure joins them into one equivalent resistor with the value the app works out, "
                 + "so a reduction is shown beat by beat (\"R1,R2\", then \"R1,R2,R3\" when the pair joins the next one). "
-                + "Use it for the beats that REASON about the whole (what is in series or in parallel, where the current goes, "
-                + "how the solid is made or cut, a disc or washer of the volume): about half of the beats. "
+                + "Use it ONLY where the figure adds something the words and the steps cannot (what is in series or in parallel, "
+                + "where the current goes, how the solid is made or cut, a disc or washer of the volume): usually 2 or 3 beats, "
+                + "each part at most once, never two beats in a row on the same part. The other beats leave the figure alone. "
                 + "Beats that READ a value or a label stay on the printed question (label, quote, box), never on the figure."
         }
         let shown = work?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
