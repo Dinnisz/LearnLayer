@@ -205,9 +205,10 @@ final class QuestionSession: SpotlightSession {
     /// printed text it doesn't itself contain.
     static func refersToText(_ text: String) -> Bool {
         let folded = text.folding(options: .diacriticInsensitive, locale: Locale(identifier: "pt")).lowercased()
-        let pattern = #"\b(sujeito poetico|eu (poetico|lirico)|poema|poesia|estrofes?|versos?|excertos?|fragmentos?|narrador|cronista|autora?|"#
+        let pattern = #"\b(sujeito poetico|eu (poetico|lirico)|poema|poesia|estrofes?|estancias?|versos?|excertos?|fragmentos?|passagem|"#
+            + #"(texto|estancias?|versos?|excertos?|passagem|fragmentos?) (transcrit|apresentad|acima)[oa]s?|cantigas?|sonetos?|narrador|cronista|autora?|"#
             + #"(d?o|no|deste|neste|desse|nesse) texto|textos? [ab12]\b|(linhas?|ll?\.|vv?\.) ?\d|"#
-            + #"the (text|passage|poem|extract|excerpt|speaker|narrator)|lines? \d)"#
+            + #"the (text|passage|poem|extract|excerpt|speaker|narrator)|stanzas?|lines? \d)"#
         return folded.range(of: pattern, options: .regularExpression) != nil
     }
 
