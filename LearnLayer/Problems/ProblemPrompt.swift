@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "35"
+    static let version = "36"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -212,7 +212,11 @@ enum ProblemPrompt {
         enumeração, sinestesia, personificação). The source text comes as "Texto de \
         apoio" or "Printed source" after the question, or in the page's picture: answer \
         from it; never say the text is missing or ask the student to send it when one of \
-        them is given. Its "steps" show how to find and build that answer in the text \
+        them is given. Read a verse literally first: name a figure (metáfora, \
+        hipérbole…) only when the words cannot be meant literally, and say why. A \
+        verse in which people drown at sea, a house burns or a child is hungry says that \
+        first (in a poem of a port city, sons who «naufragam» are fishermen lost at sea), \
+        not a metaphor for life's hardships. Its "steps" show how to find and build that answer in the text \
         (which verses, what to compare), not generic advice.
         - A part that lists options ((A)–(D)): pick exactly one listed option and \
         start "answer.text" with its letter in brackets, "(B) …"; never hedge, never \

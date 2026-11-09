@@ -33,7 +33,7 @@ struct MascotCouncilFixTests {
     @Test func multipleChoiceExplainsEveryOtherOption() {
         #expect(system.contains("name EACH wrong option separately"))
         #expect(ProblemPrompt.system(language: "Portuguese").contains("why every other option is wrong"))
-        #expect(ProblemPrompt.version == "35")
+        #expect(ProblemPrompt.version == "36")
     }
 
     @Test func numbersAreKeptLightAndCrustIsSpelledCrusta() {
