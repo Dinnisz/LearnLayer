@@ -44,6 +44,8 @@ nonisolated struct PDFQuestionRead {
     /// What the Mac reads before the cloud (`LocalQuestionReader`), one piece per model region: its picture, or
     /// the PDF's words when that region's text is clean (a part under a garbled statement). Empty unless flattened.
     let localPieces: [LocalQuestionReader.Piece]
+    /// The page draws a power or an index in the question (`hasLostScripts`): a reading must have one too.
+    var hasScripts = false
 
     var hasFigure: Bool { !figureBoxes.isEmpty }
 
@@ -55,7 +57,10 @@ nonisolated struct PDFQuestionRead {
 
     /// Why a reading may not stand for this question (the check it fails); nil when it may.
     func rejection(_ found: QuestionTranscription) -> String? {
-        found.rejection(part: part, reading: exam.text)
+        if let reason = found.rejection(part: part, reading: exam.text) { return reason }
+        // The page draws a power or an index here: a reading with none lost it too («x3 + x ≤ 2x2»).
+        if hasScripts, !found.plainText.contains(where: { "^_²³⁴⁵⁶⁷⁸⁹⁰¹₀₁₂₃₄₅₆₇₈₉".contains($0) }) { return "powers or indices lost" }
+        return nil
     }
 
     /// Text the PDF's text layer garbled or flattened: read from the picture instead.
@@ -120,9 +125,81 @@ nonisolated struct PDFQuestionRead {
         let left = label.minX - 6
         // Never above the bottom of the question's own line: the next label of the column can have its box stretched
         // up into this line by a tall bracket beside it («(g) ln(arccos(1/√x))» under «(f) (e^{2x} + …)^8»).
-        let bottomEdge = min(floor, label.minY - 1)
+        var bottomEdge = min(floor, label.minY - 1)
+        if !wholeGroup, question.label != question.group, let page {
+            // Part labels the detector did not keep (a TeX grid «a) … i)» in two columns, a «g)» it lost) still end
+            // the part: the next one under it in its column, and the first one beside it on its rows. Without them
+            // the part's area ran across both columns and down to the next label it knew (CDI sheet 1(f)).
+            let others = partLabelBoxes(on: page).filter { abs($0.midY - label.midY) > 2 || abs($0.minX - label.minX) > 2 }
+            if let under = others.filter({ abs($0.minX - label.minX) < 15 && $0.midY < label.minY && $0.midY > bottomEdge })
+                .map({ lineBox($0, typical: typical).maxY + 1 }).max() {
+                // A label stretched by a tall sign on its line («g) ∛x−1») reaches up into this one: never above
+                // this label's own bottom, so the part's own line is never cut.
+                bottomEdge = max(bottomEdge, min(under, question.labelBounds.minY - 1))
+            }
+            if let next = others.filter({ $0.minX > label.maxX + 40 && $0.minX < right && $0.midY < top && $0.midY > bottomEdge })
+                .map(\.minX).min() {
+                right = min(right, next - 4)
+            }
+        }
         return CGRect(x: left, y: bottomEdge, width: max(right - left, 20), height: max(top - bottomEdge, 10))
     }
+
+    /// Whether `rect` holds a character the page draws smaller and raised or lowered right after a lone letter or a
+    /// bracket (x², xₙ, (…)²): the text layer has it on the line, so its text says «x2». A word's footnote mark
+    /// («palavra¹») is not one: the letter before it is part of a word.
+    static func hasLostScripts(in rect: CGRect, on page: PDFPage) -> Bool {
+        guard let selection = page.selection(for: rect), let raw = page.string else { return false }
+        let string = raw as NSString
+        func isLetter(_ c: unichar) -> Bool { (c >= 65 && c <= 90) || (c >= 97 && c <= 122) }
+        func isAnyLetter(_ c: unichar) -> Bool { Character(UnicodeScalar(c) ?? " ").isLetter }
+        for rangeIndex in 0..<selection.numberOfTextRanges(on: page) {
+            let range = selection.range(at: rangeIndex, on: page)
+            guard range.location != NSNotFound else { continue }
+            let end = min(NSMaxRange(range), string.length)
+            guard range.location + 1 < end else { continue }
+            for index in (range.location + 1)..<end {
+                // A digit (digits sit on the line, so one off it is a script) after a lone letter or a bracket.
+                let c = string.character(at: index), base = string.character(at: index - 1)
+                guard c >= 48, c <= 57, isLetter(base) || base == 41 else { continue }
+                if isLetter(base), index >= 2, isAnyLetter(string.character(at: index - 2)) { continue }
+                if index + 1 < string.length, isAnyLetter(string.character(at: index + 1)) { continue }
+                let box = page.characterBounds(at: index), under = page.characterBounds(at: index - 1)
+                guard box.height > 0.5, under.height > 0.5, rect.contains(CGPoint(x: box.midX, y: box.midY)) else { continue }
+                // A bracket reaches under the line, a letter does not.
+                let rise = box.minY - under.minY
+                if rise > under.height * (base == 41 ? 0.45 : 0.3) || rise < -under.height * 0.2 { return true }
+            }
+        }
+        return false
+    }
+
+    /// A part whose words are a formula over two lines or more, with no prose («d) x−1 ⏎ x2 ⏎ −1 ≤ 1,»): a fraction
+    /// or a stacked formula the text layer laid flat, line by line.
+    static func isStackedFormula(_ text: String) -> Bool {
+        let body = text.replacingOccurrences(of: #"^\s*\(?(?:[a-z]|[ivx]{1,4})\)\s*"#, with: "", options: .regularExpression)
+        let lines = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard lines.count >= 2 else { return false }
+        return lines.allSatisfy { line in
+            line.range(of: #"[A-Za-zÀ-ÿ]{4,}"#, options: .regularExpression) == nil
+                && line.range(of: #"[0-9=+\-−×·/^()<>≤≥|]"#, options: .regularExpression) != nil
+        }
+    }
+
+    /// Every part label of the page's text («f)», «(b)», «iv)») that starts something: blank page before it on its
+    /// line, so not a bracket closing a formula («(1 + x)»). Page points.
+    static func partLabelBoxes(on page: PDFPage) -> [CGRect] {
+        guard let raw = page.string else { return [] }
+        let matches = partLabel.matches(in: raw, range: NSRange(location: 0, length: (raw as NSString).length))
+        return matches.compactMap { match -> CGRect? in
+            guard let box = page.selection(for: match.range)?.bounds(for: page), box.width > 0, box.height > 0 else { return nil }
+            let before = CGRect(x: box.minX - 14, y: box.midY - 1, width: 13, height: 2)
+            let text = page.selection(for: before)?.string ?? ""
+            return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? box : nil
+        }
+    }
+
+    private static let partLabel = try! NSRegularExpression(pattern: #"(?<![^\s])\(?(?:[a-z]|[ivx]{2,4})\)"#)
 
     /// The top of the line that ends the paper ("FIM", "COTAÇÕES", "END OF TEST") under `top` on `page`.
     static func endMarkTop(on page: PDFPage, below top: CGFloat) -> CGFloat? {
@@ -193,7 +270,11 @@ nonisolated struct PDFQuestionRead {
         let scale = 1 / max(placement.pageUnitsPerPoint, 0.01)
         // Also read from the picture: a text layer with maths debris or figure labels in it, and a stem whose
         // drawing has no place among the blocks of the part's area.
-        let flattened = needsPicture(text) || !stemFigures.isEmpty
+        // A power or an index the text layer set on the line («x2» for x², a fraction's «x2 −1» under «x−1») is
+        // never typeset as it is: what the page draws raised or lowered is read from the picture.
+        let ownScripts = hasLostScripts(in: area, on: page) || isStackedFormula(own)
+        let stemScripts = stem.map { hasLostScripts(in: $0, on: page) } ?? false
+        let flattened = needsPicture(text) || !stemFigures.isEmpty || ownScripts || stemScripts
         let clean = ExamQuestion(
             label: question.label, group: question.group, pageIndex: question.pageIndex, labelBounds: question.labelBounds,
             bounds: area, text: text, groupText: question.groupLabels.count > 1 ? question.groupText : text,
@@ -212,14 +293,14 @@ nonisolated struct PDFQuestionRead {
         let regions = modelRegions(stem: stemText.isEmpty ? nil : stem, area: area, figures: figureRects)
         // Shown the same: the statement with the part stacked right under it, not the sibling parts printed between them.
         let screen = stackedArea(of: regions).applying(placement.toScreen)
-        let images = figureRects.isEmpty && !flattened ? [] : regions.compactMap { PageImage.jpeg(of: $0, on: page, margin: 0) }
+        let images = figureRects.isEmpty && !flattened ? [] : regions.compactMap { PageImage.jpeg(of: $0, on: page, margin: 0, acrossPage: false) }
         // Each region's own words, where they are clean: the statement's (with no drawing of its own), the part's.
         var cleanTexts: [QuestionTranscription?] = []
         if !stemText.isEmpty {
-            cleanTexts.append(needsPicture(stemText) || !stemFigures.isEmpty ? nil : QuestionTranscription(blocks: stemBlocks))
+            cleanTexts.append(needsPicture(stemText) || !stemFigures.isEmpty || stemScripts ? nil : QuestionTranscription(blocks: stemBlocks))
         }
-        cleanTexts.append(needsPicture(own) ? nil : QuestionTranscription(blocks: ownBlocks))
-        return PDFQuestionRead(
+        cleanTexts.append(needsPicture(own) || ownScripts ? nil : QuestionTranscription(blocks: ownBlocks))
+        var read = PDFQuestionRead(
             exam: clean, transcription: QuestionTranscription(blocks: blocks), figureBoxes: shares, screenFrame: screen, lookup: lookup,
             picture: figureRects.isEmpty ? nil : render(area, on: page),
             pictureWidth: area.width * scale,
@@ -230,6 +311,8 @@ nonisolated struct PDFQuestionRead {
             supportText: supportText(before: question, on: page),
             localPieces: flattened ? localPieces(images: images, shares: stackedShares(of: regions), cleanTexts: cleanTexts) : []
         )
+        read.hasScripts = ownScripts || stemScripts
+        return read
     }
 
     /// What the Mac reads of each model region: the picture, or the region's clean words. When every region's
@@ -336,8 +419,17 @@ nonisolated struct PDFQuestionRead {
         pieces.sort { abs($0.maxY - $1.maxY) > 2 ? $0.maxY > $1.maxY : $0.minX < $1.minX }
         var out: [String] = []
         for piece in pieces where piece.width > 3 && piece.height > 3 {
-            guard let string = page.selection(for: piece)?.string else { continue }
-            for line in string.split(whereSeparator: \.isNewline) {
+            guard let selection = page.selection(for: piece), let string = selection.string else { continue }
+            // A text layer that stores a grid's columns apart («h) x²(1+x) … i) … q) … (x²+1)(2−x)») gives a rectangle's
+            // selection with the lines stored between its own: only lines whose middle is in the rectangle are its.
+            let inside = piece.insetBy(dx: -2, dy: -2)
+            let lines = selection.selectionsByLine()
+            let strays = lines.filter { line in
+                let box = line.bounds(for: page)
+                return !box.isEmpty && !inside.contains(CGPoint(x: box.midX, y: box.midY))
+            }
+            let kept = strays.isEmpty ? [string] : lines.filter { !strays.contains($0) }.compactMap(\.string)
+            for line in kept.joined(separator: "\n").split(whereSeparator: \.isNewline) {
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
                 if !trimmed.isEmpty, out.last != trimmed { out.append(trimmed) }
             }
@@ -351,7 +443,9 @@ nonisolated struct PDFQuestionRead {
             // A subscript the page sets apart ("V 5") is the symbol's own ("V5").
             .replacingOccurrences(of: #"\b([VIRCLPQU]) (\d)\b"#, with: "$1$2", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
         // A page whose text can't be read by area: the question's own text, labels and all, is better than none.
-        return text.count >= max(8, fallback.count / 4) ? text : fallback
+        // The detector's own text can run long over a grid's other column (CDI 1(h): 200 characters of i)–q)), so
+        // a short part read by area whole is never measured against all of it.
+        return text.count >= max(8, min(fallback.count / 4, 24)) ? text : fallback
     }
 
     /// A group's statement and each of its parts, read one area at a time and in the order they are printed: the

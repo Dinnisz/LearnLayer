@@ -156,9 +156,10 @@ struct PartStemReadTests {
         #expect(read.modelImages.count == read.modelRegions.count)
         for (data, region) in zip(read.modelImages, read.modelRegions) {
             let image = try #require(NSBitmapImageRep(data: data))
-            // The page is 520 points wide, drawn at 2 pixels a point: the picture is the region's height exactly.
+            // Drawn at 2 pixels a point: the picture is the region exactly, not the page's strip across (a grid's
+            // part beside it in the other column is not the model's to read).
             #expect(abs(image.pixelsHigh - Int(region.height * 2)) <= 1)
-            #expect(image.pixelsWide == 1040)
+            #expect(abs(image.pixelsWide - Int(region.width * 2)) <= 1)
         }
     }
 

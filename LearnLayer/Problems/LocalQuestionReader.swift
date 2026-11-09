@@ -431,7 +431,18 @@ enum LocalQuestionReader {
         var regions: [Region] = []
         for (index, line) in lines.enumerated() where isMath(line) {
             let display = plainWords(line) <= 2
-            for segment in mathSegments(line) {
+            for found in mathSegments(line) {
+                // An item's label in front of its maths («f) √(1−x) = x−1») is not the formula's: read with it, the
+                // formula came back as «\text{f )} …», unbalanced, and the whole question went to the cloud.
+                var segment = found
+                // Not «(x)» with the «f» Vision read apart just left of it: a label stands clear of what is before it.
+                if segment.count > 1, let first = segment.first, isLabel(first), line.words.allSatisfy({ $0.rect.minX >= first.rect.minX }),
+                   !lines.flatMap(\.words).contains(where: { word in
+                       word.rect.maxX <= first.rect.minX && word.rect.maxX > first.rect.minX - first.rect.height
+                           && word.rect.maxY > first.rect.minY && word.rect.minY < first.rect.maxY
+                   }) {
+                    segment.removeFirst()
+                }
                 let rect: CGRect
                 if segment.count == line.words.count {
                     rect = line.rect
