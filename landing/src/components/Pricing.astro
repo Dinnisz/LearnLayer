@@ -11,15 +11,15 @@ const p = dict.pricing;
 const priced = (value: string) => /\d/.test(value);
 ---
 
-<section class="section pricing" id={dict.ids.pricing} aria-labelledby="pricing-title" data-pricing data-period="monthly">
+<section class="section pricing" id={dict.ids.pricing} aria-labelledby="pricing-title" data-pricing data-period="annual">
   <div class="wrap">
     <div class="price-head">
       <h2 id="pricing-title" class="section-head" data-reveal>
         {p.title} <span class="muted">{p.titleMuted}</span>
       </h2>
       <div class="period" role="radiogroup" aria-label={p.billingLabel} data-reveal style="--i:1">
-        <button type="button" role="radio" aria-checked="true" data-set="monthly">{p.monthly}</button>
-        <button type="button" role="radio" aria-checked="false" data-set="annual">{p.annual}</button>
+        <button type="button" role="radio" aria-checked="true" data-set="annual">{p.annual}</button>
+        <button type="button" role="radio" aria-checked="false" data-set="monthly">{p.monthly}</button>
       </div>
     </div>
 
@@ -60,7 +60,7 @@ const priced = (value: string) => /\d/.test(value);
             </dl>
             <a
               class:list={['button', 'card-cta', plan.id === 'plus' ? '' : 'is-ink']}
-              href={plan.id === 'free' ? dict.routes.download : `${dict.routes.checkout}?plan=${plan.id}&interval=month`}
+              href={plan.id === 'free' ? dict.routes.download : `${dict.routes.checkout}?plan=${plan.id}&interval=year`}
               data-plan={plan.id}
             >
               <span class="m">{plan.cta}</span>
