@@ -158,11 +158,19 @@ nonisolated struct PDFQuestionRead {
         // The page beside it first (the next one to the right or below): a spread's other page, at once.
         let index = document.index(for: placement.page)
         let neighbours = toRight || below ? [index + 1, index - 1] : [index - 1, index + 1]
-        guard off.count >= 3,
-              let other = PDFFigureSource.place(lines: off, in: document, pages: neighbours)
-                ?? PDFFigureSource.place(lines: off, in: document), other.residual <= 4,
-              other.page !== placement.page,
-              other.page.bounds(for: .mediaBox).contains(point.applying(other.place)) else { return nil }
+        guard off.count >= 3 else { return nil }
+        func holdsPoint(_ other: PDFFigureSource.Placement) -> Bool {
+            other.residual <= 4 && other.page !== placement.page
+                && other.page.bounds(for: .mediaBox).contains(point.applying(other.place))
+        }
+        if let other = PDFFigureSource.place(lines: off, in: document, pages: neighbours)
+            ?? PDFFigureSource.place(lines: off, in: document), holdsPoint(other) {
+            return other
+        }
+        // Read too roughly to match by text (a spread at a small zoom): the page beside it, level with it.
+        guard toRight || toLeft, let beside = document.page(at: toRight ? index + 1 : index - 1),
+              let other = PDFFigureSource.placeBeside(lines: off, besides: placement, page: beside), holdsPoint(other)
+        else { return nil }
         return other
     }
 

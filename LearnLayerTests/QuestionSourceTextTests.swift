@@ -79,6 +79,24 @@ struct QuestionSourceTextTests {
         #expect(left == nil || document.index(for: left!.page) == 0)
     }
 
+    /// The same spread in a smaller Preview window (9-point lines): the right page is read too roughly to match by
+    /// text («Rofrfa duas situaO85 obswvadas»), so it is placed beside the left one, level with it, by its lines'
+    /// heights and left edges.
+    @Test func aClickOnASmallSpreadIsPlacedBesideTheLeftPage() throws {
+        let document = try document()
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Tools/TestPDFs/preview-port639-spread-small.png")
+        let image = try #require(NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let size = CGSize(width: CGFloat(image.width) / 2, height: CGFloat(image.height) / 2)
+        let lines = QuestionLocator.readLines(QuestionLocator.opaque(image), size: size, accurate: false)
+        for (point, label) in [(CGPoint(x: 1005, y: 111), "4"), (CGPoint(x: 1005, y: 175), "5"), (CGPoint(x: 1100, y: 268), "6")] {
+            let read = try #require(PDFQuestionRead.read(lines: lines, at: point, in: document))
+            #expect(read.exam.label == label)
+            #expect(document.index(for: read.page) == 1)
+            #expect(read.supportText?.contains("assomam as varinas") == true)
+        }
+    }
+
     /// Reading the support text adds little to a click: the text layer only.
     @Test func theSupportTextIsQuick() throws {
         let page = try #require(try document().page(at: 1))
