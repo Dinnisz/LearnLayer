@@ -127,11 +127,13 @@ enum MascotLessonProvider {
                 content = try await streamOverride(request, onContent)
             } else {
                 let client = OpenRouterClient(apiKey: try AIGateway.requireCredential(), model: request.modelID)
-                content = try await client.streamedJSON(
-                    system: MascotLessonPrompt.system(language: request.language), user: userText(for: request),
-                    images: [request.picture, request.statementPicture].compactMap { $0 }, schemaName: "lesson", schema: MascotLessonPrompt.schema,
-                    maxTokens: MascotLessonPrompt.maxTokens, timeout: 60, onContent: onContent
-                )
+                content = try await OpenRouterClient.$continuesExplanation.withValue(true) {
+                    try await client.streamedJSON(
+                        system: MascotLessonPrompt.system(language: request.language), user: userText(for: request),
+                        images: [request.picture, request.statementPicture].compactMap { $0 }, schemaName: "lesson", schema: MascotLessonPrompt.schema,
+                        maxTokens: MascotLessonPrompt.maxTokens, timeout: 60, onContent: onContent
+                    )
+                }
             }
             #if DEBUG
             LessonDebugLog.write("RAW streamed \(content.prefix(4000))")
@@ -203,11 +205,13 @@ enum MascotLessonProvider {
         var lastError: Error = MascotLesson.LessonFailure.unreadable
         for attempt in 0..<attempts {
             do {
-                let content = try await client.briefJSON(
-                    system: MascotLessonPrompt.system(language: request.language), user: user,
-                    images: [request.picture, request.statementPicture].compactMap { $0 }, schemaName: "lesson", schema: MascotLessonPrompt.schema,
-                    maxTokens: MascotLessonPrompt.maxTokens, timeout: 60
-                )
+                let content = try await OpenRouterClient.$continuesExplanation.withValue(true) {
+                    try await client.briefJSON(
+                        system: MascotLessonPrompt.system(language: request.language), user: user,
+                        images: [request.picture, request.statementPicture].compactMap { $0 }, schemaName: "lesson", schema: MascotLessonPrompt.schema,
+                        maxTokens: MascotLessonPrompt.maxTokens, timeout: 60
+                    )
+                }
                 #if DEBUG
                 LessonDebugLog.write("RAW \(content.prefix(4000))")
                 #endif

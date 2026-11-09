@@ -58,7 +58,7 @@ struct OpenRouterClient {
         case stream(String)
         /// `-costCap` would be passed by this call. Nothing was sent.
         case costCap
-        /// The LearnLayer API refused the call. `code` is `quota_daily`, `quota_monthly`, `quota_cost`, `spend_kill`, or `rate_limited`.
+        /// The LearnLayer API refused the call. `code` is `quota_daily`, `quota_weekly`, `quota_monthly`, `quota_cost`, `spend_kill`, or `rate_limited`.
         case gateway(status: Int, code: String, message: String)
         /// No local evaluation key and no signed-in session.
         case signedOut
@@ -80,9 +80,11 @@ struct OpenRouterClient {
             case .gateway(_, let code, _):
                 switch code {
                 case "quota_daily":
-                    String(localized: "You’ve reached today’s limit. It resets at midnight UTC.")
+                    String(localized: "You’ve used today’s credits. They reset at midnight UTC.")
+                case "quota_weekly":
+                    String(localized: "You’ve used this week’s credits. They reset on Monday at 00:00 UTC.")
                 case "quota_monthly", "quota_cost":
-                    String(localized: "You’ve used this month’s allowance. Upgrade to keep going.")
+                    String(localized: "You’ve used this month’s credits. Upgrade to keep going.")
                 case "spend_kill":
                     String(localized: "LearnLayer is paused right now. Try again later.")
                 case "rate_limited":
@@ -134,7 +136,7 @@ struct OpenRouterClient {
 
     static func isQuota(_ error: Error) -> Bool {
         guard case Failure.gateway(_, let code, _) = error else { return false }
-        return code == "quota_daily" || code == "quota_monthly" || code == "quota_cost" || code == "spend_kill"
+        return code == "quota_daily" || code == "quota_weekly" || code == "quota_monthly" || code == "quota_cost" || code == "spend_kill"
     }
 
     static func isRateLimited(_ error: Error) -> Bool {
@@ -206,6 +208,8 @@ struct OpenRouterClient {
     /// The paper evaluation's current item, so a parallel batch can still
     /// say what each question cost.
     @TaskLocal static var itemSpend: ItemSpend?
+    /// A follow-up call inside an explanation already under way (hint→solve, lesson, TTS).
+    @TaskLocal static var continuesExplanation = false
     /// `-costCap <dollars>`: this launch stops once its own spend passes it.
     static var costCap: Double?
     /// Set when a call was refused, or when a finished call still landed over the cap.
@@ -773,6 +777,7 @@ struct OpenRouterClient {
             if let routeArea { request.setValue(routeArea, forHTTPHeaderField: "X-LearnLayer-Area") }
             if let routeName { request.setValue(routeName, forHTTPHeaderField: "X-LearnLayer-Route") }
             if let routeHasFigure { request.setValue(routeHasFigure ? "1" : "0", forHTTPHeaderField: "X-LearnLayer-Figure") }
+            if Self.continuesExplanation { request.setValue("1", forHTTPHeaderField: "X-LearnLayer-Continuation") }
             request.setValue("chat", forHTTPHeaderField: "X-LearnLayer-Purpose")
         }
         let fromGateway = transport.kind == .backend

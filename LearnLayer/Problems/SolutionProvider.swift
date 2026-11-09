@@ -273,7 +273,9 @@ enum SolutionProvider {
         let id = saved + "|" + model
         if let running = confirmations[id] { return try await running.value }
         let running = Task {
-            let solution = try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
+            let solution = try await OpenRouterClient.$continuesExplanation.withValue(true) {
+                try await request(groupText: groupText, labels: labels, figureNote: figureNote, images: images, model: model)
+            }
             DiskCache<ProblemSolution>.solutions.store(solution, for: saved)
             DiskCache<Bool>.escalatedAnswers.store(true, for: saved)
             return solution
