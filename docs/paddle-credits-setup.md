@@ -23,3 +23,17 @@ Do **not** apply these in the live Paddle account until Dinis confirms legal/VAT
 `/v1/me` reports `usage.daily` / `weekly` / `monthly` with `usedUsdMicros`,
 `limitUsdMicros` and `resetsAt`, and keeps the legacy request fields for one
 app version.
+
+
+## Sandbox price ids (2026-11-09)
+
+Created on sandbox (USD base + eurozone EUR overrides, `tax_mode: internal` — Paddle allows only one tax_mode per price, so EU VAT-inclusive wins over USD external):
+
+| Plan | Interval | Price id |
+|------|----------|----------|
+| Plus | monthly | `pri_01m7076s3nzhm327q61ksn5xma` |
+| Plus | yearly | `pri_01m7076s8zjfztcr1963y0xvpp` |
+| Pro | monthly | `pri_01m7076sebb2vjqay0pbqr3w5z` |
+| Pro | yearly | `pri_01m7076skrnsty06astrr053k1` |
+
+Archived old EUR-only prices including Plus yearly €190 (`pri_01m5z8d5e5hx6zbfw22fpbqk46`). Wired into `backend/wrangler.toml` `[env.test-free.vars]`.
