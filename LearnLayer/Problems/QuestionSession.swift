@@ -190,11 +190,30 @@ final class QuestionSession: SpotlightSession {
 
     /// The source text a reading question is about, as it is sent: nil when the question needs none.
     var supportSection: String? {
-        Self.supportPassage(supportText, for: question.groupText).map { Self.supportHeading + $0 }
+        Self.supportPassage(supportText, for: question.groupText).map { passage in
+            Self.supportHeading(verse: Self.isVerse(passage, question: question.groupText)) + passage
+        }
     }
 
-    static let supportHeading = "\n\nTexto de apoio (the source text printed before the question, with the exam's line numbers; "
-        + "the question is about it, so answer from it and quote it):\n"
+    /// A poem's numbers are verses («v. 14»), prose's lines («l. 12»): the answer cites them as the exam does.
+    static func supportHeading(verse: Bool) -> String {
+        "\n\nTexto de apoio (the source text printed before the question, with the exam's "
+            + (verse ? "verse numbers: it is a poem, so cite verses as \"v. 14\" or \"vv. 11-12\", never \"linha\"; "
+                     : "line numbers: cite lines as \"l. 12\" or \"ll. 3-5\"; ")
+            + "the question is about it, so answer from it and quote it):\n"
+    }
+
+    /// Whether a support text is a poem: named so («poema», «estrofes», «versos»), or its numbered lines are short
+    /// verses (a prose excerpt's run the width of the page, ~80 characters and more).
+    static func isVerse(_ support: String, question: String) -> Bool {
+        let folded = (question + "\n" + support.prefix(400))
+            .folding(options: .diacriticInsensitive, locale: Locale(identifier: "pt")).lowercased()
+        if folded.range(of: #"\b(poema|poemas|estrofes?|versos?|soneto|quadra|poem|stanzas?|verses?|sonnet)\b"#,
+                        options: .regularExpression) != nil { return true }
+        let numbered = passageLines(ofSupport: support).filter { $0.number != nil }.map { $0.text.count }.sorted()
+        guard numbered.count >= 4 else { return false }
+        return numbered[numbered.count / 2] <= 55
+    }
 
     /// The exercise as a follow-up question gets it: with the poem or excerpt it reads.
     var exerciseWithSource: String { question.groupText + (supportSection ?? "") }
