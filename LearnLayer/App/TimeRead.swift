@@ -58,6 +58,9 @@ enum TimeRead {
         if arguments.contains("-timeReadPrefetch") {
             await prefetch(document, firstLabel: labels[0])
         }
+        if let index = arguments.firstIndex(of: "-timeReadPlace"), index + 1 < arguments.count, let number = Int(arguments[index + 1]) {
+            timePlace(document, pageIndex: number - 1)
+        }
         for label in labels {
             for pass in ["cold", "warm"] {
                 await time(label, pass: pass, in: document)
@@ -82,6 +85,24 @@ enum TimeRead {
         ))
     }
 
+    /// `-timeReadPlace <page>`: how long placing that page under a click takes (`PDFFigureSource.place`, every page of
+    /// the PDF searched), from its own lines as the Mac would read them off a screen at 1.4 points per unit.
+    private static func timePlace(_ document: PDFDocument, pageIndex: Int) {
+        guard let page = document.page(at: pageIndex), let whole = page.selection(for: page.bounds(for: .mediaBox)) else { return }
+        let height = page.bounds(for: .mediaBox).height
+        let lines = whole.selectionsByLine().compactMap { line -> QuestionLocator.Line? in
+            let rect = line.bounds(for: page), text = line.string ?? ""
+            guard rect.width > 8, !text.isEmpty else { return nil }
+            let screen = CGRect(x: 100 + rect.minX * 1.4, y: 80 + (height - rect.maxY) * 1.4, width: rect.width * 1.4, height: rect.height * 1.4)
+            return QuestionLocator.Line(text: text, rect: screen)
+        }
+        for pass in ["cold", "warm"] {
+            let start = Date()
+            let placement = PDFFigureSource.place(lines: lines, in: document)
+            print("[place \(pass)] \(ms(since: start)) · \(lines.count) lines · page \(placement.map { document.index(for: $0.page) + 1 } ?? -1) · anchors \(placement?.anchors ?? 0) · residual \(placement.map { String(format: "%.2f", $0.residual) } ?? "-")")
+        }
+    }
+
     private static func ms(since start: Date) -> String { "\(Int(Date().timeIntervalSince(start) * 1000)) ms" }
     private static func ms(_ value: Double?) -> String { value.map { "\(Int($0)) ms" } ?? "-" }
 
@@ -101,6 +122,14 @@ enum TimeRead {
             return
         }
         print("\(tag) build (text layer, crop, images): \(ms(since: start))")
+        if let dir = ProcessInfo.processInfo.environment["LL_DUMP_DIR"] {
+            print("\(tag) area \(read.modelRegions.map { NSStringFromRect($0) }) · label \(NSStringFromRect(question.labelBounds))")
+            print("\(tag) exam text: \(read.exam.text.replacingOccurrences(of: "\n", with: " ⏎ "))")
+            for (index, image) in read.modelImages.enumerated() {
+                try? image.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(fold(label))-\(pass)-\(index).jpg"))
+            }
+            if let crop = read.crop { try? crop.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(fold(label))-crop.png")) }
+        }
         start = Date()
         let text = read.exam.text
         let reasons = [
