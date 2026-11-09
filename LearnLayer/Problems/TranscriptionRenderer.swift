@@ -504,6 +504,24 @@ final class RenderedQuestion {
         #endif
     }
 
+    /// The letters of a part's label at the start of a paragraph («l)», «(b)», «iv)»), set in italic: upright, the
+    /// text face's «l)» is read as «1)», and «I)» passes for «l)»; in italic each letter has a shape of its own.
+    static func italicizePartLabel(in storage: NSMutableAttributedString, font: NSFont) {
+        let range = partLabelLetters(in: storage.string)
+        guard range.location != NSNotFound else { return }
+        let italic = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+        guard italic != font else { return }
+        storage.addAttribute(.font, value: italic, range: range)
+    }
+
+    /// Where the letters of a leading part label are in `text` (NSNotFound: none). A digit («1)») is not a part's label.
+    static func partLabelLetters(in text: String) -> NSRange {
+        guard let pattern = try? NSRegularExpression(pattern: #"^\s*\(?([a-z]|[ivx]{1,4})\)(?=\s|\x{FFFC}|$)"#),
+              let match = pattern.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length))
+        else { return NSRange(location: NSNotFound, length: 0) }
+        return match.range(at: 1)
+    }
+
     /// A paragraph: its words, with `$…$` typeset in the gaps left for it. Whatever can't be
     /// typeset is written as plain words.
     private static func append(
@@ -545,6 +563,7 @@ final class RenderedQuestion {
             }
         }
         guard storage.length > 0 else { return }
+        italicizePartLabel(in: storage, font: font)
         let layout = NSLayoutManager()
         let container = NSTextContainer(size: CGSize(width: inner, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0

@@ -547,7 +547,10 @@ final class QuestionSession: SpotlightSession {
     private func settleTranscription(_ found: QuestionTranscription?) {
         guard !transcriptionSettled else { return }
         // The page's own spelling: a reading that writes «polinômio» for the printed «polinómio» is put right.
-        let transcription = found.map { $0.keepingSpelling(of: question.groupText) }
+        // A solve's own transcription (or one streamed) is not read by `readPicture`: its lookalike label («1)» for
+        // part l) is put right here too.
+        let part = fastTranscriptionPart
+        let transcription = found.map { $0.keepingSpelling(of: question.groupText).withLookalikeLabel(part: part) }
         guard let onTranscription else {
             if pendingTranscription == nil { pendingTranscription = .some(transcription) }
             return

@@ -195,4 +195,18 @@ struct AlineaGridTests {
         #expect(readable.height >= LocalQuestionReader.readableHeight)
         #expect(readable.width == short.width * readable.height / short.height)
     }
+
+    @MainActor @Test func aPartsLetterIsSetInItalicSoLIsNotReadAsOne() {
+        #expect(RenderedQuestion.partLabelLetters(in: "l) \u{FFFC}") == NSRange(location: 0, length: 1))
+        #expect(RenderedQuestion.partLabelLetters(in: "(iv) x") == NSRange(location: 1, length: 2))
+        #expect(RenderedQuestion.partLabelLetters(in: "1) x").location == NSNotFound)
+        #expect(RenderedQuestion.partLabelLetters(in: "1. Resolva").location == NSNotFound)
+        let font = NSFont(name: "STIXTwoText", size: 18) ?? NSFont.systemFont(ofSize: 18)
+        let storage = NSMutableAttributedString(string: "l) x", attributes: [.font: font])
+        RenderedQuestion.italicizePartLabel(in: storage, font: font)
+        let label = storage.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
+        let rest = storage.attribute(.font, at: 1, effectiveRange: nil) as? NSFont
+        #expect(label.map { NSFontManager.shared.traits(of: $0).contains(.italicFontMask) } == true)
+        #expect(rest == font)
+    }
 }
