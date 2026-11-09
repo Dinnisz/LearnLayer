@@ -17,3 +17,9 @@ For each of Plus monthly, Plus yearly, Pro monthly, Pro yearly:
 Env vars stay the same (`PADDLE_PRICE_MONTHLY`, `_YEARLY`, `_PRO_MONTHLY`, `_PRO_YEARLY`) — currency overrides live inside each price, not as extra ids.
 
 Do **not** apply these in the live Paddle account until Dinis confirms legal/VAT wording and a deploy.
+
+## Account payload
+
+`/v1/me` reports `usage.daily` / `weekly` / `monthly` with `usedUsdMicros`,
+`limitUsdMicros` and `resetsAt`, and keeps the legacy request fields for one
+app version.
