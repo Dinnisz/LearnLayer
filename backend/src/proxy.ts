@@ -183,7 +183,9 @@ export async function proxyModel(
   if (!streaming) {
     const bytes = await upstream.arrayBuffer();
     const usage = readBufferedUsage(bytes, upstream.headers.get("content-type"), estimate);
-    c.executionCtx.waitUntil(settle(env, repo, usageId, estimate, usage, now));
+    // Settle before the response returns so /v1/me right after the call already
+    // shows the reported cost, not the reservation estimate.
+    await settle(env, repo, usageId, estimate, usage, now);
     log("ai.done", { userId: account.userId, kind, model: choice.model, status: upstream.status, ms: Date.now() - started, costUsdMicros: usage.costUsdMicros });
     return new Response(bytes, { status: upstream.status, headers: passHeaders(upstream) });
   }
