@@ -155,7 +155,12 @@ nonisolated struct PDFQuestionRead {
             return (toRight && mid.x > shown.maxX) || (toLeft && mid.x < shown.minX)
                 || (below && mid.y > shown.maxY) || (above && mid.y < shown.minY)
         }
-        guard off.count >= 3, let other = PDFFigureSource.place(lines: off, in: document), other.residual <= 4,
+        // The page beside it first (the next one to the right or below): a spread's other page, at once.
+        let index = document.index(for: placement.page)
+        let neighbours = toRight || below ? [index + 1, index - 1] : [index - 1, index + 1]
+        guard off.count >= 3,
+              let other = PDFFigureSource.place(lines: off, in: document, pages: neighbours)
+                ?? PDFFigureSource.place(lines: off, in: document), other.residual <= 4,
               other.page !== placement.page,
               other.page.bounds(for: .mediaBox).contains(point.applying(other.place)) else { return nil }
         return other

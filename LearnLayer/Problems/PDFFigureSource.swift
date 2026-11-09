@@ -104,7 +104,8 @@ nonisolated struct PDFFigureSource {
     /// The page of `document` that holds most of `lines`, and the straight scaling that puts them where they are in it.
     /// The Mac's reading of a screen is rough (accents dropped, a letter wrong, a line cut short), so a line is
     /// matched to the page's line it most resembles, and the pairs that don't agree on one scaling are dropped.
-    static func place(lines wanted: [QuestionLocator.Line], in document: PDFDocument) -> Placement? {
+    /// `pages`: the only page indices tried (a spread's other page), in order; nil for every page.
+    static func place(lines wanted: [QuestionLocator.Line], in document: PDFDocument, pages: [Int]? = nil) -> Placement? {
         let seen = wanted.map { (line: $0, key: fold($0.text)) }.filter { $0.key.count >= 10 }
         guard seen.count >= 3 else { diagnostic = "lines \(seen.count)"; return nil }
         var best: (page: PDFPage, anchors: [(screen: CGPoint, page: CGPoint)])?
@@ -113,7 +114,7 @@ nonisolated struct PDFFigureSource {
         // others are not searched (a dense text page made this take 4 s with every page of a long exam compared).
         let hint = lastPlacedPage.flatMap { $0.document === document ? document.index(for: $0) : nil }
         let all = Array(0..<document.pageCount)
-        let order = hint.map { first in [first] + all.filter { $0 != first } } ?? all
+        let order = pages?.filter { all.contains($0) } ?? hint.map { first in [first] + all.filter { $0 != first } } ?? all
         let enough = max(4, Int((Double(seen.count) * 0.6).rounded(.up)))
         for index in order {
             guard let page = document.page(at: index) else { continue }
