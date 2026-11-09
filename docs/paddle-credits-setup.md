@@ -2,32 +2,28 @@
 
 Sandbox only today. No live subscribers to migrate.
 
-## Prices (one price id per plan × interval)
+## Prices (one EUR id + one USD id per plan × interval)
+
+Paddle allows a single `tax_mode` per price, so EUR (VAT included) and USD (tax exclusive)
+are **separate price ids**. The backend picks by checkout currency via `priceFor(plan, interval, currency)`.
 
 For each of Plus monthly, Plus yearly, Pro monthly, Pro yearly:
 
-1. Open the sandbox price (or create a new one if Plus yearly must move from €190 → €192).
-2. Set `unit_price` in **USD** ($20 / $192 / $50 / $480).
-3. Add `unit_price_overrides` for eurozone countries in **EUR** (€20 / €192 / €50 / €480).
-4. Tax:
-   - EUR overrides: `tax_mode: "internal"` (VAT included — "IVA incluído").
-   - USD base price: `tax_mode: "external"` (tax not included).
-5. If the old Plus yearly (€190) is still referenced, archive it after the new €192/$192 price is wired into `PADDLE_PRICE_YEARLY`.
+1. **EUR / EU** — `unit_price` in **EUR** (€20 / €192 / €50 / €480), `tax_mode: "internal"` (VAT included — "IVA incluído").
+2. **USD** — `unit_price` in **USD** ($20 / $192 / $50 / $480), `tax_mode: "external"` (tax not included).
 
-Env vars stay the same (`PADDLE_PRICE_MONTHLY`, `_YEARLY`, `_PRO_MONTHLY`, `_PRO_YEARLY`) — currency overrides live inside each price, not as extra ids.
+Env vars:
+
+| Role | Vars |
+|------|------|
+| EUR (internal) | `PADDLE_PRICE_MONTHLY`, `_YEARLY`, `_PRO_MONTHLY`, `_PRO_YEARLY` |
+| USD (external) | `PADDLE_PRICE_USD_MONTHLY`, `_USD_YEARLY`, `_USD_PRO_MONTHLY`, `_USD_PRO_YEARLY` |
 
 Do **not** apply these in the live Paddle account until Dinis confirms legal/VAT wording and a deploy.
 
-## Account payload
-
-`/v1/me` reports `usage.daily` / `weekly` / `monthly` with `usedUsdMicros`,
-`limitUsdMicros` and `resetsAt`, and keeps the legacy request fields for one
-app version.
-
-
 ## Sandbox price ids (2026-11-09)
 
-Created on sandbox (USD base + eurozone EUR overrides, `tax_mode: internal` — Paddle allows only one tax_mode per price, so EU VAT-inclusive wins over USD external):
+### EUR — tax_mode internal
 
 | Plan | Interval | Price id |
 |------|----------|----------|
@@ -36,4 +32,19 @@ Created on sandbox (USD base + eurozone EUR overrides, `tax_mode: internal` — 
 | Pro | monthly | `pri_01m7076sebb2vjqay0pbqr3w5z` |
 | Pro | yearly | `pri_01m7076skrnsty06astrr053k1` |
 
-Archived old EUR-only prices including Plus yearly €190 (`pri_01m5z8d5e5hx6zbfw22fpbqk46`). Wired into `backend/wrangler.toml` `[env.test-free.vars]`.
+### USD — tax_mode external
+
+| Plan | Interval | Price id |
+|------|----------|----------|
+| Plus | monthly | `pri_01m707fgm21bn8n1kfk2jt6x3q` |
+| Plus | yearly | `pri_01m707fgs8dtc70122yymvrrc1` |
+| Pro | monthly | `pri_01m707fgxrjvxyzaqrwc62w40j` |
+| Pro | yearly | `pri_01m707fh2rwmh0qwz792xrq6hj` |
+
+Archived earlier EUR-only €190 Plus yearly (`pri_01m5z8d5e5hx6zbfw22fpbqk46`) and the other Oct 27 EUR-only prices. Wired into `backend/wrangler.toml` `[env.test-free.vars]`.
+
+## Account payload
+
+`/v1/me` reports `usage.daily` / `weekly` / `monthly` with `usedUsdMicros`,
+`limitUsdMicros` and `resetsAt`, and keeps the legacy request fields for one
+app version.

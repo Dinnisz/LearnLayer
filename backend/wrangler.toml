@@ -102,13 +102,19 @@ RATE_USER_PER_MINUTE = "30"
 RATE_IP_PER_MINUTE = "90"
 AUTH_PER_HOUR = "30"
 SITE_ORIGIN = "https://learnlayer-api-test.dinnisz.workers.dev"
-# Paddle sandbox: Plus is PADDLE_PRICE_MONTHLY / _YEARLY, Pro is PADDLE_PRICE_PRO_*.
+# Paddle sandbox: EUR ids are PADDLE_PRICE_*; USD ids are PADDLE_PRICE_USD_*.
 # The client token is Paddle.js's public token. PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET are secrets.
 PADDLE_API_BASE = "https://sandbox-api.paddle.com"
+# EUR / EU tax-inclusive (tax_mode internal). Base unit_price is EUR.
 PADDLE_PRICE_MONTHLY = "pri_01m7076s3nzhm327q61ksn5xma"
 PADDLE_PRICE_YEARLY = "pri_01m7076s8zjfztcr1963y0xvpp"
 PADDLE_PRICE_PRO_MONTHLY = "pri_01m7076sebb2vjqay0pbqr3w5z"
 PADDLE_PRICE_PRO_YEARLY = "pri_01m7076skrnsty06astrr053k1"
+# USD tax-exclusive (tax_mode external).
+PADDLE_PRICE_USD_MONTHLY = "pri_01m707fgm21bn8n1kfk2jt6x3q"
+PADDLE_PRICE_USD_YEARLY = "pri_01m707fgs8dtc70122yymvrrc1"
+PADDLE_PRICE_USD_PRO_MONTHLY = "pri_01m707fgxrjvxyzaqrwc62w40j"
+PADDLE_PRICE_USD_PRO_YEARLY = "pri_01m707fh2rwmh0qwz792xrq6hj"
 PADDLE_CLIENT_TOKEN = "test_178a6539985f469517482370db5"
 APPLE_SERVICES_ID = ""
 APPLE_BUNDLE_ID = ""

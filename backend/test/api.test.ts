@@ -71,6 +71,7 @@ describe("health and plans", () => {
     }>();
     expect(body.currency).toBe("USD"); // no cf-ipcountry in tests → USD
     expect(body.taxIncluded).toBe(false);
+    expect((body as { taxMode?: string }).taxMode).toBe("external");
     expect(body.plans.map((plan) => plan.id)).toEqual(["free", "plus", "pro"]);
     const plus = body.plans.find((plan) => plan.id === "plus");
     expect(plus?.monthlyPriceCents).toBe(2000);
@@ -89,6 +90,14 @@ describe("health and plans", () => {
     expect(body.currency).toBe("EUR");
     expect(body.taxIncluded).toBe(true);
     expect(body.taxMode).toBe("internal");
+  });
+
+  it("publishes USD prices as tax-exclusive when currency=USD", async () => {
+    const response = await SELF.fetch("https://learnlayer.test/v1/plans?currency=USD");
+    const body = await response.json<{ currency: string; taxIncluded: boolean; taxMode: string }>();
+    expect(body.currency).toBe("USD");
+    expect(body.taxIncluded).toBe(false);
+    expect(body.taxMode).toBe("external");
   });
 });
 

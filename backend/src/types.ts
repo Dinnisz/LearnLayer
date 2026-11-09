@@ -8,11 +8,17 @@ export interface Env {
   PADDLE_API_KEY?: string;
   PADDLE_WEBHOOK_SECRET?: string;
   PADDLE_API_BASE?: string;
+  /** EUR / EU tax-inclusive (tax_mode internal). */
   PADDLE_PRICE_MONTHLY?: string;
   PADDLE_PRICE_YEARLY?: string;
-  /** Pro prices. PADDLE_PRICE_MONTHLY / PADDLE_PRICE_YEARLY are Plus. */
+  /** Pro EUR prices. PADDLE_PRICE_MONTHLY / PADDLE_PRICE_YEARLY are Plus EUR. */
   PADDLE_PRICE_PRO_MONTHLY?: string;
   PADDLE_PRICE_PRO_YEARLY?: string;
+  /** USD tax-exclusive (tax_mode external). */
+  PADDLE_PRICE_USD_MONTHLY?: string;
+  PADDLE_PRICE_USD_YEARLY?: string;
+  PADDLE_PRICE_USD_PRO_MONTHLY?: string;
+  PADDLE_PRICE_USD_PRO_YEARLY?: string;
   /** Public Paddle.js client-side token (not a secret). */
   PADDLE_CLIENT_TOKEN?: string;
   PRO_MONTHLY_CENTS?: string;

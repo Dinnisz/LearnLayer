@@ -298,9 +298,14 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (!interval) return fail(c, 400, "bad_request", "Choose a monthly or yearly plan.");
     const plan = body.plan === "pro" ? "pro" : body.plan === "plus" || body.plan == null ? "plus" : null;
     if (!plan) return fail(c, 400, "bad_request", "Choose the Plus or Pro plan.");
+    const requested = typeof body.currency === "string" ? body.currency.toUpperCase() : "";
+    const currency: Currency =
+      requested === "EUR" || requested === "USD"
+        ? requested
+        : currencyForCountry(c.req.header("cf-ipcountry"));
     // Changing between Plus and Pro goes through Paddle's portal, so one account never pays twice.
     if (opened.plan.id !== "free") return fail(c, 409, "already_subscribed", "You already have an active plan.");
-    const result = await createCheckout(c.env, loadConfig(c.env), opened.user, interval, plan);
+    const result = await createCheckout(c.env, loadConfig(c.env), opened.user, interval, plan, currency);
     if (result.unpriced) return fail(c, 409, "yearly_unpriced", "The yearly price isn’t set yet.");
     if (result.misconfigured) return fail(c, 503, "payments_not_configured", "Paddle isn’t configured yet.");
     log("billing.checkout", { userId: opened.user.id, plan, interval, stub: result.stub });

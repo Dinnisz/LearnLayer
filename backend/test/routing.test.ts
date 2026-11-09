@@ -98,14 +98,30 @@ describe("model routing", () => {
   });
 
   it("maps Paddle price ids to the plan they buy", () => {
-    const env = { PADDLE_PRICE_MONTHLY: "pri_plus_m", PADDLE_PRICE_YEARLY: "pri_plus_y", PADDLE_PRICE_PRO_MONTHLY: "pri_pro_m", PADDLE_PRICE_PRO_YEARLY: "pri_pro_y" } as Env;
+    const env = {
+      PADDLE_PRICE_MONTHLY: "pri_plus_m",
+      PADDLE_PRICE_YEARLY: "pri_plus_y",
+      PADDLE_PRICE_PRO_MONTHLY: "pri_pro_m",
+      PADDLE_PRICE_PRO_YEARLY: "pri_pro_y",
+      PADDLE_PRICE_USD_MONTHLY: "pri_plus_m_usd",
+      PADDLE_PRICE_USD_YEARLY: "pri_plus_y_usd",
+      PADDLE_PRICE_USD_PRO_MONTHLY: "pri_pro_m_usd",
+      PADDLE_PRICE_USD_PRO_YEARLY: "pri_pro_y_usd",
+    } as Env;
     expect(planForPrice(env, "pri_plus_m")).toBe("plus");
     expect(planForPrice(env, "pri_plus_y")).toBe("plus");
+    expect(planForPrice(env, "pri_plus_m_usd")).toBe("plus");
+    expect(planForPrice(env, "pri_plus_y_usd")).toBe("plus");
     expect(planForPrice(env, "pri_pro_m")).toBe("pro");
     expect(planForPrice(env, "pri_pro_y")).toBe("pro");
+    expect(planForPrice(env, "pri_pro_m_usd")).toBe("pro");
+    expect(planForPrice(env, "pri_pro_y_usd")).toBe("pro");
     expect(planForPrice(env, "pri_other")).toBeNull();
     expect(priceFor(env, "pro", "year")).toBe("pri_pro_y");
     expect(priceFor(env, "plus", "month")).toBe("pri_plus_m");
+    expect(priceFor(env, "pro", "year", "USD")).toBe("pri_pro_y_usd");
+    expect(priceFor(env, "plus", "month", "USD")).toBe("pri_plus_m_usd");
+    expect(priceFor(env, "plus", "year", "EUR")).toBe("pri_plus_y");
   });
 });
 
