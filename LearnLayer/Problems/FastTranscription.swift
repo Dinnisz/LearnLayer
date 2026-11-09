@@ -257,6 +257,7 @@ enum FastTranscription {
             text = String(text.drop(while: { $0 != "\n" }))
             if let fence = text.range(of: "```", options: .backwards) { text = String(text[..<fence.lowerBound]) }
         }
+        text = withLatexEscapesRepaired(text)
         guard let data = text.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: data) else { return nil }
         let list: [Any]
         if let array = json as? [Any] { list = array }
@@ -277,6 +278,15 @@ enum FastTranscription {
         }
         return QuestionTranscription(blocks: blocks)
     }
+
+    /// A LaTeX command the model wrote with one backslash where JSON has an escape of that letter («\frac» is a form
+    /// feed and «rac», «\times» a tab and «imes»): its backslash doubled, so the command survives the JSON. CDI sheet
+    /// 1(f) came back as «rac{rac{x}{x+1}}{x-1}». A real escape («\n» before a word) is left as it is.
+    static func withLatexEscapesRepaired(_ text: String) -> String {
+        text.replacingOccurrences(of: latexEscape, with: #"\\\\$1"#, options: .regularExpression)
+    }
+
+    private static let latexEscape = #"(?<!\\)\\((?:f(?:rac|orall)|b(?:eta|inom|ar|egin|oxed|igg?[lr]?|mod)|n(?:eq|abla|ot|eg|leq|geq)|r(?:ight|ho|angle|ceil|floor|m)|t(?:imes|heta|ext(?:bf|rm)?|an|anh|au|o|op|frac|ilde|riangle))(?![A-Za-z]))"#
 
     /// No words outside the LaTeX commands and their \text{…} pieces: "f(x) = \frac{x}{2}",
     /// not "Seja \alpha o ângulo".
