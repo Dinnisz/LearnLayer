@@ -43,18 +43,21 @@ enum QuestionReading {
     /// reading fails (nil: accepted). `pieces` are what the Mac reads (nil: the one picture in `images`, if just one).
     static func read(
         images: [Data], pieces: [LocalQuestionReader.Piece]?, referenceText: String?, useLocal: Bool, useCloud: Bool,
-        rejection: @escaping (QuestionTranscription) -> String?, trace: Trace? = nil
+        rejection: @escaping (QuestionTranscription) -> String?, trace: Trace? = nil,
+        relabel: @escaping (QuestionTranscription) -> QuestionTranscription = { $0 }
     ) async -> (transcription: QuestionTranscription, source: Source)? {
         let start = Date()
         func now() -> Double { Date().timeIntervalSince(start) * 1000 }
         defer { trace?.total = now() }
         // Maths the renderer can't draw would be shown as its stripped LaTeX: such a reading is never one to show.
-        let rejects: (QuestionTranscription) -> String? = { found in
+        // Every reading is checked and shown with the part's label set right (`relabel`: «1)» read for «l)»).
+        let rejects: (QuestionTranscription) -> String? = { raw in
+            let found = relabel(raw)
             if let math = RenderedQuestion.untypesetMath(in: found) { return "maths that can't be typeset: \(math.prefix(120))" }
             return rejection(found)
         }
         // A reading the cloud already gave: no head start, no call.
-        if useCloud, let saved = FastTranscription.cachedTranscription(for: images) {
+        if useCloud, let saved = FastTranscription.cachedTranscription(for: images).map(relabel) {
             if let reason = rejects(saved) {
                 readingLog.info("cached reading not accepted: \(reason, privacy: .public)")
                 trace?.cloudRejections.append("cache: \(reason)")
@@ -70,7 +73,8 @@ enum QuestionReading {
         // Being read ahead right now: the click waits for that same reading rather than start a second one.
         if !isPrereading, !images.isEmpty, let pending = prereads[FastTranscription.key(for: images)] {
             trace?.joinedPreread = true
-            if let found = await pending.value {
+            if var found = await pending.value {
+                found.transcription = relabel(found.transcription)
                 if let reason = rejects(found.transcription) {
                     trace?.cloudRejections.append("read ahead: \(reason)")
                 } else {
@@ -84,7 +88,8 @@ enum QuestionReading {
         let pieces: [LocalQuestionReader.Piece] = pieces ?? (images.count == 1 ? [LocalQuestionReader.Piece(source: .picture(images[0]), share: whole)] : [])
         let local: Task<QuestionTranscription?, Never>? = useLocal && !pieces.isEmpty ? Task {
             trace?.localStart = now()
-            let outcome = await LocalQuestionReader.outcome(for: pieces, referenceText: referenceText)
+            var outcome = await LocalQuestionReader.outcome(for: pieces, referenceText: referenceText)
+            outcome.transcription = outcome.transcription.map(relabel)
             let reason: String?
             if let found = outcome.transcription { reason = rejects(found) } else { reason = outcome.rejection ?? "local: no reading" }
             trace?.localEnd = now()
@@ -116,7 +121,7 @@ enum QuestionReading {
             })
             trace?.cloudEnd = now()
             trace?.cloudAccepted = found != nil
-            return found
+            return found.map(relabel)
         } : nil
         var racers: [@Sendable () async -> (Source, QuestionTranscription)?] = []
         if let local { racers.append { await local.value.map { (Source.local, $0) } } }

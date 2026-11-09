@@ -598,7 +598,8 @@ final class QuestionSession: SpotlightSession {
                 guard let self else { return "question closed" }
                 return self.rejectsFastTranscription(found)
             },
-            trace: trace
+            trace: trace,
+            relabel: { $0.withLookalikeLabel(part: part) }
         )
     }
 

@@ -35,6 +35,9 @@ enum LocalQuestionReader {
         }
         var source: Source
         var share: CGRect
+        /// The part label the PDF prints at the start of this picture («l)», «(b)»): put on its reading in place of
+        /// what Vision made of it («1)», «I)» for «l)», «9)» for «q)»). Nil for a picture with no part label.
+        var partLabel: String? = nil
 
         var isPicture: Bool {
             if case .picture = source { return true }
@@ -70,7 +73,10 @@ enum LocalQuestionReader {
                 group.addTask {
                     switch piece.source {
                     case .text(let text): return (index, Outcome(transcription: text))
-                    case .picture(let image): return (index, await outcome(for: [image], referenceText: referenceText, budget: budget, onMathLines: onMathLines))
+                    case .picture(let image):
+                        var result = await outcome(for: [image], referenceText: referenceText, budget: budget, onMathLines: onMathLines)
+                        if let label = piece.partLabel { result.transcription = result.transcription?.withPartLabel(label) }
+                        return (index, result)
                     }
                 }
             }
@@ -156,6 +162,24 @@ enum LocalQuestionReader {
         return Outcome(transcription: found, rejection: rejection)
     }
 
+    /// The least height (pixels) Vision reads a line of a picture at: one grid part's row drawn at 2 pixels a point is
+    /// 30 pixels tall (CDI sheet 1(n)), and Vision found no line in it.
+    nonisolated static let readableHeight = 40
+
+    /// `image` as Vision takes it: a picture shorter than `readableHeight` drawn again, larger.
+    nonisolated static func readable(_ image: CGImage) -> CGImage {
+        guard image.height > 0, image.height < readableHeight else { return image }
+        let scale = min(4, Int((Double(readableHeight) / Double(image.height)).rounded(.up)))
+        let width = image.width * scale, height = image.height * scale
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return image }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage() ?? image
+    }
+
     // MARK: Off the main actor
 
     nonisolated struct Read: Sendable {
@@ -233,7 +257,9 @@ enum LocalQuestionReader {
     nonisolated static func readFormulas(
         _ image: CGImage, reference: String?, budget: Budget = Budget(seconds: timeLimit), onMathLines: (@Sendable (Int) -> Void)? = nil
     ) -> Read? {
-        let lines = LocalTranscriber.read(image)
+        // Vision reads a picture drawn larger when it is short; its lines are shares of the picture, the same in both.
+        // The formula reader keeps the picture as it is (drawn larger, it lost 1(g)'s root index).
+        let lines = LocalTranscriber.read(readable(image))
         if let why = budget.givenUp { return Read(lines: lines, formulas: [], stopped: why) }
         guard !lines.isEmpty else { return nil }
         let size = CGSize(width: image.width, height: image.height)
@@ -333,7 +359,9 @@ enum LocalQuestionReader {
             case .incomplete(let why):
                 let (wide, absorbed) = LocalQuestionReader.widened(index, regions: regions, size: size)
                 // Limits with no sign, or a sign Vision saw and the reading lost: the sign is beside the crop, not over it.
-                let sideways = why == "orphan script" || (why.hasPrefix("no ") && !why.hasSuffix("("))
+                // A formula that ends on a relation («x <» of «x < 1/x»): its right side is a fraction or a script Vision
+                // did not read as words, beside the crop.
+                let sideways = why == "orphan script" || why == "ends on a relation" || (why.hasPrefix("no ") && !why.hasSuffix("("))
                 // The wider crop at the other margin is read alongside, not after: it is the confirmation a slightly
                 // unsure wide reading needs. A sure one does not wait for it.
                 let other = Slot()
