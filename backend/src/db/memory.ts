@@ -29,6 +29,18 @@ function dayStart(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
+/** Monday 00:00 UTC of the week that contains `now`. */
+function weekStart(now: Date): Date {
+  const day = dayStart(now);
+  const weekday = day.getUTCDay(); // 0 Sun .. 6 Sat
+  const sinceMonday = (weekday + 6) % 7;
+  return new Date(day.getTime() - sinceMonday * 24 * 60 * 60 * 1000);
+}
+
+function costCap(limit: number, continuation: boolean | undefined): number {
+  return continuation ? Math.floor(limit * 1.1) : limit;
+}
+
 /** In-process store for tests and for `wrangler dev` before Neon exists. */
 export class MemoryRepo implements Repo {
   users: User[] = [];
@@ -140,9 +152,12 @@ export class MemoryRepo implements Repo {
 
   async usageTotals(userId: string, now: Date): Promise<UsageTotals> {
     const day = dayStart(now).getTime();
+    const week = weekStart(now).getTime();
     const month = monthStart(now).getTime();
     let dailyRequests = 0;
     let monthlyRequests = 0;
+    let dailyCostMicros = 0;
+    let weeklyCostMicros = 0;
     let monthlyCostMicros = 0;
     for (const entry of this.usage) {
       if (entry.userId !== userId) continue;
@@ -151,9 +166,13 @@ export class MemoryRepo implements Repo {
         monthlyRequests += 1;
         monthlyCostMicros += entry.costUsdMicros;
       }
-      if (stamp >= day) dailyRequests += 1;
+      if (stamp >= week) weeklyCostMicros += entry.costUsdMicros;
+      if (stamp >= day) {
+        dailyRequests += 1;
+        dailyCostMicros += entry.costUsdMicros;
+      }
     }
-    return { dailyRequests, monthlyRequests, monthlyCostMicros };
+    return { dailyRequests, monthlyRequests, dailyCostMicros, weeklyCostMicros, monthlyCostMicros };
   }
 
   async insertUsage(entry: UsageEntry): Promise<void> {
@@ -286,17 +305,28 @@ export class MemoryRepo implements Repo {
         for (const user of this.users) if (canonicalEmail(user.email) === key) owners.add(user.id);
       }
     }
-    let daily = 0, monthly = 0, cost = 0;
-    const day = dayStart(now).getTime(), month = monthStart(now).getTime();
+    let dailyRequests = 0;
+    let dailyCost = 0, weeklyCost = 0, monthlyCost = 0;
+    const day = dayStart(now).getTime();
+    const week = weekStart(now).getTime();
+    const month = monthStart(now).getTime();
     for (const row of this.usage) {
       if (!owners.has(row.userId)) continue;
       const stamp = row.createdAt.getTime();
-      if (stamp >= month) { monthly += 1; cost += row.costUsdMicros; }
-      if (stamp >= day) daily += 1;
+      if (stamp >= month) monthlyCost += row.costUsdMicros;
+      if (stamp >= week) weeklyCost += row.costUsdMicros;
+      if (stamp >= day) {
+        dailyRequests += 1;
+        dailyCost += row.costUsdMicros;
+      }
     }
-    if (daily >= limits.dailyRequests) return "quota_daily";
-    if (monthly >= limits.monthlyRequests) return "quota_monthly";
-    if (cost + entry.costUsdMicros > limits.monthlyCostMicros) return "quota_cost";
+    const next = entry.costUsdMicros;
+    if (dailyCost + next > costCap(limits.dailyCostMicros, limits.continuation)) return "quota_daily";
+    if (limits.weeklyCostMicros != null && weeklyCost + next > costCap(limits.weeklyCostMicros, limits.continuation)) {
+      return "quota_weekly";
+    }
+    if (monthlyCost + next > costCap(limits.monthlyCostMicros, limits.continuation)) return "quota_monthly";
+    if (dailyRequests >= limits.dailyRequestBackstop) return "quota_daily";
     this.usage.push(entry);
     return null;
   }

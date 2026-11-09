@@ -79,16 +79,22 @@ describe("model routing", () => {
     expect(enforced.model).toBe(SPEECH_FLASH);
   });
 
-  it("prices Free, Plus and Pro with their monthly allowances", () => {
-    expect(config.plans.free.monthlyRequestLimit).toBe(30);
+  it("prices Free, Plus and Pro with their credit cost windows", () => {
+    expect(config.plans.free.monthlyCostLimitUsdMicros).toBe(300_000);
+    expect(config.plans.free.dailyCostLimitUsdMicros).toBe(100_000);
+    expect(config.plans.free.weeklyCostLimitUsdMicros).toBeNull();
     expect(config.plans.plus.monthlyPriceCents).toBe(2000);
-    expect(config.plans.plus.yearlyPriceCents).toBe(19000);
-    expect(config.plans.plus.monthlyRequestLimit).toBe(350);
+    expect(config.plans.plus.yearlyPriceCents).toBe(19200);
+    expect(config.plans.plus.monthlyCostLimitUsdMicros).toBe(7_000_000);
+    expect(config.plans.plus.weeklyCostLimitUsdMicros).toBe(2_500_000);
+    expect(config.plans.plus.dailyCostLimitUsdMicros).toBe(1_200_000);
     expect(config.plans.pro.monthlyPriceCents).toBe(5000);
     expect(config.plans.pro.yearlyPriceCents).toBe(48000);
-    expect(config.plans.pro.monthlyRequestLimit).toBe(1000);
-    expect(config.plans.free.dailyRequestLimit).toBeLessThanOrEqual(config.plans.free.monthlyRequestLimit);
-    expect([config.plans.free.dailyRequestLimit, config.plans.plus.dailyRequestLimit, config.plans.pro.dailyRequestLimit]).toEqual([8, 35, 100]);
+    expect(config.plans.pro.monthlyCostLimitUsdMicros).toBe(16_000_000);
+    expect(config.plans.pro.weeklyCostLimitUsdMicros).toBe(5_600_000);
+    expect(config.plans.pro.dailyCostLimitUsdMicros).toBe(2_800_000);
+    expect(config.plans.plus.prices.EUR.year).toBe(19200);
+    expect(config.plans.plus.prices.USD.month).toBe(2000);
   });
 
   it("maps Paddle price ids to the plan they buy", () => {

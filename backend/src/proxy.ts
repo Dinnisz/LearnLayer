@@ -32,10 +32,19 @@ interface Account {
   plan: PlanConfig;
 }
 
-export function quotaCode(totals: { dailyRequests: number; monthlyRequests: number; monthlyCostMicros: number }, estimate: number, plan: PlanConfig): string | null {
-  if (totals.dailyRequests >= plan.dailyRequestLimit) return "quota_daily";
-  if (totals.monthlyRequests >= plan.monthlyRequestLimit) return "quota_monthly";
-  if (totals.monthlyCostMicros + estimate > plan.monthlyCostLimitUsdMicros) return "quota_cost";
+export function quotaCode(
+  totals: { dailyCostMicros: number; weeklyCostMicros: number; monthlyCostMicros: number; dailyRequests: number },
+  estimate: number,
+  plan: PlanConfig,
+  continuation = false,
+): string | null {
+  const cap = (limit: number) => (continuation ? Math.floor(limit * 1.1) : limit);
+  if (totals.dailyCostMicros + estimate > cap(plan.dailyCostLimitUsdMicros)) return "quota_daily";
+  if (plan.weeklyCostLimitUsdMicros != null && totals.weeklyCostMicros + estimate > cap(plan.weeklyCostLimitUsdMicros)) {
+    return "quota_weekly";
+  }
+  if (totals.monthlyCostMicros + estimate > cap(plan.monthlyCostLimitUsdMicros)) return "quota_monthly";
+  if (totals.dailyRequests >= plan.dailyRequestBackstop) return "quota_daily";
   return null;
 }
 
@@ -126,9 +135,11 @@ export async function proxyModel(
       createdAt: now,
     },
     {
-      dailyRequests: account.plan.dailyRequestLimit,
-      monthlyRequests: account.plan.monthlyRequestLimit,
+      dailyCostMicros: account.plan.dailyCostLimitUsdMicros,
+      weeklyCostMicros: account.plan.weeklyCostLimitUsdMicros,
       monthlyCostMicros: account.plan.monthlyCostLimitUsdMicros,
+      dailyRequestBackstop: account.plan.dailyRequestBackstop,
+      continuation: c.req.header("x-learnlayer-continuation") === "1",
       perMailbox: account.plan.id === "free",
     },
     now,
@@ -195,9 +206,12 @@ export async function proxyModel(
 }
 
 function quotaMessage(code: string): string {
-  if (code === "quota_daily") return "You’ve reached today’s limit. It resets at midnight UTC.";
-  if (code === "quota_monthly") return "You’ve used this month’s allowance. Upgrade to keep going.";
-  return "You’ve used this month’s included cost. Upgrade to keep going.";
+  if (code === "quota_daily") return "You’ve used today’s credits. They reset at midnight UTC.";
+  if (code === "quota_weekly") return "You’ve used this week’s credits. They reset on Monday at 00:00 UTC.";
+  if (code === "quota_monthly") return "You’ve used this month’s credits. Upgrade to keep going, or wait until next month.";
+  // Older clients may still send/receive quota_cost.
+  if (code === "quota_cost") return "You’ve used this month’s credits. Upgrade to keep going, or wait until next month.";
+  return "You’ve used your included credits. Upgrade to keep going.";
 }
 
 function rateLimited(c: Context): Response {
