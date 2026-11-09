@@ -127,12 +127,38 @@ nonisolated struct PDFQuestionRead {
     static func read(
         lines: [QuestionLocator.Line], at point: CGPoint, in document: PDFDocument
     ) -> PDFQuestionRead? {
-        guard let placement = PDFFigureSource.place(lines: lines, in: document), placement.residual <= 4 else { return nil }
+        guard var placement = PDFFigureSource.place(lines: lines, in: document), placement.residual <= 4 else { return nil }
+        var click = point.applying(placement.place)
+        // Preview showing two pages side by side (or a scroll with the next page in view): most lines placed the
+        // other page, and the click is off it. The lines that are not on that page place the one under the click.
+        if !placement.page.bounds(for: .mediaBox).contains(click),
+           let other = placeOtherPage(lines: lines, besides: placement, at: point, in: document) {
+            placement = other
+            click = point.applying(other.place)
+        }
         let page = placement.page
-        let click = point.applying(placement.place)
         guard page.bounds(for: .mediaBox).contains(click),
               let question = question(at: click, on: page) else { return nil }
         return make(question, on: page, placement: placement)
+    }
+
+    /// The page under `point` when `placement` placed another one shown beside or above it: placed from the lines
+    /// that lie off `placement`'s page, on the click's side of it. Nil when they don't place a page holding the point.
+    static func placeOtherPage(
+        lines: [QuestionLocator.Line], besides placement: PDFFigureSource.Placement, at point: CGPoint, in document: PDFDocument
+    ) -> PDFFigureSource.Placement? {
+        let shown = placement.page.bounds(for: .mediaBox).applying(placement.toScreen)
+        let toRight = point.x > shown.maxX, toLeft = point.x < shown.minX
+        let below = point.y > shown.maxY, above = point.y < shown.minY
+        let off = lines.filter { line in
+            let mid = CGPoint(x: line.rect.midX, y: line.rect.midY)
+            return (toRight && mid.x > shown.maxX) || (toLeft && mid.x < shown.minX)
+                || (below && mid.y > shown.maxY) || (above && mid.y < shown.minY)
+        }
+        guard off.count >= 3, let other = PDFFigureSource.place(lines: off, in: document), other.residual <= 4,
+              other.page !== placement.page,
+              other.page.bounds(for: .mediaBox).contains(point.applying(other.place)) else { return nil }
+        return other
     }
 
     /// The question the page point is in: the nearest label above it whose area (down to the next label of its
