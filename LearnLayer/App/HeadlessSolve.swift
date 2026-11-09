@@ -11,6 +11,7 @@ import SwiftUI
 
 /// Solves one exam item with no window and writes what the student would see.
 /// `-solveHeadless <pdfPath> <label> <outDir>` → outDir/result.json and outDir/figure.png.
+/// `-fresh` asks the model again instead of reusing a saved answer (and saves nothing).
 /// Same session as `-openQuestion` (reading, solve, figure choice, premade drawing); exits 0, or 1 with `error` set.
 enum HeadlessSolve {
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains("-solveHeadless") }
@@ -28,6 +29,8 @@ enum HeadlessSolve {
         var illustrationState: String?
         var answer: String?
         var stepTitles: [String] = []
+        /// Every part's answer, "label: answer", for questions with several parts.
+        var answers: [String] = []
         var model: String?
         var solvedByStrongerModel = false
         var elapsed = 0.0
@@ -85,6 +88,7 @@ enum HeadlessSolve {
         let output = URL(fileURLWithPath: arguments[index + 3], isDirectory: true)
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         var result = Result(pdf: arguments[index + 1], label: arguments[index + 2])
+        if arguments.contains("-fresh") { SolutionProvider.bypassCache = true }
         let start = Date()
         func finish(_ error: String? = nil) -> Never {
             result.error = error
@@ -153,6 +157,7 @@ enum HeadlessSolve {
             result.answer = part.answer.text
             result.stepTitles = part.cards.map { $0.map(\.title) } ?? part.steps
         }
+        result.answers = session.solution?.parts.map { "\($0.label): \($0.answer.text)" } ?? []
         switch session.solutionFigure {
         case nil:
             result.figureKind = "none"

@@ -57,16 +57,47 @@ describe("health and plans", () => {
 
   it("publishes prices from config", async () => {
     const response = await SELF.fetch("https://learnlayer.test/v1/plans");
-    const body = await response.json<{ plans: Array<{ id: string; monthlyPriceCents: number; yearlyPriceCents: number | null; monthlyRequestLimit: number; dailyRequestLimit: number }> }>();
+    const body = await response.json<{
+      currency: string;
+      taxIncluded: boolean;
+      plans: Array<{
+        id: string;
+        monthlyPriceCents: number;
+        yearlyPriceCents: number | null;
+        monthlyCreditLimit: number;
+        dailyCreditLimit: number;
+        weeklyCreditLimit: number | null;
+      }>;
+    }>();
+    expect(body.currency).toBe("USD"); // no cf-ipcountry in tests → USD
+    expect(body.taxIncluded).toBe(false);
+    expect((body as { taxMode?: string }).taxMode).toBe("external");
     expect(body.plans.map((plan) => plan.id)).toEqual(["free", "plus", "pro"]);
     const plus = body.plans.find((plan) => plan.id === "plus");
     expect(plus?.monthlyPriceCents).toBe(2000);
-    expect(plus?.yearlyPriceCents).toBeNull();
+    expect(plus?.yearlyPriceCents).toBeNull(); // closed in vitest bindings
     const pro = body.plans.find((plan) => plan.id === "pro");
     expect(pro?.monthlyPriceCents).toBe(5000);
-    expect(pro?.dailyRequestLimit).toBe(100);
     expect(pro?.yearlyPriceCents).toBe(48000);
-    expect(pro?.monthlyRequestLimit).toBe(1000);
+    expect(pro?.monthlyCreditLimit).toBe(1600);
+    expect(pro?.dailyCreditLimit).toBe(280);
+    expect(pro?.weeklyCreditLimit).toBe(560);
+  });
+
+  it("picks EUR with VAT included for a eurozone country", async () => {
+    const response = await SELF.fetch("https://learnlayer.test/v1/plans", { headers: { "cf-ipcountry": "PT" } });
+    const body = await response.json<{ currency: string; taxIncluded: boolean; taxMode: string }>();
+    expect(body.currency).toBe("EUR");
+    expect(body.taxIncluded).toBe(true);
+    expect(body.taxMode).toBe("internal");
+  });
+
+  it("publishes USD prices as tax-exclusive when currency=USD", async () => {
+    const response = await SELF.fetch("https://learnlayer.test/v1/plans?currency=USD");
+    const body = await response.json<{ currency: string; taxIncluded: boolean; taxMode: string }>();
+    expect(body.currency).toBe("USD");
+    expect(body.taxIncluded).toBe(false);
+    expect(body.taxMode).toBe("external");
   });
 });
 
@@ -105,7 +136,8 @@ describe("passwordless auth", () => {
     const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
     const account = await me.json<{ plan: { id: string }; usage: { monthlyLimit: number } }>();
     expect(account.plan.id).toBe("free");
-    expect(account.usage.monthlyLimit).toBe(2);
+    expect(account.usage.monthly.limitUsdMicros).toBe(4800);
+    expect(account.usage.monthlyLimit).toBe(1); // legacy: credits from micros
 
     const refreshed = await SELF.fetch("https://learnlayer.test/v1/auth/refresh", {
       method: "POST",
@@ -238,7 +270,8 @@ describe("plans, paddle, and the model proxy", () => {
     const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
     const body = await after.json<{ plan: { id: string }; usage: { monthlyLimit: number } }>();
     expect(body.plan.id).toBe("pro");
-    expect(body.usage.monthlyLimit).toBe(1000);
+    expect(body.usage.monthly.limitUsdMicros).toBe(16_000_000);
+    expect(body.usage.monthlyLimit).toBe(1600);
     const second = await SELF.fetch("https://learnlayer.test/v1/billing/checkout", {
       method: "POST",
       headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
@@ -319,7 +352,7 @@ describe("plans, paddle, and the model proxy", () => {
     expect(upstreamCalls - before).toBe(2);
   });
 
-  it("stops a free account on the monthly request limit", async () => {
+  it("stops a free account on the monthly credit limit", async () => {
     const tokens = await signIn("quota@example.com");
     for (let i = 0; i < 2; i++) {
       const ok = await chat(tokens.accessToken);
@@ -328,6 +361,28 @@ describe("plans, paddle, and the model proxy", () => {
     const blocked = await chat(tokens.accessToken);
     expect(blocked.status).toBe(402);
     expect(await blocked.json()).toMatchObject({ error: { code: "quota_monthly" } });
+  });
+
+  it("lets a continuation pass 10% over the monthly cap, but blocks a new one", async () => {
+    const tokens = await signIn("cont@example.com");
+    // FREE_MONTHLY_COST_MICROS=4800; Haiku estimate 3000, settle 1000.
+    // After two settled calls (2000 used): continuation 2000+3000 <= 5280, fresh 2000+3000 > 4800.
+    for (let i = 0; i < 2; i++) {
+      expect((await chat(tokens.accessToken)).status).toBe(200);
+    }
+    const cont = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${tokens.accessToken}`,
+        "content-type": "application/json",
+        "x-learnlayer-continuation": "1",
+      },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [], max_tokens: 20 }),
+    });
+    expect(cont.status).toBe(200);
+    const fresh = await chat(tokens.accessToken);
+    expect(fresh.status).toBe(402);
+    expect(await fresh.json()).toMatchObject({ error: { code: "quota_monthly" } });
   });
 
   it("passes a stream through and reads the usage chunk", async () => {

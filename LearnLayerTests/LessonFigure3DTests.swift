@@ -60,4 +60,39 @@ struct LessonFigure3DTests {
         #expect(!MascotLessonPrompt.user(doubt: nil, question: "Q", options: [:], optionLetters: [], subject: nil,
                                          work: "Step 1", hasPicture: true).contains("3D FIGURE"))
     }
+
+    /// The volume lesson of 8 Nov raised the solid on three of seven beats: each part rises once,
+    /// and a beat that would show again what was already shown leaves the figure in its place.
+    @Test func theFigureRisesOnlyWhenItShowsSomethingNew() throws {
+        let json = #"""
+        {"beats": [
+          {"kind": "explain", "say": "The curve is the top edge.", "show": [{"op": "highlight", "on": "figure3d", "label": "curve"}]},
+          {"kind": "explain", "say": "Each strip becomes a disc.", "show": [{"op": "highlight", "on": "figure3d", "label": "section"}]},
+          {"kind": "explain", "say": "Again, the disc.", "show": [{"op": "highlight", "on": "figure3d", "label": "section"}]},
+          {"kind": "explain", "say": "The area is pi x.", "show": [{"op": "highlight", "step": 2}]},
+          {"kind": "explain", "say": "Add the discs.", "show": [{"op": "highlight", "on": "figure3d", "label": "surface"}]},
+          {"kind": "explain", "say": "The curve again.", "show": [{"op": "highlight", "on": "figure3d", "label": "curve"}]}]}
+        """#
+        let beats = try MascotLesson.decode(from: json).sanitized().beats
+        let picker = LessonFigurePicker(plan: [], partIDs: ["curve", "section", "surface"])
+        let raised = beats.map { picker.figure(for: $0, step: nil)?.start.highlight }
+        #expect(raised == ["curve", "section", nil, nil, "surface", nil])
+    }
+
+    @Test func aCircuitReductionStillRisesOnEachStepThatJoinsParts() throws {
+        let json = #"{"beats": [{"kind": "explain", "say": "R1 and R2 are in series.", "show": [{"op": "highlight", "step": 1}]}]}"#
+        let beat = try #require(MascotLesson.decode(from: json).sanitized().beats.first)
+        let picker = LessonFigurePicker(plan: ["R1,R2", "R1,R2", "R1,R2,R3"], partIDs: ["R1", "R2", "R3"])
+        #expect(picker.figure(for: beat, step: 0)?.end == LessonFigure3D(highlight: "R1,R2"))
+        #expect(picker.figure(for: beat, step: 0) == nil)
+        #expect(picker.figure(for: beat, step: 1) == nil)
+        #expect(picker.figure(for: beat, step: 2)?.start == LessonFigure3D(highlight: "R1,R2,R3", join: "R1,R2"))
+    }
+
+    @Test func theLessonIsAskedForAFewFigureBeatsOnly() {
+        let message = MascotLessonPrompt.user(doubt: nil, question: "Q", options: [:], optionLetters: [], subject: nil,
+                                              work: "Step 1", hasPicture: false, figure3D: "Parts: curve, section")
+        #expect(message.contains("usually 2 or 3 beats"))
+        #expect(!message.contains("about half of the beats"))
+    }
 }

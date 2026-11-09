@@ -30,4 +30,20 @@ struct PDFPlacementTests {
         let twice = ["abcdefghijklmnopqrstuvwxyz0123", "abcdefghijklmnopqrstuvwxyz4567"]
         #expect(PDFFigureSource.lineMatch("abcdefghijklmnop", among: twice) == nil)
     }
+
+    /// The bounded score agrees with the full one wherever it matters (≥ 0.64), and is 0 below.
+    @Test func boundedSimilarityAgreesWithTheFullOne() {
+        let pairs = [
+            ("520sejaem3x3rtalquepai2131escrevaaicomocombin0linedas", page[0]),
+            ("matrizesaaeiecalculeopolinomiocaracterfsticodea", page[1]),
+            ("considereafuncaogdefinidaporfxigual", page[2]),
+            ("abcdefghijklmnopqrstuvwxyz0123", "abcdefghijklmnopqrstuvwxyz4567"),
+        ]
+        for (a, b) in pairs {
+            let key = PDFFigureSource.LineKey(a), other = PDFFigureSource.LineKey(b)
+            let full = PDFFigureSource.similarity(a, b)
+            let bounded = PDFFigureSource.boundedSimilarity(key.bytes, other.bytes, keyCounts: key.counts, otherCounts: other.counts)
+            #expect(full >= 0.64 ? abs(bounded - full) < 1e-9 : bounded == 0)
+        }
+    }
 }

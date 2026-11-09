@@ -211,8 +211,8 @@
         "badge": "",
         "reason": "Experimenta com exercícios reais.",
         "limits": [
-          "30",
-          "8"
+          "10",
+          "30"
         ],
         "cta": "Começar",
         "ctaAnnual": "Começar"
@@ -227,8 +227,8 @@
         "badge": "Recomendado",
         "reason": "Para estudar todos os dias.",
         "limits": [
-          "350",
-          "35"
+          "120",
+          "700"
         ],
         "cta": "Comprar Plus",
         "ctaAnnual": "Comprar Plus anual"
@@ -243,8 +243,8 @@
         "badge": "",
         "reason": "Para quem estuda muito.",
         "limits": [
-          "1 000",
-          "100"
+          "280",
+          "1600"
         ],
         "cta": "Comprar Pro",
         "ctaAnnual": "Comprar Pro anual"
@@ -282,10 +282,10 @@
       "Preços com IVA incluído. A Paddle é a revendedora oficial."
     ],
     "limits": "Ver todos os limites",
-    "vat": "Preços com IVA incluído. Cancelas quando quiseres.",
+    "vat": "IVA incluído na UE. Fora da UE os impostos somam-se no checkout. Cancelas quando quiseres.",
     "limitLabels": [
-      "Explicações por mês",
-      "Por dia"
+      "Créditos / dia",
+      "Créditos / mês"
     ]
   },
   "faq": {
@@ -675,7 +675,7 @@
     "free": "Grátis",
     "paid": "Pago",
     "usage": "Uso",
-    "explanations": "{used} de {limit} explicações este mês",
+    "explanations": "{used} de {limit} créditos este mês",
     "daily": "{used} de {limit} hoje",
     "manage": "Gerir subscrição",
     "upgrade": "Passar para o plano de 20 €/mês",
@@ -703,11 +703,11 @@
     "yearlyNote": "Ainda não está à venda.",
     "buy": "Continuar",
     "yearlyClosed": "O plano anual ainda não está à venda.",
-    "vat": "IVA incluído. A cobrança é da Paddle, em sandbox até o domínio existir.",
+    "vat": "Na UE o IVA está incluído. Fora da UE os impostos somam-se no checkout. A cobrança é da Paddle.",
     "month": "Mensal",
     "year": "Anual",
-    "limitsPlus": "350 explicações por mês, 35 por dia.",
-    "limitsPro": "1 000 explicações por mês, 100 por dia.",
+    "limitsPlus": "700 créditos por mês, 250 por semana, 120 por dia.",
+    "limitsPro": "1 600 créditos por mês, 560 por semana, 280 por dia.",
     "perYear": "/ano"
   },
   "downloadPage": {

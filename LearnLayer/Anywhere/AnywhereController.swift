@@ -204,13 +204,16 @@ final class AnywhereController {
             self.panel?.ignoresMouseEvents = true
         }
         // Reading another app's tree can take a moment: off the main thread.
+        let clock = StageClock()
         Task.detached(priority: .userInitiated) {
             // ⌥-click with the stage open: ordering it out takes a moment in the window
             // server, and until then the point (and the picture of the window) is the stage's,
             // so the click read nothing and only seemed to close the panel.
-            if let panelNumber { ScreenGrab.waitUntilGone(windowNumber: panelNumber) }
+            if let panelNumber { ScreenGrab.waitUntilGone(windowNumber: panelNumber); clock.mark("panel gone") }
             // ⌥-click on selected text explains that text.
-            if let selection = AccessibilityReader.selection(), selection.frame.insetBy(dx: -6, dy: -6).contains(point) {
+            let selected = AccessibilityReader.selection()
+            clock.mark("selection")
+            if let selection = selected, selection.frame.insetBy(dx: -6, dy: -6).contains(point) {
                 await MainActor.run {
                     isDone = true
                     guard generation == self.clickGeneration else { return }
@@ -220,21 +223,21 @@ final class AnywhereController {
                 }
                 return
             }
-            var found = AccessibilityReader.question(at: point)
-            regionLog.info("click \(point.x, privacy: .public),\(point.y, privacy: .public) accessibility read=\(found != nil, privacy: .public) chars=\(found?.text.count ?? 0, privacy: .public) frame=\(String(describing: found?.frame), privacy: .public)")
             // With Screen Recording allowed, a picture of the window (read on
             // the Mac, never sent whole) tells where the question starts and
             // ends and whether it has a figure; only that region goes to the
             // model, and only when its text isn't enough.
+            var found: ScreenQuestion?
             var images: [Data] = []
             var hasFigure = false
             var shown: (picture: Data, frame: CGRect)?
             var reading: PictureReading?
             var pdf: PDFQuestionRead?
-            if ScreenGrab.isAllowed, let window = ScreenGrab.windowPicture(at: point) {
-                let wantsFigure = (found?.hasImage ?? false) || ScreenGrab.mentionsFigure(found?.text ?? "")
+            let window = ScreenGrab.isAllowed ? ScreenGrab.windowPicture(at: point) : nil
+            clock.mark("window picture")
+            if let window {
                 // A PDF in the window: the question comes from the file itself, found from where the click fell.
-                pdf = Self.pdfQuestion(in: window, at: point)
+                pdf = Self.pdfQuestion(in: window, at: point, clock: clock)
                 if let read = pdf {
                     found = ScreenQuestion(
                         text: read.exam.text, frame: read.screenFrame, appName: window.owner, bundleID: nil,
@@ -243,6 +246,15 @@ final class AnywhereController {
                     images = read.modelImages
                     hasFigure = read.hasFigure
                 }
+            }
+            // The app's own text, unless the PDF gave the question (Preview's tree of a page is slow to read, and unused then).
+            if pdf == nil {
+                found = AccessibilityReader.question(at: point)
+                clock.mark("accessibility")
+                regionLog.info("click \(point.x, privacy: .public),\(point.y, privacy: .public) accessibility read=\(found != nil, privacy: .public) chars=\(found?.text.count ?? 0, privacy: .public) frame=\(String(describing: found?.frame), privacy: .public)")
+            }
+            if let window {
+                let wantsFigure = (found?.hasImage ?? false) || ScreenGrab.mentionsFigure(found?.text ?? "")
                 if pdf == nil, let region = QuestionLocator.locate(
                     in: window.image, window: window.frame, at: point, known: found?.frame, wantsFigure: wantsFigure, accurate: found == nil
                 ) {
@@ -275,12 +287,16 @@ final class AnywhereController {
                 }
             }
             let question = found, pictures = images, isPicture = hasFigure, display = shown, picture = reading, fromPDF = pdf
+            clock.mark("region")
             await MainActor.run {
                 isDone = true
+                clock.mark("to main")
                 guard generation == self.clickGeneration else { return }
                 self.show(on: screen)
                 self.panel?.ignoresMouseEvents = false
                 self.opened(question, images: pictures, isPicture: isPicture, shown: display, reading: picture, pdf: fromPDF, at: point, on: screen)
+                clock.mark("opened")
+                regionLog.info("click timing \(clock.summary, privacy: .public)")
             }
         }
     }
@@ -421,14 +437,19 @@ final class AnywhereController {
 
     /// The PDF behind the window under `point`, with the question the click fell in read from it. The last PDF
     /// opened is kept, so its pages' text and vectors are not read again on the next click.
-    private nonisolated static func pdfQuestion(in window: (image: CGImage, frame: CGRect, owner: String), at point: CGPoint) -> PDFQuestionRead? {
+    private nonisolated static func pdfQuestion(
+        in window: (image: CGImage, frame: CGRect, owner: String), at point: CGPoint, clock: StageClock? = nil
+    ) -> PDFQuestionRead? {
         guard let url = PDFFigureSource.documentURL(ofWindowAt: point), let document = openDocument(url) else {
             regionLog.info("pdf question: no PDF behind the window")
             return nil
         }
+        clock?.mark("pdf file")
         let lines = QuestionLocator.readLines(QuestionLocator.opaque(window.image), size: window.frame.size, accurate: false).map {
             QuestionLocator.Line(text: $0.text, rect: $0.rect.offsetBy(dx: window.frame.minX, dy: window.frame.minY))
         }
+        clock?.mark("lines")
+        defer { clock?.mark("pdf question") }
         guard let read = PDFQuestionRead.read(lines: lines, at: point, in: document) else {
             regionLog.info("pdf question: \(url.lastPathComponent, privacy: .public) read \(lines.count, privacy: .public) lines, not placed or no question under the click (\(PDFFigureSource.diagnostic, privacy: .public))")
             return nil
@@ -1275,5 +1296,25 @@ nonisolated enum ScreenGrab {
               let source = CGImageSourceCreateWithData(data as CFData, nil)
         else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    }
+}
+
+/// How long each step of a ⌥-click took, for the log ("window picture 412 · lines 80 · … · total 640 ms").
+nonisolated final class StageClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private let start = Date()
+    private var last = Date()
+    private var parts: [String] = []
+
+    func mark(_ name: String) {
+        lock.lock(); defer { lock.unlock() }
+        let now = Date()
+        parts.append("\(name) \(Int(now.timeIntervalSince(last) * 1000))")
+        last = now
+    }
+
+    var summary: String {
+        lock.lock(); defer { lock.unlock() }
+        return parts.joined(separator: " · ") + " · total \(Int(Date().timeIntervalSince(start) * 1000)) ms"
     }
 }

@@ -62,6 +62,9 @@ struct OpenRouterSpeech: Sendable {
         request.setValue("LearnLayer", forHTTPHeaderField: "X-Title")
         if transport.kind == .backend {
             request.setValue("speech", forHTTPHeaderField: "X-LearnLayer-Purpose")
+            if OpenRouterClient.continuesExplanation {
+                request.setValue("1", forHTTPHeaderField: "X-LearnLayer-Continuation")
+            }
         }
         let body = OpenRouterSpeechRequest.json(
             model: model,

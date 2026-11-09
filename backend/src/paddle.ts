@@ -1,4 +1,4 @@
-import type { AppConfig } from "./config";
+import type { AppConfig, Currency } from "./config";
 import type { Env, PaidPlanId, Repo, Subscription } from "./types";
 
 export interface CheckoutResult {
@@ -24,11 +24,13 @@ export async function createCheckout(
   user: { id: string; email: string },
   interval: "month" | "year",
   plan: PaidPlanId = "plus",
+  currency: Currency = "EUR",
 ): Promise<CheckoutResult> {
   const none = { url: null, stub: false, unpriced: false, misconfigured: false, transactionId: null };
-  if (interval === "year" && config.plans[plan].yearlyPriceCents == null) return { ...none, unpriced: true };
+  const priced = config.plans[plan].prices[currency];
+  if (interval === "year" && priced.year == null) return { ...none, unpriced: true };
   if (!isSandboxPaddle(env)) return { ...none, misconfigured: true };
-  const priceId = priceFor(env, plan, interval);
+  const priceId = priceFor(env, plan, interval, currency);
   if (!env.PADDLE_API_KEY || !priceId) return { ...none, stub: true };
   const response = await fetch(`${paddleBase(env)}/transactions`, {
     method: "POST",
@@ -51,16 +53,37 @@ export async function createCheckout(
   return { ...none, url, transactionId, misconfigured: transactionId == null };
 }
 
-export function priceFor(env: Env, plan: PaidPlanId, interval: "month" | "year"): string | undefined {
+export function priceFor(
+  env: Env,
+  plan: PaidPlanId,
+  interval: "month" | "year",
+  currency: Currency = "EUR",
+): string | undefined {
+  if (currency === "USD") {
+    if (plan === "pro") return interval === "year" ? env.PADDLE_PRICE_USD_PRO_YEARLY : env.PADDLE_PRICE_USD_PRO_MONTHLY;
+    return interval === "year" ? env.PADDLE_PRICE_USD_YEARLY : env.PADDLE_PRICE_USD_MONTHLY;
+  }
   if (plan === "pro") return interval === "year" ? env.PADDLE_PRICE_PRO_YEARLY : env.PADDLE_PRICE_PRO_MONTHLY;
   return interval === "year" ? env.PADDLE_PRICE_YEARLY : env.PADDLE_PRICE_MONTHLY;
 }
 
-/** Which plan a Paddle price id buys. Unknown prices keep what the account had, or Plus. */
+/** Which plan a Paddle price id buys. Unknown prices keep what the account had, or Plus. Maps all 8 EUR+USD ids. */
 export function planForPrice(env: Env, priceId: string | undefined): PaidPlanId | null {
   if (!priceId) return null;
-  if (priceId === env.PADDLE_PRICE_PRO_MONTHLY || priceId === env.PADDLE_PRICE_PRO_YEARLY) return "pro";
-  if (priceId === env.PADDLE_PRICE_MONTHLY || priceId === env.PADDLE_PRICE_YEARLY) return "plus";
+  const pro = [
+    env.PADDLE_PRICE_PRO_MONTHLY,
+    env.PADDLE_PRICE_PRO_YEARLY,
+    env.PADDLE_PRICE_USD_PRO_MONTHLY,
+    env.PADDLE_PRICE_USD_PRO_YEARLY,
+  ];
+  const plus = [
+    env.PADDLE_PRICE_MONTHLY,
+    env.PADDLE_PRICE_YEARLY,
+    env.PADDLE_PRICE_USD_MONTHLY,
+    env.PADDLE_PRICE_USD_YEARLY,
+  ];
+  if (pro.includes(priceId)) return "pro";
+  if (plus.includes(priceId)) return "plus";
   return null;
 }
 

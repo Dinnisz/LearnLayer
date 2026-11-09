@@ -14,6 +14,10 @@ import PDFKit
 ///   -timeRead <pdf path> <label> [<label>...]
 ///   -timeReadNoCache     neither the fast-questions cache nor the Mac's in-memory readings are used
 ///   -timeReadLocalOnly   no cloud call (only the Mac's reading)
+///   -timeReadCloudOnly   no reading on the Mac (only the cloud's), to check the cloud's fallback
+///   -timeReadClicks <page>  a ⌥-click at several points of each part of that page: point → part chosen
+///   -timeReadScreen <png> <x,y>...  a ⌥-click's own path on a screenshot of the whole main display (2× pixels):
+///                        Vision's lines, the page placed, the point brought back to it → part chosen, with timings
 ///   -timeReadPrefetch    first read the PDF ahead as opening it does (`DocumentPreread`), then time the labels
 ///                        (each should be a cache hit)
 ///   -costCap <dollars>   this launch stops spending once it has spent that
@@ -26,6 +30,7 @@ enum TimeRead {
         guard let index = arguments.firstIndex(of: "-timeRead") else { return nil }
         let values = arguments[(index + 1)...].prefix { !$0.hasPrefix("-") }
         guard let path = values.first, values.count >= 2 else { return nil }
+        // «-timeRead <pdf> clicks -timeReadClicks <page>»: no label to time.
         return (path, Array(values.dropFirst()))
     }
 
@@ -54,11 +59,22 @@ enum TimeRead {
             LocalQuestionReader.bypassesCache = true
         }
         if arguments.contains("-timeReadLocalOnly") { FastTranscription.isEnabled = false }
+        if arguments.contains("-timeReadCloudOnly") { LocalQuestionReader.isEnabled = false }
         print("timeRead: \(path) · local reader \(LocalQuestionReader.isEnabled && FormulaReader.isAvailable ? "on" : "off") · cloud \(FastTranscription.isAvailable ? FastTranscription.model : "off") · cache \(noCache ? "bypassed" : "used")")
         if arguments.contains("-timeReadPrefetch") {
             await prefetch(document, firstLabel: labels[0])
         }
-        for label in labels {
+        if let index = arguments.firstIndex(of: "-timeReadPlace"), index + 1 < arguments.count, let number = Int(arguments[index + 1]) {
+            timePlace(document, pageIndex: number - 1)
+        }
+        if let index = arguments.firstIndex(of: "-timeReadClicks"), index + 1 < arguments.count, let number = Int(arguments[index + 1]) {
+            clicks(document, pageIndex: number - 1)
+        }
+        if let index = arguments.firstIndex(of: "-timeReadScreen"), index + 1 < arguments.count {
+            let points = arguments[(index + 2)...].prefix { !$0.hasPrefix("-") }
+            screen(arguments[index + 1], points: Array(points), in: document)
+        }
+        for label in labels where label != "clicks" {
             for pass in ["cold", "warm"] {
                 await time(label, pass: pass, in: document)
             }
@@ -82,6 +98,98 @@ enum TimeRead {
         ))
     }
 
+    /// `-timeReadPlace <page>`: how long placing that page under a click takes (`PDFFigureSource.place`, every page of
+    /// the PDF searched), from its own lines as the Mac would read them off a screen at 1.4 points per unit.
+    private static func timePlace(_ document: PDFDocument, pageIndex: Int) {
+        guard let page = document.page(at: pageIndex), let whole = page.selection(for: page.bounds(for: .mediaBox)) else { return }
+        let height = page.bounds(for: .mediaBox).height
+        let lines = whole.selectionsByLine().compactMap { line -> QuestionLocator.Line? in
+            let rect = line.bounds(for: page), text = line.string ?? ""
+            guard rect.width > 8, !text.isEmpty else { return nil }
+            let screen = CGRect(x: 100 + rect.minX * 1.4, y: 80 + (height - rect.maxY) * 1.4, width: rect.width * 1.4, height: rect.height * 1.4)
+            return QuestionLocator.Line(text: text, rect: screen)
+        }
+        for pass in ["cold", "warm"] {
+            let start = Date()
+            let placement = PDFFigureSource.place(lines: lines, in: document)
+            print("[place \(pass)] \(ms(since: start)) · \(lines.count) lines · page \(placement.map { document.index(for: $0.page) + 1 } ?? -1) · anchors \(placement?.anchors ?? 0) · residual \(placement.map { String(format: "%.2f", $0.residual) } ?? "-")")
+        }
+    }
+
+    /// `-timeReadClicks <page>`: a ⌥-click on each part of that page, at its label, the middle of its words, just past
+    /// the end of its line, a fraction's top and bottom rows, and the gap beside it, sent the way a click on a screen is
+    /// (the page's own lines at 1.4 points per unit, placed, the point brought back to the page). Prints point → part.
+    private static func clicks(_ document: PDFDocument, pageIndex: Int) {
+        guard let page = document.page(at: pageIndex), let whole = page.selection(for: page.bounds(for: .mediaBox)) else { return }
+        let height = page.bounds(for: .mediaBox).height
+        func screen(_ point: CGPoint) -> CGPoint { CGPoint(x: 100 + point.x * 1.4, y: 80 + (height - point.y) * 1.4) }
+        let lines = whole.selectionsByLine().compactMap { line -> QuestionLocator.Line? in
+            let rect = line.bounds(for: page), text = line.string ?? ""
+            guard rect.width > 8, !text.isEmpty else { return nil }
+            return QuestionLocator.Line(text: text, rect: CGRect(origin: screen(CGPoint(x: rect.minX, y: rect.maxY)), size: CGSize(width: rect.width * 1.4, height: rect.height * 1.4)))
+        }
+        let all = QuestionDetector.questions(on: page)
+        let parts = all.filter { $0.label != $0.group }
+        let typical = PDFQuestionRead.typicalLabelHeight(all)
+        let pageLines = PDFQuestionRead.pageLines(on: page)
+        var wrong = 0, total = 0
+        print("clicks: page \(pageIndex + 1) · \(parts.count) parts")
+        for part in parts {
+            let label = PDFQuestionRead.lineBox(part.labelBounds, typical: typical)
+            let area = PDFQuestionRead.questionArea(of: part, among: all, on: page)
+            let words = pageLines.filter { area.contains(CGPoint(x: $0.midX, y: $0.midY)) }.reduce(label) { $0.union($1) }
+            let others = all.filter { $0.label != part.label && $0.label != $0.group }.map { PDFQuestionRead.lineBox($0.labelBounds, typical: typical) }
+            let besideRight = others.filter { $0.minX > label.maxX + 40 && abs($0.midY - label.midY) < typical * 2.5 }.map(\.minX).min()
+            var points: [(String, CGPoint)] = [
+                ("label", CGPoint(x: label.minX + 2, y: label.midY)),
+                ("formula middle", CGPoint(x: (label.maxX + words.maxX) / 2, y: label.midY)),
+                ("end of line +8", CGPoint(x: words.maxX + 8, y: label.midY)),
+                ("row top", CGPoint(x: (label.maxX + words.maxX) / 2, y: min(words.maxY, area.maxY) - 1.5)),
+                ("row bottom", CGPoint(x: (label.maxX + words.maxX) / 2, y: max(words.minY, area.minY) + 1.5)),
+            ]
+            if let right = besideRight {
+                // The gap between the columns: its nearer third to this part.
+                points.append(("gap, nearer third", CGPoint(x: words.maxX + (right - words.maxX) / 3, y: label.midY)))
+            }
+            if let left = others.filter({ $0.maxX < label.minX - 40 && abs($0.midY - label.midY) < typical * 2.5 }).max(by: { $0.minX < $1.minX }) {
+                // From the right column, the gap's third nearer this part's label.
+                let leftWords = pageLines.filter { $0.minX >= left.minX - 1 && $0.maxX < label.minX - 10 && abs($0.midY - left.midY) < typical }.map(\.maxX).max() ?? left.maxX
+                points.append(("gap, nearer third", CGPoint(x: label.minX - (label.minX - leftWords) / 3, y: label.midY)))
+            }
+            for (name, point) in points {
+                total += 1
+                let read = PDFQuestionRead.read(lines: lines, at: screen(point), in: document)
+                let chosen = read?.exam.label ?? "none"
+                let ok = chosen == part.label
+                if !ok { wrong += 1 }
+                print(String(format: "click %@ · %@ (%.0f, %.0f) → %@%@", part.label, name, point.x, point.y, chosen, ok ? "" : "  ✗"))
+            }
+        }
+        print("clicks: \(total - wrong)/\(total) on the part clicked")
+    }
+
+    /// `-timeReadScreen`: the screenshot read as `AnywhereController.pdfQuestion` reads a window's picture.
+    private static func screen(_ path: String, points: [String], in document: PDFDocument) {
+        let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        guard let image = ScreenGrab.decodedPicture(at: url) else { print("screen: can't read \(path)"); return }
+        let size = CGSize(width: CGFloat(image.width) / 2, height: CGFloat(image.height) / 2)
+        var start = Date()
+        let lines = QuestionLocator.readLines(QuestionLocator.opaque(image), size: size, accurate: false)
+        print("screen: \(lines.count) lines read in \(ms(since: start))")
+        start = Date()
+        guard let placement = PDFFigureSource.place(lines: lines, in: document) else { print("screen: not placed (\(PDFFigureSource.diagnostic))"); return }
+        print(String(format: "screen: placed page %d in %@ · residual %.2f · anchors %d · %.3f units/pt", document.index(for: placement.page) + 1, ms(since: start), placement.residual, placement.anchors, placement.pageUnitsPerPoint))
+        for text in points {
+            let parts = text.split(separator: ",").compactMap { Double($0) }
+            guard parts.count == 2 else { continue }
+            let point = CGPoint(x: parts[0], y: parts[1])
+            let page = point.applying(placement.place)
+            start = Date()
+            let read = PDFQuestionRead.read(lines: lines, at: point, in: document)
+            print(String(format: "screen click (%.0f, %.0f) → page (%.1f, %.1f) → %@ · %@", point.x, point.y, page.x, page.y, read?.exam.label ?? "none", ms(since: start)))
+        }
+    }
+
     private static func ms(since start: Date) -> String { "\(Int(Date().timeIntervalSince(start) * 1000)) ms" }
     private static func ms(_ value: Double?) -> String { value.map { "\(Int($0)) ms" } ?? "-" }
 
@@ -101,6 +209,14 @@ enum TimeRead {
             return
         }
         print("\(tag) build (text layer, crop, images): \(ms(since: start))")
+        if let dir = ProcessInfo.processInfo.environment["LL_DUMP_DIR"] {
+            print("\(tag) area \(read.modelRegions.map { NSStringFromRect($0) }) · label \(NSStringFromRect(question.labelBounds))")
+            print("\(tag) exam text: \(read.exam.text.replacingOccurrences(of: "\n", with: " ⏎ "))")
+            for (index, image) in read.modelImages.enumerated() {
+                try? image.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(fold(label))-\(pass)-\(index).jpg"))
+            }
+            if let crop = read.crop { try? crop.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(fold(label))-crop.png")) }
+        }
         start = Date()
         let text = read.exam.text
         let reasons = [

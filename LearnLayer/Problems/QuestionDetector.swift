@@ -123,9 +123,12 @@ enum QuestionDetector {
         (.top, QuestionLabels.midLineOrdinalExpression),
         // (a)   a)   PDF text often uses U+00A0 after the label, not ASCII space.
         // (i)   (ii)   (iv) as well, kept only when they run as a roman sequence.
-        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-h]|"# + romanSubPattern + #")\))\s+"#)),
+        // j) … q): a letter past h is kept only after the letter before it (`inLetterSequence`).
+        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?([a-z]|"# + romanSubPattern + #")\))\s+"#)),
         // (f)x+cos x   (i)ex: a part in a grid of formulas, its formula set right against the label.
-        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(([a-i])\))(?=[\p{L}\d(|√])"#)),
+        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(([a-z])\))(?=[\p{L}\d(|√])"#)),
+        // g)3 √x−1   i)3 √x2: a TeX grid's label with a root's index glued on. Kept only inside a run of letters.
+        (.sub, try! NSRegularExpression(pattern: #"(?m)^[ \t]*(([a-z])\))(?=[\d√(|])"#)),
     ]
     /// Lower-case roman part numbers, i to x; none of them is a letter a–h.
     static let romanSubPattern = "i{1,3}|iv|vi{0,3}|ix|x"
@@ -142,12 +145,34 @@ enum QuestionDetector {
         let values = numbers.map(romanSubValue)
         return values.enumerated().map { index, value in
             guard let value else { return true }
-            // "(i)" after "(h)" is the ninth letter, not the first roman number.
+            // "(i)" after "(h)" is the ninth letter, not the first roman number; "v)" after "u)", "x)" after "w)" too.
             if value == 1, numbers.prefix(index).contains("h") { return true }
+            if value == 5, numbers.prefix(index).contains("u") { return true }
+            if value == 10, numbers.prefix(index).contains("w") { return true }
             if value == 1 { return values.dropFirst(index + 1).contains(2) }
             return values.prefix(index).contains(value - 1)
         }
     }
+    /// Whether each part letter belongs to a run "a)", "b)", …: a–h always (as before), a letter past h only when
+    /// the letter before it is on the page before it ("j)" after "i)"), and a label glued to its formula ("g)3 √x")
+    /// only when the letter before it is there too (or it is "a)" with "b)" after it). Roman numbers are left to
+    /// `inRomanSequence`; "i)" after "h)", "v)" after "u)", "x)" after "w)" are letters.
+    static func inLetterSequence(_ numbers: [String], glued: [Bool]) -> [Bool] {
+        numbers.enumerated().map { index, number in
+            guard number.count == 1, let letter = number.unicodeScalars.first, ("a"..."z").contains(letter) else { return true }
+            let before = numbers.prefix(index)
+            let previous = letter == "a" ? nil : String(UnicodeScalar(letter.value - 1)!)
+            let follows = previous.map { before.contains($0) } ?? numbers.dropFirst(index + 1).contains("b")
+            let isGlued = index < glued.count && glued[index]
+            if romanSubValue(number) != nil {
+                // "i", "v", "x": roman numbers unless the letter before is there.
+                return isGlued ? follows : true
+            }
+            if isGlued { return follows }
+            return letter <= "h" || follows
+        }
+    }
+
     private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PART|Part)\s+([IVX]+|[A-D])\b|^[ \t]*([IVX]+)\s+-\s"#)
     /// The marking scheme at the end of a paper ("COTAÇÕES"): a table of labels, not questions.
     private static let scoresPattern = try! NSRegularExpression(pattern: #"COTAÇÕES|Cotação \(em pontos\)|Cotações"#)
@@ -185,13 +210,21 @@ enum QuestionDetector {
         }
         let subs = marks.indices.filter { marks[$0].kind == .sub }
         let romanKept = inRomanSequence(subs.map { marks[$0].number })
-        let strayRoman = Set(zip(subs, romanKept).filter { !$0.1 }.map(\.0))
+        let glued = subs.map { index -> Bool in
+            let range = marks[index].labelRange
+            let after = NSMaxRange(range)
+            return !text.substring(with: range).hasPrefix("(") && after < text.length
+                && !CharacterSet.whitespacesAndNewlines.contains(UnicodeScalar(text.character(at: after)) ?? " ")
+        }
+        let letterKept = inLetterSequence(subs.map { marks[$0].number }, glued: glued)
+        let strayRoman = Set(subs.indices.filter { !romanKept[$0] || !letterKept[$0] }.map { subs[$0] })
         marks = marks.indices.filter { !strayRoman.contains($0) }.map { marks[$0] }
         marks = withoutOptions(marks, in: text, separated: visual.breaks)
         // "13." over items in alternative isn't a question, but it still ends the one before.
         let alternativeHeadings = marks.enumerated().filter { index, mark in
             mark.kind == .top && index + 1 < marks.count && marks[index + 1].kind == .alternative && marks[index + 1].number == mark.number
         }.map(\.element.location)
+        marks = withoutMidLineNumbers(marks, on: page)
         marks = withoutRepeatedLabels(marks, in: text)
         marks = marks.map { placed($0, in: text, on: page) }
         guard !marks.isEmpty else { return [] }
@@ -250,6 +283,7 @@ enum QuestionDetector {
         }
 
         if let columns {
+            labelled = withGridOwners(labelled, in: columns, on: page)
             return withGroups(
                 columnQuestions(labelled, in: columns, on: page, pageIndex: pageIndex, carried: carried), carried: carried
             )
@@ -369,6 +403,42 @@ enum QuestionDetector {
         return PDFColumns.layout(lines: lines, pageWidth: Double(media.width))
     }
 
+    /// A grid of parts set across both columns under one statement («1. Resolva…» over a)–h) and i)–q)): read column
+    /// by column, the right column's parts come after the next question («2.») in the left one and were taken for its
+    /// parts. A part level with a part of the left column, whose letter comes after it, is a part of that one's question.
+    private static func withGridOwners(
+        _ labelled: [(mark: Mark, label: String, group: String)], in layout: PDFColumns.Layout, on page: PDFPage
+    ) -> [(mark: Mark, label: String, group: String)] {
+        let boxes = labelled.map { page.selection(for: $0.mark.labelRange)?.bounds(for: page) }
+        var out = labelled
+        // The question the last right-column part was given, and that part's letter: the next letter follows it.
+        var previous: (top: String, group: String, number: String)?
+        for (index, item) in labelled.enumerated() {
+            guard item.mark.kind == .sub, let box = boxes[index], layout.column(of: Double(box.midX)) == 1 else {
+                if item.mark.kind != .sub { previous = nil }
+                continue
+            }
+            let level = labelled.indices.first { other in
+                guard labelled[other].mark.kind == .sub, let rect = boxes[other], layout.column(of: Double(rect.midX)) == 0 else { return false }
+                return abs(rect.midY - box.midY) < max(4, min(rect.height, box.height) * 0.6) && labelled[other].mark.number < item.mark.number
+            }
+            var owner: (top: String, group: String)?
+            if let level {
+                owner = (String(labelled[level].label.prefix { $0 != "(" }), labelled[level].group)
+            } else if let previous, let last = previous.number.unicodeScalars.first, let this = item.mark.number.unicodeScalars.first,
+                      item.mark.number.count == 1, this.value == last.value + 1 {
+                // Under the left column's last row: the letter after the part above it.
+                owner = (previous.top, previous.group)
+            }
+            if let owner, owner.group != item.group {
+                out[index] = (item.mark, "\(owner.top)(\(item.mark.number))", owner.group)
+            }
+            let kept = out[index]
+            previous = (String(kept.label.prefix { $0 != "(" }), kept.group, item.mark.number)
+        }
+        return out
+    }
+
     /// Questions of a two-column page. Each runs from its label down to the next label in the
     /// same column (or the column's last line), so what the text layer stores between the columns
     /// does not matter, and one column's text is never mixed into the other's.
@@ -430,7 +500,7 @@ enum QuestionDetector {
         return ends.filter { $0 > start }.min() ?? text.length
     }
 
-    private static let subSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(?:[a-h]|"# + romanSubPattern + #")\))\s+"#)
+    private static let subSiblingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(\(?(?:[a-z]|"# + romanSubPattern + #")\))(?:\s+|(?=[\d√(|]))"#)
 
     /// The numbered or decimal item this alínea continues, when marks are in order.
     private static func owningTop(before location: Int, in marks: [Mark], text: NSString) -> String? {
@@ -495,6 +565,17 @@ enum QuestionDetector {
             }
         }
         return found
+    }
+
+    /// A number the text layer stores at the start of a line that the page prints after other words on its line:
+    /// «3.» of «x0 = 2/3.», a fraction's denominator and its full stop (CDI sheet 1, question 3). Not a question: kept,
+    /// it hid the real «3.» as a repeat, and question 3's parts were labelled 2(a)…
+    private static func withoutMidLineNumbers(_ marks: [Mark], on page: PDFPage) -> [Mark] {
+        marks.filter { mark in
+            guard mark.kind == .top, let box = page.selection(for: mark.labelRange)?.bounds(for: page), box.width > 0 else { return true }
+            let before = CGRect(x: box.minX - 14, y: box.minY + box.height * 0.2, width: 13, height: box.height * 0.6)
+            return (page.selection(for: before)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
     }
 
     /// A numbered list inside a statement ("Procedimento: 1. Marcaram-se…")

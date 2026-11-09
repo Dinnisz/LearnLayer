@@ -219,7 +219,7 @@ describe("atomic quota and webhook dedupe", () => {
   it("never lets parallel requests overshoot the quota", async () => {
     const repo = new MemoryRepo();
     await repo.insertUser({ id: "u", email: "u@example.com", displayName: null, createdAt: new Date() });
-    const limits = { dailyRequests: 100, monthlyRequests: 3, monthlyCostMicros: 1_000_000, perMailbox: false };
+    const limits = { dailyCostMicros: 1_000_000, weeklyCostMicros: null, monthlyCostMicros: 30, dailyRequestBackstop: 100, perMailbox: false };
     const results = await Promise.all(Array.from({ length: 10 }, (_, i) => repo.reserveUsage(entry(`e${i}`, "u"), limits, new Date())));
     expect(results.filter((r) => r === null)).toHaveLength(3);
     expect(repo.usage).toHaveLength(3);
@@ -227,9 +227,9 @@ describe("atomic quota and webhook dedupe", () => {
 
   it("counts the cost limit with the new request included", async () => {
     const repo = new MemoryRepo();
-    const limits = { dailyRequests: 100, monthlyRequests: 100, monthlyCostMicros: 15, perMailbox: false };
+    const limits = { dailyCostMicros: 1_000_000, weeklyCostMicros: null, monthlyCostMicros: 15, dailyRequestBackstop: 100, perMailbox: false };
     expect(await repo.reserveUsage(entry("a", "u"), limits, new Date())).toBeNull();
-    expect(await repo.reserveUsage(entry("b", "u"), limits, new Date())).toBe("quota_cost");
+    expect(await repo.reserveUsage(entry("b", "u"), limits, new Date())).toBe("quota_monthly");
   });
 
   it("claims an event once and frees the claim if applying failed", async () => {
