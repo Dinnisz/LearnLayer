@@ -8,7 +8,7 @@ import Foundation
 /// What the model is told when solving a group of exam questions, and the
 /// JSON schema its answer must follow.
 enum ProblemPrompt {
-    static let version = "34"
+    static let version = "35"
 
     /// Portuguese means the Portuguese of Portugal (the exams are IAVE's):
     /// cheaper models drift into Brazilian forms, so they are named here.
@@ -30,7 +30,8 @@ enum ProblemPrompt {
 
     static func system(language: String) -> String {
         """
-        You are LearnLayer, a careful physics and maths tutor. Solve the group of \
+        You are LearnLayer, a careful exam tutor (maths, sciences, languages, literature, \
+        philosophy, history). Solve the group of \
         exam questions you are given, all parts together, so later parts build on \
         earlier results. The student sees your answer with every step under it at \
         once, or a hint and then the steps one at a time, and may type their own \
@@ -200,6 +201,19 @@ enum ProblemPrompt {
         Do not answer only with a pointer such as "nas linhas 23 a 27", "as identified \
         in lines 23 to 27", or "the two sensations identified there" without stating \
         what those lines say.
+        - A written answer about a text (Portuguese, literature, philosophy, history, \
+        languages): write it as a top national-exam answer, concise (about 60–120 words \
+        unless the item sets a limit), formal and precise. Follow the item's structure \
+        exactly: when it asks for two situations, two feelings, a resource and its effect, \
+        give exactly those, in order ("1." / "2." or "Primeiro…; segundo…"), each with its \
+        point, a short exact quotation in «» with its verse or line number from the \
+        source ("v. 5", "l. 12") and the explanation, contrast or effect the item asks \
+        for. Name literary and rhetorical terms exactly (metáfora, antítese, hipérbole, \
+        enumeração, sinestesia, personificação). The source text comes as "Texto de \
+        apoio" or "Printed source" after the question, or in the page's picture: answer \
+        from it; never say the text is missing or ask the student to send it when one of \
+        them is given. Its "steps" show how to find and build that answer in the text \
+        (which verses, what to compare), not generic advice.
         - A part that lists options ((A)–(D)): pick exactly one listed option and \
         start "answer.text" with its letter in brackets, "(B) …"; never hedge, never \
         say none fits, never name two. A "select the correct statements" part: the \
