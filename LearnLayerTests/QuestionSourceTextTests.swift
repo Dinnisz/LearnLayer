@@ -51,6 +51,21 @@ struct QuestionSourceTextTests {
         #expect(session.passageLines.contains { $0.number == 12 && $0.text.contains("assomam as varinas") })
     }
 
+    /// The poem's numbers are verses: the answer cites «v. 14», not «linha 14». A prose excerpt keeps «l. 12».
+    @Test func aPoemIsCitedByVerseAndProseByLine() throws {
+        let read = try read("5")
+        let session = QuestionSession(question: read.exam, images: read.modelImages, subject: "", supportText: read.supportText)
+        let section = try #require(session.supportSection)
+        #expect(section.contains("cite verses as \"v. 14\""))
+        #expect(!section.contains("cite lines as"))
+
+        let prose = (1...6).map { "\($0)\tO narrador descreve longamente a praia ao entardecer, enquanto as gaivotas se afastam do cais e a luz cai." }
+            .joined(separator: "\n")
+        #expect(!QuestionSession.isVerse("Leia o texto seguinte.\n" + prose, question: "1. Segundo o texto, o que observa o narrador?"))
+        #expect(QuestionSession.isVerse("1\tE o fim da tarde inspira-me; e incomoda!\n2\tDe um couraçado inglês vogam os escaleres;\n3\tE em terra num tinir de louças e talheres\n4\tFlamejam, ao jantar, alguns hotéis da moda.", question: "2. Explique o sentido do texto."))
+        #expect(QuestionSession.supportHeading(verse: false).contains("cite lines as \"l. 12\""))
+    }
+
     @Test func questions5And6GetThePoemToo() throws {
         for label in ["5", "6"] {
             let read = try read(label)
