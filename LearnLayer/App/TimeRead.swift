@@ -16,6 +16,8 @@ import PDFKit
 ///   -timeReadLocalOnly   no cloud call (only the Mac's reading)
 ///   -timeReadCloudOnly   no reading on the Mac (only the cloud's), to check the cloud's fallback
 ///   -timeReadClicks <page>  a ⌥-click at several points of each part of that page: point → part chosen
+///   -timeReadScreen <png> <x,y>...  a ⌥-click's own path on a screenshot of the whole main display (2× pixels):
+///                        Vision's lines, the page placed, the point brought back to it → part chosen, with timings
 ///   -timeReadPrefetch    first read the PDF ahead as opening it does (`DocumentPreread`), then time the labels
 ///                        (each should be a cache hit)
 ///   -costCap <dollars>   this launch stops spending once it has spent that
@@ -67,6 +69,10 @@ enum TimeRead {
         }
         if let index = arguments.firstIndex(of: "-timeReadClicks"), index + 1 < arguments.count, let number = Int(arguments[index + 1]) {
             clicks(document, pageIndex: number - 1)
+        }
+        if let index = arguments.firstIndex(of: "-timeReadScreen"), index + 1 < arguments.count {
+            let points = arguments[(index + 2)...].prefix { !$0.hasPrefix("-") }
+            screen(arguments[index + 1], points: Array(points), in: document)
         }
         for label in labels where label != "clicks" {
             for pass in ["cold", "warm"] {
@@ -160,6 +166,28 @@ enum TimeRead {
             }
         }
         print("clicks: \(total - wrong)/\(total) on the part clicked")
+    }
+
+    /// `-timeReadScreen`: the screenshot read as `AnywhereController.pdfQuestion` reads a window's picture.
+    private static func screen(_ path: String, points: [String], in document: PDFDocument) {
+        let url = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+        guard let image = ScreenGrab.decodedPicture(at: url) else { print("screen: can't read \(path)"); return }
+        let size = CGSize(width: CGFloat(image.width) / 2, height: CGFloat(image.height) / 2)
+        var start = Date()
+        let lines = QuestionLocator.readLines(QuestionLocator.opaque(image), size: size, accurate: false)
+        print("screen: \(lines.count) lines read in \(ms(since: start))")
+        start = Date()
+        guard let placement = PDFFigureSource.place(lines: lines, in: document) else { print("screen: not placed (\(PDFFigureSource.diagnostic))"); return }
+        print(String(format: "screen: placed page %d in %@ · residual %.2f · anchors %d · %.3f units/pt", document.index(for: placement.page) + 1, ms(since: start), placement.residual, placement.anchors, placement.pageUnitsPerPoint))
+        for text in points {
+            let parts = text.split(separator: ",").compactMap { Double($0) }
+            guard parts.count == 2 else { continue }
+            let point = CGPoint(x: parts[0], y: parts[1])
+            let page = point.applying(placement.place)
+            start = Date()
+            let read = PDFQuestionRead.read(lines: lines, at: point, in: document)
+            print(String(format: "screen click (%.0f, %.0f) → page (%.1f, %.1f) → %@ · %@", point.x, point.y, page.x, page.y, read?.exam.label ?? "none", ms(since: start)))
+        }
     }
 
     private static func ms(since start: Date) -> String { "\(Int(Date().timeIntervalSince(start) * 1000)) ms" }
