@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { appRedirectFor, configuredDownload, createWebSession, exchangeAppCode, issueSession, linkSignIn, readHandoff } from "./accounts";
 import { clearSessionCookies, cookieSecure, corsHeaders, readCookie, sessionCookies } from "./cookies";
-import { loadConfig, type PlanConfig } from "./config";
+import { currencyForCountry, loadConfig, type Currency, type PlanConfig } from "./config";
 import {
   iso,
   randomCode,
@@ -68,9 +68,20 @@ export function createApp(): Hono<{ Bindings: Env }> {
 
   app.get("/v1/plans", (c) => {
     const config = loadConfig(c.env);
+    const requested = (c.req.query("currency") ?? "").toUpperCase();
+    const currency: Currency =
+      requested === "EUR" || requested === "USD" ? requested : currencyForCountry(c.req.header("cf-ipcountry"));
+    // EUR (EU): VAT-inclusive ("IVA incluído"). USD: tax added at checkout.
+    const taxIncluded = currency === "EUR";
     return c.json({
-      currency: "EUR",
-      plans: [publicPlan(config.plans.free), publicPlan(config.plans.plus), publicPlan(config.plans.pro)],
+      currency,
+      taxIncluded,
+      taxMode: taxIncluded ? "internal" : "external",
+      plans: [
+        publicPlan(config.plans.free, currency, taxIncluded),
+        publicPlan(config.plans.plus, currency, taxIncluded),
+        publicPlan(config.plans.pro, currency, taxIncluded),
+      ],
     });
   });
 
@@ -393,22 +404,49 @@ export function createApp(): Hono<{ Bindings: Env }> {
   return app;
 }
 
-function publicPlan(plan: PlanConfig) {
+function publicPlan(plan: PlanConfig, currency: Currency = "EUR", taxIncluded = true) {
+  const priced = plan.prices[currency];
+  const credit = (micros: number | null | undefined) =>
+    micros == null ? null : Math.ceil(micros / 10_000);
   return {
     id: plan.id,
     name: plan.name,
-    monthlyPriceCents: plan.monthlyPriceCents,
-    yearlyPriceCents: plan.yearlyPriceCents,
-    currency: plan.currency,
-    dailyRequestLimit: plan.dailyRequestLimit,
-    monthlyRequestLimit: plan.monthlyRequestLimit,
+    monthlyPriceCents: priced.month,
+    yearlyPriceCents: priced.year,
+    currency,
+    taxIncluded,
+    prices: plan.prices,
+    // Credit limits (1 credit = $0.01 API cost).
+    dailyCreditLimit: credit(plan.dailyCostLimitUsdMicros),
+    weeklyCreditLimit: credit(plan.weeklyCostLimitUsdMicros),
+    monthlyCreditLimit: credit(plan.monthlyCostLimitUsdMicros),
+    dailyCostLimitUsdMicros: plan.dailyCostLimitUsdMicros,
+    weeklyCostLimitUsdMicros: plan.weeklyCostLimitUsdMicros,
     monthlyCostLimitUsdMicros: plan.monthlyCostLimitUsdMicros,
+    // Legacy request fields: approximate so older apps keep a number.
+    dailyRequestLimit: plan.dailyRequestBackstop,
+    monthlyRequestLimit: credit(plan.monthlyCostLimitUsdMicros) ?? 0,
   };
 }
 
 async function accountPayload(repo: Repo, user: User, plan: PlanConfig, now: Date) {
   const totals = await repo.usageTotals(user.id, now);
   const sub = await repo.getSubscription(user.id);
+  const daily = {
+    usedUsdMicros: totals.dailyCostMicros,
+    limitUsdMicros: plan.dailyCostLimitUsdMicros,
+    resetsAt: iso(nextUtcDay(now)),
+  };
+  const weekly = {
+    usedUsdMicros: totals.weeklyCostMicros,
+    limitUsdMicros: plan.weeklyCostLimitUsdMicros,
+    resetsAt: iso(nextUtcWeek(now)),
+  };
+  const monthly = {
+    usedUsdMicros: totals.monthlyCostMicros,
+    limitUsdMicros: plan.monthlyCostLimitUsdMicros,
+    resetsAt: iso(nextUtcMonth(now)),
+  };
   return {
     user: { id: user.id, email: user.email, name: user.displayName },
     plan: {
@@ -418,20 +456,32 @@ async function accountPayload(repo: Repo, user: User, plan: PlanConfig, now: Dat
       renewsAt: sub?.currentPeriodEnd ? iso(sub.currentPeriodEnd) : null,
     },
     usage: {
+      daily,
+      weekly,
+      monthly,
+      // Legacy fields for apps that have not updated yet.
       dailyRequests: totals.dailyRequests,
-      dailyLimit: plan.dailyRequestLimit,
+      dailyLimit: plan.dailyRequestBackstop,
       monthlyRequests: totals.monthlyRequests,
-      monthlyLimit: plan.monthlyRequestLimit,
+      monthlyLimit: Math.ceil(plan.monthlyCostLimitUsdMicros / 10_000),
       monthlyCostUsdMicros: totals.monthlyCostMicros,
       monthlyCostLimitUsdMicros: plan.monthlyCostLimitUsdMicros,
-      resetsDailyAt: iso(nextUtcDay(now)),
-      resetsMonthlyAt: iso(nextUtcMonth(now)),
+      resetsDailyAt: daily.resetsAt,
+      resetsMonthlyAt: monthly.resetsAt,
     },
   };
 }
 
 function nextUtcDay(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+}
+
+function nextUtcWeek(now: Date): Date {
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const weekday = day.getUTCDay();
+  const sinceMonday = (weekday + 6) % 7;
+  const monday = new Date(day.getTime() - sinceMonday * 24 * 60 * 60 * 1000);
+  return new Date(monday.getTime() + 7 * 24 * 60 * 60 * 1000);
 }
 
 function nextUtcMonth(now: Date): Date {
