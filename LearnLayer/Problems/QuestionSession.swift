@@ -93,8 +93,10 @@ final class QuestionSession: SpotlightSession {
         self.isPicture = isPicture
         self.sendsMaterial = sendsMaterial
         self.supportText = supportText
+        // A reading question's quotes are looked for in the poem or excerpt it is sent with, then in its own words.
+        let support = Self.supportPassage(supportText, for: question.groupText).map(Self.passageLines(ofSupport:)) ?? []
         self.passageLines = passageLines.isEmpty
-            ? question.groupText.components(separatedBy: "\n").map { PassageLine(number: nil, text: $0) }
+            ? support + question.groupText.components(separatedBy: "\n").map { PassageLine(number: nil, text: $0) }
             : passageLines
         self.subjectHint = subject ?? StudyStore.shared.currentSubject
     }
@@ -165,9 +167,9 @@ final class QuestionSession: SpotlightSession {
     /// printed above it gets that text as its "Texto de apoio".
     var requestText: String {
         var text = question.groupText
-        if let support = Self.supportPassage(supportText, for: question.groupText) {
-            text += "\n\nTexto de apoio (printed before the question):\n" + support
-        }
+        // A comparison already gets every printed line below.
+        let printsSource = RouteDecision.comparesTwoTexts(question.groupText) && passageLines.contains { $0.number != nil }
+        if !printsSource, let support = supportSection { text += support }
         if let timing { text += "\n\nFor \(question.label): " + timing.description }
         if let transcript, !transcript.isEmpty {
             text += "\n\nTranscript of the recording, as given by the student:\n" + transcript
@@ -186,17 +188,37 @@ final class QuestionSession: SpotlightSession {
         return text
     }
 
+    /// The source text a reading question is about, as it is sent: nil when the question needs none.
+    var supportSection: String? {
+        Self.supportPassage(supportText, for: question.groupText).map { Self.supportHeading + $0 }
+    }
+
+    static let supportHeading = "\n\nTexto de apoio (the source text printed before the question, with the exam's line numbers; "
+        + "the question is about it, so answer from it and quote it):\n"
+
+    /// The exercise as a follow-up question gets it: with the poem or excerpt it reads.
+    var exerciseWithSource: String { question.groupText + (supportSection ?? "") }
+
+    /// «5\tNum trem de praça…» back to a numbered line.
+    static func passageLines(ofSupport support: String) -> [PassageLine] {
+        support.components(separatedBy: "\n").map { line in
+            let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+            if parts.count == 2, let number = Int(parts[0]) { return PassageLine(number: number, text: String(parts[1])) }
+            return PassageLine(number: nil, text: line)
+        }
+    }
+
     /// The shared statement and the other parts go with a clicked part, to be read, not solved.
     static func onlyPartNote(_ label: String) -> String {
         "\n\nOnly part \(label) is asked. The statement and the other parts are context: do not solve, check or discuss them."
     }
 
     /// The passage to send with `question`: nil when the question doesn't refer to a text, or the
-    /// passage is empty or already in the question's group. The nearest 12 000 characters are kept.
+    /// passage is empty or already in the question's group. At most `PDFQuestionRead.supportLimit` characters, the nearest.
     static func supportPassage(_ support: String?, for question: String) -> String? {
         let passage = (support ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !passage.isEmpty, refersToText(question) else { return nil }
-        let tail = String(passage.suffix(12_000))
+        let tail = String(passage.suffix(PDFQuestionRead.supportLimit))
         if question.contains(String(tail.prefix(200))) { return nil }
         return tail
     }
@@ -1854,7 +1876,7 @@ final class QuestionSession: SpotlightSession {
             passage: self.question.text,
             context: TextHelpContext.followUp(
                 studentQuestion: trimmed,
-                exercise: self.question.groupText,
+                exercise: exerciseWithSource,
                 partLabel: self.part?.label ?? "",
                 partAsks: self.part?.asks ?? "",
                 partAnswer: self.part?.answer.text ?? ""
@@ -1876,7 +1898,7 @@ final class QuestionSession: SpotlightSession {
     /// The follow-up request for a selection, with this exercise and its open part.
     func selectionRequest(for selection: SelectionAsk) -> SelectionAskRequest {
         selection.helpRequest(
-            exercise: question.groupText,
+            exercise: exerciseWithSource,
             partLabel: part?.label ?? "",
             partAsks: part?.asks ?? "",
             partAnswer: part?.answer.text ?? ""
