@@ -127,12 +127,51 @@ nonisolated struct PDFQuestionRead {
     static func read(
         lines: [QuestionLocator.Line], at point: CGPoint, in document: PDFDocument
     ) -> PDFQuestionRead? {
-        guard let placement = PDFFigureSource.place(lines: lines, in: document), placement.residual <= 4 else { return nil }
+        guard var placement = PDFFigureSource.place(lines: lines, in: document), placement.residual <= 4 else { return nil }
+        var click = point.applying(placement.place)
+        // Preview showing two pages side by side (or a scroll with the next page in view): most lines placed the
+        // other page, and the click is off it. The lines that are not on that page place the one under the click.
+        if !placement.page.bounds(for: .mediaBox).contains(click),
+           let other = placeOtherPage(lines: lines, besides: placement, at: point, in: document) {
+            placement = other
+            click = point.applying(other.place)
+        }
         let page = placement.page
-        let click = point.applying(placement.place)
         guard page.bounds(for: .mediaBox).contains(click),
               let question = question(at: click, on: page) else { return nil }
         return make(question, on: page, placement: placement)
+    }
+
+    /// The page under `point` when `placement` placed another one shown beside or above it: placed from the lines
+    /// that lie off `placement`'s page, on the click's side of it. Nil when they don't place a page holding the point.
+    static func placeOtherPage(
+        lines: [QuestionLocator.Line], besides placement: PDFFigureSource.Placement, at point: CGPoint, in document: PDFDocument
+    ) -> PDFFigureSource.Placement? {
+        let shown = placement.page.bounds(for: .mediaBox).applying(placement.toScreen)
+        let toRight = point.x > shown.maxX, toLeft = point.x < shown.minX
+        let below = point.y > shown.maxY, above = point.y < shown.minY
+        let off = lines.filter { line in
+            let mid = CGPoint(x: line.rect.midX, y: line.rect.midY)
+            return (toRight && mid.x > shown.maxX) || (toLeft && mid.x < shown.minX)
+                || (below && mid.y > shown.maxY) || (above && mid.y < shown.minY)
+        }
+        // The page beside it first (the next one to the right or below): a spread's other page, at once.
+        let index = document.index(for: placement.page)
+        let neighbours = toRight || below ? [index + 1, index - 1] : [index - 1, index + 1]
+        guard off.count >= 3 else { return nil }
+        func holdsPoint(_ other: PDFFigureSource.Placement) -> Bool {
+            other.residual <= 4 && other.page !== placement.page
+                && other.page.bounds(for: .mediaBox).contains(point.applying(other.place))
+        }
+        if let other = PDFFigureSource.place(lines: off, in: document, pages: neighbours)
+            ?? PDFFigureSource.place(lines: off, in: document), holdsPoint(other) {
+            return other
+        }
+        // Read too roughly to match by text (a spread at a small zoom): the page beside it, level with it.
+        guard toRight || toLeft, let beside = document.page(at: toRight ? index + 1 : index - 1),
+              let other = PDFFigureSource.placeBeside(lines: off, besides: placement, page: beside), holdsPoint(other)
+        else { return nil }
+        return other
     }
 
     /// The question the page point is in: the nearest label above it whose area (down to the next label of its
@@ -608,17 +647,89 @@ nonisolated struct PDFQuestionRead {
 
     // MARK: Support text
 
-    /// The page's text before the question; when that is short (the passage starts on the page before), the
-    /// previous page's text in front of it.
+    /// The source text a reading question is about (a poem, an excerpt, «Texto A»): what the page prints before
+    /// the question, with the page before in front when this page introduces no text before it (the passage on the
+    /// left page of a spread),
+    /// from the last «Leia…»/«Texto B»/«Read…» line on (the first one for a question about both texts), with the
+    /// exam's line numbers («5\tNum trem de praça…») and without page footers. At most `supportLimit` characters.
     static func supportText(before question: ExamQuestion, on page: PDFPage) -> String? {
-        let own = textBefore(label: question.label, text: question.text, in: page.string ?? "") ?? ""
-        var support = own
-        if own.count < 400, let document = page.document {
+        let ownLines = linesBefore(question, in: Passage.lines(of: page))
+        var lines = ownLines
+        // The passage is on the page before (the left page of a spread) when this page introduces none before the
+        // question and has little text above it: only the group's earlier questions.
+        let ownLength = ownLines.map(\.text).joined(separator: "\n").count
+        if !ownLines.contains(where: { isSourceStart($0.text) }), ownLength < 1_500, let document = page.document {
             let index = document.index(for: page)
-            if index > 0, let previous = document.page(at: index - 1)?.string { support = previous + "\n" + own }
+            if index > 0, let previous = document.page(at: index - 1) { lines = Passage.lines(of: previous) + ownLines }
         }
-        let trimmed = TextNormalizer.normalize(support).trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+        return supportText(from: lines, for: question.groupText)
+    }
+
+    /// The most a support text holds: the Cesário Verde stanzas with their notes are ~1 500 characters, a long prose
+    /// excerpt ~4 000. About 1 500 input tokens at most.
+    static let supportLimit = 6_000
+
+    /// `lines` (what the page prints before a question) as the support text sent with `question`.
+    static func supportText(from lines: [PassageLine], for question: String) -> String? {
+        let kept = lines.filter { !isPageFooter($0.text) && !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        let starts = kept.indices.filter { isSourceStart(kept[$0].text) }
+        let first = (refersToSeveralTexts(question) ? starts.first : starts.last) ?? 0
+        var numbering = true
+        var text = ""
+        for line in kept[first...] {
+            let trimmed = line.text.trimmingCharacters(in: .whitespaces)
+            // The exam numbers the passage's lines; its source and notes after it are not lines of it.
+            if isSourceEnd(trimmed) { numbering = false }
+            let row = numbering ? line.number.map { "\($0)\t\(trimmed)" } ?? trimmed : trimmed
+            text += (text.isEmpty ? "" : "\n") + row
+        }
+        let normalized = TextNormalizer.normalize(text).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return nil }
+        // No «Leia…» line: the nearest text to the question. With one: the passage from its start.
+        if normalized.count <= supportLimit { return normalized }
+        return starts.isEmpty ? String(normalized.suffix(supportLimit)) : String(normalized.prefix(supportLimit))
+    }
+
+    /// The page's lines before `question`: up to its first line (or its label at the start of a line).
+    static func linesBefore(_ question: ExamQuestion, in lines: [PassageLine]) -> [PassageLine] {
+        let firstLine = question.text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        let label = NSRegularExpression.escapedPattern(for: question.label)
+        let starts = lines.firstIndex { line in
+            let text = line.text.trimmingCharacters(in: .whitespaces)
+            if firstLine.count >= 20, text.hasPrefix(String(firstLine.prefix(20))) { return true }
+            return text.range(of: "^" + label + #"[.)]\s"#, options: .regularExpression) != nil
+        }
+        return Array(lines[..<(starts ?? lines.count)])
+    }
+
+    /// «Leia o texto…», «Leia as cinco estrofes seguintes», «Texto B», «Read the text below», «Lê o excerto»:
+    /// where a source text is introduced.
+    static func isSourceStart(_ line: String) -> Bool {
+        let folded = line.trimmingCharacters(in: .whitespaces)
+            .folding(options: .diacriticInsensitive, locale: Locale(identifier: "pt")).lowercased()
+        let pattern = #"^(leia|le|leiam|read|lisez|lee|atente|observe|considere) (o|a|os|as|com|atentamente|the|this|these|carefully|le|la|les|el)\b"#
+            + #"|^(texto|text|documento|document|excerto|extract|passage|poema|poem) ?([a-d1-4]|i{1,3}|iv)?\.?$"#
+        return folded.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    /// The source under a passage («Cesário Verde, Cânticos do Realismo, …, p. 123.») or its notes: no line numbers.
+    static func isSourceEnd(_ line: String) -> Bool {
+        line.range(of: #"^(NOTAS?|Notas?|Notes?|Vocabul[aá]rio|Glossary)\b"#, options: .regularExpression) != nil
+            || line.range(of: #",\s*(p|pp)\.\s*\d"#, options: .regularExpression) != nil
+    }
+
+    /// «Prova 639.V1/1.ª F. • Página 6/ 14», «Page 3 of 12», «– 4 –»: not part of the text.
+    static func isPageFooter(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return trimmed.range(of: #"^Prova \d|P[aá]gina \d+\s*/\s*\d+|^Page \d+ of \d+|^[–-]?\s*\d{1,2}\s*[–-]?$|^\d+\s*/\s*\d+$"#,
+                             options: .regularExpression) != nil
+    }
+
+    /// «os textos A e B», «Texto A», «both texts»: the question is about more than the last passage.
+    static func refersToSeveralTexts(_ question: String) -> Bool {
+        let folded = question.folding(options: .diacriticInsensitive, locale: Locale(identifier: "pt")).lowercased()
+        return folded.range(of: #"\btextos\b|\btexto a\b|\btext a\b|\bboth (texts|passages|poems)\b|\btwo (texts|passages|poems)\b|\bdois (textos|poemas)\b"#,
+                            options: .regularExpression) != nil
     }
 
     /// What `page` prints before the question: up to its first line, or else up to its label ("5." at the start

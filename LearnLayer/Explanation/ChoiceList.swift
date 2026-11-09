@@ -3,6 +3,7 @@
 //  LearnLayer
 //
 
+import AppKit
 import SwiftUI
 
 /// "What do you want to do?" in plain white text beside the lifted
@@ -31,6 +32,48 @@ struct ChoiceList: View {
             }
         }
         .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
+        .onAppear { token = ChoiceKeys.show(choices.map(\.action)) }
+        .onDisappear { ChoiceKeys.hide(token) }
+    }
+
+    @State private var token = UUID()
+}
+
+/// The number keys of the menu on show, whichever window has the keyboard: 1 picks the first choice, 2 the
+/// second… from the row above the letters or the keypad. The buttons' own shortcuts only reach a key window,
+/// and the stage over Preview often is not one (nor do they take the keypad's digits).
+@MainActor
+enum ChoiceKeys {
+    private static var shown: (token: UUID, actions: [() -> Void])?
+
+    /// Shows `actions` as the menu the number keys pick from; the token hides it again.
+    @discardableResult
+    static func show(_ actions: [() -> Void], token: UUID = UUID()) -> UUID {
+        shown = (token, actions)
+        return token
+    }
+
+    static func hide(_ token: UUID) {
+        if shown?.token == token { shown = nil }
+    }
+
+    static var isShowing: Bool { shown != nil }
+
+    /// The choice (0 for "1") a key press is: a digit 1–9 with no modifier but the keypad's.
+    nonisolated static func index(characters: String?, modifiers: NSEvent.ModifierFlags) -> Int? {
+        let other = modifiers.intersection([.command, .control, .option, .shift])
+        guard other.isEmpty, let characters, characters.count == 1, let digit = Int(characters), (1...9).contains(digit) else { return nil }
+        return digit - 1
+    }
+
+    /// Picks the choice `event` is a number key for; false when there is none (the event goes on).
+    static func handle(_ event: NSEvent) -> Bool {
+        guard let shown, let index = index(characters: event.charactersIgnoringModifiers, modifiers: event.modifierFlags),
+              index < shown.actions.count else { return false }
+        // Typing a number into a field (the question box) is typing.
+        if NSApp.keyWindow?.firstResponder is NSText { return false }
+        shown.actions[index]()
+        return true
     }
 }
 

@@ -903,6 +903,7 @@ final class AnywhereController {
     private func installEscapeMonitors() {
         if localEscapeMonitor == nil {
             localEscapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                if self?.panel?.isVisible == true, ChoiceKeys.handle(event) { return nil }
                 guard event.keyCode == 53, let self, self.panel?.isVisible == true else { return event }
                 anywhereLog.info("escape pressed: local monitor")
                 self.handleEscapeOnce()
@@ -911,7 +912,10 @@ final class AnywhereController {
         }
         if globalEscapeMonitor == nil, CGPreflightListenEventAccess() {
             globalEscapeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard event.keyCode == 53 else { return }
+                guard event.keyCode == 53 else {
+                    MainActor.assumeIsolated { if self?.panel?.isVisible == true { _ = ChoiceKeys.handle(event) } }
+                    return
+                }
                 anywhereLog.info("escape pressed: global monitor")
                 MainActor.assumeIsolated { self?.handleEscapeOnce() }
             }

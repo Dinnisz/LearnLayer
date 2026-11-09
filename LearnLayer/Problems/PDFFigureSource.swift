@@ -104,7 +104,8 @@ nonisolated struct PDFFigureSource {
     /// The page of `document` that holds most of `lines`, and the straight scaling that puts them where they are in it.
     /// The Mac's reading of a screen is rough (accents dropped, a letter wrong, a line cut short), so a line is
     /// matched to the page's line it most resembles, and the pairs that don't agree on one scaling are dropped.
-    static func place(lines wanted: [QuestionLocator.Line], in document: PDFDocument) -> Placement? {
+    /// `pages`: the only page indices tried (a spread's other page), in order; nil for every page.
+    static func place(lines wanted: [QuestionLocator.Line], in document: PDFDocument, pages: [Int]? = nil) -> Placement? {
         let seen = wanted.map { (line: $0, key: fold($0.text)) }.filter { $0.key.count >= 10 }
         guard seen.count >= 3 else { diagnostic = "lines \(seen.count)"; return nil }
         var best: (page: PDFPage, anchors: [(screen: CGPoint, page: CGPoint)])?
@@ -113,7 +114,7 @@ nonisolated struct PDFFigureSource {
         // others are not searched (a dense text page made this take 4 s with every page of a long exam compared).
         let hint = lastPlacedPage.flatMap { $0.document === document ? document.index(for: $0) : nil }
         let all = Array(0..<document.pageCount)
-        let order = hint.map { first in [first] + all.filter { $0 != first } } ?? all
+        let order = pages?.filter { all.contains($0) } ?? hint.map { first in [first] + all.filter { $0 != first } } ?? all
         let enough = max(4, Int((Double(seen.count) * 0.6).rounded(.up)))
         for index in order {
             guard let page = document.page(at: index) else { continue }
@@ -450,5 +451,44 @@ private nonisolated final class PageLines: @unchecked Sendable {
         }
         lines = found
         matchKeys = found.map { PDFFigureSource.LineKey($0.0) }
+    }
+}
+
+extension PDFFigureSource {
+    /// `page` placed beside `placement`'s page from geometry alone: Preview shows a spread's two pages at one scale,
+    /// side by side with their tops level. At a small zoom the Mac's reading of the other page is too rough to match
+    /// by text (Português 639 at 9-point lines: «Rofrfa duas situaO85 obswvadas»), but each line still sits at its
+    /// page line's height and starts at its left edge: the lines are paired by height, and the left edges that agree
+    /// give where the page starts. Nil when fewer than three agree.
+    static func placeBeside(lines: [QuestionLocator.Line], besides placement: Placement, page: PDFPage) -> Placement? {
+        let scale = placement.pageUnitsPerPoint
+        let placed = placement.page.bounds(for: .mediaBox), box = page.bounds(for: .mediaBox)
+        let ty = placement.place.ty + (box.maxY - placed.maxY)
+        let pageLines = PageLines.of(page).lines.map(\.rect)
+        guard pageLines.count >= 3 else { return nil }
+        var offsets: [CGFloat] = []
+        for line in lines where line.rect.width > 20 {
+            let y = -scale * line.rect.midY + ty
+            let near = pageLines.filter { abs($0.midY - y) <= max(2, $0.height * 0.5) }
+            guard near.count == 1, let rect = near.first else { continue }
+            offsets.append(rect.minX - scale * line.rect.minX)
+        }
+        guard offsets.count >= 3 else { return nil }
+        offsets.sort()
+        // The largest group within 4 page units of each other: the lines read from their start.
+        var group = ArraySlice<CGFloat>()
+        var low = 0
+        for high in offsets.indices {
+            while offsets[high] - offsets[low] > 4 { low += 1 }
+            if high - low + 1 > group.count { group = offsets[low...high] }
+        }
+        guard group.count >= 3, Double(group.count) >= Double(offsets.count) * 0.4 else { return nil }
+        let tx = group[group.startIndex + group.count / 2]
+        let residual = group.map { abs($0 - tx) }.reduce(0, +) / CGFloat(group.count)
+        return Placement(
+            page: page, pageUnitsPerPoint: scale,
+            place: CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: tx, ty: ty),
+            residual: residual, anchors: group.count
+        )
     }
 }
