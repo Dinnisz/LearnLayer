@@ -353,19 +353,32 @@ final class AnywhereController {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("LearnLayer-capture-\(UUID().uuidString).png")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-i", "-x", "-o", file.path]
-        process.terminationHandler = { _ in
-            Task { @MainActor in self.captured(file) }
+        process.arguments = ["-i", "-x", "-o", "-t", "png", file.path]
+        // Its own stdin and stdout: a child that inherits the app's can stop before the drag ends.
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { finished in
+            let status = finished.terminationStatus
+            Task { @MainActor in self.captured(file, status: status) }
         }
-        try? process.run()
+        do {
+            try process.run()
+        } catch {
+            AnywhereLog.recordCapture(outcome: "launch failed: \(error.localizedDescription)", status: -1, bytes: 0)
+        }
     }
 
-    private func captured(_ file: URL) {
+    private func captured(_ file: URL, status: Int32) {
         defer { try? FileManager.default.removeItem(at: file) }
-        guard let data = try? Data(contentsOf: file), let image = NSImage(data: data),
+        let data = try? Data(contentsOf: file)
+        AnywhereLog.recordCapture(outcome: data == nil ? "no file" : "picture", status: status, bytes: data?.count ?? 0)
+        guard let data, let image = NSImage(data: data),
               let bitmap = NSBitmapImageRep(data: data)
         else { return } // Esc during the capture: nothing.
-        let screen = NSScreen.main ?? NSScreen.screens[0]
+        // The screen where the rectangle was drawn (the pointer is still there), not the one with the key window.
+        let screen = Self.screen(containing: NSEvent.mouseLocation, in: NSScreen.screens.map(\.frame))
+            .map { NSScreen.screens[$0] } ?? NSScreen.main ?? NSScreen.screens[0]
         let scale = screen.backingScaleFactor
         let size = CGSize(width: CGFloat(bitmap.pixelsWide) / scale, height: CGFloat(bitmap.pixelsHigh) / scale)
         image.size = size
@@ -386,8 +399,13 @@ final class AnywhereController {
         model.question = active
         model.isClosing = false
         model.isDimmed = true
-        NotchPillController.shared.island.question = session
+        publishToIsland(session)
         panel?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Index of the frame (AppKit coordinates) holding `point`, or nil.
+    nonisolated static func screen(containing point: CGPoint, in frames: [CGRect]) -> Int? {
+        frames.firstIndex { NSMouseInRect(point, $0, false) }
     }
 
     // MARK: Sizes
@@ -552,7 +570,7 @@ final class AnywhereController {
         model.question = active
         model.isClosing = false
         model.isDimmed = true
-        NotchPillController.shared.island.question = session
+        publishToIsland(session)
         panel?.makeKeyAndOrderFront(nil)
         if isPlaceholder, flattenedCrop == nil, let cropped {
             awaitTranscription(of: session, picture: cropped, reading: reading ?? PictureReading(figureBoxes: [], ocrText: ""), width: width, fontSize: fontSize(on: screen))
@@ -839,15 +857,38 @@ final class AnywhereController {
             requestClose()
         } else {
             model.notice = nil
+            clearIsland(closing: nil)
             hidePanel()
         }
+    }
+
+    /// The session this controller last put in the notch, so closing clears it even when the
+    /// stage's session was replaced since (a placeholder by its reading).
+    private weak var islandSession: QuestionSession?
+
+    private func publishToIsland(_ session: QuestionSession) {
+        islandSession = session
+        NotchPillController.shared.island.question = session
+    }
+
+    /// After Esc the notch goes back to its usual rows: it drops the exercise this controller showed,
+    /// whichever session the stage held last, and keeps one the reader window put there.
+    nonisolated static func clearsIsland(current: AnyObject?, closing: AnyObject?, published: AnyObject?) -> Bool {
+        guard let current else { return false }
+        return current === closing || current === published
+    }
+
+    private func clearIsland(closing session: QuestionSession?) {
+        let island = NotchPillController.shared.island
+        if Self.clearsIsland(current: island.question, closing: session, published: islandSession) { island.question = nil }
+        islandSession = nil
     }
 
     func finishClosing() {
         if let active = model.question, let session = active.session as? QuestionSession {
             remember(session, ink: active.ink)
-            if NotchPillController.shared.island.question === session { NotchPillController.shared.island.question = nil }
         }
+        clearIsland(closing: model.question?.session as? QuestionSession)
         model.question = nil
         model.isClosing = false
         model.isDimmed = false
@@ -1195,6 +1236,26 @@ enum AnywhereLog {
             try? handle.close()
         } else {
             try? Data(line.utf8).write(to: url)
+        }
+    }
+}
+
+extension AnywhereLog {
+    /// A captured area: whether a picture came back, so a capture that gives nothing can be told apart.
+    static func recordCapture(outcome: String, status: Int32, bytes: Int) {
+        guard let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("LearnLayer", isDirectory: true).appendingPathComponent("anywhere-log.jsonl")
+        else { return }
+        let entry: [String: Any] = [
+            "date": ISO8601DateFormatter().string(from: Date()), "app": "Screen", "method": "capture",
+            "outcome": outcome, "status": Int(status), "bytes": bytes, "read": bytes > 0,
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: entry), let text = String(data: data, encoding: .utf8) else { return }
+        let line = Data((text + "\n").utf8)
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile(); handle.write(line); try? handle.close()
+        } else {
+            try? line.write(to: url)
         }
     }
 }
