@@ -575,6 +575,9 @@ final class QuestionSession: SpotlightSession {
     }
     /// The same check, saying which test a reading fails (for the log); nil when it passes.
     @ObservationIgnored var rejectsFastTranscription: (QuestionTranscription) -> String? = { $0.isUsable ? nil : "isUsable" }
+    /// A reading the check sets aside only for a slip, not for wrong maths (`PDFQuestionRead.toleratedRejection`):
+    /// shown when no reading passes, rather than the crop. Says the slip; nil: not tolerated (the default).
+    @ObservationIgnored var toleratesFastTranscription: (QuestionTranscription) -> String? = { _ in nil }
     /// The part clicked ("ii"), when the picture is of one: a fast reading of another part is set aside and the
     /// fast model asked once more. Nil: any part.
     @ObservationIgnored var fastTranscriptionPart: String?
@@ -642,6 +645,10 @@ final class QuestionSession: SpotlightSession {
                 guard let self else { return "question closed" }
                 return self.rejectsFastTranscription(found)
             },
+            tolerated: { [weak self] found in
+                guard found.isUsable, found.rejection(part: part, reading: nil) == nil, let self else { return nil }
+                return self.toleratesFastTranscription(found)
+            },
             trace: trace,
             relabel: { $0.withLookalikeLabel(part: part) }
         )
@@ -654,7 +661,7 @@ final class QuestionSession: SpotlightSession {
     @discardableResult
     func offerFastTranscription(_ found: QuestionTranscription) -> Bool {
         guard !transcriptionSettled else { return true }
-        guard found.isUsable, acceptsFastTranscription(found) else { return false }
+        guard found.isUsable, acceptsFastTranscription(found) || toleratesFastTranscription(found) != nil else { return false }
         settleTranscription(found)
         return true
     }

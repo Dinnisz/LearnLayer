@@ -218,6 +218,7 @@ extension QuestionSession {
         if !read.localPieces.isEmpty { session.localPieces = read.localPieces }
         session.fastTranscriptionPart = read.part
         session.rejectsFastTranscription = read.rejection
+        session.toleratesFastTranscription = read.toleratedRejection
         return session
     }
 }

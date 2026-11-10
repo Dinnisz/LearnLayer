@@ -656,14 +656,19 @@ final class AnywhereController {
         }
         session.fastTranscriptionPart = part
         session.rejectsFastTranscription = pdf.rejection
+        session.toleratesFastTranscription = pdf.toleratedRejection
         session.onFastTranscriptionMissed = showCrop
         session.onTranscription = { [weak self, weak session] found in
             guard let self, let session, self.model.question?.session === session else { return }
-            guard let found, pdf.accepts(found),
+            // The crop is the last resort: a reading off only by a slip the check tolerates is shown (and logged).
+            guard let found, pdf.shows(found),
                   let typeset = RenderedQuestion.make(
                       found.replacingFigures(with: figures), picture: pdf.picture, detected: pdf.figureBoxes, width: width,
                       pictureWidth: pdf.pictureWidth, fontSize: fontSize, vector: pdf.lookup
                   ) else { return showCrop() }
+            if let slip = pdf.toleratedRejection(found) {
+                regionLog.info("lenient reading shown for \(pdf.exam.label, privacy: .public) (tolerated: \(slip, privacy: .public))")
+            }
             withAnimation(.easeInOut(duration: 0.3)) {
                 session.shownStatement = typeset.plainText
                 self.model.question?.ink = typeset.image

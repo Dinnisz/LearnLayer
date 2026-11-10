@@ -48,8 +48,52 @@ enum TextNormalizer {
         return text.replacingOccurrences(of: #"(\d)(\s*)([kKmM]?)W\b"#, with: "$1$2$3Ω", options: .regularExpression)
     }
 
+    /// The signs a long solidus (U+0338) is set over to negate them: ≠ ≮ ≯ ≰ ≱ ∉ ∌ ⊄ ⊅ ⊈ ⊉ ≢ ∄ ≁ ≄ ≇ ≉ ∤ ∦ …
+    private static let negatable: Set<Unicode.Scalar> = [
+        "=", "<", ">", "\u{2264}", "\u{2265}", "\u{2208}", "\u{220B}", "\u{2282}", "\u{2283}", "\u{2286}", "\u{2287}",
+        "\u{2261}", "\u{2203}", "\u{223C}", "\u{2243}", "\u{2245}", "\u{2248}", "\u{2223}", "\u{2225}", "\u{227A}", "\u{227B}",
+        "\u{2272}", "\u{2273}", "\u{2276}", "\u{2277}", "\u{2291}", "\u{2292}", "\u{22A2}", "\u{22B2}", "\u{22B3}", "\u{22B4}", "\u{22B5}",
+    ]
+
+    /// LaTeX PDFs set ≠, ∉, ⊄ … as a long solidus over the sign, and the text layer keeps the two apart, the slash
+    /// often before the sign («(t̸= 0)» for «(t ≠ 0)»): read as the one symbol, so the model sees «≠» and a check that
+    /// counts relations does not take it for a second «=».
+    static func negatedRelations(_ text: String) -> String {
+        let solidus: Unicode.Scalar = "\u{0338}"
+        guard text.unicodeScalars.contains(solidus) else { return text }
+        func composed(_ base: Unicode.Scalar) -> Unicode.Scalar? {
+            let scalars = (String(base) + String(solidus)).precomposedStringWithCanonicalMapping.unicodeScalars
+            return scalars.count == 1 ? scalars.first : nil
+        }
+        let scalars = Array(text.unicodeScalars)
+        var out = String.UnicodeScalarView()
+        var index = 0
+        while index < scalars.count {
+            let scalar = scalars[index]
+            // The slash before its sign, perhaps a space apart: «̸=», «̸ =».
+            if scalar == solidus {
+                var next = index + 1
+                while next < scalars.count, scalars[next] == " " { next += 1 }
+                if next < scalars.count, negatable.contains(scalars[next]), let sign = composed(scalars[next]) {
+                    out.append(sign)
+                    index = next + 1
+                    continue
+                }
+            }
+            // The sign, then its slash: «≠».
+            if negatable.contains(scalar), index + 1 < scalars.count, scalars[index + 1] == solidus, let sign = composed(scalar) {
+                out.append(sign)
+                index += 2
+                continue
+            }
+            out.append(scalar)
+            index += 1
+        }
+        return String(out)
+    }
+
     static func normalize(_ text: String) -> String {
-        let characters = Array(mathLettersToPlain(text))
+        let characters = Array(mathLettersToPlain(negatedRelations(text)))
         var result = ""
         result.reserveCapacity(characters.count)
         var index = 0

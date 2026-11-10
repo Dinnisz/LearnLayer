@@ -76,6 +76,11 @@ nonisolated struct PDFQuestionRead {
 
     /// The first relation sign `text` has more of than `reading` (LaTeX or Unicode), or nil.
     static func lostRelation(text: String, reading: String) -> String? {
+        relationCounts(text: text, reading: reading).first { $0.reading < $0.text }?.sign
+    }
+
+    /// Each relation sign, as often as `text` (the text layer, its negated signs composed) and `reading` have it.
+    static func relationCounts(text: String, reading: String) -> [(sign: String, text: Int, reading: Int)] {
         func count(_ pattern: String, in string: String) -> Int {
             (try? NSRegularExpression(pattern: pattern))?.numberOfMatches(in: string, range: NSRange(location: 0, length: (string as NSString).length)) ?? 0
         }
@@ -84,9 +89,32 @@ nonisolated struct PDFQuestionRead {
             ("<", "<", #"<|\\lt(?![A-Za-z])"#), (">", ">", #">|\\gt(?![A-Za-z])"#),
             ("≠", "≠", #"≠|\\neq?(?![A-Za-z])"#), ("=", "=", #"(?<![<>!\\])=|\\eq(?![A-Za-z])"#),
         ]
-        for sign in signs where count(sign.latex, in: reading) < count(sign.text, in: text) { return sign.sign }
-        return nil
+        let composed = TextNormalizer.negatedRelations(text)
+        return signs.map { ($0.sign, count($0.text, in: composed), count($0.latex, in: reading)) }
     }
+
+    /// The reading is one relation sign short of the text layer, and no more: the page has two or more and the
+    /// reading kept all the others, none swapped for another. A layer that stores a sign twice or splits one is the
+    /// likelier cause, so the reading may still be shown rather than the crop. Not when the only relation is lost
+    /// (CDI 1(e) «x < 1/x» read as «1/x»: a side of it gone), nor a sign read as another («=» for «≠»: wrong maths).
+    static func isMinorRelationShortfall(text: String, reading: String) -> Bool {
+        let counts = relationCounts(text: text, reading: reading)
+        let shortfall = counts.map { max(0, $0.text - $0.reading) }.reduce(0, +)
+        let swapped = counts.contains { $0.reading > $0.text }
+        let onPage = counts.map(\.text).reduce(0, +)
+        return shortfall == 1 && !swapped && onPage >= 2
+    }
+
+    /// Why a reading that fails the strict check (`rejection`) may still be shown rather than the crop, or nil when it
+    /// may not: only a relation count one short (`isMinorRelationShortfall`), its numbers, part, powers and roots all kept.
+    func toleratedRejection(_ found: QuestionTranscription) -> String? {
+        guard let reason = rejection(found), reason.hasPrefix("relation lost"),
+              Self.isMinorRelationShortfall(text: exam.text, reading: found.plainText) else { return nil }
+        return reason
+    }
+
+    /// A reading that may be shown: one that passes the check, or fails it only by a tolerated slip.
+    func shows(_ found: QuestionTranscription) -> Bool { accepts(found) || toleratedRejection(found) != nil }
 
     /// Whether `rect` holds a root with an index: a small digit or letter, raised, right before a «√» (the text layer
     /// stores it in front of the sign: «g)3 √x−1»). A coefficient («2√3») is as tall as the line and is not one.

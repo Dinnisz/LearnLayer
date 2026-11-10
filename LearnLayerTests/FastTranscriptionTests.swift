@@ -543,6 +543,39 @@ struct FastTranscriptionTests {
         }
     }
 
+    @Test func aQuestionSetAsideTwiceIsNotAskedForAgainOnTheNextClick() async throws {
+        let calls = Counter()
+        try await scripted(fast: { _ in calls.value += 1; return Self.readsPartThree }) {
+            let images = picture()
+            #expect(await FastTranscription.transcription(for: images, accepting: { $0.isOf(part: "ii") }) == nil)
+            #expect(calls.value == 2)
+            // Clicked again (and again): the saved reading is checked, and no third reading is paid for.
+            #expect(await FastTranscription.transcription(for: images, accepting: { $0.isOf(part: "ii") }) == nil)
+            #expect(await FastTranscription.transcription(for: images, accepting: { $0.isOf(part: "ii") }) == nil)
+            #expect(calls.value == 2)
+            // A check the saved reading passes still gets it.
+            #expect(await FastTranscription.transcription(for: images, accepting: { _ in true }) != nil)
+            #expect(calls.value == 2)
+        }
+    }
+
+    @Test func aReadingOffOnlyByAToleratedSlipIsShownRatherThanNothing() async throws {
+        try await scripted(fast: { _ in Self.fastReply }) {
+            let lenient = await QuestionReading.read(
+                images: picture(), pieces: nil, referenceText: nil, useLocal: false, useCloud: true,
+                rejection: { _ in "relation lost (=)" }, tolerated: { _ in "relation lost (=)" }
+            )
+            #expect(lenient?.transcription.plainText.contains("(fast)") == true)
+            #expect(lenient?.source == .cloud)
+            // Serious: not tolerated, so nothing (the crop).
+            let strict = await QuestionReading.read(
+                images: picture(), pieces: nil, referenceText: nil, useLocal: false, useCloud: true,
+                rejection: { _ in "numbers lost" }
+            )
+            #expect(strict == nil)
+        }
+    }
+
     @Test func theSessionShowsOnlyTheClickedPartsReading() async throws {
         let calls = Counter()
         try await scripted(solveDelay: 0.6, fast: { _ in

@@ -36,25 +36,52 @@ enum QuestionReading {
         /// The click found this question being read ahead (`DocumentPreread`) and waited for that reading.
         var joinedPreread = false
         var winner: Source?
+        /// No reading passed the check, and one that failed it only by a tolerated slip was shown (`tolerated`).
+        var lenient: String?
         var total: Double?
+    }
+
+    /// The first reading set aside only for a tolerated slip: shown when no reading passes, rather than the crop.
+    private final class Fallback: @unchecked Sendable {
+        private let lock = NSLock()
+        private var kept: (reading: QuestionTranscription, source: Source, reason: String)?
+        func offer(_ reading: QuestionTranscription, _ source: Source, _ reason: String) {
+            lock.withLock { if kept == nil { kept = (reading, source, reason) } }
+        }
+        var value: (reading: QuestionTranscription, source: Source, reason: String)? { lock.withLock { kept } }
     }
 
     /// The first accepted reading of the question, or nil when neither gives one. `rejection` says which check a
     /// reading fails (nil: accepted). `pieces` are what the Mac reads (nil: the one picture in `images`, if just one).
+    /// `tolerated` says when a reading `rejection` sets aside may still be shown (a slip, not wrong maths): with no
+    /// accepted reading, the first such one is returned rather than nothing (the crop is the last resort).
     static func read(
         images: [Data], pieces: [LocalQuestionReader.Piece]?, referenceText: String?, useLocal: Bool, useCloud: Bool,
-        rejection: @escaping (QuestionTranscription) -> String?, trace: Trace? = nil,
+        rejection: @escaping (QuestionTranscription) -> String?, tolerated: @escaping (QuestionTranscription) -> String? = { _ in nil },
+        trace: Trace? = nil,
         relabel: @escaping (QuestionTranscription) -> QuestionTranscription = { $0 }
     ) async -> (transcription: QuestionTranscription, source: Source)? {
         let start = Date()
         func now() -> Double { Date().timeIntervalSince(start) * 1000 }
         defer { trace?.total = now() }
+        let fallback = Fallback()
         // Maths the renderer can't draw would be shown as its stripped LaTeX: such a reading is never one to show.
         // Every reading is checked and shown with the part's label set right (`relabel`: «1)» read for «l)»).
-        let rejects: (QuestionTranscription) -> String? = { raw in
+        let check: (QuestionTranscription, Source) -> String? = { raw, source in
             let found = relabel(raw)
             if let math = RenderedQuestion.untypesetMath(in: found) { return "maths that can't be typeset: \(math.prefix(120))" }
-            return rejection(found)
+            guard let reason = rejection(found) else { return nil }
+            if tolerated(found) != nil { fallback.offer(found, source, reason) }
+            return reason
+        }
+        let rejects: (QuestionTranscription) -> String? = { check($0, .cloud) }
+        // No reading passed: the one set aside only for a tolerated slip, rather than the crop.
+        func lenient() -> (transcription: QuestionTranscription, source: Source)? {
+            guard let kept = fallback.value else { return nil }
+            readingLog.info("lenient reading shown (no strict reading; tolerated: \(kept.reason, privacy: .public))")
+            trace?.lenient = kept.reason
+            trace?.winner = kept.source
+            return (kept.reading, kept.source)
         }
         // A reading the cloud already gave: no head start, no call.
         if useCloud, let saved = FastTranscription.cachedTranscription(for: images).map(relabel) {
@@ -75,7 +102,7 @@ enum QuestionReading {
             trace?.joinedPreread = true
             if var found = await pending.value {
                 found.transcription = relabel(found.transcription)
-                if let reason = rejects(found.transcription) {
+                if let reason = check(found.transcription, found.source) {
                     trace?.cloudRejections.append("read ahead: \(reason)")
                 } else {
                     trace?.fromCache = true
@@ -91,7 +118,7 @@ enum QuestionReading {
             var outcome = await LocalQuestionReader.outcome(for: pieces, referenceText: referenceText)
             outcome.transcription = outcome.transcription.map(relabel)
             let reason: String?
-            if let found = outcome.transcription { reason = rejects(found) } else { reason = outcome.rejection ?? "local: no reading" }
+            if let found = outcome.transcription { reason = check(found, .local) } else { reason = outcome.rejection ?? "local: no reading" }
             trace?.localEnd = now()
             trace?.localAccepted = reason == nil
             trace?.localRejection = reason
@@ -132,7 +159,7 @@ enum QuestionReading {
         } onCancel: {
             cloud?.cancel()
         }
-        guard let first, let winner = first else { return nil }
+        guard let first, let winner = first else { return lenient() }
         trace?.winner = winner.0
         return (winner.1, winner.0)
     }
