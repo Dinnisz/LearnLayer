@@ -198,7 +198,8 @@ struct QuestionOverlay: View {
                         graphAtSide: stage.hasSide,
                         figureWidth: layout.figureWidth,
                         columnGap: layout.gutter,
-                        compact: stage.isCompact
+                        compact: stage.isCompact,
+                        figureBoxHeight: FigureBoxSize.height(overlayHeight: geometry.size.height, workHeight: workHeight)
                     )
                     .padding(.vertical, stage.isCompact ? 0 : 4)
                 }
@@ -511,11 +512,11 @@ struct QuestionOverlay: View {
     }
 
     @ViewBuilder
-    private func panel(graphAtSide: Bool, figureWidth: CGFloat?, columnGap: CGFloat, compact: Bool) -> some View {
+    private func panel(graphAtSide: Bool, figureWidth: CGFloat?, columnGap: CGFloat, compact: Bool, figureBoxHeight: CGFloat) -> some View {
         if let question = active.session as? QuestionSession {
             QuestionPanel(
                 session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth, columnGap: columnGap,
-                compact: compact, tutorOrbSpace: tutorOrbSpace
+                figureBoxHeight: figureBoxHeight, compact: compact, tutorOrbSpace: tutorOrbSpace
             )
         } else if let selection = active.session as? SelectionSession {
             SelectionPanel(session: selection)
@@ -548,6 +549,8 @@ struct QuestionPanel: View {
     var figureWidth: CGFloat?
     /// Between the steps and the figure column (`ExplanationLayout.gutter`).
     var columnGap: CGFloat = 32
+    /// The figure box's fixed height (`FigureBoxSize`).
+    var figureBoxHeight: CGFloat = 320
     /// A short window: the figure sits beside the steps, and a step's formula
     /// waits until that step is opened, so the solution fits without scrolling.
     var compact = false
@@ -634,7 +637,8 @@ struct QuestionPanel: View {
                         formulas: !session.formulasAtHand.isEmpty,
                         figure: session.solutionFigure != nil || session.expectsFigure,
                         graph: session.showsGraph && session.sideGraph != nil,
-                        illustration: session.showsIllustrationPanel
+                        illustration: session.showsIllustrationPanel,
+                        boxed: session.figureIsBoxed
                     ), id: \.self) { item in
                         sideColumnItem(item, width: figureWidth)
                     }
@@ -773,21 +777,7 @@ struct QuestionPanel: View {
         case .formulas:
             FormulaList(formulas: session.formulasAtHand, width: width)
         case .figure:
-            if let figure = session.solutionFigure {
-                if case .table = figure {
-                    // A sign table is drawn at its own size, often wider than the column.
-                    FittedBox(maxWidth: width, maxHeight: .infinity) {
-                        SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
-                    }
-                } else {
-                    SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
-                }
-            } else {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Drawing…").foregroundStyle(.white.opacity(0.6))
-                }
-            }
+            figureItem(width: width)
         case .graph:
             if let graph = session.sideGraph {
                 CurveGraphView(graph: graph, session: session)
@@ -796,6 +786,67 @@ struct QuestionPanel: View {
             }
         case .illustration:
             IllustrationPanel(session: session)
+        case .figureBox:
+            figureBox(width: width)
+        }
+    }
+
+    /// The figure beside the steps, or that it is on its way.
+    @ViewBuilder
+    private func figureItem(width: CGFloat) -> some View {
+        if let figure = session.solutionFigure {
+            if case .table = figure {
+                // A sign table is drawn at its own size, often wider than the column.
+                FittedBox(maxWidth: width, maxHeight: .infinity) {
+                    SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
+                }
+            } else {
+                SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
+            }
+        } else {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Drawing…").foregroundStyle(.white.opacity(0.6))
+            }
+        }
+    }
+
+    /// The 3D figure and the graph, one at a time, in a box of a fixed size under the formulas.
+    @ViewBuilder
+    private func figureBox(width: CGFloat) -> some View {
+        let tabs = session.figureTabs
+        VStack(alignment: .leading, spacing: 10) {
+            if tabs.count > 1 {
+                Picker("", selection: Binding(
+                    get: { session.activeFigureTab ?? .figure },
+                    set: { session.selectFigureTab($0) }
+                )) {
+                    Text(session.figureIs3D ? "3D" : "Figure").tag(QuestionSession.FigureTab.figure)
+                    Text("Graph").tag(QuestionSession.FigureTab.graph)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+            Group {
+                switch session.activeFigureTab {
+                case .graph?:
+                    if let graph = session.sideGraph {
+                        CurveGraphView(graph: graph, session: session)
+                            .frame(height: figureBoxHeight)
+                    }
+                default:
+                    figureItem(width: width)
+                        .environment(\.figure3DHeight, figureBoxHeight - FigureBoxSize.titleRoom)
+                }
+            }
+            .frame(width: width, height: figureBoxHeight, alignment: .top)
+            .clipped()
+            .transition(.opacity)
+        }
+        // A step about the solid shows the solid, so the mascot can point into it.
+        .onChange(of: mascotController?.figure3DFocus.isExplaining == true) { _, explaining in
+            if explaining, tabs.contains(.figure) { session.selectFigureTab(.figure) }
         }
     }
 
@@ -1496,12 +1547,30 @@ struct FormulaList: View {
 /// first, beside the answer, then the figure or table, the graph and the drawing.
 enum SideColumnItem: Hashable {
     case formulas, figure, graph, illustration
+    /// The figure and the graph in one box of a fixed size, one at a time.
+    case figureBox
 
-    static func order(formulas: Bool, figure: Bool, graph: Bool, illustration: Bool) -> [SideColumnItem] {
+    static func order(formulas: Bool, figure: Bool, graph: Bool, illustration: Bool, boxed: Bool = false) -> [SideColumnItem] {
+        let box = boxed && (figure || graph)
         let items: [(shown: Bool, item: SideColumnItem)] = [
-            (formulas, .formulas), (figure, .figure), (graph, .graph), (illustration, .illustration),
+            (formulas, .formulas), (box, .figureBox), (figure && !box, .figure), (graph && !box, .graph),
+            (illustration, .illustration),
         ]
         return items.filter { $0.shown }.map { $0.item }
+    }
+}
+
+/// The figure box's height: fixed for the window, whatever the steps or the column,
+/// and never more than about 40% of the overlay, so the box always fits on screen.
+enum FigureBoxSize {
+    static let overlayShare: CGFloat = 0.42
+    static let workShare: CGFloat = 0.55
+    static let minimum: CGFloat = 200
+    /// Above the 3D view, inside the box: the figure's title.
+    static let titleRoom: CGFloat = 32
+
+    static func height(overlayHeight: CGFloat, workHeight: CGFloat) -> CGFloat {
+        max(minimum, min(overlayHeight * overlayShare, workHeight * workShare))
     }
 }
 

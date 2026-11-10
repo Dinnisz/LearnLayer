@@ -70,4 +70,77 @@ import Testing
     @Test func theSolidsHeightComesFromItsWidth() {
         #expect(Figure3DPanelSlot.aspect > 0.8 && Figure3DPanelSlot.aspect < 1.6)
     }
+
+    // MARK: The 3D solid and the graph in one box
+
+    private static let sqrtStatement = "Find the volume of the solid obtained by rotating the region under y = sqrt(x), 0 <= x <= 4, about the x-axis."
+
+    private func sqrtSession() throws -> QuestionSession {
+        let question = ExamQuestion(
+            label: "2", group: "2", pageIndex: 0, labelBounds: .zero, bounds: .zero,
+            text: Self.sqrtStatement, groupText: Self.sqrtStatement, groupLabels: ["2"]
+        )
+        let json = #"{"subject":"Calculus","drawing":true,"graph":{"xLabel":"x","yLabel":"y","variable":"x","expression":"sqrt(x)","xMin":0,"xMax":4,"showsCar":false},"parts":[{"label":"2","asks":"Volume.","answer":{"text":"8π"},"answerLatex":"8\\pi"}]}"#
+        let solution = try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8))
+        let premade = PremadeFigure(type: Figure3DSpec.solidOfRevolution, params: ["f": .string("sqrt(x)"), "a": .number(0), "b": .number(4)])
+        let solid = try #require(premade.compile(title: "Sólido de revolução", language: "Português"))
+        let session = QuestionSession(question: question)
+        #if DEBUG
+        session.debugShow(solution, illustration: solid)
+        session.debugOpen(.solution)
+        #endif
+        return session
+    }
+
+    @Test func theSolidAndTheGraphShareOneBoxThatOpensOnTheSolid() throws {
+        #if DEBUG
+        let session = try sqrtSession()
+        #expect(session.figureIs3D)
+        #expect(session.figureTabs == [.figure, .graph])
+        #expect(session.activeFigureTab == .figure)
+        #expect(session.figureIsBoxed)
+        let items = SideColumnItem.order(
+            formulas: true, figure: true, graph: true, illustration: session.showsIllustrationPanel, boxed: session.figureIsBoxed
+        )
+        #expect(items == [.formulas, .figureBox])
+        session.selectFigureTab(.graph)
+        #expect(session.activeFigureTab == .graph)
+        session.selectFigureTab(.figure)
+        #expect(session.activeFigureTab == .figure)
+        #endif
+    }
+
+    @Test func theButtonsDriveTheBoxsTabs() throws {
+        #if DEBUG
+        let session = try sqrtSession()
+        // "Hide Graph": the solid alone, still in its box.
+        session.toggleGraph()
+        #expect(session.figureTabs == [.figure])
+        #expect(session.figureIsBoxed)
+        // "Show the graph": back, and on show.
+        session.toggleGraph()
+        #expect(session.activeFigureTab == .graph)
+        // "Hide Drawing": the graph alone, as before (no box, no tabs).
+        session.toggleIllustration()
+        #expect(session.figureTabs == [.graph])
+        #expect(session.figureIsBoxed == false)
+        #expect(SideColumnItem.order(formulas: true, figure: false, graph: true, illustration: session.showsIllustrationPanel, boxed: session.figureIsBoxed) == [.formulas, .graph])
+        // "Draw It": the solid again, on show, once.
+        session.toggleIllustration()
+        #expect(session.activeFigureTab == .figure)
+        #expect(session.showsIllustrationPanel == false)
+        #endif
+    }
+
+    @Test func theBoxHasOneHeightThatFitsTheScreen() {
+        // The overlay of a 1470×956 screen, with a tall and a short work area: never more than 42%.
+        for (overlay, work) in [(CGFloat(956), CGFloat(820)), (956, 600), (700, 520), (1200, 1050)] {
+            let height = FigureBoxSize.height(overlayHeight: overlay, workHeight: work)
+            #expect(height <= max(FigureBoxSize.minimum, overlay * 0.45))
+            #expect(height <= max(FigureBoxSize.minimum, work * 0.6))
+            #expect(height >= FigureBoxSize.minimum)
+        }
+        // It depends on the window only: the same while the steps stream in.
+        #expect(FigureBoxSize.height(overlayHeight: 956, workHeight: 820) == FigureBoxSize.height(overlayHeight: 956, workHeight: 820))
+    }
 }

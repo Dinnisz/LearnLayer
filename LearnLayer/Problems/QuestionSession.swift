@@ -1705,6 +1705,7 @@ final class QuestionSession: SpotlightSession {
         }
         hidesDrawing = false
         showsIllustration = true
+        chosenFigureTab = .figure
         fetchIllustration()
     }
 
@@ -2090,7 +2091,52 @@ final class QuestionSession: SpotlightSession {
     }
     #endif
 
-    func toggleGraph() { showsGraph.toggle() }
+    func toggleGraph() {
+        showsGraph.toggle()
+        if showsGraph { chosenFigureTab = .graph } else if chosenFigureTab == .graph { chosenFigureTab = nil }
+    }
+
+    // MARK: The figure box (a 3D solid and the graph, one at a time)
+
+    /// What the figure box beside the steps can show.
+    enum FigureTab: Hashable { case figure, graph }
+
+    /// The tab the student (or "Draw It" / "Show the graph") picked last.
+    private(set) var chosenFigureTab: FigureTab?
+
+    func selectFigureTab(_ tab: FigureTab) { chosenFigureTab = tab }
+
+    /// What is in the box, the figure (a solid) first.
+    var figureTabs: [FigureTab] {
+        var tabs: [FigureTab] = []
+        if solutionFigure != nil || expectsFigure { tabs.append(.figure) }
+        if showsGraph, sideGraph != nil { tabs.append(.graph) }
+        return tabs
+    }
+
+    /// The tab on show: the one picked while it is there, else the figure.
+    var activeFigureTab: FigureTab? {
+        let tabs = figureTabs
+        if let chosenFigureTab, tabs.contains(chosenFigureTab) { return chosenFigureTab }
+        return tabs.first
+    }
+
+    /// The figure beside the steps is a 3D one (a solid, a circuit, a space figure), or is being drawn as one.
+    var figureIs3D: Bool {
+        switch solutionFigure {
+        case .drawing(let drawing)?: return Figure3DSpec(premade: drawing.scene.premade) != nil
+        case .space(let space)?: return Space3DScene(space) != nil
+        case .table?: return false
+        case nil: return canDraw && illustrationState == .loading && FigureTopic.wants3D(question.groupText)
+        }
+    }
+
+    /// The figure and the graph share one box of a fixed size: always for a 3D figure, and
+    /// whenever there are both.
+    var figureIsBoxed: Bool {
+        let tabs = figureTabs
+        return tabs.count > 1 || (tabs.contains(.figure) && figureIs3D)
+    }
 
     func setParameterValue(_ value: Double) {
         guard let parameter = solution?.graph?.draggableParameter else { return }
