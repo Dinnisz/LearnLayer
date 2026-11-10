@@ -860,6 +860,12 @@ struct QuestionPanel: View {
                     .onAppear { mascotController?.flash(.wrong) }
             case .unreadable:
                 Text("I couldn’t read that expression.").foregroundStyle(.white.opacity(0.75))
+            case .missingSolution:
+                Text("Almost: one solution is missing.").foregroundStyle(.white.opacity(0.75))
+                    .onAppear { mascotController?.flash(.wrong) }
+            case .notASolution(let written):
+                Text("\(written) is not a solution.").foregroundStyle(.white.opacity(0.75))
+                    .onAppear { mascotController?.flash(.wrong) }
             case .checking:
                 Text("Checking the expected result…").foregroundStyle(.white.opacity(0.6))
             case nil:

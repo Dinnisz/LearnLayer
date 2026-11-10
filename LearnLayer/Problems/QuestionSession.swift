@@ -26,8 +26,12 @@ final class QuestionSession: SpotlightSession {
         case variant
     }
 
-    enum AttemptResult {
+    enum AttemptResult: Equatable {
         case matches, differs, unreadable, checking
+        /// Every value given solves it, but some solutions are missing.
+        case missingSolution
+        /// This value (as written, with its name: "x = 4") is not a solution.
+        case notASolution(String)
     }
 
     let question: ExamQuestion
@@ -1107,7 +1111,17 @@ final class QuestionSession: SpotlightSession {
         (solution?.parts ?? []).flatMap { part in (part.signTable?.problems() ?? []).map { "\(part.label): \($0)" } }
     }
 
-    var canTry: Bool { part?.answer.expression != nil || part?.equation != nil }
+    var canTry: Bool { part?.answer.expression != nil || part?.equation != nil || expectedSolutions != nil }
+
+    /// The expected answer as a set of values, when it is one ("x = −2 ∨ x = 2"),
+    /// read from the expression, the LaTeX or the text of the answer.
+    var expectedSolutions: SolutionSet? {
+        guard let part, part.equation == nil else { return nil }
+        let set = SolutionSet.expected(expression: part.answer.expression, latex: part.answerLatex, text: part.answer.text)
+        // One plain value with a formula to compare stays on the formula check.
+        if let set, set.values.count == 1, let expression = part.answer.expression, (try? Expression(expression)) != nil { return nil }
+        return set
+    }
 
 
     /// Cards when the model drew the solution as cards, else its text steps.
@@ -1548,6 +1562,7 @@ final class QuestionSession: SpotlightSession {
 
     /// Names the student can use, taken from the expected answer.
     var answerNames: [String] {
+        if let name = expectedSolutions?.name { return [name] }
         guard let expression = part?.answer.expression, let parsed = try? Expression(expression) else { return [] }
         return parsed.variables.sorted()
     }
@@ -1565,6 +1580,30 @@ final class QuestionSession: SpotlightSession {
             }
             attemptResult = solves ? .matches : .differs
             if solves, !sawSolution { solvedAlone = true }
+            return
+        }
+        if let expected = expectedSolutions {
+            guard let given = SolutionSet.parse(attempt, expectsMany: expected.values.count > 1) else {
+                attemptResult = .unreadable
+                return
+            }
+            let comparison = expected.compare(given)
+            if comparison != .matches, !isConfirmed {
+                // Don't tell a student they're wrong on an unconfirmed answer.
+                attemptResult = .checking
+                confirm()
+                return
+            }
+            switch comparison {
+            case .matches:
+                attemptResult = .matches
+                if !sawSolution { solvedAlone = true }
+            case .missing:
+                attemptResult = .missingSolution
+            case .wrong(let written):
+                let name = given.name ?? expected.name
+                attemptResult = .notASolution(name.map { "\($0) = \(written)" } ?? written)
+            }
             return
         }
         guard let expected = part?.answer.expression.flatMap({ try? Expression($0) }) else { return }
