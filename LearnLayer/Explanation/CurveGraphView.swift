@@ -99,10 +99,11 @@ struct CurveGraphView: View {
         return CGPoint(x: title.maxX + gap + size.width / 2, y: proposed.y)
     }
 
-    /// The y axis's title, as it stands above the plot (an estimate of its box: 20 pt serif).
-    static func yTitleBox(_ label: String, plot: CGRect) -> CGRect {
+    /// The y axis's title, as it stands above the y axis (`axisX`, the plot's left edge by default;
+    /// an estimate of its box: 20 pt serif).
+    static func yTitleBox(_ label: String, plot: CGRect, axisX: CGFloat? = nil) -> CGRect {
         let width = CGFloat(max(1, label.count)) * 10 + 4, height: CGFloat = 26
-        return CGRect(x: plot.minX - width / 2, y: plot.minY - 18 - height / 2, width: width, height: height)
+        return CGRect(x: (axisX ?? plot.minX) - width / 2, y: plot.minY - 18 - height / 2, width: width, height: height)
     }
 
     /// The box of a mark's label (13 pt serif), an estimate from its length.
@@ -206,7 +207,7 @@ struct CurveGraphView: View {
                         .fill(Color.accentColor.opacity(0.28))
                         .opacity(curveProgress >= 1 ? 1 : 0)
                 }
-                AxesShape(plot: plot, xAxisY: mapping.point(x: graph.xMin, y: 0).y)
+                AxesShape(plot: plot, xAxisY: mapping.point(x: graph.xMin, y: 0).y, yAxisX: mapping.yAxisX)
                     .trim(from: 0, to: axesProgress)
                     .stroke(.white, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                 tickMarks(mapping: mapping)
@@ -234,7 +235,7 @@ struct CurveGraphView: View {
                 Text(verbatim: graph.yLabel)
                     .font(.system(size: 20, design: .serif).italic())
                     .foregroundStyle(.white)
-                    .position(x: plot.minX, y: plot.minY - 18)
+                    .position(x: mapping.yAxisX, y: plot.minY - 18)
                     .opacity(axesProgress)
                 Text(verbatim: graph.xLabel)
                     .font(.system(size: 20, design: .serif).italic())
@@ -265,7 +266,7 @@ struct CurveGraphView: View {
         let xStep = step(for: graph.xMax - graph.xMin)
         let yStep = step(for: yRange.upperBound - yRange.lowerBound)
         let axisY = mapping.point(x: graph.xMin, y: 0).y
-        let axisX = mapping.point(x: graph.xMin, y: 0).x
+        let axisX = mapping.yAxisX
         var x = (graph.xMin / xStep).rounded(.up) * xStep
         while x <= graph.xMax + 1e-9 {
             let at = mapping.point(x: x, y: 0)
@@ -318,7 +319,7 @@ struct CurveGraphView: View {
                 .opacity(0.9)
             }
         }
-        let title = Self.yTitleBox(graph.yLabel, plot: mapping.plot)
+        let title = Self.yTitleBox(graph.yLabel, plot: mapping.plot, axisX: mapping.yAxisX)
         ForEach(Array(visible.enumerated()), id: \.offset) { _, mark in
             let point = mapping.point(x: mark.x, y: mark.y)
             // A ringed point's label stands past the ring; one at the top of the plot moves aside from the y axis's title.
@@ -407,6 +408,11 @@ struct PlotMapping {
         return CGPoint(x: plot.minX + plot.width * fx, y: plot.maxY - plot.height * min(1, max(0, fy)))
     }
 
+    /// Where the y axis stands: at x = 0 when 0 lies in the interval, else at the plot's left edge.
+    var yAxisX: CGFloat {
+        graph.xMin <= 0 && 0 <= graph.xMax && graph.xMax > graph.xMin ? point(x: 0, y: 0).x : plot.minX
+    }
+
     func value(at point: CGPoint) -> (x: Double, y: Double) {
         let fx = Double((point.x - plot.minX) / plot.width)
         let fy = Double((plot.maxY - point.y) / plot.height)
@@ -419,15 +425,18 @@ struct PlotMapping {
 struct AxesShape: Shape {
     let plot: CGRect
     let xAxisY: CGFloat
+    /// Where the y axis stands (`PlotMapping.yAxisX`): x = 0 when it is in the interval.
+    var yAxisX: CGFloat? = nil
 
     func path(in rect: CGRect) -> Path {
         let head: CGFloat = 7
+        let axisX = yAxisX ?? plot.minX
         var path = Path()
-        path.move(to: CGPoint(x: plot.minX, y: plot.maxY))
-        path.addLine(to: CGPoint(x: plot.minX, y: plot.minY - 6))
-        path.move(to: CGPoint(x: plot.minX - head * 0.7, y: plot.minY - 6 + head))
-        path.addLine(to: CGPoint(x: plot.minX, y: plot.minY - 6))
-        path.addLine(to: CGPoint(x: plot.minX + head * 0.7, y: plot.minY - 6 + head))
+        path.move(to: CGPoint(x: axisX, y: plot.maxY))
+        path.addLine(to: CGPoint(x: axisX, y: plot.minY - 6))
+        path.move(to: CGPoint(x: axisX - head * 0.7, y: plot.minY - 6 + head))
+        path.addLine(to: CGPoint(x: axisX, y: plot.minY - 6))
+        path.addLine(to: CGPoint(x: axisX + head * 0.7, y: plot.minY - 6 + head))
         path.move(to: CGPoint(x: plot.minX, y: xAxisY))
         path.addLine(to: CGPoint(x: plot.maxX + 14, y: xAxisY))
         path.move(to: CGPoint(x: plot.maxX + 14 - head, y: xAxisY - head * 0.7))
