@@ -401,17 +401,14 @@ final class AnywhereController {
         model.isDimmed = true
         publishToIsland(session)
         panel?.makeKeyAndOrderFront(nil)
-        // screencapture's overlay hands focus back to the app behind when it exits, and a
-        // non-activating stage then gets no keys: Esc went nowhere. Bring LearnLayer forward
-        // for the capture's stage and give the app behind its focus back when it closes.
-        appBeforeCapture = NSWorkspace.shared.frontmostApplication
+        // screencapture's overlay hands focus back to the app behind a moment after it exits,
+        // taking key from the stage, so Esc went nowhere: take it back once that has happened.
         let id = active.id
-        for delay in [0.0, 0.4] {
+        for delay in [0.25, 0.7] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.model.question?.id == id, !self.model.isClosing,
-                      let panel = self.panel, panel.isVisible else { return }
-                NSApp.activate(ignoringOtherApps: true)
-                panel.makeKeyAndOrderFront(nil)
+                      let panel = self.panel, panel.isVisible, !panel.isKeyWindow else { return }
+                panel.makeKey()
             }
         }
     }
@@ -878,8 +875,6 @@ final class AnywhereController {
     /// The session this controller last put in the notch, so closing clears it even when the
     /// stage's session was replaced since (a placeholder by its reading).
     private weak var islandSession: QuestionSession?
-    /// The app in front before an area capture brought LearnLayer forward.
-    private var appBeforeCapture: NSRunningApplication?
 
     private func publishToIsland(_ session: QuestionSession) {
         islandSession = session
@@ -909,8 +904,6 @@ final class AnywhereController {
         model.isDimmed = false
         model.source = nil
         hidePanel()
-        if let app = appBeforeCapture, app != NSRunningApplication.current { app.activate() }
-        appBeforeCapture = nil
     }
 
     /// A question worked on in another app becomes a review card, under that app's name.
