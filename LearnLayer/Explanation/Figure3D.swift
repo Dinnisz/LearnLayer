@@ -410,8 +410,12 @@ struct Figure3DPanelSlot: View {
     var followsFocus = false
 
     @Environment(\.mascotController) private var mascotController
+    @Environment(\.figure3DHeight) private var fixedHeight
     @State private var frame: CGRect = .zero
     @State private var lowering: Task<Void, Never>?
+
+    /// Width over height of the 3D view.
+    static let aspect: CGFloat = 1.1
 
     private var isExplaining: Bool { followsFocus && (mascotController?.figure3DFocus.isExplaining ?? false) }
     private var isStaged: Bool { followsFocus && mascotController?.stagedFigure3D?.spec == spec }
@@ -426,7 +430,9 @@ struct Figure3DPanelSlot: View {
             Group {
                 if isStaged { Color.clear } else { Figure3DView(spec: spec) }
             }
-            .frame(maxWidth: .infinity, minHeight: 240)
+            // A fixed height (the figure box's), else its own from the column's width: never
+            // stretched to the steps beside it, so it keeps one size while they stream in.
+            .modifier(Figure3DSlotSize(fixedHeight: fixedHeight, aspect: Self.aspect))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                 frame = $0
                 stage()
@@ -458,6 +464,24 @@ struct Figure3DPanelSlot: View {
                 guard !Task.isCancelled, mascotController.stagedFigure3D?.isExplaining == false else { return }
                 mascotController.stagedFigure3D = nil
             }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The height a 3D figure's view takes (the figure box sets it); nil: from its width.
+    @Entry var figure3DHeight: CGFloat? = nil
+}
+
+private struct Figure3DSlotSize: ViewModifier {
+    let fixedHeight: CGFloat?
+    let aspect: CGFloat
+
+    func body(content: Content) -> some View {
+        if let fixedHeight {
+            content.frame(maxWidth: .infinity).frame(height: max(120, fixedHeight))
+        } else {
+            content.frame(maxWidth: .infinity).aspectRatio(aspect, contentMode: .fit).frame(minHeight: 240)
         }
     }
 }
