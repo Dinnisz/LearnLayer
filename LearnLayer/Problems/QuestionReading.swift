@@ -10,25 +10,14 @@ import os
 private let readingLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "QuestionReading")
 
 /// The question read from its picture when it is opened: a reading the cloud already gave (its cache) at once;
-/// else the Mac's own reading (`LocalQuestionReader`) and the cloud's fast reading (`FastTranscription`), the
-/// cloud's held back by `headStart` while the Mac's has a fair chance of a sure answer. Whichever is accepted
-/// first is the reading; the other is not waited for (the cloud's still lands in its cache). A click and
-/// `-timeRead` run this same code.
+/// else the Mac's own reading (`LocalQuestionReader`) and, only once that is set aside or has run for
+/// `localHeadStart`, the cloud's fast reading (`FastTranscription`); with no reader on the Mac, the cloud's at
+/// once. Whichever is accepted first is the reading; the other is not waited for (the cloud's still lands in
+/// its cache). A click and `-timeRead` run this same code.
 enum QuestionReading {
-    /// How long the Mac's reading goes alone before the cloud is asked too: a sure local reading usually takes
-    /// less, and one that takes longer must not hold the cloud's back by its whole length.
-    nonisolated static let localHeadStart: TimeInterval = 2.5
-    /// More maths lines than this in the picture and the Mac's reading is too slow to wait for.
-    nonisolated static let maxHeadStartFormulas = 3
-
-    /// The head start the Mac's reading gets: none while the formula model is still loading (seconds by itself),
-    /// nor for more than one picture (read side by side, but still each with all its formulas).
-    nonisolated static func headStart(modelLoaded: Bool, pictures: Int) -> TimeInterval {
-        modelLoaded && pictures <= 1 ? localHeadStart : 0
-    }
-
-    /// Whether the count of maths lines Vision found ends the head start at once.
-    nonisolated static func endsHeadStart(mathLines: Int) -> Bool { mathLines > maxHeadStartFormulas }
+    /// How long the Mac's reading goes alone before the cloud is asked too, unless it is set aside sooner: a sure
+    /// local reading usually takes less, and one that takes longer must not hold the cloud's back by its whole length.
+    nonisolated static let localHeadStart: TimeInterval = 3
 
     enum Source: String { case local, cloud }
 
@@ -47,25 +36,55 @@ enum QuestionReading {
         /// The click found this question being read ahead (`DocumentPreread`) and waited for that reading.
         var joinedPreread = false
         var winner: Source?
+        /// No reading passed the check, and one that failed it only by a tolerated slip was shown (`tolerated`).
+        var lenient: String?
         var total: Double?
+    }
+
+    /// The first reading set aside only for a tolerated slip: shown when no reading passes, rather than the crop.
+    private final class Fallback: @unchecked Sendable {
+        private let lock = NSLock()
+        private var kept: (reading: QuestionTranscription, source: Source, reason: String)?
+        func offer(_ reading: QuestionTranscription, _ source: Source, _ reason: String) {
+            lock.withLock { if kept == nil { kept = (reading, source, reason) } }
+        }
+        var value: (reading: QuestionTranscription, source: Source, reason: String)? { lock.withLock { kept } }
     }
 
     /// The first accepted reading of the question, or nil when neither gives one. `rejection` says which check a
     /// reading fails (nil: accepted). `pieces` are what the Mac reads (nil: the one picture in `images`, if just one).
+    /// `tolerated` says when a reading `rejection` sets aside may still be shown (a slip, not wrong maths): with no
+    /// accepted reading, the first such one is returned rather than nothing (the crop is the last resort).
     static func read(
         images: [Data], pieces: [LocalQuestionReader.Piece]?, referenceText: String?, useLocal: Bool, useCloud: Bool,
-        rejection: @escaping (QuestionTranscription) -> String?, trace: Trace? = nil
+        rejection: @escaping (QuestionTranscription) -> String?, tolerated: @escaping (QuestionTranscription) -> String? = { _ in nil },
+        trace: Trace? = nil,
+        relabel: @escaping (QuestionTranscription) -> QuestionTranscription = { $0 }
     ) async -> (transcription: QuestionTranscription, source: Source)? {
         let start = Date()
         func now() -> Double { Date().timeIntervalSince(start) * 1000 }
         defer { trace?.total = now() }
+        let fallback = Fallback()
         // Maths the renderer can't draw would be shown as its stripped LaTeX: such a reading is never one to show.
-        let rejects: (QuestionTranscription) -> String? = { found in
+        // Every reading is checked and shown with the part's label set right (`relabel`: «1)» read for «l)»).
+        let check: (QuestionTranscription, Source) -> String? = { raw, source in
+            let found = relabel(raw)
             if let math = RenderedQuestion.untypesetMath(in: found) { return "maths that can't be typeset: \(math.prefix(120))" }
-            return rejection(found)
+            guard let reason = rejection(found) else { return nil }
+            if tolerated(found) != nil { fallback.offer(found, source, reason) }
+            return reason
+        }
+        let rejects: (QuestionTranscription) -> String? = { check($0, .cloud) }
+        // No reading passed: the one set aside only for a tolerated slip, rather than the crop.
+        func lenient() -> (transcription: QuestionTranscription, source: Source)? {
+            guard let kept = fallback.value else { return nil }
+            readingLog.info("lenient reading shown (no strict reading; tolerated: \(kept.reason, privacy: .public))")
+            trace?.lenient = kept.reason
+            trace?.winner = kept.source
+            return (kept.reading, kept.source)
         }
         // A reading the cloud already gave: no head start, no call.
-        if useCloud, let saved = FastTranscription.cachedTranscription(for: images) {
+        if useCloud, let saved = FastTranscription.cachedTranscription(for: images).map(relabel) {
             if let reason = rejects(saved) {
                 readingLog.info("cached reading not accepted: \(reason, privacy: .public)")
                 trace?.cloudRejections.append("cache: \(reason)")
@@ -81,8 +100,9 @@ enum QuestionReading {
         // Being read ahead right now: the click waits for that same reading rather than start a second one.
         if !isPrereading, !images.isEmpty, let pending = prereads[FastTranscription.key(for: images)] {
             trace?.joinedPreread = true
-            if let found = await pending.value {
-                if let reason = rejects(found.transcription) {
+            if var found = await pending.value {
+                found.transcription = relabel(found.transcription)
+                if let reason = check(found.transcription, found.source) {
                     trace?.cloudRejections.append("read ahead: \(reason)")
                 } else {
                     trace?.fromCache = true
@@ -93,15 +113,12 @@ enum QuestionReading {
         }
         let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
         let pieces: [LocalQuestionReader.Piece] = pieces ?? (images.count == 1 ? [LocalQuestionReader.Piece(source: .picture(images[0]), share: whole)] : [])
-        let lead = Self.headStart(modelLoaded: FormulaReader.shared.isLoaded, pictures: pieces.filter(\.isPicture).count)
-        trace?.headStart = lead
-        let mathLines = MathLines()
         let local: Task<QuestionTranscription?, Never>? = useLocal && !pieces.isEmpty ? Task {
             trace?.localStart = now()
-            let outcome = await LocalQuestionReader.outcome(for: pieces, referenceText: referenceText, onMathLines: { mathLines.report($0) })
-            mathLines.report(0)
+            var outcome = await LocalQuestionReader.outcome(for: pieces, referenceText: referenceText)
+            outcome.transcription = outcome.transcription.map(relabel)
             let reason: String?
-            if let found = outcome.transcription { reason = rejects(found) } else { reason = outcome.rejection ?? "local: no reading" }
+            if let found = outcome.transcription { reason = check(found, .local) } else { reason = outcome.rejection ?? "local: no reading" }
             trace?.localEnd = now()
             trace?.localAccepted = reason == nil
             trace?.localRejection = reason
@@ -109,18 +126,17 @@ enum QuestionReading {
             return reason == nil ? outcome.transcription : nil
         } : nil
         let cloud: Task<QuestionTranscription?, Never>? = useCloud && !images.isEmpty ? Task {
-            if let local, lead > 0 {
-                // The Mac's reading first, for a while: a sure one in that time and the cloud is never asked. Too many
-                // formulas for it to be quick, and the cloud is asked as soon as Vision has counted them.
+            if let local {
+                // The Mac's reading first: a sure one and the cloud is never asked; set aside, or not done within
+                // `localHeadStart`, and the cloud is asked.
+                trace?.headStart = localHeadStart
                 let early = await FirstOf.value(of: [
                     { () async -> Wait in .done(await local.value) },
-                    { () async -> Wait in try? await Task.sleep(for: .seconds(lead)); return .waited },
-                    { () async -> Wait in endsHeadStart(mathLines: await mathLines.wait()) ? .waited : .goOn },
-                ], where: { wait in
-                    if case .goOn = wait { return false }
-                    return true
-                })
+                    { () async -> Wait in try? await Task.sleep(for: .seconds(localHeadStart)); return .waited },
+                ])
                 if case .done(let found)? = early, found != nil { return nil }
+            } else {
+                trace?.headStart = 0
             }
             guard !Task.isCancelled, FastTranscription.isAvailable else { return nil }
             trace?.cloudStart = now()
@@ -132,7 +148,7 @@ enum QuestionReading {
             })
             trace?.cloudEnd = now()
             trace?.cloudAccepted = found != nil
-            return found
+            return found.map(relabel)
         } : nil
         var racers: [@Sendable () async -> (Source, QuestionTranscription)?] = []
         if let local { racers.append { await local.value.map { (Source.local, $0) } } }
@@ -143,12 +159,12 @@ enum QuestionReading {
         } onCancel: {
             cloud?.cancel()
         }
-        guard let first, let winner = first else { return nil }
+        guard let first, let winner = first else { return lenient() }
         trace?.winner = winner.0
         return (winner.1, winner.0)
     }
 
-    private enum Wait { case done(QuestionTranscription?), waited, goOn }
+    private enum Wait { case done(QuestionTranscription?), waited }
 
     // MARK: Read ahead
 
@@ -170,33 +186,6 @@ enum QuestionReading {
 
     static func isReadAhead(_ images: [Data]) -> Bool {
         prereads[FastTranscription.key(for: images)] != nil
-    }
-
-    /// The first count of maths lines the Mac's reading reports; a wait for it ends once one comes.
-    nonisolated final class MathLines: @unchecked Sendable {
-        private let lock = NSLock()
-        private var count: Int?
-        private var waiters: [CheckedContinuation<Int, Never>] = []
-
-        func report(_ value: Int) {
-            let ready: [CheckedContinuation<Int, Never>] = lock.withLock {
-                guard count == nil else { return [] }
-                count = value
-                defer { waiters = [] }
-                return waiters
-            }
-            for waiter in ready { waiter.resume(returning: value) }
-        }
-
-        func wait() async -> Int {
-            await withCheckedContinuation { continuation in
-                let known: Int? = lock.withLock {
-                    if count == nil { waiters.append(continuation) }
-                    return count
-                }
-                if let known { continuation.resume(returning: known) }
-            }
-        }
     }
 }
 

@@ -58,7 +58,7 @@ struct OpenRouterClient {
         case stream(String)
         /// `-costCap` would be passed by this call. Nothing was sent.
         case costCap
-        /// The LearnLayer API refused the call. `code` is `quota_daily`, `quota_monthly`, `quota_cost`, `spend_kill`, or `rate_limited`.
+        /// The LearnLayer API refused the call. `code` is `quota_daily`, `quota_weekly`, `quota_monthly`, `quota_cost`, `spend_kill`, or `rate_limited`.
         case gateway(status: Int, code: String, message: String)
         /// No local evaluation key and no signed-in session.
         case signedOut
@@ -80,9 +80,11 @@ struct OpenRouterClient {
             case .gateway(_, let code, _):
                 switch code {
                 case "quota_daily":
-                    String(localized: "You’ve reached today’s limit. It resets at midnight UTC.")
+                    String(localized: "You’ve used today’s credits. They reset at midnight UTC.")
+                case "quota_weekly":
+                    String(localized: "You’ve used this week’s credits. They reset on Monday at 00:00 UTC.")
                 case "quota_monthly", "quota_cost":
-                    String(localized: "You’ve used this month’s allowance. Upgrade to keep going.")
+                    String(localized: "You’ve used this month’s credits. Upgrade to keep going.")
                 case "spend_kill":
                     String(localized: "LearnLayer is paused right now. Try again later.")
                 case "rate_limited":
@@ -134,7 +136,7 @@ struct OpenRouterClient {
 
     static func isQuota(_ error: Error) -> Bool {
         guard case Failure.gateway(_, let code, _) = error else { return false }
-        return code == "quota_daily" || code == "quota_monthly" || code == "quota_cost" || code == "spend_kill"
+        return code == "quota_daily" || code == "quota_weekly" || code == "quota_monthly" || code == "quota_cost" || code == "spend_kill"
     }
 
     static func isRateLimited(_ error: Error) -> Bool {
@@ -206,6 +208,8 @@ struct OpenRouterClient {
     /// The paper evaluation's current item, so a parallel batch can still
     /// say what each question cost.
     @TaskLocal static var itemSpend: ItemSpend?
+    /// A follow-up call inside an explanation already under way (hint→solve, lesson, TTS).
+    @TaskLocal static var continuesExplanation = false
     /// `-costCap <dollars>`: this launch stops once its own spend passes it.
     static var costCap: Double?
     /// Set when a call was refused, or when a finished call still landed over the cap.
@@ -377,6 +381,11 @@ struct OpenRouterClient {
         return (try Self.script(fromContent: content), cost)
     }
 
+    /// How long a solution asked without streaming may take. Nothing arrives until the whole answer is
+    /// written, and Sonnet thinking over a page image took longer than the 90 s of other calls (CDI3 2025/26
+    /// question 2, 8 Nov 2026): the stronger model's second pass then failed and the student got nothing.
+    static let plainSolutionTimeout: TimeInterval = 180
+
     /// A worked solution for a group of exam questions.
     func solution(
         groupText: String, labels: [String] = [], figureNote: String?, images: [Data] = [], language: String
@@ -388,7 +397,7 @@ struct OpenRouterClient {
             // Thinking (for models that require it), cards and checks all come out
             // of this budget; a cut-off answer can't be read at all.
             schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: ProblemPrompt.maxTokens(labels: labels),
-            reasoningCap: ProblemPrompt.reasoningCap
+            reasoningCap: ProblemPrompt.reasoningCap, timeout: Self.plainSolutionTimeout
         )
         return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
     }
@@ -401,13 +410,13 @@ struct OpenRouterClient {
     /// caller can ask again without streaming.
     func streamedSolution(
         groupText: String, labels: [String] = [], figureNote: String?, images: [Data] = [], language: String,
-        onContent: @escaping (String) -> Void
+        onContent: @escaping (String) -> Void, onThinking: (() -> Void)? = nil
     ) async throws -> (solution: ProblemSolution, cost: Double?) {
         let (content, cost) = try await complete(
             system: ProblemPrompt.system(language: language),
             user: ProblemPrompt.user(groupText: groupText, labels: labels, figureNote: figureNote, transcribing: QuestionTranscription.isRequested(for: images)),
             images: images, schemaName: "solution", schema: ProblemPrompt.schema, maxTokens: ProblemPrompt.maxTokens(labels: labels),
-            reasoningCap: ProblemPrompt.reasoningCap, onContent: onContent
+            reasoningCap: ProblemPrompt.reasoningCap, onContent: onContent, onThinking: onThinking
         )
         do {
             return (try Self.decode(ProblemSolution.self, fromContent: content), cost)
@@ -664,13 +673,14 @@ struct OpenRouterClient {
     /// Sends one request with a strict JSON schema and returns the reply's text.
     private func complete(
         system: String, user: String, images: [Data] = [], schemaName: String, schema: [String: Any], maxTokens: Int = 4000,
-        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
+        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil,
+        onThinking: (() -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         for _ in 0..<3 {
             do {
                 return try await send(
                     system: system, user: user, images: images, schemaName: schemaName, schema: schema,
-                    maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent
+                    maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent, onThinking: onThinking
                 )
             } catch Failure.http(400, let message) where message.localizedCaseInsensitiveContains("reasoning is mandatory") {
                 // Asked again only when the request changes; the same one gets the same refusal.
@@ -682,7 +692,7 @@ struct OpenRouterClient {
         }
         return try await send(
             system: system, user: user, images: images, schemaName: schemaName, schema: schema,
-            maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent
+            maxTokens: maxTokens, reasoningCap: reasoningCap, timeout: timeout, onContent: onContent, onThinking: onThinking
         )
     }
 
@@ -704,7 +714,8 @@ struct OpenRouterClient {
 
     private func send(
         system: String, user: String, images: [Data], schemaName: String, schema: [String: Any], maxTokens: Int,
-        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil
+        reasoningCap: Int? = nil, timeout: TimeInterval = 90, onContent: ((String) -> Void)? = nil,
+        onThinking: (() -> Void)? = nil
     ) async throws -> (content: String, cost: Double?) {
         var request = URLRequest(url: Self.endpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
@@ -766,6 +777,7 @@ struct OpenRouterClient {
             if let routeArea { request.setValue(routeArea, forHTTPHeaderField: "X-LearnLayer-Area") }
             if let routeName { request.setValue(routeName, forHTTPHeaderField: "X-LearnLayer-Route") }
             if let routeHasFigure { request.setValue(routeHasFigure ? "1" : "0", forHTTPHeaderField: "X-LearnLayer-Figure") }
+            if Self.continuesExplanation { request.setValue("1", forHTTPHeaderField: "X-LearnLayer-Continuation") }
             request.setValue("chat", forHTTPHeaderField: "X-LearnLayer-Purpose")
         }
         let fromGateway = transport.kind == .backend
@@ -773,7 +785,7 @@ struct OpenRouterClient {
         if let onContent {
             body["stream"] = true
             request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
-            return try await stream(request, maxTokens: maxTokens, hold: hold, fromGateway: fromGateway, onContent: onContent)
+            return try await stream(request, maxTokens: maxTokens, hold: hold, fromGateway: fromGateway, onContent: onContent, onThinking: onThinking)
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
 
@@ -810,7 +822,11 @@ struct OpenRouterClient {
         }
     }
 
-    private func stream(_ request: URLRequest, maxTokens: Int, hold: CallHold?, fromGateway: Bool, onContent: (String) -> Void) async throws -> (content: String, cost: Double?) {
+    /// `onThinking` hears that the model is thinking (reasoning arriving before any text): it is at work, not stalled.
+    private func stream(
+        _ request: URLRequest, maxTokens: Int, hold: CallHold?, fromGateway: Bool, onContent: (String) -> Void,
+        onThinking: (() -> Void)? = nil
+    ) async throws -> (content: String, cost: Double?) {
         var current = request
         var refreshed = false
         while true {
@@ -832,7 +848,7 @@ struct OpenRouterClient {
         func consume(_ bytes: URLSession.AsyncBytes) async throws -> (content: String, cost: Double?) {
         struct Chunk: Decodable {
             struct Choice: Decodable {
-                struct Delta: Decodable { let content: String? }
+                struct Delta: Decodable { let content: String?; let reasoning: String? }
                 let delta: Delta?
                 let finish_reason: String?
             }
@@ -862,6 +878,7 @@ struct OpenRouterClient {
                 #endif
                 if let reason = chunk.choices?.first?.finish_reason { finish = reason }
                 if let usage = chunk.usage { running.merge(usage) }
+                if content.isEmpty, let thought = chunk.choices?.first?.delta?.reasoning, !thought.isEmpty { onThinking?() }
                 if let piece = chunk.choices?.first?.delta?.content, !piece.isEmpty, !toolCallSettled {
                     content += piece
                     switch StreamedReply.event(for: content) {

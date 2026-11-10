@@ -55,6 +55,18 @@ function dayStart(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
+/** Monday 00:00 UTC of the week that contains `now`. */
+function weekStart(now: Date): Date {
+  const day = dayStart(now);
+  const weekday = day.getUTCDay();
+  const sinceMonday = (weekday + 6) % 7;
+  return new Date(day.getTime() - sinceMonday * 24 * 60 * 60 * 1000);
+}
+
+function costCap(limit: number, continuation: boolean | undefined): number {
+  return continuation ? Math.floor(limit * 1.1) : limit;
+}
+
 /** postgres-js can't bind a Date inside a raw `sql` template; bind the ISO string. */
 const ts = (d: Date): string => d.toISOString();
 
@@ -163,14 +175,22 @@ export function createPostgresRepo(connectionString: string): Repo {
     async usageTotals(userId, now): Promise<UsageTotals> {
       const rows = await orm
         .select({
-          daily: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${ts(dayStart(now))})`.mapWith(Number),
-          monthly: sql<number>`count(*)`.mapWith(Number),
-          cost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
+          dailyRequests: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${ts(dayStart(now))})`.mapWith(Number),
+          monthlyRequests: sql<number>`count(*)`.mapWith(Number),
+          dailyCost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}) filter (where ${usageLedger.createdAt} >= ${ts(dayStart(now))}), 0)`.mapWith(Number),
+          weeklyCost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}) filter (where ${usageLedger.createdAt} >= ${ts(weekStart(now))}), 0)`.mapWith(Number),
+          monthlyCost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
         })
         .from(usageLedger)
         .where(and(eq(usageLedger.userId, userId), gte(usageLedger.createdAt, monthStart(now))));
       const row = rows[0];
-      return { dailyRequests: row?.daily ?? 0, monthlyRequests: row?.monthly ?? 0, monthlyCostMicros: row?.cost ?? 0 };
+      return {
+        dailyRequests: row?.dailyRequests ?? 0,
+        monthlyRequests: row?.monthlyRequests ?? 0,
+        dailyCostMicros: row?.dailyCost ?? 0,
+        weeklyCostMicros: row?.weeklyCost ?? 0,
+        monthlyCostMicros: row?.monthlyCost ?? 0,
+      };
     },
     async insertUsage(entry: UsageEntry) {
       await orm.insert(usageLedger).values(entry);
@@ -324,16 +344,21 @@ export function createPostgresRepo(connectionString: string): Repo {
           : sql`${usageLedger.userId} = ${entry.userId}`;
         const rows = await tx
           .select({
-            daily: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${ts(dayStart(now))})`.mapWith(Number),
-            monthly: sql<number>`count(*)`.mapWith(Number),
-            cost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
+            dailyRequests: sql<number>`count(*) filter (where ${usageLedger.createdAt} >= ${ts(dayStart(now))})`.mapWith(Number),
+            dailyCost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}) filter (where ${usageLedger.createdAt} >= ${ts(dayStart(now))}), 0)`.mapWith(Number),
+            weeklyCost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}) filter (where ${usageLedger.createdAt} >= ${ts(weekStart(now))}), 0)`.mapWith(Number),
+            monthlyCost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
           })
           .from(usageLedger)
           .where(and(scope, gte(usageLedger.createdAt, monthStart(now))));
-        const totals = rows[0] ?? { daily: 0, monthly: 0, cost: 0 };
-        if (totals.daily >= limits.dailyRequests) return "quota_daily";
-        if (totals.monthly >= limits.monthlyRequests) return "quota_monthly";
-        if (totals.cost + entry.costUsdMicros > limits.monthlyCostMicros) return "quota_cost";
+        const totals = rows[0] ?? { dailyRequests: 0, dailyCost: 0, weeklyCost: 0, monthlyCost: 0 };
+        const next = entry.costUsdMicros;
+        if (totals.dailyCost + next > costCap(limits.dailyCostMicros, limits.continuation)) return "quota_daily";
+        if (limits.weeklyCostMicros != null && totals.weeklyCost + next > costCap(limits.weeklyCostMicros, limits.continuation)) {
+          return "quota_weekly";
+        }
+        if (totals.monthlyCost + next > costCap(limits.monthlyCostMicros, limits.continuation)) return "quota_monthly";
+        if (totals.dailyRequests >= limits.dailyRequestBackstop) return "quota_daily";
         await tx.insert(usageLedger).values(entry);
         return null;
       });

@@ -421,19 +421,34 @@ enum FunctionGraph {
         return (-5, 5)
     }
 
-    private static func intervals(in text: String) -> [(Double, Double)] {
+    /// "[0, 4]", "]-2; 5[", and "0 ≤ x ≤ 4" ("0 <= x <= 4", "0 \\le x \\le 4") as a question writes them.
+    static func intervals(in text: String) -> [(Double, Double)] {
         let normalised = text.replacingOccurrences(of: "−", with: "-").replacingOccurrences(of: "–", with: "-")
         guard let regex = try? NSRegularExpression(
             pattern: #"[\[\]\(]\s*(-?\d+(?:[.,]\d+)?)\s*[,;]\s*(-?\d+(?:[.,]\d+)?)\s*[\[\]\)]"#
         ) else { return [] }
         return regex.matches(in: normalised, range: NSRange(normalised.startIndex..., in: normalised)).compactMap { match in
-            guard match.numberOfRanges == 3,
-                  let lowRange = Range(match.range(at: 1), in: normalised),
-                  let highRange = Range(match.range(at: 2), in: normalised),
-                  let low = Double(normalised[lowRange].replacingOccurrences(of: ",", with: ".")),
-                  let high = Double(normalised[highRange].replacingOccurrences(of: ",", with: ".")) else { return nil }
-            return (low, high)
-        }
+            pair(match, in: normalised)
+        } + chainedIntervals(in: normalised)
+    }
+
+    /// "a ≤ x ≤ b" (or with <, <=, ⩽, \\le, \\leq, \\lt): the interval between the bounds.
+    static func chainedIntervals(in text: String) -> [(Double, Double)] {
+        let below = #"(?:<=|≤|⩽|<|\\leqslant|\\leq|\\le|\\lt)"#
+        let number = #"(-?\d+(?:[.,]\d+)?)"#
+        guard let regex = try? NSRegularExpression(
+            pattern: number + #"\s*"# + below + #"\s*[A-Za-z]\s*"# + below + #"\s*"# + number
+        ) else { return [] }
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { pair($0, in: text) }
+    }
+
+    private static func pair(_ match: NSTextCheckingResult, in normalised: String) -> (Double, Double)? {
+        guard match.numberOfRanges == 3,
+              let lowRange = Range(match.range(at: 1), in: normalised),
+              let highRange = Range(match.range(at: 2), in: normalised),
+              let low = Double(normalised[lowRange].replacingOccurrences(of: ",", with: ".")),
+              let high = Double(normalised[highRange].replacingOccurrences(of: ",", with: ".")) else { return nil }
+        return (low, high)
     }
 
     // MARK: Formulas

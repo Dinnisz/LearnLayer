@@ -28,7 +28,18 @@ struct AccountPlan: Codable, Equatable, Sendable {
     var renewsAt: Date?
 }
 
+struct UsageWindow: Codable, Equatable, Sendable {
+    var usedUsdMicros: Int
+    var limitUsdMicros: Int?
+    var resetsAt: Date
+}
+
 struct AccountUsage: Codable, Equatable, Sendable {
+    /// New day / week / month cost windows. Absent on an older server.
+    var daily: UsageWindow? = nil
+    var weekly: UsageWindow? = nil
+    var monthly: UsageWindow? = nil
+    // Legacy request counters (still filled by the server for one version).
     var dailyRequests: Int
     var dailyLimit: Int
     var monthlyRequests: Int
@@ -37,6 +48,28 @@ struct AccountUsage: Codable, Equatable, Sendable {
     var monthlyCostLimitUsdMicros: Int
     var resetsDailyAt: Date
     var resetsMonthlyAt: Date
+
+    /// 1 credit = $0.01 of API cost (10_000 USD micros), rounded up.
+    static func credits(fromMicros micros: Int) -> Int {
+        max(0, (micros + 9_999) / 10_000)
+    }
+
+    /// The window closest to full, for the single Settings bar.
+    func nearestWindow() -> (name: String, used: Int, limit: Int, resetsAt: Date)? {
+        var best: (name: String, used: Int, limit: Int, resetsAt: Date, fraction: Double)?
+        func consider(_ name: String, _ window: UsageWindow?) {
+            guard let window, let limit = window.limitUsdMicros, limit > 0 else { return }
+            let fraction = Double(window.usedUsdMicros) / Double(limit)
+            if best == nil || fraction > best!.fraction {
+                best = (name, window.usedUsdMicros, limit, window.resetsAt, fraction)
+            }
+        }
+        consider("day", daily)
+        consider("week", weekly)
+        consider("month", monthly)
+        guard let best else { return nil }
+        return (best.name, best.used, best.limit, best.resetsAt)
+    }
 }
 
 struct AccountSnapshot: Codable, Equatable, Sendable {
@@ -51,9 +84,15 @@ struct PlanOffer: Codable, Equatable, Sendable, Identifiable {
     var monthlyPriceCents: Int
     var yearlyPriceCents: Int?
     var currency: String
+    var taxIncluded: Bool? = nil
     var dailyRequestLimit: Int
     var monthlyRequestLimit: Int
     var monthlyCostLimitUsdMicros: Int
+    var dailyCostLimitUsdMicros: Int? = nil
+    var weeklyCostLimitUsdMicros: Int? = nil
+    var dailyCreditLimit: Int? = nil
+    var weeklyCreditLimit: Int? = nil
+    var monthlyCreditLimit: Int? = nil
 }
 
 struct CheckoutLink: Codable, Equatable, Sendable {

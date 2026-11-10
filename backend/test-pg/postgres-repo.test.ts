@@ -52,7 +52,7 @@ describe("postgres repo on real Postgres", () => {
   });
 
   it("reserves usage atomically and totals it in SQL", async () => {
-    const limits = { dailyRequests: 2, monthlyRequests: 10, monthlyCostMicros: 1_000_000, perMailbox: true };
+    const limits = { dailyCostMicros: 200, weeklyCostMicros: null, monthlyCostMicros: 1_000_000, dailyRequestBackstop: 100, perMailbox: true };
     const entry = (n: number) => ({
       id: `00000000-0000-4000-8000-00000000010${n}`, userId, requestId: `r${n}`, kind: "chat" as const,
       model: "m", promptTokens: 1, completionTokens: 1, costUsdMicros: 100, createdAt: now,

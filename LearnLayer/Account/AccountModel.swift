@@ -46,8 +46,18 @@ final class AccountModel {
             }
             let stored: ModelRouting.Plan = me.plan.id == "free" ? .free : .paid
             UserDefaults.standard.set(stored.rawValue, forKey: ModelRouting.planKey)
-            if me.usage.monthlyRequests >= me.usage.monthlyLimit || me.usage.dailyRequests >= me.usage.dailyLimit {
-                banner = String(localized: "You’ve used this month’s allowance.")
+            if let nearest = me.usage.nearestWindow(), nearest.used >= nearest.limit {
+                let when = nearest.resetsAt.formatted(date: .abbreviated, time: .shortened)
+                switch nearest.name {
+                case "day":
+                    banner = String(localized: "You’ve used today’s credits. They reset \(when).")
+                case "week":
+                    banner = String(localized: "You’ve used this week’s credits. They reset \(when).")
+                default:
+                    banner = String(localized: "You’ve used this month’s credits. They reset \(when).")
+                }
+            } else if me.usage.monthlyRequests >= me.usage.monthlyLimit || me.usage.dailyRequests >= me.usage.dailyLimit {
+                banner = String(localized: "You’ve used this month’s credits.")
             } else {
                 banner = nil
             }
@@ -184,21 +194,30 @@ final class AccountModel {
 
     /// `plan` is "plus" or "pro". Moving from Plus to Pro goes through the Paddle portal on the account page.
     func upgrade(plan: String) async {
-        NSWorkspace.shared.open(AIGateway.sitePage("/checkout", query: ["plan": plan, "interval": "month"]))
+        NSWorkspace.shared.open(AIGateway.sitePage("/checkout", query: ["plan": plan, "interval": "year"]))
     }
 }
 
 /// Defaults kept in step with `loadConfig` in the API. The live numbers come from `/v1/plans`.
 enum PlanDefaults {
-    /// "paid" is Plus. Pro has its own numbers.
+    /// "paid" is Plus. Pro has its own numbers. 1 credit = $0.01 API cost.
     static let paidMonthlyCents = 2_000
-    static let yearlyPriceCents: Int? = 19_000
-    static let freeDailyRequests = 8
-    static let freeMonthlyRequests = 30
-    static let paidDailyRequests = 35
-    static let paidMonthlyRequests = 350
+    static let yearlyPriceCents: Int? = 19_200
+    static let freeDailyCredits = 10
+    static let freeMonthlyCredits = 30
+    static let paidDailyCredits = 120
+    static let paidWeeklyCredits = 250
+    static let paidMonthlyCredits = 700
     static let proMonthlyCents = 5_000
     static let proYearlyCents = 48_000
-    static let proDailyRequests = 100
-    static let proMonthlyRequests = 1_000
+    static let proDailyCredits = 280
+    static let proWeeklyCredits = 560
+    static let proMonthlyCredits = 1_600
+    // Legacy names kept so older call sites compile during the cutover.
+    static let freeDailyRequests = freeDailyCredits
+    static let freeMonthlyRequests = freeMonthlyCredits
+    static let paidDailyRequests = paidDailyCredits
+    static let paidMonthlyRequests = paidMonthlyCredits
+    static let proDailyRequests = proDailyCredits
+    static let proMonthlyRequests = proMonthlyCredits
 }

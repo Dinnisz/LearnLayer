@@ -104,18 +104,26 @@ nonisolated struct PDFFigureSource {
     /// The page of `document` that holds most of `lines`, and the straight scaling that puts them where they are in it.
     /// The Mac's reading of a screen is rough (accents dropped, a letter wrong, a line cut short), so a line is
     /// matched to the page's line it most resembles, and the pairs that don't agree on one scaling are dropped.
-    static func place(lines wanted: [QuestionLocator.Line], in document: PDFDocument) -> Placement? {
+    /// `pages`: the only page indices tried (a spread's other page), in order; nil for every page.
+    static func place(lines wanted: [QuestionLocator.Line], in document: PDFDocument, pages: [Int]? = nil) -> Placement? {
         let seen = wanted.map { (line: $0, key: fold($0.text)) }.filter { $0.key.count >= 10 }
         guard seen.count >= 3 else { diagnostic = "lines \(seen.count)"; return nil }
         var best: (page: PDFPage, anchors: [(screen: CGPoint, page: CGPoint)])?
-        for index in 0..<document.pageCount {
+        let seenKeys = seen.map { LineKey($0.key) }
+        // The page placed last is tried first: a page most of whose lines are on the screen is the one, and the
+        // others are not searched (a dense text page made this take 4 s with every page of a long exam compared).
+        let hint = lastPlacedPage.flatMap { $0.document === document ? document.index(for: $0) : nil }
+        let all = Array(0..<document.pageCount)
+        let order = pages?.filter { all.contains($0) } ?? hint.map { first in [first] + all.filter { $0 != first } } ?? all
+        let enough = max(4, Int((Double(seen.count) * 0.6).rounded(.up)))
+        for index in order {
             guard let page = document.page(at: index) else { continue }
-            let pageLines = PageLines.of(page).lines
+            let pageData = PageLines.of(page)
+            let pageLines = pageData.lines
             guard pageLines.count >= 3 else { continue }
             var anchors: [(CGPoint, CGPoint)] = []
-            let keys = pageLines.map(\.key)
-            for (line, key) in seen {
-                guard let match = lineMatch(key, among: keys) else { continue }
+            for (offset, (line, _)) in seen.enumerated() {
+                guard let match = lineMatch(seenKeys[offset], among: pageData.matchKeys) else { continue }
                 let rect = pageLines[match.index].rect
                 // A line read whole or as its start is pinned by its left edge; its end, by its right edge.
                 anchors.append(match.edge == .end
@@ -123,10 +131,12 @@ nonisolated struct PDFFigureSource {
                     : (CGPoint(x: line.rect.minX, y: line.rect.midY), CGPoint(x: rect.minX, y: rect.midY)))
             }
             if anchors.count > (best?.anchors.count ?? 2) { best = (page, anchors) }
+            if anchors.count >= enough { break }
         }
         diagnostic = "lines \(seen.count), best page anchors \(best?.anchors.count ?? 0)"
         guard let best, best.anchors.count >= 3 else { return nil }
         guard let fit = fit(best.anchors), fit.used >= 3 else { diagnostic += ", no straight fit"; return nil }
+        lastPlacedPage = best.page
         return Placement(
             page: best.page, pageUnitsPerPoint: fit.scale,
             place: CGAffineTransform(a: fit.scale, b: 0, c: 0, d: -fit.scale, tx: fit.tx, ty: fit.ty),
@@ -144,7 +154,18 @@ nonisolated struct PDFFigureSource {
     /// the start or the end of a page line, by the same measures. A sparse page (MAP2's last: two questions, four
     /// lines) has its third anchor so.
     static func lineMatch(_ key: String, among keys: [String]) -> (index: Int, edge: LineEdge)? {
-        func best(_ score: (String) -> Double) -> (index: Int, score: Double, second: Double)? {
+        lineMatch(LineKey(key), among: keys.map(LineKey.init))
+    }
+
+    /// The page placed by the last click, searched first on the next.
+    nonisolated(unsafe) private static var lastPlacedPage: PDFPage?
+
+    /// Below this a line is nothing like another: never the best match (≥ 0.72) nor close enough to it (0.08) to
+    /// make it ambiguous, so its exact score is not worked out.
+    private static let scoreFloor = 0.64
+
+    static func lineMatch(_ key: LineKey, among keys: [LineKey]) -> (index: Int, edge: LineEdge)? {
+        func best(_ score: (LineKey) -> Double) -> (index: Int, score: Double, second: Double)? {
             var top: (index: Int, score: Double)?
             var second = 0.0
             for (index, candidate) in keys.enumerated() {
@@ -157,17 +178,88 @@ nonisolated struct PDFFigureSource {
             guard let found, found.score >= 0.72, found.score - found.second >= 0.08 else { return nil }
             return found.index
         }
-        if let index = accepted(best({ similarity(key, $0) })) { return (index, .whole) }
-        guard key.count >= 12 else { return nil }
-        func piece(_ candidate: String, _ edge: LineEdge) -> Double {
-            guard candidate.count > key.count else { return 0 }
-            return similarity(key, String(edge == .start ? candidate.prefix(key.count) : candidate.suffix(key.count)))
+        if let index = accepted(best({ boundedSimilarity(key.bytes, $0.bytes, keyCounts: key.counts, otherCounts: $0.counts) })) {
+            return (index, .whole)
+        }
+        guard key.bytes.count >= 12 else { return nil }
+        func piece(_ candidate: LineKey, _ edge: LineEdge) -> Double {
+            guard candidate.bytes.count > key.bytes.count else { return 0 }
+            let part = edge == .start ? Array(candidate.bytes.prefix(key.bytes.count)) : Array(candidate.bytes.suffix(key.bytes.count))
+            return boundedSimilarity(key.bytes, part, keyCounts: key.counts, otherCounts: nil)
         }
         let start = best { piece($0, .start) }, end = best { piece($0, .end) }
         if (start?.score ?? 0) >= (end?.score ?? 0) {
             return accepted(start).map { ($0, .start) }
         }
         return accepted(end).map { ($0, .end) }
+    }
+
+    /// A folded line ready to compare: its bytes, and how many of each letter and digit it has.
+    struct LineKey {
+        let bytes: [UInt8]
+        let counts: [Int16]
+        init(_ key: String) {
+            bytes = Array(key.utf8)
+            counts = LineKey.counts(of: bytes)
+        }
+        static func counts(of bytes: [UInt8]) -> [Int16] {
+            var counts = [Int16](repeating: 0, count: 37)
+            for byte in bytes {
+                switch byte {
+                case 48...57: counts[Int(byte) - 48] += 1
+                case 97...122: counts[Int(byte) - 87] += 1
+                case 65...90: counts[Int(byte) - 55] += 1
+                default: counts[36] += 1
+                }
+            }
+            return counts
+        }
+    }
+
+    /// `similarity`, but 0 for anything under `scoreFloor`, found without the whole edit distance: lines whose
+    /// letters alone differ by more than allowed are set aside at once, and the distance stops once it is too far.
+    static func boundedSimilarity(_ x: [UInt8], _ y: [UInt8], keyCounts: [Int16], otherCounts: [Int16]?) -> Double {
+        guard !x.isEmpty, !y.isEmpty else { return 0 }
+        let longer = max(x.count, y.count)
+        guard Double(min(x.count, y.count)) / Double(longer) >= 0.6 else { return 0 }
+        let allowed = Int((1 - scoreFloor) * Double(longer))
+        // Each edit changes the letter counts by at most one up and one down: the larger side is a lower bound.
+        let other = otherCounts ?? LineKey.counts(of: y)
+        var more = 0, fewer = 0
+        for index in 0..<37 {
+            let difference = Int(keyCounts[index]) - Int(other[index])
+            if difference > 0 { more += difference } else { fewer -= difference }
+        }
+        guard max(more, fewer) <= allowed else { return 0 }
+        let distance = x.withUnsafeBufferPointer { a in
+            y.withUnsafeBufferPointer { b in boundedDistance(a, b, limit: allowed) }
+        }
+        guard let distance else { return 0 }
+        let score = 1 - Double(distance) / Double(longer)
+        return score >= scoreFloor ? score : 0
+    }
+
+    /// The edit distance, or nil once every way through is past `limit`.
+    private static func boundedDistance(_ a: UnsafeBufferPointer<UInt8>, _ b: UnsafeBufferPointer<UInt8>, limit: Int) -> Int? {
+        let width = b.count + 1
+        let previous = UnsafeMutablePointer<Int>.allocate(capacity: width), row = UnsafeMutablePointer<Int>.allocate(capacity: width)
+        defer { previous.deallocate(); row.deallocate() }
+        for j in 0..<width { previous[j] = j }
+        var last = previous, current = row
+        for i in 1...a.count {
+            current[0] = i
+            var smallest = i
+            let ai = a[i - 1]
+            for j in 1..<width {
+                let substitution = last[j - 1] + (ai == b[j - 1] ? 0 : 1)
+                let value = min(substitution, min(last[j], current[j - 1]) + 1)
+                current[j] = value
+                if value < smallest { smallest = value }
+            }
+            if smallest > limit { return nil }
+            swap(&last, &current)
+        }
+        return last[b.count] <= limit ? last[b.count] : nil
     }
 
     /// Letters and digits only, accents and case gone: what a rough reading and the page's text have in common.
@@ -337,6 +429,8 @@ extension PDFFigureSource {
 /// The text lines of a page, each with its box and its letters and digits alone, to match a rough reading against.
 private nonisolated final class PageLines: @unchecked Sendable {
     let lines: [(key: String, rect: CGRect)]
+    /// `lines`' keys, ready for `PDFFigureSource.lineMatch`.
+    let matchKeys: [PDFFigureSource.LineKey]
     private nonisolated(unsafe) static let cache = NSMapTable<PDFPage, PageLines>(keyOptions: .weakMemory, valueOptions: .strongMemory)
 
     static func of(_ page: PDFPage) -> PageLines {
@@ -356,5 +450,45 @@ private nonisolated final class PageLines: @unchecked Sendable {
             }
         }
         lines = found
+        matchKeys = found.map { PDFFigureSource.LineKey($0.0) }
+    }
+}
+
+extension PDFFigureSource {
+    /// `page` placed beside `placement`'s page from geometry alone: Preview shows a spread's two pages at one scale,
+    /// side by side with their tops level. At a small zoom the Mac's reading of the other page is too rough to match
+    /// by text (Português 639 at 9-point lines: «Rofrfa duas situaO85 obswvadas»), but each line still sits at its
+    /// page line's height and starts at its left edge: the lines are paired by height, and the left edges that agree
+    /// give where the page starts. Nil when fewer than three agree.
+    static func placeBeside(lines: [QuestionLocator.Line], besides placement: Placement, page: PDFPage) -> Placement? {
+        let scale = placement.pageUnitsPerPoint
+        let placed = placement.page.bounds(for: .mediaBox), box = page.bounds(for: .mediaBox)
+        let ty = placement.place.ty + (box.maxY - placed.maxY)
+        let pageLines = PageLines.of(page).lines.map(\.rect)
+        guard pageLines.count >= 3 else { return nil }
+        var offsets: [CGFloat] = []
+        for line in lines where line.rect.width > 20 {
+            let y = -scale * line.rect.midY + ty
+            let near = pageLines.filter { abs($0.midY - y) <= max(2, $0.height * 0.5) }
+            guard near.count == 1, let rect = near.first else { continue }
+            offsets.append(rect.minX - scale * line.rect.minX)
+        }
+        guard offsets.count >= 3 else { return nil }
+        offsets.sort()
+        // The largest group within 4 page units of each other: the lines read from their start.
+        var group = ArraySlice<CGFloat>()
+        var low = 0
+        for high in offsets.indices {
+            while offsets[high] - offsets[low] > 4 { low += 1 }
+            if high - low + 1 > group.count { group = offsets[low...high] }
+        }
+        guard group.count >= 3, Double(group.count) >= Double(offsets.count) * 0.4 else { return nil }
+        let tx = group[group.startIndex + group.count / 2]
+        let residual = group.map { abs($0 - tx) }.reduce(0, +) / CGFloat(group.count)
+        return Placement(
+            page: page, pageUnitsPerPoint: scale,
+            place: CGAffineTransform(a: scale, b: 0, c: 0, d: -scale, tx: tx, ty: ty),
+            residual: residual, anchors: group.count
+        )
     }
 }

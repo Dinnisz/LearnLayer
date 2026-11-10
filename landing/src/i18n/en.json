@@ -211,8 +211,8 @@
         "badge": "",
         "reason": "Try real exercises.",
         "limits": [
-          "30",
-          "8"
+          "10",
+          "30"
         ],
         "cta": "Get started",
         "ctaAnnual": "Get started"
@@ -227,8 +227,8 @@
         "badge": "Recommended",
         "reason": "For studying every day.",
         "limits": [
-          "350",
-          "35"
+          "120",
+          "700"
         ],
         "cta": "Buy Plus",
         "ctaAnnual": "Buy Plus yearly"
@@ -243,8 +243,8 @@
         "badge": "",
         "reason": "For heavy study.",
         "limits": [
-          "1,000",
-          "100"
+          "280",
+          "1600"
         ],
         "cta": "Buy Pro",
         "ctaAnnual": "Buy Pro yearly"
@@ -279,13 +279,13 @@
     "notes": [
       "Free: 8 explanations a day and 30 a month. Plus: 35 a day and 350 a month. Pro: 100 a day and 1,000 a month.",
       "Past the limit, explanations stop until the next day or month.",
-      "Prices include tax. Paddle is the merchant of record."
+      "Tax not included. Paddle is the merchant of record."
     ],
     "limits": "See every limit",
-    "vat": "Prices include VAT. Cancel any time.",
+    "vat": "Tax not included outside the EU. In the EU, VAT is included. Cancel any time.",
     "limitLabels": [
-      "Explanations a month",
-      "A day"
+      "Credits / day",
+      "Credits / month"
     ]
   },
   "faq": {
@@ -675,7 +675,7 @@
     "free": "Free",
     "paid": "Paid",
     "usage": "Usage",
-    "explanations": "{used} of {limit} explanations this month",
+    "explanations": "{used} of {limit} credits this month",
     "daily": "{used} of {limit} today",
     "manage": "Manage subscription",
     "upgrade": "Move to the €20/month plan",
@@ -703,11 +703,11 @@
     "yearlyNote": "Not for sale yet.",
     "buy": "Continue",
     "yearlyClosed": "The yearly plan isn’t for sale yet.",
-    "vat": "Tax included. Paddle bills you, in sandbox until a real domain exists.",
+    "vat": "In the EU, VAT is included. Elsewhere tax is added at checkout. Paddle bills you.",
     "month": "Monthly",
     "year": "Yearly",
-    "limitsPlus": "350 explanations a month, 35 a day.",
-    "limitsPro": "1,000 explanations a month, 100 a day.",
+    "limitsPlus": "700 credits a month, 250 a week, 120 a day.",
+    "limitsPro": "1,600 credits a month, 560 a week, 280 a day.",
     "perYear": "/year"
   },
   "downloadPage": {

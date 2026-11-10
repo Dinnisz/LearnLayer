@@ -50,6 +50,15 @@ nonisolated enum FormulaCleanup {
         s = sub(s, #"\\displaystyle\s*"#, ""); s = s.replacingOccurrences(of: "\\dfrac", with: "\\frac").replacingOccurrences(of: "\\cfrac", with: "\\frac")
         s = sub(s, #"\\operatorname\{("# + std + #")\}"#) { "\\" + $0(1) }
         s = sub(s, underset) { "\\" + $0(2) + "_{" + $0(1) + "}" }
+        // Plain TeX the reader writes for a root's index and a fraction of single tokens: «\root 3 \of {x-1}»,
+        // «\frac 1 x», which the typesetter does not take.
+        s = sub(s, #"\\root\s*(?:\{([^{}]*)\}|([A-Za-z0-9]+))\s*\\of\s*"#) { "\\sqrt[" + trim($0(1).isEmpty ? $0(2) : $0(1)) + "]" }
+        s = sub(s, #"\\frac\s*([A-Za-z0-9])(?=\s*[{\\A-Za-z0-9])"#) { "\\frac{" + $0(1) + "}" }
+        s = sub(s, #"\\frac\s*(\{[^{}]*\})\s*([A-Za-z0-9])"#) { "\\frac" + $0(1) + "{" + $0(2) + "}" }
+        // An item's label the crop took in front of the formula («\text{( q )} \, \, \frac…»): the label is the
+        // line's, not the formula's.
+        let unlabelled = sub(s, #"^\s*\\(?:text|mathrm)\s*\{\s*\(?\s*(?:[a-z]|[ivx]{1,4})\s*\)\s*\}(?:\s*(?:\\[,;:! ]|\\q?quad|~))*\s*"#, "")
+        if !trim(unlabelled).isEmpty { s = unlabelled }
         s = sub(s, #"^\s*[:;]\s*"#, "")
         s = trim(sub(s, #"(\\\\\s*)+$"#, ""))
         // Portuguese names: only where the page prints the Portuguese form (no page text: always).

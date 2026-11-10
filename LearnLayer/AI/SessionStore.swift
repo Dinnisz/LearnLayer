@@ -36,6 +36,8 @@ enum SessionStore {
 
     static func load() -> AuthTokens? {
         if let cached { return cached }
+        // A test run's freshly signed app asks for the Keychain and waits on the prompt: the test runner never connects.
+        if MemoryStore.runningTests { return nil }
         guard let access = read(accessAccount), let refresh = read(refreshAccount), let expiry = read(expiryAccount),
               let date = formatter.date(from: expiry) else { return nil }
         let email = UserDefaults.standard.string(forKey: emailKey) ?? ""

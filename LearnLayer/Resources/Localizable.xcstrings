@@ -1,12 +1,34 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "3D" : {
+      "comment" : "The figure box's tab for a 3D solid.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3D"
+          }
+        }
+      }
+    },
     "Common mistake" : {
       "localizations" : {
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erro comum"
+          }
+        }
+      }
+    },
+    "Figure" : {
+      "comment" : "The figure box's tab for a drawing that is not 3D.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Figura"
           }
         }
       }

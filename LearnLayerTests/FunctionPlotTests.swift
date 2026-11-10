@@ -5,6 +5,50 @@ import Testing
 
 @Suite
 struct FunctionPlotTests {
+    // MARK: "0 ≤ x ≤ 4" and the axes at the origin
+
+    private static let sqrtQuestion = "2. Find the volume of the solid obtained by rotating the region under y = √x, 0 ≤ x ≤ 4, about the x-axis."
+
+    private var sqrtPart: ProblemSolution.Part {
+        part(#"{"label":"1","figureTopic":"function","asks":"Calcular o volume do sólido gerado pela rotação, em torno do eixo Ox, da região sob y = √x para 0 ≤ x ≤ 4.","steps":["Método dos discos: V = π∫₀⁴ [f(x)]² dx, com f(x) = √x","V = 8π"],"answer":{"text":"V = 8π","expression":"8*pi"},"answerLatex":"V = 8\\pi"}"#)
+    }
+
+    @Test func aChainedInequalityIsTheGraphsWindow() throws {
+        let graph = try #require(FunctionPlot.graph(question: Self.sqrtQuestion, subject: "Cálculo", part: sqrtPart))
+        // [0, 4] with a little room, not the default [-5, 5].
+        #expect(graph.xMin < 0 && graph.xMin >= -0.5)
+        #expect(graph.xMax > 4 && graph.xMax <= 4.5)
+        #expect(FunctionGraph.chainedIntervals(in: "0 <= x <= 4").first.map { [$0.0, $0.1] } == [0, 4])
+        #expect(FunctionGraph.chainedIntervals(in: #"0 \le x \le 2"#).first.map { [$0.0, $0.1] } == [0, 2])
+        #expect(FunctionGraph.chainedIntervals(in: "-1 < t < 2,5").first.map { [$0.0, $0.1] } == [-1, 2.5])
+        #expect(FunctionGraph.chainedIntervals(in: "x ≤ 4").isEmpty)
+    }
+
+    @Test func theYAxisStandsAtZeroSoTheCurveStartsAtTheOrigin() throws {
+        let graph = try #require(FunctionPlot.graph(question: Self.sqrtQuestion, subject: "Cálculo", part: sqrtPart))
+        #expect(CurveGraphView.yAxisValue(graph) == 0)
+        let plot = CurveGraphView.plotRect(in: CGSize(width: 420, height: 380))
+        let mapping = PlotMapping(graph: graph, yRange: graph.yRange, plot: plot)
+        let origin = mapping.point(x: 0, y: 0)
+        let start = mapping.point(x: 0, y: graph.y(at: 0, parameter: 0, expression: try? Expression(graph.expression)))
+        #expect(abs(start.x - origin.x) < 0.5 && abs(start.y - origin.y) < 0.5)
+        // The axis is near the left edge of the window, not in its middle.
+        #expect(origin.x - plot.minX < plot.width * 0.1)
+        // A window that misses 0 keeps the axis at its left edge.
+        var shifted = graph
+        shifted.xMin = 2
+        #expect(CurveGraphView.yAxisValue(shifted) == 2)
+    }
+
+    @Test func theTicksAreRoundNumbers() {
+        #expect(CurveGraphView.ticks(from: -0.25, to: 4.25) == [0, 1, 2, 3, 4])
+        #expect(CurveGraphView.ticks(from: -5, to: 5) == [-4, -2, 0, 2, 4])
+        #expect(CurveGraphView.tickLabel(3) == "3")
+        #expect(CurveGraphView.tickLabel(0.5, language: "pt-PT") == "0,5")
+        #expect(CurveGraphView.tickLabel(0.5, language: "en") == "0.5")
+        #expect(CurveGraphView.tickLabel(-2, language: "pt-PT").hasSuffix("2"))
+    }
+
     private func part(_ json: String) -> ProblemSolution.Part {
         let wrapped = #"{"subject":"Matemática A","parts":["# + json + "]}"
         let solution = try! JSONDecoder().decode(ProblemSolution.self, from: Data(wrapped.utf8))

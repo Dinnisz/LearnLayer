@@ -30,6 +30,8 @@ struct TextLayerMathTests {
         "5) (2.0)SejaA2M3 3(R)talquepA( )=(2 )(3 )2. EscrevaA 1 comocombinaÁ„olineardas matrizesA2;AeI,ecalculeopolinÛmiocaracterÌsticodeA 1",
         "6)(3.0)SejaA2Mn n(R)talque A R, tr(A2)=tr(A3)",
         "6)(3.0)SejaA2Mn n(R)talque A R, tr(A2)=tr(A3) e tr(A3)=tr(A4). Mostreque\ntrA=carA:\n4",
+        // CDI3 2024/25 Q2(b) as Preview gives it: the primes of y'' and y' read as zeros.
+        "(b) (7,0 val.) y00 + 2y0 + 10y= tet + 1.",
     ])
     func garbledTextLayerIsSpotted(_ text: String) {
         #expect(TextLayerMath.looksGarbled(text))
@@ -49,6 +51,9 @@ struct TextLayerMathTests {
         "Escreva uma função par(n) que devolva True se o número for par.",
         "Considere a função f, de domínio ℝ, definida por f(x) = x² − 6x + 5.",
         "Seja A ∈ M3×3(R) uma matriz invertível.",
+        // Zeros after a capital or in a number are not primes.
+        "O circuito começa no estado S00 e passa a S01 com o relógio.",
+        "A massa é de 100 kg e o custo de 2000 euros.",
     ])
     func proseWithSimpleMathIsLeftAlone(_ text: String) {
         #expect(!TextLayerMath.looksGarbled(text))

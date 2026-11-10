@@ -94,6 +94,50 @@ nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
         return found
     }
 
+    /// This reading of a part's own picture with `label` («l)», «(b)»), the label the PDF prints, at the start of its
+    /// first line: what Vision read there in its place («1)», «I)», «|)» for «l)», «9)» for «q)») is replaced, and
+    /// with nothing read there the label is put in front. Unchanged when it already carries that label alone.
+    func withPartLabel(_ label: String) -> QuestionTranscription {
+        let bare = label.trimmingCharacters(in: CharacterSet(charactersIn: "()[] "))
+        guard !bare.isEmpty, partLabels != [bare],
+              let index = blocks.firstIndex(where: { !$0.isFigure && !($0.text ?? "").trimmingCharacters(in: .whitespaces).isEmpty }),
+              let text = blocks[index].text else { return self }
+        let ns = text as NSString
+        let lookalike = try? NSRegularExpression(pattern: #"^(\s*)(\$\s*)?[\(\[]?[0-9A-Za-z|]{1,4}[\)\]](?:\s+|(?=\$)|$)"#)
+        var out = blocks
+        if let match = lookalike?.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let dollar = match.range(at: 2).location == NSNotFound ? "" : "$"
+            out[index].text = label + " " + dollar + ns.substring(from: NSMaxRange(match.range))
+        } else {
+            out[index].text = label + " " + text.trimmingCharacters(in: .whitespaces)
+        }
+        return QuestionTranscription(blocks: out)
+    }
+
+    /// The letters a reader takes a part's letter for, in a label («1)», «I)» or «|)» for «l)», «9)» for «q)»).
+    static let labelLookalikes: [String: String] = [
+        "l": "1I|", "i": "1l|", "q": "9", "g": "9", "o": "0", "s": "5", "z": "2", "b": "6",
+    ]
+
+    /// This reading with the clicked part's letter in its label where the reader wrote a lookalike («1) \ln…» for part l):
+    /// only when it carries no part label and exactly one line opens with such a label. Unchanged otherwise.
+    func withLookalikeLabel(part: String?) -> QuestionTranscription {
+        guard let part, partLabels.isEmpty, let letters = Self.labelLookalikes[part],
+              let pattern = try? NSRegularExpression(
+                  pattern: #"(?m)^(\s*(?:\$\s*)?\(?)(["# + NSRegularExpression.escapedPattern(for: letters) + #"])(\))(?=\s|\$|$)"#
+              ) else { return self }
+        let hits = blocks.indices.flatMap { index -> [Int] in
+            let text = blocks[index].text ?? ""
+            return Array(repeating: index, count: pattern.numberOfMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length)))
+        }
+        guard hits.count == 1, let index = hits.first, let text = blocks[index].text else { return self }
+        var out = blocks
+        out[index].text = pattern.stringByReplacingMatches(
+            in: text, range: NSRange(location: 0, length: (text as NSString).length), withTemplate: "$1" + part + "$3"
+        )
+        return QuestionTranscription(blocks: out)
+    }
+
     /// A reading of the clicked part `part` ("ii"): it carries that part's label and no other, so a reading of a
     /// sibling part is never shown in its place. With no part to check (nil), any reading is.
     func isOf(part: String?) -> Bool {

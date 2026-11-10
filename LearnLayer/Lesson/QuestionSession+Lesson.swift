@@ -174,26 +174,10 @@ extension QuestionSession {
             default: return []
             }
         }()
-        // The figure rises only where something new happens in it, and once: the first beat on a step
-        // whose figure differs from the step before. Every other beat teaches on the question and the steps.
-        let raised = FigureSteps()
-        run.figureForBeat = { beat, step in
-            // The step's own reduction first: it is the app's reading of the solution, not the model's.
-            // It starts from the step before (its block still joined, the new parts lit) and joins as it is said.
-            if let step, plan.indices.contains(step), let highlight = plan[step] {
-                let before = step > 0 && plan.indices.contains(step - 1) ? plan[step - 1] : nil
-                guard before != highlight, raised.steps.insert(step).inserted else { return nil }
-                return LessonFigureBeat(start: LessonFigure3D(highlight: highlight, join: before ?? ""), end: LessonFigure3D(highlight: highlight))
-            }
-            if let explicit = LessonFigure3D(shows: beat.show) { return LessonFigureBeat(start: explicit) }
-            if let named = beat.show.lazy.compactMap(\.label).first(where: { label in
-                let ids = CircuitMerge.ids(in: label)
-                return !ids.isEmpty && ids.allSatisfy(partIDs.contains)
-            }) {
-                return LessonFigureBeat(start: LessonFigure3D(highlight: named))
-            }
-            return nil
-        }
+        // The figure rises only where it adds something: a step whose figure differs from the step before,
+        // or a part not shown yet. Each part rises once; every other beat teaches on the question and the steps.
+        let picker = LessonFigurePicker(plan: plan, partIDs: partIDs)
+        run.figureForBeat = { beat, step in picker.figure(for: beat, step: step) }
         await run.play(
             feed, geometry: source.geometry, statement: source.statementGeometry, voiceIsOn: !(voice?.muted ?? true),
             narrate: { [weak run] text in await voice?.narrate(text) { run?.voiceProgressed(fraction: $0, elapsed: $1) } }, prepare: { voice?.prepareNarration($0) }
@@ -247,7 +231,46 @@ enum LessonDebugLog {
 }
 #endif
 
-/// The steps a lesson already raised the figure for.
-final class FigureSteps {
-    var steps: Set<Int> = []
+/// When the lesson raises the 3D figure: only where it shows something new. A step that changes the
+/// figure (the app's reading of the solution) comes first; then a part the model names, once each.
+/// A beat that would show again what the figure already showed leaves it in its place.
+final class LessonFigurePicker {
+    let plan: [String?]
+    let partIDs: Set<String>
+    private var steps: Set<Int> = []
+    private var shown: Set<String> = []
+
+    init(plan: [String?], partIDs: Set<String>) {
+        self.plan = plan
+        self.partIDs = partIDs
+    }
+
+    func figure(for beat: MascotLesson.Beat, step: Int?) -> LessonFigureBeat? {
+        // The step's own reduction first: it starts from the step before (its block still joined,
+        // the new parts lit) and joins as it is said.
+        if let step, plan.indices.contains(step), let highlight = plan[step] {
+            let before = step > 0 && plan.indices.contains(step - 1) ? plan[step - 1] : nil
+            guard before != highlight, steps.insert(step).inserted, isNew(highlight) else { return nil }
+            return LessonFigureBeat(start: LessonFigure3D(highlight: highlight, join: before ?? ""), end: LessonFigure3D(highlight: highlight))
+        }
+        if let explicit = LessonFigure3D(shows: beat.show) {
+            return isNew(explicit.highlight) ? LessonFigureBeat(start: explicit) : nil
+        }
+        if let named = beat.show.lazy.compactMap(\.label).first(where: { label in
+            let ids = CircuitMerge.ids(in: label)
+            return !ids.isEmpty && ids.allSatisfy(self.partIDs.contains)
+        }) {
+            return isNew(named) ? LessonFigureBeat(start: LessonFigure3D(highlight: named)) : nil
+        }
+        return nil
+    }
+
+    /// The same parts in any order are the same view; the whole figure (no part) counts once too.
+    private func isNew(_ highlight: String?) -> Bool {
+        let parts = (highlight ?? "").split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            .filter { !$0.isEmpty }
+            .sorted()
+        return shown.insert(parts.isEmpty ? "*" : parts.joined(separator: ",")).inserted
+    }
 }

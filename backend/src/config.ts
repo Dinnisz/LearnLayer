@@ -1,14 +1,25 @@
 import type { Env, PlanId } from "./types";
 
+export type Currency = "EUR" | "USD";
+
+export interface PlanPrices {
+  month: number;
+  year: number | null;
+}
+
 export interface PlanConfig {
   id: PlanId;
   name: string;
+  /** @deprecated Prefer `prices`. Kept so older callers still compile during the cutover. */
   monthlyPriceCents: number;
-  /** Null until a yearly price is set. Checkout for the year stays closed. */
   yearlyPriceCents: number | null;
-  currency: "EUR";
-  dailyRequestLimit: number;
-  monthlyRequestLimit: number;
+  currency: Currency;
+  prices: Record<Currency, PlanPrices>;
+  /** Abuse backstop only — not shown in the product UI. */
+  dailyRequestBackstop: number;
+  dailyCostLimitUsdMicros: number;
+  /** Null = no weekly window (Free). */
+  weeklyCostLimitUsdMicros: number | null;
   monthlyCostLimitUsdMicros: number;
   chatModels: string[];
   speechModels: string[];
@@ -42,15 +53,44 @@ function num(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function optionalNum(value: string | undefined): number | null {
+  if (value == null || value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
+}
+
 function optionalCents(value: string | undefined): number | null {
   if (value == null || value.trim() === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : null;
 }
 
+/** Eurozone ISO country codes (cf-ipcountry). */
+export const EUROZONE = new Set([
+  "AT", "BE", "HR", "CY", "EE", "FI", "FR", "DE", "GR", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PT", "SK", "SI", "ES",
+]);
+
+export function currencyForCountry(country: string | null | undefined): Currency {
+  if (country && EUROZONE.has(country.toUpperCase())) return "EUR";
+  return "USD";
+}
+
 /** Defaults match `PlanDefaults` in the Mac app. Prices are config, not literals in the routes. */
 export function loadConfig(env: Env): AppConfig {
-  const paidMonthly = num(env.PAID_MONTHLY_CENTS, 2000);
+  const plusMonth = num(env.PAID_MONTHLY_CENTS, 2000);
+  const plusYear = optionalCents(env.PAID_YEARLY_CENTS ?? "19200");
+  const proMonth = num(env.PRO_MONTHLY_CENTS, 5000);
+  const proYear = optionalCents(env.PRO_YEARLY_CENTS ?? "48000");
+  const plusUsdMonth = num(env.PAID_USD_MONTHLY_CENTS, plusMonth);
+  // An empty PAID_YEARLY_CENTS closes yearly checkout in both currencies unless USD is set explicitly.
+  const plusUsdYear =
+    env.PAID_USD_YEARLY_CENTS != null
+      ? optionalCents(env.PAID_USD_YEARLY_CENTS)
+      : plusYear;
+  const proUsdMonth = num(env.PRO_USD_MONTHLY_CENTS, proMonth);
+  const proUsdYear =
+    env.PRO_USD_YEARLY_CENTS != null ? optionalCents(env.PRO_USD_YEARLY_CENTS) : proYear;
+
   return {
     plans: {
       free: {
@@ -59,38 +99,50 @@ export function loadConfig(env: Env): AppConfig {
         monthlyPriceCents: 0,
         yearlyPriceCents: 0,
         currency: "EUR",
-        dailyRequestLimit: num(env.FREE_DAILY_REQUESTS, 8),
-        monthlyRequestLimit: num(env.FREE_MONTHLY_REQUESTS, 30),
-        monthlyCostLimitUsdMicros: num(env.FREE_MONTHLY_COST_MICROS, 400_000),
+        prices: { EUR: { month: 0, year: 0 }, USD: { month: 0, year: 0 } },
+        dailyRequestBackstop: num(env.FREE_DAILY_REQUEST_BACKSTOP, 300),
+        dailyCostLimitUsdMicros: num(env.FREE_DAILY_COST_MICROS, 100_000),
+        weeklyCostLimitUsdMicros: optionalNum(env.FREE_WEEKLY_COST_MICROS),
+        monthlyCostLimitUsdMicros: num(env.FREE_MONTHLY_COST_MICROS, 300_000),
         chatModels: [HAIKU, GEMINI, DEEPSEEK],
         speechModels: [SPEECH_FLASH],
       },
       plus: {
         id: "plus",
         name: "Plus",
-        monthlyPriceCents: paidMonthly,
-        yearlyPriceCents: optionalCents(env.PAID_YEARLY_CENTS ?? "19000"),
+        monthlyPriceCents: plusMonth,
+        yearlyPriceCents: plusYear,
         currency: "EUR",
-        dailyRequestLimit: num(env.PAID_DAILY_REQUESTS, 35),
-        monthlyRequestLimit: num(env.PAID_MONTHLY_REQUESTS, 350),
-        monthlyCostLimitUsdMicros: num(env.PAID_MONTHLY_COST_MICROS, 8_000_000),
+        prices: {
+          EUR: { month: plusMonth, year: plusYear },
+          USD: { month: plusUsdMonth, year: plusUsdYear },
+        },
+        dailyRequestBackstop: num(env.PAID_DAILY_REQUEST_BACKSTOP, 2000),
+        dailyCostLimitUsdMicros: num(env.PAID_DAILY_COST_MICROS, 1_200_000),
+        weeklyCostLimitUsdMicros: optionalNum(env.PAID_WEEKLY_COST_MICROS ?? "2500000"),
+        monthlyCostLimitUsdMicros: num(env.PAID_MONTHLY_COST_MICROS, 7_000_000),
         chatModels: [HAIKU, GEMINI, DEEPSEEK, SONNET],
         speechModels: [SPEECH_TURBO, SPEECH_FLASH],
       },
       pro: {
         id: "pro",
         name: "Pro",
-        monthlyPriceCents: num(env.PRO_MONTHLY_CENTS, 5000),
-        yearlyPriceCents: optionalCents(env.PRO_YEARLY_CENTS ?? "48000"),
+        monthlyPriceCents: proMonth,
+        yearlyPriceCents: proYear,
         currency: "EUR",
-        dailyRequestLimit: num(env.PRO_DAILY_REQUESTS, 100),
-        monthlyRequestLimit: num(env.PRO_MONTHLY_REQUESTS, 1000),
-        monthlyCostLimitUsdMicros: num(env.PRO_MONTHLY_COST_MICROS, 20_000_000),
+        prices: {
+          EUR: { month: proMonth, year: proYear },
+          USD: { month: proUsdMonth, year: proUsdYear },
+        },
+        dailyRequestBackstop: num(env.PRO_DAILY_REQUEST_BACKSTOP, 2000),
+        dailyCostLimitUsdMicros: num(env.PRO_DAILY_COST_MICROS, 2_800_000),
+        weeklyCostLimitUsdMicros: optionalNum(env.PRO_WEEKLY_COST_MICROS ?? "5600000"),
+        monthlyCostLimitUsdMicros: num(env.PRO_MONTHLY_COST_MICROS, 16_000_000),
         chatModels: [HAIKU, GEMINI, DEEPSEEK, SONNET],
         speechModels: [SPEECH_TURBO, SPEECH_FLASH],
       },
     },
-    spendKillMicros: num(env.SPEND_KILL_MICROS, 50_000_000),
+    spendKillMicros: num(env.SPEND_KILL_MICROS, 150_000_000),
     spendKillSwitch: env.SPEND_KILL_SWITCH === "1" || env.SPEND_KILL_SWITCH === "true",
     rateUserPerMinute: num(env.RATE_USER_PER_MINUTE, 30),
     rateIpPerMinute: num(env.RATE_IP_PER_MINUTE, 90),

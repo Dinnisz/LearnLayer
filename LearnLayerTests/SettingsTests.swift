@@ -235,22 +235,27 @@ struct SettingsTests {
     }
 
     @Test func planSampleNumbersAreConsistent() {
-        #expect(PlanDefaults.freeDailyRequests > 0)
-        #expect(PlanDefaults.freeDailyRequests <= PlanDefaults.freeMonthlyRequests)
-        #expect(PlanDefaults.paidDailyRequests <= PlanDefaults.paidMonthlyRequests)
-        #expect(PlanDefaults.freeMonthlyRequests < PlanDefaults.paidMonthlyRequests)
-        // Plus: €20 a month or €190 a year, 350 a month. Pro: €50 or €480, 1 000 a month.
+        #expect(PlanDefaults.freeDailyCredits > 0)
+        #expect(PlanDefaults.freeDailyCredits <= PlanDefaults.freeMonthlyCredits)
+        #expect(PlanDefaults.paidDailyCredits <= PlanDefaults.paidWeeklyCredits)
+        #expect(PlanDefaults.paidWeeklyCredits <= PlanDefaults.paidMonthlyCredits)
+        #expect(PlanDefaults.freeMonthlyCredits < PlanDefaults.paidMonthlyCredits)
         #expect(PlanDefaults.paidMonthlyCents == 2_000)
-        #expect(PlanDefaults.yearlyPriceCents == 19_000)
-        #expect(PlanDefaults.freeMonthlyRequests == 30)
-        #expect(PlanDefaults.paidMonthlyRequests == 350)
+        #expect(PlanDefaults.yearlyPriceCents == 19_200)
+        #expect(PlanDefaults.freeMonthlyCredits == 30)
+        #expect(PlanDefaults.paidMonthlyCredits == 700)
         #expect(PlanDefaults.proMonthlyCents == 5_000)
-        #expect(PlanDefaults.freeDailyRequests == 8)
-        #expect(PlanDefaults.paidDailyRequests == 35)
-        #expect(PlanDefaults.proDailyRequests == 100)
+        #expect(PlanDefaults.freeDailyCredits == 10)
+        #expect(PlanDefaults.paidDailyCredits == 120)
+        #expect(PlanDefaults.proDailyCredits == 280)
         #expect(PlanDefaults.proYearlyCents == 48_000)
-        #expect(PlanDefaults.proDailyRequests <= PlanDefaults.proMonthlyRequests)
-        #expect(PlanDefaults.paidMonthlyRequests < PlanDefaults.proMonthlyRequests)
+        #expect(PlanDefaults.proWeeklyCredits == 560)
+        #expect(PlanDefaults.proMonthlyCredits == 1_600)
+        #expect(PlanDefaults.proDailyCredits <= PlanDefaults.proMonthlyCredits)
+        #expect(PlanDefaults.paidMonthlyCredits < PlanDefaults.proMonthlyCredits)
+        #expect(AccountUsage.credits(fromMicros: 1) == 1)
+        #expect(AccountUsage.credits(fromMicros: 10_000) == 1)
+        #expect(AccountUsage.credits(fromMicros: 10_001) == 2)
     }
 
     @Test func portugueseIsEuropeanAndNeverBrazilian() throws {

@@ -8,26 +8,46 @@ export interface Env {
   PADDLE_API_KEY?: string;
   PADDLE_WEBHOOK_SECRET?: string;
   PADDLE_API_BASE?: string;
+  /** EUR / EU tax-inclusive (tax_mode internal). */
   PADDLE_PRICE_MONTHLY?: string;
   PADDLE_PRICE_YEARLY?: string;
-  /** Pro prices. PADDLE_PRICE_MONTHLY / PADDLE_PRICE_YEARLY are Plus. */
+  /** Pro EUR prices. PADDLE_PRICE_MONTHLY / PADDLE_PRICE_YEARLY are Plus EUR. */
   PADDLE_PRICE_PRO_MONTHLY?: string;
   PADDLE_PRICE_PRO_YEARLY?: string;
+  /** USD tax-exclusive (tax_mode external). */
+  PADDLE_PRICE_USD_MONTHLY?: string;
+  PADDLE_PRICE_USD_YEARLY?: string;
+  PADDLE_PRICE_USD_PRO_MONTHLY?: string;
+  PADDLE_PRICE_USD_PRO_YEARLY?: string;
   /** Public Paddle.js client-side token (not a secret). */
   PADDLE_CLIENT_TOKEN?: string;
   PRO_MONTHLY_CENTS?: string;
   PRO_YEARLY_CENTS?: string;
-  PRO_DAILY_REQUESTS?: string;
-  PRO_MONTHLY_REQUESTS?: string;
-  PRO_MONTHLY_COST_MICROS?: string;
   PAID_MONTHLY_CENTS?: string;
   PAID_YEARLY_CENTS?: string;
+  PAID_USD_MONTHLY_CENTS?: string;
+  PAID_USD_YEARLY_CENTS?: string;
+  PRO_USD_MONTHLY_CENTS?: string;
+  PRO_USD_YEARLY_CENTS?: string;
+  FREE_DAILY_COST_MICROS?: string;
+  FREE_WEEKLY_COST_MICROS?: string;
+  FREE_MONTHLY_COST_MICROS?: string;
+  FREE_DAILY_REQUEST_BACKSTOP?: string;
+  PAID_DAILY_COST_MICROS?: string;
+  PAID_WEEKLY_COST_MICROS?: string;
+  PAID_MONTHLY_COST_MICROS?: string;
+  PAID_DAILY_REQUEST_BACKSTOP?: string;
+  PRO_DAILY_COST_MICROS?: string;
+  PRO_WEEKLY_COST_MICROS?: string;
+  PRO_MONTHLY_COST_MICROS?: string;
+  PRO_DAILY_REQUEST_BACKSTOP?: string;
+  /** @deprecated Request quotas replaced by cost windows; kept so old bindings still parse. */
   FREE_DAILY_REQUESTS?: string;
   FREE_MONTHLY_REQUESTS?: string;
-  FREE_MONTHLY_COST_MICROS?: string;
   PAID_DAILY_REQUESTS?: string;
   PAID_MONTHLY_REQUESTS?: string;
-  PAID_MONTHLY_COST_MICROS?: string;
+  PRO_DAILY_REQUESTS?: string;
+  PRO_MONTHLY_REQUESTS?: string;
   SPEND_KILL_MICROS?: string;
   SPEND_KILL_SWITCH?: string;
   RATE_USER_PER_MINUTE?: string;
@@ -160,13 +180,22 @@ export interface UsageEntry {
 export interface UsageTotals {
   dailyRequests: number;
   monthlyRequests: number;
+  dailyCostMicros: number;
+  weeklyCostMicros: number;
   monthlyCostMicros: number;
 }
 
 export interface QuotaLimits {
-  dailyRequests: number;
-  monthlyRequests: number;
+  dailyCostMicros: number;
+  weeklyCostMicros: number | null;
   monthlyCostMicros: number;
+  /** Abuse backstop on request count; not shown in the product UI. */
+  dailyRequestBackstop: number;
+  /**
+   * A call that continues an explanation already under way may pass the cost
+   * caps by 10%. A brand-new explanation is blocked at 100%.
+   */
+  continuation?: boolean;
   /** Free accounts share one quota per mailbox (alias-normalised email). */
   perMailbox: boolean;
 }

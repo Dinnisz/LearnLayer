@@ -35,7 +35,7 @@ struct PassageChunk: Equatable {
         let number: Int
     }
 
-    /// The lines as one paragraph: a word split at a line end joined again.
+    /// The lines as the exam prints them, one verse or line per line: a word split at a line end joined again.
     init(lines: [PassageLine]) {
         var text = "", markers: [Marker] = [], footnotes: [Marker] = []
         for line in lines {
@@ -44,7 +44,7 @@ struct PassageChunk: Equatable {
             if text.hasSuffix("-"), piece.first?.isLowercase == true {
                 text.removeLast()
             } else if !text.isEmpty {
-                text += " "
+                text += "\n"
             }
             if let number = line.number, number % 5 == 0 { markers.append(Marker(offset: text.count, number: number)) }
             let base = text.count

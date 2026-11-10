@@ -44,6 +44,10 @@ nonisolated struct PDFQuestionRead {
     /// What the Mac reads before the cloud (`LocalQuestionReader`), one piece per model region: its picture, or
     /// the PDF's words when that region's text is clean (a part under a garbled statement). Empty unless flattened.
     let localPieces: [LocalQuestionReader.Piece]
+    /// The page draws a power or an index in the question (`hasLostScripts`): a reading must have one too.
+    var hasScripts = false
+    /// The page draws a root with an index in the question (`hasRootIndex(in:on:)`): a reading must have one too.
+    var hasRootIndex = false
 
     var hasFigure: Bool { !figureBoxes.isEmpty }
 
@@ -55,7 +59,88 @@ nonisolated struct PDFQuestionRead {
 
     /// Why a reading may not stand for this question (the check it fails); nil when it may.
     func rejection(_ found: QuestionTranscription) -> String? {
-        found.rejection(part: part, reading: exam.text)
+        if let reason = found.rejection(part: part, reading: exam.text) { return reason }
+        // The page draws a power or an index here: a reading with none lost it too («x3 + x ≤ 2x2»).
+        if hasScripts, !found.plainText.contains(where: { "^_²³⁴⁵⁶⁷⁸⁹⁰¹₀₁₂₃₄₅₆₇₈₉".contains($0) }) { return "powers or indices lost" }
+        // A root with an index (the text layer stores it in front of the sign: «g)3 √x−1»): a reading with no index lost it.
+        if hasRootIndex, !Self.readsRootIndex(found.plainText) { return "root index lost" }
+        // A command broken into a control character and its letters («\u{0C}rac» for «\frac»): never shown.
+        if found.plainText.unicodeScalars.contains(where: { $0.value < 32 && $0 != "\n" && $0 != "\t" }) { return "control character" }
+        // The page has a root: a reading with none lost it.
+        if exam.text.contains("√"), !["\\sqrt", "\\root", "√", "∛", "∜"].contains(where: found.plainText.contains) { return "root lost" }
+        // The text layer keeps relation signs on the line even where it flattens the rest: a reading with fewer lost a
+        // side of the formula (CDI 1(e) read as «\frac{1}{x},» for «x < 1/x,»).
+        if let lost = Self.lostRelation(text: exam.text, reading: found.plainText) { return "relation lost (\(lost))" }
+        return nil
+    }
+
+    /// The first relation sign `text` has more of than `reading` (LaTeX or Unicode), or nil.
+    static func lostRelation(text: String, reading: String) -> String? {
+        relationCounts(text: text, reading: reading).first { $0.reading < $0.text }?.sign
+    }
+
+    /// Each relation sign, as often as `text` (the text layer, its negated signs composed) and `reading` have it.
+    static func relationCounts(text: String, reading: String) -> [(sign: String, text: Int, reading: Int)] {
+        func count(_ pattern: String, in string: String) -> Int {
+            (try? NSRegularExpression(pattern: pattern))?.numberOfMatches(in: string, range: NSRange(location: 0, length: (string as NSString).length)) ?? 0
+        }
+        let signs: [(sign: String, text: String, latex: String)] = [
+            ("≤", "≤|⩽", #"≤|⩽|\\leq?(?![A-Za-z])|\\leqslant"#), ("≥", "≥|⩾", #"≥|⩾|\\geq?(?![A-Za-z])|\\geqslant"#),
+            ("<", "<", #"<|\\lt(?![A-Za-z])"#), (">", ">", #">|\\gt(?![A-Za-z])"#),
+            ("≠", "≠", #"≠|\\neq?(?![A-Za-z])"#), ("=", "=", #"(?<![<>!\\])=|\\eq(?![A-Za-z])"#),
+        ]
+        let composed = TextNormalizer.negatedRelations(text)
+        return signs.map { ($0.sign, count($0.text, in: composed), count($0.latex, in: reading)) }
+    }
+
+    /// The reading is one relation sign short of the text layer, and no more: the page has two or more and the
+    /// reading kept all the others, none swapped for another. A layer that stores a sign twice or splits one is the
+    /// likelier cause, so the reading may still be shown rather than the crop. Not when the only relation is lost
+    /// (CDI 1(e) «x < 1/x» read as «1/x»: a side of it gone), nor a sign read as another («=» for «≠»: wrong maths).
+    static func isMinorRelationShortfall(text: String, reading: String) -> Bool {
+        let counts = relationCounts(text: text, reading: reading)
+        let shortfall = counts.map { max(0, $0.text - $0.reading) }.reduce(0, +)
+        let swapped = counts.contains { $0.reading > $0.text }
+        let onPage = counts.map(\.text).reduce(0, +)
+        return shortfall == 1 && !swapped && onPage >= 2
+    }
+
+    /// Why a reading that fails the strict check (`rejection`) may still be shown rather than the crop, or nil when it
+    /// may not: only a relation count one short (`isMinorRelationShortfall`), its numbers, part, powers and roots all kept.
+    func toleratedRejection(_ found: QuestionTranscription) -> String? {
+        guard let reason = rejection(found), reason.hasPrefix("relation lost"),
+              Self.isMinorRelationShortfall(text: exam.text, reading: found.plainText) else { return nil }
+        return reason
+    }
+
+    /// A reading that may be shown: one that passes the check, or fails it only by a tolerated slip.
+    func shows(_ found: QuestionTranscription) -> Bool { accepts(found) || toleratedRejection(found) != nil }
+
+    /// Whether `rect` holds a root with an index: a small digit or letter, raised, right before a «√» (the text layer
+    /// stores it in front of the sign: «g)3 √x−1»). A coefficient («2√3») is as tall as the line and is not one.
+    static func hasRootIndex(in rect: CGRect, on page: PDFPage) -> Bool {
+        guard let selection = page.selection(for: rect), let raw = page.string else { return false }
+        let string = raw as NSString
+        for rangeIndex in 0..<selection.numberOfTextRanges(on: page) {
+            let range = selection.range(at: rangeIndex, on: page)
+            guard range.location != NSNotFound else { continue }
+            let end = min(NSMaxRange(range), string.length)
+            guard range.location + 1 < end else { continue }
+            for index in (range.location + 1)..<end where string.character(at: index) == 0x221A {
+                var before = index - 1
+                while before > range.location, string.character(at: before) == 32 { before -= 1 }
+                let c = string.character(at: before)
+                guard (c >= 48 && c <= 57) || (c >= 97 && c <= 122) else { continue }
+                guard let sign = glyphBox(at: index, on: page), let mark = glyphBox(at: before, on: page) else { continue }
+                if mark.height < sign.height * 0.8, mark.midY > sign.midY, mark.maxX <= sign.minX + sign.width * 0.6 { return true }
+            }
+        }
+        return false
+    }
+
+    /// The reading writes a root with an index: «\sqrt[3]{…}», «\root 3 \of», «∛».
+    static func readsRootIndex(_ text: String) -> Bool {
+        text.contains("\\sqrt[") || text.contains("\\root") || text.contains("∛") || text.contains("∜")
     }
 
     /// Text the PDF's text layer garbled or flattened: read from the picture instead.
@@ -70,22 +155,98 @@ nonisolated struct PDFQuestionRead {
     static func read(
         lines: [QuestionLocator.Line], at point: CGPoint, in document: PDFDocument
     ) -> PDFQuestionRead? {
-        guard let placement = PDFFigureSource.place(lines: lines, in: document), placement.residual <= 4 else { return nil }
+        guard var placement = PDFFigureSource.place(lines: lines, in: document), placement.residual <= 4 else { return nil }
+        var click = point.applying(placement.place)
+        // Preview showing two pages side by side (or a scroll with the next page in view): most lines placed the
+        // other page, and the click is off it. The lines that are not on that page place the one under the click.
+        if !placement.page.bounds(for: .mediaBox).contains(click),
+           let other = placeOtherPage(lines: lines, besides: placement, at: point, in: document) {
+            placement = other
+            click = point.applying(other.place)
+        }
         let page = placement.page
-        let click = point.applying(placement.place)
         guard page.bounds(for: .mediaBox).contains(click),
               let question = question(at: click, on: page) else { return nil }
         return make(question, on: page, placement: placement)
     }
 
+    /// The page under `point` when `placement` placed another one shown beside or above it: placed from the lines
+    /// that lie off `placement`'s page, on the click's side of it. Nil when they don't place a page holding the point.
+    static func placeOtherPage(
+        lines: [QuestionLocator.Line], besides placement: PDFFigureSource.Placement, at point: CGPoint, in document: PDFDocument
+    ) -> PDFFigureSource.Placement? {
+        let shown = placement.page.bounds(for: .mediaBox).applying(placement.toScreen)
+        let toRight = point.x > shown.maxX, toLeft = point.x < shown.minX
+        let below = point.y > shown.maxY, above = point.y < shown.minY
+        let off = lines.filter { line in
+            let mid = CGPoint(x: line.rect.midX, y: line.rect.midY)
+            return (toRight && mid.x > shown.maxX) || (toLeft && mid.x < shown.minX)
+                || (below && mid.y > shown.maxY) || (above && mid.y < shown.minY)
+        }
+        // The page beside it first (the next one to the right or below): a spread's other page, at once.
+        let index = document.index(for: placement.page)
+        let neighbours = toRight || below ? [index + 1, index - 1] : [index - 1, index + 1]
+        guard off.count >= 3 else { return nil }
+        func holdsPoint(_ other: PDFFigureSource.Placement) -> Bool {
+            other.residual <= 4 && other.page !== placement.page
+                && other.page.bounds(for: .mediaBox).contains(point.applying(other.place))
+        }
+        if let other = PDFFigureSource.place(lines: off, in: document, pages: neighbours)
+            ?? PDFFigureSource.place(lines: off, in: document), holdsPoint(other) {
+            return other
+        }
+        // Read too roughly to match by text (a spread at a small zoom): the page beside it, level with it.
+        guard toRight || toLeft, let beside = document.page(at: toRight ? index + 1 : index - 1),
+              let other = PDFFigureSource.placeBeside(lines: off, besides: placement, page: beside), holdsPoint(other)
+        else { return nil }
+        return other
+    }
+
     /// The question the page point is in: the nearest label above it whose area (down to the next label of its
     /// column) holds the point.
+    /// In a grid of parts (CDI sheet 1(a)–(q), two columns), the part whose own row holds the point and whose words
+    /// are under it or nearest it on that row: the gap between the columns goes to the nearer column, a point past the
+    /// end of a line to that line's part, never the part above, under or across.
     static func question(at click: CGPoint, on page: PDFPage) -> ExamQuestion? {
         let all = QuestionDetector.questions(on: page)
-        return all
-            .filter { $0.labelBounds.maxY >= click.y - 2 }
-            .sorted { $0.labelBounds.maxY - click.y < $1.labelBounds.maxY - click.y }
-            .first { questionArea(of: $0, among: all, on: page).insetBy(dx: -20, dy: 0).contains(click) }
+        let typical = typicalLabelHeight(all)
+        let partLabels = partLabelBoxes(on: page).map { lineBox($0, typical: typical) }
+        let areas = all.map { question -> (question: ExamQuestion, area: CGRect, grid: Bool) in
+            let grid = question.label != question.group && !isGroupStem(question, among: all)
+                && isInGrid(lineBox(question.labelBounds, typical: typical), typical: typical, labels: partLabels)
+            return (question, questionArea(of: question, among: all, on: page), grid)
+        }
+        let nearby = areas.filter { $0.area.insetBy(dx: -60, dy: -4).contains(click) }
+        if nearby.contains(where: \.grid) {
+            let parts = nearby.filter { $0.grid && click.y >= $0.area.minY - 4 && click.y <= $0.area.maxY + 4 }
+            let lines = pageLines(on: page)
+            // A part whose box holds the point first; among those (or, with none, among the rows beside it), the one
+            // whose words are nearest. Its box, for a click, ends halfway between its words and the next part beside it.
+            let scored = parts.map { item -> (question: ExamQuestion, inside: Bool, distance: CGFloat) in
+                let label = lineBox(item.question.labelBounds, typical: typical)
+                let words = lines.filter { item.area.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+                    .reduce(label) { $0.union($1) }.intersection(item.area)
+                var box = item.area
+                let beside = partLabels.filter { $0.minX > label.maxX + 40 && abs($0.midY - label.midY) < typical * 2.5 }
+                if !words.isNull, let next = beside.map(\.minX).min(), words.maxX < next {
+                    box.size.width = min(box.width, max(words.maxX + 4, (words.maxX + next) / 2) - box.minX)
+                }
+                return (item.question, box.contains(click), words.isNull ? .infinity : distance(from: click, to: words))
+            }
+            if let best = scored.min(by: { $0.inside != $1.inside ? $0.inside : $0.distance < $1.distance }) { return best.question }
+        }
+        // The smallest area holding the point (a part rather than the statement over it); else the nearest one beside it.
+        if let hit = areas.filter({ $0.area.contains(click) }).min(by: { $0.area.width * $0.area.height < $1.area.width * $1.area.height }) {
+            return hit.question
+        }
+        return areas.filter { $0.area.insetBy(dx: -20, dy: 0).contains(click) && $0.question.labelBounds.maxY >= click.y - 2 }
+            .min { distance(from: click, to: $0.area) < distance(from: click, to: $1.area) }?.question
+    }
+
+    /// How far `point` is from `rect` (0 inside it).
+    static func distance(from point: CGPoint, to rect: CGRect) -> CGFloat {
+        let dx = max(rect.minX - point.x, 0, point.x - rect.maxX), dy = max(rect.minY - point.y, 0, point.y - rect.maxY)
+        return (dx * dx + dy * dy).squareRoot()
     }
 
     /// Where a question is on the page: from just under its label to just above the next label of its column
@@ -94,7 +255,7 @@ nonisolated struct PDFQuestionRead {
     static func questionArea(of question: ExamQuestion, among all: [ExamQuestion], on page: PDFPage? = nil) -> CGRect {
         let typical = typicalLabelHeight(all)
         let label = lineBox(question.labelBounds, typical: typical)
-        let top = label.maxY + 3
+        var top = label.maxY + 3
         // A group's statement clicked with its parts under it: the whole group, down to the next question.
         let wholeGroup = isGroupStem(question, among: all)
         let column = all.filter {
@@ -120,9 +281,193 @@ nonisolated struct PDFQuestionRead {
         let left = label.minX - 6
         // Never above the bottom of the question's own line: the next label of the column can have its box stretched
         // up into this line by a tall bracket beside it («(g) ln(arccos(1/√x))» under «(f) (e^{2x} + …)^8»).
-        let bottomEdge = min(floor, label.minY - 1)
+        var bottomEdge = min(floor, label.minY - 1)
+        if !wholeGroup, question.label != question.group, let page,
+           let band = gridRowBand(of: label, typical: typical, left: left, right: right, among: all, on: page) {
+            // A part in a grid of formulas (CDI sheet 1(a)–(q)): its own row, from the lines nearer its label than its
+            // neighbours' (a fraction's numerator and denominator too), cut where the ink of the rows meets.
+            top = band.top
+            bottomEdge = band.bottom
+        } else if !wholeGroup, question.label != question.group, let page {
+            // Part labels the detector did not keep (a TeX grid «a) … i)» in two columns, a «g)» it lost) still end
+            // the part: the next one under it in its column, and the first one beside it on its rows. Without them
+            // the part's area ran across both columns and down to the next label it knew (CDI sheet 1(f)).
+            let others = partLabelBoxes(on: page).filter { abs($0.midY - label.midY) > 2 || abs($0.minX - label.minX) > 2 }
+            if let under = others.filter({ abs($0.minX - label.minX) < 15 && $0.midY < label.minY && $0.midY > bottomEdge })
+                .map({ lineBox($0, typical: typical).maxY + 1 }).max() {
+                // A label stretched by a tall sign on its line («g) ∛x−1») reaches up into this one: never above
+                // this label's own bottom, so the part's own line is never cut.
+                bottomEdge = max(bottomEdge, min(under, question.labelBounds.minY - 1))
+            }
+            if let next = others.filter({ $0.minX > label.maxX + 40 && $0.minX < right && $0.midY < top && $0.midY > bottomEdge })
+                .map(\.minX).min() {
+                right = min(right, next - 4)
+            }
+        }
         return CGRect(x: left, y: bottomEdge, width: max(right - left, 20), height: max(top - bottomEdge, 10))
     }
+
+    /// Whether `rect` holds a character the page draws smaller and raised or lowered right after a lone letter or a
+    /// bracket (x², xₙ, (…)²): the text layer has it on the line, so its text says «x2». A word's footnote mark
+    /// («palavra¹») is not one: the letter before it is part of a word.
+    static func hasLostScripts(in rect: CGRect, on page: PDFPage) -> Bool {
+        guard let selection = page.selection(for: rect), let raw = page.string else { return false }
+        let string = raw as NSString
+        func isLetter(_ c: unichar) -> Bool { (c >= 65 && c <= 90) || (c >= 97 && c <= 122) }
+        func isAnyLetter(_ c: unichar) -> Bool { Character(UnicodeScalar(c) ?? " ").isLetter }
+        for rangeIndex in 0..<selection.numberOfTextRanges(on: page) {
+            let range = selection.range(at: rangeIndex, on: page)
+            guard range.location != NSNotFound else { continue }
+            let end = min(NSMaxRange(range), string.length)
+            guard range.location + 1 < end else { continue }
+            for index in (range.location + 1)..<end {
+                // A digit (digits sit on the line, so one off it is a script) after a lone letter or a bracket.
+                let c = string.character(at: index), base = string.character(at: index - 1)
+                guard c >= 48, c <= 57, isLetter(base) || base == 41 else { continue }
+                if isLetter(base), index >= 2, isAnyLetter(string.character(at: index - 2)) { continue }
+                if index + 1 < string.length, isAnyLetter(string.character(at: index + 1)) { continue }
+                // A root's index («g)3 √x−1»): `hasRootIndex(in:on:)` asks a reading for it.
+                var next = index + 1
+                while next < string.length, string.character(at: next) == 32 { next += 1 }
+                if next < string.length, string.character(at: next) == 0x221A { continue }
+                guard let box = glyphBox(at: index, on: page), let under = glyphBox(at: index - 1, on: page) else { continue }
+                guard box.height > 0.5, under.height > 0.5, rect.contains(CGPoint(x: box.midX, y: box.midY)) else { continue }
+                // A bracket reaches under the line, a letter does not.
+                let rise = box.minY - under.minY
+                if rise > under.height * (base == 41 ? 0.45 : 0.3) || rise < -under.height * 0.2 { return true }
+            }
+        }
+        return false
+    }
+
+    /// The box of the glyph at `index` of the page's string. `characterBounds(at:)` counts characters another way on a
+    /// page with accents set apart («C´alculo»): by the middle of the page its index runs dozens ahead, onto another
+    /// line's glyphs (CDI sheet 1(b), 1(l)). The selection's box has the glyph's own left and width but its line's
+    /// height, so the glyph is the one `characterBounds` puts there, a little before `index`.
+    static func glyphBox(at index: Int, on page: PDFPage) -> CGRect? {
+        guard let line = page.selection(for: NSRange(location: index, length: 1))?.bounds(for: page), line.width > 0 else { return nil }
+        let count = page.numberOfCharacters
+        for offset in [0, 1, 2] + Array(stride(from: -1, through: -150, by: -1)) {
+            let candidate = index + offset
+            guard candidate >= 0, candidate < count else { continue }
+            let box = page.characterBounds(at: candidate)
+            if box.height > 0.5, abs(box.minX - line.minX) < 0.6, box.midY >= line.minY, box.midY <= line.maxY { return box }
+        }
+        return nil
+    }
+
+    /// A part whose words are a formula over two lines or more, with no prose («d) x−1 ⏎ x2 ⏎ −1 ≤ 1,»): a fraction
+    /// or a stacked formula the text layer laid flat, line by line.
+    static func isStackedFormula(_ text: String) -> Bool {
+        let body = text.replacingOccurrences(of: #"^\s*\(?(?:[a-z]|[ivx]{1,4})\)\s*"#, with: "", options: .regularExpression)
+        let lines = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard lines.count >= 2 else { return false }
+        return lines.allSatisfy { line in
+            line.range(of: #"[A-Za-zÀ-ÿ]{4,}"#, options: .regularExpression) == nil
+                && line.range(of: #"[0-9=+\-−×·/^()<>≤≥|]"#, options: .regularExpression) != nil
+        }
+    }
+
+    /// Every part label of the page's text («f)», «(b)», «iv)») that starts something: blank page before it on its
+    /// line, so not a bracket closing a formula («(1 + x)»). Page points.
+    static func partLabelBoxes(on page: PDFPage) -> [CGRect] {
+        guard let raw = page.string else { return [] }
+        let matches = partLabel.matches(in: raw, range: NSRange(location: 0, length: (raw as NSString).length))
+        return matches.compactMap { match -> CGRect? in
+            guard let box = page.selection(for: match.range)?.bounds(for: page), box.width > 0, box.height > 0 else { return nil }
+            let before = CGRect(x: box.minX - 14, y: box.midY - 1, width: 13, height: 2)
+            let text = page.selection(for: before)?.string ?? ""
+            return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? box : nil
+        }
+    }
+
+    /// A part of a grid has another part label beside it, on its row, in another column.
+    static func isInGrid(_ label: CGRect, typical: CGFloat, labels: [CGRect]) -> Bool {
+        labels.contains { abs($0.midY - label.midY) < typical * 2.5 && abs($0.minX - label.minX) > 60 }
+    }
+
+    /// The top and bottom of a grid part's row (page points): the column's lines (between `left` and `right`) that are
+    /// nearer this label than the labels above and under it in its column, a fraction's lines included. Where those
+    /// lines' boxes and the next row's overlap (CDI 1(e)'s denominator «x» over 1(f)'s root), the cut is the line of
+    /// pixels with the least ink between them. Nil when the part is not in a grid.
+    static func gridRowBand(
+        of label: CGRect, typical: CGFloat, left: CGFloat, right: CGFloat, among all: [ExamQuestion], on page: PDFPage
+    ) -> (top: CGFloat, bottom: CGFloat)? {
+        let parts = partLabelBoxes(on: page).map { lineBox($0, typical: typical) }
+        guard isInGrid(label, typical: typical, labels: parts) else { return nil }
+        // The labels of its column: parts under one another, and the question's number set out to their left.
+        let column = (parts + all.map { lineBox($0.labelBounds, typical: typical) }).filter {
+            $0.minX > label.minX - 40 && $0.minX < label.minX + 15 && abs($0.midY - label.midY) > 2
+        }
+        let above = column.filter { $0.midY > label.midY }.map(\.midY).min()
+        let below = column.filter { $0.midY < label.midY }.map(\.midY).max()
+        let upper = above.map { (label.midY + $0) / 2 } ?? label.midY + typical * 2.5
+        let lower = below.map { (label.midY + $0) / 2 } ?? label.midY - typical * 2.5
+        let lines = pageLines(on: page).filter { $0.midX > left && $0.midX < right }
+        let own = lines.filter { $0.midY <= upper && $0.midY >= lower }.reduce(label) { $0.union($1) }
+        // The lines of the rows above and under, down to (up to) their labels' middle.
+        let upperRow = above.map { mid in lines.filter { $0.midY > upper && $0.midY <= mid + typical } } ?? []
+        let lowerRow = below.map { mid in lines.filter { $0.midY < lower && $0.midY >= mid - typical } } ?? []
+        var top = own.maxY + 3, bottom = own.minY - 3
+        if let next = upperRow.map(\.minY).min() {
+            top = next >= own.maxY ? own.maxY + min(3, (next - own.maxY) / 2)
+                : inkCut(from: next, to: own.maxY, left: left, right: right, on: page) ?? (next + own.maxY) / 2
+        }
+        if let next = lowerRow.map(\.maxY).max() {
+            bottom = next <= own.minY ? own.minY - min(3, (own.minY - next) / 2)
+                : inkCut(from: own.minY, to: next, left: left, right: right, on: page) ?? (next + own.minY) / 2
+        }
+        // A label's box stretched by a tall sign on its line («f) √(1−x)») is taller than its row: one line will do.
+        guard top - bottom >= min(label.height, typical) else { return nil }
+        return (top, bottom)
+    }
+
+    /// The y between `low` and `high` (page points) where a strip of the page from `left` to `right` has the least ink:
+    /// the middle of the longest run of the emptiest pixel rows. Nil when the strip can't be drawn.
+    static func inkCut(from low: CGFloat, to high: CGFloat, left: CGFloat, right: CGFloat, on page: PDFPage) -> CGFloat? {
+        let scale: CGFloat = 6
+        let width = Int((right - left) * scale), height = Int((high - low) * scale)
+        guard width > 0, height > 1, let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ), let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: -left, y: -low)
+        page.draw(with: .mediaBox, to: context)
+        // Row 0 of the buffer is the strip's top.
+        let ink = (0..<height).map { row in (0..<width).reduce(0) { $0 + (pixels[row * width + $1] < 160 ? 1 : 0) } }
+        guard let least = ink.min() else { return nil }
+        var best = (start: 0, length: 0), start: Int?
+        for row in 0...height {
+            if row < height, ink[row] == least { start = start ?? row; continue }
+            if let first = start, row - first > best.length { best = (first, row - first) }
+            start = nil
+        }
+        let row = CGFloat(best.start) + CGFloat(best.length) / 2
+        return high - row / scale
+    }
+
+    /// The page's lines of text (their boxes), cached per page.
+    static func pageLines(on page: PDFPage) -> [CGRect] {
+        lineCacheLock.lock()
+        defer { lineCacheLock.unlock() }
+        if let cached = lineCache.object(forKey: page) { return cached.lines }
+        let lines = page.selection(for: page.bounds(for: .mediaBox))?.selectionsByLine()
+            .map { $0.bounds(for: page) }.filter { !$0.isEmpty && $0.width > 0 } ?? []
+        lineCache.setObject(LineBox(lines), forKey: page)
+        return lines
+    }
+
+    private final class LineBox: @unchecked Sendable {
+        let lines: [CGRect]
+        init(_ lines: [CGRect]) { self.lines = lines }
+    }
+    nonisolated(unsafe) private static let lineCache = NSMapTable<PDFPage, LineBox>.weakToStrongObjects()
+    private static let lineCacheLock = NSLock()
+
+    private static let partLabel = try! NSRegularExpression(pattern: #"(?<![^\s])\(?(?:[a-z]|[ivx]{2,4})\)"#)
 
     /// The top of the line that ends the paper ("FIM", "COTAÇÕES", "END OF TEST") under `top` on `page`.
     static func endMarkTop(on page: PDFPage, below top: CGFloat) -> CGFloat? {
@@ -166,7 +511,15 @@ nonisolated struct PDFQuestionRead {
                 return box.union(figure.region).union(figure.bounds)
             })
         }
-        let figureRects = figures(in: area)
+        // A part of a grid of formulas: a fraction's bar or a root's line is drawn, but what it joins to is the next
+        // row's (CDI 1(f) took 1(e)'s «1/x» in): kept to the part's own row.
+        let all = QuestionDetector.questions(on: page)
+        let inGrid = question.label != question.group && !isGroupStem(question, among: all)
+            && isInGrid(lineBox(question.labelBounds, typical: typicalLabelHeight(all)), typical: typicalLabelHeight(all),
+                        labels: partLabelBoxes(on: page).map { lineBox($0, typical: typicalLabelHeight(all)) })
+        let figureRects = inGrid
+            ? figures(in: area).map { $0.intersection(area) }.filter { !$0.isNull && $0.width > 2 && $0.height > 2 }
+            : figures(in: area)
 
         // A part ("3(ii)") goes with its group's statement above it, display formula and all: shown, read and solved with it.
         let stem = stemArea(of: question, above: area, among: QuestionDetector.questions(on: page))
@@ -193,7 +546,12 @@ nonisolated struct PDFQuestionRead {
         let scale = 1 / max(placement.pageUnitsPerPoint, 0.01)
         // Also read from the picture: a text layer with maths debris or figure labels in it, and a stem whose
         // drawing has no place among the blocks of the part's area.
-        let flattened = needsPicture(text) || !stemFigures.isEmpty
+        // A power or an index the text layer set on the line («x2» for x², a fraction's «x2 −1» under «x−1») is
+        // never typeset as it is: what the page draws raised or lowered is read from the picture.
+        let ownLostScripts = hasLostScripts(in: area, on: page)
+        let ownScripts = ownLostScripts || isStackedFormula(own)
+        let stemScripts = stem.map { hasLostScripts(in: $0, on: page) } ?? false
+        let flattened = needsPicture(text) || !stemFigures.isEmpty || ownScripts || stemScripts
         let clean = ExamQuestion(
             label: question.label, group: question.group, pageIndex: question.pageIndex, labelBounds: question.labelBounds,
             bounds: area, text: text, groupText: question.groupLabels.count > 1 ? question.groupText : text,
@@ -212,14 +570,14 @@ nonisolated struct PDFQuestionRead {
         let regions = modelRegions(stem: stemText.isEmpty ? nil : stem, area: area, figures: figureRects)
         // Shown the same: the statement with the part stacked right under it, not the sibling parts printed between them.
         let screen = stackedArea(of: regions).applying(placement.toScreen)
-        let images = figureRects.isEmpty && !flattened ? [] : regions.compactMap { PageImage.jpeg(of: $0, on: page, margin: 0) }
+        let images = figureRects.isEmpty && !flattened ? [] : regions.compactMap { PageImage.jpeg(of: $0, on: page, margin: 0, acrossPage: false) }
         // Each region's own words, where they are clean: the statement's (with no drawing of its own), the part's.
         var cleanTexts: [QuestionTranscription?] = []
         if !stemText.isEmpty {
-            cleanTexts.append(needsPicture(stemText) || !stemFigures.isEmpty ? nil : QuestionTranscription(blocks: stemBlocks))
+            cleanTexts.append(needsPicture(stemText) || !stemFigures.isEmpty || stemScripts ? nil : QuestionTranscription(blocks: stemBlocks))
         }
-        cleanTexts.append(needsPicture(own) ? nil : QuestionTranscription(blocks: ownBlocks))
-        return PDFQuestionRead(
+        cleanTexts.append(needsPicture(own) || ownScripts ? nil : QuestionTranscription(blocks: ownBlocks))
+        var read = PDFQuestionRead(
             exam: clean, transcription: QuestionTranscription(blocks: blocks), figureBoxes: shares, screenFrame: screen, lookup: lookup,
             picture: figureRects.isEmpty ? nil : render(area, on: page),
             pictureWidth: area.width * scale,
@@ -228,20 +586,41 @@ nonisolated struct PDFQuestionRead {
             page: page, placement: placement, textIsFlattened: flattened,
             crop: flattened ? render(stacked: regions, on: page) : nil,
             supportText: supportText(before: question, on: page),
-            localPieces: flattened ? localPieces(images: images, shares: stackedShares(of: regions), cleanTexts: cleanTexts) : []
+            localPieces: flattened
+                ? localPieces(images: images, shares: stackedShares(of: regions), cleanTexts: cleanTexts, partLabel: printedPartLabel(of: question, in: own))
+                : []
         )
+        // A fraction laid flat («l) ln 1 ⏎ x ≥0») is read from the picture, but it is not a power the reading must keep.
+        read.hasScripts = ownLostScripts || stemScripts
+        read.hasRootIndex = hasRootIndex(in: area, on: page) || stem.map { hasRootIndex(in: $0, on: page) } == true
+        return read
     }
 
     /// What the Mac reads of each model region: the picture, or the region's clean words. When every region's
     /// words are clean (the text was judged garbled only across them), every picture is read. Empty when the
     /// pictures, shares and texts do not line up.
-    static func localPieces(images: [Data], shares: [CGRect], cleanTexts: [QuestionTranscription?]) -> [LocalQuestionReader.Piece] {
+    /// `partLabel`: the part's label as printed, put on the reading of the last picture (the part's own area).
+    static func localPieces(
+        images: [Data], shares: [CGRect], cleanTexts: [QuestionTranscription?], partLabel: String? = nil
+    ) -> [LocalQuestionReader.Piece] {
         guard !images.isEmpty, images.count == shares.count, images.count == cleanTexts.count else { return [] }
         let allClean = cleanTexts.allSatisfy { $0 != nil }
         return images.indices.map { index -> LocalQuestionReader.Piece in
             if !allClean, let text = cleanTexts[index] { return LocalQuestionReader.Piece(source: .text(text), share: shares[index]) }
-            return LocalQuestionReader.Piece(source: .picture(images[index]), share: shares[index])
+            let label = index == images.count - 1 ? partLabel : nil
+            return LocalQuestionReader.Piece(source: .picture(images[index]), share: shares[index], partLabel: label)
         }
+    }
+
+    /// A part's label as the page prints it at the start of its own text («l)», «(b)»); nil for a whole question.
+    static func printedPartLabel(of question: ExamQuestion, in text: String) -> String? {
+        guard let part = QuestionTranscription.part(ofLabel: question.label, group: question.group) else { return nil }
+        for line in text.split(whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("(\(part))") { return "(\(part))" }
+            if trimmed.hasPrefix("\(part))") { return "\(part))" }
+        }
+        return "\(part))"
     }
 
     /// Where each of `regions`, stacked one under the other (`render(stacked:on:)`), sits in the stacked picture,
@@ -296,17 +675,89 @@ nonisolated struct PDFQuestionRead {
 
     // MARK: Support text
 
-    /// The page's text before the question; when that is short (the passage starts on the page before), the
-    /// previous page's text in front of it.
+    /// The source text a reading question is about (a poem, an excerpt, «Texto A»): what the page prints before
+    /// the question, with the page before in front when this page introduces no text before it (the passage on the
+    /// left page of a spread),
+    /// from the last «Leia…»/«Texto B»/«Read…» line on (the first one for a question about both texts), with the
+    /// exam's line numbers («5\tNum trem de praça…») and without page footers. At most `supportLimit` characters.
     static func supportText(before question: ExamQuestion, on page: PDFPage) -> String? {
-        let own = textBefore(label: question.label, text: question.text, in: page.string ?? "") ?? ""
-        var support = own
-        if own.count < 400, let document = page.document {
+        let ownLines = linesBefore(question, in: Passage.lines(of: page))
+        var lines = ownLines
+        // The passage is on the page before (the left page of a spread) when this page introduces none before the
+        // question and has little text above it: only the group's earlier questions.
+        let ownLength = ownLines.map(\.text).joined(separator: "\n").count
+        if !ownLines.contains(where: { isSourceStart($0.text) }), ownLength < 1_500, let document = page.document {
             let index = document.index(for: page)
-            if index > 0, let previous = document.page(at: index - 1)?.string { support = previous + "\n" + own }
+            if index > 0, let previous = document.page(at: index - 1) { lines = Passage.lines(of: previous) + ownLines }
         }
-        let trimmed = TextNormalizer.normalize(support).trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+        return supportText(from: lines, for: question.groupText)
+    }
+
+    /// The most a support text holds: the Cesário Verde stanzas with their notes are ~1 500 characters, a long prose
+    /// excerpt ~4 000. About 1 500 input tokens at most.
+    static let supportLimit = 6_000
+
+    /// `lines` (what the page prints before a question) as the support text sent with `question`.
+    static func supportText(from lines: [PassageLine], for question: String) -> String? {
+        let kept = lines.filter { !isPageFooter($0.text) && !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        let starts = kept.indices.filter { isSourceStart(kept[$0].text) }
+        let first = (refersToSeveralTexts(question) ? starts.first : starts.last) ?? 0
+        var numbering = true
+        var text = ""
+        for line in kept[first...] {
+            let trimmed = line.text.trimmingCharacters(in: .whitespaces)
+            // The exam numbers the passage's lines; its source and notes after it are not lines of it.
+            if isSourceEnd(trimmed) { numbering = false }
+            let row = numbering ? line.number.map { "\($0)\t\(trimmed)" } ?? trimmed : trimmed
+            text += (text.isEmpty ? "" : "\n") + row
+        }
+        let normalized = TextNormalizer.normalize(text).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else { return nil }
+        // No «Leia…» line: the nearest text to the question. With one: the passage from its start.
+        if normalized.count <= supportLimit { return normalized }
+        return starts.isEmpty ? String(normalized.suffix(supportLimit)) : String(normalized.prefix(supportLimit))
+    }
+
+    /// The page's lines before `question`: up to its first line (or its label at the start of a line).
+    static func linesBefore(_ question: ExamQuestion, in lines: [PassageLine]) -> [PassageLine] {
+        let firstLine = question.text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        let label = NSRegularExpression.escapedPattern(for: question.label)
+        let starts = lines.firstIndex { line in
+            let text = line.text.trimmingCharacters(in: .whitespaces)
+            if firstLine.count >= 20, text.hasPrefix(String(firstLine.prefix(20))) { return true }
+            return text.range(of: "^" + label + #"[.)]\s"#, options: .regularExpression) != nil
+        }
+        return Array(lines[..<(starts ?? lines.count)])
+    }
+
+    /// «Leia o texto…», «Leia as cinco estrofes seguintes», «Texto B», «Read the text below», «Lê o excerto»:
+    /// where a source text is introduced.
+    static func isSourceStart(_ line: String) -> Bool {
+        let folded = line.trimmingCharacters(in: .whitespaces)
+            .folding(options: .diacriticInsensitive, locale: Locale(identifier: "pt")).lowercased()
+        let pattern = #"^(leia|le|leiam|read|lisez|lee|atente|observe|considere) (o|a|os|as|com|atentamente|the|this|these|carefully|le|la|les|el)\b"#
+            + #"|^(texto|text|documento|document|excerto|extract|passage|poema|poem) ?([a-d1-4]|i{1,3}|iv)?\.?$"#
+        return folded.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    /// The source under a passage («Cesário Verde, Cânticos do Realismo, …, p. 123.») or its notes: no line numbers.
+    static func isSourceEnd(_ line: String) -> Bool {
+        line.range(of: #"^(NOTAS?|Notas?|Notes?|Vocabul[aá]rio|Glossary)\b"#, options: .regularExpression) != nil
+            || line.range(of: #",\s*(p|pp)\.\s*\d"#, options: .regularExpression) != nil
+    }
+
+    /// «Prova 639.V1/1.ª F. • Página 6/ 14», «Page 3 of 12», «– 4 –»: not part of the text.
+    static func isPageFooter(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return trimmed.range(of: #"^Prova \d|P[aá]gina \d+\s*/\s*\d+|^Page \d+ of \d+|^[–-]?\s*\d{1,2}\s*[–-]?$|^\d+\s*/\s*\d+$"#,
+                             options: .regularExpression) != nil
+    }
+
+    /// «os textos A e B», «Texto A», «both texts»: the question is about more than the last passage.
+    static func refersToSeveralTexts(_ question: String) -> Bool {
+        let folded = question.folding(options: .diacriticInsensitive, locale: Locale(identifier: "pt")).lowercased()
+        return folded.range(of: #"\btextos\b|\btexto a\b|\btext a\b|\bboth (texts|passages|poems)\b|\btwo (texts|passages|poems)\b|\bdois (textos|poemas)\b"#,
+                            options: .regularExpression) != nil
     }
 
     /// What `page` prints before the question: up to its first line, or else up to its label ("5." at the start
@@ -336,8 +787,17 @@ nonisolated struct PDFQuestionRead {
         pieces.sort { abs($0.maxY - $1.maxY) > 2 ? $0.maxY > $1.maxY : $0.minX < $1.minX }
         var out: [String] = []
         for piece in pieces where piece.width > 3 && piece.height > 3 {
-            guard let string = page.selection(for: piece)?.string else { continue }
-            for line in string.split(whereSeparator: \.isNewline) {
+            guard let selection = page.selection(for: piece), let string = selection.string else { continue }
+            // A text layer that stores a grid's columns apart («h) x²(1+x) … i) … q) … (x²+1)(2−x)») gives a rectangle's
+            // selection with the lines stored between its own: only lines whose middle is in the rectangle are its.
+            let inside = piece.insetBy(dx: -2, dy: -2)
+            let lines = selection.selectionsByLine()
+            let strays = lines.filter { line in
+                let box = line.bounds(for: page)
+                return !box.isEmpty && !inside.contains(CGPoint(x: box.midX, y: box.midY))
+            }
+            let kept = strays.isEmpty ? [string] : lines.filter { !strays.contains($0) }.compactMap(\.string)
+            for line in kept.joined(separator: "\n").split(whereSeparator: \.isNewline) {
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
                 if !trimmed.isEmpty, out.last != trimmed { out.append(trimmed) }
             }
@@ -351,7 +811,9 @@ nonisolated struct PDFQuestionRead {
             // A subscript the page sets apart ("V 5") is the symbol's own ("V5").
             .replacingOccurrences(of: #"\b([VIRCLPQU]) (\d)\b"#, with: "$1$2", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
         // A page whose text can't be read by area: the question's own text, labels and all, is better than none.
-        return text.count >= max(8, fallback.count / 4) ? text : fallback
+        // The detector's own text can run long over a grid's other column (CDI 1(h): 200 characters of i)–q)), so
+        // a short part read by area whole is never measured against all of it.
+        return text.count >= max(8, min(fallback.count / 4, 24)) ? text : fallback
     }
 
     /// A group's statement and each of its parts, read one area at a time and in the order they are printed: the

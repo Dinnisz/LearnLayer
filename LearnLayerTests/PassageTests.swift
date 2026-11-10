@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import LearnLayer
@@ -38,8 +39,48 @@ struct PassageTests {
             PassageLine(number: nil, text: "uma linha"),
             PassageLine(number: nil, text: "e as pilastras6 de ferro"),
         ])
-        #expect(chunk.text == "uma linha e as pilastras de ferro")
-        #expect(chunk.footnotes == [PassageChunk.Marker(offset: "uma linha e as pilastras".count, number: 6)])
+        #expect(chunk.text == "uma linha\ne as pilastras de ferro")
+        #expect(chunk.footnotes == [PassageChunk.Marker(offset: "uma linha\ne as pilastras".count, number: 6)])
+    }
+
+    /// The «Texto de apoio» shows a poem as printed: one verse per line, its numbers at the start of theirs.
+    @Test func passageChunkKeepsOneVersePerLine() {
+        let chunk = PassageChunk(lines: [
+            PassageLine(number: 10, text: "Reluz, viscoso, o rio; apressam-se as obreiras5;"),
+            PassageLine(number: 11, text: "E num cardume negro, hercúleas, galhofeiras,"),
+            PassageLine(number: 12, text: "Correndo com firmeza, assomam as varinas."),
+        ])
+        #expect(chunk.text.components(separatedBy: "\n") == [
+            "Reluz, viscoso, o rio; apressam-se as obreiras;",
+            "E num cardume negro, hercúleas, galhofeiras,",
+            "Correndo com firmeza, assomam as varinas.",
+        ])
+        #expect(chunk.markers == [PassageChunk.Marker(offset: 0, number: 10)])
+        // A quote over two verses is still found.
+        #expect(Passage.locate("galhofeiras, Correndo com firmeza", in: chunk.text) != nil)
+    }
+
+    /// The menu's number keys, from the row above the letters or the keypad: 3 is the third choice.
+    @Test func numberKeysPickTheMenuChoice() {
+        #expect(ChoiceKeys.index(characters: "1", modifiers: []) == 0)
+        #expect(ChoiceKeys.index(characters: "3", modifiers: []) == 2)
+        #expect(ChoiceKeys.index(characters: "3", modifiers: .numericPad) == 2)
+        #expect(ChoiceKeys.index(characters: "4", modifiers: [.numericPad, .function]) == 3)
+        #expect(ChoiceKeys.index(characters: "3", modifiers: .command) == nil)
+        #expect(ChoiceKeys.index(characters: "0", modifiers: []) == nil)
+        #expect(ChoiceKeys.index(characters: "a", modifiers: []) == nil)
+        var picked: [Int] = []
+        let token = ChoiceKeys.show((0..<4).map { index in { picked.append(index) } })
+        #expect(ChoiceKeys.isShowing)
+        ChoiceKeys.hide(token)
+        #expect(!ChoiceKeys.isShowing)
+    }
+
+    /// A verse is read literally before a figure is named.
+    @Test func thePromptReadsVersesLiterallyFirst() {
+        let system = ProblemPrompt.system(language: "Portuguese (Portugal)")
+        #expect(system.contains("Read a verse literally first"))
+        #expect(system.contains("fishermen lost at sea"))
     }
 
     @Test func digitsInsideWordsAndSeparateNumbersStay() {

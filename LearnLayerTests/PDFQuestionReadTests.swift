@@ -216,4 +216,12 @@ struct PDFQuestionReadTests {
         #expect(PDFQuestionRead.isOption("B) yes"))
         #expect(!PDFQuestionRead.isOption("Questão 1 – O circuito"))
     }
+
+    /// CDI sheet 1(d): a fraction the text layer laid line by line is read from the picture; a line of prose is not.
+    @Test func aPartThatIsAFormulaOverSeveralLinesIsStacked() {
+        #expect(PDFQuestionRead.isStackedFormula("d) x−1\nx2\n−1 ≤1,"))
+        #expect(PDFQuestionRead.isStackedFormula("h) x2(1 + x)\n(x2 + 1)(2−x) > 0"))
+        #expect(!PDFQuestionRead.isStackedFormula("c) x3 + x ≤2x2,"))
+        #expect(!PDFQuestionRead.isStackedFormula("a) Indique o valor de x\nsabendo que x > 2"))
+    }
 }

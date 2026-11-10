@@ -79,27 +79,49 @@ describe("model routing", () => {
     expect(enforced.model).toBe(SPEECH_FLASH);
   });
 
-  it("prices Free, Plus and Pro with their monthly allowances", () => {
-    expect(config.plans.free.monthlyRequestLimit).toBe(30);
+  it("prices Free, Plus and Pro with their credit cost windows", () => {
+    expect(config.plans.free.monthlyCostLimitUsdMicros).toBe(300_000);
+    expect(config.plans.free.dailyCostLimitUsdMicros).toBe(100_000);
+    expect(config.plans.free.weeklyCostLimitUsdMicros).toBeNull();
     expect(config.plans.plus.monthlyPriceCents).toBe(2000);
-    expect(config.plans.plus.yearlyPriceCents).toBe(19000);
-    expect(config.plans.plus.monthlyRequestLimit).toBe(350);
+    expect(config.plans.plus.yearlyPriceCents).toBe(19200);
+    expect(config.plans.plus.monthlyCostLimitUsdMicros).toBe(7_000_000);
+    expect(config.plans.plus.weeklyCostLimitUsdMicros).toBe(2_500_000);
+    expect(config.plans.plus.dailyCostLimitUsdMicros).toBe(1_200_000);
     expect(config.plans.pro.monthlyPriceCents).toBe(5000);
     expect(config.plans.pro.yearlyPriceCents).toBe(48000);
-    expect(config.plans.pro.monthlyRequestLimit).toBe(1000);
-    expect(config.plans.free.dailyRequestLimit).toBeLessThanOrEqual(config.plans.free.monthlyRequestLimit);
-    expect([config.plans.free.dailyRequestLimit, config.plans.plus.dailyRequestLimit, config.plans.pro.dailyRequestLimit]).toEqual([8, 35, 100]);
+    expect(config.plans.pro.monthlyCostLimitUsdMicros).toBe(16_000_000);
+    expect(config.plans.pro.weeklyCostLimitUsdMicros).toBe(5_600_000);
+    expect(config.plans.pro.dailyCostLimitUsdMicros).toBe(2_800_000);
+    expect(config.plans.plus.prices.EUR.year).toBe(19200);
+    expect(config.plans.plus.prices.USD.month).toBe(2000);
   });
 
   it("maps Paddle price ids to the plan they buy", () => {
-    const env = { PADDLE_PRICE_MONTHLY: "pri_plus_m", PADDLE_PRICE_YEARLY: "pri_plus_y", PADDLE_PRICE_PRO_MONTHLY: "pri_pro_m", PADDLE_PRICE_PRO_YEARLY: "pri_pro_y" } as Env;
+    const env = {
+      PADDLE_PRICE_MONTHLY: "pri_plus_m",
+      PADDLE_PRICE_YEARLY: "pri_plus_y",
+      PADDLE_PRICE_PRO_MONTHLY: "pri_pro_m",
+      PADDLE_PRICE_PRO_YEARLY: "pri_pro_y",
+      PADDLE_PRICE_USD_MONTHLY: "pri_plus_m_usd",
+      PADDLE_PRICE_USD_YEARLY: "pri_plus_y_usd",
+      PADDLE_PRICE_USD_PRO_MONTHLY: "pri_pro_m_usd",
+      PADDLE_PRICE_USD_PRO_YEARLY: "pri_pro_y_usd",
+    } as Env;
     expect(planForPrice(env, "pri_plus_m")).toBe("plus");
     expect(planForPrice(env, "pri_plus_y")).toBe("plus");
+    expect(planForPrice(env, "pri_plus_m_usd")).toBe("plus");
+    expect(planForPrice(env, "pri_plus_y_usd")).toBe("plus");
     expect(planForPrice(env, "pri_pro_m")).toBe("pro");
     expect(planForPrice(env, "pri_pro_y")).toBe("pro");
+    expect(planForPrice(env, "pri_pro_m_usd")).toBe("pro");
+    expect(planForPrice(env, "pri_pro_y_usd")).toBe("pro");
     expect(planForPrice(env, "pri_other")).toBeNull();
     expect(priceFor(env, "pro", "year")).toBe("pri_pro_y");
     expect(priceFor(env, "plus", "month")).toBe("pri_plus_m");
+    expect(priceFor(env, "pro", "year", "USD")).toBe("pri_pro_y_usd");
+    expect(priceFor(env, "plus", "month", "USD")).toBe("pri_plus_m_usd");
+    expect(priceFor(env, "plus", "year", "EUR")).toBe("pri_plus_y");
   });
 });
 
