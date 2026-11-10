@@ -401,16 +401,6 @@ final class AnywhereController {
         model.isDimmed = true
         publishToIsland(session)
         panel?.makeKeyAndOrderFront(nil)
-        // screencapture's overlay hands focus back to the app behind a moment after it exits,
-        // taking key from the stage, so Esc went nowhere: take it back once that has happened.
-        let id = active.id
-        for delay in [0.25, 0.7] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.model.question?.id == id, !self.model.isClosing,
-                      let panel = self.panel, panel.isVisible, !panel.isKeyWindow else { return }
-                panel.makeKey()
-            }
-        }
     }
 
     /// Index of the frame (AppKit coordinates) holding `point`, or nil.
