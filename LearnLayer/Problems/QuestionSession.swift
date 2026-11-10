@@ -770,11 +770,12 @@ final class QuestionSession: SpotlightSession {
 
     /// The stage check: a written-out solution (and drawing) shown as if it came from the solver.
     func debugShow(_ solution: ProblemSolution, illustration: Illustration? = nil) {
-        show(solution)
+        // The drawing first: the solution arriving asks for one when there is none.
         if let illustration {
             self.illustration = CompiledIllustration(illustration)
             illustrationState = .ready
         }
+        show(solution)
         isConfirmed = true
     }
 
@@ -903,6 +904,7 @@ final class QuestionSession: SpotlightSession {
         solveClock.ready = true
         state = .ready
         if mode != nil { considerVisual() }
+        fetchFigureBesideSteps()
     }
 
     // MARK: Phrases while the solution is on its way
@@ -999,7 +1001,7 @@ final class QuestionSession: SpotlightSession {
                 illustrationTask?.cancel()
                 illustration = nil
                 illustrationState = nil
-                if showsIllustration { showsIllustration = false; toggleIllustration() }
+                if showsIllustration { showsIllustration = false; toggleIllustration() } else { fetchFigureBesideSteps() }
             }
             if mode == .hint { revealedSteps = 0 }
             selectedStep = nil
@@ -1025,20 +1027,32 @@ final class QuestionSession: SpotlightSession {
             // Every step is on screen at once; none is picked yet.
             selectedStep = nil
             if canDrawTiming { showsTiming = true }
-            // The figure beside the steps, when a template or the solver asked
-            // for one. A sign table, the continuity graph, or a complex or space
-            // figure that checked out already shows the point. A returned curve
-            // covers a function, so it is not drawn a second time.
-            let graphCoversFunction = solution?.graph?.isDrawable == true && (figureTopic == nil || figureTopic == .function)
-            let drawsClosedForm = part.map { localCurve(for: $0) != nil } ?? false
-            // A volume of revolution or a circuit still asks: its 3D figure wins over the curve.
-            let wants3D = FigureTopic.wants3D(question.groupText)
-            if canDraw, part?.signTable == nil, part?.continuity == nil, !builtInFigureReady,
-               wants3D || (!graphCoversFunction && !drawsClosedForm) {
-                fetchIllustration()
-            }
+            fetchFigureBesideSteps()
         }
         if mode == .hint || mode == .tryIt || mode == .solution { considerVisual() }
+    }
+
+    /// The figure beside the steps, when a template or the solver asked
+    /// for one. A sign table, the continuity graph, or a complex or space
+    /// figure that checked out already shows the point. A returned curve
+    /// covers a function, so it is not drawn a second time.
+    /// Asked when the solution is opened and again when it arrives: on a first
+    /// opening the solution is still on its way when «Resolução» is chosen, so
+    /// there is no part (nor `canDraw`) to ask with yet.
+    func fetchFigureBesideSteps() {
+        guard mode == .solution, wantsFigureBesideSteps else { return }
+        fetchIllustration()
+    }
+
+    /// The solution asks for a drawing beside its steps (a 3D solid, a circuit, a sketch).
+    var wantsFigureBesideSteps: Bool {
+        guard part != nil, illustration == nil else { return false }
+        let graphCoversFunction = solution?.graph?.isDrawable == true && (figureTopic == nil || figureTopic == .function)
+        let drawsClosedForm = part.map { localCurve(for: $0) != nil } ?? false
+        // A volume of revolution or a circuit still asks: its 3D figure wins over the curve.
+        let wants3D = FigureTopic.wants3D(question.groupText)
+        return canDraw && part?.signTable == nil && part?.continuity == nil && !builtInFigureReady
+            && (wants3D || (!graphCoversFunction && !drawsClosedForm))
     }
 
     /// The app's own complex or space figure is ready. A failed check is not
@@ -1070,24 +1084,43 @@ final class QuestionSession: SpotlightSession {
     /// table (only when every sign checks out), the continuity graph, or the
     /// drawing; nil for a solution in steps alone.
     var solutionFigure: SolutionFigure? {
-        guard let part else { return nil }
+        guard let part, let found = figureBesideSteps(for: part) else { return nil }
+        // "Hide Drawing" hides the drawing beside the steps too (it is the same one).
+        if found.isDrawing, hidesDrawing { return nil }
+        return found.figure
+    }
+
+    /// The drawing is the figure beside the steps (a 3D solid, the solver's sketch): it is shown
+    /// there once, never a second time as the "Draw It" panel.
+    var drawingIsBesideSteps: Bool { part.flatMap { figureBesideSteps(for: $0)?.isDrawing } ?? false }
+
+    /// The "Draw It" panel: only for a drawing that is not already the figure beside the steps.
+    var showsIllustrationPanel: Bool { showsIllustration && !drawingIsBesideSteps }
+
+    /// Whether the drawing is on screen, wherever it is: what "Draw It" / "Hide Drawing" says.
+    var drawingVisible: Bool { drawingIsBesideSteps ? !hidesDrawing : showsIllustration }
+
+    /// The student hid the drawing beside the steps with "Hide Drawing".
+    private(set) var hidesDrawing = false
+
+    private func figureBesideSteps(for part: ProblemSolution.Part) -> (figure: SolutionFigure, isDrawing: Bool)? {
         // Complex numbers and space geometry use the app's own figure when its
         // numbers check out. A failed check is not shown; a template may follow.
         switch figureTopic {
         case .complex:
-            if let drawing = complexDrawing(for: part) { return .drawing(drawing) }
+            if let drawing = complexDrawing(for: part) { return (.drawing(drawing), false) }
         case .space:
-            if let space = part.space?.validated() { return .space(space.inferringEdges(statement: question.groupText)) }
+            if let space = part.space?.validated() { return (.space(space.inferringEdges(statement: question.groupText)), false) }
         default: break
         }
-        if let table = part.signTable, table.problems().isEmpty { return .table(table) }
-        if let drawing = continuityDrawing(for: part) { return .drawing(drawing) }
+        if let table = part.signTable, table.problems().isEmpty { return (.table(table), false) }
+        if let drawing = continuityDrawing(for: part) { return (.drawing(drawing), false) }
         // A 3D solid or circuit replaces the plot of the curve.
         if let illustration, illustrationState == .ready, Figure3DSpec(premade: illustration.scene.premade) != nil {
-            return .drawing(gatedDrawing(illustration, for: part))
+            return (.drawing(gatedDrawing(illustration, for: part)), true)
         }
-        if let local = localCurve(for: part) { return .drawing(local) }
-        if canDraw, let illustration, illustrationState == .ready { return .drawing(gatedDrawing(illustration, for: part)) }
+        if let local = localCurve(for: part) { return (.drawing(local), false) }
+        if canDraw, let illustration, illustrationState == .ready { return (.drawing(gatedDrawing(illustration, for: part)), true) }
         return nil
     }
 
@@ -1410,7 +1443,7 @@ final class QuestionSession: SpotlightSession {
     }
 
     /// A figure, graph or drawing is part of what the student sees.
-    var hasFigureOnScreen: Bool { expectsFigure || showsIllustration }
+    var hasFigureOnScreen: Bool { expectsFigure || showsIllustrationPanel }
 
     /// What the mascot says for a step: a cue to what to look at, then the step itself.
     func narratedStep(_ step: Int, pointer: Bool) -> String? {
@@ -1662,10 +1695,16 @@ final class QuestionSession: SpotlightSession {
         )
     }
 
-    /// Asked for once, on the first "Draw It"; saved after that.
+    /// Asked for once, on the first "Draw It"; saved after that. One drawing, shown or
+    /// hidden: the one beside the steps when it is there, else the panel.
     func toggleIllustration() {
-        showsIllustration.toggle()
-        guard showsIllustration else { return }
+        if drawingVisible {
+            showsIllustration = false
+            hidesDrawing = true
+            return
+        }
+        hidesDrawing = false
+        showsIllustration = true
         fetchIllustration()
     }
 

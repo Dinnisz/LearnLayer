@@ -340,14 +340,14 @@ struct QuestionOverlay: View {
     /// The solution is open and has a figure (a sign table, a graph, a drawing) beside its steps.
     private var solutionWithFigure: Bool {
         guard let question = active.session as? QuestionSession, question.mode == .solution else { return false }
-        return question.expectsFigure || question.showsIllustration
+        return question.expectsFigure || question.showsIllustrationPanel
     }
 
     /// Whether the right-hand column has anything: a graph shown, or the
     /// solution's formulas once the student has started on the question.
     private var hasSideContent: Bool {
         if session.showsGraph, session.sideGraph != nil { return true }
-        if let question = active.session as? QuestionSession, question.showsIllustration { return true }
+        if let question = active.session as? QuestionSession, question.showsIllustrationPanel { return true }
         if let question = active.session as? QuestionSession, let mode = question.mode, mode != .variant,
            !question.formulasAtHand.isEmpty {
             return true
@@ -358,7 +358,7 @@ struct QuestionOverlay: View {
     @ViewBuilder
     private var sideColumn: some View {
         VStack(alignment: .leading, spacing: 22) {
-            if let question = active.session as? QuestionSession, question.showsIllustration {
+            if let question = active.session as? QuestionSession, question.showsIllustrationPanel {
                 IllustrationPanel(session: question)
             }
             if let question = active.session as? QuestionSession, question.mode != nil, question.mode != .variant,
@@ -634,7 +634,7 @@ struct QuestionPanel: View {
                         formulas: !session.formulasAtHand.isEmpty,
                         figure: session.solutionFigure != nil || session.expectsFigure,
                         graph: session.showsGraph && session.sideGraph != nil,
-                        illustration: session.showsIllustration
+                        illustration: session.showsIllustrationPanel
                     ), id: \.self) { item in
                         sideColumnItem(item, width: figureWidth)
                     }
@@ -687,7 +687,7 @@ struct QuestionPanel: View {
                     .stageFrame(height: 260)
                     .transition(.opacity)
             }
-            if !extrasAtSide, !figureColumn, session.showsIllustration, figureWidth == nil {
+            if !extrasAtSide, !figureColumn, session.showsIllustrationPanel, figureWidth == nil {
                 IllustrationPanel(session: session)
             }
             if !extrasAtSide, session.mode != .variant, !formulasBesideFigure, !session.formulasAtHand.isEmpty {
@@ -754,7 +754,7 @@ struct QuestionPanel: View {
                 SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
                     .frame(maxWidth: width, maxHeight: 200, alignment: .topLeading)
             }
-        } else if session.showsIllustration {
+        } else if session.showsIllustrationPanel {
             IllustrationPanel(session: session)
                 .frame(width: width, alignment: .topLeading)
         } else {
@@ -1099,7 +1099,7 @@ struct QuestionPanel: View {
             Button("Try a Similar One") { session.tryVariant() }
         }
         if session.canDraw {
-            Button(session.showsIllustration ? "Hide Drawing" : "Draw It") { session.toggleIllustration() }
+            Button(session.drawingVisible ? "Hide Drawing" : "Draw It") { session.toggleIllustration() }
         }
         if session.hasGraph { Button(session.showsGraph ? "Hide Graph" : "Show the graph") { session.toggleGraph() } }
         if session.canDrawTiming {

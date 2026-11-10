@@ -413,6 +413,9 @@ struct Figure3DPanelSlot: View {
     @State private var frame: CGRect = .zero
     @State private var lowering: Task<Void, Never>?
 
+    /// Width over height of the 3D view.
+    static let aspect: CGFloat = 1.1
+
     private var isExplaining: Bool { followsFocus && (mascotController?.figure3DFocus.isExplaining ?? false) }
     private var isStaged: Bool { followsFocus && mascotController?.stagedFigure3D?.spec == spec }
 
@@ -426,7 +429,11 @@ struct Figure3DPanelSlot: View {
             Group {
                 if isStaged { Color.clear } else { Figure3DView(spec: spec) }
             }
-            .frame(maxWidth: .infinity, minHeight: 240)
+            // Its own height from the column's width: never stretched to the steps beside it,
+            // so it keeps one size while they stream in (and on a second opening).
+            .frame(maxWidth: .infinity)
+            .aspectRatio(Self.aspect, contentMode: .fit)
+            .frame(minHeight: 240)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                 frame = $0
                 stage()
