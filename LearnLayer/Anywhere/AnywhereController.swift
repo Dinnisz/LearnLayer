@@ -1266,7 +1266,18 @@ nonisolated enum ScreenGrab {
         try? process.run()
         process.waitUntilExit()
         guard let image = decodedPicture(at: file) else { return nil }
-        return (image, found.frame, found.owner)
+        return (image, pictureFrame(of: image, window: found.frame), found.owner)
+    }
+
+    /// Where the picture of a window lies on screen. A full-screen Preview's picture holds its hidden toolbar too, above
+    /// the screen: taller than the window's bounds, with the same width and bottom. Read into the bounds, its lines
+    /// were squeezed and the page placed too low, so a click opened the question above the one clicked.
+    static func pictureFrame(of image: CGImage, window frame: CGRect) -> CGRect {
+        guard frame.width > 0, image.width > 0 else { return frame }
+        let scale = CGFloat(image.width) / frame.width
+        let height = CGFloat(image.height) / scale
+        guard abs(height - frame.height) > 1 else { return frame }
+        return CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
     }
 
     /// The picture in `file`, with its bytes and pixels taken now: one that reads its file when first drawn
