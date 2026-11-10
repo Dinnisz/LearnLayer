@@ -4,6 +4,9 @@
 //
 
 import Foundation
+import OSLog
+
+private let fastLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "QuestionReading")
 
 /// The question typeset from a cheap, fast vision model, asked at the same time as the solve.
 /// The solve writes the same blocks as the first field of its reply, but only after it has read
@@ -41,6 +44,9 @@ enum FastTranscription {
     /// Questions whose reading ahead failed (`QuestionReading.isPrereading`): not read ahead again, but a click still
     /// asks once, so a hiccup while the PDF was read ahead never leaves the question as its crop.
     private static var failedAhead: Set<String> = []
+    /// Questions whose reading was set aside and asked for once more, and that answer set aside too: a click on them
+    /// again is not charged for a third reading the check would set aside as well (until the app quits).
+    private static var rejectedAgain: Set<String> = []
 
     /// The fast model is asked with the app's own key. The LearnLayer API only forwards the models
     /// of the plan (and would swap an unknown one for Sonnet), so a signed-in Release copy leaves this
@@ -62,6 +68,7 @@ enum FastTranscription {
     static func resetForTesting() {
         failed = []
         failedAhead = []
+        rejectedAgain = []
         cache.resetForTesting()
     }
     #endif
@@ -136,18 +143,27 @@ enum FastTranscription {
 
     /// The reading of `images` if the caller `accepts` it (the clicked part, the numbers the Mac read); one it sets
     /// aside is asked for once more, in what is left of `placeholderLimit` (at least `minimumRetry`), and that
-    /// answer, if accepted, is saved in its place. Nil when neither is accepted.
+    /// answer, if accepted, is saved in its place. Nil when neither is accepted. A question whose second answer was
+    /// set aside as well is not asked again (`rejectedAgain`): the same picture reads the same way.
     static func transcription(for images: [Data], accepting accepts: (QuestionTranscription) -> Bool) async -> QuestionTranscription? {
         let start = Date()
         guard let found = await transcription(for: images) else { return nil }
         if accepts(found) { return found }
+        let id = key(for: images)
+        if rejectedAgain.contains(id) {
+            fastLog.info("not asked again: its reading was set aside twice")
+            return nil
+        }
         let left = placeholderLimit - Date().timeIntervalSince(start)
-        guard left >= minimumRetry, let content = try? await reply(for: images, within: left),
-              let again = transcription(fromContent: content), isKeepable(again), accepts(again) else { return nil }
+        guard left >= minimumRetry, let content = try? await reply(for: images, within: left) else { return nil }
+        guard let again = transcription(fromContent: content), isKeepable(again), accepts(again) else {
+            rejectedAgain.insert(id)
+            return nil
+        }
         #if DEBUG
         if bypassesCache { return again }
         #endif
-        cache.store(again, for: key(for: images))
+        cache.store(again, for: id)
         return again
     }
 
