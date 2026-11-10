@@ -225,7 +225,7 @@ final class RenderedQuestion {
                     kinds.append("code")
                     items.append(RenderedEntry(
                         item: .code(code, CGSize(width: min(inner, ceil(bounds.width) + 28), height: ceil(bounds.height) + 22)),
-                        size: CGSize(width: inner, height: ceil(bounds.height) + 22), box: block.rect, source: nil
+                        size: CGSize(width: inner, height: ceil(bounds.height) + 22), box: block.rect, source: padded
                     ))
                     continue
                 }
@@ -355,6 +355,14 @@ final class RenderedQuestion {
                 path.lineWidth = 1
                 path.stroke()
                 code.draw(with: plate.insetBy(dx: 14, dy: 11), options: [.usesLineFragmentOrigin])
+                // Each line of the program, where it is drawn: a step that names one finds it.
+                let codeLines = code.string.components(separatedBy: "\n")
+                let lineHeight = (plate.height - 22) / CGFloat(max(codeLines.count, 1))
+                for (index, line) in codeLines.enumerated() where !line.trimmingCharacters(in: .whitespaces).isEmpty {
+                    rendered.figureLabels.append((line.trimmingCharacters(in: .whitespaces), CGRect(x: plate.minX + 14, y: plate.minY + 11 + CGFloat(index) * lineHeight, width: plate.width - 28, height: lineHeight)))
+                }
+                // The model's focus on a line of the printed listing lands on that line here.
+                if let source = entry.source { rendered.figures.append((source, plate)) }
                 rendered.plainFigureRects.append(plate)
             case let .options(grid):
                 for cell in grid.cells {
