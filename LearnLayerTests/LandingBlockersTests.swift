@@ -92,6 +92,41 @@ struct LetMeTryWithSeveralSolutionsTests {
     }
 }
 
+@MainActor
+struct OrdinaryEquationIsNotADifferentialOneTests {
+    private func part(equation: String) throws -> ProblemSolution.Part {
+        let json = #"{"parts":[{"label":"3.","asks":"Find all real x satisfying 2x² − 8 = 0.","steps":["x² = 4"],"answer":{"text":"x = 2 or x = −2"},"answerLatex":"x=2 \\text{ or } x=-2","equation":"# + equation + #","uses":[]}],"checks":[]}"#
+        return try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8)).parts[0]
+    }
+
+    @Test func anOrdinaryEquationIsDroppedAndTheAnswerIsCheckedAsASet() throws {
+        // What the model sent for "Solve 2x² − 8 = 0" in English: it made "x = 2 or x = −2" read as wrong.
+        let ordinary = try part(equation: #"{"variable":"x","left":"2*x^2 - 8","right":"0","nonZero":false}"#)
+        #expect(ordinary.equation == nil)
+        let question = ExamQuestion(
+            label: "3", group: "3", pageIndex: 0, labelBounds: .zero, bounds: .zero,
+            text: "Solve 2x² − 8 = 0.", groupText: "Solve 2x² − 8 = 0.", groupLabels: ["3"]
+        )
+        let session = QuestionSession(question: question)
+        #if DEBUG
+        let json = #"{"parts":[{"label":"3.","asks":"Find all real x satisfying 2x² − 8 = 0.","steps":["x² = 4"],"answer":{"text":"x = 2 or x = −2"},"answerLatex":"x=2 \\text{ or } x=-2","equation":{"variable":"x","left":"2*x^2 - 8","right":"0","nonZero":false},"uses":[]}],"checks":[]}"#
+        session.debugShow(try JSONDecoder().decode(ProblemSolution.self, from: Data(json.utf8)))
+        #expect(session.canTry)
+        #expect(session.answerNames == ["x"])
+        session.check(attempt: "x = 2")
+        #expect(session.attemptResult == .missingSolution)
+        session.check(attempt: "x = 2 or x = -2")
+        #expect(session.attemptResult == .matches)
+        #endif
+    }
+
+    @Test func aDifferentialEquationStays() throws {
+        let differential = try part(equation: #"{"variable":"t","left":"y2 + 4*y","right":"0","nonZero":true}"#)
+        #expect(differential.equation?.isDifferential == true)
+        #expect(try part(equation: #"{"variable":"t","left":"y1","right":"2*y"}"#).equation != nil)
+    }
+}
+
 struct CaptureAndNotchTests {
     @Test func capturedAreaOpensOnTheScreenWhereItWasDrawn() {
         let laptop = CGRect(x: 0, y: 0, width: 1470, height: 956)

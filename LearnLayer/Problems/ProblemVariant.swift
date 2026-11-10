@@ -206,6 +206,13 @@ struct DifferentialEquation: Codable {
     /// The question excludes y = 0.
     var nonZero: Bool?
 
+    /// It has y or one of its derivatives (y1 … y4) in it. A model sometimes fills "equation" for
+    /// an ordinary equation ("2*x^2 - 8" = "0"); that one is answered with values, not a function.
+    var isDifferential: Bool {
+        guard let residual = try? Expression("(\(left)) - (\(right))") else { return false }
+        return !residual.variables.isDisjoint(with: ["y", "y1", "y2", "y3", "y4"])
+    }
+
     /// Nil when the equation or the candidate can't be evaluated.
     func solves(_ candidate: Expression) -> Bool? {
         guard let residual = try? Expression("(\(left)) - (\(right))") else { return nil }
