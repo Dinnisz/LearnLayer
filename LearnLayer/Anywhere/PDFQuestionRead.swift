@@ -563,7 +563,9 @@ nonisolated struct PDFQuestionRead {
                 x: area.minX + share.minX * area.width, y: area.maxY - (share.minY + share.height) * area.height,
                 width: share.width * area.width, height: share.height * area.height
             )
-            guard let figure = VectorPage.of(page)?.figure(in: rect), figure.isDrawable else { return nil }
+            // A printed program (a framed listing) is set as code even with too few marks to count as a drawing.
+            guard let figure = VectorPage.of(page)?.figure(in: rect),
+                  figure.isDrawable || RenderedQuestion.codeListing(figure) != nil else { return nil }
             return VectorPick(figure: figure, scale: scale)
         }
         // The model sees the statement's picture first, then the part's: nothing of the other parts or the next question.

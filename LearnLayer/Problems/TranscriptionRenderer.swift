@@ -399,7 +399,7 @@ final class RenderedQuestion {
     /// The program a figure holds, when the "figure" is a printed listing (a framed box of code):
     /// its words read line by line, top to bottom, each line indented by where it starts. Nil for
     /// a drawing, a graph or a table, and when no line reads as code.
-    static func codeListing(_ figure: VectorFigure) -> String? {
+    nonisolated static func codeListing(_ figure: VectorFigure) -> String? {
         let runs = figure.labels.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty && $0.rect.height > 0 }
         guard runs.count >= 2 else { return nil }
         // Lines: runs whose middles sit at about the same height (PDF space, y up).
