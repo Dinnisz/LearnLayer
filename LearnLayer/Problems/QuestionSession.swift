@@ -231,8 +231,10 @@ final class QuestionSession: SpotlightSession {
 
     /// «5\tNum trem de praça…» back to a numbered line.
     static func passageLines(ofSupport support: String) -> [PassageLine] {
-        // The book and author under the passage are not a line of it.
-        support.components(separatedBy: "\n").filter { !PDFQuestionRead.isCitation($0) }.map { line in
+        // The book and author under the passage end it: they and what follows (the first questions) are not lines of it.
+        var rows = support.components(separatedBy: "\n")
+        if let end = rows.firstIndex(where: PDFQuestionRead.isCitation) { rows = Array(rows[..<end]) }
+        return rows.map { line in
             let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
             if parts.count == 2, let number = Int(parts[0]) { return PassageLine(number: number, text: String(parts[1])) }
             return PassageLine(number: nil, text: line)

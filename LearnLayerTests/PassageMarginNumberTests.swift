@@ -22,7 +22,7 @@ struct PassageMarginNumberTests {
         #expect(PDFQuestionRead.isCitation("F. Scott Fitzgerald, The Great Gatsby (1925), Chapter 9"))
         #expect(PDFQuestionRead.isCitation("Luís de Camões, Os Lusíadas (1572), Canto I"))
         #expect(!PDFQuestionRead.isCitation("So we beat on, boats against the current, borne back ceaselessly into the past."))
-        let lines = QuestionSession.passageLines(ofSupport: "10\tSo we beat on.\nF. Scott Fitzgerald, The Great Gatsby (1925), Chapter 9")
+        let lines = QuestionSession.passageLines(ofSupport: "10\tSo we beat on.\nF. Scott Fitzgerald, The Great Gatsby (1925), Chapter 9\n1. Who narrates this passage?")
         #expect(lines.map(\.text) == ["So we beat on."])
     }
 
