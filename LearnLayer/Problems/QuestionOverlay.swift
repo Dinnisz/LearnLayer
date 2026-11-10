@@ -16,6 +16,9 @@ struct QuestionOverlay: View {
     let isClosing: Bool
     let onRequestClose: () -> Void
     let onClosed: () -> Void
+    /// Over another app the stage stays until Esc: a stray click on the dimmed page (the menu
+    /// bar coming down, a click meant for the page behind) closed it right after the answer came.
+    var closesOnBackdropTap = true
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -93,7 +96,7 @@ struct QuestionOverlay: View {
                 backdrop
                     .opacity(isShown ? 1 : 0)
                     .contentShape(Rectangle())
-                    .onTapGesture(perform: onRequestClose)
+                    .onTapGesture { if closesOnBackdropTap { onRequestClose() } }
 
                 let blockFrame = stage.block
                 // The words the lesson colours are left out here: its blue letters stand in their place.

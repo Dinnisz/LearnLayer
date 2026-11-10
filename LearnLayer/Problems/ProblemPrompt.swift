@@ -23,7 +23,8 @@ enum ProblemPrompt {
         "tela", "arquivo", "registro", "time", "trem", "ônibus", "banheiro". Accents \
         as in Portugal: "génese", "fenómeno", "económico", "António", not "gênese", \
         "fenômeno", "econômico", "Antônio". Clitics after the verb: "diz-se", "calcula-se", \
-        not "se diz".
+        not "se diz". Functions as written in Portugal: "sen" and "tg" (\\sen, \\tg, \\arcsen, \\arctg in LaTeX), \
+        never "sin" or "tan".
 
         """
     }

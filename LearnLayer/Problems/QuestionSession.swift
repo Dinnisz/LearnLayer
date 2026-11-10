@@ -87,9 +87,13 @@ final class QuestionSession: SpotlightSession {
     /// question about "o texto" or "o sujeito poético" reads. Sent only to a question that refers to a text.
     let supportText: String?
 
+    /// Given data printed elsewhere on the captured page ("Considere g = 10 m s⁻²"), not in the capture.
+    let pageGivens: [String]
+
     init(
         question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false,
-        sendsMaterial: Bool = false, passageLines: [PassageLine] = [], subject: String? = nil, supportText: String? = nil
+        sendsMaterial: Bool = false, passageLines: [PassageLine] = [], subject: String? = nil, supportText: String? = nil,
+        pageGivens: [String] = []
     ) {
         self.question = question
         self.images = images
@@ -97,6 +101,7 @@ final class QuestionSession: SpotlightSession {
         self.isPicture = isPicture
         self.sendsMaterial = sendsMaterial
         self.supportText = supportText
+        self.pageGivens = pageGivens
         self.passageLines = passageLines.isEmpty
             ? question.groupText.components(separatedBy: "\n").map { PassageLine(number: nil, text: $0) }
             : passageLines
@@ -172,6 +177,7 @@ final class QuestionSession: SpotlightSession {
         if let support = Self.supportPassage(supportText, for: question.groupText) {
             text += "\n\nTexto de apoio (printed before the question):\n" + support
         }
+        if let givens = PageGivens.note(pageGivens) { text += givens }
         if let timing { text += "\n\nFor \(question.label): " + timing.description }
         if let transcript, !transcript.isEmpty {
             text += "\n\nTranscript of the recording, as given by the student:\n" + transcript

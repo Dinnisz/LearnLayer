@@ -369,6 +369,16 @@ final class AnywhereController {
         }
     }
 
+    /// The given-data lines of the window under `mouse` (AppKit coordinates) that `question` lacks.
+    private static func pageGivens(around mouse: NSPoint, screen: NSScreen, question: String) -> [String] {
+        let top = (NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY) - mouse.y
+        guard let window = ScreenGrab.windowPicture(at: CGPoint(x: mouse.x, y: top)) else { return [] }
+        let page = ScreenText.recognize(in: NSBitmapImageRep(cgImage: window.image))
+        let lines = PageGivens.lines(in: page, question: question)
+        anywhereLog.info("page givens: \(lines.count, privacy: .public)")
+        return lines
+    }
+
     private func captured(_ file: URL, status: Int32) {
         defer { try? FileManager.default.removeItem(at: file) }
         let data = try? Data(contentsOf: file)
@@ -386,7 +396,10 @@ final class AnywhereController {
         let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) ?? data
         let screenQuestion = ScreenQuestion(text: text, frame: .zero, appName: "Screen", bundleID: nil, hasImage: true, method: "capture")
         let question = ExamQuestion(screen: screenQuestion)
-        let session = QuestionSession(question: question, images: [jpeg], timing: nil, isPicture: true)
+        // The page the area was cut from, read before the stage covers it: its given data
+        // ("Considere g = 10 m s⁻²") goes along when the capture left it out.
+        let givens = Self.pageGivens(around: NSEvent.mouseLocation, screen: screen, question: text)
+        let session = QuestionSession(question: question, images: [jpeg], timing: nil, isPicture: true, pageGivens: givens)
         session.openQuietly()
         show(on: screen)
         model.notice = nil
@@ -1072,7 +1085,8 @@ struct AnywhereView: View {
                     active: question,
                     isClosing: model.isClosing,
                     onRequestClose: { controller.requestClose() },
-                    onClosed: { controller.finishClosing() }
+                    onClosed: { controller.finishClosing() },
+                    closesOnBackdropTap: false
                 )
                 .id(question.id)
             }
