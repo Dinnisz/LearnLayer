@@ -205,6 +205,16 @@ enum FunctionPlot {
 
     /// "[0, 4]" or "]-2; 5[" as the question writes the domain.
     private static func interval(in text: String) -> (Double, Double)? {
+        if let bracketed = bracketInterval(in: text) { return bracketed }
+        // "0 ≤ x ≤ 4": the shortest such interval in the question.
+        let normalised = text.replacingOccurrences(of: "−", with: "-").replacingOccurrences(of: "–", with: "-")
+        guard let chained = FunctionGraph.chainedIntervals(in: normalised).filter({ $0.1 > $0.0 })
+            .min(by: { $0.1 - $0.0 < $1.1 - $1.0 }) else { return nil }
+        let pad = max(0.5, (chained.1 - chained.0) * 0.05)
+        return (chained.0 - pad, chained.1 + pad)
+    }
+
+    private static func bracketInterval(in text: String) -> (Double, Double)? {
         guard let regex = try? NSRegularExpression(
             pattern: #"[\[\]]\s*(-?\d+(?:[.,]\d+)?)\s*[,;]\s*(-?\d+(?:[.,]\d+)?)\s*[\[\]]"#
         ), let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),

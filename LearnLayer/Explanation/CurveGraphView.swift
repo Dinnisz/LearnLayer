@@ -54,8 +54,44 @@ struct CurveGraphView: View {
     }
 
     /// The plot inside the drawing area, with room above for the y label and to the right for the x label.
+    /// Room is left at the left and the bottom for the ticks' numbers.
     static func plotRect(in size: CGSize) -> CGRect {
-        CGRect(x: 14, y: 32, width: size.width - 52, height: size.height - 42)
+        CGRect(x: 30, y: 32, width: size.width - 68, height: size.height - 56)
+    }
+
+    /// Where the y axis stands: at x = 0 when the window holds it, else at the window's left edge.
+    static func yAxisValue(_ graph: ExplanationScript.Graph) -> Double {
+        graph.xMin <= 0 && graph.xMax >= 0 ? 0 : graph.xMin
+    }
+
+    /// A round step for about four ticks across `span`.
+    static func tickStep(for span: Double) -> Double {
+        guard span > 0, span.isFinite else { return 1 }
+        let raw = span / 4
+        let magnitude = pow(10, floor(log10(max(raw, 1e-12))))
+        let fraction = raw / magnitude
+        return (fraction < 1.5 ? 1 : fraction < 3.5 ? 2 : fraction < 7.5 ? 5 : 10) * magnitude
+    }
+
+    /// The ticks' values inside `low...high`, at round steps.
+    static func ticks(from low: Double, to high: Double) -> [Double] {
+        let step = tickStep(for: high - low)
+        var values: [Double] = []
+        var value = (low / step).rounded(.up) * step
+        while value <= high + 1e-9, values.count < 40 {
+            values.append(abs(value) < step * 1e-6 ? 0 : value)
+            value += step
+        }
+        return values
+    }
+
+    /// A tick's number as the student writes it: "2", "0,5" in Portuguese.
+    static func tickLabel(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale.current
+        formatter.maximumFractionDigits = 2
+        formatter.minimumFractionDigits = 0
+        return formatter.string(from: NSNumber(value: value)) ?? String(value)
     }
 
     /// The ring round a point of the graph (its own x and y) a lesson points at, in the drawing area
@@ -206,11 +242,13 @@ struct CurveGraphView: View {
                         .fill(Color.accentColor.opacity(0.28))
                         .opacity(curveProgress >= 1 ? 1 : 0)
                 }
-                AxesShape(plot: plot, xAxisY: mapping.point(x: graph.xMin, y: 0).y)
+                AxesShape(plot: plot, xAxisY: mapping.point(x: graph.xMin, y: 0).y, yAxisX: mapping.point(x: Self.yAxisValue(graph), y: 0).x)
                     .trim(from: 0, to: axesProgress)
                     .stroke(.white, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                 tickMarks(mapping: mapping)
                     .stroke(.white.opacity(0.7), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                    .opacity(axesProgress)
+                tickLabels(mapping: mapping)
                     .opacity(axesProgress)
                 if showsCurve {
                     CurveShape(curve: curve, xMin: graph.xMin, xMax: graph.xMax, mapping: mapping, upTo: curveProgress)
@@ -234,7 +272,7 @@ struct CurveGraphView: View {
                 Text(verbatim: graph.yLabel)
                     .font(.system(size: 20, design: .serif).italic())
                     .foregroundStyle(.white)
-                    .position(x: plot.minX, y: plot.minY - 18)
+                    .position(x: mapping.point(x: Self.yAxisValue(graph), y: 0).x, y: plot.minY - 18)
                     .opacity(axesProgress)
                 Text(verbatim: graph.xLabel)
                     .font(.system(size: 20, design: .serif).italic())
@@ -254,33 +292,42 @@ struct CurveGraphView: View {
     }
 
     private func tickMarks(mapping: PlotMapping) -> Path {
-        func step(for span: Double) -> Double {
-            guard span > 0, span.isFinite else { return 1 }
-            let raw = span / 4
-            let magnitude = pow(10, floor(log10(max(raw, 1e-12))))
-            let fraction = raw / magnitude
-            return (fraction < 1.5 ? 1 : fraction < 3.5 ? 2 : fraction < 7.5 ? 5 : 10) * magnitude
-        }
         var path = Path()
-        let xStep = step(for: graph.xMax - graph.xMin)
-        let yStep = step(for: yRange.upperBound - yRange.lowerBound)
         let axisY = mapping.point(x: graph.xMin, y: 0).y
-        let axisX = mapping.point(x: graph.xMin, y: 0).x
-        var x = (graph.xMin / xStep).rounded(.up) * xStep
-        while x <= graph.xMax + 1e-9 {
+        let axisX = mapping.point(x: Self.yAxisValue(graph), y: 0).x
+        for x in Self.ticks(from: graph.xMin, to: graph.xMax) {
             let at = mapping.point(x: x, y: 0)
             path.move(to: CGPoint(x: at.x, y: axisY - 4))
             path.addLine(to: CGPoint(x: at.x, y: axisY + 4))
-            x += xStep
         }
-        var y = (yRange.lowerBound / yStep).rounded(.up) * yStep
-        while y <= yRange.upperBound + 1e-9 {
+        for y in Self.ticks(from: yRange.lowerBound, to: yRange.upperBound) {
             let at = mapping.point(x: graph.xMin, y: y)
             path.move(to: CGPoint(x: axisX - 4, y: at.y))
             path.addLine(to: CGPoint(x: axisX + 4, y: at.y))
-            y += yStep
         }
         return path
+    }
+
+    /// The ticks' numbers: under the x axis, and left of the y axis (its 0 is the x axis's).
+    private func tickLabels(mapping: PlotMapping) -> some View {
+        let axisY = mapping.point(x: graph.xMin, y: 0).y
+        let axisX = mapping.point(x: Self.yAxisValue(graph), y: 0).x
+        let xs = Self.ticks(from: graph.xMin, to: graph.xMax)
+        let ys = Self.ticks(from: yRange.lowerBound, to: yRange.upperBound).filter { $0 != 0 }
+        return ZStack(alignment: .topLeading) {
+            ForEach(xs, id: \.self) { x in
+                Text(verbatim: Self.tickLabel(x))
+                    .position(x: mapping.point(x: x, y: 0).x + (x == 0 && axisX > 0 ? -7 : 0), y: axisY + 13)
+            }
+            ForEach(ys, id: \.self) { y in
+                Text(verbatim: Self.tickLabel(y))
+                    .frame(width: 26, alignment: .trailing)
+                    .position(x: axisX - 19, y: mapping.point(x: graph.xMin, y: y).y)
+            }
+        }
+        .font(.system(size: 11).monospacedDigit())
+        .foregroundStyle(.white.opacity(0.6))
+        .allowsHitTesting(false)
     }
 
     private var showsCurve: Bool {
@@ -419,15 +466,18 @@ struct PlotMapping {
 struct AxesShape: Shape {
     let plot: CGRect
     let xAxisY: CGFloat
+    /// The y axis: at x = 0 when the window holds it (`CurveGraphView.yAxisValue`).
+    var yAxisX: CGFloat? = nil
 
     func path(in rect: CGRect) -> Path {
         let head: CGFloat = 7
+        let axisX = yAxisX ?? plot.minX
         var path = Path()
-        path.move(to: CGPoint(x: plot.minX, y: plot.maxY))
-        path.addLine(to: CGPoint(x: plot.minX, y: plot.minY - 6))
-        path.move(to: CGPoint(x: plot.minX - head * 0.7, y: plot.minY - 6 + head))
-        path.addLine(to: CGPoint(x: plot.minX, y: plot.minY - 6))
-        path.addLine(to: CGPoint(x: plot.minX + head * 0.7, y: plot.minY - 6 + head))
+        path.move(to: CGPoint(x: axisX, y: plot.maxY))
+        path.addLine(to: CGPoint(x: axisX, y: plot.minY - 6))
+        path.move(to: CGPoint(x: axisX - head * 0.7, y: plot.minY - 6 + head))
+        path.addLine(to: CGPoint(x: axisX, y: plot.minY - 6))
+        path.addLine(to: CGPoint(x: axisX + head * 0.7, y: plot.minY - 6 + head))
         path.move(to: CGPoint(x: plot.minX, y: xAxisY))
         path.addLine(to: CGPoint(x: plot.maxX + 14, y: xAxisY))
         path.move(to: CGPoint(x: plot.maxX + 14 - head, y: xAxisY - head * 0.7))
