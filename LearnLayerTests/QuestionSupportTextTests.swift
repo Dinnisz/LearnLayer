@@ -30,7 +30,7 @@ struct QuestionSupportTextTests {
 
         let session = QuestionSession(question: question("5", text), subject: "", supportText: support)
         #expect(session.requestText.hasPrefix(text))
-        #expect(session.requestText.contains("Texto de apoio"))
+        #expect(session.requestText.contains(TutorLanguage.current == .pt ? "Texto de apoio (" : "Source text ("))
         #expect(session.requestText.contains("Nas nossas ruas, ao anoitecer,"))
         #expect(session.requestText.contains("Descalças! Nas descargas de carvão,"))
         // What the question shows is its own text.

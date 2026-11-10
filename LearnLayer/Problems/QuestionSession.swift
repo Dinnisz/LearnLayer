@@ -201,13 +201,14 @@ final class QuestionSession: SpotlightSession {
     /// The source text a reading question is about, as it is sent: nil when the question needs none.
     var supportSection: String? {
         Self.supportPassage(supportText, for: question.groupText).map { passage in
-            Self.supportHeading(verse: Self.isVerse(passage, question: question.groupText)) + passage
+            Self.supportHeading(verse: Self.isVerse(passage, question: question.groupText), english: TutorLanguage.current != .pt) + passage
         }
     }
 
     /// A poem's numbers are verses («v. 14»), prose's lines («l. 12»): the answer cites them as the exam does.
-    static func supportHeading(verse: Bool) -> String {
-        "\n\nTexto de apoio (the source text printed before the question, with the exam's "
+    /// Named in the tutor's language: the model copies the name into its sources («Texto de apoio, l. 2» in English).
+    static func supportHeading(verse: Bool, english: Bool = false) -> String {
+        "\n\n" + (english ? "Source text" : "Texto de apoio") + " (the source text printed before the question, with the exam's "
             + (verse ? "verse numbers: it is a poem, so cite verses as \"v. 14\" or \"vv. 11-12\", never \"linha\"; "
                      : "line numbers: cite lines as \"l. 12\" or \"ll. 3-5\"; ")
             + "the question is about it, so answer from it and quote it):\n"
@@ -230,7 +231,8 @@ final class QuestionSession: SpotlightSession {
 
     /// «5\tNum trem de praça…» back to a numbered line.
     static func passageLines(ofSupport support: String) -> [PassageLine] {
-        support.components(separatedBy: "\n").map { line in
+        // The book and author under the passage are not a line of it.
+        support.components(separatedBy: "\n").filter { !PDFQuestionRead.isCitation($0) }.map { line in
             let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
             if parts.count == 2, let number = Int(parts[0]) { return PassageLine(number: number, text: String(parts[1])) }
             return PassageLine(number: nil, text: line)

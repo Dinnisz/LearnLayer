@@ -744,8 +744,15 @@ nonisolated struct PDFQuestionRead {
 
     /// The source under a passage («Cesário Verde, Cânticos do Realismo, …, p. 123.») or its notes: no line numbers.
     static func isSourceEnd(_ line: String) -> Bool {
-        line.range(of: #"^(NOTAS?|Notas?|Notes?|Vocabul[aá]rio|Glossary)\b"#, options: .regularExpression) != nil
+        isCitation(line) || line.range(of: #"^(NOTAS?|Notas?|Notes?|Vocabul[aá]rio|Glossary)\b"#, options: .regularExpression) != nil
             || line.range(of: #",\s*(p|pp)\.\s*\d"#, options: .regularExpression) != nil
+    }
+
+    /// «F. Scott Fitzgerald, The Great Gatsby (1925), Chapter 9», «Luís de Camões, Os Lusíadas (1572), Canto I»:
+    /// the author and book under a passage, with its year.
+    nonisolated static func isCitation(_ line: String) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        return trimmed.count <= 120 && trimmed.range(of: #"^[^,]{3,60},.*\((1[0-9]|20)\d{2}\)"#, options: .regularExpression) != nil
     }
 
     /// «Prova 639.V1/1.ª F. • Página 6/ 14», «Page 3 of 12», «– 4 –»: not part of the text.
