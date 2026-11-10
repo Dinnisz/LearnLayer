@@ -44,7 +44,9 @@ struct FunctionPlotTests {
         #expect(CurveGraphView.ticks(from: -0.25, to: 4.25) == [0, 1, 2, 3, 4])
         #expect(CurveGraphView.ticks(from: -5, to: 5) == [-4, -2, 0, 2, 4])
         #expect(CurveGraphView.tickLabel(3) == "3")
-        #expect(CurveGraphView.tickLabel(0.5).contains("5"))
+        #expect(CurveGraphView.tickLabel(0.5, language: "pt-PT") == "0,5")
+        #expect(CurveGraphView.tickLabel(0.5, language: "en") == "0.5")
+        #expect(CurveGraphView.tickLabel(-2, language: "pt-PT").hasSuffix("2"))
     }
 
     private func part(_ json: String) -> ProblemSolution.Part {

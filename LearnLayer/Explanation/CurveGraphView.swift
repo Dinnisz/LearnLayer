@@ -85,10 +85,11 @@ struct CurveGraphView: View {
         return values
     }
 
-    /// A tick's number as the student writes it: "2", "0,5" in Portuguese.
-    static func tickLabel(_ value: Double) -> String {
+    /// A tick's number as the student writes it: "2", "0,5" in Portuguese. In the app's own
+    /// language, not the Mac's region (a Portuguese app on an English Mac still writes "0,5").
+    static func tickLabel(_ value: Double, language: String? = nil) -> String {
         let formatter = NumberFormatter()
-        formatter.locale = Locale.current
+        formatter.locale = Locale(identifier: language ?? Bundle.main.preferredLocalizations.first ?? "en")
         formatter.maximumFractionDigits = 2
         formatter.minimumFractionDigits = 0
         return formatter.string(from: NSNumber(value: value)) ?? String(value)
