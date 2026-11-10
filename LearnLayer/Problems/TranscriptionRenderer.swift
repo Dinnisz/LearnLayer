@@ -216,7 +216,8 @@ final class RenderedQuestion {
                 let pictureHeight = pictureWidth * CGFloat(source?.height ?? 1) / CGFloat(max(source?.width ?? 1, 1))
                 let padded = rect.insetBy(dx: -6 / max(pictureWidth, 1), dy: -6 / max(pictureHeight, 1)).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
                 var cell: FigureCell?
-                if let picked = vector?(padded), let listing = Self.codeListing(picked.figure) {
+                let pick = vector?(padded)
+                if let picked = pick, let listing = Self.codeListing(picked.figure) {
                     // A program, not a drawing: its words set in the editor's colours, every indent kept.
                     flushOptions()
                     let code = Self.codeText(listing, fontSize: fontSize * 0.85)
@@ -228,7 +229,7 @@ final class RenderedQuestion {
                     ))
                     continue
                 }
-                if let picked = vector?(padded) {
+                if let picked = pick {
                     // Drawn from the PDF's own paths, cut to the ink: no crop, no plate.
                     let natural = picked.figure.size(scale: picked.scale)
                     cell = FigureCell(art: .vector(picked.figure), natural: natural, source: padded, label: nil)
