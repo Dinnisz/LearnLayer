@@ -275,7 +275,7 @@ enum FastTranscription {
                 blocks[index].text = "$" + latex + "$"
             }
         }
-        return QuestionTranscription(blocks: blocks)
+        return QuestionTranscription(blocks: QuestionTranscription.cleanedPictureReading(blocks))
     }
 
     /// No words outside the LaTeX commands and their \text{…} pieces: "f(x) = \frac{x}{2}",
