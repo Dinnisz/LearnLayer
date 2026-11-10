@@ -148,8 +148,9 @@ enum ProblemPrompt {
         part id the step is about, e.g. "R1"; for solid3d the parts are region, curve, curve2, axis, surface, inner, ends, section (the disc, washer or shell), cutPlane) and "assembleStep" (how many parts are \
         shown); otherwise all three null. Colour the terms of the main variable with \\color{accent}{...} \
         and those of the other with \\color{second}{...} when that helps. \
-        "answerLatex": the final answer in LaTeX; a worded answer as \\text{…} with \
-        the accented letters themselves (é, ç), never \\'e.
+        "answerLatex": the final answer in LaTeX; its words are in \(language) like every other \
+        text, the joining words too ("x=2 \\text{ or } x=-2" in English, never "ou"); a worded \
+        answer as \\text{…} with the accented letters themselves (é, ç), never \\'e.
         - "signTable": when the part asks for monotony, extrema, concavity, the \
         sign of a function, or an inequality with products or quotients, the \
         table the student would draw: "variable" ("x"); "points" every column \
