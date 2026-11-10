@@ -192,8 +192,9 @@ enum ProblemPrompt {
         document (literature, philosophy, history, languages, a document or text \
         in any subject), and the item asks for a written answer: "evidence" 2 to \
         5 passages, each {"quote": copied EXACTLY from the source as printed, at \
-        most 25 words, no ellipsis inside; "source": "Texto A", "Documento 1", \
-        and the lines when numbered ("linhas 3-5"); "point": the point it makes, \
+        most 25 words, no ellipsis inside; "source": the text's name in \(language) \
+        ("Texto A", "Documento 1" / "Text A", "Document 1"; "Text" for the one source text) \
+        and the lines when numbered ("l. 3-5"); "point": the point it makes, \
         at most 12 words; "why": one sentence on why it answers the question}; \
         "paragraphs": the answer as a national exam grades it (a clear thesis, a \
         development using the points, a conclusion when asked, within any word \

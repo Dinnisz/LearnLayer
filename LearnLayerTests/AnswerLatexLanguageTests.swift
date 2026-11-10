@@ -27,3 +27,11 @@ struct AnswerLatexLanguageTests {
         #expect(portuguese.contains("in Portuguese (Portugal) like every other"))
     }
 }
+
+/// An evidence item's source is named in the tutor's language: an English answer showed "Texto, l. 2".
+@Suite
+struct EvidenceSourceLanguageTests {
+    @Test func theSourceRuleNamesTheTutorLanguage() {
+        #expect(ProblemPrompt.system(language: "English").contains("\"source\": the text's name in English"))
+    }
+}
