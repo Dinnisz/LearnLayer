@@ -26,6 +26,13 @@ struct AnswerTextLayoutTests {
         #expect(!pieces.contains { if case .prose(let line) = $0 { hasTextLeftover(line) } else { false } })
     }
 
+    /// "0^2+1^2+2^2+3^2+4^2=30" has no braces or backslash; it is still maths, not a sentence.
+    @Test func bareCaretIsTypeset() {
+        #expect(AnswerTextLayout.pieces(from: "0^2+1^2+2^2+3^2+4^2=30").allSatisfy {
+            if case .latex = $0 { return true } else { return false }
+        })
+    }
+
     @Test func exponentRowStaysTypeset() {
         let latex = #"\text{(i) Não}\\ \text{(iv) } 0 \text{ e } e^{1/2}"#
         let pieces = AnswerLines.clauses(latex).flatMap { AnswerTextLayout.pieces(from: $0) }

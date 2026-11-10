@@ -216,6 +216,18 @@ final class RenderedQuestion {
                 let pictureHeight = pictureWidth * CGFloat(source?.height ?? 1) / CGFloat(max(source?.width ?? 1, 1))
                 let padded = rect.insetBy(dx: -6 / max(pictureWidth, 1), dy: -6 / max(pictureHeight, 1)).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
                 var cell: FigureCell?
+                if let picked = vector?(padded), let listing = Self.codeListing(picked.figure) {
+                    // A program, not a drawing: its words set in the editor's colours, every indent kept.
+                    flushOptions()
+                    let code = Self.codeText(listing, fontSize: fontSize * 0.85)
+                    let bounds = code.boundingRect(with: CGSize(width: 10_000, height: 10_000), options: [.usesLineFragmentOrigin])
+                    kinds.append("code")
+                    items.append(RenderedEntry(
+                        item: .code(code, CGSize(width: min(inner, ceil(bounds.width) + 28), height: ceil(bounds.height) + 22)),
+                        size: CGSize(width: inner, height: ceil(bounds.height) + 22), box: block.rect, source: nil
+                    ))
+                    continue
+                }
                 if let picked = vector?(padded) {
                     // Drawn from the PDF's own paths, cut to the ink: no crop, no plate.
                     let natural = picked.figure.size(scale: picked.scale)
@@ -333,6 +345,16 @@ final class RenderedQuestion {
                 if let source = entry.source { rendered.figures.append((source, content)) }
                 rendered.plainFigureRects.append(plate)
                 if case let .vector(figure) = art { rendered.figureLabels += Self.labels(of: figure, drawnIn: content) }
+            case let .code(code, plateSize):
+                let plate = CGRect(x: margin, y: top, width: plateSize.width, height: plateSize.height)
+                let path = NSBezierPath(roundedRect: plate, xRadius: 10, yRadius: 10)
+                CodeTheme.background(dark: true).nsColor.setFill()
+                path.fill()
+                NSColor.white.withAlphaComponent(0.1).setStroke()
+                path.lineWidth = 1
+                path.stroke()
+                code.draw(with: plate.insetBy(dx: 14, dy: 11), options: [.usesLineFragmentOrigin])
+                rendered.plainFigureRects.append(plate)
             case let .options(grid):
                 for cell in grid.cells {
                     let area = cell.frame.offsetBy(dx: margin, dy: top)
@@ -373,6 +395,63 @@ final class RenderedQuestion {
     }
 
     /// Where the words of a vector figure land when it is drawn into `content` (as `VectorFigure.draw` fits it).
+    /// The program a figure holds, when the "figure" is a printed listing (a framed box of code):
+    /// its words read line by line, top to bottom, each line indented by where it starts. Nil for
+    /// a drawing, a graph or a table, and when no line reads as code.
+    static func codeListing(_ figure: VectorFigure) -> String? {
+        let runs = figure.labels.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty && $0.rect.height > 0 }
+        guard runs.count >= 2 else { return nil }
+        // Lines: runs whose middles sit at about the same height (PDF space, y up).
+        var lines: [[VectorFigure.Run]] = []
+        for run in runs.sorted(by: { $0.rect.midY > $1.rect.midY }) {
+            if let last = lines.last?.first, abs(last.rect.midY - run.rect.midY) < min(last.rect.height, run.rect.height) * 0.5 {
+                lines[lines.count - 1].append(run)
+            } else {
+                lines.append([run])
+            }
+        }
+        guard lines.count >= 2 else { return nil }
+        let widths = runs.compactMap { run -> CGFloat? in
+            let count = run.text.count
+            return count > 0 ? run.rect.width / CGFloat(count) : nil
+        }.sorted()
+        guard let charWidth = widths.isEmpty ? nil : widths[widths.count / 2], charWidth > 0 else { return nil }
+        let left = runs.map(\.rect.minX).min() ?? 0
+        let text = lines.map { line -> String in
+            let ordered = line.sorted { $0.rect.minX < $1.rect.minX }
+            var out = String(repeating: " ", count: max(0, Int(((ordered[0].rect.minX - left) / charWidth).rounded())))
+            var end = ordered[0].rect.minX
+            for (index, run) in ordered.enumerated() {
+                if index > 0 {
+                    out += String(repeating: " ", count: max(1, Int(((run.rect.minX - end) / charWidth).rounded())))
+                }
+                out += run.text.trimmingCharacters(in: .whitespaces)
+                end = run.rect.maxX
+            }
+            return out
+        }
+        let rows = text.map { $0.trimmingCharacters(in: .whitespaces) }
+        guard rows.contains(where: CodeText.isStrongCode),
+              rows.filter({ CodeText.isStrongCode($0) || CodeText.isCodeLike($0, after: nil) }).count * 2 >= rows.count
+        else { return nil }
+        return text.joined(separator: "\n")
+    }
+
+    /// The listing in a monospaced font, coloured as VS Code's Dark+ colours it.
+    static func codeText(_ code: String, fontSize: CGFloat) -> NSAttributedString {
+        let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = fontSize * 0.3
+        let result = NSMutableAttributedString()
+        for token in CodeTokenizer.tokens(code, language: CodeLanguage.guess(code)) {
+            result.append(NSAttributedString(string: token.text.replacingOccurrences(of: "\t", with: "    "), attributes: [
+                .font: font, .paragraphStyle: paragraph,
+                .foregroundColor: CodeTheme.rgb(token.kind, dark: true).nsColor,
+            ]))
+        }
+        return result
+    }
+
     fileprivate static func labels(of figure: VectorFigure, drawnIn content: CGRect) -> [(text: String, rect: CGRect)] {
         let box = figure.bounds
         guard box.width > 0, box.height > 0 else { return [] }
@@ -594,6 +673,8 @@ fileprivate enum RenderedItem {
     case formula(NSImage, CGSize, Int, Int)
     case figure(FigureArt, CGSize, String?)
     case options(OptionGrid)
+    /// A program printed on the page, set as an editor shows it.
+    case code(NSAttributedString, CGSize)
 }
 
 /// How a figure is drawn: a crop of the page on a white plate, or its own paths in the app's ink.
@@ -638,4 +719,8 @@ fileprivate struct RenderedEntry {
     var size: CGSize
     var box: CGRect?
     var source: CGRect?
+}
+
+extension CodeTheme.RGB {
+    var nsColor: NSColor { NSColor(srgbRed: red, green: green, blue: blue, alpha: 1) }
 }

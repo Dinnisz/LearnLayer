@@ -18,7 +18,7 @@ enum AnswerTextLayout {
     static func pieces(from text: String) -> [Piece] {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
-        if trimmed.contains("\\") || trimmed.contains("^{") || trimmed.contains("_") {
+        if trimmed.contains("\\") || trimmed.contains("^") || trimmed.contains("_") {
             // Each `\\` row on its own line; a row of words with only plain
             // maths between them is written out, the rest stays typeset.
             return latexRows(LatexText.undoubledCommands(trimmed)).flatMap { row -> [Piece] in
