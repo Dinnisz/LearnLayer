@@ -88,6 +88,12 @@ struct QuestionOverlay: View {
             // Under the question (or the similar question drawn in its place).
             let workTop = (practising ? stage.question.minY + variantHeight : stage.question.maxY) + stage.gap
             let workHeight = max(stage.isCompact ? 80 : 160, geometry.size.height - active.bottomInset - workTop - (stage.isCompact ? 8 : 16))
+            // The figure column starts level with the question when the question leaves it room.
+            let sideLift: CGFloat = {
+                guard let figureWidth = layout.figureWidth else { return 0 }
+                let columnX = stage.margin + panelWidth - figureWidth
+                return stage.question.maxX + layout.gutter <= columnX ? max(0, workTop - stage.top) : 0
+            }()
             // Where the tutor's body waits while the explanation is open: beside it, in window coordinates.
             let restSpot = mascotRestSpot(
                 layout: layout, margin: stage.margin, workTop: workTop, origin: geometry.frame(in: .global).origin
@@ -202,7 +208,8 @@ struct QuestionOverlay: View {
                         figureWidth: layout.figureWidth,
                         columnGap: layout.gutter,
                         compact: stage.isCompact,
-                        figureBoxHeight: FigureBoxSize.height(overlayHeight: geometry.size.height, workHeight: workHeight)
+                        figureBoxHeight: FigureBoxSize.height(overlayHeight: geometry.size.height, workHeight: workHeight),
+                        sideLift: sideLift
                     )
                     .padding(.vertical, stage.isCompact ? 0 : 4)
                 }
@@ -515,11 +522,11 @@ struct QuestionOverlay: View {
     }
 
     @ViewBuilder
-    private func panel(graphAtSide: Bool, figureWidth: CGFloat?, columnGap: CGFloat, compact: Bool, figureBoxHeight: CGFloat) -> some View {
+    private func panel(graphAtSide: Bool, figureWidth: CGFloat?, columnGap: CGFloat, compact: Bool, figureBoxHeight: CGFloat, sideLift: CGFloat = 0) -> some View {
         if let question = active.session as? QuestionSession {
             QuestionPanel(
                 session: question, extrasAtSide: graphAtSide, figureWidth: figureWidth, columnGap: columnGap,
-                figureBoxHeight: figureBoxHeight, compact: compact, tutorOrbSpace: tutorOrbSpace
+                figureBoxHeight: figureBoxHeight, compact: compact, tutorOrbSpace: tutorOrbSpace, sideLift: sideLift
             )
         } else if let selection = active.session as? SelectionSession {
             SelectionPanel(session: selection)
@@ -558,6 +565,8 @@ struct QuestionPanel: View {
     /// waits until that step is opened, so the solution fits without scrolling.
     var compact = false
     var tutorOrbSpace: Namespace.ID
+    /// How far the figure column rises above the steps, to start level with the question.
+    var sideLift: CGFloat = 0
 
     @Environment(\.voiceTutor) private var voiceTutor
     @Environment(\.mascotController) private var mascotController
@@ -649,6 +658,8 @@ struct QuestionPanel: View {
                 .frame(width: figureWidth, alignment: .topLeading)
                 // Whatever is too wide is cut at the column's edge, never drawn over the steps.
                 .clipped()
+                // Level with the question, beside it; not over an answer drawn across the top.
+                .offset(y: answerIsAbove(part) ? 0 : -sideLift)
             }
             }
         } else {
