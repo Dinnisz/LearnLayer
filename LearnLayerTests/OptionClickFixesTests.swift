@@ -169,3 +169,18 @@ struct OptionClickFixesTests {
         #expect(monitor.interceptsEscape)
     }
 }
+
+/// ⌥-click in Preview with text selected elsewhere on the page: Preview gives no box for its selection, only the page
+/// view's frame, and the click opened the selected text (question 1 or 2) instead of the question clicked (3).
+struct OptionClickStaleSelectionTests {
+    @Test func wholeElementFrameIsNotUnderTheClick() {
+        let pageView = CGRect(x: 100, y: 120, width: 1093, height: 800)
+        #expect(!AccessibilityReader.isClick(at: CGPoint(x: 488, y: 597), onSelection: pageView, exact: false))
+    }
+
+    @Test func clickOnTheSelectedTextItselfStillExplainsIt() {
+        let words = CGRect(x: 530, y: 368, width: 165, height: 18)
+        #expect(AccessibilityReader.isClick(at: CGPoint(x: 600, y: 377), onSelection: words, exact: true))
+        #expect(!AccessibilityReader.isClick(at: CGPoint(x: 488, y: 416), onSelection: words, exact: true))
+    }
+}

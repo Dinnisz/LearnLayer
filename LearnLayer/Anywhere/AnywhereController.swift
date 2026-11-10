@@ -210,7 +210,8 @@ final class AnywhereController {
             // so the click read nothing and only seemed to close the panel.
             if let panelNumber { ScreenGrab.waitUntilGone(windowNumber: panelNumber) }
             // ⌥-click on selected text explains that text.
-            if let selection = AccessibilityReader.selection(), selection.frame.insetBy(dx: -6, dy: -6).contains(point) {
+            let selected = AccessibilityReader.selection()
+            if let selection = selected, AccessibilityReader.isClick(at: point, onSelection: selection.frame, exact: selection.exact) {
                 await MainActor.run {
                     isDone = true
                     guard generation == self.clickGeneration else { return }
@@ -309,7 +310,7 @@ final class AnywhereController {
         }
     }
 
-    private func openSelection(_ selection: (text: String, frame: CGRect, context: String, appName: String), on screen: NSScreen) {
+    private func openSelection(_ selection: (text: String, frame: CGRect, context: String, appName: String, exact: Bool), on screen: NSScreen) {
         let text = TextNormalizer.normalize(selection.text)
         let session = SelectionSession(passage: text, context: TextNormalizer.normalize(selection.context), image: nil)
         let ink = WrittenInk.image(of: text, width: inkWidth(for: selection.frame, on: screen), fontSize: fontSize(on: screen))
