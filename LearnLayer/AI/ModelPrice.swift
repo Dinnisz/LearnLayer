@@ -46,6 +46,12 @@ enum ModelPrice {
         )
     }
 
+    /// True when the table has a rate for this id, rather than the Sonnet fallback.
+    static func knows(_ model: String) -> Bool {
+        let id = model.lowercased()
+        return rates.contains { id.contains($0.key) }
+    }
+
     private static let sonnet55 = Rate(inputPerMillion: 2, outputPerMillion: 10, cacheReadPerMillion: 0.10)
 
     /// Longest key first, so `claude-sonnet-5` does not win over `claude-sonnet-5.5`.

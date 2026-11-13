@@ -57,8 +57,7 @@ nonisolated enum PrereadPlan {
         ("questao", #"\bquest(ao|oes)\b"#),
     ]
 
-    /// The pages to read, in order: those in view (as given), then outward from them, one step after then one
-    /// before; the whole document for `.document`, up to `neighbours` steps for `.window`. Pages out of range are
+    /// The pages to read, in order: those in view (as given), then the pages after them, then those before; the whole document for `.document`, up to `neighbours` steps for `.window`. Pages out of range are
     /// dropped; with none in view, the first page stands in.
     static func order(pageCount: Int, visible: [Int], scope: Scope) -> [Int] {
         guard pageCount > 0 else { return [] }
@@ -67,10 +66,11 @@ nonisolated enum PrereadPlan {
         if out.isEmpty { out = [0]; seen = [0] }
         let low = out.min() ?? 0, high = out.max() ?? 0
         let reach = scope == .document ? pageCount : neighbours
-        for step in 1...max(reach, 1) {
-            for page in [high + step, low - step] where (0..<pageCount).contains(page) && seen.insert(page).inserted {
-                out.append(page)
-            }
+        // The questions after the clicked one come first: the student works forward.
+        let after = (1...max(reach, 1)).map { high + $0 }
+        let before = (1...max(reach, 1)).map { low - $0 }
+        for page in after + before where (0..<pageCount).contains(page) && seen.insert(page).inserted {
+            out.append(page)
         }
         return out
     }

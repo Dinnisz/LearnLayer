@@ -11,12 +11,63 @@ struct UsageEntry: Codable, Equatable {
     static let voiceKind = "voice"
 
     var date: Date
+    /// The model that was billed: the one the provider says answered when it named
+    /// a different one, else the one asked for. Lines written before 13 Nov 2026
+    /// hold the requested model here.
     var model: String
     var cost: Double
     var tokens: Int
     var kind: String? = nil
+    /// The model the app asked for.
+    var requested: String? = nil
+    /// The model the provider's reply named, as it wrote it. Nil when the reply named none.
+    var served: String? = nil
+    var inputTokens: Int? = nil
+    var outputTokens: Int? = nil
+    /// True when the reply came from another model than the one asked for.
+    var mismatch: Bool? = nil
+    /// True when the provider sent no usage and the tokens and cost are the app's estimate.
+    var estimated: Bool? = nil
 
     var isVoice: Bool { kind == Self.voiceKind }
+}
+
+/// Compares the model the app asked for with the one the provider says answered.
+/// OpenRouter may write a dated or variant id for the same model
+/// (`…-20261001`, `…:batch`); only a different model counts as a swap.
+enum ServedModel {
+    static func cleaned(_ id: String?) -> String? {
+        guard let id = id?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty else { return nil }
+        return id
+    }
+
+    static func normalized(_ id: String) -> String {
+        var value = id.lowercased()
+        if let colon = value.firstIndex(of: ":") { value = String(value[..<colon]) }
+        if let range = value.range(of: #"-(\d{8}|\d{4}-\d{2}-\d{2})$"#, options: .regularExpression) {
+            value.removeSubrange(range)
+        }
+        return value
+    }
+
+    static func differs(requested: String, served: String?) -> Bool {
+        guard let served = cleaned(served) else { return false }
+        return normalized(requested) != normalized(served)
+    }
+
+    /// The id to price a reply with no reported cost: the served model when it is
+    /// another one and the price table knows it, else the requested one.
+    static func pricing(requested: String, served: String?) -> String {
+        guard differs(requested: requested, served: served), let served = cleaned(served), ModelPrice.knows(served) else {
+            return requested
+        }
+        return served
+    }
+
+    static func warning(requested: String, served: String, cost: Double) -> String {
+        "[Usage] WARNING served model differs: asked for \(requested), the reply came from \(served); "
+            + String(format: "cost $%.6f is billed to %@", cost, served)
+    }
 }
 
 /// Where the spend figures come from, so Settings can be tested with a fake.

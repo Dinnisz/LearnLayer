@@ -43,8 +43,8 @@ struct PrereadTests {
 
     // MARK: Order
 
-    @Test func pagesInViewComeFirstThenOutward() {
-        #expect(PrereadPlan.order(pageCount: 6, visible: [2], scope: .document) == [2, 3, 1, 4, 0, 5])
+    @Test func pagesInViewComeFirstThenTheFollowingOnesThenTheEarlierOnes() {
+        #expect(PrereadPlan.order(pageCount: 6, visible: [2], scope: .document) == [2, 3, 4, 5, 1, 0])
         #expect(PrereadPlan.order(pageCount: 6, visible: [3, 4], scope: .document) == [3, 4, 5, 2, 1, 0])
         #expect(PrereadPlan.order(pageCount: 3, visible: [0], scope: .document) == [0, 1, 2])
     }
@@ -139,5 +139,61 @@ struct PrereadTests {
     @Test func timeReadPrefetchIsAFlagNotALabel() {
         let parsed = TimeRead.request(in: ["LearnLayer", "-timeRead", "/tmp/a.pdf", "3(i)", "-timeReadPrefetch"])
         #expect(parsed?.labels == ["3(i)"])
+    }
+
+    // MARK: Only after a click
+
+    private func withMemory(_ body: () throws -> Void) rethrows {
+        let suite = "learnlayer-preread-\(UUID().uuidString)"
+        let saved = PrereadMemory.defaults
+        PrereadMemory.defaults = UserDefaults(suiteName: suite)!
+        defer {
+            PrereadMemory.defaults.removePersistentDomain(forName: suite)
+            PrereadMemory.defaults = saved
+        }
+        try body()
+    }
+
+    @Test func openingAPDFNeverClickedReadsNothing() {
+        withMemory {
+            let pdf = URL(fileURLWithPath: "/tmp/notes-\(UUID().uuidString).pdf")
+            #expect(!PrereadMemory.wasClicked(pdf))
+            // A preread that is never started has spent nothing and read nothing.
+            let preread = DocumentPreread(url: pdf)
+            #expect(!preread.hasStarted)
+            #expect(preread.report.cloudCalls == 0)
+        }
+    }
+
+    @Test func theFirstClickMarksThePDFAndReadsTheFollowingQuestionsFirst() {
+        withMemory {
+            let pdf = URL(fileURLWithPath: "/tmp/exam-\(UUID().uuidString).pdf")
+            PrereadMemory.markClicked(pdf)
+            #expect(PrereadMemory.wasClicked(pdf))
+            // Clicked on page 4 of a 6-page test: 4, then 5 and 6, then 3, 2, 1.
+            #expect(PrereadPlan.order(pageCount: 6, visible: [3], scope: .document) == [3, 4, 5, 2, 1, 0])
+        }
+    }
+
+    @Test func aPDFClickedBeforeIsReadWhenItOpensAgain() {
+        withMemory {
+            let pdf = URL(fileURLWithPath: "/tmp/exam-\(UUID().uuidString).pdf")
+            let other = URL(fileURLWithPath: "/tmp/other-\(UUID().uuidString).pdf")
+            PrereadMemory.markClicked(pdf)
+            PrereadMemory.markClicked(other)
+            PrereadMemory.markClicked(pdf)
+            // What another launch would read from the same defaults.
+            #expect(PrereadMemory.wasClicked(URL(fileURLWithPath: pdf.path)))
+            #expect((PrereadMemory.defaults.stringArray(forKey: PrereadMemory.key) ?? []).count == 2)
+        }
+    }
+
+    @Test func onlyTheMostRecentPDFsAreRemembered() {
+        withMemory {
+            let urls = (0...PrereadMemory.limit).map { URL(fileURLWithPath: "/tmp/p\($0).pdf") }
+            urls.forEach(PrereadMemory.markClicked)
+            #expect(!PrereadMemory.wasClicked(urls[0]))
+            #expect(PrereadMemory.wasClicked(urls.last!))
+        }
     }
 }

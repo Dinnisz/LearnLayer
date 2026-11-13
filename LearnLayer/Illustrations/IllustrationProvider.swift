@@ -72,8 +72,13 @@ enum IllustrationProvider {
     }
 
     /// `images`: the question's pictures, sent only for a circuit (its netlist must copy the figure).
-    static func illustration(groupText: String, part: ProblemSolution.Part, figure: String?, images: [Data] = []) async throws -> Illustration {
-        let circuitImages = FigureTopic.isCircuit(groupText) ? images : []
+    /// `topicText`: what decides a 3D figure or a circuit (`ExamQuestion.figureTopicText`): the clicked question and
+    /// its group's shared statement, not a sibling question's capacitor. Nil: the group's text.
+    static func illustration(
+        groupText: String, part: ProblemSolution.Part, figure: String?, images: [Data] = [], topicText: String? = nil
+    ) async throws -> Illustration {
+        let topicText = topicText ?? groupText
+        let circuitImages = FigureTopic.isCircuit(topicText) ? images : []
         // A space figure is drawn by the app: an oblique box, the labelled
         // vertices and the line. A flat template would pile points that differ only in depth.
         if let drawn = part.space?.projectedIllustration(title: part.topic ?? part.asks, labelOrigin: false) {
@@ -89,7 +94,7 @@ enum IllustrationProvider {
             let apiKey = try AIGateway.requireCredential()
             // A 3D figure (a solid, a circuit) goes to the fast solver: Haiku misread circuits and often
             // left a solid out on the first try; the app checks the figure against the answer anyway.
-            let wants3D = FigureTopic.wants3D(groupText)
+            let wants3D = FigureTopic.wants3D(topicText)
             let client = OpenRouterClient(apiKey: apiKey, model: wants3D ? ModelRouting.gemini : AISettings.defaultModel)
             var note: String?
             for attempt in 0..<2 {
@@ -97,7 +102,7 @@ enum IllustrationProvider {
                     groupText: groupText, part: part, figure: figure, language: language, note: note, images: circuitImages
                 )
                 // A volume the question asks to see in 3D: the 2D revolution animation becomes the generic solid.
-                if FigureTopic.wants3D(groupText), var premade = reply.premade, premade.type == "revolutionVolume" {
+                if wants3D, var premade = reply.premade, premade.type == "revolutionVolume" {
                     premade.type = GenericSolid.premadeType
                     premade.params["kind"] = .string("revolution")
                     reply.premade = premade
@@ -107,7 +112,7 @@ enum IllustrationProvider {
                 #endif
                 // A question that wants its solid or circuit in 3D gets a 3D figure or none: a 2D stand-in
                 // (a sphere for a solid of sections, a flat curve) would show another object.
-                if FigureTopic.wants3D(groupText), Figure3DSpec(premade: reply.premade) == nil {
+                if wants3D, Figure3DSpec(premade: reply.premade) == nil {
                     guard attempt == 0 else { throw Failure.notDrawable }
                     note = "This question's figure must be 3D: reply with premade \"solid3d\" (the solid from its equations) "
                         + "or \"circuit\" (its netlist), \"elements\": [], \"template\": null."

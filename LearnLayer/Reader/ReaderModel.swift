@@ -52,7 +52,17 @@ final class ReaderModel {
         StudyStore.shared.documentOpened(url)
         let preread = DocumentPreread(url: url)
         self.preread = preread
-        preread.start(visible: [0])
+        // Opening reads nothing, unless a question of this PDF was clicked before.
+        if PrereadMemory.wasClicked(url) { preread.start(visible: [0]) }
+    }
+
+    /// A question was clicked: this PDF is one to work on. Its questions are read ahead from the clicked page,
+    /// the following ones first.
+    private func readAhead(fromClickOn page: Int) {
+        guard let fileURL else { return }
+        PrereadMemory.markClicked(fileURL)
+        guard let preread else { return }
+        if preread.hasStarted { preread.follow(visible: [page]) } else { preread.start(visible: [page]) }
     }
 
     /// Opens the explanation for an equation. Only one can be open at a time.
@@ -82,6 +92,7 @@ final class ReaderModel {
         // there, and the pages of the figures and documents it names, each
         // cropped to what the question needs.
         let pages = QuestionPages.pages(for: examQuestion, on: block.page)
+        readAhead(fromClickOn: examQuestion.pageIndex)
         let session = QuestionSession(
             question: examQuestion,
             images: QuestionImageCache.modelImages(for: examQuestion, on: block.page, pages: pages),

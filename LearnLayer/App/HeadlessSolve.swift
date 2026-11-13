@@ -121,7 +121,7 @@ enum HeadlessSolve {
         guard let found else { finish("label \(result.label) not found") }
         let (question, page) = found
         result.question = question.text
-        result.wants3D = FigureTopic.wants3D(question.groupText)
+        result.wants3D = FigureTopic.wants3D(question.figureTopicText)
 
         // As `ReaderModel.work` builds it, then "Solution" as the student would tap it.
         let pages = QuestionPages.pages(for: question, on: page)

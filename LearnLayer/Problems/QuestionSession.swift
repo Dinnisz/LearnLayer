@@ -1057,7 +1057,7 @@ final class QuestionSession: SpotlightSession {
         let graphCoversFunction = solution?.graph?.isDrawable == true && (figureTopic == nil || figureTopic == .function)
         let drawsClosedForm = part.map { localCurve(for: $0) != nil } ?? false
         // A volume of revolution or a circuit still asks: its 3D figure wins over the curve.
-        let wants3D = FigureTopic.wants3D(question.groupText)
+        let wants3D = FigureTopic.wants3D(question.figureTopicText)
         return canDraw && part?.signTable == nil && part?.continuity == nil && !builtInFigureReady
             && (wants3D || (!graphCoversFunction && !drawsClosedForm))
     }
@@ -1161,7 +1161,8 @@ final class QuestionSession: SpotlightSession {
     /// quotes: the layout keeps its column.
     var expectsFigure: Bool {
         if case .loading = state { return mode == .solution && expectsTextAnswer }
-        return evidenceAnswer != nil || solutionFigure != nil || (canDraw && illustrationState == .loading)
+        // A drawing that failed keeps its place, to say so and offer to try again.
+        return evidenceAnswer != nil || solutionFigure != nil || (canDraw && (illustrationState == .loading || illustrationState == .failed))
     }
 
     @ObservationIgnored private var complexCache: (label: String, drawing: CompiledIllustration?)?
@@ -1678,6 +1679,8 @@ final class QuestionSession: SpotlightSession {
     private(set) var illustrationState: IllustrationState?
     private(set) var showsIllustration = false
     private var illustrationTask: Task<Void, Never>?
+    /// Counts the drawings asked for, so a cancelled one leaves a newer one's state alone.
+    @ObservationIgnored private var illustrationGeneration = 0
 
     /// The drawing put a mark the solution names somewhere else than the
     /// curve does ("mín (0; 3)" where f(0) = 4 − e³): the fast model's
@@ -1724,12 +1727,21 @@ final class QuestionSession: SpotlightSession {
         guard !StageCheck.isRunning else { return }
         #endif
         illustrationState = .loading
+        illustrationGeneration += 1
+        let generation = illustrationGeneration
+        // A drawing given up on (the task cancelled) never leaves "Drawing…" behind: unless a newer one started,
+        // the state goes back to not asked, so the next "Draw It" or solution asks again.
+        let abandon = { [weak self] in
+            guard let self, generation == self.illustrationGeneration, self.illustrationState == .loading else { return }
+            self.illustrationState = nil
+        }
         illustrationTask = Task { [question, solution, images] in
             do {
                 var drawn = try await IllustrationProvider.illustration(
-                    groupText: question.groupText, part: part, figure: solution?.figure, images: images
+                    groupText: question.groupText, part: part, figure: solution?.figure, images: images,
+                    topicText: question.figureTopicText
                 )
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled else { abandon(); return }
                 // A circuit is checked against the answer: the resistance between its terminals
                 // must be the one the solution gives (or the same in kΩ), else it is not shown.
                 #if DEBUG
@@ -1757,9 +1769,16 @@ final class QuestionSession: SpotlightSession {
                 illustrationState = drawn.elements.isEmpty ? (drawn.rejected == true ? .failed : .empty) : .ready
                 drawingChecked(drawn)
             } catch {
-                if !Task.isCancelled { illustrationState = .failed }
+                if Task.isCancelled { abandon() } else { illustrationState = .failed }
             }
         }
+    }
+
+    /// "Try Again" on a drawing that failed: asked once more (a failure is not saved).
+    func retryIllustration() {
+        guard illustrationState == .failed else { return }
+        illustrationState = nil
+        fetchIllustration()
     }
 
     // MARK: A similar one

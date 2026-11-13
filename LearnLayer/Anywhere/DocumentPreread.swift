@@ -9,6 +9,33 @@ import os
 
 private let prereadLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "Preread")
 
+/// The PDFs the student has clicked a question in. Opening a PDF reads nothing: it is read ahead only after a
+/// first click on one of its questions, or at once when it was clicked before (an exercise PDF the student is
+/// working through). A PDF only opened to read is never sent to the fast model.
+enum PrereadMemory {
+    /// Where the paths are kept; tests give their own suite.
+    nonisolated(unsafe) static var defaults: UserDefaults = .standard
+    static let key = "PrereadClickedDocuments"
+    /// The most recent PDFs remembered.
+    static let limit = 300
+
+    static func wasClicked(_ url: URL) -> Bool {
+        (defaults.stringArray(forKey: key) ?? []).contains(path(of: url))
+    }
+
+    static func markClicked(_ url: URL) {
+        let path = path(of: url)
+        var paths = defaults.stringArray(forKey: key) ?? []
+        guard paths.last != path else { return }
+        paths.removeAll { $0 == path }
+        paths.append(path)
+        if paths.count > limit { paths.removeFirst(paths.count - limit) }
+        defaults.set(paths, forKey: key)
+    }
+
+    private static func path(of url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
+}
+
 /// Reads a PDF's questions ahead of any click, so a click finds its reading ready: every question and part whose
 /// text layer a click would not show (`PDFQuestionRead.textIsFlattened`: garbled or flattened maths, a figure in the
 /// statement) is read as a click reads it (`QuestionSession.readPicture`: the Mac's reading, then the cloud's), and
@@ -52,6 +79,9 @@ final class DocumentPreread {
         guard !ExplanationProvider.usesMock else { return false }
         return FastTranscription.isAvailable || (LocalQuestionReader.isEnabled && FormulaReader.isAvailable)
     }
+
+    /// True once `start` has begun reading.
+    var hasStarted: Bool { task != nil || document != nil }
 
     /// Starts reading, from the pages in view (indices); once only.
     func start(visible pages: [Int]) {

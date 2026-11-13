@@ -97,6 +97,19 @@ enum FigureTopic: String, Codable {
 
     /// A volume or solid of revolution, or an electric circuit: the 3D premade
     /// figure explains it better than a plot of the curve.
+    /// The text that decides a question's figure: its group's shared statement (the lines before the first numbered
+    /// item) and its own text. A group of separate questions («Grupo I Questões rápidas»: two spheres, …, a capacitor)
+    /// must not make the spheres a circuit. A group with no item line found, or a lone question, is read whole.
+    static func topicText(groupText: String, ownText: String, groupLabels: [String]) -> String {
+        let own = ownText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard groupLabels.count > 1, !own.isEmpty else { return groupText }
+        let lines = groupText.components(separatedBy: .newlines)
+        let item = #"^\s*(?:\d{1,2}\s*[.)]|\(?[a-z]\)|\([ivx]+\)|[IVX]+\.\d{1,2})\s"#
+        guard let first = lines.firstIndex(where: { $0.range(of: item, options: .regularExpression) != nil }) else { return groupText }
+        let statement = lines[..<first].joined(separator: "\n")
+        return statement.isEmpty ? own : statement + "\n" + own
+    }
+
     static func wants3D(_ questionText: String) -> Bool {
         let folded = fold(questionText)
         let revolution = ["solido de revolucao", "solid of revolution", "volume of revolution"].contains { folded.contains($0) }
@@ -276,5 +289,12 @@ extension TemplateBuilder {
         let name = figure.name ?? "z"
         label(Self.n(wx(z.x) + 0.2), Self.n(wy(z.y) - 0.35), "|\(name)| = \(modulusText)", color: "muted")
         label(Self.n(wx(power.x) + 0.2), Self.n(wy(power.y) + 0.35), "|\(written)| = \(raised)", color: "accent", visible: visible)
+    }
+}
+
+extension ExamQuestion {
+    /// What decides this question's figure (3D, circuit): `FigureTopic.topicText`.
+    var figureTopicText: String {
+        FigureTopic.topicText(groupText: groupText, ownText: text, groupLabels: groupLabels)
     }
 }

@@ -13,6 +13,8 @@ struct ReportedUsage: Equatable {
     var completionTokens = 0
     var cachedTokens = 0
     var totalTokens = 0
+    /// True when no count came back (a stream closed before its usage chunk) and the counts are the app's guess.
+    var estimated = false
 
     var billedTokens: Int {
         totalTokens > 0 ? totalTokens : promptTokens + completionTokens
@@ -25,6 +27,22 @@ struct ReportedUsage: Equatable {
             cachedTokens: cachedTokens, totalTokens: billedTokens
         )
     }
+
+    /// A stream closed before its last chunk carries no usage, though the provider still bills it. The prompt is
+    /// guessed from the pictures sent (a fast-model reading of one picture is about 1 250 prompt tokens) and the
+    /// reply from its length, so the call is not logged as free.
+    static func estimate(requestBody: Data?, replyCharacters: Int) -> ReportedUsage {
+        let body = requestBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        let images = body.components(separatedBy: #""type":"image_url""#).count - 1
+        let prompt = promptBaseTokens + max(images, 0) * tokensPerImage
+        let completion = max(replyCharacters / 3, 1)
+        var usage = ReportedUsage(promptTokens: prompt, completionTokens: completion, totalTokens: prompt + completion)
+        usage.estimated = true
+        return usage
+    }
+
+    static let promptBaseTokens = 250
+    static let tokensPerImage = 1_000
 
     /// Later chunks fill in whatever this one carries. A cost-only chunk does not wipe the counts.
     mutating func merge(_ next: ReportedUsage) {
@@ -41,6 +59,13 @@ struct ReportedUsage: Equatable {
         self.completionTokens = completionTokens
         self.cachedTokens = cachedTokens
         self.totalTokens = totalTokens
+    }
+
+    /// The top-level `model` of a chat-completion body: the model the provider says
+    /// answered, which a server may have swapped for the one asked for. Nil when absent.
+    static func servedModel(responseBody data: Data) -> String? {
+        struct Body: Decodable { let model: String? }
+        return ServedModel.cleaned((try? JSONDecoder().decode(Body.self, from: data))?.model)
     }
 
     /// The `usage` object of a chat-completion body, or an empty count when it isn't there.

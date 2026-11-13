@@ -109,6 +109,25 @@ struct FastTranscriptionTests {
         try await Task.sleep(for: .milliseconds(300))
     }
 
+    #if DEBUG
+    /// A solve that lands after its test cleared the override wrote "Calcula." / "42"
+    /// into the student's solutions.json. With no override, tests write to their own folder.
+    @Test func aCacheWriteWithNoOverrideNeverReachesApplicationSupport() async throws {
+        await ScriptedNetworkGate.shared.enter()
+        defer { ScriptedNetworkGate.shared.leave() }
+        #expect(DiskCacheLocation.override == nil)
+        let fallback = try #require(DiskCacheLocation.unitTestFallback)
+        let name = "probe-\(UUID().uuidString).json"
+        let real = try #require(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
+            .appendingPathComponent("LearnLayer", isDirectory: true).appendingPathComponent(name)
+        defer { try? FileManager.default.removeItem(at: fallback.appendingPathComponent(name)) }
+        DiskCache<Bool>(fileName: name, maxEntries: 1).store(true, for: "k")
+        #expect(FileManager.default.fileExists(atPath: fallback.appendingPathComponent(name).path))
+        #expect(!FileManager.default.fileExists(atPath: real.path))
+        #expect(!fallback.path.contains("Application Support"))
+    }
+    #endif
+
     // MARK: Reading the reply
 
     @Test func readsTheObjectTheBareArrayAndAFencedReply() throws {
