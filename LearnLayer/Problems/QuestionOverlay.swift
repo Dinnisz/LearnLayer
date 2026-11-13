@@ -758,15 +758,10 @@ struct QuestionPanel: View {
                 SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
                     .frame(maxWidth: width, maxHeight: 200, alignment: .topLeading)
             }
-        } else if session.showsIllustrationPanel {
+        } else if !session.drawingIsBesideSteps {
+            // Drawing, or why not (a failed drawing offers to try again): never a spinner with nothing behind it.
             IllustrationPanel(session: session)
                 .frame(width: width, alignment: .topLeading)
-        } else {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Drawing…").foregroundStyle(.white.opacity(0.6))
-            }
-            .frame(width: width, alignment: .leading)
         }
     }
 
@@ -803,11 +798,9 @@ struct QuestionPanel: View {
             } else {
                 SolutionFigureView(figure: figure, revealed: session.figureRevealed, step: session.figureStep)
             }
-        } else {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Drawing…").foregroundStyle(.white.opacity(0.6))
-            }
+        } else if !session.showsIllustrationPanel {
+            // The drawing on its way, or why it isn't there (the illustration item shows it otherwise).
+            IllustrationPanel(session: session)
         }
     }
 
@@ -1592,7 +1585,10 @@ struct IllustrationPanel: View {
         case .empty:
             Text("Nothing worth drawing for this one.").foregroundStyle(.white.opacity(0.6))
         case .failed:
-            Text("Couldn’t draw this one.").foregroundStyle(.white.opacity(0.6))
+            HStack(spacing: 10) {
+                Text("Couldn’t draw this one.").foregroundStyle(.white.opacity(0.6))
+                Button("Try Again") { session.retryIllustration() }.controlSize(.small)
+            }
         case .loading, nil:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
