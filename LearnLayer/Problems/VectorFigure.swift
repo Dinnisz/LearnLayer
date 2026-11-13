@@ -41,6 +41,9 @@ nonisolated struct VectorFigure: @unchecked Sendable {
         var rect: CGRect
         /// How many glyphs it has (its text may be empty when the font has no readable encoding).
         var glyphs: Int = 0
+        /// Glyphs drawn whose character the text layer loses: the font maps them to Private Use codes
+        /// (a Symbol-font µ is U+F06D), which PDFKit's text leaves out.
+        var unmapped: Int = 0
     }
 
     enum Kind: String { case table, graph, diagram }
@@ -250,6 +253,18 @@ nonisolated final class VectorPage: @unchecked Sendable {
         // Labels sit on or beside the drawing; a word further out is the statement's (the end of a line, say).
         var drawing = CGRect.null
         for index in taken { drawing = drawing.union(shapes[index].bounds) }
+        // A group heading ("Secção II") printed just under a drawing is not one of its labels: taking it would grow
+        // the figure across the heading into what follows it (the marks table of the next section).
+        // Nor is anything on its far side: a cell of that table is not a name beside the drawing.
+        func isHeading(_ index: Int) -> Bool {
+            let rect = runs[index].rect
+            return headingRects.contains { heading in
+                if heading.insetBy(dx: -2, dy: -2).contains(CGPoint(x: rect.midX, y: rect.midY)) { return true }
+                guard !drawing.isNull else { return false }
+                return (heading.maxY <= drawing.minY + 1 && heading.minY >= rect.maxY - 1)
+                    || (heading.minY >= drawing.maxY - 1 && heading.maxY <= rect.minY + 1)
+            }
+        }
         func isShortLabel(_ run: VectorFigure.Run) -> Bool {
             run.glyphs > 0 && run.glyphs <= 10 && run.text.split(separator: " ").count <= 2
         }
@@ -271,7 +286,7 @@ nonisolated final class VectorPage: @unchecked Sendable {
         }
         var inside = runs.indices.filter { index in
             let rect = runs[index].rect
-            guard loose.contains(CGPoint(x: rect.midX, y: rect.midY)) else { return false }
+            guard !isHeading(index), loose.contains(CGPoint(x: rect.midX, y: rect.midY)) else { return false }
             return drawing.isNull || rect.intersects(drawing.insetBy(dx: -(2.2 * rect.height + 4), dy: -(2.2 * rect.height + 4)))
         }
         // The Mac's box can stop short of a terminal name or a value at the edge ("a", "b", "2 kΩ", its Ω a run
@@ -283,7 +298,7 @@ nonisolated final class VectorPage: @unchecked Sendable {
             var grew = true
             while grew {
                 grew = false
-                for index in runs.indices where !have.contains(index) && isShortLabel(runs[index]) {
+                for index in runs.indices where !have.contains(index) && isShortLabel(runs[index]) && !isHeading(index) {
                     let rect = runs[index].rect
                     // A name may sit a little further out when it is beside the drawing (a signal name left of its waveform);
                     // one above or below it, or of two words, is the statement's. Beside means level with the drawing:
@@ -303,7 +318,7 @@ nonisolated final class VectorPage: @unchecked Sendable {
             // A legend: a column of short lines (values of the parts) right of the drawing, level with it.
             let legend = runs.indices.filter { index in
                 let rect = runs[index].rect
-                guard !have.contains(index), runs[index].glyphs > 0, runs[index].glyphs <= 14, !isPartOfTextRow(index) else { return false }
+                guard !have.contains(index), !isHeading(index), runs[index].glyphs > 0, runs[index].glyphs <= 14, !isPartOfTextRow(index) else { return false }
                 let beside = rect.minX >= drawing.maxX && rect.minX - drawing.maxX < 90
                 return beside && rect.midY >= drawing.minY - rect.height && rect.midY <= drawing.maxY + rect.height
             }
@@ -344,6 +359,9 @@ nonisolated final class VectorPage: @unchecked Sendable {
         for label in labels { grown = grown.union(label.rect) }
         return VectorFigure(shapes: kept, labels: labels, region: grown, rasterShare: share, unreadableWords: missing)
     }
+
+    /// Where the page prints a group heading ("Grupo II", "Secção II").
+    private lazy var headingRects: [CGRect] = QuestionDetector.headingBounds(on: page)
 
     /// The text lines of the page as boxes (runs on one row, joined), whatever their font encodes: where the glyphs
     /// are is known even when what they say is not.
@@ -671,6 +689,7 @@ private nonisolated final class ContentReader {
         var text = ""
         var rect = CGRect.null
         var shapes: [(CGPath, CGRect)] = []
+        var unmapped = 0
         for part in parts {
             switch part {
             case let .adjust(amount):
@@ -682,6 +701,9 @@ private nonisolated final class ContentReader {
                     index += 1
                     if font.kind == .cid, index < codes.count { code = code << 8 | Int(codes[index]); index += 1 }
                     let glyph = font.glyph(for: code)
+                    if code != 32, font.mapsToPrivateUse(code) || glyph?.character?.unicodeScalars.contains(where: Self.isPrivateUse) == true {
+                        unmapped += 1
+                    }
                     let advance = font.width(of: code) * fontSize + charSpace + (code == 32 && font.kind != .cid ? wordSpace : 0)
                     // Glyph space (1 em) → text space → page.
                     let unit = CGAffineTransform(scaleX: fontSize * horizontalScale, y: fontSize).translatedBy(x: 0, y: rise / max(fontSize, 0.001))
@@ -705,13 +727,17 @@ private nonisolated final class ContentReader {
         }
         guard !shapes.isEmpty else { return }
         let run = owner.runs.count
-        owner.runs.append(VectorFigure.Run(text: text.trimmingCharacters(in: .whitespaces), rect: rect, glyphs: shapes.count))
+        owner.runs.append(VectorFigure.Run(text: text.trimmingCharacters(in: .whitespaces), rect: rect, glyphs: shapes.count, unmapped: unmapped))
         for (path, box) in shapes {
             owner.shapes.append(VectorFigure.Shape(
                 path: path, stroke: nil, fill: state.fill, lineWidth: 0, cap: .butt, join: .miter, dash: [], dashPhase: 0,
                 evenOdd: false, bounds: box, curved: false, run: run
             ))
         }
+    }
+
+    static func isPrivateUse(_ scalar: Unicode.Scalar) -> Bool {
+        (0xE000...0xF8FF).contains(scalar.value) || scalar.value >= 0xF0000
     }
 
     // MARK: Painting
@@ -813,6 +839,7 @@ nonisolated final class GlyphFont: @unchecked Sendable {
                CGPDFArrayGetDictionary(descendants, 0, &descendant), let descendant {
                 descriptorOwner = descendant
                 readCIDWidths(descendant)
+                readCIDToGIDMap(descendant)
             }
         } else if kind == .simple {
             readSimpleWidths(dictionary)
@@ -840,6 +867,62 @@ nonisolated final class GlyphFont: @unchecked Sendable {
                   CGPDFDictionaryGetName(encodingDictionary, "BaseEncoding", &encodingName), let encodingName {
             isMacRoman = String(cString: encodingName) == "MacRomanEncoding"
         }
+        var toUnicode: CGPDFStreamRef?
+        if CGPDFDictionaryGetStream(dictionary, "ToUnicode", &toUnicode), let toUnicode {
+            var format = CGPDFDataFormat.raw
+            if let data = CGPDFStreamCopyData(toUnicode, &format), format == .raw {
+                privateUseCodes = Self.privateUseCodes(inCMap: String(decoding: data as Data, as: UTF8.self))
+            }
+        }
+    }
+
+    /// Codes the font's ToUnicode map sends to the Private Use Area: their glyphs are drawn, but the page's
+    /// text has no character for them.
+    private var privateUseCodes: Set<Int> = []
+
+    func mapsToPrivateUse(_ code: Int) -> Bool { privateUseCodes.contains(code) }
+
+    /// The source codes of a ToUnicode CMap whose destination is a Private Use character (bfchar entries and
+    /// bfrange entries, single or listed).
+    static func privateUseCodes(inCMap cmap: String) -> Set<Int> {
+        func isPrivate(_ hex: Substring) -> Bool {
+            guard hex.count >= 4, let first = UInt32(hex.prefix(4), radix: 16) else { return false }
+            return (0xE000...0xF8FF).contains(first)
+        }
+        var codes = Set<Int>()
+        let hex = #"<([0-9A-Fa-f]+)>"#
+        for section in cmap.components(separatedBy: "beginbf").dropFirst() {
+            let body = section.components(separatedBy: "endbf").first ?? ""
+            if body.hasPrefix("char") {
+                guard let regex = try? NSRegularExpression(pattern: #"\#(hex)\s*\#(hex)"#) else { continue }
+                for match in regex.matches(in: body, range: NSRange(body.startIndex..., in: body)) {
+                    guard let source = Range(match.range(at: 1), in: body), let target = Range(match.range(at: 2), in: body),
+                          isPrivate(body[target]), let code = Int(body[source], radix: 16) else { continue }
+                    codes.insert(code)
+                }
+            } else if body.hasPrefix("range") {
+                guard let regex = try? NSRegularExpression(pattern: #"\#(hex)\s*\#(hex)\s*(\[[^\]]*\]|\#(hex))"#) else { continue }
+                for match in regex.matches(in: body, range: NSRange(body.startIndex..., in: body)) {
+                    guard let lowRange = Range(match.range(at: 1), in: body), let highRange = Range(match.range(at: 2), in: body),
+                          let targetRange = Range(match.range(at: 3), in: body),
+                          let low = Int(body[lowRange], radix: 16), let high = Int(body[highRange], radix: 16),
+                          high >= low, high - low < 65536 else { continue }
+                    let target = body[targetRange]
+                    if target.hasPrefix("[") {
+                        let items = target.split(whereSeparator: { "<> []".contains($0) })
+                        for (offset, item) in items.enumerated() where low + offset <= high && isPrivate(item) {
+                            codes.insert(low + offset)
+                        }
+                    } else if let start = UInt32(target.dropFirst().prefix(4), radix: 16) {
+                        // A range of destinations counts up from its first one.
+                        for offset in 0...(high - low) where (0xE000...0xF8FF).contains(start + UInt32(offset)) {
+                            codes.insert(low + offset)
+                        }
+                    }
+                }
+            }
+        }
+        return codes
     }
 
     private func readSimpleWidths(_ dictionary: CGPDFDictionaryRef) {
@@ -884,6 +967,46 @@ nonisolated final class GlyphFont: @unchecked Sendable {
         }
     }
 
+    /// The glyph of the embedded program each CID shows, when the font maps them with a stream (a Word subset of
+    /// Wingdings keeps the full font's glyph numbers: CID 3 is glyph 99, «①»). Nil: the identity.
+    private var cidToGID: [Int]?
+    /// The font names a CIDToGIDMap that can't be read: no CID can be drawn (a wrong glyph is worse than none).
+    private var cidMapUnreadable = false
+
+    private func readCIDToGIDMap(_ descendant: CGPDFDictionaryRef) {
+        var object: CGPDFObjectRef?
+        guard CGPDFDictionaryGetObject(descendant, "CIDToGIDMap", &object), let object else { return }
+        var stream: CGPDFStreamRef?
+        if CGPDFObjectGetValue(object, .stream, &stream), let stream {
+            var format = CGPDFDataFormat.raw
+            guard let data = CGPDFStreamCopyData(stream, &format) as Data?, format == .raw, data.count >= 2 else {
+                cidMapUnreadable = true
+                return
+            }
+            cidToGID = Self.glyphIDs(inCIDToGIDMap: data)
+            return
+        }
+        var name: UnsafePointer<CChar>?
+        if CGPDFObjectGetValue(object, .name, &name), let name, String(cString: name) == "Identity" { return }
+        cidMapUnreadable = true
+    }
+
+    /// A CIDToGIDMap stream's glyph numbers, two bytes each (big-endian), indexed by CID.
+    static func glyphIDs(inCIDToGIDMap data: Data) -> [Int] {
+        let bytes = [UInt8](data)
+        return stride(from: 0, to: bytes.count - 1, by: 2).map { Int(bytes[$0]) << 8 | Int(bytes[$0 + 1]) }
+    }
+
+    /// The glyph of the embedded program a CID shows; nil when the font's map can't say.
+    func glyphID(ofCID code: Int) -> Int? {
+        if cidMapUnreadable { return nil }
+        guard let cidToGID else { return code }
+        guard code >= 0, code < cidToGID.count else { return nil }
+        let glyph = cidToGID[code]
+        // Glyph 0 is .notdef: the CID has no glyph.
+        return glyph == 0 && code != 0 ? nil : glyph
+    }
+
     func width(of code: Int) -> CGFloat { widths[code] ?? defaultWidth }
 
     /// The outline of the glyph a character code shows, in em units (y up); nil when none can be had.
@@ -898,8 +1021,9 @@ nonisolated final class GlyphFont: @unchecked Sendable {
         switch kind {
         case .type3: return nil
         case .cid:
-            guard let embedded, code < CTFontGetGlyphCount(embedded) else { return nil }
-            return outline(of: CGGlyph(code), in: embedded, character: nil)
+            // A CID is a glyph of the embedded program only through the font's CIDToGIDMap (identity when it has none).
+            guard let embedded, let glyph = glyphID(ofCID: code), glyph < CTFontGetGlyphCount(embedded) else { return nil }
+            return outline(of: CGGlyph(glyph), in: embedded, character: nil)
         case .simple:
             if code == 32 || code == 160 { return Glyph(path: CGMutablePath(), character: " ") }
             if isSymbolic || embedded != nil && isSymbolic, let embedded {

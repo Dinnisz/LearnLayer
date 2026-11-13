@@ -36,6 +36,26 @@ enum TextNormalizer {
         return String(output)
     }
 
+    /// pdfTeX papers set in T1-encoded Type 3 fonts with no ToUnicode map store a ligature as its font code,
+    /// a control character: «Justi\u{1C}que» is «Justifique», «um \u{1C}o» is «um fio». Those codes (and the
+    /// Unicode ligatures ﬁ, ﬂ…) are spelled out; the dashes of the same fonts become dashes.
+    static func withLigaturesSpelled(_ text: String) -> String {
+        guard text.unicodeScalars.contains(where: { ligatures[$0] != nil }) else { return text }
+        var output = ""
+        output.reserveCapacity(text.utf8.count)
+        for scalar in text.unicodeScalars {
+            if let spelled = ligatures[scalar] { output += spelled } else { output.unicodeScalars.append(scalar) }
+        }
+        return output
+    }
+
+    /// T1 (Cork) codes 0x15–0x17 and 0x1B–0x1F, and the Unicode ligature block.
+    private static let ligatures: [Unicode.Scalar: String] = [
+        "\u{15}": "–", "\u{16}": "—", "\u{17}": "",
+        "\u{1B}": "ff", "\u{1C}": "fi", "\u{1D}": "fl", "\u{1E}": "ffi", "\u{1F}": "ffl",
+        "\u{FB00}": "ff", "\u{FB01}": "fi", "\u{FB02}": "fl", "\u{FB03}": "ffi", "\u{FB04}": "ffl",
+    ]
+
     /// Circuit figures set in the Symbol font write Ω with the "W" key, so PDFKit reads
     /// "1 kΩ" as "1 kW". In a statement about resistances (and not about power), a value
     /// followed by W, kW or MW is read back as ohms.
@@ -92,8 +112,59 @@ enum TextNormalizer {
         return String(out)
     }
 
+    /// Word papers that set Greek letters and signs in the Symbol font store them as its Private Use codes
+    /// (U+F06D is µ, U+F02C a comma): each is spelled as what the Symbol font shows there. Soft hyphens,
+    /// zero-width spaces and byte-order marks carry nothing and go.
+    static func withSymbolCodesSpelled(_ text: String) -> String {
+        guard text.unicodeScalars.contains(where: { (0xF020...0xF0FF).contains($0.value) || invisible.contains($0.value) }) else { return text }
+        var output = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if invisible.contains(scalar.value) { continue }
+            if (0xF020...0xF0FF).contains(scalar.value) {
+                if let symbol = symbolCodes[scalar.value].flatMap(Unicode.Scalar.init) {
+                    output.append(symbol)
+                    continue
+                }
+                if scalar.value <= 0xF07E, let ascii = Unicode.Scalar(scalar.value - 0xF000) {
+                    output.append(ascii)
+                    continue
+                }
+            }
+            output.append(scalar)
+        }
+        return String(output)
+    }
+
+    /// Zero-width spaces and joiners, Word's invisible maths operators (function application, invisible times),
+    /// the byte-order mark. The soft hyphen goes after broken lines are joined.
+    private static let invisible: Set<UInt32> = [0x200B, 0x200C, 0x200D, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0xFEFF]
+
+    /// The Symbol font's codes, at U+F000 + code, and what they show.
+    private static let symbolCodes: [UInt32: UInt32] = [
+        0xF061: 0x3B1, 0xF062: 0x3B2, 0xF067: 0x3B3, 0xF064: 0x3B4, 0xF065: 0x3B5, 0xF06C: 0x3BB, 0xF06D: 0x3BC,
+        0xF070: 0x3C0, 0xF071: 0x3B8, 0xF072: 0x3C1, 0xF073: 0x3C3, 0xF074: 0x3C4, 0xF066: 0x3C6, 0xF077: 0x3C9,
+        0xF057: 0x3A9, 0xF044: 0x394, 0xF046: 0x3A6, 0xF053: 0x3A3,
+        0xF0B0: 0xB0, 0xF0B1: 0xB1, 0xF0B4: 0xD7, 0xF0A3: 0x2264, 0xF0B3: 0x2265, 0xF0B9: 0x2260, 0xF0BB: 0x2248,
+        0xF0A5: 0x221E, 0xF0D6: 0x221A, 0xF0B6: 0x2202, 0xF0AE: 0x2192, 0xF02D: 0x2212,
+    ]
+
+    /// Characters a text can't stand for on its own (checked on normalized text): control codes other than line
+    /// breaks and tabs, Private Use and unassigned codes, invisible format characters, the replacement character,
+    /// and combining marks. Portuguese accents are precomposed by `normalize`, so a mark left over (an overline
+    /// U+0305, a vector arrow U+20D7, a hat U+0302 on a maths letter) is maths that plain text can't carry.
+    static func unsafeCharacters(in text: String) -> [Unicode.Scalar] {
+        text.unicodeScalars.filter { scalar in
+            if scalar.value == 0xFFFD { return true }
+            switch scalar.properties.generalCategory {
+            case .control: return !["\n", "\r", "\t"].contains(scalar)
+            case .privateUse, .format, .surrogate, .unassigned, .nonspacingMark, .spacingMark, .enclosingMark: return true
+            default: return false
+            }
+        }
+    }
+
     static func normalize(_ text: String) -> String {
-        let characters = Array(mathLettersToPlain(negatedRelations(text)))
+        let characters = Array(mathLettersToPlain(withLigaturesSpelled(withSymbolCodesSpelled(negatedRelations(text)))))
         var result = ""
         result.reserveCapacity(characters.count)
         var index = 0
@@ -130,6 +201,7 @@ enum TextNormalizer {
         return symbolFontOhms(joiningBrokenLines(result))
             .replacingOccurrences(of: "ϵ", with: "ε")
             .replacingOccurrences(of: "\u{FFFD}", with: "")
+            .replacingOccurrences(of: "\u{00AD}", with: "")
             .precomposedStringWithCanonicalMapping
     }
 

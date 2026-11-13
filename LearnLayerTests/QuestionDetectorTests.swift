@@ -399,6 +399,116 @@ struct QuestionDetectorTests {
         return page
     }
 
+    /// Electromagnetismo e Óptica, 1.º teste modelo: every "Grupo" numbers its items from 1 again. Each item is its
+    /// group's, none is dropped as a repeat, and an item carries its group's statement (the capacitors' values).
+    @Test func groupsThatNumberFromOneAgainKeepEveryItemWithItsStatement() throws {
+        let page = try #require(Self.page("""
+        Grupo V – Corrente eléctrica (2 val.)
+        Um fio de cobre de comprimento L = 5 m é percorrido por uma corrente I = 2 A.
+        1. (0,75) Calcule a resistência do fio e a potência dissipada.
+        2. (0,5) Calcule a densidade de corrente no interior do fio.
+        Grupo VII – Condensadores e circuito RC (3 val.)
+        Um condensador C1 = 6 µF é carregado a 100 V e ligado a um condensador C2 = 3 µF descarregado.
+        1. (0,5) Calcule a carga e a energia iniciais armazenadas em C1.
+        2. (1,0) Calcule as cargas, as tensões e a energia armazenada em cada condensador no regime estacionário.
+        """))
+        let questions = QuestionDetector.questions(on: page)
+        let labels = questions.map(\.label)
+        #expect(Set(labels).isSuperset(of: ["V.1", "V.2", "VII.1", "VII.2"]), "\(labels)")
+        let two = try #require(questions.first { $0.label == "VII.2" })
+        #expect(two.group == "VII")
+        #expect(two.text.contains("regime estacionário"))
+        #expect(!two.text.contains("densidade de corrente"))
+        #expect(two.groupText.contains("C1 = 6"))
+        let stem = try #require(two.statementBounds)
+        let stemText = page.selection(for: stem)?.string ?? ""
+        #expect(stemText.contains("condensador C1"))
+        #expect(!stemText.contains("fio de cobre"))
+        let first = try #require(questions.first { $0.label == "V.1" })
+        #expect(first.text.contains("resistência do fio"))
+    }
+
+    @Test func groupsThatNumberOnKeepTheirLabels() throws {
+        let page = try #require(Self.page("""
+        GRUPO I
+        1. Primeira pergunta do primeiro grupo com texto suficiente.
+        2. Segunda pergunta do primeiro grupo com texto suficiente.
+        GRUPO II
+        3. Terceira pergunta, já no segundo grupo, com texto suficiente.
+        4. Quarta pergunta do segundo grupo com texto suficiente.
+        """))
+        let labels = QuestionDetector.questions(on: page).map(\.label)
+        #expect(labels == ["1", "2", "3", "4"], "\(labels)")
+    }
+
+    @Test func numberingRestartsWhenANumberComesBackUnderAnotherHeading() {
+        #expect(QuestionDetector.numberingRestarts([("1", "I"), ("2", "I"), ("1", "II")]))
+        #expect(QuestionDetector.numberingRestarts([("1", "VII"), ("2", "VII")]))
+        #expect(!QuestionDetector.numberingRestarts([("1", "I"), ("2", "I"), ("3", "II")]))
+        #expect(!QuestionDetector.numberingRestarts([("1", nil), ("2", nil)]))
+    }
+
+    /// pdfTeX's Type 3 fonts store «fi» as the T1 code 0x1C: «Justi\u{1C}que», «um \u{1C}o condutor».
+    @Test func ligatureCodesAreSpelledOut() {
+        #expect(TextNormalizer.normalize("Justi\u{1C}que todas as respostas") == "Justifique todas as respostas")
+        #expect(TextNormalizer.normalize("um \u{1C}o condutor \u{1C}no") == "um fio condutor fino")
+        #expect(TextNormalizer.normalize("Grupo IV \u{15} Lei de Gauss") == "Grupo IV – Lei de Gauss")
+        #expect(TextNormalizer.normalize("e\u{FB03}ciente") == "eficiente".replacingOccurrences(of: "fi", with: "ffi"))
+    }
+
+    /// Eletrotecnia, problem 5: the marks table above it ("Problema | 5 a) | 5 b)") is not the problem's label, so
+    /// the statement shown with a part starts at "Problema 5", not at the table.
+    @Test func aMarksTableIsNotTheProblemsLabel() throws {
+        let page = try #require(Self.page("""
+        Problema 5 a) 5 b) 6 a) 6 b)
+        Cotação 2 2 2 2
+        Problema 5
+        Considere o circuito da figura.
+        a) Indique o número de nós, ramos e malhas elementares do circuito.
+        b) Defina correntes de circulação nas malhas elementares e apresente as equações.
+        """))
+        let questions = QuestionDetector.questions(on: page)
+        let partA = try #require(questions.first { $0.label == "5(a)" })
+        let stem = try #require(partA.statementBounds)
+        let stemText = page.selection(for: stem)?.string ?? ""
+        #expect(stemText.contains("Considere o circuito"))
+        #expect(!stemText.contains("Cotação"))
+    }
+
+    @Test func theFirstPartStartsWhereItsStatementEnds() {
+        let stem = CGRect(x: 40, y: 700, width: 400, height: 30)
+        let area = CGRect(x: 40, y: 600, width: 400, height: 92)
+        let regions = PDFQuestionRead.modelRegions(stem: stem, area: area, figures: [])
+        #expect(regions.last?.maxY == stem.minY)
+        // A sibling part between them (a whole line or more) stays out.
+        let far = CGRect(x: 40, y: 600, width: 400, height: 60)
+        #expect(PDFQuestionRead.modelRegions(stem: stem, area: far, figures: []).last == far)
+    }
+
+    /// The real paper (pdfTeX, Type 3 fonts): page 2 has Grupos V, VI and VII, each numbered from 1, and starts
+    /// with the items of Grupo IV, whose heading and statement are at the foot of page 1.
+    @Test func theElectromagnetismPaperKeepsEveryGroupsItems() throws {
+        let url = try #require(Self.testPDFURL(named: "teste-modelo-eo.pdf"))
+        let document = try #require(PDFDocument(url: url))
+        let page = try #require(document.page(at: 1))
+        let questions = QuestionDetector.questions(on: page)
+        let labels = Set(questions.map(\.label))
+        #expect(labels.isSuperset(of: ["IV.1", "IV.4", "V.1", "V.3", "VI.1", "VI.3", "VII.1", "VII.2", "VII.4"]), "\(labels.sorted())")
+        let two = try #require(questions.first { $0.label == "VII.2" })
+        #expect(two.text.contains("estacionário"))
+        let stem = try #require(two.statementBounds)
+        let stemText = page.selection(for: stem)?.string ?? ""
+        #expect(stemText.contains("6 µF") || stemText.contains("6 μF"), "\(stemText)")
+        // Grupo IV's items carry the statement printed on page 1.
+        let gauss = try #require(questions.first { $0.label == "IV.1" })
+        #expect(gauss.statementPageIndex == 0)
+        let gaussStem = try #require(gauss.statementBounds)
+        let gaussText = document.page(at: 0)?.selection(for: gaussStem)?.string ?? ""
+        #expect(gaussText.contains("esfera condutora"), "\(gaussText)")
+        // The ligatures of its fonts are words again.
+        #expect(!questions.contains { $0.text.unicodeScalars.contains { $0.value < 0x20 && $0 != "\n" } })
+    }
+
     /// PDFPage loses its document if the PDFDocument is released.
     private static var retainedDocuments: [PDFDocument] = []
 }

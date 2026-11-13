@@ -224,8 +224,10 @@ struct FastTranscriptionTests {
         #expect(prompt.contains("never add a part"))
         #expect(prompt.contains("\"arcsen\""))
         #expect(prompt.contains("never \"sin\", \"arcsin\" or \"arcsec\""))
+        #expect(prompt.contains("Transcribe only the question"))
+        #expect(prompt.contains("No Markdown"))
         // Readings saved under the old prompt are not reused.
-        #expect(FastTranscription.promptVersion == "fq4")
+        #expect(FastTranscription.promptVersion == "fq5")
     }
 
     @Test func theFastModelIsPricedAsTheCheapModelItIs() {

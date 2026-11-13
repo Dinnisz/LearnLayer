@@ -224,4 +224,126 @@ struct PDFQuestionReadTests {
         #expect(!PDFQuestionRead.isStackedFormula("c) x3 + x ≤2x2,"))
         #expect(!PDFQuestionRead.isStackedFormula("a) Indique o valor de x\nsabendo que x > 2"))
     }
+
+    /// Eletrotecnia, question 4: options set with fraction bars and phasor overlines, stacked under one another,
+    /// with a circuit beside them. The rules are formulas, not a figure: no word of the statement or of an option
+    /// is cut out, and the question is read from its picture (the text layer has the glyphs, not the layout).
+    @Test func fractionBarsAndOverlinesAreFormulasNotAFigure() throws {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 470, height: 600)
+        let consumer = try #require(CGDataConsumer(data: data as CFMutableData))
+        let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+        context.beginPDFPage(nil)
+        let font = CTFontCreateWithName("Times New Roman" as CFString, 11, nil)
+        func text(_ string: String, _ x: CGFloat, _ y: CGFloat) {
+            context.textPosition = CGPoint(x: x, y: y)
+            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: [.font: font])), context)
+        }
+        func rule(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat) { context.fill(CGRect(x: x, y: y, width: width, height: 0.5)) }
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        text("Questao 4 - Escolha a afirmacao verdadeira considerando o circuito da figura, a", 40, 520)
+        text("funcionar em regime forcado sinusoidal.", 40, 506)
+        // A. −Va + 1/(jωC) Ic + R Ic = 0
+        text("A.  -Va +", 50, 480); rule(64, 489, 10)
+        text("1", 104, 486); rule(98, 484, 22); text("jwC", 98, 474)
+        text("Ic + R Ic = 0", 124, 480); rule(124, 489, 10)
+        // B. Vb = R/(R + jωC) Va
+        text("B.  Vb =", 50, 455); rule(64, 464, 10)
+        text("R", 110, 461); rule(96, 459, 40); text("R + jwC", 96, 449)
+        text("Va", 140, 455); rule(140, 464, 10)
+        // C. Ic = (Va − Vb)/(jωC)
+        text("C.  Ic =", 50, 430); rule(64, 439, 8)
+        text("Va - Vb", 92, 436); rule(90, 434, 40); text("jwC", 100, 424)
+        text("D.  Nenhuma das respostas anteriores", 50, 405)
+        // The circuit, to the right.
+        context.setStrokeColor(CGColor(gray: 0, alpha: 1))
+        context.setLineWidth(1)
+        context.stroke(CGRect(x: 300, y: 410, width: 100, height: 70))
+        context.move(to: CGPoint(x: 350, y: 410)); context.addLine(to: CGPoint(x: 350, y: 480)); context.strokePath()
+        context.endPDFPage()
+        context.closePDF()
+        let document = try #require(PDFDocument(data: data as Data))
+        let page = try #require(document.page(at: 0))
+        let question = try #require(QuestionDetector.questions(on: page).first { $0.label == "4" })
+        let placement = PDFFigureSource.Placement(page: page, pageUnitsPerPoint: 1, place: .identity, residual: 0, anchors: 0)
+        let read = try #require(PDFQuestionRead.make(question, on: page, placement: placement))
+        // Only the circuit is a figure; the options' rules are not.
+        #expect(read.figureBoxes.count == 1)
+        #expect(read.exam.text.contains("Escolha a afirmacao verdadeira"))
+        #expect(read.exam.text.contains("regime forcado sinusoidal"))
+        #expect(read.exam.text.contains("Nenhuma das respostas anteriores"))
+        #expect(read.exam.text.contains("R + jwC"))
+        #expect(read.textIsFlattened)
+        #expect((VectorPage.of(page)?.mathRuleCount(in: question.bounds) ?? 0) >= 3)
+    }
+
+    /// A word underlined in a statement is not a formula.
+    @Test func anUnderlineIsNotAMathRule() throws {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 470, height: 300)
+        let consumer = try #require(CGDataConsumer(data: data as CFMutableData))
+        let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+        context.beginPDFPage(nil)
+        let font = CTFontCreateWithName("Times New Roman" as CFString, 11, nil)
+        context.textPosition = CGPoint(x: 40, y: 200)
+        CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: "1. Indique o que NAO se verifica no circuito.", attributes: [.font: font])), context)
+        context.textPosition = CGPoint(x: 40, y: 186)
+        CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: "Justifique a resposta com calculos.", attributes: [.font: font])), context)
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        context.fill(CGRect(x: 92, y: 198, width: 22, height: 0.5))
+        context.endPDFPage()
+        context.closePDF()
+        let document = try #require(PDFDocument(data: data as Data))
+        let page = try #require(document.page(at: 0))
+        #expect(VectorPage.of(page)?.mathRuleCount(in: CGRect(x: 0, y: 150, width: 470, height: 80)) == 0)
+    }
+
+    /// The real Eletrotecnia paper (Word): question 4 keeps its statement and options and is read from its picture;
+    /// problem 5(a)'s statement starts at "Problema 5", not at the marks table above it.
+    @Test func theCircuitsPaperReadsQuestionFourAndProblemFive() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Tools/TestPDFs/icse-map45.pdf")
+        let document = try #require(PDFDocument(url: url))
+        let page = try #require(document.page(at: 1))
+        let all = QuestionDetector.questions(on: page)
+        let placement = PDFFigureSource.Placement(page: page, pageUnitsPerPoint: 1, place: .identity, residual: 0, anchors: 0)
+        let four = try #require(all.first { $0.label == "4" })
+        let read = try #require(PDFQuestionRead.make(four, on: page, placement: placement))
+        #expect(read.exam.text.contains("Escolha a afirmação verdadeira"))
+        #expect(read.exam.text.contains("regime forçado sinusoidal"))
+        #expect(read.exam.text.contains("Nenhuma das respostas anteriores"))
+        #expect(read.textIsFlattened)
+        #expect(read.figureBoxes.count == 1)
+        let partA = try #require(all.first { $0.label == "5(a)" })
+        let stem = try #require(partA.statementBounds)
+        let stemText = page.selection(for: stem)?.string ?? ""
+        #expect(!stemText.contains("Cotação"))
+        // Clean text stays text.
+        let readA = try #require(PDFQuestionRead.make(partA, on: page, placement: placement))
+        #expect(readA.textIsFlattened == false)
+        // «C = 100 µF»: the Symbol-font µ and comma are drawn but lost from the text layer, so the picture is read.
+        let six = try #require(all.first { $0.label == "6" || $0.label.hasPrefix("6") })
+        #expect((VectorPage.of(page)?.lostCharacterCount(in: PDFQuestionRead.questionArea(of: six, among: all)) ?? 0) > 0)
+        let sixA = try #require(all.first { $0.label == "6(a)" })
+        let readSix = try #require(PDFQuestionRead.make(sixA, on: page, placement: placement))
+        #expect(readSix.textIsFlattened == true)
+    }
+
+    /// ICSE T60, question 4: the circuit beside its options stops at «Secção II»; the heading and the marks table under
+    /// it are not labels of the drawing, so neither the figure nor the model's picture reaches them.
+    @Test func questionFourStopsAtTheSectionHeading() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Tools/TestPDFs/icse-t60.pdf")
+        let document = try #require(PDFDocument(url: url))
+        let page = try #require(document.page(at: 1))
+        let heading = try #require(QuestionDetector.headingBounds(on: page).first)
+        let four = try #require(QuestionDetector.questions(on: page).first { $0.label == "4" })
+        let placement = PDFFigureSource.Placement(page: page, pageUnitsPerPoint: 1, place: .identity, residual: 0, anchors: 0)
+        let read = try #require(PDFQuestionRead.make(four, on: page, placement: placement))
+        #expect(read.hasFigure)
+        #expect(!read.modelRegions.isEmpty)
+        for region in read.modelRegions { #expect(region.minY >= heading.maxY) }
+        let box = try #require(read.figureBoxes.first)
+        let pick = try #require(read.lookup(box))
+        #expect(pick.figure.region.minY >= heading.maxY)
+        #expect(!pick.figure.labels.contains { $0.text.contains("Sec") || $0.rect.maxY < heading.minY })
+    }
 }

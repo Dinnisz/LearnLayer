@@ -268,4 +268,53 @@ struct VectorFigureTests {
         #expect(!figure.labels.contains { $0.text.contains("(a)") || $0.text.contains("(b)") })
         #expect(figure.region.minY > 90)
     }
+
+    /// A CID font maps its codes to the embedded program's glyphs through its CIDToGIDMap stream: a Word subset of
+    /// Wingdings keeps the full font's glyph numbers, so CIDs 4, 5, 6 are «①②③» (glyphs 99–101), not glyphs 4, 5, 6
+    /// (a pencil and scissors).
+    @Test func cidFontsDrawTheGlyphsTheirMapNames() throws {
+        #expect(GlyphFont.glyphIDs(inCIDToGIDMap: Data([0, 0, 0, 99, 0x01, 0x02])) == [0, 99, 258])
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Tools/TestPDFs/icse-t60.pdf")
+        let document = try #require(CGPDFDocument(url as CFURL))
+        let page = try #require(document.page(at: 2))
+        let pageDictionary = try #require(page.dictionary)
+        var resources: CGPDFDictionaryRef?
+        var fonts: CGPDFDictionaryRef?
+        var object: CGPDFObjectRef?
+        var dictionary: CGPDFDictionaryRef?
+        #expect(CGPDFDictionaryGetDictionary(pageDictionary, "Resources", &resources))
+        let resourceDictionary = try #require(resources)
+        #expect(CGPDFDictionaryGetDictionary(resourceDictionary, "Font", &fonts))
+        let fontDictionary = try #require(fonts)
+        // F10 is BCDNEE+Wingdings-Regular, a CID TrueType subset with a CIDToGIDMap stream.
+        #expect(CGPDFDictionaryGetObject(fontDictionary, "F10", &object))
+        let fontObject = try #require(object)
+        #expect(CGPDFObjectGetValue(fontObject, .dictionary, &dictionary))
+        let wingdings = GlyphFont(try #require(dictionary))
+        #expect(wingdings.kind == .cid)
+        for (cid, glyph) in [(4, 99), (5, 100), (6, 101)] {
+            #expect(wingdings.glyphID(ofCID: cid) == glyph)
+            // A circled digit is as wide as it is tall; the pencil and scissors are much wider.
+            let box = try #require(wingdings.glyph(for: cid)?.path.boundingBox)
+            #expect(abs(box.width - box.height) < 0.05)
+        }
+    }
+
+    /// Problem 6's circuit (ICSE T60): its node labels are the Wingdings circled digits, drawn from the PDF's own font.
+    @Test func theCircuitsNodeLabelsAreCircledDigits() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Tools/TestPDFs/icse-t60.pdf")
+        let document = try #require(PDFDocument(url: url))
+        let page = try #require(document.page(at: 1))
+        let six = try #require(QuestionDetector.questions(on: page).first { $0.label == "6" })
+        let placement = PDFFigureSource.Placement(page: page, pageUnitsPerPoint: 1, place: .identity, residual: 0, anchors: 0)
+        let read = try #require(PDFQuestionRead.make(six, on: page, placement: placement))
+        let box = try #require(read.figureBoxes.first)
+        let pick = try #require(read.lookup(box))
+        // Each glyph of a label is a shape of its own; the circled digits are the only near-square glyphs ≥ 6 pt wide.
+        let glyphs = pick.figure.shapes.filter { $0.run != nil }.map(\.bounds)
+        let circles = glyphs.filter { $0.width > 6 && abs($0.width - $0.height) < 0.6 }
+        #expect(circles.count >= 3)
+        // No pencil or scissors: nothing wider than tall by a third among the label glyphs.
+        #expect(!glyphs.contains { $0.width > 6 && $0.width > 1.25 * $0.height })
+    }
 }

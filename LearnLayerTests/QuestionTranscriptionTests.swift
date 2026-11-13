@@ -105,4 +105,29 @@ struct QuestionTranscriptionTests {
         let image = RenderedQuestion.placeholder(size: CGSize(width: 500, height: 200))
         #expect(image.size == CGSize(width: 500, height: 200))
     }
+
+    /// The model's Markdown is never shown as marks: `**…**` is set bold, a pipe table as rows of cells.
+    @Test func boldMarksAreSetBoldNotShown() throws {
+        let markup = RenderedQuestion.markup("Recorrendo **ao método dos nós**, com **três** equações e $x**2$ ____.")
+        #expect(markup.text == "Recorrendo ao método dos nós, com três equações e $x**2$ ____.")
+        let text = markup.text as NSString
+        #expect(markup.bold.map { text.substring(with: $0) } == ["ao método dos nós", "três"])
+        #expect(!markup.hasTable)
+        let question = QuestionTranscription(blocks: [.init(type: "text", text: "Use **os sentidos das correntes definidos na figura.**")])
+        let rendered = try #require(RenderedQuestion.make(question, picture: nil, detected: [], width: 480, pictureWidth: 480))
+        #expect(!rendered.plainText.contains("*"))
+        #expect(!rendered.rects(ofQuote: "os sentidos das correntes").isEmpty)
+    }
+
+    @Test func aPipeTableIsRowsOfCellsWithNoPipesOrRules() throws {
+        let markup = RenderedQuestion.markup("Cotações:\n| Problema | 5 a) | 6 |\n| --- | :---: | --- |\n| Cotação | 1,5 | 3 |")
+        #expect(markup.hasTable)
+        #expect(markup.text == "Cotações:\nProblema\t5 a)\t6\nCotação\t1,5\t3")
+        let font = NSFont.systemFont(ofSize: 18)
+        #expect(RenderedQuestion.tabStops(forRowsIn: markup.text, font: font, inner: 460).count == 2)
+        let question = QuestionTranscription(blocks: [.init(type: "text", text: "| Problema | 5 a) |\n|---|---|\n| Cotação | 1,5 |")])
+        let rendered = try #require(RenderedQuestion.make(question, picture: nil, detected: [], width: 480, pictureWidth: 480))
+        #expect(!rendered.plainText.contains("|"))
+        #expect(!rendered.plainText.contains("---"))
+    }
 }
