@@ -328,6 +328,28 @@ struct PDFQuestionReadTests {
         #expect(readSix.textIsFlattened == true)
     }
 
+    /// 1.º Teste Modelo de Electromagnetismo e Óptica (LaTeX, T1-encoded Type 3 fonts with no ToUnicode map): the «fi»
+    /// ligatures (code 0x1C) vanish from the text layer («por um o condutor», «superciais»), so question I.1 is read
+    /// from its picture. The synthetic page, drawn with a plain font, loses nothing.
+    @Test func ligaturesWithNoToUnicodeSendTheQuestionToItsPicture() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Tools/TestPDFs/teste-modelo-eo.pdf")
+        let document = try #require(PDFDocument(url: url))
+        let page = try #require(document.page(at: 0))
+        let all = QuestionDetector.questions(on: page)
+        guard let one = all.first(where: { $0.label == "I.1" }) else {
+            Issue.record("labels: \(all.map(\.label))")
+            return
+        }
+        let area = PDFQuestionRead.questionArea(of: one, among: all)
+        #expect((VectorPage.of(page)?.lostCharacterCount(in: area) ?? 0) > 0)
+        let placement = PDFFigureSource.Placement(page: page, pageUnitsPerPoint: 1, place: .identity, residual: 0, anchors: 0)
+        let read = try #require(PDFQuestionRead.make(one, on: page, placement: placement))
+        #expect(read.textIsFlattened == true)
+
+        let clean = try #require(try self.document().page(at: 0))
+        #expect(VectorPage.of(clean)?.lostCharacterCount(in: clean.bounds(for: .mediaBox)) == 0)
+    }
+
     /// ICSE T60, question 4: the circuit beside its options stops at «Secção II»; the heading and the marks table under
     /// it are not labels of the drawing, so neither the figure nor the model's picture reaches them.
     @Test func questionFourStopsAtTheSectionHeading() throws {

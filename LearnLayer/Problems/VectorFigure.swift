@@ -202,6 +202,10 @@ nonisolated final class VectorPage: @unchecked Sendable {
     fileprivate(set) var runs: [VectorFigure.Run] = []
     /// Where text was shown that no outline could be had for.
     fileprivate(set) var unrenderedText: [CGPoint] = []
+    /// Where a simple font with no ToUnicode map showed a control code (0x00–0x1F): T1-encoded TeX fonts put the
+    /// ligatures there (0x1C fi, 0x1D fl…), and the text layer drops them without a trace («superciais»).
+    /// Recorded whether or not the glyph has an outline (a Type 3 glyph may have none).
+    fileprivate(set) var lostGlyphs: [CGPoint] = []
     let isRotated: Bool
     private let page: PDFPage
 
@@ -701,6 +705,10 @@ private nonisolated final class ContentReader {
                     index += 1
                     if font.kind == .cid, index < codes.count { code = code << 8 | Int(codes[index]); index += 1 }
                     let glyph = font.glyph(for: code)
+                    if font.kind != .cid, !font.hasToUnicode, code < 0x20 {
+                        let unit = CGAffineTransform(scaleX: fontSize * horizontalScale, y: fontSize)
+                        owner.lostGlyphs.append(CGPoint(x: 0.25, y: 0.3).applying(unit.concatenating(tm).concatenating(state.ctm)))
+                    }
                     if code != 32, font.mapsToPrivateUse(code) || glyph?.character?.unicodeScalars.contains(where: Self.isPrivateUse) == true {
                         unmapped += 1
                     }
@@ -808,6 +816,8 @@ nonisolated final class GlyphFont: @unchecked Sendable {
     }
 
     let kind: Kind
+    /// The font dictionary has a ToUnicode stream.
+    private(set) var hasToUnicode = false
     private var widths: [Int: CGFloat] = [:]
     private var defaultWidth: CGFloat = 0.5
     private var embedded: CTFont?
@@ -869,6 +879,7 @@ nonisolated final class GlyphFont: @unchecked Sendable {
         }
         var toUnicode: CGPDFStreamRef?
         if CGPDFDictionaryGetStream(dictionary, "ToUnicode", &toUnicode), let toUnicode {
+            hasToUnicode = true
             var format = CGPDFDataFormat.raw
             if let data = CGPDFStreamCopyData(toUnicode, &format), format == .raw {
                 privateUseCodes = Self.privateUseCodes(inCMap: String(decoding: data as Data, as: UTF8.self))
