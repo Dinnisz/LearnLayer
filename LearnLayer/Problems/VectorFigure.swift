@@ -839,6 +839,7 @@ nonisolated final class GlyphFont: @unchecked Sendable {
                CGPDFArrayGetDictionary(descendants, 0, &descendant), let descendant {
                 descriptorOwner = descendant
                 readCIDWidths(descendant)
+                readCIDToGIDMap(descendant)
             }
         } else if kind == .simple {
             readSimpleWidths(dictionary)
@@ -966,6 +967,46 @@ nonisolated final class GlyphFont: @unchecked Sendable {
         }
     }
 
+    /// The glyph of the embedded program each CID shows, when the font maps them with a stream (a Word subset of
+    /// Wingdings keeps the full font's glyph numbers: CID 3 is glyph 99, «①»). Nil: the identity.
+    private var cidToGID: [Int]?
+    /// The font names a CIDToGIDMap that can't be read: no CID can be drawn (a wrong glyph is worse than none).
+    private var cidMapUnreadable = false
+
+    private func readCIDToGIDMap(_ descendant: CGPDFDictionaryRef) {
+        var object: CGPDFObjectRef?
+        guard CGPDFDictionaryGetObject(descendant, "CIDToGIDMap", &object), let object else { return }
+        var stream: CGPDFStreamRef?
+        if CGPDFObjectGetValue(object, .stream, &stream), let stream {
+            var format = CGPDFDataFormat.raw
+            guard let data = CGPDFStreamCopyData(stream, &format) as Data?, format == .raw, data.count >= 2 else {
+                cidMapUnreadable = true
+                return
+            }
+            cidToGID = Self.glyphIDs(inCIDToGIDMap: data)
+            return
+        }
+        var name: UnsafePointer<CChar>?
+        if CGPDFObjectGetValue(object, .name, &name), let name, String(cString: name) == "Identity" { return }
+        cidMapUnreadable = true
+    }
+
+    /// A CIDToGIDMap stream's glyph numbers, two bytes each (big-endian), indexed by CID.
+    static func glyphIDs(inCIDToGIDMap data: Data) -> [Int] {
+        let bytes = [UInt8](data)
+        return stride(from: 0, to: bytes.count - 1, by: 2).map { Int(bytes[$0]) << 8 | Int(bytes[$0 + 1]) }
+    }
+
+    /// The glyph of the embedded program a CID shows; nil when the font's map can't say.
+    func glyphID(ofCID code: Int) -> Int? {
+        if cidMapUnreadable { return nil }
+        guard let cidToGID else { return code }
+        guard code >= 0, code < cidToGID.count else { return nil }
+        let glyph = cidToGID[code]
+        // Glyph 0 is .notdef: the CID has no glyph.
+        return glyph == 0 && code != 0 ? nil : glyph
+    }
+
     func width(of code: Int) -> CGFloat { widths[code] ?? defaultWidth }
 
     /// The outline of the glyph a character code shows, in em units (y up); nil when none can be had.
@@ -980,8 +1021,9 @@ nonisolated final class GlyphFont: @unchecked Sendable {
         switch kind {
         case .type3: return nil
         case .cid:
-            guard let embedded, code < CTFontGetGlyphCount(embedded) else { return nil }
-            return outline(of: CGGlyph(code), in: embedded, character: nil)
+            // A CID is a glyph of the embedded program only through the font's CIDToGIDMap (identity when it has none).
+            guard let embedded, let glyph = glyphID(ofCID: code), glyph < CTFontGetGlyphCount(embedded) else { return nil }
+            return outline(of: CGGlyph(glyph), in: embedded, character: nil)
         case .simple:
             if code == 32 || code == 160 { return Glyph(path: CGMutablePath(), character: " ") }
             if isSymbolic || embedded != nil && isSymbolic, let embedded {
