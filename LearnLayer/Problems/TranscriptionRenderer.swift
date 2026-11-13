@@ -529,6 +529,15 @@ final class RenderedQuestion {
         plain: inout String,
         items: inout [RenderedEntry]
     ) {
+        // The model's Markdown is never shown as marks: `**bold**` is set bold, a pipe table as rows on tab stops.
+        let markup = Self.markup(text)
+        let text = markup.text
+        var paragraph = paragraph
+        if markup.hasTable, let style = paragraph.mutableCopy() as? NSMutableParagraphStyle {
+            style.tabStops = Self.tabStops(forRowsIn: text, font: font, inner: inner)
+            style.defaultTabInterval = 0
+            paragraph = style
+        }
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white, .paragraphStyle: paragraph]
         let storage = NSTextStorage()
         var pieces: [(plain: NSRange, attributed: NSRange)] = []
@@ -563,6 +572,16 @@ final class RenderedQuestion {
             }
         }
         guard storage.length > 0 else { return }
+        if !markup.bold.isEmpty {
+            let bold = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
+            for piece in pieces where piece.plain.length == piece.attributed.length {
+                for range in markup.bold {
+                    guard let shared = range.intersection(piece.plain), shared.length > 0 else { continue }
+                    let at = NSRange(location: piece.attributed.location + shared.location - piece.plain.location, length: shared.length)
+                    storage.addAttribute(.font, value: bold, range: at)
+                }
+            }
+        }
         italicizePartLabel(in: storage, font: font)
         let layout = NSLayoutManager()
         let container = NSTextContainer(size: CGSize(width: inner, height: .greatestFiniteMagnitude))
@@ -580,6 +599,85 @@ final class RenderedQuestion {
         ))
     }
 
+}
+
+// MARK: Markdown in a paragraph
+
+extension RenderedQuestion {
+    /// A paragraph with the Markdown the model may write taken out: its words, where `**…**` made them bold, and a
+    /// pipe table's rows as cells joined by tabs (its `| --- |` rule dropped). `__` is left alone: it is a blank to fill.
+    struct Markup: Equatable {
+        var text: String
+        /// Bold spans, in `text` (UTF-16).
+        var bold: [NSRange]
+        var hasTable: Bool
+    }
+
+    nonisolated static func markup(_ source: String) -> Markup {
+        // A table: lines that start with a pipe and have another one; the rule under its header is not a row.
+        var lines: [String] = []
+        var hasTable = false
+        for line in source.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("|"), trimmed.dropFirst().contains("|") else { lines.append(line); continue }
+            hasTable = true
+            var cells = trimmed.dropFirst()
+            if cells.hasSuffix("|") { cells = cells.dropLast() }
+            let row = cells.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+            if row.allSatisfy({ cell in !cell.isEmpty && cell.allSatisfy { "-:".contains($0) } && cell.contains("-") }) { continue }
+            lines.append(row.joined(separator: "\t"))
+        }
+        let joined = lines.joined(separator: "\n")
+        // Bold marks outside `$…$` (a `**` is never LaTeX).
+        var text = ""
+        var bold: [NSRange] = []
+        var open: Int?
+        var inMath = false
+        var index = joined.startIndex
+        while index < joined.endIndex {
+            let character = joined[index]
+            if character == "$" { inMath.toggle() }
+            let next = joined.index(after: index)
+            if !inMath, character == "*", next < joined.endIndex, joined[next] == "*" {
+                let at = (text as NSString).length
+                if let start = open {
+                    if at > start { bold.append(NSRange(location: start, length: at - start)) }
+                    open = nil
+                } else { open = at }
+                index = joined.index(after: next)
+                continue
+            }
+            text.append(character)
+            index = next
+        }
+        return Markup(text: text, bold: bold, hasTable: hasTable)
+    }
+
+    /// Tab stops that line up the cells of the paragraph's table rows: each column as wide as its widest cell, or
+    /// the width shared evenly when they don't fit.
+    static func tabStops(forRowsIn text: String, font: NSFont, inner: CGFloat) -> [NSTextTab] {
+        let rows = text.components(separatedBy: "\n").filter { $0.contains("\t") }.map { $0.components(separatedBy: "\t") }
+        let columns = rows.map(\.count).max() ?? 0
+        guard columns > 1 else { return [] }
+        let gap: CGFloat = 16
+        var widths = [CGFloat](repeating: 0, count: columns)
+        for row in rows {
+            for (column, cell) in row.enumerated() {
+                widths[column] = max(widths[column], ceil((cell as NSString).size(withAttributes: [.font: font]).width))
+            }
+        }
+        var stops: [NSTextTab] = []
+        if widths.reduce(0, +) + gap * CGFloat(columns - 1) <= inner {
+            var x: CGFloat = 0
+            for width in widths.dropLast() {
+                x += width + gap
+                stops.append(NSTextTab(textAlignment: .left, location: x))
+            }
+        } else {
+            for column in 1..<columns { stops.append(NSTextTab(textAlignment: .left, location: inner * CGFloat(column) / CGFloat(columns))) }
+        }
+        return stops
+    }
 }
 
 fileprivate struct SpanBounds {

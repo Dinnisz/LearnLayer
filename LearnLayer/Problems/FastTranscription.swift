@@ -19,7 +19,7 @@ private let fastLog = Logger(subsystem: "si.learnlayer.LearnLayer", category: "Q
 enum FastTranscription {
     /// Chosen on price and latency among the Qwen vision models on OpenRouter (October 2026).
     static let model = "qwen/qwen3.8-flash"
-    static let promptVersion = "fq4"
+    static let promptVersion = "fq5"
 
     // Timing knobs. A question's blocks fit well inside `maxTokens`; `timeout` is the first request's own limit
     // (short, so a stalled provider leaves time for the retry elsewhere), `placeholderLimit` how long the soft
@@ -329,7 +329,9 @@ enum FastTranscription {
     You transcribe an exam question from a picture, faithfully and fast. Reply with one JSON object \
     {"question": [...]}: blocks in reading order, each {"type", "text", "box", "caption"}.
     Transcribe only what is in the picture(s), all of it and nothing more: never add a part, an option or \
-    a line that is not printed there. Keep every word exactly as printed, in its language: a Portuguese \
+    a line that is not printed there. Transcribe only the question: a section heading ("Secção II"), a marks \
+    table, instructions or the next question that the picture also shows are not part of it. No Markdown: no \
+    **bold**, no # headings, no | tables |; plain text, with $…$ only where the format below allows it. Keep every word exactly as printed, in its language: a Portuguese \
     "sen", "arcsen", "tg" or "cotg" stays "sen", "arcsen", "tg", "cotg" (in LaTeX \\operatorname{sen}, \
     \\operatorname{arcsen}), never "sin", "arcsin" or "arcsec".
     - "text": a paragraph, an option ("A) …") or a heading, as printed, in the language it is printed \
