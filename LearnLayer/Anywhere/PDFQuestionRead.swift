@@ -145,7 +145,8 @@ nonisolated struct PDFQuestionRead {
 
     /// Text the PDF's text layer garbled or flattened: read from the picture instead.
     static func needsPicture(_ text: String) -> Bool {
-        FlattenedMath.looksFlattened(text) || TextLayerMath.looksGarbled(text)
+        // A combining overline (a phasor «V̄a», a mean) from a Word equation: plain text can't carry it.
+        FlattenedMath.looksFlattened(text) || TextLayerMath.looksGarbled(text) || text.unicodeScalars.contains { $0.value == 0x305 }
     }
 
     // MARK: Reading
@@ -210,11 +211,12 @@ nonisolated struct PDFQuestionRead {
     static func question(at click: CGPoint, on page: PDFPage) -> ExamQuestion? {
         let all = QuestionDetector.questions(on: page)
         let typical = typicalLabelHeight(all)
+        let headings = QuestionDetector.headingBounds(on: page)
         let partLabels = partLabelBoxes(on: page).map { lineBox($0, typical: typical) }
         let areas = all.map { question -> (question: ExamQuestion, area: CGRect, grid: Bool) in
             let grid = question.label != question.group && !isGroupStem(question, among: all)
                 && isInGrid(lineBox(question.labelBounds, typical: typical), typical: typical, labels: partLabels)
-            return (question, questionArea(of: question, among: all, on: page), grid)
+            return (question, questionArea(of: question, among: all, on: page, headings: headings), grid)
         }
         let nearby = areas.filter { $0.area.insetBy(dx: -60, dy: -4).contains(click) }
         if nearby.contains(where: \.grid) {
@@ -252,7 +254,10 @@ nonisolated struct PDFQuestionRead {
     /// Where a question is on the page: from just under its label to just above the next label of its column
     /// (or where its own text ends), across the column. The detector's box follows the order the text is stored
     /// in, which for a figure's labels is not the order they are printed in.
-    static func questionArea(of question: ExamQuestion, among all: [ExamQuestion], on page: PDFPage? = nil) -> CGRect {
+    /// A group heading printed below the label in its column ("Secção II" and its marks table) ends the area too.
+    static func questionArea(
+        of question: ExamQuestion, among all: [ExamQuestion], on page: PDFPage? = nil, headings: [CGRect] = []
+    ) -> CGRect {
         let typical = typicalLabelHeight(all)
         let label = lineBox(question.labelBounds, typical: typical)
         var top = label.maxY + 3
@@ -266,8 +271,12 @@ nonisolated struct PDFQuestionRead {
         var bottom = column.map { lineBox($0.labelBounds, typical: typical).maxY + 2 }.max() ?? ownEnd
         // The last question ends where the paper does ("FIM", "COTAÇÕES"), not at the marking table under it.
         if let page, let end = endMarkTop(on: page, below: top), end > bottom { bottom = end + 2 }
-        let floor = min(bottom, top - 10)
         var right = max(question.bounds.maxX, all.filter { abs($0.labelBounds.minX - label.minX) < 60 }.map(\.bounds.maxX).max() ?? 0)
+        for heading in headings where heading.maxY < label.minY && heading.maxY > bottom
+            && heading.maxX > label.minX - 6 && heading.minX < right {
+            bottom = heading.maxY + 1
+        }
+        let floor = min(bottom, top - 10)
         if wholeGroup {
             right = max(right, all.filter { $0.group == question.group }.map(\.bounds.maxX).max() ?? right)
         } else {
@@ -501,7 +510,9 @@ nonisolated struct PDFQuestionRead {
     }
 
     static func make(_ question: ExamQuestion, on page: PDFPage, placement: PDFFigureSource.Placement) -> PDFQuestionRead? {
-        let area = questionArea(of: question, among: QuestionDetector.questions(on: page), on: page)
+        let area = questionArea(
+            of: question, among: QuestionDetector.questions(on: page), on: page, headings: QuestionDetector.headingBounds(on: page)
+        )
         guard area.width > 20, area.height > 8 else { return nil }
         let vectors = VectorPage.of(page)
         // Figures: what the page draws in the question's area, whole with the labels that belong to it.
@@ -529,7 +540,8 @@ nonisolated struct PDFQuestionRead {
         let own = isGroupStem(question, among: QuestionDetector.questions(on: page))
             ? groupStatement(of: question, in: area, on: page, minus: figureRects)
             : statement(in: area, fallback: question.text, on: page, minus: figureRects + stemFigures)
-        let stemText = stem.map { statement(in: $0, fallback: "", on: page, minus: stemFigures + figureRects) } ?? ""
+        let stemText = stem.map { statement(in: $0, fallback: "", on: page, minus: stemFigures + figureRects) }
+            ?? carriedStem(of: question, on: page) ?? ""
         let text = stemText.isEmpty ? own : stemText + "\n" + own
         var blocks = blocks(of: own, figures: [])
         let shares = figureRects.map { share(of: $0, in: area) }
@@ -544,14 +556,17 @@ nonisolated struct PDFQuestionRead {
         if !stemText.isEmpty { blocks = stemBlocks + blocks }
 
         let scale = 1 / max(placement.pageUnitsPerPoint, 0.01)
-        // Also read from the picture: a text layer with maths debris or figure labels in it, and a stem whose
-        // drawing has no place among the blocks of the part's area.
+        // Fraction bars and overlines drawn in the lines of text: the text layer has their glyphs, not their layout.
+        let ownRules = (vectors?.mathRuleCount(in: area) ?? 0) > 0
+        let stemRules = stem.map { (vectors?.mathRuleCount(in: $0) ?? 0) > 0 } ?? false
+        // Also read from the picture: a text layer with maths debris or figure labels in it, a formula set with
+        // rules, and a stem whose drawing has no place among the blocks of the part's area.
         // A power or an index the text layer set on the line («x2» for x², a fraction's «x2 −1» under «x−1») is
         // never typeset as it is: what the page draws raised or lowered is read from the picture.
         let ownLostScripts = hasLostScripts(in: area, on: page)
         let ownScripts = ownLostScripts || isStackedFormula(own)
         let stemScripts = stem.map { hasLostScripts(in: $0, on: page) } ?? false
-        let flattened = needsPicture(text) || !stemFigures.isEmpty || ownScripts || stemScripts
+        let flattened = needsPicture(text) || ownRules || stemRules || !stemFigures.isEmpty || ownScripts || stemScripts
         let clean = ExamQuestion(
             label: question.label, group: question.group, pageIndex: question.pageIndex, labelBounds: question.labelBounds,
             bounds: area, text: text, groupText: question.groupLabels.count > 1 ? question.groupText : text,
@@ -573,10 +588,10 @@ nonisolated struct PDFQuestionRead {
         let images = figureRects.isEmpty && !flattened ? [] : regions.compactMap { PageImage.jpeg(of: $0, on: page, margin: 0, acrossPage: false) }
         // Each region's own words, where they are clean: the statement's (with no drawing of its own), the part's.
         var cleanTexts: [QuestionTranscription?] = []
-        if !stemText.isEmpty {
-            cleanTexts.append(needsPicture(stemText) || !stemFigures.isEmpty || stemScripts ? nil : QuestionTranscription(blocks: stemBlocks))
+        if stem != nil, !stemText.isEmpty {
+            cleanTexts.append(needsPicture(stemText) || stemRules || !stemFigures.isEmpty || stemScripts ? nil : QuestionTranscription(blocks: stemBlocks))
         }
-        cleanTexts.append(needsPicture(own) || ownScripts ? nil : QuestionTranscription(blocks: ownBlocks))
+        cleanTexts.append(needsPicture(own) || ownRules || ownScripts ? nil : QuestionTranscription(blocks: ownBlocks))
         var read = PDFQuestionRead(
             exam: clean, transcription: QuestionTranscription(blocks: blocks), figureBoxes: shares, screenFrame: screen, lookup: lookup,
             picture: figureRects.isEmpty ? nil : render(area, on: page),
@@ -653,8 +668,24 @@ nonisolated struct PDFQuestionRead {
     /// clicked question's own area with its figures. No margin, so a sibling part or the next question's first line,
     /// a few points away, is not in the picture for the model to read as part of this one.
     static func modelRegions(stem: CGRect?, area: CGRect, figures: [CGRect]) -> [CGRect] {
-        let own = figures.reduce(area) { $0.union($1) }
+        var own = figures.reduce(area) { $0.union($1) }
+        // Less than a line between the statement and the part (the first part, right under it): the part starts
+        // where the statement ends, so a label whose box is short (bold "a)" of a Type 1 font) doesn't have the
+        // top of its line cut off under "Considere o circuito da figura." (Eletrotecnia, problem 5).
+        if let stem, stem.minY > own.maxY, stem.minY - own.maxY <= 14 {
+            own = CGRect(x: own.minX, y: own.minY, width: own.width, height: stem.minY - own.minY)
+        }
         return [stem, own].compactMap { $0 }
+    }
+
+    /// The words of a part's shared statement when it is printed on the page before (a group's heading and
+    /// statement at the foot of page 1, its items at the top of page 2): sent with the part, which can't be
+    /// solved without its data. Nil when the statement is on this page, or there is none.
+    static func carriedStem(of question: ExamQuestion, on page: PDFPage) -> String? {
+        guard question.label != question.group, let index = question.statementPageIndex, let bounds = question.statementBounds,
+              let previous = page.document?.page(at: index) else { return nil }
+        let text = statement(in: bounds, fallback: "", on: previous, minus: [])
+        return text.isEmpty ? nil : text
     }
 
     /// Where a part's shared statement is printed above it on the same page ("3. Considere a função f definida
