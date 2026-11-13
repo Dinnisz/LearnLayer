@@ -134,7 +134,7 @@ extension QuestionSession {
         lessonLoading = true
         // A circuit or a solid is taught on its 3D figure too when it is already on its way: waited
         // for 2 s at most, never asked for here (the lesson is still useful without it).
-        if FigureTopic.wants3D(question.groupText), mode == .solution {
+        if FigureTopic.wants3D(question.figureTopicText), mode == .solution {
             for _ in 0..<10 where illustrationState == .loading && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
         }
         let request = lessonRequest(source: source, doubt: doubt)

@@ -98,4 +98,29 @@ struct FigureTopicTests {
         #expect(!FigureTopic.wants3D("Um gás ocupa um volume de 2 L à pressão de 1 atm."))
         #expect(!FigureTopic.wants3D("Calcule a área da superfície lateral do cilindro."))
     }
+
+    /// 1.º Teste Modelo EO, Grupo I: four separate questions. Question 4's capacitor is not question 1's, so the two
+    /// spheres are not asked for as a 3D circuit; a group whose statement holds the circuit still is one.
+    @Test func aSiblingQuestionDoesNotChooseTheFigure() {
+        let group = """
+        Grupo I Questões rápidas (4 val.)
+        1. Duas esferas condutoras, de raios a e 2a, são ligadas por um fio condutor fino.
+        2. Um dipolo eléctrico é formado por +q e −q a uma distância d.
+        4. Um condensador C carregado a V0 é ligado em paralelo a um condensador igual, descarregado.
+        """
+        let one = "1. Duas esferas condutoras, de raios a e 2a, são ligadas por um fio condutor fino."
+        #expect(FigureTopic.wants3D(group))
+        let text = FigureTopic.topicText(groupText: group, ownText: one, groupLabels: ["I.1", "I.2", "I.4"])
+        #expect(!FigureTopic.wants3D(text))
+        let kirchhoff = """
+        Grupo VI Leis de Kirchhoff (2 val.)
+        O ramo 1 tem a bateria V1 = 12 V em série com R1 = 2 Ω; o ramo 2 tem apenas R3 = 3 Ω.
+        1. (0,75) Escreva a lei dos nós.
+        2. (0,75) Determine i1, i2, i3.
+        """
+        let partTwo = FigureTopic.topicText(groupText: kirchhoff, ownText: "2. (0,75) Determine i1, i2, i3.", groupLabels: ["VI.1", "VI.2"])
+        #expect(FigureTopic.isCircuit(partTwo))
+        // A lone question is read whole.
+        #expect(FigureTopic.topicText(groupText: group, ownText: one, groupLabels: ["I.1"]) == group)
+    }
 }
