@@ -253,6 +253,18 @@ nonisolated final class VectorPage: @unchecked Sendable {
         // Labels sit on or beside the drawing; a word further out is the statement's (the end of a line, say).
         var drawing = CGRect.null
         for index in taken { drawing = drawing.union(shapes[index].bounds) }
+        // A group heading ("Secção II") printed just under a drawing is not one of its labels: taking it would grow
+        // the figure across the heading into what follows it (the marks table of the next section).
+        // Nor is anything on its far side: a cell of that table is not a name beside the drawing.
+        func isHeading(_ index: Int) -> Bool {
+            let rect = runs[index].rect
+            return headingRects.contains { heading in
+                if heading.insetBy(dx: -2, dy: -2).contains(CGPoint(x: rect.midX, y: rect.midY)) { return true }
+                guard !drawing.isNull else { return false }
+                return (heading.maxY <= drawing.minY + 1 && heading.minY >= rect.maxY - 1)
+                    || (heading.minY >= drawing.maxY - 1 && heading.maxY <= rect.minY + 1)
+            }
+        }
         func isShortLabel(_ run: VectorFigure.Run) -> Bool {
             run.glyphs > 0 && run.glyphs <= 10 && run.text.split(separator: " ").count <= 2
         }
@@ -274,7 +286,7 @@ nonisolated final class VectorPage: @unchecked Sendable {
         }
         var inside = runs.indices.filter { index in
             let rect = runs[index].rect
-            guard loose.contains(CGPoint(x: rect.midX, y: rect.midY)) else { return false }
+            guard !isHeading(index), loose.contains(CGPoint(x: rect.midX, y: rect.midY)) else { return false }
             return drawing.isNull || rect.intersects(drawing.insetBy(dx: -(2.2 * rect.height + 4), dy: -(2.2 * rect.height + 4)))
         }
         // The Mac's box can stop short of a terminal name or a value at the edge ("a", "b", "2 kΩ", its Ω a run
@@ -286,7 +298,7 @@ nonisolated final class VectorPage: @unchecked Sendable {
             var grew = true
             while grew {
                 grew = false
-                for index in runs.indices where !have.contains(index) && isShortLabel(runs[index]) {
+                for index in runs.indices where !have.contains(index) && isShortLabel(runs[index]) && !isHeading(index) {
                     let rect = runs[index].rect
                     // A name may sit a little further out when it is beside the drawing (a signal name left of its waveform);
                     // one above or below it, or of two words, is the statement's. Beside means level with the drawing:
@@ -306,7 +318,7 @@ nonisolated final class VectorPage: @unchecked Sendable {
             // A legend: a column of short lines (values of the parts) right of the drawing, level with it.
             let legend = runs.indices.filter { index in
                 let rect = runs[index].rect
-                guard !have.contains(index), runs[index].glyphs > 0, runs[index].glyphs <= 14, !isPartOfTextRow(index) else { return false }
+                guard !have.contains(index), !isHeading(index), runs[index].glyphs > 0, runs[index].glyphs <= 14, !isPartOfTextRow(index) else { return false }
                 let beside = rect.minX >= drawing.maxX && rect.minX - drawing.maxX < 90
                 return beside && rect.midY >= drawing.minY - rect.height && rect.midY <= drawing.maxY + rect.height
             }
@@ -347,6 +359,9 @@ nonisolated final class VectorPage: @unchecked Sendable {
         for label in labels { grown = grown.union(label.rect) }
         return VectorFigure(shapes: kept, labels: labels, region: grown, rasterShare: share, unreadableWords: missing)
     }
+
+    /// Where the page prints a group heading ("Grupo II", "Secção II").
+    private lazy var headingRects: [CGRect] = QuestionDetector.headingBounds(on: page)
 
     /// The text lines of the page as boxes (runs on one row, joined), whatever their font encodes: where the glyphs
     /// are is known even when what they say is not.

@@ -193,7 +193,7 @@ enum QuestionDetector {
         }
     }
 
-    private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PART|Part|Secção|Seção|SECÇÃO|SEÇÃO|Section|SECTION)\s+([IVX]+|[A-D])\b|^[ \t]*([IVX]+)\s+-\s"#)
+    nonisolated private static let headingPattern = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PART|Part|Secção|Seção|SECÇÃO|SEÇÃO|Section|SECTION)\s+([IVX]+|[A-D])\b|^[ \t]*([IVX]+)\s+-\s"#)
     /// The marking scheme at the end of a paper ("COTAÇÕES"): a table of labels, not questions.
     private static let scoresPattern = try! NSRegularExpression(pattern: #"COTAÇÕES|Cotação \(em pontos\)|Cotações"#)
     /// Page footers ("Prova 715.V1/1.ª F. • Página 5/ 15"), left out of a question's text.
@@ -658,7 +658,7 @@ enum QuestionDetector {
     }
 
     /// Where each group heading ("Grupo II", "Secção II") is printed on `page`.
-    static func headingBounds(on page: PDFPage) -> [CGRect] {
+    nonisolated static func headingBounds(on page: PDFPage) -> [CGRect] {
         guard let raw = page.string else { return [] }
         return headingPattern.matches(in: raw, range: NSRange(location: 0, length: (raw as NSString).length)).compactMap { match in
             guard let bounds = page.selection(for: match.range)?.bounds(for: page), !bounds.isNull, !bounds.isEmpty else { return nil }

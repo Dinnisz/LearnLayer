@@ -327,4 +327,23 @@ struct PDFQuestionReadTests {
         let readSix = try #require(PDFQuestionRead.make(sixA, on: page, placement: placement))
         #expect(readSix.textIsFlattened == true)
     }
+
+    /// ICSE T60, question 4: the circuit beside its options stops at «Secção II»; the heading and the marks table under
+    /// it are not labels of the drawing, so neither the figure nor the model's picture reaches them.
+    @Test func questionFourStopsAtTheSectionHeading() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Tools/TestPDFs/icse-t60.pdf")
+        let document = try #require(PDFDocument(url: url))
+        let page = try #require(document.page(at: 1))
+        let heading = try #require(QuestionDetector.headingBounds(on: page).first)
+        let four = try #require(QuestionDetector.questions(on: page).first { $0.label == "4" })
+        let placement = PDFFigureSource.Placement(page: page, pageUnitsPerPoint: 1, place: .identity, residual: 0, anchors: 0)
+        let read = try #require(PDFQuestionRead.make(four, on: page, placement: placement))
+        #expect(read.hasFigure)
+        #expect(!read.modelRegions.isEmpty)
+        for region in read.modelRegions { #expect(region.minY >= heading.maxY) }
+        let box = try #require(read.figureBoxes.first)
+        let pick = try #require(read.lookup(box))
+        #expect(pick.figure.region.minY >= heading.maxY)
+        #expect(!pick.figure.labels.contains { $0.text.contains("Sec") || $0.rect.maxY < heading.minY })
+    }
 }
