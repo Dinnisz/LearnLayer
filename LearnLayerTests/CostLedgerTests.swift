@@ -53,7 +53,71 @@ struct CostLedgerTests {
         try? FileManager.default.removeItem(at: url)
     }
 
+    @Test func theServedModelIsReadFromTheReply() {
+        let body = Data(#"{"id":"gen-1","model":"anthropic/claude-sonnet-5.5","provider":"Anthropic","usage":{"cost":0.0473465}}"#.utf8)
+        #expect(ReportedUsage.servedModel(responseBody: body) == "anthropic/claude-sonnet-5.5")
+        #expect(ReportedUsage.servedModel(responseBody: Data(#"{"usage":{}}"#.utf8)) == nil)
+        #expect(ReportedUsage.servedModel(responseBody: Data(#"{"model":"  "}"#.utf8)) == nil)
+    }
+
+    @Test func aDatedOrVariantIdIsTheSameModel() {
+        #expect(!ServedModel.differs(requested: haiku, served: haiku))
+        #expect(!ServedModel.differs(requested: haiku, served: "Anthropic/Claude-Haiku-5.5-20261001"))
+        #expect(!ServedModel.differs(requested: haiku, served: "anthropic/claude-haiku-5.5:batch"))
+        #expect(!ServedModel.differs(requested: haiku, served: nil))
+        #expect(ServedModel.differs(requested: haiku, served: "anthropic/claude-sonnet-5.5"))
+        #expect(ServedModel.differs(requested: haiku, served: "google/gemini-3.8-flash"))
+    }
+
+    @Test func aMissingCostIsPricedAtTheServedModel() {
+        let sonnet = "anthropic/claude-sonnet-5.5"
+        #expect(ServedModel.pricing(requested: haiku, served: sonnet) == sonnet)
+        #expect(ServedModel.pricing(requested: haiku, served: haiku + "-20261001") == haiku)
+        // An id the table does not know keeps the requested rate, not the Sonnet fallback.
+        #expect(ServedModel.pricing(requested: haiku, served: "acme/new-model") == haiku)
+    }
+
+    @Test func aLineWrittenBeforeTheServedModelStillReads() throws {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let old = #"{"cost":0.0473465,"date":"2026-11-13T11:11:25Z","model":"anthropic\/claude-haiku-5.5","tokens":12290}"#
+        let entry = try decoder.decode(UsageEntry.self, from: Data(old.utf8))
+        #expect(entry.model == haiku)
+        #expect(entry.requested == nil && entry.served == nil && entry.mismatch == nil)
+    }
+
     #if DEBUG
+    @Test func aSwappedReplyIsLoggedUnderTheServedModel() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("learnlayer-usage-\(UUID().uuidString)")
+        let url = dir.appendingPathComponent("cost-ledger.json")
+        OpenRouterClient.resetLedgerForTesting(fileURL: url)
+        defer {
+            OpenRouterClient.resetLedgerForTesting(fileURL: nil)
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let sonnet = "anthropic/claude-sonnet-5.5"
+        // The 13 Nov 11:11 call: Haiku asked for, Sonnet's price reported.
+        let reported = ReportedUsage(cost: 0.0473465, promptTokens: 9_444, completionTokens: 2_846, totalTokens: 12_290)
+        #expect(OpenRouterClient.record(reported, model: haiku, served: sonnet) == 0.0473465)
+        // No cost reported: priced at Sonnet's rate, not Haiku's.
+        let unpriced = ReportedUsage(promptTokens: 1_000_000, completionTokens: 0, totalTokens: 1_000_000)
+        #expect(abs(OpenRouterClient.record(unpriced, model: haiku, served: sonnet) - 2) < 1e-9)
+        // Same model under a dated id: no swap, the line keeps the requested id.
+        OpenRouterClient.record(ReportedUsage(cost: 0.001, promptTokens: 10, completionTokens: 5, totalTokens: 15), model: haiku, served: haiku + "-20261001")
+
+        let lines = UsageLog(url: UsageLog.fileURL(besideLedger: url)).entries()
+        #expect(lines.count == 3)
+        let swapped = try #require(lines.first)
+        #expect(swapped.model == sonnet)
+        #expect(swapped.requested == haiku)
+        #expect(swapped.served == sonnet)
+        #expect(swapped.inputTokens == 9_444 && swapped.outputTokens == 2_846)
+        #expect(swapped.tokens == 12_290)
+        #expect(swapped.mismatch == true)
+        #expect(lines[1].model == sonnet && abs(lines[1].cost - 2) < 1e-9)
+        #expect(lines[2].model == haiku && lines[2].mismatch == nil && lines[2].served == haiku + "-20261001")
+    }
+
     @Test func recordedCostSurvivesARelaunch() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("learnlayer-ledger-\(UUID().uuidString).json")
         OpenRouterClient.resetLedgerForTesting(fileURL: url)

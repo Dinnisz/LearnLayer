@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import os
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -285,9 +286,20 @@ struct OpenRouterClient {
 
     /// Adds one reply. A missing cost is priced from the token counts, never added as zero.
     /// Does not exit: the caller writes what already finished, then stops.
-    static func record(_ usage: ReportedUsage, model: String, hold: CallHold? = nil) {
+    /// `served` is the model the reply names. When it is another model than `model`, the
+    /// line is written under the served one, a warning is printed, and a missing cost is
+    /// priced at the served model's rate. Returns the dollars billed.
+    @discardableResult
+    static func record(_ usage: ReportedUsage, model: String, served: String? = nil, hold: CallHold? = nil) -> Double {
         loadLedgerIfNeeded()
-        let billed = usage.billed(for: model)
+        let swapped = ServedModel.differs(requested: model, served: served)
+        let billed = usage.billed(for: ServedModel.pricing(requested: model, served: served))
+        let billedModel = swapped ? (ServedModel.cleaned(served) ?? model) : model
+        if swapped {
+            let line = ServedModel.warning(requested: model, served: billedModel, cost: billed)
+            print(line)
+            usageLogger.warning("\(line, privacy: .public)")
+        }
         let released = hold?.takeEstimate() ?? 0
         spendLock.lock()
         reservedCost = max(0, reservedCost - released)
@@ -303,13 +315,19 @@ struct OpenRouterClient {
             snapshot.save(to: url)
             UsageLog.append(
                 UsageEntry(
-                    date: Date(), model: model, cost: billed, tokens: usage.billedTokens,
-                    kind: SpeechPrice.isSpeechModel(model) ? UsageEntry.voiceKind : nil
+                    date: Date(), model: billedModel, cost: billed, tokens: usage.billedTokens,
+                    kind: SpeechPrice.isSpeechModel(model) ? UsageEntry.voiceKind : nil,
+                    requested: model, served: ServedModel.cleaned(served),
+                    inputTokens: usage.promptTokens, outputTokens: usage.completionTokens,
+                    mismatch: swapped ? true : nil
                 ),
                 to: UsageLog.fileURL(besideLedger: url)
             )
         }
+        return billed
     }
+
+    private static let usageLogger = Logger(subsystem: "LearnLayer", category: "usage")
 
     static func resetLedgerForTesting(fileURL: URL?) {
         spendLock.lock()
@@ -796,11 +814,11 @@ struct OpenRouterClient {
         }
         let usage = ReportedUsage(responseBody: data)
         // A cut-off reply was still billed, so it counts before the throw.
-        Self.record(usage, model: model, hold: hold)
+        let billed = Self.record(usage, model: model, served: ReportedUsage.servedModel(responseBody: data), hold: hold)
         if Self.finishReason(in: data) == "length" {
             throw Failure.cutOff(maxTokens, partial: (try? Self.content(ofResponse: data)) ?? "")
         }
-        return (try Self.content(ofResponse: data), usage.billed(for: model))
+        return (try Self.content(ofResponse: data), billed)
     }
 
     /// Reads a streamed reply (server-sent events): each `data:` line carries
@@ -861,10 +879,11 @@ struct OpenRouterClient {
         }
         var content = "", finish: String?, done = false
         var running = ReportedUsage()
+        var served: String?
         var toolCallSettled = false
         // A stream that breaks or is rejected was still billed. Count it on the way out.
         defer {
-            Self.record(running, model: model, hold: hold)
+            Self.record(running, model: model, served: served, hold: hold)
         }
         do {
             for try await line in bytes.lines {
@@ -876,6 +895,7 @@ struct OpenRouterClient {
                 #if DEBUG
                 if let provider = chunk.provider { Self.lastStreamProvider = provider + " / " + (chunk.model ?? model) }
                 #endif
+                if let named = ServedModel.cleaned(chunk.model) { served = named }
                 if let reason = chunk.choices?.first?.finish_reason { finish = reason }
                 if let usage = chunk.usage { running.merge(usage) }
                 if content.isEmpty, let thought = chunk.choices?.first?.delta?.reasoning, !thought.isEmpty { onThinking?() }
@@ -913,7 +933,7 @@ struct OpenRouterClient {
         if finish == "length", !toolCallSettled { throw Failure.cutOff(maxTokens, partial: content) }
         guard done || finish != nil || toolCallSettled else { throw Failure.stream("ended before the reply was finished") }
         guard !content.isEmpty else { throw Failure.stream("empty") }
-        return (content, running.billed(for: model))
+        return (content, running.billed(for: ServedModel.pricing(requested: model, served: served)))
         }
     }
 

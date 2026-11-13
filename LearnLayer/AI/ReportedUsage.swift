@@ -43,6 +43,13 @@ struct ReportedUsage: Equatable {
         self.totalTokens = totalTokens
     }
 
+    /// The top-level `model` of a chat-completion body: the model the provider says
+    /// answered, which a server may have swapped for the one asked for. Nil when absent.
+    static func servedModel(responseBody data: Data) -> String? {
+        struct Body: Decodable { let model: String? }
+        return ServedModel.cleaned((try? JSONDecoder().decode(Body.self, from: data))?.model)
+    }
+
     /// The `usage` object of a chat-completion body, or an empty count when it isn't there.
     init(responseBody data: Data) {
         struct Body: Decodable { let usage: ReportedUsage? }
