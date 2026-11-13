@@ -317,5 +317,14 @@ struct PDFQuestionReadTests {
         let stem = try #require(partA.statementBounds)
         let stemText = page.selection(for: stem)?.string ?? ""
         #expect(!stemText.contains("Cotação"))
+        // Clean text stays text.
+        let readA = try #require(PDFQuestionRead.make(partA, on: page, placement: placement))
+        #expect(readA.textIsFlattened == false)
+        // «C = 100 µF»: the Symbol-font µ and comma are drawn but lost from the text layer, so the picture is read.
+        let six = try #require(all.first { $0.label == "6" || $0.label.hasPrefix("6") })
+        #expect((VectorPage.of(page)?.lostCharacterCount(in: PDFQuestionRead.questionArea(of: six, among: all)) ?? 0) > 0)
+        let sixA = try #require(all.first { $0.label == "6(a)" })
+        let readSix = try #require(PDFQuestionRead.make(sixA, on: page, placement: placement))
+        #expect(readSix.textIsFlattened == true)
     }
 }

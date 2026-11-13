@@ -87,4 +87,20 @@ struct FlattenedMathTests {
             #expect(prompt.contains("\\frac"))
         }
     }
+
+    @Test func oneGateCatchesCharactersPlainTextCantCarry() {
+        // A phasor's combining overline, a Symbol-font Private Use µ as stored: unsafe.
+        #expect(!TextNormalizer.unsafeCharacters(in: "V\u{0305}a").isEmpty)
+        #expect(!TextNormalizer.unsafeCharacters(in: "\u{F06D}").isEmpty)
+        // Normalized, the Symbol code is its letter and the T1 ligature code is spelled: safe.
+        #expect(TextNormalizer.normalize("\u{F06D}") == "μ")
+        #expect(TextNormalizer.unsafeCharacters(in: TextNormalizer.normalize("\u{F06D}")).isEmpty)
+        #expect(TextNormalizer.normalize("Justi\u{1C}que") == "Justifique")
+        #expect(TextNormalizer.unsafeCharacters(in: TextNormalizer.normalize("\u{1C}")).isEmpty)
+        // Portuguese accents and ordinary maths signs are safe, before and after normalizing.
+        #expect(TextNormalizer.unsafeCharacters(in: "Duração ±2 µF −3 kΩ").isEmpty)
+        #expect(TextNormalizer.unsafeCharacters(in: TextNormalizer.normalize("Duração ±2 µF −3 kΩ")).isEmpty)
+        // Invisible characters go.
+        #expect(TextNormalizer.normalize("a\u{200B}b\u{FEFF}c\u{00AD}d") == "abcd")
+    }
 }

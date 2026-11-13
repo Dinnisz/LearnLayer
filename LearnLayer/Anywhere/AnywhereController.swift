@@ -613,7 +613,8 @@ final class AnywhereController {
     /// symbols, a formula that lost its layout, or a TeX text layer with lost glyphs (Preview gives the PDF's own
     /// text layer, «SejaA2M3 3(R)talquepA( )…combinaÁ„o»). The picture is read by the model instead.
     nonisolated static func textNeedsPicture(_ text: String) -> Bool {
-        QuestionTranscription.looksGarbled(text) || PDFQuestionRead.needsPicture(text)
+        // Precomposed first: a Portuguese accent set apart is not a stray combining mark.
+        QuestionTranscription.looksGarbled(text) || PDFQuestionRead.needsPicture(text.precomposedStringWithCanonicalMapping)
     }
 
     /// The Mac's reading worth showing while the model reads the picture; nil for the placeholder. Never when the

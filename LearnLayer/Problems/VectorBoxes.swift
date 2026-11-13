@@ -61,6 +61,12 @@ extension VectorPage {
         box.height <= 1.6 && box.width >= 2
     }
 
+    /// How many glyphs drawn in `region` the text layer has no character for (a Symbol-font µ, its comma):
+    /// «C = 100 µF» reads as «C = 100 F», so the question has to be read from its picture.
+    func lostCharacterCount(in region: CGRect) -> Int {
+        runs.filter { $0.unmapped > 0 && region.contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY)) }.reduce(0) { $0 + $1.unmapped }
+    }
+
     /// The fraction bars and overlines the page draws inside `region`'s lines of text: rules with a glyph right
     /// under them (an overline, the bar over a phasor «V̄a»), or with a short run of glyphs both just above and
     /// just under them (a fraction). The text layer keeps the glyphs but not the rule, so «R/(R + jωC)» reads as

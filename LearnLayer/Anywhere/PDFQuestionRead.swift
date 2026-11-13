@@ -145,8 +145,9 @@ nonisolated struct PDFQuestionRead {
 
     /// Text the PDF's text layer garbled or flattened: read from the picture instead.
     static func needsPicture(_ text: String) -> Bool {
-        // A combining overline (a phasor «V̄a», a mean) from a Word equation: plain text can't carry it.
-        FlattenedMath.looksFlattened(text) || TextLayerMath.looksGarbled(text) || text.unicodeScalars.contains { $0.value == 0x305 }
+        // A character plain text can't stand for (a combining overline on a phasor «V̄a», a Private Use code, a
+        // control code): one gate for all of them.
+        FlattenedMath.looksFlattened(text) || TextLayerMath.looksGarbled(text) || !TextNormalizer.unsafeCharacters(in: text).isEmpty
     }
 
     // MARK: Reading
@@ -557,8 +558,9 @@ nonisolated struct PDFQuestionRead {
 
         let scale = 1 / max(placement.pageUnitsPerPoint, 0.01)
         // Fraction bars and overlines drawn in the lines of text: the text layer has their glyphs, not their layout.
-        let ownRules = (vectors?.mathRuleCount(in: area) ?? 0) > 0
-        let stemRules = stem.map { (vectors?.mathRuleCount(in: $0) ?? 0) > 0 } ?? false
+        // and glyphs drawn that the text layer has no character for (a Symbol-font µ).
+        let ownRules = (vectors?.mathRuleCount(in: area) ?? 0) > 0 || (vectors?.lostCharacterCount(in: area) ?? 0) > 0
+        let stemRules = stem.map { (vectors?.mathRuleCount(in: $0) ?? 0) > 0 || (vectors?.lostCharacterCount(in: $0) ?? 0) > 0 } ?? false
         // Also read from the picture: a text layer with maths debris or figure labels in it, a formula set with
         // rules, and a stem whose drawing has no place among the blocks of the part's area.
         // A power or an index the text layer set on the line («x2» for x², a fraction's «x2 −1» under «x−1») is

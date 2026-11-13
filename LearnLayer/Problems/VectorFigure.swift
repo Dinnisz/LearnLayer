@@ -41,6 +41,9 @@ nonisolated struct VectorFigure: @unchecked Sendable {
         var rect: CGRect
         /// How many glyphs it has (its text may be empty when the font has no readable encoding).
         var glyphs: Int = 0
+        /// Glyphs drawn whose character the text layer loses: the font maps them to Private Use codes
+        /// (a Symbol-font µ is U+F06D), which PDFKit's text leaves out.
+        var unmapped: Int = 0
     }
 
     enum Kind: String { case table, graph, diagram }
@@ -671,6 +674,7 @@ private nonisolated final class ContentReader {
         var text = ""
         var rect = CGRect.null
         var shapes: [(CGPath, CGRect)] = []
+        var unmapped = 0
         for part in parts {
             switch part {
             case let .adjust(amount):
@@ -682,6 +686,9 @@ private nonisolated final class ContentReader {
                     index += 1
                     if font.kind == .cid, index < codes.count { code = code << 8 | Int(codes[index]); index += 1 }
                     let glyph = font.glyph(for: code)
+                    if code != 32, font.mapsToPrivateUse(code) || glyph?.character?.unicodeScalars.contains(where: Self.isPrivateUse) == true {
+                        unmapped += 1
+                    }
                     let advance = font.width(of: code) * fontSize + charSpace + (code == 32 && font.kind != .cid ? wordSpace : 0)
                     // Glyph space (1 em) → text space → page.
                     let unit = CGAffineTransform(scaleX: fontSize * horizontalScale, y: fontSize).translatedBy(x: 0, y: rise / max(fontSize, 0.001))
@@ -705,13 +712,17 @@ private nonisolated final class ContentReader {
         }
         guard !shapes.isEmpty else { return }
         let run = owner.runs.count
-        owner.runs.append(VectorFigure.Run(text: text.trimmingCharacters(in: .whitespaces), rect: rect, glyphs: shapes.count))
+        owner.runs.append(VectorFigure.Run(text: text.trimmingCharacters(in: .whitespaces), rect: rect, glyphs: shapes.count, unmapped: unmapped))
         for (path, box) in shapes {
             owner.shapes.append(VectorFigure.Shape(
                 path: path, stroke: nil, fill: state.fill, lineWidth: 0, cap: .butt, join: .miter, dash: [], dashPhase: 0,
                 evenOdd: false, bounds: box, curved: false, run: run
             ))
         }
+    }
+
+    static func isPrivateUse(_ scalar: Unicode.Scalar) -> Bool {
+        (0xE000...0xF8FF).contains(scalar.value) || scalar.value >= 0xF0000
     }
 
     // MARK: Painting
@@ -840,6 +851,62 @@ nonisolated final class GlyphFont: @unchecked Sendable {
                   CGPDFDictionaryGetName(encodingDictionary, "BaseEncoding", &encodingName), let encodingName {
             isMacRoman = String(cString: encodingName) == "MacRomanEncoding"
         }
+        var toUnicode: CGPDFStreamRef?
+        if CGPDFDictionaryGetStream(dictionary, "ToUnicode", &toUnicode), let toUnicode {
+            var format = CGPDFDataFormat.raw
+            if let data = CGPDFStreamCopyData(toUnicode, &format), format == .raw {
+                privateUseCodes = Self.privateUseCodes(inCMap: String(decoding: data as Data, as: UTF8.self))
+            }
+        }
+    }
+
+    /// Codes the font's ToUnicode map sends to the Private Use Area: their glyphs are drawn, but the page's
+    /// text has no character for them.
+    private var privateUseCodes: Set<Int> = []
+
+    func mapsToPrivateUse(_ code: Int) -> Bool { privateUseCodes.contains(code) }
+
+    /// The source codes of a ToUnicode CMap whose destination is a Private Use character (bfchar entries and
+    /// bfrange entries, single or listed).
+    static func privateUseCodes(inCMap cmap: String) -> Set<Int> {
+        func isPrivate(_ hex: Substring) -> Bool {
+            guard hex.count >= 4, let first = UInt32(hex.prefix(4), radix: 16) else { return false }
+            return (0xE000...0xF8FF).contains(first)
+        }
+        var codes = Set<Int>()
+        let hex = #"<([0-9A-Fa-f]+)>"#
+        for section in cmap.components(separatedBy: "beginbf").dropFirst() {
+            let body = section.components(separatedBy: "endbf").first ?? ""
+            if body.hasPrefix("char") {
+                guard let regex = try? NSRegularExpression(pattern: #"\#(hex)\s*\#(hex)"#) else { continue }
+                for match in regex.matches(in: body, range: NSRange(body.startIndex..., in: body)) {
+                    guard let source = Range(match.range(at: 1), in: body), let target = Range(match.range(at: 2), in: body),
+                          isPrivate(body[target]), let code = Int(body[source], radix: 16) else { continue }
+                    codes.insert(code)
+                }
+            } else if body.hasPrefix("range") {
+                guard let regex = try? NSRegularExpression(pattern: #"\#(hex)\s*\#(hex)\s*(\[[^\]]*\]|\#(hex))"#) else { continue }
+                for match in regex.matches(in: body, range: NSRange(body.startIndex..., in: body)) {
+                    guard let lowRange = Range(match.range(at: 1), in: body), let highRange = Range(match.range(at: 2), in: body),
+                          let targetRange = Range(match.range(at: 3), in: body),
+                          let low = Int(body[lowRange], radix: 16), let high = Int(body[highRange], radix: 16),
+                          high >= low, high - low < 65536 else { continue }
+                    let target = body[targetRange]
+                    if target.hasPrefix("[") {
+                        let items = target.split(whereSeparator: { "<> []".contains($0) })
+                        for (offset, item) in items.enumerated() where low + offset <= high && isPrivate(item) {
+                            codes.insert(low + offset)
+                        }
+                    } else if let start = UInt32(target.dropFirst().prefix(4), radix: 16) {
+                        // A range of destinations counts up from its first one.
+                        for offset in 0...(high - low) where (0xE000...0xF8FF).contains(start + UInt32(offset)) {
+                            codes.insert(low + offset)
+                        }
+                    }
+                }
+            }
+        }
+        return codes
     }
 
     private func readSimpleWidths(_ dictionary: CGPDFDictionaryRef) {
