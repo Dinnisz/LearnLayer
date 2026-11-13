@@ -77,6 +77,18 @@ struct CostLedgerTests {
         #expect(ServedModel.pricing(requested: haiku, served: "acme/new-model") == haiku)
     }
 
+    @Test func aStreamClosedBeforeItsUsageIsEstimatedNotFree() {
+        let body = Data(#"{"messages":[{"content":[{"type":"text","text":"Read"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA"}}]}]}"#.utf8)
+        let usage = ReportedUsage.estimate(requestBody: body, replyCharacters: 450)
+        #expect(usage.estimated)
+        #expect(usage.promptTokens == 1_250)
+        #expect(usage.completionTokens == 150)
+        #expect(usage.billedTokens == 1_400)
+        // qwen3.8-flash: 1 250 × $0.15/M + 150 × $0.47/M.
+        #expect(abs(usage.billed(for: "qwen/qwen3.8-flash") - 0.0002580) < 1e-9)
+        #expect(ReportedUsage.estimate(requestBody: nil, replyCharacters: 0).billedTokens == 251)
+    }
+
     @Test func aLineWrittenBeforeTheServedModelStillReads() throws {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601

@@ -26,6 +26,8 @@ struct UsageEntry: Codable, Equatable {
     var outputTokens: Int? = nil
     /// True when the reply came from another model than the one asked for.
     var mismatch: Bool? = nil
+    /// True when the provider sent no usage and the tokens and cost are the app's estimate.
+    var estimated: Bool? = nil
 
     var isVoice: Bool { kind == Self.voiceKind }
 }

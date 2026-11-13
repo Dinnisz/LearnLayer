@@ -319,7 +319,8 @@ struct OpenRouterClient {
                     kind: SpeechPrice.isSpeechModel(model) ? UsageEntry.voiceKind : nil,
                     requested: model, served: ServedModel.cleaned(served),
                     inputTokens: usage.promptTokens, outputTokens: usage.completionTokens,
-                    mismatch: swapped ? true : nil
+                    mismatch: swapped ? true : nil,
+                    estimated: usage.estimated ? true : nil
                 ),
                 to: UsageLog.fileURL(besideLedger: url)
             )
@@ -883,6 +884,10 @@ struct OpenRouterClient {
         var toolCallSettled = false
         // A stream that breaks or is rejected was still billed. Count it on the way out.
         defer {
+            // Closed before the usage chunk (the question was whole, or the stream broke): billed all the same.
+            if running.cost == nil, running.billedTokens == 0 {
+                running = ReportedUsage.estimate(requestBody: request.httpBody, replyCharacters: content.count)
+            }
             Self.record(running, model: model, served: served, hold: hold)
         }
         do {
