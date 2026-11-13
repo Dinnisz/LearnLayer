@@ -66,11 +66,30 @@ enum QuestionDetector {
             ?? questions(on: previous).last {
             carried = (last.group, last.groupText)
         }
-        var found = detect(on: page, carried: carried)
+        // A group heading at the foot of the page before ("Grupo IV — …" and its statement) whose items are all on
+        // this page: they are that group's, with that statement.
+        var trailing: (name: String, bounds: CGRect, text: String)?
+        var lastSection: String?
         if let document = page.document, document.index(for: page) > 0,
-           let previous = document.page(at: document.index(for: page) - 1),
-           let last = questions(on: previous).last(where: { $0.group == carried?.label && !$0.label.contains("(") }) {
-            found = withCarriedStatement(found, from: last, previousPageIndex: document.index(for: previous))
+           let previous = document.page(at: document.index(for: page) - 1) {
+            lastSection = lastHeadingName(on: previous)
+            trailing = trailingHeading(on: previous)
+            if let trailing { carried = (trailing.name, trailing.text) }
+        }
+        var found = detect(on: page, carried: carried, carriedSection: trailing?.name ?? lastSection)
+        if let document = page.document, document.index(for: page) > 0,
+           let previous = document.page(at: document.index(for: page) - 1) {
+            if let trailing {
+                found = found.map { question in
+                    guard question.group == trailing.name, question.label != question.group, question.statementBounds == nil else { return question }
+                    var question = question
+                    question.statementBounds = trailing.bounds
+                    question.statementPageIndex = document.index(for: previous)
+                    return question
+                }
+            } else if let last = questions(on: previous).last(where: { $0.group == carried?.label && !$0.label.contains("(") }) {
+                found = withCarriedStatement(found, from: last, previousPageIndex: document.index(for: previous))
+            }
         }
         cache.setObject(Box(found), forKey: page)
         return found
@@ -116,7 +135,8 @@ enum QuestionDetector {
         // 1.2.1   2.3.1.4   at every depth, a part of its own
         (.nested, QuestionLabels.nestedExpression),
         // Questão 1   Pergunta 2   Exercício 3   Question 4
-        (.named, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}))\b(?![ \t]+\d)"#)),
+        // Not a marks table's header and first cells ("Problema | 5 a) | 5 b)" read as "Problema 5 a) 5 b)").
+        (.named, try! NSRegularExpression(pattern: #"(?m)^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}))\b(?![ \t]+\d)(?!\s+[a-h]\)\s+\d)"#)),
         // (1)   1.   2)   followed by text, or alone on its line before a sentence
         // 1o)   2.º)   as well, also after the first column's text on the same line
         (.top, try! NSRegularExpression(pattern: QuestionLabels.topPattern)),
@@ -186,7 +206,7 @@ enum QuestionDetector {
         let number: String
     }
 
-    private static func detect(on page: PDFPage, carried: (label: String, text: String)?) -> [ExamQuestion] {
+    private static func detect(on page: PDFPage, carried: (label: String, text: String)?, carriedSection: String? = nil) -> [ExamQuestion] {
         guard var raw = page.string, let document = page.document else { return [] }
         let visual = withVisualLineBreaks(raw, on: page)
         raw = visual.text
@@ -220,15 +240,21 @@ enum QuestionDetector {
         let strayRoman = Set(subs.indices.filter { !romanKept[$0] || !letterKept[$0] }.map { subs[$0] })
         marks = marks.indices.filter { !strayRoman.contains($0) }.map { marks[$0] }
         marks = withoutOptions(marks, in: text, separated: visual.breaks)
+        let headings = headingPattern.matches(in: raw, range: all)
+        // Papers that number the items of each group from 1 again ("Grupo II" 1. 2. 3., "Grupo III" 1. 2.):
+        // an item is its group's ("VII.2"), with the group's statement, and a "1." under another heading is
+        // not a repeat of this one.
+        let sections = headingSections(headings, in: text)
+        let sectionOf: (Int) -> String? = { location in sections.last { $0.location < location }?.name ?? carriedSection }
+        let restarting = numberingRestarts(marks.filter { $0.kind == .top }.map { ($0.number, sectionOf($0.location)) })
         // "13." over items in alternative isn't a question, but it still ends the one before.
         let alternativeHeadings = marks.enumerated().filter { index, mark in
             mark.kind == .top && index + 1 < marks.count && marks[index + 1].kind == .alternative && marks[index + 1].number == mark.number
         }.map(\.element.location)
         marks = withoutMidLineNumbers(marks, on: page)
-        marks = withoutRepeatedLabels(marks, in: text)
+        marks = withoutRepeatedLabels(marks, in: text, section: restarting ? sectionOf : { _ in nil })
         marks = marks.map { placed($0, in: text, on: page) }
         guard !marks.isEmpty else { return [] }
-        let headings = headingPattern.matches(in: raw, range: all)
         let pageIndex = document.index(for: page)
         // Two columns: the questions are read down the left one, then down the right one.
         let columns = columnLayout(of: page)
@@ -249,6 +275,8 @@ enum QuestionDetector {
 
         // Label and group of every mark, walking in reading order.
         var labelled: [(mark: Mark, label: String, group: String)] = []
+        // Items labelled by their group's heading: parts of it, like "I.2)".
+        var scoped = Set<Int>()
         var currentTop: String? = carried?.label
         for mark in marks {
             switch mark.kind {
@@ -270,6 +298,12 @@ enum QuestionDetector {
                 let full = Self.withoutTrailingMark(text.substring(with: mark.labelRange))
                 labelled.append((mark, full, mark.number))
                 currentTop = full
+            case .top where restarting && sectionOf(mark.location) != nil:
+                let section = sectionOf(mark.location) ?? ""
+                let label = "\(section).\(mark.number)"
+                currentTop = label
+                scoped.insert(labelled.count)
+                labelled.append((mark, label, section))
             case .named, .top:
                 currentTop = mark.number
                 labelled.append((mark, mark.number, mark.number))
@@ -312,8 +346,9 @@ enum QuestionDetector {
 
             // A part's group statement: from the group's start to its first part.
             var statementBounds: CGRect?
-            if item.mark.kind.isPart,
-               let firstPart = labelled.first(where: { $0.group == item.group && $0.mark.kind.isPart })?.mark.location,
+            let isPart: (Int) -> Bool = { labelled[$0].mark.kind.isPart || scoped.contains($0) }
+            if isPart(index),
+               let firstPart = labelled.indices.first(where: { labelled[$0].group == item.group && isPart($0) }).map({ labelled[$0].mark.location }),
                firstPart > groupStart,
                let statement = page.selection(for: NSRange(location: groupStart, length: firstPart - groupStart)),
                !(statement.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -583,13 +618,69 @@ enum QuestionDetector {
     /// later on the page, the earlier one is not a question.
     /// Likewise "5." over its two items in alternative, "5.(AE2018)" and
     /// "5.(AE2023)", only introduces them.
-    private static func withoutRepeatedLabels(_ marks: [Mark], in text: NSString) -> [Mark] {
+    private static func withoutRepeatedLabels(_ marks: [Mark], in text: NSString, section: (Int) -> String? = { _ in nil }) -> [Mark] {
         marks.enumerated().filter { index, mark in
             guard mark.kind == .top else { return true }
             let label = text.substring(with: mark.labelRange)
             if index + 1 < marks.count, marks[index + 1].kind == .alternative, marks[index + 1].number == mark.number { return false }
-            return !marks.dropFirst(index + 1).contains { $0.kind == .top && text.substring(with: $0.labelRange) == label }
+            let own = section(mark.location)
+            return !marks.dropFirst(index + 1).contains {
+                $0.kind == .top && text.substring(with: $0.labelRange) == label && section($0.location) == own
+            }
         }.map(\.element)
+    }
+
+    // MARK: Groups that number from 1
+
+    /// The page's group headings ("Grupo VII", "PARTE B") by name, where each starts in the text, in order.
+    private static func headingSections(_ headings: [NSTextCheckingResult], in text: NSString) -> [(name: String, location: Int)] {
+        headings.compactMap { heading -> (name: String, location: Int)? in
+            let range = heading.range(at: 1).location != NSNotFound ? heading.range(at: 1) : heading.range(at: 2)
+            guard range.location != NSNotFound else { return nil }
+            return (text.substring(with: range), heading.range.location)
+        }.sorted { $0.location < $1.location }
+    }
+
+    /// Whether the items under the headings are numbered from 1 in each group: a number comes back under another
+    /// heading, or a group other than the first starts at 1. Items with no heading above them (nil) don't count
+    /// as a group. "GRUPO I 1. 2. 3. GRUPO II 4. 5." numbers on and keeps its labels.
+    static func numberingRestarts(_ items: [(number: String, section: String?)]) -> Bool {
+        var seen: [String: String] = [:]
+        var firsts: [String: String] = [:]
+        for item in items {
+            guard let section = item.section else { continue }
+            if let other = seen[item.number], other != section { return true }
+            seen[item.number] = seen[item.number] ?? section
+            firsts[section] = firsts[section] ?? item.number
+        }
+        let firstGroups: Set<String> = ["I", "A", "1"]
+        return firsts.contains { section, number in number == "1" && !firstGroups.contains(section) }
+    }
+
+    /// The name of the last group heading printed on `page`, if any.
+    static func lastHeadingName(on page: PDFPage) -> String? {
+        guard let raw = page.string else { return nil }
+        let text = raw as NSString
+        return headingSections(headingPattern.matches(in: raw, range: NSRange(location: 0, length: text.length)), in: text).last?.name
+    }
+
+    /// The last heading of `page` when no item of it is on that page: its statement (from the heading to the end of
+    /// the page's text, page number left out) belongs to the items at the top of the next page.
+    static func trailingHeading(on page: PDFPage) -> (name: String, bounds: CGRect, text: String)? {
+        guard let raw = page.string else { return nil }
+        let text = raw as NSString
+        guard let last = headingSections(headingPattern.matches(in: raw, range: NSRange(location: 0, length: text.length)), in: text).last else { return nil }
+        let questions = questions(on: page)
+        let heading = page.selection(for: NSRange(location: last.location, length: 1))?.bounds(for: page) ?? .null
+        // No item of its own on this page, and no item printed under it (numbering that runs on across groups).
+        guard !heading.isNull, !questions.contains(where: { $0.group == last.name || $0.labelBounds.maxY < heading.minY }) else { return nil }
+        var tail = text.substring(from: last.location)
+        // The page number under the text is not the statement's.
+        if let range = tail.range(of: #"\s*\n\s*\d{1,3}\s*$"#, options: .regularExpression) { tail.removeSubrange(range) }
+        tail = tail.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard tail.count > 12, let selection = page.selection(for: NSRange(location: last.location, length: (tail as NSString).length)) else { return nil }
+        let statement = TextNormalizer.normalize(withoutFooters(tail))
+        return (last.name, selection.bounds(for: page).insetBy(dx: -6, dy: -4), statement)
     }
 
     /// Some PDFs put a label in the text beside the wrong line ("7.3. 2019,"
