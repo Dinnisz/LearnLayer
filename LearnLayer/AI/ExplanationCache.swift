@@ -35,7 +35,9 @@ final class DiskCache<Value: Codable> {
 
     private var fileURL: URL? {
         #if DEBUG
-        if let directory = DiskCacheLocation.override { return directory.appendingPathComponent(fileName) }
+        if let directory = DiskCacheLocation.override ?? DiskCacheLocation.unitTestFallback {
+            return directory.appendingPathComponent(fileName)
+        }
         #endif
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("LearnLayer", isDirectory: true)
@@ -129,5 +131,19 @@ final class DiskCache<Value: Codable> {
 enum DiskCacheLocation {
     /// Tests point the caches at a temporary folder, so they never touch the student's saved answers.
     nonisolated(unsafe) static var override: URL?
+
+    /// Under unit tests with no override, a folder of this test run's own. A test that
+    /// forgot the override, or a solve that finished after its test cleared it, used to
+    /// write fixtures ("Calcula.", "42") into the student's solutions.json.
+    static let unitTestFallback: URL? = {
+        let environment = ProcessInfo.processInfo.environment
+        let testing = environment["XCTestConfigurationFilePath"] != nil
+            || environment["XCTestBundlePath"] != nil
+            || environment["XCTestSessionIdentifier"] != nil
+            || ProcessInfo.processInfo.arguments.contains { $0.contains(".xctest") }
+        guard testing else { return nil }
+        return FileManager.default.temporaryDirectory
+            .appendingPathComponent("learnlayer-test-caches-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
+    }()
 }
 #endif
