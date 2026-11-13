@@ -581,7 +581,11 @@ final class AnywhereController {
         let fallback = placeholderFallback
         placeholderFallback = nil
         watchPlaceholder(of: session, fallback: fallback) { [weak self] in
-            if readsFlattened, let pdf { self?.prefetchPage(of: pdf) }
+            guard let pdf else { return }
+            if readsFlattened { self?.prefetchPage(of: pdf) } else if let url = pdf.page.document?.documentURL {
+                // Clicked, so it is an exercise PDF: the next time it is in front, it is read ahead.
+                PrereadMemory.markClicked(url)
+            }
         }
     }
 
@@ -686,7 +690,7 @@ final class AnywhereController {
     /// (`DocumentPreread`), so clicking one of them finds its reading ready (or joins it).
     private func prefetchPage(of pdf: PDFQuestionRead) {
         guard let document = pdf.page.document, let url = document.documentURL else { return }
-        preread(url, visible: [document.index(for: pdf.page)])
+        preread(url, visible: [document.index(for: pdf.page)], fromClick: true)
     }
 
     // MARK: Reading ahead the PDF in front
@@ -697,13 +701,17 @@ final class AnywhereController {
     private var previewTicks = 0
     private var isPlacingPreview = false
 
-    /// Reads `url` ahead from the pages in view, stopping the PDF read before it if it is another.
-    private func preread(_ url: URL, visible: [Int]) {
+    /// Reads `url` ahead from the pages in view, stopping the PDF read before it if it is another. A PDF that
+    /// only came to the front is read only if a question of it was clicked, now or before (`PrereadMemory`).
+    private func preread(_ url: URL, visible: [Int], fromClick: Bool = false) {
+        if fromClick { PrereadMemory.markClicked(url) }
         if let current = frontPreread, current.url == url {
             current.follow(visible: visible)
             return
         }
         frontPreread?.cancel()
+        frontPreread = nil
+        guard fromClick || PrereadMemory.wasClicked(url) else { return }
         let preread = DocumentPreread(url: url)
         frontPreread = preread
         preread.start(visible: visible)
