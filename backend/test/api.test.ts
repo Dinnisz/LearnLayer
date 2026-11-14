@@ -134,7 +134,7 @@ describe("passwordless auth", () => {
     expect(tokens.user.email).toBe(email);
 
     const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
-    const account = await me.json<{ plan: { id: string }; usage: { monthlyLimit: number } }>();
+    const account = await me.json<{ plan: { id: string }; usage: { monthlyLimit: number; monthly: { limitUsdMicros: number } } }>();
     expect(account.plan.id).toBe("free");
     expect(account.usage.monthly.limitUsdMicros).toBe(4800);
     expect(account.usage.monthlyLimit).toBe(1); // legacy: credits from micros
@@ -268,7 +268,7 @@ describe("plans, paddle, and the model proxy", () => {
     });
     expect(response.status).toBe(200);
     const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
-    const body = await after.json<{ plan: { id: string }; usage: { monthlyLimit: number } }>();
+    const body = await after.json<{ plan: { id: string }; usage: { monthlyLimit: number; monthly: { limitUsdMicros: number } } }>();
     expect(body.plan.id).toBe("pro");
     expect(body.usage.monthly.limitUsdMicros).toBe(16_000_000);
     expect(body.usage.monthlyLimit).toBe(1600);
