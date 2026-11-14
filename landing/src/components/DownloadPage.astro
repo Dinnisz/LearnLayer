@@ -17,6 +17,15 @@ const page = dict.downloadPage;
     <h1>{page.title}</h1>
     <p class="lead">{page.lead}</p>
     <p data-pending>{page.pending}</p>
+    <h2>{page.requirementsTitle}</h2>
+    <ul>
+      {page.requirements.map((line) => <li>{line}</li>)}
+    </ul>
+    <h2>{page.installTitle}</h2>
+    <ol>
+      {page.install.map((line) => <li>{line}</li>)}
+    </ol>
+    <p class="note">{page.updates}</p>
     <p><a href={dict.routes.login}>{page.open}</a></p>
   </section>
   <script type="application/json" id="download-copy" set:html={JSON.stringify({ ready: page.ready })} />
@@ -56,5 +65,25 @@ const page = dict.downloadPage;
   .lead {
     color: var(--muted);
     margin: 10px 0 22px;
+  }
+
+  h2 {
+    margin: 32px 0 8px;
+    font-size: var(--step-lead);
+    letter-spacing: -0.02em;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.2em;
+  }
+
+  li + li {
+    margin-top: 4px;
+  }
+
+  .note {
+    margin: 16px 0 22px;
+    color: var(--muted);
   }
 </style>

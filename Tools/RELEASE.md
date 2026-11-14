@@ -56,3 +56,31 @@ O script mostra o tamanho e o SHA-256 dos dois. `build/` está no `.gitignore`.
 - **`notarytool profile … not found`**: falta o passo 3, ou a palavra-passe da app foi revogada. Volta a correr o `store-credentials`.
 - **A Apple recusa com «The executable does not have the hardened runtime enabled»** num binário dentro da app: é uma framework que não foi assinada de novo. Manda-me o relatório que o script mostra.
 - **O microfone deixa de funcionar na build Release**: o Hardened Runtime precisa da exceção de entrada de áudio. Já está ligada no projeto (`ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES`); confirma com `codesign -d --entitlements - build/release/export/LearnLayer.app` que aparece `com.apple.security.device.audio-input`.
+
+## Atualizações automáticas (Sparkle)
+
+A app usa o [Sparkle](https://sparkle-project.org) para se atualizar sozinha. As novas versões descarregam-se em segundo plano e instalam-se quando o aluno fecha a app, sem janelas. Também há **LearnLayer › Check for Updates…** no menu.
+
+O atualizador fica **desligado** até haver uma chave pública em `Config/DocumentTypes.plist` (`SUPublicEDKey`). Numa build Debug está sempre desligado.
+
+### Uma vez
+
+1. Compila a app uma vez no Xcode, para o pacote do Sparkle ser descarregado.
+2. Gera as chaves (a privada fica no teu Porta-chaves e nunca sai de lá):
+
+   ```bash
+   "$(find ~/Library/Developer/Xcode/DerivedData -path '*artifacts/sparkle/Sparkle/bin/generate_keys' | head -1)"
+   ```
+
+   Copia a chave pública que o comando mostra para `SUPublicEDKey` em `Config/DocumentTypes.plist` e faz commit. **Guarda uma cópia da chave privada** (o mesmo comando com `-x ficheiro` exporta-a) num sítio seguro, fora do repositório. Sem ela não consegues publicar mais atualizações para quem já tem a app.
+3. No Cloudflare, cria um bucket R2 `learnlayer-downloads` e liga-lhe o domínio público `downloads.learnlayer.app` (R2 › o bucket › Settings › Custom Domains). É daqui que vêm o DMG, os zips das atualizações e o `appcast.xml`. Se escolheres outro endereço, muda `SUFeedURL` em `Config/DocumentTypes.plist` antes da primeira versão, porque as cópias instaladas procuram sempre esse endereço.
+4. No `backend/wrangler.toml`, `DOWNLOAD_URL = "https://downloads.learnlayer.app/LearnLayer.dmg"`. A página /download passa a mostrar o botão.
+
+### Em cada versão
+
+```bash
+Tools/release.sh            # DMG e zip agrafados em build/release/
+Tools/make-appcast.sh       # junta a versão nova ao appcast.xml e assina-a
+```
+
+O `make-appcast.sh` mostra os comandos `wrangler r2 object put` para enviar os ficheiros. Envia primeiro os zips e o DMG, e só no fim o `appcast.xml`.
