@@ -1,5 +1,5 @@
 {
-  "originHash" : "ffcca7a9be236ff7223cc44f04c607eda79faa348c4f7857ebb0b6c585eab6e5",
+  "originHash" : "3796d9d53550e65a78b16e6b4550879517bb89f0d6595218443b4ea8ed006ece",
   "pins" : [
     {
       "identity" : "onnxruntime-swift-package-manager",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "bbc428e168a0374eb7d0503cdb7c73fdc1d99751",
         "version" : "1.19.2"
+      }
+    },
+    {
+      "identity" : "sparkle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sparkle-project/Sparkle",
+      "state" : {
+        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
+        "version" : "2.10.1"
       }
     },
     {
