@@ -21,7 +21,7 @@ export function isBase64(value: unknown, maxLength: number): value is string {
 }
 
 export function currentVersions(env: Env): Record<ConsentDocument, string> {
-  return { terms: env.TERMS_VERSION || "2026-10", privacy: env.PRIVACY_VERSION || "2026-10" };
+  return { terms: env.TERMS_VERSION || "2026-11", privacy: env.PRIVACY_VERSION || "2026-11" };
 }
 
 /** Devices, consents, GDPR export and encrypted Memória sync. */

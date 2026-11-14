@@ -178,11 +178,11 @@
     "items": [
       {
         "h": "Only the exercise leaves.",
-        "p": "To explain it, LearnLayer sends just that excerpt (its text and, if needed, an image of that area) to the AI service, without your name. It isn’t stored."
+        "p": "To explain it, LearnLayer sends just that excerpt (its text and, if needed, an image of that area) to the AI service, without your name. Our server doesn’t store the text."
       },
       {
         "h": "An email is the whole account.",
-        "p": "No passwords and no profile. No cookies on this site, and no tracking in the app."
+        "p": "No passwords and no profile. On this site, only the cookies your session needs. No ads, and no tracking in the app."
       },
       {
         "h": "It's AI, and it can be wrong.",
@@ -344,68 +344,89 @@
     "checkoutSuccess": "/en/checkout/success/"
   },
   "legal": {
-    "draft": "",
-    "updated": "Last updated: 21 October 2026",
+    "draft": "Draft: the fields in square brackets still need filling in, and the text needs a review before it goes live.",
+    "updated": "Last updated: 14 November 2026",
     "back": "Back to the home page",
     "privacy": {
       "title": "Privacy policy",
       "description": "What data LearnLayer collects, why, and how you can delete it.",
       "sections": [
         {
-          "h": "Who we are",
+          "h": "Who is responsible",
           "p": [
-            "LearnLayer is a study app for Mac, made in Portugal."
+            "The controller of your data is [FULL NAME OR COMPANY], tax number [NIF], of [ADDRESS]. For any request about your data, write to [CONTACT EMAIL].",
+            "LearnLayer is a study app for the Mac. Your PDFs stay on your Mac. We don't sell data, show ads or build profiles for commercial purposes."
           ]
         },
         {
-          "h": "On this site",
+          "h": "What data we use and why",
           "p": [
-            "The home page does not follow you across sites and has no advertising. When you sign in, the site stores a session in an HttpOnly cookie and a code against forged requests, only for your account. You can delete the account on the Account page. Invoices stay with Paddle, who bills you."
+            "<strong>Account.</strong> Your email and, if you sign in with Google or Apple, the identifier and email that account gives us. We also keep your plan, your Paddle customer reference and the devices you're signed in on. We use them to create your account, sign you in and manage your plan (performance of a contract).",
+            "<strong>Explanations.</strong> When you ask for an exercise to be explained, the app sends that excerpt (its text and, if needed, an image of that area of the page), without your name, to the AI service that writes the answer. Our server passes the request and the answer along but stores the text of neither. It keeps only a usage record: date, model, request size and cost. That record enforces your plan's limits and keeps costs in check (performance of a contract).",
+            "<strong>Voice.</strong> What you say to the tutor is turned into text on your Mac by Apple's speech recognition, and the audio never leaves the Mac. When the tutor speaks, the text of the answer is sent to the voice service to make the audio.",
+            "<strong>Memory.</strong> The questions and explanations the app remembers stay on your Mac. If you turn on sync between devices, they are encrypted on the Mac before they leave, and the server stores only encrypted data it can't read. You can turn it off, export it or delete it in the app's Settings.",
+            "<strong>Security.</strong> Your IP address and device identifier, to limit abuse (for example, many sign-in codes in a row) and protect your account. The server's technical logs don't contain the content of requests (legitimate interest).",
+            "<strong>Payments.</strong> Paddle charges on our behalf and handles your card and billing details. We only receive the state of your subscription (active, canceled, past due).",
+            "<strong>Anonymous statistics.</strong> Only if you turn on “Share anonymous usage” in Settings: usage counts, never the text of a question or an explanation (consent, which you can withdraw at any time)."
           ]
         },
         {
-          "h": "What we use account data for",
+          "h": "Cookies",
           "p": [
-            "To create your account, manage your plan and answer help requests. You can ask us to delete it at any time, free of charge."
+            "This site uses only the cookies it needs to work: <code>ll_session</code>, which keeps you signed in, and <code>ll_csrf</code>, which protects your account against forged requests. There are no advertising or analytics cookies, so we don't ask for consent. Paddle's checkout page may set its own cookies under Paddle's policy."
           ]
         },
         {
-          "h": "In the app",
+          "h": "Who receives the data",
           "p": [
-            "Your PDFs stay on your Mac. To explain an exercise, we send only that excerpt (the text and, if needed, an image of that area) to the AI service, without your name. We don’t keep the content of excerpts: we only log usage numbers, such as how many explanations you used this month.",
-            "Your account holds only your email, your plan, your Paddle customer reference and your usage counters."
+            "We use these providers (processors), each for its own part only:",
+            "<strong>Cloudflare</strong>: hosting for the site and the app's server.",
+            "<strong>Neon</strong>: the account database, in the [DATABASE REGION] region.",
+            "<strong>Resend</strong>: sending the email with your sign-in code.",
+            "<strong>Paddle</strong>: payments. Paddle is the Merchant of Record and is responsible for the billing data it collects.",
+            "<strong>OpenRouter</strong>: routes AI requests to the chosen model. The models are from <strong>Anthropic</strong> (Claude) and <strong>Google</strong> (Gemini). The tutor's voice is made by <strong>ElevenLabs</strong>, through OpenRouter.",
+            "<strong>Google</strong> and <strong>Apple</strong>: only if you choose to sign in with them.",
+            "[CONFIRM: how long OpenRouter and each model provider may keep requests, and whether they use them for training.] We choose providers that don't train models on requests."
           ]
         },
         {
-          "h": "Processors",
+          "h": "Data outside the European Union",
           "p": [
-            "Cloudflare: hosting for the site, in the European Union.",
-            "In the app: Paddle (payments, as merchant of record) and the AI providers that generate explanations, with no data retention."
-          ]
-        },
-        {
-          "h": "Age",
-          "p": [
-            "In Portugal, the age of digital consent is 13. If you're under 13, you need permission from a parent or guardian."
+            "Some of these providers are in the United States. For those, the transfer relies on the EU-US Data Privacy Framework or on the standard contractual clauses approved by the European Commission."
           ]
         },
         {
           "h": "How long we keep it",
           "p": [
-            "We keep account data for as long as you have an account and delete it when you ask."
+            "Account data and the usage record are kept while you have an account. When you delete it (on the Account page), they are deleted from the database straight away. Backups age out within 30 days.",
+            "Email sign-in codes expire within minutes. Billing records stay with Paddle for as long as tax law requires."
+          ]
+        },
+        {
+          "h": "Children",
+          "p": [
+            "LearnLayer is used by secondary-school students, many under 18. In Portugal the age of digital consent is 13. If you are under 13, you can only create an account with the permission of a parent or guardian. If we learn that an account belongs to a child under 13 without that permission, we delete it.",
+            "Paid plans must be bought by an adult, for example a parent or guardian.",
+            "Adapting explanations to your habits (length and examples) happens on your Mac, is never used for advertising, and can be turned off in Settings."
           ]
         },
         {
           "h": "Your rights",
           "p": [
-            "You can ask for access to, correction, deletion or portability of your data, and withdraw consent, by writing to us from your account email.",
-            "You can also complain to the Portuguese data protection authority, CNPD (<a href=\"https://www.cnpd.pt/\" rel=\"noopener\">cnpd.pt</a>)."
+            "You can ask to access, correct or erase your data, to restrict or object to its use, and for a copy in a file (portability). You can also withdraw a consent at any time. You delete your account yourself on the Account page. For everything else, write to [CONTACT EMAIL] from your account's email. We reply within one month.",
+            "You can also complain to the Portuguese data protection authority, the CNPD (<a href=\"https://www.cnpd.pt/\" rel=\"noopener\">cnpd.pt</a>)."
           ]
         },
         {
           "h": "Artificial intelligence",
           "p": [
-            "LearnLayer uses AI to generate explanations. It can make mistakes: always check important results, and tell us when something looks wrong."
+            "Explanations are written by AI. The app checks the maths where it can, but it can be wrong: always double-check important results and tell us when something looks off."
+          ]
+        },
+        {
+          "h": "Changes",
+          "p": [
+            "If this policy changes, we update the date at the top of the page. If the change is significant, we tell you in the app before it applies."
           ]
         }
       ]
@@ -415,46 +436,89 @@
       "description": "The rules for using the LearnLayer site and app.",
       "sections": [
         {
-          "h": "The service",
+          "h": "Who we are",
           "p": [
-            "LearnLayer is a study app for Mac. This site presents the app and gives access to its download and plans."
+            "LearnLayer is a study app for the Mac, provided by [FULL NAME OR COMPANY], tax number [NIF], of [ADDRESS]. Contact: [CONTACT EMAIL].",
+            "By creating an account or using the app, you accept these terms. If you don't agree, don't use the service."
           ]
         },
         {
-          "h": "Plans and prices",
+          "h": "Your account",
           "p": [
-            "There is a free plan to start. The prices shown include VAT and may change; a change only applies from the next period.",
-            "Payments are processed by Paddle, acting as merchant of record. You can cancel at any time and keep access until the end of the period you paid for."
+            "You need an account to ask for explanations. It is personal: don't share it or use someone else's.",
+            "If you are under 13, you need the permission of a parent or guardian to create an account."
           ]
         },
         {
-          "h": "Your PDFs",
+          "h": "Plans and payment",
           "p": [
-            "Only open PDFs in LearnLayer that you have the right to use. The files remain yours and stay on your Mac."
+            "There is a free plan with usage limits, and paid plans billed monthly or yearly. Prices are on the Pricing page and include VAT where it applies.",
+            "Payments are processed by Paddle, which sells the subscription as Merchant of Record. Your purchase is also governed by <a href=\"https://www.paddle.com/legal/checkout-buyer-terms\" rel=\"noopener\">Paddle's buyer terms</a>.",
+            "Paid plans must be bought by an adult (18 or over), for example a parent or guardian.",
+            "Your subscription renews automatically at the end of each period until you cancel. You can cancel at any time on the Account page and keep access until the end of the period you paid for.",
+            "If the price changes, we tell you at least 30 days in advance. The new price applies only from the next period, and you can cancel before then."
+          ]
+        },
+        {
+          "h": "Right of withdrawal (14 days)",
+          "p": [
+            "If you are a consumer, you have 14 days from purchase to withdraw without giving a reason. Because the service starts straight away, paying means you ask for it to start immediately. Even so, if you withdraw within 14 days of your first purchase of a subscription, we refund the full amount.",
+            "To withdraw, write to [CONTACT EMAIL] or request a refund at <a href=\"https://paddle.net\" rel=\"noopener\">paddle.net</a> from the email you paid with. Paddle refunds you by the same payment method within 14 days of the request."
+          ]
+        },
+        {
+          "h": "Refunds",
+          "p": [
+            "After the 14 days, renewals aren't refunded, because you can cancel before each renewal. The exceptions are when the law requires a refund, or when the service is unavailable through our fault for a significant part of the period you paid for. In those cases, write to us."
+          ]
+        },
+        {
+          "h": "Usage limits",
+          "p": [
+            "Each plan has daily, weekly or monthly limits, shown in the app. To protect the service, we may pause explanations for a while if usage looks abnormal or an AI provider has a problem."
+          ]
+        },
+        {
+          "h": "Your PDFs and exam papers",
+          "p": [
+            "Only open PDFs in LearnLayer that you have the right to use. The files remain yours and stay on your Mac. National exam papers belong to their authors; LearnLayer doesn't distribute them."
           ]
         },
         {
           "h": "Artificial intelligence",
           "p": [
-            "Explanations are generated by AI. LearnLayer checks the maths whenever it can, but it can make mistakes. It doesn't replace your teacher: check important results."
+            "Explanations are written by AI. The app checks the maths where it can, but it can be wrong. LearnLayer is a study aid and doesn't replace a teacher. Always double-check important results. Don't use LearnLayer during a test or exam."
           ]
         },
         {
           "h": "Acceptable use",
           "p": [
-            "Use LearnLayer to learn. Don't try to use the service for other purposes, get around plan limits or access other people's accounts."
+            "Use LearnLayer to learn. Don't try to get around plan limits, automate the service, resell access, get into other people's accounts or disrupt the service. If you do, we may suspend your account."
+          ]
+        },
+        {
+          "h": "Availability and liability",
+          "p": [
+            "We do our best to keep the service running, but there may be interruptions for maintenance or because of a provider. To the extent the law allows, we aren't liable for indirect damage. Nothing in these terms limits your statutory rights as a consumer."
+          ]
+        },
+        {
+          "h": "Ending your account",
+          "p": [
+            "You can delete your account at any time on the Account page. An active subscription is canceled at the same time. We may close an account that breaks these terms, telling you first whenever we can."
           ]
         },
         {
           "h": "Complaints and governing law",
           "p": [
-            "Portuguese law applies. You can file a complaint in the <a href=\"https://www.livroreclamacoes.pt/\" rel=\"noopener\">Livro de Reclamações Eletrónico</a> (Portugal's online complaints book)."
+            "Portuguese law applies. You can file a complaint in the <a href=\"https://www.livroreclamacoes.pt/\" rel=\"noopener\">Livro de Reclamações Eletrónico</a> (Portugal's official complaints book).",
+            "For a consumer dispute, you can turn to an alternative dispute resolution body such as the CNIACC (<a href=\"https://www.cniacc.pt/\" rel=\"noopener\">cniacc.pt</a>). More information on the <a href=\"https://www.consumidor.gov.pt/\" rel=\"noopener\">Portal do Consumidor</a>."
           ]
         },
         {
           "h": "Changes",
           "p": [
-            "If these terms change, we update the date at the top of this page and, for important changes, tell the app’s users."
+            "If these terms change, we update the date at the top of the page. If the change is significant, we tell you in the app in advance."
           ]
         }
       ]
