@@ -50,6 +50,9 @@ def clean(s, page_text=None):
     s=re.sub(r'\\displaystyle\s*','',s); s=s.replace('\\dfrac','\\frac').replace('\\cfrac','\\frac')
     s=re.sub(r'\\operatorname\{('+STD+r')\}',r'\\\1',s)
     s=re.sub(r'\\underset\s*\{([^{}]*)\}\s*\{\s*\\(lim|max|min|sup|inf)\s*\}',r'\\\2_{\1}',s)
+    # an item's label the crop took in front of the formula (\text{( q )} \, \, ...): the line's, not the formula's
+    u=re.sub(r'^\s*\\(?:text|mathrm)\s*\{\s*\(?\s*(?:[a-z]|[ivx]{1,4})\s*\)\s*\}(?:\s*(?:\\[,;:! ]|\\q?quad|~))*\s*','',s)
+    if u.strip(): s=u
     s=re.sub(r'^\s*[:;]\s*','',s)
     s=re.sub(r'(\\\\\s*)+$','',s).strip()
     # pt names: only where the page prints the pt form (or no page text: default pt for sin/tg family)

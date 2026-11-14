@@ -195,7 +195,7 @@
   "id": "041",
   "raw": "\\mathrm { ( d ) } \\ \\ x ^ { 3 / 2 } e ^ { x }",
   "pageText": "(d) x3/2ex",
-  "clean": "\\text{( d )} \\ \\ x ^ { 3 / 2 } e ^ { x }",
+  "clean": "x ^ { 3 / 2 } e ^ { x }",
   "truth": "(d)\\ x^{3/2}e^{x}",
   "minLogprob": -1.0594450235366821
  },
@@ -203,7 +203,7 @@
   "id": "042",
   "raw": "\\mathrm { ( b ) } \\, \\: | x | \\operatorname { s e n } { x }",
   "pageText": "(b) |x| sen x",
-  "clean": "\\text{( b )} \\, \\: | x | \\operatorname{sen} { x }",
+  "clean": "| x | \\operatorname{sen} { x }",
   "truth": "(b)\\ |x|\\operatorname{sen}x",
   "minLogprob": -0.6841601729393005
  },
@@ -219,7 +219,7 @@
   "id": "044",
   "raw": "\\mathrm { ( a ) } \\, \\ g ( x ) = f ( x ^ { 2 } )",
   "pageText": "(a) g(x) = f(x2)",
-  "clean": "\\text{( a )} \\, \\ g ( x ) = f ( x ^ { 2 } )",
+  "clean": "g ( x ) = f ( x ^ { 2 } )",
   "truth": "(a)\\ g(x)=f(x^2)",
   "minLogprob": -0.3503791093826294
  },
