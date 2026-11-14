@@ -30,5 +30,15 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Sparkle updates (Tools/RELEASE.md). The updater stays off until SUPublicEDKey holds the public key
+	     printed by Sparkle's generate_keys. Updates download in the background and install on quit. -->
+	<key>SUFeedURL</key>
+	<string>https://downloads.learnlayer.app/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string></string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
 </dict>
 </plist>

@@ -716,7 +716,20 @@
     "lead": "A app para Mac.",
     "ready": "Descarregar para Mac",
     "pending": "O ficheiro ainda não está publicado. Quando estiver, o botão abre-o daqui.",
-    "open": "Já tens a app? Entrar"
+    "open": "Já tens a app? Entrar",
+    "requirementsTitle": "Requisitos",
+    "requirements": [
+      "macOS 14 Sonoma ou mais recente",
+      "Mac com Apple Silicon (M1 ou mais recente)",
+      "Ligação à internet para as explicações"
+    ],
+    "installTitle": "Instalar",
+    "install": [
+      "Abre o ficheiro LearnLayer.dmg que descarregaste.",
+      "Arrasta o LearnLayer para a pasta Aplicações.",
+      "Abre o LearnLayer a partir de Aplicações e entra com a tua conta."
+    ],
+    "updates": "As novas versões instalam-se sozinhas quando fechas a app."
   },
   "checkoutPage": {
     "title": "Pagamento",

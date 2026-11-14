@@ -21,6 +21,7 @@ struct LearnLayerApp: App {
         .commands {
             ReaderCommands()
             HomeCommands()
+            UpdateCommands()
         }
 
         // PDF readers open only for a document (Finder, Open…, a study card). They are not

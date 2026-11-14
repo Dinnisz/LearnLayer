@@ -12,6 +12,17 @@
         }
       }
     },
+    "Check for Updates…" : {
+      "comment" : "Menu item under About LearnLayer: checks for a new version now.",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Procurar atualizações…"
+          }
+        }
+      }
+    },
     "Common mistake" : {
       "localizations" : {
         "pt-PT" : {

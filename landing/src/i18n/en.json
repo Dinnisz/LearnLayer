@@ -716,7 +716,20 @@
     "lead": "The Mac app.",
     "ready": "Download for Mac",
     "pending": "The file isn’t published yet. When it is, the button opens it from here.",
-    "open": "Already have the app? Sign in"
+    "open": "Already have the app? Sign in",
+    "requirementsTitle": "Requirements",
+    "requirements": [
+      "macOS 14 Sonoma or later",
+      "A Mac with Apple silicon (M1 or later)",
+      "An internet connection for explanations"
+    ],
+    "installTitle": "Install",
+    "install": [
+      "Open the LearnLayer.dmg file you downloaded.",
+      "Drag LearnLayer into the Applications folder.",
+      "Open LearnLayer from Applications and sign in."
+    ],
+    "updates": "New versions install themselves when you quit the app."
   },
   "checkoutPage": {
     "title": "Checkout",
