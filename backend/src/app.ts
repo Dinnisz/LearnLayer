@@ -15,6 +15,7 @@ import {
 } from "./crypto";
 import { clearFlagsCache, postGate } from "./gate";
 import { registerAdminRoutes } from "./admin";
+import { checkCostAlerts, testOutbox } from "./alerts";
 import { alert, emailDomain, log } from "./log";
 import { canonicalEmail } from "./email";
 import { registerProdRoutes } from "./prod";
@@ -395,11 +396,21 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (c.req.header("x-test-token") !== c.env.AUTH_SECRET) return fail(c, 401, "unauthorized", "Sign in again.");
     resetMemory();
     resetMailbox();
+    testOutbox.length = 0;
+    await postGate(c.env, "alerts", "/reset", {});
     clearOidcCache();
     clearFlagsCache();
     await postGate(c.env, spendGateName(new Date()), "/reset", {});
     await postGate(c.env, "flags", "/reset", {});
     return c.json({ ok: true });
+  });
+
+  app.post("/v1/test/alerts", async (c) => {
+    if (c.env.ENVIRONMENT !== "test") return c.notFound();
+    if (c.req.header("x-test-token") !== c.env.AUTH_SECRET) return fail(c, 401, "unauthorized", "Sign in again.");
+    const at = c.req.query("at");
+    const fired = await checkCostAlerts(c.env, at ? new Date(at) : new Date());
+    return c.json({ fired, outbox: testOutbox });
   });
 
   app.get("/v1/test/mailbox", (c) => {

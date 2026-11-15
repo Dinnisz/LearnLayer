@@ -71,6 +71,10 @@ export interface Env {
   ADMIN_PADDLE_FEE_FIXED_CENTS?: string;
   /** EUR per USD, to compare model cost (USD) with revenue (EUR). Default 0.86. */
   ADMIN_USD_TO_EUR?: string;
+  /** Email the admins when today's model spend passes this (USD micros, default 20 USD). */
+  ALERT_DAILY_COST_MICROS?: string;
+  /** Email the admins when the last hour's spend passes this (USD micros, default 5 USD). */
+  ALERT_HOURLY_COST_MICROS?: string;
   TERMS_VERSION?: string;
   PRIVACY_VERSION?: string;
   HYPERDRIVE?: { connectionString: string };
@@ -251,6 +255,15 @@ export interface AdminUsageRow {
   costUsdMicros: number;
 }
 
+export interface AdminAction {
+  id: string;
+  adminUserId: string | null;
+  targetUserId: string | null;
+  action: string;
+  detail: Record<string, unknown>;
+  createdAt: Date;
+}
+
 export interface Repo {
   /** Admin panel reads. Never called from a user's own routes. */
   adminCountUsers(): Promise<number>;
@@ -260,6 +273,11 @@ export interface Repo {
   adminSearchUsers(query: string, limit: number): Promise<User[]>;
   adminUsersByIds(ids: string[]): Promise<User[]>;
   adminRecentUsage(userId: string, limit: number): Promise<UsageEntry[]>;
+  adminCostSince(since: Date): Promise<number>;
+  adminRecordAction(action: AdminAction): Promise<void>;
+  adminListActions(targetUserId: string | null, limit: number): Promise<AdminAction[]>;
+  /** Usage before `at` stops counting toward this user's caps (the ledger keeps it). */
+  setQuotaReset(userId: string, at: Date): Promise<void>;
 
   ping(): Promise<void>;
   listDevices(userId: string): Promise<Device[]>;

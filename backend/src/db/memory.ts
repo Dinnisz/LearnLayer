@@ -1,5 +1,6 @@
 import { canonicalEmail } from "../email";
 import type {
+  AdminAction,
   AdminUsageRow,
   AppCode,
   Consent,
@@ -64,6 +65,14 @@ export class MemoryRepo implements Repo {
   memoryBlobs: MemoryBlob[] = [];
   memoryKeys: MemoryDeviceKey[] = [];
   processedEvents = new Set<string>();
+  adminActions: AdminAction[] = [];
+  quotaResets = new Map<string, Date>();
+
+  /** Usage before a reset no longer counts toward the caps. */
+  private counts(row: UsageEntry): boolean {
+    const reset = this.quotaResets.get(row.userId);
+    return !reset || row.createdAt >= reset;
+  }
 
   reset(): void {
     this.users = [];
@@ -82,6 +91,8 @@ export class MemoryRepo implements Repo {
     this.memoryBlobs = [];
     this.memoryKeys = [];
     this.processedEvents.clear();
+    this.adminActions = [];
+    this.quotaResets.clear();
   }
 
   async findUserByEmail(email: string): Promise<User | null> {
@@ -165,7 +176,7 @@ export class MemoryRepo implements Repo {
     let weeklyCostMicros = 0;
     let monthlyCostMicros = 0;
     for (const entry of this.usage) {
-      if (entry.userId !== userId) continue;
+      if (entry.userId !== userId || !this.counts(entry)) continue;
       const stamp = entry.createdAt.getTime();
       if (stamp >= month) {
         monthlyRequests += 1;
@@ -278,6 +289,7 @@ export class MemoryRepo implements Repo {
     this.consents = this.consents.filter((row) => row.userId !== userId);
     this.memoryBlobs = this.memoryBlobs.filter((row) => row.userId !== userId);
     this.memoryKeys = this.memoryKeys.filter((row) => row.userId !== userId);
+    this.quotaResets.delete(userId);
     if (user) this.codes = this.codes.filter((row) => row.email !== user.email);
   }
 
@@ -328,6 +340,25 @@ export class MemoryRepo implements Repo {
     return this.users.filter((row) => wanted.has(row.id));
   }
 
+  async adminCostSince(since: Date): Promise<number> {
+    return this.usage.filter((row) => row.createdAt >= since).reduce((sum, row) => sum + row.costUsdMicros, 0);
+  }
+
+  async adminRecordAction(action: AdminAction): Promise<void> {
+    this.adminActions.push(action);
+  }
+
+  async adminListActions(targetUserId: string | null, limit: number): Promise<AdminAction[]> {
+    return this.adminActions
+      .filter((row) => targetUserId == null || row.targetUserId === targetUserId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+  }
+
+  async setQuotaReset(userId: string, at: Date): Promise<void> {
+    this.quotaResets.set(userId, at);
+  }
+
   async adminRecentUsage(userId: string, limit: number): Promise<UsageEntry[]> {
     return this.usage
       .filter((row) => row.userId === userId)
@@ -368,7 +399,7 @@ export class MemoryRepo implements Repo {
     const week = weekStart(now).getTime();
     const month = monthStart(now).getTime();
     for (const row of this.usage) {
-      if (!owners.has(row.userId)) continue;
+      if (!owners.has(row.userId) || !this.counts(row)) continue;
       const stamp = row.createdAt.getTime();
       if (stamp >= month) monthlyCost += row.costUsdMicros;
       if (stamp >= week) weeklyCost += row.costUsdMicros;

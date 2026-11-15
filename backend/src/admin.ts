@@ -1,11 +1,13 @@
 import type { Context, Hono } from "hono";
 import { effectivePlan } from "./app";
 import { loadConfig, type PlanConfig } from "./config";
-import { iso } from "./crypto";
+import { iso, randomId } from "./crypto";
+import { notifyAdmins } from "./alerts";
+import { cancelSubscription, refundLatest } from "./paddle";
 import { postGate, readFlags, writeFlags } from "./gate";
-import { alert, log } from "./log";
+import { alert, emailDomain, log } from "./log";
 import { spendGateName } from "./proxy";
-import type { AdminUsageRow, Env, PlanId, Repo, Subscription, User } from "./types";
+import type { AdminAction, AdminUsageRow, Env, PlanId, Repo, Subscription, User } from "./types";
 
 type Ctx = Context<{ Bindings: Env }>;
 type Opened = { repo: Repo; user: User; userId: string; deviceId: string | null };
@@ -155,6 +157,7 @@ export function buildDashboard(input: DashboardInput) {
   // Subscriptions and revenue
   const paying: Record<PlanId, number> = { free: 0, plus: 0, pro: 0 };
   const byStatus: Record<string, number> = {};
+  const comped: Record<PlanId, number> = { free: 0, plus: 0, pro: 0 };
   const netByPlan: Record<PlanId, number> = { free: 0, plus: 0, pro: 0 };
   let mrrGross = 0;
   let mrrNet = 0;
@@ -168,6 +171,11 @@ export function buildDashboard(input: DashboardInput) {
     if (sub.status === "canceled" && sub.updatedAt.getTime() >= since7) canceled7d += 1;
     const plan = effectivePlan(sub, plans, now);
     if (plan.id === "free") continue;
+    // Free months given from the panel: a paid plan, but nobody pays for it.
+    if (sub.status === "comped") {
+      comped[plan.id] += 1;
+      continue;
+    }
     paying[plan.id] += 1;
     // A canceled plan still running to the end of its period is paid for, but won't renew: not recurring.
     if (sub.status !== "active" && sub.status !== "trialing" && sub.status !== "past_due") continue;
@@ -188,12 +196,13 @@ export function buildDashboard(input: DashboardInput) {
     costByPlan[plan] += cost;
   }
   const byPlan = PLAN_IDS.map((id) => {
-    const members = id === "free" ? usersByPlan.free : paying[id];
+    // Free months count as members: they cost money and pay nothing, which is the real margin.
+    const members = id === "free" ? usersByPlan.free : paying[id] + comped[id];
     const cost30Usd = costByPlan[id] * scale;
     const costPerUserUsd = members > 0 ? cost30Usd / members : 0;
     const costPerUserEurCents = Math.round((costPerUserUsd / 10_000) * money.usdToEur);
     const listPrice = monthlyRevenue(plans[id], "month", money);
-    const netPerUser = id === "free" ? 0 : members > 0 ? Math.round(netByPlan[id] / members) || listPrice.netCents : listPrice.netCents;
+    const netPerUser = id === "free" ? 0 : members > 0 ? Math.round(netByPlan[id] / members) : listPrice.netCents;
     const marginCents = netPerUser - costPerUserEurCents;
     return {
       plan: id,
@@ -241,6 +250,7 @@ export function buildDashboard(input: DashboardInput) {
     subscriptions: {
       paying,
       payingTotal,
+      comped: comped.plus + comped.pro,
       byStatus,
       conversionPercent: input.totalUsers > 0 ? Math.round((payingTotal / input.totalUsers) * 1000) / 10 : 0,
       canceledInWindow,
@@ -359,11 +369,12 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
     if (!user) return h.fail(c, 404, "not_found", "No account with that id.");
     const now = new Date();
     const config = loadConfig(c.env);
-    const [sub, totals, devices, recent] = await Promise.all([
+    const [sub, totals, devices, recent, actions] = await Promise.all([
       repo.getSubscription(user.id),
       repo.usageTotals(user.id, now),
       repo.listDevices(user.id),
       repo.adminRecentUsage(user.id, 50),
+      repo.adminListActions(user.id, 20),
     ]);
     const plan = effectivePlan(sub, config.plans, now);
     log("admin.user_viewed", { userId: admin.userId, viewed: user.id });
@@ -398,7 +409,139 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
         completionTokens: row.completionTokens,
         costUsdMicros: row.costUsdMicros,
       })),
+      actions: actions.map(publicAction),
+      paidSubscription: hasPaidSubscription(sub),
     });
+  });
+
+  const record = (repo: Repo, adminId: string, targetUserId: string | null, action: string, detail: Record<string, unknown>) =>
+    repo.adminRecordAction({ id: randomId(), adminUserId: adminId, targetUserId, action, detail, createdAt: new Date() });
+
+  const openTarget = async (c: Ctx) => {
+    const admin = await openAdmin(c);
+    if (admin instanceof Response) return admin;
+    const target = await admin.repo.findUserById(c.req.param("id") ?? "");
+    if (!target) return h.fail(c, 404, "not_found", "No account with that id.");
+    return { admin, target };
+  };
+
+  // Free months: a "comped" subscription that runs to a date. Refused while Paddle bills the
+  // account, so nobody pays for months they were given.
+  app.post("/v1/admin/users/:id/comp", async (c) => {
+    const opened = await openTarget(c);
+    if (opened instanceof Response) return opened;
+    const { admin, target } = opened;
+    const body = await h.readJson(c);
+    const plan = body.plan === "pro" ? "pro" : body.plan === "plus" ? "plus" : null;
+    const months = typeof body.months === "number" && Number.isInteger(body.months) ? body.months : 0;
+    if (!plan || months < 1 || months > 12) return h.fail(c, 400, "bad_request", "Choose Plus or Pro and 1 to 12 months.");
+    const now = new Date();
+    const sub = await admin.repo.getSubscription(target.id);
+    if (hasPaidSubscription(sub)) return h.fail(c, 409, "paid_subscription", "This account pays through Paddle. Give time in Paddle instead.");
+    // Months stack on top of free time that is still running on the same plan.
+    const running = sub && sub.status === "comped" && sub.plan === plan && sub.currentPeriodEnd && sub.currentPeriodEnd > now;
+    const from = running ? (sub.currentPeriodEnd as Date) : now;
+    const until = addUtcMonths(from, months);
+    await admin.repo.upsertSubscription({
+      userId: target.id,
+      plan,
+      status: "comped",
+      interval: null,
+      paddleCustomerId: sub?.paddleCustomerId ?? null,
+      paddleSubscriptionId: sub?.paddleSubscriptionId ?? null,
+      currentPeriodEnd: until,
+      updatedAt: now,
+    });
+    await record(admin.repo, admin.userId, target.id, "comp", { plan, months, until: iso(until) });
+    log("admin.comp", { userId: admin.userId, target: target.id, plan, months });
+    return c.json({ ok: true, plan, until: iso(until) });
+  });
+
+  // Ends free time now. Paddle-billed plans are left alone.
+  app.post("/v1/admin/users/:id/comp/end", async (c) => {
+    const opened = await openTarget(c);
+    if (opened instanceof Response) return opened;
+    const { admin, target } = opened;
+    const sub = await admin.repo.getSubscription(target.id);
+    if (!sub || sub.status !== "comped") return h.fail(c, 409, "not_comped", "This account has no free time running.");
+    const now = new Date();
+    await admin.repo.upsertSubscription({ ...sub, status: "canceled", currentPeriodEnd: now, updatedAt: now });
+    await record(admin.repo, admin.userId, target.id, "comp_end", {});
+    return c.json({ ok: true });
+  });
+
+  app.post("/v1/admin/users/:id/reset-quota", async (c) => {
+    const opened = await openTarget(c);
+    if (opened instanceof Response) return opened;
+    const { admin, target } = opened;
+    const now = new Date();
+    await admin.repo.setQuotaReset(target.id, now);
+    await record(admin.repo, admin.userId, target.id, "reset_quota", {});
+    log("admin.reset_quota", { userId: admin.userId, target: target.id });
+    return c.json({ ok: true, usage: await admin.repo.usageTotals(target.id, now) });
+  });
+
+  app.post("/v1/admin/users/:id/refund", async (c) => {
+    const opened = await openTarget(c);
+    if (opened instanceof Response) return opened;
+    const { admin, target } = opened;
+    const body = await h.readJson(c);
+    const reason = typeof body.reason === "string" && body.reason.trim() ? body.reason.trim().slice(0, 200) : "Refund requested by the customer";
+    const sub = await admin.repo.getSubscription(target.id);
+    const refund = await refundLatest(c.env, sub?.paddleSubscriptionId ?? null, reason);
+    if (!refund.ok) {
+      const status = refund.reason === "failed" ? 502 : 409;
+      return h.fail(c, status, `refund_${refund.reason}`, refundMessage(refund.reason));
+    }
+    let canceled: string | null = null;
+    if (body.cancel === true) canceled = await cancelSubscription(c.env, sub?.paddleSubscriptionId ?? null);
+    await record(admin.repo, admin.userId, target.id, "refund", { transactionId: refund.transactionId, adjustmentId: refund.adjustmentId, status: refund.status, canceled });
+    alert(c.env, "admin.refund", { userId: admin.userId, target: target.id, status: refund.status }, c.executionCtx);
+    return c.json({ ...refund, canceled });
+  });
+
+  // GDPR erasure, the same path as the user's own "delete my account": cancel billing first,
+  // and keep the account if Paddle can't confirm the cancel.
+  app.post("/v1/admin/users/:id/delete", async (c) => {
+    const opened = await openTarget(c);
+    if (opened instanceof Response) return opened;
+    const { admin, target } = opened;
+    const body = await h.readJson(c);
+    const confirm = typeof body.confirm === "string" ? body.confirm.trim().toLowerCase() : "";
+    if (confirm !== target.email.toLowerCase()) return h.fail(c, 400, "confirm_email", "Type the account's email to confirm.");
+    if (target.id === admin.userId) return h.fail(c, 409, "self", "Delete your own account from the account page.");
+    const sub = await admin.repo.getSubscription(target.id);
+    const canceled = await cancelSubscription(c.env, sub?.paddleSubscriptionId ?? null);
+    if (canceled === "failed") return h.fail(c, 502, "cancel_failed", "Paddle didn't confirm the cancel. Nothing was deleted.");
+    await admin.repo.deleteAccount(target.id);
+    // The audit row keeps the id and the email's domain, never the address.
+    await record(admin.repo, admin.userId, target.id, "delete_account", { domain: emailDomain(target.email), canceled });
+    alert(c.env, "admin.account_deleted", { userId: admin.userId, target: target.id }, c.executionCtx);
+    return c.json({ ok: true, canceled });
+  });
+
+  app.get("/v1/admin/actions", async (c) => {
+    const admin = await openAdmin(c);
+    if (admin instanceof Response) return admin;
+    const actions = await admin.repo.adminListActions(null, 50);
+    const ids = [...new Set(actions.flatMap((a) => [a.targetUserId, a.adminUserId]).filter((id): id is string => !!id))];
+    const people = await admin.repo.adminUsersByIds(ids);
+    const emailOf = new Map(people.map((p) => [p.id, p.email]));
+    return c.json({
+      actions: actions.map((a) => ({
+        ...publicAction(a),
+        targetEmail: a.targetUserId ? emailOf.get(a.targetUserId) ?? null : null,
+        adminEmail: a.adminUserId ? emailOf.get(a.adminUserId) ?? null : null,
+      })),
+    });
+  });
+
+  app.post("/v1/admin/alerts/test", async (c) => {
+    const admin = await openAdmin(c);
+    if (admin instanceof Response) return admin;
+    const sent = await notifyAdmins(c.env, "Email de teste", "Se estás a ler isto, os alertas de custo do painel de admin chegam a este endereço.");
+    if (!sent) return h.fail(c, 503, "email_not_configured", "RESEND_API_KEY isn't set, or the email was refused.");
+    return c.json({ ok: true });
   });
 
   app.get("/v1/admin/status", async (c) => {
@@ -416,6 +559,11 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
       envKillSwitch: config.spendKillSwitch,
       spendGuard: { monthTotalUsdMicros: spend.totalMicros ?? 0, capUsdMicros: config.spendKillMicros },
       alertsConfigured: !!c.env.ALERT_WEBHOOK_URL?.startsWith("https://"),
+      emailAlerts: {
+        configured: !!c.env.RESEND_API_KEY || c.env.ENVIRONMENT === "test",
+        dailyCostMicros: alertNum(c.env.ALERT_DAILY_COST_MICROS, 20_000_000),
+        hourlyCostMicros: alertNum(c.env.ALERT_HOURLY_COST_MICROS, 5_000_000),
+      },
     });
   });
 
@@ -428,4 +576,34 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
     alert(c.env, body.paused ? "admin.maintenance.on" : "admin.maintenance.off", { userId: admin.userId }, c.executionCtx);
     return c.json({ maintenance: flags });
   });
+}
+
+function alertNum(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return value && Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+/** Paddle is billing this account right now. */
+export function hasPaidSubscription(sub: Subscription | null): boolean {
+  return !!sub?.paddleSubscriptionId && (sub.status === "active" || sub.status === "trialing" || sub.status === "past_due");
+}
+
+/** Same day of the month, clamped to the month's last day (31 Jan + 1 → 28/29 Feb). */
+export function addUtcMonths(from: Date, months: number): Date {
+  const target = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, 1, from.getUTCHours(), from.getUTCMinutes(), from.getUTCSeconds()));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(from.getUTCDate(), lastDay));
+  return target;
+}
+
+function publicAction(a: AdminAction) {
+  return { id: a.id, action: a.action, targetUserId: a.targetUserId, detail: a.detail, at: iso(a.createdAt) };
+}
+
+function refundMessage(reason: string): string {
+  if (reason === "no_subscription") return "This account has no Paddle subscription to refund.";
+  if (reason === "not_configured") return "PADDLE_API_KEY isn't set on this Worker.";
+  if (reason === "live_refused") return "Refunds from the panel only run against the Paddle sandbox for now.";
+  if (reason === "no_transaction") return "Paddle has no completed payment for this subscription.";
+  return "Paddle didn't accept the refund. Try again or refund from the Paddle dashboard.";
 }
