@@ -388,6 +388,40 @@ export function createPostgresRepo(connectionString: string): Repo {
         from model_errors where created_at >= ${ts(since)}::timestamptz group by 1, 2, 3`)) as unknown as Array<Record<string, unknown>>;
       return rows.map((row) => ({ day: String(row.day), model: String(row.model), status: Number(row.status), count: Number(row.count) }));
     },
+    async addToWaitlist(entry) {
+      const rows = (await orm.execute(sql`insert into waitlist (id, email, source, locale, created_at)
+        values (${entry.id}, ${entry.email}, ${entry.source}, ${entry.locale}, ${ts(entry.createdAt)}::timestamptz)
+        on conflict (email) do nothing returning id`)) as unknown as unknown[];
+      return rows.length > 0 ? "added" : "exists";
+    },
+    async insertFeedback(feedback) {
+      await orm.execute(sql`insert into feedback (id, user_id, message, rating, context, created_at)
+        values (${feedback.id}, ${feedback.userId}, ${feedback.message}, ${feedback.rating}, ${feedback.context}, ${ts(feedback.createdAt)}::timestamptz)`);
+    },
+    async adminWaitlist(since, limit) {
+      // One after another: the three reads are small, and the dashboard isn't latency-critical.
+      const total = (await orm.execute(sql`select count(*)::int as n from waitlist`)) as unknown as Array<{ n: number }>;
+      const byDay = (await orm.execute(sql`select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') as day, count(*)::int as count
+          from waitlist where created_at >= ${ts(since)}::timestamptz group by 1 order by 1`)) as unknown as Array<{ day: string; count: number }>;
+      const latest = (await orm.execute(sql`select id, email, source, locale, created_at from waitlist order by created_at desc limit ${limit}`)) as unknown as Array<Record<string, unknown>>;
+      return {
+        total: Number(total[0]?.n ?? 0),
+        byDay: byDay.map((row) => ({ day: String(row.day), count: Number(row.count) })),
+        latest: latest.map((row) => ({
+          id: String(row.id), email: String(row.email), source: row.source == null ? null : String(row.source),
+          locale: row.locale == null ? null : String(row.locale), createdAt: asDate(row.created_at),
+        })),
+      };
+    },
+    async adminListFeedback(limit) {
+      const rows = (await orm.execute(sql`select f.id, f.user_id, f.message, f.rating, f.context, f.created_at, u.email
+        from feedback f left join users u on u.id = f.user_id order by f.created_at desc limit ${limit}`)) as unknown as Array<Record<string, unknown>>;
+      return rows.map((row) => ({
+        id: String(row.id), userId: row.user_id == null ? null : String(row.user_id), message: String(row.message),
+        rating: row.rating == null ? null : Number(row.rating), context: row.context == null ? null : String(row.context),
+        createdAt: asDate(row.created_at), email: row.email == null ? null : String(row.email),
+      }));
+    },
     async adminCostSince(since) {
       const rows = await orm
         .select({ total: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number) })

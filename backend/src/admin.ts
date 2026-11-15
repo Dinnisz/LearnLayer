@@ -539,6 +539,28 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
     });
   });
 
+  app.get("/v1/admin/growth", async (c) => {
+    const admin = await openAdmin(c);
+    if (admin instanceof Response) return admin;
+    const now = new Date();
+    const since = windowStart(now, 30);
+    const [waitlist, feedback] = await Promise.all([admin.repo.adminWaitlist(since, 100), admin.repo.adminListFeedback(100)]);
+    const byDay = new Map(waitlist.byDay.map((row) => [row.day, row.count]));
+    const rated = feedback.filter((f) => f.rating != null);
+    return c.json({
+      waitlist: {
+        total: waitlist.total,
+        last30d: waitlist.byDay.reduce((sum, row) => sum + row.count, 0),
+        byDay: dayList(now, 30).map((day) => ({ day, count: byDay.get(day) ?? 0 })),
+        latest: waitlist.latest.map((row) => ({ email: row.email, source: row.source, locale: row.locale, at: iso(row.createdAt) })),
+      },
+      feedback: {
+        averageRating: rated.length ? Math.round((rated.reduce((sum, f) => sum + (f.rating ?? 0), 0) / rated.length) * 10) / 10 : null,
+        latest: feedback.map((f) => ({ id: f.id, userId: f.userId, email: f.email, message: f.message, rating: f.rating, context: f.context, at: iso(f.createdAt) })),
+      },
+    });
+  });
+
   app.post("/v1/admin/alerts/test", async (c) => {
     const admin = await openAdmin(c);
     if (admin instanceof Response) return admin;
