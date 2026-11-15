@@ -102,7 +102,7 @@ import '../styles/global.css';
           <div class="card"><h2>Últimas inscrições</h2><div data-waitlist-table></div></div>
         </div>
         <div class="card"><h2>Feedback</h2><div data-feedback></div></div>
-        <p class="note">Códigos de influencer: ainda por fazer, à espera de decidir como funcionam.</p>
+        <div class="card"><h2>Códigos de influencer</h2><div data-codes></div></div>
       </section>
 
       <section data-panel="control" hidden>
@@ -545,13 +545,80 @@ import '../styles/global.css';
         );
       }
 
+      type PromoCodeRow = {
+        code: string; label: string; percent: number; months: number | null; active: boolean; inPaddle: boolean;
+        createdAt: string; customers: number; payments: number; revenue: Array<{ currency: string; cents: number }>;
+      };
+
+      const money = (cents: number, currency: string) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency }).format(cents / 100);
+      const lasts = (months: number | null) => (months == null ? 'sempre' : months === 1 ? '1.º pagamento' : `${months} meses`);
+
+      function renderCodes(codes: PromoCodeRow[], paddleConnected: boolean) {
+        const code = el('input', { type: 'text', placeholder: 'ANA20', maxLength: 24, autocomplete: 'off', className: 'code-input' });
+        const label = el('input', { type: 'text', placeholder: 'para quem (ex.: Ana, TikTok)', maxLength: 80, autocomplete: 'off' });
+        const percent = el('input', { type: 'number', min: '1', max: '100', value: '20', className: 'months' });
+        const months = el('select', {},
+          el('option', { value: '1' }, '1.º pagamento'),
+          el('option', { value: '3', selected: true }, '3 meses'),
+          el('option', { value: '6' }, '6 meses'),
+          el('option', { value: '12' }, '12 meses'),
+          el('option', { value: '' }, 'sempre'),
+        );
+        const form = actionRow(
+          'Novo código',
+          paddleConnected
+            ? 'Cria um desconto na Paddle com este código. Funciona no nosso checkout e no da Paddle.'
+            : 'A Paddle não está ligada neste ambiente: o código fica só guardado aqui, sem desconto real.',
+          [code, label, percent, el('span', { className: 'muted' }, '%'), months],
+          async (status) => {
+            const response = await api('/v1/admin/codes', {
+              method: 'POST',
+              body: JSON.stringify({ code: code.value, label: label.value, percent: Number(percent.value), months: months.value === '' ? null : Number(months.value) }),
+            });
+            if (!response.ok) { status.textContent = await errorText(response); return; }
+            status.textContent = 'Criado.';
+            setTimeout(loadGrowth, 600);
+          },
+          'Criar',
+        );
+        const rows = codes.map((c) => {
+          const toggle = el('button', { type: 'button', className: 'button is-quiet small' }, c.active ? 'Desativar' : 'Ativar');
+          toggle.addEventListener('click', async () => {
+            if (c.active && !confirm(`Desativar ${c.code}? Deixa de dar desconto em qualquer checkout.`)) return;
+            toggle.disabled = true;
+            const response = await api(`/v1/admin/codes/${encodeURIComponent(c.code)}/active`, { method: 'POST', body: JSON.stringify({ active: !c.active }) });
+            if (!response.ok) { toggle.disabled = false; toggle.textContent = await errorText(response); return; }
+            loadGrowth();
+          });
+          return [
+            el('strong', {}, c.code),
+            c.label,
+            `${c.percent} % · ${lasts(c.months)}`,
+            int(c.customers),
+            int(c.payments),
+            c.revenue.length ? c.revenue.map((r) => money(r.cents, r.currency)).join(' + ') : '—',
+            c.active ? (c.inPaddle ? 'ativo' : 'ativo (só local)') : 'desativado',
+            toggle,
+          ];
+        });
+        $('[data-codes]').replaceChildren(
+          codes.length
+            ? table(['Código', 'Para', 'Desconto', 'Clientes', 'Pagamentos', 'Receita', 'Estado', ''], rows, [3, 4, 5])
+            : el('p', { className: 'muted' }, 'Ainda sem códigos.'),
+          el('div', { className: 'actions-box' }, form),
+        );
+      }
+
       async function loadGrowth() {
         const response = await api('/v1/admin/growth');
         if (!response.ok) return denied(response.status);
         const g = (await response.json()) as {
           waitlist: { total: number; last30d: number; byDay: Array<{ day: string; count: number }>; latest: Array<{ email: string; source: string | null; locale: string | null; at: string }> };
           feedback: { averageRating: number | null; latest: Array<{ userId: string | null; email: string | null; message: string; rating: number | null; context: string | null; at: string }> };
+          codes: PromoCodeRow[];
+          paddleConnected: boolean;
         };
+        renderCodes(g.codes, g.paddleConnected);
         $('[data-growth-tiles]').replaceChildren(
           tile('Lista de espera', int(g.waitlist.total), `+${int(g.waitlist.last30d)} em 30 dias`),
           tile('Feedback', int(g.feedback.latest.length), 'últimas mensagens'),
@@ -715,6 +782,7 @@ import '../styles/global.css';
       .control .status { color: #b42318; }
       [data-user-detail] h2 { overflow-wrap: anywhere; }
       .actions-box { display: grid; gap: 0; margin-top: 8px; }
+      .controls .code-input { text-transform: uppercase; width: 8rem; }
       .feedback { list-style: none; margin: 0; padding: 0; display: grid; }
       .feedback li { padding: 12px 0; border-top: 1px solid var(--line); }
       .feedback li:first-child { border-top: 0; padding-top: 0; }
@@ -725,7 +793,7 @@ import '../styles/global.css';
       .action .status { grid-column: 1 / -1; margin: 0; font-size: 0.8125rem; color: var(--muted); }
       .action .status:empty { display: none; }
       .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
-      .controls input[type='email'], .controls input[type='number'] { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-ui); background: var(--card); }
+      .controls input[type='email'], .controls input[type='number'], .controls input[type='text'] { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-ui); background: var(--card); }
       .controls .months { width: 64px; }
       .check { display: inline-flex; gap: 6px; align-items: center; font-size: 0.875rem; }
       .button.small { min-height: 38px; padding: 0 16px; font-size: 0.875rem; }

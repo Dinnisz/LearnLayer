@@ -1,6 +1,9 @@
 import { canonicalEmail } from "../email";
 import type {
   Feedback,
+  PromoCode,
+  PromoPayment,
+  PromoStats,
   WaitlistEntry,
   AdminAction,
   AdminBreakdownRow,
@@ -74,6 +77,8 @@ export class MemoryRepo implements Repo {
   modelErrors: ModelError[] = [];
   waitlist: WaitlistEntry[] = [];
   feedback: Feedback[] = [];
+  promoCodes: PromoCode[] = [];
+  promoPayments: PromoPayment[] = [];
 
   /** Usage before a reset no longer counts toward the caps. */
   private counts(row: UsageEntry): boolean {
@@ -103,6 +108,8 @@ export class MemoryRepo implements Repo {
     this.modelErrors = [];
     this.waitlist = [];
     this.feedback = [];
+    this.promoCodes = [];
+    this.promoPayments = [];
   }
 
   async findUserByEmail(email: string): Promise<User | null> {
@@ -302,6 +309,7 @@ export class MemoryRepo implements Repo {
     this.quotaResets.delete(userId);
     this.modelErrors = this.modelErrors.filter((row) => row.userId !== userId);
     this.feedback = this.feedback.filter((row) => row.userId !== userId);
+    this.promoPayments = this.promoPayments.map((row) => (row.userId === userId ? { ...row, userId: null } : row));
     if (user) this.codes = this.codes.filter((row) => row.email !== user.email);
   }
 
@@ -416,6 +424,48 @@ export class MemoryRepo implements Repo {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, limit)
       .map((row) => ({ ...row, email: this.users.find((u) => u.id === row.userId)?.email ?? null }));
+  }
+
+  async createPromoCode(code: PromoCode): Promise<"added" | "exists"> {
+    if (this.promoCodes.some((row) => row.code === code.code)) return "exists";
+    this.promoCodes.push({ ...code });
+    return "added";
+  }
+
+  async findPromoCode(code: string): Promise<PromoCode | null> {
+    const row = this.promoCodes.find((r) => r.code === code);
+    return row ? { ...row } : null;
+  }
+
+  async findPromoCodeByDiscount(discountId: string): Promise<PromoCode | null> {
+    const row = this.promoCodes.find((r) => r.paddleDiscountId === discountId);
+    return row ? { ...row } : null;
+  }
+
+  async setPromoCodeActive(code: string, active: boolean): Promise<void> {
+    const row = this.promoCodes.find((r) => r.code === code);
+    if (row) row.active = active;
+  }
+
+  async recordPromoPayment(payment: PromoPayment): Promise<void> {
+    if (this.promoPayments.some((row) => row.transactionId === payment.transactionId)) return;
+    this.promoPayments.push(payment);
+  }
+
+  async adminPromoStats(): Promise<PromoStats[]> {
+    return [...this.promoCodes]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((code) => {
+        const payments = this.promoPayments.filter((p) => p.code === code.code);
+        const revenue = new Map<string, number>();
+        for (const p of payments) revenue.set(p.currency, (revenue.get(p.currency) ?? 0) + p.totalCents);
+        return {
+          ...code,
+          customers: new Set(payments.map((p) => p.userId ?? `gone:${p.transactionId}`)).size,
+          payments: payments.length,
+          revenue: [...revenue].sort(([a], [b]) => a.localeCompare(b)).map(([currency, cents]) => ({ currency, cents })),
+        };
+      });
   }
 
   async adminCostSince(since: Date): Promise<number> {
