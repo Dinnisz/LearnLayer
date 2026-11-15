@@ -13,7 +13,8 @@ import {
   verifyAccessToken,
   verifyPaddleSignature,
 } from "./crypto";
-import { postGate } from "./gate";
+import { clearFlagsCache, postGate } from "./gate";
+import { registerAdminRoutes } from "./admin";
 import { alert, emailDomain, log } from "./log";
 import { canonicalEmail } from "./email";
 import { registerProdRoutes } from "./prod";
@@ -387,6 +388,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
   });
 
   registerProdRoutes(app, { openAccount, fail, readJson });
+  registerAdminRoutes(app, { openAccount, fail, readJson });
 
   app.post("/v1/test/reset", async (c) => {
     if (c.env.ENVIRONMENT !== "test") return c.notFound();
@@ -394,7 +396,9 @@ export function createApp(): Hono<{ Bindings: Env }> {
     resetMemory();
     resetMailbox();
     clearOidcCache();
+    clearFlagsCache();
     await postGate(c.env, spendGateName(new Date()), "/reset", {});
+    await postGate(c.env, "flags", "/reset", {});
     return c.json({ ok: true });
   });
 

@@ -8,6 +8,16 @@ interface SpendBody {
   capMicros?: number;
 }
 
+interface FlagsBody {
+  set?: Partial<Pick<RuntimeFlags, "paused">>;
+}
+
+export interface RuntimeFlags {
+  /** Maintenance mode: every model call answers 503 spend_kill until it is turned off. */
+  paused: boolean;
+  updatedAt: string | null;
+}
+
 interface GateResult {
   ok: boolean;
   retryAfterMs?: number;
@@ -32,7 +42,20 @@ export class Gatekeeper {
       const body = (await request.json()) as SpendBody;
       return Response.json(await this.spend(body.deltaMicros ?? 0, body.capMicros ?? 0));
     }
+    if (request.method === "POST" && url.pathname === "/flags") {
+      const body = (await request.json()) as FlagsBody;
+      return Response.json(await this.flags(body));
+    }
     return new Response("not found", { status: 404 });
+  }
+
+  /** Runtime switches the admin panel flips. A body without `set` only reads them. */
+  private async flags(body: FlagsBody): Promise<RuntimeFlags> {
+    const current = (await this.state.storage.get<RuntimeFlags>("flags")) ?? { paused: false, updatedAt: null };
+    if (!body.set) return current;
+    const next: RuntimeFlags = { ...current, ...body.set, updatedAt: new Date().toISOString() };
+    await this.state.storage.put("flags", next);
+    return next;
   }
 
   private async rate(limit: number, windowMs: number): Promise<GateResult> {
@@ -67,4 +90,36 @@ export async function postGate(env: { GATE: DurableObjectNamespace }, name: stri
   });
   if (!response.ok) throw new Error(`gate ${path} failed`);
   return response.json() as Promise<GateResult>;
+}
+
+export const FLAGS_GATE = "flags";
+
+let cachedFlags: { value: RuntimeFlags; at: number } | null = null;
+const FLAGS_TTL_MS = 15_000;
+
+/**
+ * Read on every model call, so each isolate keeps the answer for 15 seconds:
+ * turning maintenance on reaches every isolate within that time.
+ */
+export async function readFlags(env: { GATE: DurableObjectNamespace }, fresh = false): Promise<RuntimeFlags> {
+  if (!fresh && cachedFlags && Date.now() - cachedFlags.at < FLAGS_TTL_MS) return cachedFlags.value;
+  const stub = env.GATE.get(env.GATE.idFromName(FLAGS_GATE));
+  const response = await stub.fetch("https://gate/flags", { method: "POST", body: "{}" });
+  if (!response.ok) throw new Error("gate /flags failed");
+  const value = (await response.json()) as RuntimeFlags;
+  cachedFlags = { value, at: Date.now() };
+  return value;
+}
+
+export async function writeFlags(env: { GATE: DurableObjectNamespace }, set: Partial<Pick<RuntimeFlags, "paused">>): Promise<RuntimeFlags> {
+  const stub = env.GATE.get(env.GATE.idFromName(FLAGS_GATE));
+  const response = await stub.fetch("https://gate/flags", { method: "POST", body: JSON.stringify({ set }) });
+  if (!response.ok) throw new Error("gate /flags failed");
+  const value = (await response.json()) as RuntimeFlags;
+  cachedFlags = { value, at: Date.now() };
+  return value;
+}
+
+export function clearFlagsCache(): void {
+  cachedFlags = null;
 }

@@ -36,3 +36,13 @@ DOWNLOAD_URL=
 # PAID_YEARLY_CENTS=
 # SPEND_KILL_MICROS=50000000
 # SPEND_KILL_SWITCH=0
+
+# Admin panel (/admin on the site). Comma-separated emails; empty = the panel answers 404 for everyone.
+# Set it as a secret per environment so the address isn't in git:
+#   npx wrangler secret put ADMIN_EMAILS --env test-free
+ADMIN_EMAILS=
+# Optional: assumptions for net revenue and margin (defaults shown).
+# ADMIN_VAT_RATE=0.23
+# ADMIN_PADDLE_FEE_PERCENT=5
+# ADMIN_PADDLE_FEE_FIXED_CENTS=50
+# ADMIN_USD_TO_EUR=0.86

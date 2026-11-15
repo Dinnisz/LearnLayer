@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { canonicalEmail } from "../email";
@@ -17,6 +17,7 @@ import {
   webSessions,
 } from "./schema";
 import type {
+  AdminUsageRow,
   AppCode,
   Consent,
   ConsentDocument,
@@ -307,6 +308,63 @@ export function createPostgresRepo(connectionString: string): Repo {
         if (user[0]) await tx.delete(emailCodes).where(eq(emailCodes.email, user[0].email));
         await tx.delete(users).where(eq(users.id, userId));
       });
+    },
+    async adminCountUsers() {
+      const rows = await orm.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(users);
+      return rows[0]?.n ?? 0;
+    },
+    async adminSignupsSince(since) {
+      const day = sql<string>`to_char(${users.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+      const rows = await orm
+        .select({ day, count: sql<number>`count(*)`.mapWith(Number) })
+        .from(users)
+        .where(gte(users.createdAt, since))
+        .groupBy(day)
+        .orderBy(day);
+      return rows.map((row) => ({ day: String(row.day), count: row.count }));
+    },
+    async adminUsageSince(since): Promise<AdminUsageRow[]> {
+      const day = sql<string>`to_char(${usageLedger.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+      const rows = await orm
+        .select({
+          day,
+          userId: usageLedger.userId,
+          kind: usageLedger.kind,
+          model: usageLedger.model,
+          requests: sql<number>`count(*)`.mapWith(Number),
+          costUsdMicros: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
+        })
+        .from(usageLedger)
+        .where(gte(usageLedger.createdAt, since))
+        .groupBy(day, usageLedger.userId, usageLedger.kind, usageLedger.model);
+      return rows.map((row) => ({ ...row, day: String(row.day) }));
+    },
+    async adminListSubscriptions() {
+      const rows = await orm.select().from(subscriptions);
+      return rows.map(mapSubscription);
+    },
+    async adminSearchUsers(query, limit) {
+      const needle = query.trim().toLowerCase();
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(needle);
+      // Escape LIKE wildcards so "_" and "%" in an address match literally.
+      const pattern = `%${needle.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+      const where = !needle ? undefined : uuid ? or(eq(users.id, needle), ilike(users.email, pattern)) : ilike(users.email, pattern);
+      const rows = await orm.select().from(users).where(where).orderBy(desc(users.createdAt)).limit(limit);
+      return rows.map(mapUser);
+    },
+    async adminUsersByIds(ids) {
+      if (ids.length === 0) return [];
+      const rows = await orm.select().from(users).where(inArray(users.id, ids));
+      return rows.map(mapUser);
+    },
+    async adminRecentUsage(userId, limit) {
+      const rows = await orm
+        .select()
+        .from(usageLedger)
+        .where(eq(usageLedger.userId, userId))
+        .orderBy(desc(usageLedger.createdAt))
+        .limit(limit);
+      return rows.map((row) => ({ ...row, kind: row.kind === "speech" ? "speech" as const : "chat" as const, costUsdMicros: Number(row.costUsdMicros) }));
     },
     async ping() {
       await orm.execute(sql`select 1`);

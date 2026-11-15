@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { loadConfig, type PlanConfig } from "./config";
 import { randomId } from "./crypto";
-import { postGate } from "./gate";
+import { postGate, readFlags } from "./gate";
 import { alert, log } from "./log";
 import { estimateChatMicros, estimateSpeechMicros, usageFromJson, usageFromSSE, type ReportedUsage } from "./pricing";
 import { applyModel, enforceModel, parseArea, parseRoute } from "./routing";
@@ -61,7 +61,7 @@ export async function proxyModel(
   const env = c.env;
   const config = loadConfig(env);
   if (!env.OPENROUTER_API_KEY) return c.json({ error: { code: "misconfigured", message: "The model service is not configured." } }, 503);
-  if (config.spendKillSwitch || c.req.header("x-test-kill") === "1" && env.ENVIRONMENT === "test") {
+  if (config.spendKillSwitch || c.req.header("x-test-kill") === "1" && env.ENVIRONMENT === "test" || (await readFlags(env)).paused) {
     return c.json({ error: { code: "spend_kill", message: "LearnLayer is paused right now. Try again later." } }, 503);
   }
 
