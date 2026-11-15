@@ -806,7 +806,12 @@
     "back": "Voltar aos preços",
     "opening": "A abrir o pagamento da Paddle…",
     "done": "Pagamento recebido. O plano fica ativo em segundos.",
-    "badPlan": "Esse plano não existe."
+    "badPlan": "Esse plano não existe.",
+    "codeApplied": "Código {code}: {percent}% de desconto {lasts}.",
+    "codeFirst": "no primeiro pagamento",
+    "codeMonths": "durante {months} meses",
+    "codeAlways": "em todos os pagamentos",
+    "codeInvalid": "O código {code} já não é válido. Podes continuar sem desconto."
   },
   "successPage": {
     "title": "Pagamento recebido",
