@@ -1,6 +1,8 @@
 import { canonicalEmail } from "../email";
 import type {
   AdminAction,
+  AdminBreakdownRow,
+  ModelError,
   AdminUsageRow,
   AppCode,
   Consent,
@@ -67,6 +69,7 @@ export class MemoryRepo implements Repo {
   processedEvents = new Set<string>();
   adminActions: AdminAction[] = [];
   quotaResets = new Map<string, Date>();
+  modelErrors: ModelError[] = [];
 
   /** Usage before a reset no longer counts toward the caps. */
   private counts(row: UsageEntry): boolean {
@@ -93,6 +96,7 @@ export class MemoryRepo implements Repo {
     this.processedEvents.clear();
     this.adminActions = [];
     this.quotaResets.clear();
+    this.modelErrors = [];
   }
 
   async findUserByEmail(email: string): Promise<User | null> {
@@ -195,7 +199,7 @@ export class MemoryRepo implements Repo {
     this.usage.push(entry);
   }
 
-  async updateUsage(id: string, fields: { promptTokens: number; completionTokens: number; costUsdMicros: number }): Promise<void> {
+  async updateUsage(id: string, fields: { promptTokens: number; completionTokens: number; costUsdMicros: number; cachedTokens?: number }): Promise<void> {
     const entry = this.usage.find((row) => row.id === id);
     if (entry) Object.assign(entry, fields);
   }
@@ -290,6 +294,7 @@ export class MemoryRepo implements Repo {
     this.memoryBlobs = this.memoryBlobs.filter((row) => row.userId !== userId);
     this.memoryKeys = this.memoryKeys.filter((row) => row.userId !== userId);
     this.quotaResets.delete(userId);
+    this.modelErrors = this.modelErrors.filter((row) => row.userId !== userId);
     if (user) this.codes = this.codes.filter((row) => row.email !== user.email);
   }
 
@@ -338,6 +343,41 @@ export class MemoryRepo implements Repo {
   async adminUsersByIds(ids: string[]): Promise<User[]> {
     const wanted = new Set(ids);
     return this.users.filter((row) => wanted.has(row.id));
+  }
+
+  async recordModelError(error: ModelError): Promise<void> {
+    this.modelErrors.push(error);
+  }
+
+  async adminUsageBreakdown(since: Date): Promise<AdminBreakdownRow[]> {
+    const rows = new Map<string, AdminBreakdownRow>();
+    for (const entry of this.usage) {
+      if (entry.createdAt < since) continue;
+      const area = entry.area ?? null;
+      const step = entry.step ?? null;
+      const route = entry.route ?? null;
+      const key = `${area}|${step}|${route}|${entry.kind}`;
+      const row = rows.get(key) ?? { area, step, route, kind: entry.kind, requests: 0, costUsdMicros: 0, promptTokens: 0, cachedTokens: 0 };
+      row.requests += 1;
+      row.costUsdMicros += entry.costUsdMicros;
+      row.promptTokens += entry.promptTokens;
+      row.cachedTokens += entry.cachedTokens ?? 0;
+      rows.set(key, row);
+    }
+    return [...rows.values()];
+  }
+
+  async adminErrorsSince(since: Date): Promise<Array<{ day: string; model: string; status: number; count: number }>> {
+    const rows = new Map<string, { day: string; model: string; status: number; count: number }>();
+    for (const error of this.modelErrors) {
+      if (error.createdAt < since) continue;
+      const day = utcDay(error.createdAt);
+      const key = `${day}|${error.model}|${error.status}`;
+      const row = rows.get(key) ?? { day, model: error.model, status: error.status, count: 0 };
+      row.count += 1;
+      rows.set(key, row);
+    }
+    return [...rows.values()];
   }
 
   async adminCostSince(since: Date): Promise<number> {

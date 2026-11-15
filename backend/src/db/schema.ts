@@ -1,4 +1,4 @@
-import { bigint, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 /** Typed mirror of `migrations/0001_init.sql`. The SQL file is what Neon runs. */
 export const users = pgTable("users", {
@@ -133,6 +133,11 @@ export const usageLedger = pgTable(
     promptTokens: integer("prompt_tokens").notNull().default(0),
     completionTokens: integer("completion_tokens").notNull().default(0),
     costUsdMicros: bigint("cost_usd_micros", { mode: "number" }).notNull().default(0),
+    area: text("area"),
+    route: text("route"),
+    step: text("step"),
+    continuation: boolean("continuation").notNull().default(false),
+    cachedTokens: integer("cached_tokens").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("usage_ledger_user_created").on(table.userId, table.createdAt)],

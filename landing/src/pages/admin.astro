@@ -71,7 +71,16 @@ import '../styles/global.css';
           <h2>Por modelo</h2>
           <div data-model-table></div>
         </div>
-        <p class="note">Ainda não são registados: matéria ou exame, pista/tentativa/resolução, acertos da cache e erros dos modelos. Ficam para o próximo passo, com uma coluna nova no registo de uso.</p>
+        <div class="tiles" data-usage-tiles></div>
+        <div class="grid2">
+          <div class="card"><h2>Por matéria</h2><div data-area-table></div></div>
+          <div class="card"><h2>Por passo da lição</h2><div data-step-table></div></div>
+        </div>
+        <div class="grid2">
+          <figure class="card"><figcaption>Erros dos modelos por dia</figcaption><div data-chart="errors"></div></figure>
+          <div class="card"><h2>Erros por modelo</h2><div data-error-table></div></div>
+        </div>
+        <p class="note">Matéria e passo vêm dos cabeçalhos X-LearnLayer-Area e X-LearnLayer-Step que a app envia. Pedidos anteriores a este registo aparecem como «sem registo». A cache é a parte dos tokens de entrada que o fornecedor serviu da sua cache de prompts.</p>
       </section>
 
       <section data-panel="users" hidden>
@@ -113,6 +122,11 @@ import '../styles/global.css';
     <script>
       import { api } from '../scripts/api';
 
+      type Bucket = { key: string; requests: number; costUsdMicros: number };
+      const AREA: Record<string, string> = { math: 'Matemática', physicsChemistry: 'Física e Química', biologyGeology: 'Biologia e Geologia', reading: 'Leitura', other: 'Outra', unknown: 'Sem registo' };
+      const STEP: Record<string, string> = { explain: 'Explicação direta', hint: 'Pista', attempt: 'Tentativa', solution: 'Resolução', other: 'Outro', unknown: 'Sem registo' };
+      const ROUTE: Record<string, string> = { fast: 'rápido', strong: 'forte', unknown: 'sem registo' };
+
       type Dashboard = {
         generatedAt: string;
         windowDays: number;
@@ -126,6 +140,16 @@ import '../styles/global.css';
           conversionPercent: number; canceledInWindow: number; canceled7d: number; pastDue: number;
         };
         revenue: { mrrGrossCents: number; mrrNetCents: number; assumptions: { vatRate: number; feePercent: number; feeFixedCents: number; usdToEur: number } };
+        usage: {
+          byArea: Bucket[]; byStep: Bucket[]; byRoute: Bucket[];
+          cache: { promptTokens: number; cachedTokens: number; hitPercent: number | null };
+          errors: {
+            total: number; ratePercent: number;
+            byModel: Array<{ model: string; errors: number; ratePercent: number }>;
+            byStatus: Array<{ status: number; count: number }>;
+            byDay: Array<{ day: string; count: number }>;
+          };
+        };
         costs: {
           windowCostUsdMicros: number; monthCostUsdMicros: number;
           byPlan: Array<{
@@ -280,7 +304,28 @@ import '../styles/global.css';
         );
       }
 
+      function bucketTable(rows: Bucket[], names: Record<string, string>, label: string) {
+        const total = rows.reduce((sum, r) => sum + r.requests, 0) || 1;
+        return table([label, 'Pedidos', 'Parte', 'Gasto'], rows.map((r) => [names[r.key] ?? r.key, int(r.requests), pct(Math.round((r.requests / total) * 1000) / 10), usd(r.costUsdMicros)]), [1, 2, 3]);
+      }
+
       function renderUsage(d: Dashboard) {
+        const u = d.usage;
+        const strong = u.byRoute.find((r) => r.key === 'strong')?.requests ?? 0;
+        const routed = u.byRoute.filter((r) => r.key !== 'unknown').reduce((s, r) => s + r.requests, 0);
+        $('[data-usage-tiles]').replaceChildren(
+          tile('Pedidos na janela', int(d.activity.requestsInWindow)),
+          tile('Cache de prompts', pct(u.cache.hitPercent), `${int(u.cache.cachedTokens)} de ${int(u.cache.promptTokens)} tokens`),
+          tile('Erros dos modelos', int(u.errors.total), `${pct(u.errors.ratePercent)} das chamadas`),
+          tile('Modelo forte', routed ? pct(Math.round((strong / routed) * 1000) / 10) : '—', 'dos pedidos com rota'),
+        );
+        $('[data-area-table]').replaceChildren(bucketTable(u.byArea, AREA, 'Matéria'));
+        $('[data-step-table]').replaceChildren(bucketTable(u.byStep, STEP, 'Passo'));
+        bars($('[data-chart="errors"]'), u.errors.byDay.map((r) => ({ label: shortDay(r.day), value: r.count })), int);
+        $('[data-error-table]').replaceChildren(
+          table(['Modelo', 'Erros', 'Taxa'], u.errors.byModel.map((m) => [m.model, int(m.errors), pct(m.ratePercent)]), [1, 2]),
+          el('p', { className: 'note' }, u.errors.byStatus.length ? `Por código: ${u.errors.byStatus.map((s) => `${s.status === 0 ? 'sem resposta' : s.status} × ${s.count}`).join(' · ')}` : ''),
+        );
         bars(
           $('[data-chart="requests"]'),
           d.activity.byDay.map((r) => ({ label: shortDay(r.day), value: r.chatRequests, extra: r.speechRequests })),

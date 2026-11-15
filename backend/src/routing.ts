@@ -1,5 +1,5 @@
 import { GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_TURBO, type PlanConfig } from "./config";
-import type { Area, PlanId, SolverRoute } from "./types";
+import type { Area, PlanId, SolverRoute, UsageStep } from "./types";
 
 export const HAIKU_REASONING_BUDGET = 2000;
 
@@ -16,6 +16,14 @@ const AREAS = new Set<Area>(["math", "physicsChemistry", "biologyGeology", "read
 export function parseArea(value: string | undefined): Area | null {
   if (!value || !AREAS.has(value as Area)) return null;
   return value as Area;
+}
+
+const STEPS = new Set(["explain", "hint", "attempt", "solution", "other"]);
+
+/** X-LearnLayer-Step: which part of the lesson asked (explain a formula, a hint, check an attempt, the full solution). */
+export function parseStep(value: string | undefined): UsageStep | null {
+  const step = value?.trim().toLowerCase();
+  return step && STEPS.has(step) ? (step as UsageStep) : null;
 }
 
 export function parseRoute(value: string | undefined): SolverRoute | null {

@@ -18,6 +18,7 @@ import {
 } from "./schema";
 import type {
   AdminAction,
+  AdminBreakdownRow,
   AdminUsageRow,
   AppCode,
   Consent,
@@ -360,6 +361,32 @@ export function createPostgresRepo(connectionString: string): Repo {
       if (ids.length === 0) return [];
       const rows = await orm.select().from(users).where(inArray(users.id, ids));
       return rows.map(mapUser);
+    },
+    async recordModelError(error) {
+      await orm.execute(sql`insert into model_errors (id, user_id, kind, model, status, created_at)
+        values (${error.id}, ${error.userId}, ${error.kind}, ${error.model}, ${error.status}, ${ts(error.createdAt)}::timestamptz)`);
+    },
+    async adminUsageBreakdown(since): Promise<AdminBreakdownRow[]> {
+      const rows = await orm
+        .select({
+          area: usageLedger.area,
+          step: usageLedger.step,
+          route: usageLedger.route,
+          kind: usageLedger.kind,
+          requests: sql<number>`count(*)`.mapWith(Number),
+          costUsdMicros: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
+          promptTokens: sql<number>`coalesce(sum(${usageLedger.promptTokens}), 0)`.mapWith(Number),
+          cachedTokens: sql<number>`coalesce(sum(${usageLedger.cachedTokens}), 0)`.mapWith(Number),
+        })
+        .from(usageLedger)
+        .where(gte(usageLedger.createdAt, since))
+        .groupBy(usageLedger.area, usageLedger.step, usageLedger.route, usageLedger.kind);
+      return rows;
+    },
+    async adminErrorsSince(since) {
+      const rows = (await orm.execute(sql`select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') as day, model, status, count(*)::int as count
+        from model_errors where created_at >= ${ts(since)}::timestamptz group by 1, 2, 3`)) as unknown as Array<Record<string, unknown>>;
+      return rows.map((row) => ({ day: String(row.day), model: String(row.model), status: Number(row.status), count: Number(row.count) }));
     },
     async adminCostSince(since) {
       const rows = await orm
