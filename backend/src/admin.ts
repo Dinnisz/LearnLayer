@@ -7,7 +7,7 @@ import { cancelSubscription, refundLatest } from "./paddle";
 import { postGate, readFlags, writeFlags } from "./gate";
 import { alert, emailDomain, log } from "./log";
 import { spendGateName } from "./proxy";
-import type { AdminAction, AdminUsageRow, Env, PlanId, Repo, Subscription, User } from "./types";
+import type { AdminAction, AdminBreakdownRow, AdminUsageRow, Env, PlanId, Repo, Subscription, User } from "./types";
 
 type Ctx = Context<{ Bindings: Env }>;
 type Opened = { repo: Repo; user: User; userId: string; deviceId: string | null };
@@ -304,11 +304,13 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const usageSince = monthStart < since ? monthStart : since;
     const repo = admin.repo;
-    const [totalUsers, signups, usage, subscriptions] = await Promise.all([
+    const [totalUsers, signups, usage, subscriptions, breakdownRows, errorRows] = await Promise.all([
       repo.adminCountUsers(),
       repo.adminSignupsSince(since),
       repo.adminUsageSince(usageSince),
       repo.adminListSubscriptions(),
+      repo.adminUsageBreakdown(since),
+      repo.adminErrorsSince(since),
     ]);
     const config = loadConfig(c.env);
     const sinceDay = utcDay(since);
@@ -335,6 +337,7 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
         topUsers: dashboard.costs.topUsers.map((row) => ({ ...row, email: emailOf.get(row.userId) ?? null })),
         spendGuard: { monthTotalUsdMicros: spend.totalMicros ?? 0, capUsdMicros: config.spendKillMicros },
       },
+      usage: buildUsageBreakdown(breakdownRows, errorRows, dashboard.costs.byModel, dashboard.activity.byDay.map((d) => d.day)),
     });
   });
 
@@ -606,4 +609,65 @@ function refundMessage(reason: string): string {
   if (reason === "live_refused") return "Refunds from the panel only run against the Paddle sandbox for now.";
   if (reason === "no_transaction") return "Paddle has no completed payment for this subscription.";
   return "Paddle didn't accept the refund. Try again or refund from the Paddle dashboard.";
+}
+
+type Bucket = { key: string; requests: number; costUsdMicros: number };
+
+function bucket(rows: AdminBreakdownRow[], keyOf: (row: AdminBreakdownRow) => string | null): Bucket[] {
+  const out = new Map<string, Bucket>();
+  for (const row of rows) {
+    const key = keyOf(row) ?? "unknown";
+    const entry = out.get(key) ?? { key, requests: 0, costUsdMicros: 0 };
+    entry.requests += row.requests;
+    entry.costUsdMicros += row.costUsdMicros;
+    out.set(key, entry);
+  }
+  return [...out.values()].sort((a, b) => b.requests - a.requests);
+}
+
+/**
+ * Pure: usage split by subject, lesson step and solver route; prompt-cache share; model errors.
+ * Rows from before these were recorded have no subject or step and show as "unknown".
+ */
+export function buildUsageBreakdown(
+  rows: AdminBreakdownRow[],
+  errors: Array<{ day: string; model: string; status: number; count: number }>,
+  byModel: Array<{ model: string; kind: string; requests: number }>,
+  days: string[],
+) {
+  const chat = rows.filter((row) => row.kind === "chat");
+  const promptTokens = chat.reduce((sum, row) => sum + row.promptTokens, 0);
+  const cachedTokens = chat.reduce((sum, row) => sum + row.cachedTokens, 0);
+  const errorsByModel = new Map<string, number>();
+  const errorsByStatus = new Map<number, number>();
+  const errorsByDay = new Map<string, number>();
+  for (const row of errors) {
+    errorsByModel.set(row.model, (errorsByModel.get(row.model) ?? 0) + row.count);
+    errorsByStatus.set(row.status, (errorsByStatus.get(row.status) ?? 0) + row.count);
+    errorsByDay.set(row.day, (errorsByDay.get(row.day) ?? 0) + row.count);
+  }
+  const requestsByModel = new Map<string, number>();
+  for (const row of byModel) requestsByModel.set(row.model, (requestsByModel.get(row.model) ?? 0) + row.requests);
+  const totalErrors = [...errorsByModel.values()].reduce((a, b) => a + b, 0);
+  const totalRequests = rows.reduce((sum, row) => sum + row.requests, 0);
+  const rate = (failed: number, ok: number) => (failed + ok > 0 ? Math.round((failed / (failed + ok)) * 1000) / 10 : 0);
+  return {
+    byArea: bucket(chat, (row) => row.area),
+    byStep: bucket(chat, (row) => row.step),
+    byRoute: bucket(chat, (row) => row.route),
+    cache: {
+      promptTokens,
+      cachedTokens,
+      hitPercent: promptTokens > 0 ? Math.round((cachedTokens / promptTokens) * 1000) / 10 : null,
+    },
+    errors: {
+      total: totalErrors,
+      ratePercent: rate(totalErrors, totalRequests),
+      byModel: [...errorsByModel]
+        .map(([model, count]) => ({ model, errors: count, ratePercent: rate(count, requestsByModel.get(model) ?? 0) }))
+        .sort((a, b) => b.errors - a.errors),
+      byStatus: [...errorsByStatus].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count),
+      byDay: days.map((day) => ({ day, count: errorsByDay.get(day) ?? 0 })),
+    },
+  };
 }

@@ -5,7 +5,7 @@ import { postGate, readFlags } from "./gate";
 import { alert, log } from "./log";
 import { notifySpendKill } from "./alerts";
 import { estimateChatMicros, estimateSpeechMicros, usageFromJson, usageFromSSE, type ReportedUsage } from "./pricing";
-import { applyModel, enforceModel, parseArea, parseRoute } from "./routing";
+import { applyModel, enforceModel, parseArea, parseRoute, parseStep } from "./routing";
 import type { Env, Repo } from "./types";
 
 const MAX_BODY_BYTES = 12_000_000;
@@ -135,6 +135,10 @@ export async function proxyModel(
       completionTokens: 0,
       costUsdMicros: estimate,
       createdAt: now,
+      area: parseArea(c.req.header("x-learnlayer-area")),
+      route: kind === "chat" ? parseRoute(c.req.header("x-learnlayer-route")) : null,
+      step: parseStep(c.req.header("x-learnlayer-step")),
+      continuation: c.req.header("x-learnlayer-continuation") === "1",
     },
     {
       dailyCostMicros: account.plan.dailyCostLimitUsdMicros,
@@ -169,6 +173,7 @@ export async function proxyModel(
   } catch (error) {
     await release(env, estimate, now);
     await repo.deleteUsage(usageId);
+    await noteError(repo, account.userId, kind, choice.model, 0);
     log("upstream.network", { userId: account.userId, kind, message: error instanceof Error ? error.message : "fetch failed" });
     return c.json({ error: { code: "upstream", message: "The model service didn’t answer." } }, 502);
   }
@@ -176,6 +181,7 @@ export async function proxyModel(
   if (upstream.status < 200 || upstream.status >= 300 || !upstream.body) {
     await release(env, estimate, now);
     await repo.deleteUsage(usageId);
+    await noteError(repo, account.userId, kind, choice.model, upstream.status);
     const text = await upstream.text();
     log("upstream.error", { userId: account.userId, kind, status: upstream.status, model: choice.model });
     return new Response(text, { status: upstream.status, headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" } });
@@ -201,12 +207,22 @@ export async function proxyModel(
       promptTokens: parsed?.promptTokens ?? 0,
       completionTokens: parsed?.completionTokens ?? 0,
       costUsdMicros: parsed?.costUsdMicros ?? estimate,
+      cachedTokens: parsed?.cachedTokens ?? 0,
     };
     await settle(env, repo, usageId, estimate, usage, now);
     log("ai.done", { userId: account.userId, kind, model: choice.model, status: 200, ms: Date.now() - started, costUsdMicros: usage.costUsdMicros, stream: true });
   });
   c.executionCtx.waitUntil(tapped.finished);
   return new Response(tapped.stream, { status: upstream.status, headers: passHeaders(upstream) });
+}
+
+/** Counted for the admin panel's error rate. Never allowed to turn an upstream error into a 500. */
+async function noteError(repo: Repo, userId: string, kind: "chat" | "speech", model: string, status: number): Promise<void> {
+  try {
+    await repo.recordModelError({ id: randomId(), userId, kind, model, status, createdAt: new Date() });
+  } catch (error) {
+    log("ai.error_not_recorded", { message: error instanceof Error ? error.message : "insert failed" });
+  }
 }
 
 function quotaMessage(code: string): string {
@@ -229,7 +245,7 @@ async function release(env: Env, estimate: number, at: Date): Promise<void> {
 async function settle(env: Env, repo: Repo, usageId: string, estimate: number, usage: ReportedUsage, at: Date): Promise<void> {
   const actual = usage.costUsdMicros ?? estimate;
   await postGate(env, spendGateName(at), "/spend", { deltaMicros: actual - estimate, capMicros: loadConfig(env).spendKillMicros });
-  await repo.updateUsage(usageId, { promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, costUsdMicros: actual });
+  await repo.updateUsage(usageId, { promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, costUsdMicros: actual, cachedTokens: usage.cachedTokens ?? 0 });
 }
 
 function readBufferedUsage(bytes: ArrayBuffer, contentType: string | null, estimate: number): ReportedUsage {
@@ -244,6 +260,7 @@ function readBufferedUsage(bytes: ArrayBuffer, contentType: string | null, estim
       promptTokens: parsed?.promptTokens ?? 0,
       completionTokens: parsed?.completionTokens ?? 0,
       costUsdMicros: parsed?.costUsdMicros ?? estimate,
+      cachedTokens: parsed?.cachedTokens ?? 0,
     };
   } catch {
     return { promptTokens: 0, completionTokens: 0, costUsdMicros: estimate };

@@ -17,7 +17,7 @@ const now = new Date("2026-10-27T12:00:00Z");
 
 beforeAll(async () => {
   db = new PGlite();
-  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql"]) {
+  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql"]) {
     await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   }
   server = new PGLiteSocketServer({ db, port: PORT, maxConnections: 20 });
@@ -141,6 +141,19 @@ describe("postgres repo on real Postgres", () => {
     expect(await repo.adminListActions(other, 10)).toHaveLength(1);
     const resets = await db.query<{ n: number }>("select count(*)::int n from quota_resets");
     expect(resets.rows[0].n).toBe(0);
+  });
+
+  it("groups usage by subject and step, and counts model errors", async () => {
+    await repo.insertUsage({
+      id: "00000000-0000-4000-8000-000000000501", userId, requestId: "ctx1", kind: "chat", model: "m",
+      promptTokens: 10, completionTokens: 1, costUsdMicros: 5, createdAt: now, area: "math", step: "hint", route: "fast", continuation: true, cachedTokens: 0,
+    });
+    await repo.updateUsage("00000000-0000-4000-8000-000000000501", { promptTokens: 10, completionTokens: 1, costUsdMicros: 5, cachedTokens: 7 });
+    const rows = await repo.adminUsageBreakdown(new Date("2026-10-27T00:00:00Z"));
+    expect(rows.find((r) => r.area === "math")).toEqual({ area: "math", step: "hint", route: "fast", kind: "chat", requests: 1, costUsdMicros: 5, promptTokens: 10, cachedTokens: 7 });
+    await repo.recordModelError({ id: "00000000-0000-4000-8000-000000000601", userId, kind: "chat", model: "m", status: 429, createdAt: now });
+    await repo.recordModelError({ id: "00000000-0000-4000-8000-000000000602", userId: null, kind: "chat", model: "m", status: 429, createdAt: now });
+    expect(await repo.adminErrorsSince(new Date("2026-10-27T00:00:00Z"))).toEqual([{ day: "2026-10-27", model: "m", status: 429, count: 2 }]);
   });
 
   it("exports everything, then deletes the account with cascades", async () => {

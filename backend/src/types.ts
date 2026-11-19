@@ -188,6 +188,36 @@ export interface UsageEntry {
   completionTokens: number;
   costUsdMicros: number;
   createdAt: Date;
+  /** What the call was for (sent by the app as X-LearnLayer-* headers). Older rows have none. */
+  area?: string | null;
+  route?: string | null;
+  step?: string | null;
+  continuation?: boolean;
+  /** Prompt tokens OpenRouter served from the provider's prompt cache. */
+  cachedTokens?: number;
+}
+
+export type UsageStep = "explain" | "hint" | "attempt" | "solution" | "other";
+
+export interface ModelError {
+  id: string;
+  userId: string | null;
+  kind: "chat" | "speech";
+  model: string;
+  status: number;
+  createdAt: Date;
+}
+
+/** Usage grouped by what it was for. */
+export interface AdminBreakdownRow {
+  area: string | null;
+  step: string | null;
+  route: string | null;
+  kind: string;
+  requests: number;
+  costUsdMicros: number;
+  promptTokens: number;
+  cachedTokens: number;
 }
 
 export interface UsageTotals {
@@ -314,7 +344,10 @@ export interface Repo {
   findUserIdByPaddleCustomer(customerId: string): Promise<string | null>;
   usageTotals(userId: string, now: Date): Promise<UsageTotals>;
   insertUsage(entry: UsageEntry): Promise<void>;
-  updateUsage(id: string, fields: { promptTokens: number; completionTokens: number; costUsdMicros: number }): Promise<void>;
+  updateUsage(id: string, fields: { promptTokens: number; completionTokens: number; costUsdMicros: number; cachedTokens?: number }): Promise<void>;
+  recordModelError(error: ModelError): Promise<void>;
+  adminUsageBreakdown(since: Date): Promise<AdminBreakdownRow[]>;
+  adminErrorsSince(since: Date): Promise<Array<{ day: string; model: string; status: number; count: number }>>;
   deleteUsage(id: string): Promise<void>;
   hasPaddleEvent(eventId: string): Promise<boolean>;
   recordPaddleEvent(eventId: string, type: string, at: Date): Promise<boolean>;

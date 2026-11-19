@@ -19,6 +19,8 @@ export interface ReportedUsage {
   promptTokens: number;
   completionTokens: number;
   costUsdMicros: number | null;
+  /** Prompt tokens served from the provider's prompt cache (usage.prompt_tokens_details.cached_tokens). */
+  cachedTokens?: number;
 }
 
 export function usageFromJson(value: unknown): ReportedUsage | null {
@@ -28,10 +30,13 @@ export function usageFromJson(value: unknown): ReportedUsage | null {
   const completion = numberField(usage.completion_tokens);
   const cost = numberField(usage.cost);
   if (prompt == null && completion == null && cost == null) return null;
+  const details = usage.prompt_tokens_details;
+  const cached = details && typeof details === "object" ? numberField((details as Record<string, unknown>).cached_tokens) : null;
   return {
     promptTokens: prompt ?? 0,
     completionTokens: completion ?? 0,
     costUsdMicros: cost == null ? null : Math.max(0, Math.round(cost * 1_000_000)),
+    cachedTokens: cached ?? 0,
   };
 }
 
