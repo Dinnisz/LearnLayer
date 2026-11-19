@@ -96,6 +96,25 @@ describe("postgres repo on real Postgres", () => {
     expect(await repo.listMemoryBlobs(userId, later)).toHaveLength(0);
   });
 
+  it("answers the admin panel's grouped reads in SQL", async () => {
+    const other = "00000000-0000-4000-8000-000000000002";
+    await repo.insertUser({ id: other, email: "under_score@example.com", displayName: null, createdAt: now });
+    await repo.insertUsage({ id: "00000000-0000-4000-8000-000000000201", userId: other, requestId: "a1", kind: "speech", model: "s", promptTokens: 0, completionTokens: 0, costUsdMicros: 7, createdAt: now });
+    await repo.insertUsage({ id: "00000000-0000-4000-8000-000000000202", userId: other, requestId: "a2", kind: "speech", model: "s", promptTokens: 0, completionTokens: 0, costUsdMicros: 3, createdAt: now });
+    expect(await repo.adminCountUsers()).toBe(2);
+    expect(await repo.adminSignupsSince(new Date("2026-10-01T00:00:00Z"))).toEqual([{ day: "2026-10-27", count: 2 }]);
+    const rows = await repo.adminUsageSince(new Date("2026-10-27T00:00:00Z"));
+    expect(rows.find((r) => r.userId === other)).toEqual({ day: "2026-10-27", userId: other, kind: "speech", model: "s", requests: 2, costUsdMicros: 10 });
+    // "_" is literal, not a LIKE wildcard; matching ignores case.
+    expect((await repo.adminSearchUsers("UNDER_", 10)).map((u) => u.id)).toEqual([other]);
+    expect(await repo.adminSearchUsers("under%", 10)).toEqual([]);
+    expect((await repo.adminSearchUsers(other, 10)).map((u) => u.id)).toEqual([other]);
+    expect((await repo.adminUsersByIds([other])).map((u) => u.email)).toEqual(["under_score@example.com"]);
+    expect((await repo.adminRecentUsage(other, 1))[0]).toMatchObject({ kind: "speech", costUsdMicros: expect.any(Number) });
+    expect(await repo.adminListSubscriptions()).toEqual([]);
+    await repo.deleteAccount(other);
+  });
+
   it("exports everything, then deletes the account with cascades", async () => {
     const exported = await repo.exportUser(userId);
     expect(exported?.devices).toHaveLength(2);

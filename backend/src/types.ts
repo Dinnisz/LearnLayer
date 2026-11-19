@@ -62,6 +62,15 @@ export interface Env {
   APP_REDIRECT_URI?: string;
   DOWNLOAD_URL?: string;
   ALERT_WEBHOOK_URL?: string;
+  /** Comma-separated emails that may open /admin. Empty = nobody. */
+  ADMIN_EMAILS?: string;
+  /** VAT rate inside EUR prices, for net revenue in the admin panel (default 0.23). */
+  ADMIN_VAT_RATE?: string;
+  /** Paddle's fee: percent of the gross price plus a fixed amount in cents (defaults 5 and 50). */
+  ADMIN_PADDLE_FEE_PERCENT?: string;
+  ADMIN_PADDLE_FEE_FIXED_CENTS?: string;
+  /** EUR per USD, to compare model cost (USD) with revenue (EUR). Default 0.86. */
+  ADMIN_USD_TO_EUR?: string;
   TERMS_VERSION?: string;
   PRIVACY_VERSION?: string;
   HYPERDRIVE?: { connectionString: string };
@@ -232,7 +241,26 @@ export interface MemoryDeviceKey {
 
 export type PutBlobResult = { ok: true; version: number } | { ok: false; currentVersion: number };
 
+/** One row per UTC day, user, kind and model. What the admin panel aggregates. */
+export interface AdminUsageRow {
+  day: string;
+  userId: string;
+  kind: string;
+  model: string;
+  requests: number;
+  costUsdMicros: number;
+}
+
 export interface Repo {
+  /** Admin panel reads. Never called from a user's own routes. */
+  adminCountUsers(): Promise<number>;
+  adminSignupsSince(since: Date): Promise<Array<{ day: string; count: number }>>;
+  adminUsageSince(since: Date): Promise<AdminUsageRow[]>;
+  adminListSubscriptions(): Promise<Subscription[]>;
+  adminSearchUsers(query: string, limit: number): Promise<User[]>;
+  adminUsersByIds(ids: string[]): Promise<User[]>;
+  adminRecentUsage(userId: string, limit: number): Promise<UsageEntry[]>;
+
   ping(): Promise<void>;
   listDevices(userId: string): Promise<Device[]>;
   revokeDevice(userId: string, deviceId: string, at: Date): Promise<boolean>;

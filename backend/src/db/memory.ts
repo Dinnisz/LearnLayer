@@ -1,5 +1,6 @@
 import { canonicalEmail } from "../email";
 import type {
+  AdminUsageRow,
   AppCode,
   Consent,
   MemoryBlob,
@@ -35,6 +36,10 @@ function weekStart(now: Date): Date {
   const weekday = day.getUTCDay(); // 0 Sun .. 6 Sat
   const sinceMonday = (weekday + 6) % 7;
   return new Date(day.getTime() - sinceMonday * 24 * 60 * 60 * 1000);
+}
+
+function utcDay(at: Date): string {
+  return at.toISOString().slice(0, 10);
 }
 
 function costCap(limit: number, continuation: boolean | undefined): number {
@@ -277,6 +282,58 @@ export class MemoryRepo implements Repo {
   }
 
   async ping(): Promise<void> {}
+
+  async adminCountUsers(): Promise<number> {
+    return this.users.length;
+  }
+
+  async adminSignupsSince(since: Date): Promise<Array<{ day: string; count: number }>> {
+    const counts = new Map<string, number>();
+    for (const user of this.users) {
+      if (user.createdAt < since) continue;
+      const day = utcDay(user.createdAt);
+      counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
+    return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => ({ day, count }));
+  }
+
+  async adminUsageSince(since: Date): Promise<AdminUsageRow[]> {
+    const rows = new Map<string, AdminUsageRow>();
+    for (const entry of this.usage) {
+      if (entry.createdAt < since) continue;
+      const day = utcDay(entry.createdAt);
+      const key = `${day}|${entry.userId}|${entry.kind}|${entry.model}`;
+      const row = rows.get(key) ?? { day, userId: entry.userId, kind: entry.kind, model: entry.model, requests: 0, costUsdMicros: 0 };
+      row.requests += 1;
+      row.costUsdMicros += entry.costUsdMicros;
+      rows.set(key, row);
+    }
+    return [...rows.values()];
+  }
+
+  async adminListSubscriptions(): Promise<Subscription[]> {
+    return this.subscriptions.map((row) => ({ ...row }));
+  }
+
+  async adminSearchUsers(query: string, limit: number): Promise<User[]> {
+    const needle = query.trim().toLowerCase();
+    const matches = needle
+      ? this.users.filter((row) => row.id === needle || row.email.toLowerCase().includes(needle))
+      : [...this.users];
+    return matches.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit);
+  }
+
+  async adminUsersByIds(ids: string[]): Promise<User[]> {
+    const wanted = new Set(ids);
+    return this.users.filter((row) => wanted.has(row.id));
+  }
+
+  async adminRecentUsage(userId: string, limit: number): Promise<UsageEntry[]> {
+    return this.usage
+      .filter((row) => row.userId === userId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+  }
 
   async listDevices(userId: string) {
     return this.devices.filter((row) => row.userId === userId).map((row) => ({ ...row, revokedAt: row.revokedAt ?? null }));
