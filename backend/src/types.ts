@@ -311,6 +311,32 @@ export interface Feedback {
   createdAt: Date;
 }
 
+export interface PromoCode {
+  code: string;
+  label: string;
+  percent: number;
+  /** How many billing periods the discount lasts; null means every payment. */
+  months: number | null;
+  paddleDiscountId: string | null;
+  active: boolean;
+  createdAt: Date;
+}
+
+export interface PromoPayment {
+  transactionId: string;
+  code: string;
+  userId: string | null;
+  totalCents: number;
+  currency: string;
+  createdAt: Date;
+}
+
+export interface PromoStats extends PromoCode {
+  customers: number;
+  payments: number;
+  revenue: Array<{ currency: string; cents: number }>;
+}
+
 export interface Repo {
   /** Admin panel reads. Never called from a user's own routes. */
   adminCountUsers(): Promise<number>;
@@ -325,6 +351,12 @@ export interface Repo {
   insertFeedback(feedback: Feedback): Promise<void>;
   adminWaitlist(since: Date, limit: number): Promise<{ total: number; byDay: Array<{ day: string; count: number }>; latest: WaitlistEntry[] }>;
   adminListFeedback(limit: number): Promise<Array<Feedback & { email: string | null }>>;
+  createPromoCode(code: PromoCode): Promise<"added" | "exists">;
+  findPromoCode(code: string): Promise<PromoCode | null>;
+  findPromoCodeByDiscount(discountId: string): Promise<PromoCode | null>;
+  setPromoCodeActive(code: string, active: boolean): Promise<void>;
+  recordPromoPayment(payment: PromoPayment): Promise<void>;
+  adminPromoStats(): Promise<PromoStats[]>;
   adminRecordAction(action: AdminAction): Promise<void>;
   adminListActions(targetUserId: string | null, limit: number): Promise<AdminAction[]>;
   /** Usage before `at` stops counting toward this user's caps (the ledger keeps it). */

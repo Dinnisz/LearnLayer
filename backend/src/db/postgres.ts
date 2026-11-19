@@ -17,6 +17,7 @@ import {
   webSessions,
 } from "./schema";
 import type {
+  PromoCode,
   AdminAction,
   AdminBreakdownRow,
   AdminUsageRow,
@@ -422,6 +423,42 @@ export function createPostgresRepo(connectionString: string): Repo {
         createdAt: asDate(row.created_at), email: row.email == null ? null : String(row.email),
       }));
     },
+    async createPromoCode(code) {
+      const rows = (await orm.execute(sql`insert into promo_codes (code, label, percent, months, paddle_discount_id, active, created_at)
+        values (${code.code}, ${code.label}, ${code.percent}, ${code.months}, ${code.paddleDiscountId}, ${code.active}, ${ts(code.createdAt)}::timestamptz)
+        on conflict (code) do nothing returning code`)) as unknown as unknown[];
+      return rows.length > 0 ? "added" : "exists";
+    },
+    async findPromoCode(code) {
+      const rows = (await orm.execute(sql`select * from promo_codes where code = ${code}`)) as unknown as Array<Record<string, unknown>>;
+      return rows[0] ? mapPromo(rows[0]) : null;
+    },
+    async findPromoCodeByDiscount(discountId) {
+      const rows = (await orm.execute(sql`select * from promo_codes where paddle_discount_id = ${discountId}`)) as unknown as Array<Record<string, unknown>>;
+      return rows[0] ? mapPromo(rows[0]) : null;
+    },
+    async setPromoCodeActive(code, active) {
+      await orm.execute(sql`update promo_codes set active = ${active} where code = ${code}`);
+    },
+    async recordPromoPayment(payment) {
+      await orm.execute(sql`insert into promo_payments (transaction_id, code, user_id, total_cents, currency, created_at)
+        values (${payment.transactionId}, ${payment.code}, ${payment.userId}, ${payment.totalCents}, ${payment.currency}, ${ts(payment.createdAt)}::timestamptz)
+        on conflict (transaction_id) do nothing`);
+    },
+    async adminPromoStats() {
+      const codes = (await orm.execute(sql`select c.*,
+          (select count(distinct coalesce(p.user_id::text, p.transaction_id))::int from promo_payments p where p.code = c.code) as customers,
+          (select count(*)::int from promo_payments p where p.code = c.code) as payments
+        from promo_codes c order by c.created_at desc`)) as unknown as Array<Record<string, unknown>>;
+      const revenue = (await orm.execute(sql`select code, currency, sum(total_cents)::int as cents
+        from promo_payments group by 1, 2 order by 2`)) as unknown as Array<Record<string, unknown>>;
+      return codes.map((row) => ({
+        ...mapPromo(row),
+        customers: Number(row.customers ?? 0),
+        payments: Number(row.payments ?? 0),
+        revenue: revenue.filter((r) => r.code === row.code).map((r) => ({ currency: String(r.currency), cents: Number(r.cents) })),
+      }));
+    },
     async adminCostSince(since) {
       const rows = await orm
         .select({ total: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number) })
@@ -634,6 +671,18 @@ function mapSubscription(row: typeof subscriptions.$inferSelect): Subscription {
     paddleSubscriptionId: row.paddleSubscriptionId,
     currentPeriodEnd: row.currentPeriodEnd,
     updatedAt: row.updatedAt,
+  };
+}
+
+function mapPromo(row: Record<string, unknown>): PromoCode {
+  return {
+    code: String(row.code),
+    label: String(row.label),
+    percent: Number(row.percent),
+    months: row.months == null ? null : Number(row.months),
+    paddleDiscountId: row.paddle_discount_id == null ? null : String(row.paddle_discount_id),
+    active: row.active === true || row.active === "t",
+    createdAt: asDate(row.created_at),
   };
 }
 

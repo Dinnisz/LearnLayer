@@ -806,7 +806,12 @@
     "back": "Back to pricing",
     "opening": "Opening Paddle checkout…",
     "done": "Payment received. Your plan turns on in a few seconds.",
-    "badPlan": "That plan doesn’t exist."
+    "badPlan": "That plan doesn’t exist.",
+    "codeApplied": "Code {code}: {percent}% off {lasts}.",
+    "codeFirst": "your first payment",
+    "codeMonths": "for {months} months",
+    "codeAlways": "every payment",
+    "codeInvalid": "The code {code} isn’t valid anymore. You can continue without a discount."
   },
   "successPage": {
     "title": "Payment received",

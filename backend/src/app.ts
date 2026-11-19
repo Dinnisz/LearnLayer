@@ -15,7 +15,7 @@ import {
 } from "./crypto";
 import { clearFlagsCache, postGate } from "./gate";
 import { registerAdminRoutes } from "./admin";
-import { registerGrowthRoutes } from "./growth";
+import { normalizeCode, registerGrowthRoutes } from "./growth";
 import { checkCostAlerts, testOutbox } from "./alerts";
 import { alert, emailDomain, log } from "./log";
 import { canonicalEmail } from "./email";
@@ -308,10 +308,17 @@ export function createApp(): Hono<{ Bindings: Env }> {
         : currencyForCountry(c.req.header("cf-ipcountry"));
     // Changing between Plus and Pro goes through Paddle's portal, so one account never pays twice.
     if (opened.plan.id !== "free") return fail(c, 409, "already_subscribed", "You already have an active plan.");
-    const result = await createCheckout(c.env, loadConfig(c.env), opened.user, interval, plan, currency);
+    let promo: { code: string; discountId: string | null } | null = null;
+    if (body.code != null && body.code !== "") {
+      const code = normalizeCode(body.code);
+      const found = code ? await opened.repo.findPromoCode(code) : null;
+      if (!found?.active) return fail(c, 400, "bad_code", "That code isn't valid.");
+      promo = { code: found.code, discountId: found.paddleDiscountId };
+    }
+    const result = await createCheckout(c.env, loadConfig(c.env), opened.user, interval, plan, currency, promo);
     if (result.unpriced) return fail(c, 409, "yearly_unpriced", "The yearly price isn’t set yet.");
     if (result.misconfigured) return fail(c, 503, "payments_not_configured", "Paddle isn’t configured yet.");
-    log("billing.checkout", { userId: opened.user.id, plan, interval, stub: result.stub });
+    log("billing.checkout", { userId: opened.user.id, plan, interval, stub: result.stub, code: promo?.code ?? null });
     return c.json({ url: result.url, stub: result.stub, transactionId: result.transactionId, paddle: paddleClient(c.env) });
   });
 

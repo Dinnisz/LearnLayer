@@ -25,6 +25,7 @@ export async function createCheckout(
   interval: "month" | "year",
   plan: PaidPlanId = "plus",
   currency: Currency = "EUR",
+  promo: { code: string; discountId: string | null } | null = null,
 ): Promise<CheckoutResult> {
   const none = { url: null, stub: false, unpriced: false, misconfigured: false, transactionId: null };
   const priced = config.plans[plan].prices[currency];
@@ -40,7 +41,8 @@ export async function createCheckout(
     },
     body: JSON.stringify({
       items: [{ price_id: priceId, quantity: 1 }],
-      custom_data: { user_id: user.id },
+      custom_data: promo ? { user_id: user.id, promo_code: promo.code } : { user_id: user.id },
+      ...(promo?.discountId ? { discount_id: promo.discountId } : {}),
       customer: { email: user.email },
       collection_mode: "automatic",
     }),
@@ -105,11 +107,68 @@ export async function createCustomerPortal(env: Env, customerId: string): Promis
   }
 }
 
+export type DiscountResult =
+  | { ok: true; discountId: string | null }
+  | { ok: false; reason: "live_refused" | "failed" };
+
+/**
+ * Creates an influencer code as a Paddle percentage discount that buyers can also type in
+ * Paddle's own checkout. months = how many billing periods it lasts; null = every payment.
+ * Without an API key (tests, local) nothing is sent and the code is kept locally only.
+ */
+export async function createPaddleDiscount(
+  env: Env,
+  code: { code: string; label: string; percent: number; months: number | null },
+): Promise<DiscountResult> {
+  if (!env.PADDLE_API_KEY) return { ok: true, discountId: null };
+  if (!isSandboxPaddle(env)) return { ok: false, reason: "live_refused" };
+  try {
+    const response = await fetch(`${paddleBase(env)}/discounts`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.PADDLE_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "percentage",
+        amount: String(code.percent),
+        description: `Influencer: ${code.label}`.slice(0, 500),
+        code: code.code,
+        enabled_for_checkout: true,
+        recur: code.months !== 1,
+        maximum_recurring_intervals: code.months == null || code.months === 1 ? null : code.months,
+        custom_data: { source: "learnlayer-admin" },
+      }),
+    });
+    if (!response.ok) return { ok: false, reason: "failed" };
+    const body = (await response.json()) as { data?: { id?: string } };
+    return body.data?.id ? { ok: true, discountId: body.data.id } : { ok: false, reason: "failed" };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/** Turns a Paddle discount on or off. Archived codes stop working in every checkout. */
+export async function setPaddleDiscountActive(env: Env, discountId: string | null, active: boolean): Promise<boolean> {
+  if (!discountId || !env.PADDLE_API_KEY) return true;
+  if (!isSandboxPaddle(env)) return false;
+  try {
+    const response = await fetch(`${paddleBase(env)}/discounts/${encodeURIComponent(discountId)}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${env.PADDLE_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ status: active ? "active" : "archived" }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 interface PaddleData {
   id?: string;
   status?: string;
   customer_id?: string;
-  custom_data?: { user_id?: string };
+  custom_data?: { user_id?: string; promo_code?: string };
+  discount_id?: string | null;
+  currency_code?: string;
+  details?: { totals?: { grand_total?: string } };
   billing_cycle?: { interval?: string };
   current_billing_period?: { ends_at?: string };
   subscription_id?: string;
@@ -130,6 +189,7 @@ export async function applyPaddleNotification(repo: Repo, notification: PaddleNo
   const data = notification.data ?? {};
   let userId = data.custom_data?.user_id ?? null;
   if (!userId && data.customer_id) userId = await repo.findUserIdByPaddleCustomer(data.customer_id);
+  if (type === "transaction.completed") await recordPromo(repo, data, userId, notification.occurred_at, now);
   if (!userId) return false;
   const existing = await repo.getSubscription(userId);
   // Paddle does not guarantee order. An older event must not undo a newer one (e.g. a late
@@ -152,6 +212,24 @@ export async function applyPaddleNotification(repo: Repo, notification: PaddleNo
   };
   await repo.upsertSubscription(subscription);
   return true;
+}
+
+/** Keeps each completed payment that used an influencer code, typed in our checkout or Paddle's. */
+async function recordPromo(repo: Repo, data: PaddleData, userId: string | null, occurredAt: string | undefined, now: Date): Promise<void> {
+  // The discount id is what proves the code was applied; custom_data only says it was asked for.
+  if (!data.id || !data.discount_id) return;
+  const promo = await repo.findPromoCodeByDiscount(data.discount_id);
+  if (!promo) return;
+  const total = Number.parseInt(data.details?.totals?.grand_total ?? "0", 10);
+  const at = occurredAt ? new Date(occurredAt) : now;
+  await repo.recordPromoPayment({
+    transactionId: data.id,
+    code: promo.code,
+    userId,
+    totalCents: Number.isFinite(total) ? total : 0,
+    currency: (data.currency_code ?? "EUR").toUpperCase().slice(0, 3),
+    createdAt: Number.isNaN(at.getTime()) ? now : at,
+  });
 }
 
 export type CancelResult = "canceled" | "skipped" | "failed";

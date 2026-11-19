@@ -21,6 +21,7 @@ const copy = {
   <section class="sheet">
     <h1>{page.title}</h1>
     <p class="lead" data-status>{page.lead}</p>
+    <p class="promo" data-promo hidden></p>
     <p><a data-back href={dict.routes.pricing}>{page.back}</a></p>
   </section>
   <script type="application/json" id="checkout-copy" set:html={JSON.stringify(copy)} />
@@ -28,6 +29,7 @@ const copy = {
 
 <script>
   import { api, paddleHost, readCopy } from '../scripts/api';
+  import { forgetCode, savedCode } from '../scripts/promo';
 
   type PaddleJs = {
     Environment: { set: (env: string) => void };
@@ -66,7 +68,26 @@ const copy = {
       location.href = `${copy.login}?next=${encodeURIComponent(next)}`;
       return;
     }
-    const response = await api("/v1/billing/checkout", { method: "POST", body: JSON.stringify({ interval, plan }) });
+    // An influencer code is checked first, so a stale or mistyped one never blocks the purchase.
+    let code: string | null = savedCode();
+    const promoLine = document.querySelector<HTMLElement>("[data-promo]");
+    if (code) {
+      const found = await api(`/v1/promo/${encodeURIComponent(code)}`);
+      const promo = found.ok ? ((await found.json()) as { code: string; percent: number; months: number | null }) : null;
+      const lasts = !promo ? "" : promo.months == null ? copy.codeAlways : promo.months === 1 ? copy.codeFirst : copy.codeMonths.replace("{months}", String(promo.months));
+      const text = promo
+        ? copy.codeApplied.replace("{code}", promo.code).replace("{percent}", String(promo.percent)).replace("{lasts}", lasts)
+        : copy.codeInvalid.replace("{code}", code);
+      if (!promo) {
+        code = null;
+        if (found.status === 404) forgetCode();
+      }
+      if (promoLine) {
+        promoLine.textContent = text;
+        promoLine.hidden = false;
+      }
+    }
+    const response = await api("/v1/billing/checkout", { method: "POST", body: JSON.stringify(code ? { interval, plan, code } : { interval, plan }) });
     const body = (await response.json().catch(() => ({}))) as {
       url?: string | null;
       transactionId?: string | null;
@@ -85,7 +106,10 @@ const copy = {
         paddle.Initialize({
           token,
           eventCallback: (event) => {
-            if (event.name === "checkout.completed") say(copy.done);
+            if (event.name === "checkout.completed") {
+              forgetCode();
+              say(copy.done);
+            }
           },
         });
         say(copy.opening);
@@ -114,5 +138,10 @@ const copy = {
   .lead {
     color: var(--muted);
     margin: 10px 0 22px;
+  }
+
+  .promo {
+    margin: -10px 0 22px;
+    font-weight: 600;
   }
 </style>

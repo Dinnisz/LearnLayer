@@ -17,7 +17,7 @@ const now = new Date("2026-10-27T12:00:00Z");
 
 beforeAll(async () => {
   db = new PGlite();
-  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql", "0006_growth.sql"]) {
+  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql", "0006_growth.sql", "0007_promo_codes.sql"]) {
     await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   }
   server = new PGLiteSocketServer({ db, port: PORT, maxConnections: 20 });
@@ -166,6 +166,20 @@ describe("postgres repo on real Postgres", () => {
     expect((await repo.adminListFeedback(5))[0]).toMatchObject({ message: "ok", rating: 4, email: "a.b+x@gmail.com" });
   });
 
+  it("keeps influencer codes and their payments, once per transaction", async () => {
+    await repo.createPromoCode({ code: "ANA20", label: "Ana", percent: 20, months: 3, paddleDiscountId: "dsc_1", active: true, createdAt: now });
+    expect(await repo.createPromoCode({ code: "ANA20", label: "x", percent: 5, months: null, paddleDiscountId: null, active: true, createdAt: now })).toBe("exists");
+    expect(await repo.findPromoCodeByDiscount("dsc_1")).toMatchObject({ code: "ANA20", months: 3, active: true });
+    const pay = { transactionId: "txn_1", code: "ANA20", userId, totalCents: 799, currency: "EUR", createdAt: now };
+    await repo.recordPromoPayment(pay);
+    await repo.recordPromoPayment(pay);
+    await repo.recordPromoPayment({ ...pay, transactionId: "txn_2", currency: "USD", totalCents: 899 });
+    await repo.setPromoCodeActive("ANA20", false);
+    expect(await repo.adminPromoStats()).toMatchObject([
+      { code: "ANA20", active: false, customers: 1, payments: 2, revenue: [{ currency: "EUR", cents: 799 }, { currency: "USD", cents: 899 }] },
+    ]);
+  });
+
   it("exports everything, then deletes the account with cascades", async () => {
     const exported = await repo.exportUser(userId);
     expect(exported?.devices).toHaveLength(2);
@@ -175,5 +189,6 @@ describe("postgres repo on real Postgres", () => {
     expect(await repo.findUserById(userId)).toBeNull();
     const left = await db.query<{ n: number }>("select count(*)::int n from memory_blobs");
     expect(left.rows[0].n).toBe(0);
+    expect((await repo.adminPromoStats())[0]).toMatchObject({ payments: 2 });
   });
 });

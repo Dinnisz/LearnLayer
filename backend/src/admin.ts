@@ -3,11 +3,12 @@ import { effectivePlan } from "./app";
 import { loadConfig, type PlanConfig } from "./config";
 import { iso, randomId } from "./crypto";
 import { notifyAdmins } from "./alerts";
-import { cancelSubscription, refundLatest } from "./paddle";
+import { cancelSubscription, createPaddleDiscount, refundLatest, setPaddleDiscountActive } from "./paddle";
+import { normalizeCode } from "./growth";
 import { postGate, readFlags, writeFlags } from "./gate";
 import { alert, emailDomain, log } from "./log";
 import { spendGateName } from "./proxy";
-import type { AdminAction, AdminBreakdownRow, AdminUsageRow, Env, PlanId, Repo, Subscription, User } from "./types";
+import type { AdminAction, AdminBreakdownRow, AdminUsageRow, Env, PlanId, PromoStats, Repo, Subscription, User } from "./types";
 
 type Ctx = Context<{ Bindings: Env }>;
 type Opened = { repo: Repo; user: User; userId: string; deviceId: string | null };
@@ -417,6 +418,19 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
     });
   });
 
+  const publicCode = (s: PromoStats) => ({
+    code: s.code,
+    label: s.label,
+    percent: s.percent,
+    months: s.months,
+    active: s.active,
+    inPaddle: !!s.paddleDiscountId,
+    createdAt: iso(s.createdAt),
+    customers: s.customers,
+    payments: s.payments,
+    revenue: s.revenue,
+  });
+
   const record = (repo: Repo, adminId: string, targetUserId: string | null, action: string, detail: Record<string, unknown>) =>
     repo.adminRecordAction({ id: randomId(), adminUserId: adminId, targetUserId, action, detail, createdAt: new Date() });
 
@@ -544,7 +558,7 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
     if (admin instanceof Response) return admin;
     const now = new Date();
     const since = windowStart(now, 30);
-    const [waitlist, feedback] = await Promise.all([admin.repo.adminWaitlist(since, 100), admin.repo.adminListFeedback(100)]);
+    const [waitlist, feedback, codes] = await Promise.all([admin.repo.adminWaitlist(since, 100), admin.repo.adminListFeedback(100), admin.repo.adminPromoStats()]);
     const byDay = new Map(waitlist.byDay.map((row) => [row.day, row.count]));
     const rated = feedback.filter((f) => f.rating != null);
     return c.json({
@@ -558,7 +572,47 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
         averageRating: rated.length ? Math.round((rated.reduce((sum, f) => sum + (f.rating ?? 0), 0) / rated.length) * 10) / 10 : null,
         latest: feedback.map((f) => ({ id: f.id, userId: f.userId, email: f.email, message: f.message, rating: f.rating, context: f.context, at: iso(f.createdAt) })),
       },
+      codes: codes.map(publicCode),
+      paddleConnected: !!c.env.PADDLE_API_KEY,
     });
+  });
+
+  // Influencer codes: a Paddle discount per code. Paddle is asked first, so a code never exists
+  // here without its discount (except with no API key, in tests and local runs).
+  app.post("/v1/admin/codes", async (c) => {
+    const admin = await openAdmin(c);
+    if (admin instanceof Response) return admin;
+    const body = await h.readJson(c);
+    const code = normalizeCode(body.code);
+    const label = typeof body.label === "string" ? body.label.trim().slice(0, 80) : "";
+    const percent = typeof body.percent === "number" && Number.isInteger(body.percent) ? body.percent : 0;
+    const months = body.months == null ? null : typeof body.months === "number" && Number.isInteger(body.months) ? body.months : 0;
+    if (!code) return h.fail(c, 400, "bad_code", "Use 3 to 24 letters or digits.");
+    if (!label) return h.fail(c, 400, "bad_request", "Say who the code is for.");
+    if (percent < 1 || percent > 100) return h.fail(c, 400, "bad_request", "The discount goes from 1% to 100%.");
+    if (months !== null && (months < 1 || months > 24)) return h.fail(c, 400, "bad_request", "Choose 1 to 24 months, or every payment.");
+    if (await admin.repo.findPromoCode(code)) return h.fail(c, 409, "code_exists", "That code already exists.");
+    const created = await createPaddleDiscount(c.env, { code, label, percent, months });
+    if (!created.ok) return h.fail(c, 502, "paddle_failed", created.reason === "live_refused" ? "Live Paddle is refused in this build." : "Paddle refused the discount. The code may already exist there.");
+    const row = { code, label, percent, months, paddleDiscountId: created.discountId, active: true, createdAt: new Date() };
+    if ((await admin.repo.createPromoCode(row)) === "exists") return h.fail(c, 409, "code_exists", "That code already exists.");
+    await record(admin.repo, admin.userId, null, "code.create", { code, label, percent, months, paddleDiscountId: created.discountId });
+    log("admin.code_created", { code, percent, months, paddle: !!created.discountId });
+    return c.json({ code: publicCode({ ...row, customers: 0, payments: 0, revenue: [] }) });
+  });
+
+  app.post("/v1/admin/codes/:code/active", async (c) => {
+    const admin = await openAdmin(c);
+    if (admin instanceof Response) return admin;
+    const body = await h.readJson(c);
+    if (typeof body.active !== "boolean") return h.fail(c, 400, "bad_request", "Send active: true or false.");
+    const code = normalizeCode(c.req.param("code"));
+    const promo = code ? await admin.repo.findPromoCode(code) : null;
+    if (!promo) return h.fail(c, 404, "not_found", "No code with that name.");
+    if (!(await setPaddleDiscountActive(c.env, promo.paddleDiscountId, body.active))) return h.fail(c, 502, "paddle_failed", "Paddle didn't confirm the change.");
+    await admin.repo.setPromoCodeActive(promo.code, body.active);
+    await record(admin.repo, admin.userId, null, body.active ? "code.enable" : "code.disable", { code: promo.code });
+    return c.json({ ok: true, active: body.active });
   });
 
   app.post("/v1/admin/alerts/test", async (c) => {

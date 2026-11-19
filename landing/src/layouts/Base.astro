@@ -52,6 +52,10 @@ const enPath = locale === 'en' ? path : altPath;
     </main>
     <Footer dict={dict} altPath={altPath} />
     <script>
+      import { rememberCodeFromUrl } from '../scripts/promo';
+      rememberCodeFromUrl();
+    </script>
+    <script>
       // Reveal-on-scroll: content stays visible without JS, without IO, and in
       // headless captures until we know the observer is running.
       const root = document.documentElement;
