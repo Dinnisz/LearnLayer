@@ -24,6 +24,7 @@ import '../styles/global.css';
         <button role="tab" data-tab="costs" aria-selected="false">Custos e margem</button>
         <button role="tab" data-tab="usage" aria-selected="false">Utilização</button>
         <button role="tab" data-tab="users" aria-selected="false">Utilizadores</button>
+        <button role="tab" data-tab="growth" aria-selected="false">Crescimento</button>
         <button role="tab" data-tab="control" aria-selected="false">Controlo</button>
       </nav>
       <label class="window">
@@ -92,6 +93,16 @@ import '../styles/global.css';
           <div class="card" data-user-list></div>
           <div class="card" data-user-detail><p class="muted">Escolhe uma conta para ver o plano e o uso.</p></div>
         </div>
+      </section>
+
+      <section data-panel="growth" hidden>
+        <div class="tiles" data-growth-tiles></div>
+        <div class="grid2">
+          <figure class="card"><figcaption>Lista de espera por dia</figcaption><div data-chart="waitlist"></div></figure>
+          <div class="card"><h2>Últimas inscrições</h2><div data-waitlist-table></div></div>
+        </div>
+        <div class="card"><h2>Feedback</h2><div data-feedback></div></div>
+        <p class="note">Códigos de influencer: ainda por fazer, à espera de decidir como funcionam.</p>
       </section>
 
       <section data-panel="control" hidden>
@@ -534,6 +545,37 @@ import '../styles/global.css';
         );
       }
 
+      async function loadGrowth() {
+        const response = await api('/v1/admin/growth');
+        if (!response.ok) return denied(response.status);
+        const g = (await response.json()) as {
+          waitlist: { total: number; last30d: number; byDay: Array<{ day: string; count: number }>; latest: Array<{ email: string; source: string | null; locale: string | null; at: string }> };
+          feedback: { averageRating: number | null; latest: Array<{ userId: string | null; email: string | null; message: string; rating: number | null; context: string | null; at: string }> };
+        };
+        $('[data-growth-tiles]').replaceChildren(
+          tile('Lista de espera', int(g.waitlist.total), `+${int(g.waitlist.last30d)} em 30 dias`),
+          tile('Feedback', int(g.feedback.latest.length), 'últimas mensagens'),
+          tile('Nota média', g.feedback.averageRating == null ? '—' : `${String(g.feedback.averageRating).replace('.', ',')} / 5`),
+        );
+        bars($('[data-chart="waitlist"]'), g.waitlist.byDay.map((r) => ({ label: shortDay(r.day), value: r.count })), int);
+        $('[data-waitlist-table]').replaceChildren(
+          table(['Quando', 'Email', 'Origem'], g.waitlist.latest.slice(0, 12).map((w) => [when(w.at), w.email, [w.source, w.locale].filter(Boolean).join(' · ') || '—'])),
+        );
+        $('[data-feedback]').replaceChildren(
+          g.feedback.latest.length === 0
+            ? el('p', { className: 'muted' }, 'Ainda sem mensagens.')
+            : el('ul', { className: 'feedback' }, ...g.feedback.latest.map((f) => {
+                const who: string | Node = f.userId && f.email
+                  ? (() => { const b = el('button', { className: 'link', type: 'button' }, f.email); b.addEventListener('click', () => openUser(String(f.userId))); return b; })()
+                  : 'conta apagada';
+                return el('li', {},
+                  el('p', {}, f.message),
+                  el('small', {}, who, ` · ${when(f.at)}${f.rating ? ` · ${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}` : ''}${f.context ? ` · ${f.context}` : ''}`),
+                );
+              })),
+        );
+      }
+
       async function loadAudit() {
         const response = await api('/v1/admin/actions');
         if (!response.ok) return;
@@ -579,6 +621,7 @@ import '../styles/global.css';
         if (dashboard && tab === 'usage') renderUsage(dashboard);
         if (tab === 'control' && !loaded.has('control')) { loaded.add('control'); loadStatus(); }
         if (tab === 'users' && !loaded.has('users')) { loaded.add('users'); search(''); }
+        if (tab === 'growth') loadGrowth();
       }
       for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) button.addEventListener('click', () => select(button.dataset.tab ?? 'overview'));
       $('[data-days]').addEventListener('change', () => loadDashboard());
@@ -591,7 +634,7 @@ import '../styles/global.css';
         .then((ok) => {
           if (ok === false) return;
           const initial = location.hash.slice(1);
-          select(['overview', 'costs', 'usage', 'users', 'control'].includes(initial) ? initial : 'overview');
+          select(['overview', 'costs', 'usage', 'users', 'growth', 'control'].includes(initial) ? initial : 'overview');
         })
         .catch(() => denied(0));
     </script>
@@ -672,6 +715,11 @@ import '../styles/global.css';
       .control .status { color: #b42318; }
       [data-user-detail] h2 { overflow-wrap: anywhere; }
       .actions-box { display: grid; gap: 0; margin-top: 8px; }
+      .feedback { list-style: none; margin: 0; padding: 0; display: grid; }
+      .feedback li { padding: 12px 0; border-top: 1px solid var(--line); }
+      .feedback li:first-child { border-top: 0; padding-top: 0; }
+      .feedback p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .feedback small { color: var(--muted); font-size: 0.8125rem; }
       .action { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
       .action p.muted { font-size: 0.8125rem; margin: 2px 0 0; }
       .action .status { grid-column: 1 / -1; margin: 0; font-size: 0.8125rem; color: var(--muted); }

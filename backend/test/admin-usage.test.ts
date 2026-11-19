@@ -104,6 +104,35 @@ describe("usage context in the admin panel", () => {
   });
 });
 
+describe("growth", () => {
+  it("takes waitlist sign-ups and signed-in feedback, and shows both to the admin", async () => {
+    const join = (email: string) => SELF.fetch(`${base}/v1/waitlist`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, source: "tiktok", locale: "pt" }) });
+    expect((await join("Fila@Example.com")).status).toBe(200);
+    expect((await join("fila@example.com")).status).toBe(200); // same answer for a repeat
+    expect((await join("not-an-email")).status).toBe(400);
+
+    expect((await SELF.fetch(`${base}/v1/feedback`, { method: "POST", body: JSON.stringify({ message: "hi" }) })).status).toBe(401);
+    const student = await appSignIn("voice@example.com");
+    expect((await call(student.accessToken, "/v1/feedback", { message: "  " })).status).toBe(400);
+    expect((await call(student.accessToken, "/v1/feedback", { message: "As pistas ajudam muito", rating: 5, context: "app:hint" })).status).toBe(200);
+    expect((await call(student.accessToken, "/v1/feedback", { message: "Lento hoje", rating: 9, context: "<script>" })).status).toBe(200);
+
+    const admin = await webSignIn(ADMIN);
+    const growth = await (await SELF.fetch(`${base}/v1/admin/growth`, { headers: { cookie: admin.cookie } })).json<{
+      waitlist: { total: number; last30d: number; latest: Array<{ email: string; source: string }> };
+      feedback: { averageRating: number; latest: Array<{ email: string; message: string; rating: number | null; context: string | null }> };
+    }>();
+    expect(growth.waitlist).toMatchObject({ total: 1, last30d: 1, latest: [{ email: "fila@example.com", source: "tiktok" }] });
+    expect(growth.feedback.averageRating).toBe(5);
+    expect(growth.feedback.latest.map((f) => [f.message, f.rating, f.context]).sort()).toEqual([
+      ["As pistas ajudam muito", 5, "app:hint"],
+      ["Lento hoje", null, null],
+    ]);
+    expect(growth.feedback.latest[0].email).toBe("voice@example.com");
+    expect((await SELF.fetch(`${base}/v1/admin/growth`)).status).toBe(404);
+  });
+});
+
 describe("parsers", () => {
   it("reads cached tokens and the lesson step", () => {
     expect(usageFromJson({ prompt_tokens: 5, prompt_tokens_details: { cached_tokens: 3 } })?.cachedTokens).toBe(3);

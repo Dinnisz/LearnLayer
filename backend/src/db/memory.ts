@@ -1,5 +1,7 @@
 import { canonicalEmail } from "../email";
 import type {
+  Feedback,
+  WaitlistEntry,
   AdminAction,
   AdminBreakdownRow,
   ModelError,
@@ -70,6 +72,8 @@ export class MemoryRepo implements Repo {
   adminActions: AdminAction[] = [];
   quotaResets = new Map<string, Date>();
   modelErrors: ModelError[] = [];
+  waitlist: WaitlistEntry[] = [];
+  feedback: Feedback[] = [];
 
   /** Usage before a reset no longer counts toward the caps. */
   private counts(row: UsageEntry): boolean {
@@ -97,6 +101,8 @@ export class MemoryRepo implements Repo {
     this.adminActions = [];
     this.quotaResets.clear();
     this.modelErrors = [];
+    this.waitlist = [];
+    this.feedback = [];
   }
 
   async findUserByEmail(email: string): Promise<User | null> {
@@ -295,6 +301,7 @@ export class MemoryRepo implements Repo {
     this.memoryKeys = this.memoryKeys.filter((row) => row.userId !== userId);
     this.quotaResets.delete(userId);
     this.modelErrors = this.modelErrors.filter((row) => row.userId !== userId);
+    this.feedback = this.feedback.filter((row) => row.userId !== userId);
     if (user) this.codes = this.codes.filter((row) => row.email !== user.email);
   }
 
@@ -378,6 +385,37 @@ export class MemoryRepo implements Repo {
       rows.set(key, row);
     }
     return [...rows.values()];
+  }
+
+  async addToWaitlist(entry: WaitlistEntry): Promise<"added" | "exists"> {
+    if (this.waitlist.some((row) => row.email === entry.email)) return "exists";
+    this.waitlist.push(entry);
+    return "added";
+  }
+
+  async insertFeedback(feedback: Feedback): Promise<void> {
+    this.feedback.push(feedback);
+  }
+
+  async adminWaitlist(since: Date, limit: number) {
+    const counts = new Map<string, number>();
+    for (const row of this.waitlist) {
+      if (row.createdAt < since) continue;
+      const day = utcDay(row.createdAt);
+      counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
+    return {
+      total: this.waitlist.length,
+      byDay: [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([day, count]) => ({ day, count })),
+      latest: [...this.waitlist].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit),
+    };
+  }
+
+  async adminListFeedback(limit: number) {
+    return [...this.feedback]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit)
+      .map((row) => ({ ...row, email: this.users.find((u) => u.id === row.userId)?.email ?? null }));
   }
 
   async adminCostSince(since: Date): Promise<number> {

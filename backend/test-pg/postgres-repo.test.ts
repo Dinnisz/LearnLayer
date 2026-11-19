@@ -17,7 +17,7 @@ const now = new Date("2026-10-27T12:00:00Z");
 
 beforeAll(async () => {
   db = new PGlite();
-  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql"]) {
+  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql", "0006_growth.sql"]) {
     await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   }
   server = new PGLiteSocketServer({ db, port: PORT, maxConnections: 20 });
@@ -154,6 +154,16 @@ describe("postgres repo on real Postgres", () => {
     await repo.recordModelError({ id: "00000000-0000-4000-8000-000000000601", userId, kind: "chat", model: "m", status: 429, createdAt: now });
     await repo.recordModelError({ id: "00000000-0000-4000-8000-000000000602", userId: null, kind: "chat", model: "m", status: 429, createdAt: now });
     expect(await repo.adminErrorsSince(new Date("2026-10-27T00:00:00Z"))).toEqual([{ day: "2026-10-27", model: "m", status: 429, count: 2 }]);
+  });
+
+  it("stores the waitlist once per email and feedback with its author", async () => {
+    const entry = { id: "00000000-0000-4000-8000-000000000701", email: "w@example.com", source: "site", locale: "pt", createdAt: now };
+    expect(await repo.addToWaitlist(entry)).toBe("added");
+    expect(await repo.addToWaitlist({ ...entry, id: "00000000-0000-4000-8000-000000000702" })).toBe("exists");
+    const list = await repo.adminWaitlist(new Date("2026-10-01T00:00:00Z"), 10);
+    expect(list).toMatchObject({ total: 1, byDay: [{ day: "2026-10-27", count: 1 }], latest: [{ email: "w@example.com", source: "site" }] });
+    await repo.insertFeedback({ id: "00000000-0000-4000-8000-000000000801", userId, message: "ok", rating: 4, context: null, createdAt: now });
+    expect((await repo.adminListFeedback(5))[0]).toMatchObject({ message: "ok", rating: 4, email: "a.b+x@gmail.com" });
   });
 
   it("exports everything, then deletes the account with cascades", async () => {

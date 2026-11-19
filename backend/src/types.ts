@@ -294,6 +294,23 @@ export interface AdminAction {
   createdAt: Date;
 }
 
+export interface WaitlistEntry {
+  id: string;
+  email: string;
+  source: string | null;
+  locale: string | null;
+  createdAt: Date;
+}
+
+export interface Feedback {
+  id: string;
+  userId: string | null;
+  message: string;
+  rating: number | null;
+  context: string | null;
+  createdAt: Date;
+}
+
 export interface Repo {
   /** Admin panel reads. Never called from a user's own routes. */
   adminCountUsers(): Promise<number>;
@@ -304,6 +321,10 @@ export interface Repo {
   adminUsersByIds(ids: string[]): Promise<User[]>;
   adminRecentUsage(userId: string, limit: number): Promise<UsageEntry[]>;
   adminCostSince(since: Date): Promise<number>;
+  addToWaitlist(entry: WaitlistEntry): Promise<"added" | "exists">;
+  insertFeedback(feedback: Feedback): Promise<void>;
+  adminWaitlist(since: Date, limit: number): Promise<{ total: number; byDay: Array<{ day: string; count: number }>; latest: WaitlistEntry[] }>;
+  adminListFeedback(limit: number): Promise<Array<Feedback & { email: string | null }>>;
   adminRecordAction(action: AdminAction): Promise<void>;
   adminListActions(targetUserId: string | null, limit: number): Promise<AdminAction[]>;
   /** Usage before `at` stops counting toward this user's caps (the ledger keeps it). */
