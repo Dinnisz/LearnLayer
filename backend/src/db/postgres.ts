@@ -17,6 +17,7 @@ import {
   webSessions,
 } from "./schema";
 import type {
+  AdminAction,
   AdminUsageRow,
   AppCode,
   Consent,
@@ -67,6 +68,9 @@ function weekStart(now: Date): Date {
 function costCap(limit: number, continuation: boolean | undefined): number {
   return continuation ? Math.floor(limit * 1.1) : limit;
 }
+
+/** Usage before a user's quota reset (admin "repor quotas") no longer counts toward the caps. */
+const afterReset = sql`${usageLedger.createdAt} >= coalesce((select qr.reset_at from quota_resets qr where qr.user_id = ${usageLedger.userId}), '-infinity'::timestamptz)`;
 
 /** postgres-js can't bind a Date inside a raw `sql` template; bind the ISO string. */
 const ts = (d: Date): string => d.toISOString();
@@ -183,7 +187,7 @@ export function createPostgresRepo(connectionString: string): Repo {
           monthlyCost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
         })
         .from(usageLedger)
-        .where(and(eq(usageLedger.userId, userId), gte(usageLedger.createdAt, monthStart(now))));
+        .where(and(eq(usageLedger.userId, userId), gte(usageLedger.createdAt, monthStart(now)), afterReset));
       const row = rows[0];
       return {
         dailyRequests: row?.dailyRequests ?? 0,
@@ -357,6 +361,35 @@ export function createPostgresRepo(connectionString: string): Repo {
       const rows = await orm.select().from(users).where(inArray(users.id, ids));
       return rows.map(mapUser);
     },
+    async adminCostSince(since) {
+      const rows = await orm
+        .select({ total: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number) })
+        .from(usageLedger)
+        .where(gte(usageLedger.createdAt, since));
+      return rows[0]?.total ?? 0;
+    },
+    async adminRecordAction(action) {
+      await orm.execute(sql`insert into admin_actions (id, admin_user_id, target_user_id, action, detail, created_at)
+        values (${action.id}, ${action.adminUserId}, ${action.targetUserId}, ${action.action}, ${JSON.stringify(action.detail)}::jsonb, ${ts(action.createdAt)}::timestamptz)`);
+    },
+    async adminListActions(targetUserId, limit): Promise<AdminAction[]> {
+      const where = targetUserId == null ? sql`true` : sql`target_user_id = ${targetUserId}`;
+      const rows = (await orm.execute(
+        sql`select id, admin_user_id, target_user_id, action, detail, created_at from admin_actions where ${where} order by created_at desc limit ${limit}`,
+      )) as unknown as Array<Record<string, unknown>>;
+      return rows.map((row) => ({
+        id: String(row.id),
+        adminUserId: row.admin_user_id == null ? null : String(row.admin_user_id),
+        targetUserId: row.target_user_id == null ? null : String(row.target_user_id),
+        action: String(row.action),
+        detail: (typeof row.detail === "string" ? JSON.parse(row.detail) : row.detail ?? {}) as Record<string, unknown>,
+        createdAt: asDate(row.created_at),
+      }));
+    },
+    async setQuotaReset(userId, at) {
+      await orm.execute(sql`insert into quota_resets (user_id, reset_at) values (${userId}, ${ts(at)}::timestamptz)
+        on conflict (user_id) do update set reset_at = excluded.reset_at`);
+    },
     async adminRecentUsage(userId, limit) {
       const rows = await orm
         .select()
@@ -408,7 +441,7 @@ export function createPostgresRepo(connectionString: string): Repo {
             monthlyCost: sql<number>`coalesce(sum(${usageLedger.costUsdMicros}), 0)`.mapWith(Number),
           })
           .from(usageLedger)
-          .where(and(scope, gte(usageLedger.createdAt, monthStart(now))));
+          .where(and(scope, gte(usageLedger.createdAt, monthStart(now)), afterReset));
         const totals = rows[0] ?? { dailyRequests: 0, dailyCost: 0, weeklyCost: 0, monthlyCost: 0 };
         const next = entry.costUsdMicros;
         if (totals.dailyCost + next > costCap(limits.dailyCostMicros, limits.continuation)) return "quota_daily";

@@ -38,6 +38,8 @@ export default defineWorkersConfig({
             RATE_IP_PER_MINUTE: "1000",
             AUTH_PER_HOUR: "100",
             ADMIN_EMAILS: "boss@example.com",
+            ALERT_DAILY_COST_MICROS: "3000",
+            ALERT_HOURLY_COST_MICROS: "100000",
           },
         },
       },

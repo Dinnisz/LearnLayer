@@ -17,7 +17,7 @@ const now = new Date("2026-10-27T12:00:00Z");
 
 beforeAll(async () => {
   db = new PGlite();
-  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql"]) {
+  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql"]) {
     await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   }
   server = new PGLiteSocketServer({ db, port: PORT, maxConnections: 20 });
@@ -113,6 +113,34 @@ describe("postgres repo on real Postgres", () => {
     expect((await repo.adminRecentUsage(other, 1))[0]).toMatchObject({ kind: "speech", costUsdMicros: expect.any(Number) });
     expect(await repo.adminListSubscriptions()).toEqual([]);
     await repo.deleteAccount(other);
+  });
+
+  it("keeps an audit trail and resets a user's quota without touching the ledger", async () => {
+    const other = "00000000-0000-4000-8000-000000000003";
+    await repo.insertUser({ id: other, email: "reset@example.com", displayName: null, createdAt: now });
+    const limits = { dailyCostMicros: 150, weeklyCostMicros: null, monthlyCostMicros: 1_000_000, dailyRequestBackstop: 100, perMailbox: false };
+    const entry = (n: number, at: Date) => ({
+      id: `00000000-0000-4000-8000-00000000030${n}`, userId: other, requestId: `q${n}`, kind: "chat" as const,
+      model: "m", promptTokens: 0, completionTokens: 0, costUsdMicros: 100, createdAt: at,
+    });
+    expect(await repo.reserveUsage(entry(1, now), limits, now)).toBeNull();
+    expect(await repo.reserveUsage(entry(2, now), limits, now)).toBe("quota_daily");
+    const later = new Date(now.getTime() + 1000);
+    await repo.setQuotaReset(other, later);
+    await repo.setQuotaReset(other, later); // upsert
+    expect((await repo.usageTotals(other, later)).dailyCostMicros).toBe(0);
+    expect(await repo.reserveUsage(entry(3, later), limits, later)).toBeNull();
+    expect(await repo.adminCostSince(new Date("2026-10-27T00:00:00Z"))).toBeGreaterThanOrEqual(200);
+
+    await repo.adminRecordAction({ id: "00000000-0000-4000-8000-000000000401", adminUserId: userId, targetUserId: other, action: "reset_quota", detail: { a: 1 }, createdAt: now });
+    await repo.adminRecordAction({ id: "00000000-0000-4000-8000-000000000402", adminUserId: userId, targetUserId: null, action: "other", detail: {}, createdAt: later });
+    expect((await repo.adminListActions(other, 10)).map((a) => [a.action, a.detail])).toEqual([["reset_quota", { a: 1 }]]);
+    expect((await repo.adminListActions(null, 10)).map((a) => a.action)).toEqual(["other", "reset_quota"]);
+    await repo.deleteAccount(other);
+    // The audit row outlives the account; the reset goes with it.
+    expect(await repo.adminListActions(other, 10)).toHaveLength(1);
+    const resets = await db.query<{ n: number }>("select count(*)::int n from quota_resets");
+    expect(resets.rows[0].n).toBe(0);
   });
 
   it("exports everything, then deletes the account with cascades", async () => {

@@ -43,6 +43,10 @@ APPLE_TEAM_ID = ""
 APP_REDIRECT_URI = "learnlayer://auth/callback"
 DOWNLOAD_URL = ""
 
+# Hourly check that emails ADMIN_EMAILS when model spend jumps (src/alerts.ts).
+[triggers]
+crons = ["0 * * * *"]
+
 [[durable_objects.bindings]]
 name = "GATE"
 class_name = "Gatekeeper"
@@ -121,6 +125,9 @@ APPLE_BUNDLE_ID = ""
 APPLE_TEAM_ID = ""
 APP_REDIRECT_URI = "learnlayer://auth/callback"
 DOWNLOAD_URL = ""
+
+[env.test-free.triggers]
+crons = ["0 * * * *"]
 
 [[env.test-free.durable_objects.bindings]]
 name = "GATE"

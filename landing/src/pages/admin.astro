@@ -97,6 +97,16 @@ import '../styles/global.css';
           <h2>Guarda de gasto</h2>
           <div data-spend-guard></div>
         </div>
+        <div class="card">
+          <h2>Alertas por email</h2>
+          <div data-email-alerts></div>
+          <button class="button is-quiet small" type="button" data-alert-test>Enviar email de teste</button>
+          <p class="status" data-alert-status></p>
+        </div>
+        <div class="card">
+          <h2>Últimas ações no painel</h2>
+          <div data-audit></div>
+        </div>
       </section>
     </main>
 
@@ -311,6 +321,87 @@ import '../styles/global.css';
         return false;
       }
 
+      type AdminAction = { id: string; action: string; targetUserId: string | null; detail: Record<string, unknown>; at: string; targetEmail?: string | null; adminEmail?: string | null };
+
+      function describeAction(x: AdminAction): string {
+        const d = x.detail;
+        if (x.action === 'comp') return `Deu ${d.months} ${d.months === 1 ? 'mês' : 'meses'} de ${planName(String(d.plan))} (até ${when(String(d.until))})`;
+        if (x.action === 'comp_end') return 'Terminou o tempo grátis';
+        if (x.action === 'reset_quota') return 'Repôs as quotas';
+        if (x.action === 'refund') return `Reembolso pedido à Paddle (${d.status ?? 'sem estado'})${d.canceled ? ' e subscrição cancelada' : ''}`;
+        if (x.action === 'delete_account') return `Apagou a conta (@${d.domain})`;
+        return x.action;
+      }
+
+      const errorText = async (response: Response) => {
+        const body = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+        return body.error?.message ?? `Erro ${response.status}`;
+      };
+
+      /** One labelled row: controls on the left, the result of the last click on the right. */
+      function actionRow(title: string, help: string, controls: HTMLElement[], run: (status: HTMLElement) => Promise<void>, label: string, quiet = false) {
+        const status = el('p', { className: 'status' });
+        const go = el('button', { type: 'button', className: quiet ? 'button is-quiet small' : 'button is-ink small' }, label);
+        go.addEventListener('click', async () => {
+          go.disabled = true;
+          status.textContent = '';
+          try { await run(status); } finally { go.disabled = false; }
+        });
+        return el('div', { className: 'action' }, el('div', {}, el('strong', {}, title), el('p', { className: 'muted' }, help)), el('div', { className: 'controls' }, ...controls, go), status);
+      }
+
+      function accountActions(a: {
+        user: { id: string; email: string };
+        subscription: { status: string; paddleSubscriptionId: string | null } | null;
+        paidSubscription: boolean;
+      }) {
+        const id = encodeURIComponent(a.user.id);
+        const post = (path: string, body: unknown = {}) => api(`/v1/admin/users/${id}/${path}`, { method: 'POST', body: JSON.stringify(body) });
+        const done = async (response: Response, status: HTMLElement, ok: string) => {
+          if (!response.ok) { status.textContent = await errorText(response); return; }
+          status.textContent = ok;
+          setTimeout(() => openUser(a.user.id), 900);
+        };
+
+        const planPick = el('select', {}, el('option', { value: 'plus' }, 'Plus'), el('option', { value: 'pro' }, 'Pro'));
+        const months = el('input', { type: 'number', min: '1', max: '12', value: '1', className: 'months' });
+        const rows: HTMLElement[] = [];
+        if (a.paidSubscription) {
+          rows.push(el('div', { className: 'action' }, el('strong', {}, 'Meses grátis'), el('p', { className: 'muted' }, 'Esta conta paga pela Paddle: dá tempo grátis no painel da Paddle, para não pagar meses que lhe foram dados.')));
+        } else {
+          rows.push(actionRow('Meses grátis', 'Plano pago até uma data, sem pagamento. Soma-se a tempo grátis que ainda esteja a correr.', [planPick, months], async (status) => {
+            const r = await post('comp', { plan: planPick.value, months: Number(months.value) });
+            await done(r, status, 'Feito.');
+          }, 'Dar'));
+        }
+        if (a.subscription?.status === 'comped') {
+          rows.push(actionRow('Terminar tempo grátis', 'Volta ao plano Grátis agora.', [], async (status) => {
+            if (!confirm('Terminar o tempo grátis desta conta agora?')) return;
+            await done(await post('comp/end'), status, 'Terminado.');
+          }, 'Terminar', true));
+        }
+        rows.push(actionRow('Repor quotas', 'O uso até agora deixa de contar para os tetos de hoje, da semana e do mês. Os custos continuam nos relatórios.', [], async (status) => {
+          await done(await post('reset-quota'), status, 'Quotas repostas.');
+        }, 'Repor'));
+        if (a.subscription?.paddleSubscriptionId) {
+          const cancel = el('input', { type: 'checkbox' });
+          rows.push(actionRow('Reembolsar', 'Pede à Paddle o reembolso total do último pagamento. A Paddle pode pedir aprovação antes de o fazer.', [el('label', { className: 'check' }, cancel, ' cancelar também')], async (status) => {
+            if (!confirm(`Reembolsar o último pagamento de ${a.user.email}?`)) return;
+            await done(await post('refund', { cancel: cancel.checked }), status, 'Reembolso pedido.');
+          }, 'Reembolsar', true));
+        }
+        const confirmEmail = el('input', { type: 'email', placeholder: 'escreve o email da conta', autocomplete: 'off' });
+        rows.push(actionRow('Apagar conta (RGPD)', 'Cancela a subscrição e apaga a conta e todos os dados. Não se pode desfazer.', [confirmEmail], async (status) => {
+          if (confirmEmail.value.trim().toLowerCase() !== a.user.email.toLowerCase()) { status.textContent = 'Escreve o email exato da conta.'; return; }
+          if (!confirm(`Apagar ${a.user.email} para sempre?`)) return;
+          const r = await post('delete', { confirm: confirmEmail.value.trim() });
+          if (!r.ok) { status.textContent = await errorText(r); return; }
+          $('[data-user-detail]').replaceChildren(el('p', { className: 'muted' }, 'Conta apagada.'));
+          search('');
+        }, 'Apagar', true));
+        return el('div', { className: 'actions-box' }, el('h3', {}, 'Ações'), ...rows);
+      }
+
       // Users
       async function search(q: string) {
         const list = $('[data-user-list]');
@@ -347,6 +438,8 @@ import '../styles/global.css';
           usage: { dailyCostMicros: number; weeklyCostMicros: number; monthlyCostMicros: number; monthlyRequests: number; dailyRequests: number; limits: { dailyCostMicros: number; weeklyCostMicros: number | null; monthlyCostMicros: number } };
           devices: Array<{ name: string; lastSeenAt: string; revoked: boolean }>;
           recent: Array<{ at: string; kind: string; model: string; costUsdMicros: number }>;
+          actions: AdminAction[];
+          paidSubscription: boolean;
         };
         const meter = (used: number, limit: number | null) => (limit ? `${usd(used)} de ${usd(limit)} (${Math.round((used / limit) * 100)} %)` : usd(used));
         detail.replaceChildren(
@@ -362,7 +455,9 @@ import '../styles/global.css';
           ),
           el('h3', {}, 'Últimos pedidos'),
           table(['Quando', 'Tipo', 'Modelo', 'Custo'], a.recent.map((r) => [when(r.at), r.kind === 'speech' ? 'voz' : 'texto', r.model, usd(r.costUsdMicros)]), [3]),
-          el('p', { className: 'note' }, 'Dar meses grátis, repor quotas, reembolsar e apagar a conta chegam no próximo passo.'),
+          accountActions(a),
+          el('h3', {}, 'Histórico de ações'),
+          table(['Quando', 'Ação'], a.actions.map((x) => [when(x.at), describeAction(x)])),
         );
       }
 
@@ -371,7 +466,16 @@ import '../styles/global.css';
       async function loadStatus() {
         const response = await api('/v1/admin/status');
         if (!response.ok) return denied(response.status);
-        const s = (await response.json()) as { environment: string; maintenance: { paused: boolean; updatedAt: string | null }; envKillSwitch: boolean; spendGuard: { monthTotalUsdMicros: number; capUsdMicros: number }; alertsConfigured: boolean };
+        const s = (await response.json()) as {
+          environment: string; maintenance: { paused: boolean; updatedAt: string | null }; envKillSwitch: boolean;
+          spendGuard: { monthTotalUsdMicros: number; capUsdMicros: number }; alertsConfigured: boolean;
+          emailAlerts: { configured: boolean; dailyCostMicros: number; hourlyCostMicros: number };
+        };
+        $('[data-email-alerts]').replaceChildren(
+          el('p', {}, `Verificado de hora a hora. Recebes um email quando o gasto do dia passa ${usd(s.emailAlerts.dailyCostMicros)}, quando uma hora passa ${usd(s.emailAlerts.hourlyCostMicros)}, quando a guarda de gasto chega a 80 % e quando os pedidos param no teto.`),
+          el('p', { className: 'muted' }, s.emailAlerts.configured ? 'Vai para os emails em ADMIN_EMAILS. Os limites mudam com ALERT_DAILY_COST_MICROS e ALERT_HOURLY_COST_MICROS.' : 'RESEND_API_KEY não está definido neste Worker: os alertas não saem por email.'),
+        );
+        loadAudit();
         paused = s.maintenance.paused;
         $('[data-maintenance-state]').textContent = paused ? `Ligado desde ${when(s.maintenance.updatedAt)}` : 'Desligado';
         $('[data-maintenance-state]').classList.toggle('hot', paused);
@@ -384,6 +488,26 @@ import '../styles/global.css';
           el('p', { className: 'muted' }, `Ambiente: ${s.environment} · interruptor no wrangler (SPEND_KILL_SWITCH): ${s.envKillSwitch ? 'ligado' : 'desligado'} · alertas: ${s.alertsConfigured ? 'configurados' : 'ALERT_WEBHOOK_URL por definir'}`),
         );
       }
+
+      async function loadAudit() {
+        const response = await api('/v1/admin/actions');
+        if (!response.ok) return;
+        const { actions } = (await response.json()) as { actions: AdminAction[] };
+        $('[data-audit]').replaceChildren(
+          table(['Quando', 'Conta', 'Ação', 'Por'], actions.map((x) => {
+            const who: string | Node = x.targetEmail
+              ? (() => { const b = el('button', { className: 'link', type: 'button' }, x.targetEmail); b.addEventListener('click', () => openUser(String(x.targetUserId))); return b; })()
+              : 'conta apagada';
+            return [when(x.at), who, describeAction(x), x.adminEmail ?? '—'];
+          })),
+        );
+      }
+
+      $('[data-alert-test]').addEventListener('click', async () => {
+        const status = $('[data-alert-status]');
+        const response = await api('/v1/admin/alerts/test', { method: 'POST', body: '{}' });
+        status.textContent = response.ok ? 'Enviado. Vê a caixa de entrada.' : await errorText(response);
+      });
 
       $('[data-maintenance-toggle]').addEventListener('click', async () => {
         const next = !paused;
@@ -502,6 +626,17 @@ import '../styles/global.css';
       .control .big { font-size: 1.375rem; font-weight: 600; margin: 10px 0 14px; }
       .control .status { color: #b42318; }
       [data-user-detail] h2 { overflow-wrap: anywhere; }
+      .actions-box { display: grid; gap: 0; margin-top: 8px; }
+      .action { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+      .action p.muted { font-size: 0.8125rem; margin: 2px 0 0; }
+      .action .status { grid-column: 1 / -1; margin: 0; font-size: 0.8125rem; color: var(--muted); }
+      .action .status:empty { display: none; }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+      .controls input[type='email'], .controls input[type='number'] { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-ui); background: var(--card); }
+      .controls .months { width: 64px; }
+      .check { display: inline-flex; gap: 6px; align-items: center; font-size: 0.875rem; }
+      .button.small { min-height: 38px; padding: 0 16px; font-size: 0.875rem; }
+      @media (max-width: 640px) { .action { grid-template-columns: 1fr; } .controls { justify-content: flex-start; } }
     </style>
   </body>
 </html>

@@ -179,3 +179,37 @@ export async function cancelSubscription(env: Env, subscriptionId: string | null
     return "failed";
   }
 }
+
+export type RefundResult =
+  | { ok: true; adjustmentId: string | null; transactionId: string; status: string | null }
+  | { ok: false; reason: "no_subscription" | "not_configured" | "live_refused" | "no_transaction" | "failed" };
+
+/**
+ * Asks Paddle to refund the latest completed payment of a subscription in full.
+ * Paddle may hold the refund for its own approval; the returned status says so.
+ * Sandbox only, like the rest of this build.
+ */
+export async function refundLatest(env: Env, subscriptionId: string | null, reason: string): Promise<RefundResult> {
+  if (!subscriptionId) return { ok: false, reason: "no_subscription" };
+  if (!env.PADDLE_API_KEY) return { ok: false, reason: "not_configured" };
+  if (!isSandboxPaddle(env)) return { ok: false, reason: "live_refused" };
+  const headers = { Authorization: `Bearer ${env.PADDLE_API_KEY}`, "Content-Type": "application/json" };
+  try {
+    const query = new URLSearchParams({ subscription_id: subscriptionId, status: "completed", order_by: "billed_at[DESC]", per_page: "1" });
+    const listed = await fetch(`${paddleBase(env)}/transactions?${query}`, { headers });
+    if (!listed.ok) return { ok: false, reason: "failed" };
+    const transactions = (await listed.json()) as { data?: Array<{ id?: string }> };
+    const transactionId = transactions.data?.[0]?.id;
+    if (!transactionId) return { ok: false, reason: "no_transaction" };
+    const response = await fetch(`${paddleBase(env)}/adjustments`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "refund", type: "full", transaction_id: transactionId, reason }),
+    });
+    if (!response.ok) return { ok: false, reason: "failed" };
+    const body = (await response.json()) as { data?: { id?: string; status?: string } };
+    return { ok: true, adjustmentId: body.data?.id ?? null, transactionId, status: body.data?.status ?? null };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}

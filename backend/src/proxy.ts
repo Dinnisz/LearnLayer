@@ -3,6 +3,7 @@ import { loadConfig, type PlanConfig } from "./config";
 import { randomId } from "./crypto";
 import { postGate, readFlags } from "./gate";
 import { alert, log } from "./log";
+import { notifySpendKill } from "./alerts";
 import { estimateChatMicros, estimateSpeechMicros, usageFromJson, usageFromSSE, type ReportedUsage } from "./pricing";
 import { applyModel, enforceModel, parseArea, parseRoute } from "./routing";
 import type { Env, Repo } from "./types";
@@ -114,6 +115,7 @@ export async function proxyModel(
   const reserved = await postGate(env, spendGateName(now), "/spend", { deltaMicros: estimate, capMicros: config.spendKillMicros });
   if (!reserved.ok) {
     alert(env, "spend.kill", { userId: account.userId, totalMicros: reserved.totalMicros }, c.executionCtx);
+    c.executionCtx.waitUntil(notifySpendKill(env, now, reserved.totalMicros ?? 0).catch(() => undefined));
     return c.json({ error: { code: "spend_kill", message: "LearnLayer is paused right now. Try again later." } }, 503);
   }
 

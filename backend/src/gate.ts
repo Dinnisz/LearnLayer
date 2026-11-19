@@ -42,6 +42,14 @@ export class Gatekeeper {
       const body = (await request.json()) as SpendBody;
       return Response.json(await this.spend(body.deltaMicros ?? 0, body.capMicros ?? 0));
     }
+    if (request.method === "POST" && url.pathname === "/once") {
+      // True only the first time a key is seen: alert emails go out once per day / month.
+      const body = (await request.json()) as { key?: string };
+      const key = `once:${body.key ?? ""}`;
+      const seen = await this.state.storage.get<boolean>(key);
+      if (!seen) await this.state.storage.put(key, true);
+      return Response.json({ first: !seen });
+    }
     if (request.method === "POST" && url.pathname === "/flags") {
       const body = (await request.json()) as FlagsBody;
       return Response.json(await this.flags(body));
@@ -122,4 +130,12 @@ export async function writeFlags(env: { GATE: DurableObjectNamespace }, set: Par
 
 export function clearFlagsCache(): void {
   cachedFlags = null;
+}
+
+/** Claims `key` in the global alerts object. True only for the first caller. */
+export async function claimOnce(env: { GATE: DurableObjectNamespace }, key: string): Promise<boolean> {
+  const stub = env.GATE.get(env.GATE.idFromName("alerts"));
+  const response = await stub.fetch("https://gate/once", { method: "POST", body: JSON.stringify({ key }) });
+  if (!response.ok) throw new Error("gate /once failed");
+  return ((await response.json()) as { first: boolean }).first;
 }

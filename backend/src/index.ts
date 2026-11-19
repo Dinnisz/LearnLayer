@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { checkCostAlerts } from "./alerts";
 import { Gatekeeper } from "./gate";
 import type { Env } from "./types";
 
@@ -14,5 +15,10 @@ export default {
     }
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return new Response("Not found", { status: 404 });
+  },
+
+  /** Hourly Cron Trigger: email the admins when model spend jumps. */
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(checkCostAlerts(env, new Date()).then(() => undefined));
   },
 };
