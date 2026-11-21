@@ -40,10 +40,11 @@ export function PlanPane() {
   const usage = state.snapshot?.usage;
   const nearest = usage ? nearestWindow(usage) : null;
   const used = nearest ? credits(nearest.used) : credits(usage?.monthlyCostUsdMicros ?? 0);
-  const allowance = nearest ? credits(nearest.limit) : (free?.monthlyCreditLimit ?? PlanDefaults.freeMonthlyCredits);
-  const monthlyCredits = usage?.monthly?.limitUsdMicros
-    ? credits(usage.monthly.limitUsdMicros)
-    : (free?.monthlyCreditLimit ?? PlanDefaults.freeMonthlyCredits);
+  // With no limit from the server, the plan's own allowance: Plus showed the free plan's 30 credits (Mac report B).
+  const current = currentID === "pro" ? pro : currentID === "plus" ? plus : free;
+  const planCredits = current?.monthlyCreditLimit ?? free?.monthlyCreditLimit ?? PlanDefaults.freeMonthlyCredits;
+  const allowance = nearest ? credits(nearest.limit) : planCredits;
+  const monthlyCredits = usage?.monthly?.limitUsdMicros ? credits(usage.monthly.limitUsdMicros) : planCredits;
   const usedLine =
     nearest?.name === "day"
       ? "%lld of %lld credits used today"
