@@ -468,3 +468,12 @@ Cada entrada: data, dúvida, escolha, porquê.
 - **Dúvida:** a cor `second` das figuras era laranja, como na app Swift, o que dá uma segunda cor de acento.
 - **Escolha (Dinis):** branco a 60 %, com os traços da cor `second` tracejados (`ui/figures/IllustrationView.tsx`). Um traço tracejado não é desenhado à mão.
 - **Porquê:** a regra de um só acento azul (CLAUDE.md, 2.8).
+
+## 2026-11-21 — Teste ao vivo no Mac, parte B (continuação)
+
+- **Resposta escondida enquanto é verificada (diferente do Mac).** Enquanto o modelo forte confirma a resposta («Checking the result…»), a caixa da Resposta fica esbatida e vazia, como durante a lição. No Mac a primeira resposta fica à vista com «Double-checking this answer…». Na MatA 2026 4.2, a primeira resposta, «(x − 2)² + y² + z² = 25», esteve 40 s no ecrã antes de a verificação a trocar pela certa, «(x − 3)² + y² + z² = 45». Regra: nunca mostrar matemática errada. Os passos continuam visíveis.
+- **Língua do tutor por pergunta, também nas figuras, na notação e na verificação.** Com as Definições a seguir o sistema, a língua passa a ser a da pergunta em todo o lado. Antes era só na resolução (I9). O teste de «resposta em duas línguas» comparava a resposta com a língua do sistema (inglês no Mac do Dinis). Assim, toda a resposta em português contava como misturada e ia ao modelo forte: mais 40 s e mais custo em cada pergunta. Os títulos das figuras também vinham em inglês.
+- **«Problema 3.2.9» é um rótulo inteiro.** O rótulo «Problema N» passa a aceitar a numeração com pontos das folhas de exercícios. Antes era lido como «3», e todos os problemas do capítulo 3 formavam um grupo. O modelo recebia o capítulo inteiro e resolvia outro problema.
+- **Letras em itálico matemático (𝑅, 𝑉, 𝑖).** São dois carateres UTF-16 e só o primeiro tem caixa. A leitura por caixas (`selectionIn` e as seleções por retângulo) passa a guardar as duas metades (`characterAt`).
+- **Circuitos com cantos desenhados como nós.** Quando o circuito tem mais nós do que a procura aceita (6), os nós ligados só por um fio contam como um só nó para a disposição. Um fio é um curto-circuito, por isso o circuito é o mesmo. Abaixo de 6 nós, a disposição fica exatamente como estava.
+- **Tabela de sinais num passo.** O KaTeX precisa de `\begin{array}`, que a limpeza do Mac tira (o SwiftMath monta a tabela a partir de «&»). Uma fórmula que é só uma tabela mantém o ambiente. As células continuam a ser limpas.

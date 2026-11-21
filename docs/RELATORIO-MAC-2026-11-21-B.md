@@ -65,10 +65,10 @@ direita (B-03).
 
 1. **Decidido (Dinis, 2026-11-21):** a cor `second` das figuras, laranja no Swift (`IllustrationView.swift:511`), passa a branco a 60 %, com os traços tracejados (`ui/figures/IllustrationView.tsx`).
    Proposta: branco a 60 %, tracejado (DECISOES).
-2. Um passo mostrou o quadro de sinais achatado numa linha de texto (Q14, passo 2).
-3. O índice `x0` perdeu-se numa legenda da coluna Fórmulas.
-4. ⌥-clique inativo quando a app arranca durante o pedido do Keychain: tratar ou avisar.
-5. Não testado: geometria 3D e circuito ao vivo. O tempo foi para a transcrição.
+2. ✅ Quadro de sinais achatado num passo (Q14, passo 2): ver «Continuação».
+3. ✅ Índice `x0` numa legenda: ver «Continuação».
+4. ✅ ⌥-clique inativo depois do pedido do Keychain: ver «Continuação».
+5. ✅ 3D e circuito testados ao vivo: ver «Continuação».
 6. I2 (fundo quase opaco): não mexi nesta parte.
 7. A correção do PlanPane não tem teste.
 
@@ -81,3 +81,36 @@ direita (B-03).
 - ~5 transcrições rápidas
 
 Total do projeto ~0,50 USD (`docs/CUSTOS.md`).
+
+## Continuação (2026-11-21, à tarde)
+
+Depois do «continua» do Dinis: os pontos 2–5 de «Falta», mais o que apareceu ao testar 3D e um circuito ao vivo.
+Verificação: `npm test` (2056 testes), lint, typecheck, `cargo fmt --check`, `cargo clippy --all-targets -D warnings`,
+`cargo test` e `swift build` do `macos-native` passam. Os prompts não mudaram.
+
+| Antes | Depois | Commit |
+|---|---|---|
+| Um passo com um quadro de sinais (`array` com `\hline`) mostrava-o numa linha: o `normalized()` do Mac tirava o ambiente e o KaTeX falhava | Uma fórmula que é um `array` inteiro mantém-no; cada linha é limpa à parte | 3ac8e6a |
+| Legenda da coluna Fórmulas com `x_0` | `x₀` | cd450a5 |
+| MatA 2026 4.2: resposta com circunflexos crus, `(x-3)^2+y^2+z^2=45` (B-09) | Uma resposta em LaTeX sem comandos mas com `^` é tipografada (B-11) | f3b8a88 |
+| MatA 4.2: a primeira resposta, errada (`…=25`), ficou à vista ~40 s até o modelo forte a corrigir | A resposta espera pela verificação (diferente do Mac; DECISOES) | d36e358 |
+| EO 3.2.9: «Problema 3.2.9» lido como «3»; ia o texto do grupo inteiro e a app resolveu o 3.1.3 (V = 12,5 V); `𝑅1` em itálico matemático partido ao meio | O rótulo leva o número com pontos; as letras fora do plano básico mantêm as duas metades | 77d2112 |
+| EO 3.2.9: no esquema, V1 por cima de R2 (o circuito tem demasiados nós para a procura) | Nós que um fio liga são postos como um só; nenhuma peça sobre outra | 45d6350 |
+| Rótulo de R1 por cima de V2 | Um componente vertical com outro logo à direita põe o rótulo do lado livre (B-12) | cf5d897 |
+| Num Mac em inglês, cada resposta em português era tida por «língua misturada» e ia outra vez ao modelo forte | A língua do tutor segue a pergunta | 3cde7f2 |
+| ⌥-clique morto depois do pedido do Keychain: o pedido prende a thread principal, e o vigia do event tap julgava-o parado e retirava-o | O vigia ignora uma pausa sua mais longa que o limite (a thread esteve presa, não o tap) | 32ec5df |
+
+**Visto ao vivo:**
+- MatA 2026 4.1: (B) x + 3y − 33 = 0, com o plano em 3D; sem escalada.
+- MatA 2026 4.2: (x − 3)² + y² + z² = 45, com a esfera em 3D.
+- EO 3.2.9: i1 = 60 mA, i2 = 50 mA, V_AB = 9 V, igual à solução impressa na folha (B-10, B-12).
+- ⌥-clique a funcionar sem reiniciar, ~20 s depois do pedido do Keychain.
+
+**Falta:**
+1. O recorte da pergunta EO 3.2.9 inclui a caixa impressa «Solução do problema» da folha.
+2. A legenda em inglês da figura do circuito ficou na cache, feita antes da correção da língua.
+3. Uma resposta simples («x + 3y - 33 = 0») aparece como texto em itálico com hífen, sem tipografia.
+4. As letras A e B dos terminais tocam no fio.
+5. I2 e o teste do PlanPane, como antes.
+
+**Custo:** ~0,15 USD (estimativa). Total do projeto ~0,65 USD.

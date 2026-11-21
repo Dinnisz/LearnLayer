@@ -25,8 +25,12 @@
   Corrigidos I1 (palco em ~0,5 s), I3 (o palco é uma `NSPanel` que não ativa a app), I4, M1, M2
   (`scripts/install-local-mac.sh`), escolhas sob a pergunta em voo, frases em LaTeX, menos anéis na lição, exame
   digitalizado (vai a imagem, ℝ/expoentes/ramos certos), tempos da transcrição rápida em `model-timings.jsonl`
-  (1.ª palavra 3–4 s, fim 5–8 s). Falta: cor laranja das figuras (decisão do Dinis), quadro de sinais achatado num
-  passo, `x0` numa legenda, I2, 3D e circuito ao vivo.
+  (1.ª palavra 3–4 s, fim 5–8 s). Continuação no mesmo dia: quadro de sinais num passo, `x₀` nas legendas,
+  resposta com `^` tipografada, resposta escondida enquanto o modelo forte a verifica, língua do tutor pela pergunta
+  (não pelo Mac), «Problema 3.2.9» e itálico matemático no PDF, circuitos grandes sem peças sobrepostas e rótulos do
+  lado livre, ⌥-clique a funcionar depois do pedido do Keychain. 3D (MatA 2026 4.1/4.2) e circuito (EO 3.2.9) vistos
+  certos ao vivo. Falta: I2, o recorte leva a caixa «Solução do problema» da folha, uma resposta simples
+  («x + 3y - 33 = 0») em itálico de texto, teste do PlanPane.
 - **Próximo passo:** corrigir o resto do relatório, por esta ordem, num ramo `fix/mac-live-test` a partir de
   `feat/macos-native`. Depois: assinatura Developer ID e notarização (`PARA-O-DINIS.md`, ponto 11), DMG e
   atualizações (o Sparkle da app Swift não serve; usar o atualizador do Tauri).
