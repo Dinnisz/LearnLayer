@@ -148,6 +148,11 @@ final class ClickMonitor: @unchecked Sendable {
     private func startWatchdog() {
         watchdog?.invalidate()
         lastCheck = 0
+        // The watchdog starts when the main thread is free, which a Keychain prompt at launch delays: the tap's first
+        // beat counts from here, not from when the tap was made. Its first check judged a tap made 8 s earlier, with no
+        // beat asked for yet, unresponsive and removed it (Mac report B, `tap-health.jsonl`).
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.withLock { health.lastBeat = now }
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.check() }
         RunLoop.main.add(timer, forMode: .common)
         watchdog = timer
