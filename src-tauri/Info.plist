@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Merged by the Tauri bundler into the Mac app's Info.plist (macOS only; Windows ignores this file). Without the
-     microphone key macOS refuses the microphone without asking, and the talk key never hears anything
-     (docs/RELATORIO-MAC-2026-11-21.md, M1). -->
 <plist version="1.0">
 <dict>
-  <key>NSMicrophoneUsageDescription</key>
-  <string>LearnLayer listens only while you hold the talk key, so you can ask the tutor about a question.</string>
-  <key>NSSpeechRecognitionUsageDescription</key>
-  <string>LearnLayer turns what you say to the tutor into text.</string>
+	<!-- Merged into the Mac app's Info.plist by Tauri. The same sentences as the Swift app's (LearnLayer/Info.plist):
+	     without them macOS refuses the microphone and speech recognition without asking. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>LearnLayer uses the microphone when you hold the talk button, so the tutor can hear your question.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>LearnLayer turns your question into text on this Mac with Apple speech recognition.</string>
 </dict>
 </plist>
