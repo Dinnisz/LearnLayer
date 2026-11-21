@@ -46,6 +46,7 @@ extern "C" {
     fn ll_window_number(window: *mut c_void) -> isize;
     fn ll_configure_overlay(window: *mut c_void);
     fn ll_make_stage_panel(window: *mut c_void);
+    fn ll_darken_material(window: *mut c_void);
     fn ll_take_keyboard(window: *mut c_void);
     fn ll_activate_pid(pid: i32);
     fn ll_tap_start(callback: TapCallback) -> i32;
@@ -127,6 +128,12 @@ pub fn window_number(ns_window: *mut c_void) -> isize {
 pub fn configure_overlay(ns_window: *mut c_void) {
     // SAFETY: an `NSWindow*` Tauri gave for a live window of this app; Swift changes it on the main thread.
     unsafe { ll_configure_overlay(ns_window) }
+}
+
+/// The stage's material in the dark appearance, whatever the system's (`.darkAqua` in the Swift app).
+pub fn darken_material(ns_window: *mut c_void) {
+    // SAFETY: an `NSWindow*` Tauri gave for a live window of this app; Swift changes it on the main thread.
+    unsafe { ll_darken_material(ns_window) }
 }
 
 /// The stage becomes a panel that takes the keyboard without activating LearnLayer (`StagePanel` in Bridge.swift).

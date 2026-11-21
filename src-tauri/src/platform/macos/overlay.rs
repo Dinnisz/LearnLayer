@@ -111,6 +111,9 @@ pub fn set_interactive(app: &AppHandle, interactive: bool) {
         );
         // The keyboard without activating LearnLayer: the app below keeps its menu bar (`StagePanel`).
         if let Ok(ns_window) = window.ns_window() {
+            // `.theme(Dark)` alone left the material pale in light mode (live test): the window and the effect view
+            // are given `.darkAqua` themselves, as the Swift panel is.
+            native::darken_material(ns_window);
             native::take_keyboard(ns_window);
         }
     }
