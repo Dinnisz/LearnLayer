@@ -142,9 +142,23 @@ export const AnswerTextLayout = {
   /** Lines set in the body font rather than the maths italic: long prose, or a part answered in words ("(i) Não",
    * "(iv) 0 e e"). */
   isProseLine(line: string): boolean {
-    return isProsePlain(line) || /^\([a-z]{1,4}\)\s/iu.test(line);
+    return isProsePlain(line) || /^\([a-z]{1,4}\)\s/iu.test(line) || hasSentenceWords(line);
   },
 };
+
+/** Names of functions, never words of a sentence. */
+const functionWords =
+  /^(?:arcsen|arcsin|arccos|arctan|arctg|senh|sinh|cosh|tanh|cotg|sech|csch|sen|sin|cos|tan|cot|sec|csc|log|lim|exp|max|min|sup|inf|det|mod)$/iu;
+
+/**
+ * A short sentence with maths in it: three words of four letters or more, or four of three («I é falsa: f′ só muda de
+ * sinal em x = −1», «The function is not continuous at x = 3»). Shown as a sentence, not in the maths' italic (Mac
+ * report B).
+ */
+function hasSentenceWords(line: string): boolean {
+  const words = (line.match(/\p{L}{3,}/gu) ?? []).filter((word) => !functionWords.test(word));
+  return words.filter((word) => [...word].length >= 4).length >= 3 || words.length >= 4;
+}
 
 /** Rows split at top-level `\\`, except inside an environment (a table or cases keep their rows together). */
 function latexRows(latex: string): string[] {

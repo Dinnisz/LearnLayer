@@ -81,3 +81,19 @@ describe("a written answer laid out in lines", () => {
     expect(AnswerLines.clauses("[0,3]")).toEqual(["[0,3]"]);
   });
 });
+
+describe("a short sentence with maths in it", () => {
+  it("is shown as a sentence, not in the maths' italic", () => {
+    for (const line of [
+      "I é falsa: f′ só muda de sinal em x = −1 e x = 0",
+      "II é falsa: f′ é crescente em [3, +∞[, logo a concavidade é para cima",
+      "The function is not continuous at x = 3",
+    ])
+      expect(AnswerTextLayout.isProseLine(line), line).toBe(true);
+  });
+
+  it("leaves a result written like maths as maths", () => {
+    for (const line of ["x = −1 ou x = 0", "f(3) = −9/2", "arcsen x + arccos x = π/2", "lim f(x) = 1/6"])
+      expect(AnswerTextLayout.isProseLine(line), line).toBe(false);
+  });
+});
