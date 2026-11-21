@@ -26,7 +26,7 @@ import { MascotLessonProvider } from "@core/lesson/mascotLessonProvider";
 import { VisualAidProvider, type VisualAid } from "@core/problems/visualAid";
 import type { MascotLesson } from "@core/lesson/mascotLesson";
 import { lessonFromWork } from "@core/lesson/readSteps";
-import { FastTranscriptionReader } from "@core/problems/fastTranscription";
+import { FastTranscriptionReader, type FastTiming } from "@core/problems/fastTranscription";
 import { decodeProblemSolution, type ProblemSolution } from "@core/problems/problemSolution";
 import { TranscriptionRequests, type QuestionTranscription } from "@core/problems/questionTranscription";
 import { FastTranscription } from "@core/prompts/problemPrompt";
@@ -161,8 +161,22 @@ export function fastReader(): FastTranscriptionReader {
       new ModelClient(environment, { model: FastTranscription.model, usesLocalKey: true, sortsByLatency }),
     fitted: (images) => fittedJPEGs(images, FastTranscription.maxImagePixels, FastTranscription.imageQuality),
     untypesetMath: (found) => untypesetMath(found.blocks),
+    timing: (entry) => void appendTiming(entry),
   });
   return fast;
+}
+
+/** One line of `model-timings.jsonl` per try of the fast model (the last 500): times, model and provider, never the
+ * question. What the stage's wait is made of, to measure it on a real machine. */
+async function appendTiming(entry: FastTiming) {
+  try {
+    const line = JSON.stringify({ at: new Date().toISOString(), ...entry });
+    const before = (await dataFiles.read("model-timings.jsonl")) ?? "";
+    const lines = (before + line + "\n").split("\n").filter((each) => each !== "");
+    await dataFiles.write("model-timings.jsonl", lines.slice(-500).join("\n") + "\n");
+  } catch {
+    // Measuring is never in the way.
+  }
 }
 
 let textHelp: TextHelpProvider | null = null;

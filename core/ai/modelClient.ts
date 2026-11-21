@@ -437,6 +437,10 @@ export interface Completion {
   content: string;
   /** What the reply cost, in US dollars: OpenRouter's figure, else priced from the tokens. */
   cost: number;
+  /** The model that answered, as the reply names it (a stream only); for the timing log. */
+  served?: string | null;
+  /** The provider OpenRouter routed a stream to, when a chunk names it; for the timing log. */
+  provider?: string | null;
 }
 
 const includesFolded = (text: string, piece: string) => text.toLowerCase().includes(piece.toLowerCase());
@@ -649,6 +653,7 @@ export class ModelClient {
     const watch = new IdleWatch(timeout, request.signal);
     let running = new ReportedUsage();
     let served: string | null = null;
+    let provider: string | null = null;
     let content = "";
     let started = false;
     try {
@@ -683,6 +688,7 @@ export class ModelClient {
           if (chunk.usage) running.merge(ReportedUsage.from(chunk.usage));
           const named = ServedModel.cleaned(typeof chunk.model === "string" ? chunk.model : null);
           if (named) served = named;
+          if (typeof chunk.provider === "string" && chunk.provider !== "") provider = chunk.provider;
           const thought = choice?.delta?.reasoning;
           if (content === "" && typeof thought === "string" && thought !== "") request.onThinking?.();
           const piece = choice?.delta?.content;
@@ -727,7 +733,7 @@ export class ModelClient {
         throw new ModelError({ kind: "stream", reason: "ended before the reply was finished" });
       }
       if (content === "") throw new ModelError({ kind: "stream", reason: "empty" });
-      return { content, cost: running.billed(ServedModel.pricing(this.options.model, served)) };
+      return { content, cost: running.billed(ServedModel.pricing(this.options.model, served)), served, provider };
     } finally {
       watch.stop();
       // A stream that breaks or is rejected was still billed. Count it on the way out; closed before the usage chunk
@@ -742,6 +748,7 @@ export class ModelClient {
 
 interface SSEChunk {
   model?: unknown;
+  provider?: unknown;
   choices?: { delta?: { content?: unknown; reasoning?: unknown }; finish_reason?: unknown }[];
   usage?: unknown;
   error?: { message?: unknown };

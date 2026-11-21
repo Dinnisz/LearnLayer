@@ -6,11 +6,13 @@
 
 import { describe, expect, it } from "vitest";
 import { DiskCache, type DataFiles } from "../ai/diskCache";
+import { ModelError, type ModelClient } from "../ai/modelClient";
 import { FastTranscription } from "../prompts/problemPrompt";
 import {
   closedQuestion,
   FastDeadline,
   FastTranscriptionReader,
+  type FastTiming,
   firstWholeQuestion,
   shareOfCorners,
   transcriptionFromContent,
@@ -355,5 +357,54 @@ describe("a reading that drops a formula", () => {
       blocks: [{ type: "formula", text: "f(x) = x^2", box: null, caption: null }],
     } as unknown as QuestionTranscription;
     expect(Transcriptions.rejection(kept, null, null)).toBeNull();
+  });
+});
+
+describe("the fast model's timings", () => {
+  // A stand-in client: streams the reply in two pieces, or fails with a provider's 503 first.
+  const fakeClient = (served: string, failsFirst: boolean, calls: { count: number }) =>
+    ({
+      complete: async (request: { onContent?: (content: string) => void }) => {
+        calls.count += 1;
+        if (failsFirst && calls.count === 1) throw new ModelError({ kind: "http", status: 503, message: "busy" });
+        request.onContent?.(fastReply.slice(0, 20));
+        request.onContent?.(fastReply);
+        return { content: fastReply, cost: 0, served, provider: "SomeHost" };
+      },
+    }) as unknown as ModelClient;
+
+  const timedReader = (failsFirst: boolean) => {
+    const calls = { count: 0 };
+    const timings: FastTiming[] = [];
+    const reader = new FastTranscriptionReader({
+      cache: new DiskCache<QuestionTranscription>("fast-questions.json", 200, memoryFiles()),
+      isAvailable: () => true,
+      client: ({ sortsByLatency }) => fakeClient(sortsByLatency ? "quick/model" : "any/model", failsFirst, calls),
+      timing: (entry) => timings.push(entry),
+    });
+    return { reader, timings };
+  };
+  const picture = () => [new TextEncoder().encode(`picture-${Math.random()}`)];
+
+  it("records the first word, the end, the model and the provider, and never the question", async () => {
+    const { reader, timings } = timedReader(false);
+    expect(await reader.transcription(picture())).not.toBeNull();
+    expect(timings).toHaveLength(1);
+    const [timing] = timings;
+    expect(timing).toMatchObject({ route: "quickest", outcome: "reply", served: "quick/model", provider: "SomeHost" });
+    expect(timing!.firstWord).not.toBeNull();
+    expect(timing!.end).toBeGreaterThanOrEqual(timing!.firstWord!);
+    expect(JSON.stringify(timing)).not.toContain("circuito");
+  });
+
+  it("records the busy provider and the retry with any provider apart", async () => {
+    const { reader, timings } = timedReader(true);
+    expect(await reader.transcription(picture())).not.toBeNull();
+    expect(timings.map((each) => [each.route, each.outcome])).toEqual([
+      ["quickest", "error"],
+      ["any", "reply"],
+    ]);
+    expect(timings[0]!.firstWord).toBeNull();
+    expect(timings[1]!.served).toBe("any/model");
   });
 });

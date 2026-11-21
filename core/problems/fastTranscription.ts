@@ -13,7 +13,7 @@
 // model, so the reading is the cloud's alone (see docs/DECISOES.md).
 
 import { cacheKey, imagesDigest, type DiskCache } from "../ai/diskCache";
-import { fastQuestionSchema, isProviderHiccup, ModelError, type ModelClient } from "../ai/modelClient";
+import { fastQuestionSchema, isProviderHiccup, ModelError, type Completion, type ModelClient } from "../ai/modelClient";
 import { FastTranscription as Prompt } from "../prompts/problemPrompt";
 import { decodeBlocks, Transcriptions, type QuestionTranscription } from "./questionTranscription";
 
@@ -32,6 +32,23 @@ export interface FastTranscriptionServices {
   now?(): number;
   /** Tests: stands in for the network call. Returns the reply's text. */
   fetcher?(images: readonly Uint8Array[]): Promise<string>;
+  /** Where each try's times go (`model-timings.jsonl`): never the question's text. */
+  timing?(entry: FastTiming): void;
+}
+
+/** One try of the fast model, timed from the request: when its first word came and when it ended. */
+export interface FastTiming {
+  /** «quickest» (sorted by latency) or «any» (the retry with default routing). */
+  route: "quickest" | "any";
+  /** Seconds to the first word of the reply; null when none came. */
+  firstWord: number | null;
+  /** Seconds to the end (the reply, the give-up or the error). */
+  end: number;
+  outcome: "reply" | "gaveUp" | "error";
+  served: string | null;
+  provider: string | null;
+  /** The pictures sent, in bytes (what the upload weighs). */
+  bytes: number;
 }
 
 const seconds = () => performance.now() / 1000;
@@ -350,50 +367,88 @@ export class FastTranscriptionReader {
   ): Promise<string> {
     const now = this.services.now ?? seconds;
     const start = now();
+    const bytes = images.reduce((sum, image) => sum + image.byteLength, 0);
     const ask = (
       client: ModelClient,
       timeout: number,
       signal: AbortSignal,
       stream: ((content: string) => void) | null,
     ) =>
-      client
-        .complete({
-          system: Prompt.system,
-          user: Prompt.user,
-          images,
-          schemaName: fastQuestionSchema,
-          schema: Prompt.schema,
-          maxTokens: Prompt.maxTokens,
-          timeout,
-          signal,
-          ...(stream ? { onContent: stream } : {}),
-        })
-        .then((completion) => completion.content);
-    const attempt = (client: ModelClient, timeout: number, within: number, firstContent: number | null) =>
-      FastDeadline.run(
-        within,
-        firstContent,
-        async (progress, signal) => {
-          try {
-            return await ask(client, timeout, signal, (content) => {
-              progress.sawContent = true;
-              onContent(content);
-            });
-          } catch (error) {
-            if (error instanceof ModelError && error.failure.kind === "stream")
-              return ask(client, timeout, signal, null);
-            throw error;
-          }
-        },
-        { now },
-      );
+      client.complete({
+        system: Prompt.system,
+        user: Prompt.user,
+        images,
+        schemaName: fastQuestionSchema,
+        schema: Prompt.schema,
+        maxTokens: Prompt.maxTokens,
+        timeout,
+        signal,
+        ...(stream ? { onContent: stream } : {}),
+      });
+    const attempt = async (
+      route: FastTiming["route"],
+      client: ModelClient,
+      timeout: number,
+      within: number,
+      firstContent: number | null,
+    ) => {
+      const asked = now();
+      let firstWord: number | null = null;
+      let completion: Completion | null = null;
+      const timed = (outcome: FastTiming["outcome"]) =>
+        this.services.timing?.({
+          route,
+          firstWord,
+          end: now() - asked,
+          outcome,
+          served: completion?.served ?? null,
+          provider: completion?.provider ?? null,
+          bytes,
+        });
+      try {
+        const content = await FastDeadline.run(
+          within,
+          firstContent,
+          async (progress, signal) => {
+            try {
+              completion = await ask(client, timeout, signal, (content) => {
+                if (firstWord === null) firstWord = now() - asked;
+                progress.sawContent = true;
+                onContent(content);
+              });
+            } catch (error) {
+              if (error instanceof ModelError && error.failure.kind === "stream")
+                completion = await ask(client, timeout, signal, null);
+              else throw error;
+            }
+            return completion.content;
+          },
+          { now },
+        );
+        timed("reply");
+        return content;
+      } catch (error) {
+        timed(
+          error instanceof ModelError && error.failure.kind === "network" && error.failure.reason === "timedOut"
+            ? "gaveUp"
+            : "error",
+        );
+        throw error;
+      }
+    };
     try {
-      return await attempt(this.services.client({ sortsByLatency: true }), Prompt.timeout, limit, Prompt.timeout);
+      return await attempt(
+        "quickest",
+        this.services.client({ sortsByLatency: true }),
+        Prompt.timeout,
+        limit,
+        Prompt.timeout,
+      );
     } catch (error) {
       if (!isProviderHiccup(error)) throw error;
       const left = limit - (now() - start);
       if (left < 1) throw error;
-      return attempt(this.services.client({ sortsByLatency: false }), left, left, null);
+      return attempt("any", this.services.client({ sortsByLatency: false }), left, left, null);
     }
   }
 }
