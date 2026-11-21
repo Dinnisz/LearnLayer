@@ -31,7 +31,9 @@
   lado livre, ⌥-clique a funcionar depois do pedido do Keychain. 3D (MatA 2026 4.1/4.2) e circuito (EO 3.2.9) vistos
   certos ao vivo. Terceira ronda: resposta que é só uma fórmula tipografada, letras dos terminais fora do fio,
   `planMonthlyCredits` com teste, e a solução impressa numa folha de exercícios fica fora da pergunta (ainda não vistos
-  ao vivo). Falta: I2 e a legenda da figura em cache na língua antiga.
+  ao vivo; vistos certos na quarta ronda). Quarta ronda: resposta `aligned` desenhada (não «begin aligned»), «?» numa
+  fórmula de um passo vai ao modelo forte, cache das figuras com a língua (estas três ainda não vistas ao vivo).
+  Falta: I2.
 - **Próximo passo:** corrigir o resto do relatório, por esta ordem, num ramo `fix/mac-live-test` a partir de
   `feat/macos-native`. Depois: assinatura Developer ID e notarização (`PARA-O-DINIS.md`, ponto 11), DMG e
   atualizações (o Sparkle da app Swift não serve; usar o atualizador do Tauri).

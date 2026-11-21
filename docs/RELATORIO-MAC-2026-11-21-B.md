@@ -129,3 +129,24 @@ palavra-passe do Keychain. Foram verificados por testes e, no ponto da solução
 **Custo:** 0 USD (sem chamadas a modelos). Total do projeto ~0,65 USD.
 
 **Custo:** ~0,15 USD (estimativa). Total do projeto ~0,65 USD.
+
+## Quarta ronda (2026-11-21, à noite)
+
+Build novo instalado; o Dinis escreveu a palavra-passe do Keychain. ⌥-clique no EO 3.2.9 ao vivo:
+- O recorte acaba na figura, sem a caixa «Solução do problema» (B-13).
+- O A fica em cima e o B à direita, fora do fio.
+- A legenda veio em português («Circuito de Corrente Contínua»).
+- Os valores estão certos.
+
+Apareceram dois problemas novos (B-14), corrigidos:
+
+| Antes | Depois | Commit |
+|---|---|---|
+| Resposta `\begin{aligned}…` mostrada como «begin aligned a. i₁ = 60 mA… end aligned»: o `uprightProse` punha o nome do ambiente em `\text{}` e o KaTeX falhava | Os nomes de ambientes (e as colunas de um `array`) ficam como estão | 4d4ce4f |
+| Passo 2 com `\frac{6 - (-?)}{50}`: um «?» onde devia estar um valor, e contas que não davam o resultado escrito | Um «?» na matemática de um passo ou da resposta manda a resolução ao modelo forte (`PlaceholderMath`) | 76c4284 |
+| Legenda da figura em inglês guardada na cache para uma pergunta em português | A chave da cache das figuras leva a língua | de3e01f |
+
+As duas correções ainda não foram vistas ao vivo: precisam de outro build e de outra palavra-passe do Keychain.
+Verificação: `npm test` (2066), lint, typecheck, `cargo fmt --check`, clippy e `cargo test` passam.
+
+**Custo:** 1 resolução nova do 3.2.9 e 1 figura, ~0,03 USD (estimativa). Total do projeto ~0,68 USD.
