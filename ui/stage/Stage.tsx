@@ -1647,7 +1647,9 @@ function HintView({ session }: { session: QuestionSession }) {
         <NoteText text={part.hint} />
       </p>
       {shown > 0 && <StepCard part={part} index={shown - 1} session={session} advanced={moved.forward} />}
-      {session.showsAnswer && <AnswerBox part={part} language={session.notationLanguage} />}
+      {session.showsAnswer && (
+        <AnswerBox part={part} language={session.notationLanguage} checking={session.isConfirming} />
+      )}
       <div className="stage-stepper">
         <span className="stage-dots" aria-hidden="true">
           {Array.from({ length: count + 1 }, (_, index) => (
@@ -1835,7 +1837,7 @@ function SolutionView({ session }: { session: QuestionSession }) {
   const shortWindow = stageHeight() <= compactStageHeight && evidence === null;
   const columns = solutionColumns(bodyWidth, side, formulas.length > 0 && !shortWindow);
   const above = evidence !== null || answerIsAbove(part, columns);
-  const answer = <AnswerBox part={part} language={session.notationLanguage} />;
+  const answer = <AnswerBox part={part} language={session.notationLanguage} checking={session.isConfirming} />;
   // One column with a figure (a narrow window): the figure above the steps, small; the graph and the drawing after
   // the work, then the formulas.
   const stacked = side && bodyWidth > 0 && !columns.figureColumn;
@@ -2177,10 +2179,12 @@ function ExplainEntry({ session }: { session: QuestionSession }) {
   );
 }
 
-function AnswerBox({ part, language }: { part: Part; language: string }) {
+function AnswerBox({ part, language, checking = false }: { part: Part; language: string; checking?: boolean }) {
   const t = useT();
-  // While a lesson plays, the answer waits for the lesson to work it out (`QuestionSession.showsFinalAnswer`).
-  const hidden = useLessonState()?.hidesAnswer === true;
+  // While a lesson plays, the answer waits for the lesson to work it out (`QuestionSession.showsFinalAnswer`). While the
+  // stronger model checks it, it waits too: a first answer that the check replaced, «(x − 2)² + y² + z² = 25» for 45
+  // (MatA 2026 4.2), stood there for 40 s (Mac report B). Never show maths that may be wrong.
+  const hidden = useLessonState()?.hidesAnswer === true || checking;
   // A long answer on lines of its own (AnswerBodyView): clauses first, then each written out in words or typeset. Code
   // in a written answer keeps its lines; it is never split at `;`.
   const pieces = useMemo(() => {
