@@ -32,9 +32,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .minimizable(false)
         .focused(false)
         .visible(false)
+        // A click on the stage acts at once, even before it has the keyboard (I4 of the Mac report).
+        .accept_first_mouse(true)
         .build()?;
     if let Ok(ns_window) = window.ns_window() {
         native::configure_overlay(ns_window);
+        native::make_stage_panel(ns_window);
     }
     let _ = window.set_ignore_cursor_events(true);
     see_through(&window, true);
@@ -103,7 +106,10 @@ pub fn set_interactive(app: &AppHandle, interactive: bool) {
             Some(NSVisualEffectState::Active),
             None,
         );
-        let _ = window.set_focus();
+        // The keyboard without activating LearnLayer: the app below keeps its menu bar (`StagePanel`).
+        if let Ok(ns_window) = window.ns_window() {
+            native::take_keyboard(ns_window);
+        }
     }
 }
 
