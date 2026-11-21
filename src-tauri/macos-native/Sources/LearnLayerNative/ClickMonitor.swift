@@ -37,8 +37,6 @@ final class ClickMonitor: @unchecked Sendable {
     private var _seeThrough: Set<Int> = []
     private var health = TapHealth()
     private var watchdog: Timer?
-    /// When the watchdog last ran (main thread), to tell its own stall from the tap thread's.
-    private var lastCheck: TimeInterval = 0
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var tapRunLoop: CFRunLoop?
@@ -147,12 +145,7 @@ final class ClickMonitor: @unchecked Sendable {
     /// isn't fighting the tap. Otherwise the tap goes, so input can never stay held.
     private func startWatchdog() {
         watchdog?.invalidate()
-        lastCheck = 0
-        // The watchdog starts when the main thread is free, which a Keychain prompt at launch delays: the tap's first
-        // beat counts from here, not from when the tap was made. Its first check judged a tap made 8 s earlier, with no
-        // beat asked for yet, unresponsive and removed it (Mac report B, `tap-health.jsonl`).
-        let now = ProcessInfo.processInfo.systemUptime
-        lock.withLock { health.lastBeat = now }
+        lock.withLock { health.pendingSince = nil }
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.check() }
         RunLoop.main.add(timer, forMode: .common)
         watchdog = timer
@@ -160,18 +153,17 @@ final class ClickMonitor: @unchecked Sendable {
 
     private func check() {
         guard tap != nil else { return }
-        let started = ProcessInfo.processInfo.systemUptime
-        // The main thread itself was held (a Keychain prompt answered on it at launch): the tap thread's beats could
-        // not be asked for meanwhile, so the old one says nothing about it. It gets a fresh start instead of being
-        // taken for dead; ⌥-click stayed off after every new local build until a relaunch (Mac report B).
-        let resumed = lastCheck > 0 && started - lastCheck > TapHealth.staleAfter
-        lastCheck = started
-        if resumed { lock.withLock { health.lastBeat = started } }
+        // Only a beat the watchdog asked for and never got says the tap thread is stuck. A main thread held by a
+        // Keychain prompt asks for nothing meanwhile, so it can no longer make the tap look dead: judged by how old the
+        // last beat was, ⌥-click was removed after every new local build until a relaunch (Mac report B,
+        // `tap-health.jsonl`: «removed, unresponsive» a few seconds into the prompt).
+        let asked = ProcessInfo.processInfo.systemUptime
+        lock.withLock { health.ask(at: asked) }
         if let loop = tapRunLoop {
             CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [weak self] in
                 guard let self else { return }
                 let now = ProcessInfo.processInfo.systemUptime
-                self.lock.withLock { self.health.lastBeat = now }
+                self.lock.withLock { self.health.beat(at: now) }
             }
             CFRunLoopWakeUp(loop)
         }
@@ -334,7 +326,17 @@ enum OwnWindowHit {
 struct TapHealth: Equatable {
     enum Verdict: Equatable { case healthy, lostPermission, unresponsive, keptTimingOut }
     var lastBeat: TimeInterval = 0
+    /// The oldest beat asked for and not yet answered; nil when every ask was answered.
+    var pendingSince: TimeInterval?
     var timeouts: [TimeInterval] = []
+
+    mutating func ask(at now: TimeInterval) {
+        if pendingSince == nil { pendingSince = now }
+    }
+    mutating func beat(at now: TimeInterval) {
+        lastBeat = now
+        pendingSince = nil
+    }
     static let staleAfter: TimeInterval = 3
     static let timeoutWindow: TimeInterval = 10
     static let maxTimeouts = 3
@@ -348,7 +350,7 @@ struct TapHealth: Equatable {
     func verdict(at now: TimeInterval, trusted: Bool) -> Verdict {
         if !trusted { return .lostPermission }
         if tooManyTimeouts(at: now) { return .keptTimingOut }
-        if now - lastBeat > Self.staleAfter { return .unresponsive }
+        if let pendingSince, now - pendingSince > Self.staleAfter { return .unresponsive }
         return .healthy
     }
 }
