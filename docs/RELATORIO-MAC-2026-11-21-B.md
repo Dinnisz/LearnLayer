@@ -150,3 +150,23 @@ As duas correções ainda não foram vistas ao vivo: precisam de outro build e d
 Verificação: `npm test` (2066), lint, typecheck, `cargo fmt --check`, clippy e `cargo test` passam.
 
 **Custo:** 1 resolução nova do 3.2.9 e 1 figura, ~0,03 USD (estimativa). Total do projeto ~0,68 USD.
+
+## Quinta ronda (2026-11-21, noite)
+
+Builds novos instalados e ⌥-clique ao vivo no EO 3.2.9:
+- O «?» do passo 2 mandou a resolução ao modelo forte: «A verificar o resultado…» e resposta à espera.
+- A resolução do modelo forte está certa e coerente (B-15): (5 + 4 − 6)/50 = 0,06 A, a resposta tipografada e a legenda em português.
+- Enquanto esperava, o passo com o «?» continuava à vista (B-16). Corrigido: uma fórmula com «?» nunca é desenhada (e6be00b).
+
+**⌥-clique morto depois do pedido do Keychain** (visto outra vez, e só um reinício o trazia de volta):
+
+| Tentativa | Resultado | Commit |
+|---|---|---|
+| As teclas num campo de palavra-passe deixam de contar como timeouts; o motivo de cada remoção fica em `tap-health.jsonl` | Removido na mesma; o registo dizia «unresponsive» 8 s depois de o pedido abrir | 59aa57a |
+| O primeiro sinal conta a partir do arranque do vigia | Removido na mesma, 5 s depois de o pedido abrir | 5d9690c |
+| O tap só é dado como parado se não responder a um sinal pedido há mais de 3 s | **Funciona**: nenhuma remoção, e o ⌥-clique abriu o palco 9 s depois de o pedido fechar, sem reiniciar (B-17) | 99dfc0c |
+
+Ainda não visto ao vivo: a resposta `aligned` desenhada. A resolução que a trazia foi substituída pela do modelo forte; está coberta por teste.
+Verificação: `npm test` (2066), lint, typecheck, `cargo fmt --check`, clippy e `cargo test` passam. Os prompts não mudaram.
+
+**Custo:** 1 resolução pelo modelo forte e 1 figura, ~0,04 USD (estimativa). Total do projeto ~0,72 USD.
