@@ -37,6 +37,8 @@ final class ClickMonitor: @unchecked Sendable {
     private var _seeThrough: Set<Int> = []
     private var health = TapHealth()
     private var watchdog: Timer?
+    /// When the watchdog last ran (main thread), to tell its own stall from the tap thread's.
+    private var lastCheck: TimeInterval = 0
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var tapRunLoop: CFRunLoop?
@@ -142,6 +144,7 @@ final class ClickMonitor: @unchecked Sendable {
     /// isn't fighting the tap. Otherwise the tap goes, so input can never stay held.
     private func startWatchdog() {
         watchdog?.invalidate()
+        lastCheck = 0
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.check() }
         RunLoop.main.add(timer, forMode: .common)
         watchdog = timer
@@ -149,6 +152,13 @@ final class ClickMonitor: @unchecked Sendable {
 
     private func check() {
         guard tap != nil else { return }
+        let started = ProcessInfo.processInfo.systemUptime
+        // The main thread itself was held (a Keychain prompt answered on it at launch): the tap thread's beats could
+        // not be asked for meanwhile, so the old one says nothing about it. It gets a fresh start instead of being
+        // taken for dead; ⌥-click stayed off after every new local build until a relaunch (Mac report B).
+        let resumed = lastCheck > 0 && started - lastCheck > TapHealth.staleAfter
+        lastCheck = started
+        if resumed { lock.withLock { health.lastBeat = started } }
         if let loop = tapRunLoop {
             CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [weak self] in
                 guard let self else { return }
