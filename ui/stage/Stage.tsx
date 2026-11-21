@@ -440,6 +440,8 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
   const widthPoints = stageWidth / stageScale;
   const sideWidth = Math.min(440, 0.34 * widthPoints);
   const extrasAtSide = session !== null && hasStageExtras(session) && widthPoints >= 1000;
+  // The footer the mode's actions are drawn into (`ActionsSlot`), out of the work's scroll.
+  const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
 
   return (
     <PanelHeight.Provider value={panelHeight}>
@@ -482,10 +484,19 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
                     onAsk={() => (session ? session.startAsking() : (pendingChoice.current = "followUp"))}
                   />
                 ) : (
-                  // The work scrolls under the question, which stays where it is (the Mac: only the steps scroll).
-                  <div className="stage-work">
-                    <ModeView session={session} extrasAtSide={extrasAtSide} />
-                  </div>
+                  // The work scrolls under the question, which stays where it is (the Mac: only the steps scroll), and
+                  // the ask field and the actions stay under it, never scrolled away (QuestionOverlay's footer).
+                  <>
+                    <div className="stage-work-frame">
+                      <div className="stage-work">
+                        <ActionsSlot.Provider value={actionsSlot}>
+                          <ModeView session={session} extrasAtSide={extrasAtSide} />
+                        </ActionsSlot.Provider>
+                      </div>
+                      <ScrollCue stage={stageRef} />
+                    </div>
+                    <div ref={setActionsSlot} className="stage-footer" />
+                  </>
                 )}
               </div>
               {extrasAtSide && session && (
@@ -512,8 +523,6 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
               ) : null}
               <VoiceCaption state={voice.state} onScreen={session?.onScreenText ?? []} />
               {session && <SelectionAskPill session={session} />}
-
-              <ScrollCue stage={stageRef} />
             </div>
           </TalkContext.Provider>
         </VoiceContext.Provider>
@@ -751,6 +760,12 @@ const PanelHeight = createContext<{ height: number; measured: (height: number) =
   height: 0,
   measured: () => {},
 });
+
+/**
+ * Where a stage's ask field and actions go (QuestionOverlay's footer): under the work's scroll, so the field to write in
+ * stays in view while only the solution scrolls. Undefined off a stage (drawn in place); null until the slot exists.
+ */
+const ActionsSlot = createContext<HTMLElement | null | undefined>(undefined);
 
 /** The question lifted off the page: drawn by pdf.js, white on the dark stage, with the open step's data underlined. */
 function QuestionCrop({
@@ -2701,6 +2716,14 @@ const QuestionSessionDetail =
 
 /** The field to ask about the exercise and the other ways in, under every mode. */
 function Actions({ session }: { session: QuestionSession }) {
+  const slot = useContext(ActionsSlot);
+  // On a stage, drawn in its footer once that exists; never in the scroll first, so the field isn't drawn twice.
+  if (slot === null) return null;
+  const footer = <ActionsFooter session={session} />;
+  return slot === undefined ? footer : createPortal(footer, slot);
+}
+
+function ActionsFooter({ session }: { session: QuestionSession }) {
   const t = useT();
   const [asked, setAsked] = useState("");
   const input = useRef<HTMLInputElement>(null);
