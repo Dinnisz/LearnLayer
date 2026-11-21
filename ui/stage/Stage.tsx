@@ -1501,7 +1501,7 @@ function FormulaList({ formulas }: { formulas: readonly { name: string; latex: s
         const { math, prose } = trailingProse(formula.latex);
         return (
           <div key={formula.name + formula.latex} className="stage-formula">
-            <span>{formula.name}</span>
+            <span>{latexToUnicode(formula.name)}</span>
             <FitWidth>
               <MathView latex={math} display />
             </FitWidth>

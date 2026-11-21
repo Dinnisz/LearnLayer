@@ -23,4 +23,11 @@ describe("a formula with a sentence at its end", () => {
     ])
       expect(trailingProse(latex)).toEqual({ math: latex, prose: null });
   });
+
+  it("writes a subscript in the sentence out, since the caption is plain text", () => {
+    expect(trailingProse(String.raw`m = f'(a) \quad \text{declive da tangente em x_0}`)).toEqual({
+      math: "m = f'(a)",
+      prose: "declive da tangente em x₀",
+    });
+  });
 });
