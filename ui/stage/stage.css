@@ -664,7 +664,9 @@
   font-size: 19px;
 }
 
+/* At the readable measure (ExplanationLayout, 720) even when the steps have the whole width (no figure beside them). */
 .stage-step-note {
+  max-width: 720px;
   margin: 0;
   font-size: 13px;
   color: rgb(255 255 255 / 82%);
