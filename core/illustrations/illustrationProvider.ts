@@ -158,9 +158,15 @@ export interface IllustrationServices {
 export class IllustrationProvider {
   constructor(private readonly services: IllustrationServices) {}
 
-  /** Keyed by the answer too: a corrected solution gets a new drawing. */
-  static key(groupText: string, label: string, answer = ""): Promise<string> {
-    return cacheKey(IllustrationPrompt.version, groupText, label, answer);
+  /**
+   * Keyed by the answer too: a corrected solution gets a new drawing. And by the language its title and caption are
+   * written in: an answer of numbers only («60 mA; 50 mA; 9 V») is the same in every language, and a caption made in
+   * English stayed for a Portuguese question (Mac report B). The Mac's key has no language; this cache is the app's own.
+   */
+  static key(groupText: string, label: string, answer = "", language = ""): Promise<string> {
+    return language === ""
+      ? cacheKey(IllustrationPrompt.version, groupText, label, answer)
+      : cacheKey(IllustrationPrompt.version, groupText, label, answer, language);
   }
 
   async illustration(options: {
@@ -175,7 +181,7 @@ export class IllustrationProvider {
     const { groupText, part, figure, language } = options;
     const topicText = options.topicText ?? groupText;
     const circuitImages = isCircuit(topicText) ? (options.images ?? []) : [];
-    const key = await IllustrationProvider.key(groupText, part.label, part.answer.text);
+    const key = await IllustrationProvider.key(groupText, part.label, part.answer.text, language);
     const fetched = await this.services.cache.script(key, async () => {
       if (this.services.mock) return this.services.mock;
       const client = this.services.client(wants3D(topicText));
