@@ -126,11 +126,14 @@ final class ClickMonitor: @unchecked Sendable {
     }
 
     /// The system turned the tap off (it answered too slowly, or the secure-input keys): on again, unless it keeps
-    /// happening; then it stays off for the watchdog to clean up.
-    fileprivate func tapWasDisabled() {
+    /// timing out; then it stays off for the watchdog to clean up. Secure input is not the tap's slowness: each key typed
+    /// in a password field (the Keychain's prompt for a new build) turns the tap off, and counted as timeouts they had
+    /// the fail-safe remove ⌥-click until a relaunch (Mac report B).
+    fileprivate func tapWasDisabled(byTimeout: Bool) {
+        TapLog.write("disabled", byTimeout ? "timeout" : "userInput")
         let now = ProcessInfo.processInfo.systemUptime
         let keepOff = lock.withLock { () -> Bool in
-            health.noteTimeout(at: now)
+            if byTimeout { health.noteTimeout(at: now) }
             return health.tooManyTimeouts(at: now)
         }
         if keepOff || !AXIsProcessTrusted() {
@@ -171,8 +174,34 @@ final class ClickMonitor: @unchecked Sendable {
         let trusted = AXIsProcessTrusted()
         let verdict = lock.withLock { health.verdict(at: now, trusted: trusted) }
         guard verdict != .healthy else { return }
+        TapLog.write("removed", "\(verdict)")
         stop()
         send(.removed)
+    }
+}
+
+/// Why the tap went off, one JSON line each, beside the app's other logs (`tap-health.jsonl`): the date and the reason
+/// only. ⌥-click stopped after a Keychain prompt and nothing said why (Mac report B).
+enum TapLog {
+    private static let queue = DispatchQueue(label: "LearnLayer.TapLog")
+
+    static func write(_ event: String, _ detail: String) {
+        let date = ISO8601DateFormatter().string(from: Date())
+        let line = "{\"date\":\"\(date)\",\"event\":\"\(event)\",\"detail\":\"\(detail)\"}\n"
+        queue.async {
+            guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            else { return }
+            let folder = base.appendingPathComponent("LearnLayer Desktop", isDirectory: true)
+            let file = folder.appendingPathComponent("tap-health.jsonl")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if !FileManager.default.fileExists(atPath: file.path) {
+                FileManager.default.createFile(atPath: file.path, contents: nil)
+            }
+            guard let handle = try? FileHandle(forWritingTo: file) else { return }
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data(line.utf8))
+        }
     }
 }
 
@@ -181,8 +210,10 @@ private func clickCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGE
     guard let userInfo else { return Unmanaged.passUnretained(event) }
     let monitor = Unmanaged<ClickMonitor>.fromOpaque(userInfo).takeUnretainedValue()
     switch type {
-    case .tapDisabledByTimeout, .tapDisabledByUserInput:
-        monitor.tapWasDisabled()
+    case .tapDisabledByTimeout:
+        monitor.tapWasDisabled(byTimeout: true)
+    case .tapDisabledByUserInput:
+        monitor.tapWasDisabled(byTimeout: false)
     case .leftMouseDown:
         let flags = event.flags
         guard flags.contains(.maskAlternate), monitor.enabled else { break }
