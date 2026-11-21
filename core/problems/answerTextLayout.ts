@@ -124,6 +124,9 @@ export const AnswerTextLayout = {
         return splitLatex(row).map(latexPiece);
       });
     }
+    // «x + 3y - 33 = 0», a plain answer that is only a formula, is typeset: written out it kept its hyphen and the text's
+    // italic (Mac report B, MatA 2026 4.1).
+    if (isPlainFormula(trimmed)) return [latexPiece(trimmed.replace(/−/gu, "-"))];
     return splitProse(trimmed).map(prose);
   },
 
@@ -147,6 +150,17 @@ export const AnswerTextLayout = {
     return isProsePlain(line) || /^\([a-z]{1,4}\)\s/iu.test(line) || hasSentenceWords(line);
   },
 };
+
+/**
+ * A plain line that is one formula: a relation between letters, digits and operators, with no word but a function's
+ * name, and no part label («(B)»).
+ */
+function isPlainFormula(line: string): boolean {
+  if (!/^[A-Za-z0-9\s+\-−*/=<>().,]+$/u.test(line) || !/[=<>]/u.test(line)) return false;
+  if (/^\(?[A-Za-z]\)/u.test(line)) return false;
+  const words = line.match(/[A-Za-z]{2,}/gu) ?? [];
+  return words.every((word) => functionWords.test(word));
+}
 
 /** Names of functions, never words of a sentence. */
 const functionWords =

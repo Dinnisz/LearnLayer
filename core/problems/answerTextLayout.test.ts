@@ -104,3 +104,15 @@ describe("an answer written as LaTeX with no command in it", () => {
     expect(proseLines(laidOut("x = 3 ou x = -1"))).toEqual(["x = 3 ou x = -1"]);
   });
 });
+
+describe("a plain answer that is one formula", () => {
+  it("is typeset, so its minus is a minus and its letters are the maths' italic", () => {
+    expect(laidOut("x + 3y - 33 = 0")).toEqual([{ kind: "latex", line: "x + 3y - 33 = 0" }]);
+    expect(laidOut("f(3) = −9/2")).toEqual([{ kind: "latex", line: "f(3) = -9/2" }]);
+  });
+
+  it("keeps words, a part label and a lone value as text", () => {
+    for (const text of ["x = 3 ou x = -1", "(B) x + 3y - 33 = 0", "12", "The answer is x = 3"])
+      expect(laidOut(text).map((piece) => piece.kind), text).not.toContain("latex");
+  });
+});
