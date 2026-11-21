@@ -252,6 +252,13 @@ export const ReadingOrder = {
   stemBeforeOptions(text: string): string {
     const found = Array.from(text.matchAll(/\([A-Ea-e]\)/g));
     if (found.length < 2) return text;
+    // Blanks to fill, not options: «a ideia de (a) .» and the table's header «(a) (b)» have nothing after the label.
+    // Taken for options, the last option's words were moved into the sentence (Português 2026 question 3, round C).
+    const bodyless = found.some((label, position) => {
+      const next = found[position + 1]?.index ?? text.length;
+      return !/[\p{L}\p{N}]/u.test(text.slice(label.index! + label[0].length, next));
+    });
+    if (bodyless) return text;
     const first = found[0]!.index!;
     const last = found[found.length - 1]!;
     const stem = text.slice(0, first).trim();

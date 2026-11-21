@@ -26,6 +26,21 @@ const find = (questions: ExamQuestion[], label: string) => {
 };
 
 describe("QuestionDetector", () => {
+  it("does not end a numbered question at its own options «(1) …» (Português 2026, 3)", () => {
+    const lines = [
+      "3. Complete o texto seguinte, selecionando a opção adequada a cada espaço.",
+      "Nessa passagem, a ideia de (a) reflete sobre (b) .",
+      "(a) (b)",
+      "(1) monumentalidade (1) a cidade",
+      "(2) modernidade (2) o rio",
+      "(3) a oposição entre as especificidades do espaço envolvente",
+      "4. Explique o sentido da expressão sublinhada.",
+    ].map((text, row) => ({ text, x: 60, y: 760 - row * 22 }));
+    const questions = questionsOn(drawnTestPage(lines));
+    expect(questions.map((q) => q.label)).toEqual(["3", "4"]);
+    expect(normalizeText(find(questions, "3").text)).toContain("envolvente");
+  });
+
   it("keeps the padding off the next line's top", () => {
     const text = { x: 50, y: 700, width: 300, height: 12 };
     const padded = Rects.inset(text, -6, -4);
