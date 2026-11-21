@@ -57,6 +57,7 @@ import { subjectAllowsDrawing } from "./problemSolution";
 import type { SignTable } from "./signTable";
 import { decodeSpaceFigure, SpaceFigures, type SpaceFigure } from "../illustrations/spaceFigure";
 import { decodeTimingAnswer, simulateTiming, TimingDiagrams, type TimingDiagram } from "../timing/timing";
+import { PlaceholderMath } from "./placeholderMath";
 
 export type SessionState =
   | { kind: "loading" }
@@ -992,6 +993,8 @@ export class QuestionSession {
     ) {
       this.isConfirmed = false;
     }
+    // A formula with a «?» where a value should be: the model left it out (`PlaceholderMath`).
+    if (solution.parts.some((part) => PlaceholderMath.inPart(part))) this.isConfirmed = false;
     // A sign table the app can't confirm sign by sign.
     if (solution.parts.some((part) => part.signTable !== null && signTableProblems(part.signTable).length > 0))
       this.isConfirmed = false;

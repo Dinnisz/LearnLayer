@@ -319,6 +319,28 @@ describe("QuestionSession solving", () => {
     expect(rightCalls.solves).toBe(1);
   });
 
+  it("does not confirm a step formula with a «?» where a value should be (EO 3.2.9)", async () => {
+    const placeholder = () =>
+      decodeProblemSolution({
+        subject: "Física",
+        parts: [
+          {
+            label: "1",
+            asks: "i?",
+            hint: "h",
+            steps: [],
+            answer: { text: "i = 60 mA", expression: null },
+            cards: [{ title: "Malha", note: null, latex: String.raw`i_1 = \frac{6 - (-?)}{50}` }],
+          },
+        ],
+        checks: [{ kind: "equal", left: "2 + 2", right: "4" }],
+      });
+    const { session: shown, calls } = session(question("1", "1. Determine a corrente.", ["1"]), placeholder, "Física");
+    shown.choose("hint");
+    await until(() => shown.state.kind === "ready" && calls.solves >= 2 && !shown.isConfirming);
+    expect(calls.solves).toBe(2);
+  });
+
   it("checks the student's attempt numerically, and waits for confirmation before saying it differs", async () => {
     const solution = () =>
       decodeProblemSolution({
