@@ -5,6 +5,9 @@
 const sentenceAtEnd =
   /^(.*?)(?:\s*(?:\\[,;:!]|\\q?quad|~|\\ )\s*)*\\(?:text|mbox|textrm|mathrm)\{([^{}]+)\}\s*\.?\s*$/s;
 
+const endsInRelation =
+  /(?:\\(?:Rightarrow|Leftarrow|Leftrightarrow|implies|iff|to|rightarrow|longrightarrow|Longrightarrow|therefore|because|le|ge|leq|geq|ne|neq|approx|equiv|in)|[=<>⇒⇔→≤≥≠∈])\s*$/;
+
 /** The formula and the trailing sentence (two words or more), or the formula alone when it ends in maths. */
 export function trailingProse(latex: string): { math: string; prose: string | null } {
   const match = sentenceAtEnd.exec(latex);
@@ -12,5 +15,7 @@ export function trailingProse(latex: string): { math: string; prose: string | nu
   const [, math, words] = match;
   const prose = words!.trim();
   if (math!.trim() === "" || prose.split(/\s+/).length < 2) return { math: latex, prose: null };
+  // «f'' > 0 \Rightarrow \text{concavidade para cima}»: the sentence finishes the formula; split, it left «f'' > 0 ⇒».
+  if (endsInRelation.test(math!.replace(/[,;]?\s*$/, ""))) return { math: latex, prose: null };
   return { math: math!.trim().replace(/[,;]\s*$/, ""), prose };
 }

@@ -14,4 +14,13 @@ describe("a formula with a sentence at its end", () => {
     for (const latex of [String.raw`d = 25\,\text{m}`, String.raw`x > 3 \text{ se }`, "a^2 + b^2 = c^2"])
       expect(trailingProse(latex)).toEqual({ math: latex, prose: null });
   });
+
+  it("keeps a sentence the formula leads into with an arrow or a relation", () => {
+    for (const latex of [
+      String.raw`f''(x) > 0 \Rightarrow \text{concavidade para cima}`,
+      String.raw`f'(x) = 0 \implies \text{ponto crítico em } x`,
+      "x \\in \\text{intervalo dado aqui}",
+    ])
+      expect(trailingProse(latex)).toEqual({ math: latex, prose: null });
+  });
 });
