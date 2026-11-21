@@ -32,9 +32,26 @@ body.overlay-body {
   backdrop-filter: none;
 }
 
+/* On the Mac, the Swift stage over another app exactly (AnywhereController.makePanel and QuestionOverlay.backdrop):
+   the system's `.hudWindow` material in the dark appearance blurs the app below, and one black veil at 45 % sits on
+   it. Nothing of the stage's own: one layer, so the page shows through dimmed and the white text reads. */
+.overlay-mac.overlay-open {
+  background: rgb(0 0 0 / 45%);
+}
+
+.overlay-mac.overlay-open .stage {
+  background: transparent;
+  backdrop-filter: none;
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .overlay-open {
     background: rgb(0 0 0 / 85%);
+  }
+
+  /* With Reduce Transparency the Swift stage is plain black. */
+  .overlay-mac.overlay-open {
+    background: #000;
   }
 }
 

@@ -18,7 +18,7 @@ import type { PageText, Rect } from "@core/pdf/page";
 import { QuestionSession } from "@core/problems/questionSession";
 import { bitmapOf, regionJPEG, type WindowPicture } from "../../ai/pictures";
 import { transcriptionRequests } from "../../ai/solver";
-import { useT } from "../../i18n";
+import { usePlatformName, useT } from "../../i18n";
 import {
   anywherePDF,
   anywherePicture,
@@ -470,8 +470,9 @@ export function OverlayWindow() {
     return () => window.removeEventListener("keydown", onKey);
   }, [source, frozen, hide]);
 
+  const mac = usePlatformName() === "macos";
   return (
-    <div className={`overlay${source ? " overlay-open" : ""}`}>
+    <div className={`overlay${mac ? " overlay-mac" : ""}${source ? " overlay-open" : ""}`}>
       {source?.kind === "passage" ? (
         <PassageStage source={source} close={hide} />
       ) : source ? (

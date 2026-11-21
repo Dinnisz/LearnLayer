@@ -21,6 +21,9 @@ static PREVIOUS: AtomicI32 = AtomicI32::new(0);
 pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
         .title("LearnLayer")
+        // Always the dark material, whatever the system's appearance: the Swift panel sets `.darkAqua`, so the
+        // `.hudWindow` blur below is a dark grey. In light mode it was a pale one and the white text hard to read.
+        .theme(Some(tauri::Theme::Dark))
         .decorations(false)
         .transparent(true)
         .shadow(false)
