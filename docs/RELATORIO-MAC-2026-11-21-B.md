@@ -107,10 +107,25 @@ Verificação: `npm test` (2056 testes), lint, typecheck, `cargo fmt --check`, `
 - ⌥-clique a funcionar sem reiniciar, ~20 s depois do pedido do Keychain.
 
 **Falta:**
-1. O recorte da pergunta EO 3.2.9 inclui a caixa impressa «Solução do problema» da folha.
+1. ✅ O recorte da pergunta EO 3.2.9 incluía a caixa impressa «Solução do problema»: ver «Terceira ronda».
 2. A legenda em inglês da figura do circuito ficou na cache, feita antes da correção da língua.
-3. Uma resposta simples («x + 3y - 33 = 0») aparece como texto em itálico com hífen, sem tipografia.
-4. As letras A e B dos terminais tocam no fio.
-5. I2 e o teste do PlanPane, como antes.
+3. ✅ Resposta simples («x + 3y - 33 = 0») em itálico com hífen: ver «Terceira ronda».
+4. ✅ Letras A e B dos terminais sobre o fio: ver «Terceira ronda».
+5. I2 continua por fazer. ✅ O PlanPane já tem teste.
+
+## Terceira ronda (2026-11-21, à noite)
+
+Depois de outro «continua». Verificação: `npm test` (2061 testes), lint, typecheck, `cargo fmt --check`, clippy e
+`cargo test` passam. Os prompts não mudaram. Nenhum dos quatro pontos foi visto ao vivo: pedia um build novo e outra
+palavra-passe do Keychain. Foram verificados por testes e, no ponto da solução, no PDF real.
+
+| Antes | Depois | Commit |
+|---|---|---|
+| Resposta simples «x + 3y - 33 = 0» escrita como texto, em itálico e com hífen | Uma resposta que é só uma fórmula (letras, números, operadores e uma relação, sem palavras nem rótulo «(B)») é tipografada | bd043cf |
+| A letra de um terminal ia sempre para a esquerda, em cima do fio que saía do nó para a esquerda | Vai para o primeiro lado livre de fios: esquerda, cima, direita ou baixo (no 3.2.9: A em cima, B à direita) | 2a4396c |
+| O PlanPane escolhia os créditos do plano sem teste; sem a lista de planos, o Plus mostrava os 30 do grátis | `planMonthlyCredits` com testes; sem a lista, o valor por defeito do plano | f18c55c |
+| No EO 3.2.9, a «Solução do problema 3.2.9» impressa por baixo (i1 = 60 mA…) ia no recorte e no texto enviado ao modelo: dava a resposta ao aluno antes de ele tentar | A pergunta acaba antes de um título de solução impresso («Solução», «Resolução», «Solution»). No PDF real, o 3.2.9 acaba agora nas letras «A B» da figura | 458e4b5 |
+
+**Custo:** 0 USD (sem chamadas a modelos). Total do projeto ~0,65 USD.
 
 **Custo:** ~0,15 USD (estimativa). Total do projeto ~0,65 USD.
