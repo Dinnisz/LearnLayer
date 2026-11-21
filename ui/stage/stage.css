@@ -1595,9 +1595,10 @@
 
 /* «More below» (ScrollCue): a small round button at the foot of the stage while the work goes past the window. */
 .stage-scroll-cue {
-  position: fixed;
+  /* At the foot of the work, just above the ask field (`.stage-work-frame`). */
+  position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: 6px;
   z-index: 3;
   display: grid;
   place-items: center;
@@ -1655,12 +1656,34 @@
   min-height: 0;
 }
 
+/* The work and its more-below cue; the footer (the ask field, the actions) under it keeps its own height. */
+.stage-work-frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .stage-work {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   /* Room for the last row's descenders and for a step's ring drawn a little past its box. */
   padding-bottom: 12px;
+}
+
+/* The ask field and the actions (QuestionOverlay's footer): always in view under the work, which scrolls alone. */
+.stage-footer {
+  flex: none;
+}
+
+.stage-footer:empty {
+  display: none;
+}
+
+.stage-footer > .stage-actions {
+  margin-top: 0;
 }
 
 /* The solution's formulas and figure (FixedSide): in the stage's top-right corner, out of the work's scroll and not

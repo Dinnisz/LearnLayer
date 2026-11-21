@@ -50,10 +50,13 @@ export function FitToHeight({
     if (!box || !content) return;
     const measure = () => {
       const natural = content.offsetHeight;
-      // The room from where the content starts on the stage (not where it is scrolled to) to the window's bottom.
-      const stage = box.closest(".stage");
-      const top = box.getBoundingClientRect().top + (stage?.scrollTop ?? 0);
-      const room = window.innerHeight - top - bottom;
+      // The room from where the content starts (not where it is scrolled to) to the bottom of what scrolls it: the
+      // work, which ends above the ask field (`.stage-work`), or else the window less the stage's margin.
+      const work = box.closest(".stage-work");
+      const scroller = work ?? box.closest(".stage");
+      const top = box.getBoundingClientRect().top + (scroller?.scrollTop ?? 0);
+      const end = work ? work.getBoundingClientRect().bottom : window.innerHeight - bottom;
+      const room = end - top;
       // The window's pixels are larger than the content's own when the stage is zoomed (StageScale).
       const scale = fitScale(natural * cssZoom(content), room, floor);
       setFit((now) => (now.scale === scale && now.natural === natural ? now : { scale, natural }));
