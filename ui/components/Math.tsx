@@ -20,10 +20,17 @@ const macros: Record<string, string> = {
   "\\cosec": "\\operatorname{cosec}",
 };
 
+/** `cases` as `dcases`, whose branches are set in display style. */
+export const displayCases = (latex: string) =>
+  latex.replace(/\\(begin|end)\{cases\}/g, (_whole, edge: string) => `\\${edge}{dcases}`);
+
 /** HTML for `latex`, or null when KaTeX can't read it. */
 export function typeset(latex: string, display = false): string | null {
   try {
-    return katex.renderToString(normalized(latexOperators(latex)), {
+    const ready = normalized(latexOperators(latex));
+    // A displayed piecewise formula keeps its fractions full size (`dcases`): in `cases` KaTeX sets each branch in text
+    // style, and «(e^{x−3} − 1)/(x² − 9)» came out small beside the rest (Mac report B).
+    return katex.renderToString(display ? displayCases(ready) : ready, {
       displayMode: display,
       throwOnError: true,
       macros: { ...macros },

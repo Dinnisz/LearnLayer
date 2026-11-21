@@ -2,8 +2,9 @@
 // its program kept line for line in its own block, the prose around it as text.
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test } from "vitest";
-import { fitScale, MathText, smallestFit } from "./Math";
+import katex from "katex";
+import { describe, expect, it, test } from "vitest";
+import { displayCases, fitScale, MathText, smallestFit, typeset } from "./Math";
 
 describe("MathText with code", () => {
   test("an opened note with code renders, with the program kept line for line", () => {
@@ -29,5 +30,18 @@ describe("a displayed formula wider than its column (Mac report I10)", () => {
     expect(fitScale(500, 400)).toBeCloseTo(0.8);
     expect(fitScale(1000, 400)).toBe(smallestFit);
     expect(fitScale(0, 400)).toBe(1);
+  });
+});
+
+describe("a displayed piecewise formula", () => {
+  it("is set with its fractions full size", () => {
+    const piecewise = String.raw`f(x)=\begin{cases} \frac{e^{x-3}-1}{x^2-9} & \text{se } x>3 \\ 4 & \text{se } x \le 3 \end{cases}`;
+    expect(displayCases(piecewise)).toContain(String.raw`\begin{dcases}`);
+    expect(displayCases(piecewise)).toContain(String.raw`\end{dcases}`);
+    const shown = typeset(piecewise, true);
+    expect(shown).not.toBeNull();
+    // Not what `cases` gives: there the fraction's parts are set a size smaller (text style).
+    const small = katex.renderToString(piecewise, { displayMode: true, throwOnError: true });
+    expect(shown).not.toBe(small);
   });
 });
