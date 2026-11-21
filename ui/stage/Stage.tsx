@@ -18,7 +18,7 @@ import { failureMessage, offersUpgrade } from "@core/ai/modelClient";
 import { compactStageHeight, FitToHeight, stageFitFloor } from "./FitToHeight";
 import { questionScale, StageGeometry } from "./questionScale";
 import { ExplanationLayout } from "@core/problems/explanationLayout";
-import { LatexText } from "@core/math/latexText";
+import { LatexText, latexToUnicode } from "@core/math/latexText";
 import { quoteRects } from "./typesetUnderlines";
 import { springDuration, springEasing, Springs } from "../styles/springs";
 import { bodyFontSize, linesOf, Rects, type PageText, type Rect } from "@core/pdf/page";
@@ -1846,7 +1846,8 @@ function SolutionView({ session }: { session: QuestionSession }) {
         {solution.figure && (
           <details className="stage-figure-reading">
             <summary>{t("How I read the figure")}</summary>
-            <MathText text={solution.figure} />
+            {/* The reading is plain text with bare LaTeX in it («e^{3−x}»): written out, never shown raw. */}
+            <MathText text={solution.figure.includes("$") ? solution.figure : latexToUnicode(solution.figure)} />
           </details>
         )}
         {above && answer}
