@@ -109,8 +109,14 @@ export function CircuitView({
   const merge = merging && merging.length >= 2 ? CircuitMerges.make(spec, merging) : null;
   const layout = useMemo(() => CircuitLayouts.make(spec), [spec]);
   const bounds = CircuitLayouts.bounds(layout);
-  // Room for the labels: a vertical part's sits on its right ("R1 = 1 kΩ"), a terminal's on the left.
-  const margin = { left: 1.1, right: 2.6, top: 1.1, bottom: 0.9 };
+  // Room for the labels: a vertical part's sits on its right ("R1 = 1 kΩ") unless another part is there
+  // (`labelSides`), a terminal's on the left.
+  const sides = useMemo(() => CircuitLayouts.labelSides(layout), [layout]);
+  const leftmost = Math.min(...[...layout.nodes.values()].map((p) => p.x));
+  const labelOnLeftEdge = [...sides].some(
+    ([id, side]) => side === "left" && (layout.bodies.get(id)?.center.x ?? Infinity) <= leftmost + 1e-9,
+  );
+  const margin = { left: labelOnLeftEdge ? 2.6 : 1.1, right: 2.6, top: 1.1, bottom: 0.9 };
   const width = (bounds.max.x - bounds.min.x + margin.left + margin.right) * unit;
   const height = (bounds.max.y - bounds.min.y + margin.top + margin.bottom) * unit;
   const point = (p: Vec) => ({
@@ -154,9 +160,9 @@ export function CircuitView({
                 <Symbol item={item} />
               </g>
               <text
-                x={centre.x + (vertical ? 22 : 0)}
+                x={centre.x + (vertical ? (sides.get(item.id) === "left" ? -22 : 22) : 0)}
                 y={centre.y + (vertical ? 4 : -22)}
-                textAnchor={vertical ? "start" : "middle"}
+                textAnchor={vertical ? (sides.get(item.id) === "left" ? "end" : "start") : "middle"}
                 className="circuit-label"
               >
                 {label}

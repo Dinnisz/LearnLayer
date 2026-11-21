@@ -67,6 +67,12 @@ describe("CircuitPlacement", () => {
     expect(layout.nodes.get("TL")).toEqual(layout.nodes.get("A"));
     const places = [...new Set([...layout.nodes.values()].map((p) => `${p.x},${p.y}`))];
     expect(places).toHaveLength(4);
+    // R1 runs beside V2: its label goes on its free side, not over V2.
+    const sides = CircuitLayouts.labelSides(layout);
+    const r1 = layout.bodies.get("R1")!.center;
+    const v2 = layout.bodies.get("V2")!.center;
+    expect(sides.get(r1.x < v2.x ? "R1" : "V2")).toBe("left");
+    expect(sides.get("R2")).toBe("right");
     for (const [id, points] of layout.routes) {
       const item = spec.components.find((component) => component.id === id)!;
       const ends = [layout.nodes.get(item.from)!, layout.nodes.get(item.to)!];

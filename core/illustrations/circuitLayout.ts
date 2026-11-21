@@ -341,6 +341,33 @@ export const CircuitLayouts = {
     return { spec: { ...spec, nodes, components }, merged };
   },
 
+  /**
+   * Which side each vertical part's label goes on: its right, as exams print it, unless another part sits close on
+   * that side; then its left. Two branches side by side 1.2 apart had «R1 = 100 Ω» written over V2 (Mac report B).
+   */
+  labelSides(layout: CircuitLayout): Map<string, "left" | "right"> {
+    const sides = new Map<string, "left" | "right">();
+    const bodies = [...layout.bodies.entries()];
+    const near = (center: Vec, dx: number) =>
+      bodies.some(
+        ([, other]) =>
+          other.center !== center &&
+          Math.abs(other.center.y - center.y) < 0.8 &&
+          Math.sign(other.center.x - center.x) === Math.sign(dx) &&
+          Math.abs(other.center.x - center.x) > 1e-9 &&
+          Math.abs(other.center.x - center.x) < Math.abs(dx),
+      );
+    for (const [id, body] of bodies) {
+      if (Math.abs(body.direction.x) >= 0.5) continue;
+      const crowded = near(body.center, CircuitLayouts.labelReach);
+      sides.set(id, crowded && !near(body.center, -CircuitLayouts.labelReach) ? "left" : "right");
+    }
+    return sides;
+  },
+
+  /** How far a vertical part's label runs beside it, in board units ("R1 = 100 Ω"). */
+  labelReach: 2.2,
+
   /** The board's corners round every node and path. */
   bounds(layout: CircuitLayout): { min: Vec; max: Vec } {
     const points = [...layout.nodes.values(), ...[...layout.routes.values()].flat()];
