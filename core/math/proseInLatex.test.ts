@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { uprightProse } from "./proseInLatex";
+import { signAfterWords, uprightProse } from "./proseInLatex";
 
 describe("words of a sentence inside LaTeX", () => {
   it("sets a sentence's words upright and keeps its maths italic", () => {
@@ -32,5 +32,19 @@ describe("an environment's name", () => {
     expect(uprightProse(aligned)).toBe(aligned);
     const table = String.raw`\begin{array}{c|cccc} x & 0 & & 2 \end{array}`;
     expect(uprightProse(table)).toBe(table);
+  });
+});
+
+describe("a minus straight after words", () => {
+  it("is the sign of the number after it, not a subtraction", () => {
+    expect(signAfterWords(String.raw`\text{(C) } -3\text{, sendo o } \text{N}_2`)).toBe(
+      String.raw`\text{(C) } {-}3\text{, sendo o } \text{N}_2`,
+    );
+    expect(signAfterWords(String.raw`\text{vale } -\frac{1}{2}`)).toBe(String.raw`\text{vale } {-}\frac{1}{2}`);
+  });
+
+  it("leaves a subtraction between values alone", () => {
+    for (const latex of [String.raw`x - 3`, String.raw`\text{área} - x`, String.raw`3\text{ m} - 2\text{ m}`])
+      expect(signAfterWords(latex), latex).toBe(latex);
   });
 });

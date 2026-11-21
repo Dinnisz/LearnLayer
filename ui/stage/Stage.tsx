@@ -32,7 +32,7 @@ import { FigureLabels } from "@core/voice/figureLabels";
 import { SpeechMarkLayout } from "@core/voice/speechMarkLayout";
 import { ExamNotation } from "@core/math/examNotation";
 import { uprightUnits } from "@core/math/units";
-import { uprightProse } from "@core/math/proseInLatex";
+import { signAfterWords, uprightProse } from "@core/math/proseInLatex";
 import { trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
 import { CodeText } from "@core/code/codeText";
@@ -2222,7 +2222,7 @@ function AnswerBox({ part, language, checking = false }: { part: Part; language:
             piece.kind === "latex" ? (
               <MathView
                 key={index}
-                latex={uprightProse(uprightUnits(ExamNotation.trigInLatex(piece.line, language)))}
+                latex={signAfterWords(uprightProse(uprightUnits(ExamNotation.trigInLatex(piece.line, language))))}
                 display
               />
             ) : (
