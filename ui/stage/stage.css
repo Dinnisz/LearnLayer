@@ -756,9 +756,12 @@
 }
 
 /* Text answers. */
+/* The source shown while a text answer comes (StreamingAnswerView.passage): 15 pt, 4 of spacing, one exam line
+   per line. */
 .stage-passage {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 22px;
   color: rgb(255 255 255 / 75%);
   white-space: pre-wrap;
 }
@@ -1543,8 +1546,9 @@
   }
 }
 
-/* A selected passage reads at the size of a question's statement. */
-.stage-passage {
+/* A selected passage (PassageStage) reads at the size of a question's statement; the source shown while an answer
+   comes keeps its own size, or each exam line would wrap twice. */
+.stage-question.stage-passage {
   max-width: 720px;
   margin-bottom: 18px;
   color: var(--stage-text, #fff);
