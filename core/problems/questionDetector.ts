@@ -2,7 +2,16 @@
 // place of PDFKit's page.
 
 import { Columns, type ColumnLayout } from "../pdf/columns";
-import { lineRange, linesOf, Rects, selectionBounds, selectionIn, type PageText, type Rect } from "../pdf/page";
+import {
+  characterAt,
+  lineRange,
+  linesOf,
+  Rects,
+  selectionBounds,
+  selectionIn,
+  type PageText,
+  type Rect,
+} from "../pdf/page";
 import { ReadingOrder, type Glyph } from "../pdf/readingOrder";
 import { QuestionLabels } from "./questionLabels";
 import { mathLettersToPlain, normalizeText } from "./textNormalizer";
@@ -54,10 +63,12 @@ const patterns: [Kind, RegExp][] = [
   ["decimal", decimalPartExpression],
   // 1.2.1   2.3.1.4   at every depth, a part of its own
   ["nested", QuestionLabels.nestedExpression],
-  // Questão 1   Pergunta 2 … — not a marks table's header and first cells ("Problema 5 a) 5 b)").
+  // Questão 1   Pergunta 2 … — not a marks table's header and first cells ("Problema 5 a) 5 b)"). A sheet's numbering
+  // «Problema 3.2.9» is the whole number: read as «3», every problem of chapter 3 was one group, and the model was
+  // sent all of them and solved another one (Mac report B, EO sheet).
   [
     "named",
-    /^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}))(?![\p{L}\p{N}_])(?![ \t]+\d)(?!\s+[a-h]\)\s+\d)/gmu,
+    /^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}(?:\.\d{1,2})*))(?![\p{L}\p{N}_])(?!\.\d)(?![ \t]+\d)(?!\s+[a-h]\)\s+\d)/gmu,
   ],
   // (1)   1.   2)  …  1o)   2.º)
   ["top", QuestionLabels.topPattern],
@@ -252,7 +263,7 @@ function textTouching(page: PageText, rect: Rect): string {
       rect.x < box.x + box.width &&
       box.y < rect.y + rect.height &&
       rect.y < box.y + box.height;
-    if (overlaps) text += page.text[index]!;
+    if (overlaps) text += characterAt(page.text, index);
   });
   return text;
 }

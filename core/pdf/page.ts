@@ -106,6 +106,21 @@ function centreIndex(page: PageText): CentreIndex {
   return built;
 }
 
+/**
+ * The character at `index` of a page's text, both halves of it when it is outside the BMP: a letter in mathematical
+ * italic («𝑅», U+1D445) is two UTF-16 units, and only the first has a box. Picked by its box alone, «𝑅1 = 100 Ω» went to
+ * the model as a lone «\ud835» and «1 = 100 Ω», and the model solved another problem (Mac report B, EO 3.2.9).
+ */
+export function characterAt(text: string, index: number): string {
+  const unit = text[index] ?? "";
+  const code = unit.charCodeAt(0);
+  if (code >= 0xd800 && code <= 0xdbff) {
+    const next = text.charCodeAt(index + 1);
+    if (next >= 0xdc00 && next <= 0xdfff) return unit + text[index + 1]!;
+  }
+  return unit;
+}
+
 /** The characters printed inside `rect` (their middle in it), in text order, with the line breaks between them. */
 export function selectionIn(
   page: PageText,
@@ -140,11 +155,12 @@ export function selectionIn(
         .some(isLineBreak)
     )
       text += "\n";
-    text += page.text[index]!;
+    const character = characterAt(page.text, index);
+    text += character;
     bounds = Rects.union(bounds, page.boxes[index] ?? null);
-    previous = index;
+    previous = index + character.length - 1;
   }
-  return { text, bounds: bounds!, start: inside[0]!, end: inside[inside.length - 1]! + 1 };
+  return { text, bounds: bounds!, start: inside[0]!, end: previous + 1 };
 }
 
 /** `selectionsByLine()` of a range: each line's text and bounds (lines with no printed character are left out). */

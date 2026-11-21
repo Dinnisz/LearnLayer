@@ -7,7 +7,7 @@
 // figures from the page's paths (`VectorPage`); on Windows that comes with the figures (phase 6), and until then the
 // stage crops the figure from the PDF's own rendering, as the reader does — never from the screen.
 
-import { linesOf, Rects, selectionBounds, selectionIn, type PageText, type Rect } from "../pdf/page";
+import { characterAt, linesOf, Rects, selectionBounds, selectionIn, type PageText, type Rect } from "../pdf/page";
 import { headingBounds, questionsOn, type ExamQuestion } from "../problems/questionDetector";
 import { negatedRelations, normalizeText } from "../problems/textNormalizer";
 import type { PassageLine } from "../problems/passage";
@@ -38,7 +38,7 @@ function charactersTouching(page: PageText, rect: Rect): string {
       box.y < rect.y + rect.height &&
       rect.y < box.y + box.height
     )
-      text += page.text[index]!;
+      text += characterAt(page.text, index);
   });
   return text;
 }

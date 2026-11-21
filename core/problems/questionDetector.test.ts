@@ -445,6 +445,26 @@ describe("QuestionDetector", () => {
     expect(stemText).not.toContain("Cotação");
   });
 
+  it("reads a sheet's «Problema 3.2.9» as that problem, not as problem 3", () => {
+    const page = framedTestPage(
+      [
+        "Problema 3.2.8",
+        "Determine a corrente i do circuito.",
+        "Problema 3.2.9",
+        "O circuito da figura possui as resistências 𝑅1 = 100 Ω e 𝑅2 = 50 Ω.",
+        "a. Determine a corrente em cada resistência.",
+      ].join("\n"),
+    );
+    const questions = questionsOn(page);
+    expect(questions.map((question) => question.label)).toEqual(["3.2.8", "3.2.9"]);
+    const last = find(questions, "3.2.9");
+    expect(last.group).toBe("3.2.9");
+    // Mathematical italic is two UTF-16 units and only the first has a box: both stay in the question's text.
+    const text = selectionIn(page, last.bounds)?.text ?? "";
+    expect(text).toContain("𝑅1 = 100 Ω");
+    expect(text).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/u);
+  });
+
   it.runIf(existsSync(testPDF("teste-modelo-eo.pdf")))(
     "keeps every group's items in the electromagnetism paper",
     async () => {
