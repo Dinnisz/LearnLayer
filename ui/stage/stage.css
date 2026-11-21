@@ -358,6 +358,17 @@
 
 /* The menu. */
 /* ChoiceList (Mac): plain white words beside the lifted question, no box; blue under the pointer. */
+.stage-menu {
+  transition: opacity 220ms ease-out;
+}
+
+/* While the question flies from the page it passes over where the choices are: they come once it has landed (Mac
+ * report B, the choices under a question still in flight). */
+.stage-column:has(.stage-question-flying) > .stage-menu {
+  opacity: 0;
+  transition: none;
+}
+
 .stage-menu-title {
   margin: 0 0 2px;
   font-size: 14px;
