@@ -90,6 +90,13 @@ public func llMakeStagePanel(_ window: UnsafeMutableRawPointer?) {
         guard !(nsWindow is StagePanel) else { return }
         object_setClass(nsWindow, StagePanel.self)
         nsWindow.styleMask.insert(.nonactivatingPanel)
+        // The style bit set after the window exists does not reach the window server: a click on the stage still made
+        // LearnLayer the active app (Mac report B). AppKit's own switch for it, when this macOS has it.
+        let prevents = NSSelectorFromString("_setPreventsActivation:")
+        if nsWindow.responds(to: prevents) {
+            typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
+            unsafeBitCast(nsWindow.method(for: prevents), to: Setter.self)(nsWindow, prevents, true)
+        }
         if let panel = nsWindow as? NSPanel {
             panel.becomesKeyOnlyIfNeeded = false
             panel.isFloatingPanel = true
