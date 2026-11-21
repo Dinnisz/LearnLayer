@@ -323,7 +323,9 @@ describe("the stream", () => {
         status: 200,
         chunks: [
           ": OPENROUTER PROCESSING\n\n",
-          ...sse(delta('{"subj'), delta('ect":"F"'), { choices: [{ delta: { content: "}" }, finish_reason: "stop" }] }),
+          ...sse({ ...delta('{"subj'), model: "vendor/served-model", provider: "SomeHost" }, delta('ect":"F"'), {
+            choices: [{ delta: { content: "}" }, finish_reason: "stop" }],
+          }),
           'data: {"choices":[],"usage":{"cost":"0.002","prompt_tokens":5}}\r\n\r\n',
           "data: [DONE]\n\n",
         ],
@@ -335,7 +337,13 @@ describe("the stream", () => {
       onContent: (content) => void seen.push(content),
     });
     expect(seen).toEqual(['{"subj', '{"subject":"F"', '{"subject":"F"}']);
-    expect(reply).toEqual({ content: '{"subject":"F"}', cost: 0.002 });
+    // Which model and which provider answered: what the fast transcription's timings record.
+    expect(reply).toEqual({
+      content: '{"subject":"F"}',
+      cost: 0.002,
+      served: "vendor/served-model",
+      provider: "SomeHost",
+    });
     expect(api.requests[0]!.body.stream).toBe(true);
     expect(api.recorded[0]?.promptTokens).toBe(5);
   });
