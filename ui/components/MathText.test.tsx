@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import katex from "katex";
 import { describe, expect, it, test } from "vitest";
-import { displayCases, fitScale, MathText, smallestFit, typeset, typesetError } from "./Math";
+import { displayCases, fitScale, MathText, readyForKatex, smallestFit, typeset, typesetError } from "./Math";
 
 describe("MathText with code", () => {
   test("an opened note with code renders, with the program kept line for line", () => {
@@ -53,5 +53,16 @@ describe("why a formula can't be drawn", () => {
     expect(why).not.toBeNull();
     expect(why).not.toContain("f(x)");
     expect(why!.length).toBeLessThanOrEqual(80);
+  });
+});
+
+describe("a sign table in a step", () => {
+  it("is drawn as a table, its cells cleaned up as any formula", () => {
+    const table = String.raw`\begin{array}{c|ccccc} x & -\infty & & -1 & & +\infty \\ \hline f' & & + & 0 & - & \\ f & & \nearrow & \text{máx.} & \searrow & \end{array}`;
+    expect(typesetError(table)).toBeNull();
+    expect(typeset(table, true)).toContain("vlist");
+    expect(readyForKatex(table)).toContain(String.raw`\begin{array}{c|ccccc}`);
+    expect(readyForKatex(table)).toContain(String.raw`\hline`);
+    expect(readyForKatex(String.raw`x \geqslant 1`)).not.toContain("geqslant");
   });
 });
