@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import katex from "katex";
 import { describe, expect, it, test } from "vitest";
-import { displayCases, fitScale, MathText, smallestFit, typeset } from "./Math";
+import { displayCases, fitScale, MathText, smallestFit, typeset, typesetError } from "./Math";
 
 describe("MathText with code", () => {
   test("an opened note with code renders, with the program kept line for line", () => {
@@ -43,5 +43,15 @@ describe("a displayed piecewise formula", () => {
     // Not what `cases` gives: there the fraction's parts are set a size smaller (text style).
     const small = katex.renderToString(piecewise, { displayMode: true, throwOnError: true });
     expect(shown).not.toBe(small);
+  });
+});
+
+describe("why a formula can't be drawn", () => {
+  it("says KaTeX's reason without the formula, and nothing when it can be drawn", () => {
+    expect(typesetError(String.raw`\frac{1}{2}`)).toBeNull();
+    const why = typesetError("$f(x) = 1$");
+    expect(why).not.toBeNull();
+    expect(why).not.toContain("f(x)");
+    expect(why!.length).toBeLessThanOrEqual(80);
   });
 });

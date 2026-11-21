@@ -24,6 +24,27 @@ const macros: Record<string, string> = {
 export const displayCases = (latex: string) =>
   latex.replace(/\\(begin|end)\{cases\}/g, (_whole, edge: string) => `\\${edge}{dcases}`);
 
+/** Why KaTeX can't read `latex` («Expected 'EOF', got '&'»), without the formula; null when it can. */
+export function typesetError(latex: string, display = true): string | null {
+  const ready = normalized(latexOperators(latex));
+  try {
+    katex.renderToString(display ? displayCases(ready) : ready, {
+      displayMode: display,
+      throwOnError: true,
+      macros: { ...macros },
+      strict: "ignore",
+      output: "html",
+    });
+    return null;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return message
+      .replace(/^KaTeX parse error:\s*/u, "")
+      .split(" at position")[0]!
+      .slice(0, 80);
+  }
+}
+
 /** HTML for `latex`, or null when KaTeX can't read it. */
 export function typeset(latex: string, display = false): string | null {
   try {

@@ -18,7 +18,12 @@ import {
   transcriptionFromContent,
   withLatexEscapesRepaired,
 } from "./fastTranscription";
-import { Transcriptions, type QuestionTranscription } from "./questionTranscription";
+import {
+  decodeBlock,
+  formulaWithoutDelimiters,
+  Transcriptions,
+  type QuestionTranscription,
+} from "./questionTranscription";
 
 const fastReply = JSON.stringify({
   question: [
@@ -446,5 +451,27 @@ describe("a reply that can't be kept", () => {
     expect(await reader("not json at all", null).transcription(picture())).toBeNull();
     expect(await reader(fastReply, String.raw`\weird{x} + \frac{1}{2} \weird`).transcription(picture())).toBeNull();
     expect(checks).toEqual(["unreadable", String.raw`untypesetMath \weird \frac`]);
+  });
+});
+
+describe("a formula block wrapped in maths delimiters", () => {
+  const r = String.raw;
+  it("loses the one pair round all of it", () => {
+    const cases = r`f(x) = \begin{cases} 4 & \text{se } x \le 3 \\ 1 & \text{se } x > 3 \end{cases}`;
+    for (const wrapped of [
+      `$${cases}$`,
+      `$$${cases}$$`,
+      r`\[` + cases + r`\]`,
+      r`\(` + cases + r`\)`,
+      ` $ ${cases} $ `,
+    ])
+      expect(formulaWithoutDelimiters(wrapped), wrapped).toBe(cases);
+    expect(decodeBlock({ type: "formula", text: `$${cases}$`, box: null, caption: null }).text).toBe(cases);
+  });
+
+  it("keeps two pieces, a bare formula and a text line as they are", () => {
+    for (const latex of [r`$a$ = $b$`, r`\(a\) + \(b\)`, r`x^2 + 1`, "$", r`\$5`])
+      expect(formulaWithoutDelimiters(latex), latex).toBe(latex);
+    expect(decodeBlock({ type: "text", text: "$x$", box: null, caption: null }).text).toBe("$x$");
   });
 });

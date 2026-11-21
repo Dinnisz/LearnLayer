@@ -36,6 +36,8 @@ export interface FastTranscriptionServices {
   timing?(entry: FastTiming): void;
   /** A reading set aside, by the name of the check it failed («agrees», «dropsFormula»…): never its text. */
   setAside?(check: string): void;
+  /** Why the renderer can't draw `latex` («Expected 'EOF', got '&'»), for that log; null when it can. */
+  typesetError?(latex: string): string | null;
 }
 
 /** One try of the fast model, timed from the request: when its first word came and when it ended. */
@@ -247,8 +249,9 @@ export class FastTranscriptionReader {
           // Why, for the timings' log: the check's name and, for maths that can't be drawn, only its commands.
           const math = found ? (this.services.untypesetMath?.(found) ?? null) : null;
           const commands = [...new Set((math ?? "").match(/\\[A-Za-z]+/g) ?? [])].join(" ");
+          const why = math !== null ? (this.services.typesetError?.(math) ?? "") : "";
           this.services.setAside?.(
-            !found ? "unreadable" : math !== null ? `untypesetMath ${commands}`.trim() : "isUsable",
+            !found ? "unreadable" : math !== null ? `untypesetMath ${commands} ${why}`.trim() : "isUsable",
           );
           throw new Error("The fast reading had no question in it.");
         }

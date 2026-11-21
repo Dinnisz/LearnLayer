@@ -33,7 +33,7 @@ import { FastTranscription } from "@core/prompts/problemPrompt";
 import { SolutionProvider } from "@core/problems/solutionProvider";
 import { TutorLanguage } from "@core/problems/solutionRequest";
 import { decodeTextHelp, TextHelpProvider, type TextHelp } from "@core/problems/textHelp";
-import { untypesetMath } from "../components/Math";
+import { typesetError, untypesetMath } from "../components/Math";
 import { appConfig, dataFiles, invoke, isTauri, session, streamingFetch } from "../native";
 import { fittedJPEGs } from "./pictures";
 
@@ -163,6 +163,7 @@ export function fastReader(): FastTranscriptionReader {
     untypesetMath: (found) => untypesetMath(found.blocks),
     timing: (entry) => void appendTiming(entry),
     setAside: (check) => void appendTiming({ setAside: check }),
+    typesetError: (latex) => typesetError(latex),
   });
   return fast;
 }
