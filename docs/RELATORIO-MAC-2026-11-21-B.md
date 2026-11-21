@@ -63,7 +63,7 @@ direita (B-03).
 
 ## Falta
 
-1. **Por decidir (Dinis):** a cor `second` das figuras é laranja, como no Swift (`IllustrationView.swift:511`).
+1. **Decidido (Dinis, 2026-11-21):** a cor `second` das figuras, laranja no Swift (`IllustrationView.swift:511`), passa a branco a 60 %, com os traços tracejados (`ui/figures/IllustrationView.tsx`).
    Proposta: branco a 60 %, tracejado (DECISOES).
 2. Um passo mostrou o quadro de sinais achatado numa linha de texto (Q14, passo 2).
 3. O índice `x0` perdeu-se numa legenda da coluna Fórmulas.
