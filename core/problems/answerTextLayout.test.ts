@@ -97,3 +97,10 @@ describe("a short sentence with maths in it", () => {
       expect(AnswerTextLayout.isProseLine(line), line).toBe(false);
   });
 });
+
+describe("an answer written as LaTeX with no command in it", () => {
+  it("is typeset, so its powers are not shown as carets", () => {
+    expect(laidOut("(x-3)^2+y^2+z^2=45")).toEqual([{ kind: "latex", line: "(x-3)^2+y^2+z^2=45" }]);
+    expect(proseLines(laidOut("x = 3 ou x = -1"))).toEqual(["x = 3 ou x = -1"]);
+  });
+});

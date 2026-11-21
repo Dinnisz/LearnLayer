@@ -111,7 +111,9 @@ export const AnswerTextLayout = {
   pieces(text: string): AnswerPiece[] {
     const trimmed = text.trim();
     if (trimmed === "") return [];
-    if (trimmed.includes("\\") || trimmed.includes("^{") || trimmed.includes("_")) {
+    // «(x-3)^2+y^2+z^2=45», an answer the model wrote as LaTeX with no command in it, is maths too: it was shown with
+    // its carets (Mac report B, MatA 2026 4.2).
+    if (trimmed.includes("\\") || trimmed.includes("^{") || trimmed.includes("_") || /\^[0-9A-Za-z]/u.test(trimmed)) {
       // Each `\\` row on its own line; a row of words with only plain maths between them is written out, the rest
       // stays typeset.
       return latexRows(undoubledCommands(trimmed)).flatMap((row) => {
