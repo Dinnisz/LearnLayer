@@ -243,7 +243,15 @@ export class FastTranscriptionReader {
       return await this.services.cache.script(key, async () => {
         const content = await this.reply(images);
         const found = transcriptionFromContent(content);
-        if (!found || !this.isKeepable(found)) throw new Error("The fast reading had no question in it.");
+        if (!found || !this.isKeepable(found)) {
+          // Why, for the timings' log: the check's name and, for maths that can't be drawn, only its commands.
+          const math = found ? (this.services.untypesetMath?.(found) ?? null) : null;
+          const commands = [...new Set((math ?? "").match(/\\[A-Za-z]+/g) ?? [])].join(" ");
+          this.services.setAside?.(
+            !found ? "unreadable" : math !== null ? `untypesetMath ${commands}`.trim() : "isUsable",
+          );
+          throw new Error("The fast reading had no question in it.");
+        }
         return found;
       });
     } catch {

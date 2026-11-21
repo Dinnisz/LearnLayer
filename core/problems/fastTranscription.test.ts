@@ -427,3 +427,24 @@ describe("a reading set aside", () => {
     expect(checks.every((check) => check === "agrees")).toBe(true);
   });
 });
+
+describe("a reply that can't be kept", () => {
+  it("is logged as unreadable, or by the commands of the maths that can't be drawn", async () => {
+    const checks: string[] = [];
+    const reader = (reply: string, untypeset: string | null) =>
+      new FastTranscriptionReader({
+        cache: new DiskCache<QuestionTranscription>("fast-questions.json", 200, memoryFiles()),
+        isAvailable: () => true,
+        client: () => {
+          throw new Error("no network in tests");
+        },
+        fetcher: async () => reply,
+        untypesetMath: () => untypeset,
+        setAside: (check) => checks.push(check),
+      });
+    const picture = () => [new TextEncoder().encode(`picture-${Math.random()}`)];
+    expect(await reader("not json at all", null).transcription(picture())).toBeNull();
+    expect(await reader(fastReply, String.raw`\weird{x} + \frac{1}{2} \weird`).transcription(picture())).toBeNull();
+    expect(checks).toEqual(["unreadable", String.raw`untypesetMath \weird \frac`]);
+  });
+});
