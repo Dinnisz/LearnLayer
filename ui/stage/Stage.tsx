@@ -39,6 +39,7 @@ import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
 import { AnswerLines, AnswerTextLayout } from "@core/problems/answerTextLayout";
+import { PlaceholderMath } from "@core/problems/placeholderMath";
 import { LessonEvidence } from "@core/lesson/lessonEvidence";
 import { Variant } from "@core/problems/problemVariant";
 import { FastTranscriptionReader } from "@core/problems/fastTranscription";
@@ -2287,15 +2288,20 @@ function StepCard({
             <h4>
               <MathText text={card.title} />
             </h4>
-            {detailed && card.latex.trim() !== "" && !NoteMath.formulaRepeats(card.latex, card.note ?? "") && (
-              <StepFormula
-                part={part}
-                index={index}
-                latex={ExamNotation.trigInLatex(card.latex, session.notationLanguage)}
-                advanced={advanced}
-                language={session.notationLanguage}
-              />
-            )}
+            {/* A formula with a «?» where a value should be is never drawn: the stronger model writes it again
+                (`PlaceholderMath`); «\frac{6 - (-?)}{50}» stood there while it did (Mac report B, EO 3.2.9). */}
+            {detailed &&
+              card.latex.trim() !== "" &&
+              !NoteMath.formulaRepeats(card.latex, card.note ?? "") &&
+              !PlaceholderMath.inLatex(card.latex) && (
+                <StepFormula
+                  part={part}
+                  index={index}
+                  latex={ExamNotation.trigInLatex(card.latex, session.notationLanguage)}
+                  advanced={advanced}
+                  language={session.notationLanguage}
+                />
+              )}
             {open && card.branches && card.branches.length > 0 && (
               <div className="stage-branches">
                 {card.branches.map((branch, position) => (
