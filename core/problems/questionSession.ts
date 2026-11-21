@@ -97,8 +97,12 @@ export interface SessionServices {
     topicText: string;
     signal: AbortSignal;
   }): Promise<Illustration>;
-  /** The language the app writes into a drawing ("Portuguese (Portugal)"). */
-  language?(): string;
+  /**
+   * The tutor's language for `question` ("Portuguese (Portugal)"): Settings' choice, or the question's own when Settings
+   * follows the system. A Portuguese exam on an English Mac is answered, drawn and checked in Portuguese (Mac report B:
+   * the check took every Portuguese answer for a mixed one and had the stronger model write it again).
+   */
+  language?(question?: string): string;
   /** Haiku's call: would a graph or a diagram make this clearer (VisualAidProvider)? */
   visualAid?(request: { groupText: string; subject: string; part: Part; signal: AbortSignal }): Promise<VisualAid>;
 }
@@ -971,7 +975,7 @@ export class QuestionSession {
     }
     // Written partly in another language than the tutor's (titles in Portuguese under English notes): the stronger
     // model writes it again, in one language. Only with the tutor's language known (Settings, `services.language`).
-    const tutor = this.services.language?.();
+    const tutor = this.services.language?.(this.question.groupText);
     this.languageMismatch =
       tutor !== undefined &&
       !this.solvedByStrongerModel &&
@@ -1492,7 +1496,7 @@ ${part.label}`,
   }
 
   private get drawingLanguage(): string {
-    return this.services.language?.() ?? "Portuguese (Portugal)";
+    return this.services.language?.(this.question.groupText) ?? "Portuguese (Portugal)";
   }
 
   /** The text of this item and part, for deciding whether a curve explains it. */

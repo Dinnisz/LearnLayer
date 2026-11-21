@@ -68,7 +68,7 @@ import { SpaceFigureView } from "../figures/SpaceFigureView";
 import { StatementQuotes } from "@core/problems/statementQuotes";
 import { describePart, TextHelpContext } from "@core/problems/textHelp";
 import {
-  drawingLanguage,
+  answerLanguage,
   fastReader,
   illustrationProvider,
   solutionProvider,
@@ -146,9 +146,10 @@ export function sessionServices(): SessionServices {
         return null;
       }
     })(),
-    illustrate: (request) => illustrationProvider().illustration({ ...request, language: drawingLanguage() }),
+    illustrate: (request) =>
+      illustrationProvider().illustration({ ...request, language: answerLanguage(request.groupText) }),
     visualAid: ({ groupText, subject, part, signal }) => visualAidProvider().aid(groupText, subject, part, signal),
-    language: drawingLanguage,
+    language: (question) => answerLanguage(question),
   };
 }
 
@@ -207,7 +208,7 @@ async function prepare(
       page: question.pageIndex,
       concepts: [ConceptSlug.make(question.text)],
       kind: "exercise",
-      language: drawingLanguage(),
+      language: answerLanguage(question.text),
       explanationJSON: null,
       area: ConceptSlug.area(""),
     }),
