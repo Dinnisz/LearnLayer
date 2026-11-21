@@ -1,0 +1,83 @@
+# Relatório do teste ao vivo no Mac, parte B (2026-11-21)
+
+Ramo `fix/mac-live-test`, a partir de `origin/main`. App instalada com `scripts/install-local-mac.sh` (Debug,
+`~/Applications/LearnLayer Desktop.app`, «LearnLayer Local Signing», `--identifier si.learnlayer.LearnLayer.Desktop`,
+`config.json` com o servidor de teste). Testado com ⌥-cliques sintéticos (CGEvent) no Pré-visualização, em exames
+reais (MatA 2026, CDI) e numa versão só em imagem de três páginas da MatA (para a transcrição rápida).
+Capturas em `docs/capturas-mac/B-*.png`. Nenhuma mostra o email nem dados pessoais.
+
+Verificação: `npm test` (2050 testes), `npm run lint`, `npm run typecheck`, `cargo fmt --check`,
+`cargo clippy --all-targets -D warnings` e `cargo test` passam. Nenhum teste foi enfraquecido. Os prompts não mudaram.
+
+## Corrigido (antes → depois)
+
+| # | Antes | Depois | Commit |
+|---|---|---|---|
+| I3 | Abrir o palco, clicar nele ou carregar numa tecla tornava a LearnLayer a app ativa, e a barra de menus do Pré-visualização desaparecia | O palco é uma `NSPanel` que não ativa a app (`_setPreventsActivation:`); o Pré-visualização continua ativo ao abrir, ao clicar, ao escrever e no Esc (B-01) | 654296d, 645e956 |
+| I4 | O primeiro clique no palco ou na pílula perdia-se | `accept_first_mouse`: um clique abre a pista | 654296d |
+| M1 | Sem texto do microfone e do reconhecimento de fala no Info.plist | Textos acrescentados | d461313 |
+| M2 | A app instalada ia ao site de produção | `scripts/install-local-mac.sh` compila, assina, instala, escreve o `config.json` do servidor de teste e fecha a app Swift (os dois ⌥-cliques respondiam) | aea92f8 |
+| Palco | As escolhas apareciam por baixo da pergunta enquanto ela voava (B-02) | As escolhas só aparecem quando a pergunta pousa (B-06) | 8fedc38 |
+| Resposta | Frase escrita em LaTeX mostrada como letras em itálico | As palavras vão para `\text{}` e ficam direitas; também uma frase curta com matemática (`I é falsa: f′ só muda…`) | f1886f6, d83adda |
+| Figura | A leitura da figura mostrava LaTeX cru (B-05) | O LaTeX passa a texto legível | 77d7410 |
+| Lição | Muitos anéis à volta de valores sozinhos | Um valor sozinho numa pergunta legível fica com as letras a azul (B-04); o anel com nota mantém-se | d9ee754 |
+| Transcrição | Num exame digitalizado, o texto do Live Text do Pré-visualização («e2x-x», «domínio R») ia ao modelo como texto e o palco mostrava-o partido (B-08) | Matemática colada pelo OCR conta como achatada: vai a imagem, e o palco mostra a imagem até chegar a transcrição | c64af00 |
+| Transcrição | Uma fórmula em bloco embrulhada em `$…$` era posta de lado (`untypesetMath`) e a pergunta ficava sem fórmula | Os delimitadores à volta do bloco inteiro saem; a fórmula desenha-se | 7eabe09 |
+| Fórmulas | Funções por ramos (`cases`) com frações pequenas | Em bloco usa `dcases`: frações em tamanho normal (B-07) | ef96633 |
+| Fórmulas | Legenda com uma seta pendurada («f″ > 0 ⇒» / «concavidade para cima») | Uma frase a que a fórmula chega por uma seta ou relação fica na fórmula | 610f23f |
+| Plano | Sem limite vindo do servidor, mostrava os 30 créditos do plano grátis | Mostra a mesma situação com a quantidade do plano atual | 74c1e37 |
+
+ℝ, expoentes e frações na transcrição rápida do exame digitalizado: vistos certos ao vivo (B-07).
+
+## Medido
+
+**Palco (I1):** abre em ~0,5 s depois do ⌥-clique (antes 1,3–2,0 s). A imagem da janela e o texto da
+Acessibilidade são lidos ao mesmo tempo, e cada tempo fica no log (5780d9a).
+
+**Transcrição rápida** (registo novo em `~/Library/Application Support/LearnLayer Desktop/model-timings.jsonl`, 1eb1f38):
+pedido → primeira palavra → fim, com o modelo e o fornecedor que serviram. O modelo foi qwen3.8-flash servido pela
+Alibaba, com uma imagem de 36 KB.
+
+| Tentativa | 1.ª palavra | Fim |
+|---|---|---|
+| 1 | 4,4 s | 7,5 s |
+| 2 | 3,8 s | 8,1 s |
+| 3 | 3,2 s | 5,8 s |
+| 4 | 3,1 s | 5,0 s |
+| 5 | 4,2 s | 5,6 s |
+
+Do ⌥-clique à pergunta tipografada no palco: ~11 s no exame digitalizado. A primeira resposta foi posta de lado
+(`dropsFormula`) e a segunda ficou. O log diz agora porque uma resposta foi posta de lado: o nome da verificação, os
+comandos que não se desenham e o erro do KaTeX, sem o texto da pergunta (0f5865c, 8d460d4, ee451b7).
+
+**Lição:** destaque no cartão e letras a azul. Não vi anéis.
+
+**Q14 (gráfico, quadro de sinais):** matemática certa. O quadro de sinais está na coluna Fórmulas e a resposta está
+direita (B-03).
+
+## Descobertas
+
+- **Keychain em builds locais:** cada build novo pede outra vez a palavra-passe da sessão. Com um certificado que não
+  é da Apple, o «Permitir sempre» fica preso ao `cdhash` desse build. Com Developer ID isto não acontece (ver DECISOES).
+- **Build instalado durante o pedido do Keychain:** o ⌥-clique só voltou a funcionar depois de reiniciar a app.
+
+## Falta
+
+1. **Por decidir (Dinis):** a cor `second` das figuras é laranja, como no Swift (`IllustrationView.swift:511`).
+   Proposta: branco a 60 %, tracejado (DECISOES).
+2. Um passo mostrou o quadro de sinais achatado numa linha de texto (Q14, passo 2).
+3. O índice `x0` perdeu-se numa legenda da coluna Fórmulas.
+4. ⌥-clique inativo quando a app arranca durante o pedido do Keychain: tratar ou avisar.
+5. Não testado: geometria 3D e circuito ao vivo. O tempo foi para a transcrição.
+6. I2 (fundo quase opaco): não mexi nesta parte.
+7. A correção do PlanPane não tem teste.
+
+## Custo
+
+~0,15 USD (estimativa; a app mostra créditos):
+- 1 resolução + verificação
+- 1 lição com voz
+- a resolução da Q14
+- ~5 transcrições rápidas
+
+Total do projeto ~0,50 USD (`docs/CUSTOS.md`).
