@@ -56,3 +56,28 @@ describe("FlattenedMath", () => {
     expect(looksFlattened(text)).toBe(false);
   });
 });
+
+describe("maths glued to a sentence (a reading app's own text recognition)", () => {
+  it("spots Preview's reading of a scanned piecewise function", () => {
+    const preview = [
+      "2. Seja f a função, de domínio R, definida por (4-e3-x(x+1)-283",
+      "e*-3 -1",
+      "x2-9 se x ≤ 3 se x > 3 Resolva os itens 2.1., 2.2. e 2.3. sem recorrer à calculadora.",
+    ];
+    expect(looksFlattened(preview.join("\n"))).toBe(true);
+    for (const line of preview) expect(looksFlattened(line), line).toBe(true);
+    expect(looksFlattened("Seja f uma função de domínio R e contínua.")).toBe(true);
+  });
+
+  it("leaves typed maths and prose alone", () => {
+    for (const text of [
+      "Um corpo de massa 2 kg move-se a 3 m/s. Qual é a sua energia cinética?",
+      "Calcule 2*x + 3 para x = 4.",
+      "A resistência R2 está em série com R3.",
+      "Seja f(x) = e^(3-x) e g(x) = x^2 - 9.",
+      "O ponto R pertence à reta.",
+      "Exercício 3: resolve a equação.",
+    ])
+      expect(looksFlattened(text), text).toBe(false);
+  });
+});

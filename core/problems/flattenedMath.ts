@@ -46,6 +46,23 @@ export function lineLooksFlattened(line: string): boolean {
   return false;
 }
 
+/**
+ * Marks of lost layout that show even inside a line of prose (a reading app's own text recognition, as Preview gives
+ * it for a scanned page, glues the formula to the sentence): «e3-x» for e^{3−x}, «x2-9» for x²−9, «e*-3» (the
+ * exponent read as a star), and «domínio R» for ℝ. Mac report B: «(4-e3-x(x+1)-283» was shown as the question.
+ */
+function hasGluedMath(line: string): boolean {
+  // e with its exponent laid flat: «e3-x», «e-x2».
+  if (/(?<![A-Za-zÀ-ÿ])e\d+[-+−][a-z](?![a-z])/.test(line) || /(?<![A-Za-zÀ-ÿ])e-[a-z]\d/.test(line)) return true;
+  // A letter, a square laid flat and a number: «x2-9», «x2+1».
+  if (/(?<![A-Za-zÀ-ÿ0-9])[a-z]\d[-+−]\d/.test(line)) return true;
+  // An exponent read as a star: «e*-3». A star between factors («2*x») is typed maths, not this.
+  if (/(?<![A-Za-zÀ-ÿ])[a-z]\*[-+−]\d/.test(line)) return true;
+  // The set of real numbers lost its double strokes: «de domínio R», «domain R», «x ∈ R».
+  if (/(?:dom[íi]nio|domain|conjunto)\s+R\b|∈\s*R\b/.test(line)) return true;
+  return false;
+}
+
 export function looksFlattened(text: string): boolean {
   if (Array.from(text).some((character) => structuralSigns.has(character))) return true;
   // `split(whereSeparator:)` leaves out empty pieces; a line of spaces is kept, and trims to "".
@@ -54,6 +71,7 @@ export function looksFlattened(text: string): boolean {
     .filter((line) => line !== "")
     .map((line) => line.replace(/^[ \t]+|[ \t]+$/g, ""));
   if (lines.some(lineLooksFlattened)) return true;
+  if (lines.some(hasGluedMath)) return true;
   // A PDF's text layer puts each piece of a display formula on a line of its own («n», «k=1», «k», «2»): the run
   // of lines with no word of prose, read as one line.
   let pieces: string[] = [];
