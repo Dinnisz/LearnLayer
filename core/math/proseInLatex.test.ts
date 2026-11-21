@@ -25,3 +25,12 @@ describe("words of a sentence inside LaTeX", () => {
       expect(uprightProse(latex)).toBe(latex);
   });
 });
+
+describe("an environment's name", () => {
+  it("is left as it is, so the environment can be drawn", () => {
+    const aligned = String.raw`\begin{aligned} &\text{a. } i_1 = 60\text{ mA} \\ &\text{b. } V_{AB} = 9\text{ V} \end{aligned}`;
+    expect(uprightProse(aligned)).toBe(aligned);
+    const table = String.raw`\begin{array}{c|cccc} x & 0 & & 2 \end{array}`;
+    expect(uprightProse(table)).toBe(table);
+  });
+});

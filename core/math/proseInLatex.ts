@@ -10,9 +10,12 @@ const mathNames = new Set(
   ).split(" "),
 );
 
-/** Already upright or a font of its own: left as it is. */
+/**
+ * Already upright or a font of its own, or an environment's name and columns: left as it is. «\begin{aligned}» with
+ * its name in \text{} could not be drawn, and an answer showed «begin aligned» as words (Mac report B, EO 3.2.9).
+ */
 const protectedGroup =
-  /\\(?:text|textrm|textbf|textit|mathrm|mathbf|mathbb|mathcal|mathit|mathsf|operatorname|mbox)\s*\{[^{}]*\}/g;
+  /\\(?:text|textrm|textbf|textit|mathrm|mathbf|mathbb|mathcal|mathit|mathsf|operatorname|mbox)\s*\{[^{}]*\}|\\begin\s*\{[^{}]*\}(?:\{[^{}]*\})?|\\end\s*\{[^{}]*\}/g;
 
 const wordPattern = /(?<![\\A-Za-zÀ-ÖØ-öø-ÿ])[A-Za-zÀ-ÖØ-öø-ÿ]+(?![A-Za-zÀ-ÖØ-öø-ÿ{])/g;
 /** What may stand between two words of one run: spaces, LaTeX's spaces, a comma. */
