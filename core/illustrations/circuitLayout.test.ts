@@ -46,6 +46,53 @@ describe("CircuitPlacement", () => {
     });
   });
 
+  /** Mac report B, EO sheet 3.2.9: the model drew a branch's corners as nodes joined by wires; seven nodes. */
+  it("a board whose corners are nodes joined by wires has no part on another and no wire through a node", () => {
+    const spec = circuit(`{"netlist": {"terminals": ["A", "B"], "components": [
+      {"id": "V2", "kind": "battery", "from": "A", "to": "M", "value": 5},
+      {"id": "V3", "kind": "battery", "from": "M", "to": "B", "value": 4},
+      {"id": "w1", "kind": "wire", "from": "A", "to": "TL", "value": 0},
+      {"id": "V1", "kind": "battery", "from": "TL", "to": "TR", "value": 6},
+      {"id": "R2", "kind": "resistor", "from": "TR", "to": "B", "value": 50},
+      {"id": "w2", "kind": "wire", "from": "A", "to": "BL", "value": 0},
+      {"id": "R1", "kind": "resistor", "from": "BL", "to": "BR", "value": 100},
+      {"id": "w3", "kind": "wire", "from": "BR", "to": "M", "value": 0}]}}`);
+    const layout = CircuitLayouts.make(spec);
+    const centres = [...layout.bodies.values()].map((body) => body.center);
+    expect(centres).toHaveLength(5);
+    centres.forEach((c, i) => {
+      for (const d of centres.slice(i + 1)) expect(Math.hypot(c.x - d.x, c.y - d.y)).toBeGreaterThan(0.5);
+    });
+    // The nodes a wire joins are one place; the others are apart, and no path runs through one it does not join.
+    expect(layout.nodes.get("TL")).toEqual(layout.nodes.get("A"));
+    const places = [...new Set([...layout.nodes.values()].map((p) => `${p.x},${p.y}`))];
+    expect(places).toHaveLength(4);
+    // R1 runs beside V2: its label goes on its free side, not over V2.
+    const sides = CircuitLayouts.labelSides(layout);
+    const r1 = layout.bodies.get("R1")!.center;
+    const v2 = layout.bodies.get("V2")!.center;
+    expect(sides.get(r1.x < v2.x ? "R1" : "V2")).toBe("left");
+    expect(sides.get("R2")).toBe("right");
+    // A has wires to its left, right and below; B to its left and above: each letter goes where no wire is.
+    expect(CircuitLayouts.terminalSide(layout, "A")).toBe("above");
+    expect(CircuitLayouts.terminalSide(layout, "B")).toBe("right");
+    for (const [id, points] of layout.routes) {
+      const item = spec.components.find((component) => component.id === id)!;
+      const ends = [layout.nodes.get(item.from)!, layout.nodes.get(item.to)!];
+      for (const [x, y] of places.map((p) => p.split(",").map(Number) as [number, number])) {
+        if (ends.some((e) => Math.hypot(e.x - x, e.y - y) < 1e-9)) continue;
+        points.slice(1).forEach((point, index) => {
+          const start = points[index]!;
+          const onX = Math.abs(start.x - x) < 1e-9 && Math.abs(point.x - x) < 1e-9;
+          const onY = Math.abs(start.y - y) < 1e-9 && Math.abs(point.y - y) < 1e-9;
+          const between = (u: number, v: number, w: number) => w > Math.min(u, v) + 1e-9 && w < Math.max(u, v) - 1e-9;
+          expect(onX && between(start.y, point.y, y), id).toBe(false);
+          expect(onY && between(start.x, point.x, x), id).toBe(false);
+        });
+      }
+    }
+  });
+
   it("six nodes are laid out quickly", () => {
     const spec = circuit(`{"components": [
       {"id": "B1", "kind": "battery", "from": "f", "to": "a", "value": 9},

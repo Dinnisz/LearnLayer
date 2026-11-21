@@ -10,6 +10,7 @@ import { QuestionPages } from "./questionPages";
 import type { ExamQuestion } from "./questionDetector";
 import { QuestionSession, QuestionSessionRules } from "./questionSession";
 import { SolutionProvider, type SolverServices } from "./solutionProvider";
+import { TutorLanguage } from "./solutionRequest";
 import { framedTestPage } from "../testing/testPages";
 import { questionsOn } from "./questionDetector";
 
@@ -318,6 +319,28 @@ describe("QuestionSession solving", () => {
     expect(rightCalls.solves).toBe(1);
   });
 
+  it("does not confirm a step formula with a «?» where a value should be (EO 3.2.9)", async () => {
+    const placeholder = () =>
+      decodeProblemSolution({
+        subject: "Física",
+        parts: [
+          {
+            label: "1",
+            asks: "i?",
+            hint: "h",
+            steps: [],
+            answer: { text: "i = 60 mA", expression: null },
+            cards: [{ title: "Malha", note: null, latex: String.raw`i_1 = \frac{6 - (-?)}{50}` }],
+          },
+        ],
+        checks: [{ kind: "equal", left: "2 + 2", right: "4" }],
+      });
+    const { session: shown, calls } = session(question("1", "1. Determine a corrente.", ["1"]), placeholder, "Física");
+    shown.choose("hint");
+    await until(() => shown.state.kind === "ready" && calls.solves >= 2 && !shown.isConfirming);
+    expect(calls.solves).toBe(2);
+  });
+
   it("checks the student's attempt numerically, and waits for confirmation before saying it differs", async () => {
     const solution = () =>
       decodeProblemSolution({
@@ -540,3 +563,23 @@ describe("QuestionSession similar question", () => {
 });
 
 type ModelClientStandIn = ReturnType<SolverServices["client"]>;
+
+describe("the tutor's language on a Mac set to English", () => {
+  it("follows a Portuguese question, for the notation and the drawings and for the language check", () => {
+    const asked: (string | undefined)[] = [];
+    const english = (text?: string) => {
+      asked.push(text);
+      return TutorLanguage.promptName(TutorLanguage.forQuestion(null, ["en-GB"], text ?? null));
+    };
+    const q = question("1", "Determine o valor de f(2) sabendo que a função f é contínua em todo o seu domínio.", [
+      "1",
+    ]);
+    const solver = provider(() => decodeProblemSolution(mockSolution)!);
+    const portuguese = new QuestionSession(
+      { question: q },
+      { provider: solver.provider, config: () => "cheapFirst", subject: null, language: english },
+    );
+    expect(portuguese.notationLanguage).toBe("Portuguese (Portugal)");
+    expect(asked).toContain(q.groupText);
+  });
+});

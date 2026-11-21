@@ -7,7 +7,7 @@
 // figures from the page's paths (`VectorPage`); on Windows that comes with the figures (phase 6), and until then the
 // stage crops the figure from the PDF's own rendering, as the reader does — never from the screen.
 
-import { linesOf, Rects, selectionBounds, selectionIn, type PageText, type Rect } from "../pdf/page";
+import { characterAt, linesOf, Rects, selectionBounds, selectionIn, type PageText, type Rect } from "../pdf/page";
 import { headingBounds, questionsOn, type ExamQuestion } from "../problems/questionDetector";
 import { negatedRelations, normalizeText } from "../problems/textNormalizer";
 import type { PassageLine } from "../problems/passage";
@@ -38,7 +38,7 @@ function charactersTouching(page: PageText, rect: Rect): string {
       box.y < rect.y + rect.height &&
       rect.y < box.y + box.height
     )
-      text += page.text[index]!;
+      text += characterAt(page.text, index);
   });
   return text;
 }
@@ -579,6 +579,10 @@ export const PDFQuestionReading = {
     // The last question ends where the paper does ("FIM", "COTAÇÕES"), not at the marking table under it.
     const end = page ? PDFQuestionReading.endMarkTop(page, top) : null;
     if (end !== null && end > bottom) bottom = end + 2;
+    // A worksheet's printed solution under the question («Solução do problema 3.2.9») is not part of it: it gave the
+    // answers away in the crop and in the text sent to the model (Mac report B, EO sheet).
+    const solution = page ? PDFQuestionReading.solutionMarkTop(page, top) : null;
+    if (solution !== null && solution > bottom) bottom = solution + 2;
     const sameColumn = all.filter((other) => Math.abs(minX(other.labelBounds) - minX(label)) < 60);
     let right = Math.max(
       maxX(question.bounds),
@@ -672,6 +676,19 @@ export const PDFQuestionReading = {
     let found: number | null = null;
     for (const match of page.text.matchAll(
       /^[ \t]*(FIM|Fim|FIM DA PROVA|COTAÇÕES|Cotações|END OF TEST|END OF EXAM|THE END)[ \t]*$/gmu,
+    )) {
+      const start = match.index + match[0].indexOf(match[1]!);
+      const box = selectionBounds(page, start, match[1]!.length);
+      if (box && maxY(box) < top) found = Math.max(found ?? -Infinity, maxY(box));
+    }
+    return found;
+  },
+
+  /** The top of the first printed solution heading under `top` on `page` («Solução do problema 3.2.9», «Resolução»). */
+  solutionMarkTop(page: PageText, top: number): number | null {
+    let found: number | null = null;
+    for (const match of page.text.matchAll(
+      /^[ \t]*(Soluç(?:ão|ões)|Resoluç(?:ão|ões)|Solutions?)(?=[ \t:.]|$)[^\n]{0,40}$/gmu,
     )) {
       const start = match.index + match[0].indexOf(match[1]!);
       const box = selectionBounds(page, start, match[1]!.length);

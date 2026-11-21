@@ -4,6 +4,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import WebKit
 
 /// `nil` stays `nil`; anything else becomes a JSON string Rust owns until it calls `ll_free`.
 func jsonString(_ value: Any?) -> UnsafeMutablePointer<CChar>? {
@@ -70,6 +71,57 @@ public func llConfigureOverlay(_ window: UnsafeMutableRawPointer?) {
         nsWindow.hasShadow = false
         nsWindow.isOpaque = false
         nsWindow.backgroundColor = .clear
+    }
+}
+
+/// The stage as the Swift app's `StagePanel`: a panel that takes the keyboard without making LearnLayer the active
+/// app, so the app below keeps its menu bar and ⌘-Tab place (I3 of the Mac report). The window Tauri made is turned
+/// into this panel class in place, the way tauri-nspanel does it.
+final class StagePanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+@_cdecl("ll_make_stage_panel")
+public func llMakeStagePanel(_ window: UnsafeMutableRawPointer?) {
+    guard let window else { return }
+    let nsWindow = Unmanaged<NSWindow>.fromOpaque(window).takeUnretainedValue()
+    onMain {
+        guard !(nsWindow is StagePanel) else { return }
+        object_setClass(nsWindow, StagePanel.self)
+        nsWindow.styleMask.insert(.nonactivatingPanel)
+        // The style bit set after the window exists does not reach the window server: a click on the stage still made
+        // LearnLayer the active app (Mac report B). AppKit's own switch for it, when this macOS has it.
+        let prevents = NSSelectorFromString("_setPreventsActivation:")
+        if nsWindow.responds(to: prevents) {
+            typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
+            unsafeBitCast(nsWindow.method(for: prevents), to: Setter.self)(nsWindow, prevents, true)
+        }
+        if let panel = nsWindow as? NSPanel {
+            panel.becomesKeyOnlyIfNeeded = false
+            panel.isFloatingPanel = true
+            panel.worksWhenModal = true
+        }
+        nsWindow.level = .floating
+        nsWindow.hidesOnDeactivate = false
+    }
+}
+
+/// The keyboard to the stage without activating LearnLayer: key panel, and its web view first responder.
+@_cdecl("ll_take_keyboard")
+public func llTakeKeyboard(_ window: UnsafeMutableRawPointer?) {
+    guard let window else { return }
+    let nsWindow = Unmanaged<NSWindow>.fromOpaque(window).takeUnretainedValue()
+    onMain {
+        nsWindow.makeKeyAndOrderFront(nil)
+        func web(_ view: NSView) -> WKWebView? {
+            if let web = view as? WKWebView { return web }
+            for sub in view.subviews { if let found = web(sub) { return found } }
+            return nil
+        }
+        if let content = nsWindow.contentView, let webView = web(content) {
+            nsWindow.makeFirstResponder(webView)
+        }
     }
 }
 

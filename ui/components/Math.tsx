@@ -20,10 +20,51 @@ const macros: Record<string, string> = {
   "\\cosec": "\\operatorname{cosec}",
 };
 
+/** `cases` as `dcases`, whose branches are set in display style. */
+export const displayCases = (latex: string) =>
+  latex.replace(/\\(begin|end)\{cases\}/g, (_whole, edge: string) => `\\${edge}{dcases}`);
+
+/**
+ * `latex` cleaned up for KaTeX. The Mac's clean-up drops `\begin{array}` and `\hline` because its renderer builds a
+ * table from bare «&» and «\\»; KaTeX needs the environment, so a sign table in a step came out as one line of
+ * plain text (Mac report B, Q14). A formula that is one table keeps it, and its cells are still cleaned up.
+ */
+export function readyForKatex(latex: string): string {
+  const table = /^\s*\\begin\{array\}(\{[^{}]*\})([\s\S]*)\\end\{array\}\s*$/.exec(latex);
+  if (!table || /\\(?:begin|end)\{array\}/.test(table[2]!)) return normalized(latexOperators(latex));
+  const rows = table[2]!.split(/\\hline(?![A-Za-z])/);
+  const body = rows.map((row) => normalized(latexOperators(row))).join(" \\hline ");
+  return `\\begin{array}${table[1]} ${body} \\end{array}`;
+}
+
+/** Why KaTeX can't read `latex` («Expected 'EOF', got '&'»), without the formula; null when it can. */
+export function typesetError(latex: string, display = true): string | null {
+  const ready = readyForKatex(latex);
+  try {
+    katex.renderToString(display ? displayCases(ready) : ready, {
+      displayMode: display,
+      throwOnError: true,
+      macros: { ...macros },
+      strict: "ignore",
+      output: "html",
+    });
+    return null;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return message
+      .replace(/^KaTeX parse error:\s*/u, "")
+      .split(" at position")[0]!
+      .slice(0, 80);
+  }
+}
+
 /** HTML for `latex`, or null when KaTeX can't read it. */
 export function typeset(latex: string, display = false): string | null {
   try {
-    return katex.renderToString(normalized(latexOperators(latex)), {
+    const ready = readyForKatex(latex);
+    // A displayed piecewise formula keeps its fractions full size (`dcases`): in `cases` KaTeX sets each branch in text
+    // style, and «(e^{x−3} − 1)/(x² − 9)» came out small beside the rest (Mac report B).
+    return katex.renderToString(display ? displayCases(ready) : ready, {
       displayMode: display,
       throwOnError: true,
       macros: { ...macros },
@@ -41,7 +82,7 @@ export function typeset(latex: string, display = false): string | null {
  */
 export function typesetInlineDisplay(latex: string): string | null {
   try {
-    return katex.renderToString("\\displaystyle " + normalized(latexOperators(latex)), {
+    return katex.renderToString("\\displaystyle " + readyForKatex(latex), {
       displayMode: false,
       throwOnError: true,
       macros: { ...macros },

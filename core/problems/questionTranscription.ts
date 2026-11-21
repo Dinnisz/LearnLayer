@@ -26,13 +26,38 @@ export interface QuestionTranscription {
 const optionalString = (value: unknown) => (typeof value === "string" ? value : null);
 
 /** One block as the model wrote it: a missing or odd field is empty, the type lower-cased ("text" by default). */
+/**
+ * A formula block's LaTeX without the one pair of maths delimiters round all of it («$f(x) = …$», «\[ … \]»): the
+ * block is maths already, and KaTeX can't read a «$» (Mac report B: the fast model's piecewise function was dropped
+ * for it, and the stage stayed on the crop).
+ */
+export function formulaWithoutDelimiters(latex: string): string {
+  const text = latex.trim();
+  const pairs: [string, string][] = [
+    ["$$", "$$"],
+    ["\\[", "\\]"],
+    ["\\(", "\\)"],
+    ["$", "$"],
+  ];
+  for (const [open, close] of pairs) {
+    if (text.length <= open.length + close.length || !text.startsWith(open) || !text.endsWith(close)) continue;
+    const inner = text.slice(open.length, text.length - close.length);
+    // «$a$ and $b$», «\(a\) + \(b\)»: two pieces, not one wrapped formula.
+    if (inner.includes("$") || inner.includes(open) || inner.includes(close)) return latex;
+    return inner.trim();
+  }
+  return latex;
+}
+
 export function decodeBlock(value: unknown): TranscriptionBlock {
   const record = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   const box =
     Array.isArray(record["box"]) && record["box"].every((item) => typeof item === "number") ? record["box"] : null;
+  const type = (optionalString(record["type"]) ?? "text").toLowerCase();
+  const text = optionalString(record["text"]);
   return {
-    type: (optionalString(record["type"]) ?? "text").toLowerCase(),
-    text: optionalString(record["text"]),
+    type,
+    text: type === "formula" && text !== null ? formulaWithoutDelimiters(text) : text,
     box: box as number[] | null,
     caption: optionalString(record["caption"]),
   };

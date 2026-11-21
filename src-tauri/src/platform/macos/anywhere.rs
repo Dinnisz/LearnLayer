@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Monitor};
@@ -348,10 +348,35 @@ fn read_click(app: &AppHandle, x: f64, y: f64) {
         payload.refused = Some("protected");
         payload.app_name = window.app_name.clone();
     } else {
-        // The picture first: the window's own pixels, so the stage is never in it.
-        let picture = target.as_ref().and_then(|window| native::window_picture(window.number));
+        // The picture and its OCR on their own thread (Vision is the slow part), while Accessibility and Preview's
+        // PDF answer here: the stage opens as soon as the slower of the two is done, not after both in turn.
+        let started = Instant::now();
+        let seen = target.clone();
+        let reading = std::thread::spawn(move || {
+            // The window's own pixels, so the stage is never in it.
+            let picture = seen.as_ref().and_then(|window| native::window_picture(window.number));
+            let pictured = started.elapsed();
+            let lines = picture.as_ref().map(native::ocr_lines).unwrap_or_default();
+            (picture, lines, pictured, started.elapsed())
+        });
+        // ⌥-click on selected text explains that text.
+        payload.selection = native::selection(scale).filter(|selection| on_selection(selection, point.x, point.y));
+        if payload.selection.is_none() {
+            payload.found = native::read_at(x, y, scale);
+        }
+        let accessibility = started.elapsed();
+        let pdf = target
+            .as_ref()
+            .and_then(|window| native::pdf_path(window.pid, x, y))
+            .map(PathBuf::from);
+        payload.pdf_path = pdf.as_ref().map(|path| path.to_string_lossy().into_owned());
+        let documented = started.elapsed();
+        let (picture, lines, pictured, recognised) =
+            reading
+                .join()
+                .unwrap_or((None, Vec::new(), Duration::ZERO, Duration::ZERO));
         if let (Some(window), Some(picture)) = (target.as_ref(), picture.as_ref()) {
-            payload.lines = native::ocr_lines(picture);
+            payload.lines = lines;
             payload.window = Some(WindowPayload {
                 x: window.x * scale,
                 y: window.y * scale,
@@ -361,16 +386,15 @@ fn read_click(app: &AppHandle, x: f64, y: f64) {
                 pixel_height: picture.height,
             });
         }
-        // ⌥-click on selected text explains that text.
-        payload.selection = native::selection(scale).filter(|selection| on_selection(selection, point.x, point.y));
-        if payload.selection.is_none() {
-            payload.found = native::read_at(x, y, scale);
-        }
-        let pdf = target
-            .as_ref()
-            .and_then(|window| native::pdf_path(window.pid, x, y))
-            .map(PathBuf::from);
-        payload.pdf_path = pdf.as_ref().map(|path| path.to_string_lossy().into_owned());
+        // Times only (I1 of the Mac report): where a click's wait goes.
+        eprintln!(
+            "⌥-click timing: picture {} ms, OCR done {} ms, accessibility {} ms, PDF path {} ms, total {} ms",
+            pictured.as_millis(),
+            recognised.as_millis(),
+            accessibility.as_millis(),
+            documented.as_millis(),
+            started.elapsed().as_millis(),
+        );
         keep(Kept { id, picture, pdf });
     }
     // Only counts and the app's name, never the text (`AnywhereLog` in the Swift app).

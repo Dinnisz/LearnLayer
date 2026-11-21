@@ -357,6 +357,20 @@ export const PlanDefaults = {
   proMonthlyCredits: 1_600,
 } as const;
 
+/**
+ * The monthly credits of the plan the student is on, when the server sends no limit with the usage: that plan's offer,
+ * else its default. Plus showed the free plan's 30 (Mac report B). An older server's "paid" is Plus.
+ */
+export function planMonthlyCredits(plans: readonly PlanOffer[], planID: string): number {
+  const id = planID === "paid" ? "plus" : planID;
+  const ids = id === "plus" ? ["plus", "paid"] : [id];
+  const offer = plans.find((plan) => ids.includes(plan.id));
+  if (offer?.monthlyCreditLimit) return offer.monthlyCreditLimit;
+  if (id === "pro") return PlanDefaults.proMonthlyCredits;
+  if (id === "plus") return PlanDefaults.paidMonthlyCredits;
+  return plans.find((plan) => plan.id === "free")?.monthlyCreditLimit ?? PlanDefaults.freeMonthlyCredits;
+}
+
 /** The banner when a credit window is spent (AccountModel.swift `refresh`), else null. */
 export function usageBanner(usage: AccountSnapshot["usage"]): string | null {
   const nearest = nearestWindow(usage);

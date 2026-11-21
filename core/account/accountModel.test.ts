@@ -3,12 +3,20 @@
 // and plan flows of phase 1 against a scripted API.
 
 import { describe, expect, it } from "vitest";
-import { BackendClient, credits, nearestWindow, type AuthTokens, type Fetch } from "../ai/backendClient";
+import {
+  BackendClient,
+  credits,
+  nearestWindow,
+  type AuthTokens,
+  type Fetch,
+  type PlanOffer,
+} from "../ai/backendClient";
 import {
   AccountModel,
   consentToAsk,
   planKey,
   PlanDefaults,
+  planMonthlyCredits,
   usageBanner,
   type Preferences,
   type SessionGateway,
@@ -440,5 +448,34 @@ describe("deviceNameFor", () => {
     expect(deviceNameFor("  ", "windows")).toBe("Windows");
     expect(deviceNameFor("X".repeat(200), "windows")).toHaveLength(80);
     expect(deviceNameFor("MacBook-Air-da-Ana.local", "macos")).toBe("MacBook-Air-da-Ana.local");
+  });
+});
+
+describe("the plan's monthly credits when the server sends no limit", () => {
+  const offer = (id: string, monthlyCreditLimit: number | null): PlanOffer => ({
+    id,
+    name: id,
+    monthlyPriceCents: 0,
+    yearlyPriceCents: null,
+    currency: "EUR",
+    dailyRequestLimit: 0,
+    monthlyRequestLimit: 0,
+    monthlyCostLimitUsdMicros: 0,
+    monthlyCreditLimit,
+  });
+  const plans = [offer("free", 30), offer("plus", 700), offer("pro", 1600)];
+
+  it("is the current plan's, not the free plan's (Mac report B: Plus showed 30)", () => {
+    expect(planMonthlyCredits(plans, "plus")).toBe(700);
+    expect(planMonthlyCredits(plans, "paid")).toBe(700);
+    expect(planMonthlyCredits(plans, "pro")).toBe(1600);
+    expect(planMonthlyCredits(plans, "free")).toBe(30);
+  });
+
+  it("falls back to the plan's default before the plans arrive", () => {
+    expect(planMonthlyCredits([], "plus")).toBe(PlanDefaults.paidMonthlyCredits);
+    expect(planMonthlyCredits([], "pro")).toBe(PlanDefaults.proMonthlyCredits);
+    expect(planMonthlyCredits([offer("plus", null)], "plus")).toBe(PlanDefaults.paidMonthlyCredits);
+    expect(planMonthlyCredits([], "free")).toBe(PlanDefaults.freeMonthlyCredits);
   });
 });

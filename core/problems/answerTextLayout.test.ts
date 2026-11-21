@@ -81,3 +81,41 @@ describe("a written answer laid out in lines", () => {
     expect(AnswerLines.clauses("[0,3]")).toEqual(["[0,3]"]);
   });
 });
+
+describe("a short sentence with maths in it", () => {
+  it("is shown as a sentence, not in the maths' italic", () => {
+    for (const line of [
+      "I é falsa: f′ só muda de sinal em x = −1 e x = 0",
+      "II é falsa: f′ é crescente em [3, +∞[, logo a concavidade é para cima",
+      "The function is not continuous at x = 3",
+    ])
+      expect(AnswerTextLayout.isProseLine(line), line).toBe(true);
+  });
+
+  it("leaves a result written like maths as maths", () => {
+    for (const line of ["x = −1 ou x = 0", "f(3) = −9/2", "arcsen x + arccos x = π/2", "lim f(x) = 1/6"])
+      expect(AnswerTextLayout.isProseLine(line), line).toBe(false);
+  });
+});
+
+describe("an answer written as LaTeX with no command in it", () => {
+  it("is typeset, so its powers are not shown as carets", () => {
+    expect(laidOut("(x-3)^2+y^2+z^2=45")).toEqual([{ kind: "latex", line: "(x-3)^2+y^2+z^2=45" }]);
+    expect(proseLines(laidOut("x = 3 ou x = -1"))).toEqual(["x = 3 ou x = -1"]);
+  });
+});
+
+describe("a plain answer that is one formula", () => {
+  it("is typeset, so its minus is a minus and its letters are the maths' italic", () => {
+    expect(laidOut("x + 3y - 33 = 0")).toEqual([{ kind: "latex", line: "x + 3y - 33 = 0" }]);
+    expect(laidOut("f(3) = −9/2")).toEqual([{ kind: "latex", line: "f(3) = -9/2" }]);
+  });
+
+  it("keeps words, a part label and a lone value as text", () => {
+    for (const text of ["x = 3 ou x = -1", "(B) x + 3y - 33 = 0", "12", "The answer is x = 3"])
+      expect(
+        laidOut(text).map((piece) => piece.kind),
+        text,
+      ).not.toContain("latex");
+  });
+});

@@ -17,6 +17,7 @@ pub const ALLOWED: &[&str] = &[
     "memory.json",
     "onboarding.json",
     "anywhere-log.jsonl",
+    "model-timings.jsonl",
     "cost-ledger.json",
     // Development only: the last Alt-click's reading, written by a dev build's stage to find what went wrong.
     "anywhere-debug.json",

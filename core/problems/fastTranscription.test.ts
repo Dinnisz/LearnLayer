@@ -6,17 +6,24 @@
 
 import { describe, expect, it } from "vitest";
 import { DiskCache, type DataFiles } from "../ai/diskCache";
+import { ModelError, type ModelClient } from "../ai/modelClient";
 import { FastTranscription } from "../prompts/problemPrompt";
 import {
   closedQuestion,
   FastDeadline,
   FastTranscriptionReader,
+  type FastTiming,
   firstWholeQuestion,
   shareOfCorners,
   transcriptionFromContent,
   withLatexEscapesRepaired,
 } from "./fastTranscription";
-import { Transcriptions, type QuestionTranscription } from "./questionTranscription";
+import {
+  decodeBlock,
+  formulaWithoutDelimiters,
+  Transcriptions,
+  type QuestionTranscription,
+} from "./questionTranscription";
 
 const fastReply = JSON.stringify({
   question: [
@@ -355,5 +362,116 @@ describe("a reading that drops a formula", () => {
       blocks: [{ type: "formula", text: "f(x) = x^2", box: null, caption: null }],
     } as unknown as QuestionTranscription;
     expect(Transcriptions.rejection(kept, null, null)).toBeNull();
+  });
+});
+
+describe("the fast model's timings", () => {
+  // A stand-in client: streams the reply in two pieces, or fails with a provider's 503 first.
+  const fakeClient = (served: string, failsFirst: boolean, calls: { count: number }) =>
+    ({
+      complete: async (request: { onContent?: (content: string) => void }) => {
+        calls.count += 1;
+        if (failsFirst && calls.count === 1) throw new ModelError({ kind: "http", status: 503, message: "busy" });
+        request.onContent?.(fastReply.slice(0, 20));
+        request.onContent?.(fastReply);
+        return { content: fastReply, cost: 0, served, provider: "SomeHost" };
+      },
+    }) as unknown as ModelClient;
+
+  const timedReader = (failsFirst: boolean) => {
+    const calls = { count: 0 };
+    const timings: FastTiming[] = [];
+    const reader = new FastTranscriptionReader({
+      cache: new DiskCache<QuestionTranscription>("fast-questions.json", 200, memoryFiles()),
+      isAvailable: () => true,
+      client: ({ sortsByLatency }) => fakeClient(sortsByLatency ? "quick/model" : "any/model", failsFirst, calls),
+      timing: (entry) => timings.push(entry),
+    });
+    return { reader, timings };
+  };
+  const picture = () => [new TextEncoder().encode(`picture-${Math.random()}`)];
+
+  it("records the first word, the end, the model and the provider, and never the question", async () => {
+    const { reader, timings } = timedReader(false);
+    expect(await reader.transcription(picture())).not.toBeNull();
+    expect(timings).toHaveLength(1);
+    const [timing] = timings;
+    expect(timing).toMatchObject({ route: "quickest", outcome: "reply", served: "quick/model", provider: "SomeHost" });
+    expect(timing!.firstWord).not.toBeNull();
+    expect(timing!.end).toBeGreaterThanOrEqual(timing!.firstWord!);
+    expect(JSON.stringify(timing)).not.toContain("circuito");
+  });
+
+  it("records the busy provider and the retry with any provider apart", async () => {
+    const { reader, timings } = timedReader(true);
+    expect(await reader.transcription(picture())).not.toBeNull();
+    expect(timings.map((each) => [each.route, each.outcome])).toEqual([
+      ["quickest", "error"],
+      ["any", "reply"],
+    ]);
+    expect(timings[0]!.firstWord).toBeNull();
+    expect(timings[1]!.served).toBe("any/model");
+  });
+});
+
+describe("a reading set aside", () => {
+  it("is logged by its check's name only", async () => {
+    const checks: string[] = [];
+    const reader = new FastTranscriptionReader({
+      cache: new DiskCache<QuestionTranscription>("fast-questions.json", 200, memoryFiles()),
+      isAvailable: () => true,
+      client: () => {
+        throw new Error("no network in tests");
+      },
+      fetcher: async () => fastReply,
+      setAside: (check) => checks.push(check),
+    });
+    const picture = [new TextEncoder().encode(`picture-${Math.random()}`)];
+    expect(await reader.read(picture, () => "agrees(withReading:), missing 12 30 of 12 30 4 7")).toBeNull();
+    expect(checks.length).toBeGreaterThan(0);
+    expect(checks.every((check) => check === "agrees")).toBe(true);
+  });
+});
+
+describe("a reply that can't be kept", () => {
+  it("is logged as unreadable, or by the commands of the maths that can't be drawn", async () => {
+    const checks: string[] = [];
+    const reader = (reply: string, untypeset: string | null) =>
+      new FastTranscriptionReader({
+        cache: new DiskCache<QuestionTranscription>("fast-questions.json", 200, memoryFiles()),
+        isAvailable: () => true,
+        client: () => {
+          throw new Error("no network in tests");
+        },
+        fetcher: async () => reply,
+        untypesetMath: () => untypeset,
+        setAside: (check) => checks.push(check),
+      });
+    const picture = () => [new TextEncoder().encode(`picture-${Math.random()}`)];
+    expect(await reader("not json at all", null).transcription(picture())).toBeNull();
+    expect(await reader(fastReply, String.raw`\weird{x} + \frac{1}{2} \weird`).transcription(picture())).toBeNull();
+    expect(checks).toEqual(["unreadable", String.raw`untypesetMath \weird \frac`]);
+  });
+});
+
+describe("a formula block wrapped in maths delimiters", () => {
+  const r = String.raw;
+  it("loses the one pair round all of it", () => {
+    const cases = r`f(x) = \begin{cases} 4 & \text{se } x \le 3 \\ 1 & \text{se } x > 3 \end{cases}`;
+    for (const wrapped of [
+      `$${cases}$`,
+      `$$${cases}$$`,
+      r`\[` + cases + r`\]`,
+      r`\(` + cases + r`\)`,
+      ` $ ${cases} $ `,
+    ])
+      expect(formulaWithoutDelimiters(wrapped), wrapped).toBe(cases);
+    expect(decodeBlock({ type: "formula", text: `$${cases}$`, box: null, caption: null }).text).toBe(cases);
+  });
+
+  it("keeps two pieces, a bare formula and a text line as they are", () => {
+    for (const latex of [r`$a$ = $b$`, r`\(a\) + \(b\)`, r`x^2 + 1`, "$", r`\$5`])
+      expect(formulaWithoutDelimiters(latex), latex).toBe(latex);
+    expect(decodeBlock({ type: "text", text: "$x$", box: null, caption: null }).text).toBe("$x$");
   });
 });

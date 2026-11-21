@@ -17,10 +17,11 @@ export interface InPlaceMark {
 export const LessonEvidence = {
   /**
    * How a part is marked where it stands (`zoom`, `underline` and `circle`; any other verb is kept):
-   * - a part of a figure, a lone value ("5%", "1000 €", "x") or a ring with a note: ringed;
-   * - words on a question that reads clearly: their own letters coloured in the accent (`tint`);
-   * - words on one that does not: underlined, never ringed, since a loop round a run of words runs through the letters
-   *   either side of it.
+   * - a part of a figure, or a ring with a note: ringed;
+   * - words or a lone value ("5%", "1000 €", "x") on a question that reads clearly: their own letters coloured in the
+   *   accent (`tint`). Fewer rings: the student's eye goes to the blue letters (Mac report B; the Mac ringed a value);
+   * - on one that does not: a lone value ringed, words underlined (a loop round a run of words runs through the
+   *   letters either side of it).
    */
   inPlaceOp(mark: InPlaceMark, legible: boolean): string {
     if (!["zoom", "underline", "circle"].includes(mark.op) || mark.onStatement) return mark.op;
@@ -28,8 +29,8 @@ export const LessonEvidence = {
     const words = legible ? "tint" : "underline";
     // A box the model drew: a ring stays a ring (it may be on a drawing), anything else is words.
     if (mark.quote === null) return mark.op === "circle" ? "circle" : words;
-    if (LessonEvidence.isSingleValue(mark.quote)) return "circle";
     if (mark.op === "circle" && (mark.note ?? "") !== "") return "circle";
+    if (LessonEvidence.isSingleValue(mark.quote)) return legible ? "tint" : "circle";
     return words;
   },
 

@@ -149,3 +149,16 @@ describe("IllustrationProvider", () => {
     expect(drawn.elements).toEqual([]);
   });
 });
+
+describe("the illustration's cache key", () => {
+  test("differs by the language its caption is written in, so a caption made in English is not kept for Portuguese", async () => {
+    const english = await IllustrationProvider.key("Problema 3.2.9", "3.2.9", "60 mA; 50 mA; 9 V", "English");
+    const portuguese = await IllustrationProvider.key(
+      "Problema 3.2.9",
+      "3.2.9",
+      "60 mA; 50 mA; 9 V",
+      "Portuguese (Portugal)",
+    );
+    expect(english).not.toBe(portuguese);
+  });
+});

@@ -27,6 +27,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .minimizable(false)
         .focused(false)
         .visible(false)
+        // An action in the open pill acts on the first click, with another app in front (I4 of the Mac report).
+        .accept_first_mouse(true)
         .build()?;
     if let Ok(ns_window) = window.ns_window() {
         native::configure_pill(ns_window);

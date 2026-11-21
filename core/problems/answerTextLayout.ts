@@ -111,7 +111,9 @@ export const AnswerTextLayout = {
   pieces(text: string): AnswerPiece[] {
     const trimmed = text.trim();
     if (trimmed === "") return [];
-    if (trimmed.includes("\\") || trimmed.includes("^{") || trimmed.includes("_")) {
+    // «(x-3)^2+y^2+z^2=45», an answer the model wrote as LaTeX with no command in it, is maths too: it was shown with
+    // its carets (Mac report B, MatA 2026 4.2).
+    if (trimmed.includes("\\") || trimmed.includes("^{") || trimmed.includes("_") || /\^[0-9A-Za-z]/u.test(trimmed)) {
       // Each `\\` row on its own line; a row of words with only plain maths between them is written out, the rest
       // stays typeset.
       return latexRows(undoubledCommands(trimmed)).flatMap((row) => {
@@ -122,6 +124,9 @@ export const AnswerTextLayout = {
         return splitLatex(row).map(latexPiece);
       });
     }
+    // «x + 3y - 33 = 0», a plain answer that is only a formula, is typeset: written out it kept its hyphen and the text's
+    // italic (Mac report B, MatA 2026 4.1).
+    if (isPlainFormula(trimmed)) return [latexPiece(trimmed.replace(/−/gu, "-"))];
     return splitProse(trimmed).map(prose);
   },
 
@@ -142,9 +147,34 @@ export const AnswerTextLayout = {
   /** Lines set in the body font rather than the maths italic: long prose, or a part answered in words ("(i) Não",
    * "(iv) 0 e e"). */
   isProseLine(line: string): boolean {
-    return isProsePlain(line) || /^\([a-z]{1,4}\)\s/iu.test(line);
+    return isProsePlain(line) || /^\([a-z]{1,4}\)\s/iu.test(line) || hasSentenceWords(line);
   },
 };
+
+/**
+ * A plain line that is one formula: a relation between letters, digits and operators, with no word but a function's
+ * name, and no part label («(B)»).
+ */
+function isPlainFormula(line: string): boolean {
+  if (!/^[A-Za-z0-9\s+\-−*/=<>().,]+$/u.test(line) || !/[=<>]/u.test(line)) return false;
+  if (/^\(?[A-Za-z]\)/u.test(line)) return false;
+  const words = line.match(/[A-Za-z]{2,}/gu) ?? [];
+  return words.every((word) => functionWords.test(word));
+}
+
+/** Names of functions, never words of a sentence. */
+const functionWords =
+  /^(?:arcsen|arcsin|arccos|arctan|arctg|senh|sinh|cosh|tanh|cotg|sech|csch|sen|sin|cos|tan|cot|sec|csc|log|lim|exp|max|min|sup|inf|det|mod)$/iu;
+
+/**
+ * A short sentence with maths in it: three words of four letters or more, or four of three («I é falsa: f′ só muda de
+ * sinal em x = −1», «The function is not continuous at x = 3»). Shown as a sentence, not in the maths' italic (Mac
+ * report B).
+ */
+function hasSentenceWords(line: string): boolean {
+  const words = (line.match(/\p{L}{3,}/gu) ?? []).filter((word) => !functionWords.test(word));
+  return words.filter((word) => [...word].length >= 4).length >= 3 || words.length >= 4;
+}
 
 /** Rows split at top-level `\\`, except inside an environment (a table or cases keep their rows together). */
 function latexRows(latex: string): string[] {

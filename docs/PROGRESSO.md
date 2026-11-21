@@ -21,6 +21,20 @@
   relatório, já estão corrigidos M1, M3, M4, M5, I5, I6, I7, I8 (em parte), I9, I10, P1, P5 e P6. A tabela está no
   fim de `docs/RELATORIO-MAC-2026-11-21.md`. Falta experimentá-los num Mac. Continuam por fazer I1–I4, I11, M2, P2–P4
   e P7–P10.
+- **Teste ao vivo no Mac, parte B (2026-11-21, ramo `fix/mac-live-test`):** `docs/RELATORIO-MAC-2026-11-21-B.md`.
+  Corrigidos I1 (palco em ~0,5 s), I3 (o palco é uma `NSPanel` que não ativa a app), I4, M1, M2
+  (`scripts/install-local-mac.sh`), escolhas sob a pergunta em voo, frases em LaTeX, menos anéis na lição, exame
+  digitalizado (vai a imagem, ℝ/expoentes/ramos certos), tempos da transcrição rápida em `model-timings.jsonl`
+  (1.ª palavra 3–4 s, fim 5–8 s). Continuação no mesmo dia: quadro de sinais num passo, `x₀` nas legendas,
+  resposta com `^` tipografada, resposta escondida enquanto o modelo forte a verifica, língua do tutor pela pergunta
+  (não pelo Mac), «Problema 3.2.9» e itálico matemático no PDF, circuitos grandes sem peças sobrepostas e rótulos do
+  lado livre, ⌥-clique a funcionar depois do pedido do Keychain. 3D (MatA 2026 4.1/4.2) e circuito (EO 3.2.9) vistos
+  certos ao vivo. Terceira ronda: resposta que é só uma fórmula tipografada, letras dos terminais fora do fio,
+  `planMonthlyCredits` com teste, e a solução impressa numa folha de exercícios fica fora da pergunta (ainda não vistos
+  ao vivo; vistos certos na quarta ronda). Quarta ronda: resposta `aligned` desenhada (não «begin aligned»), «?» numa
+  fórmula de um passo vai ao modelo forte (visto ao vivo, e a fórmula com «?» deixa de ser desenhada), cache das
+  figuras com a língua. Quinta ronda: o ⌥-clique sobrevive ao pedido do Keychain de um build novo sem reiniciar (o
+  vigia só conta sinais pedidos e não respondidos; visto ao vivo). Falta: I2.
 - **Próximo passo:** corrigir o resto do relatório, por esta ordem, num ramo `fix/mac-live-test` a partir de
   `feat/macos-native`. Depois: assinatura Developer ID e notarização (`PARA-O-DINIS.md`, ponto 11), DMG e
   atualizações (o Sparkle da app Swift não serve; usar o atualizador do Tauri).

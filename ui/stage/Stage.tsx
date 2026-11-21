@@ -18,7 +18,7 @@ import { failureMessage, offersUpgrade } from "@core/ai/modelClient";
 import { compactStageHeight, FitToHeight, stageFitFloor } from "./FitToHeight";
 import { questionScale, StageGeometry } from "./questionScale";
 import { ExplanationLayout } from "@core/problems/explanationLayout";
-import { LatexText } from "@core/math/latexText";
+import { LatexText, latexToUnicode } from "@core/math/latexText";
 import { quoteRects } from "./typesetUnderlines";
 import { springDuration, springEasing, Springs } from "../styles/springs";
 import { bodyFontSize, linesOf, Rects, type PageText, type Rect } from "@core/pdf/page";
@@ -32,12 +32,14 @@ import { FigureLabels } from "@core/voice/figureLabels";
 import { SpeechMarkLayout } from "@core/voice/speechMarkLayout";
 import { ExamNotation } from "@core/math/examNotation";
 import { uprightUnits } from "@core/math/units";
+import { uprightProse } from "@core/math/proseInLatex";
 import { trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
 import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
 import { AnswerLines, AnswerTextLayout } from "@core/problems/answerTextLayout";
+import { PlaceholderMath } from "@core/problems/placeholderMath";
 import { LessonEvidence } from "@core/lesson/lessonEvidence";
 import { Variant } from "@core/problems/problemVariant";
 import { FastTranscriptionReader } from "@core/problems/fastTranscription";
@@ -67,7 +69,7 @@ import { SpaceFigureView } from "../figures/SpaceFigureView";
 import { StatementQuotes } from "@core/problems/statementQuotes";
 import { describePart, TextHelpContext } from "@core/problems/textHelp";
 import {
-  drawingLanguage,
+  answerLanguage,
   fastReader,
   illustrationProvider,
   solutionProvider,
@@ -145,9 +147,10 @@ export function sessionServices(): SessionServices {
         return null;
       }
     })(),
-    illustrate: (request) => illustrationProvider().illustration({ ...request, language: drawingLanguage() }),
+    illustrate: (request) =>
+      illustrationProvider().illustration({ ...request, language: answerLanguage(request.groupText) }),
     visualAid: ({ groupText, subject, part, signal }) => visualAidProvider().aid(groupText, subject, part, signal),
-    language: drawingLanguage,
+    language: (question) => answerLanguage(question),
   };
 }
 
@@ -206,7 +209,7 @@ async function prepare(
       page: question.pageIndex,
       concepts: [ConceptSlug.make(question.text)],
       kind: "exercise",
-      language: drawingLanguage(),
+      language: answerLanguage(question.text),
       explanationJSON: null,
       area: ConceptSlug.area(""),
     }),
@@ -1500,7 +1503,7 @@ function FormulaList({ formulas }: { formulas: readonly { name: string; latex: s
         const { math, prose } = trailingProse(formula.latex);
         return (
           <div key={formula.name + formula.latex} className="stage-formula">
-            <span>{formula.name}</span>
+            <span>{latexToUnicode(formula.name)}</span>
             <FitWidth>
               <MathView latex={math} display />
             </FitWidth>
@@ -1646,7 +1649,9 @@ function HintView({ session }: { session: QuestionSession }) {
         <NoteText text={part.hint} />
       </p>
       {shown > 0 && <StepCard part={part} index={shown - 1} session={session} advanced={moved.forward} />}
-      {session.showsAnswer && <AnswerBox part={part} language={session.notationLanguage} />}
+      {session.showsAnswer && (
+        <AnswerBox part={part} language={session.notationLanguage} checking={session.isConfirming} />
+      )}
       <div className="stage-stepper">
         <span className="stage-dots" aria-hidden="true">
           {Array.from({ length: count + 1 }, (_, index) => (
@@ -1834,7 +1839,7 @@ function SolutionView({ session }: { session: QuestionSession }) {
   const shortWindow = stageHeight() <= compactStageHeight && evidence === null;
   const columns = solutionColumns(bodyWidth, side, formulas.length > 0 && !shortWindow);
   const above = evidence !== null || answerIsAbove(part, columns);
-  const answer = <AnswerBox part={part} language={session.notationLanguage} />;
+  const answer = <AnswerBox part={part} language={session.notationLanguage} checking={session.isConfirming} />;
   // One column with a figure (a narrow window): the figure above the steps, small; the graph and the drawing after
   // the work, then the formulas.
   const stacked = side && bodyWidth > 0 && !columns.figureColumn;
@@ -1845,7 +1850,8 @@ function SolutionView({ session }: { session: QuestionSession }) {
         {solution.figure && (
           <details className="stage-figure-reading">
             <summary>{t("How I read the figure")}</summary>
-            <MathText text={solution.figure} />
+            {/* The reading is plain text with bare LaTeX in it («e^{3−x}»): written out, never shown raw. */}
+            <MathText text={solution.figure.includes("$") ? solution.figure : latexToUnicode(solution.figure)} />
           </details>
         )}
         {above && answer}
@@ -2175,10 +2181,12 @@ function ExplainEntry({ session }: { session: QuestionSession }) {
   );
 }
 
-function AnswerBox({ part, language }: { part: Part; language: string }) {
+function AnswerBox({ part, language, checking = false }: { part: Part; language: string; checking?: boolean }) {
   const t = useT();
-  // While a lesson plays, the answer waits for the lesson to work it out (`QuestionSession.showsFinalAnswer`).
-  const hidden = useLessonState()?.hidesAnswer === true;
+  // While a lesson plays, the answer waits for the lesson to work it out (`QuestionSession.showsFinalAnswer`). While the
+  // stronger model checks it, it waits too: a first answer that the check replaced, «(x − 2)² + y² + z² = 25» for 45
+  // (MatA 2026 4.2), stood there for 40 s (Mac report B). Never show maths that may be wrong.
+  const hidden = useLessonState()?.hidesAnswer === true || checking;
   // A long answer on lines of its own (AnswerBodyView): clauses first, then each written out in words or typeset. Code
   // in a written answer keeps its lines; it is never split at `;`.
   const pieces = useMemo(() => {
@@ -2197,7 +2205,11 @@ function AnswerBox({ part, language }: { part: Part; language: string }) {
         {pieces ? (
           pieces.map((piece, index) =>
             piece.kind === "latex" ? (
-              <MathView key={index} latex={uprightUnits(ExamNotation.trigInLatex(piece.line, language))} display />
+              <MathView
+                key={index}
+                latex={uprightProse(uprightUnits(ExamNotation.trigInLatex(piece.line, language)))}
+                display
+              />
             ) : (
               <div
                 key={index}
@@ -2276,15 +2288,20 @@ function StepCard({
             <h4>
               <MathText text={card.title} />
             </h4>
-            {detailed && card.latex.trim() !== "" && !NoteMath.formulaRepeats(card.latex, card.note ?? "") && (
-              <StepFormula
-                part={part}
-                index={index}
-                latex={ExamNotation.trigInLatex(card.latex, session.notationLanguage)}
-                advanced={advanced}
-                language={session.notationLanguage}
-              />
-            )}
+            {/* A formula with a «?» where a value should be is never drawn: the stronger model writes it again
+                (`PlaceholderMath`); «\frac{6 - (-?)}{50}» stood there while it did (Mac report B, EO 3.2.9). */}
+            {detailed &&
+              card.latex.trim() !== "" &&
+              !NoteMath.formulaRepeats(card.latex, card.note ?? "") &&
+              !PlaceholderMath.inLatex(card.latex) && (
+                <StepFormula
+                  part={part}
+                  index={index}
+                  latex={ExamNotation.trigInLatex(card.latex, session.notationLanguage)}
+                  advanced={advanced}
+                  language={session.notationLanguage}
+                />
+              )}
             {open && card.branches && card.branches.length > 0 && (
               <div className="stage-branches">
                 {card.branches.map((branch, position) => (

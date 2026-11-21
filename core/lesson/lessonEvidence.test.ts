@@ -19,10 +19,14 @@ describe("how a part of the question is marked where it stands", () => {
       expect(LessonEvidence.inPlaceOp(mark(op, run), true)).toBe("tint");
       expect(LessonEvidence.inPlaceOp(mark(op, "local maxima and minima"), true)).toBe("tint");
     }
-    // A lone value, or a part of a figure: ringed.
-    for (const value of ["5%", "1000 €", "3 mA", "x", "R2", "f(x)", "x³"])
-      expect(LessonEvidence.inPlaceOp(mark("zoom", value), true), value).toBe("circle");
+    // A lone value on a clear question: its letters coloured, not ringed (fewer rings). A part of a figure: ringed.
+    for (const value of ["5%", "1000 €", "3 mA", "x", "R2", "f(x)", "x³"]) {
+      expect(LessonEvidence.inPlaceOp(mark("zoom", value), true), value).toBe("tint");
+      expect(LessonEvidence.inPlaceOp(mark("circle", value), true), value).toBe("tint");
+    }
     expect(LessonEvidence.inPlaceOp(mark("zoom", null, null, true), true)).toBe("circle");
+    // A ring with a note keeps its ring: the note is drawn from it.
+    expect(LessonEvidence.inPlaceOp(mark("circle", "5%", "the rate"), true)).toBe("circle");
     // A box the model ringed stays ringed; one it enlarged on words is coloured.
     expect(LessonEvidence.inPlaceOp(mark("circle", null), true)).toBe("circle");
     expect(LessonEvidence.inPlaceOp(mark("zoom", null), true)).toBe("tint");

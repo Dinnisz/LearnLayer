@@ -124,11 +124,14 @@ final class ClickMonitor: @unchecked Sendable {
     }
 
     /// The system turned the tap off (it answered too slowly, or the secure-input keys): on again, unless it keeps
-    /// happening; then it stays off for the watchdog to clean up.
-    fileprivate func tapWasDisabled() {
+    /// timing out; then it stays off for the watchdog to clean up. Secure input is not the tap's slowness: each key typed
+    /// in a password field (the Keychain's prompt for a new build) turns the tap off, and counted as timeouts they had
+    /// the fail-safe remove ⌥-click until a relaunch (Mac report B).
+    fileprivate func tapWasDisabled(byTimeout: Bool) {
+        TapLog.write("disabled", byTimeout ? "timeout" : "userInput")
         let now = ProcessInfo.processInfo.systemUptime
         let keepOff = lock.withLock { () -> Bool in
-            health.noteTimeout(at: now)
+            if byTimeout { health.noteTimeout(at: now) }
             return health.tooManyTimeouts(at: now)
         }
         if keepOff || !AXIsProcessTrusted() {
@@ -142,6 +145,7 @@ final class ClickMonitor: @unchecked Sendable {
     /// isn't fighting the tap. Otherwise the tap goes, so input can never stay held.
     private func startWatchdog() {
         watchdog?.invalidate()
+        lock.withLock { health.pendingSince = nil }
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.check() }
         RunLoop.main.add(timer, forMode: .common)
         watchdog = timer
@@ -149,11 +153,17 @@ final class ClickMonitor: @unchecked Sendable {
 
     private func check() {
         guard tap != nil else { return }
+        // Only a beat the watchdog asked for and never got says the tap thread is stuck. A main thread held by a
+        // Keychain prompt asks for nothing meanwhile, so it can no longer make the tap look dead: judged by how old the
+        // last beat was, ⌥-click was removed after every new local build until a relaunch (Mac report B,
+        // `tap-health.jsonl`: «removed, unresponsive» a few seconds into the prompt).
+        let asked = ProcessInfo.processInfo.systemUptime
+        lock.withLock { health.ask(at: asked) }
         if let loop = tapRunLoop {
             CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { [weak self] in
                 guard let self else { return }
                 let now = ProcessInfo.processInfo.systemUptime
-                self.lock.withLock { self.health.lastBeat = now }
+                self.lock.withLock { self.health.beat(at: now) }
             }
             CFRunLoopWakeUp(loop)
         }
@@ -161,8 +171,34 @@ final class ClickMonitor: @unchecked Sendable {
         let trusted = AXIsProcessTrusted()
         let verdict = lock.withLock { health.verdict(at: now, trusted: trusted) }
         guard verdict != .healthy else { return }
+        TapLog.write("removed", "\(verdict)")
         stop()
         send(.removed)
+    }
+}
+
+/// Why the tap went off, one JSON line each, beside the app's other logs (`tap-health.jsonl`): the date and the reason
+/// only. ⌥-click stopped after a Keychain prompt and nothing said why (Mac report B).
+enum TapLog {
+    private static let queue = DispatchQueue(label: "LearnLayer.TapLog")
+
+    static func write(_ event: String, _ detail: String) {
+        let date = ISO8601DateFormatter().string(from: Date())
+        let line = "{\"date\":\"\(date)\",\"event\":\"\(event)\",\"detail\":\"\(detail)\"}\n"
+        queue.async {
+            guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            else { return }
+            let folder = base.appendingPathComponent("LearnLayer Desktop", isDirectory: true)
+            let file = folder.appendingPathComponent("tap-health.jsonl")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if !FileManager.default.fileExists(atPath: file.path) {
+                FileManager.default.createFile(atPath: file.path, contents: nil)
+            }
+            guard let handle = try? FileHandle(forWritingTo: file) else { return }
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: Data(line.utf8))
+        }
     }
 }
 
@@ -171,8 +207,10 @@ private func clickCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGE
     guard let userInfo else { return Unmanaged.passUnretained(event) }
     let monitor = Unmanaged<ClickMonitor>.fromOpaque(userInfo).takeUnretainedValue()
     switch type {
-    case .tapDisabledByTimeout, .tapDisabledByUserInput:
-        monitor.tapWasDisabled()
+    case .tapDisabledByTimeout:
+        monitor.tapWasDisabled(byTimeout: true)
+    case .tapDisabledByUserInput:
+        monitor.tapWasDisabled(byTimeout: false)
     case .leftMouseDown:
         let flags = event.flags
         guard flags.contains(.maskAlternate), monitor.enabled else { break }
@@ -288,7 +326,17 @@ enum OwnWindowHit {
 struct TapHealth: Equatable {
     enum Verdict: Equatable { case healthy, lostPermission, unresponsive, keptTimingOut }
     var lastBeat: TimeInterval = 0
+    /// The oldest beat asked for and not yet answered; nil when every ask was answered.
+    var pendingSince: TimeInterval?
     var timeouts: [TimeInterval] = []
+
+    mutating func ask(at now: TimeInterval) {
+        if pendingSince == nil { pendingSince = now }
+    }
+    mutating func beat(at now: TimeInterval) {
+        lastBeat = now
+        pendingSince = nil
+    }
     static let staleAfter: TimeInterval = 3
     static let timeoutWindow: TimeInterval = 10
     static let maxTimeouts = 3
@@ -302,7 +350,7 @@ struct TapHealth: Equatable {
     func verdict(at now: TimeInterval, trusted: Bool) -> Verdict {
         if !trusted { return .lostPermission }
         if tooManyTimeouts(at: now) { return .keptTimingOut }
-        if now - lastBeat > Self.staleAfter { return .unresponsive }
+        if let pendingSince, now - pendingSince > Self.staleAfter { return .unresponsive }
         return .healthy
     }
 }
