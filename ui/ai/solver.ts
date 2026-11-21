@@ -162,13 +162,14 @@ export function fastReader(): FastTranscriptionReader {
     fitted: (images) => fittedJPEGs(images, FastTranscription.maxImagePixels, FastTranscription.imageQuality),
     untypesetMath: (found) => untypesetMath(found.blocks),
     timing: (entry) => void appendTiming(entry),
+    setAside: (check) => void appendTiming({ setAside: check }),
   });
   return fast;
 }
 
 /** One line of `model-timings.jsonl` per try of the fast model (the last 500): times, model and provider, never the
  * question. What the stage's wait is made of, to measure it on a real machine. */
-async function appendTiming(entry: FastTiming) {
+async function appendTiming(entry: FastTiming | { setAside: string }) {
   try {
     const line = JSON.stringify({ at: new Date().toISOString(), ...entry });
     const before = (await dataFiles.read("model-timings.jsonl")) ?? "";

@@ -408,3 +408,22 @@ describe("the fast model's timings", () => {
     expect(timings[1]!.served).toBe("any/model");
   });
 });
+
+describe("a reading set aside", () => {
+  it("is logged by its check's name only", async () => {
+    const checks: string[] = [];
+    const reader = new FastTranscriptionReader({
+      cache: new DiskCache<QuestionTranscription>("fast-questions.json", 200, memoryFiles()),
+      isAvailable: () => true,
+      client: () => {
+        throw new Error("no network in tests");
+      },
+      fetcher: async () => fastReply,
+      setAside: (check) => checks.push(check),
+    });
+    const picture = [new TextEncoder().encode(`picture-${Math.random()}`)];
+    expect(await reader.read(picture, () => "agrees(withReading:), missing 12 30 of 12 30 4 7")).toBeNull();
+    expect(checks.length).toBeGreaterThan(0);
+    expect(checks.every((check) => check === "agrees")).toBe(true);
+  });
+});

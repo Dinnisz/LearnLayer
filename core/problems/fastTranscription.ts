@@ -34,6 +34,8 @@ export interface FastTranscriptionServices {
   fetcher?(images: readonly Uint8Array[]): Promise<string>;
   /** Where each try's times go (`model-timings.jsonl`): never the question's text. */
   timing?(entry: FastTiming): void;
+  /** A reading set aside, by the name of the check it failed («agrees», «dropsFormula»…): never its text. */
+  setAside?(check: string): void;
 }
 
 /** One try of the fast model, timed from the request: when its first word came and when it ended. */
@@ -339,7 +341,10 @@ export class FastTranscriptionReader {
     // Maths the renderer can't draw would be shown as its stripped LaTeX: never one to show.
     const rejects = (found: QuestionTranscription) => {
       const math = this.services.untypesetMath?.(found) ?? null;
-      return math !== null ? `maths that can't be typeset: ${math.slice(0, 120)}` : rejection(found);
+      const reason = math !== null ? `maths that can't be typeset: ${math.slice(0, 120)}` : rejection(found);
+      // Only the check's name: the reason quotes the question's numbers or maths.
+      if (reason !== null) this.services.setAside?.(reason.split(/[(:,]/u)[0]!.trim());
+      return reason;
     };
     const saved = await this.cachedTranscription(images);
     if (saved && rejects(saved) === null) return saved;
