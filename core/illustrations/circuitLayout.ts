@@ -365,6 +365,26 @@ export const CircuitLayouts = {
     return sides;
   },
 
+  /**
+   * Where a terminal's letter goes: on its left, above, right or below, the first side no wire leaves the node by.
+   * Always on the left, «A» sat on the wire that ran left from it (Mac report B, EO 3.2.9).
+   */
+  terminalSide(layout: CircuitLayout, node: string): "left" | "above" | "right" | "below" {
+    const at = layout.nodes.get(node);
+    if (!at) return "left";
+    const taken = new Set<string>();
+    const close = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y) < 1e-6;
+    for (const id of layout.bodies.keys())
+      for (const [start, end] of CircuitLayouts.wires(layout, id)) {
+        const other = close(start, at) ? end : close(end, at) ? start : null;
+        if (!other || close(other, at)) continue;
+        const dx = other.x - at.x;
+        const dy = other.y - at.y;
+        taken.add(Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "above" : "below");
+      }
+    return (["left", "above", "right", "below"] as const).find((side) => !taken.has(side)) ?? "left";
+  },
+
   /** How far a vertical part's label runs beside it, in board units ("R1 = 100 Ω"). */
   labelReach: 2.2,
 

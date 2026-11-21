@@ -73,6 +73,9 @@ describe("CircuitPlacement", () => {
     const v2 = layout.bodies.get("V2")!.center;
     expect(sides.get(r1.x < v2.x ? "R1" : "V2")).toBe("left");
     expect(sides.get("R2")).toBe("right");
+    // A has wires to its left, right and below; B to its left and above: each letter goes where no wire is.
+    expect(CircuitLayouts.terminalSide(layout, "A")).toBe("above");
+    expect(CircuitLayouts.terminalSide(layout, "B")).toBe("right");
     for (const [id, points] of layout.routes) {
       const item = spec.components.find((component) => component.id === id)!;
       const ends = [layout.nodes.get(item.from)!, layout.nodes.get(item.to)!];

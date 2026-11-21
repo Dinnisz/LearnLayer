@@ -113,6 +113,9 @@ describe("a plain answer that is one formula", () => {
 
   it("keeps words, a part label and a lone value as text", () => {
     for (const text of ["x = 3 ou x = -1", "(B) x + 3y - 33 = 0", "12", "The answer is x = 3"])
-      expect(laidOut(text).map((piece) => piece.kind), text).not.toContain("latex");
+      expect(
+        laidOut(text).map((piece) => piece.kind),
+        text,
+      ).not.toContain("latex");
   });
 });

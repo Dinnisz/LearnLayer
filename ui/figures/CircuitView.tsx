@@ -172,15 +172,26 @@ export function CircuitView({
         })}
         {[...layout.nodes.entries()].map(([node, at]) => {
           const p = point(at);
-          if (terminals.has(node))
+          if (terminals.has(node)) {
+            // The letter on a side no wire leaves by (`terminalSide`).
+            const side = CircuitLayouts.terminalSide(layout, node);
+            const spot = (
+              {
+                left: { x: p.x - 10, y: p.y + 5, anchor: "end" },
+                right: { x: p.x + 10, y: p.y + 5, anchor: "start" },
+                above: { x: p.x, y: p.y - 10, anchor: "middle" },
+                below: { x: p.x, y: p.y + 20, anchor: "middle" },
+              } as const
+            )[side];
             return (
               <g key={node}>
                 <circle cx={p.x} cy={p.y} r={4.5} className="circuit-terminal" />
-                <text x={p.x - 10} y={p.y + 5} textAnchor="end" className="circuit-terminal-label">
+                <text x={spot.x} y={spot.y} textAnchor={spot.anchor} className="circuit-terminal-label">
                   {node}
                 </text>
               </g>
             );
+          }
           return degree(node) >= 3 ? <circle key={node} cx={p.x} cy={p.y} r={3.5} className="circuit-node" /> : null;
         })}
       </svg>
