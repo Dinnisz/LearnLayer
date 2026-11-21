@@ -240,9 +240,14 @@ export const CircuitLayouts = {
   bodyLength: 1.0,
 
   make(spec: CircuitSpec): CircuitLayout {
-    const placement = CircuitPlacement.best(spec);
+    const joined = CircuitLayouts.wiredTogether(spec);
+    const placement = CircuitPlacement.best(joined.spec);
     const nodes = new Map<string, Vec>();
     for (const [node, cell] of placement.cells) nodes.set(node, scale(cell, CircuitLayouts.spacing));
+    for (const [node, kept] of joined.merged) {
+      const at = nodes.get(kept);
+      if (at) nodes.set(node, at);
+    }
     const all = [...nodes.values()];
     const middle = scale(
       all.reduce((sum, p) => add(sum, p), { x: 0, y: 0 }),
@@ -252,10 +257,13 @@ export const CircuitLayouts = {
     const bodies = new Map<string, BodyPlacement>();
     const pairs = new Map<string, number>();
     for (const item of spec.components) {
-      const a = nodes.get(item.from);
-      const b = nodes.get(item.to);
+      // Under the names the board was placed with: two parts between nodes a wire joins run side by side.
+      const from = joined.merged.get(item.from) ?? item.from;
+      const to = joined.merged.get(item.to) ?? item.to;
+      const a = nodes.get(from);
+      const b = nodes.get(to);
       if (!a || !b) continue;
-      const key = pairKey(item.from, item.to);
+      const key = pairKey(from, to);
       const rank = pairs.get(key) ?? 0;
       pairs.set(key, rank + 1);
       let offset: Vec = { x: 0, y: 0 };
@@ -268,7 +276,7 @@ export const CircuitLayouts = {
       let points: Vec[] = [a, add(a, offset)];
       if (Math.abs(a.x - b.x) > 1e-9 && Math.abs(a.y - b.y) > 1e-9) {
         // The same L the search chose, which it drew from the pair's first name (sorted).
-        const first = [item.from, item.to].sort()[0] === item.from;
+        const first = [from, to].sort()[0] === from;
         const [p, q] = first ? [a, b] : [b, a];
         const corner = placement.verticalFirst.has(key) ? { x: p.x, y: q.y } : { x: q.x, y: p.y };
         points.push(add(corner, offset));
@@ -300,6 +308,37 @@ export const CircuitLayouts = {
         });
     }
     return { nodes, routes, bodies };
+  },
+
+  /**
+   * The board to place when it has more nodes than the search takes: the nodes a bare wire joins are one node (a wire
+   * is a short), each kept under one name, a terminal's when it has one. The model draws a branch's corners as nodes
+   * joined by wires («A –wire– TL –V1– TR –R2– B»): seven nodes fell back to the ring, which ran A's wire through M and
+   * B and put V1 on R2 (Mac report B, EO 3.2.9). A board the search takes is left as it is.
+   */
+  wiredTogether(spec: CircuitSpec): { spec: CircuitSpec; merged: Map<string, string> } {
+    const merged = new Map<string, string>();
+    if (spec.nodes.length <= CircuitPlacement.searchLimit) return { spec, merged };
+    const terminals = new Set(spec.terminals ?? []);
+    const parent = new Map(spec.nodes.map((node) => [node, node]));
+    const root = (node: string): string => {
+      let at = node;
+      while (parent.get(at) !== undefined && parent.get(at) !== at) at = parent.get(at)!;
+      return at;
+    };
+    for (const item of spec.components) {
+      if (item.kind !== "wire") continue;
+      const [a, b] = [root(item.from), root(item.to)];
+      if (a === b || !parent.has(a) || !parent.has(b)) continue;
+      // A terminal keeps its name; otherwise the name listed first.
+      const keepB = terminals.has(b) && !terminals.has(a);
+      parent.set(keepB ? a : b, keepB ? b : a);
+    }
+    const nodes = spec.nodes.filter((node) => root(node) === node);
+    if (nodes.length === spec.nodes.length) return { spec, merged };
+    for (const node of spec.nodes) if (root(node) !== node) merged.set(node, root(node));
+    const components = spec.components.map((item) => ({ ...item, from: root(item.from), to: root(item.to) }));
+    return { spec: { ...spec, nodes, components }, merged };
   },
 
   /** The board's corners round every node and path. */
