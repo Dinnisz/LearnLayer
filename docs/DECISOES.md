@@ -463,3 +463,8 @@ Cada entrada: data, dúvida, escolha, porquê.
 - **Frase dentro de LaTeX.** Na resposta, as palavras de uma frase escrita como fórmula («A função f não é contínua em x = 3») passam a `\text{…}` (`core/math/proseInLatex.ts`). Uma palavra de uma só letra continua matemática. Os nomes de funções (sin, lim, ln…) nunca mudam. Regra local, sem mudar o prompt.
 - **Por decidir (Dinis): laranja nos gráficos.** A cor `second` das figuras é laranja (`rgb(255,158,64)`), tal como no Swift (`IllustrationView.swift:511`). Num gráfico de limites laterais, o ramo da direita e a etiqueta «lim x→3⁺» ficam a laranja. Isto choca com a regra «só um azul». Não mudei, porque é igual nas duas apps e mexe em todas as figuras. Proposta: `second` passa a branco a 60 % e tracejado.
 - **Keychain em builds locais.** Cada build novo assinado com «LearnLayer Local Signing» volta a pedir a palavra-passe para `LearnLayerDesktop.Session`. O porta-chaves de sessão guarda a autorização pelo `cdhash` quando o certificado não é da Apple. Com o Developer ID (lançamento), a autorização fica ligada à equipa e não volta a pedir depois de uma atualização. Só afeta os testes locais.
+
+## 2026-11-21 — Segunda cor das figuras
+- **Dúvida:** a cor `second` das figuras era laranja, como na app Swift, o que dá uma segunda cor de acento.
+- **Escolha (Dinis):** branco a 60 %, com os traços da cor `second` tracejados (`ui/figures/IllustrationView.tsx`). Um traço tracejado não é desenhado à mão.
+- **Porquê:** a regra de um só acento azul (CLAUDE.md, 2.8).

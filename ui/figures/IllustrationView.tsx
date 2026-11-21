@@ -67,7 +67,8 @@ export const measureText: TextMeasurer = (text, fontSize, weight, maxWidth) => {
 const colours: Record<string, string> = {
   white: "#ffffff",
   accent: "var(--figure-accent, #0a84ff)",
-  second: "rgb(255, 158, 64)",
+  // The second colour is white at 60 %, its strokes dashed: one blue accent only (decided by Dinis, 2026-11-21).
+  second: "rgba(255, 255, 255, 0.6)",
   red: "rgb(255, 69, 69)",
   orange: "rgb(255, 148, 51)",
   yellow: "rgb(255, 230, 64)",
@@ -95,13 +96,15 @@ export function DisplayList({
   const maskID = `holes${useId().replace(/:/g, "")}`;
   const render = (op: DrawOp, index: number): ReactNode => {
     switch (op.op) {
-      case "path":
+      case "path": {
+        const dash = op.dash ?? (op.stroke?.color === "second" ? [5, 4] : null);
+        const drawn = op.drawn && dash === null;
         return (
           <path
             key={index}
             d={op.d}
-            className={op.drawn ? "figure-drawn" : undefined}
-            pathLength={op.drawn ? 1 : undefined}
+            className={drawn ? "figure-drawn" : undefined}
+            pathLength={drawn ? 1 : undefined}
             style={{
               fill: op.fill ? colourOf(op.fill) : "none",
               fillOpacity: op.fill?.opacity,
@@ -111,10 +114,11 @@ export function DisplayList({
               strokeLinecap: "round",
               strokeLinejoin: "round",
               // A dashed stroke keeps its dashes (it is not traced in).
-              strokeDasharray: op.dash ? op.dash.join(" ") : undefined,
+              strokeDasharray: dash ? dash.join(" ") : undefined,
             }}
           />
         );
+      }
       case "text":
         return (
           <text
