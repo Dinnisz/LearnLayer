@@ -508,10 +508,16 @@ Ramo `fix/melhorias-2026-11-22`, a partir do `main` em f1d45e5.
 - **2 Respostas de texto (em parte).** As citações levam um marcador amarelo (exceção ao azul único, decisão do Dinis: --marker 38 %, com varrimento e sem animação com «Reduzir movimento»). Os números dos pontos-chave são círculos amarelos com o algarismo a preto. Uma lista numerada dentro de um parágrafo fica com uma linha por item. A resposta de texto deixou de ter caixa: os parágrafos aparecem no fim, sob o rótulo «Resposta», como no Swift.
 - **12** O anel da opção certa usa a caixa da própria letra e já não toca na resposta ao lado. O campo da variante tem 360 px de largura. Numa nota, numa pista ou num parágrafo, cada fórmula fica inteira numa linha. Um passo que é uma frase em `\text{…}` sai na fonte do texto.
 - **Por fazer deste relatório:**
-  - 2: o varrimento citação a citação, os pedaços à volta das citações, os números de linha;
+  - 2: os pedaços à volta das citações na coluna da direita e os números de linha;
   - 4: figura cortada no recorte do PDF e caixas de figura do modelo;
   - 4c: clique numa alínea na margem de baixo;
   - 9b e 9c: zoom e pose inicial do 3D, por ver ao vivo;
   - 10: pista antes da resolução inteira (ordem do esquema);
   - 11.1, 11.2 e 11.4: experimentar vozes e juntar frases, o que custa chamadas;
   - 12: recorte com o enunciado comum a ~11 px, linha do espaço de resposta, pontuação no «Ask».
+
+## 2026-11-22 — Ronda D, segunda parte (ramo `fix/melhorias-2026-11-22-b`)
+
+- **2.3 Varrimento.** O marcador corre sobre cada citação, uma de cada vez, ao ritmo de leitura, como no `EvidenceAnswerView.swift` (79–107): começa aos 0,4 s; cada citação demora entre 0,6 e 1,6 s (0,018 s por carácter), com 0,25 s de pausa e 0,55 s para o ponto-chave. Uma citação partida em várias linhas é marcada linha a linha (`core/problems/markerSweep.ts`). Com «Reduzir movimento» fica logo marcada.
+- **2.4 Apontar um ponto-chave.** A citação desse ponto fica com o marcador mais forte (70 %), no texto e na coluna (`data-point` e `:has()` em CSS, sem estado em React).
+- **12 Linha do espaço de resposta.** Por baixo da última linha de uma pergunta, traços finos e largos sem outra tinta à volta são as linhas para a resposta: a pergunta acaba antes deles e não são figura (`InkMap.answerRulesTop`, com teste).

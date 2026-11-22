@@ -846,7 +846,8 @@
   -webkit-box-decoration-break: clone;
   border-radius: 2px;
   color: var(--stage-text);
-  animation: stage-marker 0.9s ease-out 0.4s backwards;
+  /* Delay and run set per quote (sweepStyle): one quote after another, at reading pace. */
+  animation: stage-marker 0.9s linear 0.4s backwards;
 }
 
 /* A key point's number, on the text and after a paragraph: a yellow disc with a black figure (EvidenceAnswerView's
@@ -874,7 +875,8 @@
   -webkit-box-decoration-break: clone;
   border-radius: 2px;
   color: var(--stage-text);
-  animation: stage-marker 0.9s ease-out 0.4s backwards;
+  /* Delay and run set per quote (sweepStyle): one quote after another, at reading pace. */
+  animation: stage-marker 0.9s linear 0.4s backwards;
 }
 
 .stage-points {
@@ -1894,4 +1896,23 @@
   display: inline-block;
   max-width: 100%;
   white-space: nowrap;
+}
+
+/* Pointing at a key point marks its quote more strongly, on the text and in the passage column (EvidenceAnswerView's
+   pulse to 0.7; Mac report D, point 2.4). */
+.stage-points li[data-point] {
+  cursor: default;
+}
+
+.stage:has(.stage-points li[data-point="1"]:hover) mark[data-point="1"],
+.stage:has(.stage-points li[data-point="2"]:hover) mark[data-point="2"],
+.stage:has(.stage-points li[data-point="3"]:hover) mark[data-point="3"],
+.stage:has(.stage-points li[data-point="4"]:hover) mark[data-point="4"],
+.stage:has(.stage-points li[data-point="5"]:hover) mark[data-point="5"],
+.stage:has(.stage-points li[data-point="6"]:hover) mark[data-point="6"],
+.stage:has(.stage-points li[data-point="7"]:hover) mark[data-point="7"],
+.stage:has(.stage-points li[data-point="8"]:hover) mark[data-point="8"],
+.stage:has(.stage-points li[data-point="9"]:hover) mark[data-point="9"] {
+  background-image: linear-gradient(var(--marker-strong), var(--marker-strong));
+  transition: background-image 0.45s ease-in-out;
 }

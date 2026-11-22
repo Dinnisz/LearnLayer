@@ -147,6 +147,37 @@ export class InkMap {
     return false;
   }
 
+  /**
+   * Where the first of the lines printed for an answer starts between `from` and `to` across `x`: the top of the first
+   * block of ink when every block there is a thin stroke (`thin` rows at most) inked over at least `wide` columns of a
+   * row; null when there is none, or other ink (a figure, words) among them.
+   */
+  answerRulesTop(from: number, to: number, x: [number, number], thin: number, wide: number): number | null {
+    const left = Math.max(0, Math.floor(x[0]));
+    const right = Math.min(this.width - 1, Math.floor(x[1]));
+    let first: number | null = null;
+    let blockTop: number | null = null;
+    let widest = 0;
+    const close = (end: number) => {
+      if (blockTop === null) return true;
+      const ok = end - blockTop <= thin && widest >= wide;
+      if (ok && first === null) first = blockTop;
+      blockTop = null;
+      widest = 0;
+      return ok;
+    };
+    for (let y = Math.max(0, Math.ceil(from)); y <= Math.min(this.height - 1, Math.floor(to)); y += 1) {
+      let inked = 0;
+      for (let column = left; column <= right; column += 1) if (this.isInk(column, y)) inked += 1;
+      if (inked > 0) {
+        blockTop ??= y;
+        widest = Math.max(widest, inked);
+      } else if (!close(y)) return null;
+    }
+    if (!close(Math.min(this.height, Math.floor(to) + 1))) return null;
+    return first;
+  }
+
   private rowHasInk(y: number, x: [number, number]): boolean {
     const from = Math.max(0, Math.floor(x[0]));
     const to = Math.min(this.width - 1, Math.floor(x[1]));
@@ -490,6 +521,19 @@ export const QuestionLocator = {
     }
 
     figures = QuestionLocator.consolidated(figures, lines, lineHeight);
+
+    // The line printed for the answer under a question (a thin stroke across the column, below its last line of
+    // text) is not part of it: not a figure, and the question ends above it (`VectorBoxes.isFlatRule`; Mac report D,
+    // point 12, an English question's crop took it).
+    const lastText = Math.max(
+      ...lines.filter((line) => midY(line.rect) >= top && midY(line.rect) <= bottom).map((line) => maxY(line.rect)),
+      top,
+    );
+    const rulesTop = ink.answerRulesTop(lastText + 2, bottom, span, Math.max(3, 0.25 * lineHeight), 4 * lineHeight);
+    if (rulesTop !== null) {
+      figures = figures.filter((figure) => maxY(figure) < rulesTop);
+      bottom = Math.max(lastText + lineHeight * 0.3, rulesTop - 2);
+    }
 
     // Its width: the ink in the band.
     const inkLeft = Math.max(0, left - lineHeight);
