@@ -24,7 +24,15 @@ export const LessonEvidence = {
    *   letters either side of it).
    */
   inPlaceOp(mark: InPlaceMark, legible: boolean): string {
-    if (!["zoom", "underline", "circle"].includes(mark.op) || mark.onStatement) return mark.op;
+    if (!["zoom", "underline", "circle"].includes(mark.op)) return mark.op;
+    // On the group's statement, words or an expression («cos(2π/3)», «y = x²») are coloured where they stand, not
+    // boxed (Dinis, Mac report D, point 8: the Swift app keeps the model's ring there); a lone value keeps its verb.
+    if (mark.onStatement) {
+      const quote = mark.quote?.trim() ?? "";
+      // A number with its unit («5%», «3 mA») or one letter («x», «R2»); an expression such as «cos(2π/3)» is tinted.
+      const lone = /^[-+−]?\d[\d.,]*\s*[%€$°\p{L}]{0,3}$/u.test(quote) || /^\p{L}\d?$/u.test(quote);
+      return quote !== "" && legible && !lone ? "tint" : mark.op;
+    }
     // A label printed in a figure («R1», «A», «f») is letters too: coloured where it stands, as the words are (Dinis,
     // 2026-11-22: circle less). Only a part of the drawing with no letters of its own is ringed.
     if (mark.onFigure) return mark.quote !== null && legible ? "tint" : "circle";
