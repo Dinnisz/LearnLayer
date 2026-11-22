@@ -155,7 +155,7 @@
 }
 
 .memory-switch button[aria-selected="true"] {
-  background: var(--accent, #0a84ff);
+  background: var(--accent);
   color: #fff;
 }
 
@@ -170,9 +170,9 @@
 }
 
 .memory-node circle {
-  fill: var(--accent, #0a84ff);
+  fill: var(--accent);
   fill-opacity: 0.22;
-  stroke: var(--accent, #0a84ff);
+  stroke: var(--accent);
   stroke-width: 1.5;
   transition: fill-opacity 160ms ease;
 }

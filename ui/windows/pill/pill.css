@@ -59,7 +59,7 @@
 }
 
 .pill-accent {
-  color: #0a84ff;
+  color: var(--accent-dark);
 }
 
 .pill-quiet {
@@ -71,7 +71,7 @@
   height: 7px;
   flex: none;
   border-radius: 50%;
-  background: #0a84ff;
+  background: var(--accent-dark);
 }
 
 .pill-options {
@@ -102,14 +102,14 @@
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: #0a84ff;
+  color: var(--accent-dark);
   transition:
     background 0.12s var(--ease-out),
     transform var(--spring-pill-duration) var(--spring-pill);
 }
 
 .pill-glyph.primary {
-  background: rgb(10 132 255 / 20%);
+  background: color-mix(in srgb, var(--accent-dark) 20%, transparent);
 }
 
 .pill-glyph:hover:not(:disabled) {
@@ -159,7 +159,7 @@
 }
 
 .pill-follow-up:hover span {
-  color: #0a84ff;
+  color: var(--accent-dark);
 }
 
 .pill-follow-up:first-of-type {
@@ -173,6 +173,6 @@
 
 .waveform span {
   border-radius: 999px;
-  background: #0a84ff;
+  background: var(--accent-dark);
   transition: height 0.12s var(--spring);
 }

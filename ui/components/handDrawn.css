@@ -11,7 +11,7 @@
 
 .hand-drawn {
   fill: none;
-  stroke: var(--stage-accent, var(--accent, #0a84ff));
+  stroke: var(--stage-accent, var(--accent-dark));
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1;

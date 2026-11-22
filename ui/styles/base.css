@@ -6,8 +6,11 @@
 :root {
   color-scheme: light dark;
 
+  /* The system blue (NSColor.controlAccentColor / systemBlue): #007AFF on light, #0A84FF on dark. The only accent;
+     a surface that is always dark (stage, pill, onboarding) uses --accent-dark whatever the system appearance. */
+  --accent-dark: #0a84ff;
   --accent: #007aff;
-  --accent-soft: rgb(0 122 255 / 14%);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --text: rgb(0 0 0 / 88%);
   --text-strong: #000;
   --text-secondary: rgb(0 0 0 / 55%);
@@ -48,8 +51,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --accent: #0a84ff;
-    --accent-soft: rgb(10 132 255 / 18%);
+    --accent: var(--accent-dark);
+    --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
     --text: rgb(255 255 255 / 88%);
     --text-strong: #fff;
     --text-secondary: rgb(255 255 255 / 55%);

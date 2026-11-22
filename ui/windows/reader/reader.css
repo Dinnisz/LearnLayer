@@ -192,7 +192,7 @@ body {
 }
 
 .reader-page .textLayer ::selection {
-  background: color-mix(in srgb, var(--accent, #0a84ff), transparent 70%);
+  background: color-mix(in srgb, var(--accent), transparent 70%);
   color: transparent;
 }
 

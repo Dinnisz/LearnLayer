@@ -27,7 +27,7 @@ const fontFor = (role: NameRole, size: number) =>
       ? { size, weight: 500, colour: "#fff" }
       : role === "origin"
         ? { size: size * 0.86, weight: 400, colour: "rgba(255,255,255,0.4)" }
-        : { size: size * 0.93, weight: 600, colour: "var(--accent, #0a84ff)" };
+        : { size: size * 0.93, weight: 600, colour: "var(--accent-dark)" };
 
 export function SpaceFigureView({
   figure,

@@ -105,6 +105,7 @@ import { stageMascotSize } from "../components/Mascot";
 import type { MascotPresence, MascotTransient } from "@core/voice/mascotMotion";
 import type { OpenedQuestion } from "../windows/reader/ReaderWindow";
 import { StageScale, cssZoom } from "./stageScale";
+import { SYSTEM_BLUE_DARK } from "../styles/accent";
 
 const base64Bytes = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 
@@ -1221,7 +1222,7 @@ function TintLayer({
       const h = Math.min(target.height - y, box.height * ratio);
       if (w > 0 && h > 0) context.drawImage(source, x, y, w, h, x, y, w, h);
     }
-    const accent = getComputedStyle(target).getPropertyValue("--stage-accent").trim() || "#0a84ff";
+    const accent = getComputedStyle(target).getPropertyValue("--stage-accent").trim() || SYSTEM_BLUE_DARK;
     context.globalCompositeOperation = "source-atop";
     context.fillStyle = accent;
     context.fillRect(0, 0, target.width, target.height);

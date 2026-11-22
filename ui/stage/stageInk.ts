@@ -2,6 +2,7 @@
 // High Contrast (forced colours) the ink is the system's text colour, on the crop's Canvas ground.
 
 import { InkThemes, type InkTheme, type PageColor } from "@core/pdf/pageInk";
+import { SYSTEM_BLUE_DARK } from "../styles/accent";
 
 /** An `rgb(…)` colour as the browser computes it; null for anything else. */
 function computed(colour: string): PageColor | null {
@@ -12,7 +13,7 @@ function computed(colour: string): PageColor | null {
 /** The ink for a crop drawn in `element`, its accent read from `--stage-accent` (the blue of light or dark mode). */
 export function stageInk(element: Element): InkTheme {
   const style = getComputedStyle(element);
-  const theme = InkThemes.dark(style.getPropertyValue("--stage-accent").trim() || "#0a84ff");
+  const theme = InkThemes.dark(style.getPropertyValue("--stage-accent").trim() || SYSTEM_BLUE_DARK);
   if (window.matchMedia?.("(forced-colors: active)").matches) {
     const text = computed(style.color);
     if (text) return { ...theme, ink: text };
