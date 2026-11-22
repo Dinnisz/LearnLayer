@@ -935,10 +935,13 @@
   color: var(--stage-accent);
 }
 
+/* The dots and «Next» together under the hint, not «Next» at the column's far edge (it sat at x ≈ 905, far from the
+   hint it follows; Mac report D, point 10). */
 .stage-stepper {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
+  gap: 18px;
 }
 
 .stage-dots {
