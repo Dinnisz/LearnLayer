@@ -1439,12 +1439,11 @@ function cropMarks(
       labelRange ??
       (voiceRange ? { start: voiceRange[0], end: voiceRange[1] } : undefined) ??
       (show.quote?.trim() ? firstInside(show.quote.trim()) : undefined);
-    // Marked in place as the Mac's LessonEvidence does on a question that reads clearly (a PDF does): words tinted,
-    // a lone value or a part of a figure ringed. The voice's own marks keep their verb.
+    // Marked in place as the Mac's LessonEvidence does on a question that reads clearly (a PDF does): words, values
+    // and printed labels tinted; the voice's rings and lines on the question's words too (Dinis, 2026-11-22: circle
+    // less, the blue letters are enough).
     const inPlace = (quote: string | null, onFigure: boolean) =>
-      show.on === "voice"
-        ? show.op
-        : LessonEvidence.inPlaceOp({ op: show.op, quote, note: show.note?.trim() || null, onFigure }, true);
+      LessonEvidence.inPlaceOp({ op: show.op, quote, note: show.note?.trim() || null, onFigure }, true);
     if (range) {
       const onFigure = labelRange !== undefined;
       place(
