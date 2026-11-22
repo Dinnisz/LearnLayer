@@ -36,6 +36,7 @@ import { signAfterWords, uprightProse } from "@core/math/proseInLatex";
 import { trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
 import { enumerationLines } from "@core/problems/enumeration";
+import { MarkerSweep, type MarkerTiming } from "@core/problems/markerSweep";
 import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
@@ -2547,6 +2548,18 @@ function StepFormula({
  * The whole source in the right column (Passage, StatementQuotes): the exam's line numbers in the margin of every fifth
  * line, each quote that exists letter for letter underlined in the one blue with its key point's number.
  */
+/** A marked piece's sweep: when it starts and how long it runs (`MarkerSweep.piece`); nothing for plain text. */
+function sweepStyle(
+  timing: MarkerTiming | null,
+  total: number,
+  from: number,
+  length: number,
+): React.CSSProperties | undefined {
+  if (!timing) return undefined;
+  const piece = MarkerSweep.piece(timing, total, from, length);
+  return { animationDelay: `${piece.start.toFixed(2)}s`, animationDuration: `${piece.duration.toFixed(2)}s` };
+}
+
 function PassageColumn({
   passage,
   evidence,
@@ -2571,8 +2584,12 @@ function PassageColumn({
     );
     line = [];
   };
+  // Each quote marked in turn at reading pace (`MarkerSweep`), a quote over several lines one line after another.
+  const timings = MarkerSweep.timings(passage.quotes.map((quote) => quote.range.end - quote.range.start));
   /** `number`: a quote's key point (0 when it has none); null for plain text. */
-  const push = (text: string, number: number | null, key: string) => {
+  const push = (text: string, number: number | null, key: string, timing: MarkerTiming | null = null) => {
+    const total = Array.from(text).length;
+    let into = 0;
     text.split("\n").forEach((piece, position) => {
       if (position > 0) {
         flush(lines.length);
@@ -2584,20 +2601,26 @@ function PassageColumn({
           number === null ? (
             <span key={`${key}-${position}`}>{piece}</span>
           ) : (
-            <mark key={`${key}-${position}`}>
+            <mark key={`${key}-${position}`} style={sweepStyle(timing, total, into, Array.from(piece).length)}>
               {position === 0 && number > 0 && <sup className="stage-passage-ref">{number}</sup>}
               {piece}
             </mark>
           ),
         );
       cursor += Array.from(piece).length;
+      into += Array.from(piece).length + 1;
     });
   };
   let at = 0;
   passage.quotes.forEach((quote, index) => {
     if (quote.range.start < at) return;
     push(characters.slice(at, quote.range.start).join(""), null, `t${index}`);
-    push(characters.slice(quote.range.start, quote.range.end).join(""), numberOf.get(quote.index) ?? 0, `q${index}`);
+    push(
+      characters.slice(quote.range.start, quote.range.end).join(""),
+      numberOf.get(quote.index) ?? 0,
+      `q${index}`,
+      timings[index] ?? null,
+    );
     at = quote.range.end;
   });
   push(characters.slice(at).join(""), null, "end");
@@ -2614,6 +2637,12 @@ function EvidenceView({
   withPassage?: boolean;
 }) {
   const t = useT();
+  // The quotes in reading order across the chunks, each marked in turn (`MarkerSweep`).
+  const ordered = evidence.chunks.flatMap((_, chunkIndex) =>
+    evidence.located.filter((item) => item.chunk === chunkIndex).sort((a, b) => a.range.start - b.range.start),
+  );
+  const timings = MarkerSweep.timings(ordered.map((item) => item.range.end - item.range.start));
+  const timingOf = new Map(ordered.map((item, position) => [item, timings[position]!]));
   return (
     <div className="stage-evidence">
       {withPassage &&
@@ -2622,19 +2651,28 @@ function EvidenceView({
             .filter((item) => item.chunk === chunkIndex)
             .sort((a, b) => a.range.start - b.range.start);
           const characters = Array.from(chunk.text);
-          const pieces: { text: string; quoted: boolean }[] = [];
+          const pieces: { text: string; timing: MarkerTiming | null }[] = [];
           let cursor = 0;
           for (const item of located) {
             if (item.range.start < cursor) continue;
-            pieces.push({ text: characters.slice(cursor, item.range.start).join(""), quoted: false });
-            pieces.push({ text: characters.slice(item.range.start, item.range.end).join(""), quoted: true });
+            pieces.push({ text: characters.slice(cursor, item.range.start).join(""), timing: null });
+            pieces.push({
+              text: characters.slice(item.range.start, item.range.end).join(""),
+              timing: timingOf.get(item) ?? null,
+            });
             cursor = item.range.end;
           }
-          pieces.push({ text: characters.slice(cursor).join(""), quoted: false });
+          pieces.push({ text: characters.slice(cursor).join(""), timing: null });
           return (
             <p key={chunkIndex} className="stage-passage">
               {pieces.map((piece, index) =>
-                piece.quoted ? <mark key={index}>{piece.text}</mark> : <span key={index}>{piece.text}</span>,
+                piece.timing ? (
+                  <mark key={index} style={sweepStyle(piece.timing, 1, 0, 1)}>
+                    {piece.text}
+                  </mark>
+                ) : (
+                  <span key={index}>{piece.text}</span>
+                ),
               )}
             </p>
           );

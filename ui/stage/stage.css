@@ -846,7 +846,8 @@
   -webkit-box-decoration-break: clone;
   border-radius: 2px;
   color: var(--stage-text);
-  animation: stage-marker 0.9s ease-out 0.4s backwards;
+  /* Delay and run set per quote (sweepStyle): one quote after another, at reading pace. */
+  animation: stage-marker 0.9s linear 0.4s backwards;
 }
 
 /* A key point's number, on the text and after a paragraph: a yellow disc with a black figure (EvidenceAnswerView's
@@ -874,7 +875,8 @@
   -webkit-box-decoration-break: clone;
   border-radius: 2px;
   color: var(--stage-text);
-  animation: stage-marker 0.9s ease-out 0.4s backwards;
+  /* Delay and run set per quote (sweepStyle): one quote after another, at reading pace. */
+  animation: stage-marker 0.9s linear 0.4s backwards;
 }
 
 .stage-points {
