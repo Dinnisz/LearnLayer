@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Relatório de melhorias</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  :root { --ink:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --accent:#0066dd; --soft:#f5f5f7; --crit:#c62828; --high:#d9480f; --mid:#a86b00; --low:#5f6b7a; }
+  body { font: 10.5pt/1.5 -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; color: var(--ink); background:#fff; margin:0; }
+  h1 { font-size: 22pt; margin: 0 0 4px; letter-spacing:-0.01em; }
+  h2 { font-size: 15pt; margin: 26px 0 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+  h3 { font-size: 12pt; margin: 18px 0 6px; break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 10px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; break-after: avoid; }
+  p, li { margin: 4px 0; }
+  ul, ol { padding-left: 20px; margin: 4px 0; }
+  code { font: 9pt "SF Mono", Menlo, monospace; background: var(--soft); padding: 0 3px; border-radius: 3px; }
+  pre { font: 8.5pt/1.45 "SF Mono", Menlo, monospace; background: var(--soft); padding: 8px 10px; border-radius: 6px; white-space: pre-wrap; break-inside: avoid; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  .tag { display:inline-block; font-size: 8pt; font-weight:700; color:#fff; padding: 1px 6px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+  .crit { background: var(--crit); } .high { background: var(--high); } .mid { background: var(--mid); } .low { background: var(--low); }
+  .item { break-inside: auto; }
+  .grid { display:grid; grid-template-columns: 1fr; gap: 6px; }
+  .box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+  .box h4 { margin-top: 2px; }
+  figure { margin: 8px 0 12px; break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 3px; }
+  table { border-collapse: collapse; width: 100%; font-size: 9pt; margin: 6px 0; }
+  th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .swatch { display:inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; border:1px solid rgba(0,0,0,.15); }
+  .toc li { margin: 1px 0; }
+  .note { font-size: 9pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<h1>Relatório de melhorias — LearnLayer (Tauri) no Mac</h1>
+<p class="sub">22 nov 2026 · para o Claude do Windows · a partir do teste ao vivo da parte D (app de <code>main</code> em <code>f1d45e5</code>) e da leitura da app Swift (pasta <code>LearnLayer/</code> do repositório do Mac, só leitura). Nesta ronda não se corrigiu nada: é só relatório.</p>
+
+<div class="box">
+<h4>Como ler</h4>
+<p>Os itens estão ordenados por gravidade. Cada um diz:</p>
+<ul>
+  <li><b>Agora:</b> o que acontece.</li>
+  <li><b>Swift:</b> como a app Swift fazia, com o ficheiro, a linha e o mecanismo.</li>
+  <li><b>Mudar:</b> o que mudar no nosso código e como verificar.</li>
+</ul>
+<p>Caminhos <code>LearnLayer/…</code> são do repositório Swift; os outros são deste repositório. As capturas estão em <code>docs/capturas-mac/D-*.png</code>.</p>
+<p>Decisões do Dinis nesta ronda, a registar em <code>docs/DECISOES.md</code> ao implementar:</p>
+<ul>
+  <li>Marcador amarelo nas respostas de texto, uma exceção à regra de um só azul.</li>
+  <li>Uma resposta de texto não tem caixa.</li>
+  <li>Azuis um ponto mais escuros.</li>
+</ul>
+</div>
+
+<ol class="toc">
+  <li><span class="tag crit">CRÍTICO</span>«Try a Similar One» mostra matemática errada</li>
+  <li><span class="tag high">ALTO</span>Respostas de texto (Português): sem caixa, marcador amarelo, texto de apoio</li>
+  <li><span class="tag high">ALTO</span>A barra de perguntar fica longe da resolução</li>
+  <li><span class="tag high">ALTO</span>Recortes: figura cortada, alínea errada, o papel do modelo</li>
+  <li><span class="tag high">ALTO</span>Asteriscos de Markdown na pergunta transcrita</li>
+  <li><span class="tag mid">MÉDIO</span>Escurecer ligeiramente os azuis</li>
+  <li><span class="tag mid">MÉDIO</span>Círculo trigonométrico: «cos» do lado errado</li>
+  <li><span class="tag mid">MÉDIO</span>Lição: anel em vez de tint no enunciado</li>
+  <li><span class="tag mid">MÉDIO</span>Lição: caixa da resposta vazia, figura sem zoom, 3D de perfil</li>
+  <li><span class="tag mid">MÉDIO</span>Pista lenta e fórmulas que dão a resposta</li>
+  <li><span class="tag mid">MÉDIO</span>Voz (ElevenLabs): pronúncia e ritmo</li>
+  <li><span class="tag low">BAIXO</span>Tipografia, «Ask», escolha múltipla, variante</li>
+  <li>O que funciona e o que ficou por testar</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2><span class="tag crit">CRÍTICO</span>1. «Try a Similar One» mostra matemática errada</h2>
+<div class="item">
+<h4>Agora</h4>
+<ul>
+  <li>Em «Find the exact value of cos(2π/3)» → «Try a Similar One», a app pergunta cos(5π/6).</li>
+  <li>Marca as respostas certas <code>-sqrt(3)/2</code> e <code>-0.866</code> como «Not yet.».</li>
+  <li>Em «Show Answer» mostra <b>−0,5</b>, com «Same steps as the solution, with these numbers.».</li>
+  <li>A regra «nunca mostrar matemática errada» é quebrada.</li>
+</ul>
+<figure><img src="capturas-mac/D-02-e2S6.png"><figcaption>D-02 — variante cos(5π/6) com a resposta −0,5.</figcaption></figure>
+<h4>Porquê</h4>
+<ul>
+  <li>A resposta guardada tem <code>answer.expression = "-1/2"</code>, uma constante (confirmado em <code>solutions.json</code>).</li>
+  <li><code>canPractiseVariant</code> só verifica que a expressão se lê.</li>
+  <li><code>tryVariant</code> avalia essa fórmula «com os números novos», mas a fórmula não tem números para trocar e dá sempre −0,5.</li>
+</ul>
+<h4>Swift</h4>
+<ul>
+  <li>Tem o mesmo erro: <code>LearnLayer/Problems/QuestionSession.swift:1700</code> (<code>canPractiseVariant</code> = a expressão lê-se) e <code>ProblemVariant.swift</code>.</li>
+  <li>Aqui não há onde copiar o Swift; é preciso fazer melhor.</li>
+</ul>
+<h4>Mudar</h4>
+<ol>
+  <li><code>core/problems/questionSession.ts:2199</code> (<code>canPractiseVariant</code>): exigir pelo menos uma variável livre na fórmula, ou seja, um identificador que não seja <code>pi</code>, <code>e</code> nem uma função. Sem variável, o botão não aparece.</li>
+  <li>Melhor, para não perder o botão em perguntas de valor exato: pedir ao <code>VariantPrompt</code> um campo <code>answerExpression</code> escrito com os números da variante (p. ex. <code>cos(5*pi/6)</code>).
+    <ul>
+      <li>Avaliá-lo com o avaliador da app.</li>
+      <li>Exigir que os números dessa expressão apareçam no texto da variante, com o mesmo controlo de <code>Variant.text</code>.</li>
+      <li>Se falhar, pedir outra vez e, na terceira falha, desistir, como hoje.</li>
+    </ul>
+  </li>
+  <li><code>checkVariant</code> / <code>typedNumber</code>: aceitar valores exatos escritos pelo aluno (<code>-sqrt(3)/2</code>, <code>−√3/2</code>, <code>-3^(1/2)/2</code>), lendo-os com <code>tryParseExpression</code> e comparando o valor com tolerância relativa (ex.: 1e-3).</li>
+  <li>A dica de formato «A number; 2.5e-3 for 2.5 × 10⁻³» não serve para um valor exato: com <code>answerExpression</code> irracional, dizer «A number or an exact value, e.g. -sqrt(3)/2».</li>
+  <li>Teste: uma resposta constante não oferece variante. Para cos(5π/6), <code>-sqrt(3)/2</code> e <code>-0.866</code> passam e <code>-0.5</code> falha.</li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag high">ALTO</span>2. Respostas de texto (Português): sem caixa, marcador amarelo e texto de apoio</h2>
+<div class="item">
+<h4>Agora</h4>
+<ul>
+  <li>A resposta inteira (~20 linhas) fica dentro da caixa «Answer», fixa no topo, e empurra os pontos-chave para baixo da dobra (D-09).</li>
+  <li>A lista numerada aparece achatada: «destacam-se: 1. Sensações visuais…» numa linha, e depois «2.» duas vezes.</li>
+  <li>Na coluna da direita está o texto inteiro, com problemas:
+    <ul>
+      <li>Cada linha do exame parte-se em duas.</li>
+      <li>O rodapé «Prova 639.V/1.ª F. • Página 3/ 14» conta como linha, por isso «Agora, sai, urbanamente…» (linha 19) aparece como <b>20</b> e todas as linhas seguintes ficam desviadas uma, incluindo as 23–27 que a pergunta cita.</li>
+      <li>A coluna começa na linha 1, e não nas linhas 11–16 citadas.</li>
+    </ul>
+  </li>
+  <li>As citações estão sublinhadas a azul.</li>
+</ul>
+<figure><img src="capturas-mac/D-09-pq2s8.png"><figcaption>D-09 — Português 2026, Q2: a caixa «Answer» com o texto inteiro, lista achatada; à direita as linhas partidas em duas e a numeração desviada a partir do rodapé.</figcaption></figure>
+<figure><img src="capturas-mac/D-08-pq2s2.png"><figcaption>D-08 — enquanto a resposta chega: o texto de apoio com a linha do rodapé no meio («Prova 639.V/1.ª F. • Página 3/ 14»).</figcaption></figure>
+
+<h4>Swift — o que mostra e onde</h4>
+<ul>
+  <li><b>Sem caixa.</b> <code>QuestionOverlay.swift:914–920</code> (<code>solution(_:)</code>): com <code>session.evidenceAnswer</code> só se desenha <code>EvidenceAnswerView</code>. Não há <code>SolutionAnswer</code> nem caixa. A resposta é um rótulo «Answer» (13 pt semibold, cor de destaque) com os parágrafos por baixo (15 pt). Ver <code>EvidenceAnswerView.swift:246–268</code> e o fluxo em <code>StreamingAnswerView.swift:110–117</code>.</li>
+  <li><b>Disposição.</b> <code>EvidenceAnswerView.swift:52–75</code>:
+    <ul>
+      <li><code>HStack(spacing: 32)</code>: o texto de apoio numa coluna com a largura da coluna da figura (<code>columnWidth</code>), e à direita um <code>VStack(spacing: 18)</code> com os pontos-chave e depois a resposta.</li>
+      <li>Margem para a mascote: 88 à direita e 72 em baixo (<code>MascotClearance</code>).</li>
+      <li>Sem largura para duas colunas, fica tudo empilhado.</li>
+    </ul>
+  </li>
+  <li><b>Que texto mostra.</b> Os pedaços à volta das citações, não o texto inteiro.
+    <ul>
+      <li><code>evidenceAnswer</code> (porte em <code>core/problems/passage.ts:166</code>) junta as linhas de cada citação, com uma linha de contexto de cada lado.</li>
+      <li>Pedaços próximos fundem-se.</li>
+      <li>Entre pedaços aparece «[…]» a 45 % (<code>EvidenceAnswerView.swift:122</code>), e o nome da fonte («Documento 2») quando há mais de um pedaço.</li>
+      <li>Por isso começa sempre nas linhas citadas.</li>
+    </ul>
+  </li>
+  <li><b>Números de linha.</b> <code>EvidenceAnswerView.swift:155–165</code>: a cada 5 linhas, um número pequeno (10 pt, monoespaçado, branco a 45 %, <code>baselineOffset 4</code>) inserido no início dessa linha. Os números das notas ficam a 9 pt e +6. Texto a 15 pt, entrelinha 4.</li>
+  <li><b>Marcador amarelo.</b>
+    <ul>
+      <li><code>EvidenceAnswerView.swift:49</code>: <code>Color.yellow.opacity(0.38)</code> como <code>backgroundColor</code> dos caracteres da citação (linha 153).</li>
+      <li>Ao passar o rato num ponto-chave, a sua citação pulsa a 0,7: <code>pulse</code>, <code>easeInOut(0.45).delay(0.35)</code>, linhas 199–212.</li>
+      <li>Enquanto a resposta chega: o mesmo 0,38 em cada citação já encontrada (<code>StreamingAnswerView.swift:63</code>).</li>
+    </ul>
+  </li>
+  <li><b>Varrimento.</b> <code>EvidenceAnswerView.swift:79–107</code>:
+    <ul>
+      <li>Espera 0,4 s.</li>
+      <li>Depois, para cada citação: <code>frames = clamp(comprimento/3, 12, 48)</code> e <code>duração = clamp(comprimento × 0,018 s, 0,6, 1,6)</code>. O marcador corre à velocidade de leitura.</li>
+      <li>Pausa de 0,25 s.</li>
+      <li>O ponto-chave «voa» de baixo do texto para a lista (<code>matchedGeometryEffect</code>, mola 0,55/0,82).</li>
+      <li>No fim, a resposta aparece (<code>easeOut 0,4</code>).</li>
+      <li>Com «Reduzir movimento» fica tudo logo à vista.</li>
+    </ul>
+  </li>
+  <li><b>Distintivos.</b> Pontos-chave (<code>chip</code>, linhas 226–241):
+    <ul>
+      <li>Número num círculo de 18 pt cheio de <code>Color.yellow.opacity(0.75)</code>, algarismo preto a 11 pt bold.</li>
+      <li>O ponto a 14 pt semibold, num retângulo branco a 10 % (raio 9), largura máxima 300.</li>
+      <li>O «porquê» a 13 pt (70 %) e a fonte a 11 pt (45 %).</li>
+      <li>Na resposta (linhas 246–268): cada parágrafo acaba com círculos de 14 pt (algarismo a 9 pt) dos pontos em que se apoia.</li>
+    </ul>
+  </li>
+  <li><b>Enquanto chega.</b> <code>QuestionSession.swift:686</code> (<code>streamedPassage</code>): as primeiras 22 linhas, e até 2 linhas depois da última citação encontrada.</li>
+</ul>
+
+<h4>Mudar</h4>
+<ol>
+  <li><b>Tirar a caixa.</b> <code>ui/stage/Stage.tsx</code>, <code>SolutionView</code> (~l. 1909–1935):
+    <ul>
+      <li>Com <code>evidence !== null</code>, não pôr <code>AnswerBox</code> no <code>PinnedHead</code>, só <code>ExplainEntry</code>.</li>
+      <li><code>EvidenceView</code> (~l. 2597) acaba com <code>&lt;h3&gt;{t("Answer")}&lt;/h3&gt;</code> (estilo dos rótulos: 13 px semibold, <code>--accent</code>) e os parágrafos a 15 px.</li>
+    </ul>
+  </li>
+  <li><b>Cores do marcador.</b> Em <code>ui/styles/base.css</code>, com o amarelo do sistema em modo escuro (255, 214, 10):
+    <ul>
+      <li><code>--marker: rgb(255 214 10 / 38%)</code></li>
+      <li><code>--marker-strong: … / 70%</code></li>
+      <li><code>--marker-badge: … / 75%</code></li>
+    </ul>
+    <code>scripts/accent.test.ts</code> só procura azuis, por isso continua a passar. Registar a exceção em <code>DECISOES.md</code>.
+  </li>
+  <li><b>Varrimento em CSS.</b>
+    <ul>
+      <li>Em cada <code>&lt;mark&gt;</code>: <code>background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 0% 100%</code>, <code>box-decoration-break: clone</code>, e uma animação para <code>100% 100%</code>.</li>
+      <li>Cada citação recebe <code>animation-delay</code> e <code>animation-duration</code> calculados como no Swift (0,4 s; depois, por citação, duração + 0,25 + 0,55).</li>
+      <li>Com uma citação partida em várias linhas, animar cada <code>&lt;mark&gt;</code> de linha em sequência.</li>
+      <li><code>prefers-reduced-motion</code>: 100 % logo.</li>
+      <li>Ao passar o rato num ponto: a citação passa a <code>--marker-strong</code> uma vez.</li>
+    </ul>
+  </li>
+  <li><b>Distintivos.</b> <code>.stage-passage-ref</code> e o número dos pontos passam a círculos amarelos (<code>--marker-badge</code>) com o algarismo preto, nos tamanhos de cima. Tirar o azul dos <code>&lt;sup&gt;</code>.</li>
+  <li><b>Rodapé contado como linha.</b> <code>core/pdf/passageLines.ts</code>, <code>passageLinesOf</code>:
+    <ul>
+      <li>Tirar as linhas de página <i>antes</i> de numerar: «Prova 639.V1/1.ª F. • Página 3/ 14», «Página 4/12», «Page 2 of 16». Reutilizar <code>PDFQuestionReading.isPageFooter</code> (<code>core/anywhere/pdfQuestionRead.ts</code>), ou um <code>isPageFurniture</code> partilhado.</li>
+      <li>Causa: a numeração conta até 4 linhas depois da última âncora (<code>last + 4</code>). A página 2 acaba na linha 18 (âncora 15 + 3), e o rodapé fica com a quarta.</li>
+      <li>O Swift tem o mesmo ponto fraco (<code>Passage.swift:96–106</code>), mas só mostra pedaços à volta das citações, por isso quase nunca se nota.</li>
+      <li>Teste: Português 2026, páginas 2–3: «Agora, sai» é a 19, «Correeiros» a 20, e «Prova…» não aparece.</li>
+    </ul>
+  </li>
+  <li><b>Linhas partidas em duas.</b> As linhas do exame têm ~95 carateres e a coluna ~500 px a 15 px. Duas opções, das quais recomendo a (a):
+    <ul>
+      <li>(a) Mostrar os <code>evidence.chunks</code> (só as linhas citadas e o contexto), uma linha do exame por linha (<code>white-space: nowrap</code>), com o tamanho ajustado à coluna: medir a linha mais longa com <code>canvas.measureText</code> e usar <code>min(15, 15 × largura / mais_longa)</code> px, com mínimo de 12. Abaixo disso, deixar partir com recuo pendente (<code>text-indent: -1em; padding-left: 1em</code>).</li>
+      <li>(b) Alargar a coluna do texto de apoio numa resposta de texto (<code>columnsStyle</code> em <code>Stage.tsx:1837</code>: até ~620 px com o trabalho a ~700).</li>
+    </ul>
+  </li>
+  <li><b>Começar nas linhas citadas.</b> Usar os pedaços, como o Swift. Se o Dinis quiser manter o texto inteiro (decisão da parte C), fazer <code>scrollIntoView({block: "start"})</code> à primeira citação quando a coluna aparece, com 1–2 linhas de contexto acima.</li>
+  <li><b>Lista achatada.</b>
+    <ul>
+      <li>Sem <code>part.paragraphs</code>, <code>evidenceAnswer</code> usa <code>part.answer.text</code> como um só parágrafo (<code>passage.ts:226</code>; o Swift faz o mesmo).</li>
+      <li>Ao tirar a caixa, a resposta passa a vir só dos parágrafos.</li>
+      <li>Ao desenhar um parágrafo, partir as enumerações em linha («: 1. X… 2. Y…», quando há 1 e 2 por ordem) em linhas próprias.</li>
+      <li>Rever no prompt da resolução se <code>paragraphs</code> é pedido para respostas de texto (alterações ao prompt vão para <code>DECISOES.md</code>).</li>
+    </ul>
+  </li>
+  <li><b>Enquanto chega.</b> <code>streamedPassage</code> já segue o Swift (22 linhas, até 2 depois da última citação). Com o filtro do rodapé, o D-08 deixa de mostrar «Prova…». Pôr os números de linha também aqui.</li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag high">ALTO</span>3. A barra de perguntar fica longe da resolução</h2>
+<div class="item">
+<h4>Agora</h4>
+<ul>
+  <li>Numa resolução curta (cos(2π/3), D-01), o campo «Ask about this exercise…» e os botões ficam colados ao fundo do ecrã, com ~170 px de vazio entre o último passo e o campo.</li>
+  <li>Isto acontece porque <code>ui/stage/stage.css:1748</code> define <code>.stage-work-frame { flex: 1 1 auto }</code> dentro de <code>.stage-column { height: 100% }</code>. A zona do trabalho cresce até encher a altura e empurra <code>.stage-footer</code> para baixo.</li>
+</ul>
+<figure><img src="capturas-mac/D-01-e2d.png"><figcaption>D-01 — resolução curta: a barra de perguntar está no fundo, longe do passo 3.</figcaption></figure>
+<h4>Swift</h4>
+<ul>
+  <li><code>QuestionOverlay.swift:686–697</code> (e 736 na solução compacta): o painel é um só <code>VStack</code>. Primeiro o conteúdo, depois as fórmulas, a figura, as sugestões, o <code>askField</code> e o <code>footer</code>. O rodapé vem logo a seguir ao conteúdo.</li>
+  <li>O conjunto fica dentro de <code>FitToHeight</code> (<code>QuestionOverlay.swift:193</code>): primeiro encolhe a pergunta e só depois faz scroll. O rodapé só chega ao fundo quando o conteúdo enche a altura.</li>
+</ul>
+<h4>Mudar</h4>
+<ol>
+  <li><code>.stage-work-frame { flex: 0 1 auto; }</code>: não cresce e encolhe com scroll. O <code>.stage-footer</code> fica logo a seguir. Se o conteúdo passar a altura, o trabalho encolhe, faz scroll, e o rodapé fica no fundo.</li>
+  <li>Confirmar que <code>ScrollCue</code> (<code>position: absolute; bottom: 6px</code> dentro do frame) continua por cima do rodapé, e que <code>PinnedHead</code>/<code>position: sticky</code> funciona dentro de um frame que não cresce.</li>
+  <li>Verificar ao vivo: cos(2π/3), com o campo logo a seguir ao passo 3, e Matemática A 2.2, com scroll e o rodapé no fundo.</li>
+</ol>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag high">ALTO</span>4. Recortes: figura cortada, alínea errada e o papel do modelo</h2>
+<div class="item">
+<h3>4a. A figura que a pergunta nomeia fica cortada e não vai como imagem</h3>
+<h4>Agora</h4>
+<ul>
+  <li>Em <code>02-3d-en.pdf</code>, Q3 «… about the x-axis (Figure 1)», o recorte acaba ~70 pt dentro da figura: só o eixo y e um pedaço da curva (D-04).</li>
+  <li>O registo diz <code>method: pdf, hasImage: false</code>, por isso o modelo não viu a figura.</li>
+</ul>
+<figure><img src="capturas-mac/D-04-q3s5.png"><figcaption>D-04 — o recorte da Q3 corta a Figura 1; o sólido 3D começa quase de perfil (ver 9c).</figcaption></figure>
+<h4>Swift — dois caminhos</h4>
+<ul>
+  <li><b>PDF</b> (<code>Anywhere/PDFQuestionRead.swift</code>):
+    <ul>
+      <li><code>questionArea</code> (l. 98–110) vai de baixo do rótulo até ao rótulo seguinte da coluna (ou a um título de grupo). Sem rótulo seguinte, usa o fim do texto da pergunta.</li>
+      <li>Depois <code>make</code> (l. 112–125) procura as <b>figuras desenhadas</b> nessa área: <code>VectorPage.drawnBoxes(in:)</code> (<code>Problems/VectorBoxes.swift:12–23</code>) junta caminhos vetoriais e <b>imagens</b> (<code>for image in images where image.intersects(region)</code>), e cresce cada caixa para incluir os rótulos (<code>figure.region</code>).</li>
+      <li>Com figuras, envia as imagens da página (<code>images = figureRects.isEmpty &amp;&amp; !flattened ? [] : …</code>, l. 171) e o recorte (<code>picture: render(area)</code>).</li>
+    </ul>
+  </li>
+  <li><b>Ecrã</b> (<code>Anywhere/QuestionRegion.swift:83–125, 165–176</code>):
+    <ul>
+      <li>Usa os pixels.</li>
+      <li>«The last question of a page runs to its last ink: a wide gap (a figure's rows) does not end it.» <code>blockBottom</code> usa um intervalo de 6 alturas de linha quando a banda da pergunta é conhecida (2,5 sem ela).</li>
+      <li>Corta no rodapé (<code>footerTop − 0,3 linha</code>) e acaba «down to its last ink».</li>
+    </ul>
+  </li>
+</ul>
+<h4>Mudar</h4>
+<ol>
+  <li><code>core/anywhere/pdfQuestionRead.ts</code> (<code>questionArea</code> ~l. 600–647 e <code>withoutFooterBelow</code> ~l. 655):
+    <ul>
+      <li>Depois da área de texto, descer o fundo pelo que está desenhado (caminhos vetoriais e imagens da lista de operadores do pdf.js) abaixo da última linha de texto e ligado a ela.</li>
+      <li>Parar no rótulo seguinte, num título, no rodapé, ou num intervalo maior do que 6 alturas de linha (como <code>blockBottom</code>).</li>
+      <li>Hoje só se olha para a camada de texto, que não vê o desenho.</li>
+    </ul>
+  </li>
+  <li>Portar <code>drawnBoxes</code> com as imagens. Com uma figura na área: <code>hasImage = true</code>, a imagem vai ao modelo e o recorte inclui a figura inteira até à legenda «Figure 1».</li>
+  <li>Teste com a página 1 de <code>02-3d-en.pdf</code>: a área da Q3 contém a legenda «Figure 1» e o registo diz <code>hasImage: true</code>.</li>
+</ol>
+
+<h3>4b. O modelo: como o Swift usava as caixas do modelo</h3>
+<ul>
+  <li><b>A transcrição rápida devolve caixas.</b> <code>Problems/FastTranscription.swift:304–330</code> (prompt): cada bloco tem <code>"box": [x1, y1, x2, y2]</code> numa escala de 0 a 1000 da imagem, figuras incluídas. <code>share(of:)</code> (l. 290–298) converte para frações [x, y, l, a].</li>
+  <li><b>O Swift junta as caixas do modelo às que encontrou.</b> <code>Problems/TranscriptionRenderer.swift:174–214</code>:
+    <ul>
+      <li>Cada bloco «figure» do modelo é emparelhado com a figura detetada no Mac que mais se sobrepõe (≥ 0,15).</li>
+      <li>Com par, usa a caixa detetada, justa e com os rótulos ao lado.</li>
+      <li>Sem par, usa a caixa do modelo.</li>
+      <li>Uma figura detetada que nenhum bloco pediu entra no primeiro lugar livre.</li>
+    </ul>
+    Assim, uma figura que a camada de texto não vê aparece na mesma, recortada pela caixa do modelo.
+  </li>
+  <li><b>No PDF.</b> <code>Anywhere/AnywhereController.swift:606–640</code> (<code>awaitModelReading</code>):
+    <ul>
+      <li><code>found.replacingFigures(with: figures)</code> (<code>QuestionTranscription.swift:128</code>) põe as figuras do PDF no lugar das do modelo.</li>
+      <li>Uma leitura de outra alínea é recusada: <code>fastTranscriptionPart</code>, <code>pdf.rejection</code> → <code>QuestionSession.swift:527</code> <code>acceptsFastTranscription</code> / <code>rejectsFastTranscription</code>. Nesse caso fica o recorte.</li>
+      <li>Se a leitura falhar ou demorar mais do que <code>FastTranscription.placeholderLimit</code>, também fica o recorte.</li>
+    </ul>
+  </li>
+  <li><b>Mudar.</b>
+    <ul>
+      <li>Não encontrei neste repositório o emparelhamento das caixas de figura do modelo com as detetadas (<code>detected</code> só aparece em <code>questionPages.ts</code> e <code>questionSession.ts</code>).</li>
+      <li>Portar a lógica de <code>TranscriptionRenderer.swift:174–214</code> para o renderizador da pergunta tipografada, e pedir sempre a imagem da área quando a transcrição rápida trouxer um bloco «figure».</li>
+    </ul>
+  </li>
+</ul>
+
+<h3>4c. ⌥-clique numa alínea na margem de baixo da janela abre a anterior</h3>
+<h4>Agora</h4>
+<ul>
+  <li>Matemática A, página 3. A linha «2.2. Estude, no intervalo…» era a última visível da janela (a segunda linha estava cortada).</li>
+  <li>O ⌥-clique nela abriu e resolveu a <b>2.1</b> (D-06), uma resolução paga que ninguém pediu. Com a 2.2 a meio da janela, abriu a certa.</li>
+</ul>
+<figure><img src="capturas-mac/D-06-m22s5.png"><figcaption>D-06 — clique na 2.2 (na margem de baixo) abriu a 2.1.</figcaption></figure>
+<h4>Swift</h4>
+<ul>
+  <li><code>PDFQuestionRead.swift:72–81</code> (<code>read</code>): a página é encontrada pelas linhas de OCR emparelhadas com o PDF (<code>PDFFigureSource.place</code>, <code>residual ≤ 4</code>), e o clique é convertido para coordenadas da página.</li>
+  <li><code>question(at:)</code> (l. 85–91) escolhe o rótulo mais próximo <i>acima</i> do clique (<code>labelBounds.maxY ≥ click.y − 2</code>, ordenado pela distância) cuja área (alargada 20 pt) contém o clique.</li>
+  <li>Os rótulos vêm do PDF, não do que se vê, por isso uma alínea meio escondida continua a ter o seu rótulo.</li>
+</ul>
+<h4>Mudar</h4>
+<p>Rever o porte de <code>question(at:)</code> e da colocação:</p>
+<ul>
+  <li>As linhas usadas para colocar a página não podem deixar cair a linha cortada na margem.</li>
+  <li>Os rótulos têm de vir do PDF depois da colocação.</li>
+  <li>A tolerância tem de ser a do Swift (−2 pt).</li>
+</ul>
+<p>Teste: um clique na primeira linha de uma alínea cujo rótulo está na última linha visível escolhe essa alínea.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag high">ALTO</span>5. Asteriscos de Markdown na pergunta transcrita</h2>
+<div class="item">
+<h4>Agora</h4>
+<p>Na leitura por região (transcrição rápida, <code>qwen3.8-flash</code>), a Q2 de Português aparece com:</p>
+<ul>
+  <li>«*Memorial do Convento*» e «*O Ano da Morte de Ricardo Reis*», em itálico Markdown à vista.</li>
+  <li>«* 2.», a estrela ✱ dos itens obrigatórios lida como asterisco.</li>
+</ul>
+<figure><img src="capturas-mac/D-10-br1_2.png"><figcaption>D-10 — asteriscos à vista na pergunta tipografada.</figcaption></figure>
+<h4>Swift</h4>
+<ul>
+  <li>O prompt diz «No Markdown: no **bold**, no # headings, no | tables |» (<code>FastTranscription.swift:307</code>). Os modelos rápidos ignoram-no às vezes.</li>
+  <li>O commit <code>569aeb5</code> do Mac («Markdown bold is set bold and a pipe table as aligned rows») passou a desenhar o negrito como negrito, mas não tratou o itálico <code>*…*</code>.</li>
+</ul>
+<h4>Mudar</h4>
+<p>No renderizador da pergunta tipografada (o mesmo sítio que trata o <code>**negrito**</code>; ver <code>core/problems/fastTranscription.ts</code>):</p>
+<ul>
+  <li><code>*texto*</code> e <code>_texto_</code> entre palavras passam a itálico.</li>
+  <li>Um asterisco sozinho antes de um rótulo (<code>^[*✱]\s*(?=\d)</code>) desaparece.</li>
+  <li>Testes com as duas frases de cima.</li>
+</ul>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag mid">MÉDIO</span>6. Escurecer ligeiramente os azuis (decisão do Dinis)</h2>
+<div class="item">
+<p>Escurecer um ponto, mantendo um só azul em toda a app.</p>
+<table>
+  <tr><th>Token</th><th>Agora</th><th>Proposto</th></tr>
+  <tr><td><code>--accent</code> (claro)</td><td><span class="swatch" style="background:#007aff"></span> <code>#007AFF</code></td><td><span class="swatch" style="background:#0066dd"></span> <code>#0066DD</code></td></tr>
+  <tr><td><code>--accent-dark</code> (palco, pílula, figuras)</td><td><span class="swatch" style="background:#0a84ff"></span> <code>#0A84FF</code></td><td><span class="swatch" style="background:#0a74e0"></span> <code>#0A74E0</code></td></tr>
+</table>
+<p>Onde mudar (procurei todos os azuis do repositório):</p>
+<ul>
+  <li><code>ui/styles/base.css:9–12</code>: os dois tokens. <code>--accent-soft</code> vem de <code>color-mix</code> e acompanha.</li>
+  <li><code>ui/styles/accent.ts:5</code>: <code>SYSTEM_BLUE_DARK</code>.</li>
+  <li><code>ui/figures/SolidView.tsx:15</code>: <code>const accent = 0x0a84ff</code> (o 3D tem a cor própria). Passar a ler <code>SYSTEM_BLUE_DARK</code>.</li>
+  <li><code>core/pdf/pageInk.ts:36, 43</code>: o valor por defeito <code>"0a84ff"</code>. Mudar, e acertar <code>pageInk.test.ts:66</code>.</li>
+  <li><code>scripts/accent.test.ts</code> continua a garantir que não há outro azul.</li>
+  <li>Não há azuis no Rust nem no Swift nativo de <code>src-tauri</code>.</li>
+</ul>
+<p>Verificar o contraste do texto azul em fundo escuro: #0A74E0 em #202022 dá 3,6:1 (hoje #0A84FF dá 4,5:1). Chega para texto grande (≥ 14 pt bold ou 18 pt), mas fica abaixo de 4,5:1 para texto pequeno. Para texto pequeno a azul, usar <code>color-mix(in srgb, var(--accent-dark) 85%, white)</code>.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag mid">MÉDIO</span>7. Círculo trigonométrico: «cos» do lado errado</h2>
+<div class="item">
+<h4>Agora</h4>
+<ul>
+  <li>Em cos(2π/3), o rótulo «cos» fica no semieixo x <b>positivo</b> e não há segmento até −1/2 (D-01).</li>
+  <li>Lido à letra, o desenho contradiz a resposta −1/2.</li>
+</ul>
+<h4>Swift</h4>
+<p>O mesmo erro: <code>Illustrations/IllustrationTemplate.swift:1029</code> põe o rótulo em <code>x = cx + 0,55·r·cos(θ/2)</code>. Para θ = 120°, cos 60° = 0,5, ou seja, à direita. O porte está em <code>core/illustrations/illustrationTemplate.ts:1340</code>.</p>
+<h4>Mudar</h4>
+<ul>
+  <li>Desenhar o segmento do cosseno de (cx, cy) a (cx + r·cos θ, cy), na cor <code>second</code>.</li>
+  <li>Pôr o rótulo «cos» no meio desse segmento: <code>x = cx + 0,5·r·cos θ</code>, <code>y = cy − 0,35</code>.</li>
+  <li>Teste: θ = 2π/3 → rótulo com x &lt; cx; θ = π/4 → x &gt; cx.</li>
+</ul>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag mid">MÉDIO</span>8. Lição: anel em vez de tint no enunciado</h2>
+<div class="item">
+<h4>Agora</h4>
+<p>Durante «Explain It to Me», a lição desenha um retângulo azul à volta de «cos(2π/3)» e de «y = x²» no enunciado (D-03, D-13).</p>
+<figure><img src="capturas-mac/D-03-q3L3.png"><figcaption>D-03 — lição da Q3: retângulo à volta de «y = x²», caixa «Answer» vazia, dados do passo em serifa pequena.</figcaption></figure>
+<h4>Swift</h4>
+<ul>
+  <li><code>Lesson/LessonLayer.swift:198–214</code> (<code>inPlaceOp</code>): <code>guard …, !mark.onStatement else { return mark.op }</code>. Uma marca no enunciado tipografado mantém o verbo do modelo (<code>circle</code>), e o tint (as letras na cor de destaque) só se aplica a palavras no recorte legível.</li>
+  <li>O nosso <code>core/lesson/lessonEvidence.ts</code> (<code>inPlaceOp</code>) faz o mesmo. O anel é fiel ao Swift, mas o Dinis prefere o tint.</li>
+</ul>
+<h4>Mudar</h4>
+<ul>
+  <li>Em <code>inPlaceOp</code>, numa marca <code>onStatement</code> com citação de palavras ou expressão (não um valor isolado, <code>isSingleValue</code>), devolver <code>"tint"</code> quando legível.</li>
+  <li>Os valores isolados e as partes de figura continuam com círculo.</li>
+  <li>Acertar o teste de <code>lessonEvidence</code>.</li>
+</ul>
+<p class="note">As legendas pequenas em serifa por baixo do passo ativo («cos(2π/3)», «y = x²   x = 0 and x = 2») são o <code>StepQuotes</code> do Swift (<code>Problems/StatementUnderlines.swift:317–338</code>: Times New Roman de propósito, «so the quote reads as the same words»). São fiéis ao Swift; se o Dinis as achar estranhas, desenhá-las a 13 px SF com 60 % de opacidade.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag mid">MÉDIO</span>9. Lição: caixa da resposta vazia, figura sem zoom, 3D de perfil</h2>
+<div class="item">
+<h3>9a. Caixa «Answer» vazia durante a lição</h3>
+<ul>
+  <li><b>Agora:</b> a caixa fica vazia até a lição chegar à linha da resposta (D-03, D-13).</li>
+  <li><b>Swift:</b> é de propósito. <code>Lesson/LessonRun.swift:139–146</code> (<code>hidesAnswer</code>): a resposta espera até a lição chegar à sua linha (<code>answerStep</code>) ou ao fecho. O nosso <code>AnswerBox</code> segue isto (<code>useLessonState()?.hidesAnswer</code>).</li>
+  <li><b>Melhoria:</b> uma caixa vazia parece avaria. Esconder a caixa inteira até lá, ou mostrar «Answer» com uma linha discreta a 45 % («worked out at the end»). Não mostrar a resposta antes.</li>
+</ul>
+<h3>9b. A figura não aumenta durante a lição</h3>
+<ul>
+  <li><b>Agora:</b> nas duas lições, a mascote vai para junto da figura, mas a figura fica do mesmo tamanho.</li>
+  <li><b>Swift:</b>
+    <ul>
+      <li>A lupa na pergunta só aparece quando o recorte não se lê (<code>mascotFigureFocus</code>), por isso num PDF não aparece.</li>
+      <li>A figura 3D é «enlarged in the middle while a step explains it» (<code>Figure3DStageHost</code>, <code>QuestionOverlay.swift</code> ~l. 218; <code>Explanation/Figure3D.swift:344–354</code>: <code>isExplaining</code>, <code>targetYaw</code>).</li>
+    </ul>
+  </li>
+  <li><b>Mudar:</b> confirmar que o 3D aumenta para o meio num passo com <code>yawDegrees</code> ou <code>highlight</code>. No D-03 roda, mas fica na coluna.</li>
+</ul>
+<h3>9c. O sólido 3D começa quase de perfil</h3>
+<ul>
+  <li><b>Agora:</b> o sólido de revolução da Q3 aparece como uma lâmina vertical (D-04) e só se percebe quando a lição o roda.</li>
+  <li><b>Swift:</b> <code>Figure3D.swift:548</code>: «Pitch (about x) holds the turntable; yaw … turns the figure». A pose inicial mostra o sólido de cima e de lado. O enquadramento portado está em <code>Figure3DFraming</code>.</li>
+  <li><b>Mudar:</b> a pose inicial do <code>SolidView</code> deve mostrar as secções circulares: ~25° de inclinação e ~30° de rotação para um sólido em torno de x. Verificar com <code>02-3d-en.pdf</code> Q3.</li>
+</ul>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag mid">MÉDIO</span>10. Pista lenta e fórmulas que dão a resposta</h2>
+<div class="item">
+<ul>
+  <li><b>Agora:</b>
+    <ul>
+      <li>«Give me a hint» fica 20–30 s em «Thinking…»: a pista só chega com a resolução inteira.</li>
+      <li>A coluna «Formulas» mostra logo «cos(π − θ) = −cos θ» e «cos π/3 = 1/2», os dois passos da resolução.</li>
+      <li>O botão «Next» fica longe da pista (x ≈ 905).</li>
+    </ul>
+  </li>
+  <li><b>Swift:</b>
+    <ul>
+      <li>A pista também vem da resolução (<code>part.hint</code>, <code>QuestionOverlay.swift:816–825</code>).</li>
+      <li>As fórmulas «at hand» aparecem em todos os modos (<code>sideColumn</code>).</li>
+      <li>Enquanto espera, mostra <code>SolveProgressLine</code> com as fases reais (<code>StreamingAnswerView.swift:22–24</code>).</li>
+    </ul>
+  </li>
+  <li><b>Mudar (pedagogia, CLAUDE.md «nunca abrir a resolução de imediato»):</b>
+    <ul>
+      <li>No modo pista, esconder a coluna de fórmulas, ou mostrar só a primeira.</li>
+      <li>Mostrar a pista mal o campo <code>hint</code> chegue no stream, sem esperar pela resolução inteira (confirmar a ordem dos campos no schema).</li>
+      <li>Aproximar «Next» da pista.</li>
+    </ul>
+  </li>
+</ul>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag mid">MÉDIO</span>11. Voz (ElevenLabs): pronúncia e ritmo</h2>
+<div class="item">
+<p>O corpo do pedido é igual ao do <code>LearnLayer/Voice/OpenRouterSpeech.swift:66–73</code>: modelo <code>elevenlabs/eleven-flash-v2.5</code>, voz «Joana» (<code>nJ5NFqyKb8kn9JBPmo6i</code>), <code>response_format: mp3</code>, <code>provider.options.elevenlabs.language_code: "pt"</code>, e <code>voice_settings: nil</code>. Causas prováveis, da mais para a menos provável:</p>
+<ol>
+  <li><b>«pt» sem região.</b> <code>OpenRouterSpeechRequest.languageCode</code> (l. 135–142) passa <code>pt-PT</code> a <code>pt</code>, porque o ElevenLabs só aceita a língua. O sotaque vem só da voz, e o flash v2.5 escorrega às vezes para a pronúncia brasileira.
+    <ul><li><b>Mudar:</b> experimentar uma voz europeia mais marcada, ou um modelo multilíngue de maior qualidade para pt-PT, e comparar a mesma frase. Custa poucos cêntimos.</li></ul>
+  </li>
+  <li><b>Um clip por frase.</b> <code>NarrationSentences.split</code> faz um pedido por frase, por isso a entoação recomeça em cada clip e há saltos de ritmo.
+    <ul><li><b>Mudar:</b> juntar 2–3 frases curtas por clip (até ~250 carateres), ou passar o texto anterior e o seguinte se a OpenRouter deixar passar os campos de continuidade do ElevenLabs. Confirmar na documentação antes.</li></ul>
+  </li>
+  <li><b>Matemática apagada antes de falar.</b> <code>SpokenText.sanitize</code> tira tudo entre <code>$…$</code> e os carateres <code>_ ^ { } | \</code>: «o valor de $x^2$» fica «o valor de». Os símbolos Unicode (≥, →, √, ∞, ′) passam crus e são lidos mal.
+    <ul><li><b>Mudar:</b> o prompt da lição e da voz deve pedir a fala sem matemática escrita («x ao quadrado», «raiz de três»), como <code>Voice/VoiceTutorPrompt.swift</code>. Converter os símbolos que sobram para palavras pt-PT antes do pedido.</li></ul>
+  </li>
+  <li><b>Velocidade.</b> Não se envia <code>speed</code>. O flash v2.5 aceita <code>voice_settings.speed</code> (os v4 recusam-no com 400, l. 208).
+    <ul><li><b>Mudar:</b> experimentar 0,95–1,0, com estabilidade ~0,5, se o ritmo parecer apressado.</li></ul>
+  </li>
+</ol>
+<p class="note">Durante a lição em inglês apareceu uma vez o indicador de volume do macOS, como se o volume tivesse mudado. Não consegui reproduzir. Ver se a reprodução (um <code>&lt;audio&gt;</code> ligado a um <code>AudioContext</code> só para medir o nível) mexe no volume do sistema.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="tag low">BAIXO</span>12. Tipografia, «Ask», escolha múltipla e variante</h2>
+<div class="item">
+<table>
+  <tr><th>Agora</th><th>Swift</th><th>Mudar</th></tr>
+  <tr><td>A caixa da resposta da 2.2 mistura itálico («f decrescente em ]−∞,0]», «crescente em [0,3[») com direito («mínimo relativo…») (D-07).</td><td><code>Problems/AnswerBodyView.swift</code> / <code>AnswerTextLayout.swift</code>: as palavras saem em SF, a matemática em LaTeX.</td><td><code>AnswerTextLayout.pieces</code>: as linhas com palavras saem em prosa SF e só os trechos <code>$…$</code> em LaTeX.</td></tr>
+  <tr><td>O recorte com o enunciado comum (função por ramos) fica a ~11 px (D-07).</td><td><code>FitToHeight</code>: piso 1 (0,83 numa janela compacta).</td><td>Rever o piso de <code>ui/stage/questionScale.ts</code> quando há enunciado comum.</td></tr>
+  <tr><td>Na nota do passo 1 da Q3, «A(x) = π [» parte no fim da linha (D-04).</td><td><code>AnswerTextLayout.swift</code> não parte dentro de um trecho matemático.</td><td>Manter cada trecho matemático inteiro com <code>white-space: nowrap</code> e <code>display: inline-block</code>.</td></tr>
+  <tr><td>«Ask» devolve a matemática em texto simples, e falta um ponto final («= −1/2 This ties back…») (D-12).</td><td><code>FollowUpAnswer</code> (<code>QuestionOverlay.swift:1144</code>) também é prosa (<code>SelectableText</code>).</td><td>O nosso <code>FollowUpView</code> já usa <code>MathText</code>: falta o prompt das perguntas pedir <code>$…$</code> à volta da matemática. Registar em <code>DECISOES.md</code>.</td></tr>
+  <tr><td>Escolha múltipla: o círculo de «(D)» sobrepõe-se ao «5» (D-05).</td><td><code>Problems/ChoiceCheck.swift</code>: o anel à volta da letra da opção.</td><td>Calcular o anel pela caixa da letra «(D)», com folga de 3 px, e não pelo centro da linha.</td></tr>
+  <tr><td>Passo com palavras em serifa matemática: «Elementos a permutar: … = 5» (D-05).</td><td><code>LatexText.isProse</code>: as frases saem em SF.</td><td>Aplicar <code>isProse</code> aos passos cujo LaTeX é quase só <code>\text{…}</code>.</td></tr>
+  <tr><td>Variante: o campo da resposta ocupa ~1200 pt.</td><td>—</td><td>Limitar a 360 px.</td></tr>
+  <tr><td>O recorte da Q2 em inglês leva a linha do espaço de resposta.</td><td><code>QuestionRegion</code>: «down to its last ink» sem as regras.</td><td>Ignorar regras horizontais isoladas no fundo da área (<code>isFlatRule</code>, <code>VectorBoxes.swift</code>).</td></tr>
+</table>
+<figure><img src="capturas-mac/D-05-m1s4.png"><figcaption>D-05 — escolha múltipla: (D) certa e circulada; o círculo toca no «5»; passo 1 em serifa matemática.</figcaption></figure>
+</div>
+
+<!-- ============================================================ -->
+<h2>13. O que funciona e o que ficou por testar</h2>
+<div class="item">
+<p><b>Funciona</b> (parte D, app de <code>main</code> em <code>f1d45e5</code>):</p>
+<ul>
+  <li>⌥-clique no Safari: ~1–2 s (<code>block+region</code>), pergunta tipografada, sem permissões novas.</li>
+  <li>Esc fecha o palco e devolve o teclado à app de baixo.</li>
+  <li>A pílula no notch: vazia em repouso, com «• Trigonometry», «• Calculus», «• Matemática A» ou «• Português» durante uma pergunta.</li>
+  <li>Respostas certas em todas as que verifiquei, incluindo a derivada da 2.2 feita à mão.</li>
+  <li>A lição em inglês avança sozinha passo a passo (~40 s).</li>
+  <li>Quadro de sinais, gráfico da continuidade e caixa da resposta fixa.</li>
+  <li>Transcrição rápida: primeira palavra em 2,6 s, fim em 4,8 s.</li>
+</ul>
+<p><b>Por testar:</b> Física-Química, modo claro, a voz ouvida, Chrome e «Explain Better».</p>
+<p><b>Corrigido nesta ronda:</b> nada. Por decisão do Dinis, esta ronda é só relatório. As correções anteriores (partes B e C) estão em <code>docs/RELATORIO-MAC-2026-11-22-C.md</code>.</p>
+<p><b>Ordem sugerida para o Claude do Windows:</b></p>
+<ol>
+  <li>Ponto 1 (matemática errada).</li>
+  <li>Ponto 3 (barra; uma linha de CSS).</li>
+  <li>Ponto 2 (resposta de texto).</li>
+  <li>Ponto 4a/4c (recortes).</li>
+  <li>Ponto 5 (asteriscos).</li>
+  <li>Ponto 6 (azuis).</li>
+  <li>Os médios.</li>
+</ol>
+<p>Correr só os testes ligados a cada mudança, e verificar ao vivo com Português 2026 Q2, Matemática A 2.1/2.2, <code>07-calculus-en.pdf</code> Q2 e <code>02-3d-en.pdf</code> Q3.</p>
+</div>
+
+</body>
+</html>
