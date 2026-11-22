@@ -8,6 +8,7 @@
 
 import { TutorLanguage } from "@core/problems/solutionRequest";
 import { NarrationSentences, SpokenText } from "@core/voice/spokenText";
+import { spokenSymbols } from "@core/voice/spokenSymbols";
 import {
   OpenRouterSpeechRequest,
   SpeechPlaybackPlan,
@@ -230,7 +231,8 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
     language === "pt" && !usesMock()
       ? SpeechPlaybackPlan.engine(await hasCredentials(), false, premiumWanted)
       : "system";
-  const spoken = SpokenText.forSpeech(text, SpeechPrice.flashModel);
+  // Signs left in the sentence (≥, →, √) said as words, in the language the voice speaks.
+  const spoken = SpokenText.forSpeech(spokenSymbols(text, language), SpeechPrice.flashModel);
   if (spoken === "") return { engine, notice: null, spoken };
   if (engine === "openRouter") {
     const sentences = NarrationSentences.split(spoken);

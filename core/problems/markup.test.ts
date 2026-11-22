@@ -22,3 +22,24 @@ describe("the model's Markdown is never shown as marks", () => {
     expect(bare.text).not.toContain("---");
   });
 });
+
+describe("italic marks and the compulsory item's star (Mac report D, point 5)", () => {
+  it("sets *…* and _…_ in italic, never shown", () => {
+    const found = markup("2. Relacione *Memorial do Convento* com _O Ano da Morte de Ricardo Reis_.");
+    expect(found.text).toBe("2. Relacione Memorial do Convento com O Ano da Morte de Ricardo Reis.");
+    expect(found.italic.map(([start, end]) => found.text.slice(start, end))).toEqual([
+      "Memorial do Convento",
+      "O Ano da Morte de Ricardo Reis",
+    ]);
+  });
+
+  it("drops a star read before an item's number", () => {
+    expect(markup("* 2. Explique.").text).toBe("2. Explique.");
+    expect(markup("✱ 1.1. Calcule.").text).toBe("1.1. Calcule.");
+  });
+
+  it("leaves products, names and maths alone", () => {
+    for (const source of ["2 * 3 = 6", "snake_case_name", "$a*b*c$", "x*y*z", "Calcule f(x)."])
+      expect(markup(source).text, source).toBe(source);
+  });
+});

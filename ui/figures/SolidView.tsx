@@ -11,8 +11,10 @@ import { Figure3DFraming } from "@core/illustrations/figure3DFraming";
 import type { GenericSolid } from "@core/illustrations/solid";
 import { solidPartOpacity, sweepOpacity, sweepSeconds, type StepFigureHooks } from "@core/illustrations/figureSteps";
 import "./figures.css";
+import { SYSTEM_BLUE_DARK } from "../styles/accent";
 
-const accent = 0x0a84ff;
+// The stage's one blue (ui/styles/accent.ts), as three.js takes a colour.
+const accent = Number.parseInt(SYSTEM_BLUE_DARK.slice(1), 16);
 
 function material(look: GenericPiece["look"]): THREE.Material {
   switch (look) {

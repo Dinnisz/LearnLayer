@@ -33,14 +33,14 @@ export interface InkTheme {
 }
 
 const hex = (value: string): PageColor => {
-  const digits = /^#?([0-9a-f]{6})$/iu.exec(value.trim())?.[1] ?? "0a84ff";
+  const digits = /^#?([0-9a-f]{6})$/iu.exec(value.trim())?.[1] ?? "0a74e0";
   const [r, g, b] = [0, 2, 4].map((at) => parseInt(digits.slice(at, at + 2), 16));
   return { r: r!, g: g!, b: b! };
 };
 
 export const InkThemes = {
   /** The stage's: white ink, the system blue, and the system's other hues as they are on a dark ground. */
-  dark(accent = "#0a84ff"): InkTheme {
+  dark(accent = "#0a74e0"): InkTheme {
     return {
       ink: { r: 255, g: 255, b: 255 },
       accent: hex(accent),

@@ -1337,11 +1337,15 @@ export class TemplateBuilder {
         });
         this.elements.push({ kind: "line", x: px, y: n(cy), x2: px, y2: py, color: "accent", dashed: true });
         this.elements.push({ kind: "line", x: n(cx), y: py, x2: px, y2: py, color: "second", dashed: true });
-        this.label(`${n(cx)} + ${n(r * 0.55)}*cos(${value}/2)`, `${n(cy)} - 0.35`, "cos", {
+        // The cosine is the segment on the x-axis from the centre to under the point, labelled at its middle: on the
+        // left for an angle past 90° (the Swift app put «cos» at the half angle, on the right for cos(2π/3) = −1/2;
+        // Mac report D, point 7). The sine's label at the middle of its own segment.
+        this.elements.push({ kind: "line", x: n(cx), y: n(cy), x2: px, y2: n(cy), color: "second" });
+        this.label(`${n(cx)} + ${n(r * 0.5)}*cos(${value})`, `${n(cy)} - 0.35`, "cos", {
           color: "second",
           anchor: "center",
         });
-        this.label(`${px} + 0.22`, `${n(cy)} + ${n(r * 0.55)}*sin(${value}/2)`, "sin", {
+        this.label(`${px} + 0.22`, `${n(cy)} + ${n(r * 0.5)}*sin(${value})`, "sin", {
           color: "accent",
           anchor: "leading",
         });

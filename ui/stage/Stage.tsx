@@ -35,6 +35,8 @@ import { uprightUnits } from "@core/math/units";
 import { signAfterWords, uprightProse } from "@core/math/proseInLatex";
 import { trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
+import { enumerationLines } from "@core/problems/enumeration";
+import { MarkerSweep, type MarkerTiming } from "@core/problems/markerSweep";
 import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
@@ -1091,7 +1093,9 @@ function CropPiece({
           return (
             <HandDrawnMark
               style="circle"
-              rect={{ x: box.left - 4, y: box.top - 3, width: box.width + 8, height: box.height + 6 }}
+              // The letter's own box: the pen's ring adds its 3 pt of room (PenRing.ellipse). With 4 more here it
+              // reached the option's answer next to it, «(D) 5 × 4!» (Mac report D, point 12).
+              rect={{ x: box.left, y: box.top, width: box.width, height: box.height }}
               delay={0.35}
             />
           );
@@ -1580,6 +1584,9 @@ function formulasAtHand(session: QuestionSession) {
   const solution = session.solution;
   const part = session.part;
   if (!solution || !part || session.mode === null || session.mode === "variant") return [];
+  // A hint alone shows no formulas: they were the solution's own steps («cos(π − θ) = −cos θ», «cos π/3 = 1/2»), the
+  // answer given away beside the hint (Mac report D, point 10). They come with the first step the student opens.
+  if (session.mode === "hint" && session.revealedSteps === 0) return [];
   return formulasFor(solution, part);
 }
 
@@ -1935,10 +1942,12 @@ function SolutionView({ session }: { session: QuestionSession }) {
         )}
         {/* QuestionOverlay's order: a wide answer, then «Explain It to Me»; otherwise «Explain It to Me» heads the
             steps (`steps(_:)`) and the answer card heads them (`SolutionOverview`). Both pinned. */}
+        {/* A text answer has no box: its paragraphs end the evidence under «Answer» (`EvidenceAnswerView`; the whole
+            answer in the pinned box pushed the key points out of sight, Mac report D, point 2). */}
         <PinnedHead onHeight={setHeadHeight} compact={shortWindow}>
-          {above && answer}
+          {above && evidence === null && answer}
           <ExplainEntry session={session} />
-          {!above && answer}
+          {!above && evidence === null && answer}
         </PinnedHead>
         {stacked && <SideFigures session={session} show="figure" />}
         <div className="stage-solution-body" ref={bodyRef} style={columns.style}>
@@ -2529,6 +2538,9 @@ function StepFormula({
         className="stage-step-latex"
       />
     );
+  // A step's line that is a sentence in \text{…} with a little maths («Elementos a permutar: … = 5») is set in the
+  // text face, as the Swift app's `LatexText.isProse` lines are; KaTeX set it in its maths serif (Mac report D, 12).
+  if (LatexText.isProse(latex)) return <p className="stage-step-latex stage-step-prose">{LatexText.unicode(latex)}</p>;
   return <MathView latex={latex} display className="stage-step-latex" />;
 }
 
@@ -2536,6 +2548,18 @@ function StepFormula({
  * The whole source in the right column (Passage, StatementQuotes): the exam's line numbers in the margin of every fifth
  * line, each quote that exists letter for letter underlined in the one blue with its key point's number.
  */
+/** A marked piece's sweep: when it starts and how long it runs (`MarkerSweep.piece`); nothing for plain text. */
+function sweepStyle(
+  timing: MarkerTiming | null,
+  total: number,
+  from: number,
+  length: number,
+): React.CSSProperties | undefined {
+  if (!timing) return undefined;
+  const piece = MarkerSweep.piece(timing, total, from, length);
+  return { animationDelay: `${piece.start.toFixed(2)}s`, animationDuration: `${piece.duration.toFixed(2)}s` };
+}
+
 function PassageColumn({
   passage,
   evidence,
@@ -2560,8 +2584,12 @@ function PassageColumn({
     );
     line = [];
   };
+  // Each quote marked in turn at reading pace (`MarkerSweep`), a quote over several lines one line after another.
+  const timings = MarkerSweep.timings(passage.quotes.map((quote) => quote.range.end - quote.range.start));
   /** `number`: a quote's key point (0 when it has none); null for plain text. */
-  const push = (text: string, number: number | null, key: string) => {
+  const push = (text: string, number: number | null, key: string, timing: MarkerTiming | null = null) => {
+    const total = Array.from(text).length;
+    let into = 0;
     text.split("\n").forEach((piece, position) => {
       if (position > 0) {
         flush(lines.length);
@@ -2573,20 +2601,30 @@ function PassageColumn({
           number === null ? (
             <span key={`${key}-${position}`}>{piece}</span>
           ) : (
-            <mark key={`${key}-${position}`}>
+            <mark
+              key={`${key}-${position}`}
+              data-point={number || undefined}
+              style={sweepStyle(timing, total, into, Array.from(piece).length)}
+            >
               {position === 0 && number > 0 && <sup className="stage-passage-ref">{number}</sup>}
               {piece}
             </mark>
           ),
         );
       cursor += Array.from(piece).length;
+      into += Array.from(piece).length + 1;
     });
   };
   let at = 0;
   passage.quotes.forEach((quote, index) => {
     if (quote.range.start < at) return;
     push(characters.slice(at, quote.range.start).join(""), null, `t${index}`);
-    push(characters.slice(quote.range.start, quote.range.end).join(""), numberOf.get(quote.index) ?? 0, `q${index}`);
+    push(
+      characters.slice(quote.range.start, quote.range.end).join(""),
+      numberOf.get(quote.index) ?? 0,
+      `q${index}`,
+      timings[index] ?? null,
+    );
     at = quote.range.end;
   });
   push(characters.slice(at).join(""), null, "end");
@@ -2603,6 +2641,12 @@ function EvidenceView({
   withPassage?: boolean;
 }) {
   const t = useT();
+  // The quotes in reading order across the chunks, each marked in turn (`MarkerSweep`).
+  const ordered = evidence.chunks.flatMap((_, chunkIndex) =>
+    evidence.located.filter((item) => item.chunk === chunkIndex).sort((a, b) => a.range.start - b.range.start),
+  );
+  const timings = MarkerSweep.timings(ordered.map((item) => item.range.end - item.range.start));
+  const timingOf = new Map(ordered.map((item, position) => [item, timings[position]!]));
   return (
     <div className="stage-evidence">
       {withPassage &&
@@ -2611,19 +2655,29 @@ function EvidenceView({
             .filter((item) => item.chunk === chunkIndex)
             .sort((a, b) => a.range.start - b.range.start);
           const characters = Array.from(chunk.text);
-          const pieces: { text: string; quoted: boolean }[] = [];
+          const pieces: { text: string; timing: MarkerTiming | null; point: number }[] = [];
           let cursor = 0;
           for (const item of located) {
             if (item.range.start < cursor) continue;
-            pieces.push({ text: characters.slice(cursor, item.range.start).join(""), quoted: false });
-            pieces.push({ text: characters.slice(item.range.start, item.range.end).join(""), quoted: true });
+            pieces.push({ text: characters.slice(cursor, item.range.start).join(""), timing: null, point: 0 });
+            pieces.push({
+              text: characters.slice(item.range.start, item.range.end).join(""),
+              timing: timingOf.get(item) ?? null,
+              point: evidence.located.indexOf(item) + 1,
+            });
             cursor = item.range.end;
           }
-          pieces.push({ text: characters.slice(cursor).join(""), quoted: false });
+          pieces.push({ text: characters.slice(cursor).join(""), timing: null, point: 0 });
           return (
             <p key={chunkIndex} className="stage-passage">
               {pieces.map((piece, index) =>
-                piece.quoted ? <mark key={index}>{piece.text}</mark> : <span key={index}>{piece.text}</span>,
+                piece.timing ? (
+                  <mark key={index} data-point={piece.point} style={sweepStyle(piece.timing, 1, 0, 1)}>
+                    {piece.text}
+                  </mark>
+                ) : (
+                  <span key={index}>{piece.text}</span>
+                ),
               )}
             </p>
           );
@@ -2632,17 +2686,23 @@ function EvidenceView({
         <>
           <h3>{t("Key points")}</h3>
           <ol className="stage-points">
-            {evidence.located.map((item) => (
-              <li key={item.index}>
+            {evidence.located.map((item, position) => (
+              <li key={item.index} data-point={position + 1}>
                 <strong>{item.evidence.point}</strong> {item.evidence.why}
               </li>
             ))}
           </ol>
         </>
       )}
+      {evidence.paragraphs.length > 0 && <h3 className="stage-evidence-answer">{t("Answer")}</h3>}
       {evidence.paragraphs.map((paragraph, index) => (
         <p key={index} className="stage-paragraph">
-          <MathText text={paragraph.text} />
+          {/* An inline numbered list («destacam-se: 1. … 2. …») gets a line per item (`enumerationLines`). */}
+          {enumerationLines(paragraph.text).map((line, at) => (
+            <span key={at} className="stage-paragraph-line">
+              <MathText text={line} />
+            </span>
+          ))}
           {/* The key points this paragraph rests on, by their numbers in the list and on the text. */}
           {paragraph.uses
             .map((use) => evidence.located.findIndex((item) => item.index === use) + 1)
@@ -3692,7 +3752,7 @@ function MarkupText({ text }: { text: string }) {
   // The line cut at its bold stretches (and the label's letters), each piece typeset with its maths.
   const pieces = (line: string, start: number) => {
     const cuts = new Set([0, line.length]);
-    for (const [from, to] of italic ? [...found.bold, italic] : found.bold) {
+    for (const [from, to] of [...found.bold, ...found.italic, ...(italic ? [italic] : [])]) {
       if (to > start && from < start + line.length) {
         cuts.add(Math.max(0, from - start));
         cuts.add(Math.min(line.length, to - start));
@@ -3703,7 +3763,15 @@ function MarkupText({ text }: { text: string }) {
       const piece = line.slice(at, points[index + 1]);
       const bold = found.bold.some(([from, to]) => start + at >= from && start + at < to);
       const slanted = italic !== null && start + at >= italic[0] && start + at < italic[1];
-      const typeset = slanted ? <em className="stage-part-letter">{piece}</em> : <MathText text={piece} />;
+      const emphasis = found.italic.some(([from, to]) => start + at >= from && start + at < to);
+      const words = emphasis ? (
+        <em>
+          <MathText text={piece} />
+        </em>
+      ) : (
+        <MathText text={piece} />
+      );
+      const typeset = slanted ? <em className="stage-part-letter">{piece}</em> : words;
       return bold ? <strong key={index}>{typeset}</strong> : <span key={index}>{typeset}</span>;
     });
   };

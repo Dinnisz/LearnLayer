@@ -12,6 +12,7 @@ import { headingBounds, questionsOn, type ExamQuestion } from "../problems/quest
 import { negatedRelations, normalizeText } from "../problems/textNormalizer";
 import type { PassageLine } from "../problems/passage";
 import { passageLinesOf } from "../pdf/passageLines";
+import { isPageFooter } from "../pdf/pageFurniture";
 import { characterCount } from "./questionBand";
 import type { LocatorLine } from "./questionRegion";
 
@@ -988,9 +989,7 @@ export const PDFQuestionReading = {
 
   /** «Prova 639.V1/1.ª F. • Página 6/ 14», «Page 3 of 12», «– 4 –»: not part of the text. */
   isPageFooter(line: string): boolean {
-    return /^Prova \d|P[aá]gina \d+\s*\/\s*\d+|^Page \d+ of \d+|^[–-]?\s*\d{1,2}\s*[–-]?$|^\d+\s*\/\s*\d+$/.test(
-      line.trim(),
-    );
+    return isPageFooter(line);
   },
 
   /**

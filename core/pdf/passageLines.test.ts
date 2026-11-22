@@ -27,6 +27,28 @@ describe("passageLinesOf", () => {
     expect(lines[11]!.number).toBe(12);
   });
 
+  it("doesn't count the page's footer as a line (Mac report D, point 2.5)", () => {
+    // Page 2 of the 2026 Portuguese paper ends at line 18; the footer comes after it, then page 3 starts at 19.
+    const body = Array.from({ length: 18 }, (_, row) => ({
+      text: `Linha ${row + 1} do texto`,
+      x: 90,
+      baseline: 700 - 16 * row,
+      fontSize: 11,
+      advance: sansAdvance,
+    }));
+    const footer = { text: "Prova 639.V1/1.ª F. • Página 3/ 14", x: 200, baseline: 60, fontSize: 8 };
+    const margin = [5, 10, 15].map((number) => ({
+      text: String(number),
+      x: 60,
+      baseline: 700 - 16 * (number - 1),
+      fontSize: 9,
+      advance: sansAdvance,
+    }));
+    const lines = passageLinesOf(pageFromLines([...body, footer, ...margin]));
+    expect(lines.some((line) => line.text.startsWith("Prova"))).toBe(false);
+    expect(lines[lines.length - 1]).toEqual({ number: 18, text: "Linha 18 do texto" });
+  });
+
   it("leaves an unnumbered page unnumbered", () => {
     const page = pageFromLines([
       { text: "Um texto sem números", x: 72, baseline: 700, fontSize: 11 },

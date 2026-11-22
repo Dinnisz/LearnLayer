@@ -6,6 +6,8 @@ export interface Markup {
   text: string;
   /** Bold stretches of `text`, as [start, end) in UTF-16 units. */
   bold: [number, number][];
+  /** Italic stretches (`*…*`, `_…_`), as [start, end). */
+  italic: [number, number][];
   hasTable: boolean;
 }
 
@@ -26,12 +28,17 @@ export function markup(source: string): Markup {
     if (row.every((cell) => cell !== "" && /^[-:]+$/u.test(cell) && cell.includes("-"))) continue;
     lines.push(row.join("\t"));
   }
-  const joined = lines.join("\n");
-  // Bold marks outside `$…$`.
+  // The exam's star on a compulsory item («✱ 2.») read as an asterisk: «* 2.» drops it (Mac report D, point 5).
+  const joined = lines.map((line) => line.replace(/^(\s*)[*✱]\s*(?=\d)/u, "$1")).join("\n");
+  // Bold marks outside `$…$`, and italic ones (`*…*`, `_…_` between words) that the fast models write though the
+  // prompt asks for no Markdown: «*Memorial do Convento*» showed its stars.
   let text = "";
   const bold: [number, number][] = [];
+  const italic: [number, number][] = [];
   let open: number | null = null;
+  let slanted = null as { mark: string; at: number } | null;
   let inMath = false;
+  const isWordChar = (ch: string | undefined) => ch !== undefined && /[\p{L}\p{N}]/u.test(ch);
   for (let index = 0; index < joined.length; index++) {
     const ch = joined[index]!;
     if (ch === "$") inMath = !inMath;
@@ -44,9 +51,28 @@ export function markup(source: string): Markup {
       index += 1;
       continue;
     }
+    if (!inMath && (ch === "*" || ch === "_")) {
+      const before = joined[index - 1];
+      const after = joined[index + 1];
+      if (slanted?.mark === ch && before !== undefined && !/\s/u.test(before) && before !== ch && !isWordChar(after)) {
+        if (text.length > slanted.at) italic.push([slanted.at, text.length]);
+        slanted = null;
+        continue;
+      }
+      // Opens only before a word, after a space or the line's start, with a closing mark further on the same line.
+      const rest = joined.slice(
+        index + 1,
+        joined.indexOf("\n", index + 1) === -1 ? undefined : joined.indexOf("\n", index + 1),
+      );
+      // A run of marks («____», a blank to write on) is never one.
+      if (slanted === null && !isWordChar(before) && before !== ch && isWordChar(after) && rest.includes(ch)) {
+        slanted = { mark: ch, at: text.length };
+        continue;
+      }
+    }
     text += ch;
   }
-  return { text, bold, hasTable };
+  return { text, bold, italic, hasTable };
 }
 
 /**
