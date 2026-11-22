@@ -1885,3 +1885,13 @@
   font-weight: 600;
   color: var(--stage-accent);
 }
+
+/* A formula in the middle of a note's or a hint's sentence stays whole: KaTeX may break an inline formula at its
+   relations, which left «A(x) = π [» at a line's end and the rest on the next (Mac report D, point 12). */
+.stage-step-note .katex,
+.stage-hint .katex,
+.stage-paragraph .katex {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+}
