@@ -1941,10 +1941,12 @@ function SolutionView({ session }: { session: QuestionSession }) {
         )}
         {/* QuestionOverlay's order: a wide answer, then «Explain It to Me»; otherwise «Explain It to Me» heads the
             steps (`steps(_:)`) and the answer card heads them (`SolutionOverview`). Both pinned. */}
+        {/* A text answer has no box: its paragraphs end the evidence under «Answer» (`EvidenceAnswerView`; the whole
+            answer in the pinned box pushed the key points out of sight, Mac report D, point 2). */}
         <PinnedHead onHeight={setHeadHeight} compact={shortWindow}>
-          {above && answer}
+          {above && evidence === null && answer}
           <ExplainEntry session={session} />
-          {!above && answer}
+          {!above && evidence === null && answer}
         </PinnedHead>
         {stacked && <SideFigures session={session} show="figure" />}
         <div className="stage-solution-body" ref={bodyRef} style={columns.style}>
@@ -2649,6 +2651,7 @@ function EvidenceView({
           </ol>
         </>
       )}
+      {evidence.paragraphs.length > 0 && <h3 className="stage-evidence-answer">{t("Answer")}</h3>}
       {evidence.paragraphs.map((paragraph, index) => (
         <p key={index} className="stage-paragraph">
           {/* An inline numbered list («destacam-se: 1. … 2. …») gets a line per item (`enumerationLines`). */}

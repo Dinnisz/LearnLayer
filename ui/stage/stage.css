@@ -1874,3 +1874,11 @@
     animation: none;
   }
 }
+
+/* «Answer» over a text answer's paragraphs: the label's style (13 pt semibold, the accent), no box round them. */
+.stage-evidence-answer {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--stage-accent);
+}
