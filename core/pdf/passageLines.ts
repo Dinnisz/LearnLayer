@@ -3,6 +3,7 @@
 
 import type { PassageLine } from "../problems/passage";
 import { lineRange, Rects, selectionBounds, type PageText } from "./page";
+import { isPageFooter } from "./pageFurniture";
 
 const isLineBreak = (unit: string) => unit === "\n" || unit === "\r";
 
@@ -30,7 +31,9 @@ export function passageLinesOf(page: PageText): PassageLine[] {
   const numbers = lines
     .filter((line) => line.isNumber && line.midY !== null)
     .map((line) => ({ number: Number(line.text.trim()), midY: line.midY! }));
-  const text = lines.filter((line) => !line.isNumber);
+  // The page's footer («Prova 639.V1/1.ª F. • Página 3/ 14») is not a line of the text: counted, it took a number and
+  // every line after it was one off, the cited ones too (Mac report D, point 2.5).
+  const text = lines.filter((line) => !line.isNumber && !isPageFooter(line.text));
   // A text line level with a margin number takes it.
   const numbered = new Map<number, number>();
   text.forEach((line, position) => {
