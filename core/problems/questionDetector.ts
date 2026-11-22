@@ -912,22 +912,30 @@ function partEnd(
     ...labelled.slice(index + 1).map((other) => other.mark.location),
     ...headings,
     ...alternativeHeadings,
-    ...scannedPartBoundaries(item.mark.labelEnd, item.mark.kind, text),
+    ...scannedPartBoundaries(item.mark.labelEnd, item.mark.kind, text, Number.parseInt(item.label, 10)),
   ].filter((location) => location > start);
   return ends.length > 0 ? Math.min(...ends) : text.length;
 }
 
-function scannedPartBoundaries(location: number, kind: Kind, text: string): number[] {
+function scannedPartBoundaries(location: number, kind: Kind, text: string, number = Number.NaN): number[] {
   if (location >= text.length) return [];
   const found: number[] = [];
   const add = (pattern: RegExp) => found.push(...matchesOf(pattern, text, location).map((match) => match.index));
+  // After a numbered question, only a later number starts the next one: «(1) monumentalidade…», the options under
+  // Português 2026 question 3, cut it at its table's header, and the options were neither shown nor read (round C).
+  const addLater = (pattern: RegExp) =>
+    found.push(
+      ...matchesOf(pattern, text, location)
+        .filter((match) => !(kind === "top" && Number.isFinite(number) && Number.parseInt(match.group2, 10) <= number))
+        .map((match) => match.index),
+    );
   if (kind === "sub") add(subSiblingPattern);
   if (kind === "sub" || kind === "decimal" || kind === "nested") {
     add(decimalPartExpression);
     add(QuestionLabels.nestedExpression);
   }
   if (kind === "sub" || kind === "decimal" || kind === "nested" || kind === "top") {
-    add(QuestionLabels.topPattern);
+    addLater(QuestionLabels.topPattern);
     for (const [patternKind, pattern] of patterns) {
       if (patternKind === "roman" || patternKind === "named" || patternKind === "alternative") add(pattern);
     }

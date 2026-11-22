@@ -71,3 +71,15 @@ export function uprightProse(latex: string): string {
   }
   return result + uprightSegment(latex.slice(at));
 }
+
+/**
+ * A minus straight after words is a number's sign: «\text{(C) } -3» is option C, minus three. KaTeX takes a minus
+ * after any atom for a subtraction and set «(C) − 3» apart (FQ 2026 2.1, round C of the Mac test). Braced, it is a sign.
+ */
+export function signAfterWords(latex: string): string {
+  // Only after words that end like a label («(C) », «vale », «x:»): «3\text{ m} - 2\text{ m}» is a subtraction.
+  return latex.replace(
+    /(\\(?:text|mbox|textrm)\{[^{}]*[\s:]\}\s*)-(?=\s*[\d.,]|\s*\\(?:frac|dfrac|tfrac|sqrt)\b)/gu,
+    "$1{-}",
+  );
+}

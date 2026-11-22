@@ -19,6 +19,10 @@ export function trailingProse(latex: string): { math: string; prose: string | nu
   if (math!.trim() === "" || prose.split(/\s+/).length < 2) return { math: latex, prose: null };
   // «f'' > 0 \Rightarrow \text{concavidade para cima}»: the sentence finishes the formula; split, it left «f'' > 0 ⇒».
   if (endsInRelation.test(math!.replace(/[,;]?\s*$/, ""))) return { math: latex, prose: null };
+  // «f' \text{ muda de sinal em } c \Rightarrow f(c) \text{ é extremo}»: a formula that is a sentence already, words
+  // and maths together. Its last words finish it; split, «é extremo» hung under it on its own (round C of the Mac test).
+  if (/\\(?:text|mbox|textrm|mathrm)\{[^{}]*\p{L}{2,}[^{}]*\s+\p{L}{2,}[^{}]*\}/u.test(math!))
+    return { math: latex, prose: null };
   // Shown as plain text: «declive em x_0» is written out as «declive em x₀», not left with its underscore (report B).
   return { math: math!.trim().replace(/[,;]\s*$/, ""), prose: latexToUnicode(prose) };
 }

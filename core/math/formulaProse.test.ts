@@ -31,3 +31,16 @@ describe("a formula with a sentence at its end", () => {
     });
   });
 });
+
+describe("a formula that is a sentence already", () => {
+  it("keeps its last words, which finish it (MatA 2026 14, Formulas column)", () => {
+    const latex = String.raw`f' \text{ muda de sinal em } c \Rightarrow f(c) \text{ é extremo}`;
+    expect(trailingProse(latex)).toEqual({ math: latex, prose: null });
+  });
+
+  it("still splits a sentence off plain maths", () => {
+    expect(trailingProse(String.raw`f(c) = d \quad \text{pelo Teorema de Bolzano}`).prose).toBe(
+      "pelo Teorema de Bolzano",
+    );
+  });
+});

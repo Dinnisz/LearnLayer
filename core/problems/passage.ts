@@ -221,3 +221,28 @@ export function evidenceAnswer(part: Part, source: readonly PassageLine[]): Evid
     : [{ text: part.answer.text, uses: located.map((item) => item.index) }];
   return { chunks, located, paragraphs };
 }
+
+/** The whole source with the answer's quotes found in it: the text of the right column on a text answer's stage. */
+export interface FullPassage {
+  chunk: PassageChunk;
+  /** Each quote found letter for letter (others are never shown), by its index in the answer's evidence. */
+  quotes: { index: number; range: { start: number; end: number } }[];
+}
+
+/**
+ * The source as the exam prints it (its numbered lines when it numbers them, a line per line), and where each of the
+ * answer's quotes is in it; null with no quote found, so the stage keeps the pieces around the quotes instead.
+ */
+export function fullPassage(part: Part, source: readonly PassageLine[]): FullPassage | null {
+  const evidence = part.evidence;
+  if (!evidence || evidence.length === 0) return null;
+  const lines = source.filter((line) => line.text.trim() !== "");
+  const numbered = lines.filter((line) => line.number !== null);
+  const chunk = passageChunk(numbered.length === 0 ? lines : numbered);
+  if (chunk.text === "") return null;
+  const quotes = evidence
+    .map((item, index) => ({ index, range: locate(item.quote, chunk.text) }))
+    .filter((item): item is FullPassage["quotes"][number] => item.range !== null)
+    .sort((a, b) => a.range.start - b.range.start);
+  return quotes.length === 0 ? null : { chunk, quotes };
+}

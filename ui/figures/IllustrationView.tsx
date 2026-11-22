@@ -66,14 +66,15 @@ export const measureText: TextMeasurer = (text, fontSize, weight, maxWidth) => {
 
 const colours: Record<string, string> = {
   white: "#ffffff",
-  accent: "var(--figure-accent, #0a84ff)",
+  accent: "var(--accent-dark)",
   // The second colour is white at 60 %, its strokes dashed: one blue accent only (decided by Dinis, 2026-11-21).
   second: "rgba(255, 255, 255, 0.6)",
   red: "rgb(255, 69, 69)",
   orange: "rgb(255, 148, 51)",
   yellow: "rgb(255, 230, 64)",
   green: "rgb(77, 217, 102)",
-  blue: "rgb(77, 140, 255)",
+  // The model's "blue" is the one accent too, the system blue (CLAUDE.md: one blue only).
+  blue: "var(--accent-dark)",
   violet: "rgb(166, 102, 255)",
   shadow: "#000000",
 };

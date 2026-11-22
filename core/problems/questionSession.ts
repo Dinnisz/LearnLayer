@@ -13,9 +13,11 @@ import { AnswerAudit, FigureConsistency, ListeningDetection, ReadingAnswerCheck 
 import { ChoiceCheck } from "./choiceCheck";
 import {
   evidenceAnswer,
+  fullPassage,
   locate,
   passageChunk,
   type EvidenceAnswer,
+  type FullPassage,
   type PassageChunk,
   type PassageLine,
 } from "./passage";
@@ -470,6 +472,7 @@ export class QuestionSession {
   private cascadeShown = 0;
   private cascadeDone = false;
   private evidenceCache: { label: string; answerText: string; answer: EvidenceAnswer | null } | null = null;
+  private fullPassageCache: { label: string; answerText: string; passage: FullPassage | null } | null = null;
   private passageCache: { end: number; chunk: PassageChunk } | null = null;
   private readonly listeners = new Set<() => void>();
 
@@ -957,6 +960,7 @@ export class QuestionSession {
     const blocks = decodeBlocks(solution.question);
     this.settleTranscription(blocks ? { blocks } : null);
     this.evidenceCache = null;
+    this.fullPassageCache = null;
     // Confirmed unless a check fails; a missing check is no reason to pay the stronger model.
     this.isConfirmed = solution.checks.every((check) => Verifier.outcome(check) !== "failed");
     // A figure that couldn't be read, a missing answer, or a choice that isn't one listed option: the stronger model.
@@ -1153,6 +1157,17 @@ export class QuestionSession {
     const answer = evidenceAnswer(part, this.passageLines);
     this.evidenceCache = { label: part.label, answerText: part.answer.text, answer };
     return answer;
+  }
+
+  /** The whole source with the answer's quotes, for the right column of a text answer; null without one. */
+  get fullPassage(): FullPassage | null {
+    const part = this.part;
+    if (!part || this.evidenceAnswer === null) return null;
+    const cached = this.fullPassageCache;
+    if (cached && cached.label === part.label && cached.answerText === part.answer.text) return cached.passage;
+    const passage = fullPassage(part, this.passageLines);
+    this.fullPassageCache = { label: part.label, answerText: part.answer.text, passage };
+    return passage;
   }
 
   /** The button offers an explanation, not a worked solution. */

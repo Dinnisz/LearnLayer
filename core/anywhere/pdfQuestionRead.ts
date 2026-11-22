@@ -642,7 +642,48 @@ export const PDFQuestionReading = {
         .map(minX);
       if (next.length > 0) right = Math.min(right, Math.min(...next) - 4);
     }
+    if (!band && page) bottomEdge = PDFQuestionReading.withoutFooterBelow(question, page, left, right, top, bottomEdge);
     return { x: left, y: bottomEdge, width: Math.max(right - left, 20), height: Math.max(top - bottomEdge, 10) };
+  },
+
+  /**
+   * The bottom of a question's area without the page's footer («4», «Página 4/12») and the blank paper above it
+   * (QuestionRegion: `footerTop`, then «down to its last ink»). The area ends above any footer line in it; with no
+   * figure named in the question, just under its last line of text. A question that names a figure keeps the space,
+   * where its drawing may be (the text layer does not see drawings).
+   */
+  withoutFooterBelow(
+    question: ExamQuestion,
+    page: PageText,
+    left: number,
+    right: number,
+    top: number,
+    bottom: number,
+  ): number {
+    const inside = linesOf(page, 0, page.text.length).filter(
+      (line) =>
+        line.text.trim() !== "" &&
+        midY(line.bounds) > bottom &&
+        midY(line.bounds) < top &&
+        maxX(line.bounds) > left &&
+        minX(line.bounds) < right,
+    );
+    const footers = inside.filter((line) => PDFQuestionReading.isPageFooter(line.text));
+    if (footers.length === 0) return bottom;
+    const footerTop = Math.max(...footers.map((line) => maxY(line.bounds)));
+    const text = inside.filter((line) => !footers.includes(line) && minY(line.bounds) > footerTop);
+    let edge = Math.max(bottom, footerTop + 2);
+    if (text.length > 0 && !PDFQuestionReading.namesFigure(question.text)) {
+      edge = Math.max(edge, Math.min(...text.map((line) => minY(line.bounds))) - 4);
+    }
+    return edge;
+  },
+
+  /** The question's words name something drawn: a figure, graph, table, diagram or circuit. */
+  namesFigure(text: string): boolean {
+    return /\b(?:fig(?:ura|ure)?s?\.?|gr[aá]fic[oa]s?|graphs?|tabelas?|tables?|esquemas?|diagram(?:a|as)?s?|circuit(?:o|os)?s?|representad[oa]s?|referencial)\b/iu.test(
+      text,
+    );
   },
 
   /** A group's statement ("5.") whose parts ("5.1.", "5.2.") are printed under it on this page. */

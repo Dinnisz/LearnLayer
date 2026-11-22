@@ -4,7 +4,7 @@
 */
 
 .onboarding-backdrop {
-  --onboarding-accent: #0a84ff;
+  --onboarding-accent: var(--accent-dark);
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -319,7 +319,7 @@
 .onboarding-keycap.down {
   transform: translateY(2px);
   box-shadow: 0 1px 0 rgb(255 255 255 / 10%);
-  background: rgb(10 132 255 / 30%);
+  background: color-mix(in srgb, var(--onboarding-accent) 30%, transparent);
   border-color: var(--onboarding-accent);
 }
 

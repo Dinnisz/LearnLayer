@@ -32,7 +32,7 @@ import { FigureLabels } from "@core/voice/figureLabels";
 import { SpeechMarkLayout } from "@core/voice/speechMarkLayout";
 import { ExamNotation } from "@core/math/examNotation";
 import { uprightUnits } from "@core/math/units";
-import { uprightProse } from "@core/math/proseInLatex";
+import { signAfterWords, uprightProse } from "@core/math/proseInLatex";
 import { trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
 import { CodeText } from "@core/code/codeText";
@@ -105,6 +105,7 @@ import { stageMascotSize } from "../components/Mascot";
 import type { MascotPresence, MascotTransient } from "@core/voice/mascotMotion";
 import type { OpenedQuestion } from "../windows/reader/ReaderWindow";
 import { StageScale, cssZoom } from "./stageScale";
+import { SYSTEM_BLUE_DARK } from "../styles/accent";
 
 const base64Bytes = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 
@@ -1221,7 +1222,7 @@ function TintLayer({
       const h = Math.min(target.height - y, box.height * ratio);
       if (w > 0 && h > 0) context.drawImage(source, x, y, w, h, x, y, w, h);
     }
-    const accent = getComputedStyle(target).getPropertyValue("--stage-accent").trim() || "#0a84ff";
+    const accent = getComputedStyle(target).getPropertyValue("--stage-accent").trim() || SYSTEM_BLUE_DARK;
     context.globalCompositeOperation = "source-atop";
     context.fillStyle = accent;
     context.fillRect(0, 0, target.width, target.height);
@@ -1438,12 +1439,11 @@ function cropMarks(
       labelRange ??
       (voiceRange ? { start: voiceRange[0], end: voiceRange[1] } : undefined) ??
       (show.quote?.trim() ? firstInside(show.quote.trim()) : undefined);
-    // Marked in place as the Mac's LessonEvidence does on a question that reads clearly (a PDF does): words tinted,
-    // a lone value or a part of a figure ringed. The voice's own marks keep their verb.
+    // Marked in place as the Mac's LessonEvidence does on a question that reads clearly (a PDF does): words, values
+    // and printed labels tinted; the voice's rings and lines on the question's words too (Dinis, 2026-11-22: circle
+    // less, the blue letters are enough).
     const inPlace = (quote: string | null, onFigure: boolean) =>
-      show.on === "voice"
-        ? show.op
-        : LessonEvidence.inPlaceOp({ op: show.op, quote, note: show.note?.trim() || null, onFigure }, true);
+      LessonEvidence.inPlaceOp({ op: show.op, quote, note: show.note?.trim() || null, onFigure }, true);
     if (range) {
       const onFigure = labelRange !== undefined;
       place(
@@ -1852,7 +1852,10 @@ function SolutionView({ session }: { session: QuestionSession }) {
   // A short window (`compactSolution`): beside the steps only the figure, at most 200 tall; the formulas and the
   // graph (150) under them.
   const shortWindow = stageHeight() <= compactStageHeight && evidence === null;
-  const columns = solutionColumns(bodyWidth, side, formulas.length > 0 && !shortWindow);
+  // A text answer's source goes in the right column, where a figure would be (Dinis, 2026-11-22).
+  const passage = evidence !== null && !shortWindow ? session.fullPassage : null;
+  const columns = solutionColumns(bodyWidth, side || passage !== null, formulas.length > 0 && !shortWindow);
+  const passageAtSide = passage !== null && columns.figureColumn;
   const above = evidence !== null || answerIsAbove(part, columns);
   const answer = <AnswerBox part={part} language={session.notationLanguage} checking={session.isConfirming} />;
   // One column with a figure (a narrow window): the figure above the steps, small; the graph and the drawing after
@@ -1880,7 +1883,7 @@ function SolutionView({ session }: { session: QuestionSession }) {
           <div className="stage-steps">
             {!above && answer}
             {evidence ? (
-              <EvidenceView evidence={evidence} />
+              <EvidenceView evidence={evidence} withPassage={!passageAtSide} />
             ) : (
               Array.from({ length: session.stepCount }, (_, index) => index)
                 .filter((index) => index < visible)
@@ -1896,29 +1899,35 @@ function SolutionView({ session }: { session: QuestionSession }) {
                 ))
             )}
           </div>
-          {shortWindow
-            ? compactSide && (
-                <aside className="stage-formulas stage-compact-figure">
-                  <SideFigures session={session} show="figure" />
-                </aside>
-              )
-            : (formulas.length > 0 || side) && (
-                // The formulas and the figure keep their column but not the work's scroll: drawn fixed where the
-                // column is, they stay still while the steps scroll under the question (`FixedSide`).
-                <FixedSide label={t("Formulas")}>
-                  {stacked && <SideFigures session={session} show="rest" />}
-                  {formulas.length > 0 && (
-                    <section className="stage-card stage-formulas-card">
-                      <FormulaList formulas={formulas} />
-                    </section>
-                  )}
-                  {side && !stacked && (
-                    <section className="stage-card stage-figure-card">
-                      <SideFigures session={session} />
-                    </section>
-                  )}
-                </FixedSide>
-              )}
+          {passageAtSide ? (
+            <FixedSide label={t("Source text")}>
+              <PassageColumn passage={passage!} evidence={evidence!} />
+            </FixedSide>
+          ) : shortWindow ? (
+            compactSide && (
+              <aside className="stage-formulas stage-compact-figure">
+                <SideFigures session={session} show="figure" />
+              </aside>
+            )
+          ) : (
+            (formulas.length > 0 || side) && (
+              // The formulas and the figure keep their column but not the work's scroll: drawn fixed where the
+              // column is, they stay still while the steps scroll under the question (`FixedSide`).
+              <FixedSide label={t("Formulas")}>
+                {stacked && <SideFigures session={session} show="rest" />}
+                {formulas.length > 0 && (
+                  <section className="stage-card stage-formulas-card">
+                    <FormulaList formulas={formulas} />
+                  </section>
+                )}
+                {side && !stacked && (
+                  <section className="stage-card stage-figure-card">
+                    <SideFigures session={session} />
+                  </section>
+                )}
+              </FixedSide>
+            )
+          )}
         </div>
         {shortWindow && (formulas.length > 0 || side) && (
           <div className="stage-compact-extras">
@@ -2222,7 +2231,7 @@ function AnswerBox({ part, language, checking = false }: { part: Part; language:
             piece.kind === "latex" ? (
               <MathView
                 key={index}
-                latex={uprightProse(uprightUnits(ExamNotation.trigInLatex(piece.line, language)))}
+                latex={signAfterWords(uprightProse(uprightUnits(ExamNotation.trigInLatex(piece.line, language))))}
                 display
               />
             ) : (
@@ -2444,32 +2453,102 @@ function StepFormula({
   return <MathView latex={latex} display className="stage-step-latex" />;
 }
 
-function EvidenceView({ evidence }: { evidence: NonNullable<QuestionSession["evidenceAnswer"]> }) {
+/**
+ * The whole source in the right column (Passage, StatementQuotes): the exam's line numbers in the margin of every fifth
+ * line, each quote that exists letter for letter underlined in the one blue with its key point's number.
+ */
+function PassageColumn({
+  passage,
+  evidence,
+}: {
+  passage: NonNullable<QuestionSession["fullPassage"]>;
+  evidence: NonNullable<QuestionSession["evidenceAnswer"]>;
+}) {
+  const characters = Array.from(passage.chunk.text);
+  // The key points are numbered in the order they are listed (`evidence.located`).
+  const numberOf = new Map(evidence.located.map((item, position) => [item.index, position + 1]));
+  const markers = new Map(passage.chunk.markers.map((marker) => [marker.offset, marker.number]));
+  const lines: React.ReactNode[] = [];
+  let line: React.ReactNode[] = [];
+  let lineNumber: number | null = markers.get(0) ?? null;
+  let cursor = 0;
+  const flush = (key: number) => {
+    lines.push(
+      <div key={key} className="stage-passage-line">
+        <span className="stage-passage-number">{lineNumber ?? ""}</span>
+        <span>{line}</span>
+      </div>,
+    );
+    line = [];
+  };
+  /** `number`: a quote's key point (0 when it has none); null for plain text. */
+  const push = (text: string, number: number | null, key: string) => {
+    text.split("\n").forEach((piece, position) => {
+      if (position > 0) {
+        flush(lines.length);
+        cursor += 1;
+        lineNumber = markers.get(cursor) ?? null;
+      }
+      if (piece !== "")
+        line.push(
+          number === null ? (
+            <span key={`${key}-${position}`}>{piece}</span>
+          ) : (
+            <mark key={`${key}-${position}`}>
+              {position === 0 && number > 0 && <sup className="stage-passage-ref">{number}</sup>}
+              {piece}
+            </mark>
+          ),
+        );
+      cursor += Array.from(piece).length;
+    });
+  };
+  let at = 0;
+  passage.quotes.forEach((quote, index) => {
+    if (quote.range.start < at) return;
+    push(characters.slice(at, quote.range.start).join(""), null, `t${index}`);
+    push(characters.slice(quote.range.start, quote.range.end).join(""), numberOf.get(quote.index) ?? 0, `q${index}`);
+    at = quote.range.end;
+  });
+  push(characters.slice(at).join(""), null, "end");
+  flush(lines.length);
+  return <section className="stage-passage-column">{lines}</section>;
+}
+
+function EvidenceView({
+  evidence,
+  withPassage = true,
+}: {
+  evidence: NonNullable<QuestionSession["evidenceAnswer"]>;
+  /** The pieces of the source around the quotes; false when the whole source is in the right column. */
+  withPassage?: boolean;
+}) {
   const t = useT();
   return (
     <div className="stage-evidence">
-      {evidence.chunks.map((chunk, chunkIndex) => {
-        const located = evidence.located
-          .filter((item) => item.chunk === chunkIndex)
-          .sort((a, b) => a.range.start - b.range.start);
-        const characters = Array.from(chunk.text);
-        const pieces: { text: string; quoted: boolean }[] = [];
-        let cursor = 0;
-        for (const item of located) {
-          if (item.range.start < cursor) continue;
-          pieces.push({ text: characters.slice(cursor, item.range.start).join(""), quoted: false });
-          pieces.push({ text: characters.slice(item.range.start, item.range.end).join(""), quoted: true });
-          cursor = item.range.end;
-        }
-        pieces.push({ text: characters.slice(cursor).join(""), quoted: false });
-        return (
-          <p key={chunkIndex} className="stage-passage">
-            {pieces.map((piece, index) =>
-              piece.quoted ? <mark key={index}>{piece.text}</mark> : <span key={index}>{piece.text}</span>,
-            )}
-          </p>
-        );
-      })}
+      {withPassage &&
+        evidence.chunks.map((chunk, chunkIndex) => {
+          const located = evidence.located
+            .filter((item) => item.chunk === chunkIndex)
+            .sort((a, b) => a.range.start - b.range.start);
+          const characters = Array.from(chunk.text);
+          const pieces: { text: string; quoted: boolean }[] = [];
+          let cursor = 0;
+          for (const item of located) {
+            if (item.range.start < cursor) continue;
+            pieces.push({ text: characters.slice(cursor, item.range.start).join(""), quoted: false });
+            pieces.push({ text: characters.slice(item.range.start, item.range.end).join(""), quoted: true });
+            cursor = item.range.end;
+          }
+          pieces.push({ text: characters.slice(cursor).join(""), quoted: false });
+          return (
+            <p key={chunkIndex} className="stage-passage">
+              {pieces.map((piece, index) =>
+                piece.quoted ? <mark key={index}>{piece.text}</mark> : <span key={index}>{piece.text}</span>,
+              )}
+            </p>
+          );
+        })}
       {evidence.located.length > 0 && (
         <>
           <h3>{t("Key points")}</h3>
@@ -2485,6 +2564,15 @@ function EvidenceView({ evidence }: { evidence: NonNullable<QuestionSession["evi
       {evidence.paragraphs.map((paragraph, index) => (
         <p key={index} className="stage-paragraph">
           <MathText text={paragraph.text} />
+          {/* The key points this paragraph rests on, by their numbers in the list and on the text. */}
+          {paragraph.uses
+            .map((use) => evidence.located.findIndex((item) => item.index === use) + 1)
+            .filter((number) => number > 0)
+            .map((number) => (
+              <sup key={number} className="stage-passage-ref">
+                {number}
+              </sup>
+            ))}
         </p>
       ))}
     </div>

@@ -25,6 +25,9 @@ describe("how a part of the question is marked where it stands", () => {
       expect(LessonEvidence.inPlaceOp(mark("circle", value), true), value).toBe("tint");
     }
     expect(LessonEvidence.inPlaceOp(mark("zoom", null, null, true), true)).toBe("circle");
+    // A label printed in a figure is letters: coloured, not ringed (Dinis, 2026-11-22); ringed when it can't be read.
+    expect(LessonEvidence.inPlaceOp(mark("circle", "R1", null, true), true)).toBe("tint");
+    expect(LessonEvidence.inPlaceOp(mark("circle", "R1", null, true), false)).toBe("circle");
     // A ring with a note keeps its ring: the note is drawn from it.
     expect(LessonEvidence.inPlaceOp(mark("circle", "5%", "the rate"), true)).toBe("circle");
     // A box the model ringed stays ringed; one it enlarged on words is coloured.

@@ -12,7 +12,7 @@
 .figure-title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent, #0a84ff);
+  color: var(--accent-dark);
 }
 
 .figure-canvas {
@@ -72,7 +72,7 @@
 }
 
 .figure-slider input {
-  accent-color: var(--accent, #0a84ff);
+  accent-color: var(--accent-dark);
 }
 
 .figure-status {
@@ -141,26 +141,26 @@
 
 .curve-graph-curve {
   fill: none;
-  stroke: var(--accent, #0a84ff);
+  stroke: var(--accent-dark);
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .curve-graph-area {
-  fill: var(--accent, #0a84ff);
+  fill: var(--accent-dark);
   fill-opacity: 0.28;
 }
 
 .curve-graph-level {
-  stroke: var(--accent, #0a84ff);
+  stroke: var(--accent-dark);
   stroke-opacity: 0.85;
   stroke-width: 1.4;
   stroke-dasharray: 5 4;
 }
 
 .curve-graph-interval {
-  stroke: var(--accent, #0a84ff);
+  stroke: var(--accent-dark);
   stroke-width: 5;
   stroke-linecap: round;
   opacity: 0.9;
@@ -171,7 +171,7 @@
 }
 
 .curve-graph-crossing {
-  fill: var(--accent, #0a84ff);
+  fill: var(--accent-dark);
 }
 
 .curve-graph-mark {
@@ -188,7 +188,7 @@
 }
 
 .curve-graph-readout {
-  fill: var(--accent, #0a84ff);
+  fill: var(--accent-dark);
   font-family: "KaTeX_Main", "Cambria Math", serif;
   font-style: italic;
   font-size: 17px;
@@ -257,11 +257,11 @@
 }
 
 .sign-table .sign-plus {
-  color: var(--accent, #0a84ff);
+  color: var(--accent-dark);
 }
 
 .sign-table .sign-arrow {
-  color: var(--accent, #0a84ff);
+  color: var(--accent-dark);
   font-style: normal;
   font-weight: 300;
   font-size: 1.5em;
@@ -298,7 +298,7 @@
 }
 
 .space-section {
-  fill: var(--accent, #0a84ff);
+  fill: var(--accent-dark);
   fill-opacity: 0.16;
 }
 
@@ -314,7 +314,7 @@
 }
 
 .space-plane {
-  stroke: var(--accent, #0a84ff);
+  stroke: var(--accent-dark);
   stroke-opacity: 0.5;
   stroke-width: 1;
 }
@@ -325,7 +325,7 @@
 }
 
 .space-line {
-  stroke: var(--accent, #0a84ff);
+  stroke: var(--accent-dark);
   stroke-width: 2;
 }
 
@@ -336,7 +336,7 @@
 /* The parts the step in focus names stand out in the one blue; the rest dims. */
 .space-edge.is-lit,
 .space-frame.is-lit {
-  stroke: var(--accent, #0a84ff);
+  stroke: var(--accent-dark);
   stroke-width: 2.2;
 }
 
@@ -351,7 +351,7 @@
 }
 
 .space-dot.is-lit {
-  fill: var(--accent, #0a84ff);
+  fill: var(--accent-dark);
 }
 
 .space-edge.is-dim,
@@ -366,12 +366,12 @@
 .space-normal line,
 .space-normal polyline {
   fill: none;
-  stroke: var(--accent, #0a84ff);
+  stroke: var(--accent-dark);
   stroke-width: 2;
 }
 
 .space-meeting {
-  fill: var(--accent, #0a84ff);
+  fill: var(--accent-dark);
   stroke: #fff;
   stroke-width: 1.5;
 }
@@ -429,7 +429,7 @@
 
 .circuit-terminal {
   fill: none;
-  stroke: var(--stage-accent, #0a84ff);
+  stroke: var(--stage-accent, var(--accent-dark));
   stroke-width: 2.5;
 }
 
@@ -440,7 +440,7 @@
 }
 
 .circuit-terminal-label {
-  fill: var(--stage-accent, #0a84ff);
+  fill: var(--stage-accent, var(--accent-dark));
   font-weight: 600;
   font-size: 15px;
 }
@@ -477,12 +477,12 @@
 .circuit-lit path,
 .circuit-lit circle,
 .circuit-lit rect {
-  stroke: var(--stage-accent, #0a84ff);
+  stroke: var(--stage-accent, var(--accent-dark));
 }
 
 .circuit-merge {
   margin: 4px 0 0;
-  color: var(--stage-accent, #0a84ff);
+  color: var(--stage-accent, var(--accent-dark));
   font: 600 14px var(--font-text, "Segoe UI Variable", "Segoe UI", sans-serif);
 }
 
