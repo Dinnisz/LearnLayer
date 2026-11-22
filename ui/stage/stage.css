@@ -1747,14 +1747,16 @@
 /* The work and its more-below cue; the footer (the ask field, the actions) under it keeps its own height. */
 .stage-work-frame {
   position: relative;
-  flex: 1 1 auto;
+  /* As tall as the work, never taller: the ask field follows the last step, as in the Swift panel's one VStack, and
+     reaches the bottom only when the work fills the height (then the work shrinks and scrolls; Mac report D, 3). */
+  flex: 0 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .stage-work {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   /* Room for the last row's descenders and for a step's ring drawn a little past its box. */
