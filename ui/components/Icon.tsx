@@ -92,6 +92,11 @@ const shapes: Record<string, readonly string[]> = {
   "exclamationmark.triangle.fill": [
     `E:M10.3 4.3a2 2 0 0 1 3.4 0l7.6 13.2A2 2 0 0 1 19.6 20.5H4.4a2 2 0 0 1-1.7-3zM11.1 8.6h1.8l-.3 5.6h-1.2z${ring(12, 16.6, 1)}`,
   ],
+  // The outline (SolutionAnswer's «couldn't check» line): the triangle stroked, the mark and its dot filled.
+  "exclamationmark.triangle": [
+    "M10.3 4.3a2 2 0 0 1 3.4 0l7.6 13.2A2 2 0 0 1 19.6 20.5H4.4a2 2 0 0 1-1.7-3z",
+    `F:M11.2 9h1.6l-.3 5h-1z${ring(12, 16.4, 0.9)}`,
+  ],
   xmark: ["M6 6l12 12M18 6L6 18"],
   x: ["M6 6l12 12M18 6L6 18"],
   "plus.magnifyingglass": [magnifier, "M8 10.5h5M10.5 8v5"],

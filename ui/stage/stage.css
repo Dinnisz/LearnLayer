@@ -7,7 +7,8 @@
   /* Always dark: the system blue of the dark appearance, also for anything inside that reads --accent. */
   --accent: var(--accent-dark);
   --stage-accent: var(--accent-dark);
-  --stage-text: rgb(255 255 255 / 95%);
+  /* QuestionOverlay draws its words in pure white (`.foregroundStyle(.white)`), the step notes at 80 %. */
+  --stage-text: #fff;
   --stage-muted: rgb(255 255 255 / 60%);
   --stage-faint: rgb(255 255 255 / 35%);
   --stage-line: rgb(255 255 255 / 14%);
@@ -504,26 +505,46 @@
   animation: stage-lift var(--spring-phase-duration) var(--spring-phase);
 }
 
-/* Only the steps scroll (Dinis, 2026-11-22): the answer stays at the top of the work while the steps pass under it,
-   as the question above and the formulas at the side stay where they are. Opaque enough that a step under it does
-   not show through. */
-.stage-work .stage-answer {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background:
-    linear-gradient(
-      color-mix(in srgb, var(--stage-accent) 8%, transparent),
-      color-mix(in srgb, var(--stage-accent) 8%, transparent)
-    ),
-    rgb(32 32 34 / 98%);
-  backdrop-filter: blur(20px);
+/* The answer and «Explain It to Me» pinned (Dinis, 2026-11-22): drawn in the head of the work, above its scroll
+   (`PinnedHead`), so only the steps scroll and none passes under them; the card keeps the Mac's soft wash. Spacing
+   as QuestionOverlay: 10 between a wide answer and the button, 14 down to the steps. */
+.stage-work-head {
+  flex: none;
 }
 
-@media (forced-colors: active) {
-  .stage-work .stage-answer {
-    background: Canvas;
-  }
+.stage-solution-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.stage-solution-head > .stage-explain {
+  margin-top: 0;
+}
+
+/* A short window (AnswerCard and explainEntry, compact): the card 6/12, the button at 12 pt, 4 between the rows. */
+.stage-solution-head.compact {
+  gap: 4px;
+  padding-bottom: 6px;
+}
+
+.stage-solution-head.compact .stage-answer {
+  padding: 6px 12px;
+}
+
+.stage-solution-head.compact .stage-explain {
+  font-size: 12px;
+}
+
+/* SolutionAnswer: «Double-checking this answer…» in the card, 12 pt, white at 60 %, after a small triangle. */
+.stage-answer-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: rgb(255 255 255 / 60%);
 }
 
 .stage-answer-label {
@@ -561,10 +582,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.stage-steps > .stage-answer {
-  margin-bottom: 10px;
 }
 
 .stage-step {
@@ -698,7 +715,8 @@
   max-width: 720px;
   margin: 0;
   font-size: 13px;
-  color: rgb(255 255 255 / 82%);
+  /* NoteText: white at 80 %. */
+  color: rgb(255 255 255 / 80%);
 }
 
 /* A step's cases side by side (SolutionSteps): each title small and grey, its maths at 17 pt under it. */

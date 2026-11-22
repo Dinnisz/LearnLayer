@@ -443,6 +443,9 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
   const extrasAtSide = session !== null && hasStageExtras(session) && widthPoints >= 1000;
   // The footer the mode's actions are drawn into (`ActionsSlot`), out of the work's scroll.
   const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
+  // The head of the work the solution's answer and «Explain It to Me» are drawn into (`WorkHeadSlot`), out of the
+  // work's scroll: they stay where they are while only the steps scroll under them.
+  const [headSlot, setHeadSlot] = useState<HTMLDivElement | null>(null);
 
   return (
     <PanelHeight.Provider value={panelHeight}>
@@ -489,9 +492,12 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
                   // the ask field and the actions stay under it, never scrolled away (QuestionOverlay's footer).
                   <>
                     <div className="stage-work-frame">
+                      <div ref={setHeadSlot} className="stage-work-head" />
                       <div className="stage-work">
                         <ActionsSlot.Provider value={actionsSlot}>
-                          <ModeView session={session} extrasAtSide={extrasAtSide} />
+                          <WorkHeadSlot.Provider value={headSlot}>
+                            <ModeView session={session} extrasAtSide={extrasAtSide} />
+                          </WorkHeadSlot.Provider>
                         </ActionsSlot.Provider>
                       </div>
                       <ScrollCue stage={stageRef} />
@@ -767,6 +773,45 @@ const PanelHeight = createContext<{ height: number; measured: (height: number) =
  * stays in view while only the solution scrolls. Undefined off a stage (drawn in place); null until the slot exists.
  */
 const ActionsSlot = createContext<HTMLElement | null | undefined>(undefined);
+/** The head of a stage's work (`.stage-work-head`): null until it exists, undefined off a stage (drawn in place). */
+const WorkHeadSlot = createContext<HTMLElement | null | undefined>(undefined);
+
+/**
+ * The solution's answer and «Explain It to Me», pinned (Dinis, 2026-11-22): drawn in the head of the work, above its
+ * scroll, so they never move and no step passes under them. Off a stage they are drawn in place.
+ */
+function PinnedHead({
+  children,
+  onHeight,
+  compact = false,
+}: {
+  children: React.ReactNode;
+  onHeight?: (height: number) => void;
+  /** A short window (`Stage.isCompact`): the compact card and button. */
+  compact?: boolean;
+}) {
+  const slot = useContext(WorkHeadSlot);
+  const observer = useRef<ResizeObserver | null>(null);
+  const measured = useCallback(
+    (element: HTMLDivElement | null) => {
+      observer.current?.disconnect();
+      observer.current = null;
+      if (!element || !onHeight) return;
+      const measure = () => onHeight(element.offsetHeight);
+      observer.current = new ResizeObserver(measure);
+      observer.current.observe(element);
+      measure();
+    },
+    [onHeight],
+  );
+  if (slot === null) return null;
+  const head = (
+    <div ref={measured} className={`stage-solution-head${compact ? " compact" : ""}`}>
+      {children}
+    </div>
+  );
+  return slot === undefined ? head : createPortal(head, slot);
+}
 
 /** The question lifted off the page: drawn by pdf.js, white on the dark stage, with the open step's data underlined. */
 function QuestionCrop({
@@ -1821,6 +1866,15 @@ function SolutionView({ session }: { session: QuestionSession }) {
   const solution = session.solution;
   const panelHeight = useContext(PanelHeight);
   const [bodyRef, bodyWidth] = useWidth<HTMLDivElement>();
+  // The work the question makes room for (`Stage.panelHeight`) is the pinned head and the steps under it.
+  const [headHeight, setHeadHeight] = useState(0);
+  const measuredPanel = panelHeight.measured;
+  const onNatural = useCallback(
+    (height: number) => {
+      measuredPanel(height > 0 ? height + headHeight : 0);
+    },
+    [measuredPanel, headHeight],
+  );
 
   // The steps come in one after another the first time the solution is shown.
   useEffect(() => {
@@ -1857,13 +1911,20 @@ function SolutionView({ session }: { session: QuestionSession }) {
   const columns = solutionColumns(bodyWidth, side || passage !== null, formulas.length > 0 && !shortWindow);
   const passageAtSide = passage !== null && columns.figureColumn;
   const above = evidence !== null || answerIsAbove(part, columns);
-  const answer = <AnswerBox part={part} language={session.notationLanguage} checking={session.isConfirming} />;
+  const answer = (
+    <AnswerBox
+      part={part}
+      language={session.notationLanguage}
+      checking={session.isConfirming}
+      unchecked={!session.isConfirmed && !session.isConfirming && session.state.kind === "ready"}
+    />
+  );
   // One column with a figure (a narrow window): the figure above the steps, small; the graph and the drawing after
   // the work, then the formulas.
   const stacked = side && bodyWidth > 0 && !columns.figureColumn;
   const compactSide = shortWindow && side && !stacked;
   return (
-    <FitToHeight floor={stageFitFloor(stageHeight())} onNatural={panelHeight.measured}>
+    <FitToHeight floor={stageFitFloor(stageHeight())} onNatural={onNatural}>
       <div className="stage-panel stage-solution">
         {solution.figure && (
           <details className="stage-figure-reading">
@@ -1872,16 +1933,16 @@ function SolutionView({ session }: { session: QuestionSession }) {
             <MathText text={solution.figure.includes("$") ? solution.figure : latexToUnicode(solution.figure)} />
           </details>
         )}
-        {above && answer}
-        <ExplainEntry session={session} />
-        {!session.isConfirmed && !session.isConfirming && session.state.kind === "ready" && (
-          <p className="stage-caution">{t("I couldn’t check every step of this. Double-check it.")}</p>
-        )}
-        {session.isConfirming && <p className="stage-progress">{t("Checking the result…")}</p>}
+        {/* QuestionOverlay's order: a wide answer, then «Explain It to Me»; otherwise «Explain It to Me» heads the
+            steps (`steps(_:)`) and the answer card heads them (`SolutionOverview`). Both pinned. */}
+        <PinnedHead onHeight={setHeadHeight} compact={shortWindow}>
+          {above && answer}
+          <ExplainEntry session={session} />
+          {!above && answer}
+        </PinnedHead>
         {stacked && <SideFigures session={session} show="figure" />}
         <div className="stage-solution-body" ref={bodyRef} style={columns.style}>
           <div className="stage-steps">
-            {!above && answer}
             {evidence ? (
               <EvidenceView evidence={evidence} withPassage={!passageAtSide} />
             ) : (
@@ -2205,7 +2266,18 @@ function ExplainEntry({ session }: { session: QuestionSession }) {
   );
 }
 
-function AnswerBox({ part, language, checking = false }: { part: Part; language: string; checking?: boolean }) {
+function AnswerBox({
+  part,
+  language,
+  checking = false,
+  unchecked = false,
+}: {
+  part: Part;
+  language: string;
+  checking?: boolean;
+  /** Not confirmed and no longer being checked: a word under the answer, in the card (SolutionAnswer). */
+  unchecked?: boolean;
+}) {
   const t = useT();
   // While a lesson plays, the answer waits for the lesson to work it out (`QuestionSession.showsFinalAnswer`). While the
   // stronger model checks it, it waits too: a first answer that the check replaced, «(x − 2)² + y² + z² = 25» for 45
@@ -2252,6 +2324,13 @@ function AnswerBox({ part, language, checking = false }: { part: Part; language:
           <MathText text={part.answer.text} />
         )}
       </div>
+      {/* SolutionAnswer: while the stronger model checks it, or when it couldn't be checked, a grey line in the card. */}
+      {(checking || unchecked) && (
+        <span className="stage-answer-check">
+          <Icon symbol="exclamationmark.triangle" size={11} />
+          {checking ? t("Double-checking this answer…") : t("I couldn’t check every step of this. Double-check it.")}
+        </span>
+      )}
     </section>
   );
 }
