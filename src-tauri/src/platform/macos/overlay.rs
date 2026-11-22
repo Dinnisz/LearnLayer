@@ -21,6 +21,9 @@ static PREVIOUS: AtomicI32 = AtomicI32::new(0);
 pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
         .title("LearnLayer")
+        // Always the dark material, whatever the system's appearance: the Swift panel sets `.darkAqua`, so the
+        // `.hudWindow` blur below is a dark grey. In light mode it was a pale one and the white text hard to read.
+        .theme(Some(tauri::Theme::Dark))
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -108,6 +111,9 @@ pub fn set_interactive(app: &AppHandle, interactive: bool) {
         );
         // The keyboard without activating LearnLayer: the app below keeps its menu bar (`StagePanel`).
         if let Ok(ns_window) = window.ns_window() {
+            // `.theme(Dark)` alone left the material pale in light mode (live test): the window and the effect view
+            // are given `.darkAqua` themselves, as the Swift panel is.
+            native::darken_material(ns_window);
             native::take_keyboard(ns_window);
         }
     }

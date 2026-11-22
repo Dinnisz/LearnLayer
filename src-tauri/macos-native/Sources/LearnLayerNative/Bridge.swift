@@ -71,6 +71,31 @@ public func llConfigureOverlay(_ window: UnsafeMutableRawPointer?) {
         nsWindow.hasShadow = false
         nsWindow.isOpaque = false
         nsWindow.backgroundColor = .clear
+        // As `panel.appearance = NSAppearance(named: .darkAqua)` in AnywhereController.makePanel: the `.hudWindow`
+        // material is a dark grey even when the Mac is in light mode (a pale one made the white text hard to read).
+        nsWindow.appearance = NSAppearance(named: .darkAqua)
+    }
+}
+
+/// The material window-vibrancy added, dark too: its effect view is given the dark appearance itself, so it does
+/// not follow the system's light one.
+@_cdecl("ll_darken_material")
+public func llDarkenMaterial(_ window: UnsafeMutableRawPointer?) {
+    guard let window else { return }
+    let nsWindow = Unmanaged<NSWindow>.fromOpaque(window).takeUnretainedValue()
+    onMain {
+        let dark = NSAppearance(named: .darkAqua)
+        nsWindow.appearance = dark
+        func darken(_ view: NSView) {
+            if let effect = view as? NSVisualEffectView {
+                effect.appearance = dark
+                effect.material = .hudWindow
+                effect.blendingMode = .behindWindow
+                effect.state = .active
+            }
+            view.subviews.forEach(darken)
+        }
+        if let content = nsWindow.contentView { darken(content.superview ?? content) }
     }
 }
 
