@@ -492,3 +492,26 @@ Cada entrada: data, dúvida, escolha, porquê.
 - **Recorte sem rodapé.** A área da pergunta nunca leva o número da página nem o rodapé da prova. Sem figura nomeada no texto («Figura», «gráfico», «tabela», «representado», «referencial»…), acaba na última linha. Com figura nomeada, guarda o espaço, porque a camada de texto não vê desenhos.
 - **Espaços a preencher.** «(a) .» e «(a) (b)» sem texto a seguir não são opções; um «(1) …» abaixo de uma pergunta numerada nunca a acaba.
 
+
+## 2026-11-22 — Relatório de melhorias do Mac (ronda D): o que foi feito no Windows
+
+Ramo `fix/melhorias-2026-11-22`, a partir do `main` em f1d45e5.
+- **1 (crítico) Pergunta semelhante.** Uma resposta escrita como constante («-1/2») não tem números para mudar: todas as variantes recebiam esse valor e a resposta certa era dada como errada. Agora o botão só aparece quando a fórmula tem uma variável (ou a alínea é uma equação diferencial). O aluno pode escrever valores exatos: «-sqrt(3)/2», «−√3/2», «π». O `answerExpression` próprio da variante (opção 2 do relatório) mudava o prompt e fica por decidir.
+- **3 Barra de perguntar.** A zona do trabalho tem a altura do conteúdo (`flex: 0 1 auto`). O campo vem logo a seguir ao último passo e só chega ao fundo quando o trabalho enche a altura.
+- **5 Asteriscos.** Na pergunta tipografada, `*…*` e `_…_` entre palavras passam a itálico; uma estrela antes do número de um item («* 2.», «✱ 2.») desaparece; «____» continua visível.
+- **7 Círculo trigonométrico.** O cosseno é desenhado no eixo x, com o rótulo a meio do segmento e do lado do sinal. O seno também fica a meio do seu segmento. O Swift tinha o mesmo erro.
+- **2.5 Rodapé no texto de apoio.** O rodapé («Prova 639…») já não conta como linha, e a numeração seguinte deixou de ficar desviada uma linha. A regra do rodapé está em `core/pdf/pageFurniture.ts`.
+- **6 Azuis (decisão do Dinis).** Um só azul, um ponto mais escuro: #0066DD em claro e #0A74E0 em escuro. As figuras 3D e a tinta da página usam o mesmo valor. Falta rever o contraste do texto azul pequeno, que desce para cerca de 3,6:1.
+- **8 Lição.** No enunciado do grupo, palavras e expressões ficam a azul (tint) em vez de levarem um anel. Um número ou uma letra sozinhos mantêm o verbo do modelo. É uma diferença do Swift, por decisão do Dinis.
+- **10 Pista.** Uma pista sozinha não mostra a coluna Fórmulas, porque as fórmulas eram os passos da resolução. Aparecem com o primeiro passo aberto. O «Next» fica junto aos pontos dos passos.
+- **11.3 Voz.** Os sinais que sobram numa frase (≥, →, √, ∞, ², ′) são ditos por palavras, em pt-PT ou em inglês, antes do pedido de áudio.
+- **2 Respostas de texto (em parte).** As citações levam um marcador amarelo (exceção ao azul único, decisão do Dinis: --marker 38 %, com varrimento e sem animação com «Reduzir movimento»). Os números dos pontos-chave são círculos amarelos com o algarismo a preto. Uma lista numerada dentro de um parágrafo fica com uma linha por item. A resposta de texto deixou de ter caixa: os parágrafos aparecem no fim, sob o rótulo «Resposta», como no Swift.
+- **12** O anel da opção certa usa a caixa da própria letra e já não toca na resposta ao lado. O campo da variante tem 360 px de largura. Numa nota, numa pista ou num parágrafo, cada fórmula fica inteira numa linha. Um passo que é uma frase em `\text{…}` sai na fonte do texto.
+- **Por fazer deste relatório:**
+  - 2: o varrimento citação a citação, os pedaços à volta das citações, os números de linha;
+  - 4: figura cortada no recorte do PDF e caixas de figura do modelo;
+  - 4c: clique numa alínea na margem de baixo;
+  - 9b e 9c: zoom e pose inicial do 3D, por ver ao vivo;
+  - 10: pista antes da resolução inteira (ordem do esquema);
+  - 11.1, 11.2 e 11.4: experimentar vozes e juntar frases, o que custa chamadas;
+  - 12: recorte com o enunciado comum a ~11 px, linha do espaço de resposta, pontuação no «Ask».

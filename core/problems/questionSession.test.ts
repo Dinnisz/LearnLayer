@@ -11,6 +11,7 @@ import type { ExamQuestion } from "./questionDetector";
 import { QuestionSession, QuestionSessionRules } from "./questionSession";
 import { SolutionProvider, type SolverServices } from "./solutionProvider";
 import { TutorLanguage } from "./solutionRequest";
+import { typedNumber, Variant } from "./problemVariant";
 import { framedTestPage } from "../testing/testPages";
 import { questionsOn } from "./questionDetector";
 
@@ -559,6 +560,34 @@ describe("QuestionSession similar question", () => {
     expect(open.variantResult).toBe("differs");
     open.backToOriginal();
     expect(open.mode).toBe("solution");
+  });
+
+  it("offers no variant for an answer written as a constant (Mac report D, point 1)", async () => {
+    const constant = new QuestionSession(
+      { question: question("1", "1. Find the exact value of cos(2π/3).", ["1"]) },
+      {
+        provider: provider(() =>
+          decodeProblemSolution({
+            subject: "Matemática",
+            parts: [{ label: "1", asks: "cos?", hint: "h", steps: [], answer: { text: "-1/2", expression: "-1/2" } }],
+          }),
+        ).provider,
+        config: () => "cheapFirst",
+        subject: "Matemática A",
+      },
+    );
+    constant.choose("solution");
+    await until(() => constant.state.kind === "ready");
+    expect(constant.canPractiseVariant).toBe(false);
+  });
+
+  it("reads an exact value typed for a variant", () => {
+    expect(typedNumber("-sqrt(3)/2")).toBeCloseTo(-Math.sqrt(3) / 2);
+    expect(typedNumber("−√3/2")).toBeCloseTo(-Math.sqrt(3) / 2);
+    expect(typedNumber("-3^(1/2)/2")).toBeCloseTo(-Math.sqrt(3) / 2);
+    expect(typedNumber("-0,866")).toBeCloseTo(-0.866);
+    expect(Variant.agrees(typedNumber("-0.866")!, -Math.sqrt(3) / 2)).toBe(true);
+    expect(Variant.agrees(typedNumber("-0.5")!, -Math.sqrt(3) / 2)).toBe(false);
   });
 });
 

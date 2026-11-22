@@ -126,6 +126,11 @@
   user-select: text;
 }
 
+/* A number goes here: as wide as one, not the whole stage (it ran ~1200 pt; Mac report D, point 12). */
+.stage-try.stage-variant-answer {
+  max-width: 360px;
+}
+
 .stage-try.stage-variant-answer input {
   font: 18px var(--font-text);
   font-variant-numeric: tabular-nums;
@@ -835,24 +840,41 @@
 }
 
 .stage-passage-column mark {
-  background: none;
+  /* A highlighter run over the quoted words at reading pace, not a blue line (Mac report D, point 2). */
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 100% 100%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  border-radius: 2px;
   color: var(--stage-text);
-  text-decoration: underline 2px var(--stage-accent);
-  text-underline-offset: 3px;
+  animation: stage-marker 0.9s ease-out 0.4s backwards;
 }
 
+/* A key point's number, on the text and after a paragraph: a yellow disc with a black figure (EvidenceAnswerView's
+   chip), not blue. */
 .stage-passage-ref {
+  display: inline-grid;
+  place-items: center;
+  min-width: 14px;
+  height: 14px;
   margin-right: 2px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--marker-badge);
+  color: #000;
   font-size: 9px;
-  font-weight: 600;
-  color: var(--stage-accent);
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 0.5em;
 }
 
 .stage-passage mark {
-  background: none;
+  /* A highlighter run over the quoted words at reading pace, not a blue line (Mac report D, point 2). */
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 100% 100%;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  border-radius: 2px;
   color: var(--stage-text);
-  text-decoration: underline 2px var(--stage-accent);
-  text-underline-offset: 3px;
+  animation: stage-marker 0.9s ease-out 0.4s backwards;
 }
 
 .stage-points {
@@ -913,10 +935,13 @@
   color: var(--stage-accent);
 }
 
+/* The dots and «Next» together under the hint, not «Next» at the column's far edge (it sat at x ≈ 905, far from the
+   hint it follows; Mac report D, point 10). */
 .stage-stepper {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
+  gap: 18px;
 }
 
 .stage-dots {
@@ -1747,14 +1772,16 @@
 /* The work and its more-below cue; the footer (the ask field, the actions) under it keeps its own height. */
 .stage-work-frame {
   position: relative;
-  flex: 1 1 auto;
+  /* As tall as the work, never taller: the ask field follows the last step, as in the Swift panel's one VStack, and
+     reaches the bottom only when the work fills the height (then the work shrinks and scrolls; Mac report D, 3). */
+  flex: 0 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .stage-work {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   /* Room for the last row's descenders and for a step's ring drawn a little past its box. */
@@ -1815,4 +1842,56 @@
   .stage-card {
     animation: stage-fade 200ms ease-in-out;
   }
+}
+
+/* A step's line that is a sentence (`LatexText.isProse`): the text face at the formula's size, not KaTeX's serif. */
+.stage-step-prose {
+  margin: 4px 0;
+  font-family: var(--font-text);
+  line-height: 1.4;
+}
+
+/* A paragraph's lines when it holds a numbered list: the lead, then each item on a line of its own. */
+.stage-paragraph-line {
+  display: block;
+}
+
+.stage-paragraph-line + .stage-paragraph-line {
+  margin-top: 4px;
+}
+
+/* The last line stays inline, so the key points' numbers after it sit at its end, as they did. */
+.stage-paragraph-line:last-of-type {
+  display: inline;
+}
+
+@keyframes stage-marker {
+  from {
+    background-size: 0% 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-passage mark,
+  .stage-passage-column mark {
+    animation: none;
+  }
+}
+
+/* «Answer» over a text answer's paragraphs: the label's style (13 pt semibold, the accent), no box round them. */
+.stage-evidence-answer {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--stage-accent);
+}
+
+/* A formula in the middle of a note's or a hint's sentence stays whole: KaTeX may break an inline formula at its
+   relations, which left «A(x) = π [» at a line's end and the rest on the next (Mac report D, point 12). */
+.stage-step-note .katex,
+.stage-hint .katex,
+.stage-paragraph .katex {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
 }

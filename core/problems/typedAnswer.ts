@@ -29,6 +29,9 @@ export function normalizedAnswer(typed: string): string {
   text = text.replace(/[×·⋅]/g, "*");
   text = text.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, (run) => `^(${Array.from(run, (c) => superscripts[c] ?? "").join("")})`);
   text = text.replace(/(\d)\s*[xX]\s*10\s*\^/g, "$1*10^");
+  // An exact value as written by hand: «√3», «√(3)», «π».
+  text = text.replace(/√\s*\(/g, "sqrt(").replace(/√\s*([\d.]+|[a-zA-Z])/g, "sqrt($1)");
+  text = text.replace(/π/g, "pi");
   text = text.replace(/\.$/, "").trim();
   return text;
 }

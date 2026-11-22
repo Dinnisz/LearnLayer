@@ -41,6 +41,16 @@ describe("how a part of the question is marked where it stands", () => {
       expect(LessonEvidence.inPlaceOp(mark(op, run), true)).toBe(op);
   });
 
+  it("colours words and expressions on the group's statement, not a ring round them (Mac report D, point 8)", () => {
+    const statement = (op: string, quote: string | null) => ({ ...mark(op, quote), onStatement: true });
+    expect(LessonEvidence.inPlaceOp(statement("circle", "y = x² e x = 0"), true)).toBe("tint");
+    expect(LessonEvidence.inPlaceOp(statement("circle", "cos(2π/3) exato"), true)).toBe("tint");
+    // A lone value keeps the model's verb, and a statement too small to read too.
+    expect(LessonEvidence.inPlaceOp(statement("circle", "5%"), true)).toBe("circle");
+    expect(LessonEvidence.inPlaceOp(statement("circle", "y = x² e x = 0"), false)).toBe("circle");
+    expect(LessonEvidence.inPlaceOp(statement("highlight", "y = x² e x = 0"), true)).toBe("highlight");
+  });
+
   it("a single value is a number with its unit or a short symbol, not words", () => {
     for (const value of ["5%", "1000 €", "3 mA", "12 V", "x", "R2", "f(x)", "x³", "Δt"])
       expect(LessonEvidence.isSingleValue(value), value).toBe(true);

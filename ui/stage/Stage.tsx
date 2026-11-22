@@ -35,6 +35,7 @@ import { uprightUnits } from "@core/math/units";
 import { signAfterWords, uprightProse } from "@core/math/proseInLatex";
 import { trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
+import { enumerationLines } from "@core/problems/enumeration";
 import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
@@ -1091,7 +1092,9 @@ function CropPiece({
           return (
             <HandDrawnMark
               style="circle"
-              rect={{ x: box.left - 4, y: box.top - 3, width: box.width + 8, height: box.height + 6 }}
+              // The letter's own box: the pen's ring adds its 3 pt of room (PenRing.ellipse). With 4 more here it
+              // reached the option's answer next to it, «(D) 5 × 4!» (Mac report D, point 12).
+              rect={{ x: box.left, y: box.top, width: box.width, height: box.height }}
               delay={0.35}
             />
           );
@@ -1580,6 +1583,9 @@ function formulasAtHand(session: QuestionSession) {
   const solution = session.solution;
   const part = session.part;
   if (!solution || !part || session.mode === null || session.mode === "variant") return [];
+  // A hint alone shows no formulas: they were the solution's own steps («cos(π − θ) = −cos θ», «cos π/3 = 1/2»), the
+  // answer given away beside the hint (Mac report D, point 10). They come with the first step the student opens.
+  if (session.mode === "hint" && session.revealedSteps === 0) return [];
   return formulasFor(solution, part);
 }
 
@@ -1935,10 +1941,12 @@ function SolutionView({ session }: { session: QuestionSession }) {
         )}
         {/* QuestionOverlay's order: a wide answer, then «Explain It to Me»; otherwise «Explain It to Me» heads the
             steps (`steps(_:)`) and the answer card heads them (`SolutionOverview`). Both pinned. */}
+        {/* A text answer has no box: its paragraphs end the evidence under «Answer» (`EvidenceAnswerView`; the whole
+            answer in the pinned box pushed the key points out of sight, Mac report D, point 2). */}
         <PinnedHead onHeight={setHeadHeight} compact={shortWindow}>
-          {above && answer}
+          {above && evidence === null && answer}
           <ExplainEntry session={session} />
-          {!above && answer}
+          {!above && evidence === null && answer}
         </PinnedHead>
         {stacked && <SideFigures session={session} show="figure" />}
         <div className="stage-solution-body" ref={bodyRef} style={columns.style}>
@@ -2529,6 +2537,9 @@ function StepFormula({
         className="stage-step-latex"
       />
     );
+  // A step's line that is a sentence in \text{…} with a little maths («Elementos a permutar: … = 5») is set in the
+  // text face, as the Swift app's `LatexText.isProse` lines are; KaTeX set it in its maths serif (Mac report D, 12).
+  if (LatexText.isProse(latex)) return <p className="stage-step-latex stage-step-prose">{LatexText.unicode(latex)}</p>;
   return <MathView latex={latex} display className="stage-step-latex" />;
 }
 
@@ -2640,9 +2651,15 @@ function EvidenceView({
           </ol>
         </>
       )}
+      {evidence.paragraphs.length > 0 && <h3 className="stage-evidence-answer">{t("Answer")}</h3>}
       {evidence.paragraphs.map((paragraph, index) => (
         <p key={index} className="stage-paragraph">
-          <MathText text={paragraph.text} />
+          {/* An inline numbered list («destacam-se: 1. … 2. …») gets a line per item (`enumerationLines`). */}
+          {enumerationLines(paragraph.text).map((line, at) => (
+            <span key={at} className="stage-paragraph-line">
+              <MathText text={line} />
+            </span>
+          ))}
           {/* The key points this paragraph rests on, by their numbers in the list and on the text. */}
           {paragraph.uses
             .map((use) => evidence.located.findIndex((item) => item.index === use) + 1)
@@ -3692,7 +3709,7 @@ function MarkupText({ text }: { text: string }) {
   // The line cut at its bold stretches (and the label's letters), each piece typeset with its maths.
   const pieces = (line: string, start: number) => {
     const cuts = new Set([0, line.length]);
-    for (const [from, to] of italic ? [...found.bold, italic] : found.bold) {
+    for (const [from, to] of [...found.bold, ...found.italic, ...(italic ? [italic] : [])]) {
       if (to > start && from < start + line.length) {
         cuts.add(Math.max(0, from - start));
         cuts.add(Math.min(line.length, to - start));
@@ -3703,7 +3720,15 @@ function MarkupText({ text }: { text: string }) {
       const piece = line.slice(at, points[index + 1]);
       const bold = found.bold.some(([from, to]) => start + at >= from && start + at < to);
       const slanted = italic !== null && start + at >= italic[0] && start + at < italic[1];
-      const typeset = slanted ? <em className="stage-part-letter">{piece}</em> : <MathText text={piece} />;
+      const emphasis = found.italic.some(([from, to]) => start + at >= from && start + at < to);
+      const words = emphasis ? (
+        <em>
+          <MathText text={piece} />
+        </em>
+      ) : (
+        <MathText text={piece} />
+      );
+      const typeset = slanted ? <em className="stage-part-letter">{piece}</em> : words;
       return bold ? <strong key={index}>{typeset}</strong> : <span key={index}>{typeset}</span>;
     });
   };
