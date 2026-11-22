@@ -126,6 +126,11 @@
   user-select: text;
 }
 
+/* A number goes here: as wide as one, not the whole stage (it ran ~1200 pt; Mac report D, point 12). */
+.stage-try.stage-variant-answer {
+  max-width: 360px;
+}
+
 .stage-try.stage-variant-answer input {
   font: 18px var(--font-text);
   font-variant-numeric: tabular-nums;
