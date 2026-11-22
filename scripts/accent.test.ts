@@ -10,7 +10,8 @@ const exempt = new Set(["ui/components/Mascot.tsx"]);
 
 function files(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
-    const path = join(directory, name);
+    // Forward slashes on every system, so the sets above match on Windows too.
+    const path = join(directory, name).replaceAll("\\", "/");
     if (statSync(path).isDirectory()) return files(path);
     return /\.(css|ts|tsx)$/u.test(name) && !/\.test\./u.test(name) ? [path] : [];
   });
