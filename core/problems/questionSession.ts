@@ -2196,9 +2196,17 @@ ${part.label}`,
   private variantController: AbortController | null = null;
 
   /** A variant needs a formula: evaluated with new numbers. */
+  /**
+   * A variant needs numbers to change. An answer written as a constant («-1/2» for cos(2π/3)) has none: the app gave
+   * every variant that same value and called the right answer wrong (Mac report D, point 1). The Swift app has the same
+   * gap (`QuestionSession.swift:1700`); here the button shows only when the formula has a name to give a new value to,
+   * or the part is a differential equation.
+   */
   get canPractiseVariant(): boolean {
+    if (differentialEquation(this.part?.equation) !== null) return true;
     const expression = this.part?.answer.expression;
-    return expression ? tryParseExpression(expression) !== null : false;
+    const parsed = expression ? tryParseExpression(expression) : null;
+    return parsed !== null && variables(parsed).size > 0;
   }
 
   backToOriginal(): void {
