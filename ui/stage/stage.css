@@ -1823,3 +1823,10 @@
     animation: stage-fade 200ms ease-in-out;
   }
 }
+
+/* A step's line that is a sentence (`LatexText.isProse`): the text face at the formula's size, not KaTeX's serif. */
+.stage-step-prose {
+  margin: 4px 0;
+  font-family: var(--font-text);
+  line-height: 1.4;
+}

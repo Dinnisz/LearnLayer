@@ -2532,6 +2532,9 @@ function StepFormula({
         className="stage-step-latex"
       />
     );
+  // A step's line that is a sentence in \text{…} with a little maths («Elementos a permutar: … = 5») is set in the
+  // text face, as the Swift app's `LatexText.isProse` lines are; KaTeX set it in its maths serif (Mac report D, 12).
+  if (LatexText.isProse(latex)) return <p className="stage-step-latex stage-step-prose">{LatexText.unicode(latex)}</p>;
   return <MathView latex={latex} display className="stage-step-latex" />;
 }
 
