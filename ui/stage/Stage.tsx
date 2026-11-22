@@ -35,6 +35,7 @@ import { uprightUnits } from "@core/math/units";
 import { signAfterWords, uprightProse } from "@core/math/proseInLatex";
 import { trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
+import { enumerationLines } from "@core/problems/enumeration";
 import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
@@ -2650,7 +2651,12 @@ function EvidenceView({
       )}
       {evidence.paragraphs.map((paragraph, index) => (
         <p key={index} className="stage-paragraph">
-          <MathText text={paragraph.text} />
+          {/* An inline numbered list («destacam-se: 1. … 2. …») gets a line per item (`enumerationLines`). */}
+          {enumerationLines(paragraph.text).map((line, at) => (
+            <span key={at} className="stage-paragraph-line">
+              <MathText text={line} />
+            </span>
+          ))}
           {/* The key points this paragraph rests on, by their numbers in the list and on the text. */}
           {paragraph.uses
             .map((use) => evidence.located.findIndex((item) => item.index === use) + 1)

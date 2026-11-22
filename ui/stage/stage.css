@@ -1830,3 +1830,17 @@
   font-family: var(--font-text);
   line-height: 1.4;
 }
+
+/* A paragraph's lines when it holds a numbered list: the lead, then each item on a line of its own. */
+.stage-paragraph-line {
+  display: block;
+}
+
+.stage-paragraph-line + .stage-paragraph-line {
+  margin-top: 4px;
+}
+
+/* The last line stays inline, so the key points' numbers after it sit at its end, as they did. */
+.stage-paragraph-line:last-of-type {
+  display: inline;
+}
