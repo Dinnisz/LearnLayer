@@ -504,6 +504,28 @@
   animation: stage-lift var(--spring-phase-duration) var(--spring-phase);
 }
 
+/* Only the steps scroll (Dinis, 2026-11-22): the answer stays at the top of the work while the steps pass under it,
+   as the question above and the formulas at the side stay where they are. Opaque enough that a step under it does
+   not show through. */
+.stage-work .stage-answer {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--stage-accent) 8%, transparent),
+      color-mix(in srgb, var(--stage-accent) 8%, transparent)
+    ),
+    rgb(32 32 34 / 94%);
+  backdrop-filter: blur(20px);
+}
+
+@media (forced-colors: active) {
+  .stage-work .stage-answer {
+    background: Canvas;
+  }
+}
+
 .stage-answer-label {
   font-size: 13px;
   font-weight: 600;
