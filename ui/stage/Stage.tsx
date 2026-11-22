@@ -1091,7 +1091,9 @@ function CropPiece({
           return (
             <HandDrawnMark
               style="circle"
-              rect={{ x: box.left - 4, y: box.top - 3, width: box.width + 8, height: box.height + 6 }}
+              // The letter's own box: the pen's ring adds its 3 pt of room (PenRing.ellipse). With 4 more here it
+              // reached the option's answer next to it, «(D) 5 × 4!» (Mac report D, point 12).
+              rect={{ x: box.left, y: box.top, width: box.width, height: box.height }}
               delay={0.35}
             />
           );
