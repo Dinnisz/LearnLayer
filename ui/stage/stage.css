@@ -524,6 +524,20 @@
   margin-top: 0;
 }
 
+/* A short window (AnswerCard and explainEntry, compact): the card 6/12, the button at 12 pt, 4 between the rows. */
+.stage-solution-head.compact {
+  gap: 4px;
+  padding-bottom: 6px;
+}
+
+.stage-solution-head.compact .stage-answer {
+  padding: 6px 12px;
+}
+
+.stage-solution-head.compact .stage-explain {
+  font-size: 12px;
+}
+
 /* SolutionAnswer: «Double-checking this answer…» in the card, 12 pt, white at 60 %, after a small triangle. */
 .stage-answer-check {
   display: inline-flex;

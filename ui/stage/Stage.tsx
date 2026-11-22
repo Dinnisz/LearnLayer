@@ -780,7 +780,16 @@ const WorkHeadSlot = createContext<HTMLElement | null | undefined>(undefined);
  * The solution's answer and «Explain It to Me», pinned (Dinis, 2026-11-22): drawn in the head of the work, above its
  * scroll, so they never move and no step passes under them. Off a stage they are drawn in place.
  */
-function PinnedHead({ children, onHeight }: { children: React.ReactNode; onHeight?: (height: number) => void }) {
+function PinnedHead({
+  children,
+  onHeight,
+  compact = false,
+}: {
+  children: React.ReactNode;
+  onHeight?: (height: number) => void;
+  /** A short window (`Stage.isCompact`): the compact card and button. */
+  compact?: boolean;
+}) {
   const slot = useContext(WorkHeadSlot);
   const observer = useRef<ResizeObserver | null>(null);
   const measured = useCallback(
@@ -797,7 +806,7 @@ function PinnedHead({ children, onHeight }: { children: React.ReactNode; onHeigh
   );
   if (slot === null) return null;
   const head = (
-    <div ref={measured} className="stage-solution-head">
+    <div ref={measured} className={`stage-solution-head${compact ? " compact" : ""}`}>
       {children}
     </div>
   );
@@ -1926,7 +1935,7 @@ function SolutionView({ session }: { session: QuestionSession }) {
         )}
         {/* QuestionOverlay's order: a wide answer, then «Explain It to Me»; otherwise «Explain It to Me» heads the
             steps (`steps(_:)`) and the answer card heads them (`SolutionOverview`). Both pinned. */}
-        <PinnedHead onHeight={setHeadHeight}>
+        <PinnedHead onHeight={setHeadHeight} compact={shortWindow}>
           {above && answer}
           <ExplainEntry session={session} />
           {!above && answer}
@@ -2318,7 +2327,7 @@ function AnswerBox({
       {/* SolutionAnswer: while the stronger model checks it, or when it couldn't be checked, a grey line in the card. */}
       {(checking || unchecked) && (
         <span className="stage-answer-check">
-          <Icon symbol="exclamationmark.triangle.fill" size={11} />
+          <Icon symbol="exclamationmark.triangle" size={11} />
           {checking ? t("Double-checking this answer…") : t("I couldn’t check every step of this. Double-check it.")}
         </span>
       )}
