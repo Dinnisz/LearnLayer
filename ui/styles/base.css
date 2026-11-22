@@ -6,10 +6,11 @@
 :root {
   color-scheme: light dark;
 
-  /* The system blue (NSColor.controlAccentColor / systemBlue): #007AFF on light, #0A84FF on dark. The only accent;
+  /* The system blue one step darker (Dinis's choice, 2026-11-22): #0066DD on light, #0A74E0 on dark (the system's
+     #007AFF and #0A84FF before). The only accent;
      a surface that is always dark (stage, pill, onboarding) uses --accent-dark whatever the system appearance. */
-  --accent-dark: #0a84ff;
-  --accent: #007aff;
+  --accent-dark: #0a74e0;
+  --accent: #0066dd;
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --text: rgb(0 0 0 / 88%);
   --text-strong: #000;
