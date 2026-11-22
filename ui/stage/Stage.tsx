@@ -1580,6 +1580,9 @@ function formulasAtHand(session: QuestionSession) {
   const solution = session.solution;
   const part = session.part;
   if (!solution || !part || session.mode === null || session.mode === "variant") return [];
+  // A hint alone shows no formulas: they were the solution's own steps («cos(π − θ) = −cos θ», «cos π/3 = 1/2»), the
+  // answer given away beside the hint (Mac report D, point 10). They come with the first step the student opens.
+  if (session.mode === "hint" && session.revealedSteps === 0) return [];
   return formulasFor(solution, part);
 }
 
