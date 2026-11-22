@@ -795,6 +795,41 @@
   white-space: pre-wrap;
 }
 
+/* A text answer's source in the right column (Dinis, 2026-11-22): the whole text, an exam line per line, its line
+   numbers small and grey in the margin, each quote underlined in the one blue with its key point's number. */
+.stage-passage-column {
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+  line-height: 22px;
+  color: rgb(255 255 255 / 75%);
+}
+
+.stage-passage-line {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+}
+
+.stage-passage-number {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 45%);
+}
+
+.stage-passage-column mark {
+  background: none;
+  color: var(--stage-text);
+  text-decoration: underline 2px var(--stage-accent);
+  text-underline-offset: 3px;
+}
+
+.stage-passage-ref {
+  margin-right: 2px;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--stage-accent);
+}
+
 .stage-passage mark {
   background: none;
   color: var(--stage-text);

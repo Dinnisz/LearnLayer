@@ -2,7 +2,15 @@
 // (`MascotClearanceTests` in the same file is a layout constant, ported with the answer view in phase 3.)
 
 import { describe, expect, it } from "vitest";
-import { charactersIn, evidenceAnswer, locate, passageChunk, splittingFootnotes, type PassageLine } from "./passage";
+import {
+  charactersIn,
+  evidenceAnswer,
+  fullPassage,
+  locate,
+  passageChunk,
+  splittingFootnotes,
+  type PassageLine,
+} from "./passage";
 import { decodeProblemSolution } from "./problemSolution";
 
 describe("Passage", () => {
@@ -95,5 +103,15 @@ describe("Passage", () => {
     expect(charactersIn(answer!.chunks[0]!.text, answer!.located[0]!.range)).toBe("mar\ndesbocadamente alto");
     expect(answer!.paragraphs).toEqual([{ text: "O mar é exagerado.", uses: [0] }]);
     expect(evidenceAnswer({ ...part, evidence: [part.evidence![1]!] }, source)).toBeNull();
+
+    // The right column (Dinis, 2026-11-22): the whole text, its numbered lines only, every quote that exists in it.
+    const full = fullPassage(part, source)!;
+    expect(full.chunk.text).toBe(
+      "Era uma vez um mar\ndesbocadamente alto naquela tarde,\ne a praia calava-se.\nNinguém sabia porquê.",
+    );
+    expect(full.chunk.markers).toEqual([{ offset: 75, number: 5 }]);
+    expect(full.quotes.map((quote) => quote.index)).toEqual([0]);
+    expect(charactersIn(full.chunk.text, full.quotes[0]!.range)).toBe("mar\ndesbocadamente alto");
+    expect(fullPassage({ ...part, evidence: [part.evidence![1]!] }, source)).toBeNull();
   });
 });
