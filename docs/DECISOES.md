@@ -505,12 +505,13 @@ Ramo `fix/melhorias-2026-11-22`, a partir do `main` em f1d45e5.
 - **8 Lição.** No enunciado do grupo, palavras e expressões ficam a azul (tint) em vez de levarem um anel. Um número ou uma letra sozinhos mantêm o verbo do modelo. É uma diferença do Swift, por decisão do Dinis.
 - **10 Pista.** Uma pista sozinha não mostra a coluna Fórmulas, porque as fórmulas eram os passos da resolução. Aparecem com o primeiro passo aberto.
 - **11.3 Voz.** Os sinais que sobram numa frase (≥, →, √, ∞, ², ′) são ditos por palavras, em pt-PT ou em inglês, antes do pedido de áudio.
-- **12** O campo da variante tem 360 px de largura. Um passo que é uma frase em `\text{…}` sai na fonte do texto.
+- **2 Respostas de texto (em parte).** As citações levam um marcador amarelo (exceção ao azul único, decisão do Dinis: --marker 38 %, com varrimento e sem animação com «Reduzir movimento»). Os números dos pontos-chave são círculos amarelos com o algarismo a preto. Uma lista numerada dentro de um parágrafo fica com uma linha por item.
+- **12** O anel da opção certa usa a caixa da própria letra e já não toca na resposta ao lado. O campo da variante tem 360 px de largura. Um passo que é uma frase em `\text{…}` sai na fonte do texto.
 - **Por fazer deste relatório:**
-  - 2: marcador amarelo, sem caixa na resposta de texto, distintivos, varrimento, pedaços à volta das citações, lista achatada;
+  - 2: tirar a caixa da resposta de texto, o varrimento citação a citação, os pedaços à volta das citações, os números de linha;
   - 4: figura cortada no recorte do PDF e caixas de figura do modelo;
   - 4c: clique numa alínea na margem de baixo;
   - 9b e 9c: zoom e pose inicial do 3D, por ver ao vivo;
   - 10: pista antes da resolução inteira (ordem do esquema) e o botão «Next»;
   - 11.1, 11.2 e 11.4: experimentar vozes e juntar frases, o que custa chamadas;
-  - 12: anel da opção (D), recorte com o enunciado comum a ~11 px, linha do espaço de resposta, pontuação no «Ask».
+  - 12: recorte com o enunciado comum a ~11 px, linha do espaço de resposta, pontuação no «Ask».
