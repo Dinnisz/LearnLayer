@@ -516,7 +516,7 @@
       color-mix(in srgb, var(--stage-accent) 8%, transparent),
       color-mix(in srgb, var(--stage-accent) 8%, transparent)
     ),
-    rgb(32 32 34 / 94%);
+    rgb(32 32 34 / 98%);
   backdrop-filter: blur(20px);
 }
 
