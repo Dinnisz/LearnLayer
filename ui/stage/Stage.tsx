@@ -2601,7 +2601,11 @@ function PassageColumn({
           number === null ? (
             <span key={`${key}-${position}`}>{piece}</span>
           ) : (
-            <mark key={`${key}-${position}`} style={sweepStyle(timing, total, into, Array.from(piece).length)}>
+            <mark
+              key={`${key}-${position}`}
+              data-point={number || undefined}
+              style={sweepStyle(timing, total, into, Array.from(piece).length)}
+            >
               {position === 0 && number > 0 && <sup className="stage-passage-ref">{number}</sup>}
               {piece}
             </mark>
@@ -2651,23 +2655,24 @@ function EvidenceView({
             .filter((item) => item.chunk === chunkIndex)
             .sort((a, b) => a.range.start - b.range.start);
           const characters = Array.from(chunk.text);
-          const pieces: { text: string; timing: MarkerTiming | null }[] = [];
+          const pieces: { text: string; timing: MarkerTiming | null; point: number }[] = [];
           let cursor = 0;
           for (const item of located) {
             if (item.range.start < cursor) continue;
-            pieces.push({ text: characters.slice(cursor, item.range.start).join(""), timing: null });
+            pieces.push({ text: characters.slice(cursor, item.range.start).join(""), timing: null, point: 0 });
             pieces.push({
               text: characters.slice(item.range.start, item.range.end).join(""),
               timing: timingOf.get(item) ?? null,
+              point: evidence.located.indexOf(item) + 1,
             });
             cursor = item.range.end;
           }
-          pieces.push({ text: characters.slice(cursor).join(""), timing: null });
+          pieces.push({ text: characters.slice(cursor).join(""), timing: null, point: 0 });
           return (
             <p key={chunkIndex} className="stage-passage">
               {pieces.map((piece, index) =>
                 piece.timing ? (
-                  <mark key={index} style={sweepStyle(piece.timing, 1, 0, 1)}>
+                  <mark key={index} data-point={piece.point} style={sweepStyle(piece.timing, 1, 0, 1)}>
                     {piece.text}
                   </mark>
                 ) : (
@@ -2681,8 +2686,8 @@ function EvidenceView({
         <>
           <h3>{t("Key points")}</h3>
           <ol className="stage-points">
-            {evidence.located.map((item) => (
-              <li key={item.index}>
+            {evidence.located.map((item, position) => (
+              <li key={item.index} data-point={position + 1}>
                 <strong>{item.evidence.point}</strong> {item.evidence.why}
               </li>
             ))}
