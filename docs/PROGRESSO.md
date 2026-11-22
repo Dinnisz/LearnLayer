@@ -153,6 +153,7 @@ Os testes ficam ao lado do código (`*.test.ts`), portados de `referencia-mac/Le
 
 ## Registo
 
+- 2026-11-22 — Teste ao vivo no Mac, parte D, só relatório (`docs/RELATORIO-MAC-2026-11-22-D.md`, app de `main` f1d45e5): «Try a Similar One» dá −0,5 para cos(5π/6) (D1, crítico, também no Swift); texto de apoio do Português com o rodapé contado como linha e números desviados (D2); recorte corta a figura nomeada (D3); alínea errada perto da margem da janela (D4); resposta de texto achatada (D5); asteriscos de Markdown (D6). ⌥-clique no Safari, Esc e pílula funcionam. ~0,35 USD.
 - 2026-11-22 — Teste ao vivo no Mac, parte C (`docs/RELATORIO-MAC-2026-11-22-C.md`): PR #8 fundido (fundo escuro verificado), Português Q3 inteiro, legendas e sinais, largura dos passos, um só azul do sistema, recorte sem rodapé, resposta fixa com só os passos a fazer scroll, texto de apoio na coluna da direita, menos círculos. 2076 testes.
 - 2026-11-17 — O passo em foco comanda a figura: redução do circuito e parte do sólido (testes do Mac). 808 testes.
 - 2026-11-17 — Sólidos fixos do Mac (cone, cilindro, esfera, paraboloide, toro, revoluções, esfera cortada) desenhados pelo construtor genérico. 804 testes.
