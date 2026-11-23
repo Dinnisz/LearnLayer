@@ -644,7 +644,88 @@ export const PDFQuestionReading = {
       if (next.length > 0) right = Math.min(right, Math.min(...next) - 4);
     }
     if (!band && page) bottomEdge = PDFQuestionReading.withoutFooterBelow(question, page, left, right, top, bottomEdge);
+    if (!band && page) {
+      top = PDFQuestionReading.withTallMathAbove(label, typical, page, left, right, top);
+      // The next question's own maths over its line (its vector's arrow) is its, not this one's last line.
+      const next = column.reduce<ExamQuestion | null>(
+        (nearest, other) => (!nearest || maxY(other.labelBounds) > maxY(nearest.labelBounds) ? other : nearest),
+        null,
+      );
+      if (next) {
+        const nextLabel = lineBox(next.labelBounds);
+        const raised = PDFQuestionReading.withTallMathAbove(nextLabel, typical, page, left, right, maxY(nextLabel) + 3);
+        if (raised > bottomEdge && raised < top) bottomEdge = raised;
+      }
+      bottomEdge = PDFQuestionReading.withoutStrayBelow(question, page, left, right, top, bottomEdge, typical);
+    }
     return { x: left, y: bottomEdge, width: Math.max(right - left, 20), height: Math.max(top - bottomEdge, 10) };
+  },
+
+  /**
+   * The top of a question's area raised over the maths of its first line that rises above it: a matrix's first row
+   * («0 0 −1» over «A = (…)»), a fraction's numerator, a vector's arrow. Cut at the label's line, the matrix read as
+   * 2×3 and «dx⃗/dt» lost its arrow (review of 2026-11-23, an ODE exercise). Only short lines set to the right of the
+   * label, touching the area or a few points over it, count: never the previous question's text, which starts at the
+   * margin or the text's indent and sits a line's leading away.
+   */
+  withTallMathAbove(label: Rect, typical: number, page: PageText, left: number, right: number, top: number): number {
+    const lines = linesOf(page, 0, page.text.length).filter((line) => line.text.trim() !== "");
+    // One pass from the area's own top: what straddles it, never what sits on what straddles it (a vector's arrow on
+    // the part's line, then the previous part's matrix over that arrow).
+    let raised = top;
+    for (let round = 0; round < 1; round += 1) {
+      const over = lines.filter(
+        (line) =>
+          maxY(line.bounds) > top &&
+          minY(line.bounds) <= top + typical * 0.35 &&
+          minX(line.bounds) > maxX(label) + 24 &&
+          maxX(line.bounds) <= right + 4 &&
+          minX(line.bounds) >= left &&
+          line.bounds.width < (right - left) * 0.4 &&
+          !/^(?:\(?[A-Za-z0-9]{1,4}\)|\d+(?:\.\d+)*\.)(?:\s|$)/u.test(line.text.trim()),
+      );
+      if (over.length === 0) break;
+      raised = Math.max(...over.map((line) => maxY(line.bounds))) + 1;
+    }
+    return raised;
+  },
+
+  /**
+   * The bottom of a question's area above a stray fragment far under its text («−8π» alone at the right, half a page
+   * down): with no figure named, a few characters past a wide blank are not the question's, and showed on the stage
+   * as if they were (review of 2026-11-23, the ODE exercise). The area then ends a little under its last line.
+   */
+  withoutStrayBelow(
+    question: ExamQuestion,
+    page: PageText,
+    left: number,
+    right: number,
+    top: number,
+    bottom: number,
+    typical: number,
+  ): number {
+    if (PDFQuestionReading.namesFigure(question.text)) return bottom;
+    const inside = linesOf(page, 0, page.text.length)
+      .filter(
+        (line) =>
+          line.text.trim() !== "" &&
+          midY(line.bounds) > bottom &&
+          midY(line.bounds) < top &&
+          maxX(line.bounds) > left &&
+          minX(line.bounds) < right,
+      )
+      .sort((a, b) => maxY(b.bounds) - maxY(a.bounds));
+    if (inside.length < 2) return bottom;
+    for (let index = 1; index < inside.length; index += 1) {
+      const gap = minY(inside[index - 1]!.bounds) - maxY(inside[index]!.bounds);
+      if (gap <= typical * 2.5) continue;
+      const below = inside.slice(index);
+      const characters = below.reduce((sum, line) => sum + line.text.replace(/\s+/gu, "").length, 0);
+      if (below.length <= 2 && characters <= 8)
+        return Math.max(bottom, Math.min(...inside.slice(0, index).map((line) => minY(line.bounds))) - typical * 0.5);
+      return bottom;
+    }
+    return bottom;
   },
 
   /**
