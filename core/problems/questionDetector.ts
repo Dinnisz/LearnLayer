@@ -83,7 +83,7 @@ const patterns: [Kind, RegExp][] = [
 ];
 
 const headingPattern =
-  /^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PART|Part|Secção|Seção|SECÇÃO|SEÇÃO|Section|SECTION)\s+([IVX]+|[A-D])(?![\p{L}\p{N}_])|^[ \t]*([IVX]+)\s+-\s/gmu;
+  /^[ \t]*(?:GRUPO|Grupo|GROUP|Group|PARTE|Parte|PARTIE|Partie|PART|Part|Secção|Seção|SECÇÃO|SEÇÃO|Section|SECTION)\s+([IVX]+|[A-D])(?![\p{L}\p{N}_])|^[ \t]*([IVX]+)\s+-\s/gmu;
 /** The marking scheme at the end of a paper ("COTAÇÕES"): a table of labels, not questions. */
 const scoresPattern = /COTAÇÕES|Cotação \(em pontos\)|Cotações/;
 /** Page footers ("Prova 715.V1/1.ª F. • Página 5/ 15"), left out of a question's text. */
