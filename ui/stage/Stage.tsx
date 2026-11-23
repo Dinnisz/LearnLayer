@@ -102,6 +102,7 @@ import { VoiceFormula } from "@core/voice/voiceFormula";
 import { onIslandCommand, publishIsland } from "../island";
 import { dataFiles, showMain } from "../native";
 import { saysQuestionCut } from "@core/anywhere/notAQuestion";
+import { figuresElsewhere } from "@core/problems/figureCrop";
 import type { ReaderDocument } from "../reader/readerDocument";
 import { stageInk } from "./stageInk";
 import { PageInk } from "@core/pdf/pageInk";
@@ -903,6 +904,10 @@ function QuestionCrop({
     [opened.frame, question.bounds, regions],
   );
   useQuestionFlight(holder, sources, width > 0, page !== null, scale);
+  // The figures the question names on another page (`figuresElsewhere`): the student sees what the answer reads
+  // (Mac report 2026-11-23, B14: Geografia A 2026 1.1 and its «Figura 1A», a page before). Under the question, never
+  // larger than it, and never taller than a share of the window.
+  const figures = useMemo(() => (page ? figuresElsewhere(question, page) : []), [page, question]);
 
   return (
     <div className="stage-question" ref={holder}>
@@ -921,6 +926,25 @@ function QuestionCrop({
           role={index === regions.length - 1 ? "question" : "statement"}
           hasStatement={regions.length > 1}
         />
+      ))}
+      {figures.map((figure) => (
+        <figure key={`${figure.pageIndex}-${figure.name}`} className="stage-question-figure">
+          <CropPiece
+            document={document}
+            pageIndex={figure.pageIndex}
+            region={figure.region}
+            scale={Math.min(
+              scale,
+              width > 0 ? width / figure.region.width : 1,
+              (available * (compact ? 0.22 : 0.3)) / figure.region.height,
+            )}
+            ready={width > 0}
+            page={null}
+            session={null}
+            label={figure.name}
+            role="statement"
+          />
+        </figure>
       ))}
     </div>
   );

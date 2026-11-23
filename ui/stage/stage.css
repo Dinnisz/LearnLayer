@@ -1972,3 +1972,8 @@
   padding-left: 12px;
   border-left: 2px solid rgb(255 255 255 / 25%);
 }
+
+/* A figure the question names on another page, under the question (Mac report 2026-11-23, B14). */
+.stage-question-figure {
+  margin: 10px 0 0;
+}
