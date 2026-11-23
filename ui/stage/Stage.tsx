@@ -507,7 +507,6 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
                 </div>
                 {session === null || mode === null ? (
                   <Menu
-                    explains={session?.explains ?? false}
                     onChoose={choose}
                     onAsk={() => (session ? session.startAsking() : (pendingChoice.current = "followUp"))}
                   />
@@ -609,12 +608,13 @@ function ScrollCue({ stage }: { stage: React.RefObject<HTMLDivElement | null> })
   );
 }
 
-function Menu({ explains, onChoose, onAsk }: { explains: boolean; onChoose: (mode: Mode) => void; onAsk: () => void }) {
+function Menu({ onChoose, onAsk }: { onChoose: (mode: Mode) => void; onAsk: () => void }) {
   const t = useT();
   const items: [string, () => void][] = [
     [t("Give me a hint"), () => onChoose("hint")],
     [t("Let me try"), () => onChoose("tryIt")],
-    [explains ? t("Show the explanation") : t("Show the solution"), () => onChoose("solution")],
+    // One name for every subject (council of 2026-11-23).
+    [t("Show the solution"), () => onChoose("solution")],
     [t("Ask about this exercise"), onAsk],
   ];
   // The first choice takes the focus for the screen reader, but shows it only once the keyboard moves it (ChoiceRow
@@ -2994,6 +2994,7 @@ function followUpContext(session: QuestionSession, asked: string): string {
     partAsks: part?.asks ?? "",
     partAnswer: part?.answer.text ?? "",
     solution: part ? describePart(part).join("\n") : "",
+    answerSeen: session.sawSolution || session.showsAnswer,
   });
 }
 
@@ -3175,33 +3176,50 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
   useEffect(() => {
     if (session.mode === "followUp") input.current?.focus();
   }, [session.askFocusID, session.mode]);
+  // The council of 2026-11-23 (docs/DECISOES.md): two or three words at a time, one name per idea. Before the answer is
+  // on screen the student climbs the help ladder or tries; with it on screen, they understand it or do another.
+  const mode = session.mode;
+  const solved = mode === "solution";
   const actions: [string, () => void, boolean][] = [
-    [t("Hint"), () => session.showFirstStep(), session.mode !== "hint"],
-    [t("Let me try"), () => session.choose("tryIt"), session.mode !== "tryIt"],
-    // QuestionOverlay.footerButtons, in its order.
-    [session.explains ? t("Explain") : t("Solution"), () => session.choose("solution"), session.mode !== "solution"],
-    [t("Try a Similar One"), () => void session.tryVariant(), session.canPractiseVariant && session.mode !== "variant"],
+    [t("More help"), () => session.moreHelp(), mode === "hint"],
+    [t("Hint"), () => session.showFirstStep(), mode !== "hint" && !solved && mode !== "variant"],
+    [t("Let me try"), () => session.choose("tryIt"), mode !== "tryIt" && !solved && session.offersTry],
+    [t("Show the solution"), () => session.choose("solution"), mode === "tryIt" || mode === "followUp"],
+    // Replaces «Explain» and «Explain Better»: a cheaper model first, the strong one on a second press
+    // (ModelRouting.explainBetterModel), never once the strong model has answered.
     [
+      t("I still don’t get it"),
+      () => session.solveWithStrongerModel(),
+      solved && session.part !== null && !session.solvedByStrongerModel && !session.isConfirming,
+    ],
+    [
+      t("Try a Similar One"),
+      () => void session.tryVariant(),
+      session.canPractiseVariant && (solved || (mode === "tryIt" && session.attemptResult === "matches")),
+    ],
+  ];
+  // The figure's own tools: small icons, not words in the row.
+  const tools: [string, string, () => void, boolean][] = [
+    [
+      "pencil.and.scribble",
       session.drawingVisible ? t("Hide Drawing") : t("Draw It"),
       () => session.toggleIllustration(),
       session.canDraw && session.part !== null,
     ],
     [
+      "chart.xyaxis.line",
       session.showsGraph ? t("Hide Graph") : t("Show the graph"),
       () => session.toggleGraph(),
-      session.hasGraph && session.mode !== null,
+      session.hasGraph && mode !== null,
     ],
     [
+      "waveform",
       session.showsTiming ? t("Hide Waveforms") : t("Draw Waveforms"),
       () => session.toggleTiming(),
       session.canDrawTiming,
     ],
-    [
-      t("Explain Better"),
-      () => session.solveWithStrongerModel(),
-      session.part !== null && !session.solvedByStrongerModel && !session.isConfirming,
-    ],
   ];
+  const shownTools = tools.filter(([, , , shown]) => shown);
   return (
     <footer className="stage-actions">
       <form
@@ -3231,6 +3249,22 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
               {label}
             </button>
           ))}
+        {shownTools.length > 0 && (
+          <span className="stage-tools">
+            {shownTools.map(([symbol, label, action]) => (
+              <button
+                key={symbol}
+                type="button"
+                className="stage-tool"
+                onClick={action}
+                title={label}
+                aria-label={label}
+              >
+                <Icon symbol={symbol} size={16} />
+              </button>
+            ))}
+          </span>
+        )}
       </div>
     </footer>
   );

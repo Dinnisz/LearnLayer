@@ -36,6 +36,11 @@ export const TextHelpContext = {
     solution?: string;
     /** The one step the question names ("explica o ponto 1"), from 1. */
     step?: { number: number; total: number; text: string } | null;
+    /**
+     * False while the student hasn't opened the solution or been shown the answer: the reply then mustn't give it away
+     * (Mac report 2026-11-23, B8: «porque não é a C?» was answered «A resposta correta é a (D)…»). Left out, as before.
+     */
+    answerSeen?: boolean;
   }): string {
     let context = swiftText("TextHelp", "context#0", {
       studentQuestion: options.studentQuestion,
@@ -57,8 +62,16 @@ export const TextHelpContext = {
         "step.text": step.text,
       });
     }
+    if (options.answerSeen === false) context += TextHelpContext.withheldAnswer;
     return context;
   },
+
+  /** A Windows addition to the follow-up context (docs/DECISOES.md, 2026-11-23), not a Swift literal. */
+  withheldAnswer:
+    "\n\nThe student has NOT seen the answer or the solution yet. Do not state the correct answer, option or final " +
+    "value, even to explain. If they ask why an option or a value is wrong, explain only what is wrong with it and " +
+    "give a pointer for the next step, so they can find the answer themselves. Give the answer only if they ask for " +
+    "it in so many words («qual é a resposta?», «diz-me a resposta»).",
 };
 
 /** `VoiceTutorWorkContext.describe(part:)`: the part's solution as the student sees it, steps numbered from 1. */

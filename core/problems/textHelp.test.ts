@@ -49,6 +49,19 @@ describe("TextHelp", () => {
     expect(TextHelpMock.keyed(canned, "Text around the equation on the page.").explanation).toEqual(canned.explanation);
   });
 
+  it("keeps the answer back until the student has seen it (Mac report 2026-11-23, B8)", () => {
+    const options = {
+      studentQuestion: "porque não é a C?",
+      exercise: "Quantos números…? (A) … (B) … (C) … (D) 5 × 4! × 4!",
+      partLabel: "1",
+      partAsks: "Quantos números…",
+      partAnswer: "(D)",
+    };
+    expect(TextHelpContext.followUp({ ...options, answerSeen: false })).toContain(TextHelpContext.withheldAnswer);
+    expect(TextHelpContext.followUp({ ...options, answerSeen: true })).not.toContain(TextHelpContext.withheldAnswer);
+    expect(TextHelpContext.followUp(options)).not.toContain(TextHelpContext.withheldAnswer);
+  });
+
   it("sends no selection line with a typed question", () => {
     const typed = TextHelpContext.followUp({
       studentQuestion: "Porquê 2?",
