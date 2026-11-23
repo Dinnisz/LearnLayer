@@ -45,7 +45,51 @@ enum ScreenGrab {
     /// A picture of window `number` (PNG, so the page's edges and thin lines stay exact), or nil without Screen
     /// Recording.
     static func windowPicture(_ number: Int) -> CGImage? {
-        capture(["-l\(number)", "-x", "-o"])
+        capture(["-l\(number)", "-x", "-o"]).map(opaqueWindow)
+    }
+
+    /// `image` cut to its opaque window: a capture that still carries the window's shadow (see-through margins round
+    /// it) no longer has its corners where the window's frame says, and every line read in it sat lower than on
+    /// screen, so a click read a point 40–60 pt above where it fell (Mac report 2026-11-23, A1). A picture with no
+    /// such margins comes back as it was.
+    static func opaqueWindow(_ image: CGImage) -> CGImage {
+        let width = image.width, height = image.height
+        guard width > 8, height > 8 else { return image }
+        switch image.alphaInfo {
+        case .none, .noneSkipFirst, .noneSkipLast: return image
+        default: break
+        }
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let info = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: info
+            ) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return image }
+        // Rows and columns with a pixel of the window itself (a shadow is never this opaque), alpha last in BGRA.
+        // Searched from each edge inwards, so only the margins are read.
+        let solid: UInt8 = 200
+        func opaqueRow(_ y: Int) -> Bool {
+            let row = y * width * 4
+            return (0..<width).contains { bytes[row + $0 * 4 + 3] >= solid }
+        }
+        func opaqueColumn(_ x: Int, _ rows: ClosedRange<Int>) -> Bool {
+            rows.contains { bytes[($0 * width + x) * 4 + 3] >= solid }
+        }
+        guard let top = (0..<height).first(where: opaqueRow),
+              let bottom = (top..<height).reversed().first(where: opaqueRow)
+        else { return image }
+        guard let left = (0..<width).first(where: { opaqueColumn($0, top...bottom) }),
+              let right = (left..<width).reversed().first(where: { opaqueColumn($0, top...bottom) })
+        else { return image }
+        let margins = top + left + (width - 1 - right) + (height - 1 - bottom)
+        guard margins > 4 else { return image }
+        let window = CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
+        return image.cropping(to: window) ?? image
     }
 
     /// A picture of a part of the screen (global points).

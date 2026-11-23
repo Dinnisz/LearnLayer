@@ -181,6 +181,9 @@ async function sourceFor(read: NativeClickRead, sources: ClickSources): Promise<
         {
           point,
           scale,
+          // The picture's pixels beside the window's frame: a picture with margins the frame hasn't (a shadow) puts
+          // every line read in it off where it is on screen (Mac report 2026-11-23, A1).
+          picture: picture ? { width: picture.width, height: picture.height } : null,
           app: read.appName,
           found: found ? { method: found.method, frame: found.frame, text: found.text.slice(0, 300) } : null,
           window: clickRead.window ? { frame: clickRead.window.frame, lines: clickRead.window.lines } : null,
