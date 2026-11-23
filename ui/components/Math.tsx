@@ -217,7 +217,21 @@ export const NoteText = memo(function NoteText({ text, className }: { text: stri
 });
 
 const NoteWords = memo(function NoteWords({ text }: { text: string }) {
-  const pieces = useMemo(() => NoteMath.pieces(text), [text]);
+  // Maths pieces that follow each other with no words between are one formula: «H_3O^+» came as «H_3» and «O^+»,
+  // each set apart, and a species could not be told as one.
+  const pieces = useMemo(
+    () =>
+      NoteMath.pieces(text)
+        .filter((piece) => piece.isMath || piece.text !== "")
+        .reduce<ReturnType<typeof NoteMath.pieces>>((merged, piece) => {
+          const last = merged[merged.length - 1];
+          if (last && last.isMath && piece.isMath && !last.isLatex && !piece.isLatex)
+            merged[merged.length - 1] = { ...last, text: last.text + piece.text };
+          else merged.push(piece);
+          return merged;
+        }, []),
+    [text],
+  );
   if (!pieces.some((piece) => piece.isMath)) {
     // "$…$" maths as Unicode, never the marks themselves.
     const line = NoteMath.plainText(text);
