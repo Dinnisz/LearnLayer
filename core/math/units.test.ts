@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnitWord, uprightOptionLetter, uprightUnits } from "./units";
+import { isUnitWord, uprightOptionLetter, uprightSpecies, uprightUnits } from "./units";
 
 describe("units", () => {
   it("knows units with and without a prefix", () => {
@@ -40,5 +40,19 @@ describe("an option's letter heading an answer", () => {
       String.raw`\mathrm{(B)}\ 2{,}5 \times 10^{-5}\%`,
     );
     expect(uprightOptionLetter("(x+1)^2")).toBe("(x+1)^2");
+  });
+});
+
+describe("a chemical species in a note", () => {
+  it("is set upright", () => {
+    expect(uprightSpecies("H_3O^+")).toBe(String.raw`\mathrm{H_3O^+}`);
+    expect(uprightSpecies("OH^-")).toBe(String.raw`\mathrm{OH^-}`);
+    expect(uprightSpecies("CO_2 + H_2O")).toBe(String.raw`\mathrm{CO_2} + \mathrm{H_2O}`);
+    expect(uprightSpecies("Na^+")).toBe(String.raw`\mathrm{Na^+}`);
+  });
+
+  it("leaves quantities, segments and commands alone", () => {
+    for (const latex of ["V_1", "AB", "x^2", String.raw`\Delta t`, "n(HO)", "F_g"])
+      expect(uprightSpecies(latex), latex).toBe(latex);
   });
 });

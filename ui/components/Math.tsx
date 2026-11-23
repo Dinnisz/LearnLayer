@@ -8,6 +8,7 @@ import { latexToUnicode, normalized } from "@core/math/latexText";
 import { CodeText } from "@core/code/codeText";
 import { NoteMath } from "@core/math/noteMath";
 import { latexOperators, readableOperators } from "@core/math/operators";
+import { uprightSpecies } from "@core/math/units";
 import { CodeBlockView } from "./CodeBlockView";
 
 const macros: Record<string, string> = {
@@ -226,7 +227,8 @@ const NoteWords = memo(function NoteWords({ text }: { text: string }) {
     <span>
       {pieces.map((piece, index) =>
         piece.isMath ? (
-          <MathView key={index} latex={piece.isLatex ? piece.text : NoteMath.latex(piece.text)} />
+          // A chemical species in the sentence («H₃O⁺») upright, not in a variable's italics (`uprightSpecies`).
+          <MathView key={index} latex={uprightSpecies(piece.isLatex ? piece.text : NoteMath.latex(piece.text))} />
         ) : (
           <span key={index}>{readableOperators(piece.text)}</span>
         ),

@@ -28,6 +28,26 @@ const unitAfterNumber = new RegExp(
   "g",
 );
 
+const element = String.raw`[A-Z][a-z]?(?:_\{?\d+\}?)?`;
+const charge = String.raw`\^\{?\d*[+\-−]\}?`;
+const species = new RegExp(
+  String.raw`(?<![\\A-Za-z])((?:${element}){2,}(?:${charge})?|${element}${charge})(?![A-Za-z])`,
+  "gu",
+);
+
+/**
+ * A chemical species in a note's maths set upright, as chemistry writes it: «H_3O^+», «OH^-», «CO_2», «Na^+». Only
+ * one with a charge, or two elements or more with a count somewhere, so a quantity «V_1» or a segment «AB» stays as it
+ * is (live test 2026-11-23: «H₃O⁺» in italics in an FQA note).
+ */
+export function uprightSpecies(latex: string): string {
+  return latex.replace(species, (found: string) => {
+    const hasCharge = /\^\{?\d*[+\-−]\}?$/u.test(found);
+    const hasCount = /_\{?\d+\}?/u.test(found);
+    return hasCharge || hasCount ? `\\mathrm{${found}}` : found;
+  });
+}
+
 /** An answer led by its option's letter, «(B) 2,5 × 10^{-5}», with the letter upright: it is a label, not a variable. */
 export function uprightOptionLetter(latex: string): string {
   return latex.replace(
