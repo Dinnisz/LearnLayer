@@ -13,7 +13,14 @@ describe("questionScale (Stage.init)", () => {
 
   it("drops to 14 pt and 30 % once the solution is open", () => {
     expect(questionScale({ ...base, compact: true })).toBeCloseTo(1.4);
-    expect(questionScale({ ...base, compact: true, height: 400 })).toBeCloseTo((956 * 0.3) / 400);
+    expect(questionScale({ ...base, compact: true, height: 250 })).toBeCloseTo((956 * 0.3) / 250);
+  });
+
+  it("stays readable when 30 % would set it under 11 pt (review of 2026-11-23, B5)", () => {
+    // 30 % gives 7.2 pt; 11 pt takes 440 of 956, under half: 11 pt.
+    expect(questionScale({ ...base, compact: true, height: 400 })).toBeCloseTo(1.1);
+    // So tall that 11 pt would pass half the height: half the height.
+    expect(questionScale({ ...base, compact: true, height: 1000 })).toBeCloseTo((956 * 0.5) / 1000);
   });
 
   it("keeps 14 pt while the work fits under it", () => {

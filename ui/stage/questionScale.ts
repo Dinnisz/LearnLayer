@@ -41,6 +41,10 @@ export function questionScale({
     const room = available - 2 * StageGeometry.edge(compactWindow) - StageGeometry.gap(compactWindow) - panel;
     scale = Math.max(smaller, Math.min(scale, room / tall));
   }
+  // Once the solution is open, a tall question (a statement with its formula, MatA 2026 12) was held to 30 % of the
+  // height and read at ~7 pt (reviews of 2026-11-22 and 23, B5; seen on Windows too). It keeps 11 pt while that takes
+  // at most half the height; past that, half the height. The work scrolls under it.
+  if (compact) scale = Math.max(scale, Math.min(11 / perPoint, fits, (available * 0.5) / tall));
   return scale;
 }
 
