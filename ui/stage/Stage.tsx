@@ -2548,6 +2548,31 @@ function StepFormula({
  * The whole source in the right column (Passage, StatementQuotes): the exam's line numbers in the margin of every fifth
  * line, each quote that exists letter for letter underlined in the one blue with its key point's number.
  */
+/**
+ * The whole source in its column starts at the lines the answer quotes, with two lines above them: it began at line 1,
+ * and the cited lines 11–16 sat out of sight (Mac report D, point 2.7). Only the column's own scroller moves.
+ */
+const placedColumns = new WeakSet<HTMLElement>();
+
+function scrollToFirstQuote(column: HTMLElement | null) {
+  // Once per column: a later render (a quote arriving, the student scrolling) is left where it is.
+  if (!column || placedColumns.has(column) || !column.querySelector("mark")) return;
+  placedColumns.add(column);
+  requestAnimationFrame(() => {
+    const first = column.querySelector<HTMLElement>("mark");
+    let scroller = column.parentElement;
+    while (
+      scroller &&
+      !(scroller.scrollHeight > scroller.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(scroller).overflowY))
+    )
+      scroller = scroller.parentElement;
+    if (!first || !scroller || scroller.classList.contains("stage-work") || scroller.classList.contains("stage"))
+      return;
+    const offset = first.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    scroller.scrollTop = Math.max(0, offset - 2 * 22);
+  });
+}
+
 /** A marked piece's sweep: when it starts and how long it runs (`MarkerSweep.piece`); nothing for plain text. */
 function sweepStyle(
   timing: MarkerTiming | null,
@@ -2629,7 +2654,11 @@ function PassageColumn({
   });
   push(characters.slice(at).join(""), null, "end");
   flush(lines.length);
-  return <section className="stage-passage-column">{lines}</section>;
+  return (
+    <section className="stage-passage-column" ref={scrollToFirstQuote}>
+      {lines}
+    </section>
+  );
 }
 
 function EvidenceView({
