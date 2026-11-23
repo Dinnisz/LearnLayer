@@ -928,12 +928,14 @@ export class QuestionSession {
       if (cancelled()) return;
       if (isSignedOut(error)) {
         this.state = { kind: "needsKey" };
+        this.settleAttemptWithoutAnswer();
         this.changed();
         return;
       }
       // Not a wrong answer, and not a reason to call the stronger model: a refusal or an outage.
       if (isBlocked(error) || isTransient(error)) {
         this.state = { kind: "failed", error };
+        this.settleAttemptWithoutAnswer();
         this.changed();
         return;
       }
@@ -956,7 +958,10 @@ export class QuestionSession {
         this.solvedByStrongerModel = true;
         this.checkPendingAttempt();
       } catch {
-        if (!cancelled()) this.state = { kind: "failed", error };
+        if (!cancelled()) {
+          this.state = { kind: "failed", error };
+          this.settleAttemptWithoutAnswer();
+        }
       }
       this.changed();
     }
@@ -1184,7 +1189,8 @@ export class QuestionSession {
       this.selectedStep = null;
       if (this.attemptResult === "checking") this.check(this.lastAttempt);
     } catch {
-      // The first answer stays; nothing better came.
+      // The first answer stays; nothing better came. An attempt waiting on the check is not left waiting.
+      this.settleAttemptWithoutAnswer();
     } finally {
       this.isConfirming = false;
       this.changed();
@@ -2296,6 +2302,14 @@ ${part.label}`,
       given.push(value);
     }
     this.settleAttempt(compareLists(given, expected, (a, b) => QuestionSessionRules.agree(a, b)));
+  }
+
+  /**
+   * An attempt left waiting when no answer (or no check of it) came: it can't be checked, and says so, never «Checking
+   * the expected result…» for ever (review of 2026-11-23, B1).
+   */
+  private settleAttemptWithoutAnswer(): void {
+    if (this.attemptResult === "checking") this.attemptResult = "unverifiable";
   }
 
   /** An attempt typed while the answer was on its way, checked now that it is here. */

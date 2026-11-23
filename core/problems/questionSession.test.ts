@@ -895,3 +895,21 @@ describe("a value the answer states against its own steps", () => {
     expect(shown.isConfirmed).toBe(false);
   });
 });
+
+describe("an attempt typed before an answer that never comes", () => {
+  it("is not left checking for ever (review of 2026-11-23, B1)", async () => {
+    const { session: attempt } = session(
+      question("1", "1. Um carro…", ["1"]),
+      () => {
+        throw new Error("the model's reply could not be read");
+      },
+      "Física",
+    );
+    attempt.choose("tryIt");
+    attempt.check("22");
+    expect(attempt.attemptResult).toBe("checking");
+    await until(() => attempt.state.kind === "failed");
+    expect(attempt.state.kind).toBe("failed");
+    expect(attempt.attemptResult).toBe("unverifiable");
+  });
+});
