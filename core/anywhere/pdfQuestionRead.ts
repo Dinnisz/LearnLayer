@@ -1380,3 +1380,22 @@ export const PDFQuestionReading = {
     return { x: left, y: maxY(first) - height, width: right - left, height };
   },
 };
+
+/**
+ * The question a click on a label opens in LearnLayer's own reader: a first part printed on its group's line alone
+ * (`inlineFirstPart`, the ODE test's «(1) (a)»), and its crop over the maths rising past its first line (a matrix's
+ * first row, a vector's arrow; `questionArea`). Any other question keeps its text, so an answer saved for it is still
+ * found.
+ */
+export function readerQuestion(found: ExamQuestion, point: { x: number; y: number }, page: PageText): ExamQuestion {
+  const part = PDFQuestionReading.inlineFirstPart(found, point, page);
+  const placement: Placement = { page, pageUnitsPerPoint: 1, tx: 0, ty: maxY(page.mediaBox), residual: 0, anchors: 3 };
+  const made = PDFQuestionReading.make(part ?? found, page, placement);
+  if (!made) return found;
+  if (part) return made.exam;
+  // Only its top raised, and only by what rises past its first line: the rest of its crop stays the reader's own.
+  const top = maxY(made.area);
+  const own = maxY(found.bounds);
+  if (top <= own || top - own > 40) return found;
+  return { ...found, bounds: { ...found.bounds, height: found.bounds.height + (top - own) } };
+}

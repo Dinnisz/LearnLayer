@@ -8,6 +8,7 @@ import { normalizeText } from "@core/problems/textNormalizer";
 import { PassageStage, type PassageSource } from "../../stage/PassageStage";
 import { Rects, type PageText, type Rect } from "@core/pdf/page";
 import { questionWithLabelAt, type ExamQuestion } from "@core/problems/questionDetector";
+import { readerQuestion } from "@core/anywhere/pdfQuestionRead";
 import { Icon } from "../../components/Icon";
 import { usePlatform, useT } from "../../i18n";
 import { PageGeometry, ReaderDocument } from "../../reader/readerDocument";
@@ -432,9 +433,19 @@ function PageView({ document, index, mediaBox, scale, near, onQuestion, onEquati
     return PageGeometry.toPage({ x: event.clientX - box.left, y: event.clientY - box.top }, mediaBox, scale);
   };
 
-  const questionAt = (event: React.MouseEvent): ExamQuestion | null => {
+  /** The label under the pointer, for the hover: no reading of the question's area on every move. */
+  const labelAt = (event: React.MouseEvent): ExamQuestion | null => {
     const text = document.textIfRead(index);
     return text ? questionWithLabelAt(pointOnPage(event), text) : null;
+  };
+
+  const questionAt = (event: React.MouseEvent): ExamQuestion | null => {
+    const text = document.textIfRead(index);
+    if (!text) return null;
+    const point = pointOnPage(event);
+    const found = questionWithLabelAt(point, text);
+    // A first part on its group's line opens alone, its maths whole (`readerQuestion`).
+    return found ? readerQuestion(found, point, text) : null;
   };
 
   /** The selection inside this page's text, with its box on the page; null when there is none worth asking about. */
@@ -469,7 +480,7 @@ function PageView({ document, index, mediaBox, scale, near, onQuestion, onEquati
       ref={holder}
       className={`reader-page${hovering ? " reader-page-link" : ""}`}
       style={{ width, height }}
-      onMouseMove={(event) => setHovering(questionAt(event) !== null)}
+      onMouseMove={(event) => setHovering(labelAt(event) !== null)}
       onMouseLeave={() => setHovering(false)}
       onMouseDown={(event) => (pressed.current = { x: event.clientX, y: event.clientY })}
       onMouseUp={() => onSelection(selectionHere())}
