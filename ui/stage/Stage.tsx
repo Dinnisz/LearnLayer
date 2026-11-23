@@ -351,7 +351,13 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
   // The pill (IslandState on the Mac): an exercise is open, with its suggested questions and subject, and what the
   // pill asks for happens here.
   const followUps = JSON.stringify(session?.followUps ?? []);
-  const subject = session?.solution?.subject ?? null;
+  // The exam's own subject when the model names the same one in other words: one exam showed «Matemática» and
+  // «Matemática A» in turn (Mac report 2026-11-23, P1).
+  const modelSubject = session?.solution?.subject ?? null;
+  const knownSubject = session?.routeSubject ?? null;
+  const family = (name: string) => name.trim().split(/\s+/u)[0]!.toLowerCase();
+  const subject =
+    knownSubject && modelSubject && family(knownSubject) === family(modelSubject) ? knownSubject : modelSubject;
   useEffect(() => {
     if (!session) return;
     void publishIsland({ exerciseOpen: true, followUps: JSON.parse(followUps) as string[], subject });
