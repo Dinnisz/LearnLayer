@@ -30,6 +30,13 @@ describe("how a part of the question is marked where it stands", () => {
     expect(LessonEvidence.inPlaceOp(mark("circle", "R1", null, true), false)).toBe("circle");
     // A ring with a note keeps its ring: the note is drawn from it.
     expect(LessonEvidence.inPlaceOp(mark("circle", "5%", "the rate"), true)).toBe("circle");
+    // Round a run of words it ran over the options under it (review of 2026-11-23, B24): coloured, the note beside.
+    expect(
+      LessonEvidence.inPlaceOp(mark("circle", "lendo os quatro policiais seguidos", "condição de leitura"), true),
+    ).toBe("tint");
+    expect(
+      LessonEvidence.inPlaceOp(mark("circle", "lendo os quatro policiais seguidos", "condição de leitura"), false),
+    ).toBe("underline");
     // A box the model ringed stays ringed; one it enlarged on words is coloured.
     expect(LessonEvidence.inPlaceOp(mark("circle", null), true)).toBe("circle");
     expect(LessonEvidence.inPlaceOp(mark("zoom", null), true)).toBe("tint");

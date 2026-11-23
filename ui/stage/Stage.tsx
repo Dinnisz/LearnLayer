@@ -1161,6 +1161,7 @@ function CropPiece({
             region={{ x: box.left, y: box.top, width: box.width, height: box.height }}
             arrow={pointer.arrow}
             note={pointer.note}
+            showsMark={pointer.ring !== false}
             width={region.width * scale}
             height={region.height * scale}
             overshoot={60}
@@ -1415,7 +1416,8 @@ interface CropMarks {
   /** Dimmed, one line drawn through: a part that does not hold. */
   strikes: Rect[];
   /** An arrow to a spot, or a ring with a note (`StepFocusMarks`): the lesson's "arrow", and "circle" with a note. */
-  pointers: { rect: Rect; arrow: boolean; note: string | null }[];
+  /** `ring`: false for words coloured in place, whose note is drawn beside them with no ring. */
+  pointers: { rect: Rect; arrow: boolean; note: string | null; ring?: boolean }[];
   /** Quoted words with their own letters coloured in the blue. */
   tints: Rect[];
 }
@@ -1474,8 +1476,17 @@ function cropMarks(
       });
       return;
     }
-    if (op === "tint") tints.push(...rects);
-    else if (op === "crossOut") strikes.push(...rects);
+    if (op === "tint") {
+      tints.push(...rects);
+      // A note on coloured words is drawn beside them, with no ring (review of 2026-11-23, B24).
+      if (note && rects.length > 0)
+        pointers.push({
+          rect: rects.reduce<Rect>((all, rect) => Rects.union(all, rect) ?? all, rects[0]!),
+          arrow: false,
+          note,
+          ring: false,
+        });
+    } else if (op === "crossOut") strikes.push(...rects);
     else if (op === "highlight") highlights.push(...rects);
     else if (op === "circle" || op === "zoom") circles.push(...rects);
     else penUnderlines.push(...rects);

@@ -39,7 +39,10 @@ export const LessonEvidence = {
     const words = legible ? "tint" : "underline";
     // A box the model drew: a ring stays a ring (it may be on a drawing), anything else is words.
     if (mark.quote === null) return mark.op === "circle" ? "circle" : words;
-    if (mark.op === "circle" && (mark.note ?? "") !== "") return "circle";
+    // A ring with a note keeps its ring round a value; round a run of words it ran through the lines either side, and
+    // in MatA 2026 1 it went round option (A) as if it were a hint at the answer (review of 2026-11-23, B24): words
+    // with a note are coloured, the note beside them.
+    if (mark.op === "circle" && (mark.note ?? "") !== "" && LessonEvidence.isSingleValue(mark.quote)) return "circle";
     if (LessonEvidence.isSingleValue(mark.quote)) return legible ? "tint" : "circle";
     return words;
   },
