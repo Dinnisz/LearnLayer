@@ -669,7 +669,16 @@ export const PDFQuestionReading = {
         maxX(line.bounds) > left &&
         minX(line.bounds) < right,
     );
-    const footers = inside.filter((line) => PDFQuestionReading.isPageFooter(line.text));
+    // A footer is the last thing in the area: a number with text under it is a formula's own («1», «25», the powers of
+    // MatA 2026 12's centred formula), and taken for a footer it cut the question off at its formula, so a click on
+    // the rest of it found no question (review of 2026-11-23, C3).
+    const footers = inside.filter(
+      (line) =>
+        PDFQuestionReading.isPageFooter(line.text) &&
+        !inside.some(
+          (other) => !PDFQuestionReading.isPageFooter(other.text) && maxY(other.bounds) < minY(line.bounds) - 1,
+        ),
+    );
     if (footers.length === 0) return bottom;
     const footerTop = Math.max(...footers.map((line) => maxY(line.bounds)));
     const text = inside.filter((line) => !footers.includes(line) && minY(line.bounds) > footerTop);
