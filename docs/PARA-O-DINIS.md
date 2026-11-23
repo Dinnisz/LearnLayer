@@ -16,10 +16,8 @@ No ficheiro, `outcome.click.pageLine` é a linha do PDF onde o clique foi posto 
 lida no ecrã debaixo do clique. Se forem linhas diferentes, o erro está na passagem do ecrã para a página, e
 `window`, `picture` e `point` mostram onde.
 
-### 0d. O PDF do exercício de EDO (matriz 3×3, 2026-11-23)
-Corrigi o recorte com uma página feita para o teste: a primeira linha da matriz, a seta do vetor, o fragmento «−8π» e
-a indentação da (b). Mas não tenho o PDF verdadeiro. Se o puseres em `exames/` (fora do git), passo a testar com ele,
-sobretudo o clique na (a), que abria o enunciado «(1)» inteiro com a (b).
+### 0d. ✅ O PDF do exercício de EDO (2026-11-23)
+Recebido e posto em `exames/`. A (a) abre sozinha e com a matriz inteira (teste `core/anywhere/odeTest.test.ts`).
 
 ### 1. ✅ Resolvido a 2026-11-17: o Smart App Control bloqueava a compilação nativa
 O Dinis desligou o Smart App Control (`VerifiedAndReputablePolicyState = 0`). Neste PC passam o `cargo fmt` e os 22 testes do Rust. O instalador corre, e a app instalada em `%LOCALAPPDATA%\LearnLayer` abre com a janela principal, o cartão de boas-vindas em pt-PT e a pílula centrada no topo. O texto abaixo fica como histórico.

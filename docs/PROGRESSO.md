@@ -42,8 +42,9 @@ Não feito (e porquê):
   mostrar quase a página inteira, às vezes com a figura errada.
 - **B10:** pelo PDF, o enunciado do grupo da MatA 2 sai inteiro com a fórmula. O caso do Mac deve vir do A1.
 - **B11:** a ficha de trigonometria não está neste PC.
-- **EDO, clique na (a) que abria o «(1)» com a (b):** sem o PDF verdadeiro não consigo reproduzir (`PARA-O-DINIS.md`,
-  0d).
+- **EDO:** corrigido com o PDF verdadeiro (`exames/CDI3-2teste-2025-26.pdf`, fora do git; teste `odeTest.test.ts`). O
+  detetor via «1» e «1(b)», nunca «1(a)», porque a (a) está na linha do «(1)». Um clique na (a) abre agora só a (a),
+  com a matriz inteira e o parêntese. O «−8π» era o «e^{−sπ}» da pergunta (2), que já fica de fora.
 - **B22, a palavra ao lado do número** («(a) 3, mortalidade»): falta ler as opções da tabela.
 - **B5, B8, B17, P6, P7, A2:** como na ronda anterior.
 
