@@ -936,3 +936,19 @@ describe("an answer to a sister item", () => {
     expect(QuestionSessionRules.isSisterItem("(a)", "5.2")).toBe(false);
   });
 });
+
+describe("a matching item", () => {
+  it("takes the blanks' numbers in «Let me try» (review of 2026-11-23, B22)", async () => {
+    const { session: attempt } = session(
+      question("II.1", "II.1. Complete o texto com as opções.", ["II.1"]),
+      () => answered([["II.1", "(a) -- (3); (b) -- (2); (c) -- (3); (d) -- (1)"]], "História A"),
+      "História A",
+    );
+    attempt.choose("tryIt");
+    await until(() => attempt.state.kind === "ready" && !attempt.isConfirming);
+    expect(attempt.canTry).toBe(true);
+    expect(attempt.part?.answer.text).toBe("(a) – (3); (b) – (2); (c) – (3); (d) – (1)");
+    attempt.check("3 2 3 1");
+    expect(attempt.attemptResult).toBe("matches");
+  });
+});

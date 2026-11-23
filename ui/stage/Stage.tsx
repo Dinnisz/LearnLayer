@@ -1828,6 +1828,14 @@ function TryView({ session }: { session: QuestionSession }) {
       {choice && (
         <p className="stage-try-help">{t("Type the letter of your option (%@).", choice.options.join(", "))}</p>
       )}
+      {session.matchingAnswer && (
+        <p className="stage-try-help">
+          {t(
+            "Type each blank’s number, in order (%@).",
+            session.matchingAnswer.map((pair) => `(${pair.blank})`).join(" "),
+          )}
+        </p>
+      )}
       {!choice && session.answerNames.length > 0 && (
         <p className="stage-try-help">
           {t("Use %@; * for ×, ^ for powers, sqrt(), abs().", session.answerNames.join(", "))}

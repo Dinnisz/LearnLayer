@@ -9,6 +9,7 @@ import { PartialJSON, streamedPart, type StreamedPart } from "../ai/partialJSON"
 import { evaluate, tryParseExpression, variables, type Expression } from "../math/expression";
 import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
 import { ValueAgreement } from "./valueAgreement";
+import { compareMatching, matchingPairs, typedPairs, typographicDashes } from "./matchingAnswer";
 import { namedAsSteps } from "./signTableNames";
 import { latexToUnicode } from "../math/latexText";
 import { Verifier } from "../math/verifier";
@@ -691,7 +692,18 @@ export class QuestionSession {
   get canTry(): boolean {
     const part = this.part;
     if (!part) return false;
-    return expectedValues(part.answer.expression) !== null || Boolean(part.equation) || this.choiceAnswer !== null;
+    return (
+      expectedValues(part.answer.expression) !== null ||
+      Boolean(part.equation) ||
+      this.choiceAnswer !== null ||
+      this.matchingAnswer !== null
+    );
+  }
+
+  /** The blanks of a matching item and the number each takes («(a) – (3); (b) – (2)…»); null for any other part. */
+  get matchingAnswer(): { blank: string; choice: string }[] | null {
+    const part = this.part;
+    return part && part.answer.expression === null ? matchingPairs(part.answer.text) : null;
   }
 
   /** The options of a multiple-choice part and its one right letter; null for any other part. */
@@ -1040,6 +1052,8 @@ export class QuestionSession {
       // Each sign row named as its steps name it (`namedAsSteps`: «f(x)» for f′'s signs, Mac report 2026-11-23, B23).
       parts: incoming.parts.map((part) => ({
         ...part,
+        // «(a) -- (3)» as «(a) – (3)» (`typographicDashes`, review of 2026-11-23, B22).
+        answer: { ...part.answer, text: typographicDashes(part.answer.text) },
         signTable: part.signTable
           ? namedAsSteps(
               realigned(part.signTable),
@@ -2299,6 +2313,21 @@ ${part.label}`,
     if (choice && letter && choice.options.includes(letter)) {
       this.attemptChoice = letter;
       this.settleAttempt(choice.right === letter ? "matches" : "differs");
+      return;
+    }
+    // A matching item: «3 2 3 1» in the blanks' order, or «a3 b2 c3 d1» (review of 2026-11-23, B22).
+    const matching = this.matchingAnswer;
+    if (matching) {
+      const given = typedPairs(
+        attempt,
+        matching.map((pair) => pair.blank),
+      );
+      if (!given) {
+        this.attemptResult = "unreadable";
+        this.changed();
+        return;
+      }
+      this.settleAttempt(compareMatching(matching, given));
       return;
     }
     const expected = expectedValues(this.part?.answer.expression);
