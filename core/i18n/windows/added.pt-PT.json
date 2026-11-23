@@ -61,5 +61,7 @@
   "Only part of this question is in view. Scroll so all of it shows, then click again.": "Só se vê parte desta pergunta. Desloca a página até a veres inteira e clica outra vez.",
   "You’ve reached this plan’s credits for now. New answers wait until they reset; saved ones still open.": "Chegaste aos créditos do plano por agora. As respostas novas esperam até os créditos voltarem; as guardadas continuam a abrir.",
   "The answer that came was for another item, so it isn’t shown. Bring the whole question into view and click it again.": "A resposta que chegou era de outra alínea, por isso não aparece. Põe a pergunta inteira à vista e clica outra vez.",
-  "Type each blank’s number, in order (%@).": "Escreve o número de cada espaço, pela ordem (%@)."
+  "Type each blank’s number, in order (%@).": "Escreve o número de cada espaço, pela ordem (%@).",
+  "Something went wrong in LearnLayer. Try again.": "Algo correu mal no LearnLayer. Tenta outra vez.",
+  "LearnLayer took too long to answer. Try again.": "O LearnLayer demorou demasiado a responder. Tenta outra vez."
 }

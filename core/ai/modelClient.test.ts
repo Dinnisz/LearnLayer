@@ -5,6 +5,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import catalog from "../i18n/locales/en.json";
+import { additions } from "../i18n";
 import { ProblemPrompt } from "../prompts/problemPrompt";
 import {
   classifiedFailure,
@@ -136,7 +137,7 @@ describe("failures", () => {
       true,
     );
     expect(offersUpgrade(new ModelError(classifiedFailure(402, '{"error":{"code":"quota_daily"}}', true)))).toBe(false);
-    const strings: Record<string, unknown> = catalog;
+    const strings: Record<string, unknown> = { ...catalog, ...additions.en };
     const kinds = [
       { kind: "http", status: 500, message: "x" },
       { kind: "emptyReply", raw: "" },
@@ -145,6 +146,7 @@ describe("failures", () => {
       { kind: "stream", reason: "" },
       { kind: "signedOut" },
       { kind: "network", reason: "offline" },
+      { kind: "network", reason: "timedOut" },
     ] as const;
     for (const failure of kinds) {
       const key = failureMessage(new ModelError(failure)).key;
@@ -468,5 +470,17 @@ describe("the first words", () => {
     );
     expect(value).toBe(3);
     expect(seen).toEqual(["{"]);
+  });
+});
+
+describe("what a failed call tells the student", () => {
+  it("tells a fault in the app and a slow answer from the network being down (live test 2026-11-23)", () => {
+    expect(failureMessage(new TypeError("x is undefined")).key).toBe("Something went wrong in LearnLayer. Try again.");
+    expect(failureMessage(new ModelError({ kind: "network", reason: "timedOut" })).key).toBe(
+      "LearnLayer took too long to answer. Try again.",
+    );
+    expect(failureMessage(new ModelError({ kind: "network", reason: "offline" })).key).toBe(
+      "Couldn’t reach LearnLayer. Try again.",
+    );
   });
 });

@@ -61,7 +61,9 @@ const failureOf = (error: unknown): ModelFailure | null => (error instanceof Mod
 /** What the student is told, as a locale key and its arguments (`errorDescription` on the Mac). */
 export function failureMessage(error: unknown): { key: string; args: (string | number)[] } {
   const failure = failureOf(error);
-  if (!failure) return { key: "Couldn’t reach LearnLayer. Try again.", args: [] };
+  // Not the network's nor the model's: a fault in the app. Told apart, so it is never taken for an outage (live test
+  // 2026-11-23: «Couldn't reach LearnLayer» twice, with the server up).
+  if (!failure) return { key: "Something went wrong in LearnLayer. Try again.", args: [] };
   switch (failure.kind) {
     case "http":
       return { key: "OpenRouter answered with error %lld: %@", args: [failure.status, failure.message] };
@@ -91,6 +93,8 @@ export function failureMessage(error: unknown): { key: string; args: (string | n
     case "signedOut":
       return { key: "Sign in to LearnLayer in Settings to get explanations.", args: [] };
     case "network":
+      // Nothing for the idle timeout's whole length: the server is there, the answer is slow.
+      if (failure.reason === "timedOut") return { key: "LearnLayer took too long to answer. Try again.", args: [] };
       return { key: "Couldn’t reach LearnLayer. Try again.", args: [] };
   }
 }
