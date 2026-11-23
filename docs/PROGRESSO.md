@@ -4,6 +4,58 @@
 
 ## Estado atual
 
+### 2026-11-23 (tarde) — relatório do teste no Mac de 23 nov
+Tudo no `main` do GitHub. Verificação: 2154 testes de TypeScript passam, lint e typecheck limpos. O Rust não mudou.
+O Swift mudou e o CI do macOS compilou-o.
+
+Feito, por ponto do relatório:
+- **C2** (g(−1) = 7/2 na resposta, 5/2 nos passos): `ValueAgreement` compara os «g(a) = valor» da resposta, da
+  `answerLatex` e dos rótulos do gráfico com o que os passos (fórmulas e frases) calculam. Se não batem, a resposta vai
+  ao modelo forte. Verificado com a resposta guardada da MatA 2.3: é apanhada; as outras não.
+- **A5 e B1** («Let me try» calado numa lista; Enter antes da resposta):
+  - uma lista («pi/6, 5*pi/6») compara-se como conjunto, em qualquer ordem, também em graus;
+  - «Tens parte das soluções» quando falta uma;
+  - uma tentativa feita antes da resposta fica guardada e é verificada quando a resposta chega;
+  - nunca mais sai sem dizer nada.
+- **B16 e B9** (escolha múltipla): a letra aceita-se em qualquer disciplina, com a ajuda «Escreve a letra da tua
+  opção (A, B, C, D)». Uma letra errada diz «Não é a A…».
+- **A1** (o ⌥-clique lê 40–60 pt acima): hipótese do código. A imagem da janela traz margens (a sombra) que a moldura não
+  tem, e as linhas lidas nela ficam mais abaixo do que no ecrã. A imagem passa a ser cortada à parte opaca da janela
+  (`ScreenGrab.opaqueWindow`). O `anywhere-debug.json` regista agora o tamanho da imagem ao lado da moldura.
+  **Falta verificar num Mac.**
+- **C3** (pergunta partida na fórmula centrada): sem número à vista, um bloco que acaba a anunciar uma fórmula («…por»,
+  «:») junta a fórmula e o texto que se lhe segue. Um bloco por baixo de um assim começa acima. Pelo PDF, a pergunta 12
+  já se lia inteira.
+- **A4 e B19** (instrução ou referência lidas como pergunta): dizem «Não há aqui uma pergunta. Clica na própria
+  pergunta.» e não se envia nada.
+- **A6** (Safari): um PDF do disco aberto num browser lê-se pelo ficheiro (`AXURL`).
+- **Palco:**
+  - B2: sem fórmulas ao tentar sozinho;
+  - B3: «Como li a figura» só com figura;
+  - B12: «3,0 dm³», não «3, 0dm³»;
+  - B15: uma fórmula de palavras quebra linhas;
+  - B20: o texto de apoio sem as outras perguntas do grupo;
+  - B23: uma linha de sinais com o nome que o passo lhe dá (f′);
+  - P2: «Resposta», «Pontos-chave» e «Está certo» na língua da resposta;
+  - P3: os pontos-chave com os mesmos círculos amarelos;
+  - P8: Page Down e as setas rolam os passos.
+- **Outros:**
+  - P1: a pílula usa o nome da disciplina do exame;
+  - P4: «Plano e uso» diz o que significa ter passado do limite;
+  - P5: as setas mudam de página na barra lateral.
+- **B13** já estava tratado: quando o palco fecha, o pedido é cancelado.
+
+Não feito (e porquê):
+- **B5** (enunciado a ~9 px): as regras do Swift já põem um mínimo de 11 pt e os testes portados mantêm-no. Os 9 px
+  devem vir da medida do corpo do recorte. É preciso o `anywhere-debug.json` de um Mac para ver.
+- **C1** (5.2 resolvida como 5.1): fica resolvido se a leitura pelo PDF passar a funcionar (A1). Não há verificação que
+  reconheça uma escolha múltipla cujas opções não foram lidas.
+- **B8** (o «Ask» dá logo a resposta): o prompt `TextHelp` v5 porta-se palavra a palavra e não se mexe.
+- **B18** (alíneas repetidas em Francês e Inglês): mexe no `QuestionDetector` e nos testes portados do Mac; fica para
+  uma ronda própria.
+- **A2** (pedidos do Keychain e de Documentos), **A3** (texto de progresso no Português), **B6/B24** (etiquetas da
+  lição por cima do texto), **B10, B11, B17, P6, P7, P9, P10**: por fazer.
+
 ### 2026-11-23 — ler primeiro (para continuar noutro computador)
 - **Onde está o código:** tudo no `main` do GitHub (`Dinnisz/learnlayer-windows`), sem PRs abertos. Para preparar outro
   computador, segue `COMO-COMECAR.txt`. As pastas `referencia-mac/` e `exames/` não estão no git e copiam-se à parte.
