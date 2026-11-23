@@ -47,6 +47,13 @@ Não feito (e porquê):
 - **B22, a palavra ao lado do número** («(a) 3, mortalidade»): falta ler as opções da tabela.
 - **B5, B8, B17, P6, P7, A2:** como na ronda anterior.
 
+Teste ao vivo no Windows (Edge, MatA 2026 p. 10): um Alt-clique em «Determine…», por baixo da fórmula, leu a 12 inteira
+pelo PDF. No `anywhere-debug.json`, `click.pageLine` e `click.screenLine` são a mesma linha. O recorte levava ainda o
+«13.» e a caixa da 13, o que já está corrigido (e9e2341). A resolução falhou duas vezes com «Não foi possível contactar
+o LearnLayer», com o Worker de teste a responder em `/v1/plans`. **Por ver:** porque é que o pedido de resolução falha
+(o registo do `tauri dev` não diz nada). O enunciado ficou muito pequeno depois de «Mostra a resolução» (o B5 visto
+também no Windows).
+
 ### 2026-11-23 (tarde) — relatório do teste no Mac de 23 nov
 Tudo no `main` do GitHub. Verificação: 2155 testes de TypeScript passam, lint e typecheck limpos. O Rust não mudou.
 O Swift mudou e o CI do macOS compilou-o.

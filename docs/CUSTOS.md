@@ -20,3 +20,6 @@ Teto do projeto: **3,00 USD**. Cada chamada real ao Worker de teste fica aqui. O
 | 2026-11-23 | teste no PC (até 1 EUR autorizado) | 4 resoluções (Português Q2, MatA 2.2, FQA 1.3 e 5.1), 2 confirmações pelo modelo forte (MatA 2.2, FQA 5.1), 1 lição «Explica-me» com voz | rota do servidor; Sonnet nas confirmações; DeepSeek + voz | ~0,30 (estimativa) | ~1,47 |
 
 Nota (2026-11-20): a app não guarda um registo local do custo de cada chamada (o `cost-ledger.json` do Mac é das avaliações de debug, que não foram portadas). Os valores da parte 2 são estimativas a partir dos preços da OpenRouter e do tamanho das respostas; o valor exato está no uso da conta de teste («Plano e uso», `/v1/me`, `monthlyCostUsdMicros`). Abaixo do teto de 0,50 USD dado para a parte 2.
+| 2026-11-23 (fim de tarde) | Windows, `tauri dev`, Worker de teste: MatA 2026 n.º 12 por Alt-clique no Edge. A leitura pelo PDF trouxe a pergunta inteira. A resolução falhou duas vezes com «Não foi possível contactar o LearnLayer», com o Worker a responder em `/v1/plans`. | 2 pedidos de resolução que falharam | ≤ 0,10 USD (estimativa; não chegou resposta; o valor exato está no uso da conta de teste) |
+
+**Total estimado do projeto: ~1,57 USD**, dentro do limite de 3 USD.
