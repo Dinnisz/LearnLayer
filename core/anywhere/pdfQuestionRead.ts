@@ -1235,6 +1235,33 @@ export const PDFQuestionReading = {
   /** "A. …", "B) …", "(c) …": a line that starts an option. */
   isOption: (line: string) => /^\s*\(?[A-Ha-h][.)]\s/u.test(line),
 
+  /**
+   * Where a click fell, both ways, for the debug file: the point on the page, the page's line there, and the line read
+   * on the screen under the click. When those two lines are not the same line, the screen-to-page placement is off
+   * (review of 2026-11-23, A1: on a Mac a click read the line 40–60 pt above it).
+   */
+  clickReport(
+    lines: readonly LocatorLine[],
+    point: { x: number; y: number },
+    placement: Placement,
+  ): {
+    pagePoint: { x: number; y: number };
+    pageLine: string | null;
+    screenLine: string | null;
+  } {
+    const pagePoint = Placements.toPage(placement, point);
+    const pageLines = linesOf(placement.page, 0, placement.page.text.length).filter((line) => line.text.trim() !== "");
+    const nearest = <T>(items: readonly T[], distance: (item: T) => number) =>
+      items.reduce<T | null>((best, item) => (best === null || distance(item) < distance(best) ? item : best), null);
+    const pageLine = nearest(pageLines, (line) => Math.abs(midY(line.bounds) - pagePoint.y));
+    const screenLine = nearest(lines, (line) => Math.abs(midY(line.rect) - point.y));
+    return {
+      pagePoint,
+      pageLine: pageLine?.text.slice(0, 80) ?? null,
+      screenLine: screenLine?.text.slice(0, 80) ?? null,
+    };
+  },
+
   /** Where `regions` stacked one under the other stand on the page: from the first one's top, across all their
    * widths, as tall as their heights together. */
   stackedArea(regions: readonly Rect[]): Rect | null {

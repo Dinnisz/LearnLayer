@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { readClick, draftText, type ClickRead } from "@core/anywhere/clickReading";
 import { greyImage, type LocatorLine } from "@core/anywhere/questionRegion";
 import { screenQuestionFromUIA } from "@core/anywhere/uiaQuestion";
-import { Placements } from "@core/anywhere/pdfQuestionRead";
+import { PDFQuestionReading, Placements } from "@core/anywhere/pdfQuestionRead";
 import {
   anywhereLogEntry,
   examQuestionFromScreen,
@@ -200,7 +200,25 @@ async function sourceFor(
           outcome:
             outcome.kind === "screen"
               ? { kind: outcome.kind, region: outcome.region?.frame ?? null, sendsPicture: outcome.sendsPicture }
-              : { kind: outcome.kind },
+              : outcome.kind === "pdf" && clickRead.window
+                ? {
+                    kind: outcome.kind,
+                    label: outcome.read.exam.label,
+                    // The click on the page and the lines on both sides of it (`clickReport`, review A1).
+                    click: PDFQuestionReading.clickReport(
+                      clickRead.window.lines.map((line) => ({
+                        text: line.text,
+                        rect: {
+                          ...line.rect,
+                          x: line.rect.x + clickRead.window!.frame.x,
+                          y: line.rect.y + clickRead.window!.frame.y,
+                        },
+                      })),
+                      point,
+                      outcome.read.placement,
+                    ),
+                  }
+                : { kind: outcome.kind },
         },
         null,
         2,
