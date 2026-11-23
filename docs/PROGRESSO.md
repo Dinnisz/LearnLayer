@@ -5,7 +5,7 @@
 ## Estado atual
 
 ### 2026-11-23 (tarde) — relatório do teste no Mac de 23 nov
-Tudo no `main` do GitHub. Verificação: 2154 testes de TypeScript passam, lint e typecheck limpos. O Rust não mudou.
+Tudo no `main` do GitHub. Verificação: 2155 testes de TypeScript passam, lint e typecheck limpos. O Rust não mudou.
 O Swift mudou e o CI do macOS compilou-o.
 
 Feito, por ponto do relatório:
@@ -53,7 +53,7 @@ Não feito (e porquê):
 - **B8** (o «Ask» dá logo a resposta): o prompt `TextHelp` v5 porta-se palavra a palavra e não se mexe.
 - **B18** (alíneas repetidas em Francês e Inglês): mexe no `QuestionDetector` e nos testes portados do Mac; fica para
   uma ronda própria.
-- **A2** (pedidos do Keychain e de Documentos), **A3** (texto de progresso no Português), **B6/B24** (etiquetas da
+- **A3** feito: numa pergunta de leitura a espera diz «A ler a passagem…». **A2** (pedidos do Keychain e de Documentos), **B6/B24** (etiquetas da
   lição por cima do texto), **B10, B11, B17, P6, P7, P9, P10**: por fazer.
 
 ### 2026-11-23 — ler primeiro (para continuar noutro computador)
