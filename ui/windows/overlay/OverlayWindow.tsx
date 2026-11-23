@@ -281,6 +281,14 @@ export function OverlayWindow() {
   const t = useT();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [source, setSource] = useState<OverlaySource | null>(null);
+  // A picture's address is let go once its stage closes or another one opens: each Alt-click kept its JPEG for as
+  // long as the app ran (Mac report 2026-11-23, P10: 128 MB after half an hour, 32 MB at rest).
+  useEffect(() => {
+    const url = source?.kind === "picture" ? source.picture?.url : undefined;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [source]);
   const [frozen, setFrozen] = useState<FrozenScreen | null>(null);
   const latest = useRef(0);
   const monitor = useRef<{ rect: PixelRect; scale: number } | null>(null);
