@@ -521,3 +521,12 @@ Ramo `fix/melhorias-2026-11-22`, a partir do `main` em f1d45e5.
 - **2.3 Varrimento.** O marcador corre sobre cada citação, uma de cada vez, ao ritmo de leitura, como no `EvidenceAnswerView.swift` (79–107): começa aos 0,4 s; cada citação demora entre 0,6 e 1,6 s (0,018 s por carácter), com 0,25 s de pausa e 0,55 s para o ponto-chave. Uma citação partida em várias linhas é marcada linha a linha (`core/problems/markerSweep.ts`). Com «Reduzir movimento» fica logo marcada.
 - **2.4 Apontar um ponto-chave.** A citação desse ponto fica com o marcador mais forte (70 %), no texto e na coluna (`data-point` e `:has()` em CSS, sem estado em React).
 - **12 Linha do espaço de resposta.** Por baixo da última linha de uma pergunta, traços finos e largos sem outra tinta à volta são as linhas para a resposta: a pergunta acaba antes deles e não são figura (`InkMap.answerRulesTop`, com teste).
+
+## 2026-11-23 — Teste no PC e correções (direto no `main`)
+
+- **Gráfico errado ao lado de uma pista (matemática errada).** Sem gráfico do modelo, a app desenhava a primeira linha do quadro de sinais que não fosse uma derivada. Na MatA 2026 2.2 essa linha era o fator «e^(3−x) − 1», desenhado como se fosse f. Agora o gráfico só sai da linha de variação ou de uma linha com o nome de uma função («f», «f(x)»). O Swift tem o mesmo erro (`VisualAid.tableExpression`).
+- **Resposta que contradiz o próprio quadro.** «Crescente até 2, máximo em 2» ao lado de um quadro que desce e depois sobe (mínimo em 0). A resposta deixa de ser confirmada e passa ao modelo forte (`VariationAgreement`). Verificado ao vivo: aparece «A verificar esta resposta outra vez…» e chega a resposta certa.
+- **Texto de apoio.** A coluna abre nas linhas citadas. Ocupa o espaço até à borda da janela (até 720 px) e ajusta o tamanho da letra para cada linha do exame caber numa linha (no mínimo 12 px; abaixo disso parte com recuo).
+- **Instruções para outro computador** em `COMO-COMECAR.txt`.
+- **Medido ao vivo:** o primeiro Alt-clique num PDF já decide em 0,4 s (antes 4 s). A pista da MatA 2.2 continua a demorar ~45 s, porque o campo `hint` vem no fim da resposta do modelo; mudar isso é mudar a ordem do prompt.
+- **Por ver:** enquanto a resposta não estava confirmada, apareceu por momentos um gráfico de f com f(0) ≈ 6 (f(0) = 4 − e³ ≈ −16). Lido do texto, a função dá o valor certo; a origem deste desenho ainda não foi encontrada.
