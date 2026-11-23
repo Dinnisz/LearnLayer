@@ -1,9 +1,45 @@
-1. Descompacta esta pasta (LearnLayer-Windows) onde quiseres.
-2. Abre um terminal dentro dela e corre:  claude
-3. Escreve:  começa
-O Claude lê o CLAUDE.md e trabalha sozinho até ao fim. O progresso fica em docs/PROGRESSO.md
-e o que precisa de ti (entrar na conta, chaves, assinatura) fica em docs/PARA-O-DINIS.md.
-Se a sessão parar, abre outra vez e escreve: continua
+LearnLayer (Mac e Windows, um só código) — como começar noutro computador
+=========================================================================
+
+1. Buscar o código ao GitHub (o ramo main tem tudo):
+     git clone https://github.com/Dinnisz/learnlayer-windows.git
+     cd learnlayer-windows
+
+2. Instalar o que falta (uma vez por computador):
+   Windows:
+     winget install OpenJS.NodeJS.LTS
+     winget install Rustlang.Rustup
+     winget install Microsoft.VisualStudio.2022.BuildTools   (com «Desenvolvimento para desktop com C++»)
+     (o WebView2 já vem com o Windows 10/11)
+   Mac:
+     xcode-select --install
+     brew install node
+     curl https://sh.rustup.rs -sSf | sh
+
+3. Dependências do projeto:
+     npm ci
+
+4. Correr a app:
+     npm run tauri dev
+   Só a interface, num browser (sem a parte nativa, com respostas falsas):
+     npm run dev   e abrir http://localhost:1420/overlay.html?demo=anywhere
+
+5. Verificar (o mesmo que o CI):
+     npm test
+     npm run lint
+     npm run typecheck
+     cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+
+O que NÃO está no git (copia à parte, se precisares):
+   referencia-mac/   o código e as capturas da app Swift (só leitura, para portar)
+   exames/           os PDFs dos exames usados nos testes ao vivo
+   Sem estas pastas, os testes que as usam saltam sozinhos; tudo o resto corre.
+
+Com o Claude Code:
+   Abre um terminal na pasta, corre  claude  e escreve  continua.
+   O Claude lê o CLAUDE.md e o docs/PROGRESSO.md e segue de onde ficou.
+   O que precisa de ti (entrar na conta, chaves, assinatura) está em docs/PARA-O-DINIS.md.
+   As decisões tomadas estão em docs/DECISOES.md; os custos da API em docs/CUSTOS.md.
 
 Mac e Windows (desde 2026-11-21): a mesma app serve os dois sistemas e substitui a app Swift.
-No Mac, lê primeiro docs/PROGRESSO.md («Mac e Windows») e docs/RELATORIO-MAC-2026-11-21.md.
+No Mac, lê primeiro docs/PROGRESSO.md («Mac e Windows») e os relatórios docs/RELATORIO-MAC-*.md.
