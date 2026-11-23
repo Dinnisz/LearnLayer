@@ -8,6 +8,7 @@ import { AISettings, ModelRouting, type RoutingConfig, type SolverRoute } from "
 import { PartialJSON, streamedPart, type StreamedPart } from "../ai/partialJSON";
 import { evaluate, tryParseExpression, variables, type Expression } from "../math/expression";
 import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
+import { ValueAgreement } from "./valueAgreement";
 import { latexToUnicode } from "../math/latexText";
 import { Verifier } from "../math/verifier";
 import { AnswerAudit, FigureConsistency, ListeningDetection, ReadingAnswerCheck } from "./answerChecks";
@@ -1028,6 +1029,18 @@ export class QuestionSession {
       this.isConfirmed = false;
     // A sum a step writes out that doesn't hold (`StepArithmetic`): no check from the model would have caught it.
     if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepArithmetic.slip(card.latex) !== null)))
+      this.isConfirmed = false;
+    // An answer or a figure's point that states another value than its own step works out (`ValueAgreement`).
+    const graphLabels = [solution.graph].flatMap((graph) => decodeGraph(graph)?.marks.map((mark) => mark.label) ?? []);
+    if (
+      solution.parts.some(
+        (part) =>
+          ValueAgreement.disagreement(
+            [...(part.cards ?? []).map((card) => card.latex ?? ""), ...(part.steps ?? [])],
+            [part.answer.text, part.answerLatex ?? "", ...graphLabels],
+          ) !== null,
+      )
+    )
       this.isConfirmed = false;
     // An answer whose sentence says the opposite of its own variation table (`VariationAgreement`).
     if (
