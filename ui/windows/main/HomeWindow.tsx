@@ -186,8 +186,21 @@ function HomeSidebar({ selection, onSelect }: { selection: HomeRoute; onSelect: 
     void appConfig().then((config) => setVersion(config.version));
   }, []);
 
+  // ↑ and ↓ move through the sections while the sidebar has the focus, as a list does (Mac report 2026-11-23, P5).
+  const order = homeRouteGroups.flatMap((group) => routesIn(group));
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const at = order.indexOf(selection);
+    const next = order[at + (event.key === "ArrowDown" ? 1 : -1)];
+    if (!next) return;
+    event.preventDefault();
+    onSelect(next);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>(".home-sidebar-row")[order.indexOf(next)]?.focus();
+  };
+
   return (
-    <nav className="home-sidebar" aria-label="LearnLayer">
+    <nav className="home-sidebar" aria-label="LearnLayer" onKeyDown={onKeyDown}>
       {homeRouteGroups.map((group) => (
         <section key={group} className="home-sidebar-group">
           <h2>{t(groupTitleKey(group))}</h2>
