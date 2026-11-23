@@ -7,6 +7,10 @@
   /* Always dark: the system blue of the dark appearance, also for anything inside that reads --accent. */
   --accent: var(--accent-dark);
   --stage-accent: var(--accent-dark);
+  /* The same blue for small text, lighter: on the dark stage the accent itself reads at ~3:1, and small blue labels
+     («Formulas», «Answer») were hard to read (Mac report 2026-11-23, P7). This one passes 4.5:1. Strokes and fills keep
+     the accent. */
+  --stage-accent-text: color-mix(in srgb, var(--accent-dark) 72%, white);
   /* QuestionOverlay draws its words in pure white (`.foregroundStyle(.white)`), the step notes at 80 %. */
   --stage-text: #fff;
   --stage-muted: rgb(255 255 255 / 60%);
@@ -456,7 +460,7 @@
 }
 
 .stage-hint-icon {
-  color: var(--stage-accent);
+  color: var(--stage-accent-text);
   margin-top: 4px;
 }
 
@@ -555,7 +559,7 @@
 .stage-answer-label {
   font-size: 13px;
   font-weight: 600;
-  color: var(--stage-accent);
+  color: var(--stage-accent-text);
 }
 
 .stage-answer-value {
@@ -624,7 +628,7 @@
   margin: 4px 0 0;
   font-family: "Times New Roman", serif;
   font-size: 13px;
-  color: var(--stage-accent);
+  color: var(--stage-accent-text);
 }
 
 @keyframes stage-arrive {
@@ -758,7 +762,7 @@
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--stage-accent);
+  color: var(--stage-accent-text);
 }
 
 .stage-formulas h3:not(.stage-formulas-title),
@@ -968,7 +972,7 @@
 }
 
 .stage-result-matches {
-  color: var(--stage-accent);
+  color: var(--stage-accent-text);
 }
 
 /* The dots and «Next» together under the hint, not «Next» at the column's far edge (it sat at x ≈ 905, far from the
@@ -1014,7 +1018,7 @@
 .stage-link {
   border: 0;
   background: transparent;
-  color: var(--stage-accent);
+  color: var(--stage-accent-text);
   font: 15px var(--font-text);
   padding: 2px 0;
   text-align: left;

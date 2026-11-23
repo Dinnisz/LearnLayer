@@ -12,7 +12,8 @@
 .figure-title {
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent-dark);
+  /* On the stage, its blue for small text (`--stage-accent-text`, Mac report 2026-11-23, P7). */
+  color: var(--stage-accent-text, var(--accent-dark));
 }
 
 .figure-canvas {
