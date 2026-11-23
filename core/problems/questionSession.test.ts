@@ -860,3 +860,38 @@ describe("the progress while a reading question is solved", () => {
     expect(maths.progressPhrase("equations")).toBe("Setting up the equations…");
   });
 });
+
+describe("a value the answer states against its own steps", () => {
+  it("is never confirmed while the stronger model repeats it (review of 2026-11-23, C2)", async () => {
+    const inconsistent = () =>
+      decodeProblemSolution({
+        subject: "Matemática A",
+        parts: [
+          {
+            label: "2.3",
+            asks: "Prove que existe c.",
+            hint: "h",
+            steps: [],
+            answer: { text: "Como g(−1) = 7/2 > 0 e g(0) = 4 − e³ < 0, existe c.", expression: null },
+            cards: [
+              {
+                title: "Extremos",
+                note: null,
+                latex: String.raw`g(-1) = 4 - e^{4}\cdot 0 - \frac{1}{2} - 1 = \frac{5}{2}`,
+              },
+            ],
+          },
+        ],
+        checks: [{ kind: "equal", left: "4 - 1/2 - 1", right: "5/2" }],
+      });
+    const { session: shown, calls } = session(
+      question("2.3", "2.3. Mostre que existe c em ]−1, 0[ tal que f(c) = −c.", ["2.3"]),
+      inconsistent,
+      "Matemática A",
+    );
+    shown.choose("solution");
+    await until(() => shown.state.kind === "ready" && calls.solves >= 2 && !shown.isConfirming);
+    expect(calls.solves).toBe(2);
+    expect(shown.isConfirmed).toBe(false);
+  });
+});

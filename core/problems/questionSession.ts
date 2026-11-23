@@ -258,6 +258,18 @@ export const QuestionSessionRules = {
     return numbered[Math.floor(numbered.length / 2)]! <= 55;
   },
 
+  /** A value an answer or the graph's points state that its own steps work out differently (`ValueAgreement`). */
+  valuesDisagree(solution: ProblemSolution): boolean {
+    const graphLabels = [solution.graph].flatMap((graph) => decodeGraph(graph)?.marks.map((mark) => mark.label) ?? []);
+    return solution.parts.some(
+      (part) =>
+        ValueAgreement.disagreement(
+          [...(part.cards ?? []).map((card) => card.latex ?? ""), ...(part.steps ?? [])],
+          [part.answer.text, part.answerLatex ?? "", ...graphLabels],
+        ) !== null,
+    );
+  },
+
   /**
    * The group's lines without its other questions: the clicked one's, and what the group prints before its first
    * question. The passage beside Filosofia 13 showed questions 14 and 15 under the text (Mac report 2026-11-23, B20).
@@ -940,7 +952,7 @@ export class QuestionSession {
         });
         if (cancelled()) return;
         this.show(confirmed);
-        this.isConfirmed = true;
+        this.isConfirmed = !QuestionSessionRules.valuesDisagree(confirmed);
         this.solvedByStrongerModel = true;
         this.checkPendingAttempt();
       } catch {
@@ -988,7 +1000,8 @@ export class QuestionSession {
   }
 
   private markSolvedByStrongerModel(): void {
-    this.isConfirmed = true;
+    // Never confirmed while a value it states disagrees with its own steps (review of 2026-11-23, C2).
+    this.isConfirmed = this.solution === null || !QuestionSessionRules.valuesDisagree(this.solution);
     this.solvedByStrongerModel = true;
   }
 
@@ -1068,17 +1081,7 @@ export class QuestionSession {
     if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepArithmetic.slip(card.latex) !== null)))
       this.isConfirmed = false;
     // An answer or a figure's point that states another value than its own step works out (`ValueAgreement`).
-    const graphLabels = [solution.graph].flatMap((graph) => decodeGraph(graph)?.marks.map((mark) => mark.label) ?? []);
-    if (
-      solution.parts.some(
-        (part) =>
-          ValueAgreement.disagreement(
-            [...(part.cards ?? []).map((card) => card.latex ?? ""), ...(part.steps ?? [])],
-            [part.answer.text, part.answerLatex ?? "", ...graphLabels],
-          ) !== null,
-      )
-    )
-      this.isConfirmed = false;
+    if (QuestionSessionRules.valuesDisagree(solution)) this.isConfirmed = false;
     // An answer whose sentence says the opposite of its own variation table (`VariationAgreement`).
     if (
       solution.parts.some(
@@ -1172,7 +1175,9 @@ export class QuestionSession {
         after: this.firstModelName,
       });
       this.show(confirmed);
-      this.isConfirmed = model === null;
+      // The stronger model's answer is checked against its own steps too: one that repeats «g(−1) = 7/2» over steps
+      // that work out 5/2 is never shown as confirmed (review of 2026-11-23, C2).
+      this.isConfirmed = model === null && !QuestionSessionRules.valuesDisagree(confirmed);
       this.solvedByStrongerModel = model === null;
       if (model !== null) this.explainedBetterCheaply = true;
       if (this.mode === "hint") this.revealedSteps = 0;
