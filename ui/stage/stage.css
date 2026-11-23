@@ -1961,3 +1961,10 @@
   padding-left: 1em;
   text-indent: -1em;
 }
+
+/* The lines a reading question cites, under its hint (review of 2026-11-23, P9). */
+.stage-hint-passage {
+  margin-block: 8px 12px;
+  padding-left: 12px;
+  border-left: 2px solid rgb(255 255 255 / 25%);
+}

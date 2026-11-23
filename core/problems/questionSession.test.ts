@@ -952,3 +952,23 @@ describe("a matching item", () => {
     expect(attempt.attemptResult).toBe("matches");
   });
 });
+
+describe("a reading question's hint", () => {
+  it("comes with the lines the question cites (review of 2026-11-23, P9)", () => {
+    const lines = Array.from({ length: 40 }, (_, index) => ({ number: index + 1, text: `linha ${index + 1}` }));
+    const solver = provider(() => answered([["3", "a"]], "Português"));
+    const reading = new QuestionSession(
+      {
+        question: question("3", "3. Explique o sentido das expressões citadas (linhas 27 a 29).", ["3"]),
+        passageLines: lines,
+      },
+      { provider: solver.provider, config: () => "cheapFirst", subject: "Português" },
+    );
+    expect(reading.citedPassage?.text).toBe("linha 27\nlinha 28\nlinha 29");
+    const none = new QuestionSession(
+      { question: question("1", "1. Explique a ideia central do texto.", ["1"]), passageLines: lines },
+      { provider: solver.provider, config: () => "cheapFirst", subject: "Português" },
+    );
+    expect(none.citedPassage).toBeNull();
+  });
+});

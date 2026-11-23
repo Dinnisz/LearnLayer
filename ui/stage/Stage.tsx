@@ -1782,6 +1782,8 @@ function HintView({ session }: { session: QuestionSession }) {
         <Icon symbol="lightbulb" size={18} className="stage-hint-icon" />
         <NoteText text={part.hint} />
       </p>
+      {/* A reading question's hint with the lines it is about (`citedPassage`). */}
+      {session.citedPassage && <p className="stage-passage stage-hint-passage">{session.citedPassage.text}</p>}
       {shown > 0 && <StepCard part={part} index={shown - 1} session={session} advanced={moved.forward} />}
       {session.showsAnswer && (
         <AnswerBox part={part} language={session.notationLanguage} checking={session.isConfirming} />

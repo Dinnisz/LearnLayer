@@ -9,6 +9,7 @@ import { PartialJSON, streamedPart, type StreamedPart } from "../ai/partialJSON"
 import { evaluate, tryParseExpression, variables, type Expression } from "../math/expression";
 import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
 import { ValueAgreement } from "./valueAgreement";
+import { citedLines, inRanges } from "./citedLines";
 import {
   compareMatching,
   matchingAnswerText,
@@ -1362,6 +1363,17 @@ export class QuestionSession {
     const lines = this.passageLines.filter((line) => line.text.trim() !== "");
     const numbered = lines.filter((line) => line.number !== null);
     return numbered.length === 0 ? lines : numbered;
+  }
+
+  /**
+   * The excerpt's lines the question cites («linhas 27 a 38»), shown with a hint: it spoke of «the quoted expressions»
+   * with no excerpt in sight (review of 2026-11-23, P9). Null when it names no lines or the excerpt has none of them.
+   */
+  get citedPassage(): PassageChunk | null {
+    const ranges = citedLines(this.question.text === "" ? this.question.groupText : this.question.text);
+    if (ranges.length === 0) return null;
+    const lines = this.passageText.filter((line) => line.number !== null && inRanges(line.number, ranges));
+    return lines.length > 0 ? passageChunk(lines) : null;
   }
 
   /** The passage shown while the answer comes: its first lines, and down to the last quote found so far. */
