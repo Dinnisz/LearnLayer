@@ -8,7 +8,7 @@ import { latexToUnicode, normalized } from "@core/math/latexText";
 import { CodeText } from "@core/code/codeText";
 import { NoteMath } from "@core/math/noteMath";
 import { latexOperators, readableOperators } from "@core/math/operators";
-import { uprightSpecies } from "@core/math/units";
+import { decimalQuantities, uprightSpecies } from "@core/math/units";
 import { CodeBlockView } from "./CodeBlockView";
 
 const macros: Record<string, string> = {
@@ -32,9 +32,10 @@ export const displayCases = (latex: string) =>
  */
 export function readyForKatex(latex: string): string {
   const table = /^\s*\\begin\{array\}(\{[^{}]*\})([\s\S]*)\\end\{array\}\s*$/.exec(latex);
-  if (!table || /\\(?:begin|end)\{array\}/.test(table[2]!)) return normalized(latexOperators(latex));
+  // A decimal quantity's comma kept tight, its unit apart (`decimalQuantities`, Mac report 2026-11-23, B12).
+  if (!table || /\\(?:begin|end)\{array\}/.test(table[2]!)) return normalized(latexOperators(decimalQuantities(latex)));
   const rows = table[2]!.split(/\\hline(?![A-Za-z])/);
-  const body = rows.map((row) => normalized(latexOperators(row))).join(" \\hline ");
+  const body = rows.map((row) => normalized(latexOperators(decimalQuantities(row)))).join(" \\hline ");
   return `\\begin{array}${table[1]} ${body} \\end{array}`;
 }
 

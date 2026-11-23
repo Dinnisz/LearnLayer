@@ -79,3 +79,22 @@ export function uprightUnits(latex: string): string {
     return number + gap + upright;
   });
 }
+
+const decimalBeforeUnit = new RegExp(
+  String.raw`(\d),(\d+)(?=\s*(?:\\[,;: ]|~)?\s*(?:\\(?:mathrm|text|times|cdot)\b|\\Omega|\\mu|[a-zA-Zµ°%Ω]))`,
+  "gu",
+);
+const unitWord = /^(?:[a-zA-Zµ]{2,}|°C|ºC)$/u;
+
+/**
+ * A decimal comma in a quantity with its unit or its power of ten, «3,0dm^3», «2,5 \times 10^{-5}», as Portuguese
+ * writes it: «3{,}0\,dm^3». KaTeX sets a bare comma as punctuation, a space after it, and the FQA statement read
+ * «3, 0dm³» (Mac report 2026-11-23, B12). A comma with no unit after it (an interval «]0,3[», a pair «(1,2)») stays.
+ * A unit of two letters or more written against its number gets its thin space.
+ */
+export function decimalQuantities(latex: string): string {
+  const commas = latex.replace(decimalBeforeUnit, "$1{,}$2");
+  return commas.replace(/(\d)([a-zA-Zµ]{2,}|°C|ºC)(?![a-zA-Z({])/gu, (whole, digit: string, unit: string) =>
+    unitWord.test(unit) && isUnitWord(unit) ? `${digit}\\,${unit}` : whole,
+  );
+}

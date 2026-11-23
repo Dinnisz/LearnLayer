@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnitWord, uprightOptionLetter, uprightSpecies, uprightUnits } from "./units";
+import { decimalQuantities, isUnitWord, uprightOptionLetter, uprightSpecies, uprightUnits } from "./units";
 
 describe("units", () => {
   it("knows units with and without a prefix", () => {
@@ -54,5 +54,18 @@ describe("a chemical species in a note", () => {
   it("leaves quantities, segments and commands alone", () => {
     for (const latex of ["V_1", "AB", "x^2", String.raw`\Delta t`, "n(HO)", "F_g"])
       expect(uprightSpecies(latex), latex).toBe(latex);
+  });
+});
+
+describe("a decimal quantity (Mac report 2026-11-23, B12)", () => {
+  it("keeps its decimal comma tight and its unit apart", () => {
+    expect(decimalQuantities("V = 3,0dm^3")).toBe(String.raw`V = 3{,}0\,dm^3`);
+    expect(decimalQuantities(String.raw`2,5 \times 10^{-5}`)).toBe(String.raw`2{,}5 \times 10^{-5}`);
+    expect(decimalQuantities(String.raw`1,2\,\mathrm{kg}`)).toBe(String.raw`1{,}2\,\mathrm{kg}`);
+  });
+
+  it("leaves intervals, pairs and names alone", () => {
+    for (const latex of ["]0,3[", "(1,2)", "f(1,2)", "2ab", "3x", String.raw`x \in ]0,5[`, "2,5", String.raw`\{1,2\}`])
+      expect(decimalQuantities(latex), latex).toBe(latex);
   });
 });
