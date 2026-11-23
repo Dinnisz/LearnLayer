@@ -12,6 +12,7 @@ import { QuestionSession, QuestionSessionRules } from "./questionSession";
 import { SolutionProvider, type SolverServices } from "./solutionProvider";
 import { TutorLanguage } from "./solutionRequest";
 import { typedNumber, Variant } from "./problemVariant";
+import { Graphs } from "../illustrations/graph";
 import { framedTestPage } from "../testing/testPages";
 import { questionsOn } from "./questionDetector";
 
@@ -610,5 +611,54 @@ describe("the tutor's language on a Mac set to English", () => {
     );
     expect(portuguese.notationLanguage).toBe("Portuguese (Portugal)");
     expect(asked).toContain(q.groupText);
+  });
+});
+
+describe("the curve beside a function study read from a flattened PDF (live test 2026-11-23)", () => {
+  it("is the function from the model's reading of the question, not a factor of f' nor a made-up sketch", async () => {
+    const solution = () =>
+      decodeProblemSolution({
+        subject: "Matemática A",
+        question: [
+          {
+            type: "text",
+            text: "Seja f definida por\nf(x) = 4 - e^{3-x}(x+1) - (1/2)x^2 se x ≤ 3\n2.2. Estude f quanto à monotonia.",
+          },
+        ],
+        parts: [
+          {
+            label: "2.2",
+            asks: "Monotonia.",
+            hint: "h",
+            steps: ["f'(x) < 0 para x < 0"],
+            answer: { text: "f é decrescente em ]-∞, 0] e crescente em [0, 3[; mínimo em x = 0." },
+            signTable: {
+              variable: "x",
+              points: [
+                { text: "-∞", value: null },
+                { text: "0", value: 0 },
+                { text: "3", value: 3 },
+              ],
+              rows: [
+                { name: "x", expression: "x", cells: ["-", "0", "+"] },
+                { name: "e^{3-x}-1", expression: "exp(3-x)-1", cells: ["+", "+", "0"] },
+                { name: "f'(x)", expression: "x*(exp(3-x)-1)", cells: ["-", "0", "+"] },
+              ],
+              variation: { name: "f", expression: null, cells: ["↘", "4-e^3", "↗"] },
+            },
+          },
+        ],
+      });
+    // The PDF's text layer: the formula flattened past reading.
+    const { session: open } = session(
+      question("2.2", "2. Seja f a função definida por\nf x\ne x x x\n4 1\n2.2. Estude f quanto à monotonia.", ["2.2"]),
+      solution,
+      "Matemática A",
+    );
+    open.choose("hint");
+    await until(() => open.state.kind === "ready");
+    const graph = open.graph;
+    expect(graph).not.toBeNull();
+    expect(Graphs.y(graph!, 0)).toBeCloseTo(4 - Math.exp(3), 3);
   });
 });

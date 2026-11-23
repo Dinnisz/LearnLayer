@@ -1563,6 +1563,16 @@ ${part.label}`,
     if (given && Graphs.isDrawable(given) && agrees(Graphs.fittedToMarks(given))) return Graphs.fittedToMarks(given);
     const plain = FunctionPlot.graph(this.question.groupText, subject, this.part);
     if (plain && agrees(plain)) return plain;
+    // A PDF's text layer flattens a formula («e x x x … 4 1 2»); the model's own reading of the question has it whole.
+    // The real function before any sketch: the sketch is a shape with made-up values, and beside MatA 2026 2.2 it
+    // showed «f(0) ≈ 6» for f(0) = 4 − e³ ≈ −16 (live test 2026-11-23).
+    const read = decodeBlocks(this.solution?.question ?? null);
+    if (read) {
+      // The question's own function is not held to a sign a step states for part of the interval («f′(x) < 0 for
+      // x < 0»): f falls then rises here, and that check wanted a curve that only falls.
+      const typeset = FunctionPlot.graph(Transcriptions.plainText({ blocks: read }), subject, this.part);
+      if (typeset && Graphs.isDrawable(typeset)) return typeset;
+    }
     const sketch = this.shapeSketch;
     if (sketch) return sketch;
     // Haiku's curve, when it asked for one the app can plot.
