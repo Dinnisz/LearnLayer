@@ -31,7 +31,7 @@ import { markup, partLabelLetters } from "@core/problems/markup";
 import { FigureLabels } from "@core/voice/figureLabels";
 import { SpeechMarkLayout } from "@core/voice/speechMarkLayout";
 import { ExamNotation } from "@core/math/examNotation";
-import { uprightUnits } from "@core/math/units";
+import { uprightOptionLetter, uprightUnits } from "@core/math/units";
 import { signAfterWords, uprightProse } from "@core/math/proseInLatex";
 import { trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
@@ -2325,7 +2325,9 @@ function AnswerBox({
             piece.kind === "latex" ? (
               <MathView
                 key={index}
-                latex={signAfterWords(uprightProse(uprightUnits(ExamNotation.trigInLatex(piece.line, language))))}
+                latex={uprightOptionLetter(
+                  signAfterWords(uprightProse(uprightUnits(ExamNotation.trigInLatex(piece.line, language)))),
+                )}
                 display
               />
             ) : (

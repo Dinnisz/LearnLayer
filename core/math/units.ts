@@ -28,6 +28,14 @@ const unitAfterNumber = new RegExp(
   "g",
 );
 
+/** An answer led by its option's letter, «(B) 2,5 × 10^{-5}», with the letter upright: it is a label, not a variable. */
+export function uprightOptionLetter(latex: string): string {
+  return latex.replace(
+    /^(\s*)\(\s*([A-H])\s*\)/u,
+    (_, space: string, letter: string) => `${space}\\mathrm{(${letter})}`,
+  );
+}
+
 /**
  * A unit after a number in LaTeX, set upright as SI writes it: «9 J» → «9 \mathrm{J}», «3\,m/s^2» →
  * «3\,\mathrm{m}/\mathrm{s}^2». Only a run whose every word is a unit is changed, so «2 x» or «3 g t» stay as they are

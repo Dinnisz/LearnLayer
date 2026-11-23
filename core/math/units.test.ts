@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnitWord, uprightUnits } from "./units";
+import { isUnitWord, uprightOptionLetter, uprightUnits } from "./units";
 
 describe("units", () => {
   it("knows units with and without a prefix", () => {
@@ -31,5 +31,14 @@ describe("units", () => {
       "x = 2 n + 1",
     ])
       expect(uprightUnits(latex), latex).toBe(latex);
+  });
+});
+
+describe("an option's letter heading an answer", () => {
+  it("is set upright", () => {
+    expect(uprightOptionLetter(String.raw`(B)\ 2{,}5 \times 10^{-5}\%`)).toBe(
+      String.raw`\mathrm{(B)}\ 2{,}5 \times 10^{-5}\%`,
+    );
+    expect(uprightOptionLetter("(x+1)^2")).toBe("(x+1)^2");
   });
 });
