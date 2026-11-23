@@ -27,4 +27,25 @@ describe.skipIf(!existsSync(exam))("a click just above a label", () => {
       "2.1",
     );
   });
+
+  // Live test on the Mac, 2026-11-23: a click in the white under «Resolva os itens…», nearer «2.1.», opened the group's
+  // statement (2). The half of a blank nearer a label is that label's; the other half stays with the text above.
+  it("opens the label under a blank from the half of the blank nearer it", async () => {
+    const page = (await pdfPages(exam))[2]!;
+    const labels = questionsOn(page);
+    const lines = PDFQuestionReading.pageLines(page);
+    for (const [label, above] of [
+      ["2.1", "2"],
+      ["2.2", "2.1"],
+    ] as const) {
+      const question = labels.find((found) => found.label === label)!;
+      const top = question.labelBounds.y + question.labelBounds.height;
+      const x = question.labelBounds.x + 80;
+      const gapTop = Math.min(...lines.filter((line) => line.y >= top - 1 && line.x < x + 200).map((line) => line.y));
+      const gap = gapTop - top;
+      expect(gap, label).toBeGreaterThan(10);
+      expect(PDFQuestionReading.question({ x, y: top + gap * 0.3 }, page)?.label, label).toBe(label);
+      expect(PDFQuestionReading.question({ x, y: top + gap * 0.8 }, page)?.label, label).toBe(above);
+    }
+  });
 });

@@ -504,6 +504,40 @@ export const PDFQuestionReading = {
     return { ...found, label, statementBounds: null, statementPageIndex: null };
   },
 
+  /**
+   * The question whose label line `point` lies just over, in the blank between that line and the text above it: in the
+   * half of the blank nearer the label, and over the label's own column. A click aimed at the first line of «2.1.»,
+   * a little high, landed in the white under «Resolva os itens…» and opened the group's statement, or, with no
+   * question there, a reading of the screen with 2.1 and 2.2 run together (live test on the Mac, 2026-11-23, MatA 2026
+   * p. 3). Null when the point is on a line, or nearer the text above.
+   */
+  inGapOver(
+    point: { x: number; y: number },
+    all: readonly ExamQuestion[],
+    page: PageText,
+    typical: number,
+  ): ExamQuestion | null {
+    const lines = PDFQuestionReading.pageLines(page);
+    if (lines.some((line) => Rects.contains(Rects.inset(line, -1, -1), point))) return null;
+    for (const question of all) {
+      const label = PDFQuestionReading.lineBox(question.labelBounds, typical);
+      if (point.y <= maxY(label) || point.x < minX(label) - 4) continue;
+      // The text above the label: the lowest line over it that shares the question's columns.
+      const right = Math.max(maxX(question.bounds), maxX(label) + 200);
+      const above = lines.filter(
+        (line) => minY(line) >= maxY(label) - 1 && maxX(line) > minX(label) - 4 && minX(line) < right,
+      );
+      if (above.length === 0) continue;
+      const gapTop = Math.min(...above.map(minY));
+      // Only a real blank (more than the leading of a paragraph's lines), and only its half nearer the label. A taller
+      // blank may hold the figure of the question above, which a click on it means.
+      const gap = gapTop - maxY(label);
+      if (gap < typical * 0.8 || gap > typical * 4) continue;
+      if (point.y < (maxY(label) + gapTop) / 2) return question;
+    }
+    return null;
+  },
+
   questionAt(point: { x: number; y: number }, page: PageText): ExamQuestion | null {
     const all = questionsOn(page);
     const typical = PDFQuestionReading.typicalLabelHeight(all);
@@ -513,7 +547,12 @@ export const PDFQuestionReading = {
       const above = minY(question.labelBounds) - point.y;
       return above > 0 && above <= typical * 0.6 && point.x >= minX(question.labelBounds) - 4;
     });
-    const click = snapped ? { x: point.x, y: minY(snapped.labelBounds) + 0.5 } : point;
+    const gapped = snapped ? null : PDFQuestionReading.inGapOver(point, all, page, typical);
+    const click = snapped
+      ? { x: point.x, y: minY(snapped.labelBounds) + 0.5 }
+      : gapped
+        ? { x: point.x, y: midY(gapped.labelBounds) }
+        : point;
     const headings = headingBounds(page);
     const partLabels = PDFQuestionReading.partLabelBoxes(page).map((box) => PDFQuestionReading.lineBox(box, typical));
     const areas = all.map((question) => ({
