@@ -4,7 +4,35 @@
 
 ## Estado atual
 
-### Mac e Windows (2026-11-21) — ler primeiro
+### 2026-11-23 — ler primeiro (para continuar noutro computador)
+- **Onde está o código:** tudo no `main` do GitHub (`Dinnisz/learnlayer-windows`), sem PRs abertos. Para preparar outro
+  computador, segue `COMO-COMECAR.txt`. As pastas `referencia-mac/` e `exames/` não estão no git e copiam-se à parte.
+- **Verificação ao fechar:**
+  - 2131 testes de TypeScript passam;
+  - lint, typecheck e `cargo fmt` limpos;
+  - `clippy` e `cargo test` correram no Windows.
+- **Feito nesta sessão** (o pormenor está em `docs/DECISOES.md`, 2026-11-22 e 2026-11-23):
+  - todo o relatório de melhorias do Mac, ronda D (PRs #13 e #14), menos o que está em «Falta» abaixo;
+  - teste ao vivo no Windows com Português Q2, MatA 2.2 e FQA 1.3 e 5.1, de que saíram estas correções:
+    - gráfico de um fator de f′ desenhado como f;
+    - esboço com valores inventados;
+    - resposta que contradiz o próprio quadro de variação;
+    - contas dos passos refeitas pela app (uma resposta 100 vezes maior era mostrada);
+    - «B» dado como errado numa escolha múltipla;
+    - texto de apoio largo e com cada linha do exame numa linha;
+    - espécies químicas direitas.
+- **Custos:** ~1,47 USD estimados no total do projeto (`docs/CUSTOS.md`).
+- **Falta** (por ordem):
+  1. A pista chega com a resolução inteira (~45 s na MatA 2.2). Mudar exige mudar a ordem dos campos do prompt; é
+     preciso decidir.
+  2. A figura cortada no recorte de um PDF e as caixas de figura do modelo (ponto 4a/4b do relatório D).
+  3. O clique numa alínea na margem de baixo da janela (4c).
+  4. O 3D: zoom durante a lição e pose inicial (9b/9c), por ver com 02-3d-en.pdf.
+  5. A voz: experimentar outra voz pt-PT e juntar frases por clip (11.1/11.2), o que custa chamadas.
+  6. Contraste do texto azul pequeno depois do azul mais escuro (~3,6:1).
+  7. Os pontos do Mac que precisam de um Mac (I1–I4 e M2 do relatório de 2026-11-21).
+
+### Mac e Windows (2026-11-21)
 - **Decisão do Dinis:** esta app substitui a app Swift. Mac e Windows saem ao mesmo tempo, com um só código.
   O foco agora é pô-la a funcionar bem no Mac sem mudar o Windows.
 - **Ramo:** `feat/macos-native` (PR aberto pelo coordenador). Por cima de `feat/macos-platform` (fase 1 do Mac).
