@@ -64,5 +64,6 @@
   "Type each blank’s number, in order (%@).": "Escreve o número de cada espaço, pela ordem (%@).",
   "Something went wrong in LearnLayer. Try again.": "Algo correu mal no LearnLayer. Tenta outra vez.",
   "LearnLayer took too long to answer. Try again.": "O LearnLayer demorou demasiado a responder. Tenta outra vez.",
-  "Later, macOS may ask for your Mac’s password to keep your sign-in in the Keychain, and to let me open the PDF you’re reading (once per folder). Both stay on this Mac.": "Mais tarde, o macOS pode pedir a palavra-passe do Mac para guardar a tua sessão no Porta-chaves e para me deixar abrir o PDF que estás a ler (uma vez por pasta). Tudo fica neste Mac."
+  "Later, macOS may ask for your Mac’s password to keep your sign-in in the Keychain, and to let me open the PDF you’re reading (once per folder). Both stay on this Mac.": "Mais tarde, o macOS pode pedir a palavra-passe do Mac para guardar a tua sessão no Porta-chaves e para me deixar abrir o PDF que estás a ler (uma vez por pasta). Tudo fica neste Mac.",
+  "The question came cut. Use «Capture an area» in the pill to bring all of it, then click it again.": "A pergunta chegou cortada. Usa «Capturar uma área» na pílula para a apanhares inteira e clica outra vez."
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endsAnnouncingFormula, isNotAQuestion } from "./notAQuestion";
+import { endsAnnouncingFormula, isNotAQuestion, saysQuestionCut } from "./notAQuestion";
 
 describe("a reading that is not a question (Mac report 2026-11-23, A4 and B19)", () => {
   it("is an exam's instruction or a source's reference", () => {
@@ -44,5 +44,16 @@ describe("half a question, cut before its formula (review of 2026-11-23, C3)", (
       "A curva é dada por y = x^2 + 1",
     ])
       expect(endsAnnouncingFormula(text), text).toBe(false);
+  });
+});
+
+describe("an answer saying the question came cut (Mac report 2026-11-23, A6)", () => {
+  it("is told apart", () => {
+    expect(saysQuestionCut("Não é possível resolver esta parte: o enunciado chega cortado e falta a tabela.")).toBe(
+      true,
+    );
+    expect(saysQuestionCut("The question is incomplete: the options are missing.")).toBe(true);
+    expect(saysQuestionCut("A função é crescente em [0, 3[.")).toBe(false);
+    expect(saysQuestionCut("O texto refere um corte de energia.")).toBe(false);
   });
 });

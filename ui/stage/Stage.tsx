@@ -101,6 +101,7 @@ import { VoiceFormulaView } from "../voice/VoiceFormulaView";
 import { VoiceFormula } from "@core/voice/voiceFormula";
 import { onIslandCommand, publishIsland } from "../island";
 import { dataFiles, showMain } from "../native";
+import { saysQuestionCut } from "@core/anywhere/notAQuestion";
 import type { ReaderDocument } from "../reader/readerDocument";
 import { stageInk } from "./stageInk";
 import { PageInk } from "@core/pdf/pageInk";
@@ -2068,7 +2069,15 @@ function SolutionView({ session }: { session: QuestionSession }) {
             answer in the pinned box pushed the key points out of sight, Mac report D, point 2). */}
         <PinnedHead onHeight={setHeadHeight} compact={shortWindow}>
           {above && evidence === null && answer}
-          <ExplainEntry session={session} />
+          {/* An answer saying the question came cut has nothing to explain: the student brings the whole question
+              (Mac report 2026-11-23, A6). */}
+          {saysQuestionCut(part.answer.text) ? (
+            <p className="stage-asks" role="status">
+              {t("The question came cut. Use «Capture an area» in the pill to bring all of it, then click it again.")}
+            </p>
+          ) : (
+            <ExplainEntry session={session} />
+          )}
           {!above && evidence === null && answer}
         </PinnedHead>
         {stacked && <SideFigures session={session} show="figure" />}

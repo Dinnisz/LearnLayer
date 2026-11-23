@@ -34,3 +34,13 @@ export function endsAnnouncingFormula(text: string): boolean {
     joined,
   );
 }
+
+/**
+ * An answer saying the question came cut («Não é possível resolver esta parte: o enunciado chega cortado…»): nothing
+ * to explain, the student brings the whole question instead (Mac report 2026-11-23, A6).
+ */
+export function saysQuestionCut(answer: string): boolean {
+  return /\b(?:enunciado|pergunta|quest[aã]o|texto|question|statement)\b[^.]{0,60}\b(?:cortad[oa]|incomplet[oa]|truncad[oa]|cut off|incomplete|truncated|is cut)\b/iu.test(
+    answer,
+  );
+}
