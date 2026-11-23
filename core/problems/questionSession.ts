@@ -258,6 +258,29 @@ export const QuestionSessionRules = {
     return numbered[Math.floor(numbered.length / 2)]! <= 55;
   },
 
+  /**
+   * The group's lines without its other questions: the clicked one's, and what the group prints before its first
+   * question. The passage beside Filosofia 13 showed questions 14 and 15 under the text (Mac report 2026-11-23, B20).
+   */
+  ownLines(question: { label: string; groupText: string; groupLabels: readonly string[] }): string[] {
+    const others = question.groupLabels.filter(
+      (label) => label !== question.label && !question.label.startsWith(label),
+    );
+    const starts = (line: string, label: string) => {
+      const plain = label.replace(/\.$/u, "");
+      const trimmed = line.trimStart();
+      if (!trimmed.startsWith(plain)) return false;
+      const after = trimmed.slice(plain.length);
+      return after === "" || /^\.?(?:\s|$)/u.test(after);
+    };
+    let inOther = false;
+    return question.groupText.split("\n").filter((line) => {
+      if (starts(line, question.label)) inOther = false;
+      else if (others.some((label) => starts(line, label))) inOther = true;
+      return !inOther;
+    });
+  },
+
   /** «5\tNum trem de praça…» back to a numbered line. */
   passageLinesOfSupport(support: string): PassageLine[] {
     return support.split("\n").map((line) => {
@@ -496,7 +519,7 @@ export class QuestionSession {
         ? init.passageLines
         : [
             ...(support ? QuestionSessionRules.passageLinesOfSupport(support) : []),
-            ...init.question.groupText.split("\n").map((text) => ({ number: null, text })),
+            ...QuestionSessionRules.ownLines(init.question).map((text) => ({ number: null, text })),
           ];
     this.services = services;
     this.subjectHint = services.subject ?? null;

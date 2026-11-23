@@ -784,3 +784,29 @@ describe("«Let me try» on a multiple-choice item (live test 2026-11-23, FQA 20
     expect(attempt.attemptResult).toBe("differs");
   });
 });
+
+describe("the passage beside a reading question", () => {
+  it("leaves out the group's other questions (Mac report 2026-11-23, B20)", () => {
+    const groupText = [
+      "Leia o texto.",
+      "A ciência normal resolve enigmas.",
+      "13. Explique a ideia de paradigma.",
+      "Na sua resposta, use o texto.",
+      "14. Compare Kuhn e Popper.",
+      "15. Avalie a tese.",
+    ].join("\n");
+    expect(QuestionSessionRules.ownLines({ label: "13", groupText, groupLabels: ["13", "14", "15"] })).toEqual([
+      "Leia o texto.",
+      "A ciência normal resolve enigmas.",
+      "13. Explique a ideia de paradigma.",
+      "Na sua resposta, use o texto.",
+    ]);
+    expect(
+      QuestionSessionRules.ownLines({
+        label: "2.1",
+        groupText: "2. Seja f…\n2.1. Calcule.\n2.2. Estude.",
+        groupLabels: ["2", "2.1", "2.2"],
+      }),
+    ).toEqual(["2. Seja f…", "2.1. Calcule."]);
+  });
+});
