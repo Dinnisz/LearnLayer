@@ -49,6 +49,28 @@ describe("FunctionPlot", () => {
     expect(graph).toBeNull();
   });
 
+  test("a factor's row is not the function's curve (live test 2026-11-23, MatA 2026 2.2)", () => {
+    const table = `{"variable":"x","points":[{"text":"0","value":0},{"text":"3","value":3}],
+     "rows":[{"name":"x","expression":"x","cells":["-","0","+"]},
+             {"name":"e^{3-x}-1","expression":"exp(3-x)-1","cells":["+","+","0"]},
+             {"name":"f'(x)","expression":"x*(exp(3-x)-1)","cells":["-","0","+"]}],
+     "variation":{"name":"f","expression":null,"cells":["↘","4-e^3","↗"]}}`;
+    const graph = FunctionPlot.graph(
+      "Estude a monotonia.",
+      "Matemática A",
+      part(`{"label":"2.2","asks":"Monotonia.","answer":{"text":"decrescente"},"signTable":${table}}`),
+    );
+    expect(graph).toBeNull();
+    // With the function's own expression on the variation row, that is the curve.
+    const own = table.replace(`"expression":null`, `"expression":"4 - exp(3-x)*(x+1) - x^2/2"`);
+    const drawn = FunctionPlot.graph(
+      "Estude a monotonia.",
+      "Matemática A",
+      part(`{"label":"2.2","asks":"Monotonia.","answer":{"text":"decrescente"},"signTable":${own}}`),
+    );
+    expect(drawn?.expression).toBe("4 - exp(3-x)*(x+1) - x^2/2");
+  });
+
   test("plots from the sign table when the line is not readable", () => {
     const table = `{"variable":"x","points":[{"text":"0","value":0},{"text":"4","value":4}],
      "rows":[{"name":"f(x)","expression":"x^2 - 4*x","cells":["","",""]}]}`;

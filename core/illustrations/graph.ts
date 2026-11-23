@@ -500,16 +500,22 @@ function tableExpression(
 ): { expression: string; variable: string; xMin: number; xMax: number } | null {
   const isDerivative = (name: string) => name.includes("'") || name.includes("′");
   const variable = asciiSubscripts(table.variable);
-  const chosen = table.rows.find((row) => {
-    const expression = row.expression;
-    if (!expression || isDerivative(row.name)) return false;
+  const plottable = (expression: string | null | undefined): expression is string => {
+    if (!expression) return false;
     const parsed = tryParseExpression(expression);
     if (!parsed || ![...variables(parsed)].every((name) => name === variable)) return false;
     return expression.replace(/ /g, "") !== variable;
-  });
-  if (!chosen?.expression) return null;
+  };
+  // Only the function itself is its curve: the variation row's expression, or a row named as a function («f»,
+  // «f(x)», «g(t)»). A factor's row («x», «e^{3-x} − 1», «x² − 4») is one piece of the sign of f′; drawn as «the»
+  // curve it showed e^{3−x} − 1 beside a study of f (live test 2026-11-23; the Swift app picks it too).
+  const isFunctionName = (name: string) =>
+    /^\s*[a-zA-Z]\s*(\(\s*[a-zA-Z]\s*\))?\s*$/u.test(name) && !isDerivative(name);
+  const ownRow = table.rows.find((row) => isFunctionName(row.name) && plottable(row.expression));
+  const expression = plottable(table.variation?.expression) ? table.variation.expression : (ownRow?.expression ?? null);
+  if (!expression) return null;
   const [low, high] = domain("", table);
-  return { expression: chosen.expression, variable, xMin: low, xMax: high };
+  return { expression, variable, xMin: low, xMax: high };
 }
 
 function domain(text: string, table: SignTable | null): [number, number] {
