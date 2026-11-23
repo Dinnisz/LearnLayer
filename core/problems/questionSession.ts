@@ -9,6 +9,7 @@ import { PartialJSON, streamedPart, type StreamedPart } from "../ai/partialJSON"
 import { evaluate, tryParseExpression, variables, type Expression } from "../math/expression";
 import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
 import { ValueAgreement } from "./valueAgreement";
+import { namedAsSteps } from "./signTableNames";
 import { latexToUnicode } from "../math/latexText";
 import { Verifier } from "../math/verifier";
 import { AnswerAudit, FigureConsistency, ListeningDetection, ReadingAnswerCheck } from "./answerChecks";
@@ -977,7 +978,16 @@ export class QuestionSession {
   private show(incoming: ProblemSolution): void {
     const solution: ProblemSolution = {
       ...incoming,
-      parts: incoming.parts.map((part) => ({ ...part, signTable: part.signTable ? realigned(part.signTable) : null })),
+      // Each sign row named as its steps name it (`namedAsSteps`: «f(x)» for f′'s signs, Mac report 2026-11-23, B23).
+      parts: incoming.parts.map((part) => ({
+        ...part,
+        signTable: part.signTable
+          ? namedAsSteps(
+              realigned(part.signTable),
+              (part.cards ?? []).map((card) => card.latex ?? ""),
+            )
+          : null,
+      })),
     };
     // A language, philosophy or text question does not depend on an unread diagram.
     if (solution.needsFigure && ignoresMissingFigure(solution, this.question.groupText)) solution.needsFigure = false;

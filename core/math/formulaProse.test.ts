@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { trailingProse } from "./formulaProse";
+import { isWordFormula, trailingProse } from "./formulaProse";
 
 describe("a formula with a sentence at its end", () => {
   it("splits the sentence off", () => {
@@ -42,5 +42,16 @@ describe("a formula that is a sentence already", () => {
     expect(trailingProse(String.raw`f(c) = d \quad \text{pelo Teorema de Bolzano}`).prose).toBe(
       "pelo Teorema de Bolzano",
     );
+  });
+});
+
+describe("a formula of words", () => {
+  it("is set as text, and a formula is not (Mac report 2026-11-23, B15)", () => {
+    expect(isWordFormula(String.raw`\text{Crescimento Efetivo} = \text{Saldo Natural} + \text{Saldo Migratório}`)).toBe(
+      true,
+    );
+    expect(isWordFormula(String.raw`\text{Densidade} = \frac{\text{massa}}{\text{volume}}`)).toBe(false);
+    expect(isWordFormula("v = d/t")).toBe(false);
+    expect(isWordFormula(String.raw`E_c = \frac{1}{2} m v^2`)).toBe(false);
   });
 });

@@ -33,7 +33,7 @@ import { SpeechMarkLayout } from "@core/voice/speechMarkLayout";
 import { ExamNotation } from "@core/math/examNotation";
 import { uprightOptionLetter, uprightUnits } from "@core/math/units";
 import { signAfterWords, uprightProse } from "@core/math/proseInLatex";
-import { trailingProse } from "@core/math/formulaProse";
+import { isWordFormula, trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
 import { enumerationLines } from "@core/problems/enumeration";
 import { MarkerSweep, type MarkerTiming } from "@core/problems/markerSweep";
@@ -1565,13 +1565,20 @@ function FormulaList({ formulas }: { formulas: readonly { name: string; latex: s
       <h3 className="stage-formulas-title">{t("Formulas")}</h3>
       {formulas.map((formula) => {
         // A sentence at the formula's end is a caption in the interface's font, not maths (`trailingProse`).
-        const { math, prose } = trailingProse(formula.latex);
+        const words = isWordFormula(formula.latex);
+        const { math, prose } = words ? { math: formula.latex, prose: null } : trailingProse(formula.latex);
         return (
           <div key={formula.name + formula.latex} className="stage-formula">
             <span>{latexToUnicode(formula.name)}</span>
-            <FitWidth>
-              <MathView latex={math} display />
-            </FitWidth>
+            {words ? (
+              // A relation between words («Crescimento Efetivo = Saldo Natural + Saldo Migratório») wraps as a
+              // sentence does, never past the column's edge (Mac report 2026-11-23, B15).
+              <p className="stage-formula-words">{latexToUnicode(formula.latex)}</p>
+            ) : (
+              <FitWidth>
+                <MathView latex={math} display />
+              </FitWidth>
+            )}
             {prose && <small className="stage-formula-note">{prose}</small>}
           </div>
         );
@@ -1588,6 +1595,9 @@ function formulasAtHand(session: QuestionSession) {
   // A hint alone shows no formulas: they were the solution's own steps («cos(π − θ) = −cos θ», «cos π/3 = 1/2»), the
   // answer given away beside the hint (Mac report D, point 10). They come with the first step the student opens.
   if (session.mode === "hint" && session.revealedSteps === 0) return [];
+  // Trying alone, the formulas are the answer given away too («%(m/m) = ppm × 10⁻⁴»): they come with a hint (Mac report
+  // 2026-11-23, B2).
+  if (session.mode === "tryIt" && !session.usedHint) return [];
   return formulasFor(solution, part);
 }
 
@@ -1943,7 +1953,9 @@ function SolutionView({ session }: { session: QuestionSession }) {
   return (
     <FitToHeight floor={stageFitFloor(stageHeight())} onNatural={onNatural}>
       <div className="stage-panel stage-solution">
-        {solution.figure && (
+        {/* Only when a figure was read from its picture: a question without one had «How I read the figure» over its
+            steps (Mac report 2026-11-23, B3). */}
+        {solution.figure && session.images.length > 0 && session.dependsOnFigure && (
           <details className="stage-figure-reading">
             <summary>{t("How I read the figure")}</summary>
             {/* The reading is plain text with bare LaTeX in it («e^{3−x}»): written out, never shown raw. */}

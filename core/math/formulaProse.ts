@@ -26,3 +26,12 @@ export function trailingProse(latex: string): { math: string; prose: string | nu
   // Shown as plain text: «declive em x_0» is written out as «declive em x₀», not left with its underscore (report B).
   return { math: math!.trim().replace(/[,;]\s*$/, ""), prose: latexToUnicode(prose) };
 }
+
+/**
+ * A formula made of words, with no fraction, power, index or root («\text{Crescimento Efetivo} = \text{Saldo Natural}
+ * + \text{Saldo Migratório}»): set as a sentence that wraps, it never runs past its column (Mac report 2026-11-23, B15).
+ */
+export function isWordFormula(latex: string): boolean {
+  if (/\\(?:frac|dfrac|tfrac|sqrt|int|sum|lim|begin)|[\^_]/u.test(latex)) return false;
+  return (latexToUnicode(latex).match(/\p{L}{4,}/gu) ?? []).length >= 3;
+}

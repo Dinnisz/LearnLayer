@@ -779,6 +779,16 @@
   color: rgb(255 255 255 / 60%);
 }
 
+/* A formula of words, set as a sentence that wraps (Mac report 2026-11-23, B15). */
+.stage-formula-words {
+  margin: 0;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--stage-text);
+  overflow-wrap: anywhere;
+}
+
 /* A formula shrunk to its column's width (FitWidth): the box takes the width, the content its own. */
 .stage-fit-width {
   width: 100%;
