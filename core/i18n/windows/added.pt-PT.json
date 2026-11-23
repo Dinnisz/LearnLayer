@@ -52,5 +52,9 @@
   "You’ve used this week’s credits. They reset on Monday at 00:00 UTC.": "Usaste os créditos desta semana. Repõem-se na segunda-feira às 00:00 UTC.",
   "You’ve used this month’s credits. Upgrade to keep going.": "Usaste os créditos deste mês. Muda de plano para continuares.",
   "More below": "Mais abaixo",
-  "Source text": "Texto"
+  "Source text": "Texto",
+  "You have some of the solutions, not all.": "Tens parte das soluções, mas não todas.",
+  "I can’t check this one; compare with the solution.": "Não consigo verificar esta; compara com a resolução.",
+  "Type the letter of your option (%@).": "Escreve a letra da tua opção (%@).",
+  "It isn’t %@. Look at the options again, or ask for a hint.": "Não é a %@. Volta a ver as opções ou pede uma pista."
 }

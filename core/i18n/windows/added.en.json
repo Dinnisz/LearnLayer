@@ -52,5 +52,9 @@
   "You’ve used this week’s credits. They reset on Monday at 00:00 UTC.": "You’ve used this week’s credits. They reset on Monday at 00:00 UTC.",
   "You’ve used this month’s credits. Upgrade to keep going.": "You’ve used this month’s credits. Upgrade to keep going.",
   "More below": "More below",
-  "Source text": "Source text"
+  "Source text": "Source text",
+  "You have some of the solutions, not all.": "You have some of the solutions, not all.",
+  "I can’t check this one; compare with the solution.": "I can’t check this one; compare with the solution.",
+  "Type the letter of your option (%@).": "Type the letter of your option (%@).",
+  "It isn’t %@. Look at the options again, or ask for a hint.": "It isn’t %@. Look at the options again, or ask for a hint."
 }

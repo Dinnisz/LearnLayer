@@ -1748,7 +1748,13 @@ function TryView({ session }: { session: QuestionSession }) {
     differs: t("Not yet: it differs from the expected result."),
     unreadable: t("I couldn’t read that expression."),
     checking: t("Checking the expected result…"),
+    partial: t("You have some of the solutions, not all."),
+    unverifiable: t("I can’t check this one; compare with the solution."),
   };
+  // A wrong letter says which one, and where to look next (Mac report 2026-11-23, B9).
+  if (session.attemptChoice)
+    messages.differs = t("It isn’t %@. Look at the options again, or ask for a hint.", session.attemptChoice);
+  const choice = session.choiceAnswer;
   if (part && session.state.kind !== "loading" && !session.canTry) {
     return (
       <div className="stage-panel">
@@ -1781,7 +1787,10 @@ function TryView({ session }: { session: QuestionSession }) {
           aria-label={t("Your answer")}
         />
       </form>
-      {session.answerNames.length > 0 && (
+      {choice && (
+        <p className="stage-try-help">{t("Type the letter of your option (%@).", choice.options.join(", "))}</p>
+      )}
+      {!choice && session.answerNames.length > 0 && (
         <p className="stage-try-help">
           {t("Use %@; * for ×, ^ for powers, sqrt(), abs().", session.answerNames.join(", "))}
         </p>

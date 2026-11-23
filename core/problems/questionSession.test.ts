@@ -371,6 +371,92 @@ describe("QuestionSession solving", () => {
     expect(attempt.attemptResult).toBe("differs");
   });
 
+  it("checks a list of solutions as a set, and says when one is missing (Mac report 2026-11-23, A5)", async () => {
+    const solution = () =>
+      decodeProblemSolution({
+        subject: "Matemática",
+        parts: [
+          {
+            label: "3",
+            asks: "θ?",
+            hint: "h",
+            steps: [],
+            answer: { text: "θ = π/6 ou θ = 5π/6", expression: "pi/6, 5*pi/6" },
+          },
+        ],
+        checks: [{ kind: "equal", left: "sin(pi/6)", right: "1/2" }],
+      });
+    const { session: attempt } = session(
+      question("3", "3. Solve sin θ = 1/2 for 0 ≤ θ < 2π.", ["3"]),
+      solution,
+      "Matemática",
+    );
+    attempt.choose("tryIt");
+    await until(() => attempt.state.kind === "ready" && !attempt.isConfirming);
+    expect(attempt.canTry).toBe(true);
+    for (const typed of ["pi/6, 5pi/6", "5pi/6, pi/6", "θ = π/6 ou θ = 5π/6", "30°, 150°", "{pi/6; 5pi/6}"]) {
+      attempt.check(typed);
+      expect(attempt.attemptResult, typed).toBe("matches");
+    }
+    attempt.check("pi/6");
+    expect(attempt.attemptResult).toBe("partial");
+    attempt.check("pi/6, 7pi/6");
+    expect(attempt.attemptResult).toBe("differs");
+  });
+
+  it("keeps an attempt typed before the answer came, and checks it when it does (Mac report 2026-11-23, B1)", async () => {
+    const solution = () =>
+      decodeProblemSolution({
+        subject: "Física",
+        parts: [
+          { label: "1", asks: "v?", hint: "h", steps: [], answer: { text: "v = 22 m/s", expression: "12 + 2*5" } },
+        ],
+        checks: [{ kind: "equal", left: "12 + 2*5", right: "22" }],
+      });
+    const { session: attempt } = session(question("1", "1. Um carro…", ["1"]), solution, "Física");
+    attempt.choose("tryIt");
+    attempt.check("22");
+    expect(attempt.attemptResult).toBe("checking");
+    await until(() => attempt.attemptResult === "matches");
+    expect(attempt.attemptResult).toBe("matches");
+  });
+
+  it("takes an option's letter in any subject, and never answers nothing (Mac report 2026-11-23, B16)", async () => {
+    const group = [
+      "1. Segundo Kuhn, a ciência normal",
+      "(A) testa paradigmas.",
+      "(B) resolve enigmas.",
+      "(C) refuta teorias.",
+      "(D) cria revoluções.",
+    ].join("\n");
+    const { session: attempt } = session(
+      question("1", group, ["1"]),
+      () => answered([["1", "(B) resolve enigmas."]], "Filosofia"),
+      "Filosofia",
+    );
+    attempt.choose("tryIt");
+    await until(() => attempt.state.kind === "ready" && !attempt.isConfirming);
+    expect(attempt.canTry).toBe(true);
+    expect(attempt.choiceAnswer?.right).toBe("B");
+    attempt.check("b");
+    expect(attempt.attemptResult).toBe("matches");
+    attempt.check("resolve enigmas");
+    expect(attempt.attemptResult).toBe("unreadable");
+  });
+
+  it("offers no field for an answer it can't read", async () => {
+    const { session: attempt } = session(
+      question("1", "1. Explique a ideia de paradigma.", ["1"]),
+      () => answered([["1", "Um paradigma é…"]], "Filosofia"),
+      "Filosofia",
+    );
+    attempt.choose("tryIt");
+    await until(() => attempt.state.kind === "ready" && !attempt.isConfirming);
+    expect(attempt.canTry).toBe(false);
+    attempt.check("algo");
+    expect(attempt.attemptResult).toBe("unverifiable");
+  });
+
   it("accepts any function that solves the part's differential equation", async () => {
     const solution = () =>
       decodeProblemSolution({

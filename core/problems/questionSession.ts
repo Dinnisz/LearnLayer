@@ -7,6 +7,7 @@ import { isBlocked, isSignedOut, isTransient } from "../ai/modelClient";
 import { AISettings, ModelRouting, type RoutingConfig, type SolverRoute } from "../ai/modelRouting";
 import { PartialJSON, streamedPart, type StreamedPart } from "../ai/partialJSON";
 import { evaluate, tryParseExpression, variables, type Expression } from "../math/expression";
+import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
 import { latexToUnicode } from "../math/latexText";
 import { Verifier } from "../math/verifier";
 import { AnswerAudit, FigureConsistency, ListeningDetection, ReadingAnswerCheck } from "./answerChecks";
@@ -72,7 +73,7 @@ export type SessionState =
   | { kind: "ready" };
 
 export type Mode = "hint" | "tryIt" | "solution" | "followUp" | "variant";
-export type AttemptResult = "matches" | "differs" | "unreadable" | "checking";
+export type AttemptResult = "matches" | "differs" | "partial" | "unreadable" | "unverifiable" | "checking";
 
 /** What the session needs beyond the solver: the clock, and the answer to a question about the exercise. */
 export interface SessionServices {
@@ -627,10 +628,28 @@ export class QuestionSession {
     return this.solution?.needsFigure === true && QuestionSessionRules.mentionsFigureWord(this.question.text);
   }
 
+  /**
+   * The part has an answer the app can check: an expression (or a list of them) it can read, a differential equation,
+   * or one option's letter. An expression it can't read no longer offers a field that answers nothing (Mac report
+   * 2026-11-23, A5), and a multiple-choice item in any subject takes its letter (B16).
+   */
   get canTry(): boolean {
     const part = this.part;
-    return (part?.answer.expression ?? null) !== null || Boolean(part?.equation);
+    if (!part) return false;
+    return expectedValues(part.answer.expression) !== null || Boolean(part.equation) || this.choiceAnswer !== null;
   }
+
+  /** The options of a multiple-choice part and its one right letter; null for any other part. */
+  get choiceAnswer(): { options: string[]; right: string } | null {
+    const part = this.part;
+    if (!part) return null;
+    const options = ChoiceCheck.options(part.label, this.question.groupText, this.partLabels);
+    const right = [...ChoiceCheck.letters(part.answer.text)].filter((found) => options.has(found));
+    return options.size > 0 && right.length === 1 ? { options: [...options].sort(), right: right[0]! } : null;
+  }
+
+  /** The letter of the option the student last tried, when the attempt was one. */
+  attemptChoice: string | null = null;
 
   // MARK: Loading
 
@@ -842,6 +861,7 @@ export class QuestionSession {
       const escalated = await provider.wasEscalated(requestText, figureNote, images, route);
       if (this.firstModelIsStrong || escalated) this.markSolvedByStrongerModel();
       else this.confirmIfAnswerWanted();
+      this.checkPendingAttempt();
       this.changed();
       return;
     }
@@ -861,6 +881,7 @@ export class QuestionSession {
       // The stronger model's answer isn't sent to itself again.
       if (this.firstModelIsStrong) this.markSolvedByStrongerModel();
       else if (!this.isConfirmed) this.confirmIfAnswerWanted();
+      this.checkPendingAttempt();
       this.changed();
     } catch (error) {
       if (cancelled()) return;
@@ -892,6 +913,7 @@ export class QuestionSession {
         this.show(confirmed);
         this.isConfirmed = true;
         this.solvedByStrongerModel = true;
+        this.checkPendingAttempt();
       } catch {
         if (!cancelled()) this.state = { kind: "failed", error };
       }
@@ -2161,13 +2183,19 @@ ${part.label}`,
 
   /** Names the student can use, taken from the expected answer. */
   get answerNames(): string[] {
-    const expression = this.part?.answer.expression;
-    const parsed = expression ? tryParseExpression(expression) : null;
-    return parsed ? [...variables(parsed)].sort() : [];
+    const values = expectedValues(this.part?.answer.expression);
+    return values ? [...new Set(values.flatMap((value) => [...variables(value)]))].sort() : [];
   }
 
   check(attempt: string): void {
     this.lastAttempt = attempt;
+    this.attemptChoice = null;
+    // Typed before the answer came: kept, and checked when it arrives (Mac report 2026-11-23, B1: an Enter was lost).
+    if (!this.solution) {
+      this.attemptResult = "checking";
+      this.changed();
+      return;
+    }
     // A differential equation: any function that satisfies it is right.
     const equation = differentialEquation(this.part?.equation);
     if (equation) {
@@ -2180,44 +2208,52 @@ ${part.label}`,
     }
     // A multiple-choice item answered with an option's letter («B», «(b)»): the letter is checked, not read as a name
     // in a formula («B» was told it differs from 2.5e-5; live test 2026-11-23, FQA 2026 1.3).
-    const part = this.part;
     const letter = /^\s*\(?\s*([A-Ha-h])\s*\)?\s*\.?\s*$/u.exec(attempt)?.[1]?.toUpperCase();
-    if (part && letter) {
-      const options = ChoiceCheck.options(part.label, this.question.groupText, this.partLabels);
-      const right = [...ChoiceCheck.letters(part.answer.text)].filter((found) => options.has(found));
-      if (options.has(letter) && right.length === 1) {
-        const matches = right[0] === letter;
-        if (!matches && !this.isConfirmed) {
-          this.attemptResult = "checking";
-          this.changed();
-          void this.confirm();
-          return;
-        }
-        this.attemptResult = matches ? "matches" : "differs";
-        if (matches && !this.sawSolution) this.solvedAlone = true;
-        this.changed();
-        return;
-      }
+    const choice = this.choiceAnswer;
+    if (choice && letter && choice.options.includes(letter)) {
+      this.attemptChoice = letter;
+      this.settleAttempt(choice.right === letter ? "matches" : "differs");
+      return;
     }
-    const expression = this.part?.answer.expression;
-    const expected = expression ? tryParseExpression(expression) : null;
-    if (!expected) return;
-    const given = typedExpression(attempt, variables(expected));
-    if (!given) {
-      this.attemptResult = "unreadable";
+    const expected = expectedValues(this.part?.answer.expression);
+    if (!expected) {
+      // A choice answered with something else than a letter, or an answer the app can't read: never silence.
+      this.attemptResult = choice ? "unreadable" : "unverifiable";
       this.changed();
       return;
     }
-    const matches = QuestionSessionRules.agree(given, expected);
-    if (!matches && !this.isConfirmed) {
+    const allowed = new Set(expected.flatMap((value) => [...variables(value)]));
+    const items = expected.length > 1 ? typedItems(attempt, expected.length) : [attempt];
+    const given: Expression[] = [];
+    for (const item of items) {
+      const degrees = inRadians(item);
+      const value = typedExpression(degrees ?? item, allowed);
+      if (!value) {
+        this.attemptResult = "unreadable";
+        this.changed();
+        return;
+      }
+      given.push(value);
+    }
+    this.settleAttempt(compareLists(given, expected, (a, b) => QuestionSessionRules.agree(a, b)));
+  }
+
+  /** An attempt typed while the answer was on its way, checked now that it is here. */
+  private checkPendingAttempt(): void {
+    if (this.attemptResult === "checking" && this.lastAttempt.trim() !== "") this.check(this.lastAttempt);
+  }
+
+  /** What a readable attempt came to, never «differs» on an answer that isn't confirmed yet. */
+  private settleAttempt(outcome: "matches" | "partial" | "differs"): void {
+    if (outcome !== "matches" && !this.isConfirmed) {
       // Don't tell a student they're wrong on an unconfirmed answer.
       this.attemptResult = "checking";
       this.changed();
       void this.confirm();
       return;
     }
-    this.attemptResult = matches ? "matches" : "differs";
-    if (matches && !this.sawSolution) this.solvedAlone = true;
+    this.attemptResult = outcome;
+    if (outcome === "matches" && !this.sawSolution) this.solvedAlone = true;
     this.changed();
   }
 
