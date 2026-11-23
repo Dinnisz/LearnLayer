@@ -266,6 +266,12 @@ enum AccessibilityReader {
             var node: AXUIElement? = hit
             for _ in 0..<40 {
                 guard let current = node else { break }
+                // A browser showing a PDF from disk (Safari, `file://…pdf`): its web area's URL is the file (Mac
+                // report 2026-11-23, A6: only the block round the click was read, and the question came cut).
+                if let url = fileURL(current, "AXURL"), url.pathExtension.lowercased() == "pdf",
+                   FileManager.default.isReadableFile(atPath: url.path) {
+                    return url.path
+                }
                 if string(current, kAXRoleAttribute) == "AXWindow" {
                     windows.append(current)
                     break
@@ -288,6 +294,21 @@ enum AccessibilityReader {
     }
 
     // MARK: Small helpers
+
+    /// A file URL an attribute holds, as a URL or as its text; nil for anything else.
+    static func fileURL(_ element: AXUIElement, _ attribute: String) -> URL? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success, let value else { return nil }
+        let url: URL?
+        if CFGetTypeID(value) == CFURLGetTypeID() {
+            url = (value as! CFURL) as URL
+        } else if let text = value as? String {
+            url = URL(string: text)
+        } else {
+            url = nil
+        }
+        return url?.isFileURL == true ? url : nil
+    }
 
     static func string(_ element: AXUIElement, _ attribute: String) -> String? {
         var value: CFTypeRef?
