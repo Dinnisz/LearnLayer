@@ -31,6 +31,7 @@ import { SolutionLanguageCheck, tutorLanguageOf } from "./solutionLanguageCheck"
 import { QuestionText } from "./textChecks";
 import { RouteDecision, type RouteOutcome } from "./routeDecision";
 import { realigned, signTableProblems } from "./signTable";
+import { VariationAgreement } from "./variationAgreement";
 import { noteStage, solveClock, SolutionReveal, SolveKind, SolveProgress, type SolveClock } from "./solutionReveal";
 import type { SolutionProvider } from "./solutionProvider";
 import { DifferentialEquation, typedFunction, typedNumber, Variant, type ProblemVariant } from "./problemVariant";
@@ -1001,6 +1002,13 @@ export class QuestionSession {
     if (solution.parts.some((part) => PlaceholderMath.inPart(part))) this.isConfirmed = false;
     // A sign table the app can't confirm sign by sign.
     if (solution.parts.some((part) => part.signTable !== null && signTableProblems(part.signTable).length > 0))
+      this.isConfirmed = false;
+    // An answer whose sentence says the opposite of its own variation table (`VariationAgreement`).
+    if (
+      solution.parts.some(
+        (part) => part.signTable !== null && VariationAgreement.contradicts(part.answer.text, part.signTable),
+      )
+    )
       this.isConfirmed = false;
     // The figure reading and the answer describe different curves.
     if (solution.figure) {
