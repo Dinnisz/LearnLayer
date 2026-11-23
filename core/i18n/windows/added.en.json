@@ -63,5 +63,6 @@
   "The answer that came was for another item, so it isn’t shown. Bring the whole question into view and click it again.": "The answer that came was for another item, so it isn’t shown. Bring the whole question into view and click it again.",
   "Type each blank’s number, in order (%@).": "Type each blank’s number, in order (%@).",
   "Something went wrong in LearnLayer. Try again.": "Something went wrong in LearnLayer. Try again.",
-  "LearnLayer took too long to answer. Try again.": "LearnLayer took too long to answer. Try again."
+  "LearnLayer took too long to answer. Try again.": "LearnLayer took too long to answer. Try again.",
+  "Later, macOS may ask for your Mac’s password to keep your sign-in in the Keychain, and to let me open the PDF you’re reading (once per folder). Both stay on this Mac.": "Later, macOS may ask for your Mac’s password to keep your sign-in in the Keychain, and to let me open the PDF you’re reading (once per folder). Both stay on this Mac."
 }

@@ -647,6 +647,12 @@ function Permissions({ voice }: ScreenProps) {
           () => void requestPermission("screenRecording"),
         )}
         <span className="onboarding-dim">{t("Restart LearnLayer so macOS applies it.")}</span>
+        {/* The two prompts that come later with no word from the app (Mac report 2026-11-23, A2). */}
+        <span className="onboarding-dim">
+          {t(
+            "Later, macOS may ask for your Mac’s password to keep your sign-in in the Keychain, and to let me open the PDF you’re reading (once per folder). Both stay on this Mac.",
+          )}
+        </span>
       </div>
     </Layout>
   );
