@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { StepArithmetic } from "./stepArithmetic";
+
+describe("the sums a step writes out (live test 2026-11-23, FQA 2026 5.1)", () => {
+  it("catches an answer 100 times too large", () => {
+    const latex = String.raw`V_{\text{água}} = \frac{n(\mathrm{HO^-})}{[\mathrm{HO^-}]} = \frac{3{,}00 \times 10^{-2}}{3{,}162 \times 10^{-5}} \approx 9{,}5 \times 10^2\ \text{m}^3 \text{ ou } 9{,}5 \times 10^4\ \text{dm}^3`;
+    expect(StepArithmetic.slip(latex)).not.toBeNull();
+  });
+
+  it("passes sums that hold, rounded as exams round", () => {
+    for (const latex of [
+      String.raw`\mathrm{pOH} = 14{,}00 - 9{,}50 = 4{,}50`,
+      String.raw`[\mathrm{HO^-}] = 10^{-4{,}50} = 3{,}162 \times 10^{-5}\ \text{mol dm}^{-3}`,
+      String.raw`n = 1{,}00 \times 10^{-2} \times 3{,}0 = 3{,}00 \times 10^{-2}\ \text{mol}`,
+      String.raw`\frac{3{,}00 \times 10^{-2}}{3{,}162 \times 10^{-5}} \approx 9{,}5 \times 10^2\ \text{dm}^3`,
+    ])
+      expect(StepArithmetic.slip(latex), latex).toBeNull();
+  });
+
+  it("lets a change of unit through", () => {
+    expect(
+      StepArithmetic.slip(
+        String.raw`\frac{3{,}00 \times 10^{-2}}{3{,}162 \times 10^{-5}} \approx 948\ \text{dm}^3 \text{ ou } 0{,}948\ \text{m}^3`,
+      ),
+    ).toBeNull();
+    expect(StepArithmetic.slip(String.raw`\frac{0{,}25}{10^{6}} = 2{,}5 \times 10^{-5}\ \%`)).toBeNull();
+  });
+
+  it("leaves formulas with names alone", () => {
+    expect(StepArithmetic.slip(String.raw`f'(x) = x e^{3-x} - x = x(e^{3-x} - 1)`)).toBeNull();
+    expect(StepArithmetic.slip(String.raw`v = v_0 + a t = 22`)).toBeNull();
+  });
+});
+
+describe("the step as the model wrote it, in an aligned block", () => {
+  it("is read line by line", () => {
+    const card = String.raw`\begin{aligned} n(\text{HO}^-) &= n(\text{H}_3\text{O}^+) = 3{,}00 \times 10^{-2} \text{ mol} \\[6pt] V_{\text{água}} &= \frac{n(\text{HO}^-)}{[\text{HO}^-]} = \frac{3{,}00 \times 10^{-2}}{3{,}162 \times 10^{-5}} \approx 9{,}5 \times 10^2 \text{ m}^3 \text{ ou } 9{,}5 \times 10^4 \text{ dm}^3 \end{aligned}`;
+    expect(StepArithmetic.slip(card)).not.toBeNull();
+    const right = String.raw`\begin{aligned} \text{pOH} &= 14{,}00 - \text{pH} = 14{,}00 - 9{,}50 = 4{,}50 \\[6pt] [\text{HO}^-] &= 10^{-\text{pOH}} = 10^{-4{,}50} = 3{,}162 \times 10^{-5} \text{ mol dm}^{-3} \end{aligned}`;
+    expect(StepArithmetic.slip(right)).toBeNull();
+  });
+});

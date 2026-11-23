@@ -32,6 +32,7 @@ import { QuestionText } from "./textChecks";
 import { RouteDecision, type RouteOutcome } from "./routeDecision";
 import { realigned, signTableProblems } from "./signTable";
 import { VariationAgreement } from "./variationAgreement";
+import { StepArithmetic } from "./stepArithmetic";
 import { noteStage, solveClock, SolutionReveal, SolveKind, SolveProgress, type SolveClock } from "./solutionReveal";
 import type { SolutionProvider } from "./solutionProvider";
 import { DifferentialEquation, typedFunction, typedNumber, Variant, type ProblemVariant } from "./problemVariant";
@@ -1002,6 +1003,9 @@ export class QuestionSession {
     if (solution.parts.some((part) => PlaceholderMath.inPart(part))) this.isConfirmed = false;
     // A sign table the app can't confirm sign by sign.
     if (solution.parts.some((part) => part.signTable !== null && signTableProblems(part.signTable).length > 0))
+      this.isConfirmed = false;
+    // A sum a step writes out that doesn't hold (`StepArithmetic`): no check from the model would have caught it.
+    if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepArithmetic.slip(card.latex) !== null)))
       this.isConfirmed = false;
     // An answer whose sentence says the opposite of its own variation table (`VariationAgreement`).
     if (
