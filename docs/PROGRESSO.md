@@ -4,6 +4,49 @@
 
 ## Estado atual
 
+### 2026-11-23 (fim de tarde) — revisão do Mac às correções da tarde
+O PDF «LearnLayer-correcoes-Claude-Windows-2026-11-23» reviu os commits da tarde. Feito, um commit por correção, cada
+um com um teste que falhava antes (com os PDFs reais de `exames/` quando dava):
+- **B20, erro novo:** um número de linha sozinho («5», «10») já não é o início de outra pergunta, e «1» já não é o
+  tronco de «13».
+- **C3:**
+  - Na MatA 12, os expoentes da fórmula centrada («1», «25») contavam como rodapé e cortavam a área. Agora todo o corpo
+    da 12 devolve a 12 inteira (teste com o PDF real, de 0 a 480 pt).
+  - Defesa extra: um texto que acaba a anunciar uma fórmula sem a trazer («…é dado por») nunca se resolve. O clique
+    diz «Só se vê parte desta pergunta».
+- **C2:** a resposta do modelo forte também é comparada com os valores dos próprios passos. Se discordar, nunca fica
+  confirmada, nos três caminhos de confirmação.
+- **B1:** uma tentativa à espera de uma resposta que falhou passa a «Não consigo verificar esta».
+- **P4:** confirmei a regra no servidor (`quotaCode`: um pedido novo que passe o limite é recusado, com 10 % de margem
+  para continuações; as respostas da cache não contam). A frase diz agora isso, em vez de «acabou».
+- **EDO com matriz 3×3** (testado com uma página feita com a mesma geometria, porque o PDF não está neste PC):
+  - a área de uma alínea leva a matemática que sobe da sua linha (a primeira linha da matriz, a seta do vetor), sem
+    apanhar a da alínea seguinte;
+  - um fragmento solto muito abaixo («−8π») fica de fora;
+  - os recortes empilhados mantêm a indentação do PDF, e a (b) fica debaixo do (a).
+- **A1:** a hipótese da sombra estava errada (a imagem tem 2× a moldura, sem margem). O `anywhere-debug.json` diz agora,
+  em cada clique lido de um PDF, a linha do PDF onde o clique foi posto e a linha do ecrã debaixo dele.
+  **Falta um clique de teste no Mac** (`PARA-O-DINIS.md`, 0c).
+- **C1:** uma resposta só para a alínea irmã (5.1 quando se pediu a 5.2) nunca aparece como a da clicada. Vai ao
+  modelo forte e, se voltar igual, o palco diz que a resposta era de outra alínea.
+- **B22:** os hífenes duplos da resposta passam a travessão, e o «Let me try» de um item de associação aceita
+  «3 2 3 1» ou «a3 b2 c3 d1».
+- **B18:** «Partie» (Francês) conta como parte, por isso não há etiquetas repetidas no Francês nem no Inglês (teste com
+  os dois exames).
+- **B21:** a última pergunta de uma coluna continua pelas linhas logo abaixo, e o Inglês 1 já leva as opções (6) e (7).
+- **B24:** palavras com nota passam a coloridas com a nota ao lado, nunca dentro de uma elipse sobre as opções.
+- **B4:** uma linha da resposta com palavras sai na letra do texto, com a matemática composta, nunca toda em itálico.
+
+Não feito (e porquê):
+- **B14:** as zonas das legendas noutra página são grandes e não separam a «Figura 1A» da «1B». Mostrá-las seria
+  mostrar quase a página inteira, às vezes com a figura errada.
+- **B10:** pelo PDF, o enunciado do grupo da MatA 2 sai inteiro com a fórmula. O caso do Mac deve vir do A1.
+- **B11:** a ficha de trigonometria não está neste PC.
+- **EDO, clique na (a) que abria o «(1)» com a (b):** sem o PDF verdadeiro não consigo reproduzir (`PARA-O-DINIS.md`,
+  0d).
+- **B22, a palavra ao lado do número** («(a) 3, mortalidade»): falta ler as opções da tabela.
+- **B5, B8, B17, P6, P7, A2:** como na ronda anterior.
+
 ### 2026-11-23 (tarde) — relatório do teste no Mac de 23 nov
 Tudo no `main` do GitHub. Verificação: 2155 testes de TypeScript passam, lint e typecheck limpos. O Rust não mudou.
 O Swift mudou e o CI do macOS compilou-o.

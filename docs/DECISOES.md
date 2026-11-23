@@ -542,3 +542,13 @@ Ramo `fix/melhorias-2026-11-22`, a partir do `main` em f1d45e5.
 - **B5 não mudado.** Pôr um mínimo de 13 pt no enunciado obrigava a mudar três testes portados do Swift (mínimo de 11 pt, 30 % da altura). O relatório fala em ~9 px, abaixo desse mínimo, por isso a causa deve estar na medida do corpo de letra do recorte, não na regra. Fica por ver com o `anywhere-debug.json` de um Mac.
 - **P2 Rótulos na língua da resposta.** «Resposta», «Pontos-chave» e as mensagens de «Deixa-me tentar» usam a língua em que a resposta é escrita (`TutorLanguage.forQuestion`), não a da interface. O resto da interface não muda.
 - **B12 Quantidades decimais.** Antes do KaTeX, uma vírgula entre algarismos passa a `{,}` só quando depois vem uma unidade ou «× 10». Um intervalo «]0,3[» e um par «(1,2)» ficam como estão. Uma unidade de duas letras ou mais colada ao número leva um espaço fino.
+
+## 2026-11-23 (fim de tarde) — Revisão do Mac às correções da tarde
+
+- **Rodapé só no fim.** Uma linha que parece um rodapé (um número sozinho) só conta como rodapé se não tiver texto por baixo, dentro da área. Os expoentes de uma fórmula centrada («1», «25») cortavam a MatA 12.
+- **Meia pergunta não se resolve.** Uma leitura pelo ecrã cujo texto acaba em «dado/definido/given … por/by», sem figura no recorte, não vai ao modelo. É a defesa pedida contra «assumir o esquema habitual».
+- **Matemática alta na linha da etiqueta.** A área de uma pergunta sobe até às linhas curtas, à direita da etiqueta, que atravessam o seu topo (no máximo 0,35 da altura de uma etiqueta acima). É uma só passagem, sem subir em cadeia: a seta da (b) não pode puxar a matriz da (a). A área de cima acaba onde começa essa matemática da pergunta seguinte.
+- **Fragmento solto.** Sem figura nomeada, até duas linhas com ≤ 8 caracteres, abaixo de um espaço de mais de 2,5 linhas, ficam fora da área.
+- **Continuação de coluna.** A última pergunta de uma coluna desce pelas linhas logo abaixo (cada uma a menos de 1,8 linhas da anterior) até a uma etiqueta, um cabeçalho de parte ou um rodapé.
+- **A1.** O `opaqueWindow` fica (não faz nada quando não há margem). A causa ainda não se sabe: o `anywhere-debug.json` passa a trazer `click.pageLine` e `click.screenLine` para a ver.
+- **Anel com nota.** Só à volta de um valor sozinho. Palavras com nota ficam coloridas e a nota aparece ao lado, sem anel. Muda o `LessonEvidence.inPlaceOp` portado do Swift, por causa do B24.
