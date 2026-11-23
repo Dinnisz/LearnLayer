@@ -577,6 +577,9 @@ export const PDFQuestionReading = {
     const groupTops = all.filter((other) => other.group === question.group).map((other) => minY(other.bounds));
     const ownEnd = wholeGroup && groupTops.length > 0 ? Math.min(...groupTops) : minY(question.bounds);
     let bottom = column.length > 0 ? Math.max(...column.map((other) => maxY(lineBox(other.labelBounds)) + 2)) : ownEnd;
+    // The last question of its column goes on through the lines right under its block: the options «(6)», «(7)» of a
+    // matching item's column B ran past the end of column A, and were left out (review of 2026-11-23, B21).
+    if (column.length === 0 && page) bottom = PDFQuestionReading.continuedDown(page, question, bottom, typical);
     // The last question ends where the paper does ("FIM", "COTAÇÕES"), not at the marking table under it.
     const end = page ? PDFQuestionReading.endMarkTop(page, top) : null;
     if (end !== null && end > bottom) bottom = end + 2;
@@ -659,6 +662,38 @@ export const PDFQuestionReading = {
       bottomEdge = PDFQuestionReading.withoutStrayBelow(question, page, left, right, top, bottomEdge, typical);
     }
     return { x: left, y: bottomEdge, width: Math.max(right - left, 20), height: Math.max(top - bottomEdge, 10) };
+  },
+
+  /**
+   * `bottom` lowered through the lines that go on right under it, in the question's columns: each less than two lines'
+   * leading from the one above, none a label, a part's heading or the page's footer.
+   */
+  continuedDown(page: PageText, question: ExamQuestion, bottom: number, typical: number): number {
+    const left = minX(question.bounds) - 6;
+    const right = maxX(question.bounds) + 6;
+    const below = linesOf(page, 0, page.text.length)
+      .filter(
+        (line) =>
+          line.text.trim() !== "" &&
+          maxY(line.bounds) <= bottom + typical &&
+          minX(line.bounds) >= left &&
+          maxX(line.bounds) <= right,
+      )
+      .sort((a, b) => maxY(b.bounds) - maxY(a.bounds));
+    let edge = bottom;
+    for (const line of below) {
+      if (midY(line.bounds) >= edge) continue;
+      if (edge - maxY(line.bounds) > typical * 1.8) break;
+      const text = line.text.trim();
+      if (
+        isPageFooter(text) ||
+        /^(?:\d+(?:\.\d+)*\.|[A-D]\.\d+\.?)\s/u.test(text) ||
+        /^(?:Part|Parte|Partie|Grupo|Group)\b/iu.test(text)
+      )
+        break;
+      edge = minY(line.bounds) - 2;
+    }
+    return edge;
   },
 
   /**
