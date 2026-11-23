@@ -1192,7 +1192,12 @@ export class QuestionSession {
   /** The progress phrase now (an English catalog key), or null once the solution is ready. */
   progressPhrase(notBefore: Parameters<typeof SolveProgress.stage>[2] = null): string | null {
     const stage = SolveProgress.stage(this.solveClock, this.now() - this.solveStartedAt, notBefore);
-    return stage === null ? null : SolveProgress.phrase(stage, this.solveClock.kind);
+    if (stage === null) return null;
+    // A reading or writing question has no equations: «Setting up the equations…» over a Portuguese item read oddly
+    // for 20 s (Mac report 2026-11-23, A3). Its passage is what is being read.
+    if (stage === "equations" && (this.solveClock.kind === "text" || this.expectsTextAnswer))
+      return "Reading the passage…";
+    return SolveProgress.phrase(stage, this.solveClock.kind);
   }
 
   private beginSolveProgress(): void {

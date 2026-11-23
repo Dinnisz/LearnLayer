@@ -810,3 +810,22 @@ describe("the passage beside a reading question", () => {
     ).toEqual(["2. Seja f…", "2.1. Calcule."]);
   });
 });
+
+describe("the progress while a reading question is solved", () => {
+  it("reads the passage, not equations (Mac report 2026-11-23, A3)", () => {
+    const { session: reading } = session(
+      question("2", "Leia o texto.\n2. Explique, com base no excerto, o sentido da expressão.", ["2"]),
+      () => answered([["2", "a"]], "Português"),
+      "Português",
+    );
+    reading.choose("solution");
+    expect(reading.progressPhrase("equations")).toBe("Reading the passage…");
+    const { session: maths } = session(
+      question("1", "1. Resolva a equação 2x + 1 = 5.", ["1"]),
+      () => answered([["1", "x = 2"]]),
+      "Matemática A",
+    );
+    maths.choose("solution");
+    expect(maths.progressPhrase("equations")).toBe("Setting up the equations…");
+  });
+});
