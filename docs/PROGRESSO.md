@@ -24,6 +24,15 @@ usado.
   demais e um erro da própria app têm mensagens próprias. Numa build de desenvolvimento, o erro fica em
   `last-error.json`.
 - **Testes:** os que leem exames reais usam `EXAMS_DIR` (por defeito `exames/`).
+- **Leitor da app:** recebe as mesmas correções do Alt-clique. A «(a)» na linha do «(1)» abre sozinha, e o recorte sobe
+  até à matemática da primeira linha. O texto das outras perguntas não muda, para as respostas guardadas continuarem a
+  servir.
+- **B12 (2.ª parte):** um bloco «fórmula» da pergunta transcrita que é quase todo texto passa a frase normal, com a
+  matemática no meio, em vez da serifa pequena do KaTeX.
+- **Verificação geral:** passei as 210 perguntas de todos os exames de `exames/` pela leitura do PDF. Não há áreas
+  estreitas, vazias ou cortadas numa fórmula, nem perguntas que levem a linha de outra.
+- **B11:** duas linhas de resposta seguidas, cheias ou pontilhadas, já ficam fora do recorte numa página feita para o
+  teste. O caso do Mac não se reproduz sem a ficha.
 
 Ainda por fazer:
 - A1 (preciso de um ⌥-clique de teste no Mac);
