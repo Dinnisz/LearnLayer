@@ -1916,3 +1916,14 @@
   background-image: linear-gradient(var(--marker-strong), var(--marker-strong));
   transition: background-image 0.45s ease-in-out;
 }
+
+/* Each line of the exam on one line of the column (PassageFit), or, when even 12 px is too wide, wrapping under a
+   hanging indent so a broken line still reads as one. */
+.stage-passage-column.one-line .stage-passage-line > span:last-child {
+  white-space: nowrap;
+}
+
+.stage-passage-column.wraps .stage-passage-line > span:last-child {
+  padding-left: 1em;
+  text-indent: -1em;
+}

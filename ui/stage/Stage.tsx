@@ -37,6 +37,7 @@ import { trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
 import { enumerationLines } from "@core/problems/enumeration";
 import { MarkerSweep, type MarkerTiming } from "@core/problems/markerSweep";
+import { PassageFit } from "@core/problems/passageFit";
 import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
@@ -1970,7 +1971,7 @@ function SolutionView({ session }: { session: QuestionSession }) {
             )}
           </div>
           {passageAtSide ? (
-            <FixedSide label={t("Source text")}>
+            <FixedSide label={t("Source text")} widen>
               <PassageColumn passage={passage!} evidence={evidence!} />
             </FixedSide>
           ) : shortWindow ? (
@@ -2020,7 +2021,17 @@ function SolutionView({ session }: { session: QuestionSession }) {
  * columns, and the content is drawn fixed on the stage where the slot was when the solution opened, so it stays still
  * while the steps scroll under the question. Placed again when the window or the columns change size, never on scroll.
  */
-function FixedSide({ label, children }: { label: string; children: React.ReactNode }) {
+function FixedSide({
+  label,
+  children,
+  widen = false,
+}: {
+  label: string;
+  children: React.ReactNode;
+  /** Take the room from the slot to the window's right edge (up to 720): a text answer's source, whose lines are
+   * long (Mac report D, point 2.6). */
+  widen?: boolean;
+}) {
   const slot = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ host: HTMLElement; style: React.CSSProperties } | null>(null);
   useLayoutEffect(() => {
@@ -2031,7 +2042,9 @@ function FixedSide({ label, children }: { label: string; children: React.ReactNo
       const scale = Number.parseFloat(getComputedStyle(host).getPropertyValue("--stage-scale")) || 1;
       // Its own place, the stage's top-right corner (as the side column before the solution), not lined up with
       // any step: only the slot's width is taken, so the steps keep the room they were laid out in.
-      const width = element.getBoundingClientRect().width / scale;
+      const box = element.getBoundingClientRect();
+      const reach = (host.getBoundingClientRect().right - box.left) / scale - 28;
+      const width = widen ? Math.max(box.width / scale, Math.min(720, reach)) : box.width / scale;
       setPlace({ host, style: { width, maxHeight: window.innerHeight / scale - 56 } });
     };
     measure();
@@ -2042,7 +2055,7 @@ function FixedSide({ label, children }: { label: string; children: React.ReactNo
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [widen]);
   return (
     <>
       <div ref={slot} className="stage-formulas stage-side-slot" aria-hidden="true" />
@@ -2552,6 +2565,16 @@ function StepFormula({
  * The whole source in its column starts at the lines the answer quotes, with two lines above them: it began at line 1,
  * and the cited lines 11–16 sat out of sight (Mac report D, point 2.7). Only the column's own scroller moves.
  */
+let measuring: CanvasRenderingContext2D | null = null;
+
+/** The width of the widest of `lines` set at `size` px in the stage's text face. */
+function widestLine(lines: readonly string[], size: number): number {
+  measuring ??= document.createElement("canvas").getContext("2d");
+  if (!measuring) return 0;
+  measuring.font = `${size}px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif`;
+  return Math.max(0, ...lines.map((line) => measuring!.measureText(line).width));
+}
+
 const placedColumns = new WeakSet<HTMLElement>();
 
 function scrollToFirstQuote(column: HTMLElement | null) {
@@ -2593,6 +2616,13 @@ function PassageColumn({
   evidence: NonNullable<QuestionSession["evidenceAnswer"]>;
 }) {
   const characters = Array.from(passage.chunk.text);
+  // One line of the exam on one line here: the text set smaller to fit the column, down to 12 px; past that it wraps
+  // under a hanging indent (each ~95-character line broke in two at 15 px; Mac report D, point 2.6).
+  const [holder, columnWidth] = useWidth<HTMLDivElement>();
+  const fit = useMemo(() => {
+    const longest = widestLine(passage.chunk.text.split("\n"), 15);
+    return PassageFit.size(longest, columnWidth - 26);
+  }, [passage.chunk.text, columnWidth]);
   // The key points are numbered in the order they are listed (`evidence.located`).
   const numberOf = new Map(evidence.located.map((item, position) => [item.index, position + 1]));
   const markers = new Map(passage.chunk.markers.map((marker) => [marker.offset, marker.number]));
@@ -2655,9 +2685,15 @@ function PassageColumn({
   push(characters.slice(at).join(""), null, "end");
   flush(lines.length);
   return (
-    <section className="stage-passage-column" ref={scrollToFirstQuote}>
-      {lines}
-    </section>
+    <div ref={holder}>
+      <section
+        className={`stage-passage-column${fit.wraps ? " wraps" : " one-line"}`}
+        style={{ fontSize: fit.size, lineHeight: `${Math.round(fit.size * 1.47)}px` }}
+        ref={scrollToFirstQuote}
+      >
+        {lines}
+      </section>
+    </div>
   );
 }
 
