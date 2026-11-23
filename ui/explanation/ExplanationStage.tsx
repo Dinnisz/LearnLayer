@@ -342,7 +342,7 @@ export function ExplanationStage({
               )}
               {session.canExplainBetter && (
                 <button type="button" onClick={() => session.explainBetter()}>
-                  {t("Explain Better")}
+                  {t("I still don’t get it")}
                 </button>
               )}
             </footer>

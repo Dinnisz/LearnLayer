@@ -552,3 +552,15 @@ Ramo `fix/melhorias-2026-11-22`, a partir do `main` em f1d45e5.
 - **Continuação de coluna.** A última pergunta de uma coluna desce pelas linhas logo abaixo (cada uma a menos de 1,8 linhas da anterior) até a uma etiqueta, um cabeçalho de parte ou um rodapé.
 - **A1.** O `opaqueWindow` fica (não faz nada quando não há margem). A causa ainda não se sabe: o `anywhere-debug.json` passa a trazer `click.pageLine` e `click.screenLine` para a ver.
 - **Anel com nota.** Só à volta de um valor sozinho. Palavras com nota ficam coloridas e a nota aparece ao lado, sem anel. Muda o `LessonEvidence.inPlaceOp` portado do Swift, por causa do B24.
+
+## 2026-11-23 (noite) — Menos botões na resolução (conselho pedido pelo Dinis)
+
+Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botões a mais, já com a mascote. Escolha:
+- **Dois ou três de cada vez, um nome por ideia.** Em «Dica»: «Mais ajuda» (passo seguinte; no fim, a resolução toda) e «Deixa-me tentar». Em «Deixa-me tentar»: «Dica» e «Mostra a resolução». Com a resolução à vista: «Explica-me» por baixo da resposta, e no rodapé «Não percebi» e «Tentar um parecido». A «Dica» e o «Deixa-me tentar» saem quando a resposta já está à vista.
+- **«Não percebi» substitui «Explain» e «Explain Better».** Faz o mesmo que o «Explica melhor» fazia (`solveWithStrongerModel`): primeiro um modelo barato, só no segundo toque o forte. Também no explicador de fórmulas.
+- **«Mostra a resolução» em todas as disciplinas** (deixa de haver «Mostra a explicação»).
+- **Desenhar, gráfico e formas de onda** passam a ícones pequenos no fim da linha, com o nome ao passar o rato e para o leitor de ecrã.
+- **«Deixa-me tentar» só aparece no rodapé onde a app consegue verificar** (`offersTry`). No menu 1–4 fica, para as teclas não mudarem.
+- **«Tentar um parecido»** aparece com a resolução à vista ou depois de uma resposta certa.
+- **B8.** Enquanto o aluno não viu a resolução nem a resposta, o contexto do «Pergunta sobre este exercício» leva uma instrução para não dar a resposta (`TextHelpContext.withheldAnswer`). É um acrescento do Windows e não um literal do Swift. O prompt v5 fica igual.
+- O Blue continua a ser um atalho e a reagir. Nenhuma ação fica só dentro da mascote.

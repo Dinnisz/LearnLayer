@@ -709,6 +709,14 @@ export class QuestionSession {
   }
 
   /**
+   * «Let me try» is offered in the footer: until the answer is known it may be checkable; once it is, only when the app
+   * can check what the student types (council of 2026-11-23: a button that can only say «I can't check this» is gone).
+   */
+  get offersTry(): boolean {
+    return this.part === null || this.canTry;
+  }
+
+  /**
    * A matching item's answer with each option's words beside its number, from the question's table of options:
    * «(a) 3, mortalidade; (b) 2, explosão demográfica…», not «(a) -- (3)» (review of 2026-11-23, B22). Null for any other
    * answer, or when the options can't be read.
@@ -2306,6 +2314,19 @@ ${part.label}`,
     if ((this.mode !== "hint" && this.mode !== "solution") || !this.hasMoreSolution) return;
     this.revealedSteps += 1;
     this.changed();
+  }
+
+  /**
+   * «More help» (council of 2026-11-23): one way up the help ladder. From a hint, the next step; once every step and the
+   * answer are out, the whole solution.
+   */
+  moreHelp(): void {
+    if (this.mode !== "hint") {
+      this.showFirstStep();
+      return;
+    }
+    if (this.hasMoreSolution) this.nextStep();
+    else this.choose("solution");
   }
 
   /** The stepped solution, stopped on the first card. */

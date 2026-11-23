@@ -602,6 +602,57 @@ describe("QuestionSession cascade", () => {
   });
 });
 
+describe("QuestionSession help ladder (council of 2026-11-23)", () => {
+  const statement = "Um carro parte com v0 = 12 m/s e acelera com a = 2 m/s² durante t = 5 s.";
+  const solution = () =>
+    decodeProblemSolution({
+      subject: "Física",
+      parts: [
+        {
+          label: "1",
+          asks: "Calcule a velocidade final.",
+          hint: "Use v = v0 + a t.",
+          answer: { text: "22 m/s", expression: "12 + 2*5" },
+          cards: [
+            { title: "Dados", note: "Os dados.", latex: "" },
+            { title: "Velocidade", note: "Somar.", latex: "v = 12 + 2 \\cdot 5 = 22" },
+          ],
+        },
+      ],
+    });
+
+  it("climbs from the hint, step by step, to the whole solution", async () => {
+    const { session: open } = session(question("1", statement, ["1"]), solution, "Física");
+    open.moreHelp();
+    expect(open.mode).toBe("hint");
+    await until(() => open.state.kind === "ready");
+    const steps = open.revealedSteps;
+    open.moreHelp();
+    expect(open.revealedSteps).toBe(steps + 1);
+    while (open.hasMoreSolution) open.moreHelp();
+    expect(open.mode).toBe("hint");
+    open.moreHelp();
+    expect(open.mode).toBe("solution");
+  });
+
+  it("offers «Let me try» only where the answer can be checked", async () => {
+    const checkable = session(question("1", statement, ["1"]), solution, "Física").session;
+    expect(checkable.offersTry).toBe(true);
+    checkable.choose("hint");
+    await until(() => checkable.state.kind === "ready");
+    expect(checkable.offersTry).toBe(true);
+
+    const essay = session(
+      question("1", "Explique a tese do autor.", ["1"]),
+      () => answered([["1", "O autor defende que…"]], "Filosofia"),
+      "Filosofia",
+    ).session;
+    essay.choose("hint");
+    await until(() => essay.state.kind === "ready");
+    expect(essay.offersTry).toBe(false);
+  });
+});
+
 describe("QuestionSession similar question", () => {
   it("writes the numbers in, works out the answer from the verified formula, and checks the student's", async () => {
     const reply = JSON.stringify({

@@ -110,6 +110,9 @@ const shapes: Record<string, readonly string[]> = {
   ],
   network: [ring(12, 12, 9), "M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9s-1.2 6.5-3.8 9c-2.6-2.5-3.8-5.5-3.8-9S9.4 5.5 12 3z"],
   waveform: ["M4.5 10.5v3M8 7.5v9M11.5 4.5v15M15 8v8M18.5 10v4"],
+  // The figure's tools in the stage's footer (council of 2026-11-23): draw it, and the graph.
+  "pencil.and.scribble": ["M14.5 4.5l3 3L9 16H6v-3z", "M12.5 6.5l3 3", "M4 20c2.5-1.6 4.5-1.6 6 0s3.5 1.6 6 0"],
+  "chart.xyaxis.line": ["M4 4v16h16", "M7 15.5c2-4.5 3.8-6.5 5.5-6.5s2.6 3 4 3 1.8-1.4 2.5-3"],
   "lock.doc": [document, "M9.5 13.5h5v4h-5zM10.5 13.5V12a1.5 1.5 0 0 1 3 0v1.5"],
   "backward.frame.fill": ["F:M18 6v12l-9-6z", "M6.5 6v12"],
   "forward.frame.fill": ["F:M6 6v12l9-6z", "M17.5 6v12"],
