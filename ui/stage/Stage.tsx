@@ -100,7 +100,7 @@ import { questionPlan, useVoiceTutor, useVoiceState, VoiceContext, type VoiceSta
 import { VoiceFormulaView } from "../voice/VoiceFormulaView";
 import { VoiceFormula } from "@core/voice/voiceFormula";
 import { onIslandCommand, publishIsland } from "../island";
-import { showMain } from "../native";
+import { dataFiles, showMain } from "../native";
 import type { ReaderDocument } from "../reader/readerDocument";
 import { stageInk } from "./stageInk";
 import { PageInk } from "@core/pdf/pageInk";
@@ -1684,6 +1684,41 @@ function ModeView({ session, extrasAtSide = false }: { session: QuestionSession;
   );
 }
 
+/**
+ * A solve that failed: what the student is told, and the way on. A development build also writes the error itself to
+ * `last-error.json`: any exception that isn't the model's reads «Couldn't reach LearnLayer», and a live test showed
+ * that twice with the server up (live test 2026-11-23).
+ */
+function FailedView({ session, error }: { session: QuestionSession; error: unknown }) {
+  const t = useT();
+  const message = failureMessage(error);
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const detail =
+      error instanceof Error ? { name: error.name, message: error.message, stack: error.stack ?? null } : { error };
+    const failure = (error as { failure?: unknown } | null)?.failure ?? null;
+    void dataFiles.write(
+      "last-error.json",
+      JSON.stringify({ at: new Date().toISOString(), label: session.question.label, failure, ...detail }, null, 2),
+    );
+  }, [error, session]);
+  return (
+    <div className="stage-notice" role="alert">
+      <p>{t(message.key, ...message.args)}</p>
+      {offersUpgrade(error) ? (
+        <button type="button" className="stage-button" onClick={() => void showMain("plan")}>
+          {t("Upgrade")}
+        </button>
+      ) : (
+        <button type="button" className="stage-button" onClick={() => void session.load()}>
+          {t("Try Again")}
+        </button>
+      )}
+      <Actions session={session} />
+    </div>
+  );
+}
+
 function ModeContent({ session }: { session: QuestionSession }) {
   const t = useT();
   const state = session.state;
@@ -1699,24 +1734,7 @@ function ModeContent({ session }: { session: QuestionSession }) {
       </div>
     );
   }
-  if (state.kind === "failed") {
-    const message = failureMessage(state.error);
-    return (
-      <div className="stage-notice" role="alert">
-        <p>{t(message.key, ...message.args)}</p>
-        {offersUpgrade(state.error) ? (
-          <button type="button" className="stage-button" onClick={() => void showMain("plan")}>
-            {t("Upgrade")}
-          </button>
-        ) : (
-          <button type="button" className="stage-button" onClick={() => void session.load()}>
-            {t("Try Again")}
-          </button>
-        )}
-        <Actions session={session} />
-      </div>
-    );
-  }
+  if (state.kind === "failed") return <FailedView session={session} error={state.error} />;
   switch (session.mode) {
     case "hint":
       return <HintView session={session} />;
