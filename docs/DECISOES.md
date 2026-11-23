@@ -529,4 +529,4 @@ Ramo `fix/melhorias-2026-11-22`, a partir do `main` em f1d45e5.
 - **Texto de apoio.** A coluna abre nas linhas citadas. Ocupa o espaço até à borda da janela (até 720 px) e ajusta o tamanho da letra para cada linha do exame caber numa linha (no mínimo 12 px; abaixo disso parte com recuo).
 - **Instruções para outro computador** em `COMO-COMECAR.txt`.
 - **Medido ao vivo:** o primeiro Alt-clique num PDF já decide em 0,4 s (antes 4 s). A pista da MatA 2.2 continua a demorar ~45 s, porque o campo `hint` vem no fim da resposta do modelo; mudar isso é mudar a ordem do prompt.
-- **Por ver:** enquanto a resposta não estava confirmada, apareceu por momentos um gráfico de f com f(0) ≈ 6 (f(0) = 4 − e³ ≈ −16). Lido do texto, a função dá o valor certo; a origem deste desenho ainda não foi encontrada.
+- **Esboço com valores inventados.** Quando o texto do PDF vem achatado, a app desenhava o esboço genérico do Mac («f(0) ≈ 6») em vez de f. Agora lê f da pergunta transcrita pelo modelo antes de recorrer ao esboço, e a função do enunciado não passa pelo filtro de sinal de um passo (`questionSession.graph`, com teste).
