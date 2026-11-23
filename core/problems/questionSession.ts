@@ -263,15 +263,19 @@ export const QuestionSessionRules = {
    * question. The passage beside Filosofia 13 showed questions 14 and 15 under the text (Mac report 2026-11-23, B20).
    */
   ownLines(question: { label: string; groupText: string; groupLabels: readonly string[] }): string[] {
-    const others = question.groupLabels.filter(
-      (label) => label !== question.label && !question.label.startsWith(label),
-    );
+    // A stem is the clicked label's own prefix up to a point («2» for «2.1»), never a number that merely starts it
+    // («1» for «13»).
+    const bare = (label: string) => label.replace(/\.$/u, "");
+    const own = bare(question.label);
+    const others = question.groupLabels.filter((label) => bare(label) !== own && !own.startsWith(bare(label) + "."));
+    // A question starts with its number and the mark after it («5.», «5)»), then words. A number alone, or one with
+    // words but no mark («5», «10», «5 que vivia»), is a passage's line number: taken for question 5, it hid the rest
+    // of the text (review of 2026-11-23, B20).
     const starts = (line: string, label: string) => {
-      const plain = label.replace(/\.$/u, "");
       const trimmed = line.trimStart();
+      const plain = bare(label);
       if (!trimmed.startsWith(plain)) return false;
-      const after = trimmed.slice(plain.length);
-      return after === "" || /^\.?(?:\s|$)/u.test(after);
+      return /^[.)](?:\s+\S|$)/u.test(trimmed.slice(plain.length));
     };
     let inOther = false;
     return question.groupText.split("\n").filter((line) => {

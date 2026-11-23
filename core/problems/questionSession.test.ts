@@ -809,6 +809,37 @@ describe("the passage beside a reading question", () => {
       }),
     ).toEqual(["2. Seja f…", "2.1. Calcule."]);
   });
+
+  it("keeps a passage's line numbers, even when a question has that number (review of 2026-11-23)", () => {
+    const groupText = [
+      "Leia o texto.",
+      "Era uma vez um homem",
+      "5",
+      "que vivia no campo",
+      "10",
+      "Ao fim do dia descansava.",
+      "1. Explique…",
+      "3. Caracterize o homem.",
+      "5. Refira o tema.",
+    ].join("\n");
+    expect(QuestionSessionRules.ownLines({ label: "3.", groupLabels: ["1.", "3.", "5."], groupText })).toEqual([
+      "Leia o texto.",
+      "Era uma vez um homem",
+      "5",
+      "que vivia no campo",
+      "10",
+      "Ao fim do dia descansava.",
+      "3. Caracterize o homem.",
+    ]);
+    // «1» is not the stem of «13».
+    expect(
+      QuestionSessionRules.ownLines({
+        label: "13",
+        groupLabels: ["1", "13"],
+        groupText: "1. Leia.\nTexto.\n13. Explique.",
+      }),
+    ).toEqual(["13. Explique."]);
+  });
 });
 
 describe("the progress while a reading question is solved", () => {
