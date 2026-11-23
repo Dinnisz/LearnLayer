@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { proseFromTextHeavyLatex } from "./formulaProse";
+
+describe("a formula that is mostly words (Mac report 2026-11-23, B12)", () => {
+  it("is written back as a sentence with its maths inline", () => {
+    expect(
+      proseFromTextHeavyLatex(
+        String.raw`\text{Adicionou-se uma solução de ácido clorídrico a } 3{,}0\,\text{dm}^3 \text{ de uma solução de hidróxido de sódio.}`,
+      ),
+    ).toBe(
+      String.raw`Adicionou-se uma solução de ácido clorídrico a $3{,}0$ dm$^3$ de uma solução de hidróxido de sódio.`,
+    );
+  });
+
+  it("is left alone when the maths outweighs the words", () => {
+    expect(proseFromTextHeavyLatex(String.raw`f(x) = \frac{e^{x-3} - 1}{x^2 - 9} \text{ se } x > 3`)).toBeNull();
+    expect(proseFromTextHeavyLatex(String.raw`v = \frac{d}{t}`)).toBeNull();
+  });
+});

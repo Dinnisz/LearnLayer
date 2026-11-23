@@ -35,3 +35,37 @@ export function isWordFormula(latex: string): boolean {
   if (/\\(?:frac|dfrac|tfrac|sqrt|int|sum|lim|begin)|[\^_]/u.test(latex)) return false;
   return (latexToUnicode(latex).match(/\p{L}{4,}/gu) ?? []).length >= 3;
 }
+
+/**
+ * A «formula» that is mostly words in `\text{…}` («\text{Adicionou-se … a } 3{,}0\,\text{dm}^3 \text{ de …}»),
+ * written back as a sentence with its maths between `$…$`, so it reads in the text's font: the FQA 2026 5.1 statement
+ * came out in KaTeX's small serif, beside questions set in sans (Mac report 2026-11-23, B12). Null when the maths
+ * outweighs the words.
+ */
+export function proseFromTextHeavyLatex(latex: string): string | null {
+  const pieces: { text: boolean; value: string }[] = [];
+  let at = 0;
+  for (const match of latex.matchAll(/\\(?:text|textrm|mbox)\{([^{}]*)\}/gu)) {
+    if (match.index > at) pieces.push({ text: false, value: latex.slice(at, match.index) });
+    pieces.push({ text: true, value: match[1]! });
+    at = match.index + match[0].length;
+  }
+  if (at < latex.length) pieces.push({ text: false, value: latex.slice(at) });
+  const length = (text: boolean) =>
+    pieces.filter((piece) => piece.text === text).reduce((sum, piece) => sum + piece.value.trim().length, 0);
+  const words = length(true);
+  if (words < 20 || words < length(false) * 1.5) return null;
+  return pieces
+    .map((piece) => {
+      if (piece.text) return piece.value;
+      const space = /^(?:\s|\\[,;: ]|~)+$/u;
+      const lead = /^(?:\s|\\[,;: ]|~)+/u.exec(piece.value)?.[0] ?? "";
+      const trail = /(?:\s|\\[,;: ]|~)+$/u.exec(piece.value)?.[0] ?? "";
+      if (space.test(piece.value) || piece.value === "") return piece.value === "" ? "" : " ";
+      const math = piece.value.slice(lead.length, piece.value.length - trail.length);
+      return `${lead ? " " : ""}$${math}$${trail ? " " : ""}`;
+    })
+    .join("")
+    .replace(/\s{2,}/gu, " ")
+    .trim();
+}

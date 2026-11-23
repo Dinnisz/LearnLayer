@@ -33,7 +33,7 @@ import { SpeechMarkLayout } from "@core/voice/speechMarkLayout";
 import { ExamNotation } from "@core/math/examNotation";
 import { uprightOptionLetter, uprightUnits } from "@core/math/units";
 import { signAfterWords, uprightProse } from "@core/math/proseInLatex";
-import { isWordFormula, trailingProse } from "@core/math/formulaProse";
+import { isWordFormula, proseFromTextHeavyLatex, trailingProse } from "@core/math/formulaProse";
 import { readableOperators } from "@core/math/operators";
 import { enumerationLines } from "@core/problems/enumeration";
 import { MarkerSweep, type MarkerTiming } from "@core/problems/markerSweep";
@@ -3779,7 +3779,10 @@ function TypesetQuestion({
         if (text.trim() === "") return null;
         return (
           <div key={index} data-typeset-block={index} data-kind={block.type}>
-            {block.type === "formula" ? (
+            {block.type === "formula" && proseFromTextHeavyLatex(text) !== null ? (
+              // Mostly words: a sentence in the text's font, its maths inline (`proseFromTextHeavyLatex`).
+              <MathText text={proseFromTextHeavyLatex(text)!} />
+            ) : block.type === "formula" ? (
               <MathView latex={text} display className="stage-typeset-formula" />
             ) : (
               <MarkupText text={text} />
