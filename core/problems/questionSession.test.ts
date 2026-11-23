@@ -913,3 +913,26 @@ describe("an attempt typed before an answer that never comes", () => {
     expect(attempt.attemptResult).toBe("unverifiable");
   });
 });
+
+describe("an answer to a sister item", () => {
+  it("is never shown as the clicked item's (review of 2026-11-23, C1)", async () => {
+    const { session: shown, calls } = session(
+      question(
+        "5.2",
+        "5. Uma solução aquosa…\n5.2. O valor de pH lido no medidor é",
+        ["5.2"],
+        "5.2. O valor de pH lido no medidor é",
+        "5",
+      ),
+      () => answered([["5.1", "V = 9,5 × 10² dm³"]], "Física e Química A"),
+      "Física e Química A",
+    );
+    shown.choose("solution");
+    await until(() => shown.state.kind === "ready" && calls.solves >= 2 && !shown.isConfirming);
+    expect(calls.solves).toBe(2);
+    expect(shown.part).toBeNull();
+    expect(QuestionSessionRules.isSisterItem("5.1", "5.2")).toBe(true);
+    expect(QuestionSessionRules.isSisterItem("5", "5.2")).toBe(false);
+    expect(QuestionSessionRules.isSisterItem("(a)", "5.2")).toBe(false);
+  });
+});

@@ -323,7 +323,21 @@ export const QuestionSessionRules = {
       const match = solution.parts.find((part) => plainLabel(part.label) === sub);
       if (match) return match;
     }
-    return allowsCombined && solution.parts.length === 1 ? solution.parts[0]! : null;
+    if (!allowsCombined || solution.parts.length !== 1) return null;
+    // A lone answer to a sister item is not this one's: FQA 2026 5.2, read without its options, came back as 5.1's
+    // neutralisation, shown under 5.2 (review of 2026-11-23, C1).
+    const lone = solution.parts[0]!;
+    return QuestionSessionRules.isSisterItem(lone.label, label) ? null : lone;
+  },
+
+  /** «5.1» against «5.2»: two numbered items of one group, neither the other's stem. */
+  isSisterItem(answered: string, asked: string): boolean {
+    const item = /^\s*(\d+(?:\.\d+)+)\.?\s*$/u;
+    const a = item.exec(answered)?.[1];
+    const b = item.exec(asked)?.[1];
+    if (!a || !b || a === b) return false;
+    const stemOf = (label: string) => label.slice(0, label.lastIndexOf("."));
+    return stemOf(a) === stemOf(b);
   },
 
   /** Whether a group's answer has a part of its own for `label`. */
@@ -1087,6 +1101,12 @@ export class QuestionSession {
       this.isConfirmed = false;
     // An answer or a figure's point that states another value than its own step works out (`ValueAgreement`).
     if (QuestionSessionRules.valuesDisagree(solution)) this.isConfirmed = false;
+    // An answer with no part for the item clicked (only its sister's): the stronger model reads it again.
+    if (
+      solution.parts.length > 0 &&
+      QuestionSessionRules.part(this.question.label, solution, this.question.groupLabels, true) === null
+    )
+      this.isConfirmed = false;
     // An answer whose sentence says the opposite of its own variation table (`VariationAgreement`).
     if (
       solution.parts.some(

@@ -1939,6 +1939,19 @@ function SolutionView({ session }: { session: QuestionSession }) {
     return () => controller.abort();
   }, [session, part, session.solutionKey]);
 
+  if (solution && !part && session.state.kind === "ready" && !session.isConfirming) {
+    // The answer that came was for another item (5.1 for 5.2): never shown under this one (review of 2026-11-23, C1).
+    return (
+      <div className="stage-panel">
+        <p className="stage-asks">
+          {t(
+            "The answer that came was for another item, so it isn’t shown. Bring the whole question into view and click it again.",
+          )}
+        </p>
+        <Actions session={session} />
+      </div>
+    );
+  }
   if (!part || !solution) {
     // A text answer shows its passage at once, while the answer comes.
     return (
