@@ -108,6 +108,12 @@ export const QuestionBand = {
   isOption: (text: string) => optionPattern.test(text),
   isSection: (text: string) => sectionPattern.test(text),
   isFooter: (text: string) => footerPattern.test(text),
+  /**
+   * A line that ends announcing a formula set apart under it: «…é dado, em função de j, por», «definida por:», «is
+   * given by», «the following:». The question goes on past that formula (Mac report 2026-11-23, C3).
+   */
+  announcesFormula: (text: string) =>
+    /(?:\b(?:por|pela|pelo|seguinte|seguintes|by|following)|:)\s*[.:]?\s*$/iu.test(text.trim()),
 
   /** The question's number in its label ("Questão 4" → 4, "I.2)" → 2). */
   number(label: string | null | undefined): number | null {

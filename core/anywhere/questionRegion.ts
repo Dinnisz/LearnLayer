@@ -434,6 +434,45 @@ export const QuestionLocator = {
       // The last question of a page runs to its last ink: a wide gap (a figure's rows) does not end it.
       bottom = ink.blockBottom(from, (band === null ? 2.5 : 6) * lineHeight, span);
     }
+    // With no label in sight, a block whose text ends announcing a formula («…é dado, em função de j, por») goes on
+    // past the formula set apart under it, and a block under one that ends so begins above it: the question was cut in
+    // two at its centred formula, and each half got its own wrong answer (Mac report 2026-11-23, C3).
+    if (band === null) {
+      const gap = 2.5 * lineHeight;
+      const textIn = (from: number, to: number) =>
+        lines.filter(
+          (line) => midY(line.rect) >= from && midY(line.rect) <= to && minX(line.rect) >= left - lineHeight,
+        );
+      const last = textIn(top, bottom).pop();
+      if (last && QuestionBand.announcesFormula(last.text) && bottom < size.height - 2) {
+        // The formula's block, then the text that follows it, unless that is a new question.
+        const below = (from: number) =>
+          lines
+            .filter((line) => minY(line.rect) > from && minX(line.rect) >= left - lineHeight)
+            .sort((a, b) => minY(a.rect) - minY(b.rect))[0];
+        const formula = below(bottom);
+        if (formula && QuestionBand.label(formula.text) === null && minY(formula.rect) - bottom < 3 * gap) {
+          const formulaBottom = Math.max(bottom, ink.blockBottom(midY(formula.rect), gap, span));
+          bottom = formulaBottom;
+          const next = below(formulaBottom);
+          if (next && QuestionBand.label(next.text) === null && minY(next.rect) - formulaBottom < 3 * gap)
+            bottom = Math.max(bottom, ink.blockBottom(midY(next.rect), gap, span));
+        }
+      }
+      // Above: the formula's own lines (read as stray symbols) may sit between, so any line just above that announces
+      // one counts; a labelled one is where the question starts.
+      for (let round = 0; round < 2; round += 1) {
+        const above = textIn(Math.max(0, top - 2 * gap - 8 * lineHeight), top - 1)
+          .filter((line) => QuestionBand.announcesFormula(line.text))
+          .pop();
+        if (!above) break;
+        if (QuestionBand.label(above.text) !== null) {
+          top = Math.min(top, minY(above.rect) - lineHeight * 0.4);
+          break;
+        }
+        top = Math.min(top, ink.blockTop(midY(above.rect), gap, span));
+      }
+    }
     if (footerTop !== null && footerTop > p.y) bottom = Math.min(bottom, footerTop - lineHeight * 0.3);
     bottom = Math.max(bottom, Math.min(size.height, p.y + lineHeight));
     top = Math.max(0, Math.min(top, p.y - lineHeight));
