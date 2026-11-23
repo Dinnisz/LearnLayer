@@ -4,6 +4,7 @@
 // Não") or a LaTeX line typeset.
 
 import { isProsePlain, latexToUnicode, undoubledCommands } from "../math/latexText";
+import { NoteMath } from "../math/noteMath";
 
 const trimSpaces = (text: string) => text.replace(/^[ \t]+|[ \t]+$/gu, "");
 const isLetter = (ch: string | undefined) => ch !== undefined && /^\p{L}$/u.test(ch);
@@ -104,6 +105,15 @@ export type AnswerPiece = { kind: "prose"; line: string } | { kind: "latex"; lin
 
 const prose = (line: string): AnswerPiece => ({ kind: "prose", line });
 const latexPiece = (line: string): AnswerPiece => ({ kind: "latex", line });
+
+/**
+ * An answer's line with words in it: set in the text's font, its maths composed where it stands. «decrescente em
+ * ]−∞, 0]» came out whole in the maths' italic, beside a line set upright (review of 2026-11-23, B4).
+ */
+export function answerLineHasWords(line: string): boolean {
+  if (AnswerTextLayout.isProseLine(line)) return true;
+  return NoteMath.pieces(line).some((piece) => !piece.isMath && /\p{L}{3,}/u.test(piece.text));
+}
 
 export const AnswerTextLayout = {
   /** Breaks one answer string into display pieces. Splits on `;`, on part labels such as `(a)`, and before

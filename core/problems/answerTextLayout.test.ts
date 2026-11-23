@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { latexToUnicode, undoubledCommands } from "../math/latexText";
-import { AnswerLines, AnswerTextLayout, type AnswerPiece } from "./answerTextLayout";
+import { AnswerLines, AnswerTextLayout, answerLineHasWords, type AnswerPiece } from "./answerTextLayout";
 
 const proseLines = (pieces: AnswerPiece[]) => pieces.filter((piece) => piece.kind === "prose").map((p) => p.line);
 const latexLines = (pieces: AnswerPiece[]) => pieces.filter((piece) => piece.kind === "latex").map((p) => p.line);
@@ -117,5 +117,14 @@ describe("a plain answer that is one formula", () => {
         laidOut(text).map((piece) => piece.kind),
         text,
       ).not.toContain("latex");
+  });
+});
+
+describe("an answer's line with words in it (review of 2026-11-23, B4)", () => {
+  it("is set as text, its maths composed", () => {
+    expect(answerLineHasWords("decrescente em ]−∞,0]")).toBe(true);
+    expect(answerLineHasWords("f decrescente em ]−∞,0]")).toBe(true);
+    expect(answerLineHasWords("x = 2")).toBe(false);
+    expect(answerLineHasWords("4 − e³")).toBe(false);
   });
 });

@@ -41,7 +41,7 @@ import { PassageFit } from "@core/problems/passageFit";
 import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
-import { AnswerLines, AnswerTextLayout } from "@core/problems/answerTextLayout";
+import { AnswerLines, AnswerTextLayout, answerLineHasWords } from "@core/problems/answerTextLayout";
 import { PlaceholderMath } from "@core/problems/placeholderMath";
 import { LessonEvidence } from "@core/lesson/lessonEvidence";
 import { Variant } from "@core/problems/problemVariant";
@@ -2412,12 +2412,9 @@ function AnswerBox({
                 display
               />
             ) : (
-              <div
-                key={index}
-                className={`stage-answer-line${AnswerTextLayout.isProseLine(piece.line) ? " prose" : ""}`}
-              >
+              <div key={index} className={`stage-answer-line${answerLineHasWords(piece.line) ? " prose" : ""}`}>
                 {/* A sentence with maths in it («… para g(x) = f(x) + x») composes that maths, as a step's note does. */}
-                {AnswerTextLayout.isProseLine(piece.line) && !piece.line.includes("$") ? (
+                {answerLineHasWords(piece.line) && !piece.line.includes("$") ? (
                   <NoteText text={piece.line} />
                 ) : (
                   <MathText text={piece.line} />
