@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { questionScale } from "./questionScale";
+import { cropLayout, questionScale } from "./questionScale";
 
 // A question set in 10 pt body text, 400 pt wide and 200 pt tall on its page, on a 956 pt stage.
 const base = { body: 10, fits: 3, height: 200, available: 956 };
@@ -46,5 +46,16 @@ describe("questionScale (Stage.init)", () => {
       compactWindow: true,
     });
     expect(scale).toBeCloseTo(0.68);
+  });
+});
+
+describe("the lifted crops", () => {
+  it("keep a part's indent under its statement (review of 2026-11-23)", () => {
+    const layout = cropLayout([
+      { x: 54, width: 460 },
+      { x: 84, width: 430 },
+    ]);
+    expect(layout.indents).toEqual([0, 30]);
+    expect(layout.span).toBe(460);
   });
 });

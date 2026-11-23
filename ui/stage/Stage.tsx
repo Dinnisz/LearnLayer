@@ -16,7 +16,7 @@ import {
 import { createPortal } from "react-dom";
 import { failureMessage, offersUpgrade } from "@core/ai/modelClient";
 import { compactStageHeight, FitToHeight, stageFitFloor } from "./FitToHeight";
-import { questionScale, StageGeometry } from "./questionScale";
+import { cropLayout, questionScale, StageGeometry } from "./questionScale";
 import { ExplanationLayout } from "@core/problems/explanationLayout";
 import { LatexText, latexToUnicode } from "@core/math/latexText";
 import { quoteRects } from "./typesetUnderlines";
@@ -878,7 +878,9 @@ function QuestionCrop({
   // Sized by its letters (QuestionOverlay's Stage): body text at 17 pt while it is read, 14 pt after «Solution»,
   // never wider than the column nor taller than its share of the window. One scale for both crops.
   const body = useMemo(() => (page ? bodyFontSize(page, question.bounds) : 11), [page, question]);
-  const widest = Math.max(...regions.map((region) => region.width));
+  // The crops keep their places across the page (`cropLayout`): a part indented under its statement stays indented.
+  const layout = cropLayout(regions);
+  const widest = layout.span;
   const tall = regions.reduce((sum, region) => sum + region.height, 0);
   const panel = useContext(PanelHeight).height;
   const available = stageHeight();
@@ -909,6 +911,7 @@ function QuestionCrop({
           document={document}
           pageIndex={opened.pageIndex}
           region={region}
+          indent={layout.indents[index] ?? 0}
           scale={scale}
           ready={width > 0}
           page={page}
@@ -926,6 +929,7 @@ function CropPiece({
   document,
   pageIndex,
   region,
+  indent = 0,
   scale,
   ready,
   page,
@@ -937,6 +941,8 @@ function CropPiece({
   document: ReaderDocument;
   pageIndex: number;
   region: Rect;
+  /** How far right of the leftmost crop this one starts on the page, in page points. */
+  indent?: number;
   scale: number;
   ready: boolean;
   page: PageText | null;
@@ -1065,7 +1071,7 @@ function CropPiece({
     <div
       className="stage-crop"
       ref={cropElement}
-      style={{ width: region.width * scale, height: region.height * scale }}
+      style={{ width: region.width * scale, height: region.height * scale, marginLeft: indent * scale }}
     >
       <canvas
         ref={canvas}

@@ -43,3 +43,15 @@ export function questionScale({
   }
   return scale;
 }
+
+/**
+ * The lifted crops laid out as on the page: each one's indent from the leftmost (in page points), and the width they
+ * span together. A part indented under its statement stays indented (review of 2026-11-23: «(b)» came out under
+ * «(1)», as if the lines had been set again).
+ */
+export function cropLayout(regions: readonly { x: number; width: number }[]): { indents: number[]; span: number } {
+  if (regions.length === 0) return { indents: [], span: 0 };
+  const leftmost = Math.min(...regions.map((region) => region.x));
+  const rightmost = Math.max(...regions.map((region) => region.x + region.width));
+  return { indents: regions.map((region) => region.x - leftmost), span: rightmost - leftmost };
+}
