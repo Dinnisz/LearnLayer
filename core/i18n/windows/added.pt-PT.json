@@ -57,5 +57,6 @@
   "I can’t check this one; compare with the solution.": "Não consigo verificar esta; compara com a resolução.",
   "Type the letter of your option (%@).": "Escreve a letra da tua opção (%@).",
   "It isn’t %@. Look at the options again, or ask for a hint.": "Não é a %@. Volta a ver as opções ou pede uma pista.",
-  "There’s no question here. Click on the question itself.": "Não há aqui uma pergunta. Clica na própria pergunta."
+  "There’s no question here. Click on the question itself.": "Não há aqui uma pergunta. Clica na própria pergunta.",
+  "Only part of this question is in view. Scroll so all of it shows, then click again.": "Só se vê parte desta pergunta. Desloca a página até a veres inteira e clica outra vez."
 }

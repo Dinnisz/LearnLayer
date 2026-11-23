@@ -22,3 +22,15 @@ export function isNotAQuestion(text: string): boolean {
   if (requestVerb.test(line)) return false;
   return reference.test(line) && /\b(?:1[5-9]|20)\d\d\b/u.test(line);
 }
+
+/**
+ * A reading whose last line announces a formula it doesn't bring («…é dado, em função da taxa de juro anual, j, em
+ * percentagem, por»): half a question, cut at its centred formula.
+ */
+export function endsAnnouncingFormula(text: string): boolean {
+  // The sentence may run over several lines: the text as one line, its last sentence.
+  const joined = text.replace(/\s+/gu, " ").trim();
+  return /\b(?:dad[oa]s?|definid[oa]s?|representad[oa]s?|given|defined)\b[^.!?;]{0,140}\b(?:por|pela|pelo|by)\s*:?$/iu.test(
+    joined,
+  );
+}

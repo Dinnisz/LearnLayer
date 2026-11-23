@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNotAQuestion } from "./notAQuestion";
+import { endsAnnouncingFormula, isNotAQuestion } from "./notAQuestion";
 
 describe("a reading that is not a question (Mac report 2026-11-23, A4 and B19)", () => {
   it("is an exam's instruction or a source's reference", () => {
@@ -22,5 +22,27 @@ describe("a reading that is not a question (Mac report 2026-11-23, A4 and B19)",
       "Resolva a equação 2x + 1 = 5.",
     ])
       expect(isNotAQuestion(text), text).toBe(false);
+  });
+});
+
+describe("half a question, cut before its formula (review of 2026-11-23, C3)", () => {
+  it("is told apart", () => {
+    expect(
+      endsAnnouncingFormula(
+        "Admita que o capital acumulado ao fim de 25 anos, C, em euros,\né dado, em função da taxa de juro anual, j, em percentagem, por",
+      ),
+    ).toBe(true);
+    expect(endsAnnouncingFormula("2. Seja f a função, de domínio ℝ, definida por")).toBe(true);
+    expect(endsAnnouncingFormula("Let f be the function defined by:")).toBe(true);
+  });
+
+  it("is never a whole question", () => {
+    for (const text of [
+      "é dado por C(j) = 500(1 + 100/j). Determine j.",
+      "Determine o valor de j dado por tentativas.",
+      "Resolva a equação 2x + 1 = 5.",
+      "A curva é dada por y = x^2 + 1",
+    ])
+      expect(endsAnnouncingFormula(text), text).toBe(false);
   });
 });
