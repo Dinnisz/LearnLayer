@@ -50,3 +50,26 @@ export function usePlatform(): PlatformTraits {
 export function usePlatformName(): PlatformName {
   return useContext(LocalizationContext).platform;
 }
+
+const AnswerLanguageContext = createContext<Language | null>(null);
+
+/** Around a question's work: the language its answer is written in, for the labels set beside it. */
+export function AnswerLanguageProvider({ language, children }: { language: Language; children: ReactNode }) {
+  return <AnswerLanguageContext.Provider value={language}>{children}</AnswerLanguageContext.Provider>;
+}
+
+/**
+ * The labels beside an answer («Answer», «Key points», «That matches.») in the answer's own language: under a question
+ * and an answer in Portuguese they read in Portuguese, whatever the interface's language (Mac report 2026-11-23, P2).
+ */
+export function useAnswerT(): Translator {
+  const localization = useContext(LocalizationContext);
+  const answer = useContext(AnswerLanguageContext);
+  return useMemo(
+    () =>
+      answer === null || answer === localization.language
+        ? localization.t
+        : translatorFor(answer, localization.platform),
+    [answer, localization],
+  );
+}

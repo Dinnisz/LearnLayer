@@ -72,6 +72,7 @@ import { SpaceFigureView } from "../figures/SpaceFigureView";
 import { StatementQuotes } from "@core/problems/statementQuotes";
 import { describePart, TextHelpContext } from "@core/problems/textHelp";
 import {
+  answerInterfaceLanguage,
   answerLanguage,
   fastReader,
   illustrationProvider,
@@ -84,7 +85,7 @@ import { Icon } from "../components/Icon";
 import { MathText, MathView, NoteText, untypesetMath } from "../components/Math";
 import { NoteMath } from "@core/math/noteMath";
 import { MorphView } from "../components/MorphView";
-import { useT } from "../i18n";
+import { AnswerLanguageProvider, useAnswerT, useT } from "../i18n";
 import {
   LessonContext,
   LessonOverlay,
@@ -499,7 +500,9 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
                       <div className="stage-work">
                         <ActionsSlot.Provider value={actionsSlot}>
                           <WorkHeadSlot.Provider value={headSlot}>
-                            <ModeView session={session} extrasAtSide={extrasAtSide} />
+                            <AnswerLanguageProvider language={answerInterfaceLanguage(session.question.groupText)}>
+                              <ModeView session={session} extrasAtSide={extrasAtSide} />
+                            </AnswerLanguageProvider>
                           </WorkHeadSlot.Provider>
                         </ActionsSlot.Provider>
                       </div>
@@ -1748,11 +1751,12 @@ function HintView({ session }: { session: QuestionSession }) {
 }
 
 function TryView({ session }: { session: QuestionSession }) {
-  const t = useT();
+  const t = useAnswerT();
   const [attempt, setAttempt] = useState("");
   const part = session.part;
   const result = session.attemptResult;
-  // QuestionPanel.tryIt: what is asked, the field, the names it may use, then what the check found.
+  // QuestionPanel.tryIt: what is asked, the field, the names it may use, then what the check found; in the answer's
+  // language (`useAnswerT`).
   const messages: Record<string, string> = {
     matches: t("That matches."),
     differs: t("Not yet: it differs from the expected result."),
@@ -2321,7 +2325,7 @@ function AnswerBox({
   /** Not confirmed and no longer being checked: a word under the answer, in the card (SolutionAnswer). */
   unchecked?: boolean;
 }) {
-  const t = useT();
+  const t = useAnswerT();
   // While a lesson plays, the answer waits for the lesson to work it out (`QuestionSession.showsFinalAnswer`). While the
   // stronger model checks it, it waits too: a first answer that the check replaced, «(x − 2)² + y² + z² = 25» for 45
   // (MatA 2026 4.2), stood there for 40 s (Mac report B). Never show maths that may be wrong.
@@ -2728,7 +2732,7 @@ function EvidenceView({
   /** The pieces of the source around the quotes; false when the whole source is in the right column. */
   withPassage?: boolean;
 }) {
-  const t = useT();
+  const t = useAnswerT();
   // The quotes in reading order across the chunks, each marked in turn (`MarkerSweep`).
   const ordered = evidence.chunks.flatMap((_, chunkIndex) =>
     evidence.located.filter((item) => item.chunk === chunkIndex).sort((a, b) => a.range.start - b.range.start),

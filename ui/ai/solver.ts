@@ -258,6 +258,12 @@ export function answerLanguage(question?: string): string {
   );
 }
 
+/** The interface language the answer to `question` is written in: its short labels follow it (Mac report 2026-11-23, P2). */
+export function answerInterfaceLanguage(question?: string): "en" | "pt-PT" {
+  const language = TutorLanguage.forQuestion(read(TutorLanguage.settingKey), navigator.languages, question ?? null);
+  return language === "pt" ? "pt-PT" : "en";
+}
+
 /** The language the app writes into drawings and asks the model to write in. */
 export function drawingLanguage(): string {
   return TutorLanguage.promptName(TutorLanguage.resolve(read(TutorLanguage.settingKey), navigator.languages));
