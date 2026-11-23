@@ -92,12 +92,12 @@ export function PlanPane() {
                   report 2026-11-23, P4). */}
               {allowance > 0 && used >= allowance ? (
                 <p className="settings-row-detail plan-usage-over" role="status">
+                  {/* What the server does past it (`quotaCode`): a new answer that would cost more is refused until
+                      the window resets, with a little room for one already under way; an answer already saved opens
+                      at no cost. So it never says everything stopped (review of 2026-11-23, P4: 848 of 700, and
+                      answers still came). */}
                   {t(
-                    nearest?.name === "day"
-                      ? "You’ve used today’s credits. They reset at midnight UTC."
-                      : nearest?.name === "week"
-                        ? "You’ve used this week’s credits. They reset on Monday at 00:00 UTC."
-                        : "You’ve used this month’s credits. Upgrade to keep going.",
+                    "You’ve reached this plan’s credits for now. New answers wait until they reset; saved ones still open.",
                   )}
                 </p>
               ) : null}
