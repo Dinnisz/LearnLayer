@@ -1,5 +1,5 @@
 // Review of 2026-11-23, an ODE exercise (the Dinis's captures at 12:46): «(a) … para a matriz A = (3×3)» and «(b) …
-// do sistema dx⃗/dt = Ax⃗». The crop of (a) ended at its label's line and cut the matrix's first row (the student saw
+// do sistema dx\u20D7/dt = Ax\u20D7». The crop of (a) ended at its label's line and cut the matrix's first row (the student saw
 // a 2×3 matrix); the crop of (b) cut the arrow over x (read as ẋ); and «−8π», alone half a page down, was shown with
 // the question. Drawn here with the same geometry: a text layer, rows and arrows where TeX puts them.
 

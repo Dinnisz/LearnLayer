@@ -719,7 +719,7 @@ export const PDFQuestionReading = {
   /**
    * The top of a question's area raised over the maths of its first line that rises above it: a matrix's first row
    * («0 0 −1» over «A = (…)»), a fraction's numerator, a vector's arrow. Cut at the label's line, the matrix read as
-   * 2×3 and «dx⃗/dt» lost its arrow (review of 2026-11-23, an ODE exercise). Only short lines set to the right of the
+   * 2×3 and «dx\u20D7/dt» lost its arrow (review of 2026-11-23, an ODE exercise). Only short lines set to the right of the
    * label, touching the area or a few points over it, count: never the previous question's text, which starts at the
    * margin or the text's indent and sits a line's leading away.
    */
