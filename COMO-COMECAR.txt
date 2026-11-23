@@ -34,6 +34,7 @@ O que NÃO está no git (copia à parte, se precisares):
    referencia-mac/   o código e as capturas da app Swift (só leitura, para portar)
    exames/           os PDFs dos exames usados nos testes ao vivo
    Sem estas pastas, os testes que as usam saltam sozinhos; tudo o resto corre.
+   Com os exames noutra pasta, diz-lhe onde:  EXAMS_DIR=/caminho/para/exames npm test
 
 Com o Claude Code:
    Abre um terminal na pasta, corre  claude  e escreve  continua.

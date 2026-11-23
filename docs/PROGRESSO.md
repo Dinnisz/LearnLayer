@@ -4,6 +4,35 @@
 
 ## Estado atual
 
+### 2026-11-23 (noite)
+Tudo no `main`. 2191 testes passam, e o lint e o typecheck estão limpos. Não houve testes ao vivo porque o PC estava a ser
+usado.
+- **História A II.1 (erro grave que já vinha de antes):** a área da pergunta tinha 62 pt de largura, porque os «(a) (b)
+  (c) (d)» do texto contavam como alíneas ao lado. Agora só conta uma etiqueta na linha da própria pergunta. A resposta
+  de associação passa a juntar a palavra da tabela: «(a) 3, mortalidade; (b) 2, explosão demográfica…» (B22).
+- **B5:** depois de «Mostra a resolução», a pergunta fica a 11 pt enquanto isso ocupar até metade da altura. Antes,
+  podia descer a ~7 pt.
+- **B14:** uma figura nomeada noutra página aparece por baixo da pergunta. A app encontra-a pela legenda e pela
+  «Fonte»: na Geografia 1.1, a Figura 1A da página 4. O teste usa o PDF real; o palco ainda não foi visto ao vivo.
+- **P9:** a pista de uma pergunta de leitura mostra as linhas que a pergunta cita («linhas 27 a 38»).
+- **P10:** a imagem de cada Alt-clique pelo ecrã passa a ser libertada quando o palco fecha (antes ficava em memória).
+- **B6:** a nota de uma marca da lição vai para onde tapa menos palavras.
+- **P7:** os rótulos azuis pequenos do palco usam o mesmo azul, mais claro (~5:1 no fundo escuro).
+- **A2 (Mac):** o passo das permissões avisa dos pedidos do Porta-chaves e da pasta do PDF.
+- **A6:** uma resposta que diz que a pergunta chegou cortada não oferece «Explica-me» e manda capturar a área inteira.
+- **Erros:** «Não foi possível contactar o LearnLayer» passa a querer dizer só falta de rede. Uma resposta que demora
+  demais e um erro da própria app têm mensagens próprias. Numa build de desenvolvimento, o erro fica em
+  `last-error.json`.
+- **Testes:** os que leem exames reais usam `EXAMS_DIR` (por defeito `exames/`).
+
+Ainda por fazer:
+- A1 (preciso de um ⌥-clique de teste no Mac);
+- a resolução que falhou ao vivo (com o `last-error.json`, um novo teste mostra a causa);
+- B11 (falta a ficha);
+- B8, B17 e P6, que são decisões de produto (mudar o prompt do «Ask», juntar «Explain/Explain Better», rótulos na
+  pílula).
+
+
 ### 2026-11-23 (fim de tarde) — revisão do Mac às correções da tarde
 O PDF «LearnLayer-correcoes-Claude-Windows-2026-11-23» reviu os commits da tarde. Feito, um commit por correção, cada
 um com um teste que falhava antes (com os PDFs reais de `exames/` quando dava):
