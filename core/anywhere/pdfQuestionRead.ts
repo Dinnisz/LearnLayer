@@ -477,6 +477,34 @@ export const PDFQuestionReading = {
    * (`PDFQuestionRead.question(at:on:)` @ 5701363).
    */
   question(point: { x: number; y: number }, page: PageText): ExamQuestion | null {
+    const found = PDFQuestionReading.questionAt(point, page);
+    return found ? (PDFQuestionReading.inlineFirstPart(found, point, page) ?? found) : null;
+  },
+
+  /**
+   * The first part printed on its group's own line («(1) (a) Determine e^{At} …», then «(b)» under it), clicked above
+   * the second part: that part alone, not the group with the others. The detector keeps «1» and «1(b)», never «1(a)»,
+   * and a click on (a) opened (a) and (b) together (review of 2026-11-23, the ODE test, CDI3 2025/26). Null for any
+   * other question.
+   */
+  inlineFirstPart(found: ExamQuestion, point: { x: number; y: number }, page: PageText): ExamQuestion | null {
+    const all = questionsOn(page);
+    if (!PDFQuestionReading.isGroupStem(found, all)) return null;
+    const inline = /^\s*\(?\s*\d+\s*[.)]?\s*\(?\s*([a-z])\s*\)/u.exec(found.text);
+    if (!inline) return null;
+    const parts = all.filter((other) => other.group === found.group && other.label !== found.label);
+    const typical = PDFQuestionReading.typicalLabelHeight(all);
+    const firstBelow = parts
+      .map((part) => maxY(PDFQuestionReading.lineBox(part.labelBounds, typical)))
+      .reduce((highest, y) => Math.max(highest, y), -Infinity);
+    // Over the next part's line (its maths rising over it counts as its).
+    if (!(point.y > firstBelow + 2)) return null;
+    const label = `${found.label}(${inline[1]})`;
+    if (parts.some((part) => part.label === label)) return null;
+    return { ...found, label, statementBounds: null, statementPageIndex: null };
+  },
+
+  questionAt(point: { x: number; y: number }, page: PageText): ExamQuestion | null {
     const all = questionsOn(page);
     const typical = PDFQuestionReading.typicalLabelHeight(all);
     // A click in the leading just above a label's line (aimed at that line, a few points high) is on that line, not
@@ -741,6 +769,20 @@ export const PDFQuestionReading = {
       );
       if (over.length === 0) break;
       raised = Math.max(...over.map((line) => maxY(line.bounds))) + 1;
+      // The pieces of the same formula that touch what was taken and stand right beside it: a matrix's tall
+      // bracket, drawn in two pieces, whose top piece rose past its first row (CDI3 2025/26, 1(a)).
+      const near = (line: { bounds: Rect }) =>
+        over.some(
+          (taken) =>
+            minX(line.bounds) < maxX(taken.bounds) + 30 &&
+            maxX(line.bounds) > minX(taken.bounds) - 30 &&
+            minY(line.bounds) <= maxY(taken.bounds) &&
+            maxY(line.bounds) > maxY(taken.bounds),
+        );
+      const touching = lines.filter(
+        (line) => !over.includes(line) && minX(line.bounds) > maxX(label) + 24 && line.bounds.width < 40 && near(line),
+      );
+      if (touching.length > 0) raised = Math.max(raised, ...touching.map((line) => maxY(line.bounds) + 1));
     }
     return raised;
   },
