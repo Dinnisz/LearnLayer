@@ -660,8 +660,28 @@ export const PDFQuestionReading = {
         if (raised > bottomEdge && raised < top) bottomEdge = raised;
       }
       bottomEdge = PDFQuestionReading.withoutStrayBelow(question, page, left, right, top, bottomEdge, typical);
+      bottomEdge = PDFQuestionReading.aboveLoneNumber(question, page, left, right, bottomEdge);
     }
     return { x: left, y: bottomEdge, width: Math.max(right - left, 20), height: Math.max(top - bottomEdge, 10) };
+  },
+
+  /**
+   * The bottom of a question's area above a question number printed alone on its line («13.», over a box that says
+   * which of two items to answer): the next question starts there, though its label wasn't kept. MatA 2026 12's crop
+   * took «13.» and its box (live test 2026-11-23).
+   */
+  aboveLoneNumber(question: ExamQuestion, page: PageText, left: number, right: number, bottom: number): number {
+    const own = maxY(question.labelBounds);
+    const lone = linesOf(page, 0, page.text.length).filter(
+      (line) =>
+        /^\d+(?:\.\d+)*\.$/u.test(line.text.trim()) &&
+        midY(line.bounds) > bottom &&
+        maxY(line.bounds) < own - 1 &&
+        minX(line.bounds) >= left - 2 &&
+        minX(line.bounds) < right,
+    );
+    if (lone.length === 0) return bottom;
+    return Math.max(bottom, Math.max(...lone.map((line) => maxY(line.bounds))) + 2);
   },
 
   /**
