@@ -4,6 +4,23 @@ O que só tu podes fazer. O código fica pronto com o valor em configuração e 
 
 ## Pendente
 
+### 0c. Um ⌥-clique de teste no Mac, para o A1 (2026-11-23)
+O ⌥-clique no Mac abre a pergunta de cima. O código parece certo e a imagem da janela não tem sombra (medido no Mac),
+por isso falta ver um clique real:
+1. No Mac, com uma build Debug do `main` atual, abre `exames/EX-MatA635-F1-2026_net.pdf` no Pré-visualização, p. 3.
+2. Faz ⌥-clique no meio da linha «2.2. Estude, no intervalo…».
+3. Manda o ficheiro `~/Library/Application Support/LearnLayer/anywhere-debug.json`.
+4. Repete com a barra de separadores do Pré-visualização à vista e sem ela, e manda os dois ficheiros.
+
+No ficheiro, `outcome.click.pageLine` é a linha do PDF onde o clique foi posto e `outcome.click.screenLine` é a linha
+lida no ecrã debaixo do clique. Se forem linhas diferentes, o erro está na passagem do ecrã para a página, e
+`window`, `picture` e `point` mostram onde.
+
+### 0d. O PDF do exercício de EDO (matriz 3×3, 2026-11-23)
+Corrigi o recorte com uma página feita para o teste: a primeira linha da matriz, a seta do vetor, o fragmento «−8π» e
+a indentação da (b). Mas não tenho o PDF verdadeiro. Se o puseres em `exames/` (fora do git), passo a testar com ele,
+sobretudo o clique na (a), que abria o enunciado «(1)» inteiro com a (b).
+
 ### 1. ✅ Resolvido a 2026-11-17: o Smart App Control bloqueava a compilação nativa
 O Dinis desligou o Smart App Control (`VerifiedAndReputablePolicyState = 0`). Neste PC passam o `cargo fmt` e os 22 testes do Rust. O instalador corre, e a app instalada em `%LOCALAPPDATA%\LearnLayer` abre com a janela principal, o cartão de boas-vindas em pt-PT e a pílula centrada no topo. O texto abaixo fica como histórico.
 
