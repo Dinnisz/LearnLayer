@@ -129,3 +129,29 @@ describe("a step's spot on the lifted crops (live test, 2026-11-19)", () => {
     expect(StepFocusGeometry.onCrop(focus(0.7), sent, statement, { width: 500, height: 200 })).toBeNull();
   });
 });
+
+describe("a lesson's note beside words (Mac report 2026-11-23, B6)", () => {
+  it("knows how much of a box the words cover", () => {
+    const words: Box[] = [{ x: 0, y: 100, width: 400, height: 16 }];
+    expect(StepFocusMarks.coveredShare({ x: 10, y: 100, width: 50, height: 16 }, words)).toBe(1);
+    expect(StepFocusMarks.coveredShare({ x: 10, y: 140, width: 50, height: 16 }, words)).toBe(0);
+  });
+
+  it("goes where it covers no words", () => {
+    // A ring round a branch, a line of words right under it: the note goes elsewhere.
+    const region: Box = { x: 100, y: 40, width: 80, height: 40 };
+    const words: Box[] = [{ x: 0, y: 92, width: 600, height: 16 }];
+    const place = StepFocusMarks.placement(
+      "primeiro ramo",
+      false,
+      region,
+      { x: 0, y: 0, width: 600, height: 300 },
+      0,
+      null,
+      (box) => StepFocusMarks.coveredShare(box, words),
+    );
+    const size = StepFocusMarks.labelSize("primeiro ramo");
+    const label = { x: place.label.x - size.width / 2, y: place.label.y - size.height / 2, ...size };
+    expect(StepFocusMarks.coveredShare(label, words)).toBe(0);
+  });
+});

@@ -1067,6 +1067,21 @@ function CropPiece({
     width: rect.width * scale,
     height: rect.height * scale,
   });
+  // The crop's lines of text, in its pixels, for a lesson's notes to keep off.
+  const wordBoxes = useMemo(
+    () =>
+      page
+        ? linesOf(page, 0, page.text.length)
+            .filter((line) => line.text.trim() !== "" && Rects.intersection(line.bounds, region) !== null)
+            .map((line) => ({
+              x: (line.bounds.x - region.x) * scale,
+              y: (region.y + region.height - (line.bounds.y + line.bounds.height)) * scale,
+              width: line.bounds.width * scale,
+              height: line.bounds.height * scale,
+            }))
+        : null,
+    [page, region, scale],
+  );
   return (
     <div
       className="stage-crop"
@@ -1162,6 +1177,7 @@ function CropPiece({
             arrow={pointer.arrow}
             note={pointer.note}
             showsMark={pointer.ring !== false}
+            words={wordBoxes}
             width={region.width * scale}
             height={region.height * scale}
             overshoot={60}
@@ -1357,12 +1373,15 @@ function FocusPointer({
   overshoot = 0,
   showsMark = true,
   avoiding = null,
+  words = null,
 }: {
   region: Box;
   arrow: boolean;
   note: string | null;
   width: number;
   height: number;
+  /** The text's lines on the crop, in its pixels: the label goes where it covers fewest words. */
+  words?: readonly Box[] | null;
   /** How far past the crop's bottom the label may reach (the lesson's 60: the room under a question is free). */
   overshoot?: number;
   /** False when the spot is already shown in a lens: only the label is drawn. */
@@ -1377,6 +1396,7 @@ function FocusPointer({
     { x: 0, y: 0, width, height },
     overshoot,
     avoiding,
+    words ? (box) => StepFocusMarks.coveredShare(box, words) : null,
   );
   return (
     <>

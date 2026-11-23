@@ -151,6 +151,22 @@ export const StepFocusMarks = {
    * (the free room under the crop counts), under the spot when it is a tie. A label never lands on `avoiding` (a lens)
    * while any side is clear of it.
    */
+  /**
+   * The share of `box` that `words` cover, for a note to go where it covers fewest: «primeiro ramo» was set over
+   * «Resolva os itens…» (Mac report 2026-11-23, B6), the placement never told where the words were.
+   */
+  coveredShare(box: Box, words: readonly Box[]): number {
+    const area = box.width * box.height;
+    if (area <= 0) return 0;
+    let covered = 0;
+    for (const word of words) {
+      const width = Math.min(box.x + box.width, word.x + word.width) - Math.max(box.x, word.x);
+      const height = Math.min(box.y + box.height, word.y + word.height) - Math.max(box.y, word.y);
+      if (width > 0 && height > 0) covered += width * height;
+    }
+    return Math.min(1, covered / area);
+  },
+
   placement(
     note: string | null,
     arrow: boolean,
