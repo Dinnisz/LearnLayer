@@ -416,6 +416,18 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
         choose("solution");
       } else if (event.key === "ArrowRight") session?.nextStep();
       else if (event.key === "ArrowLeft") session?.previousStep();
+      else if (["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+        // The steps scroll from the keyboard too, not only with the ⌄ button (Mac report 2026-11-23, P8).
+        const work = stageRef.current?.querySelector<HTMLElement>(".stage-work");
+        if (!work || work.scrollHeight <= work.clientHeight + 1) return;
+        event.preventDefault();
+        const page = Math.max(40, work.clientHeight * 0.85);
+        const by: Record<string, number> = { PageDown: page, PageUp: -page, ArrowDown: 48, ArrowUp: -48 };
+        const behavior = reducedMotion() ? "auto" : "smooth";
+        if (event.key === "Home") work.scrollTo({ top: 0, behavior });
+        else if (event.key === "End") work.scrollTo({ top: work.scrollHeight, behavior });
+        else work.scrollBy({ top: by[event.key] ?? 0, behavior });
+      }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
