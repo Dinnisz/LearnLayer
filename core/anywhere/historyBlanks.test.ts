@@ -8,8 +8,9 @@ import { matchingAnswerText, matchingPairs, optionColumns } from "../problems/ma
 import { questionsOn } from "../problems/questionDetector";
 import { pdfPages } from "../testing/testPages";
 import { PDFQuestionReading } from "./pdfQuestionRead";
+import { examPath } from "../testing/exams";
 
-const exam = "exames/EX-HistA623-F1-2026-V1_NET.pdf";
+const exam = examPath("EX-HistA623-F1-2026-V1_NET.pdf");
 
 describe.skipIf(!existsSync(exam))("a text with blanks and a table of options", () => {
   it("is read across the page, options and all, and its answer gets the options' words", async () => {

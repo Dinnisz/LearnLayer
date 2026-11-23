@@ -4,12 +4,13 @@ import { it } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { pdfPages } from "../core/testing/testPages";
 import { questionsOn } from "../core/problems/questionDetector";
+import { examPath, examsDir } from "../core/testing/exams";
 
-it.runIf(process.env.EXAM_LABELS === "1" && existsSync("exames"))(
+it.runIf(process.env.EXAM_LABELS === "1" && existsSync(examsDir))(
   "lists the labels of every exam",
   async () => {
-    for (const name of readdirSync("exames").filter((file) => file.endsWith(".pdf"))) {
-      const pages = await pdfPages(`exames/${name}`);
+    for (const name of readdirSync(examsDir).filter((file) => file.endsWith(".pdf"))) {
+      const pages = await pdfPages(examPath(name));
       let slowest = 0;
       const labels = pages.flatMap((page) => {
         const started = performance.now();

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { documentTestPages, pdfPages } from "../testing/testPages";
 import { questionsOn } from "./questionDetector";
+import { examPath } from "../testing/exams";
 
 const labels = (texts: string[]) => documentTestPages(texts).flatMap((page) => questionsOn(page).map((q) => q.label));
 
@@ -60,7 +61,7 @@ describe("exam numbering over the whole paper", () => {
     ).toEqual(["1", "2", "3", "4"]);
   });
 
-  const exam = (name: string) => `exames/${name}`;
+  const exam = (name: string) => examPath(name);
   it.runIf(existsSync(exam("EX-BG702-F1-2026-V1_net-1.pdf")))(
     "labels the 2026 Biology and Geology paper by group, without the procedure's steps",
     async () => {

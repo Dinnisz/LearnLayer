@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pdfPages } from "../testing/testPages";
 import { figureOnPage, figuresElsewhere, namedFigures } from "./figureCrop";
+import { examPath } from "../testing/exams";
 
 describe("the figures a question names", () => {
   it("are read with their letters", () => {
@@ -15,7 +16,7 @@ describe("the figures a question names", () => {
   });
 });
 
-const exam = "exames/EX-GeoA719-F1-2026-V1_net.pdf";
+const exam = examPath("EX-GeoA719-F1-2026-V1_net.pdf");
 
 describe.skipIf(!existsSync(exam))("a figure on another page", () => {
   it("is cut from its page: the chart over its caption, with its source", async () => {

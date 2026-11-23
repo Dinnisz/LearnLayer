@@ -6,8 +6,9 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pdfPages } from "../testing/testPages";
 import { questionsOn } from "./questionDetector";
+import { examPath } from "../testing/exams";
 
-const exams = ["exames/EX-Fr517-F1-2026_net.pdf", "exames/EX-Ing550-F1-2026_net.pdf"];
+const exams = [examPath("EX-Fr517-F1-2026_net.pdf"), examPath("EX-Ing550-F1-2026_net.pdf")];
 
 describe.skipIf(!exams.every((exam) => existsSync(exam)))("an exam in parts that number again", () => {
   it("has no label twice", async () => {

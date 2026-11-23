@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
 import { questionsOn } from "../problems/questionDetector";
 import { pdfPages } from "../testing/testPages";
 import { PDFQuestionReading } from "./pdfQuestionRead";
+import { examPath } from "../testing/exams";
 
-const exam = "exames/EX-MatA635-F1-2026_net.pdf";
+const exam = examPath("EX-MatA635-F1-2026_net.pdf");
 
 describe.skipIf(!existsSync(exam))("a click just above a label", () => {
   it("opens that label's question, not the one above it", async () => {

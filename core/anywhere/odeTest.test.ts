@@ -7,8 +7,9 @@ import { describe, expect, it } from "vitest";
 import { Rects } from "../pdf/page";
 import { pdfPages } from "../testing/testPages";
 import { PDFQuestionReading } from "./pdfQuestionRead";
+import { examPath } from "../testing/exams";
 
-const exam = "exames/CDI3-2teste-2025-26.pdf";
+const exam = examPath("CDI3-2teste-2025-26.pdf");
 
 const read = async (x: number, y: number) => {
   const page = (await pdfPages(exam))[0]!;

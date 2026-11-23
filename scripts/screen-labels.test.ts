@@ -12,6 +12,7 @@ import { QuestionLocator, greyImage, type LocatorLine } from "../core/anywhere/q
 import { questionsOn } from "../core/problems/questionDetector";
 import { draftText } from "../core/anywhere/clickReading";
 import { pdfPages } from "../core/testing/testPages";
+import { examPath, examsDir } from "../core/testing/exams";
 
 const folder = process.env.SCREEN_LABELS ?? "";
 
@@ -51,10 +52,10 @@ const grown = (box: Box, by: number): Box => ({
 /** The scale `scripts/render-page.mjs` was run with: PDF points to the picture's pixels. */
 const scale = Number(process.env.SCREEN_SCALE ?? "1.5");
 
-it.runIf(folder !== "" && existsSync(folder) && existsSync("exames"))(
+it.runIf(folder !== "" && existsSync(folder) && existsSync(examsDir))(
   "clicks every question the PDF's own text has, on the screen's reading",
   async () => {
-    const exams = new Map(readdirSync("exames").map((file) => [file.split("-F1")[0]!, `exames/${file}`]));
+    const exams = new Map(readdirSync(examsDir).map((file) => [file.split("-F1")[0]!, examPath(file)]));
     let clicks = 0;
     let right = 0;
     const missed: string[] = [];
