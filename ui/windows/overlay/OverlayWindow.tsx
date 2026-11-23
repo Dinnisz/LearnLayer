@@ -105,7 +105,7 @@ const nativeSources: ClickSources = {
 type OverlaySource = StageSource | PassageSource;
 
 /** What a click opens: the stage's source, or nothing (with the app's name for the log). */
-async function sourceFor(read: NativeClickRead, sources: ClickSources): Promise<OverlaySource | null> {
+async function sourceFor(read: NativeClickRead, sources: ClickSources): Promise<OverlaySource | "notQuestion" | null> {
   const started = performance.now();
   const scale = read.scale || 1;
   const point = { x: read.point.x / scale, y: read.point.y / scale };
@@ -205,7 +205,8 @@ async function sourceFor(read: NativeClickRead, sources: ClickSources): Promise<
     );
   }
   void appendLog(outcome.kind === "nothing" ? null : outcome.found, read.appName);
-  if (outcome.kind === "nothing") return null;
+  // An instruction or a reference read where the click fell: said so, and nothing is sent (Mac report 2026-11-23, A4).
+  if (outcome.kind === "nothing") return outcome.notQuestion ? "notQuestion" : null;
   if (outcome.kind === "pdf" && pdf) {
     const question = outcome.read.exam;
     return {
@@ -309,8 +310,12 @@ export function OverlayWindow() {
       // A second click meanwhile: only the latest one's reading is opened.
       if (read.id !== latest.current) return;
       if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
-      if (!made) {
-        say("Couldn’t read this here.", local(read.point), 2);
+      if (!made || made === "notQuestion") {
+        say(
+          made ? "There’s no question here. Click on the question itself." : "Couldn’t read this here.",
+          local(read.point),
+          made ? 3 : 2,
+        );
         return;
       }
       setNotice(null);

@@ -4,6 +4,7 @@
 // draws.
 
 import { Rects, type PageText, type Rect } from "../pdf/page";
+import { isNotAQuestion } from "./notAQuestion";
 import { repairedDraft } from "./localRepair";
 import { transcribeLines, type LayoutLine } from "./localTranscriber";
 import { looksFlattened } from "../problems/flattenedMath";
@@ -44,7 +45,8 @@ export type ClickOutcome =
       transcribes: boolean;
       isPicture: boolean;
     }
-  | { kind: "nothing" };
+  /** `notQuestion`: something was read there, an instruction or a reference, but no question. */
+  | { kind: "nothing"; notQuestion?: boolean };
 
 /** Text the model must read from the picture rather than be shown as it is (`AnywhereController.textNeedsPicture`
  * @ 5701363): garbled, flattened maths, a text layer's debris, or a character plain text can't stand for. */
@@ -80,6 +82,7 @@ export function readClick(read: ClickRead): ClickOutcome {
         read.point,
         read.pdf.pages,
       );
+      if (fromPDF && isNotAQuestion(fromPDF.exam.text)) return { kind: "nothing", notQuestion: true };
       if (fromPDF) {
         return {
           kind: "pdf",
@@ -129,6 +132,7 @@ export function readClick(read: ClickRead): ClickOutcome {
     }
   }
   if (!found) return { kind: "nothing" };
+  if (isNotAQuestion(found.text)) return { kind: "nothing", notQuestion: true };
   // The model reads the picture (a figure, or text it cannot trust), and its transcription is what is shown.
   const transcribes = sendsPicture && region !== null;
   return { kind: "screen", found, region, sendsPicture, transcribes, isPicture: hasFigure && sendsPicture };
