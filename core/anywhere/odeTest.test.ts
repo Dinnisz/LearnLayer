@@ -1,5 +1,5 @@
 // Review of 2026-11-23, the ODE test (CDI3, 2.º teste 2025/26, in exames/ as CDI3-2teste-2025-26.pdf): «(1) (a) …
-// para a matriz A = (3×3)» and «(b) … dx⃗/dt = Ax⃗». A click on (a) opened the group, (a) and (b); the matrix lost its
+// para a matriz A = (3×3)» and «(b) … dx\u20D7/dt = Ax\u20D7». A click on (a) opened the group, (a) and (b); the matrix lost its
 // first row; the arrow over x was cut; and «e^{−sπ}» of question (2) showed as a stray «−8π».
 
 import { existsSync } from "node:fs";

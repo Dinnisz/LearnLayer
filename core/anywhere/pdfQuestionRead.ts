@@ -669,8 +669,18 @@ export const PDFQuestionReading = {
       // own bottom, so the part's own line is never cut.
       if (under.length > 0)
         bottomEdge = Math.max(bottomEdge, Math.min(Math.max(...under), minY(question.labelBounds) - 1));
+      // Beside it means on its label's row: «(a) (b) (c) (d)» over a table of options, or a blank «(a)» in its text,
+      // lower down, are not the next part, and History A 2026 II.1 was cut to a sliver 62 pt wide (review of
+      // 2026-11-23, B22).
       const next = others
-        .filter((box) => minX(box) > maxX(label) + 40 && minX(box) < right && midY(box) < top && midY(box) > bottomEdge)
+        .filter(
+          (box) =>
+            minX(box) > maxX(label) + 40 &&
+            minX(box) < right &&
+            midY(box) < top &&
+            midY(box) > bottomEdge &&
+            Math.abs(midY(box) - midY(label)) <= typical,
+        )
         .map(minX);
       if (next.length > 0) right = Math.min(right, Math.min(...next) - 4);
     }
