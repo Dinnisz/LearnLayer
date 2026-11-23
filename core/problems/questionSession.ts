@@ -9,7 +9,14 @@ import { PartialJSON, streamedPart, type StreamedPart } from "../ai/partialJSON"
 import { evaluate, tryParseExpression, variables, type Expression } from "../math/expression";
 import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
 import { ValueAgreement } from "./valueAgreement";
-import { compareMatching, matchingPairs, typedPairs, typographicDashes } from "./matchingAnswer";
+import {
+  compareMatching,
+  matchingAnswerText,
+  matchingPairs,
+  optionColumns,
+  typedPairs,
+  typographicDashes,
+} from "./matchingAnswer";
 import { namedAsSteps } from "./signTableNames";
 import { latexToUnicode } from "../math/latexText";
 import { Verifier } from "../math/verifier";
@@ -700,6 +707,22 @@ export class QuestionSession {
     );
   }
 
+  /**
+   * A matching item's answer with each option's words beside its number, from the question's table of options:
+   * «(a) 3, mortalidade; (b) 2, explosão demográfica…», not «(a) -- (3)» (review of 2026-11-23, B22). Null for any other
+   * answer, or when the options can't be read.
+   */
+  private matchingWords(answer: string): string | null {
+    const pairs = matchingPairs(answer);
+    if (!pairs) return null;
+    const question = this.question.groupText === "" ? this.question.text : this.question.groupText;
+    const columns = optionColumns(
+      question,
+      pairs.map((pair) => pair.blank),
+    );
+    return columns ? matchingAnswerText(pairs, columns) : null;
+  }
+
   /** The blanks of a matching item and the number each takes («(a) – (3); (b) – (2)…»); null for any other part. */
   get matchingAnswer(): { blank: string; choice: string }[] | null {
     const part = this.part;
@@ -1053,7 +1076,7 @@ export class QuestionSession {
       parts: incoming.parts.map((part) => ({
         ...part,
         // «(a) -- (3)» as «(a) – (3)» (`typographicDashes`, review of 2026-11-23, B22).
-        answer: { ...part.answer, text: typographicDashes(part.answer.text) },
+        answer: { ...part.answer, text: this.matchingWords(part.answer.text) ?? typographicDashes(part.answer.text) },
         signTable: part.signTable
           ? namedAsSteps(
               realigned(part.signTable),
