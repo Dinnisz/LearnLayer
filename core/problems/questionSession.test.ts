@@ -662,3 +662,39 @@ describe("the curve beside a function study read from a flattened PDF (live test
     expect(Graphs.y(graph!, 0)).toBeCloseTo(4 - Math.exp(3), 3);
   });
 });
+
+describe("«Let me try» on a multiple-choice item (live test 2026-11-23, FQA 2026 1.3)", () => {
+  it("checks an option's letter, not a formula named B", async () => {
+    const solution = () =>
+      decodeProblemSolution({
+        subject: "Física e Química A",
+        parts: [
+          {
+            label: "1.3",
+            asks: "Percentagem.",
+            hint: "h",
+            steps: [],
+            answer: { text: "(B) 2,5 × 10^-5 %", expression: "2.5e-5" },
+          },
+        ],
+        checks: [{ kind: "equal", left: "0.25e-6*100", right: "2.5e-5" }],
+      });
+    const { session: attempt } = session(
+      question(
+        "1.3",
+        "1.3. A percentagem, em massa, correspondente a 0,25 ppm é\n(A) 2,5 × 10^-3 %.\n(B) 2,5 × 10^-5 %.\n(C) 2,5 × 10^-7 %.\n(D) 2,5 × 10^-9 %.",
+        ["1.3"],
+      ),
+      solution,
+      "Física e Química A",
+    );
+    attempt.choose("tryIt");
+    await until(() => attempt.state.kind === "ready" && !attempt.isConfirming);
+    for (const typed of ["B", "b", "(B)", " B. "]) {
+      attempt.check(typed);
+      expect(attempt.attemptResult, typed).toBe("matches");
+    }
+    attempt.check("C");
+    expect(attempt.attemptResult).toBe("differs");
+  });
+});

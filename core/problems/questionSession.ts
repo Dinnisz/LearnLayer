@@ -2174,6 +2174,27 @@ ${part.label}`,
       this.changed();
       return;
     }
+    // A multiple-choice item answered with an option's letter («B», «(b)»): the letter is checked, not read as a name
+    // in a formula («B» was told it differs from 2.5e-5; live test 2026-11-23, FQA 2026 1.3).
+    const part = this.part;
+    const letter = /^\s*\(?\s*([A-Ha-h])\s*\)?\s*\.?\s*$/u.exec(attempt)?.[1]?.toUpperCase();
+    if (part && letter) {
+      const options = ChoiceCheck.options(part.label, this.question.groupText, this.partLabels);
+      const right = [...ChoiceCheck.letters(part.answer.text)].filter((found) => options.has(found));
+      if (options.has(letter) && right.length === 1) {
+        const matches = right[0] === letter;
+        if (!matches && !this.isConfirmed) {
+          this.attemptResult = "checking";
+          this.changed();
+          void this.confirm();
+          return;
+        }
+        this.attemptResult = matches ? "matches" : "differs";
+        if (matches && !this.sawSolution) this.solvedAlone = true;
+        this.changed();
+        return;
+      }
+    }
     const expression = this.part?.answer.expression;
     const expected = expression ? tryParseExpression(expression) : null;
     if (!expected) return;
