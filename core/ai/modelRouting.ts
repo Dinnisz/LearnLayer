@@ -60,6 +60,16 @@ export const ModelRouting = {
   firstTextDeadline: 30,
   planKey: "learnLayerPlan",
   configKey: "learnLayerRouting",
+  /**
+   * «1» sends maths with no figure to Haiku even with its picture (`QuestionFigure`). Off by default: in the live test
+   * of 2026-11-24 Haiku read «2e^{i(−5π/6)}» of MatA 2026 item 11 from the picture as «2e^{i5π/6}» (docs/DECISOES.md).
+   */
+  figureRoutingKey: "learnLayerRouteByFigure",
+
+  /** Whether maths with no figure goes to Haiku with its picture: only when switched on. */
+  routesByFigure(stored: string | null | undefined): boolean {
+    return stored === "1";
+  },
 
   /** The stored routing; anything else is `cheapFirst`. */
   config(stored: string | null | undefined): RoutingConfig {

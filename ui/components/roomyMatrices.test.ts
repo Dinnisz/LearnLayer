@@ -25,3 +25,11 @@ describe("an arrow in a formula (live test 2026-11-24)", () => {
     expect(typeset(latex)).not.toBeNull();
   });
 });
+
+describe("column vectors with a negative entry (CDI3 1(b), live test 2026-11-24)", () => {
+  it("are typeset, their rows' spacing never read as an interval", async () => {
+    const { typesetError } = await import("./Math");
+    const latex = String.raw`\vec{x}(t)=a\begin{pmatrix}1\\0\\0\end{pmatrix}+b\begin{pmatrix}t\\1\\-1\end{pmatrix}+c\,e^{t}\begin{pmatrix}1\\0\\-1\end{pmatrix}`;
+    expect(typesetError(latex)).toBeNull();
+  });
+});

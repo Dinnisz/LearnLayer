@@ -53,10 +53,12 @@ export const displayCases = (latex: string) =>
 export function readyForKatex(latex: string): string {
   const table = /^\s*\\begin\{array\}(\{[^{}]*\})([\s\S]*)\\end\{array\}\s*$/.exec(latex);
   // A decimal quantity's comma kept tight, its unit apart (`decimalQuantities`, Mac report 2026-11-23, B12).
+  // The matrices' row spacing goes in after the clean-up: it read «\\[4pt]-1 … \\[4pt]» as an interval «]-1, …[» and
+  // broke a column vector's formula into plain text (CDI3 1(b), live test 2026-11-24).
   if (!table || /\\(?:begin|end)\{array\}/.test(table[2]!))
-    return normalized(roomyMatrices(latexOperators(decimalQuantities(latex))));
+    return roomyMatrices(normalized(latexOperators(decimalQuantities(latex))));
   const rows = table[2]!.split(/\\hline(?![A-Za-z])/);
-  const body = rows.map((row) => normalized(roomyMatrices(latexOperators(decimalQuantities(row))))).join(" \\hline ");
+  const body = rows.map((row) => roomyMatrices(normalized(latexOperators(decimalQuantities(row))))).join(" \\hline ");
   return `\\begin{array}${table[1]} ${body} \\end{array}`;
 }
 

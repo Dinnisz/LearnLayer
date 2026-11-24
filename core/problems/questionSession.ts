@@ -145,6 +145,11 @@ export interface SessionInit {
   images?: readonly Uint8Array[];
   /** A captured area of the screen: always read from its picture. */
   isPicture?: boolean;
+  /**
+   * The question has a figure, graph, table or document (`QuestionFigure`): it goes to the figure model. Absent: any
+   * picture sent counts as one, as before. A maths question sent with its picture only for its garbled text has none.
+   */
+  hasFigure?: boolean;
   /** Pages beyond the question's own were sent: a figure or document it names. */
   sendsMaterial?: boolean;
   /** The source text's lines (the pages sent), where a text answer's quotes are looked for. */
@@ -449,6 +454,8 @@ export const QuestionSessionRules = {
 export class QuestionSession {
   readonly question: ExamQuestion;
   readonly images: readonly Uint8Array[];
+  /** The question has a figure (`SessionInit.hasFigure`): what picks the figure model, not the picture alone. */
+  readonly hasFigure: boolean;
   readonly passageLines: readonly PassageLine[];
   readonly supportText: string | null;
   /** A printed timing diagram this question asks to fill in, if any. */
@@ -566,6 +573,7 @@ export class QuestionSession {
     this.question = init.question;
     this.images = init.images ?? [];
     this.isPicture = init.isPicture ?? false;
+    this.hasFigure = init.hasFigure ?? this.images.length > 0;
     this.supportText = init.supportText ?? null;
     this.timing = init.timing ?? null;
     // A reading question's quotes are looked for in the poem or excerpt it is sent with, then in its own words.
@@ -987,6 +995,7 @@ export class QuestionSession {
         labels: solveLabels,
         figureNote,
         images,
+        hasFigure: this.hasFigure,
         route,
         subject: this.subjectHint,
         signal: controller.signal,
@@ -1023,6 +1032,7 @@ export class QuestionSession {
           labels: solveLabels,
           figureNote,
           images,
+          hasFigure: this.hasFigure,
           route,
           after: this.firstModelName,
           signal: controller.signal,
@@ -1050,7 +1060,7 @@ export class QuestionSession {
 
   /** The model that wrote (or writes) the first answer. */
   get firstModelName(): string {
-    return this.services.provider.firstChoice(this.route, this.images, this.subjectHint).model;
+    return this.services.provider.firstChoice(this.route, this.images, this.subjectHint, this.hasFigure).model;
   }
 
   /** Only Sonnet counts as the stronger model; a cheaper first answer is still checked. */
@@ -1279,6 +1289,7 @@ export class QuestionSession {
         labels: this.solveLabels,
         figureNote: this.figureNote,
         images: this.images,
+        hasFigure: this.hasFigure,
         route: this.route,
         model,
         after: this.firstModelName,

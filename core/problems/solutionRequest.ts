@@ -122,14 +122,19 @@ export async function solution(
 export async function streamedSolution(
   client: ModelClient,
   options: SolveOptions & { onContent: (content: string) => void; onThinking?: () => void },
-): Promise<{ solution: ProblemSolution; cost: number }> {
+): Promise<{ solution: ProblemSolution; cost: number; served: string | null; provider: string | null }> {
   const reply = await client.complete({
     ...request(options),
     onContent: options.onContent,
     onThinking: options.onThinking,
   });
   try {
-    return { solution: decodeFromContent(reply.content, decodeProblemSolution), cost: reply.cost };
+    return {
+      solution: decodeFromContent(reply.content, decodeProblemSolution),
+      cost: reply.cost,
+      served: reply.served ?? null,
+      provider: reply.provider ?? null,
+    };
   } catch {
     // Asking again is the second charge; a repaired card does not reach this catch.
     throw new ModelError({ kind: "stream", reason: "ended unreadable" });

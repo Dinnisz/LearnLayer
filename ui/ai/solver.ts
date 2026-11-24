@@ -30,7 +30,7 @@ import { FastTranscriptionReader, type FastTiming } from "@core/problems/fastTra
 import { decodeProblemSolution, type ProblemSolution } from "@core/problems/problemSolution";
 import { TranscriptionRequests, type QuestionTranscription } from "@core/problems/questionTranscription";
 import { FastTranscription } from "@core/prompts/problemPrompt";
-import { SolutionProvider } from "@core/problems/solutionProvider";
+import { SolutionProvider, type SolveTiming } from "@core/problems/solutionProvider";
 import { TutorLanguage } from "@core/problems/solutionRequest";
 import { decodeTextHelp, TextHelpProvider, type TextHelp } from "@core/problems/textHelp";
 import { typesetError, untypesetMath } from "../components/Math";
@@ -130,6 +130,7 @@ export function solutionProvider(): SolutionProvider {
     hasCredentials: () => !mock,
     config: () => ModelRouting.config(read(ModelRouting.configKey)),
     plan: () => ModelRouting.plan(read(ModelRouting.planKey)),
+    routesByFigure: () => ModelRouting.routesByFigure(read(ModelRouting.figureRoutingKey)),
     language: (question) => answerLanguage(question),
     // A question read from the screen (labelled "Q", as the onboarding's sample) has a mock of its own: the exam's parts
     // would never match it.
@@ -141,6 +142,7 @@ export function solutionProvider(): SolutionProvider {
           )
       : undefined,
     transcribing: (images) => transcriptionRequests.isRequested(images),
+    timing: (entry) => void appendTiming(entry),
   });
   return provider;
 }
@@ -168,9 +170,9 @@ export function fastReader(): FastTranscriptionReader {
   return fast;
 }
 
-/** One line of `model-timings.jsonl` per try of the fast model (the last 500): times, model and provider, never the
- * question. What the stage's wait is made of, to measure it on a real machine. */
-async function appendTiming(entry: FastTiming | { setAside: string }) {
+/** One line of `model-timings.jsonl` per try of the fast model and per solve (the last 500): times, model and provider,
+ * never the question. What the stage's wait is made of, to measure it on a real machine. */
+async function appendTiming(entry: FastTiming | SolveTiming | { setAside: string }) {
   try {
     const line = JSON.stringify({ at: new Date().toISOString(), ...entry });
     const before = (await dataFiles.read("model-timings.jsonl")) ?? "";
