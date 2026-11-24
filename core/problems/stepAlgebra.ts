@@ -36,6 +36,24 @@ function sideExpression(side: string): Expression | null {
   return parsed;
 }
 
+/** A letter, an optional subscript («H_\pi», «x_{1}»), then «(». */
+const applied = /(?<![A-Za-z\\])([A-Za-z])(?:_(?:\{[^{}]*\}|\\[A-Za-z]+|[A-Za-z0-9]))?\s*(?:\\left)?\(/gu;
+
+/**
+ * The letters a line only ever writes with an argument after them: functions («g(t−π)» for the g of an earlier step,
+ * the Heaviside «H_π(t)»), not factors. «H_π(t) g(t−π) = H_π(t)(1 − cos(2t − 2π))/4» was read as g·(t − π) and taken
+ * for a slip (CDI3 2(a), live test 2026-11-24). A letter also written alone («2x(x + 1)») is a variable.
+ */
+function appliedOnly(line: string): Set<string> {
+  const names = new Set([...line.matchAll(applied)].map((match) => match[1]!));
+  // The line with each applied letter blanked and the commands («\cos», «\pi») gone: what is left are bare letters.
+  const rest = line.replace(applied, (whole) => " " + whole.slice(1)).replace(/\\[A-Za-z]+/gu, " ");
+  for (const name of [...names]) {
+    if (new RegExp(String.raw`(?<![A-Za-z])${name}(?![A-Za-z])`, "u").test(rest)) names.delete(name);
+  }
+  return names;
+}
+
 /** Whether `a` and `b` take the same values: compared at a few points where both are defined. */
 function same(a: Expression, b: Expression): boolean | null {
   const names = [...new Set([...variables(a), ...variables(b)])];
@@ -70,9 +88,13 @@ export const StepAlgebra = {
       if (/\\begin\{/u.test(line)) continue;
       const sides = line.split(relation);
       if (sides.length < 3) continue;
+      const functionsHere = appliedOnly(line);
+      // A side with a function the app doesn't know («g(t − π)») can't be evaluated.
+      const readable = (side: string) =>
+        [...side.matchAll(applied)].some((match) => functionsHere.has(match[1]!)) ? null : sideExpression(side);
       for (let index = 0; index + 1 < sides.length; index += 1) {
-        const left = sideExpression(sides[index]!);
-        const right = sideExpression(sides[index + 1]!);
+        const left = readable(sides[index]!);
+        const right = readable(sides[index + 1]!);
         if (!left || !right) continue;
         if (same(left, right) === false) return `${sides[index]!.trim()} ≟ ${sides[index + 1]!.trim()}`;
       }

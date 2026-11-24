@@ -24,4 +24,18 @@ describe("the algebra a step writes out (live test 2026-11-24)", () => {
     ])
       expect(StepAlgebra.slip(step), step).toBeNull();
   });
+
+  it("does not read a function applied to an argument as a product (CDI3 2(a), live test 2026-11-24)", () => {
+    // g is the function of an earlier step, H_π Heaviside's: «g(t − π)» is not g·(t − π).
+    expect(
+      StepAlgebra.slip(
+        String.raw`f(t)=H_{\pi}(t)\,g(t-\pi)=H_{\pi}(t)\,\frac{1-\cos(2t-2\pi)}{4}=H_{\pi}(t)\,\frac{1-\cos(2t)}{4}`,
+      ),
+    ).toBeNull();
+    // A letter also written alone is a variable: its product is still checked, and a slip still found.
+    expect(StepAlgebra.slip(String.raw`2x(x+1) = 2x^2 + 2x = 2x^2 + x`)).not.toBeNull();
+    expect(StepAlgebra.slip(String.raw`2x(x+1) = 2x^2 + 2x = 2x(x + 1)`)).toBeNull();
+    // A wrong sign beside a function is still found where the function isn't.
+    expect(StepAlgebra.slip(String.raw`g(t) = (t+1)^2 = t^2 + 2t + 1 = t^2 + 1`)).not.toBeNull();
+  });
 });
