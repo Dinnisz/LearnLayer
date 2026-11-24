@@ -26,11 +26,19 @@ const macros: Record<string, string> = {
  * «1/(s²(s−1))» came out small and crammed against the row under it (prompt of 2026-11-24, point 4).
  */
 export function roomyMatrices(latex: string): string {
-  return latex.replace(
+  return arrowsKeepNext(latex).replace(
     /\\begin\{([pbvBV]?matrix)\}([\s\S]*?)\\end\{\1\}/gu,
     (_whole, kind: string, body: string) =>
       `\\begin{${kind}}${body.replace(/\\frac(?=\s*\{)/gu, "\\dfrac").replace(/\\\\(?!\s*\[)/gu, "\\\\[4pt]")}\\end{${kind}}`,
   );
+}
+
+/**
+ * An arrow kept with what follows it: inline, KaTeX may break a line right after a relation, and «⇒» was left alone on
+ * a line of MatA 2026 12's answer (live test 2026-11-24).
+ */
+export function arrowsKeepNext(latex: string): string {
+  return latex.replace(/\\(Rightarrow|implies|Longrightarrow|Leftrightarrow|iff)(?![A-Za-z])/gu, "\\$1\\nobreak");
 }
 
 /** `cases` as `dcases`, whose branches are set in display style. */

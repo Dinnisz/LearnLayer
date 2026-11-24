@@ -41,7 +41,7 @@ import { PassageFit } from "@core/problems/passageFit";
 import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
-import { AnswerLines, AnswerTextLayout, answerLineHasWords } from "@core/problems/answerTextLayout";
+import { AnswerLines, AnswerTextLayout, answerLineHasWords, joinArrows } from "@core/problems/answerTextLayout";
 import { PlaceholderMath } from "@core/problems/placeholderMath";
 import { LessonEvidence } from "@core/lesson/lessonEvidence";
 import { Variant } from "@core/problems/problemVariant";
@@ -2495,7 +2495,7 @@ function AnswerBox({
   // in a written answer keeps its lines; it is never split at `;`.
   const pieces = useMemo(() => {
     const latex = part.answerLatex;
-    if (latex) return AnswerLines.clauses(latex).flatMap((clause) => AnswerTextLayout.pieces(clause));
+    if (latex) return joinArrows(AnswerLines.clauses(latex).flatMap((clause) => AnswerTextLayout.pieces(clause)));
     return CodeText.containsCode(part.answer.text) ? null : AnswerTextLayout.pieces(part.answer.text);
   }, [part.answerLatex, part.answer.text]);
   return (

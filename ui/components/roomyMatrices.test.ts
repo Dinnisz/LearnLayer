@@ -16,3 +16,12 @@ describe("a matrix's fractions (prompt of 2026-11-24, point 4)", () => {
     expect(roomyMatrices(spaced)).toBe(spaced);
   });
 });
+
+describe("an arrow in a formula (live test 2026-11-24)", () => {
+  it("is kept with what follows it", async () => {
+    const { arrowsKeepNext } = await import("./Math");
+    const latex = String.raw`C(j) = 15000\;\Rightarrow\; j \approx 1{,}375`;
+    expect(arrowsKeepNext(latex)).toContain(String.raw`\Rightarrow\nobreak`);
+    expect(typeset(latex)).not.toBeNull();
+  });
+});

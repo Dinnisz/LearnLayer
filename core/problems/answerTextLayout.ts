@@ -121,7 +121,7 @@ export type AnswerPiece = { kind: "prose"; line: string } | { kind: "latex"; lin
  * A piece that is only an arrow («\;\Rightarrow\;») leads the piece after it: «⇒» stood alone on a line of the
  * answer (live test 2026-11-24, MatA 12).
  */
-function joinArrows(pieces: AnswerPiece[]): AnswerPiece[] {
+export function joinArrows(pieces: AnswerPiece[]): AnswerPiece[] {
   const arrow =
     /^(?:\\[,;: ]|\\q?quad|\s)*(?:\\(?:Rightarrow|implies|Longrightarrow|therefore|Leftrightarrow|iff)|⇒|∴)(?:\\[,;: ]|\\q?quad|\s)*$/u;
   const joined: AnswerPiece[] = [];
@@ -272,7 +272,8 @@ function topLevelComponents(text: string, separator: string): string[] {
   let depth = 0;
   let index = 0;
   while (index < text.length) {
-    if (depth === 0 && text.startsWith(separator, index)) {
+    // «\;» is a space, not a «;» between clauses: split there, «15000\;\Rightarrow\; j» left «⇒» on a line of its own.
+    if (depth === 0 && text.startsWith(separator, index) && !(separator === ";" && text[index - 1] === "\\")) {
       parts.push(current);
       current = "";
       index += separator.length;

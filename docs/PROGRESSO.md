@@ -22,6 +22,14 @@
 **MatA 2026 12 ao vivo (Edge):** o recorte já não leva o «13.». A primeira resposta, 1,429 %, aparece esbatida «a
 verificar». O modelo forte corrige-a para **j ≈ 1,375 %**, o valor certo (`docs/captura-2026-11-24-mata12.png`). A
 resolução já não falha.
+- **Feito depois (pedido do Dinis):**
+  - os ícones de desenhar e do gráfico ficam ao lado do «Não percebi»;
+  - o enunciado ocupa no máximo 35 % da altura e a letra da Resposta é um pouco mais pequena, por isso a resolução
+    tem mais espaço;
+  - um «\;» já não parte a resposta em orações.
+- **O «⇒» continua sozinho numa linha da Resposta da MatA 12.** Já tentei juntá-lo ao pedaço seguinte e pôr `
+obreak`
+  depois da seta; nenhuma das duas resolveu. Por ver: como a caixa da resposta parte as linhas.
 - **Por corrigir:** o gráfico de C(j) (a curva não se vê e os números do eixo dos y estão cortados à esquerda) e o «⇒»
   sozinho numa linha da Resposta.
 
