@@ -2458,7 +2458,9 @@ function AnswerBox({
   // While a lesson plays, the answer waits for the lesson to work it out (`QuestionSession.showsFinalAnswer`). While the
   // stronger model checks it, it waits too: a first answer that the check replaced, «(x − 2)² + y² + z² = 25» for 45
   // (MatA 2026 4.2), stood there for 40 s (Mac report B). Never show maths that may be wrong.
-  const hidden = useLessonState()?.hidesAnswer === true || checking;
+  // While the lesson works the answer out, it waits. While the stronger model checks it, the first answer shows faded
+  // with «Double-checking…» under it, never an empty box (prompt of 2026-11-24, point 3; the Mac's SolutionAnswer).
+  const hidden = useLessonState()?.hidesAnswer === true;
   // A long answer on lines of its own (AnswerBodyView): clauses first, then each written out in words or typeset. Code
   // in a written answer keeps its lines; it is never split at `;`.
   const pieces = useMemo(() => {
@@ -2468,7 +2470,7 @@ function AnswerBox({
   }, [part.answerLatex, part.answer.text]);
   return (
     <section
-      className={`stage-answer${hidden ? " waiting" : ""}`}
+      className={`stage-answer${hidden ? " waiting" : ""}${checking ? " checking" : ""}`}
       aria-label={t("Answer")}
       aria-hidden={hidden || undefined}
     >
