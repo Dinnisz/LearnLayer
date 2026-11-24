@@ -2003,6 +2003,17 @@ function SolutionView({ session }: { session: QuestionSession }) {
   const t = useT();
   const part = session.part;
   const solution = session.solution;
+  // A development build notes why each answer went to the stronger model (`confirmReasons`, no student text), to find
+  // why that happened almost every time (prompt of 2026-11-24, point 2).
+  const confirming = session.isConfirming;
+  useEffect(() => {
+    if (!import.meta.env.DEV || !confirming) return;
+    const entry = { at: new Date().toISOString(), label: session.question.label, reasons: session.confirmReasons };
+    void dataFiles
+      .read("confirm-reasons.jsonl")
+      .then((before) => dataFiles.write("confirm-reasons.jsonl", (before ?? "") + JSON.stringify(entry) + "\n"))
+      .catch(() => {});
+  }, [confirming, session]);
   const panelHeight = useContext(PanelHeight);
   const [bodyRef, bodyWidth] = useWidth<HTMLDivElement>();
   // The work the question makes room for (`Stage.panelHeight`) is the pinned head and the steps under it.
@@ -2431,7 +2442,9 @@ function IllustrationPanel({ session, height }: { session: QuestionSession; heig
 
 /** «Explain It to Me» right under the answer (QuestionOverlay.explainEntry), not in the footer under every step. */
 function ExplainEntry({ session }: { session: QuestionSession }) {
-  const t = useT();
+  // In the answer's language, as the «Answer» label beside it (P2): «Explica-me» under «Resposta», never «Explain It to
+  // Me» (prompt of 2026-11-24, point 4).
+  const t = useAnswerT();
   const lesson = useLessonState();
   const toggleLesson = useLessonToggle();
   if (session.mode !== "solution" || session.part === null || session.state.kind !== "ready") return null;
@@ -2461,6 +2474,16 @@ function AnswerBox({
   // While the lesson works the answer out, it waits. While the stronger model checks it, the first answer shows faded
   // with «Double-checking…» under it, never an empty box (prompt of 2026-11-24, point 3; the Mac's SolutionAnswer).
   const hidden = useLessonState()?.hidesAnswer === true;
+  // A check that takes more than 20 s: the first answer is said to be unchecked, not «double-checking» for ever.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!checking) return;
+    const timer = window.setTimeout(() => setSlow(true), 20_000);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [checking]);
   // A long answer on lines of its own (AnswerBodyView): clauses first, then each written out in words or typeset. Code
   // in a written answer keeps its lines; it is never split at `;`.
   const pieces = useMemo(() => {
@@ -2505,7 +2528,9 @@ function AnswerBox({
       {(checking || unchecked) && (
         <span className="stage-answer-check">
           <Icon symbol="exclamationmark.triangle" size={11} />
-          {checking ? t("Double-checking this answer…") : t("I couldn’t check every step of this. Double-check it.")}
+          {checking && !slow
+            ? t("Double-checking this answer…")
+            : t("I couldn’t check every step of this. Double-check it.")}
         </span>
       )}
     </section>
@@ -3182,22 +3207,32 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
   // on screen the student climbs the help ladder or tries; with it on screen, they understand it or do another.
   const mode = session.mode;
   const solved = mode === "solution";
-  const actions: [string, () => void, boolean][] = [
-    [t("More help"), () => session.moreHelp(), mode === "hint"],
-    [t("Hint"), () => session.showFirstStep(), mode !== "hint" && !solved && mode !== "variant"],
-    [t("Let me try"), () => session.choose("tryIt"), mode !== "tryIt" && !solved && session.offersTry],
-    [t("Show the solution"), () => session.choose("solution"), mode === "tryIt" || mode === "followUp"],
+  // A fourth field: why the button can't be pressed now (it stays in the row, so the row is never empty).
+  const strongerWhy = session.isConfirming
+    ? t("Double-checking this answer…")
+    : session.solvedByStrongerModel
+      ? t("This is already the stronger model’s explanation. Ask about this exercise below.")
+      : null;
+  const actions: [string, () => void, boolean, string | null][] = [
+    [t("More help"), () => session.moreHelp(), mode === "hint", null],
+    [t("Hint"), () => session.showFirstStep(), mode !== "hint" && !solved && mode !== "variant", null],
+    [t("Let me try"), () => session.choose("tryIt"), mode !== "tryIt" && !solved && session.offersTry, null],
+    [t("Show the solution"), () => session.choose("solution"), mode === "tryIt" || mode === "followUp", null],
     // Replaces «Explain» and «Explain Better»: a cheaper model first, the strong one on a second press
     // (ModelRouting.explainBetterModel), never once the strong model has answered.
     [
       t("I still don’t get it"),
       () => session.solveWithStrongerModel(),
-      solved && session.part !== null && !session.solvedByStrongerModel && !session.isConfirming,
+      // Always there with the solution: greyed while the answer is checked, or once the stronger model has answered
+      // (prompt of 2026-11-24, point 5: the row was left empty).
+      solved && session.part !== null,
+      strongerWhy,
     ],
     [
       t("Try a Similar One"),
       () => void session.tryVariant(),
       session.canPractiseVariant && (solved || (mode === "tryIt" && session.attemptResult === "matches")),
+      null,
     ],
   ];
   // The figure's own tools: small icons, not words in the row.
@@ -3246,8 +3281,15 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
       <div className="stage-action-row">
         {actions
           .filter(([, , shown]) => shown)
-          .map(([label, action]) => (
-            <button key={label} type="button" className="stage-link quiet" onClick={action}>
+          .map(([label, action, , why]) => (
+            <button
+              key={label}
+              type="button"
+              className="stage-link quiet"
+              onClick={action}
+              disabled={why !== null}
+              title={why ?? undefined}
+            >
               {label}
             </button>
           ))}
