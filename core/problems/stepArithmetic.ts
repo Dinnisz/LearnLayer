@@ -7,6 +7,23 @@ import { evaluate, tryParseExpression } from "../math/expression";
 
 const relation = /\\approx|\\simeq|≈|=/u;
 const tolerance = 0.05;
+/**
+ * A unit the app knows, with an SI prefix: «m», «dm», «kg», «mol», «kPa», «°C». Letters that aren't one are names
+ * («\frac{1}{2}\, a\, t^{2}», «0 \text{ou} x»): such a side is a formula, not a number (2026-11-24, saved
+ * answers flagged with every sum right).
+ */
+const knownUnit =
+  /^(?:[pnµμumcdhkMG]?(?:m|g|s|mol|L|l|N|J|W|V|A|Ω|C|F|H|T|Pa|Hz|K|eV|cal|bar|atm|rad|Wh)|min|h|dm|°C?|%|ºC?)$/u;
+
+/** Whether the unit read at a side's end is units only, each word one `knownUnit`. */
+function isUnit(written: string): boolean {
+  const words = written
+    .replace(/\\(?:text|mathrm)\{([^{}]*)\}/gu, " $1 ")
+    .replace(/\^\{?[-−]?\d+\}?|[²³]|\\%/gu, (power) => (power === "\\%" ? " % " : " "))
+    .split(/[\s·.*/]+/u)
+    .filter((word) => word !== "");
+  return words.length > 0 && words.every((word) => knownUnit.test(word));
+}
 
 /** A side's number and its unit, or null when it isn't a number (names, functions, a sentence). */
 function numberOf(side: string): { value: number; unit: string } | null {
@@ -15,6 +32,8 @@ function numberOf(side: string): { value: number; unit: string } | null {
     .replace(/\\(?:cdot|times)/gu, "*")
     .replace(/\{,\}/gu, ".")
     .replace(/(\d),(\d)/gu, "$1.$2")
+    // «30\,240», «1{,}628\,894\,6»: a thin space between digits groups them, it doesn't part two numbers.
+    .replace(/(\d)(?:\\[,;:! ]|~|\s)+(?=\d)/gu, "$1")
     .replace(/\\[,;:! ]|~/gu, " ")
     .replace(/−/gu, "-")
     .replace(/×/gu, "*")
@@ -25,6 +44,11 @@ function numberOf(side: string): { value: number; unit: string } | null {
   // The unit at the end: \text{…}, \mathrm{…} or letters, each with its power.
   const unitPattern = /((?:\s*(?:\\(?:text|mathrm)\{[^{}]*\}|[a-zA-Zµ°%]+|\\%)(?:\^\{?[-−]?\d+\}?|[²³])?)+)\s*\.?\s*$/u;
   const found = unitPattern.exec(text);
+  if (found) {
+    // «4A», «2C»: a number written against a letter is a coefficient (an equation being solved), not 4 amperes.
+    const abuts = /^[a-zA-Zµ]/u.test(found[1]!) && found.index > 0 && /[\d)]/u.test(text[found.index - 1]!);
+    if (abuts || !isUnit(found[1]!)) return null;
+  }
   const unit = found ? found[1]!.replace(/\\(?:text|mathrm)\{([^{}]*)\}/gu, "$1").replace(/\s+/gu, "") : "";
   let number = (found ? text.slice(0, found.index) : text).trim();
   number = number.replace(/\^\{([^{}]*)\}/gu, "^($1)").replace(/[{}]/gu, "");
@@ -33,6 +57,12 @@ function numberOf(side: string): { value: number; unit: string } | null {
   if (!parsed) return null;
   const value = evaluate(parsed, {});
   return Number.isFinite(value) ? { value, unit } : null;
+}
+
+/** How many decimals a written number has: «−0{,}001» has 3, «3» has none (the first number on the side). */
+function decimals(side: string): number {
+  const found = /\d(?:\{,\}|[.,])(\d+)/u.exec(side);
+  return found ? found[1]!.length : 0;
 }
 
 /** The alternatives a side offers («9,5 × 10^2 m³ ou 9,5 × 10^4 dm³»). */
@@ -65,7 +95,9 @@ export const StepArithmetic = {
           // Two units that differ and are both written: a conversion the app can't weigh.
           if (left.unit !== "" && right.unit !== "" && left.unit !== right.unit) continue;
           const scale = Math.max(Math.abs(left.value), Math.abs(right.value));
-          if (scale === 0 || Math.abs(left.value - right.value) <= tolerance * scale) continue;
+          // A value written to d decimals stands for anything within half its last digit («≈ −0,001», «≈ 3»).
+          const rounding = 0.5 * 10 ** -decimals(option);
+          if (scale === 0 || Math.abs(left.value - right.value) <= Math.max(tolerance * scale, rounding)) continue;
           if (
             left.value !== 0 &&
             right.value / left.value > 0 &&
