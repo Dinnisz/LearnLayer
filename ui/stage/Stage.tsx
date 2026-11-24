@@ -1044,9 +1044,16 @@ function CropPiece({
   const focusOnCrop = useCallback(
     (focus: Focus): Box | null => {
       const size = { width: region.width * scale, height: region.height * scale };
-      if (sent) return StepFocusGeometry.onCrop(focus, sent, region, size);
       const on = focus.on?.toLowerCase() === "statement" && hasStatement ? "statement" : "question";
-      return on === role ? StepFocusGeometry.rect(focus, size) : null;
+      const box = sent
+        ? StepFocusGeometry.onCrop(focus, sent, region, size)
+        : on === role
+          ? StepFocusGeometry.rect(focus, size)
+          : null;
+      // A spot over most of the question points at nothing: a hand-drawn ring round the whole of it ran through its
+      // words («Pergunta 1(b)», live test 2026-11-24).
+      if (box && box.width * box.height > 0.55 * size.width * size.height) return null;
+      return box;
     },
     [sent, region, scale, hasStatement, role],
   );
