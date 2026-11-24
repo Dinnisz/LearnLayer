@@ -53,7 +53,32 @@ export interface SolverServices {
   /** The solve transcribes the question from its picture (`QuestionTranscription.isRequested`). */
   transcribing?(images: readonly Uint8Array[]): Promise<boolean>;
   sleep?(seconds: number): Promise<void>;
+  /** One line per solve to the timing log (`model-timings.jsonl`): times, models and cost, never the question. */
+  timing?(entry: SolveTiming): void;
 }
+
+/** A solve's clock, for `model-timings.jsonl`. Seconds from the call. */
+export interface SolveTiming {
+  kind: "solve";
+  /** The model asked for, and the one OpenRouter says answered. */
+  model: string;
+  served: string | null;
+  provider: string | null;
+  /** The question has a figure (what picks the figure model), and the pictures sent with it. */
+  hasFigure: boolean;
+  images: number;
+  /** The first word of the reply, its answer's first word, and the end. Null when it never came. */
+  firstWord: number | null;
+  answer: number | null;
+  end: number;
+  outcome: "reply" | "error";
+  /** US dollars, as the reply reports it. */
+  cost: number | null;
+}
+
+const clock = () => performance.now() / 1000;
+/** The reply so far has its answer's words: `"answer": {"text": "…` with a letter in it. */
+const hasAnswerText = (content: string) => /"answer"\s*:\s*\{\s*"text"\s*:\s*"[^"\s]/u.test(content);
 
 const wait = (seconds: number) => new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
 
@@ -63,6 +88,11 @@ export interface SolveRequest {
   figureNote: string | null;
   images: readonly Uint8Array[];
   route: SolverRoute;
+  /**
+   * The question has a figure, graph, table or document: the figure model reads it. A picture sent only because the
+   * text layer garbled the maths is not one (`QuestionFigure`). Absent: any picture counts, as before.
+   */
+  hasFigure?: boolean;
 }
 
 export class SolutionProvider {
@@ -216,13 +246,19 @@ export class SolutionProvider {
   }
 
   /** The model (and thinking budget) that writes the first answer. A figure model set in Settings wins for a figure page. */
-  firstChoice(route: SolverRoute, images: readonly Uint8Array[], subject: string | null): ModelChoice {
+  firstChoice(
+    route: SolverRoute,
+    images: readonly Uint8Array[],
+    subject: string | null,
+    hasFigure: boolean = images.length > 0,
+  ): ModelChoice {
     const config = this.services.config();
     const figureModel = this.figureModel();
-    if (config === "current" && route === "strong" && images.length > 0 && figureModel !== AISettings.strongModel) {
+    const figure = hasFigure && images.length > 0;
+    if (config === "current" && route === "strong" && figure && figureModel !== AISettings.strongModel) {
       return { model: figureModel, reasoningBudget: null };
     }
-    return ModelRouting.choice(route, ModelRouting.area(subject), images.length > 0, this.services.plan(), config);
+    return ModelRouting.choice(route, ModelRouting.area(subject), figure, this.services.plan(), config);
   }
 
   /** The model a failed or untested answer goes to; never the figure model twice in a row. */
@@ -240,7 +276,8 @@ export class SolutionProvider {
     request: SolveRequest & { subject: string | null; onPartial?: (content: string) => void; signal?: AbortSignal },
   ): Promise<ProblemSolution> {
     const key = await this.key(request.groupText, request.figureNote, request.images, request.route);
-    const choice = this.firstChoice(request.route, request.images, request.subject);
+    const hasFigure = request.hasFigure ?? request.images.length > 0;
+    const choice = this.firstChoice(request.route, request.images, request.subject, hasFigure);
     const area = ModelRouting.area(request.subject);
     const fetch = async (): Promise<ProblemSolution> => {
       const onPartial = request.onPartial;
@@ -249,13 +286,13 @@ export class SolutionProvider {
         const streamed = (pass: (content: string) => void, thinking: () => void, deadline?: AbortSignal) => {
           const signals = [request.signal, deadline].filter((signal): signal is AbortSignal => signal !== undefined);
           const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
-          return this.streamedRequest({ ...request, signal }, choice, area, pass, thinking);
+          return this.streamedRequest({ ...request, signal, hasFigure }, choice, area, pass, thinking);
         };
         // Sonnet is the fallback, so only a cheaper model is given up on.
         if (choice.model === AISettings.strongModel) return streamed(onPartial, () => {});
         return withFirstTextDeadline(ModelRouting.firstTextDeadline, onPartial, streamed);
       }
-      return this.request(request, choice.model, choice.reasoningBudget, request.route, area);
+      return this.request({ ...request, hasFigure }, choice.model, choice.reasoningBudget, request.route, area);
     };
     // An answer saved before the parts were cut back may still hold other questions.
     return restrictedTo(await this.services.solutions.script(key, fetch), request.labels);
@@ -317,17 +354,20 @@ export class SolutionProvider {
   private client(
     model: string,
     reasoningBudget: number | null,
-    images: readonly Uint8Array[],
+    request: SolveRequest,
     route: SolverRoute | null,
     area: Area | null,
     continuesExplanation = false,
   ) {
+    // «X-LearnLayer-Figure» says whether the question has a figure, not whether a picture goes: with «Figure: 0» and
+    // «Area: math» the server picks Haiku, the image still attached (Dinis, 2026-11-24).
+    const hasFigure = (request.hasFigure ?? true) && request.images.length > 0;
     return this.services.client({
       model,
       reasoningBudget,
       routeArea: area,
       routeName: route,
-      routeHasFigure: route !== null ? images.length > 0 : null,
+      routeHasFigure: route !== null ? hasFigure : null,
       ...(continuesExplanation ? { continuesExplanation } : {}),
     });
   }
@@ -342,15 +382,41 @@ export class SolutionProvider {
   ): Promise<ProblemSolution> {
     if (this.usesMock) return this.request(request, choice.model, choice.reasoningBudget, null, null);
     const transcribing = (await this.services.transcribing?.(request.images)) ?? false;
-    const client = this.client(choice.model, choice.reasoningBudget, request.images, request.route, area);
+    const client = this.client(choice.model, choice.reasoningBudget, request, request.route, area);
+    const start = clock();
+    let firstWord: number | null = null;
+    let answer: number | null = null;
+    const record = (
+      outcome: SolveTiming["outcome"],
+      reply: { cost: number; served: string | null; provider: string | null } | null,
+    ) =>
+      this.services.timing?.({
+        kind: "solve",
+        model: choice.model,
+        served: reply?.served ?? null,
+        provider: reply?.provider ?? null,
+        hasFigure: (request.hasFigure ?? true) && request.images.length > 0,
+        images: request.images.length,
+        firstWord,
+        answer,
+        end: clock() - start,
+        outcome,
+        cost: reply?.cost ?? null,
+      });
     try {
       const reply = await streamedSolution(client, {
         ...this.options(request, transcribing),
-        onContent: onPartial,
+        onContent: (content) => {
+          if (firstWord === null && content.trim() !== "") firstWord = clock() - start;
+          if (answer === null && hasAnswerText(content)) answer = clock() - start;
+          onPartial(content);
+        },
         onThinking,
       });
+      record("reply", reply);
       return restrictedTo(reply.solution, request.labels);
     } catch (error) {
+      record("error", null);
       const broke =
         error instanceof ModelError && (error.failure.kind === "stream" || error.failure.kind === "network");
       if (!broke || request.signal?.aborted) throw error;
@@ -373,7 +439,7 @@ export class SolutionProvider {
     }
     const transcribing = (await this.services.transcribing?.(request.images)) ?? false;
     const reply = await plainSolution(
-      this.client(model, reasoningBudget, request.images, route, area, continuesExplanation),
+      this.client(model, reasoningBudget, request, route, area, continuesExplanation),
       this.options(request, transcribing),
     );
     return restrictedTo(reply.solution, request.labels);

@@ -114,6 +114,7 @@ import type { OpenedQuestion } from "../windows/reader/ReaderWindow";
 import { StageScale, cssZoom } from "./stageScale";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
 import { boxAround, textInSpot } from "./focusTint";
+import { QuestionFigure } from "@core/problems/questionFigure";
 
 const base64Bytes = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 
@@ -186,15 +187,21 @@ async function prepare(
   const question = opened.question;
   const pages = QuestionPages.pages(question, page);
   // A question the text layer already says all of goes without its picture.
-  const images = QuestionPages.textSuffices(question, pages)
-    ? []
-    : (
-        await Promise.all(
-          pages.map((sent) => document.jpeg(sent.index, QuestionPages.region(sent, question, page), 1100)),
-        )
-      )
-        .filter((jpeg): jpeg is string => jpeg !== null)
-        .map(base64Bytes);
+  const textSuffices = QuestionPages.textSuffices(question, pages);
+  const region = QuestionPages.region(page, question, page);
+  const [jpegs, figure] = await Promise.all([
+    textSuffices
+      ? Promise.resolve([])
+      : Promise.all(pages.map((sent) => document.jpeg(sent.index, QuestionPages.region(sent, question, page), 1100))),
+    // Sent with its picture, it may still have no figure: maths whose text layer garbled goes to the maths model, the
+    // picture attached (Dinis, 2026-11-24). Its own area, at one pixel a point, tells a figure's ink from text.
+    textSuffices || QuestionPages.namesFigure(question, pages)
+      ? Promise.resolve(!textSuffices)
+      : greyRegion(document, opened.pageIndex, region, 1)
+          .then((grey) => QuestionFigure.hasFigure({ question, pages, page, region, grey, scale: 1 }))
+          .catch(() => true),
+  ]);
+  const images = jpegs.filter((jpeg): jpeg is string => jpeg !== null).map(base64Bytes);
   // A printed timing diagram to fill in: found only where a clock's label stands near the question.
   const timing = await detectTimingDiagram(page, question.bounds, (region, scale) =>
     greyRegion(document, opened.pageIndex, region, scale),
@@ -203,6 +210,7 @@ async function prepare(
     {
       question,
       images,
+      hasFigure: images.length > 0 && figure,
       passageLines: passageLinesOfPages(pages),
       sendsMaterial: QuestionPages.sendsMaterial(pages, question),
       timing,
