@@ -117,6 +117,26 @@ function skipSpacing(latex: string, start: number): number {
 /** A line of the answer: words written out, or a LaTeX line typeset. */
 export type AnswerPiece = { kind: "prose"; line: string } | { kind: "latex"; line: string };
 
+/**
+ * A piece that is only an arrow («\;\Rightarrow\;») leads the piece after it: «⇒» stood alone on a line of the
+ * answer (live test 2026-11-24, MatA 12).
+ */
+function joinArrows(pieces: AnswerPiece[]): AnswerPiece[] {
+  const arrow =
+    /^(?:\\[,;: ]|\\q?quad|\s)*(?:\\(?:Rightarrow|implies|Longrightarrow|therefore|Leftrightarrow|iff)|⇒|∴)(?:\\[,;: ]|\\q?quad|\s)*$/u;
+  const joined: AnswerPiece[] = [];
+  for (let at = 0; at < pieces.length; at += 1) {
+    const piece = pieces[at]!;
+    const next = pieces[at + 1];
+    if (next && next.kind === "latex" && arrow.test(piece.line)) {
+      pieces[at + 1] = { kind: "latex", line: `${piece.line.trim()} ${next.line}` };
+      continue;
+    }
+    joined.push(piece);
+  }
+  return joined;
+}
+
 const prose = (line: string): AnswerPiece => ({ kind: "prose", line });
 const latexPiece = (line: string): AnswerPiece => ({ kind: "latex", line });
 
@@ -133,6 +153,10 @@ export const AnswerTextLayout = {
   /** Breaks one answer string into display pieces. Splits on `;`, on part labels such as `(a)`, and before
    * implication arrows (`⇒`, `=>`, `→`). */
   pieces(text: string): AnswerPiece[] {
+    return joinArrows(AnswerTextLayout.rawPieces(text));
+  },
+
+  rawPieces(text: string): AnswerPiece[] {
     const trimmed = text.trim();
     if (trimmed === "") return [];
     // «(x-3)^2+y^2+z^2=45», an answer the model wrote as LaTeX with no command in it, is maths too: it was shown with

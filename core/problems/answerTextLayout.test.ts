@@ -135,3 +135,20 @@ describe("an arrow alone on a line of an answer (live test 2026-11-24, MatA 12)"
     expect(pieces.some((piece) => piece.trim() === String.raw`\Rightarrow`)).toBe(false);
   });
 });
+
+describe("an arrow piece of an answer (live test 2026-11-24, MatA 12)", () => {
+  it("is never a line of its own", () => {
+    const latex = String.raw`500\left(1+\frac{100}{j}\right)=15000\;\Rightarrow\; j\approx 1{,}375\,\%`;
+    const pieces = AnswerLines.clauses(latex).flatMap((clause) => AnswerTextLayout.pieces(clause));
+    expect(
+      pieces.some(
+        (piece) =>
+          piece.line
+            .split(String.raw`\;`)
+            .join("")
+            .trim() === String.raw`\Rightarrow`,
+      ),
+    ).toBe(false);
+    expect(pieces.some((piece) => piece.line.includes(String.raw`\Rightarrow`))).toBe(true);
+  });
+});
