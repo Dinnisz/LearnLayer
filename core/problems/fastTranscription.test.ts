@@ -365,6 +365,39 @@ describe("a reading that drops a formula", () => {
   });
 });
 
+describe("a reading that loses a digit of an exponent (MatA 2026 11, live test 2026-11-24)", () => {
+  // The computer's reading of the picture, line by line, as Windows OCR gave it.
+  const ocr = [
+    "11. Resolva este item sem recorrer à calculadora.",
+    "+ i37",
+    "Considere, em C , conjunto dos números complexos, o número w =",
+    "2e 6",
+    "Determine as soluções da equação z2 = w .",
+    "Apresente as soluções na forma a + bi , com a, b e R .",
+  ].join("\n");
+  const reading = (exponent: string) =>
+    ({
+      blocks: [
+        { type: "text", text: "11. Resolva este item sem recorrer à calculadora.", box: null, caption: null },
+        {
+          type: "text",
+          text: `Considere, em $\\mathbb{C}$, o número $w = \\frac{-\\sqrt{3}+i^${exponent}}{2e^{i(-\\frac{5\\pi}{6})}}$.`,
+          box: null,
+          caption: null,
+        },
+        { type: "text", text: "Determine as soluções da equação $z^2 = w$.", box: null, caption: null },
+      ],
+    }) as unknown as QuestionTranscription;
+
+  it("is not shown: «i³» for «i³⁷»", () => {
+    expect(Transcriptions.rejection(reading("3"), null, ocr)).toBe("droppedExponent 37");
+  });
+
+  it("is shown when it keeps the exponent", () => {
+    expect(Transcriptions.rejection(reading("{37}"), null, ocr)).toBeNull();
+  });
+});
+
 describe("the fast model's timings", () => {
   // A stand-in client: streams the reply in two pieces, or fails with a provider's 503 first.
   const fakeClient = (served: string, failsFirst: boolean, calls: { count: number }) =>

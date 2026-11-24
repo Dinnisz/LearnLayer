@@ -35,6 +35,10 @@ describe("the algebra a step writes out (live test 2026-11-24)", () => {
     // A letter also written alone is a variable: its product is still checked, and a slip still found.
     expect(StepAlgebra.slip(String.raw`2x(x+1) = 2x^2 + 2x = 2x^2 + x`)).not.toBeNull();
     expect(StepAlgebra.slip(String.raw`2x(x+1) = 2x^2 + 2x = 2x(x + 1)`)).toBeNull();
+    // Sides in different names substitute a definition: z = e^{iθ} from the step before (MatA 2026 10, live test).
+    expect(
+      StepAlgebra.slip(String.raw`z^2 = \left(e^{i\theta}\right)^2 = e^{i(2\theta)} \implies |z^2| = |z|^2 = 1^2 = 1`),
+    ).toBeNull();
     // A wrong sign beside a function is still found where the function isn't.
     expect(StepAlgebra.slip(String.raw`g(t) = (t+1)^2 = t^2 + 2t + 1 = t^2 + 1`)).not.toBeNull();
   });

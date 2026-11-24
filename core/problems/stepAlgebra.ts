@@ -56,7 +56,12 @@ function appliedOnly(line: string): Set<string> {
 
 /** Whether `a` and `b` take the same values: compared at a few points where both are defined. */
 function same(a: Expression, b: Expression): boolean | null {
-  const names = [...new Set([...variables(a), ...variables(b)])];
+  // Sides in different names substitute a definition («z² = (e^{iθ})²» with z = e^{iθ} from the step before): random
+  // values can't test them (MatA 2026 10, live test 2026-11-24), as the `Verifier` says of such checks.
+  const left = variables(a);
+  const right = variables(b);
+  if (left.size !== right.size || [...left].some((name) => !right.has(name))) return null;
+  const names = [...new Set([...left, ...right])];
   if (names.length > 3) return null;
   let compared = 0;
   for (let attempt = 0; attempt < 12 && compared < 5; attempt += 1) {

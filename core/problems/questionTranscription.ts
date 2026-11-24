@@ -143,6 +143,19 @@ export const Transcriptions = {
   },
 
   /**
+   * An exponent of two digits or more the computer read glued to its letter («i37» for i³⁷) that the transcription
+   * does not have: it lost a digit. MatA 2026 11 was shown with «i³» (live test 2026-11-24), one number in seven, which
+   * `agrees` lets through. Null when every such exponent is there.
+   */
+  droppedExponent(transcription: QuestionTranscription, reading: string): string | null {
+    const shown = new Set(Transcriptions.numbers(texts(transcription)));
+    for (const match of reading.matchAll(/(?<=\p{L})\d{2,}(?![\d.,])/gu)) {
+      if (!shown.has(match[0])) return match[0];
+    }
+    return null;
+  },
+
+  /**
    * A transcription that drops or changes the numbers the computer read is not shown: a wrong digit stated with
    * confidence is worse than a clean crop. With too few numbers to judge by, the transcription stands.
    */
@@ -236,6 +249,10 @@ export const Transcriptions = {
     if (!Transcriptions.isOf(transcription, part)) {
       const labels = [...Transcriptions.partLabels(transcription)].sort().join(", ");
       return `isOf(part: ${part ?? "-"}), labels [${labels}]`;
+    }
+    if (reading !== null) {
+      const dropped = Transcriptions.droppedExponent(transcription, reading);
+      if (dropped !== null) return `droppedExponent ${dropped}`;
     }
     if (reading !== null && !Transcriptions.agrees(transcription, reading)) {
       const shown = new Set(Transcriptions.numbers(texts(transcription)));
