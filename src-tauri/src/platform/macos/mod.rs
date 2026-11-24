@@ -126,6 +126,10 @@ impl super::Platform for MacPlatform {
 
     /// The system's own request first (once per app), then its page in System Settings, where a refused permission
     /// is turned on (the Swift app's `PermissionsSettingsTab`).
+    fn stage_insets(&self, app: &AppHandle) -> Option<serde_json::Value> {
+        overlay::safe_insets(app)
+    }
+
     fn request_permission(&self, which: &str) {
         let pane = match which {
             "accessibility" => {

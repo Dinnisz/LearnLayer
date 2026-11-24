@@ -8,6 +8,7 @@ import { readClick, draftText, type ClickRead } from "@core/anywhere/clickReadin
 import { greyImage, type LocatorLine } from "@core/anywhere/questionRegion";
 import { screenQuestionFromUIA } from "@core/anywhere/uiaQuestion";
 import { PDFQuestionReading, Placements } from "@core/anywhere/pdfQuestionRead";
+import { refreshSafeInsets } from "../../stage/safeArea";
 import {
   anywhereLogEntry,
   examQuestionFromScreen,
@@ -283,6 +284,15 @@ export function OverlayWindow() {
   const [source, setSource] = useState<OverlaySource | null>(null);
   // A picture's address is let go once its stage closes or another one opens: each Alt-click kept its JPEG for as
   // long as the app ran (Mac report 2026-11-23, P10: 128 MB after half an hour, 32 MB at rest).
+  // The edges the stage keeps clear (the Dock on a Mac), read each time a stage opens, as it may be on another screen
+  // or the Dock may have moved, and when the window changes size (`refreshSafeInsets`).
+  useEffect(() => {
+    if (!source) return;
+    void refreshSafeInsets();
+    const again = () => void refreshSafeInsets();
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, [source]);
   useEffect(() => {
     const url = source?.kind === "picture" ? source.picture?.url : undefined;
     return () => {

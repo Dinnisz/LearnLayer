@@ -21,6 +21,26 @@ const macros: Record<string, string> = {
   "\\cosec": "\\operatorname{cosec}",
 };
 
+/**
+ * A matrix's fractions at full size, its rows a little apart: in `pmatrix` KaTeX sets each entry in text style, and
+ * «1/(s²(s−1))» came out small and crammed against the row under it (prompt of 2026-11-24, point 4).
+ */
+export function roomyMatrices(latex: string): string {
+  return arrowsKeepNext(latex).replace(
+    /\\begin\{([pbvBV]?matrix)\}([\s\S]*?)\\end\{\1\}/gu,
+    (_whole, kind: string, body: string) =>
+      `\\begin{${kind}}${body.replace(/\\frac(?=\s*\{)/gu, "\\dfrac").replace(/\\\\(?!\s*\[)/gu, "\\\\[4pt]")}\\end{${kind}}`,
+  );
+}
+
+/**
+ * An arrow kept with what follows it: inline, KaTeX may break a line right after a relation, and «⇒» was left alone on
+ * a line of MatA 2026 12's answer (live test 2026-11-24).
+ */
+export function arrowsKeepNext(latex: string): string {
+  return latex.replace(/\\(Rightarrow|implies|Longrightarrow|Leftrightarrow|iff)(?![A-Za-z])/gu, "\\$1\\nobreak");
+}
+
 /** `cases` as `dcases`, whose branches are set in display style. */
 export const displayCases = (latex: string) =>
   latex.replace(/\\(begin|end)\{cases\}/g, (_whole, edge: string) => `\\${edge}{dcases}`);
@@ -33,9 +53,10 @@ export const displayCases = (latex: string) =>
 export function readyForKatex(latex: string): string {
   const table = /^\s*\\begin\{array\}(\{[^{}]*\})([\s\S]*)\\end\{array\}\s*$/.exec(latex);
   // A decimal quantity's comma kept tight, its unit apart (`decimalQuantities`, Mac report 2026-11-23, B12).
-  if (!table || /\\(?:begin|end)\{array\}/.test(table[2]!)) return normalized(latexOperators(decimalQuantities(latex)));
+  if (!table || /\\(?:begin|end)\{array\}/.test(table[2]!))
+    return normalized(roomyMatrices(latexOperators(decimalQuantities(latex))));
   const rows = table[2]!.split(/\\hline(?![A-Za-z])/);
-  const body = rows.map((row) => normalized(latexOperators(decimalQuantities(row)))).join(" \\hline ");
+  const body = rows.map((row) => normalized(roomyMatrices(latexOperators(decimalQuantities(row))))).join(" \\hline ");
   return `\\begin{array}${table[1]} ${body} \\end{array}`;
 }
 

@@ -4,6 +4,63 @@
 
 ## Estado atual
 
+### 2026-11-24 — prompt do Windows (PR #17, ramo `fix/2026-11-24-prompt`)
+**Feito e confirmado ao vivo no Windows** (Edge, exame de EDO, `exames/CDI3-2teste-2025-26.pdf`):
+- **Ponto 1:** o Alt-clique na (b) mostra só a (b), com as setas, sem o «(1)» nem a (a). A pista continua a saber o que é
+  a matriz A.
+- **Ponto 2.3:** enquanto o modelo forte confirma, a Resposta aparece esbatida com «A verificar…». Ao fim de 20 s passa a
+  «Não consegui verificar…».
+- **Ponto 4:** «Explica-me» em português, ao lado de «Resposta». As frações dentro de uma matriz saem em tamanho normal.
+- **Ponto 5:** na pista, o rodapé mostra «Mais ajuda». Com a resolução à vista, mostra «Não percebi», desativado
+  enquanto confirma e depois de o modelo forte responder.
+- **Encontrado e corrigido ao vivo:**
+  - um erro de sinal num passo («−λ·[−λ(1−λ)] = −λ²(1−λ)»): `StepAlgebra` refaz as contas com variáveis, e a resposta
+    vai ao modelo forte, que acertou;
+  - um anel à mão à volta da pergunta inteira: deixou de se desenhar;
+  - a frase da Resposta na letra serifada da matemática: passou à letra do texto, com a fórmula no meio.
+
+**MatA 2026 12 ao vivo (Edge):** o recorte já não leva o «13.». A primeira resposta, 1,429 %, aparece esbatida «a
+verificar». O modelo forte corrige-a para **j ≈ 1,375 %**, o valor certo (`docs/captura-2026-11-24-mata12.png`). A
+resolução já não falha.
+- **Feito depois (pedido do Dinis):**
+  - os ícones de desenhar e do gráfico ficam ao lado do «Não percebi»;
+  - o enunciado ocupa no máximo 35 % da altura e a letra da Resposta é um pouco mais pequena, por isso a resolução
+    tem mais espaço;
+  - um «\;» já não parte a resposta em orações.
+- **O «⇒» continua sozinho numa linha da Resposta da MatA 12.** Já tentei juntá-lo ao pedaço seguinte e pôr
+  `\nobreak` depois da seta; nenhuma das duas resolveu. Por ver: como a caixa da resposta parte as linhas.
+- **Gráfico de C(j):** a curva sem picos mostra-se inteira e há margem para os números do eixo dos y (commits 7338359 e
+  741fdaf); falta vê-lo ao vivo.
+
+**Ronda final de 2026-11-24 (ao vivo, MatA 2026, Edge):**
+- **Item 10 (escolha múltipla):** o anel da opção certa fica exatamente à volta de «(C)». O rodapé mostra «Não percebi ·
+  Desenhar» em palavras.
+- **Item 11 (equação em ℂ):** a primeira resposta (com w = 1, errada) apareceu esbatida «a verificar». O modelo forte
+  deu a certa: z = −√3/2 + i/2 ou z = √3/2 − i/2.
+- **Passar o rato num passo:** a fórmula do enunciado que o passo usa fica pintada a azul, sem anel. Nas figuras
+  continua o anel (`ui/stage/focusTint.ts`).
+- **Corrigido:** a figura dos complexos escrevia «25π/3» para 2 × 5π/3. Agora escreve 10π/3 (`timesArgument`).
+- **Corrigido:** `confirm-reasons.jsonl` e `last-error.json` nunca chegavam a ser escritos, porque não estavam na lista
+  de ficheiros permitidos do Rust.
+- ~~A figura do item 11 desenha w e w², mas a pergunta é z² = w.~~ Corrigido a seguir.
+
+**2026-11-24, depois (pedido do Dinis: «faz o que falta»):**
+- **«⇒» sozinho na Resposta (MatA 12): corrigido.** A causa era o `\;` do LaTeX, que é um espaço, mas era lido como um
+  «;» a separar orações. A resposta partia-se em «…=15000\», «⇒\» e «j ≈ 1,375 %». Agora o `\;` não parte nada; o
+  teste usa a resposta real.
+- **Figura de zⁿ = w: corrigida.** Quando a pergunta pede as raízes («z² = w»), desenha w e as raízes z₀, z₁. Só aparece
+  se as raízes forem iguais aos valores da Resposta; a primeira resposta errada (w = 1) não teria figura.
+- **Falta ver ao vivo** (o Dinis estava a usar o PC): o gráfico de C(j) da MatA 12, a Resposta da MatA 12 numa linha e
+  a figura nova do item 11.
+- **Só no Mac:** o Dock (ponto 3) e a contagem das razões de confirmação nas respostas de EDO (`confirm-reasons.jsonl`).
+
+**Por fazer:**
+- **Ponto 3 (Dock):** o código está feito (`Platform::stage_insets`, `ui/stage/safeArea.ts`), mas falta testá-lo num Mac.
+- **Ponto 2:** a contagem das razões nas respostas da EDO do Mac (`confirm-reasons.jsonl` nas builds de
+  desenvolvimento). Neste PC, nas 11 respostas gravadas, a confirmação só dispara por razões reais.
+- **Capturas:** as de cada modo do rodapé, nas várias disciplinas.
+
+
 ### 2026-11-23 (noite)
 Tudo no `main`. 2191 testes passam, e o lint e o typecheck estão limpos. Não houve testes ao vivo porque o PC estava a ser
 usado.

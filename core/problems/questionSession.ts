@@ -9,6 +9,7 @@ import { PartialJSON, streamedPart, type StreamedPart } from "../ai/partialJSON"
 import { evaluate, tryParseExpression, variables, type Expression } from "../math/expression";
 import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
 import { ValueAgreement } from "./valueAgreement";
+import { StepAlgebra } from "./stepAlgebra";
 import { citedLines, inRanges } from "./citedLines";
 import {
   compareMatching,
@@ -1078,6 +1079,18 @@ export class QuestionSession {
     this.stopSlowStart?.();
   }
 
+  /**
+   * Why the answer shown is waiting on the stronger model: one name per check that set it apart («a check fails»,
+   * «value disagrees with steps»…). No student text. Kept for the debug file: the confirmation was firing almost
+   * every time (prompt of 2026-11-24, point 2).
+   */
+  confirmReasons: string[] = [];
+
+  private unconfirmed(reason: string): void {
+    this.isConfirmed = false;
+    this.confirmReasons.push(reason);
+  }
+
   private show(incoming: ProblemSolution): void {
     const solution: ProblemSolution = {
       ...incoming,
@@ -1102,10 +1115,12 @@ export class QuestionSession {
     this.evidenceCache = null;
     this.fullPassageCache = null;
     // Confirmed unless a check fails; a missing check is no reason to pay the stronger model.
-    this.isConfirmed = solution.checks.every((check) => Verifier.outcome(check) !== "failed");
+    this.confirmReasons = [];
+    this.isConfirmed = true;
+    if (solution.checks.some((check) => Verifier.outcome(check) === "failed")) this.unconfirmed("a check fails");
     // A figure that couldn't be read, a missing answer, or a choice that isn't one listed option: the stronger model.
     if ((solution.needsFigure && this.images.length > 0) || solution.parts.some((part) => !this.isUsable(part)))
-      this.isConfirmed = false;
+      this.unconfirmed("unusable part or unread figure");
     // A fast reading answer that only points at lines, delegates, says the excerpt is missing, or skips items.
     if (
       this.route === "fast" &&
@@ -1116,7 +1131,7 @@ export class QuestionSession {
         return ReadingAnswerCheck.needsEscalation(part.answer.text, options.size > 0, asked);
       })
     ) {
-      this.isConfirmed = false;
+      this.unconfirmed("fast reading answer");
     }
     // Written partly in another language than the tutor's (titles in Portuguese under English notes): the stronger
     // model writes it again, in one language. Only with the tutor's language known (Settings, `services.language`).
@@ -1125,9 +1140,12 @@ export class QuestionSession {
       tutor !== undefined &&
       !this.solvedByStrongerModel &&
       SolutionLanguageCheck.mismatch(solution, tutorLanguageOf(tutor));
-    if (this.languageMismatch) this.isConfirmed = false;
-    // A maths or physics answer from a cheaper model whose only checks restate its own formula was never tested.
+    if (this.languageMismatch) this.unconfirmed("language mismatch");
+    // A maths or physics answer from a cheaper model whose only checks restate its own formula was never tested. Only
+    // an answer with a value to test: a matrix, a function or words have no number to check, and an unreadable check
+    // counted as restating, so such answers went to the stronger model almost every time (prompt of 2026-11-24, 2).
     if (
+      solution.parts.some((part) => expectedValues(part.answer.expression) !== null) &&
       AnswerAudit.needsStrongerModel(
         solution.checks,
         ModelRouting.area(this.subjectHint),
@@ -1135,31 +1153,34 @@ export class QuestionSession {
         false,
       )
     ) {
-      this.isConfirmed = false;
+      this.unconfirmed("checks only restate the formula");
     }
     // A formula with a «?» where a value should be: the model left it out (`PlaceholderMath`).
-    if (solution.parts.some((part) => PlaceholderMath.inPart(part))) this.isConfirmed = false;
+    if (solution.parts.some((part) => PlaceholderMath.inPart(part))) this.unconfirmed("placeholder in a step");
     // A sign table the app can't confirm sign by sign.
     if (solution.parts.some((part) => part.signTable !== null && signTableProblems(part.signTable).length > 0))
-      this.isConfirmed = false;
+      this.unconfirmed("sign table");
     // A sum a step writes out that doesn't hold (`StepArithmetic`): no check from the model would have caught it.
+    // The same for algebra with a variable (`StepAlgebra`: «−λ·[−λ(1−λ)] = −λ²(1−λ)», a sign lost).
+    if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepAlgebra.slip(card.latex) !== null)))
+      this.unconfirmed("step algebra");
     if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepArithmetic.slip(card.latex) !== null)))
-      this.isConfirmed = false;
+      this.unconfirmed("step arithmetic");
     // An answer or a figure's point that states another value than its own step works out (`ValueAgreement`).
-    if (QuestionSessionRules.valuesDisagree(solution)) this.isConfirmed = false;
+    if (QuestionSessionRules.valuesDisagree(solution)) this.unconfirmed("value disagrees with steps");
     // An answer with no part for the item clicked (only its sister's): the stronger model reads it again.
     if (
       solution.parts.length > 0 &&
       QuestionSessionRules.part(this.question.label, solution, this.question.groupLabels, true) === null
     )
-      this.isConfirmed = false;
+      this.unconfirmed("answer for another item");
     // An answer whose sentence says the opposite of its own variation table (`VariationAgreement`).
     if (
       solution.parts.some(
         (part) => part.signTable !== null && VariationAgreement.contradicts(part.answer.text, part.signTable),
       )
     )
-      this.isConfirmed = false;
+      this.unconfirmed("variation contradicts answer");
     // The figure reading and the answer describe different curves.
     if (solution.figure) {
       const answers = solution.parts
@@ -1167,7 +1188,8 @@ export class QuestionSession {
           [part.answer.text, ...part.steps, ...(part.cards ?? []).map((card) => card.note ?? "")].join("\n"),
         )
         .join("\n");
-      if (FigureConsistency.disagreement(solution.figure, answers) !== null) this.isConfirmed = false;
+      if (FigureConsistency.disagreement(solution.figure, answers) !== null)
+        this.unconfirmed("figure contradicts answer");
     }
     // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
     this.timingLevels = null;
@@ -1657,9 +1679,12 @@ export class QuestionSession {
   private complexDrawing(part: Part): Illustration | null {
     return this.cachedFigure(`complex\n${part.label}`, () => {
       const figure = decodeComplexFigure(part.complex);
-      return figure
-        ? ComplexFigures.illustration(figure, part.cards ?? [], part.topic ?? part.asks, this.drawingLanguage)
-        : null;
+      if (!figure) return null;
+      const title = part.topic ?? part.asks;
+      // «z² = w»: w and its roots, checked against the answer; never w² (MatA 2026 item 11, live test 2026-11-24).
+      const n = ComplexFigures.rootsAsked(figure, part.asks ?? "");
+      if (n !== null) return ComplexFigures.rootsIllustration(figure, n, part.answer.text, title, this.drawingLanguage);
+      return ComplexFigures.illustration(figure, part.cards ?? [], title, this.drawingLanguage);
     });
   }
 

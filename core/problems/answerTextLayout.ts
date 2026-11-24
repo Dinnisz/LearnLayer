@@ -36,8 +36,9 @@ export const AnswerLines = {
         index += 1;
         continue;
       }
-      if (depth === 0 && character === ";") {
-        // A semicolon at the top level ends a clause ("[0,3]; \min").
+      if (depth === 0 && character === ";" && !isSpacingCommand(latex, index)) {
+        // A semicolon at the top level ends a clause ("[0,3]; \min"). «\;» is a space: «= 15000\;\Rightarrow\; j ≈ …»
+        // was cut into «…\», «⇒\» and «j ≈ …», the arrow alone on a line (MatA 2026 12, live test 2026-11-24).
         close();
         index = skipSpacing(latex, index + 1);
         continue;
@@ -60,9 +61,31 @@ export const AnswerLines = {
       index += 1;
     }
     close();
-    return parts.length > 1 ? parts : [latex];
+    // A clause that is only an arrow («\Rightarrow» on a line of its own, MatA 2026 12 live) leads the next one: «⇒» was
+    // left alone on a line of the answer.
+    const joined: string[] = [];
+    for (let at = 0; at < parts.length; at += 1) {
+      const part = parts[at]!;
+      if (
+        /^(?:\\(?:Rightarrow|implies|Longrightarrow|therefore|Leftrightarrow|iff)|⇒|∴)$/u.test(part) &&
+        at + 1 < parts.length
+      ) {
+        parts[at + 1] = `${part} ${parts[at + 1]}`;
+        continue;
+      }
+      joined.push(part);
+    }
+    return joined.length > 1 ? joined : [latex];
   },
 };
+
+/** The `;` at `mark` is LaTeX's medium space `\;`: an odd run of backslashes right before it (`\\;` is a line break
+ * then a semicolon). */
+function isSpacingCommand(latex: string, mark: number): boolean {
+  let slashes = 0;
+  for (let index = mark - 1; index >= 0 && latex[index] === "\\"; index -= 1) slashes += 1;
+  return slashes % 2 === 1;
+}
 
 /** A comma starts a new clause when LaTeX spacing follows it (`,\ \text`). A comma inside a number or an interval does
  * not. */
@@ -103,6 +126,26 @@ function skipSpacing(latex: string, start: number): number {
 /** A line of the answer: words written out, or a LaTeX line typeset. */
 export type AnswerPiece = { kind: "prose"; line: string } | { kind: "latex"; line: string };
 
+/**
+ * A piece that is only an arrow («\;\Rightarrow\;») leads the piece after it: «⇒» stood alone on a line of the
+ * answer (live test 2026-11-24, MatA 12).
+ */
+export function joinArrows(pieces: AnswerPiece[]): AnswerPiece[] {
+  const arrow =
+    /^(?:\\[,;: ]|\\q?quad|\s)*(?:\\(?:Rightarrow|implies|Longrightarrow|therefore|Leftrightarrow|iff)|⇒|∴)(?:\\[,;: ]|\\q?quad|\s)*$/u;
+  const joined: AnswerPiece[] = [];
+  for (let at = 0; at < pieces.length; at += 1) {
+    const piece = pieces[at]!;
+    const next = pieces[at + 1];
+    if (next && next.kind === "latex" && arrow.test(piece.line)) {
+      pieces[at + 1] = { kind: "latex", line: `${piece.line.trim()} ${next.line}` };
+      continue;
+    }
+    joined.push(piece);
+  }
+  return joined;
+}
+
 const prose = (line: string): AnswerPiece => ({ kind: "prose", line });
 const latexPiece = (line: string): AnswerPiece => ({ kind: "latex", line });
 
@@ -119,6 +162,10 @@ export const AnswerTextLayout = {
   /** Breaks one answer string into display pieces. Splits on `;`, on part labels such as `(a)`, and before
    * implication arrows (`⇒`, `=>`, `→`). */
   pieces(text: string): AnswerPiece[] {
+    return joinArrows(AnswerTextLayout.rawPieces(text));
+  },
+
+  rawPieces(text: string): AnswerPiece[] {
     const trimmed = text.trim();
     if (trimmed === "") return [];
     // «(x-3)^2+y^2+z^2=45», an answer the model wrote as LaTeX with no command in it, is maths too: it was shown with
@@ -234,7 +281,8 @@ function topLevelComponents(text: string, separator: string): string[] {
   let depth = 0;
   let index = 0;
   while (index < text.length) {
-    if (depth === 0 && text.startsWith(separator, index)) {
+    // «\;» is a space, not a «;» between clauses: split there, «15000\;\Rightarrow\; j» left «⇒» on a line of its own.
+    if (depth === 0 && text.startsWith(separator, index) && !(separator === ";" && text[index - 1] === "\\")) {
       parts.push(current);
       current = "";
       index += separator.length;

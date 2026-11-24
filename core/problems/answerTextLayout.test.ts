@@ -128,3 +128,38 @@ describe("an answer's line with words in it (review of 2026-11-23, B4)", () => {
     expect(answerLineHasWords("4 − e³")).toBe(false);
   });
 });
+
+describe("an arrow alone on a line of an answer (live test 2026-11-24, MatA 12)", () => {
+  it("leads the line after it", () => {
+    const pieces = AnswerLines.clauses(String.raw`C(j) = 15000 \quad \Rightarrow \quad j \approx 1{,}375\,\%`);
+    expect(pieces.some((piece) => piece.trim() === String.raw`\Rightarrow`)).toBe(false);
+  });
+});
+
+describe("an arrow piece of an answer (live test 2026-11-24, MatA 12)", () => {
+  it("is never a line of its own", () => {
+    const latex = String.raw`500\left(1+\frac{100}{j}\right)=15000\;\Rightarrow\; j\approx 1{,}375\,\%`;
+    const pieces = AnswerLines.clauses(latex).flatMap((clause) => AnswerTextLayout.pieces(clause));
+    expect(
+      pieces.some(
+        (piece) =>
+          piece.line
+            .split(String.raw`\;`)
+            .join("")
+            .trim() === String.raw`\Rightarrow`,
+      ),
+    ).toBe(false);
+    expect(pieces.some((piece) => piece.line.includes(String.raw`\Rightarrow`))).toBe(true);
+  });
+
+  it("is never cut at the «;» of a «\\;» space (the real MatA 2026 12 answer)", () => {
+    const latex = String.raw`500\left(1+\frac{100}{j}\right)\left(\left(1+\frac{j}{100}\right)^{25}-1\right)=15000\;\Rightarrow\; j\approx 1{,}375\,\%`;
+    // «\;» split it into «…=15000\», «\Rightarrow\» and «j ≈ 1,375 %»: the arrow alone on a line.
+    expect(AnswerLines.clauses(latex)).toEqual([latex]);
+    const pieces = AnswerLines.clauses(latex).flatMap((clause) => AnswerTextLayout.pieces(clause));
+    for (const piece of pieces) expect(piece.line, piece.line).not.toMatch(/(?<!\\)\\$/u);
+    // A real semicolon still ends a clause, and «\\;» is a line break then one.
+    expect(AnswerLines.clauses(String.raw`x = 1; y = 2`)).toEqual(["x = 1", "y = 2"]);
+    expect(AnswerLines.clauses(String.raw`x = 1\\; y = 2`)).toHaveLength(2);
+  });
+});

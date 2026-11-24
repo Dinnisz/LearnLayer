@@ -49,6 +49,21 @@ describe.skipIf(!existsSync(exam))("the ODE test's question 1", () => {
     expect(Rects.minY(part)).toBeGreaterThan(377);
     expect(b.exam.text).not.toContain("−sπ");
   });
+
+  it("shows (b) alone, its group having no statement, and still sends (a) for A (prompt 2026-11-24, 1)", async () => {
+    for (const [x, y, label] of [
+      [170, 460, "1(b)"],
+      [250, 320, "2(b)"],
+    ] as const) {
+      const b = await read(x, y);
+      expect(b.exam.label).toBe(label);
+      // One crop, the part's own; no «(1) (a)» over it.
+      expect(b.regions.length).toBe(1);
+      expect(b.exam.statementBounds).toBeNull();
+    }
+    // The (b) of (1) still carries the matrix of (a) to the model.
+    expect((await read(170, 460)).exam.text).toContain("0 0 −1");
+  });
 });
 
 describe.skipIf(!existsSync(exam))("the ODE test in LearnLayer's own reader", () => {
@@ -60,5 +75,16 @@ describe.skipIf(!existsSync(exam))("the ODE test in LearnLayer's own reader", ()
     expect(opened.label).toBe("1(a)");
     expect(opened.text).toContain("0 0 −1");
     expect(opened.text).not.toContain("(b)");
+  });
+});
+
+describe.skipIf(!existsSync(exam))("the ODE test's (b) in LearnLayer's own reader", () => {
+  it("opens with nothing over it", async () => {
+    const page = (await pdfPages(exam))[0]!;
+    for (const label of ["1(b)", "2(b)"]) {
+      const found = questionsOn(page).find((question) => question.label === label)!;
+      const opened = readerQuestion(found, { x: found.labelBounds.x + 4, y: found.labelBounds.y + 4 }, page);
+      expect(opened.statementBounds, label).toBeNull();
+    }
   });
 });

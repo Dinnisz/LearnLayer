@@ -285,6 +285,13 @@ export const Graphs = {
     const rawLow = finite.length > 0 ? Math.min(...finite) : markLow;
     const rawHigh = finite.length > 0 ? Math.max(...finite) : markHigh;
     if (!(rawHigh - rawLow > markSpan * 4)) return null;
+    // A curve with no spike (its whole range within 4 times its middle 84 %) is shown whole: fitted round its marks,
+    // C(j) of MatA 2026 12 ran flat along the top (Dinis, 2026-11-24: «não cortar nada»).
+    if (finite.length >= 8) {
+      const sorted = [...finite].sort((a, b) => a - b);
+      const middle = sorted[Math.trunc((sorted.length - 1) * 0.92)]! - sorted[Math.trunc((sorted.length - 1) * 0.08)]!;
+      if (middle > 0 && rawHigh - rawLow <= middle * 4) return null;
+    }
     let low = Math.min(markLow, markHigh);
     let high = Math.max(markLow, markHigh);
     if (low < 0 || high > 0 || marks.some((mark) => Math.abs(mark) < 1e-9)) {

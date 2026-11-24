@@ -29,9 +29,8 @@ export const LessonEvidence = {
     // boxed (Dinis, Mac report D, point 8: the Swift app keeps the model's ring there); a lone value keeps its verb.
     if (mark.onStatement) {
       const quote = mark.quote?.trim() ?? "";
-      // A number with its unit («5%», «3 mA») or one letter («x», «R2»); an expression such as «cos(2π/3)» is tinted.
-      const lone = /^[-+−]?\d[\d.,]*\s*[%€$°\p{L}]{0,3}$/u.test(quote) || /^\p{L}\d?$/u.test(quote);
-      return quote !== "" && legible && !lone ? "tint" : mark.op;
+      // Legible, any quote is coloured where it stands, a lone value too (Dinis, 2026-11-24: colour, not rings).
+      return quote !== "" && legible ? "tint" : mark.op;
     }
     // A label printed in a figure («R1», «A», «f») is letters too: coloured where it stands, as the words are (Dinis,
     // 2026-11-22: circle less). Only a part of the drawing with no letters of its own is ringed.
@@ -42,7 +41,9 @@ export const LessonEvidence = {
     // A ring with a note keeps its ring round a value; round a run of words it ran through the lines either side, and
     // in MatA 2026 1 it went round option (A) as if it were a hint at the answer (review of 2026-11-23, B24): words
     // with a note are coloured, the note beside them.
-    if (mark.op === "circle" && (mark.note ?? "") !== "" && LessonEvidence.isSingleValue(mark.quote)) return "circle";
+    // Legible, a value with a note is coloured too, its note beside it (Dinis, 2026-11-24: colour, not rings).
+    if (mark.op === "circle" && (mark.note ?? "") !== "" && LessonEvidence.isSingleValue(mark.quote))
+      return legible ? "tint" : "circle";
     if (LessonEvidence.isSingleValue(mark.quote)) return legible ? "tint" : "circle";
     return words;
   },

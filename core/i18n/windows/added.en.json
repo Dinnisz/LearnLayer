@@ -67,5 +67,6 @@
   "Later, macOS may ask for your Mac’s password to keep your sign-in in the Keychain, and to let me open the PDF you’re reading (once per folder). Both stay on this Mac.": "Later, macOS may ask for your Mac’s password to keep your sign-in in the Keychain, and to let me open the PDF you’re reading (once per folder). Both stay on this Mac.",
   "The question came cut. Use «Capture an area» in the pill to bring all of it, then click it again.": "The question came cut. Use «Capture an area» in the pill to bring all of it, then click it again.",
   "More help": "More help",
-  "I still don’t get it": "I still don’t get it"
+  "I still don’t get it": "I still don’t get it",
+  "This is already the stronger model’s explanation. Ask about this exercise below.": "This is already the stronger model’s explanation. Ask about this exercise below."
 }

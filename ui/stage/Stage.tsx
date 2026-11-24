@@ -41,7 +41,7 @@ import { PassageFit } from "@core/problems/passageFit";
 import { CodeText } from "@core/code/codeText";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
-import { AnswerLines, AnswerTextLayout, answerLineHasWords } from "@core/problems/answerTextLayout";
+import { AnswerLines, AnswerTextLayout, answerLineHasWords, joinArrows } from "@core/problems/answerTextLayout";
 import { PlaceholderMath } from "@core/problems/placeholderMath";
 import { LessonEvidence } from "@core/lesson/lessonEvidence";
 import { Variant } from "@core/problems/problemVariant";
@@ -103,6 +103,7 @@ import { onIslandCommand, publishIsland } from "../island";
 import { dataFiles, showMain } from "../native";
 import { saysQuestionCut } from "@core/anywhere/notAQuestion";
 import { figuresElsewhere } from "@core/problems/figureCrop";
+import { optionLabelBox } from "@core/problems/optionLabel";
 import type { ReaderDocument } from "../reader/readerDocument";
 import { stageInk } from "./stageInk";
 import { PageInk } from "@core/pdf/pageInk";
@@ -112,6 +113,7 @@ import type { MascotPresence, MascotTransient } from "@core/voice/mascotMotion";
 import type { OpenedQuestion } from "../windows/reader/ReaderWindow";
 import { StageScale, cssZoom } from "./stageScale";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
+import { boxAround, textInSpot } from "./focusTint";
 
 const base64Bytes = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 
@@ -1044,9 +1046,16 @@ function CropPiece({
   const focusOnCrop = useCallback(
     (focus: Focus): Box | null => {
       const size = { width: region.width * scale, height: region.height * scale };
-      if (sent) return StepFocusGeometry.onCrop(focus, sent, region, size);
       const on = focus.on?.toLowerCase() === "statement" && hasStatement ? "statement" : "question";
-      return on === role ? StepFocusGeometry.rect(focus, size) : null;
+      const box = sent
+        ? StepFocusGeometry.onCrop(focus, sent, region, size)
+        : on === role
+          ? StepFocusGeometry.rect(focus, size)
+          : null;
+      // A spot over most of the question points at nothing: a hand-drawn ring round the whole of it ran through its
+      // words («Pergunta 1(b)», live test 2026-11-24).
+      if (box && box.width * box.height > 0.55 * size.width * size.height) return null;
+      return box;
     },
     [sent, region, scale, hasStatement, role],
   );
@@ -1175,6 +1184,16 @@ function CropPiece({
           width={region.width * scale}
           height={region.height * scale}
           lens={lens?.box ?? null}
+          words={wordBoxes}
+          tint={(boxes) => (
+            <TintLayer
+              base={canvas}
+              drawn={drawn}
+              width={region.width * scale}
+              height={region.height * scale}
+              boxes={boxes.map((box) => ({ left: box.x, top: box.y, width: box.width, height: box.height }))}
+            />
+          )}
         />
       )}
       {lens && <LensLayer base={canvas} drawn={drawn} width={region.width * scale} lens={lens} />}
@@ -1360,6 +1379,8 @@ function StepFocusMark({
   width,
   height,
   lens = null,
+  words = null,
+  tint = null,
 }: {
   session: QuestionSession;
   /** Where a step's spot is on this crop, or null when it is on another one. */
@@ -1368,6 +1389,10 @@ function StepFocusMark({
   height: number;
   /** The lens showing the spot magnified: it is the spot's one mark, and the label keeps clear of it. */
   lens?: Box | null;
+  /** The crop's lines of text, in its pixels. */
+  words?: readonly Box[] | null;
+  /** Colours these boxes of the crop's letters blue (TintLayer). */
+  tint?: ((boxes: Box[]) => React.ReactNode) | null;
 }) {
   const step = session.underlinedStep;
   const focus = step !== null ? (session.part?.cards?.[step]?.focus ?? null) : null;
@@ -1375,16 +1400,24 @@ function StepFocusMark({
   const region = place(focus);
   if (!region) return null;
   const note = focus.note?.trim() ? focus.note.trim() : null;
+  // On words or a formula, the letters are coloured, not ringed (Dinis, 2026-11-24); an arrow, a lens or a figure keep
+  // their mark.
+  const coloured = tint && lens === null && !StepFocusGeometry.isArrow(focus) ? textInSpot(region, words) : null;
   return (
-    <FocusPointer
-      region={lens ?? region}
-      arrow={StepFocusGeometry.isArrow(focus)}
-      note={note}
-      width={width}
-      height={height}
-      showsMark={lens === null}
-      avoiding={lens}
-    />
+    <>
+      {coloured && tint!(coloured)}
+      <FocusPointer
+        // The note beside the coloured letters, not beside the blank room the model's spot had round them.
+        region={lens ?? (coloured ? boxAround(coloured) : region)}
+        arrow={StepFocusGeometry.isArrow(focus)}
+        note={note}
+        width={width}
+        height={height}
+        showsMark={lens === null && coloured === null}
+        avoiding={lens}
+        words={coloured ? words : null}
+      />
+    </>
   );
 }
 
@@ -1497,14 +1530,8 @@ function cropMarks(
     const options = ChoiceCheck.options(part.label, session.question.groupText, session.partLabels);
     const letters = [...ChoiceCheck.letters(part.answer.text)].filter((letter) => options.has(letter));
     if (letters.length === 1) {
-      const letter = letters[0]!;
-      for (const match of page.text.matchAll(new RegExp(`\\(?${letter}\\)`, "g"))) {
-        const lines = linesOf(page, match.index, match[0].length);
-        if (lines.length === 1 && inside(lines[0]!.bounds)) {
-          answer = lines[0]!.bounds;
-          break;
-        }
-      }
+      // The option's own label, at the start of its line (`optionLabelBox`), never a «B)» in the statement's words.
+      answer = optionLabelBox(page, letters[0]!, region);
     }
   }
   const highlights: Rect[] = [];
@@ -2003,6 +2030,17 @@ function SolutionView({ session }: { session: QuestionSession }) {
   const t = useT();
   const part = session.part;
   const solution = session.solution;
+  // A development build notes why each answer went to the stronger model (`confirmReasons`, no student text), to find
+  // why that happened almost every time (prompt of 2026-11-24, point 2).
+  const confirming = session.isConfirming;
+  useEffect(() => {
+    if (!import.meta.env.DEV || !confirming) return;
+    const entry = { at: new Date().toISOString(), label: session.question.label, reasons: session.confirmReasons };
+    void dataFiles
+      .read("confirm-reasons.jsonl")
+      .then((before) => dataFiles.write("confirm-reasons.jsonl", (before ?? "") + JSON.stringify(entry) + "\n"))
+      .catch(() => {});
+  }, [confirming, session]);
   const panelHeight = useContext(PanelHeight);
   const [bodyRef, bodyWidth] = useWidth<HTMLDivElement>();
   // The work the question makes room for (`Stage.panelHeight`) is the pinned head and the steps under it.
@@ -2431,7 +2469,9 @@ function IllustrationPanel({ session, height }: { session: QuestionSession; heig
 
 /** «Explain It to Me» right under the answer (QuestionOverlay.explainEntry), not in the footer under every step. */
 function ExplainEntry({ session }: { session: QuestionSession }) {
-  const t = useT();
+  // In the answer's language, as the «Answer» label beside it (P2): «Explica-me» under «Resposta», never «Explain It to
+  // Me» (prompt of 2026-11-24, point 4).
+  const t = useAnswerT();
   const lesson = useLessonState();
   const toggleLesson = useLessonToggle();
   if (session.mode !== "solution" || session.part === null || session.state.kind !== "ready") return null;
@@ -2458,17 +2498,29 @@ function AnswerBox({
   // While a lesson plays, the answer waits for the lesson to work it out (`QuestionSession.showsFinalAnswer`). While the
   // stronger model checks it, it waits too: a first answer that the check replaced, «(x − 2)² + y² + z² = 25» for 45
   // (MatA 2026 4.2), stood there for 40 s (Mac report B). Never show maths that may be wrong.
-  const hidden = useLessonState()?.hidesAnswer === true || checking;
+  // While the lesson works the answer out, it waits. While the stronger model checks it, the first answer shows faded
+  // with «Double-checking…» under it, never an empty box (prompt of 2026-11-24, point 3; the Mac's SolutionAnswer).
+  const hidden = useLessonState()?.hidesAnswer === true;
+  // A check that takes more than 20 s: the first answer is said to be unchecked, not «double-checking» for ever.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!checking) return;
+    const timer = window.setTimeout(() => setSlow(true), 20_000);
+    return () => {
+      window.clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [checking]);
   // A long answer on lines of its own (AnswerBodyView): clauses first, then each written out in words or typeset. Code
   // in a written answer keeps its lines; it is never split at `;`.
   const pieces = useMemo(() => {
     const latex = part.answerLatex;
-    if (latex) return AnswerLines.clauses(latex).flatMap((clause) => AnswerTextLayout.pieces(clause));
+    if (latex) return joinArrows(AnswerLines.clauses(latex).flatMap((clause) => AnswerTextLayout.pieces(clause)));
     return CodeText.containsCode(part.answer.text) ? null : AnswerTextLayout.pieces(part.answer.text);
   }, [part.answerLatex, part.answer.text]);
   return (
     <section
-      className={`stage-answer${hidden ? " waiting" : ""}`}
+      className={`stage-answer${hidden ? " waiting" : ""}${checking ? " checking" : ""}`}
       aria-label={t("Answer")}
       aria-hidden={hidden || undefined}
     >
@@ -2476,7 +2528,13 @@ function AnswerBox({
       <div className="stage-answer-value">
         {pieces ? (
           pieces.map((piece, index) =>
-            piece.kind === "latex" ? (
+            piece.kind === "latex" && proseFromTextHeavyLatex(piece.line, 0.4, 12) !== null ? (
+              // A sentence with a formula in it («Não existe solução não nula com lim x(t) = 0»): the words in the
+              // text's font, the formula inline, never all in the maths' serif (live test 2026-11-24).
+              <div key={index} className="stage-answer-line prose">
+                <MathText text={proseFromTextHeavyLatex(piece.line, 0.4, 12)!} />
+              </div>
+            ) : piece.kind === "latex" ? (
               <MathView
                 key={index}
                 latex={uprightOptionLetter(
@@ -2503,7 +2561,9 @@ function AnswerBox({
       {(checking || unchecked) && (
         <span className="stage-answer-check">
           <Icon symbol="exclamationmark.triangle" size={11} />
-          {checking ? t("Double-checking this answer…") : t("I couldn’t check every step of this. Double-check it.")}
+          {checking && !slow
+            ? t("Double-checking this answer…")
+            : t("I couldn’t check every step of this. Double-check it.")}
         </span>
       )}
     </section>
@@ -3180,22 +3240,32 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
   // on screen the student climbs the help ladder or tries; with it on screen, they understand it or do another.
   const mode = session.mode;
   const solved = mode === "solution";
-  const actions: [string, () => void, boolean][] = [
-    [t("More help"), () => session.moreHelp(), mode === "hint"],
-    [t("Hint"), () => session.showFirstStep(), mode !== "hint" && !solved && mode !== "variant"],
-    [t("Let me try"), () => session.choose("tryIt"), mode !== "tryIt" && !solved && session.offersTry],
-    [t("Show the solution"), () => session.choose("solution"), mode === "tryIt" || mode === "followUp"],
+  // A fourth field: why the button can't be pressed now (it stays in the row, so the row is never empty).
+  const strongerWhy = session.isConfirming
+    ? t("Double-checking this answer…")
+    : session.solvedByStrongerModel
+      ? t("This is already the stronger model’s explanation. Ask about this exercise below.")
+      : null;
+  const actions: [string, () => void, boolean, string | null][] = [
+    [t("More help"), () => session.moreHelp(), mode === "hint", null],
+    [t("Hint"), () => session.showFirstStep(), mode !== "hint" && !solved && mode !== "variant", null],
+    [t("Let me try"), () => session.choose("tryIt"), mode !== "tryIt" && !solved && session.offersTry, null],
+    [t("Show the solution"), () => session.choose("solution"), mode === "tryIt" || mode === "followUp", null],
     // Replaces «Explain» and «Explain Better»: a cheaper model first, the strong one on a second press
     // (ModelRouting.explainBetterModel), never once the strong model has answered.
     [
       t("I still don’t get it"),
       () => session.solveWithStrongerModel(),
-      solved && session.part !== null && !session.solvedByStrongerModel && !session.isConfirming,
+      // Always there with the solution: greyed while the answer is checked, or once the stronger model has answered
+      // (prompt of 2026-11-24, point 5: the row was left empty).
+      solved && session.part !== null,
+      strongerWhy,
     ],
     [
       t("Try a Similar One"),
       () => void session.tryVariant(),
       session.canPractiseVariant && (solved || (mode === "tryIt" && session.attemptResult === "matches")),
+      null,
     ],
   ];
   // The figure's own tools: small icons, not words in the row.
@@ -3244,23 +3314,24 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
       <div className="stage-action-row">
         {actions
           .filter(([, , shown]) => shown)
-          .map(([label, action]) => (
-            <button key={label} type="button" className="stage-link quiet" onClick={action}>
+          .map(([label, action, , why]) => (
+            <button
+              key={label}
+              type="button"
+              className="stage-link quiet"
+              onClick={action}
+              disabled={why !== null}
+              title={why ?? undefined}
+            >
               {label}
             </button>
           ))}
         {shownTools.length > 0 && (
           <span className="stage-tools">
             {shownTools.map(([symbol, label, action]) => (
-              <button
-                key={symbol}
-                type="button"
-                className="stage-tool"
-                onClick={action}
-                title={label}
-                aria-label={label}
-              >
-                <Icon symbol={symbol} size={16} />
+              <button key={symbol} type="button" className="stage-link quiet" onClick={action}>
+                {/* Words, as the rest of the row: an icon alone was not understood (Dinis, 2026-11-24). */}
+                {label}
               </button>
             ))}
           </span>

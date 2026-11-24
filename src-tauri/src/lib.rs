@@ -228,6 +228,7 @@ pub fn run() {
             platform::local_openrouter_key,
             platform::talk_key_set,
             platform::permissions_state,
+            platform::stage_safe_insets,
             platform::permission_request,
             tray::set_tray_labels,
             data_files::data_file_read,

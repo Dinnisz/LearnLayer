@@ -1023,3 +1023,32 @@ describe("a reading question's hint", () => {
     expect(none.citedPassage).toBeNull();
   });
 });
+
+describe("an answer with no value to test", () => {
+  it("is not sent to the stronger model for checks it can't read (prompt of 2026-11-24, 2)", async () => {
+    const matrix = () =>
+      decodeProblemSolution({
+        subject: "Matemática",
+        parts: [
+          {
+            label: "1(a)",
+            asks: "e^{At}",
+            hint: "h",
+            steps: [],
+            answer: { text: "e^{At} = …", expression: null },
+            cards: [{ title: "Exponencial", note: null, latex: "e^{At}" }],
+          },
+        ],
+        checks: [{ kind: "equal", left: "e^(A*t)", right: "[[1,0],[0,1]]" }],
+      });
+    const { session: shown, calls } = session(
+      question("1(a)", "(1) (a) Determine e^{At}.", ["1(a)"]),
+      matrix,
+      "Matemática",
+    );
+    shown.choose("solution");
+    await until(() => shown.state.kind === "ready" && !shown.isConfirming);
+    expect(calls.solves).toBe(1);
+    expect(shown.confirmReasons).toEqual([]);
+  });
+});
