@@ -603,4 +603,17 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
   - o tempo até à primeira palavra, até à primeira palavra da resposta e até ao fim;
   - o custo.
 - **Diferente da app Swift.** No Mac, qualquer imagem manda a pergunta ao Gemini.
+- **Teste ao vivo e opção desligada.** Fiz o teste com 4 perguntas pelo Haiku (custos e tempos em `docs/CUSTOS.md`):
+  - certas: a Laplace 2(a) do CDI3, a EDO 1(b) do CDI3 e a bissecção da MatA 9 (AE2023);
+  - errada: a MatA 11, porque o Haiku leu «2e^{i(−5π/6)}» como «2e^{i5π/6}» pela imagem.
+
+  A app detetou o erro e o Sonnet corrigiu-o. O Gemini também se enganou neste mesmo sinal no teste da madrugada de 24 de novembro, mas o pedido é claro: se o Haiku ler mal uma fórmula pela imagem, a mudança fica atrás de uma opção desligada. Por isso:
+  - a opção é `learnLayerRouteByFigure` = «1» no `localStorage` (`ModelRouting.figureRoutingKey`), sem interface;
+  - desligada, que é a predefinição, qualquer imagem continua a mandar a pergunta ao Gemini, como antes;
+  - a deteção de figura, o registo de tempos e as outras correções ficam sempre ativos.
+
+  O Dinis decide se a liga.
+- **Falsos alarmes encontrados no teste e corrigidos:**
+  - `StepAlgebra` lia uma função aplicada («g(t−π)», «H_π(t)») como um produto. Agora uma letra que só aparece com argumento é uma função, e esse lado não é comparado.
+  - O espaçamento das matrizes (`\[4pt]`) era lido como um intervalo «]-1, …[» pela limpeza do LaTeX, e um vetor coluna da EDO saía em texto simples. Agora o espaçamento entra depois da limpeza.
 - **Resultado nos exames reais.** Na MatA 2026, os itens 1, 5, 9, 11 e 15 iam com imagem e sem figura, e passam ao Haiku. Os itens com figura (2, 3, 4, 6, 8, 10, 12, 13 AE2023 e 14) ficam no Gemini. No CDI3 nenhum item tem figura, e todos passam ao Haiku. A tabela completa está no PR.

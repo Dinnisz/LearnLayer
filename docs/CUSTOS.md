@@ -22,4 +22,15 @@ Teto do projeto: **3,00 USD**. Cada chamada real ao Worker de teste fica aqui. O
 Nota (2026-11-20): a app não guarda um registo local do custo de cada chamada (o `cost-ledger.json` do Mac é das avaliações de debug, que não foram portadas). Os valores da parte 2 são estimativas a partir dos preços da OpenRouter e do tamanho das respostas; o valor exato está no uso da conta de teste («Plano e uso», `/v1/me`, `monthlyCostUsdMicros`). Abaixo do teto de 0,50 USD dado para a parte 2.
 | 2026-11-23 (fim de tarde) | Windows, `tauri dev`, Worker de teste: MatA 2026 n.º 12 por Alt-clique no Edge. A leitura pelo PDF trouxe a pergunta inteira. A resolução falhou duas vezes com «Não foi possível contactar o LearnLayer», com o Worker a responder em `/v1/plans`. | 2 pedidos de resolução que falharam | ≤ 0,10 USD (estimativa; não chegou resposta; o valor exato está no uso da conta de teste) |
 
-**Total estimado do projeto: ~1,57 USD**, dentro do limite de 3 USD.
+| 2026-11-24 (fim de tarde) | Windows, `tauri dev`, Worker de teste: Matemática sem figura ao Haiku (ramo `feat/math-without-figure-haiku`), com a cache limpa só para estas perguntas. Custos exatos de `model-timings.jsonl`, que agora regista cada resolução. Detalhe abaixo. | 4 resoluções pelo Haiku com raciocínio, 2 verificações pelo Sonnet e 1 verificação que falhou | **0,107 USD** (0,0104 do Haiku + 0,0962 do Sonnet; a verificação que falhou não reportou custo) |
+
+**Teste de 2026-11-24 em detalhe** (os tempos contam desde o pedido; «resposta» é a primeira palavra da resposta):
+
+| Pergunta | Modelo servido | Custo | 1.ª palavra | Resposta | Fim | Certa? | 2.ª verificação |
+|---|---|---|---|---|---|---|---|
+| CDI3 2(a), Laplace inversa | claude-haiku-5.5 | 0,0031 | 9,5 s | 9,6 s | 15,6 s | sim, H_π(t)(1 − cos 2t)/4 | sim: falso alarme de `StepAlgebra` (leu g(t−π) como g·(t−π), já corrigido), Sonnet 0,0594 |
+| CDI3 1(b), sistema de EDO | claude-haiku-5.5 | 0,0026 | 15,9 s | 16,0 s | 23,1 s | sim, não existe solução não nula | não |
+| MatA 2026, 11 (complexos) | claude-haiku-5.5 | 0,0021 | 11,8 s | 11,8 s | 17,9 s | **não**: leu 2e^{i(−5π/6)} como 2e^{i5π/6}, w = 1 | sim (`StepAlgebra`). A 1.ª tentativa do Sonnet falhou; a 2.ª deu a resposta certa (0,0368) |
+| MatA 2026, 9 (AE2023), bissecção | claude-haiku-5.5 | 0,0026 | 18,0 s | 18,1 s | 23,5 s | sim, x ≈ 1,35 | não |
+
+**Total estimado do projeto: ~1,68 USD**, dentro do limite de 3 USD.
