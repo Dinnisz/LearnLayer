@@ -1,5 +1,6 @@
 // Port of LearnLayer/Illustrations/FigureTopic.swift (`ComplexFigure` and `TemplateBuilder.complexPower`) @ ref 2026-11-04
 
+import { evaluate, tryParseExpression } from "../math/expression";
 import type { Card } from "../problems/problemSolution";
 import type { Illustration } from "./illustration";
 import { TemplateBuilder, TemplateWords } from "./illustrationTemplate";
@@ -84,6 +85,54 @@ export const ComplexFigures = {
     return { x: wx, y: wy, modulus: expectedModulus, argument: expectedArgument };
   },
 
+  /**
+   * The roots the item asks for, when it asks to solve zⁿ = w for the number drawn (MatA 2026 item 11: «z² = w»). The
+   * power of w was drawn instead: w² is not in the question (live test 2026-11-24). Null when it doesn't ask that.
+   */
+  rootsAsked(figure: ComplexFigure, asks: string): number | null {
+    const name = figure.name?.trim();
+    if (!name || name === "z" || figure.power !== null) return null;
+    const exponent = String.raw`(?:\^\s*\{?\s*(\d)\s*\}?|([²³⁴⁵⁶⁷⁸]))`;
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = new RegExp(String.raw`(?<![\p{L}\d])z\s*${exponent}\s*=\s*${escaped}(?![\p{L}\d])`, "u").exec(asks);
+    if (!match) return null;
+    const n = match[1] ? Number(match[1]) : "  ²³⁴⁵⁶⁷⁸".indexOf(match[2]!);
+    return n >= 2 && n <= 8 ? n : null;
+  },
+
+  /** The n roots of w, |w|^(1/n) at (arg w + 2kπ)/n. */
+  roots(figure: ComplexFigure, n: number): CheckedPower[] {
+    const modulus = figure.modulus ** (1 / n);
+    return Array.from({ length: n }, (_, k) => {
+      const argument = (figure.argument + 2 * k * Math.PI) / n;
+      return { x: modulus * Math.cos(argument), y: modulus * Math.sin(argument), modulus, argument };
+    });
+  },
+
+  /**
+   * The drawing of w and the roots of zⁿ = w, only when the answer's values are those roots (never a figure that
+   * disagrees with the answer). Null when the answer can't be read as n numbers a + bi.
+   */
+  rootsIllustration(
+    figure: ComplexFigure,
+    n: number,
+    answer: string,
+    title: string,
+    language: string,
+  ): Illustration | null {
+    if (!(figure.modulus > 0) || !Number.isFinite(figure.argument)) return null;
+    const roots = ComplexFigures.roots(figure, n);
+    const values = answerComplexValues(answer);
+    if (values === null || values.length !== n) return null;
+    const scale = Math.max(1, figure.modulus);
+    const near = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+      Math.hypot(a.x - b.x, a.y - b.y) <= 0.01 * scale;
+    if (!roots.every((root) => values.some((value) => near(root, value)))) return null;
+    const builder = new TemplateBuilder(new TemplateWords(language));
+    complexRoots(builder, figure, roots);
+    return { title, width: 10, height: 6, duration: null, parameters: [], elements: builder.elements };
+  },
+
   /** The drawing, its power shown from the step that first writes it; null when the numbers don't check out. */
   illustration(figure: ComplexFigure, cards: readonly Card[], title: string, language: string): Illustration | null {
     const power = ComplexFigures.checkedPower(figure);
@@ -101,6 +150,83 @@ export const ComplexFigures = {
     return { title, width: 10, height: 6, duration: null, parameters: [], elements: builder.elements };
   },
 };
+
+/**
+ * The complex numbers an answer gives, «z = −√3/2 + (1/2)i ou z = √3/2 − (1/2)i», each as a point; null when one of
+ * them can't be read. Each is linear in i, so its real part is its value at i = 0 and its imaginary part the change
+ * from i = 0 to i = 1.
+ */
+export function answerComplexValues(answer: string): { x: number; y: number }[] | null {
+  const pieces = answer
+    .split(/\s+(?:ou|or|e|and)\s+|;|\n/u)
+    .map((piece) => piece.replace(/^.*=/u, "").trim())
+    .filter((piece) => piece !== "");
+  if (pieces.length === 0) return null;
+  const values: { x: number; y: number }[] = [];
+  for (const piece of pieces) {
+    const ascii = piece
+      .replace(/[−–]/gu, "-")
+      .replace(/·|×/gu, "*")
+      .replace(/,(?=\d)/gu, ".")
+      .replace(/√\s*\(/gu, "sqrt(")
+      .replace(/√\s*(\d+(?:\.\d+)?)/gu, "sqrt($1)")
+      .replace(/\.$/u, "");
+    if (!/^[\d\s+\-*/().sqrti]+$/u.test(ascii) || !ascii.includes("i")) return null;
+    // i as a name of its own, «(1/2)i» → «(1/2)(I)», with the i of «sqrt» kept.
+    const named = ascii.replace(/sqrt/gu, "§").replace(/i/gu, "(I)").replace(/§/gu, "sqrt");
+    const expression = tryParseExpression(named);
+    if (!expression) return null;
+    try {
+      const real = evaluate(expression, { I: 0 });
+      const imaginary = evaluate(expression, { I: 1 }) - real;
+      if (!Number.isFinite(real) || !Number.isFinite(imaginary)) return null;
+      values.push({ x: real, y: imaginary });
+    } catch {
+      return null;
+    }
+  }
+  return values;
+}
+
+/** w and the n roots of zⁿ = w: the axes, the circle of the roots' modulus, w and each root with its argument. */
+function complexRoots(builder: TemplateBuilder, figure: ComplexFigure, roots: CheckedPower[]) {
+  const n = TemplateBuilder.n;
+  const w = { x: figure.modulus * Math.cos(figure.argument), y: figure.modulus * Math.sin(figure.argument) };
+  const radius = Math.max(figure.modulus, roots[0]!.modulus);
+  const k = Math.min(8.4 / (2.5 * radius), 5.0 / (2.5 * radius));
+  const ox = 5.2;
+  const oy = 3.1;
+  const wx = (x: number) => ox + x * k;
+  const wy = (y: number) => oy + y * k;
+  builder.axis(wx(-1.25 * radius), oy, wx(1.25 * radius) + 0.3, oy, "Re");
+  builder.axis(ox, wy(-1.25 * radius), ox, wy(1.25 * radius) + 0.3, "Im");
+  builder.label(n(ox - 0.3), n(oy - 0.3), "O", { color: "muted", counted: false });
+  const circle = (r: number) =>
+    builder.elements.push({
+      kind: "curve",
+      color: "muted",
+      dashed: true,
+      curveX: `${n(ox)} + ${n(r * k)}*cos(s)`,
+      curveY: `${n(oy)} + ${n(r * k)}*sin(s)`,
+      from: n(0),
+      to: n(2 * Math.PI),
+      visible: null,
+    });
+  circle(roots[0]!.modulus);
+  if (Math.abs(figure.modulus - roots[0]!.modulus) > 0.02 * radius) circle(figure.modulus);
+  const name = figure.name ?? "w";
+  builder.lineN(ox, oy, wx(w.x), wy(w.y), "white");
+  builder.point(n(wx(w.x)), n(wy(w.y)), { text: name, color: "white" });
+  roots.forEach((root, index) => {
+    builder.line(n(ox), n(oy), n(wx(root.x)), n(wy(root.y)), "accent", false, null);
+    builder.point(n(wx(root.x)), n(wy(root.y)), { text: `z${subscript(index)}`, color: "accent" });
+  });
+}
+
+function subscript(n: number): string {
+  const digits = "₀₁₂₃₄₅₆₇₈₉";
+  return [...String(n)].map((digit) => digits[Number(digit)] ?? "").join("");
+}
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 

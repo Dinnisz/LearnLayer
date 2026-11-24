@@ -1679,9 +1679,12 @@ export class QuestionSession {
   private complexDrawing(part: Part): Illustration | null {
     return this.cachedFigure(`complex\n${part.label}`, () => {
       const figure = decodeComplexFigure(part.complex);
-      return figure
-        ? ComplexFigures.illustration(figure, part.cards ?? [], part.topic ?? part.asks, this.drawingLanguage)
-        : null;
+      if (!figure) return null;
+      const title = part.topic ?? part.asks;
+      // «z² = w»: w and its roots, checked against the answer; never w² (MatA 2026 item 11, live test 2026-11-24).
+      const n = ComplexFigures.rootsAsked(figure, part.asks ?? "");
+      if (n !== null) return ComplexFigures.rootsIllustration(figure, n, part.answer.text, title, this.drawingLanguage);
+      return ComplexFigures.illustration(figure, part.cards ?? [], title, this.drawingLanguage);
     });
   }
 
