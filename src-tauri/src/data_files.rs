@@ -21,6 +21,9 @@ pub const ALLOWED: &[&str] = &[
     "cost-ledger.json",
     // Development only: the last Alt-click's reading, written by a dev build's stage to find what went wrong.
     "anywhere-debug.json",
+    // Development only: why each answer went to the strong model, and the last failed solve's error.
+    "confirm-reasons.jsonl",
+    "last-error.json",
 ];
 
 fn path_for(directory: &Path, name: &str) -> Result<PathBuf, String> {
