@@ -102,6 +102,29 @@ export const ComplexFigures = {
   },
 };
 
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/**
+ * n times an argument as the exam writes it: «2θ», «10π/3» (reduced). Written next to a number it read «25π/3» for 2 ×
+ * 5π/3 (MatA 2026 item 11, live test 2026-11-24): wrong maths on the figure. Anything else is bracketed: «2(θ + π)».
+ */
+export function timesArgument(n: number, text: string): string {
+  const trimmed = text.trim().replace(/\s+/g, "");
+  const fraction = /^(-|−)?(\d*)π(?:\/(\d+))?$/u.exec(trimmed);
+  if (fraction) {
+    const sign = fraction[1] ? "−" : "";
+    let top = n * (fraction[2] ? Number(fraction[2]) : 1);
+    let bottom = fraction[3] ? Number(fraction[3]) : 1;
+    const common = gcd(top, bottom);
+    top /= common;
+    bottom /= common;
+    return `${sign}${top === 1 ? "" : top}π${bottom === 1 ? "" : `/${bottom}`}`;
+  }
+  // A plain name or a Greek letter: «2θ», «2α».
+  if (/^\p{L}[\p{L}\d]*$/u.test(trimmed) && !/^\d/.test(trimmed)) return `${n}${trimmed}`;
+  return `${n}(${text.trim()})`;
+}
+
 export function superscript(n: number): string {
   const digits = "⁰¹²³⁴⁵⁶⁷⁸⁹";
   return [...String(n)].map((digit) => digits[Number(digit)] ?? "").join("");
@@ -173,7 +196,7 @@ function complexPower(
   const count = ComplexFigures.n(figure);
   const multiple =
     figure.argumentText !== null
-      ? `${count}${figure.argumentText}`
+      ? timesArgument(count, figure.argumentText)
       : words.number((power.argument * 180) / Math.PI) + "°";
   builder.label(
     n(ox + (large + 0.12) * Math.cos(power.argument / 2)),
