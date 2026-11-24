@@ -9,6 +9,7 @@ import { PartialJSON, streamedPart, type StreamedPart } from "../ai/partialJSON"
 import { evaluate, tryParseExpression, variables, type Expression } from "../math/expression";
 import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
 import { ValueAgreement } from "./valueAgreement";
+import { StepAlgebra } from "./stepAlgebra";
 import { citedLines, inRanges } from "./citedLines";
 import {
   compareMatching,
@@ -1160,6 +1161,9 @@ export class QuestionSession {
     if (solution.parts.some((part) => part.signTable !== null && signTableProblems(part.signTable).length > 0))
       this.unconfirmed("sign table");
     // A sum a step writes out that doesn't hold (`StepArithmetic`): no check from the model would have caught it.
+    // The same for algebra with a variable (`StepAlgebra`: «−λ·[−λ(1−λ)] = −λ²(1−λ)», a sign lost).
+    if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepAlgebra.slip(card.latex) !== null)))
+      this.unconfirmed("step algebra");
     if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepArithmetic.slip(card.latex) !== null)))
       this.unconfirmed("step arithmetic");
     // An answer or a figure's point that states another value than its own step works out (`ValueAgreement`).

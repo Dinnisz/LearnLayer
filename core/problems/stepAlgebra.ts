@@ -1,0 +1,82 @@
+// The algebra a step writes out, done again by the app: in a chain «a = b = c», two sides next to each other that both
+// hold a variable must be the same expression. The ODE test's step wrote «−λ·[−λ(1−λ)] = −λ²(1−λ)», a sign lost
+// (live test 2026-11-24); `StepArithmetic` only redoes sums of numbers, and let it through.
+// Left out, so a right step is never taken for a wrong one: a side that is only a number (an equation being solved,
+// «… = 0»), a function's name with its argument («f(x) = …»), and what the reader can't evaluate (determinants,
+// matrices, limits, integrals, sums).
+
+import { evaluate, tryParseExpression, variables, type Expression } from "../math/expression";
+import { latexExpression } from "../illustrations/latexIntegral";
+
+const relation = /\\approx|\\simeq|≈|=/u;
+const unreadable =
+  /\\(?:det|begin|end|lim|int|sum|prod|vec|overrightarrow|mathbf|text|operatorname|binom|pmatrix)|\\\\|&|\|/u;
+const functions = new Set(["sin", "cos", "tan", "ln", "log", "exp", "sqrt", "abs", "asin", "acos", "atan"]);
+
+/** A side as an expression, or null when it can't be read or isn't worth comparing. */
+function sideExpression(side: string): Expression | null {
+  const text = side.trim();
+  if (text === "" || unreadable.test(text)) return null;
+  // A name alone («\lambda_1», «x»): a value given, as in «\lambda_1 = \lambda_2 = 0», not an expression to compare.
+  if (/^\\?[A-Za-z]+(?:_\{?[A-Za-z0-9]+\}?)?$/u.test(text)) return null;
+  // «f(x)», «g'(1)»: a function's name, not a product.
+  if (/^[a-zA-Z](?:'|′|\\prime)*\s*(?:\\left)?\(/u.test(text)) return null;
+  let ascii = latexExpression(
+    text
+      .replace(/\\left|\\right/gu, "")
+      .replace(/\\(?:cdot|times)/gu, "*")
+      .replace(/\\[,;:! ]/gu, " ")
+      .replace(/−/gu, "-"),
+  );
+  // Greek letters are names; a name right before «(» is a product, unless it is a function.
+  ascii = ascii.replace(/\b([A-Za-z]+)\s*\(/gu, (whole, name: string) => (functions.has(name) ? whole : `${name}*(`));
+  ascii = ascii.replace(/\)\s*\(/gu, ")*(").replace(/(\d)\s*([A-Za-z(])/gu, "$1*$2");
+  const parsed = tryParseExpression(ascii);
+  if (!parsed || variables(parsed).size === 0) return null;
+  return parsed;
+}
+
+/** Whether `a` and `b` take the same values: compared at a few points where both are defined. */
+function same(a: Expression, b: Expression): boolean | null {
+  const names = [...new Set([...variables(a), ...variables(b)])];
+  if (names.length > 3) return null;
+  let compared = 0;
+  for (let attempt = 0; attempt < 12 && compared < 5; attempt += 1) {
+    const values: Record<string, number> = {};
+    for (const [index, name] of names.entries()) values[name] = 0.37 + (0.61 * ((attempt * 7 + index * 3) % 11)) / 11;
+    const left = evaluate(a, values);
+    const right = evaluate(b, values);
+    if (!Number.isFinite(left) || !Number.isFinite(right)) continue;
+    compared += 1;
+    const scale = Math.max(1, Math.abs(left), Math.abs(right));
+    if (Math.abs(left - right) > 1e-6 * scale) return false;
+  }
+  return compared >= 3 ? true : null;
+}
+
+export const StepAlgebra = {
+  /** The first pair of sides in `latex` that are not the same expression, as «left ≟ right»; null when none. */
+  slip(latex: string | null | undefined): string | null {
+    if (!latex) return null;
+    const lines = latex
+      .replace(/\\(?:begin|end)\{(?:aligned|align\*?|gathered|split)\}/gu, " ")
+      .replace(/&/gu, " ")
+      .replace(/\\\\(?:\[[^\]]*\])?(?=\s*(?:=|\\approx))/gu, " ")
+      // Logic between equations («x = 0 \vee e^{3-x} = 1 \iff x = 3») parts them: each is its own equation.
+      .split(
+        /\\\\(?:\[[^\]]*\])?|\n|\\quad|\\qquad|;|,\s|\\(?:iff|Leftrightarrow|Rightarrow|implies|vee|wedge|lor|land|therefore)\b|\\text\{[^{}]*\}/u,
+      );
+    for (const line of lines) {
+      if (/\\begin\{/u.test(line)) continue;
+      const sides = line.split(relation);
+      if (sides.length < 3) continue;
+      for (let index = 0; index + 1 < sides.length; index += 1) {
+        const left = sideExpression(sides[index]!);
+        const right = sideExpression(sides[index + 1]!);
+        if (!left || !right) continue;
+        if (same(left, right) === false) return `${sides[index]!.trim()} ≟ ${sides[index + 1]!.trim()}`;
+      }
+    }
+    return null;
+  },
+};
