@@ -77,6 +77,25 @@ pub fn stage_area(monitor: &Monitor) -> (f64, f64, f64, f64) {
     (x, y + menu_bar, width, height - menu_bar)
 }
 
+/// What the stage must keep clear at its edges, in points: the part of its area the Dock takes (below, left or right),
+/// from the monitor's work area (`NSScreen.visibleFrame`). The stage window covers the whole screen for its dimmed
+/// background; the mascot, the footer and the ask field stay above the Dock (prompt of 2026-11-24, point 3).
+pub fn safe_insets(app: &AppHandle) -> Option<serde_json::Value> {
+    let monitor = window(app)?.current_monitor().ok()??;
+    let scale = monitor.scale_factor();
+    let (x, y, width, height) = stage_area(&monitor);
+    let work = monitor.work_area();
+    let (wx, wy) = (f64::from(work.position.x), f64::from(work.position.y));
+    let (ww, wh) = (f64::from(work.size.width), f64::from(work.size.height));
+    let gap = |value: f64| (value / scale).max(0.0);
+    Some(serde_json::json!({
+        "top": gap(wy - y),
+        "right": gap((x + width) - (wx + ww)),
+        "bottom": gap((y + height) - (wy + wh)),
+        "left": gap(wx - x),
+    }))
+}
+
 /// Covers `monitor` below its menu bar, letting clicks through until the interface opens a question.
 pub fn show_on(app: &AppHandle, monitor: &Monitor) {
     let Some(window) = window(app) else { return };

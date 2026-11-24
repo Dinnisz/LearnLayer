@@ -63,6 +63,11 @@ pub trait Platform: Send + Sync + 'static {
     /// Asks for one permission ("accessibility", "screenRecording", "microphone") and opens its page in the system
     /// settings. Nothing where nothing has to be asked.
     fn request_permission(&self, _which: &str) {}
+    /// What the stage must keep clear at its edges, in points (`{top, right, bottom, left}`): the Dock on a Mac, which
+    /// the stage window covers. None where the stage already stops at the work area (Windows).
+    fn stage_insets(&self, _app: &AppHandle) -> Option<serde_json::Value> {
+        None
+    }
 }
 
 #[cfg(windows)]
@@ -153,6 +158,11 @@ pub fn talk_key_set(key: String) {
 #[tauri::command]
 pub fn permissions_state() -> Option<serde_json::Value> {
     current().permissions()
+}
+
+#[tauri::command]
+pub fn stage_safe_insets(app: AppHandle) -> Option<serde_json::Value> {
+    current().stage_insets(&app)
 }
 
 #[tauri::command]

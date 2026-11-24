@@ -24,6 +24,10 @@
   overflow-y: auto;
   /* Stage.margin: anchored at the left, where the eye starts reading. */
   padding: calc(28px * var(--stage-scale, 1));
+  /* Clear of the Dock on a Mac (`--safe-*`, set by safeArea.ts; zero on Windows). */
+  padding-right: calc(28px * var(--stage-scale, 1) + var(--safe-right, 0px));
+  padding-bottom: calc(28px * var(--stage-scale, 1) + var(--safe-bottom, 0px));
+  padding-left: calc(28px * var(--stage-scale, 1) + var(--safe-left, 0px));
   background: rgb(20 20 22 / 62%);
   backdrop-filter: blur(10px) saturate(110%);
   color: var(--stage-text);
@@ -1027,6 +1031,12 @@
 .stage-link.quiet {
   color: rgb(255 255 255 / 55%);
   font-size: 13px;
+}
+
+/* Greyed while it can't be pressed (the answer being checked), its reason on hover; never taken out of the row. */
+.stage-link.quiet:disabled {
+  color: rgb(255 255 255 / 28%);
+  cursor: default;
 }
 
 /* «Explain It to Me», one tap from the answer (QuestionOverlay.explainEntry): a small blue capsule. */

@@ -43,6 +43,7 @@ import { questionPlan } from "../voice/VoiceUI";
 import { idleLessonState, LessonPlayer, type LessonState, type Narrate } from "./lessonPlayer";
 import { GuideSpots } from "./guideSpot";
 import { MascotBody } from "./mascotBody";
+import { safeRect } from "../stage/safeArea";
 
 export interface LessonContextValue {
   state: LessonState | null;
@@ -287,6 +288,16 @@ function useSphere(goal: () => MascotPoint, returning: boolean, still: boolean) 
   return { scene, chaser };
 }
 
+/**
+ * The body's place at rest in its corner, inside the part of the stage clear of the Dock (`safeRect`): behind the Dock
+ * only its edge showed over the Bin (prompt of 2026-11-24, point 3).
+ */
+function restPoint(corner: MascotCorner) {
+  const clear = safeRect(window.innerWidth, window.innerHeight);
+  const point = MascotHome.point(corner, { width: clear.width, height: clear.height }, stageMascotSize);
+  return { x: point.x + clear.x, y: point.y + clear.y };
+}
+
 /** Where the body waits beside the open solution (QuestionOverlay.mascotRestSpot); null when none is on the stage. */
 function besideExplanation() {
   const panel = document.querySelector<HTMLElement>(".stage-solution");
@@ -296,7 +307,8 @@ function besideExplanation() {
   let right = box.left;
   for (const part of panel.querySelectorAll<HTMLElement>(":scope > .stage-solution-body > *, :scope > .stage-answer"))
     right = Math.max(right, part.getBoundingClientRect().right);
-  const size = { width: window.innerWidth, height: window.innerHeight };
+  const clear = safeRect(window.innerWidth, window.innerHeight);
+  const size = { width: clear.x + clear.width, height: clear.y + clear.height };
   return MascotHome.beside({ left: box.left, top: box.top, right }, size.width - 28, size, stageMascotSize);
 }
 
@@ -357,10 +369,7 @@ export function LessonOverlay({
   }, []);
   const half = stageMascotSize / 2;
   const { scene, chaser } = useSphere(
-    () =>
-      spot ??
-      (restsBeside ? besideExplanation() : null) ??
-      MascotHome.point(corner, { width: window.innerWidth, height: window.innerHeight }, stageMascotSize),
+    () => spot ?? (restsBeside ? besideExplanation() : null) ?? restPoint(corner),
     spot === null,
     still,
   );
@@ -368,10 +377,7 @@ export function LessonOverlay({
   // sphere is this body out on its trip (figureHoldsBody).
   useEffect(() => {
     if (!showsMascot) return;
-    const update = () =>
-      MascotBody.setResting(
-        MascotHome.point(corner, { width: window.innerWidth, height: window.innerHeight }, stageMascotSize),
-      );
+    const update = () => MascotBody.setResting(restPoint(corner));
     update();
     window.addEventListener("resize", update);
     return () => {
