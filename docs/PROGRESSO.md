@@ -42,7 +42,17 @@ resolução já não falha.
 - **Corrigido:** a figura dos complexos escrevia «25π/3» para 2 × 5π/3. Agora escreve 10π/3 (`timesArgument`).
 - **Corrigido:** `confirm-reasons.jsonl` e `last-error.json` nunca chegavam a ser escritos, porque não estavam na lista
   de ficheiros permitidos do Rust.
-- **Por corrigir:** a figura do item 11 desenha w e w², mas a pergunta é z² = w. Devia desenhar as duas raízes de w.
+- ~~A figura do item 11 desenha w e w², mas a pergunta é z² = w.~~ Corrigido a seguir.
+
+**2026-11-24, depois (pedido do Dinis: «faz o que falta»):**
+- **«⇒» sozinho na Resposta (MatA 12): corrigido.** A causa era o `\;` do LaTeX, que é um espaço, mas era lido como um
+  «;» a separar orações. A resposta partia-se em «…=15000\», «⇒\» e «j ≈ 1,375 %». Agora o `\;` não parte nada; o
+  teste usa a resposta real.
+- **Figura de zⁿ = w: corrigida.** Quando a pergunta pede as raízes («z² = w»), desenha w e as raízes z₀, z₁. Só aparece
+  se as raízes forem iguais aos valores da Resposta; a primeira resposta errada (w = 1) não teria figura.
+- **Falta ver ao vivo** (o Dinis estava a usar o PC): o gráfico de C(j) da MatA 12, a Resposta da MatA 12 numa linha e
+  a figura nova do item 11.
+- **Só no Mac:** o Dock (ponto 3) e a contagem das razões de confirmação nas respostas de EDO (`confirm-reasons.jsonl`).
 
 **Por fazer:**
 - **Ponto 3 (Dock):** o código está feito (`Platform::stage_insets`, `ui/stage/safeArea.ts`), mas falta testá-lo num Mac.
