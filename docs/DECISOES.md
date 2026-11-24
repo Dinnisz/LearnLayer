@@ -617,3 +617,10 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
   - `StepAlgebra` lia uma função aplicada («g(t−π)», «H_π(t)») como um produto. Agora uma letra que só aparece com argumento é uma função, e esse lado não é comparado.
   - O espaçamento das matrizes (`\[4pt]`) era lido como um intervalo «]-1, …[» pela limpeza do LaTeX, e um vetor coluna da EDO saía em texto simples. Agora o espaçamento entra depois da limpeza.
 - **Resultado nos exames reais.** Na MatA 2026, os itens 1, 5, 9, 11 e 15 iam com imagem e sem figura, e passam ao Haiku. Os itens com figura (2, 3, 4, 6, 8, 10, 12, 13 AE2023 e 14) ficam no Gemini. No CDI3 nenhum item tem figura, e todos passam ao Haiku. A tabela completa está no PR.
+
+## 2026-11-24 (noite) — Frases de carregamento, falsos alarmes e transcrição (pedido do Dinis: «testa e melhora»)
+
+- **Frases de carregamento.** Uma pergunta respondida por palavras passa a ter as suas frases: «A ler o texto…», «A procurar no texto…», «A escrever a resposta…» e «A confirmar as citações…». Conta como tal uma pergunta de Português, línguas, Filosofia ou História, uma pergunta sobre um texto, ou uma pergunta sem matemática no enunciado quando a disciplina não se sabe. Números soltos (versos, anos) não são matemática. Biologia e Geologia: «A relacionar os dados…» em vez de «A montar as equações…». Os textos novos estão em `core/i18n/windows/added.*.json`.
+- **`StepAlgebra`.** Só compara dois lados com as mesmas variáveis. «z² = (e^{iθ})²» substitui uma definição de outro passo, e com valores ao acaso nunca dá igual. Isto mandou uma resposta certa da MatA 10 ao Sonnet.
+- **Transcrição rápida.** Um expoente de dois ou mais algarismos que o OCR leu colado a uma letra («i37») tem de estar na transcrição. A MatA 11 apareceu com «i³», e a verificação dos números deixou passar porque faltava só um número em sete. Nesse caso mostra-se o recorte da imagem.
+- **Citações a amarelo.** Ficam como estão: é a exceção ao azul decidida a 22 de novembro, igual à app Swift.
