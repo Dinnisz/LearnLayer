@@ -584,3 +584,23 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **Check de derivada com os lados trocados.** Passa se a relação se verificar ao contrário. É uma decisão do Windows (o `Verifier` do Mac não o faz): o check é interno, nunca é mostrado, e a relação é a mesma. Se falhar nos dois sentidos, continua a falhar.
 - **A parte «2» mostrada como Resposta da 2.2.** Uma parte com o número do grupo («2», num grupo com 2.1, 2.2 e 2.3) é o enunciado, não a resposta de um item. Já não aparece como Resposta, nem durante o streaming. Se o modelo só devolver essa parte, a resposta vai ao modelo forte em vez de mostrar a definição de f.
 - **Resultado.** As 5 respostas gravadas da 2.2 passam todas sem o modelo forte.
+
+## 2026-11-24 — Matemática sem figura vai ao Haiku, mesmo com imagem (pedido `PROMPT-MATEMATICA-SEM-FIGURA-HAIKU.md`)
+
+- **Dúvida.** Uma pergunta de Matemática cujo texto do PDF se estraga (por exemplo «e−sπ s(s2 + 4)» na Laplace 2(a) do CDI3) vai com o recorte em imagem, para o modelo ler s². Até aqui, qualquer imagem mandava a pergunta ao Gemini (cerca de 8 vezes mais caro do que o Haiku), com `X-LearnLayer-Figure: 1`.
+- **Escolha.** Separei «tem figura» de «vai com imagem». Só a figura manda a pergunta ao Gemini. Uma pergunta tem figura quando:
+  - o texto nomeia uma figura, gráfico, tabela ou documento (`references`, `unnumberedKinds`, `mentionsFigure`);
+  - vão páginas de material com ela (`sendsMaterial`);
+  - ou há tinta que não é texto na área da própria pergunta.
+
+  A tinta procura-se com o `InkMap.figures` de `questionRegion.ts`, na região renderizada a 1 px por ponto, sem as linhas de texto. Procura-se só na área da pergunta (grupo, enunciado e linhas próprias), não na região inteira enviada. Assim o item 11 da MatA 2026 não herda a Figura 5 do item 10, que está na mesma página.
+- **Caminho do ecrã.** Há figura se `region.hasFigure` o disser ou se o texto nomear uma. A captura de área (`CaptureArea`) fica como estava: a imagem conta como figura.
+- **Encaminhamento.** O `X-LearnLayer-Figure` segue o `hasFigure`. Com `Figure: 0` e `Area: math`, o Worker escolhe o Haiku com raciocínio, e a imagem vai anexada. O `escalationModel`, o «Explain better», a Física e Química, a Biologia e as disciplinas de texto não mudam. Quem não indicar `hasFigure` (testes, captura de área) mantém o comportamento antigo.
+- **Cache.** A chave da resolução não inclui o modelo. Escolhi **aceitar a resposta antiga**: uma resposta do Gemini guardada para a mesma pergunta continua a aparecer, sem pagar outra vez. Uma resposta do Gemini a uma pergunta de Matemática não é pior do que a do Haiku, e trocar a chave obrigava a pagar de novo cada pergunta já vista. As chaves não mudam, por isso a cache partilhada futura continua compatível.
+- **Relógio.** Cada resolução em streaming escreve uma linha em `model-timings.jsonl`, sem o texto da pergunta. A linha tem:
+  - o modelo pedido e o servido, e o fornecedor;
+  - se tem figura e quantas imagens foram;
+  - o tempo até à primeira palavra, até à primeira palavra da resposta e até ao fim;
+  - o custo.
+- **Diferente da app Swift.** No Mac, qualquer imagem manda a pergunta ao Gemini.
+- **Resultado nos exames reais.** Na MatA 2026, os itens 1, 5, 9, 11 e 15 iam com imagem e sem figura, e passam ao Haiku. Os itens com figura (2, 3, 4, 6, 8, 10, 12, 13 AE2023 e 14) ficam no Gemini. No CDI3 nenhum item tem figura, e todos passam ao Haiku. A tabela completa está no PR.
