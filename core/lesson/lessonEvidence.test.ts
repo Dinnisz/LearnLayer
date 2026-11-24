@@ -29,7 +29,9 @@ describe("how a part of the question is marked where it stands", () => {
     expect(LessonEvidence.inPlaceOp(mark("circle", "R1", null, true), true)).toBe("tint");
     expect(LessonEvidence.inPlaceOp(mark("circle", "R1", null, true), false)).toBe("circle");
     // A ring with a note keeps its ring: the note is drawn from it.
-    expect(LessonEvidence.inPlaceOp(mark("circle", "5%", "the rate"), true)).toBe("circle");
+    // Legible, a value with a note is coloured, its note beside it (Dinis, 2026-11-24: colour, not rings).
+    expect(LessonEvidence.inPlaceOp(mark("circle", "5%", "the rate"), true)).toBe("tint");
+    expect(LessonEvidence.inPlaceOp(mark("circle", "5%", "the rate"), false)).toBe("circle");
     // Round a run of words it ran over the options under it (review of 2026-11-23, B24): coloured, the note beside.
     expect(
       LessonEvidence.inPlaceOp(mark("circle", "lendo os quatro policiais seguidos", "condição de leitura"), true),
@@ -53,7 +55,8 @@ describe("how a part of the question is marked where it stands", () => {
     expect(LessonEvidence.inPlaceOp(statement("circle", "y = x² e x = 0"), true)).toBe("tint");
     expect(LessonEvidence.inPlaceOp(statement("circle", "cos(2π/3) exato"), true)).toBe("tint");
     // A lone value keeps the model's verb, and a statement too small to read too.
-    expect(LessonEvidence.inPlaceOp(statement("circle", "5%"), true)).toBe("circle");
+    // A lone value on the statement is coloured too (Dinis, 2026-11-24).
+    expect(LessonEvidence.inPlaceOp(statement("circle", "5%"), true)).toBe("tint");
     expect(LessonEvidence.inPlaceOp(statement("circle", "y = x² e x = 0"), false)).toBe("circle");
     expect(LessonEvidence.inPlaceOp(statement("highlight", "y = x² e x = 0"), true)).toBe("highlight");
   });
