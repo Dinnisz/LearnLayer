@@ -538,6 +538,16 @@ export const PDFQuestionReading = {
     return null;
   },
 
+  /**
+   * The group of `question` has no statement of its own: its number and its first part's label start the same line
+   * («(1) (a) (7,0 val.) Determine …»), with nothing between them.
+   */
+  groupHasNoStatement(question: ExamQuestion, all: readonly ExamQuestion[]): boolean {
+    if (question.label === question.group) return false;
+    const group = all.find((other) => other.label === question.group);
+    return group !== undefined && /^\s*\(?\s*\d+\s*[.)]?\s*\(?\s*[a-z]\s*\)/u.test(group.text);
+  },
+
   questionAt(point: { x: number; y: number }, page: PageText): ExamQuestion | null {
     const all = questionsOn(page);
     const typical = PDFQuestionReading.typicalLabelHeight(all);
@@ -1074,13 +1084,18 @@ export const PDFQuestionReading = {
       ? PDFQuestionReading.statement(stem, "", page, [])
       : (PDFQuestionReading.carriedStem(question, page) ?? "");
     const text = stemText === "" ? own : stemText + "\n" + own;
+    // A group with no statement of its own («(1) (a) Determine …», «(b) …»): what is over the clicked part is only the
+    // first part. It still goes to the model (the (b) uses the matrix A of (a)), but it is not shown over the part
+    // (prompt of 2026-11-24, point 1).
+    const shownStem = stem && stemText !== "" && !PDFQuestionReading.groupHasNoStatement(question, all) ? stem : null;
     const exam: ExamQuestion = {
       ...question,
       bounds: area,
       text,
       groupText: question.groupLabels.length > 1 ? question.groupText : text,
+      ...(shownStem === null && stem ? { statementBounds: null, statementPageIndex: null } : {}),
     };
-    const regions = PDFQuestionReading.modelRegions(stem && stemText !== "" ? stem : null, area, []);
+    const regions = PDFQuestionReading.modelRegions(shownStem, area, []);
     return {
       exam,
       page,
@@ -1432,9 +1447,13 @@ export function readerQuestion(found: ExamQuestion, point: { x: number; y: numbe
   const made = PDFQuestionReading.make(part ?? found, page, placement);
   if (!made) return found;
   if (part) return made.exam;
+  // A group with no statement of its own: nothing shown over the part (`groupHasNoStatement`).
+  const shown = PDFQuestionReading.groupHasNoStatement(found, questionsOn(page))
+    ? { ...found, statementBounds: null, statementPageIndex: null }
+    : found;
   // Only its top raised, and only by what rises past its first line: the rest of its crop stays the reader's own.
   const top = maxY(made.area);
-  const own = maxY(found.bounds);
-  if (top <= own || top - own > 40) return found;
-  return { ...found, bounds: { ...found.bounds, height: found.bounds.height + (top - own) } };
+  const own = maxY(shown.bounds);
+  if (top <= own || top - own > 40) return shown;
+  return { ...shown, bounds: { ...shown.bounds, height: shown.bounds.height + (top - own) } };
 }
