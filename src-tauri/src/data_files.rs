@@ -21,8 +21,9 @@ pub const ALLOWED: &[&str] = &[
     "cost-ledger.json",
     // Development only: the last Alt-click's reading, written by a dev build's stage to find what went wrong.
     "anywhere-debug.json",
-    // Development only: why each answer went to the strong model, and the last failed solve's error.
+    // Why each answer went to the strong model: labels and rule names only, never the student's text.
     "confirm-reasons.jsonl",
+    // Development only: the last failed solve's error.
     "last-error.json",
 ];
 
