@@ -223,6 +223,35 @@ export const SolveProgress = {
     return "Checking the result…";
   },
 
+  /**
+   * The phrase for a question answered in words (Português, Filosofia, História…): no equations to set up, nothing to
+   * solve. «A montar as equações…» and «A resolver…» stood over a Portuguese item (Dinis, 2026-11-24).
+   */
+  prosePhrase(stage: SolveStage): string {
+    if (stage === "reading") return "Reading the text…";
+    if (stage === "figure") return "Reading the document…";
+    if (stage === "equations") return "Finding the evidence in the text…";
+    if (stage === "solving") return "Writing the answer…";
+    return "Checking the quotes…";
+  },
+
+  /**
+   * The question has no maths in it: no relation or operator between numbers, no maths function, no power, no
+   * quantity with a unit. Plain numbers are not maths: lines («versos 5 a 8»), years («1755»), item labels.
+   */
+  hasNoMaths(text: string): boolean {
+    const folded = foldCase(text);
+    return !(
+      /[=<>^√∫∑π±×÷≤≥≠≈]/u.test(text) ||
+      /\d\s*[+*/]\s*\d|\d\s*-\s*\d+\s*[=)]/u.test(folded) ||
+      /\b(?:sen|cos|tg|tan|log|ln|lim|f\s*\(\s*x\s*\)|x\s*\d|derivad\w*|equac\w*|calcul\w*|determine o valor|probabilidade)\b/u.test(
+        folded,
+      ) ||
+      // Units of more than one letter only: «versos 5 a 8» is not 5 amperes.
+      /\d\s*(?:cm|km|kg|mol|ml|hz|kpa|°c|%|m\/s|km\/h|m\s*s|dm3|cm3|m2|m3)(?![\p{L}])/u.test(folded)
+    );
+  },
+
   /** The question sends the student to a printed figure. A rhetorical figure does not count. */
   mentionsFigure(text: string): boolean {
     let folded = foldCase(text);

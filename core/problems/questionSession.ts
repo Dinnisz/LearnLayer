@@ -1323,10 +1323,18 @@ export class QuestionSession {
   progressPhrase(notBefore: Parameters<typeof SolveProgress.stage>[2] = null): string | null {
     const stage = SolveProgress.stage(this.solveClock, this.now() - this.solveStartedAt, notBefore);
     if (stage === null) return null;
-    // A reading or writing question has no equations: «Setting up the equations…» over a Portuguese item read oddly
-    // for 20 s (Mac report 2026-11-23, A3). Its passage is what is being read.
-    if (stage === "equations" && (this.solveClock.kind === "text" || this.expectsTextAnswer))
-      return "Reading the passage…";
+    // A reading or writing question has no equations and nothing to solve: «Setting up the equations…» and «Solving…»
+    // over a Portuguese item read oddly (Mac report 2026-11-23, A3; Dinis, 2026-11-24). A language or humanities
+    // subject, a passage to read, or a question with no maths in it gets the phrases of a written answer.
+    const area = ModelRouting.area(this.subjectHint);
+    const prose =
+      this.solveClock.kind === "text" ||
+      this.expectsTextAnswer ||
+      area === "reading" ||
+      (area === "other" && SolveProgress.hasNoMaths(this.requestText));
+    if (prose) return SolveProgress.prosePhrase(stage);
+    // Biology and geology relate data more than they set up equations.
+    if (stage === "equations" && area === "biologyGeology") return "Relating the data…";
     return SolveProgress.phrase(stage, this.solveClock.kind);
   }
 
