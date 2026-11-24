@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import mockSolution from "../mocks/MockSolution.json";
 import { ModelClient, ModelError, resetModelClientState, type ModelEnvironment } from "../ai/modelClient";
+import { QuestionSessionRules } from "./questionSession";
 import { solution, streamedSolution, TutorLanguage } from "./solutionRequest";
 
 function api(reply: { body?: string; chunks?: string[] }) {
@@ -105,5 +106,13 @@ describe("TutorLanguage", () => {
     expect(TutorLanguage.forQuestion("pt-PT", ["en-US"], english)).toBe("pt");
     expect(TutorLanguage.forQuestion("", ["en-US"], "x² + 1 = 0")).toBe("en");
     expect(TutorLanguage.forQuestion("", ["en-US"], null)).toBe("en");
+  });
+
+  it("reads the question, not the English notes the app adds to the request (EDO, 2026-11-24)", () => {
+    const group = String.raw`2. Considere a equação diferencial. (b) Resolva o problema de valores iniciais y'' + 4y = H_\pi(t) - H_{2\pi}(t), y(0) = 2, y'(0) = 1, usando a transformada de Laplace.`;
+    expect(TutorLanguage.forQuestion("", ["en-US"], group)).toBe("pt");
+    const request = group + QuestionSessionRules.onlyPartNote("2(b)");
+    expect(TutorLanguage.written(request)).not.toBe("pt");
+    expect(TutorLanguage.forQuestion("", ["en-US"], request)).toBe("pt");
   });
 });

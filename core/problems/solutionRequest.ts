@@ -27,7 +27,20 @@ export const TutorLanguage = {
   forQuestion(setting: string | null, preferred: readonly string[], question: string | null): TutorLanguage {
     const chosen = TutorLanguage.resolve(setting, preferred);
     if (setting === "en" || setting === "pt-PT" || !question) return chosen;
-    return TutorLanguage.written(question) ?? chosen;
+    return TutorLanguage.written(TutorLanguage.ownText(question)) ?? chosen;
+  },
+  /**
+   * The question as the exam wrote it, without the notes the app adds to a request in English («Only part 2(b) is
+   * asked. The statement and the other parts are context…»). Those notes tipped a short Portuguese group to English:
+   * the prompt asked for English while the stage, reading the question alone, expected Portuguese, so every answer
+   * was sent to the stronger model as «language mismatch» and still came back in English (EDO, 2026-11-24).
+   */
+  ownText(request: string): string {
+    const appNote =
+      /\n\n(?:Only part \S+ is asked\.|For [^\n]+?: |Transcript of the recording, as given by the student:|Printed source, with the exam's line numbers:|Texto de apoio \(the source text)/u.exec(
+        request,
+      );
+    return appNote ? request.slice(0, appNote.index) : request;
   },
   /** The language a question is written in, when its common words tell; null when they don't. */
   written(text: string): TutorLanguage | null {
