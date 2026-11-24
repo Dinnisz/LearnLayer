@@ -113,6 +113,7 @@ import type { MascotPresence, MascotTransient } from "@core/voice/mascotMotion";
 import type { OpenedQuestion } from "../windows/reader/ReaderWindow";
 import { StageScale, cssZoom } from "./stageScale";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
+import { boxAround, textInSpot } from "./focusTint";
 
 const base64Bytes = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 
@@ -1183,6 +1184,16 @@ function CropPiece({
           width={region.width * scale}
           height={region.height * scale}
           lens={lens?.box ?? null}
+          words={wordBoxes}
+          tint={(boxes) => (
+            <TintLayer
+              base={canvas}
+              drawn={drawn}
+              width={region.width * scale}
+              height={region.height * scale}
+              boxes={boxes.map((box) => ({ left: box.x, top: box.y, width: box.width, height: box.height }))}
+            />
+          )}
         />
       )}
       {lens && <LensLayer base={canvas} drawn={drawn} width={region.width * scale} lens={lens} />}
@@ -1368,6 +1379,8 @@ function StepFocusMark({
   width,
   height,
   lens = null,
+  words = null,
+  tint = null,
 }: {
   session: QuestionSession;
   /** Where a step's spot is on this crop, or null when it is on another one. */
@@ -1376,6 +1389,10 @@ function StepFocusMark({
   height: number;
   /** The lens showing the spot magnified: it is the spot's one mark, and the label keeps clear of it. */
   lens?: Box | null;
+  /** The crop's lines of text, in its pixels. */
+  words?: readonly Box[] | null;
+  /** Colours these boxes of the crop's letters blue (TintLayer). */
+  tint?: ((boxes: Box[]) => React.ReactNode) | null;
 }) {
   const step = session.underlinedStep;
   const focus = step !== null ? (session.part?.cards?.[step]?.focus ?? null) : null;
@@ -1383,16 +1400,24 @@ function StepFocusMark({
   const region = place(focus);
   if (!region) return null;
   const note = focus.note?.trim() ? focus.note.trim() : null;
+  // On words or a formula, the letters are coloured, not ringed (Dinis, 2026-11-24); an arrow, a lens or a figure keep
+  // their mark.
+  const coloured = tint && lens === null && !StepFocusGeometry.isArrow(focus) ? textInSpot(region, words) : null;
   return (
-    <FocusPointer
-      region={lens ?? region}
-      arrow={StepFocusGeometry.isArrow(focus)}
-      note={note}
-      width={width}
-      height={height}
-      showsMark={lens === null}
-      avoiding={lens}
-    />
+    <>
+      {coloured && tint!(coloured)}
+      <FocusPointer
+        // The note beside the coloured letters, not beside the blank room the model's spot had round them.
+        region={lens ?? (coloured ? boxAround(coloured) : region)}
+        arrow={StepFocusGeometry.isArrow(focus)}
+        note={note}
+        width={width}
+        height={height}
+        showsMark={lens === null && coloured === null}
+        avoiding={lens}
+        words={coloured ? words : null}
+      />
+    </>
   );
 }
 
