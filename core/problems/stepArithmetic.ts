@@ -11,6 +11,9 @@ const tolerance = 0.05;
 /** A side's number and its unit, or null when it isn't a number (names, functions, a sentence). */
 function numberOf(side: string): { value: number; unit: string } | null {
   let text = side
+    // Thousands set apart by a thin space, the Portuguese way («30\,240», «8\,736»): one number. Read as two, every
+    // count of MatA 2026 6 «failed» and a right answer went to the stronger model (installed app, 2026-11-24).
+    .replace(/(\d)(?:\\[,;: ]|~|[\u00a0\u2009\u202f])(?=\d{3}(?!\d))/gu, "$1")
     .replace(/\\left|\\right/gu, "")
     .replace(/\\(?:cdot|times)/gu, "*")
     .replace(/\{,\}/gu, ".")

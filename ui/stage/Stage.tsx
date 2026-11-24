@@ -2038,15 +2038,24 @@ function SolutionView({ session }: { session: QuestionSession }) {
   const t = useT();
   const part = session.part;
   const solution = session.solution;
-  // A development build notes why each answer went to the stronger model (`confirmReasons`, no student text), to find
-  // why that happened almost every time (prompt of 2026-11-24, point 2).
+  // Why each answer went to the stronger model (`confirmReasons`): the item's label, the first model and the rules'
+  // names, never the student's text; the last 300. Written by the installed app too, where the double checks the Dinis
+  // sees happen (2026-11-24: only a development build wrote it, and the installed app's two checks had no reason left).
   const confirming = session.isConfirming;
   useEffect(() => {
-    if (!import.meta.env.DEV || !confirming) return;
-    const entry = { at: new Date().toISOString(), label: session.question.label, reasons: session.confirmReasons };
+    if (!confirming) return;
+    const entry = {
+      at: new Date().toISOString(),
+      label: session.question.label,
+      model: session.firstModelName,
+      reasons: session.confirmReasons,
+    };
     void dataFiles
       .read("confirm-reasons.jsonl")
-      .then((before) => dataFiles.write("confirm-reasons.jsonl", (before ?? "") + JSON.stringify(entry) + "\n"))
+      .then((before) => {
+        const lines = ((before ?? "") + JSON.stringify(entry) + "\n").split("\n").filter((line) => line !== "");
+        return dataFiles.write("confirm-reasons.jsonl", lines.slice(-300).join("\n") + "\n");
+      })
       .catch(() => {});
   }, [confirming, session]);
   const panelHeight = useContext(PanelHeight);
