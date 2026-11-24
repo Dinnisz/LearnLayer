@@ -66,15 +66,17 @@ pub fn data_file_write(name: String, contents: String) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn scratch() -> PathBuf {
-        let directory = std::env::temp_dir().join(format!("learnlayer-data-files-{}", std::process::id()));
+    /// A folder of the test's own: the tests run in parallel, and one removing a shared folder while the other wrote
+    /// in it failed on CI («The system cannot find the path specified»).
+    fn scratch(test: &str) -> PathBuf {
+        let directory = std::env::temp_dir().join(format!("learnlayer-data-files-{}-{test}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         directory
     }
 
     #[test]
     fn reads_what_was_written_and_nothing_before() {
-        let directory = scratch();
+        let directory = scratch("reads");
         assert_eq!(read(&directory, "solutions.json").unwrap(), None);
         write(&directory, "solutions.json", "{\"a\":1}").unwrap();
         assert_eq!(
@@ -89,7 +91,7 @@ mod tests {
 
     #[test]
     fn only_the_app_files_are_reachable() {
-        let directory = scratch();
+        let directory = scratch("reachable");
         for name in [
             "../secrets.txt",
             "C:\\Windows\\win.ini",
