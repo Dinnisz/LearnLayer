@@ -27,11 +27,22 @@ resolução já não falha.
   - o enunciado ocupa no máximo 35 % da altura e a letra da Resposta é um pouco mais pequena, por isso a resolução
     tem mais espaço;
   - um «\;» já não parte a resposta em orações.
-- **O «⇒» continua sozinho numa linha da Resposta da MatA 12.** Já tentei juntá-lo ao pedaço seguinte e pôr `
-obreak`
-  depois da seta; nenhuma das duas resolveu. Por ver: como a caixa da resposta parte as linhas.
-- **Por corrigir:** o gráfico de C(j) (a curva não se vê e os números do eixo dos y estão cortados à esquerda) e o «⇒»
-  sozinho numa linha da Resposta.
+- **O «⇒» continua sozinho numa linha da Resposta da MatA 12.** Já tentei juntá-lo ao pedaço seguinte e pôr
+  `\nobreak` depois da seta; nenhuma das duas resolveu. Por ver: como a caixa da resposta parte as linhas.
+- **Gráfico de C(j):** a curva sem picos mostra-se inteira e há margem para os números do eixo dos y (commits 7338359 e
+  741fdaf); falta vê-lo ao vivo.
+
+**Ronda final de 2026-11-24 (ao vivo, MatA 2026, Edge):**
+- **Item 10 (escolha múltipla):** o anel da opção certa fica exatamente à volta de «(C)». O rodapé mostra «Não percebi ·
+  Desenhar» em palavras.
+- **Item 11 (equação em ℂ):** a primeira resposta (com w = 1, errada) apareceu esbatida «a verificar». O modelo forte
+  deu a certa: z = −√3/2 + i/2 ou z = √3/2 − i/2.
+- **Passar o rato num passo:** a fórmula do enunciado que o passo usa fica pintada a azul, sem anel. Nas figuras
+  continua o anel (`ui/stage/focusTint.ts`).
+- **Corrigido:** a figura dos complexos escrevia «25π/3» para 2 × 5π/3. Agora escreve 10π/3 (`timesArgument`).
+- **Corrigido:** `confirm-reasons.jsonl` e `last-error.json` nunca chegavam a ser escritos, porque não estavam na lista
+  de ficheiros permitidos do Rust.
+- **Por corrigir:** a figura do item 11 desenha w e w², mas a pergunta é z² = w. Devia desenhar as duas raízes de w.
 
 **Por fazer:**
 - **Ponto 3 (Dock):** o código está feito (`Platform::stage_insets`, `ui/stage/safeArea.ts`), mas falta testá-lo num Mac.
