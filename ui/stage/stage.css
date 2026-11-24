@@ -1120,7 +1120,7 @@
    2026-11-24). */
 .stage-tools {
   display: inline-flex;
-  gap: 2px;
+  gap: 4px 14px;
 }
 
 .stage-tool {

@@ -3312,12 +3312,11 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
               <button
                 key={symbol}
                 type="button"
-                className="stage-tool"
+                className="stage-link quiet"
                 onClick={action}
-                title={label}
-                aria-label={label}
               >
-                <Icon symbol={symbol} size={16} />
+                {/* Words, as the rest of the row: an icon alone was not understood (Dinis, 2026-11-24). */}
+                {label}
               </button>
             ))}
           </span>
