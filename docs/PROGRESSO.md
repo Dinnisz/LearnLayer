@@ -19,6 +19,12 @@
   - um anel à mão à volta da pergunta inteira: deixou de se desenhar;
   - a frase da Resposta na letra serifada da matemática: passou à letra do texto, com a fórmula no meio.
 
+**MatA 2026 12 ao vivo (Edge):** o recorte já não leva o «13.». A primeira resposta, 1,429 %, aparece esbatida «a
+verificar». O modelo forte corrige-a para **j ≈ 1,375 %**, o valor certo (`docs/captura-2026-11-24-mata12.png`). A
+resolução já não falha.
+- **Por corrigir:** o gráfico de C(j) (a curva não se vê e os números do eixo dos y estão cortados à esquerda) e o «⇒»
+  sozinho numa linha da Resposta.
+
 **Por fazer:**
 - **Ponto 3 (Dock):** o código está feito (`Platform::stage_insets`, `ui/stage/safeArea.ts`), mas falta testá-lo num Mac.
 - **Ponto 2:** a contagem das razões nas respostas da EDO do Mac (`confirm-reasons.jsonl` nas builds de
