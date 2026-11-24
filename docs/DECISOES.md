@@ -564,3 +564,9 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **«Tentar um parecido»** aparece com a resolução à vista ou depois de uma resposta certa.
 - **B8.** Enquanto o aluno não viu a resolução nem a resposta, o contexto do «Pergunta sobre este exercício» leva uma instrução para não dar a resposta (`TextHelpContext.withheldAnswer`). É um acrescento do Windows e não um literal do Swift. O prompt v5 fica igual.
 - O Blue continua a ser um atalho e a reagir. Nenhuma ação fica só dentro da mascote.
+
+## 2026-11-24 — Prompt do Windows (ramo `fix/2026-11-24-prompt`)
+
+- **1. Grupo sem enunciado próprio.** O grupo não tem enunciado próprio quando o número do grupo e o rótulo da primeira alínea começam a mesma linha («(1) (a) …»). Nesse caso, o palco não mostra nada por cima da alínea clicada: nem o «(1)», nem a (a). O texto da (a) continua a ir ao modelo, porque a (b) usa a matriz A. Vale para o Alt-clique e para o leitor da app. Teste com o PDF real da EDO.
+- **2. Razões da confirmação.** Cada razão que manda a resposta ao modelo forte tem agora um nome, guardado em `confirmReasons` (sem texto do aluno). A causa provável do «quase sempre»: um `check` ilegível contava como «repete a própria fórmula» (`AnswerAudit.restatesItself`), por isso uma resposta que é uma matriz, uma função ou texto escalava sempre. Agora essa razão só conta quando a resposta tem um valor que se possa testar (`answer.expression` legível).
+- **3. Caixa da resposta a confirmar.** Enquanto o modelo forte confirma, a primeira resposta aparece esbatida com «A verificar esta resposta outra vez…» por baixo, como o `SolutionAnswer` do Mac. É uma exceção pedida à regra «nunca mostrar matemática que pode estar errada»: a resposta fica marcada como não verificada enquanto espera.
