@@ -42,7 +42,7 @@ export function isWordFormula(latex: string): boolean {
  * came out in KaTeX's small serif, beside questions set in sans (Mac report 2026-11-23, B12). Null when the maths
  * outweighs the words.
  */
-export function proseFromTextHeavyLatex(latex: string): string | null {
+export function proseFromTextHeavyLatex(latex: string, share = 1.5, fewest = 20): string | null {
   const pieces: { text: boolean; value: string }[] = [];
   let at = 0;
   for (const match of latex.matchAll(/\\(?:text|textrm|mbox)\{([^{}]*)\}/gu)) {
@@ -54,7 +54,7 @@ export function proseFromTextHeavyLatex(latex: string): string | null {
   const length = (text: boolean) =>
     pieces.filter((piece) => piece.text === text).reduce((sum, piece) => sum + piece.value.trim().length, 0);
   const words = length(true);
-  if (words < 20 || words < length(false) * 1.5) return null;
+  if (words < fewest || words < length(false) * share) return null;
   return pieces
     .map((piece) => {
       if (piece.text) return piece.value;

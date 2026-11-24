@@ -2508,7 +2508,13 @@ function AnswerBox({
       <div className="stage-answer-value">
         {pieces ? (
           pieces.map((piece, index) =>
-            piece.kind === "latex" ? (
+            piece.kind === "latex" && proseFromTextHeavyLatex(piece.line, 0.4, 12) !== null ? (
+              // A sentence with a formula in it («Não existe solução não nula com lim x(t) = 0»): the words in the
+              // text's font, the formula inline, never all in the maths' serif (live test 2026-11-24).
+              <div key={index} className="stage-answer-line prose">
+                <MathText text={proseFromTextHeavyLatex(piece.line, 0.4, 12)!} />
+              </div>
+            ) : piece.kind === "latex" ? (
               <MathView
                 key={index}
                 latex={uprightOptionLetter(
