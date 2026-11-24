@@ -103,6 +103,7 @@ import { onIslandCommand, publishIsland } from "../island";
 import { dataFiles, showMain } from "../native";
 import { saysQuestionCut } from "@core/anywhere/notAQuestion";
 import { figuresElsewhere } from "@core/problems/figureCrop";
+import { optionLabelBox } from "@core/problems/optionLabel";
 import type { ReaderDocument } from "../reader/readerDocument";
 import { stageInk } from "./stageInk";
 import { PageInk } from "@core/pdf/pageInk";
@@ -1504,14 +1505,8 @@ function cropMarks(
     const options = ChoiceCheck.options(part.label, session.question.groupText, session.partLabels);
     const letters = [...ChoiceCheck.letters(part.answer.text)].filter((letter) => options.has(letter));
     if (letters.length === 1) {
-      const letter = letters[0]!;
-      for (const match of page.text.matchAll(new RegExp(`\\(?${letter}\\)`, "g"))) {
-        const lines = linesOf(page, match.index, match[0].length);
-        if (lines.length === 1 && inside(lines[0]!.bounds)) {
-          answer = lines[0]!.bounds;
-          break;
-        }
-      }
+      // The option's own label, at the start of its line (`optionLabelBox`), never a «B)» in the statement's words.
+      answer = optionLabelBox(page, letters[0]!, region);
     }
   }
   const highlights: Rect[] = [];
@@ -3309,12 +3304,7 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
         {shownTools.length > 0 && (
           <span className="stage-tools">
             {shownTools.map(([symbol, label, action]) => (
-              <button
-                key={symbol}
-                type="button"
-                className="stage-link quiet"
-                onClick={action}
-              >
+              <button key={symbol} type="button" className="stage-link quiet" onClick={action}>
                 {/* Words, as the rest of the row: an icon alone was not understood (Dinis, 2026-11-24). */}
                 {label}
               </button>
