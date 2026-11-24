@@ -60,7 +60,21 @@ export const AnswerLines = {
       index += 1;
     }
     close();
-    return parts.length > 1 ? parts : [latex];
+    // A clause that is only an arrow («\Rightarrow» on a line of its own, MatA 2026 12 live) leads the next one: «⇒» was
+    // left alone on a line of the answer.
+    const joined: string[] = [];
+    for (let at = 0; at < parts.length; at += 1) {
+      const part = parts[at]!;
+      if (
+        /^(?:\\(?:Rightarrow|implies|Longrightarrow|therefore|Leftrightarrow|iff)|⇒|∴)$/u.test(part) &&
+        at + 1 < parts.length
+      ) {
+        parts[at + 1] = `${part} ${parts[at + 1]}`;
+        continue;
+      }
+      joined.push(part);
+    }
+    return joined.length > 1 ? joined : [latex];
   },
 };
 

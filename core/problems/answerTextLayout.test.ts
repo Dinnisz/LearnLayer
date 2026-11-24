@@ -128,3 +128,10 @@ describe("an answer's line with words in it (review of 2026-11-23, B4)", () => {
     expect(answerLineHasWords("4 − e³")).toBe(false);
   });
 });
+
+describe("an arrow alone on a line of an answer (live test 2026-11-24, MatA 12)", () => {
+  it("leads the line after it", () => {
+    const pieces = AnswerLines.clauses(String.raw`C(j) = 15000 \quad \Rightarrow \quad j \approx 1{,}375\,\%`);
+    expect(pieces.some((piece) => piece.trim() === String.raw`\Rightarrow`)).toBe(false);
+  });
+});
