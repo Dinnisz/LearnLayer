@@ -36,8 +36,9 @@ export const AnswerLines = {
         index += 1;
         continue;
       }
-      if (depth === 0 && character === ";") {
-        // A semicolon at the top level ends a clause ("[0,3]; \min").
+      if (depth === 0 && character === ";" && !isSpacingCommand(latex, index)) {
+        // A semicolon at the top level ends a clause ("[0,3]; \min"). «\;» is a space: «= 15000\;\Rightarrow\; j ≈ …»
+        // was cut into «…\», «⇒\» and «j ≈ …», the arrow alone on a line (MatA 2026 12, live test 2026-11-24).
         close();
         index = skipSpacing(latex, index + 1);
         continue;
@@ -77,6 +78,14 @@ export const AnswerLines = {
     return joined.length > 1 ? joined : [latex];
   },
 };
+
+/** The `;` at `mark` is LaTeX's medium space `\;`: an odd run of backslashes right before it (`\\;` is a line break
+ * then a semicolon). */
+function isSpacingCommand(latex: string, mark: number): boolean {
+  let slashes = 0;
+  for (let index = mark - 1; index >= 0 && latex[index] === "\\"; index -= 1) slashes += 1;
+  return slashes % 2 === 1;
+}
 
 /** A comma starts a new clause when LaTeX spacing follows it (`,\ \text`). A comma inside a number or an interval does
  * not. */
