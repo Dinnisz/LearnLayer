@@ -53,13 +53,19 @@ export interface SolverServices {
   /** The solve transcribes the question from its picture (`QuestionTranscription.isRequested`). */
   transcribing?(images: readonly Uint8Array[]): Promise<boolean>;
   sleep?(seconds: number): Promise<void>;
+  /**
+   * Maths with no figure goes to Haiku with its picture (`SolveRequest.hasFigure`). Off or absent: any picture counts
+   * as a figure, as before (`ModelRouting.figureRoutingKey`).
+   */
+  routesByFigure?(): boolean;
   /** One line per solve to the timing log (`model-timings.jsonl`): times, models and cost, never the question. */
   timing?(entry: SolveTiming): void;
 }
 
 /** A solve's clock, for `model-timings.jsonl`. Seconds from the call. */
 export interface SolveTiming {
-  kind: "solve";
+  /** «solve»: the first answer, streamed. «plain»: asked whole (the stronger model's check, or a broken stream's retry). */
+  kind: "solve" | "plain";
   /** The model asked for, and the one OpenRouter says answered. */
   model: string;
   served: string | null;
@@ -74,6 +80,28 @@ export interface SolveTiming {
   outcome: "reply" | "error";
   /** US dollars, as the reply reports it. */
   cost: number | null;
+  /** What went wrong, by kind and code («gateway 402 quota_daily», «cutOff 16000»): never the reply's text. */
+  failure?: string;
+}
+
+/** A failure's kind and its code or status, for the timing log; never the reply or the question. */
+function failureOf(error: unknown): string {
+  if (!(error instanceof ModelError)) return error instanceof Error ? error.name : "unknown";
+  const failure = error.failure;
+  switch (failure.kind) {
+    case "http":
+      return `http ${failure.status}`;
+    case "gateway":
+      return `gateway ${failure.status} ${failure.code}`;
+    case "cutOff":
+      return `cutOff ${failure.tokens}`;
+    case "network":
+      return `network ${failure.reason}`;
+    case "stream":
+      return `stream ${failure.reason.slice(0, 60)}`;
+    default:
+      return failure.kind;
+  }
 }
 
 const clock = () => performance.now() / 1000;
@@ -106,6 +134,13 @@ export class SolutionProvider {
 
   private get usesMock(): boolean {
     return this.services.mockSolution !== undefined;
+  }
+
+  /** Whether a request counts as having a figure: its own `hasFigure` when routing by figure is on, else any picture. */
+  hasFigure(request: { images: readonly Uint8Array[]; hasFigure?: boolean }): boolean {
+    if (request.images.length === 0) return false;
+    if (!(this.services.routesByFigure?.() ?? false)) return true;
+    return request.hasFigure ?? true;
   }
 
   private figureModel(): string {
@@ -254,7 +289,7 @@ export class SolutionProvider {
   ): ModelChoice {
     const config = this.services.config();
     const figureModel = this.figureModel();
-    const figure = hasFigure && images.length > 0;
+    const figure = this.hasFigure({ images, hasFigure });
     if (config === "current" && route === "strong" && figure && figureModel !== AISettings.strongModel) {
       return { model: figureModel, reasoningBudget: null };
     }
@@ -276,7 +311,7 @@ export class SolutionProvider {
     request: SolveRequest & { subject: string | null; onPartial?: (content: string) => void; signal?: AbortSignal },
   ): Promise<ProblemSolution> {
     const key = await this.key(request.groupText, request.figureNote, request.images, request.route);
-    const hasFigure = request.hasFigure ?? request.images.length > 0;
+    const hasFigure = this.hasFigure(request);
     const choice = this.firstChoice(request.route, request.images, request.subject, hasFigure);
     const area = ModelRouting.area(request.subject);
     const fetch = async (): Promise<ProblemSolution> => {
@@ -361,7 +396,7 @@ export class SolutionProvider {
   ) {
     // «X-LearnLayer-Figure» says whether the question has a figure, not whether a picture goes: with «Figure: 0» and
     // «Area: math» the server picks Haiku, the image still attached (Dinis, 2026-11-24).
-    const hasFigure = (request.hasFigure ?? true) && request.images.length > 0;
+    const hasFigure = this.hasFigure(request);
     return this.services.client({
       model,
       reasoningBudget,
@@ -389,19 +424,21 @@ export class SolutionProvider {
     const record = (
       outcome: SolveTiming["outcome"],
       reply: { cost: number; served: string | null; provider: string | null } | null,
+      failure?: string,
     ) =>
       this.services.timing?.({
         kind: "solve",
         model: choice.model,
         served: reply?.served ?? null,
         provider: reply?.provider ?? null,
-        hasFigure: (request.hasFigure ?? true) && request.images.length > 0,
+        hasFigure: this.hasFigure(request),
         images: request.images.length,
         firstWord,
         answer,
         end: clock() - start,
         outcome,
         cost: reply?.cost ?? null,
+        ...(failure ? { failure } : {}),
       });
     try {
       const reply = await streamedSolution(client, {
@@ -416,7 +453,7 @@ export class SolutionProvider {
       record("reply", reply);
       return restrictedTo(reply.solution, request.labels);
     } catch (error) {
-      record("error", null);
+      record("error", null, failureOf(error));
       const broke =
         error instanceof ModelError && (error.failure.kind === "stream" || error.failure.kind === "network");
       if (!broke || request.signal?.aborted) throw error;
@@ -438,10 +475,32 @@ export class SolutionProvider {
       return decodeProblemSolution(JSON.parse(JSON.stringify(mock(request))));
     }
     const transcribing = (await this.services.transcribing?.(request.images)) ?? false;
-    const reply = await plainSolution(
-      this.client(model, reasoningBudget, request, route, area, continuesExplanation),
-      this.options(request, transcribing),
-    );
-    return restrictedTo(reply.solution, request.labels);
+    const start = clock();
+    const record = (outcome: SolveTiming["outcome"], cost: number | null, failure?: string) =>
+      this.services.timing?.({
+        kind: "plain",
+        model,
+        served: null,
+        provider: null,
+        hasFigure: this.hasFigure(request),
+        images: request.images.length,
+        firstWord: null,
+        answer: null,
+        end: clock() - start,
+        outcome,
+        cost,
+        ...(failure ? { failure } : {}),
+      });
+    try {
+      const reply = await plainSolution(
+        this.client(model, reasoningBudget, request, route, area, continuesExplanation),
+        this.options(request, transcribing),
+      );
+      record("reply", reply.cost);
+      return restrictedTo(reply.solution, request.labels);
+    } catch (error) {
+      record("error", null, failureOf(error));
+      throw error;
+    }
   }
 }

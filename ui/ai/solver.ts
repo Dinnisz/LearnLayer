@@ -130,6 +130,7 @@ export function solutionProvider(): SolutionProvider {
     hasCredentials: () => !mock,
     config: () => ModelRouting.config(read(ModelRouting.configKey)),
     plan: () => ModelRouting.plan(read(ModelRouting.planKey)),
+    routesByFigure: () => ModelRouting.routesByFigure(read(ModelRouting.figureRoutingKey)),
     language: (question) => answerLanguage(question),
     // A question read from the screen (labelled "Q", as the onboarding's sample) has a mock of its own: the exam's parts
     // would never match it.

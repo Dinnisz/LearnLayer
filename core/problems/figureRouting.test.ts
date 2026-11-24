@@ -24,7 +24,7 @@ const reply = JSON.stringify({
 });
 
 /** A provider whose client records the options it is made with and answers `reply`. */
-function recording() {
+function recording(routesByFigure = true) {
   const made: ModelOptions[] = [];
   const services: SolverServices = {
     solutions: new DiskCache<ProblemSolution>("solutions.json", 100, memoryFiles()),
@@ -38,6 +38,7 @@ function recording() {
     plan: () => "paid",
     language: () => "Portuguese",
     skipsClassifierForKnownSubject: true,
+    routesByFigure: () => routesByFigure,
   };
   return { provider: new SolutionProvider(services), made };
 }
@@ -75,6 +76,15 @@ describe("the first model for a question sent with its picture", () => {
     const { provider, made } = recording();
     await ask(provider, "Física e Química A", false);
     expect(made[0]?.model).toBe(ModelRouting.gemini);
+  });
+
+  it("is Gemini for any picture while the option is off, its default (Haiku misread MatA 11 live)", async () => {
+    const { provider, made } = recording(false);
+    await ask(provider, "Matemática", false);
+    expect(made[0]?.model).toBe(ModelRouting.gemini);
+    expect(made[0]?.routeHasFigure).toBe(true);
+    expect(ModelRouting.routesByFigure(null)).toBe(false);
+    expect(ModelRouting.routesByFigure("1")).toBe(true);
   });
 
   it("counts any picture as a figure when the caller doesn't say, as before", async () => {
