@@ -17,10 +17,10 @@ describe("questionScale (Stage.init)", () => {
   });
 
   it("stays readable when 30 % would set it under 11 pt (review of 2026-11-23, B5)", () => {
-    // 30 % gives 7.2 pt; 11 pt takes 440 of 956, under half: 11 pt.
-    expect(questionScale({ ...base, compact: true, height: 400 })).toBeCloseTo(1.1);
-    // So tall that 11 pt would pass half the height: half the height.
-    expect(questionScale({ ...base, compact: true, height: 1000 })).toBeCloseTo((956 * 0.5) / 1000);
+    // 30 % gives 9.6 pt; 11 pt takes 330 of 956, under 35 %: 11 pt.
+    expect(questionScale({ ...base, compact: true, height: 300 })).toBeCloseTo(1.1);
+    // So tall that 11 pt would pass 35 % of the height: 35 %.
+    expect(questionScale({ ...base, compact: true, height: 1000 })).toBeCloseTo((956 * 0.35) / 1000);
   });
 
   it("keeps 14 pt while the work fits under it", () => {

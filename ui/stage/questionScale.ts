@@ -43,8 +43,9 @@ export function questionScale({
   }
   // Once the solution is open, a tall question (a statement with its formula, MatA 2026 12) was held to 30 % of the
   // height and read at ~7 pt (reviews of 2026-11-22 and 23, B5; seen on Windows too). It keeps 11 pt while that takes
-  // at most half the height; past that, half the height. The work scrolls under it.
-  if (compact) scale = Math.max(scale, Math.min(11 / perPoint, fits, (available * 0.5) / tall));
+  // at most 35 % of the height; past that, 35 %. At half the height it left the steps too little room (Dinis,
+  // 2026-11-24, MatA 12). The work scrolls under it.
+  if (compact) scale = Math.max(scale, Math.min(11 / perPoint, fits, (available * 0.35) / tall));
   return scale;
 }
 

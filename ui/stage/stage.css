@@ -1116,10 +1116,11 @@
 }
 
 /* The figure's tools (draw it, the graph, the waveforms) as small icons at the end of the row, named on hover. */
+/* Right after the row's words, beside «Não percebi»: at the row's far end they were lost across the stage (Dinis,
+   2026-11-24). */
 .stage-tools {
   display: inline-flex;
   gap: 2px;
-  margin-left: auto;
 }
 
 .stage-tool {
@@ -1775,7 +1776,8 @@
 .stage-answer-line {
   font-family: "KaTeX_Main", "Cambria Math", serif;
   font-style: italic;
-  font-size: 22px;
+  /* 19 px, not 22: a long equation in the answer took the room the steps need (Dinis, 2026-11-24). */
+  font-size: 19px;
 }
 
 .stage-answer-line.prose {
