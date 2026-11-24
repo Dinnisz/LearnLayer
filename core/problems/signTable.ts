@@ -124,9 +124,12 @@ export function signTableProblems(table: SignTable): string[] {
         const y = f(x);
         const scale = Math.max(1, Math.abs(f(x - 0.1)), Math.abs(f(x + 0.1)));
         const at = `${row.name} at ${points[index]!.text}: ${y}`;
+        // «n.d.» at the table's first or last point marks an end the study leaves out (3 in ]−∞, 3[, where f changes
+        // branch), not a sign: the row's formula holds only inside (MatA 2026 2.2, live test 2026-11-24).
+        const end = index === 0 || index === points.length - 1;
         if (sign === 0 && !(Number.isFinite(y) && Math.abs(y) <= 1e-6 * scale)) {
           problems.push(`${at}, not 0`);
-        } else if (isUndefinedCell(cell) && Number.isFinite(y)) {
+        } else if (isUndefinedCell(cell) && Number.isFinite(y) && !end) {
           problems.push(`${at}, not undefined`);
         } else if (sign !== null && sign !== 0 && !(Number.isFinite(y) && y * sign > 0)) {
           problems.push(`${at}, not ${cell}`);
@@ -165,19 +168,31 @@ export function signTableProblems(table: SignTable): string[] {
 export function realigned(table: SignTable): SignTable {
   const firstValue = table.points[0]?.value;
   if (signTableProblems(table).length === 0 || (firstValue !== null && firstValue !== undefined)) return table;
+  const blankLast = realignedDropping(table, true);
+  if (blankLast) return blankLast;
+  // With a finite last point, the cell left over at the end is the interval past it («+» on ]3, +∞[ of a table that
+  // stops at 3): the solver drew the whole line. It is outside the table, so it goes (MatA 2026 2.2, live test
+  // 2026-11-24).
+  const lastValue = table.points[table.points.length - 1]?.value;
+  if (typeof lastValue === "number" && Number.isFinite(lastValue)) return realignedDropping(table, false) ?? table;
+  return table;
+}
+
+/** The table moved one column right, its last cell dropped (only a blank one when `blankOnly`), if it then holds. */
+function realignedDropping(table: SignTable, blankOnly: boolean): SignTable | null {
   const columns = columnCount(table);
   const shifted = (row: SignTableRow): SignTableRow | null => {
-    if (row.cells.length !== columns || !isBlank(row.cells[row.cells.length - 1]) || row.cells.length === 0)
-      return null;
+    if (row.cells.length !== columns || row.cells.length === 0) return null;
+    if (blankOnly && !isBlank(row.cells[row.cells.length - 1])) return null;
     return { ...row, cells: ["", ...row.cells.slice(0, -1)] };
   };
   const rows = table.rows.map(shifted);
-  if (rows.some((row) => row === null)) return table;
+  if (rows.some((row) => row === null)) return null;
   const moved: SignTable = { ...table, rows: rows as SignTableRow[] };
   if (table.variation) {
     const variation = shifted(table.variation);
-    if (!variation) return table;
+    if (!variation) return null;
     moved.variation = variation;
   }
-  return signTableProblems(moved).length === 0 ? moved : table;
+  return signTableProblems(moved).length === 0 ? moved : null;
 }
