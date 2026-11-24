@@ -4,6 +4,28 @@
 
 ## Estado atual
 
+### 2026-11-24 — prompt do Windows (PR #17, ramo `fix/2026-11-24-prompt`)
+**Feito e confirmado ao vivo no Windows** (Edge, exame de EDO, `exames/CDI3-2teste-2025-26.pdf`):
+- **Ponto 1:** o Alt-clique na (b) mostra só a (b), com as setas, sem o «(1)» nem a (a). A pista continua a saber o que é
+  a matriz A.
+- **Ponto 2.3:** enquanto o modelo forte confirma, a Resposta aparece esbatida com «A verificar…». Ao fim de 20 s passa a
+  «Não consegui verificar…».
+- **Ponto 4:** «Explica-me» em português, ao lado de «Resposta». As frações dentro de uma matriz saem em tamanho normal.
+- **Ponto 5:** na pista, o rodapé mostra «Mais ajuda». Com a resolução à vista, mostra «Não percebi», desativado
+  enquanto confirma e depois de o modelo forte responder.
+- **Encontrado e corrigido ao vivo:**
+  - um erro de sinal num passo («−λ·[−λ(1−λ)] = −λ²(1−λ)»): `StepAlgebra` refaz as contas com variáveis, e a resposta
+    vai ao modelo forte, que acertou;
+  - um anel à mão à volta da pergunta inteira: deixou de se desenhar;
+  - a frase da Resposta na letra serifada da matemática: passou à letra do texto, com a fórmula no meio.
+
+**Por fazer:**
+- **Ponto 3 (Dock):** o código está feito (`Platform::stage_insets`, `ui/stage/safeArea.ts`), mas falta testá-lo num Mac.
+- **Ponto 2:** a contagem das razões nas respostas da EDO do Mac (`confirm-reasons.jsonl` nas builds de
+  desenvolvimento). Neste PC, nas 11 respostas gravadas, a confirmação só dispara por razões reais.
+- **Capturas:** as de cada modo do rodapé, nas várias disciplinas.
+
+
 ### 2026-11-23 (noite)
 Tudo no `main`. 2191 testes passam, e o lint e o typecheck estão limpos. Não houve testes ao vivo porque o PC estava a ser
 usado.
