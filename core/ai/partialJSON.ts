@@ -551,7 +551,19 @@ export function streamedPart(content: string, label: string | null): StreamedPar
   if (!isObject(root) || !Array.isArray(root.parts) || root.parts.length === 0) return null;
   if (!root.parts.every(isObject)) return null;
   const parts = root.parts as Json[];
-  const part = parts.find((candidate) => candidate.label === label) ?? parts[0]!;
+  // «2.2.» is the part «2.2». With no part for it yet, the first part shows, unless it is the group's number («2»
+  // for «2.2»): the group's statement, never this item's answer (MatA 2026 2.2, live test 2026-11-24).
+  const bare = (value: unknown) => (typeof value === "string" ? value.trim().replace(/\.$/u, "") : null);
+  const asked = bare(label);
+  const found =
+    parts.find((candidate) => candidate.label === label) ??
+    (asked !== null ? parts.find((candidate) => bare(candidate.label) === asked) : undefined);
+  const first = parts[0]!;
+  const firstLabel = bare(first.label);
+  const stemOfAsked =
+    asked !== null && firstLabel !== null && /^\d+$/u.test(firstLabel) && asked.startsWith(firstLabel + ".");
+  const part = found ?? (stemOfAsked ? null : first);
+  if (!part) return null;
   let answerText: string | null = null;
   if (isObject(part.answer) && typeof part.answer.text === "string" && part.answer.text !== "") {
     answerText = part.answer.text;

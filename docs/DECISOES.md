@@ -575,3 +575,12 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **3. Dock (Mac).** Há um método novo no trait `Platform`, `stage_insets`, que no Windows não devolve nada. No Mac usa a diferença entre a área do palco e a `work_area` do monitor (o `visibleFrame` do macOS), por isso não é preciso Swift novo. O palco usa essas margens no padding (`--safe-*`), e a mascote calcula o seu canto dentro da área livre. As margens leem-se de novo sempre que um palco abre ou a janela muda de tamanho. Por testar num Mac, com o Dock em baixo e à direita, e com ocultação automática.
 - **4. «Explica-me».** O botão segue a língua da resposta, como o rótulo «Resposta» (regra P2). Numa matriz (`pmatrix` e afins), as frações passam a `\dfrac` e as linhas ganham `\[4pt]`.
 - **5. Rodapé.** Com a resolução à vista, o «Não percebi» fica sempre na linha. Aparece desativado, com a razão ao passar o rato, enquanto a resposta é confirmada e depois de o modelo forte responder. Assim a linha nunca fica vazia. O resto da tabela do prompt já batia com o código do PR #16; falta vê-lo ao vivo e tirar as capturas.
+
+## 2026-11-24 — Verificação a mais na MatA 2026 2.2 (teste do Dinis com a app instalada)
+
+- **O que se viu.** Na 2.2, a Resposta mostrava a definição de f, com «A verificar esta resposta outra vez…». Passei pelas regras as 5 respostas gravadas da 2.2: 2 iam para o modelo forte sem razão.
+- **Quadro de sinais com «n.d.» no extremo 3.** O 3 está excluído de ]−∞, 3[ e é onde f muda de ramo. A app comparava esse «n.d.» com f′(3) = 0 e dava erro. Agora um «n.d.» no primeiro ou no último ponto do quadro marca um extremo excluído e não é comparado. No meio do quadro continua a ser verificado.
+- **Quadro deslocado.** O modelo não pôs a célula de −∞ e acrescentou uma para lá do 3. Agora o quadro é realinhado, mas só se todos os sinais baterem depois de o mover.
+- **Check de derivada com os lados trocados.** Passa se a relação se verificar ao contrário. É uma decisão do Windows (o `Verifier` do Mac não o faz): o check é interno, nunca é mostrado, e a relação é a mesma. Se falhar nos dois sentidos, continua a falhar.
+- **A parte «2» mostrada como Resposta da 2.2.** Uma parte com o número do grupo («2», num grupo com 2.1, 2.2 e 2.3) é o enunciado, não a resposta de um item. Já não aparece como Resposta, nem durante o streaming. Se o modelo só devolver essa parte, a resposta vai ao modelo forte em vez de mostrar a definição de f.
+- **Resultado.** As 5 respostas gravadas da 2.2 passam todas sem o modelo forte.

@@ -337,7 +337,23 @@ export const QuestionSessionRules = {
     // A lone answer to a sister item is not this one's: FQA 2026 5.2, read without its options, came back as 5.1's
     // neutralisation, shown under 5.2 (review of 2026-11-23, C1).
     const lone = solution.parts[0]!;
-    return QuestionSessionRules.isSisterItem(lone.label, label) ? null : lone;
+    if (QuestionSessionRules.isSisterItem(lone.label, label)) return null;
+    // The group's own number for one of its items («2» for 2.2, with 2.1 and 2.3 beside it) is the statement, not this
+    // item's answer: «Resposta: f(x) = {…}», the definition of f, stood over 2.2 (MatA 2026, live test 2026-11-24).
+    if (QuestionSessionRules.isGroupStem(lone.label, label, groupLabels)) return null;
+    return lone;
+  },
+
+  /** «2» against «2.2.» in a group with several numbered items: the group's number, not the item's. */
+  isGroupStem(answered: string, asked: string, groupLabels: readonly string[]): boolean {
+    const bare = (label: string) => label.trim().replace(/\.$/u, "");
+    const a = bare(answered);
+    const b = bare(asked);
+    if (!/^\d+$/u.test(a) || !b.startsWith(a + ".") || !/^\d/u.test(b.slice(a.length + 1))) return false;
+    const items = groupLabels.filter(
+      (other) => bare(other).startsWith(a + ".") && /^\d/u.test(bare(other).slice(a.length + 1)),
+    );
+    return items.length > 1;
   },
 
   /** «5.1» against «5.2»: two numbered items of one group, neither the other's stem. */

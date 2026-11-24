@@ -83,7 +83,20 @@ export const Verifier = {
     return compared > 0 ? "passed" : "unreadable";
   },
 
+  /**
+   * A derivative check written the other way round («d/dx x(e^{3−x} − 1) = f(x)» for f′(x) = x(e^{3−x} − 1)) states the
+   * same relation: it passes when its sides swapped hold. It sent a right answer to the stronger model (MatA 2026 2.2,
+   * live test 2026-11-24; Windows decision, `docs/DECISOES.md`).
+   */
   outcome(check: Check, random: Random = uniform): Outcome {
+    const outcome = Verifier.sidesOutcome(check, random);
+    if (outcome !== "failed" || check.kind !== "derivative") return outcome;
+    const swapped = Verifier.sidesOutcome({ ...check, left: check.right, right: check.left }, random);
+    return swapped === "passed" ? "passed" : outcome;
+  },
+
+  /** The check as written, left to right. */
+  sidesOutcome(check: Check, random: Random = uniform): Outcome {
     const left = tryParseExpression(check.left);
     const right = tryParseExpression(check.right);
     if (!left || !right) return "unreadable";
