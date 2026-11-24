@@ -126,6 +126,35 @@ export const QuestionPages = {
     );
   },
 
+  /**
+   * Where the question itself is printed on its page: its group, its statement and its own lines. Null when its bounds
+   * weren't found. The picture sent can be the whole page (a short item, `region`), with another item's figure on it:
+   * MatA 2026 item 11 has none, item 10's Figura 5 is above it.
+   */
+  ownArea(question: ExamQuestion): Rect | null {
+    if (Rects.isEmpty(question.bounds)) return null;
+    let rect = question.groupBounds ? Rects.union(question.groupBounds, question.bounds)! : question.bounds;
+    if (question.statementBounds && question.statementPageIndex === null)
+      rect = Rects.union(rect, question.statementBounds)!;
+    return rect;
+  },
+
+  /**
+   * The question's words name a figure, graph, table or document («Figura 2», «a figura», «o gráfico»), or pages of
+   * material go with it. Such a question goes to the figure model. A picture sent only because the text layer garbled
+   * its maths (an exponent on the line, «(s2 + 4)») is not a figure (Dinis, 2026-11-24: maths with no figure goes to
+   * Haiku, `docs/DECISOES.md`).
+   */
+  namesFigure(question: ExamQuestion, pages: readonly PageText[]): boolean {
+    const text = textOf(question);
+    return (
+      QuestionPages.references(text).length > 0 ||
+      unnumberedKinds(text).size > 0 ||
+      mentionsFigure(text) ||
+      QuestionPages.sendsMaterial(pages, question)
+    );
+  },
+
   /** Pages beyond the question's own (and the one its statement starts on) go with it: a figure, document or text it relies on. */
   sendsMaterial(pages: readonly PageText[], question: ExamQuestion): boolean {
     const baseline = 1 + (question.startsOnPreviousPage && wantsPreviousPageImage(question) ? 1 : 0);
