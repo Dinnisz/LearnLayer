@@ -35,9 +35,10 @@ interface Rect {
 
 /** The plot inside the drawing area, with room above for the y label and to the right for the x label. */
 export const plotRect = (width: number, height: number): Rect => ({
-  x: 30,
+  // 46, not 30: a y axis in thousands («15 000») had its labels cut at the left edge (live test 2026-11-24, MatA 12).
+  x: 46,
   y: 32,
-  width: width - 68,
+  width: width - 84,
   height: height - 56,
 });
 
