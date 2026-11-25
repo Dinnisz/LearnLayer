@@ -43,3 +43,34 @@ describe("the algebra a step writes out (live test 2026-11-24)", () => {
     expect(StepAlgebra.slip(String.raw`g(t) = (t+1)^2 = t^2 + 2t + 1 = t^2 + 1`)).not.toBeNull();
   });
 });
+
+describe("right steps from saved answers, once flagged (2026-11-24: 58 of 615 saved answers went to the stronger model)", () => {
+  it("lets them through", () => {
+    for (const step of [
+      // \bigl( … \bigr) are brackets: the ODE answer of 2026-11-24.
+      String.raw`\det(A-\lambda I)=-\lambda\cdot\bigl(-\lambda(1-\lambda)\bigr)=\lambda^{2}(1-\lambda)`,
+      String.raw`\frac{(3n+4)(n+1)}{2}=\frac{\big(3(n+1)+1\big)(n+1)}{2}=\frac{3n^2+7n+4}{2}`,
+      // A value put in for a name defined in another step.
+      String.raw`C=500\,r\,\frac{r^{25}-1}{r-1}=500\,\frac{\left(1+\frac{j}{100}\right)\left[\left(1+\frac{j}{100}\right)^{25}-1\right]}{\frac{j}{100}}`,
+      String.raw`A(x)=\pi\left(R^2-r^2\right)=\pi\left(x^2-x^4\right)`,
+      String.raw`V = \frac{Q_0}{2C} = \frac{C V_0}{2C} = \frac{V_0}{2}`,
+      // An approximation, an inequality, an arrow: not equalities.
+      String.raw`(z^2+a^2)^{3/2}=z^3\left(1+\frac{a^2}{z^2}\right)^{3/2}\approx z^3\left(1+\frac{3a^2}{2z^2}\right)\approx z^3`,
+      String.raw`0\le x\le 1:\quad R(x)=\sqrt{x}\ge r(x)=x^2`,
+      String.raw`6=0110\to 10=1010\to 5=0101`,
+      // Degrees, the imaginary unit, a function without brackets, logic.
+      String.raw`R=\frac{2v_0^2\sin30^\circ\cos30^\circ}{g}=\frac{v_0^2\sin60^\circ}{g}=35.3`,
+      String.raw`-\sqrt{3}+i^{37}=-\sqrt{3}+i=2e^{i\frac{5\pi}{6}}`,
+      String.raw`f(t)=\frac14 H_{\pi}(t)\bigl(1-\cos(2t-2\pi)\bigr)=\frac14 H_{\pi}(t)\bigl(1-\cos 2t\bigr)`,
+      String.raw`Q_0^+=\overline{Q_0}+\overline{Q_1\overline{Q_0}}=\overline{Q_0}+\overline{Q_1}+Q_0=1`,
+      String.raw`\inf B = \inf A = -1 + \sqrt{2}`,
+    ])
+      expect(StepAlgebra.slip(step), step).toBeNull();
+  });
+
+  it("still finds the sign lost with \\bigl brackets", () => {
+    expect(
+      StepAlgebra.slip(String.raw`-\lambda\cdot\bigl(-\lambda(1-\lambda)\bigr)=-\lambda^{2}(1-\lambda)=0`),
+    ).not.toBeNull();
+  });
+});

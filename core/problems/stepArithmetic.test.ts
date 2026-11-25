@@ -41,6 +41,29 @@ describe("the step as the model wrote it, in an aligned block", () => {
   });
 });
 
+describe("right sums from saved answers, once flagged (2026-11-24)", () => {
+  it("lets them through", () => {
+    for (const latex of [
+      // Letters that aren't units: a formula, not a number.
+      String.raw`d = \frac{1}{2}\, a\, t^{2} = \frac{1}{2}\times 2{,}0\times 5{,}0^{2} = 25\ \text{m}`,
+      String.raw`x=x^2\;\Rightarrow\; x(1-x)=0\;\Rightarrow\; x=0\ \text{ou}\ x=1`,
+      String.raw`\begin{cases} -4A = 1 \\ -2A - 2B = 1 \end{cases}`,
+      // Digits grouped by a thin space.
+      String.raw`10 \times 9 \times 8 \times 7 \times 6 = 30\,240`,
+      String.raw`1{,}05^{10}\approx 1{,}628\,894\,6`,
+      // Rounded to the last digit written.
+      String.raw`b=0{,}878-4{,}53\times0{,}194\approx-0{,}001`,
+      String.raw`10^{0{,}5}\approx 3{,}16\approx 3`,
+    ])
+      expect(StepArithmetic.slip(latex), latex).toBeNull();
+  });
+
+  it("still finds a sum that is wrong", () => {
+    expect(StepArithmetic.slip(String.raw`10 \times 9 \times 8 = 7\,200`)).not.toBeNull();
+    expect(StepArithmetic.slip(String.raw`d = \frac{1}{2}\times 2{,}0\times 5{,}0^{2} = 50\ \text{m}`)).not.toBeNull();
+  });
+});
+
 describe("thousands set apart by a thin space (MatA 2026 6, installed app 2026-11-24)", () => {
   it("are one number, so right counts pass and a wrong one is still found", () => {
     for (const step of [
