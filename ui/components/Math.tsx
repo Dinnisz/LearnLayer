@@ -41,6 +41,20 @@ export function arrowsKeepNext(latex: string): string {
   return latex.replace(/\\(Rightarrow|implies|Longrightarrow|Leftrightarrow|iff)(?![A-Za-z])/gu, "\\$1\\nobreak");
 }
 
+/** «\\[6pt]» as a plain row break «\\»: the spacing is put back after the clean-up (`roomyRows`, `roomyMatrices`). */
+export function withoutRowSpacing(latex: string): string {
+  return latex.replace(/\\\\\s*\[\s*-?\d*\.?\d+\s*(?:pt|em|ex|mm|mu)\s*\]/gu, "\\\\");
+}
+
+/** The branches of `cases` a little apart, as the model asks for: fractions on two rows otherwise touch. */
+export function roomyRows(latex: string): string {
+  return latex.replace(
+    /\\begin\{(d?cases)\}([\s\S]*?)\\end\{\1\}/gu,
+    (_whole, kind: string, body: string) =>
+      `\\begin{${kind}}${body.replace(/\\\\(?!\s*\[)/gu, "\\\\[6pt]")}\\end{${kind}}`,
+  );
+}
+
 /** `cases` as `dcases`, whose branches are set in display style. */
 export const displayCases = (latex: string) =>
   latex.replace(/\\(begin|end)\{cases\}/g, (_whole, edge: string) => `\\${edge}{dcases}`);
@@ -55,10 +69,14 @@ export function readyForKatex(latex: string): string {
   // A decimal quantity's comma kept tight, its unit apart (`decimalQuantities`, Mac report 2026-11-23, B12).
   // The matrices' row spacing goes in after the clean-up: it read «\\[4pt]-1 … \\[4pt]» as an interval «]-1, …[» and
   // broke a column vector's formula into plain text (CDI3 1(b), live test 2026-11-24).
-  if (!table || /\\(?:begin|end)\{array\}/.test(table[2]!))
-    return roomyMatrices(normalized(latexOperators(decimalQuantities(latex))));
+  // The model's own row spacing («\\[6pt]» between the branches of `cases`) is taken out before the clean-up too, which
+  // read «[6pt] 0, b < r < c \\[6pt]» as an interval and set E(r) of a Gauss item in plain text (live test 2026-11-25),
+  // and put back after it (`roomyRows`).
+  const clean = (piece: string) =>
+    roomyRows(roomyMatrices(normalized(latexOperators(decimalQuantities(withoutRowSpacing(piece))))));
+  if (!table || /\\(?:begin|end)\{array\}/.test(table[2]!)) return clean(latex);
   const rows = table[2]!.split(/\\hline(?![A-Za-z])/);
-  const body = rows.map((row) => roomyMatrices(normalized(latexOperators(decimalQuantities(row))))).join(" \\hline ");
+  const body = rows.map(clean).join(" \\hline ");
   return `\\begin{array}${table[1]} ${body} \\end{array}`;
 }
 

@@ -9,6 +9,7 @@ import { it } from "vitest";
 import { readClick } from "../core/anywhere/clickReading";
 import { greyImage, type LocatorLine } from "../core/anywhere/questionRegion";
 import { QuestionBand } from "../core/anywhere/questionBand";
+import { ScreenQuestions } from "../core/anywhere/screenQuestion";
 
 const debugFile = process.env.REPLAY_DEBUG ?? "";
 const shotFile = process.env.REPLAY_SHOT ?? "";
@@ -21,6 +22,7 @@ it.skipIf(!existsSync(debugFile) || !existsSync(shotFile))("replays a saved Alt-
     scale: number;
     app: string;
     window: { frame: { x: number; y: number; width: number; height: number }; lines: LocatorLine[] };
+    found?: { method: string; frame: { x: number; y: number; width: number; height: number }; text: string } | null;
   };
   const shot = await loadImage(readFileSync(shotFile));
   const { frame } = debug.window;
@@ -42,7 +44,16 @@ it.skipIf(!existsSync(debugFile) || !existsSync(shotFile))("replays a saved Alt-
   const outcome = readClick({
     point: debug.point,
     appName: debug.app,
-    found: null,
+    // What UI Automation read, when the click saved it: its frame shapes the region too.
+    found: debug.found
+      ? ScreenQuestions.make({
+          text: debug.found.text,
+          frame: debug.found.frame,
+          appName: debug.app,
+          hasImage: false,
+          method: debug.found.method,
+        })
+      : null,
     window: { frame, image: greyImage(bgra, width, height, frame.width, frame.height), lines: debug.window.lines },
     pdf: null,
   });
@@ -60,6 +71,8 @@ it.skipIf(!existsSync(debugFile) || !existsSync(shotFile))("replays a saved Alt-
         }),
         labels: debug.window.lines.map((line) => QuestionBand.label(line.text)).filter(Boolean),
         region: outcome.region?.frame,
+        crops: outcome.region?.crops,
+        regionText: outcome.region?.text,
         text: outcome.found.text.slice(0, 200),
       },
       null,

@@ -26,6 +26,22 @@ describe("an arrow in a formula (live test 2026-11-24)", () => {
   });
 });
 
+describe("the model's own row spacing (Gauss item, live test 2026-11-25)", () => {
+  it("never reads as an interval, in cases, aligned or a matrix", async () => {
+    const { typesetError, readyForKatex } = await import("./Math");
+    for (const latex of [
+      String.raw`E(r) = \begin{cases} \frac{1}{4\pi\varepsilon_0}\frac{q}{r^2}, & r > c \\[6pt] 0, & b < r < c \\[6pt] \frac{1}{4\pi\varepsilon_0}\frac{q}{r^2}, & a < r < b \\[6pt] 0, & r < a \end{cases}`,
+      String.raw`\begin{aligned} \lim_{x \to 3^+} f(x) &= \frac{1}{6} \\[6pt] &= 1 \cdot \frac{1}{3+3} \end{aligned}`,
+      String.raw`\begin{pmatrix} 1 \\[2pt] -1 \end{pmatrix}`,
+    ])
+      expect(typesetError(latex), latex).toBeNull();
+    // The branches of cases keep their room.
+    expect(readyForKatex(String.raw`\begin{cases} 0, & r < a \\[6pt] 1, & r > a \end{cases}`)).toContain(
+      String.raw`\\[6pt]`,
+    );
+  });
+});
+
 describe("column vectors with a negative entry (CDI3 1(b), live test 2026-11-24)", () => {
   it("are typeset, their rows' spacing never read as an interval", async () => {
     const { typesetError } = await import("./Math");

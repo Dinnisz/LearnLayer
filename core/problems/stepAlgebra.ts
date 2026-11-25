@@ -78,6 +78,11 @@ function same(a: Expression, b: Expression): boolean | null {
 }
 
 export const StepAlgebra = {
+  /** A side as an expression the app can evaluate (with at least one variable), or null. */
+  expression(side: string): Expression | null {
+    return sideExpression(side);
+  },
+
   /** The first pair of sides in `latex` that are not the same expression, as «left ≟ right»; null when none. */
   slip(latex: string | null | undefined): string | null {
     if (!latex) return null;
