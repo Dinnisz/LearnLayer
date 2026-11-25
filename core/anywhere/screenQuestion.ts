@@ -177,6 +177,16 @@ function partLabels(text: string): { label: string; location: number }[] {
   return matches.flatMap((match, index) => (kept[index] ? [{ label: match[1]!, location: match.index }] : []));
 }
 
+/** A group's numbered items at the start of a line («2.1.», «★ 2.2.»), under its number `top` («2»). */
+function decimalItems(text: string, top: string): { label: string; location: number }[] {
+  if (!/^\d{1,2}$/u.test(top)) return [];
+  const pattern = new RegExp(String.raw`^[ \t]*(?:[★*]\s*)?(${top}\.\d{1,2})[.)]?(?=\s)`, "gmu");
+  return [...text.matchAll(pattern)].map((match) => ({
+    label: `${match[1]!}.`,
+    location: match.index + match[0].indexOf(match[1]!),
+  }));
+}
+
 function leadingLabel(text: string): string | null {
   const match = leadingLabelPattern.exec(text);
   if (!match) return null;
@@ -188,8 +198,11 @@ function leadingLabel(text: string): string | null {
 export function examQuestionFromScreen(screen: ScreenQuestion): ExamQuestion {
   const text = normalizeText(screen.text);
   const top = leadingLabel(text) ?? "Q";
-  // Its parts ("a)", "b)"…), and the one under the pointer: that is the part to work on, with the rest as context.
-  const parts = partLabels(text);
+  // Its parts ("a)", "b)"…, or a group's numbered items «2.1.», «2.2.»), and the one under the pointer: that is the part
+  // to work on, with the rest as context. Without the numbered items, MatA 2026 2.1 read from the screen kept the label
+  // «2», and the model's part «2», the definition of f, was shown as its answer (Dinis, 2026-11-25).
+  const lettered = partLabels(text);
+  const parts = lettered.length > 0 ? lettered : decimalItems(text, top);
   let label = top;
   if (parts.length > 0) {
     const focus = normalizeText(screen.focus).trim();
@@ -198,6 +211,9 @@ export function examQuestionFromScreen(screen: ScreenQuestion): ExamQuestion {
       let found: { label: string } | undefined;
       for (const part of parts) if (part.location <= at) found = part;
       if (found) label = found.label;
+    } else if (parts.length === 1 && parts !== lettered) {
+      // One numbered item under its group's statement: that item is what was asked.
+      label = parts[0]!.label;
     }
   }
   return {

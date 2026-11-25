@@ -54,11 +54,31 @@ function sideExpression(side: string): Expression | null {
   return parsed;
 }
 
+/** A letter, an optional subscript («H_\pi», «x_{1}»), then «(». */
+const applied = /(?<![A-Za-z\\])([A-Za-z])(?:_(?:\{[^{}]*\}|\\[A-Za-z]+|[A-Za-z0-9]))?\s*(?:\\left)?\(/gu;
+
+/**
+ * The letters a line only ever writes with an argument after them: functions («g(t−π)» for the g of an earlier step,
+ * the Heaviside «H_π(t)»), not factors. «H_π(t) g(t−π) = H_π(t)(1 − cos(2t − 2π))/4» was read as g·(t − π) and taken
+ * for a slip (CDI3 2(a), live test 2026-11-24). A letter also written alone («2x(x + 1)») is a variable.
+ */
+function appliedOnly(line: string): Set<string> {
+  const names = new Set([...line.matchAll(applied)].map((match) => match[1]!));
+  // The line with each applied letter blanked and the commands («\cos», «\pi») gone: what is left are bare letters.
+  const rest = line.replace(applied, (whole) => " " + whole.slice(1)).replace(/\\[A-Za-z]+/gu, " ");
+  for (const name of [...names]) {
+    if (new RegExp(String.raw`(?<![A-Za-z])${name}(?![A-Za-z])`, "u").test(rest)) names.delete(name);
+  }
+  return names;
+}
+
 /** Whether `a` and `b` take the same values: compared at a few points where both are defined. */
 function same(a: Expression, b: Expression): boolean | null {
+  // Other letters on one side: a value put in for a name (`r = 1 + j/100` in an earlier step), not a slip to find.
+  // Sides in different names substitute a definition («z² = (e^{iθ})²» with z = e^{iθ} from the step before): random
+  // values can't test them (MatA 2026 10, live test 2026-11-24), as the `Verifier` says of such checks.
   const left = variables(a);
   const right = variables(b);
-  // Other letters on one side: a value put in for a name (`r = 1 + j/100` in an earlier step), not a slip to find.
   if (left.size !== right.size || [...left].some((name) => !right.has(name))) return null;
   const names = [...left];
   if (names.length > 3) return null;
@@ -77,6 +97,11 @@ function same(a: Expression, b: Expression): boolean | null {
 }
 
 export const StepAlgebra = {
+  /** A side as an expression the app can evaluate (with at least one variable), or null. */
+  expression(side: string): Expression | null {
+    return sideExpression(side);
+  },
+
   /** The first pair of sides in `latex` that are not the same expression, as «left ≟ right»; null when none. */
   slip(latex: string | null | undefined): string | null {
     if (!latex) return null;
@@ -90,12 +115,16 @@ export const StepAlgebra = {
       );
     for (const line of lines) {
       if (/\\begin\{/u.test(line)) continue;
+      const functionsHere = appliedOnly(line);
+      // A side with a function the app doesn't know («g(t − π)») can't be evaluated.
+      const readable = (side: string) =>
+        [...side.matchAll(applied)].some((match) => functionsHere.has(match[1]!)) ? null : sideExpression(side);
       for (const sides of line.split(notEqual).map((piece) => piece.split(relation))) {
         // A lone «a = b» is an equation being solved; only a chain «a = b = c» writes the same thing twice.
         if (sides.length < 3) continue;
         for (let index = 0; index + 1 < sides.length; index += 1) {
-          const left = sideExpression(sides[index]!);
-          const right = sideExpression(sides[index + 1]!);
+          const left = readable(sides[index]!);
+          const right = readable(sides[index + 1]!);
           if (!left || !right) continue;
           if (same(left, right) === false) return `${sides[index]!.trim()} ≟ ${sides[index + 1]!.trim()}`;
         }

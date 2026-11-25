@@ -86,6 +86,29 @@ function step(span: number): number {
 
 const f = (value: number) => Math.round(value * 100) / 100;
 
+/** The curves each session has already drawn: a curve draws itself once (Dinis, 2026-11-25). */
+const drawnCurves = new WeakMap<object, Set<string>>();
+function drawnCurvesOf(session: object): Set<string> {
+  let curves = drawnCurves.get(session);
+  if (!curves) {
+    curves = new Set();
+    drawnCurves.set(session, curves);
+  }
+  return curves;
+}
+
+/** What makes a curve another one: its expression, domain and values; not the marks a step adds. */
+function curveKeyOf(graph: Graph, session: GraphControlling): string {
+  return [
+    graph.expression,
+    graph.variable,
+    graph.xMin,
+    graph.xMax,
+    JSON.stringify(graph.parameters),
+    session.runID,
+  ].join("|");
+}
+
 export function CurveGraph({
   graph,
   session,
@@ -101,8 +124,10 @@ export function CurveGraph({
   const locale = useLanguage();
   const ref = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
-  const [elapsed, setElapsed] = useState(() => (reducedMotion() ? Infinity : 0));
-  const [carElapsed, setCarElapsed] = useState(() => (reducedMotion() ? Infinity : 0));
+  // A curve already drawn for this session starts drawn (`drawnCurvesOf`).
+  const alreadyDrawn = () => reducedMotion() || drawnCurvesOf(session).has(curveKeyOf(graph, session));
+  const [elapsed, setElapsed] = useState(() => (alreadyDrawn() ? Infinity : 0));
+  const [carElapsed, setCarElapsed] = useState(() => (alreadyDrawn() ? Infinity : 0));
   const [dragging, setDragging] = useState(false);
   // While the student drags, the value lives here, so only the graph is drawn again (60 fps); the session hears it on release.
   const [held, setHeld] = useState<{ parameter: number | null; areaEnd: number | null } | null>(null);
@@ -119,9 +144,19 @@ export function CurveGraph({
     return () => observer.disconnect();
   }, []);
 
-  // The axes, the curve and the car, frame by frame until they are drawn.
+  // The axes, the curve and the car, frame by frame until they are drawn: once per curve. A step hovered hands over the
+  // same curve with its own marks, and the whole graph drew itself again each time (Dinis, 2026-11-25).
+  // Remembered for the session, so a graph mounted again (the figure box switching) is not drawn twice either.
+  const curveKey = curveKeyOf(graph, session);
   useEffect(() => {
     if (reducedMotion()) return;
+    const curves = drawnCurvesOf(session);
+    if (curves.has(curveKey)) {
+      setElapsed(Infinity);
+      setCarElapsed(Infinity);
+      return;
+    }
+    curves.add(curveKey);
     const now = performance.now();
     start.current = now;
     carStart.current = now;
@@ -136,7 +171,8 @@ export function CurveGraph({
         frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [graph, session.runID]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [curveKey]);
 
   const axesProgress = Math.min(1, Math.max(0, elapsed / axesDuration));
   const curveProgress = Math.min(1, Math.max(0, (elapsed - axesDuration) / curveDuration));
@@ -155,6 +191,7 @@ export function CurveGraph({
   // jumps or runs off through a pole (no false vertical line at the break).
   let curve = "";
   let pen = false;
+  let wasOutside = false;
   let previous = NaN;
   const tall = (yRange[1] - yRange[0]) / 4;
   for (let index = 0; index <= 160 && curveProgress > 0; index++) {
@@ -166,6 +203,22 @@ export function CurveGraph({
     }
     if (pen && Graphs.breaksBetween(y, previous, x, tall)) pen = false;
     const p = mapping.point(x, value);
+    // Past the top or the bottom the curve leaves the plot: it reaches the edge and stops, and comes back in from it.
+    // Held flat along the edge, MatA 2026 12's C(j) looked constant below 0,7 % and above 2,8 % (live test 2026-11-25).
+    const outside = value < yRange[0] || value > yRange[1];
+    if (outside) {
+      if (pen) curve += `L${f(p.x)} ${f(p.y)}`;
+      pen = false;
+      wasOutside = true;
+      previous = x;
+      continue;
+    }
+    if (wasOutside && Number.isFinite(previous)) {
+      const edge = mapping.point(previous, y(previous));
+      curve += `M${f(edge.x)} ${f(edge.y)}`;
+      pen = true;
+    }
+    wasOutside = false;
     curve += `${pen ? "L" : "M"}${f(p.x)} ${f(p.y)}`;
     pen = true;
     previous = x;

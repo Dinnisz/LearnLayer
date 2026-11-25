@@ -594,3 +594,43 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **Modelos.** Estão certos. A primeira resposta de Matemática, ou de uma disciplina desconhecida («Differential equations»), vai ao Haiku 5.5 com 2000 tokens de raciocínio, com os cabeçalhos de rota (o servidor escolhe o mesmo). Física, Química, Biologia, leitura e figuras vão ao Gemini 3.8 Flash. A confirmação vai sem cabeçalhos de rota, por isso o servidor aceita o modelo pedido: Sonnet 5.5, ou o Gemini quando há figura e a primeira resposta não foi dele.
 - **O que fica por ver.** A primeira resposta da EDO de hoje foi substituída pela do Sonnet na cache, por isso não se vê a razão exata dela. A build instalada é de release e não escreve `confirm-reasons.jsonl`. As razões que restam nas caches são poucas e parecem reais: `checks` que só repetem a fórmula (2 de 43), um valor que não bate com os passos (1) e uma resposta noutra língua (1).
 - **Segunda causa, vista na captura da EDO.** A pergunta está em português, mas os passos vieram em inglês, com «Resposta» e «Explica-me» em português. A língua do prompt era decidida pelo texto do pedido, que inclui uma nota da app em inglês («Only part 2(b) is asked. The statement and the other parts are context…»). Num grupo curto, essa nota inclina a contagem de palavras para o inglês. Assim, o prompt pedia inglês, mas o palco lia só a pergunta, esperava português e mandava cada resposta ao modelo forte por «language mismatch». O Sonnet recebia o mesmo pedido em inglês e respondia outra vez em inglês. Agora a língua é decidida pelo texto da pergunta, sem as notas que a app acrescenta (`TutorLanguage.ownText`). As respostas em inglês guardadas para estas perguntas deixam de ser usadas, porque a chave da cache inclui a língua.
+
+## 2026-11-24 — Matemática sem figura vai ao Haiku, mesmo com imagem (pedido `PROMPT-MATEMATICA-SEM-FIGURA-HAIKU.md`)
+
+- **Dúvida.** Uma pergunta de Matemática cujo texto do PDF se estraga (por exemplo «e−sπ s(s2 + 4)» na Laplace 2(a) do CDI3) vai com o recorte em imagem, para o modelo ler s². Até aqui, qualquer imagem mandava a pergunta ao Gemini (cerca de 8 vezes mais caro do que o Haiku), com `X-LearnLayer-Figure: 1`.
+- **Escolha.** Separei «tem figura» de «vai com imagem». Só a figura manda a pergunta ao Gemini. Uma pergunta tem figura quando:
+  - o texto nomeia uma figura, gráfico, tabela ou documento (`references`, `unnumberedKinds`, `mentionsFigure`);
+  - vão páginas de material com ela (`sendsMaterial`);
+  - ou há tinta que não é texto na área da própria pergunta.
+
+  A tinta procura-se com o `InkMap.figures` de `questionRegion.ts`, na região renderizada a 1 px por ponto, sem as linhas de texto. Procura-se só na área da pergunta (grupo, enunciado e linhas próprias), não na região inteira enviada. Assim o item 11 da MatA 2026 não herda a Figura 5 do item 10, que está na mesma página.
+- **Caminho do ecrã.** Há figura se `region.hasFigure` o disser ou se o texto nomear uma. A captura de área (`CaptureArea`) fica como estava: a imagem conta como figura.
+- **Encaminhamento.** O `X-LearnLayer-Figure` segue o `hasFigure`. Com `Figure: 0` e `Area: math`, o Worker escolhe o Haiku com raciocínio, e a imagem vai anexada. O `escalationModel`, o «Explain better», a Física e Química, a Biologia e as disciplinas de texto não mudam. Quem não indicar `hasFigure` (testes, captura de área) mantém o comportamento antigo.
+- **Cache.** A chave da resolução não inclui o modelo. Escolhi **aceitar a resposta antiga**: uma resposta do Gemini guardada para a mesma pergunta continua a aparecer, sem pagar outra vez. Uma resposta do Gemini a uma pergunta de Matemática não é pior do que a do Haiku, e trocar a chave obrigava a pagar de novo cada pergunta já vista. As chaves não mudam, por isso a cache partilhada futura continua compatível.
+- **Relógio.** Cada resolução em streaming escreve uma linha em `model-timings.jsonl`, sem o texto da pergunta. A linha tem:
+  - o modelo pedido e o servido, e o fornecedor;
+  - se tem figura e quantas imagens foram;
+  - o tempo até à primeira palavra, até à primeira palavra da resposta e até ao fim;
+  - o custo.
+- **Diferente da app Swift.** No Mac, qualquer imagem manda a pergunta ao Gemini.
+- **Teste ao vivo e opção desligada.** Fiz o teste com 4 perguntas pelo Haiku (custos e tempos em `docs/CUSTOS.md`):
+  - certas: a Laplace 2(a) do CDI3, a EDO 1(b) do CDI3 e a bissecção da MatA 9 (AE2023);
+  - errada: a MatA 11, porque o Haiku leu «2e^{i(−5π/6)}» como «2e^{i5π/6}» pela imagem.
+
+  A app detetou o erro e o Sonnet corrigiu-o. O Gemini também se enganou neste mesmo sinal no teste da madrugada de 24 de novembro, mas o pedido é claro: se o Haiku ler mal uma fórmula pela imagem, a mudança fica atrás de uma opção desligada. Por isso:
+  - a opção é `learnLayerRouteByFigure` = «1» no `localStorage` (`ModelRouting.figureRoutingKey`), sem interface;
+  - desligada, que é a predefinição, qualquer imagem continua a mandar a pergunta ao Gemini, como antes;
+  - a deteção de figura, o registo de tempos e as outras correções ficam sempre ativos.
+
+  O Dinis decide se a liga.
+- **Falsos alarmes encontrados no teste e corrigidos:**
+  - `StepAlgebra` lia uma função aplicada («g(t−π)», «H_π(t)») como um produto. Agora uma letra que só aparece com argumento é uma função, e esse lado não é comparado.
+  - O espaçamento das matrizes (`\[4pt]`) era lido como um intervalo «]-1, …[» pela limpeza do LaTeX, e um vetor coluna da EDO saía em texto simples. Agora o espaçamento entra depois da limpeza.
+- **Resultado nos exames reais.** Na MatA 2026, os itens 1, 5, 9, 11 e 15 iam com imagem e sem figura, e passam ao Haiku. Os itens com figura (2, 3, 4, 6, 8, 10, 12, 13 AE2023 e 14) ficam no Gemini. No CDI3 nenhum item tem figura, e todos passam ao Haiku. A tabela completa está no PR.
+
+## 2026-11-24 (noite) — Frases de carregamento, falsos alarmes e transcrição (pedido do Dinis: «testa e melhora»)
+
+- **Frases de carregamento.** Uma pergunta respondida por palavras passa a ter as suas frases: «A ler o texto…», «A procurar no texto…», «A escrever a resposta…» e «A confirmar as citações…». Conta como tal uma pergunta de Português, línguas, Filosofia ou História, uma pergunta sobre um texto, ou uma pergunta sem matemática no enunciado quando a disciplina não se sabe. Números soltos (versos, anos) não são matemática. Biologia e Geologia: «A relacionar os dados…» em vez de «A montar as equações…». Os textos novos estão em `core/i18n/windows/added.*.json`.
+- **`StepAlgebra`.** Só compara dois lados com as mesmas variáveis. «z² = (e^{iθ})²» substitui uma definição de outro passo, e com valores ao acaso nunca dá igual. Isto mandou uma resposta certa da MatA 10 ao Sonnet.
+- **Transcrição rápida.** Um expoente de dois ou mais algarismos que o OCR leu colado a uma letra («i37») tem de estar na transcrição. A MatA 11 apareceu com «i³», e a verificação dos números deixou passar porque faltava só um número em sete. Nesse caso mostra-se o recorte da imagem.
+- **Citações a amarelo.** Ficam como estão: é a exceção ao azul decidida a 22 de novembro, igual à app Swift.

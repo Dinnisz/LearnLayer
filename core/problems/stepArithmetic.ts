@@ -28,6 +28,9 @@ function isUnit(written: string): boolean {
 /** A side's number and its unit, or null when it isn't a number (names, functions, a sentence). */
 function numberOf(side: string): { value: number; unit: string } | null {
   let text = side
+    // Thousands set apart by a thin space, the Portuguese way («30\,240», «8\,736»): one number. Read as two, every
+    // count of MatA 2026 6 «failed» and a right answer went to the stronger model (installed app, 2026-11-24).
+    .replace(/(\d)(?:\\[,;: ]|~|[\u00a0\u2009\u202f])(?=\d{3}(?!\d))/gu, "$1")
     .replace(/\\left|\\right/gu, "")
     .replace(/\\(?:cdot|times)/gu, "*")
     .replace(/\{,\}/gu, ".")
@@ -79,6 +82,11 @@ function isUnitChange(ratio: number, units: string): boolean {
 }
 
 export const StepArithmetic = {
+  /** A side's number (its unit set aside), or null when it isn't one. */
+  value(side: string): number | null {
+    return numberOf(side)?.value ?? null;
+  },
+
   /** A side as a number and its unit (exported for the tests). */
   numberOf,
   /** The first written-out sum that doesn't hold, as «left ≟ right»; null when every one checked holds. */

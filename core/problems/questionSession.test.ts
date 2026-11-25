@@ -901,7 +901,9 @@ describe("the progress while a reading question is solved", () => {
       "Português",
     );
     reading.choose("solution");
-    expect(reading.progressPhrase("equations")).toBe("Reading the passage…");
+    // Dinis, 2026-11-24: the phrases fit the exercise; a reading question looks for its evidence, then writes.
+    expect(reading.progressPhrase("equations")).toBe("Finding the evidence in the text…");
+    expect(reading.progressPhrase("solving")).toBe("Writing the answer…");
     const { session: maths } = session(
       question("1", "1. Resolva a equação 2x + 1 = 5.", ["1"]),
       () => answered([["1", "x = 2"]]),
@@ -909,6 +911,44 @@ describe("the progress while a reading question is solved", () => {
     );
     maths.choose("solution");
     expect(maths.progressPhrase("equations")).toBe("Setting up the equations…");
+    expect(maths.progressPhrase("solving")).toBe("Solving…");
+  });
+
+  it("never sets up equations for a Portuguese item with no subject known nor «texto» in it (Dinis, 2026-11-24)", () => {
+    const { session: unknown } = session(
+      question("4", "4. Refira duas características da personagem de Simão, fundamentando com os versos 5 a 8.", ["4"]),
+      () => answered([["4", "a"]], "Português"),
+      null,
+    );
+    unknown.choose("solution");
+    expect(unknown.progressPhrase("equations")).toBe("Finding the evidence in the text…");
+    expect(unknown.progressPhrase("solving")).toBe("Writing the answer…");
+    // A history item with a year is still words.
+    const { session: history } = session(
+      question("2", "2. Explique as consequências do terramoto de 1755 para Lisboa.", ["2"]),
+      () => answered([["2", "a"]], "História A"),
+      null,
+    );
+    history.choose("solution");
+    expect(history.progressPhrase("solving")).toBe("Writing the answer…");
+    // With no subject known, maths stays maths.
+    const { session: maths } = session(
+      question("3", "3. Determine f(2), sendo f(x) = x² − 1.", ["3"]),
+      () => answered([["3", "3"]]),
+      null,
+    );
+    maths.choose("solution");
+    expect(maths.progressPhrase("equations")).toBe("Setting up the equations…");
+  });
+
+  it("relates the data in biology and geology", () => {
+    const { session: biology } = session(
+      question("1", "1. Explique a variação da taxa fotossintética ao longo do dia.", ["1"]),
+      () => answered([["1", "a"]], "Biologia e Geologia"),
+      "Biologia e Geologia",
+    );
+    biology.choose("solution");
+    expect(biology.progressPhrase("equations")).toBe("Relating the data…");
   });
 });
 

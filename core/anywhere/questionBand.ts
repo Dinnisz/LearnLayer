@@ -37,6 +37,8 @@ export interface Band {
   stem: number[];
   stemText: string;
   stemFrame: Rect | null;
+  /** The stem is the statement above a list of short items (`listStem`), shown above the item as a part's is. */
+  sharedStem?: boolean;
 }
 
 const { minX, maxX, minY, maxY, midY } = Rects;
@@ -241,6 +243,50 @@ export const QuestionBand = {
   },
 };
 
+/**
+ * The statement above a list of short numbered items, for the item at `start`: the lines right above the list, in its
+ * column, up to a gap wider than the list's own spacing, a section's heading or another number. None when the items
+ * are not a list (one far from the next: questions of their own, as on an exam page).
+ */
+function listStem(
+  lines: readonly BandLine[],
+  labels: readonly number[],
+  start: number,
+  h: number,
+  inColumn: (rect: Rect) => boolean,
+  label: (text: string) => string | null,
+): number[] {
+  const rect = (index: number) => lines[index]!.rect;
+  const top = minY(rect(start));
+  const neighbours = labels.filter((index) => index !== start && Math.abs(minY(rect(index)) - top) > h * 0.5);
+  if (neighbours.length === 0) return [];
+  const pitch = Math.min(...neighbours.map((index) => Math.abs(minY(rect(index)) - top)));
+  // One-line items, a line or two apart.
+  if (pitch > 2.6 * h) return [];
+  const above = lines
+    .map((_, index) => index)
+    .filter((index) => maxY(rect(index)) <= top + h * 0.2 && inColumn(rect(index)))
+    .sort((a, b) => minY(rect(b)) - minY(rect(a)));
+  const stem: number[] = [];
+  let cursor = top;
+  let reachedStatement = false;
+  for (const index of above) {
+    if (cursor - minY(rect(index)) > 1.35 * pitch) break;
+    const text = lines[index]!.text;
+    if (QuestionBand.isSection(text)) break;
+    cursor = minY(rect(index));
+    // Items of the list (numbered, or an item whose number was not read) come before the statement; past it, another
+    // number is something else.
+    if (label(text) !== null) {
+      if (reachedStatement) break;
+      continue;
+    }
+    stem.push(index);
+    reachedStatement = true;
+  }
+  return stem.reverse();
+}
+
 function selectWith(
   lines: readonly BandLine[],
   point: { x: number; y: number },
@@ -364,14 +410,31 @@ function selectWith(
     stemFrame: null,
   };
 
+  // A short item in a list of them under a statement no number opens («Q₁ = +9 μC na origem…», then «1. Força…»,
+  // «2. Campo…»): the statement is its context, as a numbered part's is (a study guide in Brave, 2026-11-25: item 2
+  // was sent without the charges it is about).
+  const withListStem = (): Band => {
+    const stem = listStem(lines, labels, start, h, inColumn, label);
+    if (stem.length === 0) return band;
+    const stemUnion = union(stem);
+    return {
+      ...band,
+      sharedStem: true,
+      stem,
+      stemText: text(stem),
+      // Down to this item: the items before it are its context too («3. Potencial em P» uses the P item 2 defines).
+      stemFrame: stemUnion ? { ...stemUnion, height: Math.max(stemUnion.height, minY(startRect) - stemUnion.y) } : null,
+    };
+  };
   // A question with numbered parts (2.1, 2.2): a tap inside a part gives that part alone, with the statement above
   // as its context; a tap on the statement gives the statement alone.
-  if (n === null || /^\d+\.\d+$/u.test(startLabel)) return band;
+  if (n === null) return band;
+  if (/^\d+\.\d+$/u.test(startLabel)) return band;
   const parts = ordered.filter(
     (index) => QuestionBand.partLabel(lines[index]!.text, n) !== null && labelX(index) <= columnLeft + 6 * h,
   );
   const firstPart = parts[0];
-  if (firstPart === undefined) return band;
+  if (firstPart === undefined) return withListStem();
   const firstTop = minY(rect(firstPart));
   const stem = ordered.filter((index) => midY(rect(index)) < firstTop - h * 0.1);
   if (point.y < firstTop - h * 0.5) {

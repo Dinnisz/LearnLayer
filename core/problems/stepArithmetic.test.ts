@@ -63,3 +63,18 @@ describe("right sums from saved answers, once flagged (2026-11-24)", () => {
     expect(StepArithmetic.slip(String.raw`d = \frac{1}{2}\times 2{,}0\times 5{,}0^{2} = 50\ \text{m}`)).not.toBeNull();
   });
 });
+
+describe("thousands set apart by a thin space (MatA 2026 6, installed app 2026-11-24)", () => {
+  it("are one number, so right counts pass and a wrong one is still found", () => {
+    for (const step of [
+      String.raw`N_{\text{possíveis}} = {}^{10}A_5 = 10 \times 9 \times 8 \times 7 \times 6 = 30\,240`,
+      String.raw`N_{\text{favoráveis}} = 13 \times 2! \times {}^{8}A_3 = 13 \times 2 \times (8 \times 7 \times 6) = 8\,736`,
+      String.raw`P = \frac{13 \times 2 \times 336}{30\,240} = \frac{13 \times 2}{10 \times 9} = \frac{26}{90} = \frac{13}{45}`,
+      String.raw`1\,234\,567 + 1 = 1\,234\,568`,
+    ])
+      expect(StepArithmetic.slip(step), step).toBeNull();
+    // A count off by more than the 5 % tolerance (a factor forgotten) is still a slip.
+    expect(StepArithmetic.slip(String.raw`10 \times 9 \times 8 \times 7 \times 6 = 36\,240`)).not.toBeNull();
+    expect(StepArithmetic.slip(String.raw`10 \times 9 \times 8 \times 7 = 30\,240`)).not.toBeNull();
+  });
+});

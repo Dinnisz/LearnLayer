@@ -17,6 +17,7 @@ import {
 } from "@core/anywhere/screenQuestion";
 import type { PageText, Rect } from "@core/pdf/page";
 import { QuestionSession } from "@core/problems/questionSession";
+import { QuestionPages } from "@core/problems/questionPages";
 import { bitmapOf, regionJPEG, type WindowPicture } from "../../ai/pictures";
 import { transcriptionRequests } from "../../ai/solver";
 import { usePlatformName, useT } from "../../i18n";
@@ -271,7 +272,17 @@ async function sourceFor(
     transcribes: outcome.transcribes && images.length > 0,
     ocrText: region?.text ?? "",
     session: () =>
-      new QuestionSession({ question, images, isPicture: outcome.isPicture && images.length > 0 }, sessionServices()),
+      new QuestionSession(
+        {
+          question,
+          images,
+          isPicture: outcome.isPicture && images.length > 0,
+          // A figure is ink in the region that is not text, or one its words name: a picture sent only to read garbled
+          // maths goes to the maths model (Dinis, 2026-11-24).
+          hasFigure: images.length > 0 && ((region?.hasFigure ?? false) || QuestionPages.namesFigure(question, [])),
+        },
+        sessionServices(),
+      ),
   };
 }
 

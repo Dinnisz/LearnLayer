@@ -10,6 +10,7 @@ import { evaluate, tryParseExpression, variables, type Expression } from "../mat
 import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
 import { ValueAgreement } from "./valueAgreement";
 import { StepAlgebra } from "./stepAlgebra";
+import { EquationRoot } from "./equationRoot";
 import { citedLines, inRanges } from "./citedLines";
 import {
   compareMatching,
@@ -145,6 +146,11 @@ export interface SessionInit {
   images?: readonly Uint8Array[];
   /** A captured area of the screen: always read from its picture. */
   isPicture?: boolean;
+  /**
+   * The question has a figure, graph, table or document (`QuestionFigure`): it goes to the figure model. Absent: any
+   * picture sent counts as one, as before. A maths question sent with its picture only for its garbled text has none.
+   */
+  hasFigure?: boolean;
   /** Pages beyond the question's own were sent: a figure or document it names. */
   sendsMaterial?: boolean;
   /** The source text's lines (the pages sent), where a text answer's quotes are looked for. */
@@ -449,6 +455,8 @@ export const QuestionSessionRules = {
 export class QuestionSession {
   readonly question: ExamQuestion;
   readonly images: readonly Uint8Array[];
+  /** The question has a figure (`SessionInit.hasFigure`): what picks the figure model, not the picture alone. */
+  readonly hasFigure: boolean;
   readonly passageLines: readonly PassageLine[];
   readonly supportText: string | null;
   /** A printed timing diagram this question asks to fill in, if any. */
@@ -566,6 +574,7 @@ export class QuestionSession {
     this.question = init.question;
     this.images = init.images ?? [];
     this.isPicture = init.isPicture ?? false;
+    this.hasFigure = init.hasFigure ?? this.images.length > 0;
     this.supportText = init.supportText ?? null;
     this.timing = init.timing ?? null;
     // A reading question's quotes are looked for in the poem or excerpt it is sent with, then in its own words.
@@ -987,6 +996,7 @@ export class QuestionSession {
         labels: solveLabels,
         figureNote,
         images,
+        hasFigure: this.hasFigure,
         route,
         subject: this.subjectHint,
         signal: controller.signal,
@@ -1023,6 +1033,7 @@ export class QuestionSession {
           labels: solveLabels,
           figureNote,
           images,
+          hasFigure: this.hasFigure,
           route,
           after: this.firstModelName,
           signal: controller.signal,
@@ -1050,7 +1061,7 @@ export class QuestionSession {
 
   /** The model that wrote (or writes) the first answer. */
   get firstModelName(): string {
-    return this.services.provider.firstChoice(this.route, this.images, this.subjectHint).model;
+    return this.services.provider.firstChoice(this.route, this.images, this.subjectHint, this.hasFigure).model;
   }
 
   /** Only Sonnet counts as the stronger model; a cheaper first answer is still checked. */
@@ -1182,6 +1193,8 @@ export class QuestionSession {
       this.unconfirmed("step algebra");
     if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepArithmetic.slip(card.latex) !== null)))
       this.unconfirmed("step arithmetic");
+    // A value that does not solve the equation its own steps set up (`EquationRoot`: MatA 2026 12 «1,439 %»).
+    if (solution.parts.some((part) => EquationRoot.slip(part) !== null)) this.unconfirmed("answer misses its equation");
     // An answer or a figure's point that states another value than its own step works out (`ValueAgreement`).
     if (QuestionSessionRules.valuesDisagree(solution)) this.unconfirmed("value disagrees with steps");
     // An answer with no part for the item clicked (only its sister's): the stronger model reads it again.
@@ -1279,6 +1292,7 @@ export class QuestionSession {
         labels: this.solveLabels,
         figureNote: this.figureNote,
         images: this.images,
+        hasFigure: this.hasFigure,
         route: this.route,
         model,
         after: this.firstModelName,
@@ -1312,10 +1326,18 @@ export class QuestionSession {
   progressPhrase(notBefore: Parameters<typeof SolveProgress.stage>[2] = null): string | null {
     const stage = SolveProgress.stage(this.solveClock, this.now() - this.solveStartedAt, notBefore);
     if (stage === null) return null;
-    // A reading or writing question has no equations: «Setting up the equations…» over a Portuguese item read oddly
-    // for 20 s (Mac report 2026-11-23, A3). Its passage is what is being read.
-    if (stage === "equations" && (this.solveClock.kind === "text" || this.expectsTextAnswer))
-      return "Reading the passage…";
+    // A reading or writing question has no equations and nothing to solve: «Setting up the equations…» and «Solving…»
+    // over a Portuguese item read oddly (Mac report 2026-11-23, A3; Dinis, 2026-11-24). A language or humanities
+    // subject, a passage to read, or a question with no maths in it gets the phrases of a written answer.
+    const area = ModelRouting.area(this.subjectHint);
+    const prose =
+      this.solveClock.kind === "text" ||
+      this.expectsTextAnswer ||
+      area === "reading" ||
+      (area === "other" && SolveProgress.hasNoMaths(this.requestText));
+    if (prose) return SolveProgress.prosePhrase(stage);
+    // Biology and geology relate data more than they set up equations.
+    if (stage === "equations" && area === "biologyGeology") return "Relating the data…";
     return SolveProgress.phrase(stage, this.solveClock.kind);
   }
 
