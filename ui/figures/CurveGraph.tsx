@@ -191,6 +191,7 @@ export function CurveGraph({
   // jumps or runs off through a pole (no false vertical line at the break).
   let curve = "";
   let pen = false;
+  let wasOutside = false;
   let previous = NaN;
   const tall = (yRange[1] - yRange[0]) / 4;
   for (let index = 0; index <= 160 && curveProgress > 0; index++) {
@@ -202,6 +203,22 @@ export function CurveGraph({
     }
     if (pen && Graphs.breaksBetween(y, previous, x, tall)) pen = false;
     const p = mapping.point(x, value);
+    // Past the top or the bottom the curve leaves the plot: it reaches the edge and stops, and comes back in from it.
+    // Held flat along the edge, MatA 2026 12's C(j) looked constant below 0,7 % and above 2,8 % (live test 2026-11-25).
+    const outside = value < yRange[0] || value > yRange[1];
+    if (outside) {
+      if (pen) curve += `L${f(p.x)} ${f(p.y)}`;
+      pen = false;
+      wasOutside = true;
+      previous = x;
+      continue;
+    }
+    if (wasOutside && Number.isFinite(previous)) {
+      const edge = mapping.point(previous, y(previous));
+      curve += `M${f(edge.x)} ${f(edge.y)}`;
+      pen = true;
+    }
+    wasOutside = false;
     curve += `${pen ? "L" : "M"}${f(p.x)} ${f(p.y)}`;
     pen = true;
     previous = x;
