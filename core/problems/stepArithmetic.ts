@@ -52,6 +52,11 @@ function isUnitChange(ratio: number, units: string): boolean {
 }
 
 export const StepArithmetic = {
+  /** A side's number (its unit set aside), or null when it isn't one. */
+  value(side: string): number | null {
+    return numberOf(side)?.value ?? null;
+  },
+
   /** A side as a number and its unit (exported for the tests). */
   numberOf,
   /** The first written-out sum that doesn't hold, as «left ≟ right»; null when every one checked holds. */

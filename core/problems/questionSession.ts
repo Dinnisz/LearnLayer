@@ -10,6 +10,7 @@ import { evaluate, tryParseExpression, variables, type Expression } from "../mat
 import { compareLists, expectedValues, inRadians, typedItems } from "./answerList";
 import { ValueAgreement } from "./valueAgreement";
 import { StepAlgebra } from "./stepAlgebra";
+import { EquationRoot } from "./equationRoot";
 import { citedLines, inRanges } from "./citedLines";
 import {
   compareMatching,
@@ -1192,6 +1193,8 @@ export class QuestionSession {
       this.unconfirmed("step algebra");
     if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepArithmetic.slip(card.latex) !== null)))
       this.unconfirmed("step arithmetic");
+    // A value that does not solve the equation its own steps set up (`EquationRoot`: MatA 2026 12 «1,439 %»).
+    if (solution.parts.some((part) => EquationRoot.slip(part) !== null)) this.unconfirmed("answer misses its equation");
     // An answer or a figure's point that states another value than its own step works out (`ValueAgreement`).
     if (QuestionSessionRules.valuesDisagree(solution)) this.unconfirmed("value disagrees with steps");
     // An answer with no part for the item clicked (only its sister's): the stronger model reads it again.
