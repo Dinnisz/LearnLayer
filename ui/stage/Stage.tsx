@@ -113,7 +113,7 @@ import type { MascotPresence, MascotTransient } from "@core/voice/mascotMotion";
 import type { OpenedQuestion } from "../windows/reader/ReaderWindow";
 import { StageScale, cssZoom } from "./stageScale";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
-import { boxAround, textInSpot } from "./focusTint";
+import { boxAround, bracketedBlock, textInSpot, type InkMap } from "./focusTint";
 import { QuestionFigure } from "@core/problems/questionFigure";
 
 const base64Bytes = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
@@ -1003,6 +1003,30 @@ function CropPiece({
       )
       .then(() => setDrawn((count) => count + 1));
   }, [document, pageIndex, region, scale, ready]);
+  // The drawn crop's ink, read once it is drawn, for a step's spot to grow to a matrix's brackets (`bracketedBlock`).
+  const inkRead = useRef<{ key: string; ink: CropInk | null } | null>(null);
+  const cropInk = useCallback((): CropInk | null => {
+    const source = canvas.current;
+    const width = region.width * scale;
+    // Read again once the crop is drawn again.
+    const key = `${drawn}:${width}:${source?.width ?? 0}`;
+    if (inkRead.current?.key === key) return inkRead.current.ink;
+    const context = source && source.width > 0 && width > 0 ? source.getContext("2d") : null;
+    let ink: CropInk | null = null;
+    if (source && context) {
+      const pixels = context.getImageData(0, 0, source.width, source.height).data;
+      ink = {
+        ratio: source.width / width,
+        map: {
+          width: source.width,
+          height: source.height,
+          at: (x, y) => pixels[(y * source.width + x) * 4 + 3]! > 96,
+        },
+      };
+    }
+    inkRead.current = { key, ink };
+    return ink;
+  }, [drawn, region, scale]);
   const version = session?.version;
   const lessonShows = useLessonShows();
   const voice = useVoiceState();
@@ -1193,6 +1217,7 @@ function CropPiece({
           height={region.height * scale}
           lens={lens?.box ?? null}
           words={wordBoxes}
+          ink={cropInk}
           tint={(boxes) => (
             <TintLayer
               base={canvas}
@@ -1377,6 +1402,33 @@ function TintLayer({
   return <canvas ref={layer} className="stage-tint" style={{ width, height }} aria-hidden="true" />;
 }
 
+/** A drawn crop's ink, in its canvas pixels, and how many of them make one of the crop's CSS pixels. */
+interface CropInk {
+  map: InkMap;
+  ratio: number;
+}
+
+/** The matrix `spot` cuts through, in the crop's CSS pixels, grown to its brackets; null when it is on none. */
+function bracketsAround(spot: Box, words: readonly Box[], ink: CropInk | null): Box | null {
+  if (!ink) return null;
+  // A line of text's height: the middle one of the lines the spot is on.
+  const heights = words
+    .filter((line) => line.y < spot.y + spot.height && line.y + line.height > spot.y)
+    .map((line) => line.height)
+    .sort((a, b) => a - b);
+  const line = heights[Math.floor(heights.length / 2)];
+  if (!line) return null;
+  const { ratio } = ink;
+  const found = bracketedBlock(
+    { x: spot.x * ratio, y: spot.y * ratio, width: spot.width * ratio, height: spot.height * ratio },
+    ink.map,
+    line * ratio,
+  );
+  return found
+    ? { x: found.x / ratio, y: found.y / ratio, width: found.width / ratio, height: found.height / ratio }
+    : null;
+}
+
 /**
  * The spot the open step is about (`StepFocusMarks`), on the crop the model placed it in: a ring or an arrow that draws
  * itself, and a few words beside it, on the side where they are out of the way.
@@ -1389,6 +1441,7 @@ function StepFocusMark({
   lens = null,
   words = null,
   tint = null,
+  ink = null,
 }: {
   session: QuestionSession;
   /** Where a step's spot is on this crop, or null when it is on another one. */
@@ -1401,6 +1454,8 @@ function StepFocusMark({
   words?: readonly Box[] | null;
   /** Colours these boxes of the crop's letters blue (TintLayer). */
   tint?: ((boxes: Box[]) => React.ReactNode) | null;
+  /** The crop's drawn ink, for a spot on a matrix to take in all of it, brackets too. */
+  ink?: (() => CropInk | null) | null;
 }) {
   const step = session.underlinedStep;
   const focus = step !== null ? (session.part?.cards?.[step]?.focus ?? null) : null;
@@ -1410,7 +1465,10 @@ function StepFocusMark({
   const note = focus.note?.trim() ? focus.note.trim() : null;
   // On words or a formula, the letters are coloured, not ringed (Dinis, 2026-11-24); an arrow, a lens or a figure keep
   // their mark.
-  const coloured = tint && lens === null && !StepFocusGeometry.isArrow(focus) ? textInSpot(region, words) : null;
+  const inSpot = tint && lens === null && !StepFocusGeometry.isArrow(focus) ? textInSpot(region, words) : null;
+  // A spot that cuts through a matrix colours all of it, its brackets too (live test 2026-11-25, «matriz B»).
+  const matrix = inSpot ? bracketsAround(region, words ?? [], ink?.() ?? null) : null;
+  const coloured = inSpot && matrix ? [...inSpot, matrix] : inSpot;
   return (
     <>
       {coloured && tint!(coloured)}

@@ -78,3 +78,26 @@ describe("thousands set apart by a thin space (MatA 2026 6, installed app 2026-1
     expect(StepArithmetic.slip(String.raw`10 \times 9 \times 8 \times 7 = 30\,240`)).not.toBeNull();
   });
 });
+
+describe("matrices and column vectors (x' = Ax and x' = Bx, live test 2026-11-25)", () => {
+  it("are not read row by row as lines, so a right product passes", () => {
+    for (const step of [
+      String.raw`A\begin{pmatrix}1\\1\\0\end{pmatrix}=\begin{pmatrix}3-1\\1+1\\0\end{pmatrix}=\begin{pmatrix}2\\2\\0\end{pmatrix}=2\begin{pmatrix}1\\1\\0\end{pmatrix}`,
+      String.raw`B\begin{pmatrix}1\\1\\0\end{pmatrix}=\begin{pmatrix}0+2\\0+2\\0\end{pmatrix}=\begin{pmatrix}2\\2\\0\end{pmatrix}=2\begin{pmatrix}1\\1\\0\end{pmatrix}`,
+      String.raw`A-2I=\begin{pmatrix}1&-1&0\\1&-1&0\\0&0&-1\end{pmatrix},\quad B-2I=\begin{pmatrix}-2&2&0\\0&0&0\\0&0&-3\end{pmatrix}`,
+      String.raw`\left[\begin{array}{cc}1+1&0\\0&3\end{array}\right]=\left[\begin{array}{cc}2&0\\0&3\end{array}\right]`,
+    ])
+      expect(StepArithmetic.slip(step), step).toBeNull();
+  });
+
+  it("are compared entry by entry, so a wrong entry is still found", () => {
+    expect(
+      StepArithmetic.slip(String.raw`\begin{pmatrix}3-1\\1+1\\0\end{pmatrix}=\begin{pmatrix}2\\3\\0\end{pmatrix}`),
+    ).toBe("1+1 ≟ 3");
+    expect(
+      StepArithmetic.slip(String.raw`\begin{bmatrix}2\cdot 3&1\\0&4\end{bmatrix}=\begin{bmatrix}5&1\\0&4\end{bmatrix}`),
+    ).not.toBeNull();
+    // A sum written beside a matrix is still checked.
+    expect(StepArithmetic.slip(String.raw`\det\begin{pmatrix}1&2\\3&4\end{pmatrix}=4-6=-3`)).toBe("4-6 ≟ -3");
+  });
+});

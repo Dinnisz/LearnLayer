@@ -4,6 +4,7 @@
 // a percentage is a change of unit, not a slip.
 
 import { evaluate, tryParseExpression } from "../math/expression";
+import { MatrixBlocks } from "./matrixBlocks";
 
 const relation = /\\approx|\\simeq|≈|=/u;
 const tolerance = 0.05;
@@ -81,6 +82,30 @@ function isUnitChange(ratio: number, units: string): boolean {
   return units.includes("%") && (near(2) || near(-2));
 }
 
+/** «left ≟ right» when two sides are numbers that differ (rounding and a change of unit allowed), else null. */
+function sumSlip(leftSide: string, rightSide: string): string | null {
+  const left = numberOf(leftSide);
+  if (!left) return null;
+  for (const option of alternatives(rightSide)) {
+    const right = numberOf(option);
+    if (!right) continue;
+    // Two units that differ and are both written: a conversion the app can't weigh.
+    if (left.unit !== "" && right.unit !== "" && left.unit !== right.unit) continue;
+    const scale = Math.max(Math.abs(left.value), Math.abs(right.value));
+    // A value written to d decimals stands for anything within half its last digit («≈ −0,001», «≈ 3»).
+    const rounding = 0.5 * 10 ** -decimals(option);
+    if (scale === 0 || Math.abs(left.value - right.value) <= Math.max(tolerance * scale, rounding)) continue;
+    if (
+      left.value !== 0 &&
+      right.value / left.value > 0 &&
+      isUnitChange(right.value / left.value, left.unit + right.unit)
+    )
+      continue;
+    return `${leftSide} ≟ ${option}`;
+  }
+  return null;
+}
+
 export const StepArithmetic = {
   /** A side's number (its unit set aside), or null when it isn't one. */
   value(side: string): number | null {
@@ -91,29 +116,28 @@ export const StepArithmetic = {
   numberOf,
   /** The first written-out sum that doesn't hold, as «left ≟ right»; null when every one checked holds. */
   slip(latex: string): string | null {
-    const lines = latex.replace(/\\(?:begin|end)\{[a-z*]+\}/gu, " ").split(/\\\\(?:\[[^\]]*\])?|\n|&/u);
+    // Matrices first: their rows are not lines («\\» parts both). Two matrices side by side are compared entry by entry.
+    const { text, matrices } = MatrixBlocks.setAside(latex);
+    const lines = text.replace(/\\(?:begin|end)\{[a-z*]+\}/gu, " ").split(/\\\\(?:\[[^\]]*\])?|\n|&/u);
     for (const line of lines) {
       const sides = line.split(relation).map((side) => side.trim());
       for (let index = 0; index + 1 < sides.length; index += 1) {
-        const left = numberOf(sides[index]!);
-        if (!left) continue;
-        for (const option of alternatives(sides[index + 1]!)) {
-          const right = numberOf(option);
-          if (!right) continue;
-          // Two units that differ and are both written: a conversion the app can't weigh.
-          if (left.unit !== "" && right.unit !== "" && left.unit !== right.unit) continue;
-          const scale = Math.max(Math.abs(left.value), Math.abs(right.value));
-          // A value written to d decimals stands for anything within half its last digit («≈ −0,001», «≈ 3»).
-          const rounding = 0.5 * 10 ** -decimals(option);
-          if (scale === 0 || Math.abs(left.value - right.value) <= Math.max(tolerance * scale, rounding)) continue;
-          if (
-            left.value !== 0 &&
-            right.value / left.value > 0 &&
-            isUnitChange(right.value / left.value, left.unit + right.unit)
-          )
-            continue;
-          return `${sides[index]} ≟ ${option}`;
+        const leftMatrix = MatrixBlocks.matrixOf(sides[index]!, matrices);
+        const rightMatrix = MatrixBlocks.matrixOf(sides[index + 1]!, matrices);
+        if (leftMatrix && rightMatrix) {
+          const sameShape =
+            leftMatrix.length === rightMatrix.length &&
+            leftMatrix.every((row, at) => row.length === rightMatrix[at]!.length);
+          if (!sameShape) continue;
+          for (const [at, row] of leftMatrix.entries())
+            for (const [column, entry] of row.entries()) {
+              const slip = sumSlip(entry, rightMatrix[at]![column]!);
+              if (slip) return slip;
+            }
+          continue;
         }
+        const slip = sumSlip(sides[index]!, sides[index + 1]!);
+        if (slip) return slip;
       }
     }
     return null;

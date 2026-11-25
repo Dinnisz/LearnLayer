@@ -3,6 +3,7 @@
 // right, the student saw two values for one sum. Only a function at a number is compared («g(−1)», «f'(2)»), and only
 // when both sides are plain numbers the app can work out.
 
+import { MatrixBlocks } from "./matrixBlocks";
 import { StepArithmetic } from "./stepArithmetic";
 
 const relation = /\\approx|\\simeq|≈|=/u;
@@ -37,8 +38,9 @@ function wordy(side: string): boolean {
  */
 function computed(latex: string): Map<string, number> {
   const found = new Map<string, number>();
-  const lines = latex
-    .replace(/\\(?:begin|end)\{[a-z*]+\}/gu, " ")
+  // A matrix's rows are not lines of the chain (`MatrixBlocks`).
+  const lines = MatrixBlocks.setAside(latex)
+    .text.replace(/\\(?:begin|end)\{[a-z*]+\}/gu, " ")
     .replace(/&/gu, " ")
     .replace(/\\\\(?:\[[^\]]*\])?(?=\s*(?:=|\\approx|≈))/gu, " ")
     .split(/\\\\(?:\[[^\]]*\])?|\n|,\s|;|\\quad/u);
