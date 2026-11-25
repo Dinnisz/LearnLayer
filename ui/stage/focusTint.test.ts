@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { textInSpot } from "./focusTint";
+import { bracketedBlock, textInSpot, type InkMap } from "./focusTint";
 
 // Two lines of a statement and, under them, a figure with no text.
 const lines = [
@@ -48,5 +48,53 @@ describe("a step's spot on the question", () => {
     expect(textInSpot({ x: 90, y: 90, width: 130, height: 110 }, labels)).toBeNull();
     expect(textInSpot({ x: 120, y: 8, width: 80, height: 18 }, null)).toBeNull();
     expect(textInSpot({ x: 120, y: 8, width: 0, height: 18 }, lines)).toBeNull();
+  });
+});
+
+describe("a spot that cuts through a matrix (x' = Ax, x' = Bx, live test 2026-11-25)", () => {
+  // «A = ( 3 −1 0 / 1 1 0 / 0 0 1 ) e B = ( 0 2 0 / 0 2 0 / 0 0 −1 )»: lines of text 14 px high, brackets 50 px.
+  const ink = (rects: { x: number; y: number; width: number; height: number }[]): InkMap => ({
+    width: 600,
+    height: 120,
+    at: (x, y) => rects.some((r) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height),
+  });
+  const matrix = (left: number) => [
+    // The opening bracket (its ends curve in, above and below its straight run), its three rows of three entries,
+    // the closing bracket.
+    { x: left + 2, y: 12, width: 2, height: 9 },
+    { x: left, y: 20, width: 2, height: 50 },
+    { x: left + 2, y: 69, width: 2, height: 9 },
+    ...[0, 1, 2].flatMap((row) =>
+      [0, 1, 2].map((column) => ({ x: left + 10 + 22 * column, y: 22 + 16 * row, width: 8, height: 12 })),
+    ),
+    { x: left + 72, y: 12, width: 2, height: 9 },
+    { x: left + 74, y: 20, width: 2, height: 50 },
+    { x: left + 72, y: 69, width: 2, height: 9 },
+  ];
+  const page = ink([
+    { x: 10, y: 38, width: 30, height: 14 }, // «A =»
+    ...matrix(50),
+    { x: 140, y: 38, width: 40, height: 14 }, // «e B =»
+    ...matrix(190),
+  ]);
+
+  it("grows to the brackets of the matrix it is on", () => {
+    // The model's spot on B: its first two columns only.
+    expect(bracketedBlock({ x: 195, y: 25, width: 50, height: 40 }, page, 14)).toEqual({
+      x: 189,
+      y: 11,
+      width: 78,
+      height: 68,
+    });
+    // On A, a little wide.
+    expect(bracketedBlock({ x: 40, y: 22, width: 95, height: 46 }, page, 14)?.x).toBe(49);
+  });
+
+  it("leaves a spot on words alone", () => {
+    const words = ink([
+      { x: 10, y: 10, width: 300, height: 14 },
+      { x: 10, y: 28, width: 260, height: 14 },
+    ]);
+    expect(bracketedBlock({ x: 120, y: 8, width: 80, height: 18 }, words, 14)).toBeNull();
   });
 });

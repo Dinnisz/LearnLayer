@@ -5,6 +5,7 @@
 
 import { evaluate, variables, type Expression } from "../math/expression";
 import type { Part } from "./problemSolution";
+import { MatrixBlocks } from "./matrixBlocks";
 import { StepAlgebra } from "./stepAlgebra";
 import { StepArithmetic } from "./stepArithmetic";
 
@@ -33,8 +34,9 @@ function answerVariable(part: Part): string | null {
 function equations(part: Part, name: string): { line: string; side: Expression; target: number }[] {
   const found: { line: string; side: Expression; target: number }[] = [];
   for (const card of part.cards ?? []) {
-    const lines = (card.latex ?? "")
-      .replace(/\\(?:begin|end)\{[a-z*]+\}/gu, " ")
+    // A matrix's rows are not equations (`MatrixBlocks`).
+    const lines = MatrixBlocks.setAside(card.latex ?? "")
+      .text.replace(/\\(?:begin|end)\{[a-z*]+\}/gu, " ")
       .split(/\\\\(?:\[[^\]]*\])?|\n|&|\\quad|\\qquad|\\(?:Rightarrow|implies|iff|Leftrightarrow)\b/u);
     for (const line of lines) {
       const sides = line.split("=");

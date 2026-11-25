@@ -1092,3 +1092,43 @@ describe("an answer with no value to test", () => {
     expect(shown.confirmReasons).toEqual([]);
   });
 });
+
+describe("a vector the steps multiply out (x' = Ax and x' = Bx, live test 2026-11-25)", () => {
+  it("is not sent to the stronger model because the matrix rows read as sums", async () => {
+    const vectors = () =>
+      decodeProblemSolution({
+        subject: "Cálculo Diferencial",
+        parts: [
+          {
+            label: "1.",
+            asks: "x(t) não constante solução de x' = Ax e x' = Bx",
+            hint: "h",
+            steps: [],
+            answer: { text: "x(t) = e^{2t}(1, 1, 0)", expression: null },
+            cards: [
+              {
+                title: "Vetor próprio comum",
+                note: null,
+                latex: String.raw`A\begin{pmatrix}1\\1\\0\end{pmatrix}=\begin{pmatrix}3-1\\1+1\\0\end{pmatrix}=\begin{pmatrix}2\\2\\0\end{pmatrix}=2\begin{pmatrix}1\\1\\0\end{pmatrix}`,
+              },
+              {
+                title: "Também para B",
+                note: null,
+                latex: String.raw`B\begin{pmatrix}1\\1\\0\end{pmatrix}=\begin{pmatrix}0+2\\0+2\\0\end{pmatrix}=\begin{pmatrix}2\\2\\0\end{pmatrix}=2\begin{pmatrix}1\\1\\0\end{pmatrix}`,
+              },
+            ],
+          },
+        ],
+        checks: [{ kind: "equal", left: "3*1-1*1", right: "2*1" }],
+      });
+    const { session: shown, calls } = session(
+      question("1.", "1. Determine um vetor x(t) não constante, solução de x' = Ax e de x' = Bx.", ["1."]),
+      vectors,
+      "Matemática",
+    );
+    shown.choose("solution");
+    await until(() => shown.state.kind === "ready" && !shown.isConfirming);
+    expect(shown.confirmReasons).toEqual([]);
+    expect(calls.solves).toBe(1);
+  });
+});

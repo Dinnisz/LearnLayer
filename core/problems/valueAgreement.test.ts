@@ -45,3 +45,11 @@ describe("a chain broken by words", () => {
     expect(ValueAgreement.computed("mínimo relativo f(0) = 4 − e³ em x = 0.").size).toBe(0);
   });
 });
+
+describe("a matrix's rows (live test 2026-11-25)", () => {
+  it("are not read as a chain «f(1) = …»", () => {
+    expect(
+      ValueAgreement.computed(String.raw`\begin{pmatrix}0\\f(1)\end{pmatrix}=\begin{pmatrix}3\\4\end{pmatrix}`).size,
+    ).toBe(0);
+  });
+});
