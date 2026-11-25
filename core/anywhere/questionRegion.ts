@@ -624,7 +624,8 @@ export const QuestionLocator = {
     let hasFigure = figures.length > 0;
     // A numbered part (2.1) is cropped alone; what its siblings share (the statement, a definition, a figure) goes
     // above it.
-    if (band?.part && band.stemFrame) {
+    // An item of a list under a statement no number opens takes that statement the same way (`listStem`).
+    if ((band?.part || band?.sharedStem) && band.stemFrame) {
       const stemBox = band.stemFrame;
       const boxTop = Math.max(0, minY(stemBox) - lineHeight * 0.4);
       const box = {

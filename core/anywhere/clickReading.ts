@@ -68,6 +68,30 @@ export function isGarbled(text: string): boolean {
   return transcriptionLooksGarbled(text) || looksFlattened(text) || unsafeCharacters(text.normalize("NFC")).length > 0;
 }
 
+/**
+ * The window's lines inside the page it shows: a browser's tabs and address bar sit above where UI Automation says the
+ * page starts. A tab titled «(20) 910pes – Twitch» was read as question «(20)», and every Alt-click on a study guide in
+ * Brave showed the top of the window (Dinis, 2026-11-25). Lines are in window points; `page` in global points.
+ */
+export function contentLines<T extends { rect: Rect }>(lines: readonly T[], window: Rect, page: Rect | null): T[] {
+  if (!page) return [...lines];
+  const top = page.y - window.y;
+  // Only a strip at the top: a page frame lower down is the clicked text's own box, not where the page starts.
+  if (top <= 8 || top > 0.3 * window.height) return [...lines];
+  return lines.filter((line) => line.rect.y + line.rect.height / 2 >= top);
+}
+
+/**
+ * Where UI Automation found the question, when that is the question: a frame of most of the window for a line or two
+ * of text is the whole page's (Brave gave the document's box for one list item), and taking it as the question's
+ * stretched the crop to the window's top.
+ */
+export function knownFrame(found: ScreenQuestion | null, window: Rect): Rect | null {
+  if (!found) return null;
+  const tall = found.frame.height > 0.5 * window.height;
+  return tall && characterCount(found.text) < 600 ? null : found.frame;
+}
+
 export function readClick(read: ClickRead): ClickOutcome {
   let found = read.found;
   let region: QuestionRegion | null = null;
@@ -104,8 +128,8 @@ export function readClick(read: ClickRead): ClickOutcome {
       image: read.window.image,
       window: read.window.frame,
       point: read.point,
-      lines: read.window.lines,
-      known: found?.frame ?? null,
+      lines: contentLines(read.window.lines, read.window.frame, found?.frame ?? null),
+      known: knownFrame(found, read.window.frame),
       wantsFigure,
     });
     // Windows: text that came out garbled (formulas a web page draws, one symbol a line) and no region found (a page
