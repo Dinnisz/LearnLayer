@@ -578,6 +578,9 @@
 .stage-answer-value .katex-display {
   margin: 0;
   text-align: left;
+  /* A fraction's numerator and denominator reach past the box KaTeX gives a displayed line: on an answer of one line
+     per current («i₁ = 36/13 A», «i₂ = 42/13 A»…) each denominator touched the next numerator (live test 2026-11-25). */
+  padding-block: 0.25em;
 }
 
 /* The columns are ExplanationLayout's (set inline by the solution): one column until it has measured itself, or
