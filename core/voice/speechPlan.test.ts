@@ -183,3 +183,29 @@ describe("speech", () => {
     expect(SystemVoicePlan.pick("pt-PT", [windows[0]!])).toBeNull();
   });
 });
+
+describe("SystemVoicePlan in English (Mac report 2026-11-26: the voice was all strange)", () => {
+  // As a Mac web view lists them: the novelty voices first, alphabetically.
+  const mac = [
+    { name: "Albert", language: "en-US", identifier: "albert" },
+    { name: "Bad News", language: "en-US", identifier: "badnews" },
+    { name: "Bubbles", language: "en-US", identifier: "bubbles" },
+    { name: "Fred", language: "en-US", identifier: "fred" },
+    { name: "Samantha", language: "en-US", identifier: "samantha" },
+    { name: "Daniel", language: "en-GB", identifier: "daniel" },
+  ];
+  it("never takes a novelty voice, and prefers the natural ones", () => {
+    expect(SystemVoicePlan.pick("en-US", mac)?.name).toBe("Samantha");
+    expect(SystemVoicePlan.pick("en-US", mac.slice(0, 4))?.name).toBe("Albert");
+    expect(SystemVoicePlan.pick("en-GB", mac)?.name).toBe("Daniel");
+  });
+  it("takes the system's default voice when the list marks one", () => {
+    const marked = [...mac, { name: "Ava (Premium)", language: "en-US", identifier: "ava", isDefault: true }];
+    expect(SystemVoicePlan.pick("en-US", marked)?.name).toBe("Ava (Premium)");
+    const windows = [
+      { name: "Microsoft David", language: "en-US", identifier: "david" },
+      { name: "Microsoft Aria Online (Natural)", language: "en-US", identifier: "aria" },
+    ];
+    expect(SystemVoicePlan.pick("en-US", windows)?.name).toBe("Microsoft Aria Online (Natural)");
+  });
+});

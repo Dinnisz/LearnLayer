@@ -202,7 +202,12 @@ async function systemVoice(locale: string): Promise<SpeechSynthesisVoice | null>
   }
   const choice = SystemVoicePlan.pick(
     locale,
-    voices.map((voice) => ({ name: voice.name, language: voice.lang, identifier: voice.voiceURI })),
+    voices.map((voice) => ({
+      name: voice.name,
+      language: voice.lang,
+      identifier: voice.voiceURI,
+      isDefault: voice.default,
+    })),
   );
   return voices.find((voice) => voice.voiceURI === choice?.identifier) ?? null;
 }

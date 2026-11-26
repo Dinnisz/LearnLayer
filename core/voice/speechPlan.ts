@@ -398,7 +398,43 @@ export interface SystemVoiceChoice {
   name: string;
   language: string;
   identifier: string;
+  /** The system's own default voice (`SpeechSynthesisVoice.default`), when the list says so. */
+  isDefault?: boolean;
 }
+
+/**
+ * macOS's novelty voices, listed among the English ones (and first, alphabetically: "Albert", "Bad News"…). The Mac
+ * app never met them, since `AVSpeechSynthesisVoice(language:)` gives the language's normal voice; a web view lists
+ * them all, so they are passed over.
+ */
+const noveltyVoices = new Set(
+  (
+    "albert,bad news,bahh,bells,boing,bubbles,cellos,good news,jester,organ,superstar,trinoids,whisper,wobble," +
+    "zarvox,deranged,hysterical,pipe organ,princess,fred,junior,ralph,kathy,grandma,grandpa,eddy,flo,reed,rocko," +
+    "sandy,shelley,bruce,agnes,vicki,victoria"
+  ).split(","),
+);
+/** The natural English voices, best first, when no default voice is marked. */
+const preferredEnglish = [
+  "samantha",
+  "ava",
+  "allison",
+  "susan",
+  "zoe",
+  "evan",
+  "nathan",
+  "tom",
+  "alex",
+  "daniel",
+  "karen",
+  "moira",
+  "aria",
+  "jenny",
+  "guy",
+  "zira",
+  "david",
+  "mark",
+];
 
 /** The system voice that stands in: pt-PT is "Joana" when installed, else any Portugal voice; pt-BR never a Portugal
  * voice. On Windows the Portuguese voice is "Helia" (pt-PT); no voice of another region is taken for pt-PT. */
@@ -420,6 +456,21 @@ export const SystemVoicePlan = {
     if (want.language === "pt" && want.region === "BR") {
       return pool.find((voice) => SpeechLocaleMatch.parts(voice.language).region === "BR") ?? null;
     }
-    return pool[0] ?? null;
+    // Any other language: the normal voice, never a novelty one (Mac report 2026-11-26: "the voice is all strange").
+    const base = (voice: SystemVoiceChoice) =>
+      fold(voice.name)
+        .replace(/\s*\(.*\)$/, "")
+        .replace(/^microsoft\s+/, "")
+        .split(" ")[0]!;
+    const normal = pool.filter((voice) => !noveltyVoices.has(fold(voice.name).replace(/\s*\(.*\)$/, "")));
+    const marked = normal.find((voice) => voice.isDefault);
+    if (marked) return marked;
+    if (want.language === "en") {
+      for (const name of preferredEnglish) {
+        const found = normal.find((voice) => base(voice) === name);
+        if (found) return found;
+      }
+    }
+    return normal[0] ?? pool[0] ?? null;
   },
 };

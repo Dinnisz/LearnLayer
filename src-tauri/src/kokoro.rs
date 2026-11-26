@@ -49,11 +49,41 @@ pub fn install(root: &Path) -> Option<Install> {
 }
 
 fn configured_install() -> Option<Install> {
-    let root = config::current_environment().get(ROOT_KEY)?.trim().to_string();
+    let Some(root) = config::current_environment()
+        .get(ROOT_KEY)
+        .map(|root| root.trim().to_string())
+    else {
+        note("not configured");
+        return None;
+    };
     if root.is_empty() {
+        note("not configured");
         return None;
     }
-    install(Path::new(&root))
+    let found = install(Path::new(&root));
+    if found.is_none() {
+        note(&format!("no install at {root}"));
+    }
+    found
+}
+
+/// Why the English voice fell back to the system's, in `kokoro-log.txt` (never the sentences: only what happened).
+fn note(event: &str) {
+    use std::io::Write as _;
+    let path = config::data_dir().join("kokoro-log.txt");
+    if std::fs::metadata(&path)
+        .map(|meta| meta.len() > 64_000)
+        .unwrap_or(false)
+    {
+        let _ = std::fs::remove_file(&path);
+    }
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let seconds = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_secs())
+            .unwrap_or(0);
+        let _ = writeln!(file, "{seconds} {event}");
+    }
 }
 
 struct Helper {
@@ -74,6 +104,7 @@ impl Helper {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
+            .map_err(|error| note(&format!("did not start: {error}")))
             .ok()?;
         let input = child.stdin.take()?;
         let stdout = child.stdout.take()?;
@@ -88,9 +119,15 @@ impl Helper {
             }
         });
         let mut helper = Helper { child, input, lines };
-        if helper.next_line().as_deref() == Some("ready") {
+        let first = helper.next_line();
+        if first.as_deref() == Some("ready") {
+            note("ready");
             Some(helper)
         } else {
+            note(&format!(
+                "not ready: {}",
+                first.unwrap_or_else(|| "no answer in time".into())
+            ));
             helper.stop();
             None
         }
@@ -158,12 +195,16 @@ pub fn wav(text: &str) -> Option<Vec<u8>> {
     };
     let Some(reply) = reply else {
         // Timed out or closed: stopped, and started again for the next sentence.
+        note("timed out or closed");
         if let Some(mut helper) = state.helper.take() {
             helper.stop();
         }
         let _ = std::fs::remove_file(&out);
         return None;
     };
+    if reply != "ok" {
+        note(&reply);
+    }
     let audio = (reply == "ok").then(|| std::fs::read(&out).ok()).flatten();
     let _ = std::fs::remove_file(&out);
     audio
