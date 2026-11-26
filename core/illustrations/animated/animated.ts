@@ -31,12 +31,14 @@ import { spaceFigures } from "./space";
 import { squareFigures } from "./square";
 import { structureFigures } from "./structures";
 import { syllogismFigures } from "./syllogism";
+import { vectorTheoremFigures } from "./vectorTheorems";
 import { differentialFigures } from "./differential";
 import { Params } from "./figureCanvas";
 
 /** The animated premade types this port compiles. */
 const compilers = {
   ...differentialFigures,
+  ...vectorTheoremFigures,
   ...calculusFigures,
   ...seriesFigures,
   ...multivariableFigures,
@@ -61,6 +63,14 @@ const compilers = {
   ...squareFigures,
 };
 
+export const staticInteractiveTypes: ReadonlySet<string> = new Set([
+  "gradientDirectional",
+  "lagrange",
+  "greenTheorem",
+  "stokesTheorem",
+  "gaussTheorem",
+]);
+
 export const animatedTypes: ReadonlySet<string> = new Set(Object.keys(compilers));
 
 /** The animated figure, or null for a kind not drawn here or invalid params. */
@@ -84,6 +94,11 @@ export function sample(type: string, json: string): PremadeFigure {
 
 /** One worked sample of every animated type drawn here (the Mac's gallery, its Calculus 1 entries). */
 export const animatedGallery: PremadeFigure[] = [
+  sample("gradientDirectional", '{"f":"x^2+3*y^2","x":1,"y":1,"angle":0}'),
+  sample("lagrange", '{"f":"x+y","g":"x^2+y^2","c":2,"x":1,"y":1}'),
+  sample("greenTheorem", '{"P":"-y","Q":"x","radius":1}'),
+  sample("stokesTheorem", '{"rotation":1,"expansion":0,"radius":1}'),
+  sample("gaussTheorem", '{"rotation":0,"expansion":1,"radius":1}'),
   sample("limitApproach", '{"f": "(x^2-1)/(x-1)", "a": 1}'),
   sample("tangentLine", '{"f": "x^2/2", "a": 1, "xMin": -1, "xMax": 3}'),
   sample("taylorPolynomials", '{"function": "sin", "degrees": [1, 3, 5]}'),

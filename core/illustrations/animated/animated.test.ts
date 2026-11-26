@@ -1,3 +1,4 @@
+import { staticInteractiveTypes } from "./animated";
 // Port of LearnLayerTests/PremadeFigureAnimatedTests.swift @ ref 2026-11-04: what every animated premade figure must
 // satisfy (measured the way the renderer reads a scene: expressions evaluated at a moment in time), and the Calculus 1
 // suite. The other suites come with their figures.
@@ -99,9 +100,15 @@ describe("animated premade figures", () => {
       const compiled = compile(figure);
       expect(compiled, `${figure.type} did not compile`).not.toBeNull();
       if (!compiled) return;
-      expect(compiled.duration ?? 0, `${figure.type} has no duration`).toBeGreaterThan(0);
+      if (!staticInteractiveTypes.has(figure.type))
+        expect(compiled.duration ?? 0, `${figure.type} has no duration`).toBeGreaterThan(0);
       expect(new CompiledIllustration(compiled).isDrawable, `${figure.type} is not drawable`).toBe(true);
-      expect(animates(compiled), `${figure.type} does not change over its duration`).toBe(true);
+      if (!staticInteractiveTypes.has(figure.type))
+        expect(animates(compiled), `${figure.type} does not change over its duration`).toBe(true);
+      if (staticInteractiveTypes.has(figure.type)) {
+        expect(new PremadeFigures(figure).needsParameterRecompile).toBe(true);
+        expect(compiled.parameters?.length).toBeGreaterThan(0);
+      }
       expect(withinBounds(compiled), `${figure.type} leaves the picture`).toBe(true);
       for (const time of times(compiled)) {
         expect(boundsProblems(compiled, time).slice(0, 3), figure.type).toEqual([]);

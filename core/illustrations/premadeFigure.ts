@@ -66,6 +66,9 @@ const slider = (name: string, label: string, value: number, min: number, max: nu
 
 /** Types whose sliders recompile the figure locally (the ones this port draws). */
 const recompiledTypes = new Set([
+  "greenTheorem",
+  "stokesTheorem",
+  "gaussTheorem",
   "gradientDirectional",
   "lagrange",
   "functionGraph",

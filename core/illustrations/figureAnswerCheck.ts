@@ -1,3 +1,5 @@
+import { greenIntegrals, theorem3DData } from "./animated/vectorTheorems";
+import { PlottedField } from "./animated/figureCanvas";
 import { Params } from "./animated/figureCanvas";
 import { differentialData } from "./animated/differential";
 import type { PremadeFigure } from "./premadeFigure";
@@ -7,7 +9,16 @@ import { SafeFormula } from "./solid";
 export function labelledScalar(answer: string, label: RegExp): number | null {
   const match = label.exec(answer);
   if (!match?.[1]) return null;
-  return SafeFormula.make(match[1].replace(/π/g, "pi"), [])?.value({}) ?? null;
+  return (
+    SafeFormula.make(
+      match[1]
+        .trim()
+        .replace(/[.,]+$/, "")
+        .replace(/(?<=\d),(?=\d)/g, ".")
+        .replace(/π/g, "pi"),
+      [],
+    )?.value({}) ?? null
+  );
 }
 export function figureAnswerAgrees(figure: PremadeFigure | null, answer: string): boolean | null {
   if (!figure) return null;
@@ -18,6 +29,27 @@ export function figureAnswerAgrees(figure: PremadeFigure | null, answer: string)
     given = labelledScalar(
       answer,
       /(?:Dᵤf|D_u\s*f|derivada direcional|directional derivative)\s*=\s*([-+\d.,π*/^() e]+)/iu,
+    );
+  }
+  if (["greenTheorem", "stokesTheorem", "gaussTheorem"].includes(figure.type)) {
+    const params = new Params(figure);
+    if (figure.type === "greenTheorem") {
+      const p = PlottedField.make(params.text("P")),
+        q = PlottedField.make(params.text("Q"));
+      measured =
+        p && q
+          ? (greenIntegrals(p, q, params.number("radius") ?? 1, (params.number("orientation") ?? 1) < 0 ? -1 : 1)
+              ?.boundary ?? null)
+          : null;
+    } else {
+      const d = theorem3DData(params);
+      measured = (figure.type === "gaussTheorem" ? d?.flux : d?.circulation) ?? null;
+    }
+    given = labelledScalar(
+      answer,
+      figure.type === "gaussTheorem"
+        ? /(?:fluxo|flux)\s*=\s*([-+\d.,π*/^() e]+)/iu
+        : /(?:circulação|circulation)\s*=\s*([-+\d.,π*/^() e]+)/iu,
     );
   }
   if (given === null || measured === null || !Number.isFinite(given)) return null;

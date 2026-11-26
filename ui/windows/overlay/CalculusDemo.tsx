@@ -22,6 +22,21 @@ export const exercises: { question: string; answer: string; figure: PremadeFigur
       params: { kind: "surface", z: "x^2-y^2", x: [-2, 2], y: [-2, 2], analysis: true, atX: 0, atY: 0 },
     },
   },
+  {
+    question: "Usa Green para calcular ∮ (−y dx+x dy) no círculo unitário, no sentido positivo.",
+    answer: "rot F=2; circulação=2π. Divergência=0.",
+    figure: { type: "greenTheorem", params: { P: "-y", Q: "x", radius: 1 } },
+  },
+  {
+    question: "Verifica Stokes para F=(−y,x,0) sobre o disco x²+y²≤1 no plano z=x/2.",
+    answer: "Normal para cima: rot F=(0,0,2); os dois integrais valem 2π.",
+    figure: { type: "stokesTheorem", params: { rotation: 1, expansion: 0, radius: 1, tilt: 0.5 } },
+  },
+  {
+    question: "Calcula o fluxo exterior de F=(x,y,z) na esfera unitária, usando Gauss.",
+    answer: "div F=3; fluxo=3×4π/3=4π.",
+    figure: { type: "gaussTheorem", params: { rotation: 0, expansion: 1, radius: 1 } },
+  },
 ];
 export function CalculusDemo() {
   return (
