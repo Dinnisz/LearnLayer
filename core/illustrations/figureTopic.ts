@@ -121,7 +121,7 @@ export function shouldDraw(options: {
 }): boolean {
   const { topic, modelAsked, questionText, subjectAllows, diagramAid } = options;
   if (!subjectAllows) return false;
-  if (wants3D(questionText)) return true;
+  if (wants3D(questionText) || wantsAppFigure(questionText)) return true;
   if (examPrintsCurve(questionText) && (topic === null || topic === "function" || topic === "other")) return false;
   if (topic !== null && drawsFromTemplate(topic)) return true;
   return modelAsked || diagramAid;
@@ -157,6 +157,71 @@ export function wants3D(questionText: string): boolean {
         folded.includes("revolution") ||
         (folded.includes("rotating") && folded.includes("about") && folded.includes("axis"))));
   return revolution || isSolid(questionText) || isCircuit(questionText);
+}
+
+/**
+ * A topic one of the app's own computed figures explains (`figureCapabilities`): a gradient or directional derivative,
+ * Lagrange multipliers, a tangent plane or critical points, Green, Stokes or the divergence theorem, a molecule's
+ * geometry. The figure is then asked for beside the steps, as a 3D one is. "Gauss" alone is not enough (Gauss
+ * elimination), nor "gradiente" alone (a temperature or pressure gradient in physics).
+ */
+export function wantsAppFigure(questionText: string): boolean {
+  const folded = fold(questionText);
+  const gradient =
+    containsAny(folded, ["derivada direcional", "derivada direccional", "directional derivative"]) ||
+    /(gradiente|gradient) (de|of) f\b/.test(folded) ||
+    /[∇]\s*f/.test(questionText);
+  const constrained = containsAny(folded, [
+    "sujeita a restricao",
+    "sujeito a restricao",
+    "sujeita a condicao",
+    "subject to the constraint",
+  ]);
+  const lagrange =
+    constrained ||
+    (containsAny(folded, ["lagrange"]) &&
+      containsAny(folded, ["restricao", "sujeit", "constraint", "subject to", "multiplicador", "multiplier"]));
+  const surface =
+    containsAny(folded, ["plano tangente", "tangent plane"]) ||
+    (containsAny(folded, ["pontos criticos", "ponto critico", "critical point", "ponto de sela", "saddle point"]) &&
+      /f\s*\(\s*x\s*,\s*y\s*\)/.test(folded));
+  const vectorTheorem =
+    containsAny(folded, [
+      "teorema de green",
+      "green's theorem",
+      "greens theorem",
+      "teorema de stokes",
+      "stokes' theorem",
+      "stokes theorem",
+      "teorema da divergencia",
+      "divergence theorem",
+      "teorema de gauss",
+    ]) ||
+    (containsAny(folded, ["fluxo", "flux"]) && containsAny(folded, ["esfera", "sphere", "rotacional", "curl"])) ||
+    (questionText.includes("∮") && containsAny(folded, ["circunferencia", "circle"]));
+  const molecule =
+    containsAny(folded, [
+      "geometria molecular",
+      "molecular geometry",
+      "angulo de ligacao",
+      "bond angle",
+      "repulsao dos pares",
+      "vsepr",
+      "rpecv",
+    ]) ||
+    (containsAny(folded, ["molecula", "molecule"]) &&
+      containsAny(folded, [
+        "geometria",
+        "geometry",
+        "angular",
+        "piramidal",
+        "pyramidal",
+        "tetraedric",
+        "tetrahedral",
+        "linear",
+        "trigonal",
+      ]));
+  return gradient || lagrange || surface || vectorTheorem || molecule;
 }
 
 /** A solid's volume, a triple integral or a surface z = f(x, y): drawn by the generic 3D figure. */

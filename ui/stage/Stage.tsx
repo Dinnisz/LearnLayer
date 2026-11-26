@@ -2478,7 +2478,17 @@ function IllustrationPanel({ session, height }: { session: QuestionSession; heig
     case "ready": {
       if (!session.illustration) return null;
       const molecule = moleculeOf(session.illustration);
-      if (molecule) return <MoleculeView key={molecule.formula} spec={molecule} height={height} />;
+      // The lesson's beat may light an atom or the angle, and turn the molecule (LessonFigure3D).
+      if (molecule)
+        return (
+          <MoleculeView
+            key={molecule.formula}
+            spec={molecule}
+            height={height}
+            highlight={lessonFigure3D?.highlight ?? null}
+            yaw={lessonFigure3D?.yaw ?? null}
+          />
+        );
       const circuit = circuitOf(session.illustration);
       const solid = solidOf(session.illustration);
       // The step in focus drives the figure (Figure3DSteps): the resistors it joins, the solid's part it names.

@@ -62,6 +62,7 @@ import {
   shouldDraw,
   topicText,
   wants3D,
+  wantsAppFigure,
   examPrintsCurve,
   type FigureTopic,
 } from "../illustrations/figureTopic";
@@ -1598,7 +1599,9 @@ export class QuestionSession {
       part.signTable == null &&
       part.continuity == null &&
       !this.builtInFigureReady &&
-      (wants3D(this.figureTopicText) || (!graphCoversFunction && !drawsClosedForm))
+      (wants3D(this.figureTopicText) ||
+        wantsAppFigure(this.figureTopicText) ||
+        (!graphCoversFunction && !drawsClosedForm))
     );
   }
 

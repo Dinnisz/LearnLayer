@@ -97,6 +97,25 @@ const colors: Record<string, number> = {
   Cl: 0x68dca4,
   B: 0xf6bb88,
 };
+/**
+ * The parts a lesson may name, by the ids `buildMolecule` gives them: each atom (the central one first, as the figure
+ * builds it) and the arc of the bond angle. Bonds are left out: an atom or the angle is what a sentence points at.
+ */
+export function moleculeParts(spec: MoleculeSpec): { id: string; meaning: string }[] {
+  const molecule = lewisMolecule(spec.formula);
+  if (!molecule) return [];
+  const degree = molecule.atoms.map((_, i) => molecule.bonds.filter((b) => b.a === i || b.b === i).length);
+  const centre = degree.indexOf(Math.max(...degree));
+  const atoms = molecule.atoms.map((atom, i) => ({
+    id: `atom${i}`,
+    meaning: i === centre ? `${atom.symbol}, the central atom` : atom.symbol,
+  }));
+  return [...atoms.slice(centre, centre + 1), ...atoms.filter((_, i) => i !== centre)].concat({
+    id: "angle",
+    meaning: `the arc of the ${Number(spec.angle.toFixed(1))}° bond angle`,
+  });
+}
+
 export function buildMolecule(spec: MoleculeSpec, length = 1.5, angle = spec.angle): BuiltSolid {
   const molecule = lewisMolecule(spec.formula)!;
   const positions = moleculePositions(spec, angle).map((p) => p.map((v) => v * length) as V3);

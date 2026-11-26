@@ -10,6 +10,7 @@ import {
   shouldDraw,
   topicText,
   wants3D,
+  wantsAppFigure,
   type FigureTopic,
 } from "./figureTopic";
 
@@ -148,5 +149,39 @@ describe("FigureTopic", () => {
     expect(isCircuit(topicText(kirchhoff, "2. (0,75) Determine i1, i2, i3.", ["VI.1", "VI.2"]))).toBe(true);
     // A lone question is read whole.
     expect(topicText(group, one, ["I.1"])).toBe(group);
+  });
+});
+
+describe("wantsAppFigure (the app's computed multivariable and molecule figures)", () => {
+  it("asks for the figure on the topics those figures explain", () => {
+    for (const text of [
+      "Considera a função f(x, y) = x²y + 3y e o ponto P(1, 2).\nCalcula o gradiente de f no ponto P.",
+      "Calcula a derivada direcional de f em P segundo a direção do vetor u = (3/5, 4/5).",
+      "Determina os valores máximo e mínimo de f(x, y) = xy sujeita à restrição x² + y² = 8.",
+      "Use Lagrange multipliers to maximize f subject to g = 1.",
+      "Determina uma equação do plano tangente à superfície no ponto (1, 2, 5).",
+      "Determina e classifica os pontos críticos de f(x, y) = x³ − 3x + y².",
+      "Usa o teorema de Green para calcular o integral.",
+      "Calcula ∮C (x − y³) dx + (x³ + y) dy, em que C é a circunferência x² + y² = 1.",
+      "Calcula o fluxo do rotacional de F através de S.",
+      "Calcula o fluxo de F para fora da esfera x² + y² + z² = 4.",
+      "Indica a geometria da molécula de água, H₂O, e o ângulo de ligação H–O–H.",
+      "Explica, com base no modelo da repulsão dos pares eletrónicos de valência, a forma do NH₃.",
+    ])
+      expect(wantsAppFigure(text), text).toBe(true);
+  });
+
+  it("leaves other uses of the same words alone", () => {
+    for (const text of [
+      "Resolve o sistema pelo método de Gauss.",
+      "O gradiente de temperatura ao longo da barra é constante.",
+      "Indica o número de moléculas de água em 2 mol.",
+      "Calcula f(2).",
+    ])
+      expect(wantsAppFigure(text), text).toBe(false);
+  });
+
+  it("makes «Draw It» available for them", () => {
+    expect(draw(null, false, "Usa o teorema de Stokes para calcular a circulação de F.")).toBe(true);
   });
 });

@@ -28,6 +28,7 @@ import type { LessonBeat, LessonShow } from "@core/lesson/mascotLesson";
 import type { LessonRequest } from "@core/lesson/mascotLessonProvider";
 import { ChoiceCheck } from "@core/problems/choiceCheck";
 import { circuitOf } from "@core/illustrations/circuit";
+import { moleculeOf, moleculeParts } from "@core/illustrations/molecule";
 import { solidOf } from "@core/illustrations/solid";
 import { GenericSolidBuilder } from "@core/illustrations/solidBuilder";
 import { Space3D } from "@core/illustrations/spaceSteps";
@@ -93,6 +94,8 @@ const narrate: Narrate = async (text, onLevel, signal, onProgress) => {
 /** The 3D figure on the stage as a lesson is told about it (`Figure3DSpec.lessonDescription`); null without one. */
 function figureDescription(session: QuestionSession): string | null {
   const illustration = session.illustration;
+  const molecule = illustration ? moleculeOf(illustration) : null;
+  if (molecule) return LessonFigureText.molecule(molecule);
   const circuit = illustration ? circuitOf(illustration) : null;
   if (circuit) return LessonFigureText.circuit(circuit);
   const solid = illustration ? solidOf(illustration) : null;
@@ -123,7 +126,9 @@ function figurePicker(session: QuestionSession) {
   }));
   let plan: (string | null)[] = [];
   let parts: string[];
-  if (circuit) {
+  const molecule = illustration ? moleculeOf(illustration) : null;
+  if (molecule) parts = moleculeParts(molecule).map((part) => part.id);
+  else if (circuit) {
     plan = circuitHighlightPlan(circuit, steps);
     parts = circuit.components.map((part) => part.id);
   } else if (solid) {

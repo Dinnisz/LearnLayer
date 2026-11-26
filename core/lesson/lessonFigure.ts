@@ -4,6 +4,7 @@
 
 import { CircuitMerges, CircuitSpecs, type CircuitComponent, type CircuitSpec } from "../illustrations/circuit";
 import { LessonShows, type LessonShow } from "./mascotLesson";
+import { moleculeParts, type MoleculeSpec } from "../illustrations/molecule";
 
 /** A part's value as the circuit prints it ("470 Ω", "9 V"); null for a lamp, a switch or a wire. */
 function valueText(part: CircuitComponent): string | null {
@@ -19,6 +20,14 @@ function valueText(part: CircuitComponent): string | null {
   const unit = units[part.kind];
   return unit ? CircuitSpecs.engineering(value, unit) : null;
 }
+
+const shapeName: Record<MoleculeSpec["shape"], string> = {
+  bent: "bent",
+  pyramidal: "trigonal pyramidal",
+  tetrahedral: "tetrahedral",
+  planar: "trigonal planar",
+  linear: "linear",
+};
 
 const solidMeaning: Record<string, string> = {
   tangentPlane: "the tangent plane at P",
@@ -59,6 +68,19 @@ export const LessonFigureText = {
     return (
       `the solid ${label}. Parts in order: ` +
       order.map((part) => `${part} (${solidMeaning[part] ?? part})`).join("; ") +
+      "."
+    );
+  },
+
+  /** A molecule in 3D (balls and bonds, VSEPR geometry), by the parts a beat may name. */
+  molecule(spec: MoleculeSpec): string {
+    return (
+      `the molecule ${spec.formula} in 3D (balls and bonds), ${shapeName[spec.shape]} geometry, bond angle ` +
+      `${Number(spec.angle.toFixed(1))}° (the app's reference value). The student can turn it and explore the angle. ` +
+      "Parts in order: " +
+      moleculeParts(spec)
+        .map((part) => `${part.id} (${part.meaning})`)
+        .join("; ") +
       "."
     );
   },

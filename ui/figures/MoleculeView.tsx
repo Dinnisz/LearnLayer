@@ -1,7 +1,19 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { buildMolecule, type MoleculeSpec } from "@core/illustrations/molecule";
 const SolidCanvas = lazy(() => import("./SolidCanvas").then((m) => ({ default: m.SolidCanvas })));
-export function MoleculeView({ spec, height = 320 }: { spec: MoleculeSpec; height?: number }) {
+export function MoleculeView({
+  spec,
+  height = 320,
+  highlight = null,
+  yaw = null,
+}: {
+  spec: MoleculeSpec;
+  height?: number;
+  /** An atom ("atom0") or the bond angle ("angle") a lesson's beat lights; the rest dims. */
+  highlight?: string | null;
+  /** A turn a lesson's beat asks for, in degrees about the vertical. */
+  yaw?: number | null;
+}) {
   const [length, setLength] = useState(1.5),
     [angle, setAngle] = useState(spec.angle);
   const built = useMemo(() => buildMolecule(spec, length, angle), [spec, length, angle]);
@@ -9,7 +21,13 @@ export function MoleculeView({ spec, height = 320 }: { spec: MoleculeSpec; heigh
   return (
     <div>
       <Suspense fallback={<p role="status">A carregar a molécula…</p>}>
-        <SolidCanvas built={built} height={height} caption={`${spec.formula} · ${spec.geometry}`} />
+        <SolidCanvas
+          built={built}
+          height={height}
+          caption={`${spec.formula} · ${spec.geometry}`}
+          highlight={highlight}
+          yaw={yaw}
+        />
       </Suspense>
       <p>Ângulo de referência: {Number(spec.angle.toFixed(1))}°. Arrasta para rodar.</p>
       {adjustable && (
