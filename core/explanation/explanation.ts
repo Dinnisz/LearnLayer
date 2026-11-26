@@ -1,3 +1,4 @@
+import { figureCapabilities } from "../illustrations/figureCapabilities";
 // Port of LearnLayer/Explanation/ExplanationScript.swift (all but the Graph, in core/illustrations/graph.ts),
 // AI/ExplanationPrompt.swift (v14), AI/ExplanationProvider.swift, Explanation/EquationDetector.swift and
 // Explanation/ExplanationSession.swift @ ref 2026-11-04.
@@ -200,10 +201,12 @@ export const ExplanationPrompt = {
   version: swiftText("ExplanationPrompt", "version#0"),
 
   system(language: string): string {
-    return swiftText("ExplanationPrompt", "system#0", {
-      language,
-      "ExplanationStepTemplate.promptSummary": explanationTemplateSummary,
-    });
+    return (
+      swiftText("ExplanationPrompt", "system#0", {
+        language,
+        "ExplanationStepTemplate.promptSummary": explanationTemplateSummary,
+      }) + figureCapabilities
+    );
   },
 
   /** With a plan from the memory, its block replaces "what the student studied recently". */

@@ -1,3 +1,4 @@
+import { CalculusDemo } from "./CalculusDemo";
 import "katex/dist/katex.min.css";
 import "../../styles/base.css";
 import "../../dragScroll";
@@ -14,7 +15,9 @@ installSprings();
 // `?demo=circuit`: the circuit schematics alone, for working on them in a browser.
 const demo = new URLSearchParams(window.location.search).get("demo");
 void mount(
-  demo === "circuit" ? (
+  demo === "calculus" && import.meta.env.DEV ? (
+    <CalculusDemo />
+  ) : demo === "circuit" ? (
     <CircuitDemo />
   ) : demo === "animated" ? (
     <AnimatedDemo />

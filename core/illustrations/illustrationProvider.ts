@@ -1,3 +1,4 @@
+import { figureAnswerAgrees } from "./figureAnswerCheck";
 // Port of LearnLayer/Illustrations/IllustrationProvider.swift, FigureRenderingPolicy.swift and
 // IllustrationFallback.swift @ ref 2026-11-04.
 //
@@ -234,6 +235,11 @@ export class IllustrationProvider {
             `Your solid's volume is ${measured !== null ? formatG(measured, 4) : "?"}, but the answer is ${part.answer.text}: ` +
             `the figure is not the question's solid. Check the axis of rotation ("axis" and "k" for a line y = k or x = k), the ` +
             'second curve "g" and the interval, and reply with premade "solid3d".';
+          continue;
+        }
+        if (figureAnswerAgrees(replyPremade, part.answer.text) === false) {
+          if (attempt !== 0) throw new IllustrationFailure();
+          note = "The computed figure disagrees with the labelled result in the answer. Correct its JSON parameters.";
           continue;
         }
         // A circuit must have the resistance the answer gives between its terminals.

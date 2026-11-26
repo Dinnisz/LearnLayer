@@ -1,3 +1,4 @@
+import { figureCapabilities } from "./figureCapabilities";
 // Port of LearnLayer/Illustrations/IllustrationPrompt.swift @ ref 2026-11-04 (v22, word for word).
 
 import { swiftSchema, swiftText, type JSONSchema } from "../prompts/swiftText";
@@ -9,10 +10,14 @@ export const IllustrationPrompt = {
   version: swiftText("IllustrationPrompt", "version#0"),
 
   system(language: string): string {
-    return swiftText("IllustrationPrompt", "system#0", {
-      "PremadeFigure.batch3PromptText": batch3PromptText,
-      language,
-    });
+    return (
+      swiftText("IllustrationPrompt", "system#0", {
+        "PremadeFigure.batch3PromptText": batch3PromptText,
+        language,
+      }) +
+      figureCapabilities +
+      "\nReply with JSON only."
+    );
   },
 
   user(groupText: string, part: Part, figure: string | null): string {

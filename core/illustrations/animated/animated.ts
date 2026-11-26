@@ -31,10 +31,12 @@ import { spaceFigures } from "./space";
 import { squareFigures } from "./square";
 import { structureFigures } from "./structures";
 import { syllogismFigures } from "./syllogism";
+import { differentialFigures } from "./differential";
 import { Params } from "./figureCanvas";
 
 /** The animated premade types this port compiles. */
 const compilers = {
+  ...differentialFigures,
   ...calculusFigures,
   ...seriesFigures,
   ...multivariableFigures,

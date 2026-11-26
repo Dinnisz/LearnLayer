@@ -1,3 +1,4 @@
+import { figureCapabilities } from "../illustrations/figureCapabilities";
 // Port of LearnLayer/Problems/ProblemPrompt.swift, the prompt rules of LearnLayer/Problems/QuestionTranscription.swift
 // and LearnLayer/Problems/OptionFigures.swift, LearnLayer/Problems/QuestionClassifier.swift (its prompt and
 // schema), LearnLayer/Problems/FigureTranscription.swift and the prompt of LearnLayer/Problems/FastTranscription.swift
@@ -58,11 +59,13 @@ export const ProblemPrompt = {
   },
 
   system(language: string): string {
-    return swiftText("ProblemPrompt", "system#0", {
-      language,
-      "languageRule(language)": ProblemPrompt.languageRule(language),
-      "OptionFigures.transcriptionRule": OptionFigures.transcriptionRule,
-    });
+    return (
+      swiftText("ProblemPrompt", "system#0", {
+        language,
+        "languageRule(language)": ProblemPrompt.languageRule(language),
+        "OptionFigures.transcriptionRule": OptionFigures.transcriptionRule,
+      }) + figureCapabilities
+    );
   },
 
   user(groupText: string, labels: readonly string[], figureNote: string | null, transcribing = false): string {
