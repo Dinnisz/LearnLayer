@@ -122,4 +122,26 @@ describe("ProblemVariant", () => {
       "\n\nUse different numbers from these earlier variants:\n- A\n- B",
     );
   });
+
+  it("tells a function written as the answer from a number worked out from the givens (Codex report, P8)", () => {
+    const plane = parseExpression("2*x+4*y-5");
+    expect(Variant.isFunctionAnswer(plane, ["z = 2x + 4y − 5", "z = 2x + 4y - 5"])).toBe(true);
+    expect(Variant.isFunctionAnswer(parseExpression("(1-cos(2*x))/4"), ["f(t) = \\frac{1}{4}…"])).toBe(true);
+    expect(Variant.isFunctionAnswer(parseExpression("1/s + exp(-2*s)/s^2"), ["F(s) = 1/s + …"])).toBe(true);
+    expect(Variant.isFunctionAnswer(formula, ["v = 22 m/s"])).toBe(false);
+    expect(Variant.isFunctionAnswer(parseExpression("(a + 2) / 2"), ["(a + 2) / 2"])).toBe(false);
+    expect(Variant.isFunctionAnswer(parseExpression("R2*(V1-V2)/(2*(R1+R2))"), ["V_R2 = R2·i2 ≈ −1.41 V"])).toBe(
+      false,
+    );
+  });
+
+  it("finds a number a variant changed in its words (Codex report, P8)", () => {
+    const original = "3.1. Determina uma equação do plano tangente à superfície z = x² + y² no ponto (1, 2, 5).";
+    const observed =
+      "Considera a superfície z = x² + y². Determina o valor de z do plano tangente à superfície no ponto de abcissa 2 e ordenada -1, quando x = {x} e y = {y}.";
+    expect(Variant.newNumbers(observed, original)).toEqual([-1]);
+    expect(Variant.newNumbers("No ponto ({x}, {y}), com z = x − 2 e (−1, 5)…", "(1, 2, 5) e x − 2")).toEqual([-1]);
+    expect(Variant.newNumbers("Um carro parte a {v0} durante {t}.", "Um carro a 3 m/s")).toEqual([]);
+    expect(Variant.newNumbers("Item 3.1: z = 5 − 2", "3.1. z = 5 − 2")).toEqual([]);
+  });
 });

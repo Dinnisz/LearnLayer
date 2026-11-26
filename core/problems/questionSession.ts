@@ -2540,7 +2540,9 @@ ${part.label}`,
     if (differentialEquation(this.part?.equation) !== null) return true;
     const expression = this.part?.answer.expression;
     const parsed = expression ? tryParseExpression(expression) : null;
-    return parsed !== null && variables(parsed).size > 0;
+    if (parsed === null || variables(parsed).size === 0) return false;
+    // «z = 2x + 4y − 5» is the answer, not a formula of the givens (Codex report, P8).
+    return !Variant.isFunctionAnswer(parsed, [this.part?.answer.text ?? "", this.part?.answerLatex ?? ""]);
   }
 
   backToOriginal(): void {
@@ -2586,6 +2588,9 @@ ${part.label}`,
       // The numbers and equation shown must be the ones checked against.
       const text = Variant.text(variant, formula);
       if (text === null) continue;
+      // A number changed in the words, not in a placeholder, is one the app's answer doesn't use.
+      const original = `${this.requestText}\n${this.question.label}`;
+      if (variant.kind === "number" && Variant.newNumbers(variant.statement, original).length > 0) continue;
       if (variant.kind === "number") {
         const answer = Variant.answer(variant, formula);
         if (answer === null) continue;

@@ -138,6 +138,31 @@ export const Variant = {
     );
   },
 
+  /**
+   * Whether the answer is a function written out («z = 2x + 4y − 5», «f(t) = …»), not a number worked out from the
+   * givens. Its names are the function's own variables, so giving them new values doesn't make a new question: the
+   * model changed the point of tangency in the words, the app went on evaluating the old plane, and called the right
+   * value wrong (Codex report, P8).
+   */
+  isFunctionAnswer(formula: Expression, written: readonly string[]): boolean {
+    const names = [...variables(formula)];
+    if (names.length === 0 || !names.every((name) => functionVariables.has(name))) return false;
+    return written.some((text) => /^\s*\\?[A-Za-z][A-Za-z']*(?:_\{?\w+\}?)?\s*(?:\([^)=]*\))?\s*=/.test(text));
+  },
+
+  /**
+   * Numbers the variant writes in its own words that the original doesn't have. Only the placeholders change, and the
+   * app checks against those; a number the model changed in the text is one the app's answer knows nothing about.
+   */
+  newNumbers(statement: string, original: string): number[] {
+    const allowed = new Set<number>();
+    for (const value of writtenNumbers(original)) {
+      allowed.add(value);
+      allowed.add(Math.abs(value));
+    }
+    return writtenNumbers(statement.replace(/\{[^}]*\}/g, " ")).filter((value) => !allowed.has(value));
+  },
+
   /** A typed number agrees within 2% (rounding, g = 9.8 or 9.81). */
   agrees(typed: number, expected: number): boolean {
     if (expected === 0) return Math.abs(typed) < 1e-9;
@@ -159,6 +184,31 @@ export const Variant = {
     return significant(value, 4);
   },
 };
+
+/** The independent variables of a function written as the answer. */
+const functionVariables = new Set(["x", "y", "z", "t", "s"]);
+
+/**
+ * The numbers a text writes, with a sign only where it is one («ordenada −1», «(−2, 3)»), not a subtraction
+ * («x − 2», «5 − 8»).
+ */
+function writtenNumbers(text: string): number[] {
+  const normal = text.replaceAll("−", "-").replaceAll("–", "-");
+  const found: number[] = [];
+  for (const match of normal.matchAll(/(?<![\w.,])\d+(?:[.,]\d+)?/g)) {
+    const value = Number(match[0].replace(",", "."));
+    if (!Number.isFinite(value)) continue;
+    const before = normal.slice(0, match.index).replace(/\s+$/, "");
+    let signed = false;
+    if (before.endsWith("-")) {
+      const ahead = before.slice(0, -1).replace(/\s+$/, "");
+      // After nothing, a bracket, a comma, an equals sign or a word, the minus is the number's own.
+      signed = ahead === "" || /[([{,;=:]$/.test(ahead) || /[A-Za-zÀ-ÿ]{2,}$/.test(ahead);
+    }
+    found.push(signed ? -value : value);
+  }
+  return found;
+}
 
 /** `String(format: "%.Ng")`: N significant digits, trailing zeros dropped. */
 function significant(value: number, digits: number): string {

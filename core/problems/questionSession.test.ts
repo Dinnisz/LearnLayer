@@ -719,6 +719,81 @@ describe("QuestionSession similar question", () => {
     expect(constant.canPractiseVariant).toBe(false);
   });
 
+  it("offers no variant for a tangent plane written as the answer (Codex report, P8)", async () => {
+    const plane = new QuestionSession(
+      {
+        question: question(
+          "3.1",
+          "3.1. Determina uma equação do plano tangente à superfície z = x² + y² no ponto (1, 2, 5).",
+          ["3.1"],
+        ),
+      },
+      {
+        provider: provider(() =>
+          decodeProblemSolution({
+            subject: "Matemática",
+            parts: [
+              {
+                label: "3.1",
+                asks: "plano?",
+                hint: "h",
+                steps: [],
+                answer: { text: "z = 2x + 4y − 5", expression: "2*x+4*y-5" },
+                answerLatex: "z = 2x + 4y - 5",
+              },
+            ],
+          }),
+        ).provider,
+        config: () => "cheapFirst",
+        subject: "Matemática A",
+      },
+    );
+    plane.choose("solution");
+    await until(() => plane.state.kind === "ready");
+    expect(plane.canPractiseVariant).toBe(false);
+  });
+
+  it("asks again for a variant that changes a number in its words, not in a placeholder (Codex report, P8)", async () => {
+    const changed = {
+      kind: "number",
+      statement: "Um carro parte a {v0} e acelera a {a} durante {t}, e depois trava durante 7 s. Velocidade?",
+      values: [
+        { name: "v0", value: 10, unit: "m/s" },
+        { name: "a", value: 3, unit: "m/s²" },
+        { name: "t", value: 4, unit: "s" },
+      ],
+      unit: "m/s",
+      hint: "",
+      variable: null,
+      left: null,
+      right: null,
+      nonZero: null,
+      example: null,
+    };
+    const replies = [changed, { ...changed, statement: "Um carro parte a {v0} e acelera a {a} durante {t}." }];
+    let asked = 0;
+    const fakeClient = {
+      complete: async () => ({ content: JSON.stringify(replies[Math.min(asked++, 1)]), cost: 0 }),
+    } as unknown as ModelClientStandIn;
+    const solver = provider(
+      () =>
+        decodeProblemSolution({
+          subject: "Física",
+          parts: [{ label: "1", asks: "v?", hint: "h", steps: [], answer: { text: "22 m/s", expression: "v0 + a*t" } }],
+        }),
+      { client: () => fakeClient },
+    );
+    const open = new QuestionSession(
+      { question: question("1", "1. Um carro parte a 2 m/s e acelera a 1 m/s² durante 3 s.", ["1"]) },
+      { provider: solver.provider, config: () => "cheapFirst", subject: "Física" },
+    );
+    open.choose("solution");
+    await until(() => open.state.kind === "ready");
+    await open.tryVariant();
+    expect(asked).toBe(2);
+    expect(open.variantText).toBe("Um carro parte a 10 m/s e acelera a 3 m/s² durante 4 s.");
+  });
+
   it("reads an exact value typed for a variant", () => {
     expect(typedNumber("-sqrt(3)/2")).toBeCloseTo(-Math.sqrt(3) / 2);
     expect(typedNumber("−√3/2")).toBeCloseTo(-Math.sqrt(3) / 2);
