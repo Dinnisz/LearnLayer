@@ -2,15 +2,16 @@ import { lewisMolecule } from "./lewisMolecule";
 import { GridMesh, type BuiltSolid, type GenericPiece, type V3 } from "./solidBuilder";
 import type { PremadeFigure } from "./premadeFigure";
 
+/** `geometry` is a key of the String Catalog, shown translated. */
 const catalogue: Record<
   string,
   { geometry: string; angle: number; shape: "bent" | "pyramidal" | "tetrahedral" | "planar" | "linear" }
 > = {
-  H2O: { geometry: "Angular", angle: 104.5, shape: "bent" },
-  NH3: { geometry: "Piramidal trigonal", angle: 107, shape: "pyramidal" },
-  CH4: { geometry: "Tetraédrica", angle: (Math.acos(-1 / 3) * 180) / Math.PI, shape: "tetrahedral" },
-  CCl4: { geometry: "Tetraédrica", angle: (Math.acos(-1 / 3) * 180) / Math.PI, shape: "tetrahedral" },
-  BF3: { geometry: "Trigonal plana", angle: 120, shape: "planar" },
+  H2O: { geometry: "Bent", angle: 104.5, shape: "bent" },
+  NH3: { geometry: "Trigonal pyramidal", angle: 107, shape: "pyramidal" },
+  CH4: { geometry: "Tetrahedral", angle: (Math.acos(-1 / 3) * 180) / Math.PI, shape: "tetrahedral" },
+  CCl4: { geometry: "Tetrahedral", angle: (Math.acos(-1 / 3) * 180) / Math.PI, shape: "tetrahedral" },
+  BF3: { geometry: "Trigonal planar", angle: 120, shape: "planar" },
   CO2: { geometry: "Linear", angle: 180, shape: "linear" },
 };
 export interface MoleculeSpec {

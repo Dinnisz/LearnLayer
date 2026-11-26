@@ -171,6 +171,27 @@ export const FigureFocusRegion = {
     return { x: 0, y: 0, width: scene.width, height: scene.height };
   },
 
+  /**
+   * The labels written on the figure that show `text` (a symbol or a word a lesson's beat names: "∇f", "P", "n"),
+   * at the figure's slider values; null when none does. A Windows addition for the lesson on a 2D figure.
+   */
+  labelled(compiled: CompiledIllustration, text: string): FocusRect | null {
+    const scene = compiled.scene;
+    const wanted = text.trim().toLowerCase();
+    if (wanted === "" || !(scene.width > 0 && scene.height > 0)) return null;
+    const at = values(compiled, 1000);
+    const labels = scene.elements.filter(
+      (element) => element.kind === "label" && typeof element.text === "string" && element.text.trim() !== "",
+    );
+    const exact = labels.filter((element) => (element.text as string).trim().toLowerCase() === wanted);
+    const found =
+      exact.length > 0 ? exact : labels.filter((element) => (element.text as string).toLowerCase().includes(wanted));
+    const boxes = found.flatMap((element) => box(element, compiled, at) ?? []);
+    const first = boxes[0];
+    if (!first) return null;
+    return padded(boxes.slice(1).reduce(union, first), scene.width, scene.height);
+  },
+
   /** The numbers a text writes, as written: "12", "0,5", "9/2". */
   numbers(text: string): Set<string> {
     return new Set(Array.from(text.matchAll(/\d+(?:[.,]\d+)?(?:\/\d+)?/gu), (match) => match[0]));

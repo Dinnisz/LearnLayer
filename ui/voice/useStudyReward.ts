@@ -1,8 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { allowReward, awardCorrect, decodeProgress, rewardKey } from "@core/voice/studyRewards";
 import type { MascotTransient } from "@core/voice/mascotMotion";
+import { useT } from "../i18n";
 const storageKey = "learnlayer.study-progress.v1";
-type Cue = { cue: MascotTransient; label: string };
+/** `label` is a key of the String Catalog, `count` its number (CLAUDE.md, rule 10): translated where it is shown. */
+type Cue = { cue: MascotTransient; label: string; count?: number };
 class Feedback {
   value: Cue | null = null;
   private listeners = new Set<() => void>();
@@ -53,13 +55,13 @@ class Feedback {
     } catch {
       /* Memory fallback. */
     }
-    const label =
+    this.show(
       awarded.reward === "levelUp"
-        ? `Nível ${1 + Math.floor(awarded.progress.correct / 10)}!`
+        ? { cue: awarded.reward, label: "Level %lld!", count: 1 + Math.floor(awarded.progress.correct / 10) }
         : awarded.reward === "streak"
-          ? `${awarded.progress.streak} dias seguidos!`
-          : "Resposta certa!";
-    this.show({ cue: awarded.reward, label });
+          ? { cue: awarded.reward, label: "%lld days in a row!", count: awarded.progress.streak }
+          : { cue: awarded.reward, label: "That’s right." },
+    );
   }
 }
 export function useStudyReward(input: {
@@ -70,15 +72,17 @@ export function useStudyReward(input: {
   narrating: boolean;
 }) {
   const { identity, result, hint, reading, narrating } = input;
+  const t = useT();
   const [feedback] = useState(() => new Feedback());
   const cue = useSyncExternalStore(feedback.subscribe, feedback.snapshot);
   useEffect(() => {
     const event = `${identity}:${result}:${hint}`;
     if (!feedback.accept(event, !allowReward(reading, narrating, false))) return;
     if (result === "matches") feedback.correct(identity);
-    else if (result === "differs") feedback.show({ cue: "wrong", label: "Vamos tentar outra vez." });
-    else if (hint) feedback.show({ cue: "hint", label: "Uma pista." });
+    else if (result === "differs") feedback.show({ cue: "wrong", label: "Let’s try again." });
+    else if (hint) feedback.show({ cue: "hint", label: "Here’s a hint." });
   }, [feedback, identity, result, hint, reading, narrating]);
   useEffect(() => () => feedback.clear(), [feedback]);
-  return reading || narrating ? null : cue;
+  if (reading || narrating || !cue) return null;
+  return { cue: cue.cue, label: cue.count === undefined ? t(cue.label) : t(cue.label, cue.count) };
 }

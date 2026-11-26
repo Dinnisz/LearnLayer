@@ -1,5 +1,6 @@
 import { useStudyReward } from "../voice/useStudyReward";
 import { moleculeOf } from "@core/illustrations/molecule";
+import { figure2DTarget, lessonFigure2D } from "@core/lesson/lessonFigure2D";
 import { MoleculeView } from "../figures/MoleculeView";
 // Port of LearnLayer/Problems/QuestionOverlay.swift, SolutionSteps.swift, StatementUnderlines.swift and
 // EvidenceAnswerView.swift @ ref 2026-11-04 (the reader's stage). The page behind dims and blurs, the question is
@@ -1626,6 +1627,8 @@ function cropMarks(
   for (const show of lessonShows) {
     // A ring on the side graph is the graph's to draw (`LessonRun.pictureMarks`).
     if (LessonShows.isOnGraph(show)) continue;
+    // A show on the app's 2D figure is the figure's to follow (`lessonFigure2D`), never a mark on the page.
+    if (show.on === figure2DTarget) continue;
     // As LessonGeometry.region on a PDF page: the option it names, else a word printed in a figure (found in the page's
     // text), else the words it quotes, else a box the model drew. No mark is better than a wrong one.
     const optionLine = (() => {
@@ -2351,6 +2354,7 @@ function SideFigures({
   graphHeight?: number;
 }) {
   const lessonFigure3D = useLessonState()?.figure3D ?? null;
+  const lessonShows = useLessonState()?.shows ?? null;
   // The point the beat being said rings on the graph (`LessonRun.graphRing`).
   const lessonGraphRing = useLessonState()?.shows.find((show) => LessonShows.isOnGraph(show))?.point ?? null;
   const figure = session.solutionFigure;
@@ -2394,6 +2398,7 @@ function SideFigures({
           scene={figure.scene}
           revealed={session.figureRevealed}
           step={session.figureStep}
+          lesson={lessonShows ? lessonFigure2D(lessonShows, figure.scene.parameters ?? []) : null}
           focus={guided === null ? null : { step: guided, text: session.stepText(guided), wholeFigure: pointer }}
           bodySize={mascotSize}
         />
@@ -2474,6 +2479,7 @@ function FigureBox({ session, graphRing }: { session: QuestionSession; graphRing
 function IllustrationPanel({ session, height }: { session: QuestionSession; height?: number }) {
   const t = useT();
   const lessonFigure3D = useLessonState()?.figure3D ?? null;
+  const lessonShows = useLessonState()?.shows ?? null;
   switch (session.illustrationState) {
     case "ready": {
       if (!session.illustration) return null;
@@ -2523,7 +2529,11 @@ function IllustrationPanel({ session, height }: { session: QuestionSession; heig
           height={height}
         />
       ) : (
-        <IllustrationView scene={session.illustration} revealed={session.sawSolution} />
+        <IllustrationView
+          scene={session.illustration}
+          revealed={session.sawSolution}
+          lesson={lessonShows ? lessonFigure2D(lessonShows, session.illustration.parameters ?? []) : null}
+        />
       );
     }
     case "empty":

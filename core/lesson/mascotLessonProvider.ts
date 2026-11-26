@@ -38,6 +38,8 @@ export interface LessonRequest {
   /** The option the written answer names ("B"), kept off-limits for the mascot's marks. */
   correctOption: string | null;
   figure3D?: string | null;
+  /** One of the app's 2D figures with sliders, as `LessonFigure2DText.describe` tells it (a Windows addition). */
+  figure2D?: string | null;
   /** Set on the copy asked again of Sonnet. */
   modelOverride?: string | null;
 }
@@ -52,6 +54,8 @@ export const LessonRequests = {
       doubt,
       request.work ?? "",
       request.figure3D ?? "",
+      // Only when there is one, so the Mac's keys (and lessons already saved) stay the same without it.
+      ...(request.figure2D && !request.figure3D ? [request.figure2D] : []),
     );
   },
 
@@ -88,18 +92,20 @@ export const LessonRequests = {
   },
 
   userText(request: LessonRequest): string {
-    return MascotLessonPrompt.user({
-      doubt: request.doubt,
-      question: request.questionText,
-      options: request.optionLines,
-      optionLetters: request.optionLetters,
-      subject: request.subject,
-      work: request.work,
-      hasPicture: request.picture != null,
-      hasStatementPicture: request.statementPicture != null,
-      figureLabels: request.figureLabels ?? [],
-      figure3D: request.figure3D ?? null,
-    });
+    return (
+      MascotLessonPrompt.user({
+        doubt: request.doubt,
+        question: request.questionText,
+        options: request.optionLines,
+        optionLetters: request.optionLetters,
+        subject: request.subject,
+        work: request.work,
+        hasPicture: request.picture != null,
+        hasStatementPicture: request.statementPicture != null,
+        figureLabels: request.figureLabels ?? [],
+        figure3D: request.figure3D ?? null,
+      }) + (request.figure3D ? "" : (request.figure2D ?? ""))
+    );
   },
 
   images(request: LessonRequest): Uint8Array[] {

@@ -2,7 +2,9 @@
 //
 // In Portuguese (Portugal), with the premium voice on (the default) and the student signed in, the tutor speaks with
 // ElevenLabs' "Joana" through the LearnLayer API, sentence by sentence, each clip bought once (kept for the launch).
-// Otherwise — premium voice off, English, no session, or the paid voice failing — Windows speaks: the Web Speech API
+// In English, Kokoro "af_heart" speaks on this computer when an install is configured (src-tauri/src/kokoro.rs, the
+// Mac's KokoroSpeech): free, nothing sent anywhere.
+// Otherwise — premium voice off, no session, no Kokoro, or the paid voice failing — Windows speaks: the Web Speech API
 // of WebView2 with the system's voices, pt-PT only from a Portugal voice ("Microsoft Helia"), never a Brazilian one.
 // Nothing is billed without the premium voice (CLAUDE.md §3.4).
 
@@ -19,6 +21,7 @@ import {
 } from "@core/voice/speechPlan";
 import { VoiceMeter } from "@core/voice/voiceMeter";
 import { hasCredentials, requestSpeech, usesMock } from "../ai/solver";
+import { invoke, isTauri } from "../native";
 
 /** The explanations the premium voice read this month (Settings › AI & Usage). */
 export const voiceMeter = new VoiceMeter({
@@ -105,8 +108,9 @@ async function playAudio(
   onFraction: (fraction: number) => void,
   onLevel: ((level: number) => void) | undefined,
   signal?: AbortSignal,
+  type = "audio/mpeg",
 ): Promise<boolean> {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "audio/mpeg" }));
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   const audio = new Audio(url);
   let analyser: AnalyserNode | null = null;
   try {
@@ -151,6 +155,37 @@ async function playAudio(
     onLevel?.(0);
     URL.revokeObjectURL(url);
   }
+}
+
+let kokoroReady: Promise<boolean> | null = null;
+
+/** Whether Kokoro can speak English here (an install configured; the helper starts on the first sentence). */
+function kokoroAvailable(): Promise<boolean> {
+  if (!isTauri || usesMock()) return Promise.resolve(false);
+  kokoroReady ??= invoke<boolean>("kokoro_available").catch(() => false);
+  return kokoroReady;
+}
+
+/** Each Kokoro clip made once per launch, like the paid ones: a sentence said again plays from here. */
+const kokoroClips = new Map<string, Promise<Uint8Array | null>>();
+
+function kokoroClip(sentence: string): Promise<Uint8Array | null> {
+  let pending = kokoroClips.get(sentence);
+  if (!pending) {
+    pending = invoke<ArrayBuffer>("kokoro_wav", { text: sentence })
+      .then((buffer) => (buffer.byteLength > 0 ? new Uint8Array(buffer) : null))
+      .catch(() => null);
+    kokoroClips.set(sentence, pending);
+    void pending.then((audio) => audio === null && kokoroClips.delete(sentence));
+  }
+  return pending;
+}
+
+/** Starts Kokoro now, so the first English sentence does not wait for the model to load (`KokoroSpeech.warm`). */
+export function warmEnglishVoice(): void {
+  void kokoroAvailable().then((ready) => {
+    if (ready) void kokoroClip("Okay.");
+  });
 }
 
 /** The system voice for `locale`, chosen as the Mac chooses its own (`SystemVoicePlan`). */
@@ -271,6 +306,35 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
       spoken,
       silent: !said,
     };
+  }
+  if (language === "en" && (await kokoroAvailable())) {
+    // Kokoro Heart, sentence by sentence: every clip asked for at once (made in order), each played when it is in.
+    const sentences = NarrationSentences.split(spoken);
+    const pending = sentences.map((sentence) => kokoroClip(sentence));
+    let before = 0;
+    let played = true;
+    for (let index = 0; index < sentences.length && played; index += 1) {
+      const audio = await pending[index]!;
+      if (options.signal?.aborted) return { engine, notice: null, spoken };
+      if (!audio) {
+        played = false;
+        break;
+      }
+      const length = sentences[index]!.length;
+      played = await playAudio(
+        audio,
+        (fraction) => options.onProgress?.(before + Math.floor(fraction * length), spoken.length),
+        options.onLevel,
+        options.signal,
+        "audio/wav",
+      );
+      before += length + 1;
+    }
+    if (played || options.signal?.aborted) return { engine, notice: null, spoken };
+    // Kokoro failed or was too slow: the system voice says what is left, as on the Mac.
+    const rest = spoken.slice(Math.min(before, spoken.length));
+    const said = await speakWithSystem(rest === "" ? spoken : rest, locale, options);
+    return { engine, notice: null, spoken, silent: !said && !options.signal?.aborted };
   }
   const said = await speakWithSystem(spoken, locale, options);
   return { engine, notice: null, spoken, silent: !said && !options.signal?.aborted };

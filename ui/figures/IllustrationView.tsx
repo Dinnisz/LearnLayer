@@ -24,6 +24,7 @@ import { GuideSpots } from "../lesson/guideSpot";
 import { stageMascotSize } from "../components/Mascot";
 import { Icon } from "../components/Icon";
 import { useT } from "../i18n";
+import type { LessonFigure2D } from "@core/lesson/lessonFigure2D";
 import "./figures.css";
 
 // The physics scenes bring the mascot in only when the student keeps it on (Settings › General, "mascotEnabled").
@@ -221,6 +222,7 @@ export function IllustrationView({
   maxHeight = 320,
   focus = null,
   bodySize = stageMascotSize,
+  lesson = null,
 }: {
   scene: Illustration;
   revealed?: boolean;
@@ -230,13 +232,32 @@ export function IllustrationView({
   /** The step the mascot is explaining (MascotFigureFocus): the body waits above what it adds, magnified in place. */
   focus?: { step: number; text: string | null; wholeFigure: boolean } | null;
   bodySize?: number;
+  /** What the lesson's beat being said asks of the figure: sliders set, a label looked at (`lessonFigure2D`). */
+  lesson?: LessonFigure2D | null;
 }) {
   const t = useT();
   const [ref, available] = useWidth();
   // A premade figure whose sliders recompile it: the figure the student has made.
   const [active, setActive] = useState<Illustration | null>(null);
   const [values, setValues] = useState<Record<string, number>>({});
-  const working = active ?? scene;
+  const studentScene = active ?? scene;
+  // The beat's slider values recompile the figure as the student's would, for as long as the beat is said; then the
+  // student's own figure is back.
+  const lessonKey = lesson && Object.keys(lesson.values).length > 0 ? JSON.stringify(lesson.values) : null;
+  const lessonValues = useMemo(
+    () => (lessonKey ? (JSON.parse(lessonKey) as Record<string, number>) : null),
+    [lessonKey],
+  );
+  const lessonScene = useMemo(() => {
+    if (!lessonValues) return null;
+    const premade = decodePremade(studentScene.premade ?? scene.premade);
+    if (!premade || !new PremadeFigures(premade).needsParameterRecompile) return null;
+    const merged = new PremadeFigures(premade).mergingParameters(lessonValues);
+    const built = new PremadeFigures(merged).compile(scene.title, language);
+    if (!built || !new CompiledIllustration(built).isDrawable) return null;
+    return applyingPremadeFigure({ ...built, premade: merged }, language);
+  }, [lessonValues, studentScene, scene, language]);
+  const working = lessonScene ?? studentScene;
   const compiled = useMemo(() => new CompiledIllustration(working), [working]);
   const duration = working.duration ?? 0;
   const animated = duration > 0;
@@ -293,7 +314,7 @@ export function IllustrationView({
   const width = Math.max(120, available);
   const height = Math.min(maxHeight, (width * working.height) / Math.max(0.001, working.width));
   const drawnWidth = Math.min(width, (height * working.width) / Math.max(0.001, working.height));
-  const valueOf = (name: string, fallback: number) => values[name] ?? fallback;
+  const valueOf = (name: string, fallback: number) => lessonValues?.[name] ?? values[name] ?? fallback;
   const ops = useMemo(() => {
     if (available === 0) return [];
     const scope: Record<string, number> = {
@@ -306,9 +327,23 @@ export function IllustrationView({
       scope.mascotX = start.x;
       scope.mascotY = start.y;
     }
-    for (const parameter of working.parameters ?? []) scope[parameter.name] = values[parameter.name] ?? parameter.value;
+    for (const parameter of working.parameters ?? [])
+      scope[parameter.name] = lessonValues?.[parameter.name] ?? values[parameter.name] ?? parameter.value;
     return new IllustrationRenderer(compiled, scope, { width: drawnWidth, height }, scope.t!, measureText).draw();
-  }, [available, animated, shownTime, revealed, step, working, values, compiled, drawnWidth, height, start]);
+  }, [
+    available,
+    animated,
+    shownTime,
+    revealed,
+    step,
+    working,
+    values,
+    lessonValues,
+    compiled,
+    drawnWidth,
+    height,
+    start,
+  ]);
 
   // While the sphere is the tutor's body out on its trip, the stage keeps its own body hidden (holdMascot).
   const holding = holdsUntil !== null && animated && shownTime < holdsUntil && mascotShown();
@@ -340,16 +375,20 @@ export function IllustrationView({
   const focusStep = focus?.step ?? null;
   const focusText = focus?.text ?? null;
   const wholeFigure = focus?.wholeFigure ?? false;
+  const lessonFocus = lesson?.focus ?? null;
   const focused = useMemo(() => {
-    if (focusStep === null || reducedMotion() || available === 0) return null;
-    const world = FigureFocusRegion.region(compiled, focusStep, focusText, wholeFigure);
+    if ((focusStep === null && lessonFocus === null) || reducedMotion() || available === 0) return null;
+    // A label the lesson's beat names wins over the step's own part while the beat is said.
+    const world =
+      (lessonFocus !== null ? FigureFocusRegion.labelled(compiled, lessonFocus) : null) ??
+      (focusStep !== null ? FigureFocusRegion.region(compiled, focusStep, focusText, wholeFigure) : null);
     const canvas = { width: drawnWidth, height };
     const region = world ? FigureFocusGeometry.canvasRect(world, canvas, working.width, working.height) : null;
     if (!region) return null;
     const zoom = FigureFocusGeometry.zoom(region, canvas);
     const tip = FigureFocusGeometry.pointerTip(FigureFocusGeometry.zoomed(region, zoom, canvas), canvas);
     return { zoom, tip, canvas };
-  }, [focusStep, focusText, wholeFigure, compiled, available, drawnWidth, height, working]);
+  }, [focusStep, focusText, wholeFigure, lessonFocus, compiled, available, drawnWidth, height, working]);
   useLayoutEffect(() => {
     const element = picture.current;
     if (!focused || !element) return;

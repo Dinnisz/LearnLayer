@@ -33,13 +33,14 @@ import { solidOf } from "@core/illustrations/solid";
 import { GenericSolidBuilder } from "@core/illustrations/solidBuilder";
 import { Space3D } from "@core/illustrations/spaceSteps";
 import { LessonFigurePicker, LessonFigureText } from "@core/lesson/lessonFigure";
+import { LessonFigure2DText } from "@core/lesson/lessonFigure2D";
 import { circuitHighlightPlan, solidStepPlan } from "@core/illustrations/figureSteps";
 import type { QuestionSession } from "@core/problems/questionSession";
 import { optionLinesOf, solutionWording, workContext } from "@core/voice/workContext";
 import { lessonProvider } from "../ai/solver";
 import { AnimatedMascot, stageMascotSize } from "../components/Mascot";
 import { useT } from "../i18n";
-import { speak, tutorLanguage, voiceEnabled } from "../voice/speaker";
+import { speak, tutorLanguage, voiceEnabled, warmEnglishVoice } from "../voice/speaker";
 import { questionPlan } from "../voice/VoiceUI";
 import { idleLessonState, LessonPlayer, type LessonState, type Narrate } from "./lessonPlayer";
 import { GuideSpots } from "./guideSpot";
@@ -168,6 +169,8 @@ function lessonRequest(session: QuestionSession): LessonRequest {
     correctOption: null,
     // The 3D figure beside the steps, part by part, so a beat can name what it shows.
     figure3D: figureDescription(session),
+    // The app's 2D figure with sliders (gradient, Lagrange, Green, Stokes, Gauss…): a beat may move them or look at it.
+    figure2D: LessonFigure2DText.describe(session.illustration ?? null),
   };
 }
 
@@ -198,6 +201,7 @@ export function useLessonControl(session: QuestionSession | null) {
   const readSteps = useCallback(() => {
     if (!session) return;
     const english = tutorLanguage(session.statementText).startsWith("en");
+    if (english) warmEnglishVoice();
     const hasFigure = session.solution?.figure != null;
     // The plan says whether the student learns from figures: then each step starts at the figure.
     const pointer = questionPlan(session)?.pointer ?? false;
@@ -213,6 +217,8 @@ export function useLessonControl(session: QuestionSession | null) {
   const start = useCallback(() => {
     if (!session?.part) return;
     stop();
+    // Kokoro loads while the lesson is asked for, so its first English sentence does not wait (KokoroSpeech.warm).
+    if (tutorLanguage(session.statementText) === "en") warmEnglishVoice();
     const next = new LessonPlayer();
     const cards = session.part.cards ?? [];
     next.morphStages = (from, to) => EquationMorph.stages(cards[from]?.latex ?? "", cards[to]?.latex ?? "");

@@ -183,3 +183,12 @@ O `qwen/qwen3.8-flash` não está na lista de modelos dos planos. A lista é `ch
 2. `cd backend && npm test` (os testes de `config`/`routing` devem passar).
 3. `npx wrangler deploy` (para o Worker de teste: `npx wrangler deploy --env test`, se for esse o nome do ambiente no teu `wrangler.toml`).
 Eu não o publiquei: a cópia do backend nesta pasta (`referencia-mac/`) é só de leitura e o deploy pede a tua conta da Cloudflare.
+
+### 13. Voz pt-PT pelo backend: o `language_code` não passa (2026-11-26)
+O proxy do backend só deixa passar `model, input, voice, response_format, speed, provider` nos pedidos de voz
+(`SPEECH_FIELDS` em `backend/src/proxy.ts`). O `language_code: "pt"` que a app manda com o `eleven-flash-v2.5` é
+deitado fora, por isso a ElevenLabs adivinha a língua frase a frase e a voz da Joana pode soar estranha (sotaque ou
+números lidos noutra língua). A app Swift não tinha o problema porque usava a tua chave direta na OpenRouter.
+1. No repositório do backend, em `backend/src/proxy.ts`, acrescenta `"language_code"` a `SPEECH_FIELDS`.
+2. `cd backend && npm test`, depois `npx wrangler deploy` (e o do Worker de teste).
+A app já manda o campo: não é preciso mudar nada do lado dela.

@@ -42,6 +42,18 @@ if [[ ! -f "$data/config.json" ]]; then
   printf '{"LEARNLAYER_API_BASE": "%s", "LEARNLAYER_SITE_BASE": "%s"}\n' "$test_server" "$test_server" > "$data/config.json"
 fi
 
+# The English voice (src-tauri/src/kokoro.rs): a Kokoro install, when this Mac has one, named in config.json once.
+kokoro="${LEARNLAYER_KOKORO_ROOT:-$HOME/Documents/Projetos/nexo-voice-experiments/kokoro-en-compare}"
+if [[ -x "$kokoro/.venv/bin/python" && -f "$kokoro/models/kokoro-v1.0.onnx" ]]; then
+  node -e '
+    const fs = require("fs"), [file, root] = process.argv.slice(1);
+    const config = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!config.LEARNLAYER_KOKORO_ROOT) {
+      config.LEARNLAYER_KOKORO_ROOT = root;
+      fs.writeFileSync(file, JSON.stringify(config) + "\n");
+    }' "$data/config.json" "$kokoro"
+fi
+
 # Both apps would answer every ⌥-click.
 osascript -e 'quit app "LearnLayer"' 2>/dev/null || true
 open "$installed"

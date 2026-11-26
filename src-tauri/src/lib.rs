@@ -4,6 +4,7 @@
 mod api;
 pub mod config;
 pub mod data_files;
+mod kokoro;
 mod platform;
 pub mod session;
 mod tray;
@@ -231,6 +232,8 @@ pub fn run() {
             platform::stage_safe_insets,
             platform::permission_request,
             tray::set_tray_labels,
+            kokoro::kokoro_available,
+            kokoro::kokoro_wav,
             data_files::data_file_read,
             data_files::data_file_write,
             updates::update_install,
