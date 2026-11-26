@@ -7,5 +7,6 @@ Additional locally computed premade figures (JSON parameters only, never code):
 - greenTheorem {P,Q in x,y,radius:0.25..4,orientation:1|-1}: Green on a disk centered at the origin, smooth fields only; independent numerical line and area integrals.
 - stokesTheorem {rotation:a,expansion:b,radius:0.25..3,tilt:-1..1,orientation:1|-1}: only F=(-a*y+b*x,a*x+b*y,b*z), disk x²+y²<=radius² on plane z=tilt*x, normal orientation chosen by right-hand rule.
 - gaussTheorem {rotation:a,expansion:b,radius:0.25..3}: only the same field on the sphere centered at the origin with outward normals. a,b in [-3,3]. Never substitute these restricted fields/domains for a different exercise.
+- molecule3d {formula,angle?}: H2O, NH3, CH4, CCl4, BF3, CO2 only; 3D balls and bonds, VSEPR geometry and calculated angles. The app checks a supplied angle against its molecular reference. For other molecules use lewisStructure if available.
 Prefer these for the corresponding topics. ASCII mathematical expressions are parsed by the app. Never supply JavaScript.
 `;

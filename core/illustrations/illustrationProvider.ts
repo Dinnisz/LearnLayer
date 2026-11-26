@@ -1,3 +1,4 @@
+import { moleculeOf, moleculeAnswerAgrees } from "./molecule";
 import { figureAnswerAgrees } from "./figureAnswerCheck";
 // Port of LearnLayer/Illustrations/IllustrationProvider.swift, FigureRenderingPolicy.swift and
 // IllustrationFallback.swift @ ref 2026-11-04.
@@ -41,7 +42,7 @@ export function prepareFigure(
 ): { illustration: Illustration; outcome: RenderingOutcome } {
   const premade = decodePremade(reply.premade);
   // A circuit is drawn from its netlist as a schematic, a solid from its equations in 3D (no elements to compile).
-  if (premade && (CircuitSpecs.fromPremade(premade) || solidOf({ premade })))
+  if (premade && (moleculeOf({ premade }) || CircuitSpecs.fromPremade(premade) || solidOf({ premade })))
     return { illustration: { ...reply, elements: [], template: null, premade }, outcome: "premade" };
   if (premade && new PremadeFigures(premade).compile(reply.title === "" ? "Figure" : reply.title, language)) {
     const compiled = applyingPremadeFigure(reply, language);
@@ -210,7 +211,15 @@ export class IllustrationProvider {
         // A question that wants its solid or circuit in 3D gets a 3D figure or none: a 2D stand-in (a sphere for a
         // solid of sections, a flat curve) would show another object.
         const asPremade = decodePremade(reply.premade);
-        if (asked3D && !(asPremade && (solidOf({ premade: asPremade }) || CircuitSpecs.fromPremade(asPremade)))) {
+        if (
+          asked3D &&
+          !(
+            asPremade &&
+            (moleculeOf({ premade: asPremade }) ||
+              solidOf({ premade: asPremade }) ||
+              CircuitSpecs.fromPremade(asPremade))
+          )
+        ) {
           if (attempt !== 0) throw new IllustrationFailure();
           note =
             'This question\x27s figure must be 3D: reply with premade "solid3d" (the solid from its equations) ' +
@@ -237,7 +246,10 @@ export class IllustrationProvider {
             'second curve "g" and the interval, and reply with premade "solid3d".';
           continue;
         }
-        if (figureAnswerAgrees(replyPremade, part.answer.text) === false) {
+        if (
+          figureAnswerAgrees(replyPremade, part.answer.text) === false ||
+          moleculeAnswerAgrees(replyPremade, part.answer.text) === false
+        ) {
           if (attempt !== 0) throw new IllustrationFailure();
           note = "The computed figure disagrees with the labelled result in the answer. Correct its JSON parameters.";
           continue;
@@ -288,6 +300,7 @@ export class IllustrationProvider {
         if (
           new CompiledIllustration(prepared.illustration).isDrawable ||
           circuitOf(prepared.illustration) ||
+          moleculeOf(prepared.illustration) ||
           solidOf(prepared.illustration)
         )
           return prepared.illustration;

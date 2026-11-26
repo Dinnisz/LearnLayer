@@ -49,11 +49,12 @@ export class GridMesh {
   }
 }
 
-export type PieceLook = "surface" | "inner" | "accentFace" | "accentLine" | "line";
+export type PieceLook = "surface" | "inner" | "accentFace" | "accentLine" | "line" | "atom";
 
 /** One named piece of a generic figure; the mascot's `figureHighlight` names it. */
 export interface GenericPiece {
   name: string;
+  color?: number;
   look: PieceLook;
   mesh: GridMesh | null;
   line: V3[];
@@ -61,6 +62,7 @@ export interface GenericPiece {
 
 export interface BuiltSolid {
   pieces: GenericPiece[];
+  labels?: { text: string; position: V3 }[];
   /** Maths axes after centring and scaling: where x, y, z run in the scene, and their names. */
   axes: { start: V3; end: V3; name: string }[];
 }
@@ -132,6 +134,7 @@ export const GenericSolidBuilder = {
 
   /** The named parts drawn, in assembly order. */
   order(built: BuiltSolid): string[] {
+    if (built.pieces.some((part) => part.look === "atom")) return [...new Set(built.pieces.map((part) => part.name))];
     return GenericSolidBuilder.names.filter((name) => built.pieces.some((part) => part.name === name));
   },
 

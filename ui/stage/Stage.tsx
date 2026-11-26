@@ -1,3 +1,5 @@
+import { moleculeOf } from "@core/illustrations/molecule";
+import { MoleculeView } from "../figures/MoleculeView";
 // Port of LearnLayer/Problems/QuestionOverlay.swift, SolutionSteps.swift, StatementUnderlines.swift and
 // EvidenceAnswerView.swift @ ref 2026-11-04 (the reader's stage). The page behind dims and blurs, the question is
 // lifted off it, and a menu asks what the student wants: 1–4 choose, Enter opens the solution, Esc closes.
@@ -2484,6 +2486,8 @@ function IllustrationPanel({ session, height }: { session: QuestionSession; heig
   switch (session.illustrationState) {
     case "ready": {
       if (!session.illustration) return null;
+      const molecule = moleculeOf(session.illustration);
+      if (molecule) return <MoleculeView key={molecule.formula} spec={molecule} height={height} />;
       const circuit = circuitOf(session.illustration);
       const solid = solidOf(session.illustration);
       // The step in focus drives the figure (Figure3DSteps): the resistors it joins, the solid's part it names.

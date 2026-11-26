@@ -1,3 +1,5 @@
+import { moleculeOf } from "@core/illustrations/molecule";
+import { MoleculeView } from "../../figures/MoleculeView";
 import { solidOf } from "@core/illustrations/solid";
 import { SolidView } from "../../figures/SolidView";
 // Deterministic worked exercises, using the production renderers, without model requests.
@@ -37,6 +39,11 @@ export const exercises: { question: string; answer: string; figure: PremadeFigur
     answer: "div F=3; fluxo=3×4π/3=4π.",
     figure: { type: "gaussTheorem", params: { rotation: 0, expansion: 1, radius: 1 } },
   },
+  {
+    question: "Qual é a geometria molecular da água e o ângulo H–O–H?",
+    answer: "Geometria angular, ângulo de referência 104,5°. Os dois pares não ligantes comprimem o ângulo.",
+    figure: { type: "molecule3d", params: { formula: "H2O", angle: 104.5 } },
+  },
 ];
 export function CalculusDemo() {
   return (
@@ -45,12 +52,14 @@ export function CalculusDemo() {
         <h1>LearnLayer · Exercícios de verificação</h1>
         <p>Enunciados e respostas fixos para verificar as figuras da app sem pedidos ao modelo.</p>
         {exercises.map(({ question, answer, figure }) => {
+          const molecule = moleculeOf({ premade: figure });
           const solid = solidOf({ premade: figure });
           const scene = new PremadeFigures(figure).compile("Explorar a figura", "Portuguese (Portugal)");
           return (
             <section key={question} style={{ marginBottom: 40 }}>
               <h2>{question}</h2>
               <p>{answer}</p>
+              {molecule && <MoleculeView spec={molecule} height={400} />}
               {solid && <SolidView solid={solid} height={400} />}
               {scene && <IllustrationView scene={scene} maxHeight={420} />}
             </section>

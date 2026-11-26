@@ -15,8 +15,10 @@ import { SYSTEM_BLUE_DARK } from "../styles/accent";
 // The stage's one blue (ui/styles/accent.ts), as three.js takes a colour.
 const accent = Number.parseInt(SYSTEM_BLUE_DARK.slice(1), 16);
 
-function material(look: GenericPiece["look"]): THREE.Material {
+function material(look: GenericPiece["look"], color?: number): THREE.Material {
   switch (look) {
+    case "atom":
+      return new THREE.MeshLambertMaterial({ color: color ?? 0xffffff });
     case "surface":
       return new THREE.MeshLambertMaterial({
         color: 0xffffff,
@@ -70,12 +72,28 @@ function objects(built: BuiltSolid): THREE.Object3D[] {
       );
       geometry.setIndex(part.mesh.indices);
       geometry.computeVertexNormals();
-      out.push(named(new THREE.Mesh(geometry, material(part.look)), part.name));
+      out.push(named(new THREE.Mesh(geometry, material(part.look, part.color)), part.name));
     }
     if (part.line.length > 1) {
       const geometry = new THREE.BufferGeometry().setFromPoints(part.line.map((p) => new THREE.Vector3(...p)));
-      out.push(named(new THREE.Line(geometry, material(part.look)), part.name));
+      out.push(named(new THREE.Line(geometry, material(part.look, part.color)), part.name));
     }
+  }
+  for (const label of built.labels ?? []) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext("2d")!;
+    ctx.font = "bold 36px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(label.text, 128, 44);
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false }),
+    );
+    sprite.position.set(...label.position);
+    sprite.scale.set(0.8, 0.2, 1);
+    out.push(sprite);
   }
   for (const axis of built.axes) {
     const geometry = new THREE.BufferGeometry().setFromPoints([
@@ -110,9 +128,17 @@ export function SolidCanvas({
   yaw?: number | null;
 }) {
   const holder = useRef<HTMLDivElement>(null);
+  const latestBuilt = useRef(built);
+  const replaceBuilt = useRef<((value: BuiltSolid) => void) | null>(null);
+  const wake = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    latestBuilt.current = built;
+    replaceBuilt.current?.(built);
+  }, [built]);
   const turn = useRef<number | null>(null);
   useEffect(() => {
     turn.current = targetYaw != null && Number.isFinite(targetYaw) ? (targetYaw * Math.PI) / 180 : null;
+    wake.current?.();
   }, [targetYaw]);
   /** The step's hooks and when they changed (the slice travels from then; set on mount by the effect below). */
   const hooks = useRef<{ value: StepFigureHooks; since: number }>({
@@ -121,12 +147,14 @@ export function SolidCanvas({
   });
   useEffect(() => {
     hooks.current = { value: { highlight, assembleStep }, since: performance.now() };
+    wake.current?.();
   }, [highlight, assembleStep]);
 
   useEffect(() => {
+    const built = latestBuilt.current;
     const element = holder.current;
     if (!element || !built) return;
-    const order = GenericSolidBuilder.order(built);
+    let order = GenericSolidBuilder.order(built);
     let width = element.clientWidth || 420;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -134,7 +162,7 @@ export function SolidCanvas({
     element.appendChild(renderer.domElement);
     const sceneRoot = new THREE.Scene();
     const figure = new THREE.Group();
-    const parts = objects(built);
+    let parts = objects(built);
     for (const object of parts) figure.add(object);
     sceneRoot.add(figure);
     sceneRoot.add(new THREE.AmbientLight(0xffffff, 1.4));
@@ -148,10 +176,13 @@ export function SolidCanvas({
     // The camera looks down a little (1.6 up, 9 back) and backs off only as far as needed for all of the figure, its
     // axes included, to stay in frame at any turn (Figure3DFraming @ 5701363); it moves when the student tilts it.
     // The figure's own points (not the corners of a box around it, which stand well off a round solid).
-    const corners = Figure3DFraming.sample([
-      ...built.pieces.flatMap((part) => [...(part.mesh?.positions ?? []), ...part.line]),
-      ...built.axes.flatMap((axis) => [axis.start, axis.end]),
-    ]);
+    const pointsOf = (value: BuiltSolid) =>
+      Figure3DFraming.sample([
+        ...(value.labels ?? []).map((label) => label.position),
+        ...value.pieces.flatMap((part) => [...(part.mesh?.positions ?? []), ...part.line]),
+        ...value.axes.flatMap((axis) => [axis.start, axis.end]),
+      ]);
+    let corners = pointsOf(built);
     const look = Math.atan2(1.6, 9);
     const baseDistance = Math.hypot(1.6, 9);
     const framed = () => Figure3DFraming.distance(corners, pitch + look, width / height, 35, baseDistance);
@@ -166,21 +197,21 @@ export function SolidCanvas({
     let reduced = preference.matches;
     const preferenceChanged = () => {
       reduced = preference.matches;
+      schedule();
     };
     preference.addEventListener("change", preferenceChanged);
     let dragging = false;
     let last = { x: 0, y: 0 };
     let frame = 0;
-    let idle = 0;
     let previous = performance.now();
-    const named = parts.filter((object) => object.name !== "");
-    const slices = named.filter((object) => object.name === GenericSolidBuilder.sweep);
+    let named = parts.filter((object) => object.name !== "");
+    let slices = named.filter((object) => object.name === GenericSolidBuilder.sweep);
     // Each part's share of its drawn opacity, eased toward the step's (0.35 s; at once with reduced motion).
-    const shown = new Map<THREE.Object3D, number>(named.map((object) => [object, slices.includes(object) ? 0 : 1]));
+    let shown = new Map<THREE.Object3D, number>(named.map((object) => [object, slices.includes(object) ? 0 : 1]));
     const paint = (object: THREE.Object3D, share: number) => {
       const material = (object as THREE.Mesh).material as THREE.Material & { opacity: number };
-      material.transparent = true;
       material.opacity = ((object.userData.opacity as number | undefined) ?? 1) * share;
+      material.transparent = material.opacity < 1;
       object.visible = share > 0.01;
     };
     const draw = (now: number) => {
@@ -216,20 +247,68 @@ export function SolidCanvas({
       }
       renderer.render(sceneRoot, camera);
     };
-    const tick = (now: number) => {
-      // Turned to the beat's angle, eased (at once with reduced motion); else it turns slowly by itself until the
-      // student takes it.
-      const wanted = turn.current;
-      if (wanted !== null && !dragging) yaw = reduced ? wanted : yaw + (wanted - yaw) * 0.08;
-      else if (!dragging && !reduced && idle < 1) yaw += 0.003;
-      draw(now);
-      frame = requestAnimationFrame(tick);
+    let onScreen = true;
+    const schedule = () => {
+      if (!frame && onScreen && !document.hidden) frame = requestAnimationFrame(tick);
     };
+    wake.current = schedule;
+    const tick = (now: number) => {
+      frame = 0;
+      if (!onScreen || document.hidden) return;
+      const wanted = turn.current;
+      const turning = wanted !== null && !dragging && Math.abs(wanted - yaw) > 0.0001;
+      if (turning) yaw = reduced ? wanted : yaw + (wanted - yaw) * 0.12;
+      draw(now);
+      // Once stationary, draw only after an interaction. Step sweeps retain their existing timing.
+      if (
+        dragging ||
+        turning ||
+        Math.abs(wantedDistance - distance) > 1e-3 ||
+        (!reduced && now - hooks.current.since < (sweepSeconds + 1) * 1000)
+      )
+        schedule();
+    };
+    const disposeObjects = () => {
+      for (const object of parts) {
+        if (object instanceof THREE.Sprite) {
+          object.material.map?.dispose();
+          object.material.dispose();
+        }
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+          object.geometry.dispose();
+          (object.material as THREE.Material).dispose();
+        }
+        figure.remove(object);
+      }
+    };
+    replaceBuilt.current = (value) => {
+      disposeObjects();
+      parts = objects(value);
+      for (const object of parts) figure.add(object);
+      order = GenericSolidBuilder.order(value);
+      corners = pointsOf(value);
+      wantedDistance = framed();
+      named = parts.filter((object) => object.name !== "");
+      slices = named.filter((object) => object.name === GenericSolidBuilder.sweep);
+      shown = new Map(named.map((object) => [object, slices.includes(object) ? 0 : 1]));
+      schedule();
+    };
+    const visibility = new IntersectionObserver((entries) => {
+      onScreen = entries[0]?.isIntersecting ?? true;
+      if (onScreen) schedule();
+      else {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    });
+    visibility.observe(element);
+    document.addEventListener("visibilitychange", schedule);
     const down = (event: PointerEvent) => {
       dragging = true;
-      idle = 1;
+
       last = { x: event.clientX, y: event.clientY };
       renderer.domElement.setPointerCapture(event.pointerId);
+      schedule();
     };
     const move = (event: PointerEvent) => {
       if (!dragging) return;
@@ -237,6 +316,7 @@ export function SolidCanvas({
       pitch = Math.max(-1.2, Math.min(1.2, pitch + (event.clientY - last.y) * 0.01));
       wantedDistance = framed();
       last = { x: event.clientX, y: event.clientY };
+      schedule();
     };
     const up = () => {
       dragging = false;
@@ -247,13 +327,14 @@ export function SolidCanvas({
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       wantedDistance = framed();
+      schedule();
     });
     resize.observe(element);
     renderer.domElement.addEventListener("pointercancel", up);
     renderer.domElement.addEventListener("pointerdown", down);
     renderer.domElement.addEventListener("pointermove", move);
     renderer.domElement.addEventListener("pointerup", up);
-    frame = requestAnimationFrame(tick);
+    schedule();
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
@@ -262,16 +343,16 @@ export function SolidCanvas({
       renderer.domElement.removeEventListener("pointerdown", down);
       renderer.domElement.removeEventListener("pointermove", move);
       renderer.domElement.removeEventListener("pointerup", up);
-      figure.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
-          object.geometry.dispose();
-          (object.material as THREE.Material).dispose();
-        }
-      });
+      visibility.disconnect();
+      document.removeEventListener("visibilitychange", schedule);
+      replaceBuilt.current = null;
+      wake.current = null;
+      disposeObjects();
       renderer.dispose();
+      renderer.forceContextLoss();
       element.removeChild(renderer.domElement);
     };
-  }, [built, height]);
+  }, [height]);
 
   return (
     <figure className="solid-figure">

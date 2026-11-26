@@ -1,3 +1,4 @@
+import { moleculeOf, moleculeAnswerAgrees } from "../illustrations/molecule";
 // Port of LearnLayer/Problems/QuestionSession.swift @ ref 2026-11-04: one exam question being worked on. What
 // comes in later phases: the mascot's lesson and the voice (phase 5), drawings, graphs and the timing diagram
 // (phase 6), the fast transcription of a picture (phase 4), and "Try a Similar One" (with ProblemVariant).
@@ -136,7 +137,7 @@ export type FigureTab = "figure" | "graph";
 
 /** A drawing that is one of the app's own solids or circuits (`Figure3DSpec(premade:)`), not a flat sketch. */
 export function isFigure3D(illustration: Illustration): boolean {
-  return circuitOf(illustration) !== null || solidOf(illustration) !== null;
+  return moleculeOf(illustration) !== null || circuitOf(illustration) !== null || solidOf(illustration) !== null;
 }
 export type IllustrationState = "loading" | "ready" | "empty" | "failed";
 
@@ -1910,7 +1911,10 @@ ${part.label}`,
         // gives (or the same in kΩ), else it is not shown.
         const premade = drawn.premade as PremadeFigure | null | undefined;
         // A solid whose volume is not the answer's is not shown (a fixed one too, when the answer is its volume).
-        if (SolidCheck.agreesFigure(premade, part.answer.text) === false) {
+        if (
+          SolidCheck.agreesFigure(premade, part.answer.text) === false ||
+          moleculeAnswerAgrees(premade ?? null, part.answer.text) === false
+        ) {
           this.illustrationState = "failed";
           return;
         }
@@ -1925,7 +1929,7 @@ ${part.label}`,
         this.illustration = drawn;
         // Not drawable as asked (free-form refused, a template that doesn't compile): say so.
         this.illustrationState =
-          circuitOf(drawn) || solidOf(drawn)
+          moleculeOf(drawn) || circuitOf(drawn) || solidOf(drawn)
             ? "ready"
             : drawn.elements.length === 0 || !new CompiledIllustration(drawn).isDrawable
               ? drawn.rejected === true
