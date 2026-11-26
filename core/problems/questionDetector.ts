@@ -691,6 +691,21 @@ function labelledQuestions(
       carried,
     );
 
+  /**
+   * «GRUPO I», then «Considera a função f(x, y) = x²y + 3y e o ponto P(1, 2).», then 1.1. with no «1.» of its own:
+   * the lines between the heading and the group's first part are the group's statement (Codex report, P1). Null when
+   * the group has a numbered item of its own, or another mark comes between.
+   */
+  const statementAfterHeading = (group: string, firstOfGroup: number): number | null => {
+    if (labelled.some((other) => other.label === group)) return null;
+    const heading = headings.filter((candidate) => candidate.location < firstOfGroup).at(-1);
+    if (!heading) return null;
+    if (labelled.some((other) => other.mark.location > heading.location && other.mark.location < firstOfGroup))
+      return null;
+    const lineEnd = text.indexOf("\n", heading.location);
+    return lineEnd >= 0 && lineEnd < firstOfGroup ? lineEnd + 1 : null;
+  };
+
   const questions: ExamQuestion[] = [];
   labelled.forEach((item, index) => {
     const start = item.mark.location;
@@ -707,12 +722,16 @@ function labelledQuestions(
 
     // The group runs from its first mark (or heading) to the first mark of another group.
     const firstOfGroup = labelled.find((other) => other.group === item.group)?.mark.location ?? start;
-    const groupStart = Math.min(groupStarts.get(item.group) ?? firstOfGroup, firstOfGroup);
+    const groupStart = Math.min(
+      groupStarts.get(item.group) ?? statementAfterHeading(item.group, firstOfGroup) ?? firstOfGroup,
+      firstOfGroup,
+    );
     const groupEnd = Math.min(
       ...labelled
         .filter((other) => other.group !== item.group && other.mark.location > groupStart)
         .map((other) => other.mark.location),
       ...alternativeHeadings.filter((location) => location > groupStart),
+      ...headings.filter((heading) => heading.location > groupStart).map((heading) => heading.location),
       text.length,
     );
     let groupText = readingOrder(text, groupStart, Math.max(0, groupEnd - groupStart), page);

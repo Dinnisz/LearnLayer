@@ -503,3 +503,22 @@ describe("QuestionDetector", () => {
     },
   );
 });
+
+describe("a group's statement between its heading and its first part (Codex report, P1)", () => {
+  it("joins «Considera a função…» to 1.1–1.3 when the group has no «1.» of its own", () => {
+    const page = framedTestPage(`GRUPO I — Gradiente e derivada direcional
+Considera a função f(x, y) = x²y + 3y e o ponto P(1, 2).
+1.1. Calcula o gradiente de f no ponto P.
+1.2. Calcula a derivada direcional de f em P segundo a direção do vetor u = (3/5, 4/5).
+GRUPO II — Multiplicadores de Lagrange
+2.1. Determina os valores máximo e mínimo de f(x, y) = xy sujeita à restrição x² + y² = 8.`);
+    const questions = questionsOn(page);
+    const part = questions.find((q) => q.label === "1.2")!;
+    expect(part.statementBounds).not.toBeNull();
+    expect(part.groupText).toContain("Considera a função f(x, y) = x²y + 3y e o ponto P(1, 2).");
+    expect(part.groupText).not.toContain("GRUPO");
+    const next = questions.find((q) => q.label === "2.1")!;
+    expect(next.statementBounds).toBeNull();
+    expect(next.groupText).not.toContain("Considera");
+  });
+});
