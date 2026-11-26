@@ -21,6 +21,10 @@ function valueText(part: CircuitComponent): string | null {
 }
 
 const solidMeaning: Record<string, string> = {
+  tangentPlane: "the tangent plane at P",
+  partialX: "the surface slice with y fixed",
+  partialY: "the surface slice with x fixed",
+  point: "the point being studied",
   region: "the flat region",
   curve: "the curve f",
   curve2: "the curve g",

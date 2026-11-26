@@ -85,6 +85,7 @@ export interface SolidPlane {
 export interface GenericSolid {
   kind: SolidKind;
   planes: SolidPlane[];
+  analysis?: { x: number; y: number };
 }
 
 type Value = PremadeValue;
@@ -200,6 +201,12 @@ export const GenericSolids = {
     }
     if (planes.length > 3) return null;
     const solid: GenericSolid = { kind, planes };
+    if (p["analysis"] === true && kind.kind === "surface") {
+      const x = number("atX") ?? 0,
+        y = number("atY") ?? 0;
+      if (x < kind.x[0] || x > kind.x[1] || y < kind.y[0] || y > kind.y[1]) return null;
+      solid.analysis = { x, y };
+    }
     // Drawn now, once: a figure that can't be built honestly falls back to 2D.
     return GenericSolidBuilder.build(solid) ? solid : null;
   },

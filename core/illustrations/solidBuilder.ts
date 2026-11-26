@@ -1,3 +1,4 @@
+import { surfaceDifferential } from "./surfaceAnalysis";
 // Port of GridMesh, GenericPiece and GenericSolidBuilder in LearnLayer/Explanation/Figure3DGeneric.swift
 // @ ref 2026-11-04: the pieces of a generic solid in scene space (y up), centred and scaled to about 4 across, as
 // meshes and lines any 3D view can draw (three.js on Windows, SceneKit on the Mac). Null when the figure can't be
@@ -92,7 +93,21 @@ type V2 = [number, number];
 
 export const GenericSolidBuilder = {
   /** The part names the mascot may point at, in the order a step-by-step assembly shows them. */
-  names: ["region", "curve", "curve2", "axis", "surface", "inner", "ends", "section", "cutPlane"],
+  names: [
+    "region",
+    "curve",
+    "curve2",
+    "axis",
+    "surface",
+    "inner",
+    "ends",
+    "section",
+    "cutPlane",
+    "tangentPlane",
+    "partialX",
+    "partialY",
+    "point",
+  ],
   /** Other words for a part. */
   aliases: {
     disc: "section",
@@ -144,6 +159,52 @@ export const GenericSolidBuilder = {
         break;
     }
     if (!pieces) return null;
+    if (kind.kind === "surface" && solid.analysis) {
+      const { x, y } = solid.analysis;
+      const d = surfaceDifferential(kind.z, x, y);
+      if (!d) return null;
+      const rx = (kind.x[1] - kind.x[0]) * 0.2,
+        ry = (kind.y[1] - kind.y[0]) * 0.2;
+      pieces.push(
+        piece(
+          "tangentPlane",
+          "accentFace",
+          new GridMesh(2, 2, (i, j) => {
+            const a = x + (i * 2 - 1) * rx,
+              b = y + (j * 2 - 1) * ry;
+            return scene(a, b, d.tangent(a, b));
+          }),
+        ),
+      );
+      for (const [name, range] of [
+        ["partialX", kind.x],
+        ["partialY", kind.y],
+      ] as const) {
+        const line = samples(range[0], range[1], 96).map((t) => {
+          const a = name === "partialX" ? t : x,
+            b = name === "partialY" ? t : y;
+          return scene(a, b, kind.z.value({ x: a, y: b }));
+        });
+        // Break at undefined samples rather than join across singularities.
+        let run: V3[] = [];
+        for (const p of [...line, nan]) {
+          if (finite(p)) run.push(p);
+          else {
+            if (run.length > 1) pieces.push(piece(name, name === "partialX" ? "accentLine" : "line", null, run));
+            run = [];
+          }
+        }
+      }
+      const r = Math.min(rx, ry) * 0.08;
+      pieces.push(
+        piece(
+          "point",
+          "accentLine",
+          null,
+          samples(0, Math.PI * 2, 32).map((t) => scene(x + r * Math.cos(t), y + r * Math.sin(t), d.z + 0.01)),
+        ),
+      );
+    }
     // Bounds of everything drawn.
     const low: V3 = [Infinity, Infinity, Infinity];
     const high: V3 = [-Infinity, -Infinity, -Infinity];
