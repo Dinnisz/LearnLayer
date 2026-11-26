@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { RewardDemo } from "./RewardDemo";
 import { moleculeOf } from "@core/illustrations/molecule";
 import { MoleculeView } from "../../figures/MoleculeView";
 import { solidOf } from "@core/illustrations/solid";
@@ -46,25 +48,51 @@ export const exercises: { question: string; answer: string; figure: PremadeFigur
   },
 ];
 export function CalculusDemo() {
+  const [selected, setSelected] = useState(() =>
+    Math.max(0, Math.min(exercises.length, Number(new URLSearchParams(location.search).get("exercise")) || 0)),
+  );
+  const titles = [
+    "Gradiente e derivada direcional",
+    "Lagrange",
+    "Plano tangente e fatias",
+    "Green",
+    "Stokes",
+    "Gauss",
+    "Moléculas 3D",
+    "Blue e recompensas",
+  ];
   return (
     <main className="stage" style={{ overflow: "auto", display: "block", padding: 32 }}>
       <div style={{ maxWidth: 760, margin: "0 auto" }}>
         <h1>LearnLayer · Exercícios de verificação</h1>
         <p>Enunciados e respostas fixos para verificar as figuras da app sem pedidos ao modelo.</p>
-        {exercises.map(({ question, answer, figure }) => {
-          const molecule = moleculeOf({ premade: figure });
-          const solid = solidOf({ premade: figure });
-          const scene = new PremadeFigures(figure).compile("Explorar a figura", "Portuguese (Portugal)");
-          return (
-            <section key={question} style={{ marginBottom: 40 }}>
-              <h2>{question}</h2>
-              <p>{answer}</p>
-              {molecule && <MoleculeView spec={molecule} height={400} />}
-              {solid && <SolidView solid={solid} height={400} />}
-              {scene && <IllustrationView scene={scene} maxHeight={420} />}
-            </section>
-          );
-        })}
+        <label>
+          Exercício{" "}
+          <select aria-label="Exercício" value={selected} onChange={(e) => setSelected(Number(e.target.value))}>
+            {titles.map((title, i) => (
+              <option value={i} key={title}>
+                {i + 1}. {title}
+              </option>
+            ))}
+          </select>
+        </label>
+        {selected === exercises.length && <RewardDemo />}
+        {exercises
+          .filter((_, i) => i === selected)
+          .map(({ question, answer, figure }) => {
+            const molecule = moleculeOf({ premade: figure });
+            const solid = solidOf({ premade: figure });
+            const scene = new PremadeFigures(figure).compile("Explorar a figura", "Portuguese (Portugal)");
+            return (
+              <section key={question} style={{ marginBottom: 40 }}>
+                <h2>{question}</h2>
+                <p>{answer}</p>
+                {molecule && <MoleculeView spec={molecule} height={400} />}
+                {solid && <SolidView solid={solid} height={400} />}
+                {scene && <IllustrationView scene={scene} maxHeight={420} />}
+              </section>
+            );
+          })}
       </div>
     </main>
   );

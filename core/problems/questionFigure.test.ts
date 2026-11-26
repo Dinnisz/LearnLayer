@@ -92,9 +92,13 @@ describe.skipIf(!existsSync(examsDir))("which real exam items have a figure", ()
     for (const r of found) if (!r.hadPicture) expect(r.hasFigure, r.label).toBe(false);
   }, 120000);
 
-  it("CDI3: the differential equations have no figure", async () => {
-    const found = await rows("CDI3-2teste-2025-26.pdf");
-    if (process.env.FIGURE_TABLE) appendFileSync(process.env.FIGURE_TABLE, table("CDI3", found));
-    for (const r of found) expect(r.hasFigure, r.label).toBe(false);
-  }, 120000);
+  it.skipIf(!existsSync(examPath("CDI3-2teste-2025-26.pdf")))(
+    "CDI3: the differential equations have no figure",
+    async () => {
+      const found = await rows("CDI3-2teste-2025-26.pdf");
+      if (process.env.FIGURE_TABLE) appendFileSync(process.env.FIGURE_TABLE, table("CDI3", found));
+      for (const r of found) expect(r.hasFigure, r.label).toBe(false);
+    },
+    120000,
+  );
 });

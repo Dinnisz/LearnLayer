@@ -154,7 +154,7 @@ describe("how the mascot moves", () => {
     const cheering = VoiceMascot.frame({ presence: "idle", level: 0, transient: "correct", reduceMotion: false });
     expect(VoiceMascot.bodyScale(cheering)).toBe(1);
     expect(VoiceMascot.frame({ presence: "idle", level: 0, transient: "wrong", reduceMotion: true }).expression).toBe(
-      "curious",
+      "worried",
     );
     expect(VoiceMascot.frame({ presence: "idle", level: 0, reduceMotion: true }).animates).toBe(false);
   });

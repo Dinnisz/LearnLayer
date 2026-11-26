@@ -6,8 +6,9 @@
 // right answer turns it green with a hop and confetti, a wrong one orange with a shake, a hint lights a bulb over it.
 // With Reduce Motion it draws one pose.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  isCelebration,
   MascotBodyState,
   MascotConfetti,
   MascotKinematics,
@@ -109,7 +110,13 @@ export function AnimatedMascot({
 }) {
   const chosen = color ?? storedMascotColor();
   const [deep, light] = mascotColors[chosen];
-  const still = useMemo(() => reducedMotion(), []);
+  const [still, setStill] = useState(reducedMotion);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const changed = () => setStill(media.matches);
+    media.addEventListener("change", changed);
+    return () => media.removeEventListener("change", changed);
+  }, []);
   const frame = VoiceMascot.frame({
     presence: presence ?? (speaking ? "speaking" : "idle"),
     level,
@@ -127,14 +134,14 @@ export function AnimatedMascot({
   const floatY = animates ? Math.sin(time * 0.9) * look.idle * 1.5 * unit : 0;
   const radius = stillRadius * (look.radiusFactor / 0.7) * look.scale;
   const age = look.cueAge;
-  const hop = age !== null ? MascotKinematics.hop(age) * unit : 0;
-  const shake = age !== null ? MascotKinematics.shake(age) * unit : 0;
+  const hop = isCelebration(frame.transient) && age !== null ? MascotKinematics.hop(age) * unit : 0;
+  const shake = frame.transient === "wrong" && age !== null ? MascotKinematics.shake(age) * unit : 0;
   // Pointing: a small, slow nudge down toward what it is about.
   const nudge = pointing && animates ? MascotKinematics.ease(0.5 + 0.5 * Math.sin(time * 2.2)) * 2 * unit : 0;
   const cx = 50 + shake;
   const cy = 52 + floatY - hop + nudge;
 
-  const shown = frame.presence === "listening" || frame.presence === "speaking";
+  const shown = !frame.transient && (frame.presence === "listening" || frame.presence === "speaking");
   const parts: React.ReactNode[] = [];
   if (pointing) {
     // A soft halo in the body's colour: the sphere is showing something, not just resting.
@@ -168,7 +175,7 @@ export function AnimatedMascot({
       );
     }
   }
-  if (frame.transient === "correct" && age !== null) {
+  if (isCelebration(frame.transient) && age !== null) {
     const tones = [deep, green, yellow, "#ffffff"];
     for (const [index, piece] of MascotConfetti.particles(age).entries()) {
       parts.push(
@@ -218,6 +225,37 @@ export function AnimatedMascot({
     const open = frame.expression === "focused" ? 2.8 / 3.2 : 1;
     const wide = frame.expression === "happy" ? 1 : 2.8 / 3.4;
     for (const side of [-1, 1]) {
+      if (frame.expression === "celebrating") {
+        const x = cx + side * 14 * share,
+          y = cy - 6 * share;
+        parts.push(
+          <path
+            key={`smile${side}`}
+            d={`M ${x - 7 * share} ${y + 2 * share} Q ${x} ${y - 9 * share} ${x + 7 * share} ${y + 2 * share}`}
+            fill="none"
+            stroke="#fff"
+            strokeWidth={4 * share}
+            strokeLinecap="round"
+          />,
+        );
+        continue;
+      }
+      if (frame.expression === "worried") {
+        const x = cx + side * 14 * share,
+          y = cy - 19 * share;
+        parts.push(
+          <line
+            key={`brow${side}`}
+            x1={x - 7 * share}
+            y1={y + side * 3 * share}
+            x2={x + 7 * share}
+            y2={y - side * 3 * share}
+            stroke="#fff"
+            strokeWidth={3 * share}
+            strokeLinecap="round"
+          />,
+        );
+      }
       parts.push(
         <ellipse
           key={`eye${side}`}
@@ -296,7 +334,7 @@ export function AnimatedMascot({
   }
 
   return (
-    <span className="mascot-alive" style={{ width: size, height: size }}>
+    <span data-state={frame.expression} className="mascot-alive" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox="0 0 100 100" overflow="visible" aria-hidden="true" className="mascot">
         <defs>
           <radialGradient id={gradient} cx="50%" cy="88%" r="75%">

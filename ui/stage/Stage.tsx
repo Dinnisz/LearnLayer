@@ -1,3 +1,4 @@
+import { useStudyReward } from "../voice/useStudyReward";
 import { moleculeOf } from "@core/illustrations/molecule";
 import { MoleculeView } from "../figures/MoleculeView";
 // Port of LearnLayer/Problems/QuestionOverlay.swift, SolutionSteps.swift, StatementUnderlines.swift and
@@ -111,7 +112,7 @@ import { stageInk } from "./stageInk";
 import { PageInk } from "@core/pdf/pageInk";
 import { HandDrawnMark } from "../components/HandDrawnMark";
 import { stageMascotSize } from "../components/Mascot";
-import type { MascotPresence, MascotTransient } from "@core/voice/mascotMotion";
+import type { MascotPresence } from "@core/voice/mascotMotion";
 import type { OpenedQuestion } from "../windows/reader/ReaderWindow";
 import { StageScale, cssZoom } from "./stageScale";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
@@ -278,9 +279,6 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
   const stopLesson = lesson.stop;
   const voice = useVoiceTutor(session);
   const stopVoice = voice.stop;
-  // The sphere's short reactions (MascotController.flash): a hint lights its bulb, a right answer to «Let me try» turns
-  // it green with a hop, a wrong one orange with a shake, for 1.35 s.
-  const [cue, setCue] = useState<{ cue: MascotTransient } | null>(null);
   // Larger on a tall screen, exactly as laid out on the laptop's (StageScale): the column is zoomed by it.
   const [stageScale, setStageScale] = useState(() => StageScale.factor(window.innerHeight));
   const [stageWidth, setStageWidth] = useState(() => window.innerWidth);
@@ -292,25 +290,13 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
   }, []);
-  const cueKey = session
-    ? session.mode === "hint"
-      ? "hint"
-      : session.attemptResult === "matches"
-        ? "correct"
-        : session.attemptResult === "differs"
-          ? "wrong"
-          : null
-    : null;
-  const [lastCueKey, setLastCueKey] = useState<string | null>(null);
-  if (cueKey !== lastCueKey) {
-    setLastCueKey(cueKey);
-    if (cueKey) setCue({ cue: cueKey as MascotTransient });
-  }
-  useEffect(() => {
-    if (!cue) return;
-    const timer = window.setTimeout(() => setCue((now) => (now === cue ? null : now)), 1350);
-    return () => window.clearTimeout(timer);
-  }, [cue]);
+  const cue = useStudyReward({
+    identity: session ? `${session.question.groupText}:${session.part?.label}:${session.part?.asks}` : "",
+    result: session?.attemptResult ?? null,
+    hint: session?.mode === "hint",
+    reading: session?.mode === "solution" || session?.showsAnswer === true,
+    narrating: voice.state.phase === "speaking" || (lesson.state?.playing ?? false),
+  });
   // What the sphere is doing: listening or speaking with the voice, thinking while the voice or the solution is worked
   // out, speaking with the lesson.
   // The voice decides first; the solution being worked out only makes it think while it is otherwise idle and silent
@@ -565,6 +551,11 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
                   restsBeside={session?.mode === "solution" && (session.isGuiding || (lesson.state?.playing ?? false))}
                 />
               ) : null}
+              {cue && (
+                <span role="status" className="study-reward-label">
+                  {cue.label}
+                </span>
+              )}
               <VoiceCaption state={voice.state} onScreen={session?.onScreenText ?? []} />
               {session && <SelectionAskPill session={session} />}
             </div>

@@ -164,9 +164,12 @@ export const MascotConfetti = {
 };
 
 export type MascotPresence = "idle" | "listening" | "thinking" | "speaking";
-export type MascotExpression = "happy" | "curious" | "focused";
+export type MascotExpression = "happy" | "curious" | "focused" | "thinking" | "explaining" | "celebrating" | "worried";
 /** Short-lived reactions: a right answer, a wrong one, a hint. */
-export type MascotTransient = "correct" | "wrong" | "hint";
+export type MascotTransient = "correct" | "wrong" | "hint" | "streak" | "levelUp";
+
+export const isCelebration = (cue: MascotTransient | null) =>
+  cue === "correct" || cue === "streak" || cue === "levelUp";
 
 export interface MascotFrame {
   presence: MascotPresence;
@@ -201,16 +204,18 @@ export const VoiceMascot = {
   },
 
   expression(presence: MascotPresence, pointing: boolean, transient: MascotTransient | null): MascotExpression {
-    if (transient === "wrong") return "curious";
+    if (transient === "wrong") return "worried";
+    if (isCelebration(transient)) return "celebrating";
     if (pointing) return "focused";
     switch (presence) {
       case "idle":
         return "happy";
       case "listening":
-      case "thinking":
         return "curious";
+      case "thinking":
+        return "thinking";
       case "speaking":
-        return "focused";
+        return "explaining";
     }
   },
 
@@ -273,7 +278,7 @@ export class MascotBodyState {
     const radiusGoal = VoiceMascot.radiusFactor(frame.presence, frame.level, breathe);
     const idleGoal = frame.presence === "idle" ? 1 : 0;
     const thinkingGoal = frame.presence === "thinking" ? 1 : 0;
-    const goodGoal = frame.transient === "correct" ? 1 : 0;
+    const goodGoal = isCelebration(frame.transient) ? 1 : 0;
     const badGoal = frame.transient === "wrong" ? 1 : 0;
     if (frame.transient !== this.cue) {
       this.cue = frame.transient;
