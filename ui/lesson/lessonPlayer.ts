@@ -90,6 +90,8 @@ export class LessonPlayer {
   static readonly figureJoinFraction = 0.4;
   /** Which figure a beat raises (`LessonFigurePicker`); set by the stage, which has the figure. */
   figureForBeat: ((beat: LessonBeat, step: number | null) => LessonFigureBeat | null) | null = null;
+  /** Asks for the voice of a line before it is said (`prepareSpeech`); none in tests. */
+  prepare: ((text: string) => void) | null = null;
   private figureLater: { beat: number; figure: LessonFigure3D } | null = null;
   private figureTimer: number | undefined;
   /** The voice is on: a move waits for it to be heard (at most `MorphPacer.voiceWait`). */
@@ -149,6 +151,11 @@ export class LessonPlayer {
       }
       this.learnPitfall(feed.beats);
       const beat = feed.beats[index]!;
+      // The next line's voice asked for while this one is said: no silence between beats while it is made.
+      const next = feed.beats[index + 1]?.say ?? (feed.isFinished ? feed.summary?.say : undefined);
+      // This line first, so its clips are made before the next one's.
+      this.prepare?.(beat.say);
+      if (next) this.prepare?.(next);
       await this.playBeat(beat, index, narrate);
       index += 1;
     }

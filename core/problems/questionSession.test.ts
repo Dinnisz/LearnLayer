@@ -1132,3 +1132,49 @@ describe("a vector the steps multiply out (x' = Ax and x' = Bx, live test 2026-1
     expect(calls.solves).toBe(1);
   });
 });
+
+describe("English chosen in Settings, a Portuguese exam (live test 2026-11-26)", () => {
+  const mixed = () =>
+    decodeProblemSolution({
+      subject: "Vector calculus",
+      parts: [
+        {
+          label: "5.2",
+          topic: "Rotacional e fluxo",
+          asks: "Flux of curl F",
+          hint: "Compute the curl of F first.",
+          steps: ["On S the normal is (0, 0, 1), so the integrand is 6."],
+          answer: { text: "The flux of curl F through S is 6π.", expression: "6*pi" },
+          cards: [
+            { title: "Cálculo da rotação", note: "The curl is the cross product of ∇ with F.", latex: "(0,0,6)" },
+            { title: "Valor do fluxo para o disco", note: "The normal is constant on the disk.", latex: "6" },
+          ],
+        },
+      ],
+    });
+  const solve = (text: string) => {
+    const solver = provider(mixed);
+    const shown = new QuestionSession(
+      { question: question("5.2", text, ["5.2"]) },
+      { provider: solver.provider, config: () => "cheapFirst", subject: null, language: () => "English" },
+    );
+    return { shown, calls: solver.calls };
+  };
+
+  it("keeps the exam's own terms as titles without sending the answer to the stronger model", async () => {
+    const { shown, calls } = solve(
+      "5.2. Calcule o fluxo do rotacional de F através do disco S, com a normal (0, 0, 1), sabendo que F é dado.",
+    );
+    shown.choose("solution");
+    await until(() => shown.state.kind === "ready" && !shown.isConfirming);
+    expect(shown.confirmReasons).not.toContain("language mismatch");
+    expect(calls.solves).toBe(1);
+  });
+
+  it("still checks an English exam answered with Portuguese titles", async () => {
+    const { shown } = solve("5.2. Calculate the flux of the curl of F through the disk S, with the normal (0, 0, 1).");
+    shown.choose("solution");
+    await until(() => shown.confirmReasons.length > 0 || shown.state.kind === "ready");
+    expect(shown.confirmReasons).toContain("language mismatch");
+  });
+});

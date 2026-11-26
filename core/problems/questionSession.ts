@@ -43,6 +43,7 @@ import { decodeBlocks, Transcriptions, type QuestionTranscription } from "./ques
 import { keepingSpelling } from "./printedSpelling";
 import { PDFQuestionReading } from "../anywhere/pdfQuestionRead";
 import { SolutionLanguageCheck, tutorLanguageOf } from "./solutionLanguageCheck";
+import { TutorLanguage } from "./solutionRequest";
 import { QuestionText } from "./textChecks";
 import { RouteDecision, type RouteOutcome } from "./routeDecision";
 import { realigned, signTableProblems } from "./signTable";
@@ -1164,10 +1165,15 @@ export class QuestionSession {
     }
     // Written partly in another language than the tutor's (titles in Portuguese under English notes): the stronger
     // model writes it again, in one language. Only with the tutor's language known (Settings, `services.language`).
+    // Not when the exam itself is in the other language (a Portuguese exam with English chosen in Settings): every
+    // model, Sonnet too, keeps some of the exam's own terms as titles there («Rotacional e fluxo»), so the stronger
+    // model only cost time and money and came back as mixed (2026-11-26).
     const tutor = this.services.language?.(this.question.groupText);
+    const examLanguage = TutorLanguage.written(TutorLanguage.ownText(this.question.groupText));
     this.languageMismatch =
       tutor !== undefined &&
       !this.solvedByStrongerModel &&
+      (examLanguage === null || examLanguage === tutorLanguageOf(tutor)) &&
       SolutionLanguageCheck.mismatch(solution, tutorLanguageOf(tutor));
     if (this.languageMismatch) this.unconfirmed("language mismatch");
     // A maths or physics answer from a cheaper model whose only checks restate its own formula was never tested. Only

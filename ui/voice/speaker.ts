@@ -168,13 +168,17 @@ function kokoroAvailable(): Promise<boolean> {
 
 /** Each Kokoro clip made once per launch, like the paid ones: a sentence said again plays from here. */
 const kokoroClips = new Map<string, Promise<Uint8Array | null>>();
+/** The helper makes one clip at a time: asked one after another, so they come out in the order they are said. */
+let kokoroQueue: Promise<unknown> = Promise.resolve();
 
 function kokoroClip(sentence: string): Promise<Uint8Array | null> {
   let pending = kokoroClips.get(sentence);
   if (!pending) {
-    pending = invoke<ArrayBuffer>("kokoro_wav", { text: sentence })
+    pending = kokoroQueue
+      .then(() => invoke<ArrayBuffer>("kokoro_wav", { text: sentence }))
       .then((buffer) => (buffer.byteLength > 0 ? new Uint8Array(buffer) : null))
       .catch(() => null);
+    kokoroQueue = pending;
     kokoroClips.set(sentence, pending);
     void pending.then((audio) => audio === null && kokoroClips.delete(sentence));
   }
@@ -368,6 +372,25 @@ export async function playClip(path: string, options: SpeakOptions = {}): Promis
   } catch {
     return false;
   }
+}
+
+/**
+ * Asks for the voice of `text` before it is said, so the next line of a lesson is ready when this one ends
+ * (`VoiceTutorSession.prepareNarration`). In English every sentence in Kokoro (free); in pt-PT only the first
+ * sentence of the paid voice, as on the Mac; nothing when the system voice speaks.
+ */
+export async function prepareSpeech(text: string): Promise<void> {
+  if (readPreference("voiceEnabled") === "0" || usesMock()) return;
+  const language = tutorLanguage(text);
+  const spoken = SpokenText.forSpeech(spokenSymbols(text, language), SpeechPrice.flashModel);
+  const sentences = NarrationSentences.split(spoken);
+  if (sentences.length === 0) return;
+  if (language === "en") {
+    if (await kokoroAvailable()) for (const sentence of sentences) void kokoroClip(sentence);
+    return;
+  }
+  if (SpeechPlaybackPlan.engine(await hasCredentials(), false, premiumVoiceEnabled()) === "openRouter")
+    void clip(sentences[0]!);
 }
 
 /** Stops whatever the system voice is saying. */

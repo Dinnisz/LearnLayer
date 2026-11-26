@@ -40,7 +40,7 @@ import { optionLinesOf, solutionWording, workContext } from "@core/voice/workCon
 import { lessonProvider } from "../ai/solver";
 import { AnimatedMascot, stageMascotSize } from "../components/Mascot";
 import { useT } from "../i18n";
-import { speak, tutorLanguage, voiceEnabled, warmEnglishVoice } from "../voice/speaker";
+import { prepareSpeech, speak, tutorLanguage, voiceEnabled, warmEnglishVoice } from "../voice/speaker";
 import { questionPlan } from "../voice/VoiceUI";
 import { idleLessonState, LessonPlayer, type LessonState, type Narrate } from "./lessonPlayer";
 import { GuideSpots } from "./guideSpot";
@@ -225,6 +225,7 @@ export function useLessonControl(session: QuestionSession | null) {
     next.answerStep = cards.length > 0 ? cards.length - 1 : null;
     next.voiceIsOn = voiceEnabled();
     next.figureForBeat = figurePicker(session);
+    next.prepare = (text) => void prepareSpeech(text);
     current.current = next;
     setPlayer(next);
     const request = lessonRequest(session);
