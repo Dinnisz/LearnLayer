@@ -1,6 +1,6 @@
 // Port of LearnLayer/Illustrations/SpaceFigureView.swift @ ref 2026-11-04: the figure in orthographic 3D as textbooks
-// draw Oxyz (x towards the reader, y right, z up). Dragging turns it within limits; the line and plane come with the
-// step that brings them in.
+// draw Oxyz (x towards the reader, y right, z up). The student does not turn it (Dinis, 2026-11-27): a lesson's beat
+// may, within limits, and it turns back to its own view after; the line and plane come with the step that brings them in.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -12,12 +12,10 @@ import {
   type SpaceFigure,
 } from "@core/illustrations/spaceFigure";
 import { CircuitMerges } from "@core/illustrations/circuit";
-import { useT } from "../i18n";
 import { measureText } from "./IllustrationView";
 import "./figures.css";
 
 const yawRange: [number, number] = [0.05, 0.95];
-const pitchRange: [number, number] = [0.12, 0.75];
 const clamp = (value: number, [low, high]: [number, number]) => Math.min(high, Math.max(low, value));
 
 const fontFor = (role: NameRole, size: number) =>
@@ -33,8 +31,11 @@ export function SpaceFigureView({
   figure,
   step = Number.MAX_SAFE_INTEGER,
   highlight = null,
+  yaw = null,
 }: {
   figure: SpaceFigure;
+  /** A turn a lesson's beat asks for, in degrees about the vertical from the figure's own view; null is that view. */
+  yaw?: number | null;
   step?: number;
   /** The parts the step in focus names (spaceParts): points, edges, "line", "plane", "normal", "intersection". They
    * stand out and the rest dims; the normal and the meeting point show only then. */
@@ -42,11 +43,28 @@ export function SpaceFigureView({
 }) {
   const lit = new Set(CircuitMerges.ids(highlight));
   const look = (part: string | undefined) => (lit.size === 0 ? "" : part && lit.has(part) ? " is-lit" : " is-dim");
-  const t = useT();
   const holder = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   const [turn, setTurn] = useState({ yaw: stillYaw, pitch: stillPitch });
-  const dragStart = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
+  // The turn glides to the beat's (0.6 s; at once with reduced motion) and back to the still view after it.
+  const wantedYaw = yaw != null && Number.isFinite(yaw) ? clamp(stillYaw + (yaw * Math.PI) / 180, yawRange) : stillYaw;
+  useEffect(() => {
+    const from = turn.yaw;
+    if (Math.abs(from - wantedYaw) < 1e-6) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setTurn({ yaw: wantedYaw, pitch: stillPitch });
+      return;
+    }
+    const began = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      const share = Math.min(1, (now - began) / 600);
+      const eased = 1 - (1 - share) ** 3;
+      setTurn({ yaw: from + (wantedYaw - from) * eased, pitch: stillPitch });
+      if (share < 1) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedYaw]);
 
   useEffect(() => {
     const element = holder.current;
@@ -76,7 +94,7 @@ export function SpaceFigureView({
   const textSize = viewFrame(width, height).textSize;
 
   return (
-    <div className="space-figure" ref={holder} title={t("Drag to turn the figure")}>
+    <div className="space-figure" ref={holder}>
       {drawing && (
         <svg
           width={width}
@@ -84,19 +102,6 @@ export function SpaceFigureView({
           className="space-figure-svg"
           role="img"
           aria-label={drawing.dots.map((dot) => dot.name).join(", ")}
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId);
-            dragStart.current = { x: event.clientX, y: event.clientY, ...turn };
-          }}
-          onPointerMove={(event) => {
-            const start = dragStart.current;
-            if (!start) return;
-            setTurn({
-              yaw: clamp(start.yaw - (event.clientX - start.x) / 250, yawRange),
-              pitch: clamp(start.pitch + (event.clientY - start.y) / 250, pitchRange),
-            });
-          }}
-          onPointerUp={() => (dragStart.current = null)}
         >
           {drawing.section.length >= 3 && (
             <polygon

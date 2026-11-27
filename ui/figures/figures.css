@@ -44,38 +44,6 @@
   }
 }
 
-.figure-play {
-  align-self: flex-start;
-  background: none;
-  border: none;
-  color: rgba(255, 255, 255, 0.7);
-  font: inherit;
-  font-size: 13px;
-  padding: 0;
-  cursor: pointer;
-}
-
-.figure-slider {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.figure-slider > span {
-  display: flex;
-  justify-content: space-between;
-}
-
-.figure-slider-value {
-  font-variant-numeric: tabular-nums;
-}
-
-.figure-slider input {
-  accent-color: var(--accent-dark);
-}
-
 .figure-status {
   display: flex;
   align-items: center;
@@ -95,8 +63,7 @@
   cursor: pointer;
 }
 
-/* The curve with the draggable parameter. */
-
+/* The curve the mascot may move (`lessonGraph`). */
 .curve-graph {
   position: relative;
   width: 100%;
@@ -107,15 +74,6 @@
 .curve-graph-plot {
   display: block;
   overflow: visible;
-  touch-action: none;
-}
-
-.curve-graph-plot.draggable {
-  cursor: grab;
-}
-
-.curve-graph-plot.draggable:active {
-  cursor: grabbing;
 }
 
 .curve-graph-axes {
@@ -485,26 +443,6 @@
   margin: 4px 0 0;
   color: var(--stage-accent, var(--accent-dark));
   font: 600 14px var(--font-text, "Segoe UI Variable", "Segoe UI", sans-serif);
-}
-
-/* Stepped playback (IllustrationStepControls): previous, play/pause, next and the step counter. */
-.figure-steps {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.figure-steps .figure-play:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.figure-step-count {
-  margin-left: auto;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 12px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
 }
 
 /* The point a lesson's beat rings on the graph (LessonRun.graphRing): a loop in the one blue, drawn as it is said. */

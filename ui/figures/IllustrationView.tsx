@@ -16,14 +16,11 @@ import { MascotStart } from "@core/illustrations/mascotStart";
 import { MascotBody } from "../lesson/mascotBody";
 import { CompiledIllustration, type Illustration } from "@core/illustrations/illustration";
 import { applyingPremadeFigure, decodePremade, PremadeFigures } from "@core/illustrations/premadeFigure";
-import { formatG } from "@core/math/printf";
 import { IllustrationRenderer, type DrawOp, type Paint, type TextMeasurer } from "@core/illustrations/renderer";
 import { setMascotPreference } from "@core/illustrations/animated/mascot";
 import { FigureFocusGeometry, FigureFocusRegion } from "@core/voice/mascotFigureFocus";
 import { GuideSpots } from "../lesson/guideSpot";
 import { stageMascotSize } from "../components/Mascot";
-import { Icon } from "../components/Icon";
-import { useT } from "../i18n";
 import type { LessonFigure2D } from "@core/lesson/lessonFigure2D";
 import "./figures.css";
 
@@ -235,14 +232,10 @@ export function IllustrationView({
   /** What the lesson's beat being said asks of the figure: sliders set, a label looked at (`lessonFigure2D`). */
   lesson?: LessonFigure2D | null;
 }) {
-  const t = useT();
   const [ref, available] = useWidth();
-  // A premade figure whose sliders recompile it: the figure the student has made.
-  const [active, setActive] = useState<Illustration | null>(null);
-  const [values, setValues] = useState<Record<string, number>>({});
-  const studentScene = active ?? scene;
-  // The beat's slider values recompile the figure as the student's would, for as long as the beat is said; then the
-  // student's own figure is back.
+  // The student does not move the figure (Dinis, 2026-11-27): it is drawn with the exercise's values, and only the
+  // lesson's beat sets them, recompiling the figure for as long as the beat is said; then the exercise's figure is back.
+  const studentScene = scene;
   const lessonKey = lesson && Object.keys(lesson.values).length > 0 ? JSON.stringify(lesson.values) : null;
   const lessonValues = useMemo(
     () => (lessonKey ? (JSON.parse(lessonKey) as Record<string, number>) : null),
@@ -261,14 +254,14 @@ export function IllustrationView({
   const compiled = useMemo(() => new CompiledIllustration(working), [working]);
   const duration = working.duration ?? 0;
   const animated = duration > 0;
-  const [playing, setPlaying] = useState(() => !reducedMotion());
+  // The motion plays by itself, with no buttons to stop it (Dinis, 2026-11-27); with reduced motion it stands still.
+  const [playing] = useState(() => !reducedMotion());
   const [time, setTime] = useState(0);
   const started = useRef(0);
-  const paused = useRef(0);
 
   useEffect(() => {
     if (!animated || !playing) return;
-    started.current = performance.now() - paused.current * 1000;
+    started.current = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
       setTime(((((now - started.current) / 1000) % duration) + duration) % duration);
       frame = requestAnimationFrame(tick);
@@ -278,43 +271,16 @@ export function IllustrationView({
 
   // Stepped playback (IllustrationStepPlayback): each boundary is the scene time when that step has finished.
   const boundaries = (working as { stepPlayback?: { boundaries: number[] } | null }).stepPlayback?.boundaries ?? null;
-  const [stepped, setStepped] = useState<number | null>(null);
+  // Standing still, a stepped scene shows its last step: the whole picture.
+  const stepped = !playing && boundaries && boundaries.length > 0 ? boundaries.length - 1 : null;
   const shownTime = stepped !== null && boundaries ? (boundaries[stepped] ?? 0) : time;
   // A scene whose sphere is the stage's body on a trip: until this second it stands in the figure.
   const holdsUntil = (working as { mascotHoldsUntil?: number | null }).mascotHoldsUntil ?? null;
   const resting = useSyncExternalStore(MascotBody.subscribe, MascotBody.resting);
   const [start, setStart] = useState<{ x: number; y: number } | null>(null);
-  /** The step the picture is at: the one picked, else the last one the running clock has passed. */
-  const currentStep =
-    stepped ??
-    (boundaries
-      ? Math.max(
-          0,
-          boundaries.reduce((last, end, index) => (time >= end ? index : last), 0),
-        )
-      : 0);
-  const snapTo = (index: number) => {
-    if (!boundaries) return;
-    const next = Math.max(0, Math.min(boundaries.length - 1, index));
-    setStepped(next);
-    setPlaying(false);
-    paused.current = boundaries[next] ?? 0;
-  };
-  const togglePlaying = () => {
-    if (playing) {
-      paused.current = time;
-      setPlaying(false);
-    } else {
-      if (stepped !== null && boundaries) paused.current = boundaries[stepped] ?? 0;
-      setStepped(null);
-      setPlaying(true);
-    }
-  };
-
   const width = Math.max(120, available);
   const height = Math.min(maxHeight, (width * working.height) / Math.max(0.001, working.width));
   const drawnWidth = Math.min(width, (height * working.width) / Math.max(0.001, working.height));
-  const valueOf = (name: string, fallback: number) => lessonValues?.[name] ?? values[name] ?? fallback;
   const ops = useMemo(() => {
     if (available === 0) return [];
     const scope: Record<string, number> = {
@@ -328,22 +294,9 @@ export function IllustrationView({
       scope.mascotY = start.y;
     }
     for (const parameter of working.parameters ?? [])
-      scope[parameter.name] = lessonValues?.[parameter.name] ?? values[parameter.name] ?? parameter.value;
+      scope[parameter.name] = lessonValues?.[parameter.name] ?? parameter.value;
     return new IllustrationRenderer(compiled, scope, { width: drawnWidth, height }, scope.t!, measureText).draw();
-  }, [
-    available,
-    animated,
-    shownTime,
-    revealed,
-    step,
-    working,
-    values,
-    lessonValues,
-    compiled,
-    drawnWidth,
-    height,
-    start,
-  ]);
+  }, [available, animated, shownTime, revealed, step, working, lessonValues, compiled, drawnWidth, height, start]);
 
   // While the sphere is the tutor's body out on its trip, the stage keeps its own body hidden (holdMascot).
   const holding = holdsUntil !== null && animated && shownTime < holdsUntil && mascotShown();
@@ -405,19 +358,6 @@ export function IllustrationView({
       }
     : undefined;
 
-  const premade = decodePremade(working.premade ?? scene.premade);
-  const recompiles = premade ? new PremadeFigures(premade).needsParameterRecompile : false;
-  const change = (name: string, value: number) => {
-    const next = { ...values, [name]: value };
-    setValues(next);
-    if (!premade || !recompiles) return;
-    // A premade's slider recompiles the figure locally, with no model call.
-    const merged = new PremadeFigures(premade).mergingParameters({ [name]: value });
-    const built = new PremadeFigures(merged).compile(scene.title, language);
-    if (!built || !new CompiledIllustration(built).isDrawable) return;
-    setActive(applyingPremadeFigure({ ...built, premade: merged }, language));
-  };
-
   return (
     <figure className="figure" ref={ref}>
       {working.title && <figcaption className="figure-title">{working.title}</figcaption>}
@@ -428,53 +368,6 @@ export function IllustrationView({
           </div>
         </div>
       </div>
-      {animated && boundaries && boundaries.length > 1 ? (
-        // IllustrationStepControls: previous, play/pause, next and the step counter.
-        <div className="figure-steps">
-          <button
-            type="button"
-            className="figure-play"
-            aria-label={t("Previous")}
-            disabled={currentStep <= 0}
-            onClick={() => snapTo(currentStep - 1)}
-          >
-            <Icon symbol="backward.frame.fill" size={14} />
-          </button>
-          <button type="button" className="figure-play" onClick={togglePlaying}>
-            {playing ? t("Pause") : t("Play")}
-          </button>
-          <button
-            type="button"
-            className="figure-play"
-            aria-label={t("Next")}
-            disabled={currentStep >= boundaries.length - 1}
-            onClick={() => snapTo(currentStep + 1)}
-          >
-            <Icon symbol="forward.frame.fill" size={14} />
-          </button>
-          <span className="figure-step-count">{t("Step %lld of %lld", currentStep + 1, boundaries.length)}</span>
-        </div>
-      ) : animated ? (
-        <button type="button" className="figure-play" onClick={togglePlaying}>
-          {playing ? t("Pause") : t("Play")}
-        </button>
-      ) : null}
-      {(working.parameters ?? []).map((parameter) => (
-        <label key={parameter.name} className="figure-slider">
-          <span>
-            <span>{parameter.label ?? parameter.name}</span>
-            <span className="figure-slider-value">{formatG(valueOf(parameter.name, parameter.value), 3)}</span>
-          </span>
-          <input
-            type="range"
-            min={parameter.min}
-            max={Math.max(parameter.min + 0.0001, parameter.max)}
-            step={(parameter.max - parameter.min) / 400 || 0.001}
-            value={valueOf(parameter.name, parameter.value)}
-            onChange={(event) => change(parameter.name, Number(event.target.value))}
-          />
-        </label>
-      ))}
     </figure>
   );
 }

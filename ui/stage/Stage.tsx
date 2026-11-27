@@ -1,6 +1,7 @@
 import { useStudyReward } from "../voice/useStudyReward";
 import { moleculeOf } from "@core/illustrations/molecule";
 import { figure2DTarget, lessonFigure2D } from "@core/lesson/lessonFigure2D";
+import { lessonGraph, movesGraph, type LessonGraph } from "@core/lesson/lessonGraph";
 import { MoleculeView } from "../figures/MoleculeView";
 // Port of LearnLayer/Problems/QuestionOverlay.swift, SolutionSteps.swift, StatementUnderlines.swift and
 // EvidenceAnswerView.swift @ ref 2026-11-04 (the reader's stage). The page behind dims and blurs, the question is
@@ -1667,6 +1668,8 @@ function cropMarks(
     if (LessonShows.isOnGraph(show)) continue;
     // A show on the app's 2D figure is the figure's to follow (`lessonFigure2D`), never a mark on the page.
     if (show.on === figure2DTarget) continue;
+    // A value set on the side graph is the graph's to follow (`lessonGraph`).
+    if (movesGraph(show)) continue;
     // As LessonGeometry.region on a PDF page: the option it names, else a word printed in a figure (found in the page's
     // text), else the words it quotes, else a box the model drew. No mark is better than a wrong one.
     const optionLine = (() => {
@@ -2409,6 +2412,8 @@ function SideFigures({
   const lessonGraphRing = useLessonState()?.shows.find((show) => LessonShows.isOnGraph(show))?.point ?? null;
   const figure = session.solutionFigure;
   const graph = session.sideGraph;
+  // What the beat being said sets on the graph; null puts the exercise's own values back (`lessonGraph`).
+  const lessonMoves = lessonShows ? lessonGraph(lessonShows, graph ?? null) : null;
   // The step the mascot is walking (MascotFigureFocus): the body waits above what it adds to the figure; with the plan
   // pointing at figures, a step that adds nothing points at the figure as a whole.
   const guided = session.mascotFocusStep;
@@ -2418,7 +2423,7 @@ function SideFigures({
     if (show === "rest") return session.showsIllustrationPanel ? <IllustrationPanel session={session} /> : null;
     return (
       <div className={`stage-figures${show === "figure" ? " stage-figures-above" : ""}`}>
-        <FigureBox session={session} graphRing={lessonGraphRing} />
+        <FigureBox session={session} graphRing={lessonGraphRing} graphMoves={lessonMoves} />
         {show === "all" && session.showsIllustrationPanel && <IllustrationPanel session={session} />}
       </div>
     );
@@ -2442,6 +2447,7 @@ function SideFigures({
           figure={figure.figure}
           step={session.figureStep}
           highlight={lessonFigure3D?.highlight ?? spaceStepHighlight(session)}
+          yaw={lessonFigure3D?.yaw ?? null}
         />
       ) : figure?.kind === "drawing" ? (
         <IllustrationView
@@ -2457,7 +2463,7 @@ function SideFigures({
         <IllustrationPanel session={session} />
       ) : null}
       {show !== "figure" && session.showsGraph && graph && session.hasGraph && (
-        <CurveGraph graph={graph} session={session} height={graphHeight} ring={lessonGraphRing} />
+        <CurveGraph graph={graph} session={session} height={graphHeight} ring={lessonGraphRing} lesson={lessonMoves} />
       )}
       {show !== "figure" && session.showsIllustrationPanel && <IllustrationPanel session={session} />}
     </div>
@@ -2474,8 +2480,18 @@ function figureBoxHeight(): number {
  * The 3D figure and the graph, one at a time, in a box of a fixed size under the formulas, with a «3D | Graph» selector
  * when there are both (QuestionPanel.figureBox). A step about the solid shows the solid, so the mascot points into it.
  */
-function FigureBox({ session, graphRing }: { session: QuestionSession; graphRing: { x: number; y: number } | null }) {
+function FigureBox({
+  session,
+  graphRing,
+  graphMoves,
+}: {
+  session: QuestionSession;
+  graphRing: { x: number; y: number } | null;
+  graphMoves: LessonGraph | null;
+}) {
   const t = useT();
+  const lessonFigure3D = useLessonState()?.figure3D ?? null;
+  const lessonShows = useLessonState()?.shows ?? null;
   const height = figureBoxHeight();
   const tabs = session.figureTabs;
   const active = session.activeFigureTab ?? "figure";
@@ -2508,11 +2524,21 @@ function FigureBox({ session, graphRing }: { session: QuestionSession; graphRing
       )}
       <div className="stage-figure-box-body" style={{ height }}>
         {active === "graph" && graph ? (
-          <CurveGraph graph={graph} session={session} height={height} ring={graphRing} />
+          <CurveGraph graph={graph} session={session} height={height} ring={graphRing} lesson={graphMoves} />
         ) : figure?.kind === "space" ? (
-          <SpaceFigureView figure={figure.figure} step={session.figureStep} highlight={spaceStepHighlight(session)} />
+          <SpaceFigureView
+            figure={figure.figure}
+            step={session.figureStep}
+            highlight={lessonFigure3D?.highlight ?? spaceStepHighlight(session)}
+            yaw={lessonFigure3D?.yaw ?? null}
+          />
         ) : figure?.kind === "drawing" && !isFigure3D(figure.scene) ? (
-          <IllustrationView scene={figure.scene} revealed={session.figureRevealed} step={session.figureStep} />
+          <IllustrationView
+            scene={figure.scene}
+            revealed={session.figureRevealed}
+            step={session.figureStep}
+            lesson={lessonShows ? lessonFigure2D(lessonShows, figure.scene.parameters ?? []) : null}
+          />
         ) : figure?.kind === "table" ? (
           <FitWidth>
             <SignTableView table={figure.table} />

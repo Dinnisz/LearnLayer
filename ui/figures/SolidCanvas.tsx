@@ -1,7 +1,7 @@
 // A solid, surface or region the model described by its equations (premade `solid3d`), drawn in 3D with three.js
 // from the pieces the app built (core/illustrations/solidBuilder.ts), as the Mac draws them with SceneKit
 // (Figure3DGeneric.swift): the outside translucent white, the hole and the walls fainter, the region, the slice and the
-// curves in the one blue, the axis a plain line. Drag to turn it; with reduced motion it stands still.
+// curves in the one blue, the axis a plain line. Only a lesson's beat turns it; with reduced motion it stands still.
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
@@ -124,7 +124,7 @@ export function SolidCanvas({
   /** How many parts are shown, in assembly order (the card's assembleStep); null shows them all. */
   assembleStep?: number | null;
   /** A turn a lesson's beat asks for, in degrees about the vertical (`LessonFigure3D.yaw`): the solid turns to it and
-   * stops spinning; null lets it spin. */
+   * holds there; null turns it back to its own three-quarter view. The student does not turn it (Dinis, 2026-11-27). */
   yaw?: number | null;
 }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -171,8 +171,9 @@ export function SolidCanvas({
     sceneRoot.add(light);
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
     // A three-quarter view, as the Mac opens it.
-    let yaw = -0.6;
-    let pitch = 0.35;
+    const restingYaw = -0.6;
+    let yaw = restingYaw;
+    const pitch = 0.35;
     // The camera looks down a little (1.6 up, 9 back) and backs off only as far as needed for all of the figure, its
     // axes included, to stay in frame at any turn (Figure3DFraming @ 5701363); it moves when the student tilts it.
     // The figure's own points (not the corners of a box around it, which stand well off a round solid).
@@ -200,8 +201,6 @@ export function SolidCanvas({
       schedule();
     };
     preference.addEventListener("change", preferenceChanged);
-    let dragging = false;
-    let last = { x: 0, y: 0 };
     let frame = 0;
     let previous = performance.now();
     let named = parts.filter((object) => object.name !== "");
@@ -255,13 +254,12 @@ export function SolidCanvas({
     const tick = (now: number) => {
       frame = 0;
       if (!onScreen || document.hidden) return;
-      const wanted = turn.current;
-      const turning = wanted !== null && !dragging && Math.abs(wanted - yaw) > 0.0001;
+      const wanted = turn.current ?? restingYaw;
+      const turning = Math.abs(wanted - yaw) > 0.0001;
       if (turning) yaw = reduced ? wanted : yaw + (wanted - yaw) * 0.12;
       draw(now);
       // Once stationary, draw only after an interaction. Step sweeps retain their existing timing.
       if (
-        dragging ||
         turning ||
         Math.abs(wantedDistance - distance) > 1e-3 ||
         (!reduced && now - hooks.current.since < (sweepSeconds + 1) * 1000)
@@ -303,24 +301,6 @@ export function SolidCanvas({
     });
     visibility.observe(element);
     document.addEventListener("visibilitychange", schedule);
-    const down = (event: PointerEvent) => {
-      dragging = true;
-
-      last = { x: event.clientX, y: event.clientY };
-      renderer.domElement.setPointerCapture(event.pointerId);
-      schedule();
-    };
-    const move = (event: PointerEvent) => {
-      if (!dragging) return;
-      yaw += (event.clientX - last.x) * 0.01;
-      pitch = Math.max(-1.2, Math.min(1.2, pitch + (event.clientY - last.y) * 0.01));
-      wantedDistance = framed();
-      last = { x: event.clientX, y: event.clientY };
-      schedule();
-    };
-    const up = () => {
-      dragging = false;
-    };
     const resize = new ResizeObserver(() => {
       width = element.clientWidth || 420;
       renderer.setSize(width, height);
@@ -330,19 +310,11 @@ export function SolidCanvas({
       schedule();
     });
     resize.observe(element);
-    renderer.domElement.addEventListener("pointercancel", up);
-    renderer.domElement.addEventListener("pointerdown", down);
-    renderer.domElement.addEventListener("pointermove", move);
-    renderer.domElement.addEventListener("pointerup", up);
     schedule();
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
       preference.removeEventListener("change", preferenceChanged);
-      renderer.domElement.removeEventListener("pointercancel", up);
-      renderer.domElement.removeEventListener("pointerdown", down);
-      renderer.domElement.removeEventListener("pointermove", move);
-      renderer.domElement.removeEventListener("pointerup", up);
       visibility.disconnect();
       document.removeEventListener("visibilitychange", schedule);
       replaceBuilt.current = null;

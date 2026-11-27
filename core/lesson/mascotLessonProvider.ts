@@ -40,6 +40,8 @@ export interface LessonRequest {
   figure3D?: string | null;
   /** One of the app's 2D figures with sliders, as `LessonFigure2DText.describe` tells it (a Windows addition). */
   figure2D?: string | null;
+  /** The solution's curve the mascot may move, as `LessonGraphText.describe` tells it (a Windows addition). */
+  graph?: string | null;
   /** Set on the copy asked again of Sonnet. */
   modelOverride?: string | null;
 }
@@ -56,6 +58,7 @@ export const LessonRequests = {
       request.figure3D ?? "",
       // Only when there is one, so the Mac's keys (and lessons already saved) stay the same without it.
       ...(request.figure2D && !request.figure3D ? [request.figure2D] : []),
+      ...(request.graph ? [`graph:${request.graph}`] : []),
     );
   },
 
@@ -104,7 +107,9 @@ export const LessonRequests = {
         hasStatementPicture: request.statementPicture != null,
         figureLabels: request.figureLabels ?? [],
         figure3D: request.figure3D ?? null,
-      }) + (request.figure3D ? "" : (request.figure2D ?? ""))
+      }) +
+      (request.figure3D ? "" : (request.figure2D ?? "")) +
+      (request.graph ?? "")
     );
   },
 

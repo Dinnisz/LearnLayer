@@ -1,6 +1,6 @@
 // The Mac's ExplanationOverlay and QuestionBubble @ ref 2026-11-04: a loose equation clicked in the reader, lifted
 // in white over the dimmed page, with what the student wants to do; then the steps, the marks on the equation, the
-// pieces to click for "Let me try", the worked lines, and the draggable graph. Esc closes it. A click on a function or
+// pieces to click for "Let me try", the worked lines, and the graph (which the student does not move). Esc closes it. A click on a function or
 // an equation gets the Mac's study menu (EquationStudyAction) and the figure the app builds for the task.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";

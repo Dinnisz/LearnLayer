@@ -1,14 +1,15 @@
 // Port of LearnLayer/Explanation/CurveGraphView.swift @ ref 2026-11-04: axes that draw themselves, then the curve traced
-// from left to right. For motion graphs a car below it moves to the same position. Dragging the curve changes the
-// draggable parameter; dragging near the x axis moves the end of the shaded area. Letting go replays the car.
+// from left to right. For motion graphs a car below it moves to the same position. The student does not move the curve
+// (Dinis, 2026-11-27): only the mascot's lesson changes its parameter or the end of its shaded area, gliding there while
+// its beat is said and back to the exercise's values after it (`lessonGraph`); the car replays when it settles.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { LessonGraph } from "@core/lesson/lessonGraph";
 import { Graphs, type Graph } from "@core/illustrations/graph";
 import { PenRing } from "@core/explanation/handDrawn";
 import { HandDrawnPath } from "../components/HandDrawnMark";
 import { useLanguage } from "../i18n";
 import "./figures.css";
-import { cssZoom } from "../stage/stageScale";
 
 /** What the graph reads and changes: the explanation or the exam question it belongs to. */
 export interface GraphControlling {
@@ -86,6 +87,34 @@ function step(span: number): number {
 
 const f = (value: number) => Math.round(value * 100) / 100;
 
+/** A value that glides to its target (0.7 s, eased; at once with reduced motion), so the student sees it change. */
+function useGliding(target: number, onSettled: () => void): number {
+  const [shown, setShown] = useState(target);
+  const from = useRef(target);
+  const settled = useRef(onSettled);
+  settled.current = onSettled;
+  useEffect(() => {
+    if (shown === target) return;
+    if (reducedMotion()) {
+      setShown(target);
+      settled.current();
+      return;
+    }
+    from.current = shown;
+    const began = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      const share = Math.min(1, (now - began) / 700);
+      const eased = share < 0.5 ? 2 * share * share : 1 - (-2 * share + 2) ** 2 / 2;
+      setShown(from.current + (target - from.current) * eased);
+      if (share < 1) frame = requestAnimationFrame(tick);
+      else settled.current();
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target]);
+  return shown;
+}
+
 /** The curves each session has already drawn: a curve draws itself once (Dinis, 2026-11-25). */
 const drawnCurves = new WeakMap<object, Set<string>>();
 function drawnCurvesOf(session: object): Set<string> {
@@ -114,12 +143,15 @@ export function CurveGraph({
   session,
   height = 260,
   ring = null,
+  lesson = null,
 }: {
   graph: Graph;
   session: GraphControlling;
   height?: number;
   /** The point a lesson's beat rings on the plot, in the graph's own x and y (`LessonRun.graphRing`). */
   ring?: { x: number; y: number } | null;
+  /** What the lesson's beat being said sets on the curve; null is the exercise's own values (`lessonGraph`). */
+  lesson?: LessonGraph | null;
 }) {
   const locale = useLanguage();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -128,9 +160,6 @@ export function CurveGraph({
   const alreadyDrawn = () => reducedMotion() || drawnCurvesOf(session).has(curveKeyOf(graph, session));
   const [elapsed, setElapsed] = useState(() => (alreadyDrawn() ? Infinity : 0));
   const [carElapsed, setCarElapsed] = useState(() => (alreadyDrawn() ? Infinity : 0));
-  const [dragging, setDragging] = useState(false);
-  // While the student drags, the value lives here, so only the graph is drawn again (60 fps); the session hears it on release.
-  const [held, setHeld] = useState<{ parameter: number | null; areaEnd: number | null } | null>(null);
   const start = useRef(0);
   const carStart = useRef(0);
   const expression = useMemo(() => Graphs.parsed(graph), [graph]);
@@ -176,13 +205,26 @@ export function CurveGraph({
 
   const axesProgress = Math.min(1, Math.max(0, elapsed / axesDuration));
   const curveProgress = Math.min(1, Math.max(0, (elapsed - axesDuration) / curveDuration));
-  const carProgress = dragging ? 1 : Math.min(1, Math.max(0, (carElapsed - axesDuration) / curveDuration));
+  const carProgress = Math.min(1, Math.max(0, (carElapsed - axesDuration) / curveDuration));
   const drawn = curveProgress >= 1;
 
   const plotHeight = graph.showsCar ? height - 56 : height;
   const plot = plotRect(Math.max(120, width), plotHeight);
   const mapping = new PlotMapping(graph, yRange, plot);
-  const parameter = held?.parameter ?? session.parameterValue;
+  // The car runs again once the curve the mascot moved has settled, as it did when the student let go.
+  const [carRun, setCarRun] = useState(0);
+  useEffect(() => {
+    if (carRun === 0 || !graph.showsCar) return;
+    carStart.current = performance.now() - axesDuration * 1000;
+    let frame = requestAnimationFrame(function tick(time) {
+      const seconds = (time - carStart.current) / 1000;
+      setCarElapsed(seconds);
+      if (seconds < axesDuration + curveDuration + 0.2) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [carRun, graph.showsCar]);
+  const replay = () => setCarRun((run) => run + 1);
+  const parameter = useGliding(lesson?.parameter ?? session.parameterValue, replay);
   const y = (x: number) => Graphs.y(graph, x, parameter, expression);
   const axisY = mapping.point(graph.xMin, 0).y;
   const axisX = mapping.point(yAxisValue(graph), 0).x;
@@ -225,7 +267,7 @@ export function CurveGraph({
   }
 
   let area = "";
-  const areaTo = held?.areaEnd ?? session.areaEnd ?? graph.area?.to ?? 0;
+  const areaTo = useGliding(lesson?.areaEnd ?? session.areaEnd ?? graph.area?.to ?? 0, () => {});
   if (graph.area) {
     const low = Math.min(graph.area.from, areaTo);
     const high = Math.max(graph.area.from, areaTo);
@@ -291,31 +333,6 @@ export function CurveGraph({
       minimumFractionDigits: Math.abs(value) < 10 ? 2 : 1,
       maximumFractionDigits: Math.abs(value) < 10 ? 2 : 1,
     }).format(value);
-  const canDrag = (Graphs.draggableParameter(graph) !== null || graph.area?.draggableBound === true) && drawn;
-
-  /** Near the x axis a drag moves the end of the area; elsewhere it moves the curve so it passes under the pointer. */
-  const dragTo = (event: React.PointerEvent<SVGSVGElement>, startY: number) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    // In the plot's own pixels: the stage may be zoomed (StageScale).
-    const zoom = cssZoom(event.currentTarget);
-    const point = mapping.value({ x: (event.clientX - box.left) / zoom, y: (event.clientY - box.top) / zoom });
-    const nearAxis = Math.abs(startY - axisY) < 28;
-    if (graph.area?.draggableBound === true && (nearAxis || Graphs.draggableParameter(graph) === null)) {
-      const end = Math.min(graph.xMax, Math.max(graph.xMin, point.x));
-      setHeld((current) => ({ parameter: current?.parameter ?? null, areaEnd: end }));
-      return;
-    }
-    // Near the start many curves pass through the same point: read the drag a little way along.
-    const x = Math.max(point.x, graph.xMin + (graph.xMax - graph.xMin) * 0.35);
-    const next = Graphs.parameterValue(graph, x, point.y);
-    const range = Graphs.draggableParameter(graph);
-    if (next !== null && range)
-      setHeld((current) => ({
-        parameter: Math.min(range.max, Math.max(range.min, next)),
-        areaEnd: current?.areaEnd ?? null,
-      }));
-  };
-  const dragStart = useRef(0);
 
   const carFraction = (y(graph.xMin + (graph.xMax - graph.xMin) * carProgress) - yRange[0]) / (yRange[1] - yRange[0]);
 
@@ -323,28 +340,9 @@ export function CurveGraph({
     <div className="curve-graph" ref={ref} style={{ height }}>
       {width > 0 && (
         <svg
-          className={`curve-graph-plot${canDrag ? " draggable" : ""}`}
+          className="curve-graph-plot"
           width={width}
           height={plotHeight}
-          onPointerDown={(event) => {
-            if (!canDrag) return;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            dragStart.current =
-              (event.clientY - event.currentTarget.getBoundingClientRect().top) / cssZoom(event.currentTarget);
-            setDragging(true);
-            dragTo(event, dragStart.current);
-          }}
-          onPointerMove={(event) => {
-            if (dragging) dragTo(event, dragStart.current);
-          }}
-          onPointerUp={() => {
-            if (!dragging) return;
-            setDragging(false);
-            if (held?.parameter != null) session.setParameterValue(held.parameter);
-            if (held?.areaEnd != null) session.setAreaEnd(held.areaEnd);
-            setHeld(null);
-            session.replayCar();
-          }}
           role="img"
           aria-label={`${graph.yLabel}, ${graph.xLabel}`}
         >

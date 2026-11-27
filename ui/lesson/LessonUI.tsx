@@ -34,6 +34,7 @@ import { GenericSolidBuilder } from "@core/illustrations/solidBuilder";
 import { Space3D } from "@core/illustrations/spaceSteps";
 import { LessonFigurePicker, LessonFigureText } from "@core/lesson/lessonFigure";
 import { LessonFigure2DText } from "@core/lesson/lessonFigure2D";
+import { LessonGraphText } from "@core/lesson/lessonGraph";
 import { circuitHighlightPlan, solidStepPlan } from "@core/illustrations/figureSteps";
 import type { QuestionSession } from "@core/problems/questionSession";
 import { optionLinesOf, solutionWording, workContext } from "@core/voice/workContext";
@@ -171,6 +172,8 @@ function lessonRequest(session: QuestionSession): LessonRequest {
     figure3D: figureDescription(session),
     // The app's 2D figure with sliders (gradient, Lagrange, Green, Stokes, Gauss…): a beat may move them or look at it.
     figure2D: LessonFigure2DText.describe(session.illustration ?? null),
+    // The solution's curve, which only the mascot moves (`lessonGraph`).
+    graph: session.hasGraph ? LessonGraphText.describe(session.sideGraph ?? null) : null,
   };
 }
 
