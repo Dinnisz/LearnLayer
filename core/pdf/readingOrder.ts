@@ -268,6 +268,9 @@ export const ReadingOrder = {
     const rest = text.slice(after);
     const match = /\s+(\p{L}{1,}(?:\s+\p{L}+)+\s*[?.!]?)\s*$/u.exec(rest);
     if (!match) return text;
+    // The stem's clause sits on a line of its own under the options. Words on the last option's own line are that
+    // option's body («(D) absorção e descontínuo.», FQA 2026 1.1; «(D) direto, tal como a geotermia.», BG 2026 I.3).
+    if (!match[0].slice(0, match[0].indexOf(match[1]!)).includes("\n")) return text;
     const clause = match[1]!.trim().replace(/\s+([?.!])$/, "$1");
     if (clause.startsWith("(")) return text;
     const bodyEnd = match.index + match[0].indexOf(match[1]!);
