@@ -25,6 +25,7 @@ import { GuideSpots } from "../lesson/guideSpot";
 import { stageMascotSize } from "../components/Mascot";
 import type { LessonFigure2D } from "@core/lesson/lessonFigure2D";
 import { draggedView, figureValues, turnable } from "@core/illustrations/figureTurn";
+import { beginTurn, continueTurn, refuse } from "./turnDrag";
 import "./figures.css";
 
 // The physics scenes bring the mascot in only when the student keeps it on (Settings › General, "mascotEnabled").
@@ -266,16 +267,20 @@ export function IllustrationView({
   const turnHandlers = canTurn
     ? {
         onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
+          if (event.button !== 0) return;
+          beginTurn(event, event.currentTarget);
           drag.current = { x: event.clientX, view: ownView ?? viewParameter.value };
         },
         onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
           const start = drag.current;
           if (!start) return;
+          continueTurn(event);
           setStudentView({ scene, view: draggedView(start.view, event.clientX - start.x) });
         },
         onPointerUp: () => (drag.current = null),
         onPointerCancel: () => (drag.current = null),
+        onMouseDown: refuse,
+        onDragStart: refuse,
       }
     : {};
   const working = lessonScene ?? studentScene;
@@ -390,7 +395,7 @@ export function IllustrationView({
     <figure className="figure" ref={ref}>
       {working.title && <figcaption className="figure-title">{working.title}</figcaption>}
       <div
-        className={`figure-canvas${canTurn ? " is-turnable" : ""}`}
+        className={`figure-canvas${canTurn ? " is-turnable figure-turn" : ""}`}
         style={{ height }}
         title={canTurn ? t("Drag to turn the figure") : undefined}
         {...turnHandlers}

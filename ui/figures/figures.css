@@ -26,7 +26,20 @@
 .figure-canvas.is-turnable {
   cursor: grab;
   touch-action: none;
+}
+
+/* A figure the student turns by dragging: nothing in it is selected or dragged away, so the system's selection never
+   lies over it (Dinis, 2026-11-27); WebKit (the Mac app) needs the prefixed properties. */
+.figure-turn,
+.figure-turn * {
+  -webkit-user-select: none;
   user-select: none;
+  -webkit-user-drag: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.figure-turn ::selection {
+  background: transparent;
 }
 
 .figure-canvas.is-turnable:active {

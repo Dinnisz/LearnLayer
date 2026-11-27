@@ -11,6 +11,7 @@ import { GenericSolidBuilder } from "@core/illustrations/solidBuilder";
 import { Figure3DFraming } from "@core/illustrations/figure3DFraming";
 import { solidPartOpacity, sweepOpacity, sweepSeconds, type StepFigureHooks } from "@core/illustrations/figureSteps";
 import { useT } from "../i18n";
+import { beginTurn, continueTurn, refuse } from "./turnDrag";
 import "./figures.css";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
 
@@ -311,14 +312,15 @@ export function SolidCanvas({
     // Dragging turns the figure (Dinis, 2026-11-27): only the view, never what the figure shows. While a beat holds a
     // turn the drag is ignored; the student's turn is back when the beat lets go.
     const down = (event: PointerEvent) => {
-      if (turn.current !== null) return;
+      if (turn.current !== null || event.button !== 0) return;
       dragging = true;
       last = { x: event.clientX, y: event.clientY };
-      renderer.domElement.setPointerCapture(event.pointerId);
+      beginTurn(event, renderer.domElement);
       schedule();
     };
     const move = (event: PointerEvent) => {
       if (!dragging) return;
+      continueTurn(event);
       yaw += (event.clientX - last.x) * 0.01;
       studentYaw = yaw;
       pitch = Math.max(-1.2, Math.min(1.2, pitch + (event.clientY - last.y) * 0.01));
@@ -333,6 +335,8 @@ export function SolidCanvas({
     renderer.domElement.addEventListener("pointerdown", down);
     renderer.domElement.addEventListener("pointermove", move);
     renderer.domElement.addEventListener("pointerup", up);
+    renderer.domElement.addEventListener("mousedown", refuse);
+    renderer.domElement.addEventListener("dragstart", refuse);
     const resize = new ResizeObserver(() => {
       width = element.clientWidth || 420;
       renderer.setSize(width, height);
@@ -351,6 +355,8 @@ export function SolidCanvas({
       renderer.domElement.removeEventListener("pointerdown", down);
       renderer.domElement.removeEventListener("pointermove", move);
       renderer.domElement.removeEventListener("pointerup", up);
+      renderer.domElement.removeEventListener("mousedown", refuse);
+      renderer.domElement.removeEventListener("dragstart", refuse);
       visibility.disconnect();
       document.removeEventListener("visibilitychange", schedule);
       replaceBuilt.current = null;
@@ -366,7 +372,7 @@ export function SolidCanvas({
     <figure className="solid-figure">
       <div
         ref={holder}
-        className="solid-canvas"
+        className="solid-canvas figure-turn"
         style={{ height }}
         role="img"
         aria-label={caption ?? "3D"}

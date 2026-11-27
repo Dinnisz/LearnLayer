@@ -13,6 +13,7 @@ import {
 } from "@core/illustrations/spaceFigure";
 import { CircuitMerges } from "@core/illustrations/circuit";
 import { useT } from "../i18n";
+import { beginTurn, continueTurn, refuse } from "./turnDrag";
 import { measureText } from "./IllustrationView";
 import "./figures.css";
 
@@ -105,7 +106,7 @@ export function SpaceFigureView({
 
   return (
     <div
-      className={`space-figure${beatHolds ? "" : " is-turnable"}`}
+      className={`space-figure figure-turn${beatHolds ? "" : " is-turnable"}`}
       ref={holder}
       title={beatHolds ? undefined : t("Drag to turn the figure")}
     >
@@ -117,13 +118,14 @@ export function SpaceFigureView({
           role="img"
           aria-label={drawing.dots.map((dot) => dot.name).join(", ")}
           onPointerDown={(event) => {
-            if (beatHolds) return;
-            event.currentTarget.setPointerCapture(event.pointerId);
+            if (beatHolds || event.button !== 0) return;
+            beginTurn(event, event.currentTarget);
             dragStart.current = { x: event.clientX, y: event.clientY, ...own };
           }}
           onPointerMove={(event) => {
             const start = dragStart.current;
             if (!start) return;
+            continueTurn(event);
             setOwn({
               yaw: clamp(start.yaw - (event.clientX - start.x) / 250, yawRange),
               pitch: clamp(start.pitch + (event.clientY - start.y) / 250, pitchRange),
@@ -131,6 +133,8 @@ export function SpaceFigureView({
           }}
           onPointerUp={() => (dragStart.current = null)}
           onPointerCancel={() => (dragStart.current = null)}
+          onMouseDown={refuse}
+          onDragStart={refuse}
         >
           {drawing.section.length >= 3 && (
             <polygon
