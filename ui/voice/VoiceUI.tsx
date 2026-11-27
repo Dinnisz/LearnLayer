@@ -234,6 +234,7 @@ export function useVoiceTutor(session: QuestionSession | null) {
         spoken: ready.spoken,
       });
       const result = await speak(ready.spoken, {
+        language,
         signal: controller.signal,
         onLevel: (level) => update({ level }),
         onProgress: (through) => {
