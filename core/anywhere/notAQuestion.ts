@@ -40,7 +40,7 @@ export function endsAnnouncingFormula(text: string): boolean {
  * to explain, the student brings the whole question instead (Mac report 2026-11-23, A6).
  */
 export function saysQuestionCut(answer: string): boolean {
-  return /\b(?:enunciado|pergunta|quest[aã]o|texto|question|statement)\b[^.]{0,60}\b(?:cortad[oa]|incomplet[oa]|truncad[oa]|cut off|incomplete|truncated|is cut)\b/iu.test(
+  return /\b(?:enunciado|pergunta|quest[aã]o|texto|question|statement)\b[^.]{0,60}\b(?:cortad[oa]|incomplet[oa]|truncad[oa]|n[ãa]o\s+(?:est[áa]\s+)?vis[íi]vel|cut off|incomplete|truncated|is cut|not\s+(?:fully\s+)?visible)(?![\p{L}])/iu.test(
     answer,
   );
 }

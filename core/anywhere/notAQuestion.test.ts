@@ -53,6 +53,16 @@ describe("an answer saying the question came cut (Mac report 2026-11-23, A6)", (
       true,
     );
     expect(saysQuestionCut("The question is incomplete: the options are missing.")).toBe(true);
+    // Mat A 2026 item 12 read cut: the answer assumed deposits at the end of each year (1,483 %, not 1,375 %).
+    expect(
+      saysQuestionCut(
+        "Pressuposto (o enunciado completo não está visível): 25 depósitos anuais iguais, feitos no fim de cada ano.",
+      ),
+    ).toBe(true);
+    expect(saysQuestionCut("Assumption (the full statement is not visible): deposits at the end of each year.")).toBe(
+      true,
+    );
+    expect(saysQuestionCut("O ponto P não está visível na figura, mas a reta passa por ele.")).toBe(false);
     expect(saysQuestionCut("A função é crescente em [0, 3[.")).toBe(false);
     expect(saysQuestionCut("O texto refere um corte de energia.")).toBe(false);
   });
