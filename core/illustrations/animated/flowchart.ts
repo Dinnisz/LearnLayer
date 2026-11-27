@@ -3,7 +3,7 @@
 // parity). The picture is drawn from the same program that is run, so the lit box and the variable table always agree
 // with what the algorithm really does.
 
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import type { IllustrationParameter } from "../illustration";
 import { frames, slotLabels } from "./algorithms";
 import { Anim, FigureCanvas, Params, slider, type AnimatedIllustration } from "./figureCanvas";

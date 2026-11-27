@@ -2,7 +2,7 @@
 // of A, E, I, O as true or false, what the square says of the other three (true, false or undetermined), worked out by
 // the app from every way the regions can be empty, with or without the existential import.
 
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import { charLimit, wrapped } from "./argument";
 import { Anim, FigureCanvas, Params, slider, type AnimatedIllustration } from "./figureCanvas";
 import { kindLetters, type Kind } from "./syllogism";

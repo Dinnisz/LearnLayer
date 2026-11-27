@@ -13,7 +13,7 @@ import {
   PremadeFrame,
   type AnimatedIllustration,
 } from "./figureCanvas";
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import { pretty } from "./series";
 
 export interface Point {

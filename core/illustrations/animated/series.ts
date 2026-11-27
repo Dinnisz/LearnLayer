@@ -5,7 +5,7 @@
 import { evaluate, tryParseExpression, variables, type Expression } from "../../math/expression";
 import { formatG } from "../../math/printf";
 import { TemplateBuilder, type TemplateWords } from "../illustrationTemplate";
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import {
   Anim,
   expressionText,

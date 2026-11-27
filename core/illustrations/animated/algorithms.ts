@@ -3,7 +3,7 @@
 // (traverse, insert, delete), a stack and a queue, and a hash table with chaining. The app runs each algorithm itself.
 
 import type { PremadeValue } from "../premadeFigure";
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import { Anim, FigureCanvas, Params, type AnimatedIllustration } from "./figureCanvas";
 
 interface Point {

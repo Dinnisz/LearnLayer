@@ -58,17 +58,51 @@ function bracketList(text: string, start: number): string[] | null {
   return null;
 }
 
-/** F = (P, Q) or F = (P, Q, R), as written after "F(x, y, z) =" or "F =". */
+/** F = (P, Q) or F = (P, Q, R), as written after "F(x, y, z) =" or "F =", or as P i + Q j + R k. */
 export function statedField(text: string): string[] | null {
   const plain = plainMath(text);
   const head = /\b[FGv]\s*(?:\(\s*x\s*,\s*y(?:\s*,\s*z)?\s*\))?\s*=\s*\(/.exec(plain);
-  if (!head) return null;
-  const pieces = bracketList(plain, head.index + head[0].length);
+  const pieces = head ? bracketList(plain, head.index + head[0].length) : unitVectorField(plain);
   if (!pieces || pieces.length < 2 || pieces.length > 3) return null;
   for (let i = 0; i < pieces.length; i++) pieces[i] = products(pieces[i]!);
   const names = pieces.length === 3 ? ["x", "y", "z"] : ["x", "y"];
   for (const piece of pieces) if (!SafeFormula.make(piece, names)) return null;
   return pieces;
+}
+
+/** The components of F = P i + Q j + R k (the unit vectors with or without hats or arrows); a missing one is 0. */
+function unitVectorField(plain: string): string[] | null {
+  const head = /\b[FGv]\s*(?:\(\s*x\s*,\s*y(?:\s*,\s*z)?\s*\))?\s*=\s*/.exec(plain);
+  if (!head) return null;
+  const rest = plain
+    .slice(head.index + head[0].length)
+    .replace(/\\(?:hat|vec|mathbf|boldsymbol)\s*\{\s*([ijk])\s*\}/g, " $1 ")
+    .replace(/\\(?:hat|vec)\s+([ijk])/g, " $1 ")
+    .normalize("NFD")
+    .replace(/([ijk])[\u0302\u20d7]/g, "$1")
+    .replace(/[\u{1d422}\u{1d423}\u{1d424}]/gu, (c) => "ijk"[c.codePointAt(0)! - 0x1d422]!)
+    .normalize("NFC");
+  const end =
+    /[;]|[.](?:\s|$)|,\s*(?=[a-zà-ú]{2})|\s(?:e|and|sobre|atraves|através|through|across|onde|where|no|na|em|on|over|ao|along|ate|até)\s|$/iu.exec(
+      rest,
+    );
+  const expression = rest.slice(0, end?.index ?? rest.length).replace(/[\s,.:]+$/, "");
+  const marks = [...expression.matchAll(/(?<![a-wA-Z])([ijk])(?![a-z(])/g)];
+  if (marks.length < 2) return null;
+  const components: Record<string, string> = {};
+  let from = 0;
+  for (const mark of marks) {
+    const unit = mark[1]!;
+    if (components[unit] !== undefined) return null;
+    let coefficient = expression.slice(from, mark.index).trim().replace(/\*$/, "").trim();
+    if (/^[+-]?$/.test(coefficient)) coefficient += "1";
+    components[unit] = coefficient.replace(/^\+\s*/, "").replace(/^-\s+/, "-");
+    from = mark.index! + 1;
+  }
+  if (expression.slice(from).trim()) return null;
+  const three = components.k !== undefined || head[0].includes("z") || /z/.test(Object.values(components).join(" "));
+  const order = three ? ["i", "j", "k"] : ["i", "j"];
+  return order.map((unit) => components[unit] ?? "0");
 }
 
 /** ∮ P dx + Q dy written out, for Green. */
@@ -165,6 +199,183 @@ function statedChange(text: string): { x: string; y: string } | null {
 
 const containsAny = (text: string, words: string[]) => words.some((word) => text.includes(word));
 
+const NUMBER = String.raw`-?\d+(?:[.,]\d+)?`;
+const toNumber = (text: string) => Number(text.replace(",", "."));
+
+/** a ≤ name ≤ b, or [a, b] for name in a product of intervals. */
+function statedRange(plain: string, name: string): [number, number] | null {
+  const match = new RegExp(String.raw`(${NUMBER})\s*<=?\s*${name}\s*<=?\s*(${NUMBER})`).exec(plain);
+  if (match) return [toNumber(match[1]!), toNumber(match[2]!)];
+  return null;
+}
+
+/** [a, b] × [c, d] (× [e, f]) as written; plainMath turns × into "*". */
+function statedBox(plain: string): number[][] | null {
+  const interval = String.raw`\[\s*(${NUMBER})\s*[,;]\s*(${NUMBER})\s*\]`;
+  const three = new RegExp(`${interval}\\s*\\*\\s*${interval}\\s*\\*\\s*${interval}`).exec(plain);
+  if (three) return [0, 2, 4].map((i) => [toNumber(three[i + 1]!), toNumber(three[i + 2]!)]);
+  const cube = new RegExp(`${interval}\\s*\\^\\s*3`).exec(plain);
+  if (cube) return [0, 1, 2].map(() => [toNumber(cube[1]!), toNumber(cube[2]!)]);
+  const two = new RegExp(`${interval}\\s*\\*\\s*${interval}`).exec(plain);
+  if (two) return [0, 2].map((i) => [toNumber(two[i + 1]!), toNumber(two[i + 2]!)]);
+  return null;
+}
+
+/** z = f(x, y) written in the statement, as a formula, when f is c + k(x² + y²) or k√(x² + y²). */
+function statedGraph(plain: string): { kind: "paraboloid"; c: number; k: number } | { kind: "cone"; k: number } | null {
+  for (const match of plain.matchAll(
+    /\bz\s*=\s*([^,;=<>]+?)(?=\s*(?:[,;]|<|>|\.\s|\.?$|\s(?:e|and|com|with|no|na|para|for|entre|between|acima|abaixo|above|below|limitad|bounded|cortad|cut|sobre|over)\b))/g,
+  )) {
+    const formula = SafeFormula.make(products(match[1]!.replace(/√\s*\(/g, "sqrt(").replace(/(\d),(\d)/g, "$1.$2")), [
+      "x",
+      "y",
+    ]);
+    if (!formula) continue;
+    const f = (x: number, y: number) => formula.value({ x, y });
+    const c = f(0, 0);
+    const k = f(1, 0) - c;
+    if (![c, k].every(Number.isFinite) || Math.abs(k) < 1e-9) continue;
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+    if (
+      [
+        [0, 1, 1],
+        [2, 0, 4],
+        [1, 1, 2],
+        [-1.5, 0.5, 2.5],
+      ].every(([x, y, m]) => near(f(x!, y!), c + k * m!))
+    )
+      return { kind: "paraboloid", c: c + 0, k };
+    if (
+      near(c, 0) &&
+      [
+        [0, 1, 1],
+        [3, 4, 5],
+        [1, 1, Math.SQRT2],
+      ].every(([x, y, m]) => near(f(x!, y!), k * m!)) &&
+      k > 0
+    )
+      return { kind: "cone", k };
+  }
+  return null;
+}
+
+/** The plane z = h, z ≥ h or z ≤ h that cuts a graph, other than the graph itself. */
+function statedHeight(plain: string, folded: string): number | null {
+  const bound = new RegExp(String.raw`\bz\s*(?:<=|>=|<|>)\s*(${NUMBER})(?![\d.]|\s*[-+*/^]\s*[a-z(])`).exec(plain);
+  if (bound) return toNumber(bound[1]!);
+  const range = statedRange(plain, "z");
+  if (range) return Math.abs(range[0]) > Math.abs(range[1]) ? range[0] : range[1];
+  const plane = new RegExp(String.raw`(?:plano|plane)\s+z\s*=\s*(${NUMBER})(?![\d.]|\s*[-+*/^]\s*[a-z(])`).exec(plain);
+  if (plane) return toNumber(plane[1]!);
+  return /plano\s+(?:xy|xoy)\b|\bxy[- ]plane\b/.test(folded) ? 0 : null;
+}
+
+/** The plane x/a + y/b + z/c = 1 (or p x + q y + r z = d with p, q, r, d > 0) of a first-octant triangle. */
+function statedPlane(plain: string): { a: number; b: number; c: number } | null {
+  let formula: SafeFormula | null = null;
+  let d = NaN;
+  for (const match of products(plain).matchAll(/((?:[-+*/.\d ^]|(?<![a-z])[xyz](?![a-z]))+)=\s*(\d+(?:[.,]\d+)?)/g)) {
+    const left = match[1]!.trim().replace(/(\d)\s*([xyz])/g, "$1*$2");
+    if (!["x", "y", "z"].every((name) => left.includes(name))) continue;
+    formula = SafeFormula.make(left, ["x", "y", "z"]);
+    d = toNumber(match[2]!);
+    if (formula) break;
+  }
+  if (!formula || !(d > 0)) return null;
+  const g = (x: number, y: number, z: number) => formula.value({ x, y, z });
+  const [p, q, r] = [g(1, 0, 0), g(0, 1, 0), g(0, 0, 1)].map((v) => v - g(0, 0, 0));
+  if (Math.abs(g(0, 0, 0)) > 1e-12 || Math.abs(g(1, 2, 3) - (p! + 2 * q! + 3 * r!)) > 1e-9) return null;
+  if (!(p! > 0 && q! > 0 && r! > 0)) return null;
+  const round = (v: number) => Math.round(v * 1e6) / 1e6;
+  return { a: round(d / p!), b: round(d / q!), c: round(d / r!) };
+}
+
+/** A surface of space named in the statement, as the params of the surface figure; null when none is read. */
+export function statedSurface(text: string): Record<string, PremadeValue> | null {
+  const plain = plainMath(text);
+  const folded = fold(text);
+  const closedWords = containsAny(folded, [
+    "fechad",
+    "closed",
+    "solido",
+    "solid",
+    "limitad",
+    "bounded",
+    "tampa",
+    "inclui as bases",
+    "including the base",
+    "gauss",
+    "divergencia",
+    "divergence",
+  ]);
+  const sphere = sphereRadius(text);
+  if (sphere !== null) {
+    const half =
+      containsAny(folded, ["hemisferio", "hemisphere", "semiesfera", "superior", "upper"]) ||
+      /z\s*>=\s*0\b/.test(plain);
+    if (!half) return { surface: "sphere", r: sphere };
+    return { surface: "hemisphere", r: sphere, closed: closedWords ? 1 : 0 };
+  }
+  if (containsAny(folded, ["cilindro", "cylinder"])) {
+    const r = diskRadius(text);
+    const z = statedRange(plain, "z");
+    if (r !== null && z && z[1] > z[0])
+      return { surface: "cylinder", r, z0: z[0], h: z[1] - z[0], closed: closedWords ? 1 : 0 };
+  }
+  if (containsAny(folded, ["cubo", "cube", "caixa", "box", "paralelepipedo", "parallelepiped"])) {
+    const intervals = statedBox(plain);
+    const x = intervals?.[0] ?? statedRange(plain, "x");
+    const y = intervals?.[1] ?? statedRange(plain, "y");
+    const z = intervals?.[2] ?? statedRange(plain, "z");
+    if (x && y && z) return { surface: "box", x0: x[0], x1: x[1], y0: y[0], y1: y[1], z0: z[0], z1: z[1] };
+    const side = new RegExp(
+      String.raw`(?:lado|aresta|side|edge)\s*(?:de\s*|of\s*)?(?:comprimento\s*|length\s*)?(${NUMBER})`,
+    ).exec(folded);
+    const unit = containsAny(folded, ["cubo unitario", "unit cube"]);
+    if (side || unit) {
+      const a = side ? toNumber(side[1]!) : 1;
+      return { surface: "box", x0: 0, x1: a, y0: 0, y1: a, z0: 0, z1: a };
+    }
+  }
+  const graph = statedGraph(plain);
+  if (graph?.kind === "paraboloid") {
+    const bound = statedHeight(plain, folded) ?? (graph.k < 0 && graph.c > 0 ? 0 : null);
+    if (bound !== null) return { surface: "paraboloid", c: graph.c, k: graph.k, bound, closed: closedWords ? 1 : 0 };
+  }
+  if (graph?.kind === "cone") {
+    const h = statedHeight(plain, folded);
+    if (h !== null && h > 0) return { surface: "cone", k: graph.k, h, closed: closedWords ? 1 : 0 };
+  }
+  if (containsAny(folded, ["primeiro octante", "first octant", "triangul", "tetraedro", "tetrahedron"])) {
+    const plane = statedPlane(plain);
+    if (plane)
+      return {
+        surface: "triangle",
+        ...plane,
+        closed: containsAny(folded, ["tetraedro", "tetrahedron"]) || closedWords ? 1 : 0,
+      };
+  }
+  return null;
+}
+
+/** The region of a Green question that is not a circle: a rectangle or a triangle. */
+function statedRegion(text: string): Record<string, PremadeValue> | null {
+  const plain = plainMath(text);
+  const folded = fold(text);
+  const point = String.raw`\(\s*(${NUMBER})\s*[,;]\s*(${NUMBER})\s*\)`;
+  if (containsAny(folded, ["triangulo", "triangle"])) {
+    const points = [...plain.matchAll(new RegExp(point, "g"))].slice(0, 3);
+    if (points.length === 3)
+      return { region: "triangle", vertices: points.flatMap((m) => [toNumber(m[1]!), toNumber(m[2]!)]) };
+  }
+  const intervals = statedBox(plain);
+  const x = intervals?.length === 2 ? intervals[0] : statedRange(plain, "x");
+  const y = intervals?.length === 2 ? intervals[1] : statedRange(plain, "y");
+  if (x && y && containsAny(folded, ["retangul", "rectang", "quadrado", "square", "regiao", "region", "[", "<="]))
+    return { region: "rectangle", x0: x[0], x1: x[1], y0: y[0], y1: y[1] };
+  return null;
+}
+
 /** The app's figure for this statement, or null when nothing in it matches a figure exactly. */
 export function statementFigure(text: string): PremadeFigure | null {
   const folded = fold(text);
@@ -192,6 +403,22 @@ export function statementFigure(text: string): PremadeFigure | null {
         });
       }
     }
+    // Any other surface the figure knows, with the theorem the words name.
+    const surface = stokesWords || fluxWords ? statedSurface(text) : null;
+    if (surface) {
+      const gauss = containsAny(folded, ["gauss", "divergencia", "divergence"]);
+      const mode = stokesWords && !gauss ? "stokes" : gauss || surface.closed === 1 ? "gauss" : "flux";
+      const [P, Q, R] = field;
+      // Stokes is about the open surface and its edge, even when the words also name the plane that closes it.
+      return make("surfaceFlux", {
+        P: P!,
+        Q: Q!,
+        R: R!,
+        mode,
+        ...surface,
+        ...(mode === "stokes" ? { closed: 0 } : {}),
+      });
+    }
     // Any other field of space, when the question is about the field: its arrows, a field line, div and rot.
     if (
       stokesWords ||
@@ -213,12 +440,16 @@ export function statementFigure(text: string): PremadeFigure | null {
     }
   }
 
-  // Green on a circle centred at the origin.
+  // Green on a circle centred at the origin, a rectangle or a triangle.
   const plane = field?.length === 2 ? field : lineIntegral(text);
-  const circle = diskRadius(text);
-  if (plane && circle !== null && circle >= 0.25 && circle <= 4 && (folded.includes("green") || text.includes("∮"))) {
+  if (plane && (folded.includes("green") || text.includes("∮"))) {
     const clockwise = containsAny(folded, ["sentido horario", "clockwise", "sentido negativo"]);
-    return make("greenTheorem", { P: plane[0]!, Q: plane[1]!, radius: circle, orientation: clockwise ? -1 : 1 });
+    const orientation = clockwise ? -1 : 1;
+    const circle = diskRadius(text);
+    if (circle !== null && circle >= 0.25 && circle <= 4)
+      return make("greenTheorem", { P: plane[0]!, Q: plane[1]!, radius: circle, orientation });
+    const region = statedRegion(text);
+    if (region) return make("greenTheorem", { P: plane[0]!, Q: plane[1]!, ...region, orientation });
   }
 
   // A change of variables in a double integral.

@@ -6,7 +6,7 @@ import type { LewisBond } from "../lewisMolecule";
 
 import type { IllustrationParameter } from "../illustration";
 import { TemplateBuilder } from "../illustrationTemplate";
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import { growingPolyline, PlaneGeometry, polylineLength } from "./electromagnetism";
 import {
   Anim,

@@ -1,5 +1,5 @@
-import { greenIntegrals, theorem3DData } from "./animated/vectorTheorems";
-import { PlottedField } from "./animated/figureCanvas";
+import { greenResult, theorem3DData } from "./animated/vectorTheorems";
+import { surfaceFluxData } from "./animated/surfaceFlux";
 import { Params } from "./animated/figureCanvas";
 import { differentialData } from "./animated/differential";
 import type { PremadeFigure } from "./premadeFigure";
@@ -34,13 +34,7 @@ export function figureAnswerAgrees(figure: PremadeFigure | null, answer: string)
   if (["greenTheorem", "stokesTheorem", "gaussTheorem"].includes(figure.type)) {
     const params = new Params(figure);
     if (figure.type === "greenTheorem") {
-      const p = PlottedField.make(params.text("P")),
-        q = PlottedField.make(params.text("Q"));
-      measured =
-        p && q
-          ? (greenIntegrals(p, q, params.number("radius") ?? 1, (params.number("orientation") ?? 1) < 0 ? -1 : 1)
-              ?.boundary ?? null)
-          : null;
+      measured = greenResult(params)?.boundary ?? null;
     } else {
       const d = theorem3DData(params);
       measured = (figure.type === "gaussTheorem" ? d?.flux : d?.circulation) ?? null;
@@ -50,6 +44,16 @@ export function figureAnswerAgrees(figure: PremadeFigure | null, answer: string)
       figure.type === "gaussTheorem"
         ? /(?:fluxo|flux)\s*=\s*([-+\d.,π*/^() e]+)/iu
         : /(?:circulação|circulation)\s*=\s*([-+\d.,π*/^() e]+)/iu,
+    );
+  }
+  if (figure.type === "surfaceFlux") {
+    const d = surfaceFluxData(new Params(figure));
+    measured = d?.value ?? null;
+    given = labelledScalar(
+      answer,
+      d?.mode === "stokes"
+        ? /(?:circulação|circulation)\s*=\s*([-+\d.,π*/^() e]+)/iu
+        : /(?:fluxo|flux)\s*=\s*([-+\d.,π*/^() e]+)/iu,
     );
   }
   if (given === null || measured === null || !Number.isFinite(given)) return null;

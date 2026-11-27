@@ -4,7 +4,7 @@
 // function's asymptotes, sign and variation tables). The app works out every number it shows.
 
 import type { PremadeValue } from "../premadeFigure";
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import {
   Anim,
   FigureCanvas,

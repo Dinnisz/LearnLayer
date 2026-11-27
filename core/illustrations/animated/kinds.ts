@@ -3,7 +3,7 @@
 // Hund's rule, a polynomial divided by (x − a) column by column with the remainder P(a), and a derivation written
 // line by line. Every number is worked out by the app.
 
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import { TemplateWords } from "../illustrationTemplate";
 import { Anim, FigureCanvas, LabelBoard, Params, type AnimatedIllustration } from "./figureCanvas";
 

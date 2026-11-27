@@ -2,7 +2,7 @@
 
 > **Regra:** sempre que se mexer em explicações ou figuras, atualiza este documento no mesmo commit/PR: o que passou a existir, o que mudou e o que ainda falta.
 
-**Última atualização:** 2026-11-27 (branch `claude/project-thread-81jlns`: jacobiano e campo vetorial 3D).
+**Última atualização:** 2026-11-27 (branch `claude/project-thread-81jlns`: superfícies com campo, campos i/j/k e Green em retângulo e triângulo).
 
 Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Parcial** (existe, mas só cobre parte do tema), **Falta** (nada no código).
 
@@ -60,11 +60,14 @@ Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Pa
 | Gradiente, derivada direcional e Lagrange sobre curvas de nível | Feito | `core/illustrations/animated/differential.ts`, `figureCapabilities.ts` | e9385d4 | Sliders. Lagrange só marca gradientes paralelos quando a app o verifica. Capturas `01-*`. |
 | Plano tangente, derivadas parciais, cortes, pontos críticos e sela | Feito | `surfaceAnalysis.ts`, `solidBuilder.ts`, `ui/figures/SolidCanvas.tsx` | fc041aa | 3D carregado só quando preciso; classificação pela Hessiana. Capturas `02-*`. |
 | Teoremas de Green, Stokes e Gauss; rotacional e divergência | Feito | `core/illustrations/animated/vectorTheorems.ts` | 54674b5 | Com sliders; integrais de linha e de área calculados de forma independente. Capturas `03-*`. |
+| Green num retângulo ou num triângulo | Feito | `core/illustrations/animated/vectorTheorems.ts` (`greenPolygon`, `greenPolygonIntegrals`), `statementFigure.ts` | (este branch) | Lido de «[0, 2] × [0, 1]», «0 ≤ x ≤ 3, 0 ≤ y ≤ 2» ou «triângulo de vértices (0, 0), (1, 0) e (0, 1)», em qualquer ordem dos vértices; sentido horário invertido. Integral de linha nos lados e de área por triângulos, independentes; o polígono desenhado com setas no sentido. |
 | Figura de Stokes, Gauss, Green, campo 3D e jacobiano lida do próprio enunciado | Feito | `core/illustrations/statementFigure.ts`, `illustrationProvider.ts` | (este branch) | Correção do 5.2 (2026-11-27): F = (−3y+x, 3x+y, z) no disco x²+y² ≤ 1 em z = 0 saía como um círculo plano desenhado pelo modelo. Agora a app lê o campo, o disco ou a esfera, o plano z = kx e a normal do enunciado e mostra a sua figura sem chamar o modelo (e antes da cache, por isso um esboço guardado não volta), desde que bata com a resposta. A figura de Stokes/Gauss passou a ocupar o quadro qualquer que seja o raio, com a normal «n» e a fronteira «∂S» escritas. |
 | Figuras de várias variáveis ao lado dos passos | Feito | `figureTopic.ts`, `core/lesson/lessonFigure.ts` | 2b2d32a | |
 | Sliders e rótulos destas figuras na lição «Explica-me» | Feito | `core/lesson/lessonFigure2D.ts`, `core/lesson/mascotLessonProvider.ts` | e8e3b1c | Uma frase pode mexer num slider dentro do intervalo ou olhar para um rótulo. |
 | Jacobiano / mudança de variáveis (polares, x = u+v e y = u−v, elipse, ou x(u,v), y(u,v) quaisquer) | Feito | `core/illustrations/animated/jacobian.ts` (`jacobianMap`), `figureTopic.ts` (`wantsAppFigure`) | (este branch) | Reescrito do esboço do Gemini (`jacobiano.html`) como figura nativa: grelha (u, v) e retângulo à esquerda, grelha deformada e imagem do retângulo à direita, vetores ∂/∂u e ∂/∂v, paralelogramo, J e área ≈ \|J\|·Δu·Δv, ∬ f dx dy = ∬ f·\|J\| du dv. O J numérico é comparado com o exato nos mapas com nome; um mapa que dobra o retângulo não aparece. A mascote move u₀, v₀, Δu, Δv (e a, b da elipse). Pedido em perguntas com «jacobiano», «mudança de variáveis» ou coordenadas polares num integral duplo. |
 | Campos vetoriais 3D genéricos, div F e rot F num ponto, linha de campo | Feito | `core/illustrations/animated/field3D.ts` (`vectorField3D`), `figureTopic.ts` | (este branch) | Reescrito do esboço do Gemini (`campo-vetorial-3d.html`) no mesmo canvas 2D projetado do Stokes/Gauss (não em three.js, para ter os mesmos traços e rótulos): setas num cubo, mais compridas onde \|F\| é maior e mais apagadas atrás, linha de campo pelo ponto (RK4 nos dois sentidos), div F e rot F calculados pela app. Campos com nome (rotação, expansão, sela, (yz, xz, xy)) ou P, Q, R quaisquer. A câmara não roda sozinha: a mascote roda a vista (`view`) e move o ponto, a escala e a densidade. |
+| Stokes, fluxo e Gauss em paraboloide, hemisfério, esfera, cilindro, cone, cubo/caixa e triângulo do primeiro octante (e os sólidos fechados) | Feito | `core/illustrations/animated/surfaceFlux.ts` (`surfaceFlux`), `statementFigure.ts` | (este branch) | A superfície em arame no mesmo canvas projetado do Stokes/Gauss, a normal «n» (para cima numa superfície aberta, para fora numa fechada e no lado do cilindro), a fronteira «∂S» com o sentido (anti-horário vista de cima), o campo sobre a superfície e o resultado. Os dois integrais são calculados de forma independente (Stokes: circulação na fronteira e fluxo do rotacional; Gauss: fluxo para fora e integral de div F no sólido); se não baterem a 1 %, a figura não aparece (por exemplo um campo com singularidade dentro). Lida do enunciado (z = 4 − x² − y², z ≥ 0; o sólido limitado por z = x² + y² e z = 4; x² + y² + z² = 4, z ≥ 0; cilindro x² + y² = 1, 0 ≤ z ≤ 3; z = √(x² + y²); [0, 1] × [0, 1] × [0, 1] ou 0 ≤ x ≤ 2…; x + y + z = 1 ou 2x + y + z = 2 no primeiro octante ou tetraedro). Só a mascote roda a vista. |
+| Campos escritos como x i + y j + z k | Feito | `core/illustrations/statementFigure.ts` (`statedField`) | (este branch) | Com ou sem chapéu (î, ĵ, k̂), `\vec{i}`, `\hat{k}`; componentes em falta valem 0; o «i» de sin ou de pi não conta. |
 
 Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superfície, Green, Stokes, Gauss, molécula).
 
@@ -145,7 +148,7 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 
 ## Em curso / branches por juntar
 
-- `claude/project-thread-81jlns` (2026-11-27): jacobiano e campo vetorial 3D, por juntar ao `main`.
+- `claude/project-thread-81jlns` (2026-11-27): superfícies com campo (Stokes, fluxo, Gauss), campos i/j/k e Green em retângulo e triângulo, por juntar ao `main`. O jacobiano e o campo vetorial 3D já estão no `main`.
 - Nada mais por juntar. O branch `backup/mac-live-test-2-before-8` é uma cópia de segurança de 2026-11-21 e não foi juntado.
 
 ## O que falta (resumo)
@@ -155,7 +158,7 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 - Economia: nenhuma figura.
 
 **Parcial**
-- Cálculo 3, figuras 3D de Stokes e fluxo (passagem de 2026-11-27): com o campo escrito no enunciado, a app mostra sempre algo em 3D, mas só desenha a superfície quando é um disco centrado na origem num plano z = kx (Stokes) ou uma esfera centrada na origem (Gauss), com F da forma (−ay+bx, ax+by, bz). Paraboloide, hemisfério, cilindro, cone, cubo ou triângulo no espaço mostram o campo 3D com div e rot no ponto, sem a superfície nem a sua normal. Campos escritos como x i + y j + z k ainda não são lidos (fica o desenho do modelo). Green fora de uma circunferência (retângulo, triângulo) fica com o desenho plano do modelo, que é plano por natureza mas não é verificado.
+- Cálculo 3: superfícies fora da lista (toro, elipsoide, helicoide, superfícies dadas por parametrização r(u, v), paraboloides deslocados ou cortados por planos inclinados) e Green em regiões que não são círculo centrado na origem, retângulo ou triângulo ficam com o desenho do modelo.
 - Química: moléculas 3D só para H2O, NH3, CH4, CCl4, BF3 e CO2.
 - Física: circuitos só em esquema 2D (o 3D do Mac não foi portado).
 - Matemática: estatística só com barras e boxplot; ondas só a onda simples.

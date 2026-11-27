@@ -35,6 +35,7 @@ import { vectorTheoremFigures } from "./vectorTheorems";
 import { differentialFigures } from "./differential";
 import { jacobianFigures } from "./jacobian";
 import { field3DFigures } from "./field3D";
+import { surfaceFluxFigures } from "./surfaceFlux";
 import { Params } from "./figureCanvas";
 
 /** The animated premade types this port compiles. */
@@ -43,6 +44,7 @@ const compilers = {
   ...vectorTheoremFigures,
   ...jacobianFigures,
   ...field3DFigures,
+  ...surfaceFluxFigures,
   ...calculusFigures,
   ...seriesFigures,
   ...multivariableFigures,
@@ -111,6 +113,14 @@ export const animatedGallery: PremadeFigure[] = [
   sample("vectorField3D", '{"field":"expansion","x":0.5,"y":0.5,"z":0.5}'),
   sample("vectorField3D", '{"field":"saddle","x":1,"y":0.3,"z":0}'),
   sample("vectorField3D", '{"P":"y*z","Q":"x*z","R":"x*y","x":1,"y":1,"z":1}'),
+  sample("surfaceFlux", '{"field":"rotation","mode":"stokes","surface":"paraboloid","c":4,"k":-1,"bound":0}'),
+  sample("surfaceFlux", '{"field":"rotation","mode":"stokes","surface":"hemisphere","r":1}'),
+  sample("surfaceFlux", '{"field":"rotation","mode":"stokes","surface":"cone","k":1,"h":2}'),
+  sample("surfaceFlux", '{"P":"z","Q":"x","R":"y","mode":"stokes","surface":"triangle"}'),
+  sample("surfaceFlux", '{"field":"expansion","mode":"gauss","surface":"sphere","r":1}'),
+  sample("surfaceFlux", '{"P":"x^2","Q":"y^2","R":"z^2","mode":"gauss","surface":"box"}'),
+  sample("surfaceFlux", '{"field":"expansion","mode":"gauss","surface":"cylinder","r":1,"h":2,"closed":1}'),
+  sample("surfaceFlux", '{"P":"x","Q":"y","R":"0","mode":"flux","surface":"cylinder","r":1,"h":2}'),
   sample("limitApproach", '{"f": "(x^2-1)/(x-1)", "a": 1}'),
   sample("tangentLine", '{"f": "x^2/2", "a": 1, "xMin": -1, "xMax": 3}'),
   sample("taylorPolynomials", '{"function": "sin", "degrees": [1, 3, 5]}'),

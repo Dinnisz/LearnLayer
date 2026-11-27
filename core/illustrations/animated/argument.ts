@@ -4,7 +4,7 @@
 // whether it is also sound. The classic forms come with everyday examples in pt-PT.
 
 import type { IllustrationParameter } from "../illustration";
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import { choiceIndex } from "./flowchart";
 import { Anim, FigureCanvas, Params, slider, type AnimatedIllustration } from "./figureCanvas";
 import { Prop, type PropFormula } from "./logic";

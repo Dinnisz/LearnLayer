@@ -2,7 +2,7 @@
 // insertion by insertion (and walked in order, pre-order or post-order), a heap that sifts up and down, BFS, DFS and
 // Dijkstra on a small graph, and the growth of T(n). The app runs each structure itself.
 
-import { Premade, type PremadeValue } from "../premadeFigure";
+import { Premade, type PremadeValue } from "../premadeValue";
 import { frames, shownValue, slide, slotLabels } from "./algorithms";
 import { Anim, FigureCanvas, Params, PlottedFunction, PremadeFrame, type AnimatedIllustration } from "./figureCanvas";
 

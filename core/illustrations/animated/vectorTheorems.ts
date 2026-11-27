@@ -30,44 +30,162 @@ export function greenIntegrals(p: PlottedField, q: PlottedField, r: number, orie
     : null;
 }
 
+/** The polygon a Green figure is drawn on, counterclockwise: a rectangle from its bounds or a triangle from its
+ * vertices; null for a circle (the default) or a degenerate shape. */
+export function greenPolygon(params: Params): { x: number; y: number }[] | null {
+  const region = params.text("region");
+  let corners: { x: number; y: number }[];
+  if (region === "rectangle") {
+    const x0 = params.number("x0") ?? 0,
+      x1 = params.number("x1") ?? 1,
+      y0 = params.number("y0") ?? 0,
+      y1 = params.number("y1") ?? 1;
+    if (!(x1 > x0 && y1 > y0)) return null;
+    corners = [
+      { x: x0, y: y0 },
+      { x: x1, y: y0 },
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+    ];
+  } else if (region === "triangle") {
+    const v = params.numbers("vertices");
+    if (!v || v.length !== 6) return null;
+    corners = [0, 2, 4].map((i) => ({ x: v[i]!, y: v[i + 1]! }));
+  } else return null;
+  if (!corners.every((c) => Number.isFinite(c.x) && Number.isFinite(c.y) && Math.abs(c.x) <= 6 && Math.abs(c.y) <= 6))
+    return null;
+  const signed = corners.reduce((sum, c, i) => {
+    const d = corners[(i + 1) % corners.length]!;
+    return sum + (c.x * d.y - d.x * c.y) / 2;
+  }, 0);
+  if (!(Math.abs(signed) > 1e-6)) return null;
+  return signed > 0 ? corners : [...corners].reverse();
+}
+
+/** Independent boundary and area quadratures for Green on a convex polygon (counterclockwise). */
+export function greenPolygonIntegrals(
+  p: PlottedField,
+  q: PlottedField,
+  corners: { x: number; y: number }[],
+  orientation = 1,
+) {
+  let boundary = 0,
+    area = 0;
+  const n = 400;
+  for (let i = 0; i < corners.length; i++) {
+    const a = corners[i]!,
+      b = corners[(i + 1) % corners.length]!;
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n,
+        x = a.x + t * (b.x - a.x),
+        y = a.y + t * (b.y - a.y);
+      boundary += (p.value(x, y) * (b.x - a.x) + q.value(x, y) * (b.y - a.y)) / n;
+    }
+  }
+  // A fan of triangles from the first corner; each over (s, t) ∈ [0, 1]² by A + s(B − A) + s t (C − B).
+  const m = 64;
+  const first = corners[0]!;
+  for (let i = 1; i + 1 < corners.length; i++) {
+    const b = corners[i]!,
+      c = corners[i + 1]!;
+    const twice = Math.abs((b.x - first.x) * (c.y - first.y) - (c.x - first.x) * (b.y - first.y));
+    for (let j = 0; j < m; j++)
+      for (let k = 0; k < m; k++) {
+        const s = (j + 0.5) / m,
+          t = (k + 0.5) / m;
+        const x = first.x + s * (b.x - first.x) + s * t * (c.x - b.x),
+          y = first.y + s * (b.y - first.y) + s * t * (c.y - b.y);
+        const gp = gradient(p, x, y),
+          gq = gradient(q, x, y);
+        if (!gp || !gq) return null;
+        area += ((gq.x - gp.y) * s * twice) / (m * m);
+      }
+  }
+  return [boundary, area].every(Number.isFinite)
+    ? { boundary: orientation * boundary, area: orientation * area }
+    : null;
+}
+
+/** ∮ and ∬ of a Green figure, on its circle or its polygon. */
+export function greenResult(params: Params) {
+  const p = PlottedField.make(params.text("P")),
+    q = PlottedField.make(params.text("Q"));
+  if (!p || !q) return null;
+  const orientation = (params.number("orientation") ?? 1) < 0 ? -1 : 1;
+  if (params.has("region")) {
+    const corners = greenPolygon(params);
+    return corners ? greenPolygonIntegrals(p, q, corners, orientation) : null;
+  }
+  return greenIntegrals(p, q, params.number("radius") ?? 1, orientation);
+}
+
 export function greenTheorem(params: Params, title: string, language: string) {
   const p = PlottedField.make(params.text("P")),
     q = PlottedField.make(params.text("Q"));
   const r = params.number("radius") ?? 1,
     orientation = (params.number("orientation") ?? 1) < 0 ? -1 : 1;
   if (!p || !q) return null;
-  const result = greenIntegrals(p, q, r, orientation);
+  const corners = params.has("region") ? greenPolygon(params) : null;
+  if (params.has("region") && !corners) return null;
+  const result = greenResult(params);
   if (!result) return null;
   // A coarse numerical disagreement is not presented as a theorem verification.
   if (Math.abs(result.boundary - result.area) > 0.02 * Math.max(1, Math.abs(result.boundary))) return null;
-  const canvas = new FigureCanvas(language),
-    frame = PremadeFrame.equalScale(-4.5, 4.5, -4.5, 4.5);
+  const canvas = new FigureCanvas(language);
+  // A polygon is framed around itself and the origin; the circle keeps its fixed window.
+  const xs = corners ? [0, ...corners.map((c) => c.x)] : [-4.5, 4.5],
+    ys = corners ? [0, ...corners.map((c) => c.y)] : [-4.5, 4.5];
+  const pad = corners ? 0.25 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) : 0;
+  const lowX = Math.min(...xs) - pad,
+    highX = Math.max(...xs) + pad,
+    lowY = Math.min(...ys) - pad,
+    highY = Math.max(...ys) + pad;
+  const frame = PremadeFrame.equalScale(lowX, highX, lowY, highY);
   canvas.axes(frame);
-  const vectors = vectorSamples(p, q, -4, 4, -4, 4, 9, 7);
-  const max = Math.max(1, ...vectors.map((v) => Math.hypot(v.dx, v.dy)));
+  const vectors = corners
+    ? vectorSamples(p, q, lowX, highX, lowY, highY, 9, 7)
+    : vectorSamples(p, q, -4, 4, -4, 4, 9, 7);
+  const spacing = corners ? (highX - lowX) / 9 : 1;
+  const max = Math.max(1e-9, ...vectors.map((v) => Math.hypot(v.dx, v.dy)));
+  const scale = corners ? (0.6 * spacing) / max : 0.55 / Math.max(1, max);
   for (const v of vectors)
-    canvas.arrow(frame.x(v.x), frame.y(v.y), frame.x(v.x + (0.55 * v.dx) / max), frame.y(v.y + (0.55 * v.dy) / max), {
+    canvas.arrow(frame.x(v.x), frame.y(v.y), frame.x(v.x + scale * v.dx), frame.y(v.y + scale * v.dy), {
       color: "muted",
     });
-  for (let i = 0; i < 96; i++) {
-    const a = (i * 2 * Math.PI) / 96,
-      b = ((i + 1) * 2 * Math.PI) / 96;
-    canvas.line(
-      frame.x(r * Math.cos(a)),
-      frame.y(r * Math.sin(a)),
-      frame.x(r * Math.cos(b)),
-      frame.y(r * Math.sin(b)),
-      { color: "accent" },
-    );
+  if (corners) {
+    for (let i = 0; i < corners.length; i++) {
+      const a = corners[orientation > 0 ? i : (corners.length - i) % corners.length]!,
+        b = corners[orientation > 0 ? (i + 1) % corners.length : (corners.length - i - 1) % corners.length]!;
+      canvas.line(frame.x(a.x), frame.y(a.y), frame.x(b.x), frame.y(b.y), { color: "accent" });
+      const mx = (a.x + b.x) / 2,
+        my = (a.y + b.y) / 2,
+        length = Math.hypot(b.x - a.x, b.y - a.y);
+      const step = Math.min(0.35 * spacing, 0.2 * length) / length;
+      canvas.arrow(frame.x(mx), frame.y(my), frame.x(mx + step * (b.x - a.x)), frame.y(my + step * (b.y - a.y)), {
+        color: "second",
+      });
+    }
+  } else {
+    for (let i = 0; i < 96; i++) {
+      const a = (i * 2 * Math.PI) / 96,
+        b = ((i + 1) * 2 * Math.PI) / 96;
+      canvas.line(
+        frame.x(r * Math.cos(a)),
+        frame.y(r * Math.sin(a)),
+        frame.x(r * Math.cos(b)),
+        frame.y(r * Math.sin(b)),
+        { color: "accent" },
+      );
+    }
+    for (const t of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2])
+      canvas.arrow(
+        frame.x(r * Math.cos(t)),
+        frame.y(r * Math.sin(t)),
+        frame.x(r * Math.cos(t) - orientation * 0.35 * Math.sin(t)),
+        frame.y(r * Math.sin(t) + orientation * 0.35 * Math.cos(t)),
+        { color: "second" },
+      );
   }
-  for (const t of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2])
-    canvas.arrow(
-      frame.x(r * Math.cos(t)),
-      frame.y(r * Math.sin(t)),
-      frame.x(r * Math.cos(t) - orientation * 0.35 * Math.sin(t)),
-      frame.y(r * Math.sin(t) + orientation * 0.35 * Math.cos(t)),
-      { color: "second" },
-    );
   const gp = gradient(p, 0, 0),
     gq = gradient(q, 0, 0);
   if (!gp || !gq) return null;
@@ -79,16 +197,18 @@ export function greenTheorem(params: Params, title: string, language: string) {
     row: 1,
     color: "white",
   });
-  return canvas.illustration(title, 0, [
-    { name: "radius", label: "r", value: r, min: 0.25, max: 4 },
-    {
-      name: "orientation",
-      label: canvas.say("Orientação (− / +)", "Orientation (− / +)"),
-      value: orientation,
-      min: -1,
-      max: 1,
-    },
-  ]);
+  const orientationSlider = {
+    name: "orientation",
+    label: canvas.say("Orientação (− / +)", "Orientation (− / +)"),
+    value: orientation,
+    min: -1,
+    max: 1,
+  };
+  return canvas.illustration(
+    title,
+    0,
+    corners ? [orientationSlider] : [{ name: "radius", label: "r", value: r, min: 0.25, max: 4 }, orientationSlider],
+  );
 }
 
 /** Exact integrals for F=(-a y+b x, a x+b y, b z), a smooth field on all of R³. */

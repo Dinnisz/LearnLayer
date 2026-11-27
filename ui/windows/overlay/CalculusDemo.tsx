@@ -1,3 +1,4 @@
+import { statementFigure } from "@core/illustrations/statementFigure";
 import { useState } from "react";
 import { RewardDemo } from "./RewardDemo";
 import { moleculeOf } from "@core/illustrations/molecule";
@@ -52,6 +53,30 @@ export const exercises: { question: string; answer: string; figure: PremadeFigur
     figure: { type: "vectorField3D", params: { field: "product", x: 1, y: 1, z: 1 } },
   },
   {
+    question:
+      "Seja F = −y i + x j + z k. Usa o teorema de Stokes para calcular ∬ rot F · n dS sobre o paraboloide z = 4 − x² − y², z ≥ 0, orientado para cima.",
+    answer: "circulação = 8π ≈ 25,13: a fronteira é a circunferência x² + y² = 4 no plano z = 0.",
+    figure: statementFigure(
+      "Seja F = −y i + x j + z k. Usa o teorema de Stokes para calcular ∬ rot F · n dS sobre o paraboloide z = 4 − x² − y², z ≥ 0, orientado para cima.",
+    )!,
+  },
+  {
+    question:
+      "Pelo teorema da divergência, calcula o fluxo de F(x, y, z) = (x², y², z²) para fora do cubo [0, 1] × [0, 1] × [0, 1].",
+    answer: "fluxo = 3: div F = 2x + 2y + 2z, e o seu integral no cubo é 3.",
+    figure: statementFigure(
+      "Pelo teorema da divergência, calcula o fluxo de F(x, y, z) = (x², y², z²) para fora do cubo [0, 1] × [0, 1] × [0, 1].",
+    )!,
+  },
+  {
+    question:
+      "Usa o teorema de Green com F(x, y) = (−y, x) no triângulo de vértices (0, 0), (1, 0) e (0, 1), no sentido positivo.",
+    answer: "circulação = 1: ∬ (1 + 1) dA = 2 · ½.",
+    figure: statementFigure(
+      "Usa o teorema de Green com F(x, y) = (−y, x) no triângulo de vértices (0, 0), (1, 0) e (0, 1), no sentido positivo.",
+    )!,
+  },
+  {
     question: "Qual é a geometria molecular da água e o ângulo H–O–H?",
     answer: "Geometria angular, ângulo de referência 104,5°. Os dois pares não ligantes comprimem o ângulo.",
     figure: { type: "molecule3d", params: { formula: "H2O", angle: 104.5 } },
@@ -70,6 +95,9 @@ export function CalculusDemo() {
     "Gauss",
     "Jacobiano (polares)",
     "Campo vetorial 3D",
+    "Stokes no paraboloide",
+    "Gauss no cubo",
+    "Green no triângulo",
     "Moléculas 3D",
     "Blue e recompensas",
   ];

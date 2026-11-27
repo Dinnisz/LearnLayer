@@ -8,7 +8,7 @@ import { tryParseExpression, variables, evaluate, type Expression } from "../../
 import { formatF } from "../../math/printf";
 import type { Illustration, IllustrationElement, IllustrationParameter } from "../illustration";
 import { TemplateBuilder, TemplateWords } from "../illustrationTemplate";
-import { Premade, type PremadeFigure, type PremadeValue } from "../premadeFigure";
+import { Premade, type PremadeFigure, type PremadeValue } from "../premadeValue";
 
 /** Reading a figure's params as the Mac does: finite numbers, trimmed text, lists of numbers or objects. */
 export class Params {

@@ -2,7 +2,7 @@
 // figure), their validity found by trying every way the seven regions of three sets can be empty or not, and the
 // three-circle Venn diagram the method draws (universal premises shade, particular ones put a cross).
 
-import { Premade } from "../premadeFigure";
+import { Premade } from "../premadeValue";
 import { charLimit, wrapped } from "./argument";
 import { Anim, FigureCanvas, Params, slider, type AnimatedIllustration } from "./figureCanvas";
 import { integerParam } from "./loops";

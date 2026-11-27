@@ -4,7 +4,7 @@
 // inclusion–exclusion count. Every number is worked out by the app.
 
 import type { IllustrationParameter } from "../illustration";
-import { Premade, type PremadeValue } from "../premadeFigure";
+import { Premade, type PremadeValue } from "../premadeValue";
 import { Anim, FigureCanvas, Params, slider, type AnimatedIllustration } from "./figureCanvas";
 import { Teach } from "./heating";
 import { growingLine, type Point } from "./optics";
