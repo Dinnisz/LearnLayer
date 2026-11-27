@@ -21,7 +21,7 @@ import { createPortal } from "react-dom";
 import { failureMessage, offersUpgrade } from "@core/ai/modelClient";
 import { compactStageHeight, FitToHeight, stageFitFloor } from "./FitToHeight";
 import { cropLayout, questionScale, StageGeometry } from "./questionScale";
-import { ExplanationLayout } from "@core/problems/explanationLayout";
+import { sidePlacement, solutionGrid } from "./solutionGrid";
 import { LatexText, latexToUnicode } from "@core/math/latexText";
 import { quoteRects } from "./typesetUnderlines";
 import { springDuration, springEasing, Springs } from "../styles/springs";
@@ -2111,29 +2111,7 @@ function answerIsAbove(part: Part, columns: ReturnType<typeof solutionColumns>):
 }
 
 function columnsStyle(width: number, hasFigure: boolean, hasFormulas: boolean): React.CSSProperties | undefined {
-  if (width <= 0) return undefined;
-  const compactWindow = stageHeight() <= compactStageHeight;
-  const margin = StageGeometry.edge(compactWindow);
-  const windowWidth = width + 2 * margin;
-  const columns = ExplanationLayout.make({
-    windowWidth,
-    margin,
-    stackedWidth: width,
-    hasFigure,
-    compact: compactWindow,
-  });
-  if (columns.arrangement === "sideBySide" && columns.figureWidth !== null) {
-    return {
-      gridTemplateColumns: `${columns.textWidth}px ${columns.figureWidth}px`,
-      columnGap: columns.gutter,
-    };
-  }
-  if (!hasFigure && hasFormulas && windowWidth >= 1000) {
-    const side = Math.min(440, 0.34 * windowWidth);
-    const work = Math.min(720, width - side - 36);
-    return { gridTemplateColumns: `${work}px ${side}px`, columnGap: 36, justifyContent: "space-between" };
-  }
-  return undefined;
+  return solutionGrid(width, hasFigure, hasFormulas, stageHeight() <= compactStageHeight);
 }
 
 function SolutionView({ session }: { session: QuestionSession }) {
@@ -2235,6 +2213,21 @@ function SolutionView({ session }: { session: QuestionSession }) {
   // stage's top-right corner and the card ran under its graph (Mat A 2.1 at 980 pt, Codex report, P4).
   const wordsWidth = Number.parseFloat(String(columns.style?.gridTemplateColumns ?? "").split(" ")[0] ?? "");
   const compactSide = shortWindow && side && !stacked;
+  const sideContent = (
+    <>
+      {stacked && <SideFigures session={session} show="rest" />}
+      {formulas.length > 0 && (
+        <section className="stage-card stage-formulas-card">
+          <FormulaList formulas={formulas} />
+        </section>
+      )}
+      {side && !stacked && (
+        <section className="stage-card stage-figure-card">
+          <SideFigures session={session} />
+        </section>
+      )}
+    </>
+  );
   return (
     <FitToHeight floor={stageFitFloor(stageHeight())} onNatural={onNatural}>
       <div className="stage-panel stage-solution">
@@ -2299,23 +2292,19 @@ function SolutionView({ session }: { session: QuestionSession }) {
               </aside>
             )
           ) : (
-            (formulas.length > 0 || side) && (
+            (formulas.length > 0 || side) &&
+            (sidePlacement(columns.style) === "pinned" ? (
               // The formulas and the figure keep their column but not the work's scroll: drawn fixed where the
               // column is, they stay still while the steps scroll under the question (`FixedSide`).
-              <FixedSide label={t("Formulas")}>
-                {stacked && <SideFigures session={session} show="rest" />}
-                {formulas.length > 0 && (
-                  <section className="stage-card stage-formulas-card">
-                    <FormulaList formulas={formulas} />
-                  </section>
-                )}
-                {side && !stacked && (
-                  <section className="stage-card stage-figure-card">
-                    <SideFigures session={session} />
-                  </section>
-                )}
-              </FixedSide>
-            )
+              <FixedSide label={t("Formulas")}>{sideContent}</FixedSide>
+            ) : (
+              // One column (a window under 1000 pt with formulas and no figure, or a stacked figure): no right
+              // column to pin them in, so they follow the work. Fixed, they took the slot's whole width over the
+              // question (FQA 1.2 at 980 pt, Codex round 3, P10).
+              <aside className="stage-formulas stage-inline-side" aria-label={t("Formulas")}>
+                {sideContent}
+              </aside>
+            ))
           )}
         </div>
         {shortWindow && (formulas.length > 0 || side) && (
