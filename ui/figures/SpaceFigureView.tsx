@@ -2,6 +2,7 @@
 // draw Oxyz (x towards the reader, y right, z up). The student turns it by dragging, within limits; a lesson's beat may
 // turn it too, and it goes back to the student's view after; the line and plane come with the step that brings them in.
 
+import { useFigureRaise } from "../lesson/RaisedFigure";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   spaceDrawing,
@@ -44,6 +45,7 @@ export function SpaceFigureView({
    * stand out and the rest dims; the normal and the meeting point show only then. */
   highlight?: string | null;
 }) {
+  const raise = useFigureRaise();
   const lit = new Set(CircuitMerges.ids(highlight));
   const look = (part: string | undefined) => (lit.size === 0 ? "" : part && lit.has(part) ? " is-lit" : " is-dim");
   const holder = useRef<HTMLDivElement | null>(null);
@@ -80,10 +82,27 @@ export function SpaceFigureView({
   useEffect(() => {
     const element = holder.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.min(520, Math.floor(entry!.contentRect.width))));
+    // Raised to the middle of the screen (`RaisableFigure`), it fills its frame there.
+    const cap = raise.raised ? Math.min(raise.width, raise.height * 1.15) : 520;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.min(cap, Math.floor(entry!.contentRect.width))));
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [raise.raised, raise.width, raise.height]);
+
+  // Raised with no turn of the beat's own, it swings slowly either side of the view, to show its depth (the mascot's
+  // move; the student's view is back with the figure in its panel).
+  useEffect(() => {
+    if (!raise.spins || beatHolds) return;
+    const base = own;
+    const began = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      const t = (now - began) / 1000;
+      setTurn({ yaw: clamp(base.yaw + 0.4 * Math.sin(t * 0.55), yawRange), pitch: base.pitch });
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [raise.spins, beatHolds]);
 
   const height = width / 1.15;
   const drawing = useMemo(() => {

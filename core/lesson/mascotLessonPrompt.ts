@@ -1,26 +1,38 @@
 // Port of LearnLayer/Lesson/MascotLessonPrompt.swift @ ref 2026-11-04 (prompt v14): the mascot teaches from the
 // written solution on screen, line by line, in its own words, pointing at the solution's lines and at the question.
-// The texts come word for word from the Swift (core/prompts/swift/MascotLessonPrompt.json).
+// The user message comes word for word from the Swift (core/prompts/swift/MascotLessonPrompt.json); since 2026-11-27
+// the system prompt and the schema are this app's own version 15 (`mascotLessonPromptV15.ts`, docs/DECISOES.md).
 
 import { swiftSchema, swiftText, type JSONSchema } from "../prompts/swiftText";
 import type { TutorLanguage } from "../problems/solutionRequest";
+import { figureUseV15, lessonEnglishSwapsV15, lessonPromptV15, lessonSchemaV15 } from "./mascotLessonPromptV15";
 
 const text = (key: string, values?: Record<string, string>) => swiftText("MascotLessonPrompt", key, values);
 const prefix = (value: string, count: number) => Array.from(value).slice(0, count).join("");
 
-const englishSwaps: [string, string][] = Array.from({ length: 5 }, (_, pair) => [
-  text(`englishSwaps#${pair * 2}`),
-  text(`englishSwaps#${pair * 2 + 1}`),
-]);
-
-export const MascotLessonPrompt = {
+/** The Mac's v14 system prompt, as it was ported (kept for comparison and its tests). */
+export const MascotLessonPromptV14 = {
   version: text("version#0"),
-  maxTokens: 5000,
-
   system(language: TutorLanguage): string {
     const portuguese = text("portuguese#0");
     if (language !== "en") return portuguese;
-    return englishSwaps.reduce((prompt, [from, to]) => prompt.replaceAll(from, to), portuguese);
+    const swaps: [string, string][] = Array.from({ length: 5 }, (_, pair) => [
+      text(`englishSwaps#${pair * 2}`),
+      text(`englishSwaps#${pair * 2 + 1}`),
+    ]);
+    return swaps.reduce((prompt, [from, to]) => prompt.replaceAll(from, to), portuguese);
+  },
+  schema: swiftSchema("MascotLessonPrompt.schema") as JSONSchema,
+};
+
+export const MascotLessonPrompt = {
+  version: "15",
+  /** Six to ten beats of up to 34 words, with more shows each, need more room than v14's 5000. */
+  maxTokens: 8000,
+
+  system(language: TutorLanguage): string {
+    if (language !== "en") return lessonPromptV15;
+    return lessonEnglishSwapsV15.reduce((prompt, [from, to]) => prompt.replaceAll(from, to), lessonPromptV15);
   },
 
   user(options: {
@@ -60,8 +72,8 @@ export const MascotLessonPrompt = {
     }
     const shown = (options.work ?? "").trim();
     message += shown === "" ? text("shown#1") : text("shown#2") + prefix(shown, 8_000);
-    return message;
+    return figureUseV15(message);
   },
 
-  schema: swiftSchema("MascotLessonPrompt.schema") as JSONSchema,
+  schema: lessonSchemaV15,
 };

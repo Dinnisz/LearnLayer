@@ -3,6 +3,7 @@
 // (Dinis, 2026-11-27): only the mascot's lesson changes its parameter or the end of its shaded area, gliding there while
 // its beat is said and back to the exercise's values after it (`lessonGraph`); the car replays when it settles.
 
+import { useFigureRaise } from "../lesson/RaisedFigure";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LessonGraph } from "@core/lesson/lessonGraph";
 import { Graphs, type Graph } from "@core/illustrations/graph";
@@ -141,7 +142,7 @@ function curveKeyOf(graph: Graph, session: GraphControlling): string {
 export function CurveGraph({
   graph,
   session,
-  height = 260,
+  height: panelHeight = 260,
   ring = null,
   lesson = null,
 }: {
@@ -153,6 +154,9 @@ export function CurveGraph({
   /** What the lesson's beat being said sets on the curve; null is the exercise's own values (`lessonGraph`). */
   lesson?: LessonGraph | null;
 }) {
+  // Raised to the middle of the screen while a beat moves it (`RaisableFigure`), it fills its frame there.
+  const raise = useFigureRaise();
+  const height = raise.raised ? Math.max(panelHeight, raise.height) : panelHeight;
   const locale = useLanguage();
   const ref = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);

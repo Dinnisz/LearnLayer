@@ -62,6 +62,12 @@ export interface SpeakOptions {
   /** The voice's loudness now, 0…1, for the pill's waveform and the mascot. */
   onLevel?(level: number): void;
   signal?: AbortSignal;
+  /**
+   * The language of the whole explanation, when the caller knows it (a lesson's): every line is said in it. Without
+   * it, the line's own words decide, and a short English line with too few common words fell back to Portuguese and
+   * was read by the pt-PT voice (Dinis, 2026-11-27: «a voz em inglês não parece a Kokoro»).
+   */
+  language?: TutorLanguage;
 }
 
 export interface SpeakResult {
@@ -185,6 +191,16 @@ function kokoroClip(sentence: string): Promise<Uint8Array | null> {
   return pending;
 }
 
+/** Up to this many characters, a text is one Kokoro clip: pieced together sentence by sentence it sounded choppy. */
+const kokoroWholeClip = 320;
+
+/** The clips Kokoro says `spoken` in: the whole of a short text, else its sentences. */
+export function kokoroPieces(spoken: string): string[] {
+  const text = spoken.trim();
+  if (text === "") return [];
+  return Array.from(text).length <= kokoroWholeClip ? [text] : NarrationSentences.split(text);
+}
+
 /** Starts Kokoro now, so the first English sentence does not wait for the model to load (`KokoroSpeech.warm`). */
 export function warmEnglishVoice(): void {
   void kokoroAvailable().then((ready) => {
@@ -268,7 +284,7 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
   // Settings › General › Voice off: nothing is said, the text is shown for its reading time instead.
   if (readPreference("voiceEnabled") === "0")
     return { engine: "system", notice: null, spoken: SpokenText.forSpeech(text, SpeechPrice.flashModel), silent: true };
-  const language = tutorLanguage(text);
+  const language = options.language ?? tutorLanguage(text);
   const locale = TutorLanguage.locale(language);
   const premiumWanted = premiumVoiceEnabled();
   const engine =
@@ -317,8 +333,9 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
     };
   }
   if (language === "en" && (await kokoroAvailable())) {
-    // Kokoro Heart, sentence by sentence: every clip asked for at once (made in order), each played when it is in.
-    const sentences = NarrationSentences.split(spoken);
+    // Kokoro Heart: a lesson's line (one or two sentences) in one clip, so its intonation runs across it; a longer text
+    // sentence by sentence, every clip asked for at once (made in order), each played when it is in.
+    const sentences = kokoroPieces(spoken);
     const pending = sentences.map((sentence) => kokoroClip(sentence));
     let before = 0;
     let played = true;
@@ -379,14 +396,14 @@ export async function playClip(path: string, options: SpeakOptions = {}): Promis
  * (`VoiceTutorSession.prepareNarration`). In English every sentence in Kokoro (free); in pt-PT only the first
  * sentence of the paid voice, as on the Mac; nothing when the system voice speaks.
  */
-export async function prepareSpeech(text: string): Promise<void> {
+export async function prepareSpeech(text: string, known?: TutorLanguage): Promise<void> {
   if (readPreference("voiceEnabled") === "0" || usesMock()) return;
-  const language = tutorLanguage(text);
+  const language = known ?? tutorLanguage(text);
   const spoken = SpokenText.forSpeech(spokenSymbols(text, language), SpeechPrice.flashModel);
   const sentences = NarrationSentences.split(spoken);
   if (sentences.length === 0) return;
   if (language === "en") {
-    if (await kokoroAvailable()) for (const sentence of sentences) void kokoroClip(sentence);
+    if (await kokoroAvailable()) for (const piece of kokoroPieces(spoken)) void kokoroClip(piece);
     return;
   }
   if (SpeechPlaybackPlan.engine(await hasCredentials(), false, premiumVoiceEnabled()) === "openRouter")

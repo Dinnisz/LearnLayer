@@ -1,7 +1,7 @@
 // MascotLessonTests.swift, the decoding and guard cases: what the app accepts from the model before it plays a lesson.
 
 import { describe, expect, it } from "vitest";
-import { MascotLessonPrompt } from "./mascotLessonPrompt";
+import { MascotLessonPrompt, MascotLessonPromptV14 } from "./mascotLessonPrompt";
 import {
   CalcCheck,
   LessonStream,
@@ -178,7 +178,8 @@ describe("MascotLesson", () => {
 describe("MascotLessonPrompt", () => {
   it("forbids retelling and names Portugal's Portuguese", () => {
     const pt = MascotLessonPrompt.system("pt");
-    expect(MascotLessonPrompt.version).toBe("14");
+    expect(MascotLessonPrompt.version).toBe("15");
+    expect(MascotLessonPromptV14.version).toBe("14");
     expect(pt).toContain("European Portuguese (pt-PT)");
     expect(pt).toContain("TEACH THE WRITTEN SOLUTION, IN YOUR OWN WORDS");
     expect(pt).toContain('"step"');
@@ -212,5 +213,70 @@ describe("MascotLessonPrompt", () => {
     expect(tap).toContain("Explica-me");
     expect(tap).toContain("no written solution yet");
     expect(MascotLessonPrompt.schema["type"]).toBe("object");
+  });
+
+  it("v15 asks for a longer walk, an everyday picture, the step's exact part and the figure turned", () => {
+    const pt = MascotLessonPrompt.system("pt");
+    expect(pt).toContain("six to ten beats");
+    expect(pt).toContain('"analogy"');
+    expect(pt).toContain('"term"');
+    expect(pt).toContain('"yaw"');
+    const en = MascotLessonPrompt.system("en");
+    // Every Portuguese example of the prompt has its English swap: nothing Portuguese is left for an English lesson.
+    for (const word of [
+      "Repara",
+      "doze metros",
+      "diz-me",
+      "passo 1",
+      "num exemplo meu",
+      "duplicasse",
+      "vamos pensar",
+      "olha para isto",
+      "fosse zero",
+      "taxa de variação",
+    ])
+      expect(en).not.toContain(word);
+    const properties = (
+      MascotLessonPrompt.schema as {
+        properties: {
+          beats: { items: { properties: Record<string, { items?: { required?: string[] }; enum?: string[] }> } };
+        };
+      }
+    ).properties.beats.items.properties;
+    expect(properties["kind"]!.enum).toContain("analogy");
+    expect(properties["show"]!.items!.required).toEqual(expect.arrayContaining(["term", "yaw", "point"]));
+    const figured = MascotLessonPrompt.user({
+      doubt: null,
+      question: "Q",
+      options: {},
+      optionLetters: [],
+      subject: null,
+      work: "Step 1: x",
+      hasPicture: false,
+      figure3D: "the solid cone.",
+    });
+    expect(figured).toContain("in 3 to 5 beats");
+    expect(figured).not.toContain("usually 2 or 3 beats");
+  });
+
+  it("keeps a step's term and reads a v15 analogy beat", () => {
+    const lesson = MascotLessons.decode(
+      JSON.stringify({
+        angle: "a",
+        mistake: "m",
+        beats: [
+          {
+            kind: "analogy",
+            say: "A derivada é o velocímetro da curva.",
+            show: [{ op: "highlight", step: 2, term: "f'(x)", yaw: null, point: null }],
+            calc: null,
+            check: null,
+          },
+        ],
+        summary: null,
+      }),
+    );
+    expect(lesson.beats[0]!.kind).toBe("analogy");
+    expect(lesson.beats[0]!.show[0]!.term).toBe("f'(x)");
   });
 });

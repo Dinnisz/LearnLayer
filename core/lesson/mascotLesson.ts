@@ -29,6 +29,8 @@ export interface LessonShow {
   note?: string | null;
   /** A line of the written solution on screen, by its number (from 1). */
   step?: number | null;
+  /** With `step`: words or symbols copied from that line, lit inside it while the beat is said (prompt v15). */
+  term?: string | null;
   /** "statement", "graph" or "figure3d". */
   on?: string | null;
   point?: GraphPoint | null;
@@ -57,7 +59,7 @@ export interface LessonCheck {
 
 /** One spoken unit (one or two short sentences) and what is shown while it is said. */
 export interface LessonBeat {
-  /** "explain", "wrong", "check" or "play". */
+  /** "explain", "analogy", "wrong", "check" or "play". */
   kind: string;
   say: string;
   show: LessonShow[];
@@ -135,6 +137,7 @@ function decodeShow(value: unknown): LessonShow | null {
     box,
     note: asString(record["note"]),
     step: step === null ? null : Math.trunc(step),
+    term: asString(record["term"]),
     on: asString(record["on"]),
     point,
     mistake: asString(record["mistake"]),
@@ -177,15 +180,16 @@ export function decodeBeat(value: unknown): LessonBeat | null {
 export class LessonFailure extends Error {}
 
 export const MascotLessons = {
-  maximumBeats: 7,
-  maximumShowsPerBeat: 3,
+  /** Prompt v15 asks for six to ten beats; a long one said in two may make one or two more. */
+  maximumBeats: 12,
+  maximumShowsPerBeat: 4,
   /** A lesson shorter than this has no check. */
   minimumBeatsForCheck: 5,
   /** Fewer beats than this is a hollow reply; the provider asks again once. */
   minimumBeats: 3,
   maximumQuoteWords: 6,
-  /** A beat of more than this many words is said in two. */
-  longBeatWords: 30,
+  /** A beat of more than this many words is said in two (prompt v15 allows 34). */
+  longBeatWords: 40,
 
   decode(content: string): MascotLesson {
     const text = content.trim();

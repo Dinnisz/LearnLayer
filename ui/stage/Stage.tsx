@@ -51,6 +51,8 @@ import { GuideSpots } from "../lesson/guideSpot";
 import { AnswerLines, AnswerTextLayout, answerLineHasWords, joinArrows } from "@core/problems/answerTextLayout";
 import { PlaceholderMath } from "@core/problems/placeholderMath";
 import { LessonEvidence } from "@core/lesson/lessonEvidence";
+import { RaisableFigure } from "../lesson/RaisedFigure";
+import { lightTerm } from "../lesson/termHighlight";
 import { Variant } from "@core/problems/problemVariant";
 import { FastTranscriptionReader } from "@core/problems/fastTranscription";
 import type { ExamQuestion } from "@core/problems/questionDetector";
@@ -2423,6 +2425,20 @@ function useLessonMoves() {
   };
 }
 
+/**
+ * Which figure the beat being said raises to the middle of the screen (`RaisableFigure`, the Mac's Figure3DStage): the
+ * figure beside the steps when the beat shows its 3D figure or sets its sliders, the curve when it moves or rings it.
+ * `spins`: the beat asks for no turn of its own, so the raised figure swings slowly by itself.
+ */
+function useRaisedBeat() {
+  const state = useLessonState();
+  const shows = state?.shows ?? [];
+  const figure = state?.playing === true && (state.figure3D != null || shows.some((show) => show.on === "figure"));
+  const graph = state?.playing === true && !figure && shows.some((show) => show.on === "graph");
+  const spins = state?.figure3D?.yaw == null || !Number.isFinite(state.figure3D.yaw);
+  return { figure, graph, spins };
+}
+
 /** The right column's figures: the one beside the steps (or the drawing on its way), and the solution's curve. */
 function SideFigures({
   session,
@@ -2446,6 +2462,7 @@ function SideFigures({
   // pointing at figures, a step that adds nothing points at the figure as a whole.
   const guided = session.mascotFocusStep;
   const pointer = guided !== null && (questionPlan(session)?.pointer ?? false);
+  const raised = useRaisedBeat();
   // The 3D figure and the graph share one box of a fixed size, one at a time (QuestionPanel.figureBox).
   if (session.figureIsBoxed) {
     if (show === "rest") return session.showsIllustrationPanel ? <IllustrationPanel session={session} /> : null;
@@ -2456,44 +2473,59 @@ function SideFigures({
       </div>
     );
   }
+  const besideSteps = figure?.kind === "space" || figure?.kind === "drawing" || figure?.kind === "table";
   return (
     <div className={`stage-figures${show === "figure" ? " stage-figures-above" : ""}`}>
-      {show === "rest" ? null : figure?.kind === "drawing" &&
-        session.drawingIsBesideSteps &&
-        isFigure3D(figure.scene) ? (
-        // A solid or a circuit beside the steps is drawn by its own view, once.
-        <IllustrationPanel session={session} />
-      ) : figure?.kind === "table" ? (
-        <div className="stage-figure-fit">
-          {/* Drawn at its own size, often wider than the column: made smaller to fit, never larger. */}
-          <FitWidth>
-            <SignTableView table={figure.table} />
-          </FitWidth>
-        </div>
-      ) : figure?.kind === "space" ? (
-        <SpaceFigureView
-          figure={figure.figure}
-          step={session.figureStep}
-          highlight={lessonFigure3D?.highlight ?? spaceStepHighlight(session)}
-          yaw={moves.yaw}
-        />
-      ) : figure?.kind === "drawing" ? (
-        <IllustrationView
-          scene={figure.scene}
-          revealed={session.figureRevealed}
-          step={session.figureStep}
-          lesson={moves.figure2D(figure.scene.parameters ?? [])}
-          focus={guided === null ? null : { step: guided, text: session.stepText(guided), wholeFigure: pointer }}
-          bodySize={mascotSize}
-        />
-      ) : session.expectsFigure && !session.showsIllustrationPanel ? (
-        // The drawing on its way, or why it isn't there (the drawing's own item shows it otherwise).
-        <IllustrationPanel session={session} />
-      ) : null}
+      <RaisableFigure raise={raised.figure && show !== "rest"} spins={raised.spins}>
+        {show === "rest" ? null : figure?.kind === "drawing" &&
+          session.drawingIsBesideSteps &&
+          isFigure3D(figure.scene) ? (
+          // A solid or a circuit beside the steps is drawn by its own view, once.
+          <IllustrationPanel session={session} />
+        ) : figure?.kind === "table" ? (
+          <div className="stage-figure-fit">
+            {/* Drawn at its own size, often wider than the column: made smaller to fit, never larger. */}
+            <FitWidth>
+              <SignTableView table={figure.table} />
+            </FitWidth>
+          </div>
+        ) : figure?.kind === "space" ? (
+          <SpaceFigureView
+            figure={figure.figure}
+            step={session.figureStep}
+            highlight={lessonFigure3D?.highlight ?? spaceStepHighlight(session)}
+            yaw={moves.yaw}
+          />
+        ) : figure?.kind === "drawing" ? (
+          <IllustrationView
+            scene={figure.scene}
+            revealed={session.figureRevealed}
+            step={session.figureStep}
+            lesson={moves.figure2D(figure.scene.parameters ?? [])}
+            focus={guided === null ? null : { step: guided, text: session.stepText(guided), wholeFigure: pointer }}
+            bodySize={mascotSize}
+          />
+        ) : session.expectsFigure && !session.showsIllustrationPanel ? (
+          // The drawing on its way, or why it isn't there (the drawing's own item shows it otherwise).
+          <IllustrationPanel session={session} />
+        ) : null}
+      </RaisableFigure>
       {show !== "figure" && session.showsGraph && graph && session.hasGraph && (
-        <CurveGraph graph={graph} session={session} height={graphHeight} ring={lessonGraphRing} lesson={lessonMoves} />
+        <RaisableFigure raise={raised.graph} spins={false}>
+          <CurveGraph
+            graph={graph}
+            session={session}
+            height={graphHeight}
+            ring={lessonGraphRing}
+            lesson={lessonMoves}
+          />
+        </RaisableFigure>
       )}
-      {show !== "figure" && session.showsIllustrationPanel && <IllustrationPanel session={session} />}
+      {show !== "figure" && session.showsIllustrationPanel && (
+        <RaisableFigure raise={raised.figure && (!besideSteps || show === "rest")} spins={raised.spins}>
+          <IllustrationPanel session={session} />
+        </RaisableFigure>
+      )}
     </div>
   );
 }
@@ -2520,6 +2552,7 @@ function FigureBox({
   const t = useT();
   const lessonFigure3D = useLessonState()?.figure3D ?? null;
   const moves = useLessonMoves();
+  const raised = useRaisedBeat();
   const height = figureBoxHeight();
   const tabs = session.figureTabs;
   const active = session.activeFigureTab ?? "figure";
@@ -2551,29 +2584,31 @@ function FigureBox({
         </div>
       )}
       <div className="stage-figure-box-body" style={{ height }}>
-        {active === "graph" && graph ? (
-          <CurveGraph graph={graph} session={session} height={height} ring={graphRing} lesson={graphMoves} />
-        ) : figure?.kind === "space" ? (
-          <SpaceFigureView
-            figure={figure.figure}
-            step={session.figureStep}
-            highlight={lessonFigure3D?.highlight ?? spaceStepHighlight(session)}
-            yaw={moves.yaw}
-          />
-        ) : figure?.kind === "drawing" && !isFigure3D(figure.scene) ? (
-          <IllustrationView
-            scene={figure.scene}
-            revealed={session.figureRevealed}
-            step={session.figureStep}
-            lesson={moves.figure2D(figure.scene.parameters ?? [])}
-          />
-        ) : figure?.kind === "table" ? (
-          <FitWidth>
-            <SignTableView table={figure.table} />
-          </FitWidth>
-        ) : (
-          <IllustrationPanel session={session} height={height - FigureBoxSize.titleRoom} />
-        )}
+        <RaisableFigure raise={active === "graph" ? raised.graph || raised.figure : raised.figure} spins={raised.spins}>
+          {active === "graph" && graph ? (
+            <CurveGraph graph={graph} session={session} height={height} ring={graphRing} lesson={graphMoves} />
+          ) : figure?.kind === "space" ? (
+            <SpaceFigureView
+              figure={figure.figure}
+              step={session.figureStep}
+              highlight={lessonFigure3D?.highlight ?? spaceStepHighlight(session)}
+              yaw={moves.yaw}
+            />
+          ) : figure?.kind === "drawing" && !isFigure3D(figure.scene) ? (
+            <IllustrationView
+              scene={figure.scene}
+              revealed={session.figureRevealed}
+              step={session.figureStep}
+              lesson={moves.figure2D(figure.scene.parameters ?? [])}
+            />
+          ) : figure?.kind === "table" ? (
+            <FitWidth>
+              <SignTableView table={figure.table} />
+            </FitWidth>
+          ) : (
+            <IllustrationPanel session={session} height={height - FigureBoxSize.titleRoom} />
+          )}
+        </RaisableFigure>
       </div>
     </div>
   );
@@ -2788,6 +2823,11 @@ function StepCard({
   const lesson = useLessonState();
   const lit = lesson?.step === index;
   const pitfall = lesson?.pitfall?.step === index ? lesson.pitfall : null;
+  // The part of this line the beat talks about (prompt v15's "term"), lit in blue while the beat is said.
+  const term = lit ? (lesson?.shows.find((show) => show.step === index + 1 && show.term)?.term ?? null) : null;
+  const leadsTheBeat = lit && (lesson?.shows[0]?.step ?? null) === index + 1;
+  const article = useRef<HTMLElement>(null);
+  useStepEvidence(article, lit, leadsTheBeat, term, lesson?.beat ?? -1);
   const [pitfallOpen, setPitfallOpen] = useState(false);
   // SolutionOverview.row: the step the lesson teaches is open too; the one just come in, or the one the mascot is on,
   // has its number lit; while a lesson is on another step, this one is dimmed (all but its «Watch out» tag).
@@ -2808,6 +2848,7 @@ function StepCard({
   ].filter((name) => name !== "");
   return (
     <article
+      ref={article}
       className={classes.join(" ")}
       onMouseEnter={() => session.hover(index, true)}
       onMouseLeave={() => session.hover(index, false)}
@@ -2880,6 +2921,59 @@ function StepCard({
       </div>
     </article>
   );
+}
+
+/**
+ * What a lesson does to the step it is on (Dinis, 2026-11-27: «a resolução é pouco evidenciada»): the step comes into
+ * view in its column, the part of its line the beat names is lit (`lightTerm`, looked for again as its formula moves
+ * in), and, when the step is what the beat is mainly about, the mascot goes and waits beside it.
+ */
+function useStepEvidence(
+  article: React.RefObject<HTMLElement | null>,
+  lit: boolean,
+  leads: boolean,
+  term: string | null,
+  beat: number,
+) {
+  useEffect(() => {
+    const element = article.current;
+    if (!lit || !element) return;
+    element.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+  }, [article, lit, beat]);
+  useEffect(() => {
+    const element = article.current;
+    if (!lit || !term || !element) return;
+    lightTerm(element, term);
+    // The line may still be moving in (a morph) or typesetting: looked for again as it changes.
+    const observer = new MutationObserver(() => lightTerm(element, term));
+    observer.observe(element, { childList: true, subtree: true, characterData: true });
+    return () => {
+      observer.disconnect();
+      lightTerm(null, null);
+    };
+  }, [article, lit, term, beat]);
+  useLayoutEffect(() => {
+    const element = article.current;
+    if (!leads || !element) return;
+    const place = () => {
+      const box = element.getBoundingClientRect();
+      const half = mascotSize / 2;
+      // On the left of the step when there is room (the formulas and the figure are on its right), else on its right.
+      const x =
+        box.left - 14 - half >= half ? box.left - 14 - half : Math.min(box.right + 14 + half, window.innerWidth - half);
+      GuideSpots.setLesson({
+        x,
+        y: Math.min(Math.max(box.top + Math.min(box.height, 80) / 2, half), window.innerHeight - half),
+      });
+    };
+    // After the scroll into view has settled.
+    place();
+    const timer = window.setTimeout(place, 450);
+    return () => {
+      window.clearTimeout(timer);
+      GuideSpots.setLesson(null);
+    };
+  }, [article, leads, beat]);
 }
 
 /**

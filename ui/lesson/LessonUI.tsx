@@ -37,6 +37,7 @@ import { LessonFigure2DText } from "@core/lesson/lessonFigure2D";
 import { LessonGraphText } from "@core/lesson/lessonGraph";
 import { circuitHighlightPlan, solidStepPlan } from "@core/illustrations/figureSteps";
 import type { QuestionSession } from "@core/problems/questionSession";
+import type { TutorLanguage } from "@core/problems/solutionRequest";
 import { optionLinesOf, solutionWording, workContext } from "@core/voice/workContext";
 import { lessonProvider } from "../ai/solver";
 import { AnimatedMascot, stageMascotSize } from "../components/Mascot";
@@ -87,10 +88,24 @@ const noShows: readonly LessonShow[] = [];
 /** About the time it takes to read a line: when no voice can say it, the words stay that long. */
 const readingTime = (text: string) => Math.min(9_000, Math.max(1_800, Array.from(text).length * 55));
 
-const narrate: Narrate = async (text, onLevel, signal, onProgress) => {
+/** Says a lesson's lines, every one in the lesson's own language (never guessed again line by line). */
+const narrateIn =
+  (language: TutorLanguage): Narrate =>
+  async (text, onLevel, signal, onProgress) => {
+    await narrate(text, onLevel, signal, onProgress, language);
+  };
+
+const narrate = async (
+  text: string,
+  onLevel: (level: number) => void,
+  signal: AbortSignal,
+  onProgress?: (fraction: number, elapsed: number) => void,
+  language?: TutorLanguage,
+) => {
   // The voice began with its first word heard.
   let began: number | null = null;
   const result = await speak(text, {
+    ...(language ? { language } : {}),
     onLevel,
     signal,
     onProgress: (through, length) => {
@@ -219,7 +234,8 @@ export function useLessonControl(session: QuestionSession | null) {
   /** Each step on screen said while the mascot is on it and its data is underlined; a second press stops it. */
   const readSteps = useCallback(() => {
     if (!session) return;
-    const english = tutorLanguage(session.statementText).startsWith("en");
+    const language = tutorLanguage(session.statementText);
+    const english = language === "en";
     if (english) warmEnglishVoice();
     const hasFigure = session.solution?.figure != null;
     // The plan says whether the student learns from figures: then each step starts at the figure.
@@ -228,7 +244,7 @@ export function useLessonControl(session: QuestionSession | null) {
       const text = session.narratedStep(step, pointer, hasFigure, english);
       if (!text) return;
       setVoice({ speaking: true, level: 0 });
-      await narrate(text, (level) => setVoice({ speaking: true, level }), signal);
+      await narrate(text, (level) => setVoice({ speaking: true, level }), signal, undefined, language);
       setVoice({ speaking: false, level: 0 });
     });
   }, [session]);
@@ -236,18 +252,18 @@ export function useLessonControl(session: QuestionSession | null) {
   const start = useCallback(() => {
     if (!session?.part) return;
     stop();
+    const request = lessonRequest(session);
     // Kokoro loads while the lesson is asked for, so its first English sentence does not wait (KokoroSpeech.warm).
-    if (tutorLanguage(session.statementText) === "en") warmEnglishVoice();
+    if (request.language === "en") warmEnglishVoice();
     const next = new LessonPlayer();
     const cards = session.part.cards ?? [];
     next.morphStages = (from, to) => EquationMorph.stages(cards[from]?.latex ?? "", cards[to]?.latex ?? "");
     next.answerStep = cards.length > 0 ? cards.length - 1 : null;
     next.voiceIsOn = voiceEnabled();
     next.figureForBeat = figurePicker(session);
-    next.prepare = (text) => void prepareSpeech(text);
+    next.prepare = (text) => void prepareSpeech(text, request.language);
     current.current = next;
     setPlayer(next);
-    const request = lessonRequest(session);
     void (async () => {
       const feed = lessonProvider().feed(request);
       while (feed.beats.length === 0 && !feed.isFinished && !next.stopped) await feed.changed();
@@ -261,7 +277,7 @@ export function useLessonControl(session: QuestionSession | null) {
         readSteps();
         return;
       }
-      await next.play(feed, narrate);
+      await next.play(feed, narrateIn(request.language));
       if (current.current === next) {
         current.current = null;
         setPlayer(null);
