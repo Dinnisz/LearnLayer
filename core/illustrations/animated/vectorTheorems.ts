@@ -125,10 +125,11 @@ function spatialTheorem(gauss: boolean) {
     const { a, b, r, tilt, orientation } = d;
     const canvas = new FigureCanvas(language),
       projection = new Projection3D(-0.5, 0.5),
-      k = 0.58;
+      // The surface fills the picture whatever its radius (the axes go a little past it).
+      k = 1.6 / r;
     const point = (x: number, y: number, z: number) => {
       const p = projection.project(x, y, z);
-      return { x: 5 + k * p.x, y: 2.8 + k * p.y };
+      return { x: 5 + k * p.x, y: 2.45 + k * p.y };
     };
     const line = (p: number[], q: number[], color: string, arrow = false) => {
       const u = point(p[0]!, p[1]!, p[2]!),
@@ -142,7 +143,7 @@ function spatialTheorem(gauss: boolean) {
       [2, "z"],
     ] as const) {
       const end = [0, 0, 0];
-      end[axis] = 3.5;
+      end[axis] = 1.5 * r;
       line([0, 0, 0], end, "muted", true);
       const p = point(...(end as [number, number, number]));
       canvas.labelBeside(name, p.x, p.y, { color: "white" });
@@ -183,21 +184,34 @@ function spatialTheorem(gauss: boolean) {
         z = gauss ? 0 : tilt * x;
       const f = [-a * y + b * x, a * x + b * y, b * z],
         norm = Math.max(1, Math.hypot(...f));
-      line([x, y, z], [x + (f[0]! / norm) * 0.7, y + (f[1]! / norm) * 0.7, z + (f[2]! / norm) * 0.7], "accent", true);
+      line(
+        [x, y, z],
+        [x + (f[0]! / norm) * 0.7 * r, y + (f[1]! / norm) * 0.7 * r, z + (f[2]! / norm) * 0.7 * r],
+        "accent",
+        true,
+      );
       if (!gauss)
         line(
           [x, y, z],
           [
-            x - orientation * 0.3 * Math.sin(t),
-            y + orientation * 0.3 * Math.cos(t),
-            z - orientation * tilt * 0.3 * Math.sin(t),
+            x - orientation * 0.3 * r * Math.sin(t),
+            y + orientation * 0.3 * r * Math.cos(t),
+            z - orientation * tilt * 0.3 * r * Math.sin(t),
           ],
           "second",
           true,
         );
       if (gauss && i % 2 === 0) line([x, y, z], [x * 1.18, y * 1.18, 0], "second", true);
     }
-    if (!gauss) line([0, 0, 0], [-tilt * orientation, 0, orientation], "second", true);
+    if (!gauss) {
+      // The normal the orientation follows, and the names of the surface and its boundary.
+      const normal: [number, number, number] = [-tilt * orientation * r, 0, orientation * r];
+      line([0, 0, 0], normal, "second", true);
+      const tip = point(...normal);
+      canvas.labelBeside("n", tip.x, tip.y, { color: "second" });
+      const rim = point(r * Math.cos(-2.2), r * Math.sin(-2.2), tilt * r * Math.cos(-2.2));
+      canvas.labelBeside("∂S", rim.x, rim.y, { color: "accent" });
+    }
     canvas.caption(
       gauss
         ? `∯ F·n dS = ∭ div F dV = ${canvas.number(d.flux)}`

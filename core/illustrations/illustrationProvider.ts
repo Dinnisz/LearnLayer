@@ -20,6 +20,7 @@ import { applyingPremadeFigure, decodePremade, PremadeFigures } from "./premadeF
 import { checkableSolid, fixedVolumes, GenericSolids, SolidCheck, solidOf } from "./solid";
 import { formatG } from "../math/printf";
 import { plottingAuxiliarySum } from "./auxiliarySum";
+import { statementFigure } from "./statementFigure";
 
 export class IllustrationFailure extends Error {
   constructor() {
@@ -182,6 +183,18 @@ export class IllustrationProvider {
   }): Promise<Illustration> {
     const { groupText, part, figure, language } = options;
     const topicText = options.topicText ?? groupText;
+    // A vector-calculus figure the app reads from the statement itself: no model call, and never a flat sketch in its
+    // place (before the cache, so a sketch saved earlier is not shown again).
+    const local = statementFigure(topicText);
+    if (local && figureAnswerAgrees(local, part.answer.text) !== false) {
+      const prepared = prepareFigure(
+        { title: "", width: 10, height: 6, elements: [], premade: local },
+        language,
+        true,
+        true,
+      );
+      if (prepared.outcome === "premade") return prepared.illustration;
+    }
     const circuitImages = isCircuit(topicText) ? (options.images ?? []) : [];
     const key = await IllustrationProvider.key(groupText, part.label, part.answer.text, language);
     const fetched = await this.services.cache.script(key, async () => {
