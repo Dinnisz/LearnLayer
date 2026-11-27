@@ -3,6 +3,7 @@
 import { siteBase, sitePage, type Environment } from "../ai/aiGateway";
 import {
   BackendFailure,
+  credits,
   nearestWindow,
   type AccountSnapshot,
   type AuthTokens,
@@ -371,6 +372,23 @@ export function planMonthlyCredits(plans: readonly PlanOffer[], planID: string):
   return plans.find((plan) => plan.id === "free")?.monthlyCreditLimit ?? PlanDefaults.freeMonthlyCredits;
 }
 
+/**
+ * The month's credits the server holds this account to: its credit window, else the cost limit `/v1/me` sends with
+ * the usage (what `quotaCode` refuses past), and only with neither the plan's offer. The test Worker sends no windows,
+ * and the Plus default of 700 was shown while the server let answers through up to its own limit: «1144 of 700», and
+ * answers still came (Codex report, P2).
+ */
+export function monthlyAllowance(
+  usage: AccountSnapshot["usage"] | undefined,
+  plans: readonly PlanOffer[],
+  planID: string,
+) {
+  const window = usage?.monthly?.limitUsdMicros;
+  if (window && window > 0) return credits(window);
+  if (usage && usage.monthlyCostLimitUsdMicros > 0) return credits(usage.monthlyCostLimitUsdMicros);
+  return planMonthlyCredits(plans, planID);
+}
+
 /** The banner when a credit window is spent (AccountModel.swift `refresh`), else null. */
 export function usageBanner(usage: AccountSnapshot["usage"]): string | null {
   const nearest = nearestWindow(usage);
@@ -381,6 +399,9 @@ export function usageBanner(usage: AccountSnapshot["usage"]): string | null {
     return "You’ve used this month’s credits. Upgrade to keep going.";
   }
   // An older server without credit windows.
-  const spent = usage.monthlyRequests >= usage.monthlyLimit || usage.dailyRequests >= usage.dailyLimit;
+  const spent =
+    usage.monthlyRequests >= usage.monthlyLimit ||
+    usage.dailyRequests >= usage.dailyLimit ||
+    (usage.monthlyCostLimitUsdMicros > 0 && usage.monthlyCostUsdMicros >= usage.monthlyCostLimitUsdMicros);
   return spent ? "You’ve used this month’s credits. Upgrade to keep going." : null;
 }

@@ -1,7 +1,7 @@
 // Port of LearnLayer/Settings/PlanSettingsTab.swift @ ref 2026-11-04
 
 import { useEffect } from "react";
-import { PlanDefaults, planMonthlyCredits } from "@core/account/accountModel";
+import { monthlyAllowance, PlanDefaults } from "@core/account/accountModel";
 import { credits, nearestWindow } from "@core/ai/backendClient";
 import { useAccount } from "../../../account/accountStore";
 import {
@@ -40,10 +40,9 @@ export function PlanPane() {
   const usage = state.snapshot?.usage;
   const nearest = usage ? nearestWindow(usage) : null;
   const used = nearest ? credits(nearest.used) : credits(usage?.monthlyCostUsdMicros ?? 0);
-  // With no limit from the server, the plan's own allowance (`planMonthlyCredits`).
-  const planCredits = planMonthlyCredits(state.plans, planID);
-  const allowance = nearest ? credits(nearest.limit) : planCredits;
-  const monthlyCredits = usage?.monthly?.limitUsdMicros ? credits(usage.monthly.limitUsdMicros) : planCredits;
+  // The server's own limit (`monthlyAllowance`); the plan's offer only when it sends none.
+  const monthlyCredits = monthlyAllowance(usage, state.plans, planID);
+  const allowance = nearest ? credits(nearest.limit) : monthlyCredits;
   const usedLine =
     nearest?.name === "day"
       ? "%lld of %lld credits used today"

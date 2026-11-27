@@ -16,6 +16,7 @@ import {
   consentToAsk,
   planKey,
   PlanDefaults,
+  monthlyAllowance,
   planMonthlyCredits,
   usageBanner,
   type Preferences,
@@ -477,5 +478,36 @@ describe("the plan's monthly credits when the server sends no limit", () => {
     expect(planMonthlyCredits([], "pro")).toBe(PlanDefaults.proMonthlyCredits);
     expect(planMonthlyCredits([offer("plus", null)], "plus")).toBe(PlanDefaults.paidMonthlyCredits);
     expect(planMonthlyCredits([], "free")).toBe(PlanDefaults.freeMonthlyCredits);
+  });
+});
+
+describe("the month's allowance against a server with no credit windows (Codex report, P2)", () => {
+  const usage = {
+    dailyRequests: 3,
+    dailyLimit: 2000,
+    monthlyRequests: 120,
+    monthlyLimit: 5000,
+    monthlyCostUsdMicros: 11_440_000,
+    monthlyCostLimitUsdMicros: 50_000_000,
+    resetsDailyAt: new Date(),
+    resetsMonthlyAt: new Date(),
+  };
+
+  it("is the cost limit /v1/me sends, not the Plus default of 700", () => {
+    expect(monthlyAllowance(usage, [], "plus")).toBe(5000);
+    expect(usageBanner(usage)).toBeNull();
+  });
+
+  it("is spent when the month's cost reaches that limit", () => {
+    expect(usageBanner({ ...usage, monthlyCostUsdMicros: 50_000_000 })).toBe(
+      "You’ve used this month’s credits. Upgrade to keep going.",
+    );
+  });
+
+  it("falls back to the plan's offer only when the server sends no limit", () => {
+    expect(monthlyAllowance({ ...usage, monthlyCostLimitUsdMicros: 0 }, [], "plus")).toBe(
+      PlanDefaults.paidMonthlyCredits,
+    );
+    expect(monthlyAllowance(undefined, [], "free")).toBe(PlanDefaults.freeMonthlyCredits);
   });
 });
