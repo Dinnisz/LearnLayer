@@ -447,6 +447,8 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
   const [workHeight, setWorkHeight] = useState(0);
   const measuredWork = useCallback((height: number) => setWorkHeight(Math.round(height)), []);
   const panelHeight = useMemo(() => ({ height: workHeight, measured: measuredWork }), [workHeight, measuredWork]);
+  const [fixedSideLeft, setFixedSideLeft] = useState<number | null>(null);
+  const fixedSideEdge = useMemo(() => ({ left: fixedSideLeft, set: setFixedSideLeft }), [fixedSideLeft]);
 
   const mode = session?.mode ?? null;
   const showsLesson = mode === "solution" && session?.part != null && session.state.kind === "ready";
@@ -472,97 +474,101 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
 
   return (
     <PanelHeight.Provider value={panelHeight}>
-      <LessonContext.Provider value={{ state: lesson.state, player: lesson.player, toggle: lesson.toggle }}>
-        <VoiceContext.Provider value={voice.state}>
-          <TalkContext.Provider value={{ begin: () => void voice.begin(), end: () => void voice.end() }}>
-            <div
-              ref={stageRef}
-              className="stage"
-              style={{ "--stage-scale": stageScale } as React.CSSProperties}
-              role="dialog"
-              aria-modal="true"
-              aria-label={t("What do you want to do?")}
-              onMouseDown={(event) => event.target === event.currentTarget && close()}
-            >
+      <FixedSideEdge.Provider value={fixedSideEdge}>
+        <LessonContext.Provider value={{ state: lesson.state, player: lesson.player, toggle: lesson.toggle }}>
+          <VoiceContext.Provider value={voice.state}>
+            <TalkContext.Provider value={{ begin: () => void voice.begin(), end: () => void voice.end() }}>
               <div
-                className={`stage-column${compact ? " stage-compact" : ""}`}
-                style={extrasAtSide ? { width: `min(1272px, calc(100% - ${sideWidth + 36}px))` } : undefined}
+                ref={stageRef}
+                className="stage"
+                style={{ "--stage-scale": stageScale } as React.CSSProperties}
+                role="dialog"
+                aria-modal="true"
+                aria-label={t("What do you want to do?")}
+                onMouseDown={(event) => event.target === event.currentTarget && close()}
               >
-                {/* A similar question is drawn where the exam's was; the exam's waits, hidden (`VariantStage`). */}
-                {mode === "variant" && session && <VariantHeader session={session} />}
-                {/* A click on the compact question opens it to its reading size, and back (`toggleQuestion`). */}
-                <div className={`stage-question-toggle${mode === "variant" ? " away" : ""}`} onClick={toggleQuestion}>
-                  {source.kind === "pdf" ? (
-                    <QuestionCrop
-                      document={source.document}
-                      opened={source.opened}
-                      page={prepared?.page ?? null}
-                      session={session}
-                      compact={compact}
+                <div
+                  className={`stage-column${compact ? " stage-compact" : ""}`}
+                  style={extrasAtSide ? { width: `min(1272px, calc(100% - ${sideWidth + 36}px))` } : undefined}
+                >
+                  {/* A similar question is drawn where the exam's was; the exam's waits, hidden (`VariantStage`). */}
+                  {mode === "variant" && session && <VariantHeader session={session} />}
+                  {/* A click on the compact question opens it to its reading size, and back (`toggleQuestion`). */}
+                  <div className={`stage-question-toggle${mode === "variant" ? " away" : ""}`} onClick={toggleQuestion}>
+                    {source.kind === "pdf" ? (
+                      <QuestionCrop
+                        document={source.document}
+                        opened={source.opened}
+                        page={prepared?.page ?? null}
+                        session={session}
+                        compact={compact}
+                      />
+                    ) : (
+                      <ScreenQuestionView source={source} session={session} compact={compact} />
+                    )}
+                  </div>
+                  {session === null || mode === null ? (
+                    <Menu
+                      onChoose={choose}
+                      onAsk={() => (session ? session.startAsking() : (pendingChoice.current = "followUp"))}
                     />
                   ) : (
-                    <ScreenQuestionView source={source} session={session} compact={compact} />
+                    // The work scrolls under the question, which stays where it is (the Mac: only the steps scroll), and
+                    // the ask field and the actions stay under it, never scrolled away (QuestionOverlay's footer).
+                    <>
+                      <div className="stage-work-frame">
+                        <div ref={setHeadSlot} className="stage-work-head" />
+                        <div className="stage-work">
+                          <ActionsSlot.Provider value={actionsSlot}>
+                            <WorkHeadSlot.Provider value={headSlot}>
+                              <AnswerLanguageProvider language={answerInterfaceLanguage(session.question.groupText)}>
+                                <ModeView session={session} extrasAtSide={extrasAtSide} />
+                              </AnswerLanguageProvider>
+                            </WorkHeadSlot.Provider>
+                          </ActionsSlot.Provider>
+                        </div>
+                        <ScrollCue stage={stageRef} />
+                      </div>
+                      <div ref={setActionsSlot} className="stage-footer" />
+                    </>
                   )}
                 </div>
-                {session === null || mode === null ? (
-                  <Menu
-                    onChoose={choose}
-                    onAsk={() => (session ? session.startAsking() : (pendingChoice.current = "followUp"))}
-                  />
-                ) : (
-                  // The work scrolls under the question, which stays where it is (the Mac: only the steps scroll), and
-                  // the ask field and the actions stay under it, never scrolled away (QuestionOverlay's footer).
-                  <>
-                    <div className="stage-work-frame">
-                      <div ref={setHeadSlot} className="stage-work-head" />
-                      <div className="stage-work">
-                        <ActionsSlot.Provider value={actionsSlot}>
-                          <WorkHeadSlot.Provider value={headSlot}>
-                            <AnswerLanguageProvider language={answerInterfaceLanguage(session.question.groupText)}>
-                              <ModeView session={session} extrasAtSide={extrasAtSide} />
-                            </AnswerLanguageProvider>
-                          </WorkHeadSlot.Provider>
-                        </ActionsSlot.Provider>
-                      </div>
-                      <ScrollCue stage={stageRef} />
-                    </div>
-                    <div ref={setActionsSlot} className="stage-footer" />
-                  </>
+                {extrasAtSide && session && (
+                  <aside
+                    className="stage-side"
+                    aria-label={t("Formulas")}
+                    style={{ width: sideWidth, maxHeight: window.innerHeight / stageScale - 28 - 16 }}
+                  >
+                    <StageExtras session={session} atSide />
+                  </aside>
                 )}
+                {/* Every stage has the tutor (QuestionOverlay): the sphere, when the mascot is on; the lesson's card. */}
+                {(session && mascotOn) || showsLesson ? (
+                  <LessonOverlay
+                    player={lesson.player}
+                    state={lesson.state}
+                    onTap={tapMascot}
+                    voice={voice.state}
+                    presence={mascotPresence}
+                    transient={cue?.cue ?? null}
+                    showsMascot={mascotOn && session !== null}
+                    restsBeside={
+                      session?.mode === "solution" && (session.isGuiding || (lesson.state?.playing ?? false))
+                    }
+                  />
+                ) : null}
+                {cue && (
+                  <span role="status" className="study-reward-label">
+                    {cue.label}
+                  </span>
+                )}
+                <VoiceCaption state={voice.state} onScreen={session?.onScreenText ?? []} />
+                {session && <SelectionAskPill session={session} />}
               </div>
-              {extrasAtSide && session && (
-                <aside
-                  className="stage-side"
-                  aria-label={t("Formulas")}
-                  style={{ width: sideWidth, maxHeight: window.innerHeight / stageScale - 28 - 16 }}
-                >
-                  <StageExtras session={session} atSide />
-                </aside>
-              )}
-              {/* Every stage has the tutor (QuestionOverlay): the sphere, when the mascot is on; the lesson's card. */}
-              {(session && mascotOn) || showsLesson ? (
-                <LessonOverlay
-                  player={lesson.player}
-                  state={lesson.state}
-                  onTap={tapMascot}
-                  voice={voice.state}
-                  presence={mascotPresence}
-                  transient={cue?.cue ?? null}
-                  showsMascot={mascotOn && session !== null}
-                  restsBeside={session?.mode === "solution" && (session.isGuiding || (lesson.state?.playing ?? false))}
-                />
-              ) : null}
-              {cue && (
-                <span role="status" className="study-reward-label">
-                  {cue.label}
-                </span>
-              )}
-              <VoiceCaption state={voice.state} onScreen={session?.onScreenText ?? []} />
-              {session && <SelectionAskPill session={session} />}
-            </div>
-          </TalkContext.Provider>
-        </VoiceContext.Provider>
-      </LessonContext.Provider>
+            </TalkContext.Provider>
+          </VoiceContext.Provider>
+        </LessonContext.Provider>
+      </FixedSideEdge.Provider>
     </PanelHeight.Provider>
   );
 }
@@ -790,6 +796,16 @@ function stageHeight(): number {
 }
 
 /**
+ * Where the solution's right column (`FixedSide`) begins, in the window's pixels; null while there is none. The
+ * question keeps to its left: at 960 pt the column is drawn beside the work, not beside the question, and its formulas
+ * ran over the statement (Codex report, P4).
+ */
+const FixedSideEdge = createContext<{ left: number | null; set: (left: number | null) => void }>({
+  left: null,
+  set: () => {},
+});
+
+/**
  * The work's own height on this stage (the Mac's `panelHeight`), told by the solution as it measures itself, so the
  * compact question gives up only the room it needs.
  */
@@ -814,11 +830,14 @@ function PinnedHead({
   children,
   onHeight,
   compact = false,
+  maxWidth,
 }: {
   children: React.ReactNode;
   onHeight?: (height: number) => void;
   /** A short window (`Stage.isCompact`): the compact card and button. */
   compact?: boolean;
+  /** The column of words' width, when a right column is beside it. */
+  maxWidth?: number;
 }) {
   const slot = useContext(WorkHeadSlot);
   const observer = useRef<ResizeObserver | null>(null);
@@ -836,7 +855,11 @@ function PinnedHead({
   );
   if (slot === null) return null;
   const head = (
-    <div ref={measured} className={`stage-solution-head${compact ? " compact" : ""}`}>
+    <div
+      ref={measured}
+      className={`stage-solution-head${compact ? " compact" : ""}`}
+      style={maxWidth !== undefined ? { maxWidth } : undefined}
+    >
       {children}
     </div>
   );
@@ -884,6 +907,21 @@ function QuestionCrop({
   // Sized by its letters (QuestionOverlay's Stage): body text at 17 pt while it is read, 14 pt after «Solution»,
   // never wider than the column nor taller than its share of the window. One scale for both crops.
   const body = useMemo(() => (page ? bodyFontSize(page, question.bounds) : 11), [page, question]);
+  // Left of the solution's right column, when there is one (`FixedSideEdge`).
+  const sideLeft = useContext(FixedSideEdge).left;
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = holder.current;
+    if (sideLeft === null || !element || width === 0) {
+      setRoom(null);
+      return;
+    }
+    const box = element.getBoundingClientRect();
+    const zoom = box.width / width || 1;
+    const left = (sideLeft - box.left - 24) / zoom;
+    setRoom(left > 0 ? left : null);
+  }, [sideLeft, width]);
+  const usable = room === null ? width : Math.min(width, room);
   // The crops keep their places across the page (`cropLayout`): a part indented under its statement stays indented.
   const layout = cropLayout(regions);
   const widest = layout.span;
@@ -896,7 +934,7 @@ function QuestionCrop({
       : questionScale({
           body,
           compact,
-          fits: width / widest,
+          fits: usable / widest,
           height: tall,
           available,
           panel,
@@ -1695,7 +1733,13 @@ function cropMarks(
 }
 
 /** Content scaled down (never up) to the width it is given, keeping its top left (the Mac's `scaledToFit` formulas). */
-function FitWidth({ children }: { children: React.ReactNode }) {
+function FitWidth({
+  children,
+  floor = 0,
+}: {
+  children: React.ReactNode;
+  /** The smallest scale; past it, it scrolls. */ floor?: number;
+}) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
@@ -1707,7 +1751,7 @@ function FitWidth({ children }: { children: React.ReactNode }) {
     const measure = () => {
       const natural = content.offsetWidth;
       const room = box.clientWidth;
-      const next = natural > room && room > 0 ? room / natural : 1;
+      const next = natural > room && room > 0 ? Math.max(floor, room / natural) : 1;
       setScale((now) => (Math.abs(now - next) < 0.005 ? now : next));
     };
     measure();
@@ -1715,9 +1759,13 @@ function FitWidth({ children }: { children: React.ReactNode }) {
     observer.observe(box);
     observer.observe(content);
     return () => observer.disconnect();
-  }, []);
+  }, [floor]);
   return (
-    <div ref={outer} className="stage-fit-width">
+    <div
+      ref={outer}
+      className="stage-fit-width"
+      style={floor > 0 ? { overflowX: "auto", overflowY: "hidden" } : undefined}
+    >
       <div ref={inner} className="stage-fit-width-content" style={scale < 1 ? { zoom: scale } : undefined}>
         {children}
       </div>
@@ -2183,6 +2231,9 @@ function SolutionView({ session }: { session: QuestionSession }) {
   // One column with a figure (a narrow window): the figure above the steps, small; the graph and the drawing after
   // the work, then the formulas.
   const stacked = side && bodyWidth > 0 && !columns.figureColumn;
+  // Beside a figure or the formulas, the pinned answer keeps to the column of words: the right column is drawn in the
+  // stage's top-right corner and the card ran under its graph (Mat A 2.1 at 980 pt, Codex report, P4).
+  const wordsWidth = Number.parseFloat(String(columns.style?.gridTemplateColumns ?? "").split(" ")[0] ?? "");
   const compactSide = shortWindow && side && !stacked;
   return (
     <FitToHeight floor={stageFitFloor(stageHeight())} onNatural={onNatural}>
@@ -2200,7 +2251,11 @@ function SolutionView({ session }: { session: QuestionSession }) {
             steps (`steps(_:)`) and the answer card heads them (`SolutionOverview`). Both pinned. */}
         {/* A text answer has no box: its paragraphs end the evidence under «Answer» (`EvidenceAnswerView`; the whole
             answer in the pinned box pushed the key points out of sight, Mac report D, point 2). */}
-        <PinnedHead onHeight={setHeadHeight} compact={shortWindow}>
+        <PinnedHead
+          onHeight={setHeadHeight}
+          compact={shortWindow}
+          maxWidth={Number.isFinite(wordsWidth) && wordsWidth > 0 ? wordsWidth : undefined}
+        >
           {above && evidence === null && answer}
           {/* An answer saying the question came cut has nothing to explain: the student brings the whole question
               (Mac report 2026-11-23, A6). */}
@@ -2319,12 +2374,18 @@ function FixedSide({
       window.removeEventListener("resize", measure);
     };
   }, [widen]);
+  const edge = useContext(FixedSideEdge).set;
+  const aside = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (place && aside.current) edge(Math.round(aside.current.getBoundingClientRect().left));
+  }, [place, edge]);
+  useEffect(() => () => edge(null), [edge]);
   return (
     <>
       <div ref={slot} className="stage-formulas stage-side-slot" aria-hidden="true" />
       {place &&
         createPortal(
-          <aside className="stage-fixed-side" aria-label={label} style={place.style}>
+          <aside ref={aside} className="stage-fixed-side" aria-label={label} style={place.style}>
             {children}
           </aside>,
           place.host,
@@ -2625,13 +2686,15 @@ function AnswerBox({
                 <MathText text={proseFromTextHeavyLatex(piece.line, 0.4, 12)!} />
               </div>
             ) : piece.kind === "latex" ? (
-              <MathView
-                key={index}
-                latex={uprightOptionLetter(
-                  signAfterWords(uprightProse(uprightUnits(ExamNotation.trigInLatex(piece.line, language)))),
-                )}
-                display
-              />
+              // Made smaller to fit the column of words rather than slid out of sight (Codex report, P4).
+              <FitWidth key={index} floor={0.6}>
+                <MathView
+                  latex={uprightOptionLetter(
+                    signAfterWords(uprightProse(uprightUnits(ExamNotation.trigInLatex(piece.line, language)))),
+                  )}
+                  display
+                />
+              </FitWidth>
             ) : (
               <div key={index} className={`stage-answer-line${answerLineHasWords(piece.line) ? " prose" : ""}`}>
                 {/* A sentence with maths in it («… para g(x) = f(x) + x») composes that maths, as a step's note does. */}
@@ -2857,7 +2920,13 @@ function StepFormula({
   // A step's line that is a sentence in \text{…} with a little maths («Elementos a permutar: … = 5») is set in the
   // text face, as the Swift app's `LatexText.isProse` lines are; KaTeX set it in its maths serif (Mac report D, 12).
   if (LatexText.isProse(latex)) return <p className="stage-step-latex stage-step-prose">{LatexText.unicode(latex)}</p>;
-  return <MathView latex={latex} display className="stage-step-latex" />;
+  // Made smaller to fit its column, as the formulas are: at 958 pt the tangent plane's «z − 5 = 2(x − 1) + 4(y − 2)»
+  // ended at «4(y −», the rest scrolled out of sight behind a hidden scroll bar (Codex report, P7).
+  return (
+    <FitWidth floor={0.6}>
+      <MathView latex={latex} display className="stage-step-latex" />
+    </FitWidth>
+  );
 }
 
 /**
