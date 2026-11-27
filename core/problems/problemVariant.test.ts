@@ -130,9 +130,7 @@ describe("ProblemVariant", () => {
     expect(Variant.isFunctionAnswer(parseExpression("1/s + exp(-2*s)/s^2"), ["F(s) = 1/s + …"])).toBe(true);
     expect(Variant.isFunctionAnswer(formula, ["v = 22 m/s"])).toBe(false);
     expect(Variant.isFunctionAnswer(parseExpression("(a + 2) / 2"), ["(a + 2) / 2"])).toBe(false);
-    expect(Variant.isFunctionAnswer(parseExpression("R2*(V1-V2)/(2*(R1+R2))"), ["V_R2 = R2·i2 ≈ −1.41 V"])).toBe(
-      false,
-    );
+    expect(Variant.isFunctionAnswer(parseExpression("R2*(V1-V2)/(2*(R1+R2))"), ["V_R2 = R2·i2 ≈ −1.41 V"])).toBe(false);
   });
 
   it("finds a number a variant changed in its words (Codex report, P8)", () => {

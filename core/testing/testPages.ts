@@ -2,7 +2,8 @@
 
 import { readFileSync } from "node:fs";
 import { framedPage, pageFromLines, sansAdvance, type PageText } from "../pdf/page";
-import { pageTextFromRuns, type TextContentItem } from "../pdf/pdfjsText";
+import { pageTextFromRuns } from "../pdf/pdfjsText";
+import { pageTextItems } from "../pdf/mathFontGlyphs";
 
 /** `QuestionDetectorTests.page(_:)`: text in a frame at x 72, 72…792, 451 wide, system font 14, line spacing 6. */
 export function framedTestPage(text: string): PageText {
@@ -43,15 +44,22 @@ export function documentTestPages(texts: readonly string[]): PageText[] {
 export async function pdfPages(path: string): Promise<PageText[]> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const data = new Uint8Array(readFileSync(path));
-  const task = pdfjs.getDocument({ data, useSystemFonts: false, disableFontFace: true, verbosity: 0 });
+  const task = pdfjs.getDocument({
+    data,
+    useSystemFonts: false,
+    disableFontFace: true,
+    verbosity: 0,
+    // The maths fonts are told apart by name (mathFontGlyphs).
+    fontExtraProperties: true,
+  });
   const document = await task.promise;
   const pages: PageText[] = [];
   for (let index = 0; index < document.numPages; index += 1) {
     const page = await document.getPage(index + 1);
     const [x0 = 0, y0 = 0, x1 = 595, y1 = 842] = page.view;
-    const content = await page.getTextContent();
+    const items = await pageTextItems(page);
     pages.push(
-      pageTextFromRuns(content.items as TextContentItem[], {
+      pageTextFromRuns(items, {
         index,
         mediaBox: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 },
         page: (other) => pages[other] ?? null,

@@ -6,7 +6,8 @@ import * as pdfjs from "pdfjs-dist";
 import workerUrl from "./pdfWorker?worker&url";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
 import type { PageText, Rect } from "@core/pdf/page";
-import { pageTextFromRuns, type TextContentItem } from "@core/pdf/pdfjsText";
+import { pageTextFromRuns } from "@core/pdf/pdfjsText";
+import { pageTextItems } from "@core/pdf/mathFontGlyphs";
 import { PageImage } from "@core/pdf/pageImage";
 import { PageInk, type InkTheme } from "@core/pdf/pageInk";
 import { questionsOn, type ExamQuestion } from "@core/problems/questionDetector";
@@ -43,7 +44,12 @@ export class ReaderDocument {
 
   /** Opens `data` (the bytes of a PDF). Throws when it isn't one. */
   static async open(data: ArrayBuffer, name: string): Promise<ReaderDocument> {
-    const task = pdfjs.getDocument({ data: new Uint8Array(data), worker: ReaderDocument.sharedWorker() });
+    const task = pdfjs.getDocument({
+      data: new Uint8Array(data),
+      worker: ReaderDocument.sharedWorker(),
+      // The maths fonts are told apart by name (mathFontGlyphs).
+      fontExtraProperties: true,
+    });
     const document = await task.promise;
     // Every page's size at once: one round trip to the worker each, all in flight together, not one after another
     // (an Alt-click on a 16-page exam waited on these before anything could be read).
@@ -109,8 +115,7 @@ export class ReaderDocument {
       pending = (async () => {
         if (index > 0) await this.text(index - 1);
         const page = await this.page(index);
-        const content = await page.getTextContent();
-        const text = pageTextFromRuns(content.items as TextContentItem[], {
+        const text = pageTextFromRuns(await pageTextItems(page), {
           index,
           mediaBox: this.sizes[index]!.mediaBox,
           page: (other) => this.texts[other] ?? null,
