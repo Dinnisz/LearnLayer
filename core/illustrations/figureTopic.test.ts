@@ -167,6 +167,11 @@ describe("wantsAppFigure (the app's computed multivariable and molecule figures)
       "Calcula o fluxo de F para fora da esfera x² + y² + z² = 4.",
       "Indica a geometria da molécula de água, H₂O, e o ângulo de ligação H–O–H.",
       "Explica, com base no modelo da repulsão dos pares eletrónicos de valência, a forma do NH₃.",
+      "Calcula o jacobiano da transformação x = u + v, y = u − v.",
+      "Calcula ∬_D (x² + y²) dA, com D o disco x² + y² ≤ 4, usando coordenadas polares.",
+      "Use a change of variables to evaluate the integral over the parallelogram.",
+      "Considera o campo vetorial F(x, y, z) = (yz, xz, xy). Calcula div F no ponto (1, 1, 1).",
+      "Calcula o rotacional de F = (−y, x, z).",
     ])
       expect(wantsAppFigure(text), text).toBe(true);
   });
@@ -177,6 +182,8 @@ describe("wantsAppFigure (the app's computed multivariable and molecule figures)
       "O gradiente de temperatura ao longo da barra é constante.",
       "Indica o número de moléculas de água em 2 mol.",
       "Calcula f(2).",
+      "Representa a curva r = 1 + cos θ em coordenadas polares.",
+      "Estuda a divergência da série de termo geral 1/n.",
     ])
       expect(wantsAppFigure(text), text).toBe(false);
   });

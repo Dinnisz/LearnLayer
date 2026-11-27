@@ -42,6 +42,16 @@ export const exercises: { question: string; answer: string; figure: PremadeFigur
     figure: { type: "gaussTheorem", params: { rotation: 0, expansion: 1, radius: 1 } },
   },
   {
+    question: "Calcula ∬_D (x²+y²) dA, com D o disco x²+y²≤4, mudando para coordenadas polares.",
+    answer: "x=r cos θ, y=r sin θ, |J|=r; ∫₀^{2π}∫₀² r²·r dr dθ = 8π.",
+    figure: { type: "jacobianMap", params: { map: "polar", u0: 1.5, v0: 0.6, du: 0.5, dv: 0.4 } },
+  },
+  {
+    question: "Para F(x,y,z)=(yz, xz, xy), calcula div F e rot F no ponto (1,1,1).",
+    answer: "div F=0; rot F=(0,0,0): o campo é conservativo, F=∇(xyz).",
+    figure: { type: "vectorField3D", params: { field: "product", x: 1, y: 1, z: 1 } },
+  },
+  {
     question: "Qual é a geometria molecular da água e o ângulo H–O–H?",
     answer: "Geometria angular, ângulo de referência 104,5°. Os dois pares não ligantes comprimem o ângulo.",
     figure: { type: "molecule3d", params: { formula: "H2O", angle: 104.5 } },
@@ -58,6 +68,8 @@ export function CalculusDemo() {
     "Green",
     "Stokes",
     "Gauss",
+    "Jacobiano (polares)",
+    "Campo vetorial 3D",
     "Moléculas 3D",
     "Blue e recompensas",
   ];

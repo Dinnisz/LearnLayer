@@ -2,7 +2,7 @@
 
 > **Regra:** sempre que se mexer em explicações ou figuras, atualiza este documento no mesmo commit/PR: o que passou a existir, o que mudou e o que ainda falta.
 
-**Última atualização:** 2026-11-27 (estado do `main` depois de juntar `claude/project-thread-a35tu2` e este documento).
+**Última atualização:** 2026-11-27 (branch `claude/project-thread-81jlns`: jacobiano e campo vetorial 3D).
 
 Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Parcial** (existe, mas só cobre parte do tema), **Falta** (nada no código).
 
@@ -13,10 +13,10 @@ Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Pa
 - **Figuras pré-feitas animadas:** um compilador por tipo em `core/illustrations/animated/<família>.ts`, todos registados em `core/illustrations/animated/animated.ts` (`compilers`, `animatedGallery`). Os tipos com sliders recompilam-se pelas regras de `core/illustrations/premadeFigure.ts`. Os testes da galeria (`animated.test.ts`, `batch2/3/4.test.ts`, `sliders.test.ts`, `figurePacing.test.ts`) verificam limites, sobreposições, movimento, passos e inglês sem português em todas as amostras.
 - **Templates simples** (`illustrationTemplate.ts`: function, series, unitCircle, complexPlane, inclinedPlane, timeline, geometry) e os tipos simples de `premadeFigure.ts` (functionGraph, inclinedPlane, simpleCircuit, triangle, motionGraph, vectors, sineCosine, integralArea, parabola, circle, unitCircle, projectile, wave, lens, statsChart).
 - **Escolha da figura ao lado da resolução:** `core/illustrations/figureTopic.ts` (complex, space, monotony, continuity, unitCircle, inclinedPlane, function) e `core/problems/questionFigure.ts`.
-- **Catálogo extra dado ao modelo:** `core/illustrations/figureCapabilities.ts` (gradientDirectional, lagrange, solid3d com análise, greenTheorem, stokesTheorem, gaussTheorem, molecule3d).
+- **Catálogo extra dado ao modelo:** `core/illustrations/figureCapabilities.ts` (gradientDirectional, lagrange, solid3d com análise, greenTheorem, stokesTheorem, gaussTheorem, jacobianMap, vectorField3D, molecule3d).
 - **Desenho:** `ui/figures/IllustrationView.tsx` (SVG com sliders e passos), `CurveGraph.tsx`, `SignTableView.tsx`, `CircuitView.tsx`, `SpaceFigureView.tsx`, `SolidView.tsx` + `SolidCanvas.tsx` (three.js, carregado só quando é preciso), `MoleculeView.tsx`.
 - **Lição «Explica-me» e figuras:** `core/lesson/lessonFigure.ts` (figura 3D descrita parte a parte; uma frase realça, monta ou roda), `core/lesson/lessonFigure2D.ts` (sliders e rótulos das figuras 2D da app), `core/voice/mascotFigureFocus.ts`.
-- Demonstrações: `overlay.html?demo=animated`, `?demo=circuit`, `?demo=morph` e a demonstração de Cálculo (`ui/windows/overlay/CalculusDemo.tsx`).
+- Demonstrações: `overlay.html?demo=animated`, `?demo=circuit`, `?demo=morph` e a demonstração de Cálculo (`ui/windows/overlay/CalculusDemo.tsx`, com o jacobiano em polares e o campo (yz, xz, xy) como exercícios 7 e 8).
 
 ---
 
@@ -62,8 +62,8 @@ Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Pa
 | Teoremas de Green, Stokes e Gauss; rotacional e divergência | Feito | `core/illustrations/animated/vectorTheorems.ts` | 54674b5 | Com sliders; integrais de linha e de área calculados de forma independente. Capturas `03-*`. |
 | Figuras de várias variáveis ao lado dos passos | Feito | `figureTopic.ts`, `core/lesson/lessonFigure.ts` | 2b2d32a | |
 | Sliders e rótulos destas figuras na lição «Explica-me» | Feito | `core/lesson/lessonFigure2D.ts`, `core/lesson/mascotLessonProvider.ts` | e8e3b1c | Uma frase pode mexer num slider dentro do intervalo ou olhar para um rótulo. |
-| Jacobiano / mudança de variáveis | Falta | — | — | Nada no código. |
-| Campos vetoriais 3D genéricos | Parcial | `animated/vectorTheorems.ts` | 54674b5 | Só existe o campo fixo do Stokes/Gauss, F = (−ay + bx, ax + by, bz); não um campo 3D qualquer vindo do enunciado. |
+| Jacobiano / mudança de variáveis (polares, x = u+v e y = u−v, elipse, ou x(u,v), y(u,v) quaisquer) | Feito | `core/illustrations/animated/jacobian.ts` (`jacobianMap`), `figureTopic.ts` (`wantsAppFigure`) | (este branch) | Reescrito do esboço do Gemini (`jacobiano.html`) como figura nativa: grelha (u, v) e retângulo à esquerda, grelha deformada e imagem do retângulo à direita, vetores ∂/∂u e ∂/∂v, paralelogramo, J e área ≈ \|J\|·Δu·Δv, ∬ f dx dy = ∬ f·\|J\| du dv. O J numérico é comparado com o exato nos mapas com nome; um mapa que dobra o retângulo não aparece. A mascote move u₀, v₀, Δu, Δv (e a, b da elipse). Pedido em perguntas com «jacobiano», «mudança de variáveis» ou coordenadas polares num integral duplo. |
+| Campos vetoriais 3D genéricos, div F e rot F num ponto, linha de campo | Feito | `core/illustrations/animated/field3D.ts` (`vectorField3D`), `figureTopic.ts` | (este branch) | Reescrito do esboço do Gemini (`campo-vetorial-3d.html`) no mesmo canvas 2D projetado do Stokes/Gauss (não em three.js, para ter os mesmos traços e rótulos): setas num cubo, mais compridas onde \|F\| é maior e mais apagadas atrás, linha de campo pelo ponto (RK4 nos dois sentidos), div F e rot F calculados pela app. Campos com nome (rotação, expansão, sela, (yz, xz, xy)) ou P, Q, R quaisquer. A câmara não roda sozinha: a mascote roda a vista (`view`) e move o ponto, a escala e a densidade. |
 
 Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superfície, Green, Stokes, Gauss, molécula).
 
@@ -144,17 +144,16 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 
 ## Em curso / branches por juntar
 
-- Nada por juntar (2026-11-27). O branch `backup/mac-live-test-2-before-8` é uma cópia de segurança de 2026-11-21 e não foi juntado.
+- `claude/project-thread-81jlns` (2026-11-27): jacobiano e campo vetorial 3D, por juntar ao `main`.
+- Nada mais por juntar. O branch `backup/mac-live-test-2-before-8` é uma cópia de segurança de 2026-11-21 e não foi juntado.
 
 ## O que falta (resumo)
 
 **Falta**
-- Cálculo 3: jacobiano / mudança de variáveis.
 - Biologia e Geologia: tudo além do quadrado de Punnett.
 - Economia: nenhuma figura.
 
 **Parcial**
-- Cálculo 3: campos vetoriais 3D genéricos (só o campo fixo do Stokes/Gauss).
 - Química: moléculas 3D só para H2O, NH3, CH4, CCl4, BF3 e CO2.
 - Física: circuitos só em esquema 2D (o 3D do Mac não foi portado).
 - Matemática: estatística só com barras e boxplot; ondas só a onda simples.

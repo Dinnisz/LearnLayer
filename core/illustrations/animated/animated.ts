@@ -33,12 +33,16 @@ import { structureFigures } from "./structures";
 import { syllogismFigures } from "./syllogism";
 import { vectorTheoremFigures } from "./vectorTheorems";
 import { differentialFigures } from "./differential";
+import { jacobianFigures } from "./jacobian";
+import { field3DFigures } from "./field3D";
 import { Params } from "./figureCanvas";
 
 /** The animated premade types this port compiles. */
 const compilers = {
   ...differentialFigures,
   ...vectorTheoremFigures,
+  ...jacobianFigures,
+  ...field3DFigures,
   ...calculusFigures,
   ...seriesFigures,
   ...multivariableFigures,
@@ -99,6 +103,14 @@ export const animatedGallery: PremadeFigure[] = [
   sample("greenTheorem", '{"P":"-y","Q":"x","radius":1}'),
   sample("stokesTheorem", '{"rotation":1,"expansion":0,"radius":1}'),
   sample("gaussTheorem", '{"rotation":0,"expansion":1,"radius":1}'),
+  sample("jacobianMap", '{"map":"polar","u0":1.5,"v0":0.6,"du":0.5,"dv":0.4}'),
+  sample("jacobianMap", '{"map":"linear","u0":1,"v0":0.5,"du":0.5,"dv":0.5}'),
+  sample("jacobianMap", '{"map":"ellipse","a":2,"b":1,"u0":0.5,"v0":0.5,"du":0.4,"dv":0.4}'),
+  sample("jacobianMap", '{"x":"u^2-v^2","y":"2*u*v","u0":1,"v0":0.5,"du":0.4,"dv":0.4}'),
+  sample("vectorField3D", '{"field":"rotation","x":1,"y":0,"z":0.5}'),
+  sample("vectorField3D", '{"field":"expansion","x":0.5,"y":0.5,"z":0.5}'),
+  sample("vectorField3D", '{"field":"saddle","x":1,"y":0.3,"z":0}'),
+  sample("vectorField3D", '{"P":"y*z","Q":"x*z","R":"x*y","x":1,"y":1,"z":1}'),
   sample("limitApproach", '{"f": "(x^2-1)/(x-1)", "a": 1}'),
   sample("tangentLine", '{"f": "x^2/2", "a": 1, "xMin": -1, "xMax": 3}'),
   sample("taylorPolynomials", '{"function": "sin", "degrees": [1, 3, 5]}'),

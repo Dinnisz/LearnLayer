@@ -69,6 +69,8 @@ const recompiledTypes = new Set([
   "greenTheorem",
   "stokesTheorem",
   "gaussTheorem",
+  "jacobianMap",
+  "vectorField3D",
   "gradientDirectional",
   "lagrange",
   "functionGraph",

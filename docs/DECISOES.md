@@ -634,3 +634,9 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **`StepAlgebra`.** Só compara dois lados com as mesmas variáveis. «z² = (e^{iθ})²» substitui uma definição de outro passo, e com valores ao acaso nunca dá igual. Isto mandou uma resposta certa da MatA 10 ao Sonnet.
 - **Transcrição rápida.** Um expoente de dois ou mais algarismos que o OCR leu colado a uma letra («i37») tem de estar na transcrição. A MatA 11 apareceu com «i³», e a verificação dos números deixou passar porque faltava só um número em sete. Nesse caso mostra-se o recorte da imagem.
 - **Citações a amarelo.** Ficam como estão: é a exceção ao azul decidida a 22 de novembro, igual à app Swift.
+
+## 2026-11-27 — Jacobiano e campo vetorial 3D (esboços do Gemini)
+
+- **Dúvida:** os esboços do Gemini (`jacobiano.html`, `campo-vetorial-3d.html`) são HTML autónomos com three.js por CDN e uma câmara que roda sozinha.
+- **Escolha:** reescritos como figuras nativas da app (`core/illustrations/animated/jacobian.ts`, `field3D.ts`), no canvas 2D com projeção que o Stokes e o Gauss já usam; sem CDN nem HTML externo. A câmara não roda sozinha: a vista é um parâmetro (`view`) que só a mascote move, como os outros.
+- **Porquê:** o mesmo traço, os mesmos rótulos sem sobreposição e os mesmos testes da galeria que as outras figuras; a regra do Dinis de só a mascote mexer nas figuras.

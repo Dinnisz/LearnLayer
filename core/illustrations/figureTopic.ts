@@ -162,7 +162,7 @@ export function wants3D(questionText: string): boolean {
 /**
  * A topic one of the app's own computed figures explains (`figureCapabilities`): a gradient or directional derivative,
  * Lagrange multipliers, a tangent plane or critical points, Green, Stokes or the divergence theorem, a molecule's
- * geometry. The figure is then asked for beside the steps, as a 3D one is. "Gauss" alone is not enough (Gauss
+ * geometry, a change of variables (the Jacobian) or a vector field of space. The figure is then asked for beside the steps, as a 3D one is. "Gauss" alone is not enough (Gauss
  * elimination), nor "gradiente" alone (a temperature or pressure gradient in physics).
  */
 export function wantsAppFigure(questionText: string): boolean {
@@ -199,6 +199,23 @@ export function wantsAppFigure(questionText: string): boolean {
     ]) ||
     (containsAny(folded, ["fluxo", "flux"]) && containsAny(folded, ["esfera", "sphere", "rotacional", "curl"])) ||
     (questionText.includes("∮") && containsAny(folded, ["circunferencia", "circle"]));
+  // A change of variables in a double integral (the Jacobian, polar coordinates in an integral).
+  const changeOfVariables =
+    containsAny(folded, [
+      "jacobiano",
+      "jacobian",
+      "mudanca de variavel",
+      "mudanca de variaveis",
+      "change of variables",
+    ]) ||
+    (containsAny(folded, ["coordenadas polares", "polar coordinates"]) &&
+      containsAny(folded, ["integral duplo", "integral dupla", "integrais duplos", "double integral", "∬"]));
+  // A field of space: three components, or its divergence or curl named as such.
+  const field3D =
+    (containsAny(folded, ["campo vetorial", "campo vectorial", "vector field"]) &&
+      /\(\s*x\s*,\s*y\s*,\s*z\s*\)/.test(folded)) ||
+    containsAny(folded, ["rotacional", "divergencia de f", "divergence of f", "curl of f"]) ||
+    /\b(div|rot|curl)\s*\(?\s*f\b/.test(folded);
   const molecule =
     containsAny(folded, [
       "geometria molecular",
@@ -221,7 +238,7 @@ export function wantsAppFigure(questionText: string): boolean {
         "linear",
         "trigonal",
       ]));
-  return gradient || lagrange || surface || vectorTheorem || molecule;
+  return gradient || lagrange || surface || vectorTheorem || changeOfVariables || field3D || molecule;
 }
 
 /** A solid's volume, a triple integral or a surface z = f(x, y): drawn by the generic 3D figure. */
