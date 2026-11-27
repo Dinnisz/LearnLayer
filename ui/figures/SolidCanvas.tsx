@@ -1,7 +1,8 @@
 // A solid, surface or region the model described by its equations (premade `solid3d`), drawn in 3D with three.js
 // from the pieces the app built (core/illustrations/solidBuilder.ts), as the Mac draws them with SceneKit
 // (Figure3DGeneric.swift): the outside translucent white, the hole and the walls fainter, the region, the slice and the
-// curves in the one blue, the axis a plain line. Only a lesson's beat turns it; with reduced motion it stands still.
+// curves in the one blue, the axis a plain line. The student turns it by dragging, and a lesson's beat may turn it too;
+// with reduced motion it stands still.
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
@@ -9,6 +10,7 @@ import type { BuiltSolid, GenericPiece } from "@core/illustrations/solidBuilder"
 import { GenericSolidBuilder } from "@core/illustrations/solidBuilder";
 import { Figure3DFraming } from "@core/illustrations/figure3DFraming";
 import { solidPartOpacity, sweepOpacity, sweepSeconds, type StepFigureHooks } from "@core/illustrations/figureSteps";
+import { useT } from "../i18n";
 import "./figures.css";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
 
@@ -124,7 +126,7 @@ export function SolidCanvas({
   /** How many parts are shown, in assembly order (the card's assembleStep); null shows them all. */
   assembleStep?: number | null;
   /** A turn a lesson's beat asks for, in degrees about the vertical (`LessonFigure3D.yaw`): the solid turns to it and
-   * holds there; null turns it back to its own three-quarter view. The student does not turn it (Dinis, 2026-11-27). */
+   * holds there; null turns it back to the student's own view (dragged, else the three-quarter one). */
   yaw?: number | null;
 }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -135,6 +137,7 @@ export function SolidCanvas({
     latestBuilt.current = built;
     replaceBuilt.current?.(built);
   }, [built]);
+  const t = useT();
   const turn = useRef<number | null>(null);
   useEffect(() => {
     turn.current = targetYaw != null && Number.isFinite(targetYaw) ? (targetYaw * Math.PI) / 180 : null;
@@ -171,9 +174,10 @@ export function SolidCanvas({
     sceneRoot.add(light);
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
     // A three-quarter view, as the Mac opens it.
-    const restingYaw = -0.6;
-    let yaw = restingYaw;
-    const pitch = 0.35;
+    // The student's own turn (dragging), which the lesson's beat overrides while it lasts.
+    let studentYaw = -0.6;
+    let yaw = studentYaw;
+    let pitch = 0.35;
     // The camera looks down a little (1.6 up, 9 back) and backs off only as far as needed for all of the figure, its
     // axes included, to stay in frame at any turn (Figure3DFraming @ 5701363); it moves when the student tilts it.
     // The figure's own points (not the corners of a box around it, which stand well off a round solid).
@@ -201,6 +205,8 @@ export function SolidCanvas({
       schedule();
     };
     preference.addEventListener("change", preferenceChanged);
+    let dragging = false;
+    let last = { x: 0, y: 0 };
     let frame = 0;
     let previous = performance.now();
     let named = parts.filter((object) => object.name !== "");
@@ -254,12 +260,13 @@ export function SolidCanvas({
     const tick = (now: number) => {
       frame = 0;
       if (!onScreen || document.hidden) return;
-      const wanted = turn.current ?? restingYaw;
-      const turning = Math.abs(wanted - yaw) > 0.0001;
+      const wanted = turn.current ?? studentYaw;
+      const turning = !dragging && Math.abs(wanted - yaw) > 0.0001;
       if (turning) yaw = reduced ? wanted : yaw + (wanted - yaw) * 0.12;
       draw(now);
       // Once stationary, draw only after an interaction. Step sweeps retain their existing timing.
       if (
+        dragging ||
         turning ||
         Math.abs(wantedDistance - distance) > 1e-3 ||
         (!reduced && now - hooks.current.since < (sweepSeconds + 1) * 1000)
@@ -301,6 +308,31 @@ export function SolidCanvas({
     });
     visibility.observe(element);
     document.addEventListener("visibilitychange", schedule);
+    // Dragging turns the figure (Dinis, 2026-11-27): only the view, never what the figure shows. While a beat holds a
+    // turn the drag is ignored; the student's turn is back when the beat lets go.
+    const down = (event: PointerEvent) => {
+      if (turn.current !== null) return;
+      dragging = true;
+      last = { x: event.clientX, y: event.clientY };
+      renderer.domElement.setPointerCapture(event.pointerId);
+      schedule();
+    };
+    const move = (event: PointerEvent) => {
+      if (!dragging) return;
+      yaw += (event.clientX - last.x) * 0.01;
+      studentYaw = yaw;
+      pitch = Math.max(-1.2, Math.min(1.2, pitch + (event.clientY - last.y) * 0.01));
+      wantedDistance = framed();
+      last = { x: event.clientX, y: event.clientY };
+      schedule();
+    };
+    const up = () => {
+      dragging = false;
+    };
+    renderer.domElement.addEventListener("pointercancel", up);
+    renderer.domElement.addEventListener("pointerdown", down);
+    renderer.domElement.addEventListener("pointermove", move);
+    renderer.domElement.addEventListener("pointerup", up);
     const resize = new ResizeObserver(() => {
       width = element.clientWidth || 420;
       renderer.setSize(width, height);
@@ -315,6 +347,10 @@ export function SolidCanvas({
       cancelAnimationFrame(frame);
       resize.disconnect();
       preference.removeEventListener("change", preferenceChanged);
+      renderer.domElement.removeEventListener("pointercancel", up);
+      renderer.domElement.removeEventListener("pointerdown", down);
+      renderer.domElement.removeEventListener("pointermove", move);
+      renderer.domElement.removeEventListener("pointerup", up);
       visibility.disconnect();
       document.removeEventListener("visibilitychange", schedule);
       replaceBuilt.current = null;
@@ -328,7 +364,14 @@ export function SolidCanvas({
 
   return (
     <figure className="solid-figure">
-      <div ref={holder} className="solid-canvas" style={{ height }} role="img" aria-label={caption ?? "3D"} />
+      <div
+        ref={holder}
+        className="solid-canvas"
+        style={{ height }}
+        role="img"
+        aria-label={caption ?? "3D"}
+        title={t("Drag to turn the figure")}
+      />
       {caption ? <figcaption>{caption}</figcaption> : null}
     </figure>
   );

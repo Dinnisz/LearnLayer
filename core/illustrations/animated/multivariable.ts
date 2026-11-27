@@ -11,6 +11,7 @@ import {
   PlottedField,
   PlottedFunction,
   PremadeFrame,
+  slider,
   type AnimatedIllustration,
 } from "./figureCanvas";
 import { Premade } from "../premadeValue";
@@ -452,7 +453,10 @@ const cylindricalSpherical: Compiler = (params, title, language) => {
     point = cylindricalToCartesian(rho, phi * degrees, z);
     azimuth = phi * degrees;
   }
-  const view = new Projection3D(-0.5, 0.35);
+  // The turn about z in degrees: the student drags it, the mascot may set it; −28,6° (−0,5 rad) is the figure's own.
+  const turn = params.number("view") ?? (-0.5 * 180) / Math.PI;
+  if (!(Math.abs(turn) <= 180)) return null;
+  const view = new Projection3D((turn * Math.PI) / 180, 0.35);
   const reach = Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z), Math.hypot(point.x, point.y)) * 1.35;
   const k = 2.3 / Math.max(reach, 1e-9);
   const origin = { x: 4.6, y: 2.5 };
@@ -578,7 +582,9 @@ const cylindricalSpherical: Compiler = (params, title, language) => {
     { row: 0, color: "accent", visible: Anim.after(time) },
   );
   canvas.caption(spherical ? "(r, θ, φ)" : "(ρ, φ, z)", { row: 1, color: "white", visible: Anim.after(0.4) });
-  return canvas.illustration(title, Anim.duration(time + 0.4));
+  return canvas.illustration(title, Anim.duration(time + 0.4), [
+    slider("view", canvas.say("Vista (°)", "View (°)"), turn, -180, 180),
+  ]);
 };
 
 const vectorField2D: Compiler = (params, title, language) => {

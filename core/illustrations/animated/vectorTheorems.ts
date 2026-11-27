@@ -238,13 +238,17 @@ export function theorem3DData(params: Params) {
     flux: 4 * Math.PI * b * r ** 3,
   };
 }
+const defaultView = (-0.5 * 180) / Math.PI;
 function spatialTheorem(gauss: boolean) {
   return (params: Params, title: string, language: string) => {
     const d = theorem3DData(params);
     if (!d) return null;
     const { a, b, r, tilt, orientation } = d;
+    // The turn about z in degrees: the student drags it, the mascot may set it; −28,6° (−0,5 rad) is the figure's own.
+    const view = params.number("view") ?? defaultView;
+    if (!(Math.abs(view) <= 180)) return null;
     const canvas = new FigureCanvas(language),
-      projection = new Projection3D(-0.5, 0.5),
+      projection = new Projection3D((view * Math.PI) / 180, 0.5),
       // The surface fills the picture whatever its radius (the axes go a little past it).
       k = 1.6 / r;
     const point = (x: number, y: number, z: number) => {
@@ -358,6 +362,7 @@ function spatialTheorem(gauss: boolean) {
             },
           ]
         : []),
+      { name: "view", label: canvas.say("Vista (°)", "View (°)"), value: view, min: -180, max: 180 },
     ]);
   };
 }

@@ -1,6 +1,6 @@
 // Port of LearnLayer/Illustrations/SpaceFigureView.swift @ ref 2026-11-04: the figure in orthographic 3D as textbooks
-// draw Oxyz (x towards the reader, y right, z up). The student does not turn it (Dinis, 2026-11-27): a lesson's beat
-// may, within limits, and it turns back to its own view after; the line and plane come with the step that brings them in.
+// draw Oxyz (x towards the reader, y right, z up). The student turns it by dragging, within limits; a lesson's beat may
+// turn it too, and it goes back to the student's view after; the line and plane come with the step that brings them in.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -12,10 +12,12 @@ import {
   type SpaceFigure,
 } from "@core/illustrations/spaceFigure";
 import { CircuitMerges } from "@core/illustrations/circuit";
+import { useT } from "../i18n";
 import { measureText } from "./IllustrationView";
 import "./figures.css";
 
 const yawRange: [number, number] = [0.05, 0.95];
+const pitchRange: [number, number] = [0.12, 0.75];
 const clamp = (value: number, [low, high]: [number, number]) => Math.min(high, Math.max(low, value));
 
 const fontFor = (role: NameRole, size: number) =>
@@ -45,26 +47,34 @@ export function SpaceFigureView({
   const look = (part: string | undefined) => (lit.size === 0 ? "" : part && lit.has(part) ? " is-lit" : " is-dim");
   const holder = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
+  const t = useT();
   const [turn, setTurn] = useState({ yaw: stillYaw, pitch: stillPitch });
-  // The turn glides to the beat's (0.6 s; at once with reduced motion) and back to the still view after it.
-  const wantedYaw = yaw != null && Number.isFinite(yaw) ? clamp(stillYaw + (yaw * Math.PI) / 180, yawRange) : stillYaw;
+  // The student's own turn, by dragging (only the view: Dinis, 2026-11-27); a beat's turn overrides it while it lasts.
+  const [own, setOwn] = useState({ yaw: stillYaw, pitch: stillPitch });
+  const dragStart = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
+  const beatHolds = yaw != null && Number.isFinite(yaw);
+  // The turn glides to the beat's (0.6 s; at once with reduced motion) and back to the student's view after it.
+  const wanted = beatHolds ? { yaw: clamp(stillYaw + (yaw * Math.PI) / 180, yawRange), pitch: stillPitch } : own;
   useEffect(() => {
-    const from = turn.yaw;
-    if (Math.abs(from - wantedYaw) < 1e-6) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setTurn({ yaw: wantedYaw, pitch: stillPitch });
+    const from = turn;
+    if (Math.abs(from.yaw - wanted.yaw) < 1e-6 && Math.abs(from.pitch - wanted.pitch) < 1e-6) return;
+    if (dragStart.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setTurn(wanted);
       return;
     }
     const began = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
       const share = Math.min(1, (now - began) / 600);
       const eased = 1 - (1 - share) ** 3;
-      setTurn({ yaw: from + (wantedYaw - from) * eased, pitch: stillPitch });
+      setTurn({
+        yaw: from.yaw + (wanted.yaw - from.yaw) * eased,
+        pitch: from.pitch + (wanted.pitch - from.pitch) * eased,
+      });
       if (share < 1) frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantedYaw]);
+  }, [wanted.yaw, wanted.pitch]);
 
   useEffect(() => {
     const element = holder.current;
@@ -94,7 +104,11 @@ export function SpaceFigureView({
   const textSize = viewFrame(width, height).textSize;
 
   return (
-    <div className="space-figure" ref={holder}>
+    <div
+      className={`space-figure${beatHolds ? "" : " is-turnable"}`}
+      ref={holder}
+      title={beatHolds ? undefined : t("Drag to turn the figure")}
+    >
       {drawing && (
         <svg
           width={width}
@@ -102,6 +116,21 @@ export function SpaceFigureView({
           className="space-figure-svg"
           role="img"
           aria-label={drawing.dots.map((dot) => dot.name).join(", ")}
+          onPointerDown={(event) => {
+            if (beatHolds) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            dragStart.current = { x: event.clientX, y: event.clientY, ...own };
+          }}
+          onPointerMove={(event) => {
+            const start = dragStart.current;
+            if (!start) return;
+            setOwn({
+              yaw: clamp(start.yaw - (event.clientX - start.x) / 250, yawRange),
+              pitch: clamp(start.pitch + (event.clientY - start.y) / 250, pitchRange),
+            });
+          }}
+          onPointerUp={() => (dragStart.current = null)}
+          onPointerCancel={() => (dragStart.current = null)}
         >
           {drawing.section.length >= 3 && (
             <polygon

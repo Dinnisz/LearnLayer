@@ -22,6 +22,17 @@
   filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.5));
 }
 
+/* A projected figure of space: the student turns it by dragging across it. */
+.figure-canvas.is-turnable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.figure-canvas.is-turnable:active {
+  cursor: grabbing;
+}
+
 .figure-svg {
   overflow: visible;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -241,11 +252,14 @@
 .space-figure {
   width: 100%;
   max-width: 520px;
+}
+
+.space-figure.is-turnable {
   cursor: grab;
   touch-action: none;
 }
 
-.space-figure:active {
+.space-figure.is-turnable:active {
   cursor: grabbing;
 }
 

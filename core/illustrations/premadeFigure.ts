@@ -43,6 +43,7 @@ const recompiledTypes = new Set([
   "jacobianMap",
   "vectorField3D",
   "surfaceFlux",
+  "cylindricalSpherical",
   "gradientDirectional",
   "lagrange",
   "functionGraph",

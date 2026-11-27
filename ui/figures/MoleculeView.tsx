@@ -2,8 +2,8 @@ import { lazy, Suspense, useMemo } from "react";
 import { buildMolecule, type MoleculeSpec } from "@core/illustrations/molecule";
 import { useT } from "../i18n";
 const SolidCanvas = lazy(() => import("./SolidCanvas").then((m) => ({ default: m.SolidCanvas })));
-/** The molecule at its own geometry. The student does not change or turn it (Dinis, 2026-11-27): only the lesson's
- * beat lights a part of it or turns it, and it turns back when the beat is over. */
+/** The molecule at its own geometry. The student does not change it (Dinis, 2026-11-27) but may turn it by dragging;
+ * the lesson's beat lights a part of it or turns it, and it turns back to the student's view when the beat is over. */
 export function MoleculeView({
   spec,
   height = 320,

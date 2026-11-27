@@ -10,8 +10,10 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { useT } from "../i18n";
 import { MascotStart } from "@core/illustrations/mascotStart";
 import { MascotBody } from "../lesson/mascotBody";
 import { CompiledIllustration, type Illustration } from "@core/illustrations/illustration";
@@ -22,6 +24,7 @@ import { FigureFocusGeometry, FigureFocusRegion } from "@core/voice/mascotFigure
 import { GuideSpots } from "../lesson/guideSpot";
 import { stageMascotSize } from "../components/Mascot";
 import type { LessonFigure2D } from "@core/lesson/lessonFigure2D";
+import { draggedView, figureValues, turnable } from "@core/illustrations/figureTurn";
 import "./figures.css";
 
 // The physics scenes bring the mascot in only when the student keeps it on (Settings › General, "mascotEnabled").
@@ -232,24 +235,49 @@ export function IllustrationView({
   /** What the lesson's beat being said asks of the figure: sliders set, a label looked at (`lessonFigure2D`). */
   lesson?: LessonFigure2D | null;
 }) {
+  const t = useT();
   const [ref, available] = useWidth();
-  // The student does not move the figure (Dinis, 2026-11-27): it is drawn with the exercise's values, and only the
-  // lesson's beat sets them, recompiling the figure for as long as the beat is said; then the exercise's figure is back.
+  // The student does not change the figure (Dinis, 2026-11-27): it is drawn with the exercise's values, and only the
+  // lesson's beat sets them, recompiling the figure for the lesson; then the exercise's figure is back. The one thing
+  // the student may do is turn a figure of space (its `view` parameter) by dragging it (Dinis, 2026-11-27, later):
+  // the turn is the student's until the mascot turns it, and comes back when the lesson ends.
   const studentScene = scene;
+  const [studentView, setStudentView] = useState<{ scene: Illustration; view: number } | null>(null);
+  const viewParameter = (scene.parameters ?? []).find((parameter) => parameter.name === "view") ?? null;
+  const ownView = studentView?.scene === scene ? studentView.view : null;
   const lessonKey = lesson && Object.keys(lesson.values).length > 0 ? JSON.stringify(lesson.values) : null;
   const lessonValues = useMemo(
     () => (lessonKey ? (JSON.parse(lessonKey) as Record<string, number>) : null),
     [lessonKey],
   );
+  const values = useMemo(() => figureValues(ownView, lessonValues), [ownView, lessonValues]);
   const lessonScene = useMemo(() => {
-    if (!lessonValues) return null;
+    if (!values) return null;
     const premade = decodePremade(studentScene.premade ?? scene.premade);
     if (!premade || !new PremadeFigures(premade).needsParameterRecompile) return null;
-    const merged = new PremadeFigures(premade).mergingParameters(lessonValues);
+    const merged = new PremadeFigures(premade).mergingParameters(values);
     const built = new PremadeFigures(merged).compile(scene.title, language);
     if (!built || !new CompiledIllustration(built).isDrawable) return null;
     return applyingPremadeFigure({ ...built, premade: merged }, language);
-  }, [lessonValues, studentScene, scene, language]);
+  }, [values, studentScene, scene, language]);
+  // A drag across the picture turns it (`draggedView`).
+  const drag = useRef<{ x: number; view: number } | null>(null);
+  const canTurn = viewParameter !== null && turnable(scene.parameters, lessonValues);
+  const turnHandlers = canTurn
+    ? {
+        onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { x: event.clientX, view: ownView ?? viewParameter.value };
+        },
+        onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
+          const start = drag.current;
+          if (!start) return;
+          setStudentView({ scene, view: draggedView(start.view, event.clientX - start.x) });
+        },
+        onPointerUp: () => (drag.current = null),
+        onPointerCancel: () => (drag.current = null),
+      }
+    : {};
   const working = lessonScene ?? studentScene;
   const compiled = useMemo(() => new CompiledIllustration(working), [working]);
   const duration = working.duration ?? 0;
@@ -294,9 +322,9 @@ export function IllustrationView({
       scope.mascotY = start.y;
     }
     for (const parameter of working.parameters ?? [])
-      scope[parameter.name] = lessonValues?.[parameter.name] ?? parameter.value;
+      scope[parameter.name] = values?.[parameter.name] ?? parameter.value;
     return new IllustrationRenderer(compiled, scope, { width: drawnWidth, height }, scope.t!, measureText).draw();
-  }, [available, animated, shownTime, revealed, step, working, lessonValues, compiled, drawnWidth, height, start]);
+  }, [available, animated, shownTime, revealed, step, working, values, compiled, drawnWidth, height, start]);
 
   // While the sphere is the tutor's body out on its trip, the stage keeps its own body hidden (holdMascot).
   const holding = holdsUntil !== null && animated && shownTime < holdsUntil && mascotShown();
@@ -361,7 +389,12 @@ export function IllustrationView({
   return (
     <figure className="figure" ref={ref}>
       {working.title && <figcaption className="figure-title">{working.title}</figcaption>}
-      <div className="figure-canvas" style={{ height }}>
+      <div
+        className={`figure-canvas${canTurn ? " is-turnable" : ""}`}
+        style={{ height }}
+        title={canTurn ? t("Drag to turn the figure") : undefined}
+        {...turnHandlers}
+      >
         <div className={`figure-focus${focused ? " on" : ""}`} ref={picture} style={{ width: drawnWidth, height }}>
           <div className="figure-focus-zoom" style={zoomStyle}>
             <DisplayList ops={ops} width={drawnWidth} height={height} label={working.title} />
