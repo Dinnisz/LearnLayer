@@ -18,6 +18,7 @@ import {
   type MascotLesson,
 } from "./mascotLesson";
 import { MascotLessonPrompt } from "./mascotLessonPrompt";
+import { figureUseV15 } from "./mascotLessonPromptV15";
 
 /** Everything one lesson call needs. Equal requests have the same key, so a lesson asked twice is bought once. */
 export interface LessonRequest {
@@ -95,7 +96,7 @@ export const LessonRequests = {
   },
 
   userText(request: LessonRequest): string {
-    return (
+    return figureUseV15(
       MascotLessonPrompt.user({
         doubt: request.doubt,
         question: request.questionText,
@@ -108,8 +109,8 @@ export const LessonRequests = {
         figureLabels: request.figureLabels ?? [],
         figure3D: request.figure3D ?? null,
       }) +
-      (request.figure3D ? "" : (request.figure2D ?? "")) +
-      (request.graph ?? "")
+        (request.figure3D ? "" : (request.figure2D ?? "")) +
+        (request.graph ?? ""),
     );
   },
 

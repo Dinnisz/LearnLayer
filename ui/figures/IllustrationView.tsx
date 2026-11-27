@@ -2,6 +2,7 @@
 // for each parameter. The layout and the labels are the renderer's (core); this draws its display list as SVG. With
 // "Show animations" off it stays still until the student presses Play.
 
+import { useFigureRaise } from "../lesson/RaisedFigure";
 import {
   useEffect,
   useId,
@@ -220,7 +221,7 @@ export function IllustrationView({
   revealed = true,
   step = Number.MAX_SAFE_INTEGER,
   language = "Portuguese (Portugal)",
-  maxHeight = 320,
+  maxHeight: panelMaxHeight = 320,
   focus = null,
   bodySize = stageMascotSize,
   lesson = null,
@@ -237,6 +238,9 @@ export function IllustrationView({
   lesson?: LessonFigure2D | null;
 }) {
   const t = useT();
+  // Raised to the middle of the screen while a beat explains it (`RaisableFigure`), it fills its frame there.
+  const raise = useFigureRaise();
+  const maxHeight = raise.raised ? Math.max(panelMaxHeight, raise.height) : panelMaxHeight;
   const [ref, available] = useWidth();
   // The student does not change the figure (Dinis, 2026-11-27): it is drawn with the exercise's values, and only the
   // lesson's beat sets them, recompiling the figure for the lesson; then the exercise's figure is back. The one thing
@@ -251,7 +255,25 @@ export function IllustrationView({
     () => (lessonKey ? (JSON.parse(lessonKey) as Record<string, number>) : null),
     [lessonKey],
   );
-  const values = useMemo(() => figureValues(ownView, lessonValues), [ownView, lessonValues]);
+  // Raised, a figure of space with no turn of the beat's own swings slowly either side of its view, to show its depth
+  // (the mascot's move, a few times a second: each turn compiles the figure again).
+  const [swing, setSwing] = useState<number | null>(null);
+  const swings = raise.spins && viewParameter !== null && lessonValues?.view === undefined;
+  useEffect(() => {
+    if (!swings || !viewParameter) {
+      setSwing(null);
+      return;
+    }
+    const base = ownView ?? viewParameter.value;
+    const began = performance.now();
+    const timer = window.setInterval(() => {
+      const t = (performance.now() - began) / 1000;
+      setSwing(Math.round(Math.max(-180, Math.min(180, base + 24 * Math.sin(t * 0.55)))));
+    }, 110);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [swings]);
+  const values = useMemo(() => figureValues(swing ?? ownView, lessonValues), [swing, ownView, lessonValues]);
   const lessonScene = useMemo(() => {
     if (!values) return null;
     const premade = decodePremade(studentScene.premade ?? scene.premade);

@@ -14,11 +14,13 @@ export interface GuideSpot {
 let crop: GuideSpot | null = null;
 let figure: GuideSpot | null = null;
 let voice: GuideSpot | null = null;
+/** Where a lesson's beat sends the body: beside the step it lights, or beside the figure it raised. */
+let lesson: GuideSpot | null = null;
 let spot: GuideSpot | null = null;
 const listeners = new Set<() => void>();
 
 function update(): void {
-  const next = voice ?? figure ?? crop;
+  const next = voice ?? figure ?? crop ?? lesson;
   if (spot?.x === next?.x && spot?.y === next?.y) return;
   spot = next;
   for (const listener of [...listeners]) listener();
@@ -34,6 +36,11 @@ export const GuideSpots = {
   /** The spot above the step's part of the figure; null when the step has nothing in it. */
   setFigure(next: GuideSpot | null): void {
     figure = next;
+    update();
+  },
+  /** The spot a lesson's beat asks for: beside the step it lights, or the figure it raised; null for none. */
+  setLesson(next: GuideSpot | null): void {
+    lesson = next;
     update();
   },
   /** The spot above the voice's mark on the formula it writes (`OrbAim`); null when no mark is lit. */

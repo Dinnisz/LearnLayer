@@ -640,3 +640,10 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **Dúvida:** os esboços do Gemini (`jacobiano.html`, `campo-vetorial-3d.html`) são HTML autónomos com three.js por CDN e uma câmara que roda sozinha.
 - **Escolha:** reescritos como figuras nativas da app (`core/illustrations/animated/jacobian.ts`, `field3D.ts`), no canvas 2D com projeção que o Stokes e o Gauss já usam; sem CDN nem HTML externo. A câmara não roda sozinha: a vista é um parâmetro (`view`) que só a mascote move, como os outros.
 - **Porquê:** o mesmo traço, os mesmos rótulos sem sobreposição e os mesmos testes da galeria que as outras figuras; a regra do Dinis de só a mascote mexer nas figuras.
+
+## 2026-11-27 — «Explica-me» v15 (pedido do Dinis: explicações mais longas, com analogias e figuras em destaque)
+
+- **Dúvida:** o `CLAUDE.md` pede os prompts portados palavra a palavra, com a versão do Mac (a lição é a v14). Mas o Dinis queixa-se de que as lições da app Tauri são curtas, com poucas marcas e sem analogias.
+- **Escolha:** um prompt novo, a **v15** (`core/lesson/mascotLessonPromptV15.ts`), escrito para o Windows. A v14 fica intacta em `MascotLessonPromptV14`, para comparar. Mudanças: 6 a 10 frases (era 3 a 6), uma frase `analogy` obrigatória e exata, quase sempre duas marcas por frase, o `term` do passo, a figura 3D em 3 a 5 frases e rodada com `yaw`, e os mesmos modelos (DeepSeek, com o Sonnet de recurso). `maxTokens` passa a 8000.
+- **Porquê:** o pedido do Dinis é explícito e o Mac deixa de ser a referência (a app Tauri substitui a Swift). A versão nova muda a chave da cache das lições, por isso nenhuma lição v14 guardada aparece com a interface nova. A cache partilhada futura só junta lições com a mesma versão, por isso a lição do Mac e a do Windows deixam de coincidir. Não há problema, porque o Mac vai ser substituído.
+- **Por verificar ao vivo:** a v15 ainda não foi pedida ao modelo real. Os testes usam a lição falsa (`core/lesson/readSteps.ts`), que também acende termos e sobe a figura. A primeira lição real deve confirmar que o DeepSeek respeita as 6 a 10 frases e a analogia.

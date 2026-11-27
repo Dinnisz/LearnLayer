@@ -4,6 +4,7 @@
 // curves in the one blue, the axis a plain line. The student turns it by dragging, and a lesson's beat may turn it too;
 // with reduced motion it stands still.
 
+import { useFigureRaise } from "../lesson/RaisedFigure";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { BuiltSolid, GenericPiece } from "@core/illustrations/solidBuilder";
@@ -113,7 +114,7 @@ function objects(built: BuiltSolid): THREE.Object3D[] {
 export function SolidCanvas({
   built,
   caption,
-  height = 300,
+  height: panelHeight = 300,
   highlight = null,
   assembleStep = null,
   yaw: targetYaw = null,
@@ -130,6 +131,11 @@ export function SolidCanvas({
    * holds there; null turns it back to the student's own view (dragged, else the three-quarter one). */
   yaw?: number | null;
 }) {
+  // Raised to the middle of the screen while a beat explains it (`RaisableFigure`): it fills its frame there, and
+  // swings slowly either side of its view when the beat asks for no turn of its own (the mascot's move).
+  const raise = useFigureRaise();
+  const height = raise.raised ? Math.max(panelHeight, raise.height - (caption ? 28 : 0)) : panelHeight;
+  const spin = useRef(false);
   const holder = useRef<HTMLDivElement>(null);
   const latestBuilt = useRef(built);
   const replaceBuilt = useRef<((value: BuiltSolid) => void) | null>(null);
@@ -140,6 +146,10 @@ export function SolidCanvas({
   }, [built]);
   const t = useT();
   const turn = useRef<number | null>(null);
+  useEffect(() => {
+    spin.current = raise.spins;
+    wake.current?.();
+  }, [raise.spins]);
   useEffect(() => {
     turn.current = targetYaw != null && Number.isFinite(targetYaw) ? (targetYaw * Math.PI) / 180 : null;
     wake.current?.();
@@ -261,8 +271,9 @@ export function SolidCanvas({
     const tick = (now: number) => {
       frame = 0;
       if (!onScreen || document.hidden) return;
-      const wanted = turn.current ?? studentYaw;
-      const turning = !dragging && Math.abs(wanted - yaw) > 0.0001;
+      const swinging = spin.current && turn.current === null && !reduced;
+      const wanted = turn.current ?? (swinging ? studentYaw + 0.45 * Math.sin((now / 1000) * 0.55) : studentYaw);
+      const turning = swinging || (!dragging && Math.abs(wanted - yaw) > 0.0001);
       if (turning) yaw = reduced ? wanted : yaw + (wanted - yaw) * 0.12;
       draw(now);
       // Once stationary, draw only after an interaction. Step sweeps retain their existing timing.
