@@ -2,12 +2,13 @@
 
 > **Regra:** sempre que se mexer em explicações ou figuras, atualiza este documento no mesmo commit/PR: o que passou a existir, o que mudou e o que ainda falta.
 
-**Última atualização:** 2026-11-27 (estado do `main` em `3cd1a20`).
+**Última atualização:** 2026-11-27 (estado do `main` depois de juntar `claude/project-thread-a35tu2` e este documento).
 
 Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Parcial** (existe, mas só cobre parte do tema), **Falta** (nada no código).
 
 ## Como funciona, em resumo
 
+- **Só a mascote mexe nas figuras** (74dc674, bff420e): o aluno já não arrasta a curva, não mexe em sliders, não roda figuras 3D nem controla os passos das animações; não há controlos à vista. Numa lição, uma frase pode mudar o parâmetro da curva ou o fim da área sombreada (`core/lesson/lessonGraph.ts`, adição do Windows), os sliders das figuras 2D, ou rodar sólidos, moléculas e figuras do espaço. O que a mascote muda fica durante toda a lição e volta aos valores do exercício quando ela acaba. Nas tabelas, «sliders» quer dizer parâmetros que a mascote pode mover.
 - O modelo nunca desenha: devolve JSON com números e expressões, e a app calcula a figura (regra 5 do `CLAUDE.md`). Uma figura que falha a verificação não aparece.
 - **Figuras pré-feitas animadas:** um compilador por tipo em `core/illustrations/animated/<família>.ts`, todos registados em `core/illustrations/animated/animated.ts` (`compilers`, `animatedGallery`). Os tipos com sliders recompilam-se pelas regras de `core/illustrations/premadeFigure.ts`. Os testes da galeria (`animated.test.ts`, `batch2/3/4.test.ts`, `sliders.test.ts`, `figurePacing.test.ts`) verificam limites, sobreposições, movimento, passos e inglês sem português em todas as amostras.
 - **Templates simples** (`illustrationTemplate.ts`: function, series, unitCircle, complexPlane, inclinedPlane, timeline, geometry) e os tipos simples de `premadeFigure.ts` (functionGraph, inclinedPlane, simpleCircuit, triangle, motionGraph, vectors, sineCosine, integralArea, parabola, circle, unitCircle, projectile, wave, lens, statsChart).
@@ -136,13 +137,14 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 | «Explica-me» com marcas sincronizadas | Feito | `core/lesson/mascotLesson*.ts`, `lessonEvidence.ts`, `morphPacer.ts` | 40efd8a, 5447945, 35e0f17, 2e75e1f | |
 | Figura 3D na lição (realçar, montar, rodar) | Feito | `core/lesson/lessonFigure.ts` | 5d0404b, 975fe3e, bae887d | |
 | Mascote vai à parte da figura que o passo acrescenta | Feito | `core/voice/mascotFigureFocus.ts` | 7273a7a | |
-| Controlos de passos (anterior, reproduzir, seguinte) | Feito | `ui/figures/IllustrationView.tsx` | 0cb71c0 | |
+| Controlos de passos (anterior, reproduzir, seguinte) | Feito | `ui/figures/IllustrationView.tsx` | 0cb71c0, 74dc674 | Retirados da vista em 74dc674: só a mascote anda pelos passos. |
+| Só a mascote move gráficos e figuras; voltam aos valores do exercício no fim da lição | Feito | `core/lesson/lessonGraph.ts`, `lessonFigure2D.ts`, `ui/lesson/LessonUI.tsx`, `ui/stage/Stage.tsx`, `ui/figures/*` | 74dc674, bff420e | |
 
 ---
 
 ## Em curso / branches por juntar
 
-- **`claude/project-thread-a35tu2`** (commits `74dc674` e `bff420e`): só a mascote move gráficos e figuras; o que a mascote muda fica durante toda a lição e volta aos valores do exercício quando ela acaba. **Ainda não está no `main`.**
+- Nada por juntar (2026-11-27). O branch `backup/mac-live-test-2-before-8` é uma cópia de segurança de 2026-11-21 e não foi juntado.
 
 ## O que falta (resumo)
 
@@ -156,4 +158,3 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 - Química: moléculas 3D só para H2O, NH3, CH4, CCl4, BF3 e CO2.
 - Física: circuitos só em esquema 2D (o 3D do Mac não foi portado).
 - Matemática: estatística só com barras e boxplot; ondas só a onda simples.
-- Por juntar ao `main`: o branch `claude/project-thread-a35tu2` (mascote como única a mover figuras).
