@@ -16,6 +16,7 @@ Esta app (Tauri 2 + React) vai **substituir a app Swift**: o Dinis lança Mac e 
   a pílula no notch e a tecla Control+Option.
 - O estado, o que falta no Mac e o último teste ao vivo: `docs/PROGRESSO.md` e `docs/RELATORIO-MAC-2026-11-21.md`.
 - Textos visíveis que dependem do sistema (teclas, «Windows», «Alt») escolhem-se por `usePlatformName()`.
+- **Explicações e figuras:** Sempre que mexeres em explicações ou figuras (core/illustrations, core/explanation, core/lesson, ui/figures), atualiza docs/EXPLICACOES.md no mesmo commit: o que passou a existir, o que mudou e o que ainda falta.
 - Verificação: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `npm test` e `npm run lint`
   passam nos dois sistemas (o CI corre Windows e macOS).
 

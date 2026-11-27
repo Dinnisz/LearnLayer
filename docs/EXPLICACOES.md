@@ -1,0 +1,159 @@
+# Explicações e figuras: o que existe e o que falta
+
+> **Regra:** sempre que se mexer em explicações ou figuras, atualiza este documento no mesmo commit/PR: o que passou a existir, o que mudou e o que ainda falta.
+
+**Última atualização:** 2026-11-27 (estado do `main` em `3cd1a20`).
+
+Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Parcial** (existe, mas só cobre parte do tema), **Falta** (nada no código).
+
+## Como funciona, em resumo
+
+- O modelo nunca desenha: devolve JSON com números e expressões, e a app calcula a figura (regra 5 do `CLAUDE.md`). Uma figura que falha a verificação não aparece.
+- **Figuras pré-feitas animadas:** um compilador por tipo em `core/illustrations/animated/<família>.ts`, todos registados em `core/illustrations/animated/animated.ts` (`compilers`, `animatedGallery`). Os tipos com sliders recompilam-se pelas regras de `core/illustrations/premadeFigure.ts`. Os testes da galeria (`animated.test.ts`, `batch2/3/4.test.ts`, `sliders.test.ts`, `figurePacing.test.ts`) verificam limites, sobreposições, movimento, passos e inglês sem português em todas as amostras.
+- **Templates simples** (`illustrationTemplate.ts`: function, series, unitCircle, complexPlane, inclinedPlane, timeline, geometry) e os tipos simples de `premadeFigure.ts` (functionGraph, inclinedPlane, simpleCircuit, triangle, motionGraph, vectors, sineCosine, integralArea, parabola, circle, unitCircle, projectile, wave, lens, statsChart).
+- **Escolha da figura ao lado da resolução:** `core/illustrations/figureTopic.ts` (complex, space, monotony, continuity, unitCircle, inclinedPlane, function) e `core/problems/questionFigure.ts`.
+- **Catálogo extra dado ao modelo:** `core/illustrations/figureCapabilities.ts` (gradientDirectional, lagrange, solid3d com análise, greenTheorem, stokesTheorem, gaussTheorem, molecule3d).
+- **Desenho:** `ui/figures/IllustrationView.tsx` (SVG com sliders e passos), `CurveGraph.tsx`, `SignTableView.tsx`, `CircuitView.tsx`, `SpaceFigureView.tsx`, `SolidView.tsx` + `SolidCanvas.tsx` (three.js, carregado só quando é preciso), `MoleculeView.tsx`.
+- **Lição «Explica-me» e figuras:** `core/lesson/lessonFigure.ts` (figura 3D descrita parte a parte; uma frase realça, monta ou roda), `core/lesson/lessonFigure2D.ts` (sliders e rótulos das figuras 2D da app), `core/voice/mascotFigureFocus.ts`.
+- Demonstrações: `overlay.html?demo=animated`, `?demo=circuit`, `?demo=morph` e a demonstração de Cálculo (`ui/windows/overlay/CalculusDemo.tsx`).
+
+---
+
+## Matemática A (secundário) e Cálculo 1
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Gráfico de função com parâmetro arrastável | Feito | `core/illustrations/functionGraph.ts`, `graph.ts`, `ui/figures/CurveGraph.tsx` | 57729ff, d15206d, bddcfea, 7338359, 52363a0 | Levanta a caneta em saltos e polos; janela lida do enunciado («0 ≤ x ≤ 4»). |
+| Quadro de sinais | Feito | `core/problems/signTable*`, `ui/figures/SignTableView.tsx`, `animated/calculus.ts` (`signTable`) | 57729ff, b152dbc, 5256b0e | Não aparece se os sinais não batem com a expressão. |
+| Quadro de variação | Feito | `animated/calculus.ts` (`variationTable`) | b152dbc | |
+| Limites, reta tangente | Feito | `animated/calculus.ts` (`limitApproach`, `tangentLine`) | b152dbc | Sliders. |
+| Polinómios de Maclaurin/Taylor | Feito | `animated/calculus.ts` (`taylorPolynomials`) | b152dbc | |
+| Somas de Riemann, área sob a curva | Feito | `animated/calculus.ts` (`riemannSums`), `premadeFigure.ts` (`integralArea`) | b152dbc, ba85c93 | |
+| Sólido de revolução | Feito | `animated/calculus.ts` (`revolutionVolume`), `solid.ts`, `solidBuilder.ts` | b152dbc, fd8117c, 0b10016 | Em 3D, a fatia percorre [a, b] no passo do integral. |
+| Exponencial e logaritmo, função por ramos, assíntotas | Feito | `animated/calculus.ts` (`expLog`, `piecewiseFunction`, `rationalAsymptotes`) | b152dbc | |
+| Continuidade num ponto | Feito | `figureTopic.ts` (`continuity`) | 5ac56e4, d15206d | |
+| Módulo, Bolzano (bisseção), sucessões | Feito | `animated/analysis.ts` (`modulus`, `bolzano`, `sequenceTerms`) | 4227cc2 | |
+| Números complexos: plano de Argand, potências e raízes | Feito | `complexFigure.ts`, `animated/analysis.ts` (`argandPlane`) | ba85c93, 80bb0eb, 5271ac9, 9004c8b | Raízes de zⁿ = w verificadas contra a resposta. |
+| Círculo trigonométrico, seno/cosseno | Feito | `illustrationTemplate.ts` (`unitCircle`), `premadeFigure.ts` (`sineCosine`) | ba85c93, 7cfad4b | |
+| Geometria no espaço (Oxyz, retas, planos) | Feito | `spaceFigure.ts`, `spaceSteps.ts`, `ui/figures/SpaceFigureView.tsx`, `animated/space.ts` (`space3D`) | 59ef207, 960428b, ac50556, 45ea762 | Projeção cavaleira dos exames; o passo em foco acende pontos, arestas e planos. |
+| Sólidos (prismas, pirâmides, cone, esfera…) | Feito | `solid.ts`, `solidBuilder.ts`, `figure3DFraming.ts`, `animated/space.ts` (`solids`), `ui/figures/SolidView.tsx` | c98884d, fd8117c, 9eda27d, 3b76bf1, 35f4b80, abf66c8 | Verificação do volume; rodável; montagem peça a peça. |
+| Probabilidades: árvore e diagrama de Venn | Feito | `animated/probability.ts` | 52ae6b8 | Sliders. |
+| Estatística (barras, caixa de bigodes) | Feito | `premadeFigure.ts` (`statsChart`) | ba85c93 | Só barras e boxplot. |
+| Regra de Ruffini, derivação linha a linha | Feito | `animated/kinds.ts` (`ruffini`, `equationSteps`) | 660b0ed | |
+| Explicador de fórmulas soltas (menu de estudo) | Feito | `core/explanation/explanation.ts`, `studyAction.ts`, `equationMorph.ts`, `handDrawn.ts` | 54ac38c, 5650b08, 158c434, f86a2f5 | Gráfico, zeros, monotonia, derivada, integral, domínio, sinais, resolver; uma linha transforma-se na seguinte. |
+
+## Cálculo 2 (séries, equações diferenciais, curvas)
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Somas parciais de séries | Feito | `animated/series.ts` (`seriesPartialSums`) | f4072ae | |
+| Campo de declives com soluções (Runge–Kutta) | Feito | `animated/series.ts` (`slopeField`) | f4072ae | |
+| Curvas polares e paramétricas | Feito | `animated/series.ts` (`polarCurve`, `parametricCurve`) | f4072ae | |
+| Características de uma EDP de 1.ª ordem | Feito | `animated/multivariable.ts` (`characteristicsPDE`) | 422691e | |
+
+## Cálculo 3 (várias variáveis)
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Curvas de nível, região de um integral duplo, coordenadas cilíndricas e esféricas, campo vetorial 2D | Feito | `animated/multivariable.ts` | 422691e | |
+| Gradiente, derivada direcional e Lagrange sobre curvas de nível | Feito | `core/illustrations/animated/differential.ts`, `figureCapabilities.ts` | e9385d4 | Sliders. Lagrange só marca gradientes paralelos quando a app o verifica. Capturas `01-*`. |
+| Plano tangente, derivadas parciais, cortes, pontos críticos e sela | Feito | `surfaceAnalysis.ts`, `solidBuilder.ts`, `ui/figures/SolidCanvas.tsx` | fc041aa | 3D carregado só quando preciso; classificação pela Hessiana. Capturas `02-*`. |
+| Teoremas de Green, Stokes e Gauss; rotacional e divergência | Feito | `core/illustrations/animated/vectorTheorems.ts` | 54674b5 | Com sliders; integrais de linha e de área calculados de forma independente. Capturas `03-*`. |
+| Figuras de várias variáveis ao lado dos passos | Feito | `figureTopic.ts`, `core/lesson/lessonFigure.ts` | 2b2d32a | |
+| Sliders e rótulos destas figuras na lição «Explica-me» | Feito | `core/lesson/lessonFigure2D.ts`, `core/lesson/mascotLessonProvider.ts` | e8e3b1c | Uma frase pode mexer num slider dentro do intervalo ou olhar para um rótulo. |
+| Jacobiano / mudança de variáveis | Falta | — | — | Nada no código. |
+| Campos vetoriais 3D genéricos | Parcial | `animated/vectorTheorems.ts` | 54674b5 | Só existe o campo fixo do Stokes/Gauss, F = (−ay + bx, ax + by, bz); não um campo 3D qualquer vindo do enunciado. |
+
+Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superfície, Green, Stokes, Gauss, molécula).
+
+## Física
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Cinemática: carro com x(t), v(t), a(t); lançamento vertical; gráficos de movimento; projétil | Feito | `animated/physics.ts`, `premadeFigure.ts` (`motionGraph`, `projectile`) | 1d68db5, ba85c93 | A mascote entra na cena (`mascot.ts`, `mascotStart.ts`, b470e58). |
+| Plano inclinado e diagrama de forças | Feito | `animated/physics.ts` (`inclinedBlock`), `animated/mechanics.ts` (`freeBody`), `figureTopic.ts` (`inclinedPlane`) | 1d68db5, fcb6e04 | |
+| Movimento circular, energias, colisões, mola, roldanas (Atwood) | Feito | `animated/mechanics.ts` | fcb6e04 | Sliders. |
+| Circuitos DC: resolvedor, verificação e esquema | Parcial | `circuit.ts`, `circuitLayout.ts`, `ui/figures/CircuitView.tsx`, `animated/mechanics.ts` (`resistorNetwork`) | 0556135, 12e5efc, d70bde7, 06a2124 | Esquema 2D verificado contra a resposta; o circuito 3D do Mac não foi portado (decisão: esquema 2D). |
+| Eletromagnetismo: linhas de campo, equipotenciais, placas, campo de fio/espira/solenoide, Lorentz, Faraday e Lenz, RC, corrente alternada | Feito | `animated/electromagnetism.ts` | 01a0b7f | |
+| Ótica: lentes, espelhos, refração e ângulo crítico, prisma, dupla fenda, espectro | Feito | `animated/optics.ts`, `premadeFigure.ts` (`lens`) | 5918f95 | |
+| Ondas | Feito | `premadeFigure.ts` (`wave`) | ba85c93 | Só a onda simples. |
+| Curva de aquecimento da água | Feito | `animated/heating.ts` | 61a1d53 | Sliders. |
+| Diagramas temporais (eletrónica digital) | Feito | `core/timing/timing.ts` | 2d157a2 | Preenche o diagrama impresso na página. |
+
+## Química
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Moléculas 3D (geometria VSEPR, ângulos) | Parcial | `molecule.ts`, `lewisMolecule.ts`, `ui/figures/MoleculeView.tsx` | f564f3c, 2b2d32a | Só H2O, NH3, CH4, CCl4, BF3, CO2. O «Explain It» sabe da molécula (2b2d32a). Outras moléculas: só Lewis 2D. |
+| Estruturas de Lewis passo a passo | Feito | `animated/chemistry.ts` (`lewisStructure`) | 0d16416 | |
+| Perfil energético (com catalisador), titulação, tabela ICE, tendências periódicas, cinética (ordens 0, 1, 2) | Feito | `animated/chemistry.ts` | 0d16416 | Titulação pelo balanço de cargas exato; ICE verificada contra Kc. |
+| Configuração eletrónica (diagrama de orbitais, regra de Hund) | Feito | `animated/kinds.ts` (`orbitalDiagram`) | 660b0ed | |
+
+## Biologia e Geologia
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Quadrado de Punnett | Feito | `animated/chemistry.ts` (`punnettSquare`) | 0d16416 | |
+| Resto da Biologia e Geologia (ciclos, célula, geologia…) | Falta | — | — | Sem figuras próprias; só texto, excerto e citações. |
+
+## Programação e Informática
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Ordenações, pesquisa binária, lista ligada, pilha e fila, tabela de dispersão | Feito | `animated/algorithms.ts` | 7c05e9c, 158d28d | |
+| Árvore de pesquisa, heap, BFS/DFS/Dijkstra, T(n) | Feito | `animated/structures.ts` | 5e2c3af | |
+| Ciclo sobre vetor com tabela de traço, árvore de recursão | Feito | `animated/loops.ts` | e1b5d37 | |
+| Fluxogramas com interpretador | Feito | `animated/flowchart.ts` | 733e563 | Soma, fatorial, mdc, paridade. |
+| Portas lógicas | Feito | `animated/logic.ts` (`logicGates`) | 100584b | |
+| Código com cores do VS Code (Dark+ / Light+) | Feito | `core/code/codeText.ts`, `ui/components/CodeBlockView.tsx` | 7878d37 | |
+
+## Filosofia e lógica
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Tabela de verdade | Feito | `animated/logic.ts` (`truthTable`) | bde14e5 | |
+| Mapa de argumentos (validade, contraexemplo, solidez) | Feito | `animated/argument.ts` | 9816d6e | |
+| Silogismos categóricos (Venn de três círculos) | Feito | `animated/syllogism.ts` | 7583dad | |
+| Falácias | Feito | `animated/fallacies.ts` | 0867009 | Onze falácias com exemplo pt-PT. |
+| Quadrado da oposição | Feito | `animated/square.ts` | 82b82dd | |
+
+## Economia
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Figuras de Economia (oferta e procura, custos…) | Falta | — | — | Nada no código. `functionGraph.ts` até bloqueia o gráfico em perguntas de Economia (como as de História, Filosofia, Português). |
+
+## Disciplinas de texto (Português, História, Filosofia, línguas)
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| Excerto, citações sublinhadas, pontos-chave e resposta | Feito | `core/problems/passage*`, `statementQuotes*` | — | Não são figuras; ficam aqui para a lista ser completa. |
+
+## Comum a todas as disciplinas (lição e mascote)
+
+| Tema | Estado | Ficheiros | Commits | Notas |
+|---|---|---|---|---|
+| «Explica-me» com marcas sincronizadas | Feito | `core/lesson/mascotLesson*.ts`, `lessonEvidence.ts`, `morphPacer.ts` | 40efd8a, 5447945, 35e0f17, 2e75e1f | |
+| Figura 3D na lição (realçar, montar, rodar) | Feito | `core/lesson/lessonFigure.ts` | 5d0404b, 975fe3e, bae887d | |
+| Mascote vai à parte da figura que o passo acrescenta | Feito | `core/voice/mascotFigureFocus.ts` | 7273a7a | |
+| Controlos de passos (anterior, reproduzir, seguinte) | Feito | `ui/figures/IllustrationView.tsx` | 0cb71c0 | |
+
+---
+
+## Em curso / branches por juntar
+
+- **`claude/project-thread-a35tu2`** (commits `74dc674` e `bff420e`): só a mascote move gráficos e figuras; o que a mascote muda fica durante toda a lição e volta aos valores do exercício quando ela acaba. **Ainda não está no `main`.**
+
+## O que falta (resumo)
+
+**Falta**
+- Cálculo 3: jacobiano / mudança de variáveis.
+- Biologia e Geologia: tudo além do quadrado de Punnett.
+- Economia: nenhuma figura.
+
+**Parcial**
+- Cálculo 3: campos vetoriais 3D genéricos (só o campo fixo do Stokes/Gauss).
+- Química: moléculas 3D só para H2O, NH3, CH4, CCl4, BF3 e CO2.
+- Física: circuitos só em esquema 2D (o 3D do Mac não foi portado).
+- Matemática: estatística só com barras e boxplot; ondas só a onda simples.
+- Por juntar ao `main`: o branch `claude/project-thread-a35tu2` (mascote como única a mover figuras).
