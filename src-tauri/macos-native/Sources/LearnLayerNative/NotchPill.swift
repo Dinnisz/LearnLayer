@@ -22,6 +22,12 @@ enum NotchPill {
 
     /// The pill's window (`makePanel`): at the status bar's level, see-through, never moved, on every Space.
     static func configure(_ window: NSWindow) {
+        // Never the key window: it has nothing to type in, and when the Open panel of the reader closed, AppKit gave
+        // the keyboard to the pill instead of the reader (Codex report, P3). Clicks still act (accept_first_mouse).
+        if !(window is PillPanel) {
+            object_setClass(window, PillPanel.self)
+            window.styleMask.insert(.nonactivatingPanel)
+        }
         window.level = .statusBar
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -39,6 +45,12 @@ enum NotchPill {
         window.setFrame(frame, display: true)
         window.orderFrontRegardless()
     }
+}
+
+/// The pill's window class: a panel that never takes the keyboard nor becomes the main window.
+final class PillPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
 }
 
 /// The pill opens on hover even while another app is in front, as SwiftUI's `.onHover` does in the Swift app. A web
