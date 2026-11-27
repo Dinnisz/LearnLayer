@@ -1,7 +1,9 @@
 import { useStudyReward } from "../voice/useStudyReward";
 import { moleculeOf } from "@core/illustrations/molecule";
-import { figure2DTarget, lessonFigure2D } from "@core/lesson/lessonFigure2D";
+import { figure2DTarget, lessonFigure2D, type LessonFigure2D } from "@core/lesson/lessonFigure2D";
 import { lessonGraph, movesGraph, type LessonGraph } from "@core/lesson/lessonGraph";
+import type { Graph } from "@core/illustrations/graph";
+import type { IllustrationParameter } from "@core/illustrations/illustration";
 import { MoleculeView } from "../figures/MoleculeView";
 // Port of LearnLayer/Problems/QuestionOverlay.swift, SolutionSteps.swift, StatementUnderlines.swift and
 // EvidenceAnswerView.swift @ ref 2026-11-04 (the reader's stage). The page behind dims and blurs, the question is
@@ -95,6 +97,7 @@ import {
   LessonContext,
   LessonOverlay,
   useLessonControl,
+  useLessonHeld,
   useLessonShows,
   useLessonState,
   useLessonToggle,
@@ -476,7 +479,9 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
   return (
     <PanelHeight.Provider value={panelHeight}>
       <FixedSideEdge.Provider value={fixedSideEdge}>
-        <LessonContext.Provider value={{ state: lesson.state, player: lesson.player, toggle: lesson.toggle }}>
+        <LessonContext.Provider
+          value={{ state: lesson.state, player: lesson.player, toggle: lesson.toggle, held: lesson.held }}
+        >
           <VoiceContext.Provider value={voice.state}>
             <TalkContext.Provider value={{ begin: () => void voice.begin(), end: () => void voice.end() }}>
               <div
@@ -2395,6 +2400,29 @@ function spaceStepHighlight(session: QuestionSession): string | null {
   return card.figureHighlight ?? spaceParts(card.latex, `${card.title} ${card.note ?? ""}`, figure.figure);
 }
 
+/**
+ * What the mascot has set on the figures in this lesson, kept beat after beat and given back only when the lesson ends
+ * or the mascot stops (`useLessonHeld`): the graph's values, the 2D figure's sliders (with the beat's own label to look
+ * at), and the 3D figure's turn.
+ */
+function useLessonMoves() {
+  const held = useLessonHeld();
+  const current = useLessonState()?.shows ?? null;
+  const shows = current ? [...held, ...current] : held;
+  return {
+    graph: (graph: Graph | null) => (shows.length > 0 ? lessonGraph(shows, graph) : null),
+    figure2D: (parameters: readonly IllustrationParameter[]): LessonFigure2D | null => {
+      const kept = shows.length > 0 ? lessonFigure2D(shows, parameters) : null;
+      const now = current ? lessonFigure2D(current, parameters) : null;
+      return kept || now ? { values: kept?.values ?? {}, focus: now?.focus ?? null } : null;
+    },
+    yaw:
+      [...shows]
+        .reverse()
+        .find((show) => LessonShows.isOnFigure3D(show) && show.yaw != null && Number.isFinite(show.yaw))?.yaw ?? null,
+  };
+}
+
 /** The right column's figures: the one beside the steps (or the drawing on its way), and the solution's curve. */
 function SideFigures({
   session,
@@ -2407,13 +2435,13 @@ function SideFigures({
   graphHeight?: number;
 }) {
   const lessonFigure3D = useLessonState()?.figure3D ?? null;
-  const lessonShows = useLessonState()?.shows ?? null;
   // The point the beat being said rings on the graph (`LessonRun.graphRing`).
   const lessonGraphRing = useLessonState()?.shows.find((show) => LessonShows.isOnGraph(show))?.point ?? null;
   const figure = session.solutionFigure;
   const graph = session.sideGraph;
   // What the beat being said sets on the graph; null puts the exercise's own values back (`lessonGraph`).
-  const lessonMoves = lessonShows ? lessonGraph(lessonShows, graph ?? null) : null;
+  const moves = useLessonMoves();
+  const lessonMoves = moves.graph(graph ?? null);
   // The step the mascot is walking (MascotFigureFocus): the body waits above what it adds to the figure; with the plan
   // pointing at figures, a step that adds nothing points at the figure as a whole.
   const guided = session.mascotFocusStep;
@@ -2447,14 +2475,14 @@ function SideFigures({
           figure={figure.figure}
           step={session.figureStep}
           highlight={lessonFigure3D?.highlight ?? spaceStepHighlight(session)}
-          yaw={lessonFigure3D?.yaw ?? null}
+          yaw={moves.yaw}
         />
       ) : figure?.kind === "drawing" ? (
         <IllustrationView
           scene={figure.scene}
           revealed={session.figureRevealed}
           step={session.figureStep}
-          lesson={lessonShows ? lessonFigure2D(lessonShows, figure.scene.parameters ?? []) : null}
+          lesson={moves.figure2D(figure.scene.parameters ?? [])}
           focus={guided === null ? null : { step: guided, text: session.stepText(guided), wholeFigure: pointer }}
           bodySize={mascotSize}
         />
@@ -2491,7 +2519,7 @@ function FigureBox({
 }) {
   const t = useT();
   const lessonFigure3D = useLessonState()?.figure3D ?? null;
-  const lessonShows = useLessonState()?.shows ?? null;
+  const moves = useLessonMoves();
   const height = figureBoxHeight();
   const tabs = session.figureTabs;
   const active = session.activeFigureTab ?? "figure";
@@ -2530,14 +2558,14 @@ function FigureBox({
             figure={figure.figure}
             step={session.figureStep}
             highlight={lessonFigure3D?.highlight ?? spaceStepHighlight(session)}
-            yaw={lessonFigure3D?.yaw ?? null}
+            yaw={moves.yaw}
           />
         ) : figure?.kind === "drawing" && !isFigure3D(figure.scene) ? (
           <IllustrationView
             scene={figure.scene}
             revealed={session.figureRevealed}
             step={session.figureStep}
-            lesson={lessonShows ? lessonFigure2D(lessonShows, figure.scene.parameters ?? []) : null}
+            lesson={moves.figure2D(figure.scene.parameters ?? [])}
           />
         ) : figure?.kind === "table" ? (
           <FitWidth>
@@ -2555,7 +2583,7 @@ function FigureBox({
 function IllustrationPanel({ session, height }: { session: QuestionSession; height?: number }) {
   const t = useT();
   const lessonFigure3D = useLessonState()?.figure3D ?? null;
-  const lessonShows = useLessonState()?.shows ?? null;
+  const moves = useLessonMoves();
   switch (session.illustrationState) {
     case "ready": {
       if (!session.illustration) return null;
@@ -2568,7 +2596,7 @@ function IllustrationPanel({ session, height }: { session: QuestionSession; heig
             spec={molecule}
             height={height}
             highlight={lessonFigure3D?.highlight ?? null}
-            yaw={lessonFigure3D?.yaw ?? null}
+            yaw={moves.yaw}
           />
         );
       const circuit = circuitOf(session.illustration);
@@ -2601,14 +2629,14 @@ function IllustrationPanel({ session, height }: { session: QuestionSession; heig
           caption={session.illustration.title || undefined}
           highlight={lit}
           assembleStep={assembleStep}
-          yaw={asked?.yaw ?? null}
+          yaw={moves.yaw}
           height={height}
         />
       ) : (
         <IllustrationView
           scene={session.illustration}
           revealed={session.sawSolution}
-          lesson={lessonShows ? lessonFigure2D(lessonShows, session.illustration.parameters ?? []) : null}
+          lesson={moves.figure2D(session.illustration.parameters ?? [])}
         />
       );
     }

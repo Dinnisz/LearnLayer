@@ -1,7 +1,8 @@
 // A Windows addition (not in the Mac app): the lesson («Explica-me») moving the solution's curve. The student no
 // longer drags the graph (Dinis, 2026-11-27): only the mascot changes its parameter or the end of its shaded area,
-// while the beat that asks for it is said, to show what changes. Only values inside the parameter's range (and the
-// graph's domain) are used; the beat after, and the end of the lesson, put the exercise's own values back.
+// from the beat that asks for it, to show what changes. Only values inside the parameter's range (and the graph's
+// domain) are used; a value set stays until the mascot sets another, and the end of the lesson (or the mascot stopping)
+// puts the exercise's own values back.
 
 import { Graphs, type Graph } from "../illustrations/graph";
 import type { LessonShow } from "./mascotLesson";
@@ -40,8 +41,9 @@ export const LessonGraphText = {
       `y = ${graph.expression}, drawn and checked by the app. The student cannot move it; only you can. What you can ` +
       `move: ${movable}.\n` +
       `To move it in a beat, add a show {"op": "point", "on": "graph", "label": "name=value"} (both as ` +
-      `"${parameter?.name ?? areaEndName}=1,${areaEndName}=2"): the graph takes that value while the beat is said, ` +
-      `so the student sees what changes, and goes back to the exercise's values after it. A value outside its range ` +
+      `"${parameter?.name ?? areaEndName}=1,${areaEndName}=2"): the graph glides to that value as the beat is said, ` +
+      `so the student sees what changes, and keeps it until you set another; the exercise's values come back when ` +
+      `the lesson ends. A value outside its range ` +
       `is not used. Use it ONLY where moving the graph explains something the steps cannot (what the parameter does ` +
       `to the curve, how the area grows): usually 1 to 3 beats. The other beats leave the graph alone.`
     );

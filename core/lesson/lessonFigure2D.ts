@@ -2,7 +2,8 @@
 // that recompile from their sliders (gradient and directional derivative, Lagrange, Green, Stokes, Gauss, and the
 // other premade figures with sliders). The lesson is told the figure's sliders; a beat may set one to a value, or point
 // at a label written on the figure, while it is said. Only numbers inside a slider's range are used, so the figure the
-// student sees is always one the app computed and checked; the beat after puts the student's own values back.
+// student sees is always one the app computed and checked. A value set stays until the lesson sets another; the end of
+// the lesson (or the mascot stopping) puts the exercise's own values back (Dinis, 2026-11-27).
 
 import type { Illustration, IllustrationParameter } from "../illustrations/illustration";
 import type { LessonShow } from "./mascotLesson";
@@ -32,7 +33,8 @@ export const LessonFigure2DText = {
       `\n\nA 2D FIGURE of this question is on screen beside the solution, computed and checked by the app` +
       `${title ? ` ("${title}")` : ""}. Its sliders: ${sliders}.\n` +
       `To use it in a beat, add a show {"op": "point", "on": "figure", "label": …}: "label" is "name=value" to set a ` +
-      `slider while that beat is said (several as "a=1,b=2"), so the student sees what changes; or a word or symbol ` +
+      `slider from that beat on (several as "a=1,b=2"), so the student sees what changes; it keeps that value until ` +
+      `you set another, and the exercise's values come back when the lesson ends; or a word or symbol ` +
       `written on the figure to look at it; or null for the whole figure. A value outside its slider's range is not ` +
       `used. Use it ONLY where moving a value or looking at the figure explains something the steps cannot (how the ` +
       `directional derivative changes with the direction, where the gradients are parallel, how the flux grows with ` +

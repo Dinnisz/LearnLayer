@@ -53,9 +53,23 @@ export interface LessonContextValue {
   player: LessonPlayer | null;
   /** «Explica-me», or stop the lesson that plays. */
   toggle(): void;
+  /** Every show of the lesson so far that moves a figure or the graph (`movesAFigure`), oldest first. */
+  held?: readonly LessonShow[];
 }
 
 export const LessonContext = createContext<LessonContextValue>({ state: null, player: null, toggle: () => {} });
+
+/** A show that sets a value on a figure or the graph, or turns a 3D figure: what the mascot changed. */
+export const movesAFigure = (show: LessonShow) =>
+  ((show.on === "graph" || show.on === "figure") && /=/.test(show.label ?? "")) ||
+  (show.on === "figure3d" && show.yaw != null && Number.isFinite(show.yaw));
+
+/**
+ * What the mascot has changed on the figures in this lesson: it stays until the mascot changes it again, and only when
+ * the explanation ends or the mascot stops explaining do the figures go back to the exercise's values (Dinis,
+ * 2026-11-27). Empty with no lesson.
+ */
+export const useLessonHeld = (): readonly LessonShow[] => useContext(LessonContext).held ?? [];
 
 /** Starts or stops the lesson (the «Explica-me» button and the mascot). */
 export const useLessonToggle = () => useContext(LessonContext).toggle;
@@ -67,6 +81,8 @@ export const useLessonState = () => useContext(LessonContext).state;
 export function useLessonShows(): readonly LessonShow[] {
   return useLessonState()?.shows ?? [];
 }
+
+const noShows: readonly LessonShow[] = [];
 
 /** About the time it takes to read a line: when no voice can say it, the words stay that long. */
 const readingTime = (text: string) => Math.min(9_000, Math.max(1_800, Array.from(text).length * 55));
@@ -257,7 +273,22 @@ export function useLessonControl(session: QuestionSession | null) {
 
   const toggle = useCallback(() => (current.current || session?.isGuiding ? stop() : start()), [start, stop, session]);
 
-  return { player, state, start, stop, toggle };
+  // The values the mascot set, kept beat after beat for as long as this lesson plays; none once it is over. Derived
+  // as each beat arrives (React's state-from-the-previous-render pattern), so a figure never shows a stale value.
+  const beatShows = played?.shows ?? null;
+  const [held, setHeld] = useState<{
+    player: LessonPlayer | null;
+    beat: readonly LessonShow[] | null;
+    shows: readonly LessonShow[];
+  }>({ player: null, beat: null, shows: noShows });
+  if (held.player !== player || held.beat !== beatShows) {
+    const base = held.player === player ? held.shows : noShows;
+    const moving = player ? (beatShows ?? []).filter(movesAFigure) : [];
+    setHeld({ player, beat: beatShows, shows: !player ? noShows : moving.length > 0 ? [...base, ...moving] : base });
+  }
+  const heldShows = player && held.player === player ? held.shows : noShows;
+
+  return { player, state, start, stop, toggle, held: heldShows };
 }
 
 const cornerKey = "mascotCorner";
