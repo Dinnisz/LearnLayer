@@ -34,13 +34,17 @@ export const raiseSeconds = 0.6;
 /** A beat on the figure that follows another one this soon keeps it up, instead of lowering and raising it again. */
 const lowerGrace = 450;
 
-/** The raised frame: half the screen's width (at least 520 px), never taller than 72 % of it, centred (Figure3DStage). */
+/**
+ * The raised frame: about 70 % of the screen's width and up to 82 % of its height, centred. The Mac's Figure3DStage
+ * took half the width; Dinis found that too small (2026-11-28: «amplia pouco a figura»).
+ */
 export function raisedFrame(viewport: { width: number; height: number }) {
-  const width = Math.min(Math.max(viewport.width * 0.52, Math.min(520, viewport.width - 32)), 1100);
-  const height = Math.min(viewport.height * 0.72, width / 1.25);
+  const width = Math.min(Math.max(viewport.width * 0.7, Math.min(560, viewport.width - 32)), 1500);
+  // Room under it for the step it explains (`caption`).
+  const height = Math.min(viewport.height * 0.76, width / 1.2);
   return {
     left: (viewport.width - width) / 2,
-    top: (viewport.height - height) / 2,
+    top: Math.max(16, (viewport.height - height) / 2 - 36),
     width,
     height,
   };
@@ -61,10 +65,13 @@ const reducedMotion = () => {
 export function RaisableFigure({
   raise,
   spins = true,
+  caption = null,
   children,
 }: {
   raise: boolean;
   spins?: boolean;
+  /** Drawn under the raised figure: the step of the solution the beat explains with it. */
+  caption?: ReactNode;
   children: ReactNode;
 }) {
   const slot = useRef<HTMLDivElement>(null);
@@ -176,6 +183,14 @@ export function RaisableFigure({
               >
                 <FigureRaise.Provider value={room}>{children}</FigureRaise.Provider>
               </div>
+              {caption ? (
+                <div
+                  className={`figure-raise-caption-row${phase === "up" ? " shown" : ""}`}
+                  style={{ left: frame.left, top: frame.top + frame.height + 8, width: frame.width }}
+                >
+                  {caption}
+                </div>
+              ) : null}
             </>,
             document.querySelector(".stage") ?? document.body,
           )
