@@ -731,7 +731,12 @@ function labelledQuestions(
         .filter((other) => other.group !== item.group && other.mark.location > groupStart)
         .map((other) => other.mark.location),
       ...alternativeHeadings.filter((location) => location > groupStart),
-      ...headings.filter((heading) => heading.location > groupStart).map((heading) => heading.location),
+      // Not a heading of this same group: «Grupo II - 5 valores» and then «II - Considere um cilindro…» are both
+      // headings of II, and the second ended the group under the first, so only «Grupo II - 5 valores» went to the
+      // model and it answered that the statement was not there (Dinis, 2026-11-28, MAP1 EO 2023).
+      ...headings
+        .filter((heading) => heading.location > groupStart && heading.name !== item.group)
+        .map((heading) => heading.location),
       text.length,
     );
     let groupText = readingOrder(text, groupStart, Math.max(0, groupEnd - groupStart), page);

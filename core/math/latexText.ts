@@ -325,8 +325,12 @@ export function tightConnectives(latex: string): string {
 
 /** Binary operators the renderer spaces against the atom before them. */
 const binaryOperator = String.raw`(?:[+\-*]|\\(?:times|cdot|div|pm|mp|ast|star|circ|bullet|wedge|vee|land|lor|cap|cup|oplus|ominus|otimes|odot|oslash|setminus|amalg|wr|uplus|sqcap|sqcup|dagger|ddagger)(?![A-Za-z]))`;
-/** `\,` `\:` `\>` `\;` `\!` `\ ` `\quad` `\qquad`. The renderer skips these and still pairs the atoms on either side. */
-const spacingCommand = String.raw`(?:\\(?:[,;:!>]| |qquad|quad)\s*)`;
+/**
+ * `\,` `\:` `\>` `\;` `\!` `\ ` `\quad` `\qquad`. The renderer skips these and still pairs the atoms on either side.
+ * Never the second backslash of a row break: «\\ -1» in a matrix is a break and a negative entry, and taking its «\ »
+ * for a space joined two rows of N² into one (Dinis, 2026-11-28).
+ */
+const spacingCommand = String.raw`(?:(?<!\\)\\(?:[,;:!>]| |qquad|quad)\s*)`;
 
 /**
  * A spacing command hides the atom before a binary operator, so the

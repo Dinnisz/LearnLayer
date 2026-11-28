@@ -26,6 +26,27 @@ const find = (questions: ExamQuestion[], label: string) => {
 };
 
 describe("QuestionDetector", () => {
+  it("keeps a group's statement under «Grupo II» when its first line starts «II - » (MAP1 EO 2023)", () => {
+    // Both lines are headings of II: the second ended the group, and only «Grupo II - 5 valores» went to the model,
+    // which answered that the statement was not there (Dinis, 2026-11-28).
+    const lines = [
+      "I.3) (1 val.) A partir do resultado da alínea anterior, verifique as relações de descontinuidade.",
+      "Grupo II - 5 valores",
+      "II - Considere um cilindro infinito de raio R, uniformemente electrizado em superfície com",
+      "uma densidade de carga σ.",
+      "II.1) (1.5 val.) Aplicando o teorema de Gauss, calcule o campo eléctrostático E num ponto",
+      "interior do cilindro (r < R) e num ponto exterior do cilindro (r > R).",
+      "II.2) (1.0 val.) Calcule a diferença de potencial entre um ponto exterior (r > R) e um ponto",
+      "interior (r < R).",
+    ].map((text, row) => ({ text, x: 60, y: 760 - row * 22 }));
+    const questions = questionsOn(drawnTestPage(lines));
+    const part = find(questions, "II.2");
+    expect(part.groupLabels).toEqual(["II.1", "II.2"]);
+    expect(part.groupText).toContain("cilindro infinito de raio R");
+    expect(part.groupText).toContain("diferença de potencial");
+    expect(find(questions, "I.3").groupText).not.toContain("Grupo II");
+  });
+
   it("does not end a numbered question at its own options «(1) …» (Português 2026, 3)", () => {
     const lines = [
       "3. Complete o texto seguinte, selecionando a opção adequada a cada espaço.",

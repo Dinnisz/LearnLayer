@@ -172,11 +172,16 @@ export const MathView = memo(function MathView({
     const element = holder.current;
     const column = element?.parentElement;
     if (!display || html === null || !element || !column) return;
+    // The size goes on KaTeX's own block, never on the holder: the holder carries the step's class, whose font size is
+    // animated as the lesson lights the step (`.lesson-lit .stage-step-latex`). Taking the size off the holder and
+    // putting it back started that transition again on every measure, the step grew and shrank, the observer measured
+    // again, and a formula wider than its step shook for as long as it was lit (Dinis, 2026-11-28).
+    const sized = element.querySelector<HTMLElement>(".katex-display") ?? element;
     const fit = () => {
-      element.style.removeProperty("font-size");
+      sized.style.removeProperty("font-size");
       const formula = element.querySelector<HTMLElement>(".katex-display > .katex") ?? element;
       const scale = fitScale(formula.scrollWidth, column.clientWidth);
-      if (scale < 1) element.style.setProperty("font-size", `${scale}em`);
+      if (scale < 1) sized.style.setProperty("font-size", `${scale}em`);
     };
     fit();
     const observer = new ResizeObserver(fit);

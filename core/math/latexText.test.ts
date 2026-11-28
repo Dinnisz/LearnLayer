@@ -2,7 +2,7 @@
 // (`everyStageFormulaTypesets` checks the mock formulas against KaTeX in ui/math/typeset.test.ts.)
 
 import { describe, expect, it } from "vitest";
-import { LatexText, withAccents } from "./latexText";
+import { LatexText, normalized, withAccents } from "./latexText";
 
 const asciiDigitsSorted = (text: string) =>
   Array.from(text)
@@ -11,6 +11,11 @@ const asciiDigitsSorted = (text: string) =>
     .join("");
 
 describe("LatexText", () => {
+  it("a row break before a negative entry stays a row break", () => {
+    // N² of Dinis's 2026-11-28 capture: «\\ -1» lost a backslash and the matrix's first two rows were one.
+    const matrix = String.raw`\begin{pmatrix} -1 & 1 & 0 \\ -1 & 1 & 0 \\ 0 & 0 & 0 \end{pmatrix}`;
+    expect(normalized(matrix)).toBe(matrix);
+  });
   it("a frac without braces becomes Unicode", () => {
     expect(LatexText.unicode(String.raw`-\frac92`)).toBe("−9/2");
     expect(LatexText.normalized(String.raw`\frac92`)).toContain(String.raw`\frac{9}{2}`);
