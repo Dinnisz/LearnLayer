@@ -111,35 +111,110 @@ function clip(sentence: string, signal?: AbortSignal): Promise<Uint8Array | null
   return pending;
 }
 
-let decoder: AudioContext | null = null;
+let context: AudioContext | null = null;
 
 /**
- * The clip's loudness every 20 ms (0…1), read from its samples before it plays. The clip itself plays through a plain
- * audio element: routed through Web Audio (`createMediaElementSource`), the Mac's WebView resampled the 24 kHz Kokoro
- * and ElevenLabs clips with audible artefacts, and the voice sounded off (Dinis, 2026-11-28: «a voz ainda está má»).
+ * The page's one audio context, made and woken on a click (`unlockAudio`): the Mac's WebView lets a page play sound
+ * only after a gesture, and a lesson's first line comes seconds after «Explica-me». A plain audio element started then
+ * was refused, and the Mac's own voice spoke instead (Dinis, 2026-11-28: «parece que é a voz do Mac que fala»).
  */
-async function loudness(bytes: Uint8Array): Promise<{ step: number; levels: Float32Array } | null> {
+function audioContext(): AudioContext | null {
   try {
-    decoder ??= new AudioContext();
-    const buffer = await decoder.decodeAudioData(bytes.slice().buffer as ArrayBuffer);
-    const data = buffer.getChannelData(0);
-    const window = Math.max(1, Math.round(buffer.sampleRate * 0.02));
-    const levels = new Float32Array(Math.ceil(data.length / window));
-    for (let index = 0; index < levels.length; index += 1) {
-      let sum = 0;
-      const from = index * window;
-      const to = Math.min(data.length, from + window);
-      for (let at = from; at < to; at += 1) sum += data[at]! * data[at]!;
-      levels[index] = Math.min(1, Math.sqrt(sum / Math.max(1, to - from)) * 4);
-    }
-    return { step: 0.02, levels };
+    context ??= new AudioContext();
+    return context;
   } catch {
     return null;
   }
 }
 
-/** Plays MP3 or WAV (any audio the page can decode), reporting its share played and its loudness. */
+/** Wakes the audio on the student's click («Explica-me», the mascot, the talk key), so later lines may play. */
+export function unlockAudio(): void {
+  const audio = audioContext();
+  if (audio && audio.state !== "running") void audio.resume().catch(() => {});
+}
+
+// Every click or key on the stage wakes it: «Explica-me», the mascot, the talk key, a step.
+if (typeof document !== "undefined") {
+  document.addEventListener("pointerdown", unlockAudio, { capture: true });
+  document.addEventListener("keydown", unlockAudio, { capture: true });
+}
+
+/**
+ * Plays MP3 or WAV, reporting its share played and its loudness. Decoded into a buffer and played by the audio context
+ * (never through `createMediaElementSource`, whose resampling in the Mac's WebView put artefacts in the 24 kHz voices);
+ * an audio element only when the context can't decode it.
+ */
 async function playAudio(
+  bytes: Uint8Array,
+  onFraction: (fraction: number) => void,
+  onLevel: ((level: number) => void) | undefined,
+  signal?: AbortSignal,
+  type = "audio/mpeg",
+): Promise<boolean> {
+  const audio = audioContext();
+  if (audio) {
+    try {
+      if (audio.state !== "running") await audio.resume();
+      const buffer = await audio.decodeAudioData(bytes.slice().buffer as ArrayBuffer);
+      if (signal?.aborted) return false;
+      if (audio.state === "running") return await playBuffer(audio, buffer, onFraction, onLevel, signal);
+    } catch {
+      // Not decodable here: the audio element below tries it.
+    }
+  }
+  return playElement(bytes, onFraction, onLevel, signal, type);
+}
+
+async function playBuffer(
+  audio: AudioContext,
+  buffer: AudioBuffer,
+  onFraction: (fraction: number) => void,
+  onLevel: ((level: number) => void) | undefined,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  const analyser = audio.createAnalyser();
+  analyser.fftSize = 256;
+  source.connect(analyser);
+  analyser.connect(audio.destination);
+  const samples = new Uint8Array(analyser.fftSize);
+  let frame = 0;
+  const started = audio.currentTime;
+  const meter = () => {
+    if (onLevel) {
+      analyser.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) sum += ((sample - 128) / 128) ** 2;
+      onLevel(Math.min(1, Math.sqrt(sum / samples.length) * 4));
+    }
+    if (buffer.duration > 0) onFraction(Math.min(1, (audio.currentTime - started) / buffer.duration));
+    frame = requestAnimationFrame(meter);
+  };
+  try {
+    return await new Promise<boolean>((resolve) => {
+      const stop = () => {
+        try {
+          source.stop();
+        } catch {
+          // Already ended.
+        }
+        resolve(false);
+      };
+      signal?.addEventListener("abort", stop, { once: true });
+      source.addEventListener("ended", () => resolve(!signal?.aborted), { once: true });
+      source.start();
+      frame = requestAnimationFrame(meter);
+    });
+  } finally {
+    cancelAnimationFrame(frame);
+    onLevel?.(0);
+    source.disconnect();
+    analyser.disconnect();
+  }
+}
+
+async function playElement(
   bytes: Uint8Array,
   onFraction: (fraction: number) => void,
   onLevel: ((level: number) => void) | undefined,
@@ -148,14 +223,8 @@ async function playAudio(
 ): Promise<boolean> {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   const audio = new Audio(url);
-  audio.preload = "auto";
-  const envelope = onLevel ? await loudness(bytes) : null;
   let frame = 0;
   const meter = () => {
-    if (envelope && onLevel) {
-      const at = Math.floor(audio.currentTime / envelope.step);
-      onLevel(envelope.levels[Math.min(at, envelope.levels.length - 1)] ?? 0);
-    }
     if (audio.duration > 0) onFraction(audio.currentTime / audio.duration);
     frame = requestAnimationFrame(meter);
   };
