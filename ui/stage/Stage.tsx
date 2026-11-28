@@ -2791,12 +2791,11 @@ function AnswerBox({
   unchecked?: boolean;
 }) {
   const t = useAnswerT();
-  // While a lesson plays, the answer waits for the lesson to work it out (`QuestionSession.showsFinalAnswer`). While the
-  // stronger model checks it, it waits too: a first answer that the check replaced, «(x − 2)² + y² + z² = 25» for 45
-  // (MatA 2026 4.2), stood there for 40 s (Mac report B). Never show maths that may be wrong.
-  // While the lesson works the answer out, it waits. While the stronger model checks it, the first answer shows faded
-  // with «Double-checking…» under it, never an empty box (prompt of 2026-11-24, point 3; the Mac's SolutionAnswer).
-  const hidden = useLessonState()?.hidesAnswer === true;
+  // While the stronger model checks it, the first answer shows faded with «Double-checking…» under it, never an empty
+  // box (prompt of 2026-11-24, point 3; the Mac's SolutionAnswer). A lesson no longer hides it while it works the answer
+  // out, as the Mac's LessonRun.hidesAnswer did: the answer stays on screen while the mascot explains (Dinis,
+  // 2026-11-28: «porque tiras a answer quando estás a responder à pergunta no explica-me?»).
+  const hidden = false;
   // A check that takes more than 20 s: the first answer is said to be unchecked, not «double-checking» for ever.
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -2894,7 +2893,7 @@ function StepCard({
   const term = lit ? (lesson?.shows.find((show) => show.step === index + 1 && show.term)?.term ?? null) : null;
   const leadsTheBeat = lit && (lesson?.shows[0]?.step ?? null) === index + 1;
   const article = useRef<HTMLElement>(null);
-  useStepEvidence(article, lit, leadsTheBeat, term, lesson?.beat ?? -1);
+  const shown = useStepEvidence(article, lit, leadsTheBeat, term, lesson?.beat ?? -1);
   const [pitfallOpen, setPitfallOpen] = useState(false);
   // SolutionOverview.row: the step the lesson teaches is open too; the one just come in, or the one the mascot is on,
   // has its number lit; while a lesson is on another step, this one is dimmed (all but its «Watch out» tag).
@@ -2910,7 +2909,7 @@ function StepCard({
     compact ? "compact" : "",
     open ? "selected" : "",
     numberLit ? "number-lit" : "",
-    lit ? "lesson-lit" : "",
+    shown ? "lesson-lit" : "",
     faded ? "faded" : "",
   ].filter((name) => name !== "");
   return (
@@ -3001,15 +3000,32 @@ function useStepEvidence(
   leads: boolean,
   term: string | null,
   beat: number,
-) {
+): boolean {
+  // The step is lit only once it is in sight: a step below the fold is scrolled to first, then lit (Dinis, 2026-11-28:
+  // «se estiver em baixo é suposto dar scroll e evidenciar para se ver»).
+  const [shownBeat, setShownBeat] = useState<number | null>(null);
   useEffect(() => {
     const element = article.current;
     if (!lit || !element) return;
-    element.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
+    let timer: number | undefined;
+    // A frame first: the step opens as it is lit (its formula and note) and is taller then.
+    const frame = requestAnimationFrame(() => {
+      const wait = revealStep(element);
+      timer = window.setTimeout(() => {
+        setShownBeat(beat);
+        // Looked at again once it is lit and has grown: still all in sight.
+        revealStep(element);
+      }, wait);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [article, lit, beat]);
+  const shown = lit && shownBeat === beat;
   useEffect(() => {
     const element = article.current;
-    if (!lit || !term || !element) return;
+    if (!shown || !term || !element) return;
     lightTerm(element, term);
     // The line may still be moving in (a morph) or typesetting: looked for again as it changes.
     const observer = new MutationObserver(() => lightTerm(element, term));
@@ -3018,7 +3034,7 @@ function useStepEvidence(
       observer.disconnect();
       lightTerm(null, null);
     };
-  }, [article, lit, term, beat]);
+  }, [article, shown, term, beat]);
   useLayoutEffect(() => {
     const element = article.current;
     if (!leads || !element) return;
@@ -3035,12 +3051,51 @@ function useStepEvidence(
     };
     // After the scroll into view has settled.
     place();
-    const timer = window.setTimeout(place, 450);
+    const timer = window.setTimeout(place, 500);
+    const later = window.setTimeout(place, 900);
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(later);
       GuideSpots.setLesson(null);
     };
   }, [article, leads, beat]);
+  return shown;
+}
+
+/** The nearest ancestors of `element` that scroll it, innermost first. */
+function scrollers(element: HTMLElement): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 1) found.push(node);
+  }
+  return found;
+}
+
+/**
+ * Scrolls `element` (a step) into sight in each column that scrolls it, with room above and below; a third of the way
+ * down when it was out of sight. Returns how long to wait for the scroll to end before lighting it (0 when it was in
+ * sight already).
+ */
+function revealStep(element: HTMLElement): number {
+  const smooth = !reducedMotion();
+  let moved = false;
+  for (const scroller of scrollers(element)) {
+    const box = element.getBoundingClientRect();
+    const view = scroller.getBoundingClientRect();
+    const top = Math.max(view.top, 0);
+    const bottom = Math.min(view.bottom, window.innerHeight);
+    const margin = 24;
+    if (box.top >= top + margin && box.bottom <= bottom - margin) continue;
+    const room = bottom - top;
+    const above = box.height + 2 * margin > room ? margin : Math.max(margin, (room - box.height) / 3);
+    const wanted = scroller.scrollTop + (box.top - top) - above;
+    const end = Math.max(0, Math.min(wanted, scroller.scrollHeight - scroller.clientHeight));
+    if (Math.abs(end - scroller.scrollTop) < 2) continue;
+    scroller.scrollTo({ top: end, behavior: smooth ? "smooth" : "auto" });
+    moved = true;
+  }
+  return moved && smooth ? 480 : 0;
 }
 
 /**

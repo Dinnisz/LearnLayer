@@ -651,9 +651,10 @@
 }
 
 /* The part of the line the beat names (prompt v15's "term"), in the one blue. */
+/* Only its letters turn blue, never a marker behind them (Dinis, 2026-11-28). */
 .stage ::highlight(lesson-term) {
-  background-color: color-mix(in srgb, var(--stage-accent) 45%, transparent);
-  color: #fff;
+  background-color: transparent;
+  color: var(--stage-accent);
 }
 
 /* While a lesson is on another step, this one is dimmed, all but its «Watch out» tag. */
