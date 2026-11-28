@@ -316,7 +316,7 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
         ? "thinking"
         : speakingNow
           ? "speaking"
-          : (session?.isSolvingSolution ?? false)
+          : lesson.waking || (session?.isSolvingSolution ?? false)
             ? "thinking"
             : "idle";
   // A click on the sphere stops an explanation under way; otherwise it talks to the tutor: it listens, a second click
@@ -553,6 +553,7 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
                 {/* Every stage has the tutor (QuestionOverlay): the sphere, when the mascot is on; the lesson's card. */}
                 {(session && mascotOn) || showsLesson ? (
                   <LessonOverlay
+                    waking={lesson.waking}
                     player={lesson.player}
                     state={lesson.state}
                     onTap={tapMascot}

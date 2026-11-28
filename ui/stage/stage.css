@@ -2223,3 +2223,27 @@
     transition: opacity 0.2s linear;
   }
 }
+
+/* «Explica-me» pressed: the sphere lights up at once and keeps a soft glow while the lesson is made. */
+.lesson-mascot.waking {
+  animation: lesson-mascot-waking 1.4s ease-in-out infinite;
+}
+
+@keyframes lesson-mascot-waking {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--stage-accent) 55%, transparent));
+    scale: 1.04;
+  }
+  50% {
+    filter: drop-shadow(0 0 18px color-mix(in srgb, var(--stage-accent) 90%, transparent));
+    scale: 1.12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-mascot.waking {
+    animation: none;
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--stage-accent) 80%, transparent));
+  }
+}

@@ -80,11 +80,16 @@ export interface SpeakResult {
   spoken: string;
 }
 
+/** v4 Turbo takes no `language_code` (it answers 400 to one): the voice and the text carry the language. */
+const premiumPortuguese = { model: SpeechPrice.defaultModel, languageCode: null };
+
 /** Each premium clip bought once per launch: a sentence said again plays from here. */
 const clips = new Map<string, Promise<Uint8Array | null>>();
 
 function clip(sentence: string, signal?: AbortSignal): Promise<Uint8Array | null> {
-  const selection = SpeechVoicePlan.selection("pt-PT", "", SpeechPrice.flashModel);
+  // Joana on ElevenLabs' v4 Turbo, its best voice, which the paid plans have; the server says it with Flash v2.5 on the
+  // free plan (`enforceModel`). The Swift app always asked for Flash, and Dinis found the voice poor (2026-11-28).
+  const selection = { ...SpeechVoicePlan.selection("pt-PT", "", SpeechPrice.flashModel), ...premiumPortuguese };
   const key = `${selection.model}|${selection.voice}|${sentence}`;
   let pending = clips.get(key);
   if (!pending) {

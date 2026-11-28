@@ -304,7 +304,10 @@ export function useLessonControl(session: QuestionSession | null) {
   }
   const heldShows = player && held.player === player ? held.shows : noShows;
 
-  return { player, state, start, stop, toggle, held: heldShows };
+  // «Explica-me» was pressed and the lesson is on its way: the mascot lights up at once, so the student sees it is
+  // coming (Dinis, 2026-11-28: «ao clicar explica-me não dá para ver nada que indique que vai falar»).
+  const waking = player !== null && !(played?.playing ?? false) && !player.stopped;
+  return { player, state, start, stop, toggle, held: heldShows, waking };
 }
 
 const cornerKey = "mascotCorner";
@@ -389,7 +392,10 @@ export function LessonOverlay({
   transient = null,
   showsMascot = true,
   restsBeside = false,
+  waking = false,
 }: {
+  /** «Explica-me» was pressed and the lesson is being made: the sphere lights up and thinks. */
+  waking?: boolean;
   player: LessonPlayer | null;
   state: LessonState | null;
   onTap(): void;
@@ -481,7 +487,7 @@ export function LessonOverlay({
       {showsMascot ? (
         <button
           type="button"
-          className={`lesson-mascot${speaking ? " speaking" : ""}${spot ? " beside" : ""}${listening ? " listening" : ""}${drag?.moved ? " dragging" : ""}${held ? " held" : ""}`}
+          className={`lesson-mascot${waking ? " waking" : ""}${speaking ? " speaking" : ""}${spot ? " beside" : ""}${listening ? " listening" : ""}${drag?.moved ? " dragging" : ""}${held ? " held" : ""}`}
           style={placed}
           onPointerDown={(event) => {
             if (spot || event.button !== 0) return;
