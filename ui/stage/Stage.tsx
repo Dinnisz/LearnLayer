@@ -1069,6 +1069,9 @@ function CropPiece({
   }, [drawn, region, scale]);
   const version = session?.version;
   const lessonShows = useLessonShows();
+  // While the mascot explains, the question carries only its blue letters: no lens, rings or arrows of a step's focus
+  // over them (Dinis, 2026-11-28: «as evidências no enunciado têm muito barulho visual»).
+  const explaining = useLessonState()?.playing === true;
   const voice = useVoiceState();
   const voiceLit = voice.lit;
   // The formula the caption writes (not one already on screen): a mark on one of its symbols is drawn there, and only a
@@ -1097,7 +1100,7 @@ function CropPiece({
   const marks = useMemo(
     () =>
       page && session
-        ? cropMarks(page, region, session, shows)
+        ? cropMarks(page, region, session, shows, explaining || voiceLit.length > 0)
         : {
             underlines: [],
             penUnderlines: [],
@@ -1109,7 +1112,7 @@ function CropPiece({
             tints: [],
           },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [page, region, session, version, shows],
+    [page, region, session, version, shows, explaining, voiceLit.length],
   );
   // The model's box is a share of the picture it was sent: the question's whole area on the page (the group, its
   // statement and the part, QuestionPages.region), whichever crop it names. Placed on the page, it is drawn on the crop
@@ -1136,7 +1139,8 @@ function CropPiece({
   const lens = useMemo(() => {
     const width = region.width * scale;
     const height = region.height * scale;
-    if (!session || session.mascotFocusStep === null || reducedMotion() || width <= 1 || height <= 1) return null;
+    if (!session || explaining || session.mascotFocusStep === null || reducedMotion() || width <= 1 || height <= 1)
+      return null;
     const crop = { width, height };
     const focus = session.part?.cards?.[session.mascotFocusStep]?.focus ?? null;
     const spot = focus ? focusOnCrop(focus) : null;
@@ -1147,7 +1151,7 @@ function CropPiece({
     const box = StepFocusGeometry.lens(target, zoom, { x: 0, y: 0, width, height });
     return { box, zoom, anchor: StepFocusGeometry.zoomAnchor(target, box, zoom), target };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, version, marks, region, scale, role, hasStatement]);
+  }, [session, version, marks, region, scale, role, hasStatement, explaining]);
   // The mascot waits beside the datum, level with it, past the crop's edge (MascotGuide.spot); not with Reduce Motion,
   // where the lens is not shown either.
   const cropElement = useRef<HTMLDivElement>(null);
@@ -1249,7 +1253,7 @@ function CropPiece({
             />
           );
         })()}
-      {session && (
+      {session && !explaining && (
         <StepFocusMark
           session={session}
           place={focusOnCrop}
@@ -1272,6 +1276,9 @@ function CropPiece({
       {lens && <LensLayer base={canvas} drawn={drawn} width={region.width * scale} lens={lens} />}
       {marks.tints.length > 0 && (
         <TintLayer
+          // A new set of words lights again from the start: each beat's letters turn blue for a moment.
+          key={explaining ? JSON.stringify(marks.tints) : "tints"}
+          pulse={explaining}
           base={canvas}
           drawn={drawn}
           width={region.width * scale}
@@ -1407,7 +1414,10 @@ function TintLayer({
   width,
   height,
   boxes,
+  pulse = false,
 }: {
+  /** Blue for a moment, then the letters go back to white (a lesson's beat), instead of staying blue. */
+  pulse?: boolean;
   base: React.RefObject<HTMLCanvasElement | null>;
   drawn: number;
   width: number;
@@ -1439,7 +1449,14 @@ function TintLayer({
     context.fillRect(0, 0, target.width, target.height);
     context.globalCompositeOperation = "source-over";
   }, [base, drawn, width, key]);
-  return <canvas ref={layer} className="stage-tint" style={{ width, height }} aria-hidden="true" />;
+  return (
+    <canvas
+      ref={layer}
+      className={`stage-tint${pulse ? " stage-tint-pulse" : ""}`}
+      style={{ width, height }}
+      aria-hidden="true"
+    />
+  );
 }
 
 /** A drawn crop's ink, in its canvas pixels, and how many of them make one of the crop's CSS pixels. */
@@ -1611,6 +1628,8 @@ function cropMarks(
   region: Rect,
   session: QuestionSession,
   lessonShows: readonly LessonShow[] = [],
+  /** A lesson or the voice explains: its marks are only blue letters (or a line through), never rings or boxes. */
+  calm = false,
 ): CropMarks {
   const inside = (rect: Rect) => Rects.contains(region, { x: Rects.midX(rect), y: Rects.midY(rect) });
   const firstInside = (quote: string) =>
@@ -1688,11 +1707,13 @@ function cropMarks(
       return null;
     })();
     if (optionLine) {
-      place(
-        show.op === "crossOut" || show.op === "arrow" ? show.op : "circle",
-        [optionLine],
-        show.note?.trim() || null,
-      );
+      if (calm) place(show.op === "crossOut" ? "crossOut" : "tint", [optionLine]);
+      else
+        place(
+          show.op === "crossOut" || show.op === "arrow" ? show.op : "circle",
+          [optionLine],
+          show.note?.trim() || null,
+        );
       continue;
     }
     const labelRange = show.label?.trim() ? firstInside(show.label.trim()) : undefined;
@@ -1716,13 +1737,20 @@ function cropMarks(
       LessonEvidence.inPlaceOp({ op: show.op, quote, note: show.note?.trim() || null, onFigure }, true);
     if (range) {
       const onFigure = labelRange !== undefined;
-      place(
-        inPlace(onFigure ? show.label!.trim() : (show.quote?.trim() ?? null), onFigure),
-        linesOf(page, range.start, range.end - range.start).map((line) => line.bounds),
-        show.note?.trim() || null,
-      );
+      const rects = linesOf(page, range.start, range.end - range.start).map((line) => line.bounds);
+      // The lesson's words: only their own letters, blue for a moment, with no ring, fill, arrow or note round them; a
+      // line through what does not hold stays (Dinis, 2026-11-28: «só as letras a ficarem azuis por um momento»).
+      if (calm) place(show.op === "crossOut" ? "crossOut" : "tint", rects);
+      else
+        place(
+          inPlace(onFigure ? show.label!.trim() : (show.quote?.trim() ?? null), onFigure),
+          rects,
+          show.note?.trim() || null,
+        );
       continue;
     }
+    // A box the model measured on the picture is not exact enough to mark words with while it explains.
+    if (calm) continue;
     const box = show.box ? LessonGeometry.box(show.box) : null;
     if (box)
       // As shares of the question's picture, from its top-left corner.
@@ -2436,7 +2464,30 @@ function useRaisedBeat() {
   const figure = state?.playing === true && (state.figure3D != null || shows.some((show) => show.on === "figure"));
   const graph = state?.playing === true && !figure && shows.some((show) => show.on === "graph");
   const spins = state?.figure3D?.yaw == null || !Number.isFinite(state.figure3D.yaw);
-  return { figure, graph, spins };
+  // The step the beat walks (from 1), shown under the raised figure so the student sees which line it draws.
+  const step = shows.find((show) => (show.step ?? 0) > 0)?.step ?? null;
+  return { figure, graph, spins, step };
+}
+
+/**
+ * Under the raised figure, the step the mascot is explaining with it: its number, title and line, so the figure and
+ * the solution are read together (Dinis, 2026-11-28: «mais interativo com a resolução e a figura»).
+ */
+function RaisedStepCaption({ session, step }: { session: QuestionSession; step: number | null }) {
+  const card = step !== null ? session.part?.cards?.[step - 1] : undefined;
+  if (!card || step === null) return null;
+  const latex = card.latex?.trim() ?? "";
+  return (
+    <div className="figure-raise-caption">
+      <span className="figure-raise-caption-number">{step}</span>
+      <span className="figure-raise-caption-title">
+        <MathText text={card.title} />
+      </span>
+      {latex !== "" && !LatexText.isProse(latex) ? (
+        <MathView latex={latex} className="figure-raise-caption-latex" />
+      ) : null}
+    </div>
+  );
 }
 
 /** The right column's figures: the one beside the steps (or the drawing on its way), and the solution's curve. */
@@ -2476,7 +2527,11 @@ function SideFigures({
   const besideSteps = figure?.kind === "space" || figure?.kind === "drawing" || figure?.kind === "table";
   return (
     <div className={`stage-figures${show === "figure" ? " stage-figures-above" : ""}`}>
-      <RaisableFigure raise={raised.figure && show !== "rest"} spins={raised.spins}>
+      <RaisableFigure
+        raise={raised.figure && show !== "rest"}
+        spins={raised.spins}
+        caption={<RaisedStepCaption session={session} step={raised.step} />}
+      >
         {show === "rest" ? null : figure?.kind === "drawing" &&
           session.drawingIsBesideSteps &&
           isFigure3D(figure.scene) ? (
@@ -2511,7 +2566,11 @@ function SideFigures({
         ) : null}
       </RaisableFigure>
       {show !== "figure" && session.showsGraph && graph && session.hasGraph && (
-        <RaisableFigure raise={raised.graph} spins={false}>
+        <RaisableFigure
+          raise={raised.graph}
+          spins={false}
+          caption={<RaisedStepCaption session={session} step={raised.step} />}
+        >
           <CurveGraph
             graph={graph}
             session={session}
@@ -2522,7 +2581,11 @@ function SideFigures({
         </RaisableFigure>
       )}
       {show !== "figure" && session.showsIllustrationPanel && (
-        <RaisableFigure raise={raised.figure && (!besideSteps || show === "rest")} spins={raised.spins}>
+        <RaisableFigure
+          raise={raised.figure && (!besideSteps || show === "rest")}
+          spins={raised.spins}
+          caption={<RaisedStepCaption session={session} step={raised.step} />}
+        >
           <IllustrationPanel session={session} />
         </RaisableFigure>
       )}
@@ -2584,7 +2647,11 @@ function FigureBox({
         </div>
       )}
       <div className="stage-figure-box-body" style={{ height }}>
-        <RaisableFigure raise={active === "graph" ? raised.graph || raised.figure : raised.figure} spins={raised.spins}>
+        <RaisableFigure
+          raise={active === "graph" ? raised.graph || raised.figure : raised.figure}
+          spins={raised.spins}
+          caption={<RaisedStepCaption session={session} step={raised.step} />}
+        >
           {active === "graph" && graph ? (
             <CurveGraph graph={graph} session={session} height={height} ring={graphRing} lesson={graphMoves} />
           ) : figure?.kind === "space" ? (

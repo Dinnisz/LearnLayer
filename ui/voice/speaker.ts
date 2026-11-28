@@ -106,9 +106,34 @@ function clip(sentence: string, signal?: AbortSignal): Promise<Uint8Array | null
   return pending;
 }
 
-let audioContext: AudioContext | null = null;
+let decoder: AudioContext | null = null;
 
-/** Plays MP3 (or any audio the page can decode), reporting its share played and its loudness. */
+/**
+ * The clip's loudness every 20 ms (0…1), read from its samples before it plays. The clip itself plays through a plain
+ * audio element: routed through Web Audio (`createMediaElementSource`), the Mac's WebView resampled the 24 kHz Kokoro
+ * and ElevenLabs clips with audible artefacts, and the voice sounded off (Dinis, 2026-11-28: «a voz ainda está má»).
+ */
+async function loudness(bytes: Uint8Array): Promise<{ step: number; levels: Float32Array } | null> {
+  try {
+    decoder ??= new AudioContext();
+    const buffer = await decoder.decodeAudioData(bytes.slice().buffer as ArrayBuffer);
+    const data = buffer.getChannelData(0);
+    const window = Math.max(1, Math.round(buffer.sampleRate * 0.02));
+    const levels = new Float32Array(Math.ceil(data.length / window));
+    for (let index = 0; index < levels.length; index += 1) {
+      let sum = 0;
+      const from = index * window;
+      const to = Math.min(data.length, from + window);
+      for (let at = from; at < to; at += 1) sum += data[at]! * data[at]!;
+      levels[index] = Math.min(1, Math.sqrt(sum / Math.max(1, to - from)) * 4);
+    }
+    return { step: 0.02, levels };
+  } catch {
+    return null;
+  }
+}
+
+/** Plays MP3 or WAV (any audio the page can decode), reporting its share played and its loudness. */
 async function playAudio(
   bytes: Uint8Array,
   onFraction: (fraction: number) => void,
@@ -118,26 +143,13 @@ async function playAudio(
 ): Promise<boolean> {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   const audio = new Audio(url);
-  let analyser: AnalyserNode | null = null;
-  try {
-    audioContext ??= new AudioContext();
-    const source = audioContext.createMediaElementSource(audio);
-    analyser = audioContext.createAnalyser();
-    analyser.fftSize = 256;
-    source.connect(analyser);
-    analyser.connect(audioContext.destination);
-    if (audioContext.state === "suspended") await audioContext.resume();
-  } catch {
-    analyser = null;
-  }
-  const samples = new Uint8Array(analyser?.fftSize ?? 0);
+  audio.preload = "auto";
+  const envelope = onLevel ? await loudness(bytes) : null;
   let frame = 0;
   const meter = () => {
-    if (analyser && onLevel) {
-      analyser.getByteTimeDomainData(samples);
-      let sum = 0;
-      for (const sample of samples) sum += ((sample - 128) / 128) ** 2;
-      onLevel(Math.min(1, Math.sqrt(sum / samples.length) * 4));
+    if (envelope && onLevel) {
+      const at = Math.floor(audio.currentTime / envelope.step);
+      onLevel(envelope.levels[Math.min(at, envelope.levels.length - 1)] ?? 0);
     }
     if (audio.duration > 0) onFraction(audio.currentTime / audio.duration);
     frame = requestAnimationFrame(meter);
@@ -191,14 +203,17 @@ function kokoroClip(sentence: string): Promise<Uint8Array | null> {
   return pending;
 }
 
-/** Up to this many characters, a text is one Kokoro clip: pieced together sentence by sentence it sounded choppy. */
-const kokoroWholeClip = 320;
+/**
+ * Up to this many characters, a text is one clip (Kokoro or Joana): pieced together sentence by sentence, each with its
+ * own intonation and a gap between, it sounded choppy. The paid voice costs the same per character either way.
+ */
+const wholeClip = 320;
 
-/** The clips Kokoro says `spoken` in: the whole of a short text, else its sentences. */
-export function kokoroPieces(spoken: string): string[] {
+/** The clips a voice says `spoken` in: the whole of a short text (a lesson's line), else its sentences. */
+export function linePieces(spoken: string): string[] {
   const text = spoken.trim();
   if (text === "") return [];
-  return Array.from(text).length <= kokoroWholeClip ? [text] : NarrationSentences.split(text);
+  return Array.from(text).length <= wholeClip ? [text] : NarrationSentences.split(text);
 }
 
 /** Starts Kokoro now, so the first English sentence does not wait for the model to load (`KokoroSpeech.warm`). */
@@ -277,8 +292,9 @@ async function speakWithSystem(text: string, locale: string, options: SpeakOptio
 }
 
 /**
- * Says `text` aloud and returns when it has been said (or at once when stopped). Premium: sentence by sentence, every
- * sentence's clip asked for at once, so the first plays as soon as it is in and the next is ready when one ends.
+ * Says `text` aloud and returns when it has been said (or at once when stopped). A short line is one clip; a long text
+ * goes sentence by sentence, every clip asked for at once, so the first plays as soon as it is in and the next is
+ * ready when one ends.
  */
 export async function speak(text: string, options: SpeakOptions = {}): Promise<SpeakResult> {
   // Settings › General › Voice off: nothing is said, the text is shown for its reading time instead.
@@ -295,7 +311,7 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
   const spoken = SpokenText.forSpeech(spokenSymbols(text, language), SpeechPrice.flashModel);
   if (spoken === "") return { engine, notice: null, spoken };
   if (engine === "openRouter") {
-    const sentences = NarrationSentences.split(spoken);
+    const sentences = linePieces(spoken);
     const pending = sentences.map((sentence) => clip(sentence, options.signal));
     let before = 0;
     let played = true;
@@ -335,7 +351,7 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
   if (language === "en" && (await kokoroAvailable())) {
     // Kokoro Heart: a lesson's line (one or two sentences) in one clip, so its intonation runs across it; a longer text
     // sentence by sentence, every clip asked for at once (made in order), each played when it is in.
-    const sentences = kokoroPieces(spoken);
+    const sentences = linePieces(spoken);
     const pending = sentences.map((sentence) => kokoroClip(sentence));
     let before = 0;
     let played = true;
@@ -393,21 +409,21 @@ export async function playClip(path: string, options: SpeakOptions = {}): Promis
 
 /**
  * Asks for the voice of `text` before it is said, so the next line of a lesson is ready when this one ends
- * (`VoiceTutorSession.prepareNarration`). In English every sentence in Kokoro (free); in pt-PT only the first
- * sentence of the paid voice, as on the Mac; nothing when the system voice speaks.
+ * (`VoiceTutorSession.prepareNarration`). In English every clip in Kokoro (free); in pt-PT only the first clip of
+ * the paid voice (a short line is one clip); nothing when the system voice speaks.
  */
 export async function prepareSpeech(text: string, known?: TutorLanguage): Promise<void> {
   if (readPreference("voiceEnabled") === "0" || usesMock()) return;
   const language = known ?? tutorLanguage(text);
   const spoken = SpokenText.forSpeech(spokenSymbols(text, language), SpeechPrice.flashModel);
-  const sentences = NarrationSentences.split(spoken);
-  if (sentences.length === 0) return;
+  const pieces = linePieces(spoken);
+  if (pieces.length === 0) return;
   if (language === "en") {
-    if (await kokoroAvailable()) for (const piece of kokoroPieces(spoken)) void kokoroClip(piece);
+    if (await kokoroAvailable()) for (const piece of pieces) void kokoroClip(piece);
     return;
   }
   if (SpeechPlaybackPlan.engine(await hasCredentials(), false, premiumVoiceEnabled()) === "openRouter")
-    void clip(sentences[0]!);
+    void clip(pieces[0]!);
 }
 
 /** Stops whatever the system voice is saying. */
