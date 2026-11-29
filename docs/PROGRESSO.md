@@ -4,6 +4,21 @@
 
 ## Estado atual
 
+### 2026-11-29 — relatório de lançamento (ramo `fix/launch-report-i1-i2-i5`)
+- **I1:** o passo do microfone da introdução deixa de esperar para sempre. `Recorder.start` aceita um tempo limite
+  (8 s na introdução). Sem resposta do sistema, o ecrã diz «Ainda não há resposta sobre o microfone.» e oferece
+  «Tentar de novo» e «Abrir Definições». Continuar, Saltar e Voltar nunca dependeram do pedido; agora também não fica
+  o microfone ligado se o pedido chegar depois de sair do ecrã. A causa na VM ARM continua por apurar (falta verificação
+  do Dinis num Windows x64 físico).
+- **I2:** Dados e privacidade diz que a gravação da tecla de falar é enviada ao OpenRouter para ser passada a texto e
+  não fica guardada, e separa o que fica no computador do que é enviado quando se pede ajuda. A Conta deixou de dizer
+  «Tudo o que estudas fica neste Mac».
+- **I5:** sem sessão, o passo «Experimenta numa pergunta» avisa antes que as explicações precisam de conta, com o
+  botão para entrar.
+- **Melhorias pequenas:** «Como usar» mostra ⌥ no Mac e Alt no Windows. A mensagem do microfone já dizia
+  «Definições › Privacidade e segurança › Microfone» no Windows (teste `core/i18n/windows.test.ts`).
+
+
 ### 2026-11-24 — prompt do Windows (PR #17, ramo `fix/2026-11-24-prompt`)
 **Feito e confirmado ao vivo no Windows** (Edge, exame de EDO, `exames/CDI3-2teste-2025-26.pdf`):
 - **Ponto 1:** o Alt-clique na (b) mostra só a (b), com as setas, sem o «(1)» nem a (a). A pista continua a saber o que é
