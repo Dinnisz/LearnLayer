@@ -94,8 +94,30 @@ pub fn merged_environment(file: Environment, process: impl Iterator<Item = (Stri
     merged
 }
 
+/// Defaults baked in when the app is compiled, for a downloadable build before the production site exists:
+/// the release workflow sets `LEARNLAYER_BUILD_API_BASE` and `LEARNLAYER_BUILD_SITE_BASE` (today the test server).
+/// Without them the build falls back to the production defaults, as before.
+const BUILD_DEFAULTS: [(&str, Option<&str>); 2] = [
+    (API_BASE_KEY, option_env!("LEARNLAYER_BUILD_API_BASE")),
+    (SITE_BASE_KEY, option_env!("LEARNLAYER_BUILD_SITE_BASE")),
+];
+
+/// The build-time defaults under everything else: `config.json` and the process environment still win.
+pub fn with_build_defaults(mut environment: Environment, defaults: &[(&str, Option<&str>)]) -> Environment {
+    for (key, value) in defaults {
+        let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+            continue;
+        };
+        environment
+            .entry((*key).to_string())
+            .or_insert_with(|| value.to_string());
+    }
+    environment
+}
+
 pub fn current_environment() -> Environment {
-    merged_environment(file_values(&data_dir().join("config.json")), std::env::vars())
+    let merged = merged_environment(file_values(&data_dir().join("config.json")), std::env::vars());
+    with_build_defaults(merged, &BUILD_DEFAULTS)
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -143,6 +165,25 @@ mod tests {
     }
 
     // Port of AIGatewayTests in LearnLayerTests/BackendClientTests.swift.
+
+    #[test]
+    fn build_defaults_sit_under_the_file_and_the_environment() {
+        let defaults = [
+            (API_BASE_KEY, Some("https://build.example")),
+            (SITE_BASE_KEY, Some(" ")),
+        ];
+        let filled = with_build_defaults(env(&[]), &defaults);
+        assert_eq!(
+            filled.get(API_BASE_KEY).map(String::as_str),
+            Some("https://build.example")
+        );
+        assert_eq!(filled.get(SITE_BASE_KEY), None);
+        let kept = with_build_defaults(env(&[(API_BASE_KEY, "https://from-file.example")]), &defaults);
+        assert_eq!(
+            kept.get(API_BASE_KEY).map(String::as_str),
+            Some("https://from-file.example")
+        );
+    }
 
     #[test]
     fn site_base_stays_configurable() {
