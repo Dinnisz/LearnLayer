@@ -3,6 +3,7 @@
 pub mod anywhere;
 pub mod credentials;
 pub mod pill;
+pub mod pill_geometry;
 
 use std::path::PathBuf;
 
@@ -39,6 +40,26 @@ impl super::Platform for WindowsPlatform {
 
     fn resize_pill(&self, app: &AppHandle, width: f64, height: f64) -> Result<(), String> {
         pill::resize(app, width, height)
+    }
+
+    fn pill_placement(&self) -> Option<serde_json::Value> {
+        Some(pill::placement())
+    }
+
+    fn pill_drag(&self, app: &AppHandle, phase: &str) -> Option<Result<serde_json::Value, String>> {
+        Some(pill::drag(app, phase))
+    }
+
+    fn pill_hidden(&self) -> Option<bool> {
+        Some(pill::hidden())
+    }
+
+    fn hide_pill_for(&self, app: &AppHandle, minutes: u64) {
+        pill::hide_for(app, minutes);
+    }
+
+    fn show_pill(&self, app: &AppHandle) {
+        pill::show(app);
     }
 
     fn start_anywhere(&self, app: &AppHandle, enabled: bool) -> Result<(), String> {

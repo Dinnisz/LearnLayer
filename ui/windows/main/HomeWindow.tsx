@@ -137,7 +137,13 @@ export function HomeWindow() {
 
   // The tray menu, the pill or a second launch name a section; the tray menu is told its labels.
   useEffect(() => {
-    void setTrayLabels({ open: t("Open window"), settings: t("Settings"), quit: t("Quit LearnLayer") });
+    void setTrayLabels({
+      open: t("Open window"),
+      settings: t("Settings"),
+      quit: t("Quit LearnLayer"),
+      hidePill: t("Hide the pill for 1 hour"),
+      showPill: t("Show the pill"),
+    });
     let stop = () => {};
     let cancelled = false;
     void onNavigate((name) => select(resolve(name))).then((unlisten) => (cancelled ? unlisten() : (stop = unlisten)));

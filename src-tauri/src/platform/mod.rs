@@ -68,6 +68,23 @@ pub trait Platform: Send + Sync + 'static {
     fn stage_insets(&self, _app: &AppHandle) -> Option<serde_json::Value> {
         None
     }
+    /// Where the pill rests (`{edge: "top" | "bottom"}`) where the student can drag it along a screen edge and open
+    /// it with a click or a tap (Windows). None where it lives in a fixed place and opens on hover (the Mac's notch).
+    fn pill_placement(&self) -> Option<serde_json::Value> {
+        None
+    }
+    /// Drags the pill along an edge ("start", "move", "end"); answers its placement. None where it can't be dragged.
+    fn pill_drag(&self, _app: &AppHandle, _phase: &str) -> Option<Result<serde_json::Value, String>> {
+        None
+    }
+    /// Whether «Hide for 1 hour» is on; None where the pill can't be hidden (the tray menu then has no such item).
+    fn pill_hidden(&self) -> Option<bool> {
+        None
+    }
+    /// «Hide for 1 hour»: the pill goes away for that long. Nothing where it can't be hidden.
+    fn hide_pill_for(&self, _app: &AppHandle, _minutes: u64) {}
+    /// Brings a hidden pill back before its time is up.
+    fn show_pill(&self, _app: &AppHandle) {}
 }
 
 #[cfg(windows)]
@@ -93,6 +110,26 @@ pub fn pill_notch() -> Option<serde_json::Value> {
 #[tauri::command]
 pub fn pill_resize(app: AppHandle, width: f64, height: f64) -> Result<(), String> {
     current().resize_pill(&app, width, height)
+}
+
+#[tauri::command]
+pub fn pill_placement() -> Option<serde_json::Value> {
+    current().pill_placement()
+}
+
+#[tauri::command]
+pub fn pill_drag(app: AppHandle, phase: String) -> Result<Option<serde_json::Value>, String> {
+    current().pill_drag(&app, &phase).transpose()
+}
+
+#[tauri::command]
+pub fn pill_hide_for(app: AppHandle, minutes: u64) {
+    current().hide_pill_for(&app, minutes);
+}
+
+#[tauri::command]
+pub fn pill_show(app: AppHandle) {
+    current().show_pill(&app);
 }
 
 #[tauri::command]

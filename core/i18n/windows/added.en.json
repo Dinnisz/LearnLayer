@@ -97,5 +97,8 @@
   "Explanations need a LearnLayer account. Sign in first, or try this later from Settings › General.": "Explanations need a LearnLayer account. Sign in first, or try this later from Settings › General.",
   "Your PDFs, memory and settings are kept on this computer. What you ask about is sent only when you ask: the exercise, your question or your recording.": "Your PDFs, memory and settings are kept on this computer. What you ask about is sent only when you ask: the exercise, your question or your recording.",
   "While you hold the talk key, your voice is recorded and sent through LearnLayer to OpenRouter to be written as text. The recording isn’t saved.": "While you hold the talk key, your voice is recorded and sent through LearnLayer to OpenRouter to be written as text. The recording isn’t saved.",
-  "Your documents and memory are kept on this computer. When you ask for help, what you ask about is sent to be answered.": "Your documents and memory are kept on this computer. When you ask for help, what you ask about is sent to be answered."
+  "Your documents and memory are kept on this computer. When you ask for help, what you ask about is sent to be answered.": "Your documents and memory are kept on this computer. When you ask for help, what you ask about is sent to be answered.",
+  "Hide for 1 hour": "Hide for 1 hour",
+  "Hide the pill for 1 hour": "Hide the pill for 1 hour",
+  "Show the pill": "Show the pill"
 }

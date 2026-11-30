@@ -1,11 +1,15 @@
 // Port of LearnLayer/Notch/NotchPillView.swift and the hover logic of NotchPillController.swift
 // @ ref 2026-11-04. On Windows there is no notch: the pill is the whole shape. On a Mac with a notch the pill wraps
 // it: black ears either side of the notch, flush with the screen's top edge (`NotchPillController.earWidth`).
+// Where the native side gives the pill a placement (Windows), it rests against a screen edge (bottom right by
+// default), opens with a click, a tap or the mouse resting on it, can be dragged along the edge, can be hidden for an
+// hour, and is a quiet shape until there is something to show. A Mac keeps the notch's behaviour.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { notchCatalog, type NotchAction } from "@core/notch/notchAction";
 import { NotchLayout, WaveformLevels } from "@core/notch/notchLayout";
 import { announcementKey, resolveNotchMode } from "@core/notch/notchMode";
+import { isPillDrag, PillOpener, pillStandsOut } from "@core/notch/pillGesture";
 import { Icon } from "../../components/Icon";
 import { useT } from "../../i18n";
 import { emptyIsland, onIsland, sendIslandCommand, type IslandSnapshot } from "../../island";
@@ -13,9 +17,14 @@ import {
   anywhereEnabled,
   captureArea,
   explainSelectionInFront,
+  hidePillFor,
   onAnywhereHookRemoved,
+  onPillEdge,
+  pillDrag,
   pillNotch,
+  pillPlacement,
   resizePill,
+  type PillEdge,
   type PillNotch,
   setAnywhereEnabled,
   setTalkKey,
@@ -53,6 +62,9 @@ export function pillShape(notch: PillNotch | null): typeof pillMetrics & { inNot
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** «Hide for 1 hour». */
+const hideMinutes = 60;
+
 export function Pill() {
   const t = useT();
   const [island, setIsland] = useState<IslandSnapshot>(() => ({
@@ -64,6 +76,29 @@ export function Pill() {
   const [notch, setNotch] = useState<PillNotch | null>(null);
   const collapse = useRef<number | undefined>(undefined);
   const shape = pillShape(notch);
+  // Null until the native side says the pill can be dragged along an edge (Windows); then it also says which edge.
+  const [edge, setEdge] = useState<PillEdge | null>(null);
+  const movable = edge !== null;
+  const opener = useMemo(() => new PillOpener(setExpanded), []);
+  useEffect(() => () => opener.dispose(), [opener]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let stop = () => {};
+    void pillPlacement().then((placement) => {
+      if (cancelled || !placement) return;
+      setEdge(placement.edge);
+      void onPillEdge(setEdge).then((unlisten) => (cancelled ? unlisten() : (stop = unlisten)));
+    });
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle("edge-bottom", edge === "bottom");
+  }, [edge]);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,7 +179,51 @@ export function Pill() {
 
   const close = () => {
     window.clearTimeout(collapse.current);
-    setExpanded(false);
+    if (movable) opener.close();
+    else setExpanded(false);
+  };
+
+  // Dragging the bar slides the pill along the edge; a press that doesn't move is a click or a tap. The pointer is
+  // captured, so the moves keep coming while the window moves under it. The native side reads where the pointer is.
+  const press = useRef<{ id: number; x: number; y: number; dragging: boolean; frame?: number } | null>(null);
+  const draggedLately = useRef(false);
+  const onBarDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!movable || event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    press.current = { id: event.pointerId, x: event.screenX, y: event.screenY, dragging: false };
+  };
+  const onBarMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = press.current;
+    if (!current || current.id !== event.pointerId) return;
+    if (!current.dragging) {
+      if (!isPillDrag(event.screenX - current.x, event.screenY - current.y)) return;
+      current.dragging = true;
+      opener.close();
+      void pillDrag("start");
+    }
+    if (current.frame !== undefined) return;
+    current.frame = window.requestAnimationFrame(() => {
+      current.frame = undefined;
+      void pillDrag("move").then((placement) => placement && setEdge(placement.edge));
+    });
+  };
+  const onBarUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = press.current;
+    if (!current || current.id !== event.pointerId) return;
+    press.current = null;
+    if (current.frame !== undefined) window.cancelAnimationFrame(current.frame);
+    if (!current.dragging) return;
+    draggedLately.current = true;
+    void pillDrag("move").then(() => pillDrag("end"));
+  };
+  const onBarClick = () => {
+    if (!movable) return;
+    // The click that ends a drag isn't a tap.
+    if (draggedLately.current) {
+      draggedLately.current = false;
+      return;
+    }
+    opener.tap();
   };
 
   const actions = useMemo(
@@ -179,15 +258,51 @@ export function Pill() {
   );
 
   const announcement = announcementKey(mode);
+  const quiet = movable && !pillStandsOut(mode, depth > 0);
+
+  const hideGlyph: NotchAction = {
+    id: "openWindow",
+    symbol: "eye.slash",
+    labelKey: "Hide for 1 hour",
+    isEnabled: true,
+    isPrimary: false,
+    perform: () => void hidePillFor(hideMinutes),
+  };
 
   return (
     <div
-      className={["pill", depth > 0 ? "open" : "", shape.inNotch ? "notch" : ""].filter(Boolean).join(" ")}
+      className={[
+        "pill",
+        depth > 0 ? "open" : "",
+        shape.inNotch ? "notch" : "",
+        movable ? "movable" : "",
+        edge === "bottom" ? "edge-bottom" : "",
+        quiet ? "quiet" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       style={{ width, height: shape.height + depth }}
-      onMouseEnter={() => hover(true)}
-      onMouseLeave={() => hover(false)}
+      onMouseEnter={movable ? undefined : () => hover(true)}
+      onMouseLeave={movable ? undefined : () => hover(false)}
+      onPointerEnter={movable ? (event) => opener.pointerEnter(event.pointerType) : undefined}
+      onPointerLeave={movable ? (event) => opener.pointerLeave(event.pointerType) : undefined}
     >
-      <div className="pill-ears" style={{ height: shape.height }}>
+      <div
+        className="pill-ears"
+        style={{ height: shape.height }}
+        {...(movable
+          ? {
+              role: "button",
+              "aria-expanded": depth > 0,
+              "aria-label": t("LearnLayer actions"),
+              onPointerDown: onBarDown,
+              onPointerMove: onBarMove,
+              onPointerUp: onBarUp,
+              onPointerCancel: onBarUp,
+              onClick: onBarClick,
+            }
+          : {})}
+      >
         <div className="pill-ear left">
           {mode === "listening" ? (
             <>
@@ -214,6 +329,7 @@ export function Pill() {
             {actions.map((action) => (
               <GlyphButton key={action.id} action={action} onDone={close} />
             ))}
+            {movable ? <GlyphButton action={hideGlyph} onDone={close} /> : null}
           </div>
           {island.followUps.slice(0, 3).map((followUp) => (
             <button
