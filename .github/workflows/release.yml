@@ -101,8 +101,11 @@ jobs:
           path: out/LearnLayer-Mac.dmg
           if-no-files-found: error
 
+  # Publishes what was built: the Mac runners are sometimes not available for a while, and the Windows installer
+  # shouldn't wait for them. A later run (re-run or new push) adds the missing file to the same release.
   publish:
     needs: [windows, macos]
+    if: ${{ !cancelled() && (needs.windows.result == 'success' || needs.macos.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -130,7 +133,14 @@ jobs:
           - **Windows 10/11 (64 bits):** `LearnLayer-Windows-Setup.exe`. Ainda sem assinatura: se aparecer «O Windows protegeu o PC», carrega em «Mais informações» › «Executar mesmo assim».
           - **Mac com Apple Silicon (M1 ou mais recente), macOS 13 ou mais recente:** `LearnLayer-Mac.dmg`. Ainda sem notarização: na primeira vez, abre Definições do Sistema › Privacidade e Segurança e carrega em «Abrir mesmo assim».
           NOTES
-          files=(out/LearnLayer-Windows-Setup.exe out/LearnLayer-Mac.dmg)
+          files=()
+          for f in out/LearnLayer-Windows-Setup.exe out/LearnLayer-Mac.dmg; do
+            [[ -f "$f" ]] && files+=("$f")
+          done
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "Nothing was built." >&2
+            exit 1
+          fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
