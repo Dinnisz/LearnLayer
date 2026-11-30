@@ -6,5 +6,6 @@
   "Windows removed it; LearnLayer puts it back by itself.": "macOS turned it off; LearnLayer turns it back on by itself.",
   "Text is read through Windows UI Automation; never from password fields, secure exam browsers or banking apps.": "Text is read through macOS Accessibility; never from password fields, secure exam browsers or banking apps.",
   "Start with Windows": "Open at login",
-  "Opens LearnLayer in the background when you sign in to Windows.": "Opens LearnLayer in the background when you log in to your Mac."
+  "Opens LearnLayer in the background when you sign in to Windows.": "Opens LearnLayer in the background when you log in to your Mac.",
+  "Hover the pill to capture a question or open a PDF.": "Hover the notch to capture a question or open a PDF."
 }

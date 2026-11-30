@@ -9,6 +9,24 @@ export type HomeRoute = (typeof homeRoutes)[number];
 
 export const homeRouteScheme = "learnlayer";
 
+/**
+ * Sections held back from the launch (Memory is the brain map, Documents the saved PDFs). The sidebar shows them
+ * as «Coming soon» and nothing opens them; the memory behind them is still written in the background.
+ */
+export const comingSoonRoutes: readonly HomeRoute[] = ["memory", "documents"];
+
+export function isComingSoon(route: HomeRoute): boolean {
+  return comingSoonRoutes.includes(route);
+}
+
+/** The section a window opens on when it has none, or when the one asked for is still coming. */
+export const firstOpenRoute: HomeRoute = "account";
+
+/** `route`, or the first open section while `route` is coming soon. */
+export function openable(route: HomeRoute): HomeRoute {
+  return isComingSoon(route) ? firstOpenRoute : route;
+}
+
 /** The Settings pages that five of the routes wrap (Settings/SettingsKit.swift). */
 export const settingsSections = ["general", "plan", "ai", "permissions", "data"] as const;
 export type SettingsSection = (typeof settingsSections)[number];
@@ -103,9 +121,9 @@ export function routeForSection(section: SettingsSection): HomeRoute {
   return section;
 }
 
-/** Ctrl+1…Ctrl+8 follow the sidebar order (⌘1…⌘8 on the Mac). */
+/** Ctrl+1…Ctrl+6 follow the sidebar order of the open sections (⌘1… on the Mac); a coming section has none. */
 export function shortcutDigit(route: HomeRoute): number | null {
-  const index = homeRoutes.indexOf(route);
+  const index = homeRoutes.filter((candidate) => !isComingSoon(candidate)).indexOf(route);
   return index >= 0 && index < 9 ? index + 1 : null;
 }
 
@@ -130,9 +148,9 @@ function aliased(id: string | null | undefined): HomeRoute | null {
   return named(id);
 }
 
-/** Saved names, including the old Today / Topics / Brain / Reviews sections. */
+/** Saved names, including the old Today / Topics / Brain / Reviews sections. A coming section opens the first open one. */
 export function resolve(id: string | null | undefined): HomeRoute {
-  return aliased(id) ?? "memory";
+  return openable(aliased(id) ?? firstOpenRoute);
 }
 
 /** `learnlayer://settings/permissions`, `learnlayer://memory`, … */

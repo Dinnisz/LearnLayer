@@ -2,8 +2,12 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  comingSoonRoutes,
   homeRoutes,
+  isComingSoon,
+  openable,
   parse,
+  resolve,
   routeForSection,
   settingsSection,
   settingsSections,
@@ -71,7 +75,21 @@ describe("HomeRoute", () => {
     for (const section of settingsSections) expect(settingsSection(routeForSection(section))).toBe(section);
   });
 
-  it("shortcut digits follow the sidebar order", () => {
-    expect(homeRoutes.map(shortcutDigit)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  it("shortcut digits follow the sidebar order of the open sections", () => {
+    expect(homeRoutes.map(shortcutDigit)).toEqual([null, null, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it("Memory and Documents are coming soon and open the first open section instead", () => {
+    expect(comingSoonRoutes).toEqual(["memory", "documents"]);
+    expect(isComingSoon("memory")).toBe(true);
+    expect(isComingSoon("documents")).toBe(true);
+    expect(isComingSoon("account")).toBe(false);
+    expect(openable("memory")).toBe("account");
+    expect(openable("documents")).toBe("account");
+    expect(openable("plan")).toBe("plan");
+    expect(resolve(null)).toBe("account");
+    expect(resolve("brain")).toBe("account");
+    expect(resolve("folders")).toBe("account");
+    expect(resolve("data")).toBe("data");
   });
 });

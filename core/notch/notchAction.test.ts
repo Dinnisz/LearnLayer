@@ -7,14 +7,13 @@ import { notchCatalog, type NotchActionID } from "./notchAction";
 import { resolveNotchMode, type NotchMode, type NotchModeInputs } from "./notchMode";
 
 describe("NotchAction catalog", () => {
-  it("the usual rows are six glyphs in order", () => {
+  it("the usual rows are five glyphs in order (Documents and Memory are coming soon)", () => {
     expect(notchCatalog().map((row) => row.id)).toEqual([
       "captureScreen",
       "openWindow",
       "captureArea",
       "explainSelection",
-      "documents",
-      "memory",
+      "openPDF",
     ]);
   });
 
@@ -25,8 +24,7 @@ describe("NotchAction catalog", () => {
       "openWindow",
       "captureArea",
       "explainSelection",
-      "documents",
-      "memory",
+      "openPDF",
     ]);
     expect(off.find((row) => row.id === "captureScreen")?.labelKey).toBe("Capture the screen");
     expect(off.find((row) => row.id === "captureScreen")?.symbol).toBe("camera.viewfinder");
@@ -66,15 +64,14 @@ describe("NotchAction catalog", () => {
       {},
       {
         captureScreen: () => called.push("captureScreen"),
-        openDocuments: () => called.push("documents"),
-        openMemory: () => called.push("memory"),
+        openPDF: () => called.push("openPDF"),
         openWindow: () => called.push("openWindow"),
       },
     );
-    for (const id of ["captureScreen", "documents", "memory", "openWindow"] as const) {
+    for (const id of ["captureScreen", "openPDF", "openWindow"] as const) {
       rows.find((row) => row.id === id)?.perform();
     }
-    expect(called).toEqual(["captureScreen", "documents", "memory", "openWindow"]);
+    expect(called).toEqual(["captureScreen", "openPDF", "openWindow"]);
   });
 
   it("every row has a symbol and a key in the catalog", () => {
@@ -90,9 +87,11 @@ describe("NotchAction catalog", () => {
     }
   });
 
-  it("documents and memory use their names", () => {
-    expect(notchCatalog().find((row) => row.id === "documents")?.labelKey).toBe("Documents");
-    expect(notchCatalog().find((row) => row.id === "memory")?.labelKey).toBe("Memory");
+  it("Documents and Memory are coming soon: the pill opens the PDF reader instead", () => {
+    const ids: string[] = notchCatalog().map((row) => row.id);
+    expect(ids).not.toContain("documents");
+    expect(ids).not.toContain("memory");
+    expect(notchCatalog().find((row) => row.id === "openPDF")?.labelKey).toBe("Open a PDF to get started");
   });
 });
 

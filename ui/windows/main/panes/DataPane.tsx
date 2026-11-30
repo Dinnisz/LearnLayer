@@ -5,6 +5,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { MemoryConsent, MemoryStore } from "@core/memory/memory";
 import {
+  SettingsBadge,
   SettingsButton,
   SettingsGroup,
   SettingsPage,
@@ -79,14 +80,8 @@ export function DataPane() {
           title={t("Sync memory across my devices")}
           detail={t("Encrypted on this Mac. The server cannot read it.")}
         >
-          <SettingsToggle
-            label={t("Sync memory across my devices")}
-            checked={consent.memorySync}
-            onChange={(on) => {
-              write({ memorySync: on });
-              if (on) void memorySync().then((sync) => sync.syncNow());
-            }}
-          />
+          {/* Held back from the launch with Memory and Documents: shown, not switched on. */}
+          <SettingsBadge>{t("Coming soon")}</SettingsBadge>
         </SettingsRow>
         {consent.memorySync && <SyncStatusRow />}
         <SettingsRow

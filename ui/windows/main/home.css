@@ -67,6 +67,29 @@
   color: var(--accent);
 }
 
+/* Memory and Documents before they launch: greyed, not clickable, with a «Coming soon» tag. */
+.home-sidebar-row-soon,
+.home-sidebar-row-soon:hover {
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: default;
+}
+
+.home-sidebar-row-soon .icon {
+  color: var(--text-tertiary);
+}
+
+.home-sidebar-soon {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
 .home-sidebar-title {
   flex: 1;
   min-width: 0;

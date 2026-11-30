@@ -20,6 +20,7 @@ import {
   hidePillFor,
   onAnywhereHookRemoved,
   onPillEdge,
+  openReader,
   pillDrag,
   pillNotch,
   pillPlacement,
@@ -249,8 +250,7 @@ export function Pill() {
               ? sendIslandCommand({ kind: "explainSelection" })
               : explainSelectionInFront()),
           openWindow: () => void showMain(null),
-          openDocuments: () => void showMain("documents"),
-          openMemory: () => void showMain("memory"),
+          openPDF: () => void openReader(),
           askAboutExercise: () => void sendIslandCommand({ kind: "askAboutExercise" }),
         },
       ),
@@ -389,7 +389,7 @@ function GlyphButton({ action, onDone }: { action: NotchAction; onDone?: () => v
   const label = t(action.labelKey);
   return (
     <>
-      {action.id === "documents" ? <span className="pill-separator" aria-hidden="true" /> : null}
+      {action.id === "openPDF" ? <span className="pill-separator" aria-hidden="true" /> : null}
       <button
         type="button"
         className={action.isPrimary ? "pill-glyph primary" : "pill-glyph"}
