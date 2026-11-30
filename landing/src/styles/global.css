@@ -364,3 +364,12 @@ p {
     transform: none;
   }
 }
+
+/* Per-system content (data-for="windows|mac|mobile|other"), picked by the script in Base.astro.
+   Without a known system (no JS, Linux, ChromeOS) only "other" shows, which always offers both. */
+html:not([data-os='windows']) [data-for='windows'],
+html:not([data-os='mac']) [data-for='mac'],
+html:not([data-os='mobile']) [data-for='mobile'],
+html[data-os] [data-for='other'] {
+  display: none !important;
+}

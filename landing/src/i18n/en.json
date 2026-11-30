@@ -2,7 +2,7 @@
   "lang": "en",
   "meta": {
     "title": "LearnLayer · A tutor inside your PDF",
-    "description": "Click any question, equation or piece of code in a PDF. LearnLayer shows the answer, then walks you through it step by step on the page, asking first and giving at most one hint. For Mac.",
+    "description": "Click any question, equation or piece of code in a PDF. LearnLayer shows the answer, then walks you through it step by step on the page, asking first and giving at most one hint. For Windows and Mac.",
     "ogLocale": "en_GB"
   },
   "nav": {
@@ -15,9 +15,11 @@
     "language": "Language",
     "langShort": "PT",
     "langLong": "Português",
-    "download": "Download for Mac",
+    "download": "Download",
     "downloadShort": "Download",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "downloadWindows": "Download for Windows",
+    "downloadMac": "Download for Mac"
   },
   "ids": {
     "features": "features",
@@ -44,8 +46,8 @@
     "ctaNote": "Free to start.",
     "badgesLabel": "Compatibility",
     "badges": [
-      "macOS 14 or later",
-      "Apple Silicon (M1 or later)",
+      "Windows 10 and 11 · macOS 13 or later",
+      "On Mac: Apple Silicon (M1 or later)",
       "Voice in European Portuguese and English"
     ],
     "gesture": {
@@ -64,7 +66,8 @@
       "note": "The app’s buttons and menus are in English for now. Explanations come in Portuguese when the exercise is in Portuguese.",
       "title": "Click. The steps appear."
     },
-    "worksOn": "Works on top of"
+    "worksOn": "Works on top of",
+    "subtitleWindows": "Hold the Alt key and click a question in a PDF or on a web page. The steps open on top, one by one, with the answer always in view."
   },
   "features": {
     "title": "Graphs, drawn.",
@@ -301,7 +304,7 @@
       },
       {
         "q": "Does it work on Windows, iPad or phone?",
-        "a": "Not yet: for now it’s Mac only (macOS 14 or later, Apple Silicon). Other platforms aren’t available yet."
+        "a": "On Windows 10 and 11 (64-bit) and on Macs with Apple Silicon (macOS 13 or later). Not on iPad or phones yet."
       },
       {
         "q": "Are the answers always right?",
@@ -315,7 +318,7 @@
   },
   "final": {
     "lead": "Download LearnLayer and click your first question.",
-    "body": "For Mac · Free to start."
+    "body": "For Windows and Mac · Free to start."
   },
   "footer": {
     "privacy": "Privacy",
@@ -775,25 +778,46 @@
     "perYear": "/year"
   },
   "downloadPage": {
-    "title": "Download",
-    "description": "LearnLayer for Mac.",
-    "lead": "The Mac app.",
-    "ready": "Download for Mac",
-    "pending": "The file isn’t published yet. When it is, the button opens it from here.",
-    "open": "Already have the app? Sign in",
+    "title": "Download LearnLayer",
+    "description": "LearnLayer for Windows and Mac. Free to start.",
+    "lead": "For Windows and Mac. Free to start.",
+    "yours": "Your system",
+    "mobile": "You’re on a phone. LearnLayer installs on a computer: send yourself this link and open it there.",
+    "started": "Your download has started. If it doesn’t,",
+    "startedLink": "click here",
     "requirementsTitle": "Requirements",
-    "requirements": [
-      "macOS 14 Sonoma or later",
-      "A Mac with Apple silicon (M1 or later)",
-      "An internet connection for explanations"
-    ],
     "installTitle": "Install",
-    "install": [
-      "Open the LearnLayer.dmg file you downloaded.",
-      "Drag LearnLayer into the Applications folder.",
-      "Open LearnLayer from Applications and sign in."
-    ],
-    "updates": "New versions install themselves when you quit the app."
+    "windows": {
+      "name": "Windows",
+      "button": "Download for Windows",
+      "requirements": [
+        "Windows 10 or 11, 64-bit",
+        "An internet connection for explanations"
+      ],
+      "install": [
+        "Open the LearnLayer-Windows-Setup.exe file you downloaded.",
+        "If you see “Windows protected your PC”, click “More info”, then “Run anyway”.",
+        "Follow the installer and open LearnLayer. Sign in with your account."
+      ],
+      "warning": "The installer isn’t digitally signed yet, which is why Windows shows this warning. It’s safe to continue."
+    },
+    "mac": {
+      "name": "Mac",
+      "button": "Download for Mac",
+      "requirements": [
+        "macOS 13 Ventura or later",
+        "A Mac with Apple silicon (M1 or later)",
+        "An internet connection for explanations"
+      ],
+      "install": [
+        "Open LearnLayer-Mac.dmg and drag LearnLayer into the Applications folder.",
+        "Open LearnLayer. If macOS says it can’t verify the app, go to System Settings › Privacy & Security and click “Open Anyway”.",
+        "Grant the permissions the app asks for (Accessibility and Screen Recording) and sign in."
+      ],
+      "warning": "The app isn’t notarized by Apple yet, so macOS asks you to confirm the first time."
+    },
+    "versions": "Release notes and earlier versions",
+    "open": "Already have the app? Sign in"
   },
   "checkoutPage": {
     "title": "Checkout",
@@ -819,5 +843,18 @@
     "lead": "If the sandbox payment went through, the plan updates in the app.",
     "open": "Open LearnLayer",
     "account": "See the account in this browser"
+  },
+  "cta": {
+    "windows": "Download for Windows",
+    "mac": "Download for Mac",
+    "generic": "Download",
+    "alsoMac": "Also for Mac",
+    "alsoWindows": "Also for Windows",
+    "both": "For Windows and Mac",
+    "mobileLead": "LearnLayer installs on a computer. Pick yours:",
+    "send": "Send the link to my computer",
+    "copied": "Link copied. Open it on your computer.",
+    "shareTitle": "LearnLayer for your computer",
+    "shareText": "Download LearnLayer on your computer:"
   }
 }
