@@ -2,7 +2,7 @@
   "lang": "pt-PT",
   "meta": {
     "title": "LearnLayer · Um explicador dentro do teu PDF",
-    "description": "Clica numa pergunta, equação ou bloco de código de um PDF. O LearnLayer mostra a resposta e depois percorre os passos contigo, em cima da página: pergunta primeiro e dá, no máximo, uma pista. Para Mac.",
+    "description": "Clica numa pergunta, equação ou bloco de código de um PDF. O LearnLayer mostra a resposta e depois percorre os passos contigo, em cima da página: pergunta primeiro e dá, no máximo, uma pista. Para Windows e Mac.",
     "ogLocale": "pt_PT"
   },
   "nav": {
@@ -15,9 +15,11 @@
     "language": "Idioma",
     "langShort": "EN",
     "langLong": "English",
-    "download": "Descarregar para Mac",
+    "download": "Descarregar",
     "downloadShort": "Descarregar",
-    "signIn": "Entrar"
+    "signIn": "Entrar",
+    "downloadWindows": "Descarregar para Windows",
+    "downloadMac": "Descarregar para Mac"
   },
   "ids": {
     "features": "funcionalidades",
@@ -44,8 +46,8 @@
     "ctaNote": "Grátis para começar.",
     "badgesLabel": "Compatibilidade",
     "badges": [
-      "macOS 14 ou mais recente",
-      "Apple Silicon (M1 ou mais recente)",
+      "Windows 10 e 11 · macOS 13 ou mais recente",
+      "No Mac: Apple Silicon (M1 ou mais recente)",
       "Voz em português de Portugal e em inglês"
     ],
     "gesture": {
@@ -64,7 +66,8 @@
       "note": "Os botões e menus da app estão, por agora, em inglês. As explicações vêm em português quando o exercício está em português.",
       "title": "Clica. Os passos aparecem."
     },
-    "worksOn": "Funciona por cima de"
+    "worksOn": "Funciona por cima de",
+    "subtitleWindows": "Mantém a tecla Alt premida e clica numa pergunta, num PDF ou numa página web. Os passos abrem por cima, um a um, com a resposta sempre à vista."
   },
   "features": {
     "title": "Gráficos, desenhados.",
@@ -301,7 +304,7 @@
       },
       {
         "q": "Funciona no Windows, iPad ou telemóvel?",
-        "a": "Para já, só no Mac (macOS 14 ou mais recente, com Apple Silicon). Outras plataformas ainda não."
+        "a": "No Windows 10 e 11 (64 bits) e no Mac com Apple Silicon (macOS 13 ou mais recente). No iPad e no telemóvel ainda não."
       },
       {
         "q": "As respostas estão sempre certas?",
@@ -315,7 +318,7 @@
   },
   "final": {
     "lead": "Descarrega o LearnLayer e clica na tua primeira pergunta.",
-    "body": "Para Mac · Grátis para começar."
+    "body": "Para Windows e Mac · Grátis para começar."
   },
   "footer": {
     "privacy": "Privacidade",
@@ -775,25 +778,46 @@
     "perYear": "/ano"
   },
   "downloadPage": {
-    "title": "Descarregar",
-    "description": "O LearnLayer para Mac.",
-    "lead": "A app para Mac.",
-    "ready": "Descarregar para Mac",
-    "pending": "O ficheiro ainda não está publicado. Quando estiver, o botão abre-o daqui.",
-    "open": "Já tens a app? Entrar",
+    "title": "Descarregar o LearnLayer",
+    "description": "O LearnLayer para Windows e Mac. Grátis para começar.",
+    "lead": "Para Windows e Mac. Grátis para começar.",
+    "yours": "O teu sistema",
+    "mobile": "Estás no telemóvel. O LearnLayer instala-se no computador: envia este link para ti e abre-o lá.",
+    "started": "A transferência começou. Se não começar,",
+    "startedLink": "carrega aqui",
     "requirementsTitle": "Requisitos",
-    "requirements": [
-      "macOS 14 Sonoma ou mais recente",
-      "Mac com Apple Silicon (M1 ou mais recente)",
-      "Ligação à internet para as explicações"
-    ],
     "installTitle": "Instalar",
-    "install": [
-      "Abre o ficheiro LearnLayer.dmg que descarregaste.",
-      "Arrasta o LearnLayer para a pasta Aplicações.",
-      "Abre o LearnLayer a partir de Aplicações e entra com a tua conta."
-    ],
-    "updates": "As novas versões instalam-se sozinhas quando fechas a app."
+    "windows": {
+      "name": "Windows",
+      "button": "Descarregar para Windows",
+      "requirements": [
+        "Windows 10 ou 11, 64 bits",
+        "Ligação à internet para as explicações"
+      ],
+      "install": [
+        "Abre o ficheiro LearnLayer-Windows-Setup.exe que descarregaste.",
+        "Se aparecer «O Windows protegeu o PC», carrega em «Mais informações» e depois em «Executar mesmo assim».",
+        "Segue o instalador e abre o LearnLayer. Entra com a tua conta."
+      ],
+      "warning": "O instalador ainda não tem assinatura digital, por isso o Windows mostra este aviso. É seguro continuar."
+    },
+    "mac": {
+      "name": "Mac",
+      "button": "Descarregar para Mac",
+      "requirements": [
+        "macOS 13 Ventura ou mais recente",
+        "Mac com Apple Silicon (M1 ou mais recente)",
+        "Ligação à internet para as explicações"
+      ],
+      "install": [
+        "Abre o ficheiro LearnLayer-Mac.dmg e arrasta o LearnLayer para a pasta Aplicações.",
+        "Abre o LearnLayer. Se o macOS disser que não consegue verificar a app, vai a Definições do Sistema › Privacidade e Segurança e carrega em «Abrir mesmo assim».",
+        "Dá as autorizações que a app pede (Acessibilidade e Gravação de Ecrã) e entra com a tua conta."
+      ],
+      "warning": "A app ainda não está notarizada pela Apple, por isso o macOS pede esta confirmação na primeira vez."
+    },
+    "versions": "Notas da versão e versões anteriores",
+    "open": "Já tens a app? Entrar"
   },
   "checkoutPage": {
     "title": "Pagamento",
@@ -819,5 +843,18 @@
     "lead": "Se o pagamento sandbox correu, o plano atualiza na app.",
     "open": "Abrir o LearnLayer",
     "account": "Ver a conta neste browser"
+  },
+  "cta": {
+    "windows": "Descarregar para Windows",
+    "mac": "Descarregar para Mac",
+    "generic": "Descarregar",
+    "alsoMac": "Também para Mac",
+    "alsoWindows": "Também para Windows",
+    "both": "Para Windows e Mac",
+    "mobileLead": "O LearnLayer instala-se no computador. Escolhe o teu:",
+    "send": "Enviar o link para o computador",
+    "copied": "Link copiado. Abre-o no computador.",
+    "shareTitle": "LearnLayer para o computador",
+    "shareText": "Descarregar o LearnLayer no computador:"
   }
 }

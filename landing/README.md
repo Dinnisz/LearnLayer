@@ -28,7 +28,7 @@ npm run preview    # serves dist/
 
 ## Notes
 
-- Download buttons point at the localized `/download` page. The file itself comes from `DOWNLOAD_URL` on the API; until that is an https URL the page says the build is not published yet.
+- Download buttons adapt to the visitor's system (`src/components/DownloadCta.astro`, detection in `src/layouts/Base.astro`; `?os=windows|mac|mobile` forces one for checking). The installer links live in one place, `src/downloads.ts`: today the latest GitHub release of `Dinnisz/learnlayer-windows`. The API's `DOWNLOAD_URL` is no longer read by the site.
 - Sign-in, account, pricing and checkout live on this site and call the same Worker (`/v1`). A signed-in browser gets an HttpOnly session cookie and a readable CSRF cookie. The home page still has no analytics.
 - Homepage cards are Free and Paid at €20/month. Yearly says coming soon and has no price. The monthly buy button goes to `/pricing`.
 - Fill the bracketed placeholders in the privacy and terms pages (controller, contact email).
