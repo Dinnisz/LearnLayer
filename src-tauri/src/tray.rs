@@ -88,11 +88,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_main_window(app, None),
             "settings" => show_main_window(app, Some("general")),
-            "pill" => match platform::current().pill_hidden() {
-                Some(true) => platform::current().show_pill(app),
-                Some(false) => platform::current().hide_pill_for(app, PILL_HIDE_MINUTES),
-                None => {}
-            },
+            "pill" => {
+                match platform::current().pill_hidden() {
+                    Some(true) => platform::current().show_pill(app),
+                    Some(false) => platform::current().hide_pill_for(app, PILL_HIDE_MINUTES),
+                    None => {}
+                }
+                refresh(app);
+            }
             "quit" => app.exit(0),
             _ => {}
         })
