@@ -1,0 +1,149 @@
+name: Release
+
+# Builds the Windows installer and the Mac disk image and publishes them on a GitHub release.
+# Runs when a version tag is pushed (git tag v0.1.0 && git push origin v0.1.0), or when a branch release/... is
+# pushed: then the tag is v + the version in src-tauri/tauri.conf.json, and an existing release of that version gets
+# its files replaced.
+#
+# The files always keep the same names, so the site can link to
+#   https://github.com/Dinnisz/learnlayer-windows/releases/latest/download/LearnLayer-Windows-Setup.exe
+#   https://github.com/Dinnisz/learnlayer-windows/releases/latest/download/LearnLayer-Mac.dmg
+#
+# Not yet signed: Windows shows SmartScreen («O Windows protegeu o PC») and the Mac app is only ad-hoc signed, so
+# macOS asks to allow it in Privacy & Security the first time. Signing needs Dinis's certificates (docs/PARA-O-DINIS.md).
+#
+# Until api.learnlayer.app exists, the builds talk to the server in the repository variable LEARNLAYER_BUILD_API_BASE
+# (and LEARNLAYER_BUILD_SITE_BASE), or to the test server when the variable is not set (src-tauri/src/config.rs).
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["release/**"]
+
+permissions:
+  contents: read
+
+env:
+  LEARNLAYER_BUILD_API_BASE: ${{ vars.LEARNLAYER_BUILD_API_BASE || 'https://learnlayer-api-test.dinnisz.workers.dev' }}
+  LEARNLAYER_BUILD_SITE_BASE: ${{ vars.LEARNLAYER_BUILD_SITE_BASE || 'https://learnlayer-api-test.dinnisz.workers.dev' }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - run: npm ci
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build the NSIS installer
+        run: npx tauri build --bundles nsis
+
+      - name: Give it a stable name
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw "No installer was built." }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item $installer.FullName out/LearnLayer-Windows-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/LearnLayer-Windows-Setup.exe
+          if-no-files-found: error
+
+  macos:
+    # Apple Silicon runner: the disk image is for M1 and later.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - run: npm ci
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build the disk image
+        env:
+          # Ad-hoc signature: without any signature Apple Silicon reports the app as damaged.
+          APPLE_SIGNING_IDENTITY: "-"
+        run: npx tauri build --bundles dmg
+
+      - name: Give it a stable name
+        run: |
+          set -euo pipefail
+          dmg=$(ls src-tauri/target/release/bundle/dmg/*.dmg | head -n 1)
+          mkdir -p out
+          cp "$dmg" out/LearnLayer-Mac.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: out/LearnLayer-Mac.dmg
+          if-no-files-found: error
+
+  # Publishes what was built: the Mac runners are sometimes not available for a while, and the Windows installer
+  # shouldn't wait for them. A later run (re-run or new push) adds the missing file to the same release.
+  publish:
+    needs: [windows, macos]
+    if: ${{ !cancelled() && (needs.windows.result == 'success' || needs.macos.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$(jq -r .version src-tauri/tauri.conf.json)"
+          fi
+          cat > notes.md <<'NOTES'
+          LearnLayer para Windows e Mac.
+
+          - **Windows 10/11 (64 bits):** `LearnLayer-Windows-Setup.exe`. Ainda sem assinatura: se aparecer «O Windows protegeu o PC», carrega em «Mais informações» › «Executar mesmo assim».
+          - **Mac com Apple Silicon (M1 ou mais recente), macOS 13 ou mais recente:** `LearnLayer-Mac.dmg`. Ainda sem notarização: na primeira vez, abre Definições do Sistema › Privacidade e Segurança e carrega em «Abrir mesmo assim».
+          NOTES
+          files=()
+          for f in out/LearnLayer-Windows-Setup.exe out/LearnLayer-Mac.dmg; do
+            [[ -f "$f" ]] && files+=("$f")
+          done
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "Nothing was built." >&2
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "LearnLayer $TAG" --notes-file notes.md --latest
+          fi
