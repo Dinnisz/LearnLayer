@@ -122,7 +122,12 @@ export function DataPane() {
           </>
         )}
       </SettingsGroup>
-      <SettingsGroup header={t("Privacy")}>
+      <SettingsGroup
+        header={t("Privacy")}
+        footer={t(
+          "Your PDFs, memory and settings are kept on this computer. What you ask about is sent only when you ask: the exercise, your question or your recording.",
+        )}
+      >
         <SettingsRow
           title={t("Exercise text and images are sent to OpenRouter to be explained.")}
           symbol="network"
@@ -131,6 +136,15 @@ export function DataPane() {
         <SettingsRow
           title={t("Spoken text is sent to ElevenLabs, through OpenRouter, to be read aloud.")}
           symbol="waveform"
+          plain
+        />
+        {/* The talk key records the student and sends the WAV to be written as text (core/voice/speechToText.ts,
+            launch report I2). The recording is only in memory and is never saved. */}
+        <SettingsRow
+          title={t(
+            "While you hold the talk key, your voice is recorded and sent through LearnLayer to OpenRouter to be written as text. The recording isn’t saved.",
+          )}
+          symbol="mic.fill"
           plain
         />
         <SettingsRow title={t("Your PDFs never leave this Mac.")} symbol="lock.doc" plain />

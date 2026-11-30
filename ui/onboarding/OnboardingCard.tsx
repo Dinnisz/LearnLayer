@@ -32,6 +32,7 @@ import {
   type SystemPermissions,
 } from "../native";
 import { sessionServices, Stage, type StageSource } from "../stage/Stage";
+import { usesMock } from "../ai/solver";
 import { Recorder } from "../voice/recorder";
 import { playClip } from "../voice/speaker";
 
@@ -465,28 +466,34 @@ function LevelBars({ level }: { level: number }) {
   );
 }
 
+/** How long the mic screen waits for the system's answer before it offers a way on (launch report I1). */
+export const microphoneAnswerTimeoutMs = 8000;
+
 function Mic({ voice }: ScreenProps) {
   const t = useT();
-  const [status, setStatus] = useState<"waiting" | "allowed" | "denied">("waiting");
+  const [status, setStatus] = useState<"waiting" | "allowed" | "denied" | "noAnswer">("waiting");
   const [level, setLevel] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    // Asking for the microphone is what shows Windows' (or WebView2's) prompt; the samples only move the bars.
+    // Asking for the microphone is what shows Windows' (or macOS') prompt; the samples only move the bars. The
+    // screen never waits on it: Continue, Skip and Back work the whole time, and after a few seconds with no answer
+    // it says so and offers to try again.
     const recorder = new Recorder();
     let live = true;
     void recorder
-      .start((value) => live && setLevel(value))
+      .start((value) => live && setLevel(value), { timeoutMs: microphoneAnswerTimeoutMs })
       .then((started) => {
         if (!live) {
           if (started) void recorder.stop();
           return;
         }
-        setStatus(started ? "allowed" : "denied");
+        setStatus(started ? "allowed" : recorder.failure === "timeout" ? "noAnswer" : "denied");
       });
     return () => {
       live = false;
       void recorder.stop();
     };
-  }, []);
+  }, [attempt]);
   return (
     <Layout
       voice={voice}
@@ -498,12 +505,27 @@ function Mic({ voice }: ScreenProps) {
       <div className="onboarding-stack">
         <LevelBars level={level} />
         <Chip text={t("“Testing, one, two, three”")} />
-        {status === "denied" ? (
+        {status === "denied" || status === "noAnswer" ? (
           <div className="onboarding-stack tight">
-            <Status text={t("The microphone is off")} />
-            <button type="button" className="onboarding-quiet" onClick={() => void openMicrophoneSettings()}>
-              {t("Open System Settings")}
-            </button>
+            <Status
+              text={status === "denied" ? t("The microphone is off") : t("No answer about the microphone yet.")}
+            />
+            <div className="onboarding-row">
+              <button
+                type="button"
+                className="onboarding-quiet"
+                onClick={() => {
+                  setStatus("waiting");
+                  setAttempt((count) => count + 1);
+                }}
+              >
+                {t("Try Again")}
+              </button>
+              <button type="button" className="onboarding-quiet" onClick={() => void openMicrophoneSettings()}>
+                {t("Open System Settings")}
+              </button>
+            </div>
+            <span className="onboarding-dim">{t("You can go on now and allow the microphone later.")}</span>
           </div>
         ) : status === "allowed" ? (
           <Status text={t("Allowed")} positive />
@@ -661,6 +683,10 @@ function Permissions({ voice }: ScreenProps) {
 function TryIt({ voice, openSample }: ScreenProps) {
   const t = useT();
   const mac = usePlatformName() === "macos";
+  // Explanations need an account (launch report I5): said here, before the sample, with a way to sign in, rather than
+  // on the stage after the student asked for the solution. Not with the mock answers, which need none.
+  const { state, model } = useAccount();
+  const needsSignIn = model !== null && !state.isSignedIn && !usesMock();
   return (
     <Layout
       voice={voice}
@@ -668,6 +694,16 @@ function TryIt({ voice, openSample }: ScreenProps) {
       subtitle={t("Hold ⌥ and click the question below. I’ll explain it step by step.")}
     >
       <div className="onboarding-stack">
+        {needsSignIn && (
+          <div className="onboarding-stack tight" role="note">
+            <span className="onboarding-dim">
+              {t("Explanations need a LearnLayer account. Sign in first, or try this later from Settings › General.")}
+            </span>
+            <button type="button" className="onboarding-secondary" onClick={() => void model?.beginBrowserSignIn()}>
+              {t("Sign in or create an account")}
+            </button>
+          </div>
+        )}
         {/* A click in LearnLayer's own window is never taken by the hook: the card answers Alt-click (and a plain
             click, so nobody is stuck) itself. */}
         <button type="button" className="onboarding-sample" onClick={openSample}>

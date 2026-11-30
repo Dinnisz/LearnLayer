@@ -34,7 +34,11 @@ export function AccountPane({ onNavigate }: { onNavigate: (route: HomeRoute) => 
           </span>
           <div className="settings-row-text">
             <strong>{t("This Mac")}</strong>
-            <span className="settings-row-detail">{t("Everything you study stays on this Mac.")}</span>
+            <span className="settings-row-detail">
+              {t(
+                "Your documents and memory are kept on this computer. When you ask for help, what you ask about is sent to be answered.",
+              )}
+            </span>
           </div>
         </div>
       </SettingsGroup>
