@@ -295,7 +295,8 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
           <kbd>{t("Click")}</kbd>
         </SettingsRow>
         <SettingsRow title={t("Hold ⌥ and click in any other app to explain what is under the pointer.")} plain>
-          <kbd>Alt</kbd> + <kbd>{t("Click")}</kbd>
+          {/* The same key the row names: ⌥ on a Mac, Alt on Windows (launch report, small fixes). */}
+          <kbd>{mac ? "⌥" : "Alt"}</kbd> + <kbd>{t("Click")}</kbd>
         </SettingsRow>
         <SettingsRow title={t("Press Esc to close everything.")} plain>
           <kbd>Esc</kbd>
