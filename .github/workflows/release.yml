@@ -1,7 +1,9 @@
 name: Release
 
 # Builds the Windows installer and the Mac disk image and publishes them on a GitHub release.
-# Runs when a version tag is pushed (git tag v0.1.0 && git push origin v0.1.0).
+# Runs when a version tag is pushed (git tag v0.1.0 && git push origin v0.1.0), or when a branch release/... is
+# pushed: then the tag is v + the version in src-tauri/tauri.conf.json, and an existing release of that version gets
+# its files replaced.
 #
 # The files always keep the same names, so the site can link to
 #   https://github.com/Dinnisz/learnlayer-windows/releases/latest/download/LearnLayer-Windows-Setup.exe
@@ -16,6 +18,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    branches: ["release/**"]
 
 permissions:
   contents: read
@@ -104,6 +107,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -112,14 +117,23 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$(jq -r .version src-tauri/tauri.conf.json)"
+          fi
           cat > notes.md <<'NOTES'
           LearnLayer para Windows e Mac.
 
           - **Windows 10/11 (64 bits):** `LearnLayer-Windows-Setup.exe`. Ainda sem assinatura: se aparecer «O Windows protegeu o PC», carrega em «Mais informações» › «Executar mesmo assim».
           - **Mac com Apple Silicon (M1 ou mais recente), macOS 13 ou mais recente:** `LearnLayer-Mac.dmg`. Ainda sem notarização: na primeira vez, abre Definições do Sistema › Privacidade e Segurança e carrega em «Abrir mesmo assim».
           NOTES
-          gh release create "$TAG" out/LearnLayer-Windows-Setup.exe out/LearnLayer-Mac.dmg \
-            --repo "$GITHUB_REPOSITORY" --title "LearnLayer $TAG" --notes-file notes.md --latest
+          files=(out/LearnLayer-Windows-Setup.exe out/LearnLayer-Mac.dmg)
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "LearnLayer $TAG" --notes-file notes.md --latest
+          fi
