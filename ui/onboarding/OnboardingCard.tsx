@@ -875,7 +875,7 @@ function Done({ voice, name }: ScreenProps) {
             <rect x="3" y="2" width="12" height="5" rx="2.5" fill="currentColor" />
             <path d="M9 9v6M6.5 12.5L9 15l2.5-2.5" stroke="currentColor" strokeWidth="1.4" fill="none" />
           </svg>,
-          t("Hover the notch for documents and memory."),
+          t("Hover the pill to capture a question or open a PDF."),
         )}
       </ul>
     </Layout>

@@ -6,6 +6,8 @@ import {
   groupTitleKey,
   homeRouteGroups,
   homeRoutes,
+  isComingSoon,
+  openable,
   resolve,
   routesIn,
   shortcutDigit,
@@ -45,7 +47,9 @@ const routeKey = "homeRoute";
 /** Which section the window shows, saved so it reopens where the student left it (HomeNavigator.swift). */
 function useHomeRoute(): [HomeRoute, (route: HomeRoute) => void] {
   const [route, setRoute] = useState<HomeRoute>(() => resolve(localStorage.getItem(routeKey)));
-  const select = (next: HomeRoute) => {
+  // A link, the tray or an old saved name can still name a section that is coming soon: it opens the first open one.
+  const select = (asked: HomeRoute) => {
+    const next = openable(asked);
     localStorage.setItem(routeKey, next);
     setRoute(next);
   };
@@ -193,7 +197,7 @@ function HomeSidebar({ selection, onSelect }: { selection: HomeRoute; onSelect: 
   }, []);
 
   // ↑ and ↓ move through the sections while the sidebar has the focus, as a list does (Mac report 2026-11-23, P5).
-  const order = homeRouteGroups.flatMap((group) => routesIn(group));
+  const order = homeRouteGroups.flatMap((group) => routesIn(group)).filter((route) => !isComingSoon(route));
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -202,7 +206,7 @@ function HomeSidebar({ selection, onSelect }: { selection: HomeRoute; onSelect: 
     if (!next) return;
     event.preventDefault();
     onSelect(next);
-    event.currentTarget.querySelectorAll<HTMLButtonElement>(".home-sidebar-row")[order.indexOf(next)]?.focus();
+    event.currentTarget.querySelector<HTMLButtonElement>(`.home-sidebar-row[data-route="${next}"]`)?.focus();
   };
 
   return (
@@ -210,22 +214,39 @@ function HomeSidebar({ selection, onSelect }: { selection: HomeRoute; onSelect: 
       {homeRouteGroups.map((group) => (
         <section key={group} className="home-sidebar-group">
           <h2>{t(groupTitleKey(group))}</h2>
-          {routesIn(group).map((route) => (
-            <button
-              key={route}
-              type="button"
-              className="home-sidebar-row"
-              aria-current={selection === route ? "page" : undefined}
-              onClick={() => onSelect(route)}
-            >
-              <Icon symbol={systemImage(route)} size={14} />
-              <span className="home-sidebar-title">{t(titleKey(route))}</span>
-              <kbd aria-hidden="true">
-                {shortcutPrefix}
-                {shortcutDigit(route)}
-              </kbd>
-            </button>
-          ))}
+          {routesIn(group).map((route) =>
+            isComingSoon(route) ? (
+              // Held back from the launch: shown, not opened (the memory keeps being written behind it).
+              <button
+                key={route}
+                type="button"
+                className="home-sidebar-row home-sidebar-row-soon"
+                data-route={route}
+                disabled
+                aria-disabled="true"
+              >
+                <Icon symbol={systemImage(route)} size={14} />
+                <span className="home-sidebar-title">{t(titleKey(route))}</span>
+                <span className="home-sidebar-soon">{t("Coming soon")}</span>
+              </button>
+            ) : (
+              <button
+                key={route}
+                type="button"
+                className="home-sidebar-row"
+                data-route={route}
+                aria-current={selection === route ? "page" : undefined}
+                onClick={() => onSelect(route)}
+              >
+                <Icon symbol={systemImage(route)} size={14} />
+                <span className="home-sidebar-title">{t(titleKey(route))}</span>
+                <kbd aria-hidden="true">
+                  {shortcutPrefix}
+                  {shortcutDigit(route)}
+                </kbd>
+              </button>
+            ),
+          )}
         </section>
       ))}
       <footer className="home-sidebar-footer">

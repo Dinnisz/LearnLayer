@@ -9,8 +9,7 @@ export const notchActionIDs = [
   "captureArea",
   "explainSelection",
   "openWindow",
-  "documents",
-  "memory",
+  "openPDF",
   "askAboutExercise",
 ] as const;
 export type NotchActionID = (typeof notchActionIDs)[number];
@@ -41,14 +40,16 @@ export interface NotchActionHandlers {
   captureArea?: () => void;
   explainSelection?: () => void;
   openWindow?: () => void;
-  openDocuments?: () => void;
-  openMemory?: () => void;
+  openPDF?: () => void;
   askAboutExercise?: () => void;
 }
 
 const nothing = () => {};
 
-/** Six glyphs: four ways to ask, then Documents and Memory. With an exercise open it is one row. */
+/**
+ * Five glyphs: four ways to ask, then the PDF reader. Documents and Memory are held back from the launch («Coming
+ * soon» in the window), so the pill opens the reader instead of them. With an exercise open it is one row.
+ */
 export function notchCatalog(inputs: NotchActionInputs = {}, handlers: NotchActionHandlers = {}): NotchAction[] {
   const offersAnywhere = inputs.offersAnywhere ?? true;
   const hasReaderSelection = inputs.hasReaderSelection ?? false;
@@ -88,7 +89,6 @@ export function notchCatalog(inputs: NotchActionInputs = {}, handlers: NotchActi
       handlers.explainSelection,
       hasReaderSelection || !offersAnywhere,
     ),
-    row("documents", "folder", "Documents", handlers.openDocuments),
-    row("memory", "point.3.connected.trianglepath.dotted", "Memory", handlers.openMemory),
+    row("openPDF", "doc", "Open a PDF to get started", handlers.openPDF),
   ];
 }

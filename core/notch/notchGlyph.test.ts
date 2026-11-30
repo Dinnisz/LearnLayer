@@ -10,29 +10,27 @@ import { barCount, NotchLayout, WaveformLevels } from "./notchLayout";
 const strings: Record<string, unknown> = pt;
 
 describe("glyph catalog", () => {
-  it("the glyph row is six glyphs in the agreed order", () => {
+  it("the glyph row is five glyphs in the agreed order", () => {
     const rows = notchCatalog({ offersAnywhere: false });
     expect(rows.map((row) => row.id)).toEqual([
       "captureScreen",
       "openWindow",
       "captureArea",
       "explainSelection",
-      "documents",
-      "memory",
+      "openPDF",
     ]);
     expect(rows.map((row) => row.symbol)).toEqual([
       "camera.viewfinder",
       "macwindow",
       "viewfinder",
       "text.cursor",
-      "folder",
-      "point.3.connected.trianglepath.dotted",
+      "doc",
     ]);
   });
 
   it("open window is among the glyphs", () => {
     expect(notchCatalog().find((row) => row.id === "openWindow")?.labelKey).toBe("Open window");
-    expect(notchCatalog().at(-1)?.id).toBe("memory");
+    expect(notchCatalog().at(-1)?.id).toBe("openPDF");
   });
 
   it("every glyph label is in both languages without Brazilian forms", () => {
