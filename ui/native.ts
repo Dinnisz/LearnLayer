@@ -189,7 +189,42 @@ export async function resizePill(width: number, height: number): Promise<void> {
   if (isTauri) await invoke<void>("pill_resize", { width, height });
 }
 
-export async function setTrayLabels(labels: { open: string; settings: string; quit: string }): Promise<void> {
+/** The edge the pill rests against where the student can drag it (Windows); it opens away from it. */
+export type PillEdge = "top" | "bottom";
+
+export interface PillPlacement {
+  edge: PillEdge;
+}
+
+/** Null where the pill has a fixed place and opens on hover (a Mac's notch, or a browser). */
+export async function pillPlacement(): Promise<PillPlacement | null> {
+  return isTauri ? ((await invoke<PillPlacement | null>("pill_placement")) ?? null) : null;
+}
+
+/** Drags the pill along the screen's edge: "start", "move" on each move, "end" (the place is kept then). */
+export async function pillDrag(phase: "start" | "move" | "end"): Promise<PillPlacement | null> {
+  return isTauri ? ((await invoke<PillPlacement | null>("pill_drag", { phase })) ?? null) : null;
+}
+
+/** The pill moved to another edge (a drag, or its monitor went away). */
+export async function onPillEdge(handler: (edge: PillEdge) => void): Promise<() => void> {
+  if (!isTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<PillEdge>("pill-edge", (event) => handler(event.payload));
+}
+
+/** «Hide for 1 hour»: the pill goes away; the tray menu can bring it back sooner. */
+export async function hidePillFor(minutes: number): Promise<void> {
+  if (isTauri) await invoke<void>("pill_hide_for", { minutes });
+}
+
+export async function setTrayLabels(labels: {
+  open: string;
+  settings: string;
+  quit: string;
+  hidePill: string;
+  showPill: string;
+}): Promise<void> {
   if (isTauri) await invoke<void>("set_tray_labels", { labels });
 }
 

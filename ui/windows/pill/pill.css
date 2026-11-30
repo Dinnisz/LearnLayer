@@ -176,3 +176,59 @@
   background: var(--accent-dark);
   transition: height 0.12s var(--spring);
 }
+
+/* Windows: the pill rests against a screen edge and can be dragged along it (pill.rs). Against the bottom edge it
+   sits at the bottom of its window, with the gap below it, and opens upward. */
+.pill-body.edge-bottom {
+  align-items: flex-end;
+  padding-top: 0;
+  padding-bottom: 4px;
+}
+
+.pill.edge-bottom {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.pill.edge-bottom .pill-options {
+  transform-origin: bottom;
+}
+
+.pill.edge-bottom .pill-follow-up:first-of-type {
+  margin-top: 0;
+}
+
+.pill.edge-bottom .pill-follow-up:last-of-type {
+  margin-bottom: 4px;
+}
+
+/* A drag, not a scroll or a zoom, when a finger moves on the bar. */
+.pill.movable .pill-ears {
+  touch-action: none;
+  cursor: grab;
+}
+
+.pill.movable .pill-ears:active {
+  cursor: grabbing;
+}
+
+/* At rest with nothing to show, the pill doesn't pull the eye; it stands out with an exercise or the tutor. */
+.pill.quiet {
+  background: rgb(0 0 0 / 38%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+  transition:
+    width var(--spring-pill-duration) var(--spring-pill),
+    height var(--spring-pill-duration) var(--spring-pill),
+    border-radius 0.35s var(--ease-out),
+    background 0.25s var(--ease-out);
+}
+
+.pill.quiet:hover {
+  background: rgb(0 0 0 / 70%);
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .pill.quiet {
+    background: #000;
+  }
+}

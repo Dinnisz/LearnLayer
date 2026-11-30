@@ -116,6 +116,11 @@ const shapes: Record<string, readonly string[]> = {
   "lock.doc": [document, "M9.5 13.5h5v4h-5zM10.5 13.5V12a1.5 1.5 0 0 1 3 0v1.5"],
   "backward.frame.fill": ["F:M18 6v12l-9-6z", "M6.5 6v12"],
   "forward.frame.fill": ["F:M6 6v12l9-6z", "M17.5 6v12"],
+  "eye.slash": [
+    "M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z",
+    ring(12, 12, 3),
+    "M4 4l16 16",
+  ],
   "cursorarrow.click.2": ["M10 10l10 4.2-4.4 1.5-1.5 4.4z", "M4.5 4.5l2 2M10 3v2.6M3 10h2.6"],
 };
 

@@ -653,3 +653,10 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **Dúvida:** a app Swift pedia sempre o Flash v2.5 para a Joana (pt-PT), e o Dinis acha a voz portuguesa fraca.
 - **Escolha:** a app pede o `elevenlabs/eleven-v4-turbo`, sem `language_code` (o v4 recusa-o). O servidor (`enforceModel`) dá-o aos planos Plus e Pro. No Grátis responde com o Flash v2.5, e aí sem o código de língua.
 - **Porquê:** é a melhor voz que o backend já permite, sem mexer nele. O custo por carácter é maior nos planos pagos, que têm limite de custo mensal próprio. Se o Dinis preferir o Flash, basta voltar a `SpeechPrice.flashModel` em `ui/voice/speaker.ts`.
+
+## 2026-11-30 — Pílula do Windows: margem, clique e «Esconder durante 1 hora» (recomendação do conselho)
+
+- **Dúvida:** no Windows a pílula ficava ao centro do topo e abria só ao passar o rato, o que a abre por acidente e não funciona em ecrã tátil.
+- **Escolha:** só no Windows (o Mac fica no notch, com hover): abre com um clique, um toque ou o rato parado em cima 0,6 s (`core/notch/pillGesture.ts`); fica por defeito em baixo à direita, encostada à área de trabalho (acima da barra de tarefas), e abre para cima; arrasta-se pela barra ao longo da margem de baixo ou de cima de qualquer monitor, e o sítio fica em `%APPDATA%\LearnLayer\pill.json`; um monitor que desapareceu devolve-a ao sítio por defeito (`platform/windows/pill.rs`, `pill_geometry.rs`). «Esconder durante 1 hora» está na pílula aberta e no menu da bandeja (que também a mostra outra vez), e dura mesmo depois de reiniciar a app. Em repouso, sem exercício nem tutor, a pílula é translúcida; com contexto fica preta.
+- **Porquê:** é a recomendação do conselho. Só as margens de cima e de baixo, porque a pílula é horizontal e numa margem lateral teria de rodar. O Alto Contraste mantém-na preta.
+- **Por verificar numa janela Windows real:** o arrasto com a janela a mexer-se debaixo do ponteiro, o toque num ecrã tátil, monitores com escalas diferentes e o desligar de um monitor.
