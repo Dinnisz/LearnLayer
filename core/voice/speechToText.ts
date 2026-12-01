@@ -97,15 +97,29 @@ export const SpeechToText = {
     return SpeechToText.text(completion.content);
   },
 
+  /**
+   * Whether a turn is worth sending to be transcribed: a recording, and a voice heard in it. A click on the mascot (or
+   * the talk key) with nothing said goes back to rest at once, never «thinking» about nothing (Dinis, 2026-12-01).
+   */
+  worthSending(wav: Uint8Array | null, heard: boolean): boolean {
+    return wav !== null && heard;
+  },
+
   text(content: string): string {
     const start = content.indexOf("{");
     const end = content.lastIndexOf("}");
-    if (start < 0 || end <= start) return content.trim();
+    if (start < 0 || end <= start) return SpeechToText.words(content);
     try {
       const value = (JSON.parse(content.slice(start, end + 1)) as { text?: unknown }).text;
-      return typeof value === "string" ? value.trim() : "";
+      return typeof value === "string" ? SpeechToText.words(value) : "";
     } catch {
       return "";
     }
+  },
+
+  /** The text trimmed, or "" when it holds no letter or digit (a lone "." or "…" read from silence). */
+  words(text: string): string {
+    const trimmed = text.trim();
+    return /[\p{L}\p{N}]/u.test(trimmed) ? trimmed : "";
   },
 };

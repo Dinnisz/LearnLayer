@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { TutorLanguage } from "@core/problems/solutionRequest";
 import type { QuestionSession } from "@core/problems/questionSession";
 import { SpeechToText } from "@core/voice/speechToText";
+import { SpeechCheck } from "@core/onboarding/speechCheck";
 import { VoiceLocale } from "@core/voice/speechPlan";
 import {
   combineDirectives,
@@ -137,6 +138,8 @@ async function reply(session: QuestionSession, transcript: string, signal: Abort
 export function useVoiceTutor(session: QuestionSession | null) {
   const [state, setState] = useState<VoiceState>(idle);
   const recorder = useRef<Recorder | null>(null);
+  /** Whether a voice was heard in this turn's recording (only its loudness is read). */
+  const speech = useRef(new SpeechCheck());
   const turn = useRef<AbortController | null>(null);
   const variant = useRef(0);
   const levels = useRef<number[]>([]);
@@ -168,8 +171,14 @@ export function useVoiceTutor(session: QuestionSession | null) {
     turn.current?.abort();
     const next = new Recorder();
     recorder.current = next;
+    const check = new SpeechCheck();
+    speech.current = check;
     update({ ...idle, phase: "listening" });
-    if (!(await next.start((level) => update({ level })))) {
+    const heard = (level: number, seconds: number) => {
+      check.add(level, seconds, true);
+      update({ level });
+    };
+    if (!(await next.start(heard))) {
       // Working without the API (mocks), a turn goes on with no microphone: the mock hears «Explica-me».
       if (usesMock()) return;
       recorder.current = null;
@@ -195,7 +204,9 @@ export function useVoiceTutor(session: QuestionSession | null) {
         JSON.stringify({ at: new Date().toISOString(), releaseToSendMs: Math.round(performance.now() - released) }),
       );
     }
-    if (!wav && !usesMock()) {
+    // Nothing said (a click on the mascot and another, or the key tapped in silence): back to rest at once, without
+    // «thinking» and without paying for a transcription of silence.
+    if (!usesMock() && !SpeechToText.worthSending(wav, speech.current.heard)) {
       update({ ...idle });
       return;
     }
