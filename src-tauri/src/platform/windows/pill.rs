@@ -1,7 +1,7 @@
 //! The black pill (the Mac's notch): always on top, never takes the focus, not in Alt-Tab or the taskbar. Port of
 //! the window half of LearnLayer/Notch/NotchPillController.swift @ ref 2026-11-04; the drawing is `ui/windows/pill/`.
 //!
-//! On Windows it rests against an edge of the work area (bottom right, above the taskbar, by default), the student
+//! On Windows it rests against an edge of the work area (top centre by default), the student
 //! can drag it along the top or the bottom edge of any monitor, and the place is kept in `pill.json`. A monitor that
 //! is gone sends it back to the default place. «Hide for 1 hour» hides it until that time, across a restart.
 
@@ -165,7 +165,7 @@ fn whole(monitor: &Monitor) -> Rect {
 }
 
 /// The monitor and the spot the pill belongs on now: the dragged one while dragging, else the saved one, else the
-/// default (bottom right of the primary monitor). Never called with the state locked: asking for monitors waits on
+/// default (top centre of the primary monitor). Never called with the state locked: asking for monitors waits on
 /// the main thread.
 fn target(window: &WebviewWindow, saved: &Saved, dragged: Option<(Option<String>, Spot)>) -> Option<(Monitor, Spot)> {
     let monitors = window.available_monitors().ok()?;

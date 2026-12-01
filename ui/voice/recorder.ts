@@ -22,7 +22,11 @@ export class Recorder {
    * answer did not come in time. A Windows VM was seen leaving the request pending with no prompt on screen (launch
    * report I1), so the introduction gives up waiting and offers a way on instead of waiting forever.
    */
-  async start(onLevel?: (level: number) => void, options: { timeoutMs?: number } = {}): Promise<boolean> {
+  async start(
+    onLevel?: (level: number, seconds: number) => void,
+    options: { timeoutMs?: number; keepSamples?: boolean } = {},
+  ): Promise<boolean> {
+    const keep = options.keepSamples ?? true;
     this.failure = null;
     this.stopped = false;
     const request = navigator.mediaDevices?.getUserMedia
@@ -65,10 +69,11 @@ export class Recorder {
       this.startedAt = performance.now();
       this.processor.onaudioprocess = (event) => {
         const samples = new Float32Array(event.inputBuffer.getChannelData(0));
-        this.chunks.push(samples);
+        // Only the level is wanted while the introduction listens for a «hi»: nothing piles up in memory then.
+        if (keep) this.chunks.push(samples);
         let sum = 0;
         for (const sample of samples) sum += sample * sample;
-        onLevel?.(Math.min(1, Math.sqrt(sum / samples.length) * 6));
+        onLevel?.(Math.min(1, Math.sqrt(sum / samples.length) * 6), samples.length / event.inputBuffer.sampleRate);
       };
       source.connect(this.processor);
       this.processor.connect(this.context.destination);

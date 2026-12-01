@@ -660,3 +660,14 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **Escolha:** só no Windows (o Mac fica no notch, com hover): abre com um clique, um toque ou o rato parado em cima 0,6 s (`core/notch/pillGesture.ts`); fica por defeito em baixo à direita, encostada à área de trabalho (acima da barra de tarefas), e abre para cima; arrasta-se pela barra ao longo da margem de baixo ou de cima de qualquer monitor, e o sítio fica em `%APPDATA%\LearnLayer\pill.json`; um monitor que desapareceu devolve-a ao sítio por defeito (`platform/windows/pill.rs`, `pill_geometry.rs`). «Esconder durante 1 hora» está na pílula aberta e no menu da bandeja (que também a mostra outra vez), e dura mesmo depois de reiniciar a app. Em repouso, sem exercício nem tutor, a pílula é translúcida; com contexto fica preta.
 - **Porquê:** é a recomendação do conselho. Só as margens de cima e de baixo, porque a pílula é horizontal e numa margem lateral teria de rodar. O Alto Contraste mantém-na preta.
 - **Por verificar numa janela Windows real:** o arrasto com a janela a mexer-se debaixo do ponteiro, o toque num ecrã tátil, monitores com escalas diferentes e o desligar de um monitor.
+
+## 2026-12-01 — Pílula do Windows ao centro do topo; introdução sozinha e passos verificados
+
+- **Dúvida:** o Dinis pediu que a pílula do Windows comece em cima ao centro (inverte só o sítio por defeito da decisão de 2026-11-30), e que a introdução não deixe passar passos que não foram feitos.
+- **Escolha:**
+  - A pílula começa ao centro do topo da área de trabalho do monitor principal (`DEFAULT_SPOT` em `pill_geometry.rs`) e abre para baixo. Arrastar, o sítio guardado em `pill.json` e «Esconder durante 1 hora» ficam iguais; quem já a arrastou para outro sítio continua com esse sítio. O Mac não muda.
+  - Enquanto a introdução está aberta, a janela principal mostra só o cartão sobre um fundo liso, sem a barra lateral nem o painel por trás (`HomeWindow`).
+  - Passo «diz olá»: as teclas sozinhas já não chegam. O microfone fica aberto nesse ecrã (só o nível, nada é gravado nem enviado) e o olá conta quando houve voz acima do ruído da sala durante pelo menos 0,18 s com as teclas premidas (`core/onboarding/speechCheck.ts`). Se não houve, diz «Não ouvi nada…»; se o microfone está desligado, diz isso. Quando corre bem, as teclas e o estado ficam verdes, com um visto.
+  - Passo «Experimenta numa pergunta»: só Alt-clique (⌥-clique no Mac) abre a pergunta de exemplo; um clique simples diz para manter o Alt premido. Depois de feito fica verde.
+  - Passo «Escolhe o plano»: Plus e Pro são botões que abrem o checkout no site (de Plus para Pro, a página da conta), como nas Definições. O plano atual fica destacado.
+- **Porquê:** é o que o Dinis pediu. A verificação da fala é local para não gastar créditos nem exigir conta nesse passo; um olá não é distinguido de outra palavra, mas o silêncio já não passa.
