@@ -1,6 +1,7 @@
 // Port of LearnLayer/Notch/NotchPillView.swift and the hover logic of NotchPillController.swift
 // @ ref 2026-11-04. On Windows there is no notch: the pill is the whole shape. On a Mac with a notch the pill wraps
-// it: black ears either side of the notch, flush with the screen's top edge (`NotchPillController.earWidth`).
+// it: black ears either side of the notch, flush with the screen's top edge (`NotchPillController.earWidth`), that only
+// grow out when the tutor speaks or listens or the pill opens. At rest it is just the notch, like the camera.
 // Where the native side gives the pill a placement (Windows), it rests against a screen edge (top centre by
 // default), opens with a click, a tap or the mouse resting on it, can be dragged along the edge, can be hidden for an
 // hour, and is a quiet shape until there is something to show. A Mac keeps the notch's behaviour.
@@ -9,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { notchCatalog, type NotchAction } from "@core/notch/notchAction";
 import { NotchLayout, WaveformLevels } from "@core/notch/notchLayout";
 import { announcementKey, resolveNotchMode } from "@core/notch/notchMode";
-import { isPillDrag, PillOpener, pillStandsOut } from "@core/notch/pillGesture";
+import { isPillDrag, PillOpener, pillResting, pillStandsOut } from "@core/notch/pillGesture";
 import { Icon } from "../../components/Icon";
 import { useT } from "../../i18n";
 import { emptyIsland, onIsland, sendIslandCommand, type IslandSnapshot } from "../../island";
@@ -48,12 +49,17 @@ export const pillMetrics = { width: 180, height: 32, topGap: 4, openWidth: 264 }
 /** Each ear beside a Mac's notch (`NotchPillController.earWidth`). */
 export const notchEarWidth = 110;
 
-/** The pill's size: Windows' (and a Mac screen without a notch), or wrapped around a real notch. */
-export function pillShape(notch: PillNotch | null): typeof pillMetrics & { inNotch: boolean } {
-  if (!notch?.real) return { ...pillMetrics, inNotch: false };
+/**
+ * The pill's size: Windows' (and a Mac screen without a notch), or wrapped around a real notch. `restWidth` is its
+ * width at rest: on a real notch just the notch, so it looks like the screen's camera; the ears only grow out when
+ * the tutor speaks or listens, or the pill opens.
+ */
+export function pillShape(notch: PillNotch | null): typeof pillMetrics & { restWidth: number; inNotch: boolean } {
+  if (!notch?.real) return { ...pillMetrics, restWidth: pillMetrics.width, inNotch: false };
   const width = Math.round(notch.width + 2 * notchEarWidth);
   return {
     width,
+    restWidth: Math.round(notch.width),
     height: Math.round(notch.height),
     topGap: 0,
     openWidth: Math.max(width, pillMetrics.openWidth),
@@ -147,16 +153,25 @@ export function Pill() {
     hovering: isExpanded,
   });
   const depth = isExpanded ? NotchLayout.expandedDepth(mode, island.followUps.length) : 0;
-  const width = depth > 0 ? shape.openWidth : shape.width;
+  // At rest nothing is written beside the notch and the pill is the notch's own size (or the quiet shape on Windows).
+  const resting = pillResting(mode, depth > 0);
+  const width = depth > 0 ? shape.openWidth : resting ? shape.restWidth : shape.width;
 
   // Grow the window first so the content has room; shrink it after the spring has settled.
+  const windowSize = useRef({ width: 0, height: 0 });
   useEffect(() => {
     const size = { width, height: shape.topGap + shape.height + depth };
-    if (depth > 0 || reducedMotion()) {
+    const previous = windowSize.current;
+    const grows = size.width > previous.width || size.height > previous.height;
+    const apply = () => {
+      windowSize.current = size;
       void resizePill(size.width, size.height);
+    };
+    if (grows || reducedMotion()) {
+      apply();
       return;
     }
-    const timer = window.setTimeout(() => void resizePill(size.width, size.height), 380);
+    const timer = window.setTimeout(apply, 380);
     return () => window.clearTimeout(timer);
   }, [width, depth, shape.topGap, shape.height]);
 
@@ -278,6 +293,7 @@ export function Pill() {
         movable ? "movable" : "",
         edge === "bottom" ? "edge-bottom" : "",
         quiet ? "quiet" : "",
+        resting ? "resting" : "",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -304,7 +320,7 @@ export function Pill() {
           : {})}
       >
         <div className="pill-ear left">
-          {mode === "listening" ? (
+          {resting ? null : mode === "listening" ? (
             <>
               <Icon symbol="mic.fill" size={12} className="pill-accent" />
               <span className="pill-quiet">{t("Listening…")}</span>
@@ -319,7 +335,7 @@ export function Pill() {
           )}
         </div>
         <div className="pill-ear right">
-          {mode === "listening" || mode === "speaking" ? <WaveformBars levels={island.levels} /> : null}
+          {!resting && (mode === "listening" || mode === "speaking") ? <WaveformBars levels={island.levels} /> : null}
         </div>
       </div>
 

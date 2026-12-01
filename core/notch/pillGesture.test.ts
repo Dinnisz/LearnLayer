@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPillDrag, PillOpener, pillGestureTiming, pillStandsOut, type PillTimers } from "./pillGesture";
+import { isPillDrag, PillOpener, pillGestureTiming, pillResting, pillStandsOut, type PillTimers } from "./pillGesture";
 
 /** Timers that only run when the test moves the clock. */
 function fakeTimers() {
@@ -114,5 +114,19 @@ describe("pill gestures", () => {
     expect(pillStandsOut("exercise", false)).toBe(true);
     expect(pillStandsOut("speaking", false)).toBe(true);
     expect(pillStandsOut("listening", false)).toBe(true);
+  });
+});
+
+describe("pillResting", () => {
+  it("rests with nothing going on, or with only an exercise open", () => {
+    expect(pillResting("idle", false)).toBe(true);
+    expect(pillResting("exercise", false)).toBe(true);
+  });
+
+  it("wakes when open or when the tutor speaks or listens", () => {
+    expect(pillResting("idle", true)).toBe(false);
+    expect(pillResting("hover", true)).toBe(false);
+    expect(pillResting("speaking", false)).toBe(false);
+    expect(pillResting("listening", false)).toBe(false);
   });
 });
