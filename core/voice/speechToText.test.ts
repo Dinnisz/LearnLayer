@@ -39,4 +39,15 @@ describe("SpeechToText", () => {
     expect(SpeechToText.system("pt")).toContain("European Portuguese (pt-PT)");
     expect(SpeechToText.model).toBe("google/gemini-3.8-flash");
   });
+
+  it("sends nothing when no voice was heard, and reads a transcript with no words as nothing said", () => {
+    const wav = new Uint8Array([1, 2, 3]);
+    expect(SpeechToText.worthSending(wav, true)).toBe(true);
+    expect(SpeechToText.worthSending(wav, false)).toBe(false);
+    expect(SpeechToText.worthSending(null, true)).toBe(false);
+    expect(SpeechToText.text('{"text":" … "}')).toBe("");
+    expect(SpeechToText.text('{"text":"."}')).toBe("");
+    expect(SpeechToText.text('{"text":"2"}')).toBe("2");
+    expect(SpeechToText.text("  ")).toBe("");
+  });
 });
