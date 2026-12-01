@@ -7,5 +7,6 @@
   "Text is read through Windows UI Automation; never from password fields, secure exam browsers or banking apps.": "O texto é lido pela Acessibilidade do macOS; nunca de campos de palavra-passe, navegadores de exame seguro ou apps de banco.",
   "Start with Windows": "Abrir ao iniciar sessão",
   "Opens LearnLayer in the background when you sign in to Windows.": "Abre o LearnLayer em segundo plano quando inicias sessão no Mac.",
-  "Hover the pill to capture a question or open a PDF.": "Passa o rato no notch para capturares uma pergunta ou abrires um PDF."
+  "Hover the pill to capture a question or open a PDF.": "Passa o rato no notch para capturares uma pergunta ou abrires um PDF.",
+  "Hold Alt while you click the question.": "Mantém ⌥ premido enquanto clicas na pergunta."
 }

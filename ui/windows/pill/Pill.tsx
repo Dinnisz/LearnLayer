@@ -1,7 +1,7 @@
 // Port of LearnLayer/Notch/NotchPillView.swift and the hover logic of NotchPillController.swift
 // @ ref 2026-11-04. On Windows there is no notch: the pill is the whole shape. On a Mac with a notch the pill wraps
 // it: black ears either side of the notch, flush with the screen's top edge (`NotchPillController.earWidth`).
-// Where the native side gives the pill a placement (Windows), it rests against a screen edge (bottom right by
+// Where the native side gives the pill a placement (Windows), it rests against a screen edge (top centre by
 // default), opens with a click, a tap or the mouse resting on it, can be dragged along the edge, can be hidden for an
 // hour, and is a quiet shape until there is something to show. A Mac keeps the notch's behaviour.
 

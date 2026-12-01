@@ -1,6 +1,6 @@
 // Port of LearnLayer/Onboarding/OnboardingView.swift, OnboardingScreens.swift and OnboardingModel.swift
-// @ ref 2026-11-04: the first-run card, one idea per screen, one big button. On Windows it sits over the main window
-// (the window opens at launch); the permissions screen is only on a Mac (core/onboarding), where the keycaps are
+// @ ref 2026-11-04: the first-run card, one idea per screen, one big button. It is the only thing in the main window
+// while it shows (the sidebar and panes wait behind a plain background); the permissions screen is only on a Mac (core/onboarding), where the keycaps are
 // ⌃ and ⌥ instead of Ctrl, Win and Alt (Mac report M5).
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import {
   type OnboardingCoordinator,
   type OnboardingStep,
 } from "@core/onboarding/onboarding";
+import { SpeechCheck } from "@core/onboarding/speechCheck";
 import { QuestionSession } from "@core/problems/questionSession";
 import { useAccount } from "../account/accountStore";
 import {
@@ -361,6 +362,19 @@ function Status({ text, positive = false }: { text: string; positive?: boolean }
   return <span className={`onboarding-status${positive ? " positive" : ""}`}>{text}</span>;
 }
 
+/** A step the student did right: green, with a tick, and it stays. */
+function Verified({ text }: { text: string }) {
+  return (
+    <span className="onboarding-status verified" role="status">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <circle cx="7" cy="7" r="7" fill="currentColor" />
+        <path d="M3.8 7.2l2.1 2.1 4.3-4.6" stroke="#000" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+      </svg>
+      {text}
+    </span>
+  );
+}
+
 interface ScreenProps {
   step: OnboardingStep;
   voice: Voice;
@@ -537,55 +551,113 @@ function Mic({ voice }: ScreenProps) {
   );
 }
 
-function Keycap({ symbol, label, down = false }: { symbol: string; label?: string; down?: boolean }) {
+function Keycap({
+  symbol,
+  label,
+  down = false,
+  verified = false,
+}: {
+  symbol: string;
+  label?: string;
+  down?: boolean;
+  verified?: boolean;
+}) {
   return (
-    <span className={`onboarding-keycap${down ? " down" : ""}`}>
+    <span className={`onboarding-keycap${down ? " down" : ""}${verified ? " verified" : ""}`}>
       <span>{symbol}</span>
       {label && <small>{label}</small>}
     </span>
   );
 }
 
+/** How long after the keys are let go the last readings of the microphone are still waited for. */
+const talkSettleMs = 250;
+
+type TalkPhase = "waiting" | "listening" | "notHeard" | "noMicrophone" | "speaking" | "verified";
+
 function Talk({ voice }: ScreenProps) {
   const t = useT();
   const mac = usePlatformName() === "macos";
-  const [phase, setPhase] = useState<"waiting" | "listening" | "speaking">("waiting");
+  const [phase, setPhase] = useState<TalkPhase>("waiting");
+  const [level, setLevel] = useState(0);
   const phaseRef = useRef(phase);
   const { play } = voice;
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
   useEffect(() => {
-    let timer = 0;
-    const held = (down: boolean) => {
-      if (down && phaseRef.current === "waiting") setPhase("listening");
-      else if (!down && phaseRef.current === "listening") {
-        setPhase("speaking");
-        play("talkReply", 150);
-        timer = window.setTimeout(() => setPhase("waiting"), 2400);
+    // The keys alone are not proof (a tester held them in silence and was told they had been heard): the microphone
+    // stays open on this screen, only its loudness is read (nothing is recorded or sent), and a «hi» counts only when
+    // a voice was heard while the keys were down (core/onboarding/speechCheck).
+    const check = new SpeechCheck();
+    const recorder = new Recorder();
+    let held = false;
+    let microphone: "starting" | "on" | "off" = "starting";
+    let live = true;
+    const timers: number[] = [];
+    void recorder
+      .start(
+        (value, seconds) => {
+          if (!live) return;
+          check.add(value, seconds, held);
+          setLevel(value);
+        },
+        { timeoutMs: microphoneAnswerTimeoutMs, keepSamples: false },
+      )
+      .then((started) => {
+        if (!live) {
+          if (started) void recorder.stop();
+          return;
+        }
+        microphone = started ? "on" : "off";
+      });
+    const onHeld = (down: boolean) => {
+      const now = phaseRef.current;
+      if (down && now !== "listening" && now !== "speaking") {
+        check.reset();
+        held = true;
+        setPhase("listening");
+      } else if (!down && now === "listening") {
+        // The last readings come a moment after the keys are let go.
+        timers.push(
+          window.setTimeout(() => {
+            held = false;
+            if (!live) return;
+            if (check.heard) {
+              setPhase("speaking");
+              play("talkReply", 150);
+              timers.push(window.setTimeout(() => live && setPhase("verified"), 2400));
+            } else {
+              setPhase(microphone === "on" ? "notHeard" : "noMicrophone");
+            }
+          }, talkSettleMs),
+        );
       }
     };
     // The global talk key (the hook), and the same keys pressed in this window (where the browser sees them):
     // Ctrl + Win, or Control + Option on a Mac.
-    const stop = onTalkKey(held);
+    const stop = onTalkKey(onHeld);
     const second = mac ? "Alt" : "Meta";
     const onKey = (event: KeyboardEvent) => {
       const chord = mac
         ? event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey
         : event.ctrlKey && event.metaKey && !event.altKey && !event.shiftKey;
-      if (event.type === "keydown" && chord) held(true);
-      if (event.type === "keyup" && (event.key === "Control" || event.key === second)) held(false);
+      if (event.type === "keydown" && chord) onHeld(true);
+      if (event.type === "keyup" && (event.key === "Control" || event.key === second)) onHeld(false);
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
     return () => {
-      window.clearTimeout(timer);
+      live = false;
+      timers.forEach((timer) => window.clearTimeout(timer));
+      void recorder.stop();
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
       void stop.then((unlisten) => unlisten());
     };
   }, [play, mac]);
   const listening = phase === "listening";
+  const verified = phase === "speaking" || phase === "verified";
   return (
     <Layout
       voice={voice}
@@ -597,20 +669,28 @@ function Talk({ voice }: ScreenProps) {
       <div className="onboarding-stack">
         <div className="onboarding-row">
           {mac ? (
-            <Keycap symbol="⌃" label={t("control")} down={listening} />
+            <Keycap symbol="⌃" label={t("control")} down={listening} verified={verified} />
           ) : (
-            <Keycap symbol="Ctrl" down={listening} />
+            <Keycap symbol="Ctrl" down={listening} verified={verified} />
           )}
           <span className="onboarding-dim">{t("and")}</span>
-          {mac ? <Keycap symbol="⌥" label={t("option")} down={listening} /> : <Keycap symbol="Win" down={listening} />}
+          {mac ? (
+            <Keycap symbol="⌥" label={t("option")} down={listening} verified={verified} />
+          ) : (
+            <Keycap symbol="Win" down={listening} verified={verified} />
+          )}
         </div>
-        <Chip text={t("“Hi, what is a derivative?”")} />
+        {listening ? <LevelBars level={level} /> : <Chip text={t("“Hi, what is a derivative?”")} />}
         {phase === "waiting" ? (
           <Status text={t("waiting for you…")} />
         ) : phase === "listening" ? (
           <Status text={t("listening…")} positive />
+        ) : phase === "notHeard" ? (
+          <Status text={t("I didn’t hear anything. Hold the keys again and say hi.")} />
+        ) : phase === "noMicrophone" ? (
+          <Status text={t("The microphone is off")} />
         ) : (
-          <Status text={t("speaking…")} positive />
+          <Verified text={t("I heard you. Talking works.")} />
         )}
       </div>
     </Layout>
@@ -687,6 +767,8 @@ function TryIt({ voice, openSample }: ScreenProps) {
   // on the stage after the student asked for the solution. Not with the mock answers, which need none.
   const { state, model } = useAccount();
   const needsSignIn = model !== null && !state.isSignedIn && !usesMock();
+  const [attempt, setAttempt] = useState<"none" | "plainClick" | "done">("none");
+  const [nudge, setNudge] = useState(0);
   return (
     <Layout
       voice={voice}
@@ -704,19 +786,42 @@ function TryIt({ voice, openSample }: ScreenProps) {
             </button>
           </div>
         )}
-        {/* A click in LearnLayer's own window is never taken by the hook: the card answers Alt-click (and a plain
-            click, so nobody is stuck) itself. */}
-        <button type="button" className="onboarding-sample" onClick={openSample}>
+        {/* A click in LearnLayer's own window is never taken by the hook: the card answers Alt-click (⌥-click on a
+            Mac) itself. A plain click only says to hold the key: the point of the screen is the real gesture. */}
+        <button
+          type="button"
+          className={`onboarding-sample${attempt === "done" ? " verified" : ""}`}
+          onClick={(event) => {
+            if (!event.altKey) {
+              setAttempt((now) => (now === "done" ? now : "plainClick"));
+              setNudge((count) => count + 1);
+              return;
+            }
+            setAttempt("done");
+            openSample();
+          }}
+        >
           <small>{t("Sample question")}</small>
           <span>{t(sampleQuestion)}</span>
         </button>
         <div className="onboarding-row">
-          {mac ? <Keycap symbol="⌥" label={t("option")} /> : <Keycap symbol="Alt" />}
+          {mac ? (
+            <Keycap symbol="⌥" label={t("option")} verified={attempt === "done"} />
+          ) : (
+            <Keycap symbol="Alt" verified={attempt === "done"} />
+          )}
           <span className="onboarding-dim">+</span>
           <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
             <path d="M8 4l12 9-5.5 1 3 6-2.4 1.1-3-6L8 19z" fill="currentColor" />
           </svg>
         </div>
+        {attempt === "done" ? (
+          <Verified text={t("That’s it. This is how you open any question.")} />
+        ) : attempt === "plainClick" ? (
+          <span key={nudge} className="onboarding-status onboarding-nudge" role="status">
+            {t("Hold Alt while you click the question.")}
+          </span>
+        ) : null}
       </div>
     </Layout>
   );
@@ -787,8 +892,11 @@ function Look({ voice }: ScreenProps) {
 function Plan({ voice }: ScreenProps) {
   const t = useT();
   const language = useLanguage();
-  const { state } = useAccount();
+  const { state, model } = useAccount();
   useEffect(() => write(onboardingChoiceKeys.plan, "free"), []);
+  // "free", "plus" or "pro". An older server's "paid" is Plus.
+  const planID = state.snapshot?.plan.id ?? "free";
+  const currentID = planID === "paid" ? "plus" : planID;
   const offer = (...ids: string[]) => state.plans.find((plan) => ids.includes(plan.id));
   const free = offer("free");
   const plus = offer("plus", "paid");
@@ -800,8 +908,8 @@ function Plan({ voice }: ScreenProps) {
       ),
     [language],
   );
-  const card = (title: string, cents: number, monthly: boolean, count: number, available: boolean, note: string) => (
-    <div className={`onboarding-plan${available ? " available" : ""}`}>
+  const body = (title: string, cents: number, monthly: boolean, count: number, note: string) => (
+    <>
       <strong>{t(title)}</strong>
       <div className="onboarding-price">
         <span>{price(cents)}</span>
@@ -809,36 +917,54 @@ function Plan({ voice }: ScreenProps) {
       </div>
       <p>{t("%lld credits a month.", count)}</p>
       <em>{t(note)}</em>
-    </div>
+    </>
   );
+  // A paid plan is a button: checkout on the site, as in Settings › Plan and usage (Plus to Pro is a change of the
+  // subscription, on the account page). The plan already paid for is the highlighted one, and not a button.
+  const paid = (id: "plus" | "pro", title: string, cents: number, count: number) => {
+    const current = currentID === id;
+    const note = current ? "Current plan" : "Upgrade now";
+    if (current || !model) {
+      return (
+        <div className={`onboarding-plan${current ? " available" : ""}`}>{body(title, cents, true, count, note)}</div>
+      );
+    }
+    return (
+      <button
+        type="button"
+        className="onboarding-plan upgrade"
+        onClick={() => (id === "pro" && currentID === "plus" ? model.openAccountSite() : model.upgrade(id))}
+      >
+        {body(title, cents, true, count, note)}
+      </button>
+    );
+  };
   return (
     <Layout voice={voice} title={t("Choose your plan")} subtitle={t("Start free. Change any time.")}>
       <div className="onboarding-plans">
-        {card(
-          "Free",
-          free?.monthlyPriceCents ?? 0,
-          false,
-          free?.monthlyCreditLimit ?? PlanDefaults.freeMonthlyCredits,
-          true,
-          "No card needed.",
-        )}
-        {card(
+        <div className={`onboarding-plan${currentID === "free" ? " available" : ""}`}>
+          {body(
+            "Free",
+            free?.monthlyPriceCents ?? 0,
+            false,
+            free?.monthlyCreditLimit ?? PlanDefaults.freeMonthlyCredits,
+            "No card needed.",
+          )}
+        </div>
+        {paid(
+          "plus",
           "Plus",
           plus?.monthlyPriceCents ?? PlanDefaults.paidMonthlyCents,
-          true,
           plus?.monthlyCreditLimit ?? PlanDefaults.paidMonthlyCredits,
-          false,
-          "Upgrade in Settings",
         )}
-        {card(
+        {paid(
+          "pro",
           "Pro",
           pro?.monthlyPriceCents ?? PlanDefaults.proMonthlyCents,
-          true,
           pro?.monthlyCreditLimit ?? PlanDefaults.proMonthlyCredits,
-          false,
-          "Upgrade in Settings",
         )}
       </div>
+      <span className="onboarding-dim">{t("Paying opens the LearnLayer site in your browser.")}</span>
     </Layout>
   );
 }

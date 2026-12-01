@@ -174,6 +174,17 @@ export function HomeWindow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // While the introduction shows, it is the only thing in the window: no sidebar or pane behind it.
+  if (onboarding.active) {
+    return (
+      <div className="home onboarding-only">
+        <SignInSheet />
+        <ConsentSheet />
+        <OnboardingCard coordinator={onboarding.coordinator} />
+      </div>
+    );
+  }
+
   return (
     <div className="home">
       <HomeSidebar selection={route} onSelect={select} />
@@ -183,7 +194,6 @@ export function HomeWindow() {
       </main>
       <SignInSheet />
       <ConsentSheet />
-      {onboarding.active && <OnboardingCard coordinator={onboarding.coordinator} />}
     </div>
   );
 }

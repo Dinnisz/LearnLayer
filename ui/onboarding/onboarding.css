@@ -3,6 +3,12 @@
   blue. Without transparency effects the card is opaque black; with Reduce Motion the screens only fade.
 */
 
+/* The introduction alone in the window (HomeWindow): a plain background, nothing of the app behind it. */
+.onboarding-only .onboarding-backdrop {
+  background: radial-gradient(circle at 50% 30%, #1c1c22, #050506);
+  backdrop-filter: none;
+}
+
 .onboarding-backdrop {
   --onboarding-accent: var(--accent-dark);
   position: fixed;
@@ -266,6 +272,40 @@
   color: var(--onboarding-accent);
 }
 
+/* A step done right: green, with a tick. */
+.onboarding-status.verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #30d158;
+  animation: onboarding-fade 200ms var(--ease-out);
+}
+
+/* A plain click on the sample: a small shake that says «hold the key». */
+.onboarding-nudge {
+  color: #ffd60a;
+  animation: onboarding-nudge 320ms var(--ease-out);
+}
+
+@keyframes onboarding-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-nudge {
+    animation: none;
+  }
+}
+
 .onboarding-dim {
   font-size: 13px;
   color: rgb(255 255 255 / 50%);
@@ -316,6 +356,11 @@
   color: rgb(255 255 255 / 60%);
 }
 
+.onboarding-keycap.verified {
+  border-color: #30d158;
+  background: rgb(48 209 88 / 18%);
+}
+
 .onboarding-keycap.down {
   transform: translateY(2px);
   box-shadow: 0 1px 0 rgb(255 255 255 / 10%);
@@ -341,6 +386,10 @@
 
 .onboarding-sample:hover {
   border-color: rgb(255 255 255 / 18%);
+}
+
+.onboarding-sample.verified {
+  border-color: #30d158;
 }
 
 .onboarding-sample small {
@@ -426,6 +475,26 @@
   border: 1px solid rgb(255 255 255 / 8%);
   background: rgb(255 255 255 / 6%);
   opacity: 0.8;
+}
+
+button.onboarding-plan {
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    opacity 120ms,
+    border-color 120ms;
+}
+
+button.onboarding-plan:hover,
+button.onboarding-plan:focus-visible {
+  opacity: 1;
+  border-color: rgb(255 255 255 / 30%);
+}
+
+button.onboarding-plan em {
+  color: var(--onboarding-accent);
 }
 
 .onboarding-plan.available {

@@ -1,6 +1,6 @@
 //! Where the pill sits on Windows, as plain arithmetic (no window, no monitor): it rests against the top or the bottom
-//! edge of a monitor's work area (the screen minus the taskbar), anywhere along that edge. The default is the bottom
-//! right, just above the taskbar.
+//! edge of a monitor's work area (the screen minus the taskbar), anywhere along that edge. The default is the top
+//! centre, where the Mac's notch would be.
 
 /// A rectangle in physical pixels, as a monitor's work area is given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,8 +45,15 @@ pub struct Spot {
     pub along: f64,
 }
 
-/// Bottom right, above the taskbar.
+/// Top centre, hanging from the top of the work area like the Mac's notch.
 pub const DEFAULT_SPOT: Spot = Spot {
+    edge: Edge::Top,
+    along: 0.5,
+};
+
+/// Bottom right, above the taskbar (where the pill rested by default before 2026-12-01; used by the tests below).
+#[cfg(test)]
+pub const BOTTOM_RIGHT: Spot = Spot {
     edge: Edge::Bottom,
     along: 1.0,
 };
@@ -120,8 +127,24 @@ mod tests {
     };
 
     #[test]
-    fn rests_bottom_right_above_the_taskbar_by_default() {
+    fn rests_at_the_top_centre_by_default() {
         let at = frame(WORK, 1.0, DEFAULT_SPOT, 180.0, 36.0);
+        assert_eq!(
+            at,
+            Rect {
+                x: 960 - 90,
+                y: 0,
+                width: 180,
+                height: 36
+            }
+        );
+        let open = frame(WORK, 1.0, DEFAULT_SPOT, 264.0, 200.0);
+        assert_eq!((open.x, open.y), (960 - 132, 0));
+    }
+
+    #[test]
+    fn rests_bottom_right_above_the_taskbar_when_dragged_there() {
+        let at = frame(WORK, 1.0, BOTTOM_RIGHT, 180.0, 36.0);
         assert_eq!(
             at,
             Rect {
@@ -135,14 +158,14 @@ mod tests {
 
     #[test]
     fn opening_keeps_it_against_the_right_side_and_grows_upward() {
-        let open = frame(WORK, 1.0, DEFAULT_SPOT, 264.0, 200.0);
+        let open = frame(WORK, 1.0, BOTTOM_RIGHT, 264.0, 200.0);
         assert_eq!(open.x + open.width, 1920 - 12);
         assert_eq!(open.y + open.height, 1032);
     }
 
     #[test]
     fn scales_with_the_monitor() {
-        let at = frame(WORK, 1.5, DEFAULT_SPOT, 180.0, 36.0);
+        let at = frame(WORK, 1.5, BOTTOM_RIGHT, 180.0, 36.0);
         assert_eq!(at.width, 270);
         assert_eq!(at.height, 54);
         assert_eq!(at.x, 1920 - 18 - 270);
@@ -200,7 +223,7 @@ mod tests {
             width: 100,
             height: 30,
         };
-        let squeezed = frame(narrow, 1.0, DEFAULT_SPOT, 180.0, 36.0);
+        let squeezed = frame(narrow, 1.0, BOTTOM_RIGHT, 180.0, 36.0);
         assert_eq!((squeezed.x, squeezed.width, squeezed.height), (0, 100, 30));
     }
 
