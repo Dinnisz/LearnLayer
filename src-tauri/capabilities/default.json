@@ -5,6 +5,7 @@
   "windows": ["main", "pill", "reader-*", "overlay"],
   "permissions": [
     "core:default",
+    "core:window:allow-start-dragging",
     "core:webview:allow-create-webview-window",
     "opener:default",
     {

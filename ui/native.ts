@@ -167,6 +167,24 @@ export async function showMain(route: string | null): Promise<void> {
   else window.open(route ? `/?route=${route}` : "/", "learnlayer-main");
 }
 
+/** How the LearnLayer window looks (lib.rs `main_window_shape`): only the introduction's card, the card's sample
+ *  question opened large, or the normal window. */
+export type MainWindowShape = "card" | "stage" | "normal";
+
+export async function setMainWindowShape(shape: MainWindowShape): Promise<void> {
+  if (isTauri) await invoke<void>("main_window_shape", { shape });
+}
+
+/** An ⌥-click the Mac's click tap took on the LearnLayer window itself, at the window's own coordinates in points
+ *  (anywhere.rs `hand_to_main_window`). Never on Windows, where the hook leaves LearnLayer's windows alone. */
+export async function onOptionClickInWindow(handler: (x: number, y: number) => void): Promise<() => void> {
+  if (!isTauri) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<{ x: number; y: number }>("option-click-in-window", (event) =>
+    handler(event.payload.x, event.payload.y),
+  );
+}
+
 /** The main window is told which section to show (the tray menu, the pill, a second launch). */
 export async function onNavigate(handler: (route: string) => void): Promise<() => void> {
   if (!isTauri) return () => {};
