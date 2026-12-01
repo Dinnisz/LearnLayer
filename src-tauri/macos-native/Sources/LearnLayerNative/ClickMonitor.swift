@@ -67,8 +67,15 @@ final class ClickMonitor: @unchecked Sendable {
     }
 
     /// Whether one of LearnLayer's own windows (not a see-through one) is what a click at `point` would hit.
+    ///
+    /// The window server's own hit test decides first: the on-screen list alone also holds other apps' windows that
+    /// clicks go through (another app's transparent full-screen overlay), and with one of those in front an ⌥-click on
+    /// LearnLayer's introduction was taken as a click on the screen and read whatever was behind it.
     func landsOnOwnWindow(_ point: CGPoint) -> Bool {
-        OwnWindowHit.isOwn(point, frontToBack: OwnWindowHit.onScreenWindows(), ownPID: getpid(), seeThrough: seeThrough)
+        let seeThrough = seeThrough
+        let ownPID = getpid()
+        if let hit = OwnWindowHit.hitWindow(point), hit.pid == ownPID, !seeThrough.contains(hit.number) { return true }
+        return OwnWindowHit.isOwn(point, frontToBack: OwnWindowHit.onScreenWindows(), ownPID: ownPID, seeThrough: seeThrough)
     }
 
     /// 0: running. 1: Accessibility isn't granted (no tap may be installed then: it could hold the Mac's input).
@@ -308,6 +315,18 @@ enum OwnWindowHit {
             return false
         }
         return false
+    }
+
+    /// The window a mouse-down at `point` (the tap's coordinates: top left of the main screen) would reach, as the
+    /// window server hit-tests it: windows that let clicks through are skipped.
+    static func hitWindow(_ point: CGPoint) -> (number: Int, pid: Int32)? {
+        let mainHeight = CGDisplayBounds(CGMainDisplayID()).height
+        let cocoa = NSPoint(x: point.x, y: mainHeight - point.y)
+        let number = NSWindow.windowNumber(at: cocoa, belowWindowWithWindowNumber: 0)
+        guard number > 0,
+              let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(number)) as? [[String: Any]],
+              let pid = list.first?[kCGWindowOwnerPID as String] as? Int32 else { return nil }
+        return (number, pid)
     }
 
     static func onScreenWindows() -> [Entry] {

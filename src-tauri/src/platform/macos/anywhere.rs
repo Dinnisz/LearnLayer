@@ -15,7 +15,7 @@ use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Monitor};
+use tauri::{AppHandle, Emitter, Manager, Monitor};
 
 use super::native::{self, Line, Picture, TapEvent};
 use super::overlay;
@@ -225,6 +225,9 @@ fn try_install() -> bool {
 fn handle(app: &AppHandle, event: TapEvent) {
     match event {
         TapEvent::OptionClick { x, y } => {
+            if hand_to_main_window(app, x, y) {
+                return;
+            }
             let app = app.clone();
             std::thread::spawn(move || read_click(&app, x, y));
         }
@@ -244,6 +247,34 @@ fn handle(app: &AppHandle, event: TapEvent) {
             let _ = app.emit("anywhere-hook-removed", ());
         }
     }
+}
+
+/// An ⌥-click the tap took although it fell on the LearnLayer window while that window is in front (the tap's own
+/// check can be fooled by another app's see-through window): the window gets it, at its own coordinates, instead of
+/// a capture of whatever is behind it. The introduction's sample question is answered this way.
+fn hand_to_main_window(app: &AppHandle, x: f64, y: f64) -> bool {
+    let Some(window) = app.get_webview_window(crate::MAIN) else {
+        return false;
+    };
+    if !window.is_visible().unwrap_or(false) || !window.is_focused().unwrap_or(false) {
+        return false;
+    }
+    let (Ok(position), Ok(size), Ok(scale)) = (window.inner_position(), window.inner_size(), window.scale_factor())
+    else {
+        return false;
+    };
+    let (left, top) = (f64::from(position.x) / scale, f64::from(position.y) / scale);
+    let (width, height) = (f64::from(size.width) / scale, f64::from(size.height) / scale);
+    let (inside_x, inside_y) = (x - left, y - top);
+    if !(0.0..width).contains(&inside_x) || !(0.0..height).contains(&inside_y) {
+        return false;
+    }
+    let _ = app.emit_to(
+        crate::MAIN,
+        "option-click-in-window",
+        serde_json::json!({ "x": inside_x, "y": inside_y }),
+    );
+    true
 }
 
 /// The Settings switch. Off: every click passes through untouched (the tap stays, doing nothing).

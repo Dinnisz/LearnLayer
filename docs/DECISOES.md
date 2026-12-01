@@ -671,3 +671,12 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
   - Passo «Experimenta numa pergunta»: só Alt-clique (⌥-clique no Mac) abre a pergunta de exemplo; um clique simples diz para manter o Alt premido. Depois de feito fica verde.
   - Passo «Escolhe o plano»: Plus e Pro são botões que abrem o checkout no site (de Plus para Pro, a página da conta), como nas Definições. O plano atual fica destacado.
 - **Porquê:** é o que o Dinis pediu. A verificação da fala é local para não gastar créditos nem exigir conta nesse passo; um olá não é distinguido de outra palavra, mas o silêncio já não passa.
+
+## 2026-12-01 — Introdução só com o cartão; ⌥-clique na pergunta de exemplo no Mac
+
+- **Dúvida:** no Mac a introdução aparecia numa janela grande com barra de título e fundo escuro, com o resto do ecrã à volta; e o ⌥-clique na pergunta de exemplo abria o palco real sobre o ecrã, com texto de outra app que estava por trás, em vez de abrir a pergunta de exemplo.
+- **Escolha:**
+  - A janela principal é transparente (`tauri.conf.json`) e, enquanto a introdução está aberta, fica só com o cartão: 520 × 620, sem barra de título, moldura, sombra nem fundo, centrada, arrastável pelo topo do cartão (`main_window_shape` em `lib.rs`). Quando a pergunta de exemplo abre, a janela cresce para o tamanho normal com o palco opaco; quando fecha, volta ao cartão; no fim da introdução volta a ser a janela normal. Igual no Windows e no Mac.
+  - O ⌥-clique na pergunta de exemplo abre o fluxo real (o palco com «O que queres fazer?» e a resolução passo a passo) sobre a pergunta de exemplo, dentro da janela da introdução, e o passo fica verde.
+  - No Mac, o tap via só a lista de janelas no ecrã e uma janela transparente de outra app (que deixa passar os cliques) à frente fazia-o pensar que o clique não era na janela do LearnLayer. Agora pergunta primeiro ao servidor de janelas qual a janela que o clique atinge (`OwnWindowHit.hitWindow`). E, se mesmo assim o tap ficar com um ⌥-clique na janela do LearnLayer em primeiro plano, entrega-o à janela (`hand_to_main_window`) em vez de capturar o que está por trás.
+- **Porquê:** é o que o Dinis pediu: ver só o cartão preto, e o ⌥-clique da introdução a explicar a pergunta de exemplo.

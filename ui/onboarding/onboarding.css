@@ -3,9 +3,35 @@
   blue. Without transparency effects the card is opaque black; with Reduce Motion the screens only fade.
 */
 
-/* The introduction alone in the window (HomeWindow): a plain background, nothing of the app behind it. */
+/* The introduction alone in the window (HomeWindow): the window is only the card, 520 × 620 with no title bar or
+   frame (lib.rs `main_window_shape`), and transparent, so nothing shows around the card's rounded corners. */
+html.onboarding-window,
+html.onboarding-window body,
+html.onboarding-window #root,
+html.onboarding-window .home.onboarding-only {
+  background: transparent;
+}
+
 .onboarding-only .onboarding-backdrop {
-  background: radial-gradient(circle at 50% 30%, #1c1c22, #050506);
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+  animation: none;
+}
+
+.onboarding-only .onboarding-card {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 0%, #17171c, #050506 70%);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* The sample question, opened in the introduction: the window grows to the normal size and the stage is its whole,
+   opaque ground, with rounded corners like the card. */
+.onboarding-only .onboarding-stage .stage {
+  border-radius: 16px;
+  background: #141416;
   backdrop-filter: none;
 }
 

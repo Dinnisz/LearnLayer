@@ -26,6 +26,14 @@ const DATA_FOLDER: &str = "LearnLayer Desktop";
 /// The app, for the Settings switch (whose call carries none).
 static APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
 
+/// The keyboard to a LearnLayer window and its web view (key window, web view first responder). After the ⌥-click
+/// that opens the introduction's sample question the window had none: Esc, 1–4 and Enter went nowhere until a click.
+pub fn take_keyboard(window: &tauri::WebviewWindow) {
+    if let Ok(ns_window) = window.ns_window() {
+        native::take_keyboard(ns_window);
+    }
+}
+
 pub struct MacPlatform;
 
 impl super::Platform for MacPlatform {

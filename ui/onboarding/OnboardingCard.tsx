@@ -26,8 +26,10 @@ import {
 } from "../components/Mascot";
 import { LocalizationProvider, useLanguage, usePlatformName, useT } from "../i18n";
 import {
+  onOptionClickInWindow,
   onTalkKey,
   openMicrophoneSettings,
+  setMainWindowShape,
   requestPermission,
   systemPermissions,
   type SystemPermissions,
@@ -166,6 +168,35 @@ function CardBody({
     else coordinator.send({ kind: "skip" });
   };
 
+  // The window is only the card: no title bar, frame or background around it (Mac and Windows). The sample question,
+  // when open, has the room of the normal window; the window comes back as it was when the introduction ends.
+  useEffect(() => {
+    void setMainWindowShape(stage ? "stage" : "card");
+  }, [stage]);
+  useEffect(() => {
+    document.documentElement.classList.add("onboarding-window");
+    return () => {
+      document.documentElement.classList.remove("onboarding-window");
+      void setMainWindowShape("normal");
+    };
+  }, []);
+
+  // An ⌥-click the Mac's tap kept from the window comes back here: it goes to what is under it, as the click it was.
+  useEffect(() => {
+    let stop = () => {};
+    let cancelled = false;
+    void onOptionClickInWindow((x, y) => {
+      const target = document.elementFromPoint(x, y);
+      target?.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, altKey: true, clientX: x, clientY: y }),
+      );
+    }).then((unlisten) => (cancelled ? unlisten() : (stop = unlisten)));
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, []);
+
   // Enter is the big button, Esc closes the card (counted: twice and it stops opening by itself). The stage over
   // the card has its own keys.
   useEffect(() => {
@@ -212,9 +243,17 @@ function CardBody({
 
   return (
     <div className="onboarding-backdrop">
-      <section className="onboarding-card" role="dialog" aria-modal="true" aria-label="LearnLayer">
-        <header className="onboarding-top">
-          <div className="onboarding-top-side">
+      {/* The card's own empty space (its top edge included) moves the window, which has no title bar. */}
+      <section
+        className="onboarding-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="LearnLayer"
+        data-tauri-drag-region
+      >
+        <header className="onboarding-top" data-tauri-drag-region>
+          {/* Tauri drags only from the element that carries the attribute, so the header's children carry it too. */}
+          <div className="onboarding-top-side" data-tauri-drag-region>
             {OnboardingPresentation.canGoBack(state) && (
               <button type="button" className="onboarding-quiet" onClick={back}>
                 <span aria-hidden="true">‹</span> {t("Back")}
@@ -223,6 +262,7 @@ function CardBody({
           </div>
           <div
             className="onboarding-dots"
+            data-tauri-drag-region
             role="progressbar"
             aria-label={t("Step %lld of %lld", position.index, position.total)}
             aria-valuemin={1}
@@ -233,7 +273,7 @@ function CardBody({
               <span key={dot.step} className={dot.isCurrent ? "current" : dot.isPast ? "past" : undefined} />
             ))}
           </div>
-          <div className="onboarding-top-side end">
+          <div className="onboarding-top-side end" data-tauri-drag-region>
             {OnboardingPresentation.canSkip(state) && (
               <button type="button" className="onboarding-quiet" onClick={skip}>
                 {t("Skip")}

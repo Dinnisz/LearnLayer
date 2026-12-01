@@ -16,7 +16,7 @@ use tauri_plugin_dialog::DialogExt;
 use config::AppConfig;
 use session::{AuthTokens, Handoff, ProfileFile, SecretStore, Session, SessionStatus};
 
-const MAIN: &str = "main";
+pub(crate) const MAIN: &str = "main";
 /// What Windows passes when it starts LearnLayer at sign-in: then only the pill and the tray icon appear.
 const AUTOSTART_FLAG: &str = "--autostart";
 
@@ -63,6 +63,58 @@ fn app_config(state: State<'_, AppState>) -> AppConfig {
 #[tauri::command]
 fn show_main(app: AppHandle, route: Option<String>) {
     show_main_window(&app, route.as_deref());
+}
+
+/// How the LearnLayer window looks. `card`: only the introduction's card, 520 × 620, with no title bar, frame or
+/// background (the window is transparent, tauri.conf.json); `stage`: the same, as large as the normal window, while
+/// the introduction's sample question is open; anything else: the normal window. Same on Windows and Mac.
+#[tauri::command]
+fn main_window_shape(app: AppHandle, shape: String) {
+    use tauri::{LogicalSize, Size};
+    let Some(window) = app.get_webview_window(MAIN) else {
+        return;
+    };
+    let bare = shape == "card" || shape == "stage";
+    let (width, height) = match shape.as_str() {
+        "card" => (520.0, 620.0),
+        _ => (1100.0, 720.0),
+    };
+    let _ = window.set_decorations(!bare);
+    let _ = window.set_shadow(!bare);
+    let _ = window.set_resizable(!bare);
+    let _ = window.set_min_size(if bare {
+        None
+    } else {
+        Some(Size::Logical(LogicalSize::new(860.0, 560.0)))
+    });
+    let _ = window.set_size(Size::Logical(LogicalSize::new(width, height)));
+    // Centred from the new size: `center()` reads the window's size, which on a Mac is still the old one here.
+    match window.current_monitor() {
+        Ok(Some(monitor)) => {
+            use tauri::{PhysicalPosition, Position};
+            let scale = monitor.scale_factor();
+            let area = monitor.work_area();
+            let x = f64::from(area.position.x) + (f64::from(area.size.width) - width * scale) / 2.0;
+            let y = f64::from(area.position.y) + (f64::from(area.size.height) - height * scale) / 2.0;
+            let _ = window.set_position(Position::Physical(PhysicalPosition::new(
+                x.max(f64::from(area.position.x)).round() as i32,
+                y.max(f64::from(area.position.y)).round() as i32,
+            )));
+        }
+        _ => {
+            let _ = window.center();
+        }
+    }
+    // On a Mac the window had no keyboard focus after the ⌥-click that opens the sample question: the card and its
+    // stage take the keys back.
+    #[cfg(target_os = "macos")]
+    if bare {
+        // After AppKit has applied the new style and size, which drop the web view's focus.
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            platform::macos::take_keyboard(&window);
+        });
+    }
 }
 
 #[tauri::command]
@@ -204,6 +256,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_config,
             show_main,
+            main_window_shape,
             session_status,
             session_access_token,
             session_save,
