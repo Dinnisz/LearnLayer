@@ -111,3 +111,12 @@ export class PillOpener {
 export function pillStandsOut(mode: string, open: boolean): boolean {
   return open || mode !== "idle";
 }
+
+/**
+ * Whether the closed pill is at rest: nothing is being said or heard and it isn't open. At rest it is only the
+ * shape, with nothing written beside it, and on a Mac with a notch it is the notch's own size, so it reads as the
+ * screen's camera. An open exercise alone doesn't count as activity: its options show on hover.
+ */
+export function pillResting(mode: string, open: boolean): boolean {
+  return !open && mode !== "listening" && mode !== "speaking" && mode !== "toast" && mode !== "prompt";
+}
