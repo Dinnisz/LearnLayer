@@ -88,7 +88,33 @@ fn main_window_shape(app: AppHandle, shape: String) {
         Some(Size::Logical(LogicalSize::new(860.0, 560.0)))
     });
     let _ = window.set_size(Size::Logical(LogicalSize::new(width, height)));
-    let _ = window.center();
+    // Centred from the new size: `center()` reads the window's size, which on a Mac is still the old one here.
+    match window.current_monitor() {
+        Ok(Some(monitor)) => {
+            use tauri::{PhysicalPosition, Position};
+            let scale = monitor.scale_factor();
+            let area = monitor.work_area();
+            let x = f64::from(area.position.x) + (f64::from(area.size.width) - width * scale) / 2.0;
+            let y = f64::from(area.position.y) + (f64::from(area.size.height) - height * scale) / 2.0;
+            let _ = window.set_position(Position::Physical(PhysicalPosition::new(
+                x.max(f64::from(area.position.x)).round() as i32,
+                y.max(f64::from(area.position.y)).round() as i32,
+            )));
+        }
+        _ => {
+            let _ = window.center();
+        }
+    }
+    // On a Mac the window had no keyboard focus after the ⌥-click that opens the sample question: the card and its
+    // stage take the keys back.
+    #[cfg(target_os = "macos")]
+    if bare {
+        // After AppKit has applied the new style and size, which drop the web view's focus.
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            platform::macos::take_keyboard(&window);
+        });
+    }
 }
 
 #[tauri::command]

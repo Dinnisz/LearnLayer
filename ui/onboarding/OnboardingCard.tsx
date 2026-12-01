@@ -243,9 +243,17 @@ function CardBody({
 
   return (
     <div className="onboarding-backdrop">
-      <section className="onboarding-card" role="dialog" aria-modal="true" aria-label="LearnLayer">
+      {/* The card's own empty space (its top edge included) moves the window, which has no title bar. */}
+      <section
+        className="onboarding-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="LearnLayer"
+        data-tauri-drag-region
+      >
         <header className="onboarding-top" data-tauri-drag-region>
-          <div className="onboarding-top-side">
+          {/* Tauri drags only from the element that carries the attribute, so the header's children carry it too. */}
+          <div className="onboarding-top-side" data-tauri-drag-region>
             {OnboardingPresentation.canGoBack(state) && (
               <button type="button" className="onboarding-quiet" onClick={back}>
                 <span aria-hidden="true">‹</span> {t("Back")}
@@ -254,6 +262,7 @@ function CardBody({
           </div>
           <div
             className="onboarding-dots"
+            data-tauri-drag-region
             role="progressbar"
             aria-label={t("Step %lld of %lld", position.index, position.total)}
             aria-valuemin={1}
@@ -264,7 +273,7 @@ function CardBody({
               <span key={dot.step} className={dot.isCurrent ? "current" : dot.isPast ? "past" : undefined} />
             ))}
           </div>
-          <div className="onboarding-top-side end">
+          <div className="onboarding-top-side end" data-tauri-drag-region>
             {OnboardingPresentation.canSkip(state) && (
               <button type="button" className="onboarding-quiet" onClick={skip}>
                 {t("Skip")}
