@@ -68,12 +68,22 @@ pub fn hide_for_reading(app: &AppHandle) {
 }
 
 /// The part of `monitor` the stage covers, in pixels (x, y, width, height): all of it but the menu bar, which stays
-/// above every window and would hide the stage's top (the work area's top edge; the Dock is left under the stage).
+/// above every window and would hide the stage's top (the Dock is left under the stage).
 pub fn stage_area(monitor: &Monitor) -> (f64, f64, f64, f64) {
     let (x, y) = (f64::from(monitor.position().x), f64::from(monitor.position().y));
     let (width, height) = (f64::from(monitor.size().width), f64::from(monitor.size().height));
     let work_top = f64::from(monitor.work_area().position.y);
-    let menu_bar = (work_top - y).clamp(0.0, height / 4.0);
+    below_menu_bar(x, y, width, height, work_top, monitor.scale_factor())
+}
+
+/// How far, in points, the stage reaches up under the menu bar. The work area's top edge sits a few points below the
+/// bar the system draws (on a notched Mac the bar is shorter than the room it keeps), and the app below showed
+/// through that strip unblurred (2026-12-03). The menu bar stays above the stage, so the overlap is hidden.
+const UNDER_MENU_BAR: f64 = 8.0;
+
+/// `stage_area` from plain numbers (pixels, and the screen's scale).
+fn below_menu_bar(x: f64, y: f64, width: f64, height: f64, work_top: f64, scale: f64) -> (f64, f64, f64, f64) {
+    let menu_bar = (work_top - y - UNDER_MENU_BAR * scale).clamp(0.0, height / 4.0);
     (x, y + menu_bar, width, height - menu_bar)
 }
 
@@ -149,5 +159,26 @@ pub fn close(app: &AppHandle) {
     let previous = PREVIOUS.swap(0, Ordering::SeqCst);
     if previous != 0 {
         native::activate(previous);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::below_menu_bar;
+
+    #[test]
+    fn stage_reaches_under_the_menu_bar() {
+        // A notched 1470 × 956 pt screen at 2×, its work area 38 pt down: the stage starts 8 pt under the bar.
+        let (x, y, width, height) = below_menu_bar(0.0, 0.0, 2940.0, 1912.0, 76.0, 2.0);
+        assert_eq!((x, y, width, height), (0.0, 60.0, 2940.0, 1852.0));
+    }
+
+    #[test]
+    fn without_a_menu_bar_the_stage_covers_the_screen() {
+        // A hidden menu bar, or a second screen placed above: never past the screen's own top.
+        assert_eq!(
+            below_menu_bar(0.0, -1080.0, 1920.0, 1080.0, -1080.0, 1.0),
+            (0.0, -1080.0, 1920.0, 1080.0)
+        );
     }
 }
