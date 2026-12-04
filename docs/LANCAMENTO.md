@@ -8,14 +8,14 @@ O servidor de produção tem o seu próprio guia, no repositório `LearnLayer`: 
 
 ## 1. Apontar a app para a produção
 
-Só depois de `https://api.learnlayer.app/health` responder. Até lá, as releases falam com o servidor de teste.
+Só depois de `https://api.getlearnlayer.com/health` responder. Até lá, as releases falam com o servidor de teste.
 
 ```bash
-gh variable set LEARNLAYER_BUILD_API_BASE --repo Dinnisz/learnlayer-windows --body https://api.learnlayer.app
+gh variable set LEARNLAYER_BUILD_API_BASE --repo Dinnisz/learnlayer-windows --body https://api.getlearnlayer.com
 ```
 
 ```bash
-gh variable set LEARNLAYER_BUILD_SITE_BASE --repo Dinnisz/learnlayer-windows --body https://learnlayer.app
+gh variable set LEARNLAYER_BUILD_SITE_BASE --repo Dinnisz/learnlayer-windows --body https://getlearnlayer.com
 ```
 
 ## 2. Atualizações automáticas (grátis)
@@ -79,6 +79,6 @@ git tag v0.2.0 && git push origin v0.2.0
 
 ## 6. Erros da app
 
-As builds de release enviam os erros inesperados de cada janela para `https://api.learnlayer.app/v1/client-errors`, no
+As builds de release enviam os erros inesperados de cada janela para `https://api.getlearnlayer.com/v1/client-errors`, no
 máximo 5 por janela e cada mensagem uma vez (`ui/errorReporter.ts`). Vão sem texto das perguntas. Estão nos Workers Logs
 da Cloudflare, com `event = "client.error"`. As builds de desenvolvimento não enviam nada.

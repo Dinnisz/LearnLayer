@@ -13,8 +13,8 @@ use url::Url;
 
 use crate::platform;
 
-pub const PRODUCTION_BASE: &str = "https://api.learnlayer.app";
-pub const PRODUCTION_SITE: &str = "https://learnlayer.app";
+pub const PRODUCTION_BASE: &str = "https://api.getlearnlayer.com";
+pub const PRODUCTION_SITE: &str = "https://getlearnlayer.com";
 pub const API_BASE_KEY: &str = "LEARNLAYER_API_BASE";
 pub const SITE_BASE_KEY: &str = "LEARNLAYER_SITE_BASE";
 pub const USE_LOCAL_KEY: &str = "LEARNLAYER_USE_LOCAL_KEY";

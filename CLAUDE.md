@@ -210,7 +210,7 @@ Instalador NSIS/MSI do Tauri, assinado com **Azure Trusted Signing** (eu trato d
 
 ## 5. Contrato da API (backend partilhado, não alterar)
 
-**Bases:** API `LEARNLAYER_API_BASE` (por defeito `https://api.learnlayer.app`; hoje, enquanto não há DNS: `https://learnlayer-api-test.dinnisz.workers.dev`). Site `LEARNLAYER_SITE_BASE` (por defeito `https://learnlayer.app`). Lê ambos de variáveis de ambiente e de um ficheiro de configuração; uma build de release recusa `http://` e volta ao valor por defeito. Local: `wrangler dev` em `http://127.0.0.1:8787` (o backend em modo `development` devolve `devCode` no login por e-mail).
+**Bases:** API `LEARNLAYER_API_BASE` (por defeito `https://api.getlearnlayer.com`; hoje, enquanto não há DNS: `https://learnlayer-api-test.dinnisz.workers.dev`). Site `LEARNLAYER_SITE_BASE` (por defeito `https://getlearnlayer.com`). Lê ambos de variáveis de ambiente e de um ficheiro de configuração; uma build de release recusa `http://` e volta ao valor por defeito. Local: `wrangler dev` em `http://127.0.0.1:8787` (o backend em modo `development` devolve `devCode` no login por e-mail).
 
 **Erros:** sempre `{"error": {"code": "...", "message": "..."}}`. Mostra a mensagem traduzida pelo `code`, não a do servidor.
 

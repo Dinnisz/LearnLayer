@@ -9,10 +9,10 @@ describe("error reports", () => {
 
   it("removes emails, folders, URL queries and long numbers", () => {
     const text = cleanText(
-      "ana@escola.pt opened C:\\Users\\ana\\exame.pdf and /Users/ana/x.pdf via https://api.learnlayer.app/v1/a?t=1 #1234567",
+      "ana@escola.pt opened C:\\Users\\ana\\exame.pdf and /Users/ana/x.pdf via https://api.getlearnlayer.com/v1/a?t=1 #1234567",
     );
     expect(text).not.toMatch(/ana|t=1|1234567/);
-    expect(text).toContain("https://api.learnlayer.app/v1/a");
+    expect(text).toContain("https://api.getlearnlayer.com/v1/a");
   });
 
   it("cuts stack locations to file names", () => {

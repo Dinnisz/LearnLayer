@@ -136,8 +136,8 @@ describe("AIGateway", () => {
     expect(siteBase({ LEARNLAYER_SITE_BASE: "not a url" })).toBe(productionSite);
     const local = sitePage("/checkout", { interval: "month" }, { LEARNLAYER_SITE_BASE: "http://127.0.0.1:8787" });
     expect(local).toBe("http://127.0.0.1:8787/checkout?interval=month");
-    const account = sitePage("/account", {}, { LEARNLAYER_SITE_BASE: "https://learnlayer.app/" });
-    expect(account).toBe("https://learnlayer.app/account");
+    const account = sitePage("/account", {}, { LEARNLAYER_SITE_BASE: "https://getlearnlayer.com/" });
+    expect(account).toBe("https://getlearnlayer.com/account");
   });
 
   it("base URL and endpoint", () => {
