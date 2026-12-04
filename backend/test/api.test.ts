@@ -80,8 +80,8 @@ describe("health and plans", () => {
     expect(pro?.monthlyPriceCents).toBe(5000);
     expect(pro?.yearlyPriceCents).toBe(48000);
     expect(pro?.monthlyCreditLimit).toBe(1600);
-    expect(pro?.dailyCreditLimit).toBe(280);
-    expect(pro?.weeklyCreditLimit).toBe(560);
+    expect(pro?.dailyCreditLimit).toBe(160);
+    expect(pro?.weeklyCreditLimit).toBe(400);
   });
 
   it("picks EUR with VAT included for a eurozone country", async () => {

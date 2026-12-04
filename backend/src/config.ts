@@ -18,7 +18,7 @@ export interface PlanConfig {
   /** Abuse backstop only — not shown in the product UI. */
   dailyRequestBackstop: number;
   dailyCostLimitUsdMicros: number;
-  /** Null = no weekly window (Free). */
+  /** A quarter of the month, fixed: unused credits do not carry over. Null = no weekly window. */
   weeklyCostLimitUsdMicros: number | null;
   monthlyCostLimitUsdMicros: number;
   chatModels: string[];
@@ -75,6 +75,27 @@ export function currencyForCountry(country: string | null | undefined): Currency
   return "USD";
 }
 
+/** 1 credit = $0.01 of API cost. */
+const CREDIT_MICROS = 10_000;
+
+/**
+ * The week holds a quarter of the month, rounded up to a whole credit. It is a fixed cap that resets every Monday at
+ * 00:00 UTC: what a student leaves unused is lost, never carried into the next week.
+ */
+export function weeklyShare(monthlyMicros: number): number {
+  return Math.ceil(monthlyMicros / 4 / CREDIT_MICROS) * CREDIT_MICROS;
+}
+
+/**
+ * The share of the week one UTC day may use: enough for a heavy study day, but a student cannot spend the whole week
+ * in one sitting (Pro 160 of 400, Plus 70 of 175, Free 3 of 8). Change `DAILY_SHARE_OF_WEEK` to move it.
+ */
+export const DAILY_SHARE_OF_WEEK = 0.4;
+
+export function dailyShare(weeklyMicros: number, share = DAILY_SHARE_OF_WEEK): number {
+  return Math.max(CREDIT_MICROS, Math.round((weeklyMicros * share) / CREDIT_MICROS) * CREDIT_MICROS);
+}
+
 /** Defaults match `PlanDefaults` in the Mac app. Prices are config, not literals in the routes. */
 export function loadConfig(env: Env): AppConfig {
   const plusMonth = num(env.PAID_MONTHLY_CENTS, 2000);
@@ -91,6 +112,17 @@ export function loadConfig(env: Env): AppConfig {
   const proUsdYear =
     env.PRO_USD_YEARLY_CENTS != null ? optionalCents(env.PRO_USD_YEARLY_CENTS) : proYear;
 
+  // Only the month is set per plan. The week is a quarter of it and the day a share of the week, unless a variable
+  // pins them (FREE_/PAID_/PRO_WEEKLY_COST_MICROS, *_DAILY_COST_MICROS, DAILY_SHARE_OF_WEEK).
+  const share = num(env.DAILY_SHARE_OF_WEEK, DAILY_SHARE_OF_WEEK);
+  const windows = (monthly: number, weekly: string | undefined, daily: string | undefined) => {
+    const week = optionalNum(weekly) ?? weeklyShare(monthly);
+    return { monthly, weekly: week, daily: num(daily, dailyShare(week, share)) };
+  };
+  const free = windows(num(env.FREE_MONTHLY_COST_MICROS, 300_000), env.FREE_WEEKLY_COST_MICROS, env.FREE_DAILY_COST_MICROS);
+  const plus = windows(num(env.PAID_MONTHLY_COST_MICROS, 7_000_000), env.PAID_WEEKLY_COST_MICROS, env.PAID_DAILY_COST_MICROS);
+  const pro = windows(num(env.PRO_MONTHLY_COST_MICROS, 16_000_000), env.PRO_WEEKLY_COST_MICROS, env.PRO_DAILY_COST_MICROS);
+
   return {
     plans: {
       free: {
@@ -101,9 +133,9 @@ export function loadConfig(env: Env): AppConfig {
         currency: "EUR",
         prices: { EUR: { month: 0, year: 0 }, USD: { month: 0, year: 0 } },
         dailyRequestBackstop: num(env.FREE_DAILY_REQUEST_BACKSTOP, 300),
-        dailyCostLimitUsdMicros: num(env.FREE_DAILY_COST_MICROS, 100_000),
-        weeklyCostLimitUsdMicros: optionalNum(env.FREE_WEEKLY_COST_MICROS),
-        monthlyCostLimitUsdMicros: num(env.FREE_MONTHLY_COST_MICROS, 300_000),
+        dailyCostLimitUsdMicros: free.daily,
+        weeklyCostLimitUsdMicros: free.weekly,
+        monthlyCostLimitUsdMicros: free.monthly,
         chatModels: [HAIKU, GEMINI, DEEPSEEK],
         speechModels: [SPEECH_FLASH],
       },
@@ -118,9 +150,9 @@ export function loadConfig(env: Env): AppConfig {
           USD: { month: plusUsdMonth, year: plusUsdYear },
         },
         dailyRequestBackstop: num(env.PAID_DAILY_REQUEST_BACKSTOP, 2000),
-        dailyCostLimitUsdMicros: num(env.PAID_DAILY_COST_MICROS, 1_200_000),
-        weeklyCostLimitUsdMicros: optionalNum(env.PAID_WEEKLY_COST_MICROS ?? "2500000"),
-        monthlyCostLimitUsdMicros: num(env.PAID_MONTHLY_COST_MICROS, 7_000_000),
+        dailyCostLimitUsdMicros: plus.daily,
+        weeklyCostLimitUsdMicros: plus.weekly,
+        monthlyCostLimitUsdMicros: plus.monthly,
         chatModels: [HAIKU, GEMINI, DEEPSEEK, SONNET],
         speechModels: [SPEECH_TURBO, SPEECH_FLASH],
       },
@@ -135,9 +167,9 @@ export function loadConfig(env: Env): AppConfig {
           USD: { month: proUsdMonth, year: proUsdYear },
         },
         dailyRequestBackstop: num(env.PRO_DAILY_REQUEST_BACKSTOP, 2000),
-        dailyCostLimitUsdMicros: num(env.PRO_DAILY_COST_MICROS, 2_800_000),
-        weeklyCostLimitUsdMicros: optionalNum(env.PRO_WEEKLY_COST_MICROS ?? "5600000"),
-        monthlyCostLimitUsdMicros: num(env.PRO_MONTHLY_COST_MICROS, 16_000_000),
+        dailyCostLimitUsdMicros: pro.daily,
+        weeklyCostLimitUsdMicros: pro.weekly,
+        monthlyCostLimitUsdMicros: pro.monthly,
         chatModels: [HAIKU, GEMINI, DEEPSEEK, SONNET],
         speechModels: [SPEECH_TURBO, SPEECH_FLASH],
       },

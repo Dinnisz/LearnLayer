@@ -39,6 +39,8 @@ export interface Env {
   PAID_DAILY_REQUEST_BACKSTOP?: string;
   PRO_DAILY_COST_MICROS?: string;
   PRO_WEEKLY_COST_MICROS?: string;
+  /** Share of the week one UTC day may use (default 0.4). */
+  DAILY_SHARE_OF_WEEK?: string;
   PRO_MONTHLY_COST_MICROS?: string;
   PRO_DAILY_REQUEST_BACKSTOP?: string;
   /** @deprecated Request quotas replaced by cost windows; kept so old bindings still parse. */

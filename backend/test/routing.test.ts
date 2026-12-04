@@ -1,6 +1,6 @@
 import { planForPrice, priceFor } from "../src/paddle";
 import { describe, expect, it } from "vitest";
-import { DEEPSEEK, GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_TURBO, loadConfig } from "../src/config";
+import { DEEPSEEK, GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_TURBO, loadConfig, weeklyShare, dailyShare } from "../src/config";
 import { HAIKU_REASONING_BUDGET, choice, enforceModel } from "../src/routing";
 import type { Area, Env, SolverRoute } from "../src/types";
 
@@ -89,20 +89,34 @@ describe("model routing", () => {
 
   it("prices Free, Plus and Pro with their credit cost windows", () => {
     expect(config.plans.free.monthlyCostLimitUsdMicros).toBe(300_000);
-    expect(config.plans.free.dailyCostLimitUsdMicros).toBe(100_000);
-    expect(config.plans.free.weeklyCostLimitUsdMicros).toBeNull();
+    expect(config.plans.free.weeklyCostLimitUsdMicros).toBe(80_000);
+    expect(config.plans.free.dailyCostLimitUsdMicros).toBe(30_000);
     expect(config.plans.plus.monthlyPriceCents).toBe(2000);
     expect(config.plans.plus.yearlyPriceCents).toBe(19200);
     expect(config.plans.plus.monthlyCostLimitUsdMicros).toBe(7_000_000);
-    expect(config.plans.plus.weeklyCostLimitUsdMicros).toBe(2_500_000);
-    expect(config.plans.plus.dailyCostLimitUsdMicros).toBe(1_200_000);
+    expect(config.plans.plus.weeklyCostLimitUsdMicros).toBe(1_750_000);
+    expect(config.plans.plus.dailyCostLimitUsdMicros).toBe(700_000);
     expect(config.plans.pro.monthlyPriceCents).toBe(5000);
     expect(config.plans.pro.yearlyPriceCents).toBe(48000);
     expect(config.plans.pro.monthlyCostLimitUsdMicros).toBe(16_000_000);
-    expect(config.plans.pro.weeklyCostLimitUsdMicros).toBe(5_600_000);
-    expect(config.plans.pro.dailyCostLimitUsdMicros).toBe(2_800_000);
+    expect(config.plans.pro.weeklyCostLimitUsdMicros).toBe(4_000_000);
+    expect(config.plans.pro.dailyCostLimitUsdMicros).toBe(1_600_000);
     expect(config.plans.plus.prices.EUR.year).toBe(19200);
     expect(config.plans.plus.prices.USD.month).toBe(2000);
+  });
+
+  it("keeps the week a fixed quarter of the month and the day a share of the week", () => {
+    expect(weeklyShare(16_000_000)).toBe(4_000_000);
+    expect(weeklyShare(7_000_000)).toBe(1_750_000);
+    expect(weeklyShare(300_000)).toBe(80_000);
+    expect(dailyShare(4_000_000)).toBe(1_600_000);
+    expect(dailyShare(1_750_000)).toBe(700_000);
+    expect(dailyShare(4_000_000, 0.5)).toBe(2_000_000);
+    const pinned = loadConfig({ PRO_WEEKLY_COST_MICROS: "5000000", PRO_DAILY_COST_MICROS: "900000" } as never);
+    expect(pinned.plans.pro.weeklyCostLimitUsdMicros).toBe(5_000_000);
+    expect(pinned.plans.pro.dailyCostLimitUsdMicros).toBe(900_000);
+    const share = loadConfig({ DAILY_SHARE_OF_WEEK: "0.5" } as never);
+    expect(share.plans.pro.dailyCostLimitUsdMicros).toBe(2_000_000);
   });
 
   it("maps Paddle price ids to the plan they buy", () => {

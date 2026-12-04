@@ -203,15 +203,15 @@ enum PlanDefaults {
     /// "paid" is Plus. Pro has its own numbers. 1 credit = $0.01 API cost.
     static let paidMonthlyCents = 2_000
     static let yearlyPriceCents: Int? = 19_200
-    static let freeDailyCredits = 10
+    static let freeDailyCredits = 3
     static let freeMonthlyCredits = 30
-    static let paidDailyCredits = 120
-    static let paidWeeklyCredits = 250
+    static let paidDailyCredits = 70
+    static let paidWeeklyCredits = 175
     static let paidMonthlyCredits = 700
     static let proMonthlyCents = 5_000
     static let proYearlyCents = 48_000
-    static let proDailyCredits = 280
-    static let proWeeklyCredits = 560
+    static let proDailyCredits = 160
+    static let proWeeklyCredits = 400
     static let proMonthlyCredits = 1_600
     // Legacy names kept so older call sites compile during the cutover.
     static let freeDailyRequests = freeDailyCredits
