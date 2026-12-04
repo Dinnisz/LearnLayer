@@ -94,7 +94,7 @@ import { Icon } from "../components/Icon";
 import { MathText, MathView, NoteText, untypesetMath } from "../components/Math";
 import { NoteMath } from "@core/math/noteMath";
 import { MorphView } from "../components/MorphView";
-import { AnswerLanguageProvider, useAnswerT, useT } from "../i18n";
+import { AnswerLanguageProvider, useAnswerT, useLanguage, useT } from "../i18n";
 import {
   LessonContext,
   LessonOverlay,
@@ -1912,7 +1912,8 @@ function ModeView({ session, extrasAtSide = false }: { session: QuestionSession;
  */
 function FailedView({ session, error }: { session: QuestionSession; error: unknown }) {
   const t = useT();
-  const message = failureMessage(error);
+  const language = useLanguage();
+  const message = failureMessage(error, { language });
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     const detail =

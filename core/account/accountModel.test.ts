@@ -380,11 +380,15 @@ describe("PlanDefaults (SettingsTests)", () => {
     expect(PlanDefaults.freeMonthlyCredits).toBe(30);
     expect(PlanDefaults.paidMonthlyCredits).toBe(700);
     expect(PlanDefaults.proMonthlyCents).toBe(5_000);
-    expect(PlanDefaults.freeDailyCredits).toBe(10);
-    expect(PlanDefaults.paidDailyCredits).toBe(120);
-    expect(PlanDefaults.proDailyCredits).toBe(280);
+    expect(PlanDefaults.freeDailyCredits).toBe(3);
+    expect(PlanDefaults.paidDailyCredits).toBe(70);
+    expect(PlanDefaults.proDailyCredits).toBe(160);
     expect(PlanDefaults.proYearlyCents).toBe(48_000);
-    expect(PlanDefaults.proWeeklyCredits).toBe(560);
+    expect(PlanDefaults.proWeeklyCredits).toBe(400);
+    // The week is a fixed quarter of the month, the day 40% of the week.
+    expect(PlanDefaults.proWeeklyCredits).toBe(PlanDefaults.proMonthlyCredits / 4);
+    expect(PlanDefaults.paidWeeklyCredits).toBe(PlanDefaults.paidMonthlyCredits / 4);
+    expect(PlanDefaults.freeWeeklyCredits).toBe(Math.ceil(PlanDefaults.freeMonthlyCredits / 4));
     expect(PlanDefaults.proMonthlyCredits).toBe(1_600);
     expect(PlanDefaults.proDailyCredits).toBeLessThanOrEqual(PlanDefaults.proMonthlyCredits);
     expect(PlanDefaults.paidMonthlyCredits).toBeLessThan(PlanDefaults.proMonthlyCredits);

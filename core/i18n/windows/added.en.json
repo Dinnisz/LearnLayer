@@ -107,5 +107,15 @@
   "That’s it. This is how you open any question.": "That’s it. This is how you open any question.",
   "Hold Alt while you click the question.": "Hold Alt while you click the question.",
   "Upgrade now": "Upgrade now",
-  "Paying opens the LearnLayer site in your browser.": "Paying opens the LearnLayer site in your browser."
+  "Paying opens the LearnLayer site in your browser.": "Paying opens the LearnLayer site in your browser.",
+  "You’ve reached today’s limit. More credits at %@.": "You’ve reached today’s limit. More credits at %@.",
+  "You’ve used this week’s credits. They come back %1$@ at %2$@.": "You’ve used this week’s credits. They come back %1$@ at %2$@.",
+  "This week": "This week",
+  "%lld of %lld credits": "%lld of %lld credits",
+  "Resets at %@": "Resets at %@",
+  "Resets %1$@ at %2$@": "Resets %1$@ at %2$@",
+  "%lld of %lld credits used this month.": "%lld of %lld credits used this month.",
+  "Each week has a quarter of your monthly credits. What you don’t use is not carried over. One day can use up to %lld of them.": "Each week has a quarter of your monthly credits. What you don’t use is not carried over. One day can use up to %lld of them.",
+  "You’ve reached today’s limit. More credits at %@; the rest of your week is still there.": "You’ve reached today’s limit. More credits at %@; the rest of your week is still there.",
+  "You’ve used this week’s credits. New answers wait until %1$@ at %2$@; saved ones still open.": "You’ve used this week’s credits. New answers wait until %1$@ at %2$@; saved ones still open."
 }

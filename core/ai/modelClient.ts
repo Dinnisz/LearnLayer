@@ -58,8 +58,30 @@ function describe(failure: ModelFailure): string {
 
 const failureOf = (error: unknown): ModelFailure | null => (error instanceof ModelError ? error.failure : null);
 
+/** The next 00:00 UTC, when the day's credits come back. */
+export function nextUtcDay(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+}
+
+/** The next Monday 00:00 UTC, when the week's credits come back (the week does not carry unused credits over). */
+export function nextUtcWeek(now: Date): Date {
+  const sinceMonday = (now.getUTCDay() + 6) % 7;
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - sinceMonday + 7));
+}
+
+/** A reset time on the student's clock: «00:00», and for the week also the day («Monday»). */
+export function resetClock(at: Date, language?: string): { weekday: string; time: string } {
+  return {
+    weekday: new Intl.DateTimeFormat(language, { weekday: "long" }).format(at),
+    time: new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }).format(at),
+  };
+}
+
 /** What the student is told, as a locale key and its arguments (`errorDescription` on the Mac). */
-export function failureMessage(error: unknown): { key: string; args: (string | number)[] } {
+export function failureMessage(
+  error: unknown,
+  options: { now?: Date; language?: string } = {},
+): { key: string; args: (string | number)[] } {
   const failure = failureOf(error);
   // Not the network's nor the model's: a fault in the app. Told apart, so it is never taken for an outage (live test
   // 2026-11-23: «Couldn't reach LearnLayer» twice, with the server up).
@@ -76,10 +98,16 @@ export function failureMessage(error: unknown): { key: string; args: (string | n
       return { key: "The explanation was too long and got cut off. Try again.", args: [] };
     case "gateway":
       switch (failure.code) {
-        case "quota_daily":
-          return { key: "You’ve used today’s credits. They reset at midnight UTC.", args: [] };
-        case "quota_weekly":
-          return { key: "You’ve used this week’s credits. They reset on Monday at 00:00 UTC.", args: [] };
+        // The day's limit is a share of the week, so a heavy day stops early and the rest of the week is still there.
+        // Both say when, on the student's own clock.
+        case "quota_daily": {
+          const { time } = resetClock(nextUtcDay(options.now ?? new Date()), options.language);
+          return { key: "You’ve reached today’s limit. More credits at %@.", args: [time] };
+        }
+        case "quota_weekly": {
+          const { weekday, time } = resetClock(nextUtcWeek(options.now ?? new Date()), options.language);
+          return { key: "You’ve used this week’s credits. They come back %1$@ at %2$@.", args: [weekday, time] };
+        }
         case "quota_monthly":
         case "quota_cost":
           return { key: "You’ve used this month’s credits. Upgrade to keep going.", args: [] };

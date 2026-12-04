@@ -107,5 +107,15 @@
   "That’s it. This is how you open any question.": "É isso. É assim que abres qualquer pergunta.",
   "Hold Alt while you click the question.": "Mantém Alt premido enquanto clicas na pergunta.",
   "Upgrade now": "Mudar agora",
-  "Paying opens the LearnLayer site in your browser.": "O pagamento abre o site do LearnLayer no browser."
+  "Paying opens the LearnLayer site in your browser.": "O pagamento abre o site do LearnLayer no browser.",
+  "You’ve reached today’s limit. More credits at %@.": "Chegaste ao limite de hoje. Tens mais créditos às %@.",
+  "You’ve used this week’s credits. They come back %1$@ at %2$@.": "Já usaste os créditos desta semana. Voltam %1$@ às %2$@.",
+  "This week": "Esta semana",
+  "%lld of %lld credits": "%1$lld de %2$lld créditos",
+  "Resets at %@": "Repõe-se às %@",
+  "Resets %1$@ at %2$@": "Repõe-se %1$@ às %2$@",
+  "%lld of %lld credits used this month.": "%1$lld de %2$lld créditos usados este mês.",
+  "Each week has a quarter of your monthly credits. What you don’t use is not carried over. One day can use up to %lld of them.": "Cada semana tem um quarto dos créditos do mês. O que não usares não passa para a semana seguinte. Num dia podes usar até %lld.",
+  "You’ve reached today’s limit. More credits at %@; the rest of your week is still there.": "Chegaste ao limite de hoje. Tens mais créditos às %@; o resto da semana continua disponível.",
+  "You’ve used this week’s credits. New answers wait until %1$@ at %2$@; saved ones still open.": "Já usaste os créditos desta semana. As respostas novas esperam até %1$@ às %2$@; as guardadas continuam a abrir."
 }

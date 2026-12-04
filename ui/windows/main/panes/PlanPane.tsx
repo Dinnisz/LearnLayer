@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { monthlyAllowance, PlanDefaults } from "@core/account/accountModel";
-import { credits, nearestWindow } from "@core/ai/backendClient";
+import { credits, nearestWindow, type UsageWindow } from "@core/ai/backendClient";
+import { resetClock } from "@core/ai/modelClient";
 import { useAccount } from "../../../account/accountStore";
 import {
   SettingsButton,
@@ -36,24 +37,25 @@ export function PlanPane() {
     new Intl.NumberFormat(language, { style: "currency", currency: plus?.currency ?? "EUR" }).format(cents / 100);
   const perk = (count: number) => t("%lld credits a month.", count);
 
-  // One bar: the credit window closest to full (PlanSettingsTab.swift `currentPlan`).
   const usage = state.snapshot?.usage;
-  const nearest = usage ? nearestWindow(usage) : null;
-  const used = nearest ? credits(nearest.used) : credits(usage?.monthlyCostUsdMicros ?? 0);
   // The server's own limit (`monthlyAllowance`); the plan's offer only when it sends none.
   const monthlyCredits = monthlyAllowance(usage, state.plans, planID);
+  // A bar for the day and one for the week: the week is a fixed quarter of the month (unused credits are not carried
+  // over) and the day a share of the week, so the student sees both caps and when each comes back.
+  const day = windowCredits(usage?.daily);
+  const week = windowCredits(usage?.weekly);
+  const clock = (at: Date) => resetClock(at, language);
+  // An older server without credit windows: one line for the month, as before.
+  const nearest = usage ? nearestWindow(usage) : null;
+  const used = nearest ? credits(nearest.used) : credits(usage?.monthlyCostUsdMicros ?? 0);
   const allowance = nearest ? credits(nearest.limit) : monthlyCredits;
-  const usedLine =
-    nearest?.name === "day"
-      ? "%lld of %lld credits used today"
-      : nearest?.name === "week"
-        ? "%lld of %lld credits used this week"
-        : "%lld of %lld credits used this month";
   const resetsAt = nearest?.resetsAt ?? usage?.resetsMonthlyAt;
+  const monthUsed = usage?.monthly ? credits(usage.monthly.usedUsdMicros) : credits(usage?.monthlyCostUsdMicros ?? 0);
 
   return (
     <SettingsPage title={t("Plan & usage")} subtitle={t("Your plan, what you’ve used and what’s next.")}>
-      {state.banner ? <p className="plan-banner">{t(state.banner)}</p> : null}
+      {/* A spent day or week has its own line with the time it comes back, below its bar. */}
+      {state.banner && !day?.spent && !week?.spent ? <p className="plan-banner">{t(state.banner)}</p> : null}
 
       <SettingsGroup header={t("Your plan")}>
         <div className="plan-current">
@@ -68,10 +70,57 @@ export function PlanPane() {
               <SettingsButton onClick={() => model?.upgradeMonthly()}>{t("Upgrade")}</SettingsButton>
             ) : null}
           </div>
-          {state.isSignedIn ? (
+          {state.isSignedIn && (day || week) ? (
+            <div className="plan-usage">
+              {day ? (
+                <UsageBar
+                  title={t("Today")}
+                  count={t("%lld of %lld credits", day.used, day.limit)}
+                  resets={t("Resets at %@", clock(day.resetsAt).time)}
+                  fraction={day.fraction}
+                />
+              ) : null}
+              {week ? (
+                <UsageBar
+                  title={t("This week")}
+                  count={t("%lld of %lld credits", week.used, week.limit)}
+                  resets={t("Resets %1$@ at %2$@", clock(week.resetsAt).weekday, clock(week.resetsAt).time)}
+                  fraction={week.fraction}
+                />
+              ) : null}
+              <p className="settings-row-detail">
+                {t("%lld of %lld credits used this month.", monthUsed, monthlyCredits)}{" "}
+                {day && week
+                  ? t(
+                      "Each week has a quarter of your monthly credits. What you don’t use is not carried over. One day can use up to %lld of them.",
+                      day.limit,
+                    )
+                  : null}
+              </p>
+              {/* The week first: when it is spent, the day's room does not help. What the server does past a cap
+                  (`quotaCode`): a new answer that would cost more is refused until it resets; one already saved opens
+                  at no cost. */}
+              {week?.spent ? (
+                <p className="settings-row-detail plan-usage-over" role="status">
+                  {t(
+                    "You’ve used this week’s credits. New answers wait until %1$@ at %2$@; saved ones still open.",
+                    clock(week.resetsAt).weekday,
+                    clock(week.resetsAt).time,
+                  )}
+                </p>
+              ) : day?.spent ? (
+                <p className="settings-row-detail plan-usage-over" role="status">
+                  {t(
+                    "You’ve reached today’s limit. More credits at %@; the rest of your week is still there.",
+                    clock(day.resetsAt).time,
+                  )}
+                </p>
+              ) : null}
+            </div>
+          ) : state.isSignedIn ? (
             <div className="plan-usage">
               <div className="plan-usage-line">
-                <span className="plan-usage-count">{t(usedLine, used, allowance)}</span>
+                <span className="plan-usage-count">{t("%lld of %lld credits used this month", used, allowance)}</span>
                 {resetsAt ? (
                   <span className="settings-row-detail">
                     {t(
@@ -87,14 +136,8 @@ export function PlanPane() {
                 ) : null}
               </div>
               <SettingsProgressBar fraction={allowance === 0 ? 0 : used / allowance} />
-              {/* Past the allowance, what that means and what comes next: «848 of 700» alone said neither (Mac
-                  report 2026-11-23, P4). */}
               {allowance > 0 && used >= allowance ? (
                 <p className="settings-row-detail plan-usage-over" role="status">
-                  {/* What the server does past it (`quotaCode`): a new answer that would cost more is refused until
-                      the window resets, with a little room for one already under way; an answer already saved opens
-                      at no cost. So it never says everything stopped (review of 2026-11-23, P4: 848 of 700, and
-                      answers still came). */}
                   {t(
                     "You’ve reached this plan’s credits for now. New answers wait until they reset; saved ones still open.",
                   )}
@@ -140,6 +183,44 @@ export function PlanPane() {
         <SignInRow />
       </SettingsGroup>
     </SettingsPage>
+  );
+}
+
+/** One credit window in whole credits, or null when the plan has no such window. */
+function windowCredits(window: UsageWindow | undefined) {
+  if (!window || window.limitUsdMicros == null || window.limitUsdMicros <= 0) return null;
+  const used = credits(window.usedUsdMicros);
+  const limit = credits(window.limitUsdMicros);
+  return {
+    used,
+    limit,
+    resetsAt: window.resetsAt,
+    fraction: Math.min(1, window.usedUsdMicros / window.limitUsdMicros),
+    spent: window.usedUsdMicros >= window.limitUsdMicros,
+  };
+}
+
+function UsageBar({
+  title,
+  count,
+  resets,
+  fraction,
+}: {
+  title: string;
+  count: string;
+  resets: string;
+  fraction: number;
+}) {
+  return (
+    <div className="plan-usage-window">
+      <div className="plan-usage-line">
+        <span className="plan-usage-count">
+          <strong>{title}</strong> · {count}
+        </span>
+        <span className="settings-row-detail">{resets}</span>
+      </div>
+      <SettingsProgressBar fraction={fraction} />
+    </div>
   );
 }
 

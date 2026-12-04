@@ -18,6 +18,9 @@ import {
   ModelClient,
   ModelError,
   NoTextInTime,
+  nextUtcDay,
+  nextUtcWeek,
+  resetClock,
   offersUpgrade,
   reasoningField,
   ReportedUsage,
@@ -122,12 +125,28 @@ describe("failures", () => {
     expect(isTransient(direct)).toBe(false);
   });
 
+  it("says when the day's and the week's credits come back, on the student's clock", () => {
+    // Friday 4 December 2026, 09:45 UTC.
+    const now = new Date(Date.UTC(2026, 11, 4, 9, 45));
+    expect(nextUtcDay(now).toISOString()).toBe("2026-12-05T00:00:00.000Z");
+    expect(nextUtcWeek(now).toISOString()).toBe("2026-12-07T00:00:00.000Z");
+    // On a Monday the week resets the next Monday, not today.
+    expect(nextUtcWeek(new Date(Date.UTC(2026, 11, 7, 0, 0))).toISOString()).toBe("2026-12-14T00:00:00.000Z");
+    const failure = (code: string) =>
+      failureMessage(new ModelError(classifiedFailure(402, JSON.stringify({ error: { code } }), true)), {
+        now,
+        language: "en",
+      });
+    expect(failure("quota_daily").args).toHaveLength(1);
+    expect(failure("quota_weekly").args[0]).toBe(resetClock(nextUtcWeek(now), "en").weekday);
+  });
+
   it("402 and 503 show the right messages, all of them in the String Catalog or the Windows additions", () => {
     const message = (status: number, code: string) =>
       failureMessage(new ModelError(classifiedFailure(status, JSON.stringify({ error: { code, message: "x" } }), true)))
         .key;
-    expect(message(402, "quota_daily")).toBe("You’ve used today’s credits. They reset at midnight UTC.");
-    expect(message(402, "quota_weekly")).toBe("You’ve used this week’s credits. They reset on Monday at 00:00 UTC.");
+    expect(message(402, "quota_daily")).toBe("You’ve reached today’s limit. More credits at %@.");
+    expect(message(402, "quota_weekly")).toBe("You’ve used this week’s credits. They come back %1$@ at %2$@.");
     expect(message(402, "quota_monthly")).toBe("You’ve used this month’s credits. Upgrade to keep going.");
     expect(message(402, "quota_cost")).toBe("You’ve used this month’s credits. Upgrade to keep going.");
     expect(message(503, "spend_kill")).toBe("LearnLayer is paused right now. Try again later.");

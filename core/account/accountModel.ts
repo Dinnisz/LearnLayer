@@ -341,20 +341,24 @@ export class AccountModel {
   }
 }
 
-/** Defaults kept in step with `loadConfig` in the API. The live numbers come from `/v1/plans`. */
+/**
+ * Defaults kept in step with `loadConfig` in the API. The live numbers come from `/v1/plans`. The week is a fixed quarter
+ * of the month (unused credits are lost on Monday, never carried over) and one day may use 40% of the week.
+ */
 export const PlanDefaults = {
   /** "paid" is Plus. Pro has its own numbers. 1 credit = $0.01 of API cost. */
   paidMonthlyCents: 2_000,
   yearlyPriceCents: 19_200 as number | null,
-  freeDailyCredits: 10,
+  freeDailyCredits: 3,
+  freeWeeklyCredits: 8,
   freeMonthlyCredits: 30,
-  paidDailyCredits: 120,
-  paidWeeklyCredits: 250,
+  paidDailyCredits: 70,
+  paidWeeklyCredits: 175,
   paidMonthlyCredits: 700,
   proMonthlyCents: 5_000,
   proYearlyCents: 48_000,
-  proDailyCredits: 280,
-  proWeeklyCredits: 560,
+  proDailyCredits: 160,
+  proWeeklyCredits: 400,
   proMonthlyCredits: 1_600,
 } as const;
 

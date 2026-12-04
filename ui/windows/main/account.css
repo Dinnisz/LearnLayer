@@ -54,6 +54,12 @@
   gap: 8px;
 }
 
+.plan-usage-window {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .plan-usage-line {
   display: flex;
   justify-content: space-between;
