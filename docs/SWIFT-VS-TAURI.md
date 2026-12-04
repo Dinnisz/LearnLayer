@@ -34,13 +34,12 @@ com o código da app (nomes portados e `// Port of`), das commits do Swift poste
 
 Só existe na cópia local `~/Documents/Projetos/LearnLayer`. Se essa pasta for apagada, perde-se.
 
-- **`feat/getlearnlayer-domain` tem uma commit a mais do que o PR #145:** `73c0a8e` «Production database: point
-  Hyperdrive at the new Neon project» (`backend/wrangler.toml`, `docs/LANCAMENTO-PRODUCAO.md`).
+- **Já guardado neste repositório:** a commit do #145 que faltava no GitHub (`73c0a8e` «Production database: point
+  Hyperdrive at the new Neon project»), `docs/brand/`, `docs/ideas/` e os três `docs/plano-*.md`.
 - **Alterações por guardar** no ramo `fix/transcription-groups-math-rules`: `CLAUDE.md`, o projeto Xcode,
   `OpenRouterClient.swift`, e os limites do Worker de teste em `backend/wrangler.toml` (500 pedidos por dia).
-  Ficheiros novos nunca guardados: `AGENTS.md`, `Tools/install-local.sh`, `docs/brand/`, `docs/ideas/`,
-  `docs/landing-media/` (2,8 MB), `docs/marketing/` (19 MB), `docs/plano-creditos.md`, `docs/plano-landing-noturno.md`,
-  `docs/plano-medias-landing.md`, `marketing-videos/` (6,5 MB).
+  Ficheiros novos ainda só no Mac: `AGENTS.md` e `Tools/install-local.sh` (da app Swift),
+  `docs/landing-media/` (2,8 MB), `docs/marketing/` (19 MB) e `marketing-videos/` (6,5 MB).
 - **Ramos sem cópia no GitHub** (commits que não estão no `main`): `fix/preread-after-first-click` (19),
   `fix/usage-served-model` (17, mexe também no backend), `feat/3d-figure-proto` (28), `fix/thinking-counts-as-alive` (6),
   `fix/flattened-exact-equation` (5), `chore/headless-fresh-solve` (4), `feat/lesson-3d-only-when-new` (3),
