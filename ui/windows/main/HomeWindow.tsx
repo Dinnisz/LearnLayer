@@ -15,6 +15,7 @@ import {
   titleKey,
   type HomeRoute,
 } from "@core/account/homeRoute";
+import symbolUrl from "../../assets/symbol.png";
 import { Icon } from "../../components/Icon";
 import { SettingsPage } from "../../components/settings/SettingsKit";
 import { accountModel } from "../../account/accountStore";
@@ -260,8 +261,11 @@ function HomeSidebar({ selection, onSelect }: { selection: HomeRoute; onSelect: 
         </section>
       ))}
       <footer className="home-sidebar-footer">
-        <span>LearnLayer</span>
-        <span className="home-sidebar-version">{version}</span>
+        <img className="home-sidebar-logo" src={symbolUrl} alt="" width={28} height={28} draggable={false} />
+        <span className="home-sidebar-name">
+          <span>LearnLayer</span>
+          <span className="home-sidebar-version">{version}</span>
+        </span>
       </footer>
     </nav>
   );

@@ -113,11 +113,23 @@
 .home-sidebar-footer {
   margin-top: auto;
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: center;
+  gap: 9px;
   padding: 0 10px 4px;
   font-size: 12px;
   font-weight: 500;
+}
+
+.home-sidebar-logo {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.home-sidebar-name {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .home-sidebar-version {

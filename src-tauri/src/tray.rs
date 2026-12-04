@@ -109,8 +109,19 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 show_main_window(tray.app_handle(), None);
             }
         });
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
+    // macOS: the one-colour symbol as a template image, so the menu bar tints it for light and dark bars.
+    // Windows: the colour app icon, as the other notification-area icons are.
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .icon(tauri::include_image!("icons/tray-template.png"))
+            .icon_as_template(true);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        if let Some(icon) = app.default_window_icon() {
+            builder = builder.icon(icon.clone());
+        }
     }
     builder.build(app)?;
     Ok(())
