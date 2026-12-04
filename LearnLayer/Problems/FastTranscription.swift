@@ -292,7 +292,7 @@ enum FastTranscription {
                 blocks[index].text = "$" + latex + "$"
             }
         }
-        return QuestionTranscription(blocks: blocks)
+        return QuestionTranscription(blocks: QuestionTranscription.cleanedPictureReading(blocks))
     }
 
     /// A LaTeX command the model wrote with one backslash where JSON has an escape of that letter («\frac» is a form

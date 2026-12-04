@@ -41,7 +41,7 @@ struct QuestionSourceTextTests {
 
         let session = QuestionSession(question: read.exam, images: read.modelImages, subject: "", supportText: read.supportText)
         #expect(session.requestText.hasPrefix("4. Refira duas situações"))
-        #expect(session.requestText.contains("Texto de apoio"))
+        #expect(session.requestText.contains(TutorLanguage.current == .pt ? "Texto de apoio (" : "Source text ("))
         #expect(session.requestText.contains("Às portas, em cabelo, enfadam-se os lojistas!"))
         // What is shown is the question alone.
         #expect(!read.exam.text.contains("lojistas"))

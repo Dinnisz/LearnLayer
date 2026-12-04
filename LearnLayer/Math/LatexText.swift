@@ -577,3 +577,26 @@ enum LatexText {
         return regex.matches(in: text, range: NSRange(location: 0, length: string.length)).map { string.substring(with: $0.range(at: 1)) }
     }
 }
+
+extension LatexText {
+    /// In Portugal the sine is "sen" and the tangent "tg": an answer in Portuguese shows
+    /// \sen, \tg, \cotg, \arcsen, \arctg (registered with the renderer), never \sin or \tan.
+    static func portugueseFunctionNames(_ latex: String) -> String {
+        let names = [("arcsin", "arcsen"), ("arctan", "arctg"), ("sin", "sen"), ("tan", "tg"), ("cot", "cotg")]
+        var text = latex
+        for (english, portuguese) in names {
+            for pattern in [#"\\operatorname\{"# + english + #"\}"#, #"\\mathrm\{"# + english + #"\}"#, #"\\"# + english + #"(?![A-Za-z])"#] {
+                text = text.replacingOccurrences(of: pattern, with: #"\\"# + portuguese, options: .regularExpression)
+            }
+        }
+        return text
+    }
+
+    /// The same in readable text (a prose answer): the words "sin" and "tan" as "sen" and "tg".
+    static func portugueseFunctionWords(_ text: String) -> String {
+        let names = [("arcsin", "arcsen"), ("arctan", "arctg"), ("sin", "sen"), ("tan", "tg"), ("cot", "cotg")]
+        return names.reduce(text) { text, pair in
+            text.replacingOccurrences(of: #"(?<![A-Za-z])"# + pair.0 + #"(?=\s*[\(\d\u03b1-\u03c9x])"#, with: pair.1, options: .regularExpression)
+        }
+    }
+}

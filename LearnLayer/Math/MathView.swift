@@ -41,10 +41,15 @@ struct MathView: View {
 
     private var size: CGFloat { fontSize * stageScale }
 
+    /// In Portuguese the functions read as in Portugal: sen, tg (never sin, tan).
+    private var shown: String {
+        TutorLanguage.current == .pt ? LatexText.portugueseFunctionNames(latex) : latex
+    }
+
     @ViewBuilder
     private var content: some View {
         #if canImport(SwiftMath)
-        if let rows = LatexText.tableRows(latex) {
+        if let rows = LatexText.tableRows(shown) {
             // A variation or sign table: a grid of typeset cells.
             Grid(horizontalSpacing: 18, verticalSpacing: 8) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
@@ -56,20 +61,20 @@ struct MathView: View {
                     if index == 0 { Divider().overlay(Color.white.opacity(0.4)) }
                 }
             }
-        } else if LatexText.isProse(latex) {
+        } else if LatexText.isProse(shown) {
             // Words, not maths: wrapped in the interface font, never cut off.
-            Text(verbatim: LatexText.unicode(latex))
+            Text(verbatim: TutorLanguage.current == .pt ? LatexText.portugueseFunctionWords(LatexText.unicode(shown)) : LatexText.unicode(shown))
                 .font(.system(size: size * 0.75))
                 .foregroundStyle(.white)
                 .fixedSize(horizontal: inline, vertical: true)
                 .frame(maxWidth: inline ? nil : .infinity, alignment: .leading)
                 .onAppear { report(scale: 1) }
-        } else if let pieces = LatexText.accentedTextPieces(MathView.withAccents(latex)) {
+        } else if let pieces = LatexText.accentedTextPieces(MathView.withAccents(shown)) {
             // Accented words in a text font, the maths between them typeset.
             WordsAndMath(pieces: pieces, fontSize: size)
                 .shadow(color: .black.opacity(0.7), radius: 4)
         } else {
-            MathLabel(latex: Self.resolvingColors(LatexText.normalized(latex)), source: latex, fontSize: size, reportsRenderedSize: reportsRenderedSize)
+            MathLabel(latex: Self.resolvingColors(LatexText.normalized(shown)), source: shown, fontSize: size, reportsRenderedSize: reportsRenderedSize)
                 // With no box behind it, a soft shadow keeps it clear of the blurred page.
                 .shadow(color: .black.opacity(0.7), radius: 4)
         }

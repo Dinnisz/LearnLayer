@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 @testable import LearnLayer
 
@@ -57,6 +58,48 @@ struct LessonGraphRingTests {
         // A point off the plot is not ringed at an edge it does not lie on.
         #expect(CurveGraphView.ringBox(graph: graph, yRange: graph.yRange, at: CGPoint(x: 40, y: 0), size: size) == nil)
         #expect(CurveGraphView.ringBox(graph: graph, yRange: graph.yRange, at: CGPoint(x: 3, y: 1e6), size: size) == nil)
+    }
+
+    // MARK: The y axis at x = 0
+
+    @Test func theYAxisStandsAtZeroWhenZeroIsInTheInterval() {
+        // 2x² − 8 on [−4, 4]: the y axis is at x = 0, halfway across, and the zeros ±2 sit either side of it.
+        let parabola = ExplanationScript.Graph(
+            xLabel: "x", yLabel: "y", variable: "x", expression: "2*x^2 - 8",
+            xMin: -4, xMax: 4, parameters: [], draggable: nil, area: nil, showsCar: false
+        )
+        let plot = CurveGraphView.plotRect(in: CGSize(width: 520, height: 320))
+        let mapping = PlotMapping(graph: parabola, yRange: parabola.yRange, plot: plot)
+        #expect(abs(mapping.yAxisX - plot.midX) < 0.001)
+        #expect(abs(mapping.yAxisX - mapping.point(x: 0, y: 0).x) < 0.001)
+        let left = mapping.point(x: -2, y: 0).x, right = mapping.point(x: 2, y: 0).x
+        #expect(left < mapping.yAxisX && mapping.yAxisX < right)
+        #expect(abs((mapping.yAxisX - left) - (right - mapping.yAxisX)) < 0.001)
+        // The drawn axis and its title stand there too, not at the plot's left edge.
+        let axes = AxesShape(plot: plot, xAxisY: mapping.point(x: -4, y: 0).y, yAxisX: mapping.yAxisX)
+            .path(in: CGRect(origin: .zero, size: CGSize(width: 520, height: 320)))
+        #expect(abs(axes.boundingRect.minX - plot.minX) < 0.001)   // the x axis still starts at the left edge
+        let stroke = axes.cgPath.copy(strokingWithWidth: 2, lineCap: .round, lineJoin: .round, miterLimit: 1)
+        #expect(stroke.contains(CGPoint(x: mapping.yAxisX, y: plot.minY + 20)))
+        #expect(!stroke.contains(CGPoint(x: plot.minX, y: plot.minY + 20)))
+        #expect(abs(CurveGraphView.yTitleBox("y", plot: plot, axisX: mapping.yAxisX).midX - mapping.yAxisX) < 0.001)
+    }
+
+    @Test func theYAxisStandsAtTheLeftEdgeWhenZeroIsOutsideTheInterval() {
+        let plot = CurveGraphView.plotRect(in: CGSize(width: 520, height: 320))
+        for (low, high) in [(1.0, 5.0), (-5.0, -1.0)] {
+            let graph = ExplanationScript.Graph(
+                xLabel: "x", yLabel: "y", variable: "x", expression: "x^2",
+                xMin: low, xMax: high, parameters: [], draggable: nil, area: nil, showsCar: false
+            )
+            #expect(PlotMapping(graph: graph, yRange: graph.yRange, plot: plot).yAxisX == plot.minX)
+        }
+        // At an end of the interval, 0 is still inside it: the axis stands on that edge.
+        let fromZero = ExplanationScript.Graph(
+            xLabel: "x", yLabel: "y", variable: "x", expression: "x^2",
+            xMin: 0, xMax: 4, parameters: [], draggable: nil, area: nil, showsCar: false
+        )
+        #expect(PlotMapping(graph: fromZero, yRange: fromZero.yRange, plot: plot).yAxisX == plot.minX)
     }
 
     // MARK: Labels kept apart

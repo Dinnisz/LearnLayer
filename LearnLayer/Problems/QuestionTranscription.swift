@@ -225,7 +225,37 @@ nonisolated struct QuestionTranscription: Codable, Equatable, Sendable {
     static func fromPlainText(_ text: String) -> QuestionTranscription {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }
         let blocks = lines.filter { !$0.isEmpty }.map { Block(type: "text", text: $0.replacingOccurrences(of: "$", with: "")) }
-        return QuestionTranscription(blocks: blocks)
+        return QuestionTranscription(blocks: cleanedPictureReading(blocks))
+    }
+
+    /// A reading of a picture as the student wrote it: no bullet the reader took from the question's
+    /// number or a stray mark ("•Um bloco…"), and one sentence the picture wrapped ("…que faz um" /
+    /// "ângulo de 30°…") is one block again.
+    static func cleanedPictureReading(_ blocks: [Block]) -> [Block] {
+        var result: [Block] = []
+        for var block in blocks {
+            if block.type == "text", let text = block.text {
+                block.text = text.replacingOccurrences(of: #"^[\s•·◦▪●∙‣]+"#, with: "", options: .regularExpression)
+            }
+            if block.type == "text", let text = block.text, !text.isEmpty,
+               let last = result.last, last.type == "text", let previous = last.text, continuesSentence(previous, with: text) {
+                result[result.count - 1].text = previous.trimmingCharacters(in: .whitespaces) + " " + text
+                continue
+            }
+            result.append(block)
+        }
+        return result
+    }
+
+    /// `next` carries on the sentence `previous` left open: no full stop, colon or question mark
+    /// before it, and it starts with a small letter.
+    static func continuesSentence(_ previous: String, with next: String) -> Bool {
+        let end = previous.trimmingCharacters(in: .whitespaces)
+        guard let lastCharacter = end.last, !".:?!;$".contains(lastCharacter) else { return false }
+        let start = next.trimmingCharacters(in: .whitespaces)
+        guard let first = start.first, first.isLowercase else { return false }
+        // A part's own label ("a) Calcule", "b. Determine") starts a new block.
+        return start.range(of: #"^[a-z][).]\s"#, options: .regularExpression) == nil
     }
 
     // MARK: Which requests ask for it

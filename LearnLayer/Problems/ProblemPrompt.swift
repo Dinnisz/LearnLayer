@@ -23,7 +23,8 @@ enum ProblemPrompt {
         "tela", "arquivo", "registro", "time", "trem", "ônibus", "banheiro". Accents \
         as in Portugal: "génese", "fenómeno", "económico", "António", not "gênese", \
         "fenômeno", "econômico", "Antônio". Clitics after the verb: "diz-se", "calcula-se", \
-        not "se diz".
+        not "se diz". Functions as written in Portugal: "sen" and "tg" (\\sen, \\tg, \\arcsen, \\arctg in LaTeX), \
+        never "sin" or "tan".
 
         """
     }
@@ -149,8 +150,9 @@ enum ProblemPrompt {
         part id the step is about, e.g. "R1"; for solid3d the parts are region, curve, curve2, axis, surface, inner, ends, section (the disc, washer or shell), cutPlane) and "assembleStep" (how many parts are \
         shown); otherwise all three null. Colour the terms of the main variable with \\color{accent}{...} \
         and those of the other with \\color{second}{...} when that helps. \
-        "answerLatex": the final answer in LaTeX; a worded answer as \\text{…} with \
-        the accented letters themselves (é, ç), never \\'e.
+        "answerLatex": the final answer in LaTeX; its words are in \(language) like every other \
+        text, the joining words too ("x=2 \\text{ or } x=-2" in English, never "ou"); a worded \
+        answer as \\text{…} with the accented letters themselves (é, ç), never \\'e.
         - "signTable": when the part asks for monotony, extrema, concavity, the \
         sign of a function, or an inequality with products or quotients, the \
         table the student would draw: "variable" ("x"); "points" every column \
@@ -190,8 +192,9 @@ enum ProblemPrompt {
         document (literature, philosophy, history, languages, a document or text \
         in any subject), and the item asks for a written answer: "evidence" 2 to \
         5 passages, each {"quote": copied EXACTLY from the source as printed, at \
-        most 25 words, no ellipsis inside; "source": "Texto A", "Documento 1", \
-        and the lines when numbered ("linhas 3-5"); "point": the point it makes, \
+        most 25 words, no ellipsis inside; "source": the text's name in \(language) \
+        ("Texto A", "Documento 1" / "Text A", "Document 1"; "Text" for the one source text) \
+        and the lines when numbered ("l. 3-5"); "point": the point it makes, \
         at most 12 words; "why": one sentence on why it answers the question}; \
         "paragraphs": the answer as a national exam grades it (a clear thesis, a \
         development using the points, a conclusion when asked, within any word \

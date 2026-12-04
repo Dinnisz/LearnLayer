@@ -136,10 +136,11 @@ struct CurveGraphView: View {
         return CGPoint(x: title.maxX + gap + size.width / 2, y: proposed.y)
     }
 
-    /// The y axis's title, as it stands above the plot (an estimate of its box: 20 pt serif).
-    static func yTitleBox(_ label: String, plot: CGRect) -> CGRect {
+    /// The y axis's title, as it stands above the y axis (`axisX`, the plot's left edge by default;
+    /// an estimate of its box: 20 pt serif).
+    static func yTitleBox(_ label: String, plot: CGRect, axisX: CGFloat? = nil) -> CGRect {
         let width = CGFloat(max(1, label.count)) * 10 + 4, height: CGFloat = 26
-        return CGRect(x: plot.minX - width / 2, y: plot.minY - 18 - height / 2, width: width, height: height)
+        return CGRect(x: (axisX ?? plot.minX) - width / 2, y: plot.minY - 18 - height / 2, width: width, height: height)
     }
 
     /// The box of a mark's label (13 pt serif), an estimate from its length.
@@ -366,7 +367,7 @@ struct CurveGraphView: View {
                 .opacity(0.9)
             }
         }
-        let title = Self.yTitleBox(graph.yLabel, plot: mapping.plot)
+        let title = Self.yTitleBox(graph.yLabel, plot: mapping.plot, axisX: mapping.yAxisX)
         ForEach(Array(visible.enumerated()), id: \.offset) { _, mark in
             let point = mapping.point(x: mark.x, y: mark.y)
             // A ringed point's label stands past the ring; one at the top of the plot moves aside from the y axis's title.
@@ -453,6 +454,11 @@ struct PlotMapping {
         let fx = (x - graph.xMin) / (graph.xMax - graph.xMin)
         let fy = (y - yRange.lowerBound) / (yRange.upperBound - yRange.lowerBound)
         return CGPoint(x: plot.minX + plot.width * fx, y: plot.maxY - plot.height * min(1, max(0, fy)))
+    }
+
+    /// Where the y axis stands: at x = 0 when 0 lies in the interval, else at the plot's left edge.
+    var yAxisX: CGFloat {
+        graph.xMin <= 0 && 0 <= graph.xMax && graph.xMax > graph.xMin ? point(x: 0, y: 0).x : plot.minX
     }
 
     func value(at point: CGPoint) -> (x: Double, y: Double) {

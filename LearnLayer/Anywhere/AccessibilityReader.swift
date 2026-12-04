@@ -126,9 +126,16 @@ nonisolated enum AccessibilityReader {
 
     // MARK: Selected text
 
+    /// Whether a ⌥-click at `point` is on the selection: only on its own box, never on a whole element standing in for it.
+    static func isClick(at point: CGPoint, onSelection frame: CGRect, exact: Bool) -> Bool {
+        exact && frame.insetBy(dx: -6, dy: -6).contains(point)
+    }
+
     /// The text selected in the app in front, where it is on screen, and the
     /// paragraph around it; nil when nothing is selected.
-    static func selection() -> (text: String, frame: CGRect, context: String, appName: String)? {
+    /// `exact`: `frame` is the selected text's own box; false when the app gave none and `frame` is the whole element
+    /// (Preview's page view keeps no selected range, so its frame is the page: a stale selection there is not under a click).
+    static func selection() -> (text: String, frame: CGRect, context: String, appName: String, exact: Bool)? {
         // The app in front, and the element with the keyboard focus in it.
         guard let front = NSWorkspace.shared.frontmostApplication else { return nil }
         let appElement = AXUIElementCreateApplication(front.processIdentifier)
@@ -145,7 +152,7 @@ nonisolated enum AccessibilityReader {
             // Web pages (Safari, Chrome) keep their selection as "text markers".
             if let marked = markedSelection(in: element) {
                 let context = question(at: CGPoint(x: marked.frame.midX, y: marked.frame.midY))?.text ?? ""
-                return (marked.text, marked.frame, context, front.localizedName ?? "")
+                return (marked.text, marked.frame, context, front.localizedName ?? "", true)
             }
             guard let text = string(element, kAXSelectedTextAttribute)?.trimmingCharacters(in: .whitespacesAndNewlines),
                   text.count >= 2
@@ -160,11 +167,12 @@ nonisolated enum AccessibilityReader {
                     AXValueGetValue(boundsRef as! AXValue, .cgRect, &frame)
                 }
             }
-            if frame.isNull || frame.isEmpty { frame = Self.frame(of: element) ?? .null }
+            let exact = !(frame.isNull || frame.isEmpty)
+            if !exact { frame = Self.frame(of: element) ?? .null }
             // The paragraph around it gives the model its context.
             let context = frame.isNull ? "" : (question(at: CGPoint(x: frame.midX, y: frame.midY))?.text ?? "")
             let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? ""
-            return (text, frame, context, name)
+            return (text, frame, context, name, exact)
         }
         return nil
     }

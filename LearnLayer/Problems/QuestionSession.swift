@@ -26,8 +26,12 @@ final class QuestionSession: SpotlightSession {
         case variant
     }
 
-    enum AttemptResult {
+    enum AttemptResult: Equatable {
         case matches, differs, unreadable, checking
+        /// Every value given solves it, but some solutions are missing.
+        case missingSolution
+        /// This value (as written, with its name: "x = 4") is not a solution.
+        case notASolution(String)
     }
 
     let question: ExamQuestion
@@ -83,9 +87,13 @@ final class QuestionSession: SpotlightSession {
     /// question about "o texto" or "o sujeito poético" reads. Sent only to a question that refers to a text.
     let supportText: String?
 
+    /// Given data printed elsewhere on the captured page ("Considere g = 10 m s⁻²"), not in the capture.
+    let pageGivens: [String]
+
     init(
         question: ExamQuestion, images: [Data] = [], timing: TimingDiagram? = nil, isPicture: Bool = false,
-        sendsMaterial: Bool = false, passageLines: [PassageLine] = [], subject: String? = nil, supportText: String? = nil
+        sendsMaterial: Bool = false, passageLines: [PassageLine] = [], subject: String? = nil, supportText: String? = nil,
+        pageGivens: [String] = []
     ) {
         self.question = question
         self.images = images
@@ -93,6 +101,7 @@ final class QuestionSession: SpotlightSession {
         self.isPicture = isPicture
         self.sendsMaterial = sendsMaterial
         self.supportText = supportText
+        self.pageGivens = pageGivens
         // A reading question's quotes are looked for in the poem or excerpt it is sent with, then in its own words.
         let support = Self.supportPassage(supportText, for: question.groupText).map(Self.passageLines(ofSupport:)) ?? []
         self.passageLines = passageLines.isEmpty
@@ -170,6 +179,7 @@ final class QuestionSession: SpotlightSession {
         // A comparison already gets every printed line below.
         let printsSource = RouteDecision.comparesTwoTexts(question.groupText) && passageLines.contains { $0.number != nil }
         if !printsSource, let support = supportSection { text += support }
+        if let givens = PageGivens.note(pageGivens) { text += givens }
         if let timing { text += "\n\nFor \(question.label): " + timing.description }
         if let transcript, !transcript.isEmpty {
             text += "\n\nTranscript of the recording, as given by the student:\n" + transcript
@@ -191,13 +201,14 @@ final class QuestionSession: SpotlightSession {
     /// The source text a reading question is about, as it is sent: nil when the question needs none.
     var supportSection: String? {
         Self.supportPassage(supportText, for: question.groupText).map { passage in
-            Self.supportHeading(verse: Self.isVerse(passage, question: question.groupText)) + passage
+            Self.supportHeading(verse: Self.isVerse(passage, question: question.groupText), english: TutorLanguage.current != .pt) + passage
         }
     }
 
     /// A poem's numbers are verses («v. 14»), prose's lines («l. 12»): the answer cites them as the exam does.
-    static func supportHeading(verse: Bool) -> String {
-        "\n\nTexto de apoio (the source text printed before the question, with the exam's "
+    /// Named in the tutor's language: the model copies the name into its sources («Texto de apoio, l. 2» in English).
+    static func supportHeading(verse: Bool, english: Bool = false) -> String {
+        "\n\n" + (english ? "Source text" : "Texto de apoio") + " (the source text printed before the question, with the exam's "
             + (verse ? "verse numbers: it is a poem, so cite verses as \"v. 14\" or \"vv. 11-12\", never \"linha\"; "
                      : "line numbers: cite lines as \"l. 12\" or \"ll. 3-5\"; ")
             + "the question is about it, so answer from it and quote it):\n"
@@ -220,7 +231,10 @@ final class QuestionSession: SpotlightSession {
 
     /// «5\tNum trem de praça…» back to a numbered line.
     static func passageLines(ofSupport support: String) -> [PassageLine] {
-        support.components(separatedBy: "\n").map { line in
+        // The book and author under the passage end it: they and what follows (the first questions) are not lines of it.
+        var rows = support.components(separatedBy: "\n")
+        if let end = rows.firstIndex(where: PDFQuestionRead.isCitation) { rows = Array(rows[..<end]) }
+        return rows.map { line in
             let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
             if parts.count == 2, let number = Int(parts[0]) { return PassageLine(number: number, text: String(parts[1])) }
             return PassageLine(number: nil, text: line)
@@ -249,7 +263,7 @@ final class QuestionSession: SpotlightSession {
         let pattern = #"\b(sujeito poetico|eu (poetico|lirico)|poema|poesia|estrofes?|estancias?|versos?|excertos?|fragmentos?|passagem|"#
             + #"(texto|estancias?|versos?|excertos?|passagem|fragmentos?) (transcrit|apresentad|acima)[oa]s?|cantigas?|sonetos?|narrador|cronista|autora?|"#
             + #"(d?o|no|deste|neste|desse|nesse) texto|textos? [ab12]\b|(linhas?|ll?\.|vv?\.) ?\d|"#
-            + #"the (text|passage|poem|extract|excerpt|speaker|narrator)|stanzas?|lines? \d)"#
+            + #"(the|this|these|that|those) (texts?|passages?|poems?|extracts?|excerpts?|speaker|narrator)|stanzas?|lines? \d)"#
         return folded.range(of: pattern, options: .regularExpression) != nil
     }
 
@@ -1193,7 +1207,17 @@ final class QuestionSession: SpotlightSession {
         (solution?.parts ?? []).flatMap { part in (part.signTable?.problems() ?? []).map { "\(part.label): \($0)" } }
     }
 
-    var canTry: Bool { part?.answer.expression != nil || part?.equation != nil }
+    var canTry: Bool { part?.answer.expression != nil || part?.equation != nil || expectedSolutions != nil }
+
+    /// The expected answer as a set of values, when it is one ("x = −2 ∨ x = 2"),
+    /// read from the expression, the LaTeX or the text of the answer.
+    var expectedSolutions: SolutionSet? {
+        guard let part, part.equation == nil else { return nil }
+        let set = SolutionSet.expected(expression: part.answer.expression, latex: part.answerLatex, text: part.answer.text)
+        // One plain value with a formula to compare stays on the formula check.
+        if let set, set.values.count == 1, let expression = part.answer.expression, (try? Expression(expression)) != nil { return nil }
+        return set
+    }
 
 
     /// Cards when the model drew the solution as cards, else its text steps.
@@ -1634,6 +1658,7 @@ final class QuestionSession: SpotlightSession {
 
     /// Names the student can use, taken from the expected answer.
     var answerNames: [String] {
+        if let name = expectedSolutions?.name { return [name] }
         guard let expression = part?.answer.expression, let parsed = try? Expression(expression) else { return [] }
         return parsed.variables.sorted()
     }
@@ -1651,6 +1676,30 @@ final class QuestionSession: SpotlightSession {
             }
             attemptResult = solves ? .matches : .differs
             if solves, !sawSolution { solvedAlone = true }
+            return
+        }
+        if let expected = expectedSolutions {
+            guard let given = SolutionSet.parse(attempt, expectsMany: expected.values.count > 1) else {
+                attemptResult = .unreadable
+                return
+            }
+            let comparison = expected.compare(given)
+            if comparison != .matches, !isConfirmed {
+                // Don't tell a student they're wrong on an unconfirmed answer.
+                attemptResult = .checking
+                confirm()
+                return
+            }
+            switch comparison {
+            case .matches:
+                attemptResult = .matches
+                if !sawSolution { solvedAlone = true }
+            case .missing:
+                attemptResult = .missingSolution
+            case .wrong(let written):
+                let name = given.name ?? expected.name
+                attemptResult = .notASolution(name.map { "\($0) = \(written)" } ?? written)
+            }
             return
         }
         guard let expected = part?.answer.expression.flatMap({ try? Expression($0) }) else { return }

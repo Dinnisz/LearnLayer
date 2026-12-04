@@ -368,7 +368,8 @@ extension ProblemSolution.Part {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         label = try container.decode(String.self, forKey: .label)
         topic = try? container.decodeIfPresent(String.self, forKey: .topic)
-        equation = try? container.decodeIfPresent(DifferentialEquation.self, forKey: .equation)
+        // Only a differential equation: an ordinary one would send the attempt to the wrong check.
+        equation = (try? container.decodeIfPresent(DifferentialEquation.self, forKey: .equation))?.flatMap { $0.isDifferential ? $0 : nil }
         asks = try container.decodeIfPresent(String.self, forKey: .asks) ?? ""
         hint = try container.decodeIfPresent(String.self, forKey: .hint) ?? ""
         steps = try container.decodeIfPresent([String].self, forKey: .steps) ?? []

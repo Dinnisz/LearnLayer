@@ -340,7 +340,8 @@ nonisolated final class VectorPage: @unchecked Sendable {
             }
             inside = runs.indices.filter { have.contains($0) }
         }
-        let prose = Self.proseRuns(inside.map { ($0, runs[$0]) })
+        // A line of a printed program ("for i in range(5):") reads as words but is the figure's own.
+        let prose = Self.proseRuns(inside.map { ($0, runs[$0]) }).filter { !CodeText.isStrongCode(runs[$0].text) }
         let keptRuns = Set(inside.filter { !prose.contains($0) || legendRuns.contains($0) })
         // What the labels reach (a rule under a signal name the Mac's box stopped short of) belongs too.
         for index in keptRuns { grown = grown.union(runs[index].rect) }

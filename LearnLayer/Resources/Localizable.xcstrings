@@ -7014,6 +7014,26 @@
           }
         }
       }
+    },
+    "Almost: one solution is missing." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está quase: falta uma solução."
+          }
+        }
+      }
+    },
+    "%@ is not a solution." : {
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não é solução."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

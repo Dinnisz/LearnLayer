@@ -79,7 +79,17 @@ enum Passage {
         while location < string.length {
             let range = string.lineRange(for: NSRange(location: location, length: 0))
             let text = string.substring(with: range).trimmingCharacters(in: .newlines)
-            let trimmed = text.trimmingCharacters(in: .whitespaces)
+            var trimmed = text.trimmingCharacters(in: .whitespaces)
+            // A margin number the PDF glued to its line («5 somewhere back in that…»): the number, then the line.
+            if let glued = Self.gluedMarginNumbers(trimmed) {
+                let midY = page.selection(for: NSRange(location: range.location, length: max(1, (text as NSString).length)))?.bounds(for: page).midY
+                // One number is this line's; several («10 15 20») are other lines' and only come off.
+                if glued.numbers.count == 1 { lines.append(("\(glued.numbers[0])", midY, true)) }
+                lines.append((glued.text, midY, false))
+                location = NSMaxRange(range)
+                continue
+            }
+            trimmed = text.trimmingCharacters(in: .whitespaces)
             let midY = page.selection(for: NSRange(location: range.location, length: max(1, (text as NSString).length)))?.bounds(for: page).midY
             lines.append((text, midY, trimmed.range(of: #"^\d{1,3}$"#, options: .regularExpression) != nil))
             location = NSMaxRange(range)
@@ -105,6 +115,15 @@ enum Passage {
             if number > 0 { result[position].number = number }
         }
         return result
+    }
+
+    /// «5 somewhere back in that…» → 5 and the line: a multiple of five, no dot or bracket after it (not «2. Explain»),
+    /// and words after it.
+    static func gluedMarginNumbers(_ line: String) -> (numbers: [Int], text: String)? {
+        guard let match = line.range(of: #"^(\d{1,3} +)+(?=\p{L})"#, options: .regularExpression) else { return nil }
+        let numbers = line[match].split(separator: " ").compactMap { Int($0) }
+        guard !numbers.isEmpty, numbers.allSatisfy({ $0 > 0 && $0 % 5 == 0 }) else { return nil }
+        return (numbers, String(line[match.upperBound...]))
     }
 
     /// The lines of the pages a question was sent with, in order.

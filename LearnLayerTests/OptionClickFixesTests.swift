@@ -169,3 +169,38 @@ struct OptionClickFixesTests {
         #expect(monitor.interceptsEscape)
     }
 }
+
+/// ⌥-click in Preview with text selected elsewhere on the page: Preview gives no box for its selection, only the page
+/// view's frame, and the click opened the selected text (question 1 or 2) instead of the question clicked (3).
+struct OptionClickStaleSelectionTests {
+    @Test func wholeElementFrameIsNotUnderTheClick() {
+        let pageView = CGRect(x: 100, y: 120, width: 1093, height: 800)
+        #expect(!AccessibilityReader.isClick(at: CGPoint(x: 488, y: 597), onSelection: pageView, exact: false))
+    }
+
+    @Test func clickOnTheSelectedTextItselfStillExplainsIt() {
+        let words = CGRect(x: 530, y: 368, width: 165, height: 18)
+        #expect(AccessibilityReader.isClick(at: CGPoint(x: 600, y: 377), onSelection: words, exact: true))
+        #expect(!AccessibilityReader.isClick(at: CGPoint(x: 488, y: 416), onSelection: words, exact: true))
+    }
+}
+
+/// Full-screen Preview: the window picture (2940 × 1998 px) is taller than the window's bounds (1470 × 919 pt at y 37):
+/// it holds the hidden toolbar above the screen. Its frame keeps the bottom and grows up, so lines land where they are.
+struct FullScreenWindowPictureTests {
+    @Test func aTallerPictureGrowsUpFromTheWindowsBottom() throws {
+        let context = try #require(CGContext(data: nil, width: 2940, height: 1998, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let image = try #require(context.makeImage())
+        let frame = ScreenGrab.pictureFrame(of: image, window: CGRect(x: 0, y: 37, width: 1470, height: 919))
+        #expect(frame == CGRect(x: 0, y: -43, width: 1470, height: 999))
+    }
+
+    @Test func aPictureOfTheWindowsOwnSizeKeepsItsBounds() throws {
+        let context = try #require(CGContext(data: nil, width: 2186, height: 1764, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let image = try #require(context.makeImage())
+        let window = CGRect(x: 100, y: 40, width: 1093, height: 882)
+        #expect(ScreenGrab.pictureFrame(of: image, window: window) == window)
+    }
+}

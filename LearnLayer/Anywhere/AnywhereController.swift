@@ -213,7 +213,7 @@ final class AnywhereController {
             // ⌥-click on selected text explains that text.
             let selected = AccessibilityReader.selection()
             clock.mark("selection")
-            if let selection = selected, selection.frame.insetBy(dx: -6, dy: -6).contains(point) {
+            if let selection = selected, AccessibilityReader.isClick(at: point, onSelection: selection.frame, exact: selection.exact) {
                 await MainActor.run {
                     isDone = true
                     guard generation == self.clickGeneration else { return }
@@ -325,7 +325,7 @@ final class AnywhereController {
         }
     }
 
-    private func openSelection(_ selection: (text: String, frame: CGRect, context: String, appName: String), on screen: NSScreen) {
+    private func openSelection(_ selection: (text: String, frame: CGRect, context: String, appName: String, exact: Bool), on screen: NSScreen) {
         let text = TextNormalizer.normalize(selection.text)
         let session = SelectionSession(passage: text, context: TextNormalizer.normalize(selection.context), image: nil)
         let ink = WrittenInk.image(of: text, width: inkWidth(for: selection.frame, on: screen), fontSize: fontSize(on: screen))
@@ -368,19 +368,42 @@ final class AnywhereController {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("LearnLayer-capture-\(UUID().uuidString).png")
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-i", "-x", "-o", file.path]
-        process.terminationHandler = { _ in
-            Task { @MainActor in self.captured(file) }
+        process.arguments = ["-i", "-x", "-o", "-t", "png", file.path]
+        // Its own stdin and stdout: a child that inherits the app's can stop before the drag ends.
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        process.terminationHandler = { finished in
+            let status = finished.terminationStatus
+            Task { @MainActor in self.captured(file, status: status) }
         }
-        try? process.run()
+        do {
+            try process.run()
+        } catch {
+            AnywhereLog.recordCapture(outcome: "launch failed: \(error.localizedDescription)", status: -1, bytes: 0)
+        }
     }
 
-    private func captured(_ file: URL) {
+    /// The given-data lines of the window under `mouse` (AppKit coordinates) that `question` lacks.
+    private static func pageGivens(around mouse: NSPoint, screen: NSScreen, question: String) -> [String] {
+        let top = (NSScreen.screens.first?.frame.maxY ?? screen.frame.maxY) - mouse.y
+        guard let window = ScreenGrab.windowPicture(at: CGPoint(x: mouse.x, y: top)) else { return [] }
+        let page = ScreenText.recognize(in: NSBitmapImageRep(cgImage: window.image))
+        let lines = PageGivens.lines(in: page, question: question)
+        anywhereLog.info("page givens: \(lines.count, privacy: .public)")
+        return lines
+    }
+
+    private func captured(_ file: URL, status: Int32) {
         defer { try? FileManager.default.removeItem(at: file) }
-        guard let data = try? Data(contentsOf: file), let image = NSImage(data: data),
+        let data = try? Data(contentsOf: file)
+        AnywhereLog.recordCapture(outcome: data == nil ? "no file" : "picture", status: status, bytes: data?.count ?? 0)
+        guard let data, let image = NSImage(data: data),
               let bitmap = NSBitmapImageRep(data: data)
         else { return } // Esc during the capture: nothing.
-        let screen = NSScreen.main ?? NSScreen.screens[0]
+        // The screen where the rectangle was drawn (the pointer is still there), not the one with the key window.
+        let screen = Self.screen(containing: NSEvent.mouseLocation, in: NSScreen.screens.map(\.frame))
+            .map { NSScreen.screens[$0] } ?? NSScreen.main ?? NSScreen.screens[0]
         let scale = screen.backingScaleFactor
         let size = CGSize(width: CGFloat(bitmap.pixelsWide) / scale, height: CGFloat(bitmap.pixelsHigh) / scale)
         image.size = size
@@ -388,7 +411,10 @@ final class AnywhereController {
         let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) ?? data
         let screenQuestion = ScreenQuestion(text: text, frame: .zero, appName: "Screen", bundleID: nil, hasImage: true, method: "capture")
         let question = ExamQuestion(screen: screenQuestion)
-        let session = QuestionSession(question: question, images: [jpeg], timing: nil, isPicture: true)
+        // The page the area was cut from, read before the stage covers it: its given data
+        // ("Considere g = 10 m s⁻²") goes along when the capture left it out.
+        let givens = Self.pageGivens(around: NSEvent.mouseLocation, screen: screen, question: text)
+        let session = QuestionSession(question: question, images: [jpeg], timing: nil, isPicture: true, pageGivens: givens)
         session.openQuietly()
         show(on: screen)
         model.notice = nil
@@ -401,8 +427,13 @@ final class AnywhereController {
         model.question = active
         model.isClosing = false
         model.isDimmed = true
-        NotchPillController.shared.island.question = session
+        publishToIsland(session)
         panel?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Index of the frame (AppKit coordinates) holding `point`, or nil.
+    nonisolated static func screen(containing point: CGPoint, in frames: [CGRect]) -> Int? {
+        frames.firstIndex { NSMouseInRect(point, $0, false) }
     }
 
     // MARK: Sizes
@@ -572,7 +603,7 @@ final class AnywhereController {
         model.question = active
         model.isClosing = false
         model.isDimmed = true
-        NotchPillController.shared.island.question = session
+        publishToIsland(session)
         panel?.makeKeyAndOrderFront(nil)
         if isPlaceholder, flattenedCrop == nil, let cropped {
             awaitTranscription(of: session, picture: cropped, reading: reading ?? PictureReading(figureBoxes: [], ocrText: ""), width: width, fontSize: fontSize(on: screen))
@@ -873,15 +904,38 @@ final class AnywhereController {
             requestClose()
         } else {
             model.notice = nil
+            clearIsland(closing: nil)
             hidePanel()
         }
+    }
+
+    /// The session this controller last put in the notch, so closing clears it even when the
+    /// stage's session was replaced since (a placeholder by its reading).
+    private weak var islandSession: QuestionSession?
+
+    private func publishToIsland(_ session: QuestionSession) {
+        islandSession = session
+        NotchPillController.shared.island.question = session
+    }
+
+    /// After Esc the notch goes back to its usual rows: it drops the exercise this controller showed,
+    /// whichever session the stage held last, and keeps one the reader window put there.
+    nonisolated static func clearsIsland(current: AnyObject?, closing: AnyObject?, published: AnyObject?) -> Bool {
+        guard let current else { return false }
+        return current === closing || current === published
+    }
+
+    private func clearIsland(closing session: QuestionSession?) {
+        let island = NotchPillController.shared.island
+        if Self.clearsIsland(current: island.question, closing: session, published: islandSession) { island.question = nil }
+        islandSession = nil
     }
 
     func finishClosing() {
         if let active = model.question, let session = active.session as? QuestionSession {
             remember(session, ink: active.ink)
-            if NotchPillController.shared.island.question === session { NotchPillController.shared.island.question = nil }
         }
+        clearIsland(closing: model.question?.session as? QuestionSession)
         model.question = nil
         model.isClosing = false
         model.isDimmed = false
@@ -1069,7 +1123,8 @@ struct AnywhereView: View {
                     active: question,
                     isClosing: model.isClosing,
                     onRequestClose: { controller.requestClose() },
-                    onClosed: { controller.finishClosing() }
+                    onClosed: { controller.finishClosing() },
+                    closesOnBackdropTap: false
                 )
                 .id(question.id)
             }
@@ -1237,6 +1292,26 @@ enum AnywhereLog {
     }
 }
 
+extension AnywhereLog {
+    /// A captured area: whether a picture came back, so a capture that gives nothing can be told apart.
+    static func recordCapture(outcome: String, status: Int32, bytes: Int) {
+        guard let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("LearnLayer", isDirectory: true).appendingPathComponent("anywhere-log.jsonl")
+        else { return }
+        let entry: [String: Any] = [
+            "date": ISO8601DateFormatter().string(from: Date()), "app": "Screen", "method": "capture",
+            "outcome": outcome, "status": Int(status), "bytes": bytes, "read": bytes > 0,
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: entry), let text = String(data: data, encoding: .utf8) else { return }
+        let line = Data((text + "\n").utf8)
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile(); handle.write(line); try? handle.close()
+        } else {
+            try? line.write(to: url)
+        }
+    }
+}
+
 /// The text in a captured picture, read on the Mac (Vision): free, and good
 /// enough to tell the model what is there; the picture itself goes along.
 enum ScreenText {
@@ -1304,7 +1379,18 @@ nonisolated enum ScreenGrab {
         try? process.run()
         process.waitUntilExit()
         guard let image = decodedPicture(at: file) else { return nil }
-        return (image, found.frame, found.owner)
+        return (image, pictureFrame(of: image, window: found.frame), found.owner)
+    }
+
+    /// Where the picture of a window lies on screen. A full-screen Preview's picture holds its hidden toolbar too, above
+    /// the screen: taller than the window's bounds, with the same width and bottom. Read into the bounds, its lines
+    /// were squeezed and the page placed too low, so a click opened the question above the one clicked.
+    static func pictureFrame(of image: CGImage, window frame: CGRect) -> CGRect {
+        guard frame.width > 0, image.width > 0 else { return frame }
+        let scale = CGFloat(image.width) / frame.width
+        let height = CGFloat(image.height) / scale
+        guard abs(height - frame.height) > 1 else { return frame }
+        return CGRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
     }
 
     /// The picture in `file`, with its bytes and pixels taken now: one that reads its file when first drawn
