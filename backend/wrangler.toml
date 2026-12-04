@@ -7,9 +7,23 @@ compatibility_flags = ["nodejs_compat"]
 # `wrangler dev` gets "development" from .dev.vars.
 # Non-secret configuration. Prices and limits live here so a deploy can change
 # them without a client release. Secrets go in `.dev.vars` / `wrangler secret`.
+# Production: learnlayer.app (site) and api.learnlayer.app (app API) on this one Worker. Both need the
+# learnlayer.app zone on Cloudflare (free plan; docs/LANCAMENTO-PRODUCAO.md). Deploy with: npx wrangler deploy
+workers_dev = false
+routes = [
+  { pattern = "learnlayer.app", custom_domain = true },
+  { pattern = "api.learnlayer.app", custom_domain = true },
+]
+
+# Workers Logs (included in the free plan): every log() line, level "error" for failures and for the app's error
+# reports (/v1/client-errors). Dashboard: Workers & Pages › learnlayer-api › Logs.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 [vars]
 ENVIRONMENT = "production"
-RESEND_FROM = "LearnLayer <hello@example.com>"
+RESEND_FROM = "LearnLayer <hello@learnlayer.app>"
 PAID_MONTHLY_CENTS = "2000"
 PAID_YEARLY_CENTS = "19200"
 PRO_MONTHLY_CENTS = "5000"
@@ -31,12 +45,26 @@ RATE_IP_PER_MINUTE = "90"
 AUTH_PER_HOUR = "8"
 # Public ids stay empty until they are set in the dashboard or in .dev.vars.
 # A real value in git would point every deploy at one person’s OAuth client.
-SITE_ORIGIN = ""
+SITE_ORIGIN = "https://learnlayer.app"
+# Live Paddle (not sandbox). Fill the price ids from the live Paddle dashboard (Catalog › Products) before the first
+# deploy; the client token is the live one (live_…). PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET are secrets.
+PADDLE_API_BASE = "https://api.paddle.com"
+# "1" only once the live account, prices, client token and webhook are in place: until then no real payment can start.
+PADDLE_LIVE = "0"
+PADDLE_PRICE_MONTHLY = ""
+PADDLE_PRICE_YEARLY = ""
+PADDLE_PRICE_PRO_MONTHLY = ""
+PADDLE_PRICE_PRO_YEARLY = ""
+PADDLE_PRICE_USD_MONTHLY = ""
+PADDLE_PRICE_USD_YEARLY = ""
+PADDLE_PRICE_USD_PRO_MONTHLY = ""
+PADDLE_PRICE_USD_PRO_YEARLY = ""
+PADDLE_CLIENT_TOKEN = ""
 APPLE_SERVICES_ID = ""
 APPLE_BUNDLE_ID = ""
 APPLE_TEAM_ID = ""
 APP_REDIRECT_URI = "learnlayer://auth/callback"
-DOWNLOAD_URL = ""
+DOWNLOAD_URL = "https://learnlayer.app/download"
 
 # Hourly check that emails ADMIN_EMAILS when model spend jumps (src/alerts.ts).
 [triggers]
@@ -72,6 +100,12 @@ run_worker_first = ["/v1/*", "/health", "/health/*"]
 [env.test-free]
 name = "learnlayer-api-test"
 workers_dev = true
+# routes are inherited by environments: without this the test Worker would claim the production domains.
+routes = []
+
+[env.test-free.observability]
+enabled = true
+head_sampling_rate = 1
 
 [env.test-free.vars]
 ENVIRONMENT = "staging"

@@ -17,7 +17,16 @@ export function isSandboxPaddle(env: Env): boolean {
   return paddleBase(env).includes("sandbox-api.paddle.com");
 }
 
-/** Builds a Paddle Billing transaction. Live hosts are refused: this build is sandbox only. */
+/**
+ * Whether this server may call Paddle at all. Sandbox always may. Live Paddle (real money) only when PADDLE_LIVE is
+ * "1", set on purpose in the production config once the live account, prices and webhook exist
+ * (docs/LANCAMENTO-PRODUCAO.md): a live key or host on its own is not enough.
+ */
+export function paddleAllowed(env: Env): boolean {
+  return isSandboxPaddle(env) || env.PADDLE_LIVE?.trim() === "1";
+}
+
+/** Builds a Paddle Billing transaction. Live Paddle only with PADDLE_LIVE (paddleAllowed). */
 export async function createCheckout(
   env: Env,
   config: AppConfig,
@@ -30,7 +39,7 @@ export async function createCheckout(
   const none = { url: null, stub: false, unpriced: false, misconfigured: false, transactionId: null };
   const priced = config.plans[plan].prices[currency];
   if (interval === "year" && priced.year == null) return { ...none, unpriced: true };
-  if (!isSandboxPaddle(env)) return { ...none, misconfigured: true };
+  if (!paddleAllowed(env)) return { ...none, misconfigured: true };
   const priceId = priceFor(env, plan, interval, currency);
   if (!env.PADDLE_API_KEY || !priceId) return { ...none, stub: true };
   const response = await fetch(`${paddleBase(env)}/transactions`, {
@@ -89,9 +98,9 @@ export function planForPrice(env: Env, priceId: string | undefined): PaidPlanId 
   return null;
 }
 
-/** Opens Paddle’s customer portal for the sandbox subscription. Live hosts stay refused. */
+/** Opens Paddle’s customer portal for the subscription. Live Paddle only with PADDLE_LIVE. */
 export async function createCustomerPortal(env: Env, customerId: string): Promise<string | null> {
-  if (!env.PADDLE_API_KEY || !isSandboxPaddle(env)) return null;
+  if (!env.PADDLE_API_KEY || !paddleAllowed(env)) return null;
   try {
     const response = await fetch(`${paddleBase(env)}/customers/${encodeURIComponent(customerId)}/portal-sessions`, {
       method: "POST",
@@ -121,7 +130,7 @@ export async function createPaddleDiscount(
   code: { code: string; label: string; percent: number; months: number | null },
 ): Promise<DiscountResult> {
   if (!env.PADDLE_API_KEY) return { ok: true, discountId: null };
-  if (!isSandboxPaddle(env)) return { ok: false, reason: "live_refused" };
+  if (!paddleAllowed(env)) return { ok: false, reason: "live_refused" };
   try {
     const response = await fetch(`${paddleBase(env)}/discounts`, {
       method: "POST",
@@ -148,7 +157,7 @@ export async function createPaddleDiscount(
 /** Turns a Paddle discount on or off. Archived codes stop working in every checkout. */
 export async function setPaddleDiscountActive(env: Env, discountId: string | null, active: boolean): Promise<boolean> {
   if (!discountId || !env.PADDLE_API_KEY) return true;
-  if (!isSandboxPaddle(env)) return false;
+  if (!paddleAllowed(env)) return false;
   try {
     const response = await fetch(`${paddleBase(env)}/discounts/${encodeURIComponent(discountId)}`, {
       method: "PATCH",
@@ -237,12 +246,12 @@ export type CancelResult = "canceled" | "skipped" | "failed";
 /**
  * Cancels a subscription immediately, used before an account is erased so nobody is
  * billed for a deleted account. Without an API key (tests, local) there is nothing to
- * cancel. Live hosts stay refused like the rest of this sandbox-only build.
+ * cancel. Live Paddle only with PADDLE_LIVE, like the rest of this file.
  */
 export async function cancelSubscription(env: Env, subscriptionId: string | null): Promise<CancelResult> {
   if (!subscriptionId) return "skipped";
   if (!env.PADDLE_API_KEY) return "skipped";
-  if (!isSandboxPaddle(env)) return "failed";
+  if (!paddleAllowed(env)) return "failed";
   try {
     const response = await fetch(`${paddleBase(env)}/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
       method: "POST",
@@ -265,12 +274,12 @@ export type RefundResult =
 /**
  * Asks Paddle to refund the latest completed payment of a subscription in full.
  * Paddle may hold the refund for its own approval; the returned status says so.
- * Sandbox only, like the rest of this build.
+ * Live Paddle only with PADDLE_LIVE, like the rest of this file.
  */
 export async function refundLatest(env: Env, subscriptionId: string | null, reason: string): Promise<RefundResult> {
   if (!subscriptionId) return { ok: false, reason: "no_subscription" };
   if (!env.PADDLE_API_KEY) return { ok: false, reason: "not_configured" };
-  if (!isSandboxPaddle(env)) return { ok: false, reason: "live_refused" };
+  if (!paddleAllowed(env)) return { ok: false, reason: "live_refused" };
   const headers = { Authorization: `Bearer ${env.PADDLE_API_KEY}`, "Content-Type": "application/json" };
   try {
     const query = new URLSearchParams({ subscription_id: subscriptionId, status: "completed", order_by: "billed_at[DESC]", per_page: "1" });

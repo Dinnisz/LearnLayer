@@ -14,6 +14,8 @@ export default defineWorkersConfig({
             OPENROUTER_API_KEY: "test-openrouter-key",
             RESEND_FROM: "LearnLayer <hello@example.com>",
             PADDLE_WEBHOOK_SECRET: "test-webhook-secret",
+            // wrangler.toml now names live Paddle for production; the tests run against the sandbox.
+            PADDLE_API_BASE: "https://sandbox-api.paddle.com",
             PADDLE_PRICE_PRO_MONTHLY: "pri_pro_test",
             PAID_MONTHLY_CENTS: "2000",
             // The yearly Plus price stays closed here so the refusal path is still covered.

@@ -8,6 +8,8 @@ export interface Env {
   PADDLE_API_KEY?: string;
   PADDLE_WEBHOOK_SECRET?: string;
   PADDLE_API_BASE?: string;
+  /** "1" lets the server use live Paddle (real payments). Anything else: sandbox only. */
+  PADDLE_LIVE?: string;
   /** EUR / EU tax-inclusive (tax_mode internal). */
   PADDLE_PRICE_MONTHLY?: string;
   PADDLE_PRICE_YEARLY?: string;
