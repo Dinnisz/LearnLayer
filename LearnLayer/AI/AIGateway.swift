@@ -19,8 +19,8 @@ struct AITransport: Sendable, Equatable {
 /// Where a model or speech call goes. Evaluations keep the Keychain key and talk to OpenRouter.
 /// A signed-in copy of the app talks to the LearnLayer API, which holds the key.
 enum AIGateway {
-    static let productionBase = URL(string: "https://api.learnlayer.app")!
-    static let productionSite = URL(string: "https://learnlayer.app")!
+    static let productionBase = URL(string: "https://api.getlearnlayer.com")!
+    static let productionSite = URL(string: "https://getlearnlayer.com")!
     static let chatPath = "/v1/chat/completions"
     static let speechPath = "/v1/audio/speech"
     static let localKeyFlags: Set<String> = [

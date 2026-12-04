@@ -14,7 +14,7 @@ import Testing
     }
 
     @Test func loginURLCarriesTheChallengeAndTheAppCallback() {
-        let site = URL(string: "https://learnlayer.app")!
+        let site = URL(string: "https://getlearnlayer.com")!
         let url = AppLogin.loginURL(site: site, verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", state: "app-state-value-1")
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         #expect(url.path == "/login")
@@ -36,6 +36,6 @@ import Testing
     @Test func billingSuccessOpensThePlanPage() {
         #expect(AppLogin.isBillingSuccess(URL(string: "learnlayer://billing/success")!))
         #expect(!AppLogin.isBillingSuccess(URL(string: "learnlayer://billing/other")!))
-        #expect(!AppLogin.isBillingSuccess(URL(string: "https://learnlayer.app/checkout/success")!))
+        #expect(!AppLogin.isBillingSuccess(URL(string: "https://getlearnlayer.com/checkout/success")!))
     }
 }

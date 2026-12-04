@@ -47,7 +47,7 @@ O script mostra o tamanho e o SHA-256 dos dois. `build/` está no `.gitignore`.
 
 - Sobe `MARKETING_VERSION` (ex.: 1.2) e `CURRENT_PROJECT_VERSION` (número inteiro, sempre a subir) no target LearnLayer. O Sparkle compara o `CURRENT_PROJECT_VERSION`.
 - Faz commit de tudo: o script recusa correr com alterações por guardar (`--allow-dirty` ignora isto).
-- A build Release fala com `https://api.learnlayer.app` (`AIGateway.productionBase`). Enquanto esse domínio não existir, uma build Release instalada não consegue pedir explicações. Muda o endereço no código, ou compra o domínio, antes de dar o DMG a alguém.
+- A build Release fala com `https://api.getlearnlayer.com` (`AIGateway.productionBase`). Enquanto esse domínio não existir, uma build Release instalada não consegue pedir explicações. Muda o endereço no código, ou compra o domínio, antes de dar o DMG a alguém.
 - Abre o DMG num Mac que nunca teve a app (ou numa conta de utilizador nova) e confirma que abre sem avisos.
 
 ## Problemas comuns
@@ -73,8 +73,8 @@ O atualizador fica **desligado** até haver uma chave pública em `Config/Docume
    ```
 
    Copia a chave pública que o comando mostra para `SUPublicEDKey` em `Config/DocumentTypes.plist` e faz commit. **Guarda uma cópia da chave privada** (o mesmo comando com `-x ficheiro` exporta-a) num sítio seguro, fora do repositório. Sem ela não consegues publicar mais atualizações para quem já tem a app.
-3. No Cloudflare, cria um bucket R2 `learnlayer-downloads` e liga-lhe o domínio público `downloads.learnlayer.app` (R2 › o bucket › Settings › Custom Domains). É daqui que vêm o DMG, os zips das atualizações e o `appcast.xml`. Se escolheres outro endereço, muda `SUFeedURL` em `Config/DocumentTypes.plist` antes da primeira versão, porque as cópias instaladas procuram sempre esse endereço.
-4. No `backend/wrangler.toml`, `DOWNLOAD_URL = "https://downloads.learnlayer.app/LearnLayer.dmg"`. A página /download passa a mostrar o botão.
+3. No Cloudflare, cria um bucket R2 `learnlayer-downloads` e liga-lhe o domínio público `downloads.getlearnlayer.com` (R2 › o bucket › Settings › Custom Domains). É daqui que vêm o DMG, os zips das atualizações e o `appcast.xml`. Se escolheres outro endereço, muda `SUFeedURL` em `Config/DocumentTypes.plist` antes da primeira versão, porque as cópias instaladas procuram sempre esse endereço.
+4. No `backend/wrangler.toml`, `DOWNLOAD_URL = "https://downloads.getlearnlayer.com/LearnLayer.dmg"`. A página /download passa a mostrar o botão.
 
 ### Em cada versão
 

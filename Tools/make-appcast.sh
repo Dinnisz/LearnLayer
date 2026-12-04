@@ -4,11 +4,11 @@
 # keychain (Tools/RELEASE.md). Uploading is a separate, manual step: this script prints the commands.
 #
 # Usage: Tools/make-appcast.sh [download-prefix]
-#   download-prefix  where the zips and appcast.xml are served (default https://downloads.learnlayer.app/)
+#   download-prefix  where the zips and appcast.xml are served (default https://downloads.getlearnlayer.com/)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PREFIX="${1:-https://downloads.learnlayer.app/}"
+PREFIX="${1:-https://downloads.getlearnlayer.com/}"
 [[ "$PREFIX" == https://* ]] || { echo "error: the download prefix must be https" >&2; exit 1; }
 [[ "$PREFIX" == */ ]] || PREFIX="$PREFIX/"
 OUT_DIR="${OUT_DIR:-$ROOT/build/release}"

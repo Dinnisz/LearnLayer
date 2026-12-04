@@ -15,7 +15,7 @@ nonisolated final class ScriptedURLProtocol: URLProtocol, @unchecked Sendable {
         Self.lastRequest = request
         let (status, data) = Self.responder?(request) ?? (500, Data(#"{"error":{"code":"script","message":""}}"#.utf8))
         let response = HTTPURLResponse(
-            url: request.url ?? URL(string: "https://api.learnlayer.app")!,
+            url: request.url ?? URL(string: "https://api.getlearnlayer.com")!,
             statusCode: status,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
@@ -100,8 +100,8 @@ struct AIGatewayTests {
         #expect(AIGateway.siteBase(environment: ["LEARNLAYER_SITE_BASE": "not a url"]) == AIGateway.productionSite)
         let local = AIGateway.sitePage("/checkout", query: ["interval": "month"], environment: ["LEARNLAYER_SITE_BASE": "http://127.0.0.1:8787"])
         #expect(local.absoluteString == "http://127.0.0.1:8787/checkout?interval=month")
-        let account = AIGateway.sitePage("/account", environment: ["LEARNLAYER_SITE_BASE": "https://learnlayer.app/"])
-        #expect(account.absoluteString == "https://learnlayer.app/account")
+        let account = AIGateway.sitePage("/account", environment: ["LEARNLAYER_SITE_BASE": "https://getlearnlayer.com/"])
+        #expect(account.absoluteString == "https://getlearnlayer.com/account")
     }
 
     @Test func baseURLAndEndpoint() {

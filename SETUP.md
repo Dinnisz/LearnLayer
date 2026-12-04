@@ -2,7 +2,7 @@
 
 O código da API e a integração na app estão neste repositório. **Nada disto foi criado em contas reais:** não há deploy, não há DNS, não há projeto Neon, não há domínio na Resend, não há produto na Paddle e não foi gasto dinheiro. Os sítios abaixo são o que tens de abrir e clicar tu. Segredos ficam no Wrangler ou no Keychain, nunca no git. Não commits de `.dev.vars`, de chaves, nem de `.eval/`.
 
-A app continua a ser só para Mac. O endereço `https://api.learnlayer.app` no código é um marcador: até existir DNS, a app lê `LEARNLAYER_API_BASE`.
+A app continua a ser só para Mac. O endereço `https://api.getlearnlayer.com` no código é um marcador: até existir DNS, a app lê `LEARNLAYER_API_BASE`.
 
 ## O que já funciona no código
 
@@ -19,7 +19,7 @@ A app continua a ser só para Mac. O endereço `https://api.learnlayer.app` no c
 ## O que fica em esboço até teres as contas
 
 - Google e Apple no site: enquanto `GOOGLE_CLIENT_ID` ou `APPLE_SERVICES_ID` estiverem vazios, o botão correspondente responde 501 `not_configured` e volta a `/login?error=not_configured`. Não rebenta o Worker. `POST /v1/auth/apple` com corpo vazio continua 501, como o teste antigo.
-- O domínio real ainda não existe. Marcadores: API `https://api.learnlayer.app` (`LEARNLAYER_API_BASE`), site `https://learnlayer.app` (`LEARNLAYER_SITE_BASE` e `SITE_ORIGIN`). O Worker de teste que já existe é `https://learnlayer-api-test.dinnisz.workers.dev` — este trabalho não fez deploy nem DNS.
+- O domínio real ainda não existe. Marcadores: API `https://api.getlearnlayer.com` (`LEARNLAYER_API_BASE`), site `https://getlearnlayer.com` (`LEARNLAYER_SITE_BASE` e `SITE_ORIGIN`). O Worker de teste que já existe é `https://learnlayer-api-test.dinnisz.workers.dev` — este trabalho não fez deploy nem DNS.
 - Os cartões da página inicial são os planos reais: Grátis (8 por dia, 40 por mês) e Pago a 20 €/mês (150 por dia, 2 000 por mês). O anual diz «em breve», sem número. O botão pago mensal vai a `/pricing`, que abre o checkout sandbox. O anual continua fechado.
 - Checkout anual: 409 `yearly_unpriced` até existirem o preço em cêntimos e o price id da Paddle.
 - Checkout real: só aparece quando `PADDLE_API_KEY` e `PADDLE_PRICE_MONTHLY` estão definidos e o anfitrião é `sandbox-api.paddle.com`.
@@ -136,10 +136,10 @@ Na app, até haver DNS (esquema do Xcode, ou o ambiente do processo):
 
 ```bash
 LEARNLAYER_API_BASE='https://learnlayer-api-test.dinnisz.workers.dev'
-LEARNLAYER_SITE_BASE='https://learnlayer.app'
+LEARNLAYER_SITE_BASE='https://getlearnlayer.com'
 ```
 
-`LEARNLAYER_API_BASE` vazio aponta para `https://api.learnlayer.app`. `LEARNLAYER_SITE_BASE` vazio aponta para `https://learnlayer.app`. Nenhum dos dois existe ainda. Quando o site e a API forem o mesmo Worker, os dois URLs são a mesma origem (o cookie de sessão não atravessa origens). O Worker de teste acima é só a API, até o site ser publicado no mesmo sítio.
+`LEARNLAYER_API_BASE` vazio aponta para `https://api.getlearnlayer.com`. `LEARNLAYER_SITE_BASE` vazio aponta para `https://getlearnlayer.com`. Nenhum dos dois existe ainda. Quando o site e a API forem o mesmo Worker, os dois URLs são a mesma origem (o cookie de sessão não atravessa origens). O Worker de teste acima é só a API, até o site ser publicado no mesmo sítio.
 
 ## 7. Apple Developer (assinatura e notarização)
 

@@ -5,12 +5,12 @@ import Testing
 /// never offers an update it can't verify.
 struct SoftwareUpdaterTests {
     @Test func needsHTTPSFeedAndKey() {
-        let feed = "https://downloads.learnlayer.app/appcast.xml"
+        let feed = "https://downloads.getlearnlayer.com/appcast.xml"
         #expect(SoftwareUpdater.isConfigured(["SUFeedURL": feed, "SUPublicEDKey": "pBfV2q0B3yA="]))
         #expect(!SoftwareUpdater.isConfigured(["SUFeedURL": feed, "SUPublicEDKey": ""]))
         #expect(!SoftwareUpdater.isConfigured(["SUFeedURL": feed, "SUPublicEDKey": "  "]))
         #expect(!SoftwareUpdater.isConfigured(["SUFeedURL": feed]))
-        #expect(!SoftwareUpdater.isConfigured(["SUFeedURL": "http://downloads.learnlayer.app/appcast.xml", "SUPublicEDKey": "k"]))
+        #expect(!SoftwareUpdater.isConfigured(["SUFeedURL": "http://downloads.getlearnlayer.com/appcast.xml", "SUPublicEDKey": "k"]))
         #expect(!SoftwareUpdater.isConfigured(["SUFeedURL": "not a url", "SUPublicEDKey": "k"]))
         #expect(!SoftwareUpdater.isConfigured([:]))
     }

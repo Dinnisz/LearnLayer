@@ -25,7 +25,7 @@ const stampScripts = {
 
 // Static site: pt-PT at `/`, English at `/en/`. No automatic redirect between them.
 export default defineConfig({
-  site: 'https://learnlayer.app',
+  site: 'https://getlearnlayer.com',
   output: 'static',
   integrations: [stampScripts],
   trailingSlash: 'ignore',

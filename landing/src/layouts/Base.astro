@@ -17,7 +17,7 @@ interface Props {
 
 const { locale, title, description, path, altPath } = Astro.props;
 const dict = useDict(locale);
-const site = Astro.site ?? new URL('https://learnlayer.app');
+const site = Astro.site ?? new URL('https://getlearnlayer.com');
 const ptPath = locale === 'pt' ? path : altPath;
 const enPath = locale === 'en' ? path : altPath;
 ---
