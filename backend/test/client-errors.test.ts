@@ -30,13 +30,13 @@ describe("client error reports", () => {
 describe("scrub", () => {
   it("drops emails, URL queries, home paths and long numbers", () => {
     const text = scrub(
-      "failed for ana@escola.pt at https://api.learnlayer.app/v1/x?token=abc in C:\\Users\\ana\\exame.pdf and /Users/ana/Docs/a.pdf code 1234567",
+      "failed for ana@escola.pt at https://api.getlearnlayer.com/v1/x?token=abc in C:\\Users\\ana\\exame.pdf and /Users/ana/Docs/a.pdf code 1234567",
       300,
     );
     expect(text).not.toContain("ana");
     expect(text).not.toContain("token");
     expect(text).not.toContain("1234567");
-    expect(text).toContain("https://api.learnlayer.app/v1/x");
+    expect(text).toContain("https://api.getlearnlayer.com/v1/x");
   });
 
   it("cuts to the given length", () => {

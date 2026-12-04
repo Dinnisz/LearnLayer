@@ -1,4 +1,4 @@
-// Where the installers live. The one place to change when they move (for example to learnlayer.app/download/...).
+// Where the installers live. The one place to change when they move (for example to getlearnlayer.com/download/...).
 //
 // Today: the latest GitHub release of Dinnisz/learnlayer-windows, built by its .github/workflows/release.yml.
 // The file names never change between versions, so "latest/download/<file>" always serves the newest build.
