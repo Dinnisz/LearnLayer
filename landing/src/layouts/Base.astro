@@ -33,7 +33,9 @@ const enPath = locale === 'en' ? path : altPath;
     <link rel="alternate" hreflang="pt-PT" href={new URL(ptPath, site)} />
     <link rel="alternate" hreflang="en" href={new URL(enPath, site)} />
     <link rel="alternate" hreflang="x-default" href={new URL(ptPath, site)} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#faf8f4" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="LearnLayer" />
@@ -41,7 +43,12 @@ const enPath = locale === 'en' ? path : altPath;
     <meta property="og:description" content={description} />
     <meta property="og:url" content={new URL(path, site)} />
     <meta property="og:locale" content={dict.meta.ogLocale} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content={new URL('/og-image.png', site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="LearnLayer" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={new URL('/og-image.png', site)} />
     <script is:inline>
       // Which download to offer (src/components/DownloadCta.astro). Before the first paint so the button doesn't jump.
       // ?os=windows|mac|mobile forces one, for checking. Unknown systems get no value and see both options.
