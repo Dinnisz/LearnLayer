@@ -161,7 +161,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A1B2C3D4E5F60718293A4B01 /* XCRemoteSwiftPackageReference "SwiftMath" */,
-				D7E8F90A1B2C3D4E5F607101 /* XCRemoteSwiftPackageReference "onnxruntime-swift-package-manager" */,
+				D7E8F90A1B2C3D4E5F607101 /* XCLocalSwiftPackageReference "Vendor/onnxruntime-swift-package-manager" */,
 				E1F2A3B4C5D6E7F801234501 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -500,6 +500,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		D7E8F90A1B2C3D4E5F607101 /* XCLocalSwiftPackageReference "Vendor/onnxruntime-swift-package-manager" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "Vendor/onnxruntime-swift-package-manager";
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		A1B2C3D4E5F60718293A4B01 /* XCRemoteSwiftPackageReference "SwiftMath" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -507,14 +514,6 @@
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 1.7.3;
-			};
-		};
-		D7E8F90A1B2C3D4E5F607101 /* XCRemoteSwiftPackageReference "onnxruntime-swift-package-manager" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/microsoft/onnxruntime-swift-package-manager";
-			requirement = {
-				kind = exactVersion;
-				version = 1.19.2;
 			};
 		};
 		E1F2A3B4C5D6E7F801234501 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
@@ -535,7 +534,7 @@
 		};
 		D7E8F90A1B2C3D4E5F607102 /* onnxruntime */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = D7E8F90A1B2C3D4E5F607101 /* XCRemoteSwiftPackageReference "onnxruntime-swift-package-manager" */;
+			package = D7E8F90A1B2C3D4E5F607101 /* XCLocalSwiftPackageReference "Vendor/onnxruntime-swift-package-manager" */;
 			productName = onnxruntime;
 		};
 		E1F2A3B4C5D6E7F801234502 /* Sparkle */ = {
