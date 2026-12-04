@@ -347,8 +347,7 @@
     "checkoutSuccess": "/checkout/success/"
   },
   "legal": {
-    "draft": "Rascunho: os campos entre parênteses retos ainda têm de ser preenchidos e o texto revisto antes de publicar.",
-    "updated": "Última atualização: 4 de dezembro de 2026",
+        "updated": "Última atualização: 4 de dezembro de 2026",
     "back": "Voltar à página inicial",
     "privacy": {
       "title": "Política de privacidade",
@@ -357,7 +356,7 @@
         {
           "h": "Quem é o responsável",
           "p": [
-            "O responsável pelo tratamento dos teus dados é [NOME COMPLETO OU EMPRESA], NIF [NIF], com morada em [MORADA]. Para qualquer pedido sobre os teus dados, escreve para [EMAIL DE CONTACTO].",
+            "O responsável pelo tratamento dos teus dados é Dinis Gouveia dos Santos (empresário em nome individual). Para qualquer pedido sobre os teus dados, escreve para <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a>.",
             "O LearnLayer é uma app de estudo para Windows e Mac. Os teus PDFs ficam no teu computador. Não vendemos dados, não mostramos publicidade e não criamos perfis para fins comerciais."
           ]
         },
@@ -384,12 +383,12 @@
           "p": [
             "Usamos estes fornecedores (subcontratantes), cada um só para a sua parte:",
             "<strong>Cloudflare</strong>: alojamento do site e do servidor da app.",
-            "<strong>Neon</strong>: base de dados das contas, na região [REGIÃO DA BASE DE DADOS].",
+            "<strong>Neon</strong>: base de dados das contas, na região União Europeia (Frankfurt, Alemanha).",
             "<strong>Resend</strong>: envio do email com o código de entrada.",
             "<strong>Paddle</strong>: pagamentos. A Paddle é o revendedor oficial (Merchant of Record) e é responsável pelos dados de faturação que recolhe.",
             "<strong>OpenRouter</strong>: encaminha os pedidos de IA para o modelo escolhido. Os modelos são da <strong>Anthropic</strong> (Claude) e da <strong>Google</strong> (Gemini). A voz do tutor é gerada pela <strong>ElevenLabs</strong>, através da OpenRouter.",
             "<strong>Google</strong> e <strong>Apple</strong>: só se escolheres entrar com essas contas.",
-            "[CONFIRMAR: período durante o qual a OpenRouter e cada fornecedor de modelos podem guardar os pedidos, e se os usam para treino.] Escolhemos fornecedores que não usam os pedidos para treinar modelos."
+            "A OpenRouter não guarda o conteúdo dos pedidos (o registo de pedidos está desligado na nossa conta) e não os usa para treino. Guarda só dados técnicos, como o número de tokens e o tempo de resposta. Cada fornecedor de modelos tem a sua própria política, e alguns podem guardar os pedidos durante um período curto para prevenir abusos."
           ]
         },
         {
@@ -416,7 +415,7 @@
         {
           "h": "Os teus direitos",
           "p": [
-            "Podes pedir acesso aos teus dados, a sua retificação ou apagamento, a limitação ou oposição ao tratamento, e uma cópia num ficheiro (portabilidade). Podes também retirar um consentimento a qualquer momento. Apagas a conta diretamente na página Conta. Para o resto, escreve para [EMAIL DE CONTACTO] a partir do email da conta. Respondemos no prazo de um mês.",
+            "Podes pedir acesso aos teus dados, a sua retificação ou apagamento, a limitação ou oposição ao tratamento, e uma cópia num ficheiro (portabilidade). Podes também retirar um consentimento a qualquer momento. Apagas a conta diretamente na página Conta. Para o resto, escreve para <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a> a partir do email da conta. Respondemos no prazo de um mês.",
             "Podes apresentar reclamação à Comissão Nacional de Proteção de Dados (<a href=\"https://www.cnpd.pt/\" rel=\"noopener\">cnpd.pt</a>)."
           ]
         },
@@ -441,7 +440,7 @@
         {
           "h": "Quem somos",
           "p": [
-            "O LearnLayer é uma app de estudo para Windows e Mac, disponibilizada por [NOME COMPLETO OU EMPRESA], NIF [NIF], com morada em [MORADA]. Contacto: [EMAIL DE CONTACTO].",
+            "O LearnLayer é uma app de estudo para Windows e Mac, disponibilizada por Dinis Gouveia dos Santos (empresário em nome individual). Contacto: <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a>.",
             "Ao criar conta ou usar a app, aceitas estes termos. Se não concordares, não uses o serviço."
           ]
         },
@@ -466,7 +465,7 @@
           "h": "Direito de livre resolução (14 dias)",
           "p": [
             "Se és consumidor, tens 14 dias a contar da compra para desistir sem dares qualquer motivo. Como o serviço começa logo, ao pagar pedes que comece de imediato. Mesmo assim, se desistires nos 14 dias seguintes à primeira compra de uma subscrição, devolvemos o valor total.",
-            "Para desistir, escreve para [EMAIL DE CONTACTO] ou pede o reembolso em <a href=\"https://paddle.net\" rel=\"noopener\">paddle.net</a>, a partir do email usado na compra. O reembolso é feito pela Paddle, pelo mesmo meio de pagamento, até 14 dias depois do pedido."
+            "Para desistir, escreve para <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a> ou pede o reembolso em <a href=\"https://paddle.net\" rel=\"noopener\">paddle.net</a>, a partir do email usado na compra. O reembolso é feito pela Paddle, pelo mesmo meio de pagamento, até 14 dias depois do pedido."
           ]
         },
         {

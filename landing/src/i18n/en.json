@@ -347,8 +347,7 @@
     "checkoutSuccess": "/en/checkout/success/"
   },
   "legal": {
-    "draft": "Draft: the fields in square brackets still need filling in, and the text needs a review before it goes live.",
-    "updated": "Last updated: 4 December 2026",
+        "updated": "Last updated: 4 December 2026",
     "back": "Back to the home page",
     "privacy": {
       "title": "Privacy policy",
@@ -357,7 +356,7 @@
         {
           "h": "Who is responsible",
           "p": [
-            "The controller of your data is [FULL NAME OR COMPANY], tax number [NIF], of [ADDRESS]. For any request about your data, write to [CONTACT EMAIL].",
+            "The controller of your data is Dinis Gouveia dos Santos (sole trader). For any request about your data, write to <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a>.",
             "LearnLayer is a study app for Windows and Mac. Your PDFs stay on your computer. We don't sell data, show ads or build profiles for commercial purposes."
           ]
         },
@@ -384,12 +383,12 @@
           "p": [
             "We use these providers (processors), each for its own part only:",
             "<strong>Cloudflare</strong>: hosting for the site and the app's server.",
-            "<strong>Neon</strong>: the account database, in the [DATABASE REGION] region.",
+            "<strong>Neon</strong>: the account database, in the European Union (Frankfurt, Germany) region.",
             "<strong>Resend</strong>: sending the email with your sign-in code.",
             "<strong>Paddle</strong>: payments. Paddle is the Merchant of Record and is responsible for the billing data it collects.",
             "<strong>OpenRouter</strong>: routes AI requests to the chosen model. The models are from <strong>Anthropic</strong> (Claude) and <strong>Google</strong> (Gemini). The tutor's voice is made by <strong>ElevenLabs</strong>, through OpenRouter.",
             "<strong>Google</strong> and <strong>Apple</strong>: only if you choose to sign in with them.",
-            "[CONFIRM: how long OpenRouter and each model provider may keep requests, and whether they use them for training.] We choose providers that don't train models on requests."
+            "OpenRouter does not keep the content of requests (request logging is off on our account) and does not use them for training. It keeps only technical data, such as token counts and response time. Each model provider has its own policy, and some may keep requests for a short time to prevent abuse."
           ]
         },
         {
@@ -416,7 +415,7 @@
         {
           "h": "Your rights",
           "p": [
-            "You can ask to access, correct or erase your data, to restrict or object to its use, and for a copy in a file (portability). You can also withdraw a consent at any time. You delete your account yourself on the Account page. For everything else, write to [CONTACT EMAIL] from your account's email. We reply within one month.",
+            "You can ask to access, correct or erase your data, to restrict or object to its use, and for a copy in a file (portability). You can also withdraw a consent at any time. You delete your account yourself on the Account page. For everything else, write to <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a> from your account's email. We reply within one month.",
             "You can also complain to the Portuguese data protection authority, the CNPD (<a href=\"https://www.cnpd.pt/\" rel=\"noopener\">cnpd.pt</a>)."
           ]
         },
@@ -441,7 +440,7 @@
         {
           "h": "Who we are",
           "p": [
-            "LearnLayer is a study app for Windows and Mac, provided by [FULL NAME OR COMPANY], tax number [NIF], of [ADDRESS]. Contact: [CONTACT EMAIL].",
+            "LearnLayer is a study app for Windows and Mac, provided by Dinis Gouveia dos Santos (sole trader). Contact: <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a>.",
             "By creating an account or using the app, you accept these terms. If you don't agree, don't use the service."
           ]
         },
@@ -466,7 +465,7 @@
           "h": "Right of withdrawal (14 days)",
           "p": [
             "If you are a consumer, you have 14 days from purchase to withdraw without giving a reason. Because the service starts straight away, paying means you ask for it to start immediately. Even so, if you withdraw within 14 days of your first purchase of a subscription, we refund the full amount.",
-            "To withdraw, write to [CONTACT EMAIL] or request a refund at <a href=\"https://paddle.net\" rel=\"noopener\">paddle.net</a> from the email you paid with. Paddle refunds you by the same payment method within 14 days of the request."
+            "To withdraw, write to <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a> or request a refund at <a href=\"https://paddle.net\" rel=\"noopener\">paddle.net</a> from the email you paid with. Paddle refunds you by the same payment method within 14 days of the request."
           ]
         },
         {
