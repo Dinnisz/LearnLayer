@@ -15,6 +15,7 @@ import {
 } from "./crypto";
 import { clearFlagsCache, postGate } from "./gate";
 import { registerAdminRoutes } from "./admin";
+import { registerClientErrorRoutes } from "./clientErrors";
 import { normalizeCode, registerGrowthRoutes } from "./growth";
 import { checkCostAlerts, testOutbox } from "./alerts";
 import { alert, emailDomain, log } from "./log";
@@ -399,6 +400,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
   registerProdRoutes(app, { openAccount, fail, readJson });
   registerAdminRoutes(app, { openAccount, fail, readJson });
   registerGrowthRoutes(app, { openAccount, fail, readJson });
+  registerClientErrorRoutes(app, { fail, readJson });
 
   app.post("/v1/test/reset", async (c) => {
     if (c.env.ENVIRONMENT !== "test") return c.notFound();
