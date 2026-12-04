@@ -9,8 +9,16 @@ name: Release
 #   https://github.com/Dinnisz/learnlayer-windows/releases/latest/download/LearnLayer-Windows-Setup.exe
 #   https://github.com/Dinnisz/learnlayer-windows/releases/latest/download/LearnLayer-Mac.dmg
 #
-# Not yet signed: Windows shows SmartScreen («O Windows protegeu o PC») and the Mac app is only ad-hoc signed, so
-# macOS asks to allow it in Privacy & Security the first time. Signing needs Dinis's certificates (docs/PARA-O-DINIS.md).
+# Each of these turns itself on when its settings exist in the repository (Settings › Secrets and variables › Actions),
+# and is skipped otherwise, so the release still builds without them (docs/LANCAMENTO.md):
+#   - Automatic updates: variable LEARNLAYER_UPDATER_PUBKEY, secrets TAURI_SIGNING_PRIVATE_KEY and
+#     TAURI_SIGNING_PRIVATE_KEY_PASSWORD (scripts/setup-updater-keys.sh sets all three). The release then also carries
+#     the signed update packages and latest.json, which installed apps read from releases/latest/download/latest.json.
+#   - Mac signing and notarization: secrets APPLE_CERTIFICATE (the Developer ID Application .p12, base64),
+#     APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD (app-specific) and APPLE_TEAM_ID.
+#     Without them the app is only ad-hoc signed and macOS asks to allow it in Privacy & Security the first time.
+#   - Windows signing with Azure Trusted Signing: secrets AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT,
+#     AZURE_SIGNING_PROFILE, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID. Without them SmartScreen warns.
 #
 # Until api.learnlayer.app exists, the builds talk to the server in the repository variable LEARNLAYER_BUILD_API_BASE
 # (and LEARNLAYER_BUILD_SITE_BASE), or to the test server when the variable is not set (src-tauri/src/config.rs).
@@ -26,10 +34,21 @@ permissions:
 env:
   LEARNLAYER_BUILD_API_BASE: ${{ vars.LEARNLAYER_BUILD_API_BASE || 'https://learnlayer-api-test.dinnisz.workers.dev' }}
   LEARNLAYER_BUILD_SITE_BASE: ${{ vars.LEARNLAYER_BUILD_SITE_BASE || 'https://learnlayer-api-test.dinnisz.workers.dev' }}
+  UPDATER_PUBKEY: ${{ vars.LEARNLAYER_UPDATER_PUBKEY }}
+  UPDATER_ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
 
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+      AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+      AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,26 +65,58 @@ jobs:
         with:
           workspaces: src-tauri
 
+      - name: Signing tool (only with the Azure settings)
+        if: ${{ env.AZURE_SIGNING_ENDPOINT != '' }}
+        run: cargo install trusted-signing-cli --locked
+
       - name: Build the NSIS installer
-        run: npx tauri build --bundles nsis
+        shell: pwsh
+        run: |
+          $configs = @()
+          New-Item -ItemType Directory -Force out | Out-Null
+          if ($env:UPDATER_PUBKEY) {
+            if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "LEARNLAYER_UPDATER_PUBKEY is set but the TAURI_SIGNING_PRIVATE_KEY secret is not." }
+            node scripts/updater-config.mjs "$env:RUNNER_TEMP/updater.conf.json"
+            if ($LASTEXITCODE -ne 0) { throw "updater-config failed." }
+            $configs += "--config", "$env:RUNNER_TEMP/updater.conf.json"
+            Write-Host "Automatic updates: on"
+          } else {
+            Write-Host "Automatic updates: off"
+          }
+          if ($env:AZURE_SIGNING_ENDPOINT -and $env:AZURE_SIGNING_ACCOUNT -and $env:AZURE_SIGNING_PROFILE) {
+            $sign = "trusted-signing-cli -e $($env:AZURE_SIGNING_ENDPOINT) -a $($env:AZURE_SIGNING_ACCOUNT) -c $($env:AZURE_SIGNING_PROFILE) -d LearnLayer %1"
+            [IO.File]::WriteAllText("$env:RUNNER_TEMP/signing.conf.json", (@{ bundle = @{ windows = @{ signCommand = $sign } } } | ConvertTo-Json -Depth 5))
+            $configs += "--config", "$env:RUNNER_TEMP/signing.conf.json"
+            Set-Content out/signed-windows "yes"
+            Write-Host "Code signing: Azure Trusted Signing"
+          } else {
+            Write-Host "Code signing: off"
+          }
+          npx tauri build --bundles nsis @configs
+          if ($LASTEXITCODE -ne 0) { throw "tauri build failed." }
 
       - name: Give it a stable name
         shell: pwsh
         run: |
           $installer = Get-ChildItem src-tauri/target/release/bundle/nsis -Filter "*-setup.exe" | Select-Object -First 1
           if (-not $installer) { throw "No installer was built." }
-          New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item $installer.FullName out/LearnLayer-Windows-Setup.exe
+          $signature = "$($installer.FullName).sig"
+          if (Test-Path $signature) { Copy-Item $signature out/LearnLayer-Windows-Setup.exe.sig }
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: out/LearnLayer-Windows-Setup.exe
+          path: out/
           if-no-files-found: error
 
   macos:
     # Apple Silicon runner: the disk image is for M1 and later.
     runs-on: macos-latest
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      HAS_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -82,23 +133,58 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Build the disk image
+      - name: Build the app and the disk image
         env:
-          # Ad-hoc signature: without any signature Apple Silicon reports the app as damaged.
-          APPLE_SIGNING_IDENTITY: "-"
-        run: npx tauri build --bundles dmg
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DEVELOPER_ID: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          configs=()
+          if [[ -n "$UPDATER_PUBKEY" ]]; then
+            if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+              echo "LEARNLAYER_UPDATER_PUBKEY is set but the TAURI_SIGNING_PRIVATE_KEY secret is not." >&2
+              exit 1
+            fi
+            node scripts/updater-config.mjs "$RUNNER_TEMP/updater.conf.json"
+            configs+=(--config "$RUNNER_TEMP/updater.conf.json")
+            echo "Automatic updates: on"
+          else
+            echo "Automatic updates: off"
+          fi
+          if [[ "$HAS_APPLE_CERTIFICATE" == "true" ]]; then
+            # Tauri imports APPLE_CERTIFICATE into a temporary keychain, signs with the Developer ID and, with
+            # APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID, notarizes and staples the app.
+            export APPLE_SIGNING_IDENTITY="$DEVELOPER_ID"
+            echo yes > out/signed-mac
+            echo "Code signing: Developer ID, notarized"
+          else
+            # Ad-hoc signature: without any signature Apple Silicon reports the app as damaged.
+            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+            export APPLE_SIGNING_IDENTITY="-"
+            echo "Code signing: ad-hoc"
+          fi
+          npx tauri build --bundles app,dmg ${configs[@]+"${configs[@]}"}
 
       - name: Give it a stable name
         run: |
           set -euo pipefail
           dmg=$(ls src-tauri/target/release/bundle/dmg/*.dmg | head -n 1)
-          mkdir -p out
           cp "$dmg" out/LearnLayer-Mac.dmg
+          package=$(ls src-tauri/target/release/bundle/macos/*.app.tar.gz 2>/dev/null | head -n 1 || true)
+          if [[ -n "$package" && -f "$package.sig" ]]; then
+            cp "$package" out/LearnLayer-Mac.app.tar.gz
+            cp "$package.sig" out/LearnLayer-Mac.app.tar.gz.sig
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: macos
-          path: out/LearnLayer-Mac.dmg
+          path: out/
           if-no-files-found: error
 
   # Publishes what was built: the Mac runners are sometimes not available for a while, and the Windows installer
@@ -127,22 +213,42 @@ jobs:
           else
             TAG="v$(jq -r .version src-tauri/tauri.conf.json)"
           fi
-          cat > notes.md <<'NOTES'
-          LearnLayer para Windows e Mac.
+          exists=false
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exists=true; fi
 
-          - **Windows 10/11 (64 bits):** `LearnLayer-Windows-Setup.exe`. Ainda sem assinatura: se aparecer «O Windows protegeu o PC», carrega em «Mais informações» › «Executar mesmo assim».
-          - **Mac com Apple Silicon (M1 ou mais recente), macOS 13 ou mais recente:** `LearnLayer-Mac.dmg`. Ainda sem notarização: na primeira vez, abre Definições do Sistema › Privacidade e Segurança e carrega em «Abrir mesmo assim».
-          NOTES
+          # The update manifest: this run's signed packages, plus the other system's from an earlier run of the same
+          # version, so a run that built only one system doesn't take the other's update away.
+          mkdir -p previous
+          if [[ "$exists" == true ]]; then
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir previous 2>/dev/null || true
+          fi
+          node scripts/latest-json.mjs out "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" \
+            "$(jq -r .version src-tauri/tauri.conf.json)" previous/latest.json out/latest.json
+
+          if [[ -f out/signed-windows ]]; then
+            windows_note="- **Windows 10/11 (64 bits):** \`LearnLayer-Windows-Setup.exe\`."
+          else
+            windows_note="- **Windows 10/11 (64 bits):** \`LearnLayer-Windows-Setup.exe\`. Ainda sem assinatura: se aparecer «O Windows protegeu o PC», carrega em «Mais informações» › «Executar mesmo assim»."
+          fi
+          if [[ -f out/signed-mac ]]; then
+            mac_note="- **Mac com Apple Silicon (M1 ou mais recente), macOS 13 ou mais recente:** \`LearnLayer-Mac.dmg\`."
+          else
+            mac_note="- **Mac com Apple Silicon (M1 ou mais recente), macOS 13 ou mais recente:** \`LearnLayer-Mac.dmg\`. Ainda sem notarização: na primeira vez, abre Definições do Sistema › Privacidade e Segurança e carrega em «Abrir mesmo assim»."
+          fi
+          printf 'LearnLayer para Windows e Mac.\n\n%s\n%s\n' "$windows_note" "$mac_note" > notes.md
+
           files=()
-          for f in out/LearnLayer-Windows-Setup.exe out/LearnLayer-Mac.dmg; do
-            [[ -f "$f" ]] && files+=("$f")
+          for f in out/LearnLayer-Windows-Setup.exe out/LearnLayer-Windows-Setup.exe.sig \
+                   out/LearnLayer-Mac.dmg out/LearnLayer-Mac.app.tar.gz out/LearnLayer-Mac.app.tar.gz.sig out/latest.json; do
+            if [[ -f "$f" ]]; then files+=("$f"); fi
           done
-          if [[ ${#files[@]} -eq 0 ]]; then
+          if [[ ! -f out/LearnLayer-Windows-Setup.exe && ! -f out/LearnLayer-Mac.dmg ]]; then
             echo "Nothing was built." >&2
             exit 1
           fi
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if [[ "$exists" == true ]]; then
             gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
           else
             gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "LearnLayer $TAG" --notes-file notes.md --latest

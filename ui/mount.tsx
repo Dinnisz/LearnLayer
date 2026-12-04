@@ -1,5 +1,6 @@
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { installErrorReporter } from "./errorReporter";
 import { LocalizationProvider, systemLanguage } from "./i18n";
 import { appConfig } from "./native";
 
@@ -14,6 +15,8 @@ function storedLanguage(): string | null {
 
 /** Every window starts the same way: ask the native side which platform this is, then draw. */
 export async function mount(content: ReactNode): Promise<void> {
+  // Uncaught errors go to the LearnLayer API in a release build (ui/errorReporter.ts).
+  void installErrorReporter();
   // Settings › General › Language, else the system's (the new one shows after a restart, as on the Mac).
   const language = systemLanguage(storedLanguage());
   document.documentElement.lang = language;

@@ -142,6 +142,14 @@ export function DataPane() {
           symbol="mic.fill"
           plain
         />
+        {/* Uncaught errors in a release build (ui/errorReporter.ts, core/ai/errorReport.ts). */}
+        <SettingsRow
+          title={t(
+            "If the app hits an unexpected error, a technical description goes to LearnLayer so it can be fixed: the message, where it happened, the version and the system. Never your questions or answers.",
+          )}
+          symbol="exclamationmark.triangle"
+          plain
+        />
         <SettingsRow title={t("Your PDFs never leave this Mac.")} symbol="lock.doc" plain />
       </SettingsGroup>
       <SettingsGroup header={t("About")}>

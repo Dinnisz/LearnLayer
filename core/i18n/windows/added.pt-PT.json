@@ -117,5 +117,6 @@
   "%lld of %lld credits used this month.": "%1$lld de %2$lld créditos usados este mês.",
   "Each week has a quarter of your monthly credits. What you don’t use is not carried over. One day can use up to %lld of them.": "Cada semana tem um quarto dos créditos do mês. O que não usares não passa para a semana seguinte. Num dia podes usar até %lld.",
   "You’ve reached today’s limit. More credits at %@; the rest of your week is still there.": "Chegaste ao limite de hoje. Tens mais créditos às %@; o resto da semana continua disponível.",
-  "You’ve used this week’s credits. New answers wait until %1$@ at %2$@; saved ones still open.": "Já usaste os créditos desta semana. As respostas novas esperam até %1$@ às %2$@; as guardadas continuam a abrir."
+  "You’ve used this week’s credits. New answers wait until %1$@ at %2$@; saved ones still open.": "Já usaste os créditos desta semana. As respostas novas esperam até %1$@ às %2$@; as guardadas continuam a abrir.",
+  "If the app hits an unexpected error, a technical description goes to LearnLayer so it can be fixed: the message, where it happened, the version and the system. Never your questions or answers.": "Se a app tiver um erro inesperado, segue para o LearnLayer uma descrição técnica para o corrigirmos: a mensagem, onde aconteceu, a versão e o sistema. Nunca as tuas perguntas nem as respostas."
 }
