@@ -15,8 +15,8 @@ export interface AITransport {
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
-export const productionBase = "https://api.learnlayer.app";
-export const productionSite = "https://learnlayer.app";
+export const productionBase = "https://api.getlearnlayer.com";
+export const productionSite = "https://getlearnlayer.com";
 export const chatPath = "/v1/chat/completions";
 export const speechPath = "/v1/audio/speech";
 export const localKeyFlags: ReadonlySet<string> = new Set([

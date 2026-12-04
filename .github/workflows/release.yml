@@ -20,7 +20,7 @@ name: Release
 #   - Windows signing with Azure Trusted Signing: secrets AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT,
 #     AZURE_SIGNING_PROFILE, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID. Without them SmartScreen warns.
 #
-# Until api.learnlayer.app exists, the builds talk to the server in the repository variable LEARNLAYER_BUILD_API_BASE
+# Until api.getlearnlayer.com exists, the builds talk to the server in the repository variable LEARNLAYER_BUILD_API_BASE
 # (and LEARNLAYER_BUILD_SITE_BASE), or to the test server when the variable is not set (src-tauri/src/config.rs).
 
 on:

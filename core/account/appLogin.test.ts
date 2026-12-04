@@ -11,7 +11,7 @@ describe("AppLogin", () => {
 
   it("login URL carries the challenge and the app callback", async () => {
     const link = await loginURL(
-      "https://learnlayer.app",
+      "https://getlearnlayer.com",
       "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
       "app-state-value-1",
     );
@@ -23,9 +23,9 @@ describe("AppLogin", () => {
   });
 
   it("writes the link exactly as the Mac app does", async () => {
-    const link = await loginURL("https://learnlayer.app/", "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", "s1");
+    const link = await loginURL("https://getlearnlayer.com/", "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", "s1");
     expect(link).toBe(
-      "https://learnlayer.app/login?code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&state=s1&redirect_uri=learnlayer://auth/callback",
+      "https://getlearnlayer.com/login?code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&state=s1&redirect_uri=learnlayer://auth/callback",
     );
   });
 
@@ -42,7 +42,7 @@ describe("AppLogin", () => {
   it("billing success opens the plan page", () => {
     expect(isBillingSuccess("learnlayer://billing/success")).toBe(true);
     expect(isBillingSuccess("learnlayer://billing/other")).toBe(false);
-    expect(isBillingSuccess("https://learnlayer.app/checkout/success")).toBe(false);
+    expect(isBillingSuccess("https://getlearnlayer.com/checkout/success")).toBe(false);
   });
 
   it("random tokens are 43 base64url characters and differ", () => {
