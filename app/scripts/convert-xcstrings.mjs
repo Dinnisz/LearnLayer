@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { convertCatalog } from "./xcstrings.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const input = process.argv[2] ?? join(root, "referencia-mac/LearnLayer/Resources/Localizable.xcstrings");
+const input = process.argv[2] ?? join(root, "../referencia-mac/LearnLayer/Resources/Localizable.xcstrings");
 const outDir = join(root, "core/i18n/locales");
 const languages = ["en", "pt-PT"];
 

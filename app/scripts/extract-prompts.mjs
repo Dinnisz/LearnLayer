@@ -11,7 +11,7 @@ import { SchemaEvaluator } from "./swift-schema.mjs";
 import { swiftStrings } from "./swift-strings.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const reference = join(root, "referencia-mac/LearnLayer");
+const reference = join(root, "../referencia-mac/LearnLayer");
 const outDir = join(root, "core/prompts/swift");
 
 /** The prompts of CLAUDE.md section 6, and the files whose text they pull in. */

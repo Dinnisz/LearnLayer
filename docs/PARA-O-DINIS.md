@@ -98,7 +98,7 @@ Para verificar a Fase 1 ao vivo: abrir a app, «Sign in or create an account», 
 
 ### 7. Experimentar o Alt-clique (Fase 4), quando a app compilar
 Depende do ponto 1. Com a app aberta (`npm run tauri dev`):
-1. Abre `referencia-mac/Tools/AnywhereProbe/quiz.html` no Chrome, carrega em **Alt** e clica numa pergunta. Deve abrir o palco por cima do Chrome com essa pergunta. O link por baixo não pode abrir e o menu do Chrome não pode aparecer quando largas o Alt.
+1. Abre `fixtures/anywhere-probe/quiz.html` no Chrome, carrega em **Alt** e clica numa pergunta. Deve abrir o palco por cima do Chrome com essa pergunta. O link por baixo não pode abrir e o menu do Chrome não pode aparecer quando largas o Alt.
 2. Faz o mesmo num PDF de `exames/` aberto no Edge, no Acrobat Reader e no Word (um `.docx` qualquer com perguntas numeradas).
 3. Em cada caso, preenche uma linha em `docs/anywhere-medicao.md`: o texto saiu completo? De onde veio («pdf», «text-range», «block», «region»: aparece em `%APPDATA%\LearnLayer\anywhere-log.jsonl`)? Quanto tempo demorou?
 4. Com o palco aberto e o foco noutra app, **Esc** tem de o fechar.

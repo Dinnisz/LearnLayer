@@ -1,6 +1,6 @@
 // Port of LearnLayerTests/QuestionSourceTextTests.swift @ 5701363: a reading question goes with the text it reads.
 // Português 639 (2026, 1.ª fase), Parte B: the five stanzas of «O Sentimento dum Ocidental» on the left page of a
-// spread, questions 4–6 on the right (Tools/TestPDFs). The two cases that read a screenshot of Preview with Vision
+// spread, questions 4–6 on the right (fixtures/test-pdfs). The two cases that read a screenshot of Preview with Vision
 // (a click on a spread) are not ported: Windows reads the window with its own OCR, and node has none.
 
 import { existsSync } from "node:fs";
@@ -13,7 +13,7 @@ import type { SolutionProvider } from "../problems/solutionProvider";
 import { pdfPages } from "../testing/testPages";
 import { PDFQuestionReading, type PDFQuestionRead } from "./pdfQuestionRead";
 
-const testPDF = (name: string) => `referencia-mac/Tools/TestPDFs/${name}`;
+const testPDF = (name: string) => `../fixtures/test-pdfs/${name}`;
 let pages: PageText[] | null = null;
 
 async function read(label: string): Promise<PDFQuestionRead> {
@@ -33,7 +33,7 @@ const session = (made: PDFQuestionRead) =>
     { provider: {} as SolutionProvider, config: () => "cheapFirst", subject: "" },
   );
 
-// The PDF lives in `referencia-mac/`, which is not in git: the CI has none of it.
+// The PDF is one of the Mac test PDFs in `fixtures/test-pdfs/` at the root of the repository.
 describe.runIf(existsSync(testPDF("port639-parte-b.pdf")))("the source text of a reading question", () => {
   it("goes with question 4: the stanzas on the page before, numbered as the exam numbers them, with their notes", async () => {
     const made = await read("4");

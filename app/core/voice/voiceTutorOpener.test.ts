@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import { combineDirectives, pointingDirective, StepRequests, VoiceTutorOpener } from "./voiceTutorOpener";
 
 const exercise = "Calcula a aceleração do bloco no plano inclinado.";
-const clips = "referencia-mac/LearnLayer/Resources/OpenerClips";
+// The clips the app ships (copied from the Mac app), the same names in both languages.
+const clips = "ui/public/clips/opener";
 
 describe("StepRequest", () => {
   it.each([
@@ -125,9 +126,8 @@ describe("VoiceTutorOpener", () => {
       expect(lines).toHaveLength(39);
       const names = lines.map((line) => VoiceTutorOpener.clipName(line, language));
       expect(new Set(names).size).toBe(names.length);
-      if (!existsSync(clips)) continue;
       for (const name of names) {
-        const file = language === "pt" ? `${clips}/${name}.mp3` : `${clips}/en/${name}.m4a`;
+        const file = `${clips}/${name}.${language === "pt" ? "mp3" : "m4a"}`;
         expect(existsSync(file), file).toBe(true);
       }
     }

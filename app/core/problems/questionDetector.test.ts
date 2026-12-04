@@ -17,7 +17,7 @@ import {
   type ExamQuestion,
 } from "./questionDetector";
 
-const testPDF = (name: string) => `referencia-mac/Tools/TestPDFs/${name}`;
+const testPDF = (name: string) => `../fixtures/test-pdfs/${name}`;
 const mid = (r: Rect) => ({ x: Rects.midX(r), y: Rects.midY(r) });
 const find = (questions: ExamQuestion[], label: string) => {
   const question = questions.find((q) => q.label === label);

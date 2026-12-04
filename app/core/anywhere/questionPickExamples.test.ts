@@ -1,5 +1,5 @@
 // Port of LearnLayerTests/QuestionPickExamplesTests.swift @ 5701363: the questions a click picks on real worksheets
-// Dinis tried (Tools/TestPDFs): labels the text layer stores on another question's line, parts in a grid, a group's
+// Dinis tried (fixtures/test-pdfs): labels the text layer stores on another question's line, parts in a grid, a group's
 // statement clicked with its parts under it. Not ported: the Mac Roman degree sign (`GlyphFont`; pdf.js decodes the
 // fonts itself), `textIsFlattened` (Windows decides the picture in `clickReading`), and the window picture's margin
 // numbers (`QuestionLocator` reads a screenshot with Vision).
@@ -12,8 +12,7 @@ import { QuestionSessionRules } from "../problems/questionSession";
 import { pdfPages } from "../testing/testPages";
 import { PDFQuestionReading, type PDFQuestionRead } from "./pdfQuestionRead";
 
-const page = async (name: string): Promise<PageText> =>
-  (await pdfPages(`referencia-mac/Tools/TestPDFs/${name}.pdf`))[0]!;
+const page = async (name: string): Promise<PageText> => (await pdfPages(`../fixtures/test-pdfs/${name}.pdf`))[0]!;
 
 function read(label: string, on: PageText): PDFQuestionRead {
   const question = questionsOn(on).find((found) => found.label === label);
@@ -37,8 +36,8 @@ function read(label: string, on: PageText): PDFQuestionRead {
 
 const labelsOn = (on: PageText) => new Set(questionsOn(on).map((question) => question.label));
 
-// The PDFs live in `referencia-mac/`, which is not in git: the CI has none of them.
-describe.runIf(existsSync("referencia-mac/Tools/TestPDFs"))("the question a click picks", () => {
+// The PDFs are the Mac test PDFs in `fixtures/test-pdfs/` at the root of the repository.
+describe.runIf(existsSync("../fixtures/test-pdfs"))("the question a click picks", () => {
   it("takes four questions stored on one line for four questions", async () => {
     const sameLine = await page("same-line-labels");
     const labels = labelsOn(sameLine);
