@@ -19,13 +19,14 @@ O antigo `learnlayer.app` (IONOS, suspenso) já não é usado.
 **Email de contacto (grátis):** Cloudflare › getlearnlayer.com › Email › Email Routing. Cria, por exemplo,
 `ola@getlearnlayer.com` e `privacidade@getlearnlayer.com` a reencaminhar para o teu Gmail. Usa um deles nos termos.
 
-## 2. Base de dados (Dinis, grátis)
+## 2. Base de dados (feito)
 
-1. No Neon, cria um projeto **novo** para produção (região UE, por exemplo Frankfurt). Não uses a base de teste.
-2. Aplica as migrações: `cd backend && DATABASE_URL='<ligação do Neon>' npm run migrate`.
-3. Na Cloudflare: Hyperdrive › Create, com a mesma ligação. Copia o id para `backend/wrangler.toml`, no `[[hyperdrive]]`
-   de topo (hoje é `00000000000000000000000000000000`).
-4. Atualiza na política de privacidade o campo `[REGIÃO DA BASE DE DADOS]`.
+O projeto Neon `learnlayer-prod` (Frankfurt, `aws-eu-central-1`, plano grátis) foi criado a 4 de dezembro de 2026, à
+parte da base de teste, com as migrações 0001 a 0007 aplicadas. O Hyperdrive `learnlayer-prod` aponta para ele e o id
+já está no `[[hyperdrive]]` de topo do `backend/wrangler.toml`.
+
+Migrações novas: `cd backend && DATABASE_URL='<ligação do Neon>' npm run migrate` (a ligação está no Neon › learnlayer-prod
+› Connect). Na política de privacidade, o campo `[REGIÃO DA BASE DE DADOS]` é «União Europeia (Frankfurt, Alemanha)».
 
 ## 3. Email de entrada (Dinis, grátis até 3 000 emails/mês)
 

@@ -82,7 +82,7 @@ new_sqlite_classes = ["Gatekeeper"]
 # and replace this id. `localConnectionString` is only for `wrangler dev`.
 [[hyperdrive]]
 binding = "HYPERDRIVE"
-id = "00000000000000000000000000000000"
+id = "5ef625a1223d4eb48276e4026c2bfb85"
 localConnectionString = "postgres://learnlayer:learnlayer@127.0.0.1:5432/learnlayer"
 
 [dev]
