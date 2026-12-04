@@ -1,0 +1,84 @@
+# Lançar a app: o que liga cada parte da release
+
+A release (`.github/workflows/release.yml`) já constrói e publica o instalador do Windows e o DMG do Mac a cada tag
+`v…`. Cada parte abaixo liga-se sozinha quando as definições existirem no repositório (GitHub › Settings › Secrets and
+variables › Actions). Sem elas, a release continua a sair, mas sem essa parte. A ordem é a recomendada.
+
+O servidor de produção tem o seu próprio guia, no repositório `LearnLayer`: `docs/LANCAMENTO-PRODUCAO.md`.
+
+## 1. Apontar a app para a produção
+
+Só depois de `https://api.learnlayer.app/health` responder. Até lá, as releases falam com o servidor de teste.
+
+```bash
+gh variable set LEARNLAYER_BUILD_API_BASE --repo Dinnisz/learnlayer-windows --body https://api.learnlayer.app
+```
+
+```bash
+gh variable set LEARNLAYER_BUILD_SITE_BASE --repo Dinnisz/learnlayer-windows --body https://learnlayer.app
+```
+
+## 2. Atualizações automáticas (grátis)
+
+```bash
+bash scripts/setup-updater-keys.sh
+```
+
+O script cria o par de chaves das atualizações no teu Mac (pede uma palavra-passe) e guarda no GitHub a chave privada,
+a palavra-passe e a chave pública. A partir da release seguinte, a release leva também:
+
+- `LearnLayer-Windows-Setup.exe.sig`, `LearnLayer-Mac.app.tar.gz` e `.sig`: os pacotes de atualização assinados;
+- `latest.json`, que as apps instaladas leem em
+  `https://github.com/Dinnisz/learnlayer-windows/releases/latest/download/latest.json` ao arrancar e de 6 em 6 horas.
+
+A app descarrega a versão nova, confirma a assinatura e mostra «Reiniciar para atualizar» (`src-tauri/src/updates.rs`).
+
+**Importante:** a v0.1.0 que já está publicada não tem as atualizações ligadas, por isso quem a instalou tem de
+descarregar a próxima versão à mão uma vez. A partir daí, as seguintes chegam sozinhas.
+
+Guarda `~/.tauri/learnlayer-updates.key` e a palavra-passe num gestor de palavras-passe. Se se perderem, as apps já
+instaladas deixam de poder receber atualizações.
+
+## 3. Assinatura e notarização no Mac
+
+Precisa do Apple Developer Program (99 USD/ano). Depois:
+
+1. Em developer.apple.com › Certificates, cria um **Developer ID Application**. Instala-o no Mac e exporta-o do
+   Porta-chaves como `.p12`, com palavra-passe.
+2. Em appleid.apple.com, cria uma palavra-passe específica para apps.
+3. Guarda estes segredos no repositório:
+
+| Segredo | Valor |
+| --- | --- |
+| `APPLE_CERTIFICATE` | `base64 -i certificado.p12 \| pbcopy` e cola |
+| `APPLE_CERTIFICATE_PASSWORD` | A palavra-passe do `.p12` |
+| `APPLE_SIGNING_IDENTITY` | O nome do certificado, por exemplo `Developer ID Application: Nome (TEAMID)` |
+| `APPLE_ID` | O email da conta Apple Developer |
+| `APPLE_PASSWORD` | A palavra-passe específica para apps |
+| `APPLE_TEAM_ID` | O Team ID (10 carateres) |
+
+Com `APPLE_CERTIFICATE` presente, a release assina com o Developer ID, notariza e agrafa. As notas da release deixam de
+dizer «Abrir mesmo assim».
+
+## 4. Assinatura no Windows
+
+Com o Azure Trusted Signing (a conta Azure é tua e tem custo mensal), guarda estes segredos: `AZURE_SIGNING_ENDPOINT`,
+`AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` e `AZURE_TENANT_ID`. A release
+instala o `trusted-signing-cli` e assina o `LearnLayer.exe` e o instalador. Sem eles, o SmartScreen avisa.
+
+## 5. Publicar uma versão
+
+1. Sobe a versão em `package.json`, `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml` (as três iguais).
+2. Faz merge no `main` e cria a tag:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+3. Confirma em GitHub › Actions › Release que os três trabalhos ficaram verdes e que a release tem os ficheiros.
+
+## 6. Erros da app
+
+As builds de release enviam os erros inesperados de cada janela para `https://api.learnlayer.app/v1/client-errors`, no
+máximo 5 por janela e cada mensagem uma vez (`ui/errorReporter.ts`). Vão sem texto das perguntas. Estão nos Workers Logs
+da Cloudflare, com `event = "client.error"`. As builds de desenvolvimento não enviam nada.
