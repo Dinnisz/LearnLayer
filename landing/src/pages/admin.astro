@@ -1,0 +1,803 @@
+---
+// Internal admin panel. Not linked from the site and not indexed. The page itself holds
+// no data: every number comes from /v1/admin/*, which answers 404 unless the signed-in
+// browser session belongs to an email in ADMIN_EMAILS. Strings are pt-PT only on purpose:
+// this page is for the team, not for students.
+import '@fontsource-variable/inter/wght.css';
+import '../styles/global.css';
+---
+
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Admin · LearnLayer</title>
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+  </head>
+  <body>
+    <header class="top">
+      <strong class="brand">LearnLayer <span>admin</span></strong>
+      <nav class="tabs" role="tablist" aria-label="Secções">
+        <button role="tab" data-tab="overview" aria-selected="true">Visão geral</button>
+        <button role="tab" data-tab="costs" aria-selected="false">Custos e margem</button>
+        <button role="tab" data-tab="usage" aria-selected="false">Utilização</button>
+        <button role="tab" data-tab="users" aria-selected="false">Utilizadores</button>
+        <button role="tab" data-tab="growth" aria-selected="false">Crescimento</button>
+        <button role="tab" data-tab="control" aria-selected="false">Controlo</button>
+      </nav>
+      <label class="window">
+        Janela
+        <select data-days>
+          <option value="7">7 dias</option>
+          <option value="30" selected>30 dias</option>
+          <option value="90">90 dias</option>
+        </select>
+      </label>
+    </header>
+
+    <main class="page">
+      <p class="state" data-state>A carregar…</p>
+
+      <section data-panel="overview" hidden>
+        <div class="tiles" data-overview-tiles></div>
+        <div class="grid2">
+          <figure class="card"><figcaption>Utilizadores ativos por dia</figcaption><div data-chart="active"></div></figure>
+          <figure class="card"><figcaption>Registos novos por dia</figcaption><div data-chart="signups"></div></figure>
+        </div>
+        <div class="card">
+          <h2>Subscrições por estado</h2>
+          <div data-status-table></div>
+        </div>
+        <p class="note" data-money-note></p>
+      </section>
+
+      <section data-panel="costs" hidden>
+        <div class="tiles" data-cost-tiles></div>
+        <div class="card">
+          <h2>Margem por plano <small>(custo dos membros, escalado a 30 dias, contra o que cada um paga líquido)</small></h2>
+          <div data-plan-table></div>
+        </div>
+        <figure class="card"><figcaption>Gasto de API por dia (USD)</figcaption><div data-chart="cost"></div></figure>
+        <div class="card">
+          <h2>Mais perto do teto mensal <small>(este mês)</small></h2>
+          <div data-top-table></div>
+        </div>
+      </section>
+
+      <section data-panel="usage" hidden>
+        <figure class="card"><figcaption>Pedidos por dia (explicações e voz)</figcaption><div data-chart="requests"></div></figure>
+        <div class="card">
+          <h2>Por modelo</h2>
+          <div data-model-table></div>
+        </div>
+        <div class="tiles" data-usage-tiles></div>
+        <div class="grid2">
+          <div class="card"><h2>Por matéria</h2><div data-area-table></div></div>
+          <div class="card"><h2>Por passo da lição</h2><div data-step-table></div></div>
+        </div>
+        <div class="grid2">
+          <figure class="card"><figcaption>Erros dos modelos por dia</figcaption><div data-chart="errors"></div></figure>
+          <div class="card"><h2>Erros por modelo</h2><div data-error-table></div></div>
+        </div>
+        <p class="note">Matéria e passo vêm dos cabeçalhos X-LearnLayer-Area e X-LearnLayer-Step que a app envia. Pedidos anteriores a este registo aparecem como «sem registo». A cache é a parte dos tokens de entrada que o fornecedor serviu da sua cache de prompts.</p>
+      </section>
+
+      <section data-panel="users" hidden>
+        <form class="search" data-search>
+          <input type="search" name="q" placeholder="Pesquisar por email ou id" autocomplete="off" />
+          <button class="button is-ink" type="submit">Procurar</button>
+        </form>
+        <div class="grid-users">
+          <div class="card" data-user-list></div>
+          <div class="card" data-user-detail><p class="muted">Escolhe uma conta para ver o plano e o uso.</p></div>
+        </div>
+      </section>
+
+      <section data-panel="growth" hidden>
+        <div class="tiles" data-growth-tiles></div>
+        <div class="grid2">
+          <figure class="card"><figcaption>Lista de espera por dia</figcaption><div data-chart="waitlist"></div></figure>
+          <div class="card"><h2>Últimas inscrições</h2><div data-waitlist-table></div></div>
+        </div>
+        <div class="card"><h2>Feedback</h2><div data-feedback></div></div>
+        <div class="card"><h2>Códigos de influencer</h2><div data-codes></div></div>
+      </section>
+
+      <section data-panel="control" hidden>
+        <div class="card control">
+          <h2>Modo manutenção</h2>
+          <p class="muted">Quando está ligado, todos os pedidos aos modelos respondem «LearnLayer está em pausa». Chega a todos os servidores em até 15 segundos.</p>
+          <p class="big" data-maintenance-state>—</p>
+          <button class="button" type="button" data-maintenance-toggle>—</button>
+          <p class="status" data-control-status></p>
+        </div>
+        <div class="card">
+          <h2>Guarda de gasto</h2>
+          <div data-spend-guard></div>
+        </div>
+        <div class="card">
+          <h2>Alertas por email</h2>
+          <div data-email-alerts></div>
+          <button class="button is-quiet small" type="button" data-alert-test>Enviar email de teste</button>
+          <p class="status" data-alert-status></p>
+        </div>
+        <div class="card">
+          <h2>Últimas ações no painel</h2>
+          <div data-audit></div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      import { api } from '../scripts/api';
+
+      type Bucket = { key: string; requests: number; costUsdMicros: number };
+      const AREA: Record<string, string> = { math: 'Matemática', physicsChemistry: 'Física e Química', biologyGeology: 'Biologia e Geologia', reading: 'Leitura', other: 'Outra', unknown: 'Sem registo' };
+      const STEP: Record<string, string> = { explain: 'Explicação direta', hint: 'Pista', attempt: 'Tentativa', solution: 'Resolução', other: 'Outro', unknown: 'Sem registo' };
+      const ROUTE: Record<string, string> = { fast: 'rápido', strong: 'forte', unknown: 'sem registo' };
+
+      type Dashboard = {
+        generatedAt: string;
+        windowDays: number;
+        users: { total: number; new7d: number; newInWindow: number; signups: Array<{ day: string; count: number }> };
+        activity: {
+          dau: number; wau: number; activeInWindow: number; requestsInWindow: number;
+          byDay: Array<{ day: string; activeUsers: number; chatRequests: number; speechRequests: number; costUsdMicros: number }>;
+        };
+        subscriptions: {
+          paying: Record<string, number>; payingTotal: number; byStatus: Record<string, number>;
+          conversionPercent: number; canceledInWindow: number; canceled7d: number; pastDue: number;
+        };
+        revenue: { mrrGrossCents: number; mrrNetCents: number; assumptions: { vatRate: number; feePercent: number; feeFixedCents: number; usdToEur: number } };
+        usage: {
+          byArea: Bucket[]; byStep: Bucket[]; byRoute: Bucket[];
+          cache: { promptTokens: number; cachedTokens: number; hitPercent: number | null };
+          errors: {
+            total: number; ratePercent: number;
+            byModel: Array<{ model: string; errors: number; ratePercent: number }>;
+            byStatus: Array<{ status: number; count: number }>;
+            byDay: Array<{ day: string; count: number }>;
+          };
+        };
+        costs: {
+          windowCostUsdMicros: number; monthCostUsdMicros: number;
+          byPlan: Array<{
+            plan: string; members: number; activeUsers: number; costUsdMicros: number; cost30dPerUserUsdMicros: number;
+            cost30dPerUserEurCents: number; priceGrossCents: number; netPerUserCents: number; marginPerUserCents: number;
+            marginPercent: number | null; monthlyCapUsdMicros: number;
+          }>;
+          byModel: Array<{ model: string; kind: string; requests: number; costUsdMicros: number; users: number }>;
+          topUsers: Array<{ userId: string; email: string | null; plan: string; monthCostUsdMicros: number; monthRequests: number; monthCapUsdMicros: number; capPercent: number | null }>;
+          spendGuard: { monthTotalUsdMicros: number; capUsdMicros: number };
+        };
+      };
+
+      const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T>(selector) as T;
+      const state = $('[data-state]');
+      const eur = (cents: number) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+      const usd = (micros: number) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'USD', maximumFractionDigits: micros < 1_000_000 ? 4 : 2 }).format(micros / 1_000_000);
+      const int = (n: number) => new Intl.NumberFormat('pt-PT').format(n);
+      const pct = (n: number | null) => (n == null ? '—' : `${String(n).replace('.', ',')} %`);
+      const planName = (id: string) => (id === 'pro' ? 'Pro' : id === 'plus' ? 'Plus' : 'Grátis');
+      const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+      const when = (value: string | null) => (value ? new Date(value).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+
+      function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Array<Node | string>) {
+        const node = Object.assign(document.createElement(tag), props);
+        node.append(...children);
+        return node;
+      }
+
+      function tile(label: string, value: string, hint = '') {
+        return el('div', { className: 'tile' }, el('span', { className: 'label' }, label), el('strong', {}, value), el('span', { className: 'hint' }, hint));
+      }
+
+      /** Every cell is text: emails and model names come from users and upstream, never HTML. */
+      function table(head: string[], rows: Array<Array<string | Node>>, numeric: number[] = []) {
+        if (rows.length === 0) return el('p', { className: 'muted' }, 'Sem dados nesta janela.');
+        const thead = el('thead', {}, el('tr', {}, ...head.map((h, i) => el('th', { className: numeric.includes(i) ? 'num' : '' }, h))));
+        const tbody = el('tbody', {}, ...rows.map((cells) => el('tr', {}, ...cells.map((cell, i) => el('td', { className: numeric.includes(i) ? 'num' : '' }, cell)))));
+        return el('div', { className: 'scroll' }, el('table', {}, thead, tbody));
+      }
+
+      function bars(target: HTMLElement, points: Array<{ label: string; value: number; extra?: number }>, format: (n: number) => string) {
+        target.replaceChildren();
+        const max = Math.max(1, ...points.map((p) => p.value + (p.extra ?? 0)));
+        // Drawn at the box's real width so labels keep their size; hidden panels re-render when shown.
+        const w = Math.max(280, target.clientWidth || 600);
+        const h = 160;
+        const gap = 2;
+        const bw = Math.max(2, w / points.length - gap);
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', `0 0 ${w} ${h + 18}`);
+        svg.setAttribute('class', 'chart');
+        svg.setAttribute('role', 'img');
+        points.forEach((p, i) => {
+          const x = i * (bw + gap);
+          const total = p.value + (p.extra ?? 0);
+          const hBase = (p.value / max) * h;
+          const hExtra = ((p.extra ?? 0) / max) * h;
+          const bar = document.createElementNS(ns, 'rect');
+          bar.setAttribute('x', String(x));
+          bar.setAttribute('y', String(h - hBase));
+          bar.setAttribute('width', String(bw));
+          bar.setAttribute('height', String(Math.max(hBase, total > 0 ? 1 : 0)));
+          bar.setAttribute('rx', '2');
+          bar.setAttribute('class', 'bar');
+          const title = document.createElementNS(ns, 'title');
+          title.textContent = `${p.label}: ${format(total)}`;
+          bar.append(title);
+          svg.append(bar);
+          if (hExtra > 0) {
+            const top = document.createElementNS(ns, 'rect');
+            top.setAttribute('x', String(x));
+            top.setAttribute('y', String(h - hBase - hExtra));
+            top.setAttribute('width', String(bw));
+            top.setAttribute('height', String(hExtra));
+            top.setAttribute('rx', '2');
+            top.setAttribute('class', 'bar extra');
+            top.append(title.cloneNode(true));
+            svg.append(top);
+          }
+          const every = Math.ceil(points.length / Math.max(2, Math.floor(w / 70)));
+          const last = i === points.length - 1;
+          if ((i % every === 0 && points.length - 1 - i >= every / 2) || last) {
+            const text = document.createElementNS(ns, 'text');
+            text.setAttribute('x', String(i === 0 ? x : last ? x + bw : x + bw / 2));
+            text.setAttribute('y', String(h + 14));
+            text.setAttribute('text-anchor', i === 0 ? 'start' : last ? 'end' : 'middle');
+            text.textContent = p.label;
+            svg.append(text);
+          }
+        });
+        const peak = el('span', { className: 'peak' }, `máx. ${format(max)}`);
+        target.append(peak, svg);
+      }
+
+      let dashboard: Dashboard | null = null;
+
+      function renderOverview(d: Dashboard) {
+        $('[data-overview-tiles]').replaceChildren(
+          tile('Ativos hoje (DAU)', int(d.activity.dau)),
+          tile('Ativos 7 dias (WAU)', int(d.activity.wau)),
+          tile('Utilizadores', int(d.users.total), `+${int(d.users.new7d)} em 7 dias`),
+          tile('A pagar', int(d.subscriptions.payingTotal), `Plus ${d.subscriptions.paying.plus ?? 0} · Pro ${d.subscriptions.paying.pro ?? 0}`),
+          tile('Conversão', pct(d.subscriptions.conversionPercent), 'pagantes / contas'),
+          tile('MRR', eur(d.revenue.mrrGrossCents), `${eur(d.revenue.mrrNetCents)} líquido`),
+          tile('Cancelamentos', int(d.subscriptions.canceledInWindow), `${d.subscriptions.canceled7d} em 7 dias · ${d.subscriptions.pastDue} em atraso`),
+        );
+        bars($('[data-chart="active"]'), d.activity.byDay.map((r) => ({ label: shortDay(r.day), value: r.activeUsers })), int);
+        bars($('[data-chart="signups"]'), d.users.signups.map((r) => ({ label: shortDay(r.day), value: r.count })), int);
+        const statuses = Object.entries(d.subscriptions.byStatus).sort((a, b) => b[1] - a[1]);
+        $('[data-status-table]').replaceChildren(table(['Estado', 'Contas'], statuses.map(([s, n]) => [s, int(n)]), [1]));
+        const a = d.revenue.assumptions;
+        $('[data-money-note]').textContent =
+          `Receita ao preço EUR com IVA incluído. Líquido = sem IVA (${Math.round(a.vatRate * 100)} %) e sem a taxa da Paddle (${a.feePercent} % + ${eur(a.feeFixedCents)} por pagamento). ` +
+          `A moeda de cada cliente ainda não é guardada, por isso subscrições em USD contam ao preço EUR. Atualizado ${when(d.generatedAt)}.`;
+      }
+
+      function renderCosts(d: Dashboard) {
+        const guard = d.costs.spendGuard;
+        $('[data-cost-tiles]').replaceChildren(
+          tile(`Gasto em ${d.windowDays} dias`, usd(d.costs.windowCostUsdMicros)),
+          tile('Gasto este mês', usd(d.costs.monthCostUsdMicros), `guarda: ${usd(guard.monthTotalUsdMicros)} de ${usd(guard.capUsdMicros)}`),
+          tile('Custo por ativo', usd(d.activity.activeInWindow ? d.costs.windowCostUsdMicros / d.activity.activeInWindow : 0), `${int(d.activity.activeInWindow)} ativos na janela`),
+        );
+        $('[data-plan-table]').replaceChildren(
+          table(
+            ['Plano', 'Membros', 'Ativos', 'Custo / membro (30 d)', 'Preço c/ IVA', 'Líquido / membro', 'Margem / membro', 'Margem'],
+            d.costs.byPlan.map((p) => [
+              planName(p.plan), int(p.members), int(p.activeUsers),
+              `${usd(p.cost30dPerUserUsdMicros)} · ${eur(p.cost30dPerUserEurCents)}`,
+              p.plan === 'free' ? '—' : eur(p.priceGrossCents),
+              p.plan === 'free' ? '—' : eur(p.netPerUserCents),
+              eur(p.marginPerUserCents),
+              pct(p.marginPercent),
+            ]),
+            [1, 2, 3, 4, 5, 6, 7],
+          ),
+        );
+        bars($('[data-chart="cost"]'), d.activity.byDay.map((r) => ({ label: shortDay(r.day), value: r.costUsdMicros })), usd);
+        $('[data-top-table]').replaceChildren(
+          table(
+            ['Conta', 'Plano', 'Pedidos', 'Gasto', 'Teto', '% do teto'],
+            d.costs.topUsers.map((u) => {
+              const link = el('button', { className: 'link', type: 'button' }, u.email ?? u.userId);
+              link.addEventListener('click', () => openUser(u.userId));
+              const meter = el('span', { className: `meter${(u.capPercent ?? 0) >= 80 ? ' hot' : ''}` }, pct(u.capPercent));
+              return [link, planName(u.plan), int(u.monthRequests), usd(u.monthCostUsdMicros), usd(u.monthCapUsdMicros), meter];
+            }),
+            [2, 3, 4, 5],
+          ),
+        );
+      }
+
+      function bucketTable(rows: Bucket[], names: Record<string, string>, label: string) {
+        const total = rows.reduce((sum, r) => sum + r.requests, 0) || 1;
+        return table([label, 'Pedidos', 'Parte', 'Gasto'], rows.map((r) => [names[r.key] ?? r.key, int(r.requests), pct(Math.round((r.requests / total) * 1000) / 10), usd(r.costUsdMicros)]), [1, 2, 3]);
+      }
+
+      function renderUsage(d: Dashboard) {
+        const u = d.usage;
+        const strong = u.byRoute.find((r) => r.key === 'strong')?.requests ?? 0;
+        const routed = u.byRoute.filter((r) => r.key !== 'unknown').reduce((s, r) => s + r.requests, 0);
+        $('[data-usage-tiles]').replaceChildren(
+          tile('Pedidos na janela', int(d.activity.requestsInWindow)),
+          tile('Cache de prompts', pct(u.cache.hitPercent), `${int(u.cache.cachedTokens)} de ${int(u.cache.promptTokens)} tokens`),
+          tile('Erros dos modelos', int(u.errors.total), `${pct(u.errors.ratePercent)} das chamadas`),
+          tile('Modelo forte', routed ? pct(Math.round((strong / routed) * 1000) / 10) : '—', 'dos pedidos com rota'),
+        );
+        $('[data-area-table]').replaceChildren(bucketTable(u.byArea, AREA, 'Matéria'));
+        $('[data-step-table]').replaceChildren(bucketTable(u.byStep, STEP, 'Passo'));
+        bars($('[data-chart="errors"]'), u.errors.byDay.map((r) => ({ label: shortDay(r.day), value: r.count })), int);
+        $('[data-error-table]').replaceChildren(
+          table(['Modelo', 'Erros', 'Taxa'], u.errors.byModel.map((m) => [m.model, int(m.errors), pct(m.ratePercent)]), [1, 2]),
+          el('p', { className: 'note' }, u.errors.byStatus.length ? `Por código: ${u.errors.byStatus.map((s) => `${s.status === 0 ? 'sem resposta' : s.status} × ${s.count}`).join(' · ')}` : ''),
+        );
+        bars(
+          $('[data-chart="requests"]'),
+          d.activity.byDay.map((r) => ({ label: shortDay(r.day), value: r.chatRequests, extra: r.speechRequests })),
+          int,
+        );
+        $('[data-model-table]').replaceChildren(
+          table(
+            ['Modelo', 'Tipo', 'Pedidos', 'Contas', 'Gasto', 'Por pedido'],
+            d.costs.byModel.map((m) => [m.model, m.kind === 'speech' ? 'voz' : 'texto', int(m.requests), int(m.users), usd(m.costUsdMicros), usd(m.requests ? m.costUsdMicros / m.requests : 0)]),
+            [2, 3, 4, 5],
+          ),
+        );
+      }
+
+      async function loadDashboard() {
+        const days = $<HTMLSelectElement>('[data-days]').value;
+        state.textContent = 'A carregar…';
+        state.hidden = false;
+        const response = await api(`/v1/admin/dashboard?days=${days}`);
+        if (!response.ok) return denied(response.status);
+        dashboard = (await response.json()) as Dashboard;
+        renderOverview(dashboard);
+        renderCosts(dashboard);
+        renderUsage(dashboard);
+        state.hidden = true;
+        const current = document.querySelector<HTMLElement>('[data-panel]:not([hidden])')?.dataset.panel;
+        if (current) select(current);
+      }
+
+      function denied(status: number) {
+        for (const panel of document.querySelectorAll<HTMLElement>('[data-panel]')) panel.hidden = true;
+        state.hidden = false;
+        state.replaceChildren(
+          status === 404 || status === 401
+            ? el('span', {}, 'Esta página é só para administradores. ', el('a', { href: '/login?next=/admin' }, 'Entrar'), ' com a conta certa.')
+            : el('span', {}, `Não foi possível carregar (${status}). Tenta outra vez.`),
+        );
+        return false;
+      }
+
+      type AdminAction = { id: string; action: string; targetUserId: string | null; detail: Record<string, unknown>; at: string; targetEmail?: string | null; adminEmail?: string | null };
+
+      function describeAction(x: AdminAction): string {
+        const d = x.detail;
+        if (x.action === 'comp') return `Deu ${d.months} ${d.months === 1 ? 'mês' : 'meses'} de ${planName(String(d.plan))} (até ${when(String(d.until))})`;
+        if (x.action === 'comp_end') return 'Terminou o tempo grátis';
+        if (x.action === 'reset_quota') return 'Repôs as quotas';
+        if (x.action === 'refund') return `Reembolso pedido à Paddle (${d.status ?? 'sem estado'})${d.canceled ? ' e subscrição cancelada' : ''}`;
+        if (x.action === 'delete_account') return `Apagou a conta (@${d.domain})`;
+        return x.action;
+      }
+
+      const errorText = async (response: Response) => {
+        const body = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+        return body.error?.message ?? `Erro ${response.status}`;
+      };
+
+      /** One labelled row: controls on the left, the result of the last click on the right. */
+      function actionRow(title: string, help: string, controls: HTMLElement[], run: (status: HTMLElement) => Promise<void>, label: string, quiet = false) {
+        const status = el('p', { className: 'status' });
+        const go = el('button', { type: 'button', className: quiet ? 'button is-quiet small' : 'button is-ink small' }, label);
+        go.addEventListener('click', async () => {
+          go.disabled = true;
+          status.textContent = '';
+          try { await run(status); } finally { go.disabled = false; }
+        });
+        return el('div', { className: 'action' }, el('div', {}, el('strong', {}, title), el('p', { className: 'muted' }, help)), el('div', { className: 'controls' }, ...controls, go), status);
+      }
+
+      function accountActions(a: {
+        user: { id: string; email: string };
+        subscription: { status: string; paddleSubscriptionId: string | null } | null;
+        paidSubscription: boolean;
+      }) {
+        const id = encodeURIComponent(a.user.id);
+        const post = (path: string, body: unknown = {}) => api(`/v1/admin/users/${id}/${path}`, { method: 'POST', body: JSON.stringify(body) });
+        const done = async (response: Response, status: HTMLElement, ok: string) => {
+          if (!response.ok) { status.textContent = await errorText(response); return; }
+          status.textContent = ok;
+          setTimeout(() => openUser(a.user.id), 900);
+        };
+
+        const planPick = el('select', {}, el('option', { value: 'plus' }, 'Plus'), el('option', { value: 'pro' }, 'Pro'));
+        const months = el('input', { type: 'number', min: '1', max: '12', value: '1', className: 'months' });
+        const rows: HTMLElement[] = [];
+        if (a.paidSubscription) {
+          rows.push(el('div', { className: 'action' }, el('strong', {}, 'Meses grátis'), el('p', { className: 'muted' }, 'Esta conta paga pela Paddle: dá tempo grátis no painel da Paddle, para não pagar meses que lhe foram dados.')));
+        } else {
+          rows.push(actionRow('Meses grátis', 'Plano pago até uma data, sem pagamento. Soma-se a tempo grátis que ainda esteja a correr.', [planPick, months], async (status) => {
+            const r = await post('comp', { plan: planPick.value, months: Number(months.value) });
+            await done(r, status, 'Feito.');
+          }, 'Dar'));
+        }
+        if (a.subscription?.status === 'comped') {
+          rows.push(actionRow('Terminar tempo grátis', 'Volta ao plano Grátis agora.', [], async (status) => {
+            if (!confirm('Terminar o tempo grátis desta conta agora?')) return;
+            await done(await post('comp/end'), status, 'Terminado.');
+          }, 'Terminar', true));
+        }
+        rows.push(actionRow('Repor quotas', 'O uso até agora deixa de contar para os tetos de hoje, da semana e do mês. Os custos continuam nos relatórios.', [], async (status) => {
+          await done(await post('reset-quota'), status, 'Quotas repostas.');
+        }, 'Repor'));
+        if (a.subscription?.paddleSubscriptionId) {
+          const cancel = el('input', { type: 'checkbox' });
+          rows.push(actionRow('Reembolsar', 'Pede à Paddle o reembolso total do último pagamento. A Paddle pode pedir aprovação antes de o fazer.', [el('label', { className: 'check' }, cancel, ' cancelar também')], async (status) => {
+            if (!confirm(`Reembolsar o último pagamento de ${a.user.email}?`)) return;
+            await done(await post('refund', { cancel: cancel.checked }), status, 'Reembolso pedido.');
+          }, 'Reembolsar', true));
+        }
+        const confirmEmail = el('input', { type: 'email', placeholder: 'escreve o email da conta', autocomplete: 'off' });
+        rows.push(actionRow('Apagar conta (RGPD)', 'Cancela a subscrição e apaga a conta e todos os dados. Não se pode desfazer.', [confirmEmail], async (status) => {
+          if (confirmEmail.value.trim().toLowerCase() !== a.user.email.toLowerCase()) { status.textContent = 'Escreve o email exato da conta.'; return; }
+          if (!confirm(`Apagar ${a.user.email} para sempre?`)) return;
+          const r = await post('delete', { confirm: confirmEmail.value.trim() });
+          if (!r.ok) { status.textContent = await errorText(r); return; }
+          $('[data-user-detail]').replaceChildren(el('p', { className: 'muted' }, 'Conta apagada.'));
+          search('');
+        }, 'Apagar', true));
+        return el('div', { className: 'actions-box' }, el('h3', {}, 'Ações'), ...rows);
+      }
+
+      // Users
+      async function search(q: string) {
+        const list = $('[data-user-list]');
+        list.replaceChildren(el('p', { className: 'muted' }, 'A procurar…'));
+        const response = await api(`/v1/admin/users?q=${encodeURIComponent(q)}`);
+        if (!response.ok) return denied(response.status);
+        const { users } = (await response.json()) as { users: Array<{ id: string; email: string; createdAt: string; plan: string; status: string | null }> };
+        if (users.length === 0) {
+          list.replaceChildren(el('p', { className: 'muted' }, 'Nenhuma conta encontrada.'));
+          return;
+        }
+        list.replaceChildren(
+          el('ul', { className: 'people' }, ...users.map((u) => {
+            const row = el('button', { type: 'button' }, el('span', {}, u.email), el('small', {}, `${planName(u.plan)}${u.status ? ` · ${u.status}` : ''} · desde ${when(u.createdAt)}`));
+            row.addEventListener('click', () => openUser(u.id));
+            return el('li', {}, row);
+          })),
+        );
+      }
+
+      async function openUser(id: string) {
+        select('users');
+        const detail = $('[data-user-detail]');
+        detail.replaceChildren(el('p', { className: 'muted' }, 'A carregar…'));
+        const response = await api(`/v1/admin/users/${encodeURIComponent(id)}`);
+        if (!response.ok) {
+          detail.replaceChildren(el('p', { className: 'muted' }, 'Não foi possível abrir esta conta.'));
+          return;
+        }
+        const a = (await response.json()) as {
+          user: { id: string; email: string; name: string | null; createdAt: string };
+          plan: string;
+          subscription: { status: string; interval: string | null; currentPeriodEnd: string | null; paddleSubscriptionId: string | null } | null;
+          usage: { dailyCostMicros: number; weeklyCostMicros: number; monthlyCostMicros: number; monthlyRequests: number; dailyRequests: number; limits: { dailyCostMicros: number; weeklyCostMicros: number | null; monthlyCostMicros: number } };
+          devices: Array<{ name: string; lastSeenAt: string; revoked: boolean }>;
+          recent: Array<{ at: string; kind: string; model: string; costUsdMicros: number }>;
+          actions: AdminAction[];
+          paidSubscription: boolean;
+        };
+        const meter = (used: number, limit: number | null) => (limit ? `${usd(used)} de ${usd(limit)} (${Math.round((used / limit) * 100)} %)` : usd(used));
+        detail.replaceChildren(
+          el('h2', {}, a.user.email),
+          el('p', { className: 'muted' }, `${a.user.name ?? 'Sem nome'} · conta criada ${when(a.user.createdAt)} · id ${a.user.id}`),
+          el('dl', { className: 'facts' },
+            el('dt', {}, 'Plano'), el('dd', {}, planName(a.plan)),
+            el('dt', {}, 'Subscrição'), el('dd', {}, a.subscription ? `${a.subscription.status}${a.subscription.interval ? ` · ${a.subscription.interval === 'year' ? 'anual' : 'mensal'}` : ''} · até ${when(a.subscription.currentPeriodEnd)}` : '—'),
+            el('dt', {}, 'Hoje'), el('dd', {}, `${meter(a.usage.dailyCostMicros, a.usage.limits.dailyCostMicros)} · ${int(a.usage.dailyRequests)} pedidos`),
+            el('dt', {}, 'Semana'), el('dd', {}, meter(a.usage.weeklyCostMicros, a.usage.limits.weeklyCostMicros)),
+            el('dt', {}, 'Mês'), el('dd', {}, `${meter(a.usage.monthlyCostMicros, a.usage.limits.monthlyCostMicros)} · ${int(a.usage.monthlyRequests)} pedidos`),
+            el('dt', {}, 'Dispositivos'), el('dd', {}, a.devices.length ? a.devices.map((d) => `${d.name}${d.revoked ? ' (revogado)' : ''}, visto ${when(d.lastSeenAt)}`).join(' · ') : '—'),
+          ),
+          el('h3', {}, 'Últimos pedidos'),
+          table(['Quando', 'Tipo', 'Modelo', 'Custo'], a.recent.map((r) => [when(r.at), r.kind === 'speech' ? 'voz' : 'texto', r.model, usd(r.costUsdMicros)]), [3]),
+          accountActions(a),
+          el('h3', {}, 'Histórico de ações'),
+          table(['Quando', 'Ação'], a.actions.map((x) => [when(x.at), describeAction(x)])),
+        );
+      }
+
+      // Control
+      let paused = false;
+      async function loadStatus() {
+        const response = await api('/v1/admin/status');
+        if (!response.ok) return denied(response.status);
+        const s = (await response.json()) as {
+          environment: string; maintenance: { paused: boolean; updatedAt: string | null }; envKillSwitch: boolean;
+          spendGuard: { monthTotalUsdMicros: number; capUsdMicros: number }; alertsConfigured: boolean;
+          emailAlerts: { configured: boolean; dailyCostMicros: number; hourlyCostMicros: number };
+        };
+        $('[data-email-alerts]').replaceChildren(
+          el('p', {}, `Verificado de hora a hora. Recebes um email quando o gasto do dia passa ${usd(s.emailAlerts.dailyCostMicros)}, quando uma hora passa ${usd(s.emailAlerts.hourlyCostMicros)}, quando a guarda de gasto chega a 80 % e quando os pedidos param no teto.`),
+          el('p', { className: 'muted' }, s.emailAlerts.configured ? 'Vai para os emails em ADMIN_EMAILS. Os limites mudam com ALERT_DAILY_COST_MICROS e ALERT_HOURLY_COST_MICROS.' : 'RESEND_API_KEY não está definido neste Worker: os alertas não saem por email.'),
+        );
+        loadAudit();
+        paused = s.maintenance.paused;
+        $('[data-maintenance-state]').textContent = paused ? `Ligado desde ${when(s.maintenance.updatedAt)}` : 'Desligado';
+        $('[data-maintenance-state]').classList.toggle('hot', paused);
+        const toggle = $<HTMLButtonElement>('[data-maintenance-toggle]');
+        toggle.textContent = paused ? 'Desligar manutenção' : 'Ligar manutenção';
+        toggle.className = paused ? 'button' : 'button is-ink';
+        const ratio = s.spendGuard.capUsdMicros ? Math.round((s.spendGuard.monthTotalUsdMicros / s.spendGuard.capUsdMicros) * 100) : 0;
+        $('[data-spend-guard]').replaceChildren(
+          el('p', {}, `Este mês: ${usd(s.spendGuard.monthTotalUsdMicros)} de ${usd(s.spendGuard.capUsdMicros)} (${ratio} %). Ao chegar ao teto, os pedidos param sozinhos e é enviado um alerta.`),
+          el('p', { className: 'muted' }, `Ambiente: ${s.environment} · interruptor no wrangler (SPEND_KILL_SWITCH): ${s.envKillSwitch ? 'ligado' : 'desligado'} · alertas: ${s.alertsConfigured ? 'configurados' : 'ALERT_WEBHOOK_URL por definir'}`),
+        );
+      }
+
+      type PromoCodeRow = {
+        code: string; label: string; percent: number; months: number | null; active: boolean; inPaddle: boolean;
+        createdAt: string; customers: number; payments: number; revenue: Array<{ currency: string; cents: number }>;
+      };
+
+      const money = (cents: number, currency: string) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency }).format(cents / 100);
+      const lasts = (months: number | null) => (months == null ? 'sempre' : months === 1 ? '1.º pagamento' : `${months} meses`);
+
+      function renderCodes(codes: PromoCodeRow[], paddleConnected: boolean) {
+        const code = el('input', { type: 'text', placeholder: 'ANA20', maxLength: 24, autocomplete: 'off', className: 'code-input' });
+        const label = el('input', { type: 'text', placeholder: 'para quem (ex.: Ana, TikTok)', maxLength: 80, autocomplete: 'off' });
+        const percent = el('input', { type: 'number', min: '1', max: '100', value: '20', className: 'months' });
+        const months = el('select', {},
+          el('option', { value: '1' }, '1.º pagamento'),
+          el('option', { value: '3', selected: true }, '3 meses'),
+          el('option', { value: '6' }, '6 meses'),
+          el('option', { value: '12' }, '12 meses'),
+          el('option', { value: '' }, 'sempre'),
+        );
+        const form = actionRow(
+          'Novo código',
+          paddleConnected
+            ? 'Cria um desconto na Paddle com este código. Funciona no nosso checkout e no da Paddle.'
+            : 'A Paddle não está ligada neste ambiente: o código fica só guardado aqui, sem desconto real.',
+          [code, label, percent, el('span', { className: 'muted' }, '%'), months],
+          async (status) => {
+            const response = await api('/v1/admin/codes', {
+              method: 'POST',
+              body: JSON.stringify({ code: code.value, label: label.value, percent: Number(percent.value), months: months.value === '' ? null : Number(months.value) }),
+            });
+            if (!response.ok) { status.textContent = await errorText(response); return; }
+            status.textContent = 'Criado.';
+            setTimeout(loadGrowth, 600);
+          },
+          'Criar',
+        );
+        const rows = codes.map((c) => {
+          const toggle = el('button', { type: 'button', className: 'button is-quiet small' }, c.active ? 'Desativar' : 'Ativar');
+          toggle.addEventListener('click', async () => {
+            if (c.active && !confirm(`Desativar ${c.code}? Deixa de dar desconto em qualquer checkout.`)) return;
+            toggle.disabled = true;
+            const response = await api(`/v1/admin/codes/${encodeURIComponent(c.code)}/active`, { method: 'POST', body: JSON.stringify({ active: !c.active }) });
+            if (!response.ok) { toggle.disabled = false; toggle.textContent = await errorText(response); return; }
+            loadGrowth();
+          });
+          return [
+            el('strong', {}, c.code),
+            c.label,
+            `${c.percent} % · ${lasts(c.months)}`,
+            int(c.customers),
+            int(c.payments),
+            c.revenue.length ? c.revenue.map((r) => money(r.cents, r.currency)).join(' + ') : '—',
+            c.active ? (c.inPaddle ? 'ativo' : 'ativo (só local)') : 'desativado',
+            toggle,
+          ];
+        });
+        $('[data-codes]').replaceChildren(
+          codes.length
+            ? table(['Código', 'Para', 'Desconto', 'Clientes', 'Pagamentos', 'Receita', 'Estado', ''], rows, [3, 4, 5])
+            : el('p', { className: 'muted' }, 'Ainda sem códigos.'),
+          el('div', { className: 'actions-box' }, form),
+        );
+      }
+
+      async function loadGrowth() {
+        const response = await api('/v1/admin/growth');
+        if (!response.ok) return denied(response.status);
+        const g = (await response.json()) as {
+          waitlist: { total: number; last30d: number; byDay: Array<{ day: string; count: number }>; latest: Array<{ email: string; source: string | null; locale: string | null; at: string }> };
+          feedback: { averageRating: number | null; latest: Array<{ userId: string | null; email: string | null; message: string; rating: number | null; context: string | null; at: string }> };
+          codes: PromoCodeRow[];
+          paddleConnected: boolean;
+        };
+        renderCodes(g.codes, g.paddleConnected);
+        $('[data-growth-tiles]').replaceChildren(
+          tile('Lista de espera', int(g.waitlist.total), `+${int(g.waitlist.last30d)} em 30 dias`),
+          tile('Feedback', int(g.feedback.latest.length), 'últimas mensagens'),
+          tile('Nota média', g.feedback.averageRating == null ? '—' : `${String(g.feedback.averageRating).replace('.', ',')} / 5`),
+        );
+        bars($('[data-chart="waitlist"]'), g.waitlist.byDay.map((r) => ({ label: shortDay(r.day), value: r.count })), int);
+        $('[data-waitlist-table]').replaceChildren(
+          table(['Quando', 'Email', 'Origem'], g.waitlist.latest.slice(0, 12).map((w) => [when(w.at), w.email, [w.source, w.locale].filter(Boolean).join(' · ') || '—'])),
+        );
+        $('[data-feedback]').replaceChildren(
+          g.feedback.latest.length === 0
+            ? el('p', { className: 'muted' }, 'Ainda sem mensagens.')
+            : el('ul', { className: 'feedback' }, ...g.feedback.latest.map((f) => {
+                const who: string | Node = f.userId && f.email
+                  ? (() => { const b = el('button', { className: 'link', type: 'button' }, f.email); b.addEventListener('click', () => openUser(String(f.userId))); return b; })()
+                  : 'conta apagada';
+                return el('li', {},
+                  el('p', {}, f.message),
+                  el('small', {}, who, ` · ${when(f.at)}${f.rating ? ` · ${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}` : ''}${f.context ? ` · ${f.context}` : ''}`),
+                );
+              })),
+        );
+      }
+
+      async function loadAudit() {
+        const response = await api('/v1/admin/actions');
+        if (!response.ok) return;
+        const { actions } = (await response.json()) as { actions: AdminAction[] };
+        $('[data-audit]').replaceChildren(
+          table(['Quando', 'Conta', 'Ação', 'Por'], actions.map((x) => {
+            const who: string | Node = x.targetEmail
+              ? (() => { const b = el('button', { className: 'link', type: 'button' }, x.targetEmail); b.addEventListener('click', () => openUser(String(x.targetUserId))); return b; })()
+              : 'conta apagada';
+            return [when(x.at), who, describeAction(x), x.adminEmail ?? '—'];
+          })),
+        );
+      }
+
+      $('[data-alert-test]').addEventListener('click', async () => {
+        const status = $('[data-alert-status]');
+        const response = await api('/v1/admin/alerts/test', { method: 'POST', body: '{}' });
+        status.textContent = response.ok ? 'Enviado. Vê a caixa de entrada.' : await errorText(response);
+      });
+
+      $('[data-maintenance-toggle]').addEventListener('click', async () => {
+        const next = !paused;
+        if (next && !confirm('Ligar o modo manutenção? Todos os alunos deixam de ter explicações até o desligares.')) return;
+        const status = $('[data-control-status]');
+        status.textContent = '';
+        const response = await api('/v1/admin/maintenance', { method: 'POST', body: JSON.stringify({ paused: next }) });
+        if (!response.ok) {
+          status.textContent = `Não foi possível mudar (${response.status}).`;
+          return;
+        }
+        await loadStatus();
+      });
+
+      // Tabs
+      const loaded = new Set<string>();
+      function select(tab: string) {
+        for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) button.setAttribute('aria-selected', String(button.dataset.tab === tab));
+        for (const panel of document.querySelectorAll<HTMLElement>('[data-panel]')) panel.hidden = panel.dataset.panel !== tab;
+        $('.window').hidden = !['overview', 'costs', 'usage'].includes(tab);
+        if (history.replaceState) history.replaceState(null, '', `#${tab}`);
+        if (dashboard && tab === 'overview') renderOverview(dashboard);
+        if (dashboard && tab === 'costs') renderCosts(dashboard);
+        if (dashboard && tab === 'usage') renderUsage(dashboard);
+        if (tab === 'control' && !loaded.has('control')) { loaded.add('control'); loadStatus(); }
+        if (tab === 'users' && !loaded.has('users')) { loaded.add('users'); search(''); }
+        if (tab === 'growth') loadGrowth();
+      }
+      for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) button.addEventListener('click', () => select(button.dataset.tab ?? 'overview'));
+      $('[data-days]').addEventListener('change', () => loadDashboard());
+      $<HTMLFormElement>('[data-search]').addEventListener('submit', (event) => {
+        event.preventDefault();
+        search(String(new FormData(event.target as HTMLFormElement).get('q') ?? ''));
+      });
+
+      loadDashboard()
+        .then((ok) => {
+          if (ok === false) return;
+          const initial = location.hash.slice(1);
+          select(['overview', 'costs', 'usage', 'users', 'growth', 'control'].includes(initial) ? initial : 'overview');
+        })
+        .catch(() => denied(0));
+    </script>
+
+    <style is:global>
+      body { font-size: 0.9375rem; }
+      .top {
+        position: sticky; top: 0; z-index: 2;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+        padding: 12px var(--margin);
+        background: color-mix(in srgb, var(--bg) 92%, transparent);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--line);
+      }
+      .brand { font-size: 1rem; letter-spacing: -0.01em; }
+      .brand span { color: var(--accent); font-weight: 560; }
+      .tabs { display: flex; gap: 4px; overflow-x: auto; flex: 1; }
+      .tabs button {
+        border: 0; background: none; padding: 8px 12px; border-radius: 999px; cursor: pointer;
+        font-size: 0.875rem; font-weight: 560; color: var(--muted); white-space: nowrap;
+      }
+      .tabs button[aria-selected='true'] { background: var(--ink); color: #fff; }
+      .window { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--muted); }
+      .window[hidden] { display: none; }
+      select, .search input { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-ui); background: var(--card); }
+      .page { max-width: 1240px; margin: 24px auto 80px; padding-inline: var(--margin); display: grid; gap: 16px; }
+      .page > section { display: grid; gap: 16px; }
+      .page > section[hidden] { display: none; }
+      .state { color: var(--muted); }
+      .state[hidden] { display: none; }
+      .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+      .tile, .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+      .tile { padding: 14px 16px; display: grid; gap: 4px; }
+      .tile .label { font-size: 0.8125rem; color: var(--muted); }
+      .tile strong { font-size: 1.625rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+      .tile .hint { font-size: 0.8125rem; color: var(--muted); min-height: 1.2em; }
+      .card { padding: 16px; margin: 0; min-width: 0; }
+      .card h2 { font-size: 1.0625rem; margin-bottom: 10px; letter-spacing: -0.01em; }
+      .card h2 small { font-weight: 400; color: var(--muted); font-size: 0.8125rem; }
+      .card h3 { font-size: 0.9375rem; margin: 16px 0 8px; }
+      figcaption { font-weight: 600; font-size: 0.9375rem; margin-bottom: 8px; }
+      .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+      .grid-users { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 16px; align-items: start; }
+      @media (max-width: 820px) {
+        .grid-users { grid-template-columns: 1fr; }
+        .tabs { order: 3; flex-basis: 100%; }
+        .window { margin-left: auto; }
+        .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .tile strong { font-size: 1.375rem; }
+      }
+      .chart { width: 100%; height: auto; display: block; overflow: visible; }
+      .chart .bar { fill: var(--accent); }
+      .chart .bar.extra { fill: var(--ink); opacity: 0.55; }
+      .chart text { font-size: 10px; fill: var(--muted); }
+      .peak { display: block; font-size: 0.75rem; color: var(--muted); text-align: right; }
+      .scroll { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+      th { text-align: left; font-weight: 560; color: var(--muted); font-size: 0.8125rem; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+      td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      tr:last-child td { border-bottom: 0; }
+      .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .muted, .note { color: var(--muted); }
+      .note { font-size: 0.8125rem; }
+      .meter.hot, .big.hot { color: #b42318; font-weight: 600; }
+      .link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-align: left; font: inherit; }
+      .search { display: flex; gap: 8px; }
+      .search input { flex: 1; min-width: 0; }
+      .search .button { min-height: 38px; padding: 0 16px; }
+      .people { list-style: none; padding: 0; margin: 0; display: grid; }
+      .people button { width: 100%; text-align: left; border: 0; background: none; padding: 10px 8px; border-radius: var(--radius-ui); cursor: pointer; display: grid; gap: 2px; }
+      .people button:hover { background: var(--band); }
+      .people small { color: var(--muted); font-size: 0.8125rem; }
+      .people span { overflow-wrap: anywhere; }
+      .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 14px 0; }
+      .facts dt { color: var(--muted); }
+      .facts dd { margin: 0; overflow-wrap: anywhere; }
+      .control .big { font-size: 1.375rem; font-weight: 600; margin: 10px 0 14px; }
+      .control .status { color: #b42318; }
+      [data-user-detail] h2 { overflow-wrap: anywhere; }
+      .actions-box { display: grid; gap: 0; margin-top: 8px; }
+      .controls .code-input { text-transform: uppercase; width: 8rem; }
+      .feedback { list-style: none; margin: 0; padding: 0; display: grid; }
+      .feedback li { padding: 12px 0; border-top: 1px solid var(--line); }
+      .feedback li:first-child { border-top: 0; padding-top: 0; }
+      .feedback p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .feedback small { color: var(--muted); font-size: 0.8125rem; }
+      .action { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+      .action p.muted { font-size: 0.8125rem; margin: 2px 0 0; }
+      .action .status { grid-column: 1 / -1; margin: 0; font-size: 0.8125rem; color: var(--muted); }
+      .action .status:empty { display: none; }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+      .controls input[type='email'], .controls input[type='number'], .controls input[type='text'] { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-ui); background: var(--card); }
+      .controls .months { width: 64px; }
+      .check { display: inline-flex; gap: 6px; align-items: center; font-size: 0.875rem; }
+      .button.small { min-height: 38px; padding: 0 16px; font-size: 0.875rem; }
+      @media (max-width: 640px) { .action { grid-template-columns: 1fr; } .controls { justify-content: flex-start; } }
+    </style>
+  </body>
+</html>

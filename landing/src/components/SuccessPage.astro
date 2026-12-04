@@ -1,0 +1,50 @@
+---
+import Base from '../layouts/Base.astro';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+const other = useDict(locale === 'pt' ? 'en' : 'pt');
+const page = dict.successPage;
+---
+
+<Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.checkoutSuccess} altPath={other.routes.checkoutSuccess}>
+  <section class="sheet">
+    <h1>{page.title}</h1>
+    <p class="lead">{page.lead}</p>
+    <p><a class="button" href="learnlayer://billing/success">{page.open}</a></p>
+    <p><a href={dict.routes.account}>{page.account}</a></p>
+  </section>
+</Base>
+
+<script>
+  window.setTimeout(() => {
+    location.assign("learnlayer://billing/success");
+  }, 400);
+</script>
+
+<style>
+  .sheet {
+    max-width: 640px;
+    margin: clamp(28px, 6vw, 72px) auto 80px;
+    padding-inline: var(--margin);
+  }
+
+  h1 {
+    font-size: var(--step-head);
+    letter-spacing: -0.03em;
+  }
+
+  .lead {
+    color: var(--muted);
+    margin: 10px 0 22px;
+  }
+
+  p + p {
+    margin-top: 14px;
+  }
+</style>

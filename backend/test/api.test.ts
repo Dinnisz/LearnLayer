@@ -1,0 +1,485 @@
+import { env, fetchMock, SELF } from "cloudflare:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { signPaddle } from "../src/crypto";
+import { usageFromSSE } from "../src/pricing";
+
+const secret = "test-secret-test-secret-test-secret";
+const testHeaders = { "x-test-token": secret, "content-type": "application/json" };
+const sse = [
+  'data: {"choices":[{"delta":{"content":"Hi"}}]}',
+  "",
+  'data: {"choices":[{"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1,"cost":0.002}}',
+  "",
+  "data: [DONE]",
+  "",
+].join("\n");
+let lastUpstream = "";
+let upstreamCalls = 0;
+
+beforeAll(() => {
+  fetchMock.activate();
+  fetchMock.disableNetConnect();
+  fetchMock
+    .get("https://openrouter.ai")
+    .intercept({ path: "/api/v1/chat/completions", method: "POST" })
+    .reply(
+      200,
+      (options) => {
+        upstreamCalls++;
+        lastUpstream = String(options.body ?? "");
+        const parsed = JSON.parse(lastUpstream || "{}") as { stream?: boolean };
+        if (parsed.stream) return sse;
+        return JSON.stringify({
+          choices: [{ message: { content: "ok" }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 12, completion_tokens: 4, cost: 0.001 },
+        });
+      },
+      { headers: { "content-type": "application/json" } },
+    )
+    .persist();
+});
+
+afterAll(() => {
+  fetchMock.deactivate();
+});
+
+beforeEach(async () => {
+  const response = await SELF.fetch("https://learnlayer.test/v1/test/reset", { method: "POST", headers: testHeaders });
+  expect(response.status).toBe(200);
+});
+
+describe("health and plans", () => {
+  it("answers the health check without a database", async () => {
+    const response = await SELF.fetch("https://learnlayer.test/health");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, service: "learnlayer-api" });
+  });
+
+  it("publishes prices from config", async () => {
+    const response = await SELF.fetch("https://learnlayer.test/v1/plans");
+    const body = await response.json<{
+      currency: string;
+      taxIncluded: boolean;
+      plans: Array<{
+        id: string;
+        monthlyPriceCents: number;
+        yearlyPriceCents: number | null;
+        monthlyCreditLimit: number;
+        dailyCreditLimit: number;
+        weeklyCreditLimit: number | null;
+      }>;
+    }>();
+    expect(body.currency).toBe("USD"); // no cf-ipcountry in tests → USD
+    expect(body.taxIncluded).toBe(false);
+    expect((body as { taxMode?: string }).taxMode).toBe("external");
+    expect(body.plans.map((plan) => plan.id)).toEqual(["free", "plus", "pro"]);
+    const plus = body.plans.find((plan) => plan.id === "plus");
+    expect(plus?.monthlyPriceCents).toBe(2000);
+    expect(plus?.yearlyPriceCents).toBeNull(); // closed in vitest bindings
+    const pro = body.plans.find((plan) => plan.id === "pro");
+    expect(pro?.monthlyPriceCents).toBe(5000);
+    expect(pro?.yearlyPriceCents).toBe(48000);
+    expect(pro?.monthlyCreditLimit).toBe(1600);
+    expect(pro?.dailyCreditLimit).toBe(160);
+    expect(pro?.weeklyCreditLimit).toBe(400);
+  });
+
+  it("picks EUR with VAT included for a eurozone country", async () => {
+    const response = await SELF.fetch("https://learnlayer.test/v1/plans", { headers: { "cf-ipcountry": "PT" } });
+    const body = await response.json<{ currency: string; taxIncluded: boolean; taxMode: string }>();
+    expect(body.currency).toBe("EUR");
+    expect(body.taxIncluded).toBe(true);
+    expect(body.taxMode).toBe("internal");
+  });
+
+  it("publishes USD prices as tax-exclusive when currency=USD", async () => {
+    const response = await SELF.fetch("https://learnlayer.test/v1/plans?currency=USD");
+    const body = await response.json<{ currency: string; taxIncluded: boolean; taxMode: string }>();
+    expect(body.currency).toBe("USD");
+    expect(body.taxIncluded).toBe(false);
+    expect(body.taxMode).toBe("external");
+  });
+});
+
+describe("passwordless auth", () => {
+  it("signs in with an emailed code, refreshes, and logs out", async () => {
+    const email = "ada@example.com";
+    const started = await SELF.fetch("https://learnlayer.test/v1/auth/email/start", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    expect(started.status).toBe(200);
+    const startBody = await started.json<{ devCode?: string }>();
+    expect(startBody.devCode).toBeUndefined();
+
+    const mailbox = await SELF.fetch(`https://learnlayer.test/v1/test/mailbox?email=${encodeURIComponent(email)}`, { headers: testHeaders });
+    const { code } = await mailbox.json<{ code: string }>();
+    expect(code).toMatch(/^\d{6}$/);
+
+    const wrong = await SELF.fetch("https://learnlayer.test/v1/auth/email/verify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, code: "000000", deviceName: "Test Mac" }),
+    });
+    expect(wrong.status).toBe(400);
+
+    const verified = await SELF.fetch("https://learnlayer.test/v1/auth/email/verify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, code, deviceName: "Test Mac" }),
+    });
+    expect(verified.status).toBe(200);
+    const tokens = await verified.json<{ accessToken: string; refreshToken: string; user: { email: string } }>();
+    expect(tokens.user.email).toBe(email);
+
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const account = await me.json<{ plan: { id: string }; usage: { monthlyLimit: number; monthly: { limitUsdMicros: number } } }>();
+    expect(account.plan.id).toBe("free");
+    expect(account.usage.monthly.limitUsdMicros).toBe(4800);
+    expect(account.usage.monthlyLimit).toBe(1); // legacy: credits from micros
+
+    const refreshed = await SELF.fetch("https://learnlayer.test/v1/auth/refresh", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ refreshToken: tokens.refreshToken }),
+    });
+    expect(refreshed.status).toBe(200);
+    const next = await refreshed.json<{ accessToken: string; refreshToken: string }>();
+    expect(next.refreshToken).not.toBe(tokens.refreshToken);
+
+    const reused = await SELF.fetch("https://learnlayer.test/v1/auth/refresh", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ refreshToken: tokens.refreshToken }),
+    });
+    expect(reused.status).toBe(401);
+
+    const loggedOut = await SELF.fetch("https://learnlayer.test/v1/auth/logout", {
+      method: "POST",
+      headers: { authorization: `Bearer ${next.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ refreshToken: next.refreshToken }),
+    });
+    expect(loggedOut.status).toBe(200);
+  });
+
+  it("leaves Sign in with Apple unimplemented", async () => {
+    const response = await SELF.fetch("https://learnlayer.test/v1/auth/apple", { method: "POST", body: "{}" });
+    expect(response.status).toBe(501);
+    const google = await SELF.fetch("https://learnlayer.test/v1/auth/google/start");
+    expect(google.status).toBe(501);
+    const providers = await SELF.fetch("https://learnlayer.test/v1/auth/providers");
+    expect(await providers.json()).toMatchObject({ apple: false, google: false, email: true });
+  });
+});
+
+describe("plans, paddle, and the model proxy", () => {
+  it("refuses a yearly checkout until a price exists and stubs monthly without a Paddle key", async () => {
+    const tokens = await signIn("monthly@example.com");
+    const year = await SELF.fetch("https://learnlayer.test/v1/billing/checkout", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ interval: "year" }),
+    });
+    expect(year.status).toBe(409);
+    const month = await SELF.fetch("https://learnlayer.test/v1/billing/checkout", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ interval: "month" }),
+    });
+    expect(month.status).toBe(200);
+    expect(await month.json()).toMatchObject({ url: null, stub: true });
+    const pro = await SELF.fetch("https://learnlayer.test/v1/billing/checkout", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ interval: "year", plan: "pro" }),
+    });
+    expect(pro.status).toBe(200);
+    expect(await pro.json()).toMatchObject({ url: null, stub: true });
+    const unknown = await SELF.fetch("https://learnlayer.test/v1/billing/checkout", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ interval: "month", plan: "gold" }),
+    });
+    expect(unknown.status).toBe(400);
+  });
+
+  it("verifies a Paddle webhook and upgrades the plan", async () => {
+    const tokens = await signIn("paid@example.com");
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const userId = (await me.json<{ user: { id: string } }>()).user.id;
+    const raw = JSON.stringify({
+      event_id: "evt_test_1",
+      event_type: "subscription.activated",
+      data: {
+        id: "sub_test_1",
+        status: "active",
+        customer_id: "ctm_test_1",
+        custom_data: { user_id: userId },
+        billing_cycle: { interval: "month" },
+        current_billing_period: { ends_at: "2026-11-26T00:00:00Z" },
+      },
+    });
+    const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
+    const response = await SELF.fetch("https://learnlayer.test/v1/paddle/webhook", {
+      method: "POST",
+      headers: { "content-type": "application/json", "paddle-signature": signature },
+      body: raw,
+    });
+    expect(response.status).toBe(200);
+    const again = await SELF.fetch("https://learnlayer.test/v1/paddle/webhook", {
+      method: "POST",
+      headers: { "content-type": "application/json", "paddle-signature": signature },
+      body: raw,
+    });
+    expect(await again.json()).toMatchObject({ duplicate: true });
+    const upgraded = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    expect((await upgraded.json<{ plan: { id: string } }>()).plan.id).toBe("plus");
+
+    const forged = await SELF.fetch("https://learnlayer.test/v1/paddle/webhook", {
+      method: "POST",
+      headers: { "content-type": "application/json", "paddle-signature": "ts=1;h1=deadbeef" },
+      body: raw,
+    });
+    expect(forged.status).toBe(401);
+  });
+
+  it("gives the Pro allowance when the webhook carries a Pro price", async () => {
+    const tokens = await signIn("pro@example.com");
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const userId = (await me.json<{ user: { id: string } }>()).user.id;
+    const raw = JSON.stringify({
+      event_id: "evt_test_pro",
+      event_type: "subscription.activated",
+      data: {
+        id: "sub_test_pro",
+        status: "active",
+        customer_id: "ctm_test_pro",
+        custom_data: { user_id: userId },
+        billing_cycle: { interval: "month" },
+        items: [{ price: { id: "pri_pro_test" } }],
+      },
+    });
+    const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
+    const response = await SELF.fetch("https://learnlayer.test/v1/paddle/webhook", {
+      method: "POST",
+      headers: { "content-type": "application/json", "paddle-signature": signature },
+      body: raw,
+    });
+    expect(response.status).toBe(200);
+    const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const body = await after.json<{ plan: { id: string }; usage: { monthlyLimit: number; monthly: { limitUsdMicros: number } } }>();
+    expect(body.plan.id).toBe("pro");
+    expect(body.usage.monthly.limitUsdMicros).toBe(16_000_000);
+    expect(body.usage.monthlyLimit).toBe(1600);
+    const second = await SELF.fetch("https://learnlayer.test/v1/billing/checkout", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ interval: "month", plan: "plus" }),
+    });
+    expect(second.status).toBe(409);
+  });
+
+  it("ignores a Paddle event that is older than the state already applied", async () => {
+    const tokens = await signIn("stale@example.com");
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const userId = (await me.json<{ user: { id: string } }>()).user.id;
+    const send = async (eventId: string, status: string, occurredAt: string) => {
+      const raw = JSON.stringify({
+        event_id: eventId,
+        event_type: "subscription.updated",
+        occurred_at: occurredAt,
+        data: { id: "sub_stale", status, customer_id: "ctm_stale", custom_data: { user_id: userId }, billing_cycle: { interval: "month" }, current_billing_period: { ends_at: "2020-01-01T00:00:00Z" } },
+      });
+      const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
+      return SELF.fetch("https://learnlayer.test/v1/paddle/webhook", { method: "POST", headers: { "content-type": "application/json", "paddle-signature": signature }, body: raw });
+    };
+    await send("evt_new", "canceled", "2026-10-26T10:00:00Z");
+    const late = await send("evt_old", "active", "2026-10-26T09:00:00Z");
+    expect(await late.json()).toMatchObject({ applied: false });
+    const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    expect((await after.json<{ plan: { id: string } }>()).plan.id).toBe("free");
+  });
+
+  it("forces Haiku for a free account that asks for Sonnet and records the cost", async () => {
+    const tokens = await signIn("free-model@example.com");
+    const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${tokens.accessToken}`,
+        "content-type": "application/json",
+        "x-learnlayer-area": "math",
+        "x-learnlayer-route": "strong",
+        "x-learnlayer-figure": "0",
+      },
+      body: JSON.stringify({ model: "anthropic/claude-sonnet-5.5", messages: [{ role: "user", content: "hi" }], max_tokens: 100 }),
+    });
+    expect(response.status).toBe(200);
+    const upstream = JSON.parse(lastUpstream) as { model: string; reasoning: { max_tokens?: number } };
+    expect(upstream.model).toBe("anthropic/claude-haiku-5.5");
+    expect(upstream.reasoning.max_tokens).toBe(50);
+    expect(response.headers.get("content-type")).toContain("application/json");
+
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const usage = (await me.json<{ usage: { monthlyRequests: number; monthlyCostUsdMicros: number } }>()).usage;
+    expect(usage.monthlyRequests).toBe(1);
+    expect(usage.monthlyCostUsdMicros).toBe(1000);
+  });
+
+  it("makes exactly one upstream call per request, buffered or streamed, with no retry or second pass", async () => {
+    const tokens = await signIn("once@example.com");
+    const before = upstreamCalls;
+    const buffered = await chat(tokens.accessToken);
+    expect(buffered.status).toBe(200);
+    await buffered.text();
+    expect(upstreamCalls - before).toBe(1);
+
+    const streamed = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [], stream: true }),
+    });
+    await streamed.text();
+    expect(upstreamCalls - before).toBe(2);
+
+    // A request the gate refuses never reaches the upstream at all.
+    const refused = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: "not json",
+    });
+    expect(refused.status).toBe(400);
+    expect(upstreamCalls - before).toBe(2);
+  });
+
+  it("stops a free account on the monthly credit limit", async () => {
+    const tokens = await signIn("quota@example.com");
+    for (let i = 0; i < 2; i++) {
+      const ok = await chat(tokens.accessToken);
+      expect(ok.status).toBe(200);
+    }
+    const blocked = await chat(tokens.accessToken);
+    expect(blocked.status).toBe(402);
+    expect(await blocked.json()).toMatchObject({ error: { code: "quota_monthly" } });
+  });
+
+  it("lets a continuation pass 10% over the monthly cap, but blocks a new one", async () => {
+    const tokens = await signIn("cont@example.com");
+    // FREE_MONTHLY_COST_MICROS=4800; Haiku estimate 3000, settle 1000.
+    // After two settled calls (2000 used): continuation 2000+3000 <= 5280, fresh 2000+3000 > 4800.
+    for (let i = 0; i < 2; i++) {
+      expect((await chat(tokens.accessToken)).status).toBe(200);
+    }
+    const cont = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${tokens.accessToken}`,
+        "content-type": "application/json",
+        "x-learnlayer-continuation": "1",
+      },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [], max_tokens: 20 }),
+    });
+    expect(cont.status).toBe(200);
+    const fresh = await chat(tokens.accessToken);
+    expect(fresh.status).toBe(402);
+    expect(await fresh.json()).toMatchObject({ error: { code: "quota_monthly" } });
+  });
+
+  it("passes a stream through and reads the usage chunk", async () => {
+    const tokens = await signIn("stream@example.com");
+    const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [], stream: true }),
+    });
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).toContain("Hi");
+    expect(usageFromSSE(text)?.costUsdMicros).toBe(2000);
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    expect((await me.json<{ usage: { monthlyCostUsdMicros: number } }>()).usage.monthlyCostUsdMicros).toBe(2000);
+  });
+
+  it("counts a streamed request even when the client drops the connection", async () => {
+    const tokens = await signIn("abort@example.com");
+    const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [], stream: true }),
+    });
+    await response.body?.cancel();
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    expect((await me.json<{ usage: { monthlyRequests: number } }>()).usage.monthlyRequests).toBe(1);
+  });
+
+  it("does not forward OpenRouter extras such as plugins or fallback models", async () => {
+    const tokens = await signIn("extras@example.com");
+    const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model: "anthropic/claude-haiku-5.5",
+        messages: [],
+        plugins: [{ id: "web" }],
+        models: ["anthropic/claude-sonnet-5.5"],
+        route: "fallback",
+      }),
+    });
+    expect(response.status).toBe(200);
+    const upstream = JSON.parse(lastUpstream) as Record<string, unknown>;
+    expect(upstream.plugins).toBeUndefined();
+    expect(upstream.models).toBeUndefined();
+    expect(upstream.route).toBeUndefined();
+  });
+
+  it("refuses speech text beyond the character cap", async () => {
+    const tokens = await signIn("speech@example.com");
+    const response = await SELF.fetch("https://learnlayer.test/v1/audio/speech", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "elevenlabs/eleven-flash-v2.5", input: "a".repeat(5001), voice: "x" }),
+    });
+    expect(response.status).toBe(413);
+  });
+
+  it("trips the spend kill switch before calling the model", async () => {
+    const tokens = await signIn("killed@example.com");
+    const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${tokens.accessToken}`,
+        "content-type": "application/json",
+        "x-test-kill": "1",
+      },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [] }),
+    });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: { code: "spend_kill" } });
+  });
+});
+
+async function signIn(email: string): Promise<{ accessToken: string; refreshToken: string }> {
+  await SELF.fetch("https://learnlayer.test/v1/auth/email/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  const mailbox = await SELF.fetch(`https://learnlayer.test/v1/test/mailbox?email=${encodeURIComponent(email)}`, { headers: testHeaders });
+  const { code } = await mailbox.json<{ code: string }>();
+  const verified = await SELF.fetch("https://learnlayer.test/v1/auth/email/verify", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, code, deviceName: "Test Mac" }),
+  });
+  return verified.json();
+}
+
+function chat(accessToken: string): Promise<Response> {
+  return SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+    method: "POST",
+    headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [{ role: "user", content: "ping" }] }),
+  });
+}
+
+void env;

@@ -1,0 +1,110 @@
+---
+import Base from '../layouts/Base.astro';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+const other = useDict(locale === 'pt' ? 'en' : 'pt');
+const page = dict.pricingPage;
+const paid = dict.pricing.plans.filter((plan) => plan.id !== 'free');
+const plans = paid.map((plan) => ({
+  id: plan.id,
+  name: plan.name,
+  monthly: plan.monthly,
+  yearly: plan.annual,
+  limits: plan.id === 'pro' ? page.limitsPro : page.limitsPlus,
+}));
+---
+
+<Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.pricing} altPath={other.routes.pricing}>
+  <section class="sheet">
+    <h1>{page.title}</h1>
+    <p class="lead">{page.lead}</p>
+    <div class="cards">
+      {
+        plans.map((plan) => (
+          <article class="card">
+            <h2>{plan.name}</h2>
+            <p class="price">{plan.monthly} <span class="per">{page.perMonth}</span></p>
+            <p class="price small">{plan.yearly} <span class="per">{page.perYear}</span></p>
+            <p>{plan.limits}</p>
+            <a class="button" href={`${dict.routes.checkout}?plan=${plan.id}&interval=month`}>{page.buy} · {page.month}</a>
+            <a class="button is-ink" href={`${dict.routes.checkout}?plan=${plan.id}&interval=year`}>{page.buy} · {page.year}</a>
+          </article>
+        ))
+      }
+    </div>
+    <p class="vat">{page.vat}</p>
+  </section>
+</Base>
+
+
+<style>
+  .sheet {
+    max-width: 860px;
+    margin: clamp(28px, 6vw, 72px) auto 80px;
+    padding-inline: var(--margin);
+  }
+
+  h1 {
+    font-size: var(--step-head);
+    letter-spacing: -0.03em;
+  }
+
+  .lead,
+  .vat {
+    color: var(--muted);
+  }
+
+  .lead {
+    margin: 10px 0 22px;
+  }
+
+  .cards {
+    display: grid;
+    gap: 16px;
+  }
+
+  @media (min-width: 720px) {
+    .cards {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .card {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    padding: 22px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .price.small {
+    font-size: 1.25rem;
+  }
+
+  .price {
+    font-size: var(--step-h3);
+    letter-spacing: -0.03em;
+  }
+
+  .per {
+    color: var(--muted);
+    font-size: 1rem;
+  }
+
+  .button {
+    margin-top: 4px;
+  }
+
+  .vat {
+    margin-top: 16px;
+    font-size: 0.875rem;
+  }
+</style>

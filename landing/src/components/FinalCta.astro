@@ -1,0 +1,71 @@
+---
+// The close. Pattern: Notion's short centred "get started" line, on the same pale stage as the hero.
+import type { Dict } from '../i18n';
+import DownloadCta from './DownloadCta.astro';
+
+interface Props {
+  dict: Dict;
+}
+
+const { dict } = Astro.props;
+---
+
+<section class="final" id={dict.ids.download} aria-labelledby="final-title">
+  <div class="wrap">
+    <div class="stage">
+      <img class="bg" src="/media/sky.jpg" alt="" width="2000" height="1116" sizes="100vw" loading="lazy" decoding="async" />
+      <h2 id="final-title" class="final-title" data-reveal>{dict.final.lead}</h2>
+      <div data-reveal style="--i:1"><DownloadCta dict={dict} /></div>
+      <p class="final-body" data-reveal style="--i:2">{dict.final.body}</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .final {
+    padding-block: clamp(24px, 3vw, 40px) clamp(32px, 4vw, 56px);
+  }
+
+  .stage {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    justify-items: center;
+    gap: 20px;
+    padding: clamp(56px, 8vw, 112px) 20px;
+    border-radius: 28px;
+    background: #e9edf1;
+    text-align: center;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(21, 21, 26, 0.06);
+  }
+
+  .bg {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 62%;
+  }
+
+  .final-title {
+    max-width: 20ch;
+    font-size: clamp(2rem, 1.3rem + 2.6vw, 3.25rem);
+    letter-spacing: -0.03em;
+  }
+
+  .final-body {
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  @media (max-width: 699px) {
+    .stage {
+      padding-block: 40px;
+      border-radius: 20px;
+    }
+  }
+</style>

@@ -1,0 +1,218 @@
+---
+// A plain bar: wordmark, four links, the language, one action (download).
+// Sticky; transparent over the hero photograph until you scroll.
+import type { Dict, Locale } from '../i18n';
+import OsIcon from './OsIcon.astro';
+
+interface Props {
+  dict: Dict;
+  locale: Locale;
+  altPath: string;
+}
+
+const { dict, locale, altPath } = Astro.props;
+const home = dict.routes.home;
+const other = locale === 'pt' ? { lang: 'en', hreflang: 'en' } : { lang: 'pt-PT', hreflang: 'pt-PT' };
+---
+
+<header class="nav" data-nav>
+  <div class="wrap nav-inner">
+    <a class="nav-logo" href={home} aria-label={dict.nav.home}>
+      <img src="/brand/symbol.png" alt="" width="30" height="30" />
+      <span>LearnLayer</span>
+    </a>
+    <nav class="nav-links" aria-label="LearnLayer">
+      <a href={`${home}#${dict.ids.pedagogy}`}>{dict.nav.how}</a>
+      <a href={`${home}#${dict.ids.examples}`}>{dict.nav.features}</a>
+      <a href={`${home}#${dict.ids.pricing}`}>{dict.nav.pricing}</a>
+      <a href={`${home}#${dict.ids.faq}`}>{dict.nav.faq}</a>
+    </nav>
+    <div class="nav-end">
+      <a class="nav-signin" href={dict.routes.login}>{dict.nav.signIn}</a>
+      <a class="nav-lang" href={altPath} hreflang={other.hreflang} lang={other.lang} aria-label={`${dict.nav.language}: ${dict.nav.langLong}`}>
+        {dict.nav.langShort}
+      </a>
+      <a class="button nav-cta" href={dict.routes.download}>
+        <span class="long" data-for="windows"><OsIcon os="windows" size={15} />{dict.nav.downloadWindows}</span>
+        <span class="long" data-for="mac"><OsIcon os="mac" size={15} />{dict.nav.downloadMac}</span>
+        <span class="long" data-for="other">{dict.nav.download}</span>
+        <span class="long" data-for="mobile">{dict.nav.download}</span>
+        <span class="short">{dict.nav.downloadShort}</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<style>
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(14px);
+    transition: box-shadow var(--mid) ease, background-color var(--mid) ease;
+  }
+
+  .nav {
+    box-shadow: 0 1px 0 var(--line);
+  }
+
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    height: 72px;
+  }
+
+  .nav-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 650;
+    font-size: 1.0625rem;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 28px;
+    margin-left: 16px;
+  }
+
+  .nav-links a,
+  .nav-lang {
+    font-size: 1rem;
+    font-weight: 500;
+    text-decoration: none;
+    color: var(--ink);
+    opacity: 0.78;
+    transition: opacity var(--fast) ease;
+  }
+
+  .nav-links a:hover,
+  .nav-lang:hover {
+    opacity: 1;
+    text-decoration: underline;
+  }
+
+  .nav-end {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-left: auto;
+  }
+
+  .nav-signin {
+    font-size: 1rem;
+    font-weight: 500;
+    text-decoration: none;
+    color: var(--ink);
+    opacity: 0.78;
+  }
+
+  .nav-signin:hover {
+    opacity: 1;
+    text-decoration: underline;
+  }
+
+  .nav-lang {
+    display: inline-grid;
+    place-items: center;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .nav-cta .long { display: inline-flex; align-items: center; gap: 0.45em; }
+  .nav-cta :global(.os-icon) { margin-top: -2px; flex: none; }
+  .nav-cta {
+    min-height: 40px;
+    padding: 0 18px;
+    font-size: 0.9375rem;
+  }
+
+  .nav-cta .short {
+    display: none;
+  }
+
+  @media (max-width: 960px) {
+    .nav-links {
+      display: none;
+    }
+  }
+
+  /* Phones: logo on the left, then the language as a small outlined chip, then a short button. */
+  @media (max-width: 560px) {
+    .nav-inner {
+      gap: 12px;
+      height: 64px;
+    }
+
+    .nav-end {
+      gap: 10px;
+    }
+
+    .nav-lang {
+      min-width: 38px;
+      min-height: 34px;
+      border-radius: 9px;
+      box-shadow: inset 0 0 0 1px rgba(21, 21, 26, 0.28);
+      font-size: 0.875rem;
+      font-weight: 600;
+      opacity: 1;
+    }
+
+    .nav-cta {
+      padding: 0 14px;
+      font-size: 0.9375rem;
+    }
+
+    .nav-cta .long {
+      display: none;
+    }
+
+    .nav-cta .short {
+      display: inline;
+    }
+
+    .nav-logo,
+    .nav-end > * {
+      flex: none;
+      white-space: nowrap;
+    }
+  }
+
+  /* Narrow phones: the mark alone, so the wordmark never runs into the sign-in link. */
+  @media (max-width: 440px) {
+    .nav-logo span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    .nav-end {
+      gap: 8px;
+    }
+  }
+
+  @media (max-width: 350px) {
+    .nav-cta {
+      padding: 0 12px;
+    }
+
+    .nav-cta :global(.os-icon) {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const link = document.querySelector<HTMLAnchorElement>(".nav-lang");
+  if (link && location.search) {
+    const url = new URL(link.href, location.origin);
+    if (!url.search) link.href = `${url.pathname}${location.search}${url.hash}`;
+  }
+</script>

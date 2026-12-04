@@ -1,0 +1,131 @@
+---
+// "Layer by layer": seven real captures of what the app draws, on a sticky horizontal track. The stage stays pinned
+// while the page scrolls down; each capture slides in from the right and overlaps the previous ones, fan-like.
+// Scroll position drives the motion (rAF, transform/opacity only). On phones, with reduced motion, or without JS,
+// it is a native horizontal scroll-snap row of the same captures.
+import type { Dict } from '../i18n';
+interface Props { dict: Dict }
+const { dict } = Astro.props;
+const l = dict.layers;
+const lang = dict.lang.startsWith('en') ? 'en' : 'pt';
+---
+<section class="section layers" id={dict.ids.layers} aria-labelledby="layers-title" data-layers>
+  <div class="wrap">
+    <h2 id="layers-title" class="section-head" data-reveal>{l.title}</h2>
+  </div>
+  <div class="ly-track" style={`--n:${l.cards.length}`}>
+    <div class="ly-stage">
+      <ol class="ly-stack">
+        {l.cards.map((c, i) => (
+          <li class="ly-card" data-i={i}>
+            <figure>
+              <img src={`/media/layers/${lang}/${c.file}`} alt={c.alt} width={c.w} height={c.h} loading={i < 2 ? 'eager' : 'lazy'} decoding="async" />
+              <figcaption class="ly-cap"><span class="ly-num">{String(i + 1).padStart(2, '0')}</span>{c.label}</figcaption>
+            </figure>
+          </li>
+        ))}
+      </ol>
+      <p class="ly-label" aria-hidden="true"><span class="ly-num"></span><span class="ly-text"></span></p>
+      <div class="ly-dots" aria-hidden="true">
+        {l.cards.map((_, i) => <button type="button" tabindex="-1" data-go={i}></button>)}
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+  const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
+  for (const root of document.querySelectorAll<HTMLElement>('[data-layers]')) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const wide = matchMedia('(min-width: 700px)');
+    const track = root.querySelector<HTMLElement>('.ly-track')!;
+    const cards = [...root.querySelectorAll<HTMLElement>('.ly-card')];
+    const dots = [...root.querySelectorAll<HTMLButtonElement>('.ly-dots button')];
+    const num = root.querySelector<HTMLElement>('.ly-label .ly-num')!;
+    const text = root.querySelector<HTMLElement>('.ly-label .ly-text')!;
+    const label = root.querySelector<HTMLElement>('.ly-label')!;
+    const n = cards.length;
+    let shown = -1;
+    let ticking = false;
+    const live = () => !reduce.matches && wide.matches;
+    const apply = () => {
+      ticking = false;
+      if (!live()) {
+        if (root.classList.contains('ly-live')) {
+          root.classList.remove('ly-live');
+          cards.forEach((c) => { c.style.transform = c.style.opacity = c.style.zIndex = c.style.visibility = ''; });
+        }
+        shown = -1;
+        return;
+      }
+      root.classList.add('ly-live');
+      const r = track.getBoundingClientRect();
+      const run = Math.max(1, r.height - innerHeight);
+      // t runs 0 … n-1: card i has fully arrived when t = i.
+      const t = clamp(-r.top / run, 0, 1) * (n - 1);
+      const w = cards[0].offsetWidth;
+      cards.forEach((c, i) => {
+        const enter = i === 0 ? 1 : easeOut(clamp(t - (i - 1), 0, 1));
+        const depth = Math.max(0, t - i);
+        // Slides in from beyond the right edge, then each newer card pushes the older ones left and back, like a hand of cards.
+        const x = (1 - enter) * (innerWidth * 0.5 + w * 0.5) - Math.min(depth, 4) * w * 0.07;
+        const s = 1 - 0.04 * Math.min(depth, 4);
+        const rot = (1 - enter) * 3 - Math.min(depth, 1) * 1.2;
+        c.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0) scale(${s.toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+        c.style.opacity = String(depth > 3 ? 0 : 1 - 0.18 * depth);
+        c.style.zIndex = String(i);
+        c.style.visibility = depth > 3.2 || (i > 0 && t < i - 1) ? 'hidden' : 'visible';
+      });
+      const idx = clamp(Math.round(t), 0, n - 1);
+      if (idx !== shown) {
+        shown = idx;
+        const cap = cards[idx].querySelector('.ly-cap')!;
+        num.textContent = cap.querySelector('.ly-num')!.textContent;
+        text.textContent = cap.lastChild!.textContent;
+        label.classList.remove('swap'); void label.offsetWidth; label.classList.add('swap');
+        dots.forEach((d, i) => d.classList.toggle('on', i === idx));
+      }
+    };
+    const queue = () => { if (!ticking) { ticking = true; requestAnimationFrame(apply); } };
+    addEventListener('scroll', queue, { passive: true });
+    addEventListener('resize', queue);
+    reduce.addEventListener('change', queue);
+    dots.forEach((d, i) => d.addEventListener('click', () => {
+      const r = track.getBoundingClientRect();
+      const run = r.height - innerHeight;
+      scrollTo({ top: scrollY + r.top + (i / (n - 1)) * run, behavior: reduce.matches ? 'auto' : 'smooth' });
+    }));
+    apply();
+  }
+</script>
+<style>
+  .layers { padding-bottom: 0; }
+  .layers .section-head { text-align: center; margin-inline: auto; }
+  .ly-stack, .ly-stack li { list-style: none; margin: 0; padding: 0; }
+  /* Default (phone, reduced motion, no JS): a native horizontal scroll-snap row. */
+  .ly-stack { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 4px var(--margin) 20px; margin: clamp(20px, 3vw, 40px) 0 0; scroll-padding-inline: var(--margin); }
+  .ly-stack::-webkit-scrollbar { display: none; }
+  .ly-card { flex: 0 0 min(88vw, 520px); align-self: flex-start; scroll-snap-align: center; }
+  .ly-card figure { margin: 0; }
+  .ly-card img { display: block; width: 100%; height: auto; aspect-ratio: 1.6; object-fit: contain; border-radius: var(--radius); background: #3f3f41; box-shadow: 0 0 0 1px rgba(17,17,19,.16), var(--shadow); }
+  .ly-cap { margin-top: 12px; font-size: 1rem; font-weight: 600; color: var(--ink); }
+  .ly-num { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 10px; font-weight: 600; }
+  .ly-label, .ly-dots { display: none; }
+  @media (min-width: 700px) and (prefers-reduced-motion: reduce) { .ly-card { flex-basis: min(60vw, 560px); } }
+  /* Live (wide screens, motion allowed): pinned stage, cards slide in sideways. */
+  .ly-live .ly-track { height: calc(var(--n) * 70vh + 30vh); }
+  .ly-live .ly-stage { position: sticky; top: 72px; height: calc(100svh - 72px); display: grid; place-items: center; overflow: hidden; }
+  .ly-live .ly-stack { display: block; overflow: visible; position: relative; width: min(880px, 62vw, calc((100svh - 190px) * 1.6)); aspect-ratio: 1.6; margin: 0; padding: 0; scroll-snap-type: none; }
+  .ly-live .ly-card { position: absolute; inset: 0; will-change: transform, opacity; transform-origin: 50% 100%; }
+  .ly-live .ly-card figure { height: 100%; }
+  .ly-live .ly-card img { height: 100%; aspect-ratio: auto; }
+  .ly-live .ly-cap { display: none; }
+  .ly-live .ly-label { display: flex; align-items: baseline; justify-content: center; position: absolute; left: 0; right: 0; bottom: 22px; font-size: 1.0625rem; font-weight: 600; color: var(--ink); }
+  .ly-live .ly-label.swap { animation: ly-swap 240ms var(--ease-out); }
+  @keyframes ly-swap { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .ly-live .ly-dots { display: flex; flex-direction: row; position: absolute; left: 0; right: 0; bottom: 0; justify-content: center; }
+  .ly-dots button { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; position: relative; }
+  .ly-dots button::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 3px; background: rgba(17,17,19,.25); transition: width var(--mid) var(--ease-out), margin var(--mid) var(--ease-out), background var(--fast); }
+  .ly-dots button.on::after { width: 18px; margin-left: -9px; background: var(--accent); }
+  .ly-live .ly-label { bottom: 34px; }
+</style>

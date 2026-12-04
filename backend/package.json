@@ -1,0 +1,27 @@
+{
+  "name": "learnlayer-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "mkdir -p ../landing/dist && test -f ../landing/dist/index.html || printf '%s\\n' '<!doctype html><title>LearnLayer</title>' > ../landing/dist/index.html && vitest run && vitest run --config vitest.social.config.ts && vitest run --config vitest.pg.config.ts",
+    "typecheck": "tsc --noEmit",
+    "migrate": "node scripts/migrate.mjs",
+    "test:pg": "vitest run --config vitest.pg.config.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.44.6",
+    "hono": "^4.10.1",
+    "postgres": "^3.4.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.10.7",
+    "@cloudflare/workers-types": "^5.20261023.1",
+    "@electric-sql/pglite": "^0.5.12",
+    "@electric-sql/pglite-socket": "^0.2.15",
+    "drizzle-kit": "^0.31.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "wrangler": "^4.43.0"
+  }
+}
