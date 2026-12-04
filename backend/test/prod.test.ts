@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { signPaddle } from "../src/crypto";
 import { MemoryRepo } from "../src/db/memory";
 import { canonicalEmail } from "../src/email";
-import { cancelSubscription } from "../src/paddle";
+import { cancelSubscription, paddleAllowed } from "../src/paddle";
 import { isBase64 } from "../src/prod";
 import type { Env, UsageEntry } from "../src/types";
 
@@ -208,6 +208,16 @@ describe("GDPR export and delete", () => {
     expect(await cancelSubscription(env, "sub_ok")).toBe("canceled");
     fetchMock.get("https://sandbox-api.paddle.com").intercept({ path: "/subscriptions/sub_bad/cancel", method: "POST" }).reply(500, "boom");
     expect(await cancelSubscription(env, "sub_bad")).toBe("failed");
+  });
+
+  it("uses live Paddle only when PADDLE_LIVE is 1", async () => {
+    const live = { PADDLE_API_KEY: "k", PADDLE_API_BASE: "https://api.paddle.com" } as unknown as Env;
+    expect(paddleAllowed(live)).toBe(false);
+    expect(paddleAllowed({ ...live, PADDLE_LIVE: "0" } as Env)).toBe(false);
+    expect(paddleAllowed({ ...live, PADDLE_LIVE: "1" } as Env)).toBe(true);
+    expect(paddleAllowed({ PADDLE_API_BASE: "https://sandbox-api.paddle.com" } as unknown as Env)).toBe(true);
+    fetchMock.get("https://api.paddle.com").intercept({ path: "/subscriptions/sub_live/cancel", method: "POST" }).reply(200, "{}");
+    expect(await cancelSubscription({ ...live, PADDLE_LIVE: "1" } as Env, "sub_live")).toBe("canceled");
   });
 });
 

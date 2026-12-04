@@ -177,7 +177,7 @@
     "statSource": "Bastani et al., PNAS 2025"
   },
   "privacy": {
-    "title": "Your PDFs stay on your Mac.",
+    "title": "Your PDFs stay on your computer.",
     "items": [
       {
         "h": "Only the exercise leaves.",
@@ -348,7 +348,7 @@
   },
   "legal": {
     "draft": "Draft: the fields in square brackets still need filling in, and the text needs a review before it goes live.",
-    "updated": "Last updated: 14 November 2026",
+    "updated": "Last updated: 4 December 2026",
     "back": "Back to the home page",
     "privacy": {
       "title": "Privacy policy",
@@ -358,7 +358,7 @@
           "h": "Who is responsible",
           "p": [
             "The controller of your data is [FULL NAME OR COMPANY], tax number [NIF], of [ADDRESS]. For any request about your data, write to [CONTACT EMAIL].",
-            "LearnLayer is a study app for the Mac. Your PDFs stay on your Mac. We don't sell data, show ads or build profiles for commercial purposes."
+            "LearnLayer is a study app for Windows and Mac. Your PDFs stay on your computer. We don't sell data, show ads or build profiles for commercial purposes."
           ]
         },
         {
@@ -366,9 +366,9 @@
           "p": [
             "<strong>Account.</strong> Your email and, if you sign in with Google or Apple, the identifier and email that account gives us. We also keep your plan, your Paddle customer reference and the devices you're signed in on. We use them to create your account, sign you in and manage your plan (performance of a contract).",
             "<strong>Explanations.</strong> When you ask for an exercise to be explained, the app sends that excerpt (its text and, if needed, an image of that area of the page), without your name, to the AI service that writes the answer. Our server passes the request and the answer along but stores the text of neither. It keeps only a usage record: date, model, request size and cost. That record enforces your plan's limits and keeps costs in check (performance of a contract).",
-            "<strong>Voice.</strong> What you say to the tutor is turned into text on your Mac by Apple's speech recognition, and the audio never leaves the Mac. When the tutor speaks, the text of the answer is sent to the voice service to make the audio.",
-            "<strong>Memory.</strong> The questions and explanations the app remembers stay on your Mac. If you turn on sync between devices, they are encrypted on the Mac before they leave, and the server stores only encrypted data it can't read. You can turn it off, export it or delete it in the app's Settings.",
-            "<strong>Security.</strong> Your IP address and device identifier, to limit abuse (for example, many sign-in codes in a row) and protect your account. The server's technical logs don't contain the content of requests (legitimate interest).",
+            "<strong>Voice.</strong> The app records the microphone only while you hold the talk key. That recording is sent, without your name, through our server to a Google model (Gemini) that turns it into text. We don't keep the recording or the text. When the tutor speaks, the text of the answer is sent to the voice service to make the audio.",
+            "<strong>Memory.</strong> The questions and explanations the app remembers stay on your computer. If you turn on sync between devices, they are encrypted on the computer before they leave, and the server stores only encrypted data it can't read. You can turn it off, export it or delete it in the app's Settings.",
+            "<strong>Security.</strong> Your IP address and device identifier, to limit abuse (for example, many sign-in codes in a row) and protect your account. The server's technical logs don't contain the content of requests (legitimate interest).", "<strong>App errors.</strong> When the app hits an unexpected error, it sends our server a technical description: the error message, where in the code it happened, the app version and the system. It never includes the text of questions or explanations, or account data. It stays in the server's logs for a few days and is used only to fix faults (legitimate interest).",
             "<strong>Payments.</strong> Paddle charges on our behalf and handles your card and billing details. We only receive the state of your subscription (active, canceled, past due).",
             "<strong>Anonymous statistics.</strong> Only if you turn on “Share anonymous usage” in Settings: usage counts, never the text of a question or an explanation (consent, which you can withdraw at any time)."
           ]
@@ -410,7 +410,7 @@
           "p": [
             "LearnLayer is used by secondary-school students, many under 18. In Portugal the age of digital consent is 13. If you are under 13, you can only create an account with the permission of a parent or guardian. If we learn that an account belongs to a child under 13 without that permission, we delete it.",
             "Paid plans must be bought by an adult, for example a parent or guardian.",
-            "Adapting explanations to your habits (length and examples) happens on your Mac, is never used for advertising, and can be turned off in Settings."
+            "Adapting explanations to your habits (length and examples) happens on your computer, is never used for advertising, and can be turned off in Settings."
           ]
         },
         {
@@ -441,7 +441,7 @@
         {
           "h": "Who we are",
           "p": [
-            "LearnLayer is a study app for the Mac, provided by [FULL NAME OR COMPANY], tax number [NIF], of [ADDRESS]. Contact: [CONTACT EMAIL].",
+            "LearnLayer is a study app for Windows and Mac, provided by [FULL NAME OR COMPANY], tax number [NIF], of [ADDRESS]. Contact: [CONTACT EMAIL].",
             "By creating an account or using the app, you accept these terms. If you don't agree, don't use the service."
           ]
         },
@@ -484,7 +484,7 @@
         {
           "h": "Your PDFs and exam papers",
           "p": [
-            "Only open PDFs in LearnLayer that you have the right to use. The files remain yours and stay on your Mac. National exam papers belong to their authors; LearnLayer doesn't distribute them."
+            "Only open PDFs in LearnLayer that you have the right to use. The files remain yours and stay on your computer. National exam papers belong to their authors; LearnLayer doesn't distribute them."
           ]
         },
         {
@@ -840,7 +840,7 @@
   "successPage": {
     "title": "Payment received",
     "description": "Back to the LearnLayer app.",
-    "lead": "If the sandbox payment went through, the plan updates in the app.",
+    "lead": "If the payment went through, the plan updates in the app.",
     "open": "Open LearnLayer",
     "account": "See the account in this browser"
   },

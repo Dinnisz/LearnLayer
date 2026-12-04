@@ -177,10 +177,10 @@
     "statSource": "Bastani et al., PNAS 2025"
   },
   "privacy": {
-    "title": "Os teus PDFs ficam no teu Mac.",
+    "title": "Os teus PDFs ficam no teu computador.",
     "items": [
       {
-        "h": "Só o exercício sai do Mac.",
+        "h": "Só o exercício sai do computador.",
         "p": "Para o explicar, o LearnLayer envia apenas esse excerto (o texto e, se for preciso, a imagem dessa zona) ao serviço de IA, sem o teu nome. O nosso servidor não guarda o texto."
       },
       {
@@ -348,7 +348,7 @@
   },
   "legal": {
     "draft": "Rascunho: os campos entre parênteses retos ainda têm de ser preenchidos e o texto revisto antes de publicar.",
-    "updated": "Última atualização: 14 de novembro de 2026",
+    "updated": "Última atualização: 4 de dezembro de 2026",
     "back": "Voltar à página inicial",
     "privacy": {
       "title": "Política de privacidade",
@@ -358,7 +358,7 @@
           "h": "Quem é o responsável",
           "p": [
             "O responsável pelo tratamento dos teus dados é [NOME COMPLETO OU EMPRESA], NIF [NIF], com morada em [MORADA]. Para qualquer pedido sobre os teus dados, escreve para [EMAIL DE CONTACTO].",
-            "O LearnLayer é uma app de estudo para Mac. Os teus PDFs ficam no teu Mac. Não vendemos dados, não mostramos publicidade e não criamos perfis para fins comerciais."
+            "O LearnLayer é uma app de estudo para Windows e Mac. Os teus PDFs ficam no teu computador. Não vendemos dados, não mostramos publicidade e não criamos perfis para fins comerciais."
           ]
         },
         {
@@ -366,9 +366,9 @@
           "p": [
             "<strong>Conta.</strong> O teu email e, se entrares com a Google ou a Apple, o identificador e o email que essa conta nos dá. Guardamos também o teu plano, a referência de cliente na Paddle e os aparelhos com sessão iniciada. Servem para criar a conta, entrar e gerir o plano (execução do contrato).",
             "<strong>Explicações.</strong> Quando pedes para explicar um exercício, a app envia esse excerto (o texto e, se for preciso, a imagem dessa zona da página), sem o teu nome, para o serviço de IA gerar a resposta. O nosso servidor passa o pedido e a resposta, mas não guarda o texto de nenhum dos dois. Fica só um registo de utilização: data, modelo usado, tamanho do pedido e custo. Este registo serve para aplicar os limites do teu plano e controlar custos (execução do contrato).",
-            "<strong>Voz.</strong> O que dizes ao tutor é passado a texto no próprio Mac, com o reconhecimento de voz da Apple, e o som não sai do Mac. Quando o tutor fala, o texto da resposta é enviado ao serviço de voz para gerar o áudio.",
-            "<strong>Memória.</strong> As perguntas e explicações que a app lembra ficam no teu Mac. Se ligares a sincronização entre aparelhos, são cifradas no Mac antes de sair e o servidor guarda apenas dados cifrados que não consegue ler. Podes desligar, exportar ou apagar a memória nas Definições da app.",
-            "<strong>Segurança.</strong> O endereço IP e o identificador do aparelho, para limitar abusos (por exemplo, muitos pedidos de código seguidos) e proteger a conta. Os registos técnicos do servidor não têm o conteúdo dos pedidos (interesse legítimo).",
+            "<strong>Voz.</strong> A app só grava o microfone enquanto manténs a tecla de falar premida. Essa gravação é enviada, sem o teu nome, através do nosso servidor para um modelo da Google (Gemini) que a passa a texto. Não guardamos a gravação nem o texto. Quando o tutor fala, o texto da resposta é enviado ao serviço de voz para gerar o áudio.",
+            "<strong>Memória.</strong> As perguntas e explicações que a app lembra ficam no teu computador. Se ligares a sincronização entre aparelhos, são cifradas no computador antes de sair e o servidor guarda apenas dados cifrados que não consegue ler. Podes desligar, exportar ou apagar a memória nas Definições da app.",
+            "<strong>Segurança.</strong> O endereço IP e o identificador do aparelho, para limitar abusos (por exemplo, muitos pedidos de código seguidos) e proteger a conta. Os registos técnicos do servidor não têm o conteúdo dos pedidos (interesse legítimo).", "<strong>Erros da app.</strong> Quando a app tem um erro inesperado, envia ao nosso servidor uma descrição técnica: a mensagem do erro, o sítio do código onde aconteceu, a versão da app e o sistema. Não leva o texto das perguntas, das explicações nem dados da conta. Fica nos registos do servidor durante poucos dias e serve só para corrigir falhas (interesse legítimo).",
             "<strong>Pagamentos.</strong> A Paddle cobra em nosso nome e é ela quem trata os dados do cartão e de faturação. Nós só recebemos o estado da subscrição (ativa, cancelada, em atraso).",
             "<strong>Estatísticas anónimas.</strong> Só se ligares «Share anonymous usage» nas Definições: contagens de utilização, nunca o texto de uma pergunta ou de uma explicação (consentimento, que podes retirar quando quiseres)."
           ]
@@ -410,7 +410,7 @@
           "p": [
             "O LearnLayer é usado por alunos do secundário, muitos com menos de 18 anos. Em Portugal, a idade de consentimento digital é 13 anos. Se tiveres menos de 13 anos, só podes criar conta com a autorização de um dos pais ou do encarregado de educação. Se soubermos que foi criada uma conta de um menor de 13 anos sem essa autorização, apagamo-la.",
             "Os planos pagos têm de ser comprados por um adulto, por exemplo um dos pais ou o encarregado de educação.",
-            "A adaptação das explicações aos teus hábitos (o tamanho e os exemplos) é feita no teu Mac, não é usada para publicidade e pode ser desligada nas Definições."
+            "A adaptação das explicações aos teus hábitos (o tamanho e os exemplos) é feita no teu computador, não é usada para publicidade e pode ser desligada nas Definições."
           ]
         },
         {
@@ -441,7 +441,7 @@
         {
           "h": "Quem somos",
           "p": [
-            "O LearnLayer é uma app de estudo para Mac, disponibilizada por [NOME COMPLETO OU EMPRESA], NIF [NIF], com morada em [MORADA]. Contacto: [EMAIL DE CONTACTO].",
+            "O LearnLayer é uma app de estudo para Windows e Mac, disponibilizada por [NOME COMPLETO OU EMPRESA], NIF [NIF], com morada em [MORADA]. Contacto: [EMAIL DE CONTACTO].",
             "Ao criar conta ou usar a app, aceitas estes termos. Se não concordares, não uses o serviço."
           ]
         },
@@ -484,7 +484,7 @@
         {
           "h": "Os teus PDFs e os exames",
           "p": [
-            "Só deves abrir no LearnLayer PDFs que tens o direito de usar. Os ficheiros continuam a ser teus e ficam no teu Mac. Os enunciados dos exames nacionais pertencem aos seus autores; o LearnLayer não os distribui."
+            "Só deves abrir no LearnLayer PDFs que tens o direito de usar. Os ficheiros continuam a ser teus e ficam no teu computador. Os enunciados dos exames nacionais pertencem aos seus autores; o LearnLayer não os distribui."
           ]
         },
         {
@@ -840,7 +840,7 @@
   "successPage": {
     "title": "Pagamento recebido",
     "description": "Volta à app LearnLayer.",
-    "lead": "Se o pagamento sandbox correu, o plano atualiza na app.",
+    "lead": "Se o pagamento correu bem, o plano atualiza na app.",
     "open": "Abrir o LearnLayer",
     "account": "Ver a conta neste browser"
   },
