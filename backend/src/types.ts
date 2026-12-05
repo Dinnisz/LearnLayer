@@ -419,6 +419,8 @@ export interface Repo {
   insertWebSession(session: WebSession): Promise<void>;
   findWebSessionByHash(hash: string): Promise<WebSession | null>;
   revokeWebSession(id: string, at: Date): Promise<void>;
+  /** Ends every site session of the account that is still open; returns how many (ronda 2, B13). */
+  revokeAllWebSessions(userId: string, at: Date): Promise<number>;
   insertOAuthState(state: OAuthState): Promise<void>;
   consumeOAuthState(hash: string, now: Date): Promise<OAuthState | null>;
   insertAppCode(code: AppCode): Promise<void>;

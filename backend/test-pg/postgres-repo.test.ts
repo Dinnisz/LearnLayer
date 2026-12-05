@@ -187,6 +187,18 @@ describe("postgres repo on real Postgres", () => {
     ]);
   });
 
+  it("ends every open site session of one account (ronda 2, B13)", async () => {
+    const session = (id: string, revokedAt: Date | null) => ({
+      id, userId, secretHash: `hash-${id}`, csrfToken: `csrf-${id}`, expiresAt: new Date(now.getTime() + 86400000), revokedAt, createdAt: now,
+    });
+    await repo.insertWebSession(session("00000000-0000-4000-8000-0000000004a1", null));
+    await repo.insertWebSession(session("00000000-0000-4000-8000-0000000004a2", null));
+    await repo.insertWebSession(session("00000000-0000-4000-8000-0000000004a3", now));
+    expect(await repo.revokeAllWebSessions(userId, now)).toBe(2);
+    expect(await repo.revokeAllWebSessions(userId, now)).toBe(0);
+    expect((await repo.findWebSessionByHash("hash-00000000-0000-4000-8000-0000000004a1"))?.revokedAt).not.toBeNull();
+  });
+
   // Ronda 2, M2 and B1: each request is its own connection here, as Worker isolates are. Reading the attempts and
   // then writing them let 12 to 14 of 20 parallel guesses through a limit of 5 on Postgres 17; one refresh token gave
   // 2 to 4 sessions.

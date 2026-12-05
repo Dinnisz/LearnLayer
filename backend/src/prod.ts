@@ -51,6 +51,21 @@ export function registerProdRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): vo
     return c.json({ ok: true });
   });
 
+  // "Sign out everywhere" (ronda 2, B13): every computer and every browser of the account, this one included. A stolen
+  // site cookie otherwise lived its full 30 days with no way to end it.
+  app.post("/v1/account/sessions/revoke-all", async (c) => {
+    const opened = await h.openAccount(c);
+    if (opened instanceof Response) return opened;
+    const now = new Date();
+    let devices = 0;
+    for (const device of await opened.repo.listDevices(opened.userId)) {
+      if (!device.revokedAt && (await opened.repo.revokeDevice(opened.userId, device.id, now))) devices += 1;
+    }
+    const webSessions = await opened.repo.revokeAllWebSessions(opened.userId, now);
+    log("account.signed_out_everywhere", { userId: opened.userId, devices, webSessions });
+    return c.json({ ok: true, devices, webSessions });
+  });
+
   app.get("/v1/account/consents", async (c) => {
     const opened = await h.openAccount(c);
     if (opened instanceof Response) return opened;
