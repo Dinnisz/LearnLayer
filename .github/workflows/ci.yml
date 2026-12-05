@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # Build and tests only. No secrets, no paid API calls (tests use mocks and recorded answers).
 permissions:
@@ -56,7 +57,10 @@ jobs:
 
   # The same native side on macOS (platform/macos/). The TypeScript is the same on both systems and already checked
   # above, so only the Rust and an unsigned .app are built here.
+  # The repository is private: a macOS minute counts as ten of the free 2000 a month, so this runs on main, by hand
+  # (Actions › CI › Run workflow) and on a pull request labelled "macos", not on every pull request.
   macos:
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'macos') }}
     runs-on: macos-latest
     defaults:
       run:
@@ -93,7 +97,9 @@ jobs:
         run: npx tauri build --bundles app
 
   # The unsigned installer, kept as a build artifact (signing and updates need Dinis's keys: app/scripts/build-installer.ps1).
+  # On main and by hand only, to save Actions minutes (the pull request already builds and tests the app).
   installer:
+    if: ${{ github.event_name != 'pull_request' }}
     needs: app
     runs-on: windows-latest
     defaults:

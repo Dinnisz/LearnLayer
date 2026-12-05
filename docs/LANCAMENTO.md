@@ -13,7 +13,11 @@ Desde 5 de dezembro de 2026, as releases falam com a produção (`https://api.ge
 `LEARNLAYER_BUILD_API_BASE` e `LEARNLAYER_BUILD_SITE_BASE` com `https://learnlayer-api-test.dinnisz.workers.dev`
 e apaga-as depois.
 
-## 2. Atualizações automáticas (grátis)
+## 2. Atualizações automáticas (feito a 2026-12-05)
+
+Feito: a chave está em `~/.tauri/learnlayer-updates.key` no Mac do Dinis, a palavra-passe no Porta-chaves
+(«LearnLayer updater key password») e os três valores no GitHub. A v0.1.1 é a primeira release com atualizações.
+Para refazer noutro computador:
 
 ```bash
 bash scripts/setup-updater-keys.sh
@@ -24,7 +28,7 @@ a palavra-passe e a chave pública. A partir da release seguinte, a release leva
 
 - `LearnLayer-Windows-Setup.exe.sig`, `LearnLayer-Mac.app.tar.gz` e `.sig`: os pacotes de atualização assinados;
 - `latest.json`, que as apps instaladas leem em
-  `https://github.com/Dinnisz/LearnLayer/releases/latest/download/latest.json` ao arrancar e de 6 em 6 horas. O repositório chamava-se `learnlayer-windows` até 5 de dezembro de 2026; o GitHub redireciona o
+  `https://github.com/Dinnisz/LearnLayer-releases/releases/latest/download/latest.json` ao arrancar e de 6 em 6 horas. O repositório chamava-se `learnlayer-windows` até 5 de dezembro de 2026; o GitHub redireciona o
   nome antigo, por isso nunca cries um repositório novo com esse nome.
 
 A app descarrega a versão nova, confirma a assinatura e mostra «Reiniciar para atualizar» (`src-tauri/src/updates.rs`).
@@ -32,8 +36,28 @@ A app descarrega a versão nova, confirma a assinatura e mostra «Reiniciar para
 **Importante:** a v0.1.0 que já está publicada não tem as atualizações ligadas, por isso quem a instalou tem de
 descarregar a próxima versão à mão uma vez. A partir daí, as seguintes chegam sozinhas.
 
-Guarda `~/.tauri/learnlayer-updates.key` e a palavra-passe num gestor de palavras-passe. Se se perderem, as apps já
+Copia `~/.tauri/learnlayer-updates.key` e a palavra-passe para um gestor de palavras-passe. Se se perderem, as apps já
 instaladas deixam de poder receber atualizações.
+
+## 2b. Repositório público dos instaladores (o código é privado)
+
+O `Dinnisz/LearnLayer` é privado, por isso os instaladores, os pacotes de atualização e o `latest.json` são publicados
+também numa release do repositório público `Dinnisz/LearnLayer-releases` (só ficheiros, sem código). O site
+(`landing/src/downloads.ts`) e as apps instaladas leem de lá. Uma vez:
+
+1. Cria o repositório público **Dinnisz/LearnLayer-releases** com um README (github.com/new, «Add a README»).
+2. Cria um token em github.com › Settings › Developer settings › Fine-grained tokens: só o repositório
+   `LearnLayer-releases`, permissão **Contents: Read and write**, validade de 1 ano.
+3. Guarda-o no `Dinnisz/LearnLayer` como segredo `RELEASES_TOKEN` (`gh secret set RELEASES_TOKEN --repo Dinnisz/LearnLayer`).
+
+Sem o segredo, a release fica só no repositório privado (com um aviso no Actions). Copia-a à mão, num computador com o
+`gh` autenticado:
+
+```bash
+TAG=v0.1.1; mkdir -p /tmp/rel && gh release download $TAG --repo Dinnisz/LearnLayer --dir /tmp/rel --clobber
+gh release create $TAG /tmp/rel/* --repo Dinnisz/LearnLayer-releases --title "LearnLayer $TAG" --latest \
+  --notes "$(gh release view $TAG --repo Dinnisz/LearnLayer --json body -q .body)"
+```
 
 ## 3. Assinatura e notarização no Mac
 
