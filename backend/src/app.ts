@@ -541,7 +541,14 @@ export async function openAccount(c: AuthContext) {
   if (!user) return fail(c, 401, "unauthorized", "Sign in again.");
   const config = loadConfig(c.env);
   const plan = effectivePlan(await repo.getSubscription(user.id), config.plans, new Date());
-  return { repo, user, plan, userId: user.id, deviceId: auth.viaCookie ? null : auth.deviceId };
+  return {
+    repo,
+    user,
+    plan,
+    userId: user.id,
+    deviceId: auth.viaCookie ? null : auth.deviceId,
+    webSessionStartedAt: auth.viaCookie ? auth.startedAt : null,
+  };
 }
 
 async function issueTokens(repo: Repo, user: User, deviceId: string, secret: string, accessTtl: number, refreshTtl: number, now: Date) {
@@ -568,7 +575,7 @@ type AuthContext = Context<{ Bindings: Env }>;
 
 type Principal =
   | { userId: string; deviceId: string; viaCookie: false }
-  | { userId: string; viaCookie: true; csrf: string; sessionId: string };
+  | { userId: string; viaCookie: true; csrf: string; sessionId: string; startedAt: Date };
 
 async function readAuth(c: AuthContext, secret: string): Promise<Principal | Response> {
   const header = c.req.header("authorization") ?? "";
@@ -584,7 +591,7 @@ async function readAuth(c: AuthContext, secret: string): Promise<Principal | Res
   if (!raw) return fail(c, 401, "unauthorized", "Sign in again.");
   const session = await repoFor(c.env).findWebSessionByHash(await sha256Hex(`${secret}:web:${raw}`));
   if (!session || session.revokedAt || session.expiresAt <= new Date()) return fail(c, 401, "unauthorized", "Sign in again.");
-  return { userId: session.userId, viaCookie: true, csrf: session.csrfToken, sessionId: session.id };
+  return { userId: session.userId, viaCookie: true, csrf: session.csrfToken, sessionId: session.id, startedAt: session.createdAt };
 }
 
 function enforceCsrf(c: AuthContext, auth: Principal): Response | null {
