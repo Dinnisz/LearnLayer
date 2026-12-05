@@ -432,6 +432,24 @@ describe("plans, paddle, and the model proxy", () => {
     expect(upstream.route).toBeUndefined();
   });
 
+  it("asks OpenRouter only for providers that keep no data, whatever the client sends (ronda 2, M6)", async () => {
+    const tokens = await signIn("privacy@example.com");
+    const send = (body: Record<string, unknown>) =>
+      SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+        method: "POST",
+        headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+        body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [], ...body }),
+      });
+    expect((await send({})).status).toBe(200);
+    expect((JSON.parse(lastUpstream) as { provider?: unknown }).provider).toEqual({ data_collection: "deny" });
+
+    const sneaky = await send({
+      provider: { data_collection: "allow", order: ["DeepSeek"], only: ["DeepSeek"], ignore: ["Anthropic"], sort: "latency", allow_fallbacks: true },
+    });
+    expect(sneaky.status).toBe(200);
+    expect((JSON.parse(lastUpstream) as { provider?: unknown }).provider).toEqual({ sort: "latency", allow_fallbacks: true, data_collection: "deny" });
+  });
+
   it("refuses speech text beyond the character cap", async () => {
     const tokens = await signIn("speech@example.com");
     const response = await SELF.fetch("https://learnlayer.test/v1/audio/speech", {

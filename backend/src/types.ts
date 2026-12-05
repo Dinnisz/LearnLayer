@@ -3,6 +3,11 @@ export interface Env {
   DB_DRIVER?: string;
   AUTH_SECRET?: string;
   OPENROUTER_API_KEY?: string;
+  /**
+   * "allow" stops the proxy from asking OpenRouter for providers that neither keep nor train on prompts. Anything
+   * else (the default) sends provider.data_collection = "deny" on every chat request.
+   */
+  OPENROUTER_DATA_COLLECTION?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM?: string;
   PADDLE_API_KEY?: string;

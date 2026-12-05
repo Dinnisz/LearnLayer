@@ -10,8 +10,26 @@ import type { Env, Repo } from "./types";
 
 const MAX_BODY_BYTES = 12_000_000;
 const MAX_SPEECH_CHARACTERS = 5_000;
-const CHAT_FIELDS = ["model", "messages", "max_tokens", "temperature", "top_p", "stream", "response_format", "stop", "seed", "provider"];
-const SPEECH_FIELDS = ["model", "input", "voice", "response_format", "speed", "provider"];
+const CHAT_FIELDS = ["model", "messages", "max_tokens", "temperature", "top_p", "stream", "response_format", "stop", "seed"];
+const SPEECH_FIELDS = ["model", "input", "voice", "response_format", "speed"];
+const PROVIDER_SORTS = new Set(["latency", "price", "throughput"]);
+
+/**
+ * The `provider` object sent to OpenRouter (ronda 2, M6). A client may only pick the sort order and whether
+ * fallbacks are allowed (the app's quickest-first question reading); which providers may see a student's
+ * question is the server's: unless OPENROUTER_DATA_COLLECTION is "allow", only providers that neither keep nor
+ * train on prompts. Returns null when there is nothing to send.
+ */
+export function providerPreferences(raw: unknown, env: Pick<Env, "OPENROUTER_DATA_COLLECTION">): Record<string, unknown> | null {
+  const out: Record<string, unknown> = {};
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const asked = raw as Record<string, unknown>;
+    if (typeof asked.sort === "string" && PROVIDER_SORTS.has(asked.sort)) out.sort = asked.sort;
+    if (typeof asked.allow_fallbacks === "boolean") out.allow_fallbacks = asked.allow_fallbacks;
+  }
+  if (env.OPENROUTER_DATA_COLLECTION?.trim().toLowerCase() !== "allow") out.data_collection = "deny";
+  return Object.keys(out).length > 0 ? out : null;
+}
 
 /** The spend counter is per calendar month (UTC), so the kill threshold is a monthly budget, not a lifetime one. */
 export function spendGateName(at: Date): string {
@@ -109,7 +127,11 @@ export async function proxyModel(
   if (kind === "speech" && (characters === 0 || characters > MAX_SPEECH_CHARACTERS)) {
     return c.json({ error: { code: "too_large", message: "That text is too long to read aloud." } }, 413);
   }
-  if (kind === "chat") body.usage = { include: true };
+  if (kind === "chat") {
+    body.usage = { include: true };
+    const provider = providerPreferences((parsed as Record<string, unknown>).provider, env);
+    if (provider) body.provider = provider;
+  }
   const estimate = kind === "speech" ? estimateSpeechMicros(choice.model, characters) : estimateChatMicros(choice.model);
   const now = new Date();
   const reserved = await postGate(env, spendGateName(now), "/spend", { deltaMicros: estimate, capMicros: config.spendKillMicros });
