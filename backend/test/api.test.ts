@@ -16,9 +16,36 @@ const sse = [
 let lastUpstream = "";
 let upstreamCalls = 0;
 
+// A stream with no usage chunk: what a client that hangs up early leaves behind. Its id names the generation whose
+// real cost OpenRouter reports afterwards.
+const unsettledStream = (id: string) =>
+  [
+    `data: {"id":"${id}","choices":[{"delta":{"content":"Hi"}}]}`,
+    "",
+    ...Array.from({ length: 50 }, () => `data: {"id":"${id}","choices":[{"delta":{"content":"more"}}]}\n`),
+  ].join("\n");
+
 beforeAll(() => {
   fetchMock.activate();
   fetchMock.disableNetConnect();
+  const openrouter = fetchMock.get("https://openrouter.ai");
+  // Registered first, so these win over the general chat reply below.
+  openrouter
+    .intercept({ path: "/api/v1/chat/completions", method: "POST", body: (body) => String(body).includes("cancel-known-cost") })
+    .reply(200, () => unsettledStream("gen-known-cost"), { headers: { "content-type": "text/event-stream" } })
+    .persist();
+  openrouter
+    .intercept({ path: "/api/v1/chat/completions", method: "POST", body: (body) => String(body).includes("cancel-unknown-cost") })
+    .reply(200, () => unsettledStream("gen-unknown-cost"), { headers: { "content-type": "text/event-stream" } })
+    .persist();
+  openrouter
+    .intercept({ path: (path) => path.startsWith("/api/v1/generation?id=gen-known-cost"), method: "GET" })
+    .reply(200, JSON.stringify({ data: { id: "gen-known-cost", total_cost: 0.25 } }), { headers: { "content-type": "application/json" } })
+    .persist();
+  openrouter
+    .intercept({ path: (path) => path.startsWith("/api/v1/generation?id=gen-unknown-cost"), method: "GET" })
+    .reply(404, JSON.stringify({ error: { message: "not found" } }))
+    .persist();
   fetchMock
     .get("https://openrouter.ai")
     .intercept({ path: "/api/v1/chat/completions", method: "POST" })
@@ -411,6 +438,45 @@ describe("plans, paddle, and the model proxy", () => {
     const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
     expect((await me.json<{ usage: { monthlyRequests: number } }>()).usage.monthlyRequests).toBe(1);
   });
+
+  // Ronda 2, A1: a stream the client cancels used to keep only the reservation (3000 micros for Haiku), whatever
+  // OpenRouter billed, so quotas and the spend gate could be outrun by hanging up after the first byte.
+  async function cancelAfterFirstChunk(accessToken: string, marker: string, extra = ""): Promise<void> {
+    const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [{ role: "user", content: marker + extra }], stream: true }),
+    });
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+  }
+
+  async function monthlyCost(accessToken: string, atLeast: number): Promise<number> {
+    let cost = 0;
+    for (let i = 0; i < 40; i++) {
+      const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${accessToken}` } });
+      cost = (await me.json<{ usage: { monthlyCostUsdMicros: number } }>()).usage.monthlyCostUsdMicros;
+      if (cost >= atLeast) return cost;
+      await new Promise((done) => setTimeout(done, 250));
+    }
+    return cost;
+  }
+
+  it("settles a cancelled stream at the cost OpenRouter reports for its generation", async () => {
+    const tokens = await signIn("cancel-known@example.com");
+    await cancelAfterFirstChunk(tokens.accessToken, "cancel-known-cost");
+    expect(await monthlyCost(tokens.accessToken, 250_000)).toBe(250_000);
+  }, 20_000);
+
+  it("settles a cancelled stream at least at what its input costs when OpenRouter never reports it", async () => {
+    const tokens = await signIn("cancel-unknown@example.com");
+    // About 300 000 bytes of input: 100 000 tokens at Haiku's input price is 100 000 micros, far above the 3000 reserved.
+    await cancelAfterFirstChunk(tokens.accessToken, "cancel-unknown-cost", "x".repeat(300_000));
+    const cost = await monthlyCost(tokens.accessToken, 100_000);
+    expect(cost).toBeGreaterThanOrEqual(100_000);
+  }, 20_000);
 
   it("does not forward OpenRouter extras such as plugins or fallback models", async () => {
     const tokens = await signIn("extras@example.com");
