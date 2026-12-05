@@ -433,4 +433,8 @@ export interface UserExport {
   consents: Consent[];
   memoryBlobs: MemoryBlob[];
   memoryDeviceKeys: MemoryDeviceKey[];
+  /** What the account wrote in the feedback form (ronda 2, B12). */
+  feedback: Array<Omit<Feedback, "userId">>;
+  /** The waitlist entry with the account's address, if it signed up before the launch (ronda 2, B12). */
+  waitlist: Array<Omit<WaitlistEntry, "id">>;
 }

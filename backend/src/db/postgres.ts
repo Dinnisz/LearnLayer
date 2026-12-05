@@ -311,7 +311,11 @@ export function createPostgresRepo(connectionString: string): Repo {
       // Foreign keys cascade (migration 0003); codes are keyed by email, not user id.
       await orm.transaction(async (tx) => {
         const user = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
-        if (user[0]) await tx.delete(emailCodes).where(eq(emailCodes.email, user[0].email));
+        if (user[0]) {
+          await tx.delete(emailCodes).where(eq(emailCodes.email, user[0].email));
+          // The waitlist is keyed by address, not user, so nothing cascades to it (ronda 2, B12).
+          await tx.execute(sql`delete from waitlist where lower(email) = lower(${user[0].email})`);
+        }
         await tx.delete(users).where(eq(users.id, userId));
       });
     },
@@ -634,6 +638,23 @@ export function createPostgresRepo(connectionString: string): Repo {
         consents: await this.listConsents(userId),
         memoryBlobs: await this.listMemoryBlobs(userId, null),
         memoryDeviceKeys: await this.listDeviceKeys(userId),
+        feedback: (
+          (await orm.execute(sql`select id, message, rating, context, created_at from feedback where user_id = ${userId} order by created_at`)) as unknown as Array<Record<string, unknown>>
+        ).map((row) => ({
+          id: String(row.id),
+          message: String(row.message),
+          rating: row.rating == null ? null : Number(row.rating),
+          context: row.context == null ? null : String(row.context),
+          createdAt: new Date(row.created_at as string | Date),
+        })),
+        waitlist: (
+          (await orm.execute(sql`select email, source, locale, created_at from waitlist where lower(email) = lower(${found[0].email})`)) as unknown as Array<Record<string, unknown>>
+        ).map((row) => ({
+          email: String(row.email),
+          source: row.source == null ? null : String(row.source),
+          locale: row.locale == null ? null : String(row.locale),
+          createdAt: new Date(row.created_at as string | Date),
+        })),
       };
     },
   };

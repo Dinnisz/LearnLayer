@@ -181,12 +181,19 @@ describe("postgres repo on real Postgres", () => {
   });
 
   it("exports everything, then deletes the account with cascades", async () => {
+    await repo.addToWaitlist({ id: "00000000-0000-4000-8000-0000000003a1", email: "A.B+x@gmail.com", source: "home", locale: "pt", createdAt: now });
+    await repo.insertFeedback({ id: "00000000-0000-4000-8000-0000000003b1", userId, message: "Mine", rating: 4, context: null, createdAt: now });
     const exported = await repo.exportUser(userId);
+    expect(exported?.waitlist).toMatchObject([{ email: "A.B+x@gmail.com", source: "home", locale: "pt" }]);
+    expect(exported?.feedback).toEqual(expect.arrayContaining([expect.objectContaining({ message: "Mine", rating: 4 })]));
     expect(exported?.devices).toHaveLength(2);
     expect(exported?.memoryBlobs).toHaveLength(1);
     expect(exported?.consents).toHaveLength(1);
     await repo.deleteAccount(userId);
     expect(await repo.findUserById(userId)).toBeNull();
+    // Ronda 2, B12: the waitlist entry with the same address goes too (it has no user id to cascade from).
+    const waiting = await db.query<{ n: number }>("select count(*)::int n from waitlist where lower(email) = 'a.b+x@gmail.com'");
+    expect(waiting.rows[0].n).toBe(0);
     const left = await db.query<{ n: number }>("select count(*)::int n from memory_blobs");
     expect(left.rows[0].n).toBe(0);
     expect((await repo.adminPromoStats())[0]).toMatchObject({ payments: 2 });

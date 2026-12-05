@@ -188,6 +188,25 @@ describe("GDPR export and delete", () => {
     expect(JSON.stringify(data)).not.toContain("refreshHash");
   });
 
+  it("exports the account's feedback and waitlist entry, and erases the waitlist entry with the account (ronda 2, B12)", async () => {
+    const email = "waiting@example.com";
+    const joined = await SELF.fetch(`${base}/v1/waitlist`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "Waiting@Example.com", source: "home" }) });
+    expect(joined.status).toBeLessThan(300);
+    const { accessToken } = await signIn(email);
+    const sent = await authed(accessToken, "/v1/feedback", { method: "POST", body: JSON.stringify({ message: "Gosto muito", rating: 5 }) });
+    expect(sent.status).toBeLessThan(300);
+
+    const data = await (await authed(accessToken, "/v1/account/export")).json<{ feedback: Array<{ message: string; rating: number }>; waitlist: Array<{ email: string; source: string }> }>();
+    expect(data.feedback).toMatchObject([{ message: "Gosto muito", rating: 5 }]);
+    expect(data.waitlist).toMatchObject([{ email, source: "home" }]);
+
+    expect((await authed(accessToken, "/v1/account/delete", { method: "POST", body: JSON.stringify({ confirm: email }) })).status).toBe(200);
+    const again = await signIn(email);
+    const fresh = await (await authed(again.accessToken, "/v1/account/export")).json<{ feedback: unknown[]; waitlist: unknown[] }>();
+    expect(fresh.feedback).toEqual([]);
+    expect(fresh.waitlist).toEqual([]);
+  });
+
   it("deletes the account and everything that hangs off it", async () => {
     const { accessToken } = await signIn("bye@example.com");
     await authed(accessToken, "/v1/memory/blobs/m", { method: "PUT", body: JSON.stringify({ expectedVersion: 0, keyVersion: 1, nonce: "AAAA", ciphertext: "AAAA" }) });
