@@ -11,7 +11,17 @@ import { spendGateName } from "./proxy";
 import type { AdminAction, AdminBreakdownRow, AdminUsageRow, Env, PlanId, PromoStats, Repo, Subscription, User } from "./types";
 
 type Ctx = Context<{ Bindings: Env }>;
-type Opened = { repo: Repo; user: User; userId: string; deviceId: string | null };
+type Opened = { repo: Repo; user: User; userId: string; deviceId: string | null; webSessionStartedAt?: Date | null };
+
+/** How long a site sign-in may run the admin panel. The session itself lasts 30 days for the student pages. */
+export const ADMIN_SESSION_MAX_MS = 12 * 60 * 60 * 1000;
+
+/** Whether a site session started recently enough to refund, erase accounts or pause the service. */
+export function adminSessionFresh(startedAt: Date | null | undefined, now: Date): boolean {
+  if (!startedAt || Number.isNaN(startedAt.getTime())) return false;
+  const age = now.getTime() - startedAt.getTime();
+  return age >= 0 && age <= ADMIN_SESSION_MAX_MS;
+}
 
 interface Helpers {
   openAccount: (c: Ctx) => Promise<Opened | Response>;
@@ -285,6 +295,8 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
     if (opened instanceof Response) return opened.status === 401 ? c.notFound() : opened;
     // Bearer tokens (the Mac app) never open the panel: only the site's cookie session does.
     if (opened.deviceId !== null || !allowed.has(opened.user.email.toLowerCase())) return c.notFound();
+    // An admin signs in again every 12 hours; the panel shows its "sign in" link on a 401.
+    if (!adminSessionFresh(opened.webSessionStartedAt, new Date())) return h.fail(c, 401, "unauthorized", "Sign in again.");
     c.header("cache-control", "no-store");
     c.header("x-robots-tag", "noindex");
     return opened;
