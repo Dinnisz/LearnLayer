@@ -209,8 +209,8 @@ describe("revenue and margin maths", () => {
   it("takes VAT and Paddle's fee out of the tax-inclusive EUR price", () => {
     // €20.00 gross: 2000 / 1.23 = 1626.0, fee 100 + 50 → 1476.
     expect(monthlyRevenue(plans.plus, "month", money)).toEqual({ grossCents: 2000, netCents: 1476 });
-    // €192/year: 19200 / 1.23 = 15609.8, fee 960 + 50 → 14599.8 / 12 = 1217.
-    expect(monthlyRevenue(plans.plus, "year", money)).toEqual({ grossCents: 1600, netCents: 1217 });
+    // €190/year: 19000 / 1.23 = 15447.2, fee 950 + 50 → 14447.2 / 12 = 1204.
+    expect(monthlyRevenue(plans.plus, "year", money)).toEqual({ grossCents: 1583, netCents: 1204 });
   });
 
   it("puts a plan's cost per member next to what one member pays", () => {

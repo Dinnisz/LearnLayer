@@ -99,7 +99,7 @@ export function dailyShare(weeklyMicros: number, share = DAILY_SHARE_OF_WEEK): n
 /** Defaults match `PlanDefaults` in the Mac app. Prices are config, not literals in the routes. */
 export function loadConfig(env: Env): AppConfig {
   const plusMonth = num(env.PAID_MONTHLY_CENTS, 2000);
-  const plusYear = optionalCents(env.PAID_YEARLY_CENTS ?? "19200");
+  const plusYear = optionalCents(env.PAID_YEARLY_CENTS ?? "19000");
   const proMonth = num(env.PRO_MONTHLY_CENTS, 5000);
   const proYear = optionalCents(env.PRO_YEARLY_CENTS ?? "48000");
   const plusUsdMonth = num(env.PAID_USD_MONTHLY_CENTS, plusMonth);

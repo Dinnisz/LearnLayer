@@ -1,5 +1,8 @@
 # Plano: créditos por custo de API (EUR + USD)
 
+> **Atualização (2026-12-05):** o Plus anual ficou a **€190 / $190** (19000 cêntimos), igual aos preços ativos na Paddle. Onde abaixo se fala em €192 é a proposta antiga.
+
+
 Estado: **proposta, à espera de aprovação.** Nada foi implementado.
 Data: 7 nov 2026. Ramo previsto: `feat/credits`.
 
