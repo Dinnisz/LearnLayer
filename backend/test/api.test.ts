@@ -16,9 +16,36 @@ const sse = [
 let lastUpstream = "";
 let upstreamCalls = 0;
 
+// A stream with no usage chunk: what a client that hangs up early leaves behind. Its id names the generation whose
+// real cost OpenRouter reports afterwards.
+const unsettledStream = (id: string) =>
+  [
+    `data: {"id":"${id}","choices":[{"delta":{"content":"Hi"}}]}`,
+    "",
+    ...Array.from({ length: 50 }, () => `data: {"id":"${id}","choices":[{"delta":{"content":"more"}}]}\n`),
+  ].join("\n");
+
 beforeAll(() => {
   fetchMock.activate();
   fetchMock.disableNetConnect();
+  const openrouter = fetchMock.get("https://openrouter.ai");
+  // Registered first, so these win over the general chat reply below.
+  openrouter
+    .intercept({ path: "/api/v1/chat/completions", method: "POST", body: (body) => String(body).includes("cancel-known-cost") })
+    .reply(200, () => unsettledStream("gen-known-cost"), { headers: { "content-type": "text/event-stream" } })
+    .persist();
+  openrouter
+    .intercept({ path: "/api/v1/chat/completions", method: "POST", body: (body) => String(body).includes("cancel-unknown-cost") })
+    .reply(200, () => unsettledStream("gen-unknown-cost"), { headers: { "content-type": "text/event-stream" } })
+    .persist();
+  openrouter
+    .intercept({ path: (path) => path.startsWith("/api/v1/generation?id=gen-known-cost"), method: "GET" })
+    .reply(200, JSON.stringify({ data: { id: "gen-known-cost", total_cost: 0.25 } }), { headers: { "content-type": "application/json" } })
+    .persist();
+  openrouter
+    .intercept({ path: (path) => path.startsWith("/api/v1/generation?id=gen-unknown-cost"), method: "GET" })
+    .reply(404, JSON.stringify({ error: { message: "not found" } }))
+    .persist();
   fetchMock
     .get("https://openrouter.ai")
     .intercept({ path: "/api/v1/chat/completions", method: "POST" })
@@ -101,6 +128,24 @@ describe("health and plans", () => {
   });
 });
 
+describe("security headers (ronda 2, M5)", () => {
+  it("sends nosniff, no framing, a referrer policy, HSTS and a closed CSP on API answers", async () => {
+    for (const path of ["/health", "/v1/plans", "/v1/me", "/v1/nowhere"]) {
+      const response = await SELF.fetch(`https://learnlayer.test${path}`);
+      expect(response.headers.get("x-content-type-options"), path).toBe("nosniff");
+      expect(response.headers.get("x-frame-options"), path).toBe("DENY");
+      expect(response.headers.get("referrer-policy"), path).toBe("strict-origin-when-cross-origin");
+      expect(response.headers.get("strict-transport-security"), path).toBe("max-age=31536000; includeSubDomains");
+      expect(response.headers.get("content-security-policy"), path).toBe("default-src 'none'; frame-ancestors 'none'");
+    }
+  });
+
+  it("keeps HSTS off plain-HTTP local runs", async () => {
+    const response = await SELF.fetch("http://learnlayer.test/health");
+    expect(response.headers.get("strict-transport-security")).toBeNull();
+  });
+});
+
 describe("passwordless auth", () => {
   it("signs in with an emailed code, refreshes, and logs out", async () => {
     const email = "ada@example.com";
@@ -173,6 +218,41 @@ describe("passwordless auth", () => {
   });
 });
 
+describe("codes and refresh tokens under pressure (ronda 2, M2 and B1)", () => {
+  const post = (path: string, body: unknown) =>
+    SELF.fetch(`https://learnlayer.test${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  it("kills a code after five wrong guesses sent at once, and the right code then fails too", async () => {
+    const email = "guesses@example.com";
+    await post("/v1/auth/email/start", { email });
+    const mailbox = await SELF.fetch(`https://learnlayer.test/v1/test/mailbox?email=${encodeURIComponent(email)}`, { headers: testHeaders });
+    const { code } = await mailbox.json<{ code: string }>();
+    const wrong = Array.from({ length: 20 }, (_, i) => String((Number(code) + 1 + i) % 1_000_000).padStart(6, "0"));
+    const answers = await Promise.all(wrong.map((guess) => post("/v1/auth/email/verify", { email, code: guess, deviceName: "x" })));
+    expect(answers.every((answer) => answer.status === 400)).toBe(true);
+    expect((await post("/v1/auth/email/verify", { email, code, deviceName: "x" })).status).toBe(400);
+  });
+
+  it("opens one session for one code, even when it is sent twice at once", async () => {
+    const email = "twice-code@example.com";
+    await post("/v1/auth/email/start", { email });
+    const mailbox = await SELF.fetch(`https://learnlayer.test/v1/test/mailbox?email=${encodeURIComponent(email)}`, { headers: testHeaders });
+    const { code } = await mailbox.json<{ code: string }>();
+    const [a, b] = await Promise.all([1, 2].map(() => post("/v1/auth/email/verify", { email, code, deviceName: "x" })));
+    expect([a.status, b.status].sort()).toEqual([200, 400]);
+  });
+
+  it("refreshes a token once; a quick retry of the old one is refused without signing the device out", async () => {
+    const tokens = await signIn("rotate@example.com");
+    const first = await post("/v1/auth/refresh", { refreshToken: tokens.refreshToken });
+    expect(first.status).toBe(200);
+    const fresh = await first.json<{ accessToken: string; refreshToken: string }>();
+    expect((await post("/v1/auth/refresh", { refreshToken: tokens.refreshToken })).status).toBe(401);
+    // Inside the grace period: the new pair still works.
+    expect((await post("/v1/auth/refresh", { refreshToken: fresh.refreshToken })).status).toBe(200);
+  });
+});
+
 describe("plans, paddle, and the model proxy", () => {
   it("refuses a yearly checkout until a price exists and stubs monthly without a Paddle key", async () => {
     const tokens = await signIn("monthly@example.com");
@@ -216,6 +296,7 @@ describe("plans, paddle, and the model proxy", () => {
         status: "active",
         customer_id: "ctm_test_1",
         custom_data: { user_id: userId },
+        items: [{ price: { id: "pri_plus_test" } }],
         billing_cycle: { interval: "month" },
         current_billing_period: { ends_at: "2026-11-26T00:00:00Z" },
       },
@@ -289,7 +370,7 @@ describe("plans, paddle, and the model proxy", () => {
         event_id: eventId,
         event_type: "subscription.updated",
         occurred_at: occurredAt,
-        data: { id: "sub_stale", status, customer_id: "ctm_stale", custom_data: { user_id: userId }, billing_cycle: { interval: "month" }, current_billing_period: { ends_at: "2020-01-01T00:00:00Z" } },
+        data: { id: "sub_stale", status, customer_id: "ctm_stale", custom_data: { user_id: userId }, items: [{ price: { id: "pri_plus_test" } }], billing_cycle: { interval: "month" }, current_billing_period: { ends_at: "2020-01-01T00:00:00Z" } },
       });
       const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
       return SELF.fetch("https://learnlayer.test/v1/paddle/webhook", { method: "POST", headers: { "content-type": "application/json", "paddle-signature": signature }, body: raw });
@@ -297,6 +378,28 @@ describe("plans, paddle, and the model proxy", () => {
     await send("evt_new", "canceled", "2026-10-26T10:00:00Z");
     const late = await send("evt_old", "active", "2026-10-26T09:00:00Z");
     expect(await late.json()).toMatchObject({ applied: false });
+    const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    expect((await after.json<{ plan: { id: string } }>()).plan.id).toBe("free");
+  });
+
+  it("keeps the free plan after a signed transaction for some other Paddle product (ronda 2, A2)", async () => {
+    const tokens = await signIn("other-product@example.com");
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const userId = (await me.json<{ user: { id: string } }>()).user.id;
+    for (const [eventId, type, id] of [["evt_a2_txn", "transaction.completed", "txn_a2"], ["evt_a2_sub", "subscription.activated", "sub_a2"]]) {
+      const raw = JSON.stringify({
+        event_id: eventId,
+        event_type: type,
+        data: { id, status: "active", customer_id: "ctm_a2", custom_data: { user_id: userId }, items: [{ price: { id: "pri_some_other_product" } }] },
+      });
+      const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
+      const response = await SELF.fetch("https://learnlayer.test/v1/paddle/webhook", {
+        method: "POST",
+        headers: { "content-type": "application/json", "paddle-signature": signature },
+        body: raw,
+      });
+      expect(await response.json()).toMatchObject({ ok: true, applied: false });
+    }
     const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
     expect((await after.json<{ plan: { id: string } }>()).plan.id).toBe("free");
   });
@@ -429,6 +532,45 @@ describe("plans, paddle, and the model proxy", () => {
     const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
     expect((await me.json<{ usage: { monthlyRequests: number } }>()).usage.monthlyRequests).toBe(1);
   });
+
+  // Ronda 2, A1: a stream the client cancels used to keep only the reservation (3000 micros for Haiku), whatever
+  // OpenRouter billed, so quotas and the spend gate could be outrun by hanging up after the first byte.
+  async function cancelAfterFirstChunk(accessToken: string, marker: string, extra = ""): Promise<void> {
+    const response = await SELF.fetch("https://learnlayer.test/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ model: "anthropic/claude-haiku-5.5", messages: [{ role: "user", content: marker + extra }], stream: true }),
+    });
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+  }
+
+  async function monthlyCost(accessToken: string, atLeast: number): Promise<number> {
+    let cost = 0;
+    for (let i = 0; i < 40; i++) {
+      const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${accessToken}` } });
+      cost = (await me.json<{ usage: { monthlyCostUsdMicros: number } }>()).usage.monthlyCostUsdMicros;
+      if (cost >= atLeast) return cost;
+      await new Promise((done) => setTimeout(done, 250));
+    }
+    return cost;
+  }
+
+  it("settles a cancelled stream at the cost OpenRouter reports for its generation", async () => {
+    const tokens = await signIn("cancel-known@example.com");
+    await cancelAfterFirstChunk(tokens.accessToken, "cancel-known-cost");
+    expect(await monthlyCost(tokens.accessToken, 250_000)).toBe(250_000);
+  }, 20_000);
+
+  it("settles a cancelled stream at least at what its input costs when OpenRouter never reports it", async () => {
+    const tokens = await signIn("cancel-unknown@example.com");
+    // About 300 000 bytes of input: 100 000 tokens at Haiku's input price is 100 000 micros, far above the 3000 reserved.
+    await cancelAfterFirstChunk(tokens.accessToken, "cancel-unknown-cost", "x".repeat(300_000));
+    const cost = await monthlyCost(tokens.accessToken, 100_000);
+    expect(cost).toBeGreaterThanOrEqual(100_000);
+  }, 20_000);
 
   it("does not forward OpenRouter extras such as plugins or fallback models", async () => {
     const tokens = await signIn("extras@example.com");

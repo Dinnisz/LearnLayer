@@ -4,6 +4,8 @@
 //!
 //! Values come from the process environment first, then from `config.json` in the app's data folder
 //! (`{"LEARNLAYER_API_BASE": "…", "LEARNLAYER_SITE_BASE": "…"}`), then the production defaults.
+//! A release build ignores the API and site bases from both: it only talks to the ones it was built with,
+//! so nothing that can write a file or set a variable for this user can send the session elsewhere.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -50,9 +52,28 @@ pub fn base_url(environment: &Environment, allow_insecure: bool) -> String {
     url
 }
 
-/// The marketing site. Login, account and checkout live there, not in the app.
-pub fn site_base(environment: &Environment) -> String {
-    absolute_http(environment.get(SITE_BASE_KEY)).unwrap_or_else(|| PRODUCTION_SITE.to_string())
+/// The marketing site. Login, account and checkout live there, not in the app. Like the API, a release build
+/// refuses plain http: the login handoff and the checkout start here.
+pub fn site_base(environment: &Environment, allow_insecure: bool) -> String {
+    let url = absolute_http(environment.get(SITE_BASE_KEY)).unwrap_or_else(|| PRODUCTION_SITE.to_string());
+    if !allow_insecure && !url.to_ascii_lowercase().starts_with("https://") {
+        return PRODUCTION_SITE.to_string();
+    }
+    url
+}
+
+/// The keys that say where the app talks to. Only a debug build lets `config.json` or the process environment set them.
+const BASE_KEYS: [&str; 2] = [API_BASE_KEY, SITE_BASE_KEY];
+
+/// Drops the API and site bases a file or a variable named, in a release build, so only the build-time
+/// defaults (and then production) are left.
+pub fn without_runtime_bases(mut environment: Environment, release: bool) -> Environment {
+    if release {
+        for key in BASE_KEYS {
+            environment.remove(key);
+        }
+    }
+    environment
 }
 
 pub fn endpoint(path: &str, base: &str) -> String {
@@ -117,7 +138,8 @@ pub fn with_build_defaults(mut environment: Environment, defaults: &[(&str, Opti
 
 pub fn current_environment() -> Environment {
     let merged = merged_environment(file_values(&data_dir().join("config.json")), std::env::vars());
-    with_build_defaults(merged, &BUILD_DEFAULTS)
+    let pinned = without_runtime_bases(merged, !ALLOWS_INSECURE_API_BASE);
+    with_build_defaults(pinned, &BUILD_DEFAULTS)
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -139,7 +161,7 @@ impl AppConfig {
     pub fn from_environment(environment: Environment, debug: bool) -> Self {
         AppConfig {
             api_base: base_url(&environment, debug),
-            site_base: site_base(&environment),
+            site_base: site_base(&environment, debug),
             debug,
             version: env!("CARGO_PKG_VERSION").to_string(),
             platform: platform::current().name().to_string(),
@@ -187,11 +209,16 @@ mod tests {
 
     #[test]
     fn site_base_stays_configurable() {
-        assert_eq!(site_base(&env(&[])), PRODUCTION_SITE);
-        assert_eq!(site_base(&env(&[(SITE_BASE_KEY, "not a url")])), PRODUCTION_SITE);
+        assert_eq!(site_base(&env(&[]), true), PRODUCTION_SITE);
+        assert_eq!(site_base(&env(&[(SITE_BASE_KEY, "not a url")]), true), PRODUCTION_SITE);
         assert_eq!(
-            site_base(&env(&[(SITE_BASE_KEY, "http://127.0.0.1:8787")])),
+            site_base(&env(&[(SITE_BASE_KEY, "http://127.0.0.1:8787")]), true),
             "http://127.0.0.1:8787"
+        );
+        // Ronda 2, M3: a release build never sends the login handoff over plain http.
+        assert_eq!(
+            site_base(&env(&[(SITE_BASE_KEY, "http://127.0.0.1:8787")]), false),
+            PRODUCTION_SITE
         );
     }
 
@@ -219,6 +246,33 @@ mod tests {
         assert_eq!(base_url(&local, true), "http://127.0.0.1:8787");
         let secure = env(&[(API_BASE_KEY, "https://staging.example.com")]);
         assert_eq!(base_url(&secure, false), "https://staging.example.com");
+    }
+
+    #[test]
+    fn a_release_build_ignores_bases_from_the_file_and_the_environment() {
+        // Ronda 2, M3: config.json or a LEARNLAYER_API_BASE variable must not move a release build to another server.
+        let file = env(&[
+            (API_BASE_KEY, "https://attacker.example"),
+            (SITE_BASE_KEY, "https://attacker.example"),
+            ("LEARNLAYER_KOKORO_ROOT", "/opt/kokoro"),
+        ]);
+        let process = vec![(API_BASE_KEY.to_string(), "https://attacker-env.example".to_string())];
+        let merged = merged_environment(file, process.into_iter());
+        let defaults = [(API_BASE_KEY, Some("https://api.build.example")), (SITE_BASE_KEY, None)];
+
+        let release = with_build_defaults(without_runtime_bases(merged.clone(), true), &defaults);
+        let config = AppConfig::from_environment(release, false);
+        assert_eq!(config.api_base, "https://api.build.example");
+        assert_eq!(config.site_base, PRODUCTION_SITE);
+        assert_eq!(
+            config.environment.get("LEARNLAYER_KOKORO_ROOT").map(String::as_str),
+            Some("/opt/kokoro")
+        );
+
+        let debug = with_build_defaults(without_runtime_bases(merged, false), &defaults);
+        let config = AppConfig::from_environment(debug, true);
+        assert_eq!(config.api_base, "https://attacker-env.example");
+        assert_eq!(config.site_base, "https://attacker.example");
     }
 
     #[test]

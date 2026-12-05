@@ -81,7 +81,7 @@ async function subscribe(userId: string, plan: "plus" | "pro", eventId: string):
       status: "active",
       customer_id: `ctm_${eventId}`,
       custom_data: { user_id: userId },
-      items: plan === "pro" ? [{ price: { id: "pri_pro_test" } }] : [],
+      items: [{ price: { id: plan === "pro" ? "pri_pro_test" : "pri_plus_test" } }],
       billing_cycle: { interval: "month" },
       current_billing_period: { ends_at: new Date(Date.now() + 20 * 86400000).toISOString() },
     },
