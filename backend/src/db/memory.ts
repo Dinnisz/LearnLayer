@@ -324,7 +324,11 @@ export class MemoryRepo implements Repo {
     this.modelErrors = this.modelErrors.filter((row) => row.userId !== userId);
     this.feedback = this.feedback.filter((row) => row.userId !== userId);
     this.promoPayments = this.promoPayments.map((row) => (row.userId === userId ? { ...row, userId: null } : row));
-    if (user) this.codes = this.codes.filter((row) => row.email !== user.email);
+    if (user) {
+      this.codes = this.codes.filter((row) => row.email !== user.email);
+      // The waitlist is keyed by address, not user, so it goes by address too (ronda 2, B12).
+      this.waitlist = this.waitlist.filter((row) => row.email.toLowerCase() !== user.email.toLowerCase());
+    }
   }
 
   async ping(): Promise<void> {}
@@ -622,6 +626,12 @@ export class MemoryRepo implements Repo {
       consents: await this.listConsents(userId),
       memoryBlobs: await this.listMemoryBlobs(userId, null),
       memoryDeviceKeys: await this.listDeviceKeys(userId),
+      feedback: this.feedback
+        .filter((row) => row.userId === userId)
+        .map(({ userId: _u, ...rest }) => rest),
+      waitlist: this.waitlist
+        .filter((row) => row.email.toLowerCase() === user.email.toLowerCase())
+        .map(({ id: _id, ...rest }) => rest),
     };
   }
 }
