@@ -363,6 +363,24 @@ describe("plans, paddle, and the model proxy", () => {
     expect(await blocked.json()).toMatchObject({ error: { code: "quota_monthly" } });
   });
 
+  it("does not give a fresh free month to an account erased and opened again (ronda 2, M1)", async () => {
+    const email = "erase-again@example.com";
+    const tokens = await signIn(email);
+    for (let i = 0; i < 2; i++) expect((await chat(tokens.accessToken)).status).toBe(200);
+    const erased = await SELF.fetch("https://learnlayer.test/v1/account/delete", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokens.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ confirm: email }),
+    });
+    expect(erased.status).toBe(200);
+    const again = await signIn("Erase-Again+second@example.com");
+    const blocked = await chat(again.accessToken);
+    expect(blocked.status).toBe(402);
+    expect(await blocked.json()).toMatchObject({ error: { code: "quota_monthly" } });
+    const someoneElse = await signIn("fresh-mailbox@example.com");
+    expect((await chat(someoneElse.accessToken)).status).toBe(200);
+  });
+
   it("lets a continuation pass 10% over the monthly cap, but blocks a new one", async () => {
     const tokens = await signIn("cont@example.com");
     // FREE_MONTHLY_COST_MICROS=4800; Haiku estimate 3000, settle 1000.

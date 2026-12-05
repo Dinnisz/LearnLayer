@@ -17,7 +17,7 @@ const now = new Date("2026-10-27T12:00:00Z");
 
 beforeAll(async () => {
   db = new PGlite();
-  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql", "0006_growth.sql", "0007_promo_codes.sql"]) {
+  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql", "0006_growth.sql", "0007_promo_codes.sql", "0008_deleted_usage.sql"]) {
     await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   }
   server = new PGLiteSocketServer({ db, port: PORT, maxConnections: 20 });
@@ -178,6 +178,33 @@ describe("postgres repo on real Postgres", () => {
     expect(await repo.adminPromoStats()).toMatchObject([
       { code: "ANA20", active: false, customers: 1, payments: 2, revenue: [{ currency: "EUR", cents: 799 }, { currency: "USD", cents: 899 }] },
     ]);
+  });
+
+  it("keeps an erased account's month against its mailbox, without the user (ronda 2, M1)", async () => {
+    const at = new Date();
+    const limits = { dailyCostMicros: 10_000, weeklyCostMicros: null, monthlyCostMicros: 1_000, dailyRequestBackstop: 100, perMailbox: true };
+    const spend = (id: string, user: string, cost: number) => ({
+      id, userId: user, requestId: id, kind: "chat" as const, model: "m", promptTokens: 1, completionTokens: 1, costUsdMicros: cost, createdAt: at,
+    });
+    const first = "00000000-0000-4000-8000-0000000002a1";
+    await repo.insertUser({ id: first, email: "erase.me@gmail.com", displayName: null, createdAt: at });
+    expect(await repo.reserveUsage(spend("00000000-0000-4000-8000-0000000002b1", first, 900), limits, at)).toBeNull();
+    await repo.deleteAccount(first);
+    const kept = await db.query<{ n: number; hash: string }>("select count(*)::int n, min(mailbox_hash) hash from deleted_usage");
+    expect(kept.rows[0].n).toBe(1);
+    expect(kept.rows[0].hash).not.toContain("erase");
+
+    // Same mailbox again (dots and a +tag): the month continues, it does not start over.
+    const second = "00000000-0000-4000-8000-0000000002a2";
+    await repo.insertUser({ id: second, email: "eraseme+again@gmail.com", displayName: null, createdAt: at });
+    expect(await repo.reserveUsage(spend("00000000-0000-4000-8000-0000000002b2", second, 200), limits, at)).toBe("quota_monthly");
+    expect(await repo.reserveUsage(spend("00000000-0000-4000-8000-0000000002b3", second, 100), limits, at)).toBeNull();
+    // A paid account is counted per user, so the erased mailbox's spend does not touch it.
+    expect(await repo.reserveUsage(spend("00000000-0000-4000-8000-0000000002b4", second, 800), { ...limits, perMailbox: false }, at)).toBeNull();
+    // A different mailbox starts its own month.
+    const other = "00000000-0000-4000-8000-0000000002a3";
+    await repo.insertUser({ id: other, email: "someone.else@example.com", displayName: null, createdAt: at });
+    expect(await repo.reserveUsage(spend("00000000-0000-4000-8000-0000000002b5", other, 900), limits, at)).toBeNull();
   });
 
   it("exports everything, then deletes the account with cascades", async () => {
