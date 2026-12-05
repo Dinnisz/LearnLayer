@@ -55,14 +55,13 @@ export function createApp(): Hono<{ Bindings: Env }> {
 
   // Readiness: also proves the database answers. Point uptime checks here.
   app.get("/health/ready", async (c) => {
-    const started = Date.now();
-    try {
-      await repoFor(c.env).ping();
-      return c.json({ ok: true, service: "learnlayer-api", db: "ok", ms: Date.now() - started });
-    } catch (error) {
-      alert(c.env, "health.db_down", { message: error instanceof Error ? error.message : "unknown" }, c.executionCtx);
+    const { check, fresh } = checkReady(() => repoFor(c.env).ping());
+    const result = await check;
+    if (!result.ok) {
+      if (fresh) alert(c.env, "health.db_down", { message: result.message }, c.executionCtx);
       return c.json({ ok: false, service: "learnlayer-api", db: "down" }, 503);
     }
+    return c.json({ ok: true, service: "learnlayer-api", db: "ok", ms: result.ms, cached: !fresh });
   });
 
   app.onError((error, c) => {
@@ -411,6 +410,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     await postGate(c.env, "alerts", "/reset", {});
     clearOidcCache();
     clearFlagsCache();
+    resetReadyCache();
     await postGate(c.env, spendGateName(new Date()), "/reset", {});
     await postGate(c.env, "flags", "/reset", {});
     return c.json({ ok: true });
@@ -517,6 +517,34 @@ function nextUtcWeek(now: Date): Date {
 
 function nextUtcMonth(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+}
+
+/**
+ * /health/ready is public, and each check is a database round trip (~600 ms through Hyperdrive). The finished answer is
+ * reused by every request in the next 10 seconds on this isolate (ronda 2, B4). Only the plain result is kept, never a
+ * pending promise: Workers must not hand one request's I/O to another.
+ */
+const READY_CACHE_MS = 10_000;
+type ReadyResult = { ok: true; ms: number } | { ok: false; message: string };
+let lastReady: { at: number; result: ReadyResult } | null = null;
+
+export function checkReady(ping: () => Promise<void>, now = Date.now()): { check: Promise<ReadyResult>; fresh: boolean } {
+  if (lastReady && now - lastReady.at >= 0 && now - lastReady.at < READY_CACHE_MS) return { check: Promise.resolve(lastReady.result), fresh: false };
+  const check = ping().then(
+    (): ReadyResult => ({ ok: true, ms: Date.now() - now }),
+    (error: unknown): ReadyResult => ({ ok: false, message: error instanceof Error ? error.message : "unknown" }),
+  );
+  return {
+    check: check.then((result) => {
+      lastReady = { at: now, result };
+      return result;
+    }),
+    fresh: true,
+  };
+}
+
+export function resetReadyCache(): void {
+  lastReady = null;
 }
 
 export function effectivePlan(sub: Subscription | null, plans: Record<PlanId, PlanConfig>, now: Date): PlanConfig {
