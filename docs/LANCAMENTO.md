@@ -50,7 +50,14 @@ também numa release do repositório público `Dinnisz/LearnLayer-releases` (só
    `LearnLayer-releases`, permissão **Contents: Read and write**, validade de 1 ano.
 3. Guarda-o no `Dinnisz/LearnLayer` como segredo `RELEASES_TOKEN` (`gh secret set RELEASES_TOKEN --repo Dinnisz/LearnLayer`).
 
-Sem o segredo, a release falha logo no passo de publicar e diz porquê.
+Sem o segredo, a release fica só no repositório privado (com um aviso no Actions). Copia-a à mão, num computador com o
+`gh` autenticado:
+
+```bash
+TAG=v0.1.1; mkdir -p /tmp/rel && gh release download $TAG --repo Dinnisz/LearnLayer --dir /tmp/rel --clobber
+gh release create $TAG /tmp/rel/* --repo Dinnisz/LearnLayer-releases --title "LearnLayer $TAG" --latest \
+  --notes "$(gh release view $TAG --repo Dinnisz/LearnLayer --json body -q .body)"
+```
 
 ## 3. Assinatura e notarização no Mac
 

@@ -222,8 +222,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$RELEASES_TOKEN" ]]; then
-            echo "The secret RELEASES_TOKEN is missing: the release can't reach $PUBLIC_REPO, where the site and the apps look." >&2
-            exit 1
+            echo "::warning::No RELEASES_TOKEN: the release stays in this repository only. Copy it to $PUBLIC_REPO by hand (docs/LANCAMENTO.md, 2b)."
           fi
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG="$GITHUB_REF_NAME"
@@ -231,7 +230,7 @@ jobs:
             TAG="v$(jq -r .version src-tauri/tauri.conf.json)"
           fi
           exists=false
-          if GH_TOKEN="$RELEASES_TOKEN" gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1; then exists=true; fi
+          if [[ -n "$RELEASES_TOKEN" ]] && GH_TOKEN="$RELEASES_TOKEN" gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1; then exists=true; fi
 
           # The update manifest: this run's signed packages, plus the other system's from an earlier run of the same
           # version, so a run that built only one system doesn't take the other's update away.
@@ -281,4 +280,4 @@ jobs:
             fi
           }
           publish "$GITHUB_REPOSITORY" "$GH_TOKEN"
-          publish "$PUBLIC_REPO" "$RELEASES_TOKEN"
+          if [[ -n "$RELEASES_TOKEN" ]]; then publish "$PUBLIC_REPO" "$RELEASES_TOKEN"; fi
