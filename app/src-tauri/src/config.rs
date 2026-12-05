@@ -95,7 +95,7 @@ pub fn merged_environment(file: Environment, process: impl Iterator<Item = (Stri
 }
 
 /// Defaults baked in when the app is compiled, for a downloadable build before the production site exists:
-/// the release workflow sets `LEARNLAYER_BUILD_API_BASE` and `LEARNLAYER_BUILD_SITE_BASE` (today the test server).
+/// the release workflow sets `LEARNLAYER_BUILD_API_BASE` and `LEARNLAYER_BUILD_SITE_BASE` (production unless a repository variable overrides it).
 /// Without them the build falls back to the production defaults, as before.
 const BUILD_DEFAULTS: [(&str, Option<&str>); 2] = [
     (API_BASE_KEY, option_env!("LEARNLAYER_BUILD_API_BASE")),

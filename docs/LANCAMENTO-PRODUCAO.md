@@ -86,21 +86,11 @@ curl -s https://api.getlearnlayer.com/health
 Deve responder `{"ok":true,"service":"learnlayer-api"}`. Abre `https://getlearnlayer.com`, entra com um código por email
 e abre `/download`.
 
-## 8. Apontar a app para a produção
+## 8. Apontar a app para a produção (feito)
 
-As releases da app (`learnlayer-windows`, `.github/workflows/release.yml`) usam o servidor de teste enquanto a variável
-do repositório não existir. Quando a produção responder:
-
-```bash
-gh variable set LEARNLAYER_BUILD_API_BASE --repo Dinnisz/learnlayer-windows --body https://api.getlearnlayer.com
-```
-
-```bash
-gh variable set LEARNLAYER_BUILD_SITE_BASE --repo Dinnisz/learnlayer-windows --body https://getlearnlayer.com
-```
-
-Depois publica uma versão nova (sobe a versão e cria a tag). Quem já instalou recebe-a pelas atualizações automáticas,
-se estiverem ligadas (`docs/ATUALIZACOES.md` no repositório da app).
+Desde 5 de dezembro de 2026, as releases da app (`.github/workflows/release.yml`) usam a produção por defeito. A
+próxima versão publicada (subir a versão e criar a tag) é a primeira a falar com `api.getlearnlayer.com`. Quem tem a
+v0.1.0 continua no servidor de teste até instalar essa versão.
 
 ## 9. Erros e alertas
 

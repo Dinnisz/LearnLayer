@@ -6,17 +6,12 @@ variables › Actions). Sem elas, a release continua a sair, mas sem essa parte.
 
 O servidor de produção tem o seu próprio guia, no repositório `LearnLayer`: `docs/LANCAMENTO-PRODUCAO.md`.
 
-## 1. Apontar a app para a produção
+## 1. Servidor da app (feito)
 
-Só depois de `https://api.getlearnlayer.com/health` responder. Até lá, as releases falam com o servidor de teste.
-
-```bash
-gh variable set LEARNLAYER_BUILD_API_BASE --repo Dinnisz/learnlayer-windows --body https://api.getlearnlayer.com
-```
-
-```bash
-gh variable set LEARNLAYER_BUILD_SITE_BASE --repo Dinnisz/learnlayer-windows --body https://getlearnlayer.com
-```
+Desde 5 de dezembro de 2026, as releases falam com a produção (`https://api.getlearnlayer.com` e
+`https://getlearnlayer.com`). Para uma build contra o servidor de teste, define as variáveis do repositório
+`LEARNLAYER_BUILD_API_BASE` e `LEARNLAYER_BUILD_SITE_BASE` com `https://learnlayer-api-test.dinnisz.workers.dev`
+e apaga-as depois.
 
 ## 2. Atualizações automáticas (grátis)
 
