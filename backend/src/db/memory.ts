@@ -135,16 +135,23 @@ export class MemoryRepo implements Repo {
     this.codes.push(code);
   }
 
-  async incrementCodeAttempts(id: string): Promise<number> {
-    const code = this.codes.find((row) => row.id === id);
-    if (!code) return 0;
-    code.attempts += 1;
-    return code.attempts;
-  }
-
   async consumeCode(id: string, at: Date): Promise<void> {
     const code = this.codes.find((row) => row.id === id);
     if (code) code.consumedAt = at;
+  }
+
+  async takeCodeAttempt(id: string, maxAttempts: number): Promise<boolean> {
+    const code = this.codes.find((row) => row.id === id);
+    if (!code || code.attempts >= maxAttempts) return false;
+    code.attempts += 1;
+    return true;
+  }
+
+  async consumeCodeOnce(id: string, at: Date): Promise<boolean> {
+    const code = this.codes.find((row) => row.id === id);
+    if (!code || code.consumedAt) return false;
+    code.consumedAt = at;
+    return true;
   }
 
   async insertDevice(device: Device): Promise<void> {
@@ -167,6 +174,13 @@ export class MemoryRepo implements Repo {
   async revokeSession(id: string, at: Date): Promise<void> {
     const session = this.sessions.find((row) => row.id === id);
     if (session) session.revokedAt = at;
+  }
+
+  async revokeSessionOnce(id: string, at: Date): Promise<boolean> {
+    const session = this.sessions.find((row) => row.id === id);
+    if (!session || session.revokedAt) return false;
+    session.revokedAt = at;
+    return true;
   }
 
   async getSubscription(userId: string): Promise<Subscription | null> {

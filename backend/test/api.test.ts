@@ -200,6 +200,41 @@ describe("passwordless auth", () => {
   });
 });
 
+describe("codes and refresh tokens under pressure (ronda 2, M2 and B1)", () => {
+  const post = (path: string, body: unknown) =>
+    SELF.fetch(`https://learnlayer.test${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  it("kills a code after five wrong guesses sent at once, and the right code then fails too", async () => {
+    const email = "guesses@example.com";
+    await post("/v1/auth/email/start", { email });
+    const mailbox = await SELF.fetch(`https://learnlayer.test/v1/test/mailbox?email=${encodeURIComponent(email)}`, { headers: testHeaders });
+    const { code } = await mailbox.json<{ code: string }>();
+    const wrong = Array.from({ length: 20 }, (_, i) => String((Number(code) + 1 + i) % 1_000_000).padStart(6, "0"));
+    const answers = await Promise.all(wrong.map((guess) => post("/v1/auth/email/verify", { email, code: guess, deviceName: "x" })));
+    expect(answers.every((answer) => answer.status === 400)).toBe(true);
+    expect((await post("/v1/auth/email/verify", { email, code, deviceName: "x" })).status).toBe(400);
+  });
+
+  it("opens one session for one code, even when it is sent twice at once", async () => {
+    const email = "twice-code@example.com";
+    await post("/v1/auth/email/start", { email });
+    const mailbox = await SELF.fetch(`https://learnlayer.test/v1/test/mailbox?email=${encodeURIComponent(email)}`, { headers: testHeaders });
+    const { code } = await mailbox.json<{ code: string }>();
+    const [a, b] = await Promise.all([1, 2].map(() => post("/v1/auth/email/verify", { email, code, deviceName: "x" })));
+    expect([a.status, b.status].sort()).toEqual([200, 400]);
+  });
+
+  it("refreshes a token once; a quick retry of the old one is refused without signing the device out", async () => {
+    const tokens = await signIn("rotate@example.com");
+    const first = await post("/v1/auth/refresh", { refreshToken: tokens.refreshToken });
+    expect(first.status).toBe(200);
+    const fresh = await first.json<{ accessToken: string; refreshToken: string }>();
+    expect((await post("/v1/auth/refresh", { refreshToken: tokens.refreshToken })).status).toBe(401);
+    // Inside the grace period: the new pair still works.
+    expect((await post("/v1/auth/refresh", { refreshToken: fresh.refreshToken })).status).toBe(200);
+  });
+});
+
 describe("plans, paddle, and the model proxy", () => {
   it("refuses a yearly checkout until a price exists and stubs monthly without a Paddle key", async () => {
     const tokens = await signIn("monthly@example.com");

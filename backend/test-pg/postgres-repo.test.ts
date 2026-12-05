@@ -9,6 +9,13 @@ const PORT = 55000 + Math.floor(Math.random() * 1000);
 let db: PGlite;
 let server: PGLiteSocketServer;
 let repo: Repo;
+let pools: Repo[] | null = null;
+
+/** Three pools of five connections, made once: the socket server allows 20 in all. */
+function racePools(): Repo[] {
+  pools ??= [repo, ...Array.from({ length: 2 }, () => createPostgresRepo(`postgres://postgres@127.0.0.1:${PORT}/postgres`))];
+  return pools;
+}
 
 const userId = "00000000-0000-4000-8000-000000000001";
 const deviceId = "00000000-0000-4000-8000-0000000000d1";
@@ -178,6 +185,33 @@ describe("postgres repo on real Postgres", () => {
     expect(await repo.adminPromoStats()).toMatchObject([
       { code: "ANA20", active: false, customers: 1, payments: 2, revenue: [{ currency: "EUR", cents: 799 }, { currency: "USD", cents: 899 }] },
     ]);
+  });
+
+  // Ronda 2, M2 and B1: each request is its own connection here, as Worker isolates are. Reading the attempts and
+  // then writing them let 12 to 14 of 20 parallel guesses through a limit of 5 on Postgres 17; one refresh token gave
+  // 2 to 4 sessions.
+  it("spends at most the allowed attempts on a code, however many guesses race", async () => {
+    // Twenty guesses over three pools of five connections (the socket server allows 20 in all).
+    const pools = racePools();
+    const racers = Array.from({ length: 20 }, (_, i) => pools[i % pools.length]);
+    const id = "00000000-0000-4000-8000-0000000000c9";
+    await repo.insertCode({ id, email: "race@example.com", codeHash: "h", expiresAt: new Date(Date.now() + 600_000), attempts: 0, consumedAt: null, createdAt: new Date() });
+    const taken = await Promise.all(racers.map((r) => r.takeCodeAttempt(id, 5)));
+    expect(taken.filter(Boolean)).toHaveLength(5);
+    const consumed = await Promise.all(racers.slice(0, 5).map((r) => r.consumeCodeOnce(id, new Date())));
+    expect(consumed.filter(Boolean)).toHaveLength(1);
+  });
+
+  it("lets one of many racing refreshes revoke a session", async () => {
+    const pools = racePools();
+    const racers = Array.from({ length: 10 }, (_, i) => pools[i % pools.length]);
+    const sessionId = "00000000-0000-4000-8000-0000000000e9";
+    await repo.insertSession({
+      id: sessionId, userId, deviceId, refreshHash: "race-hash",
+      expiresAt: new Date(Date.now() + 86_400_000), revokedAt: null, createdAt: new Date(),
+    });
+    const won = await Promise.all(racers.map((r) => r.revokeSessionOnce(sessionId, new Date())));
+    expect(won.filter(Boolean)).toHaveLength(1);
   });
 
   it("exports everything, then deletes the account with cascades", async () => {

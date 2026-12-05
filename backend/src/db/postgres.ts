@@ -113,16 +113,25 @@ export function createPostgresRepo(connectionString: string): Repo {
     async insertCode(code: EmailCode) {
       await orm.insert(emailCodes).values(code);
     },
-    async incrementCodeAttempts(id) {
+    async consumeCode(id, at) {
+      await orm.update(emailCodes).set({ consumedAt: at }).where(eq(emailCodes.id, id));
+    },
+    async takeCodeAttempt(id, maxAttempts) {
+      // One statement: the check and the increment can't be split by a parallel guess.
       const rows = await orm
         .update(emailCodes)
         .set({ attempts: sql`${emailCodes.attempts} + 1` })
-        .where(eq(emailCodes.id, id))
-        .returning({ attempts: emailCodes.attempts });
-      return rows[0]?.attempts ?? 0;
+        .where(and(eq(emailCodes.id, id), lt(emailCodes.attempts, maxAttempts), isNull(emailCodes.consumedAt)))
+        .returning({ id: emailCodes.id });
+      return rows.length > 0;
     },
-    async consumeCode(id, at) {
-      await orm.update(emailCodes).set({ consumedAt: at }).where(eq(emailCodes.id, id));
+    async consumeCodeOnce(id, at) {
+      const rows = await orm
+        .update(emailCodes)
+        .set({ consumedAt: at })
+        .where(and(eq(emailCodes.id, id), isNull(emailCodes.consumedAt)))
+        .returning({ id: emailCodes.id });
+      return rows.length > 0;
     },
     async insertDevice(device: Device) {
       await orm.insert(devices).values(device);
@@ -149,6 +158,14 @@ export function createPostgresRepo(connectionString: string): Repo {
     },
     async revokeSession(id, at) {
       await orm.update(sessions).set({ revokedAt: at }).where(eq(sessions.id, id));
+    },
+    async revokeSessionOnce(id, at) {
+      const rows = await orm
+        .update(sessions)
+        .set({ revokedAt: at })
+        .where(and(eq(sessions.id, id), isNull(sessions.revokedAt)))
+        .returning({ id: sessions.id });
+      return rows.length > 0;
     },
     async getSubscription(userId) {
       const rows = await orm.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1);
