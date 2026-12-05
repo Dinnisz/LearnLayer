@@ -184,7 +184,8 @@ export async function proxyModel(
     await noteError(repo, account.userId, kind, choice.model, upstream.status);
     const text = await upstream.text();
     log("upstream.error", { userId: account.userId, kind, status: upstream.status, model: choice.model });
-    return new Response(text, { status: upstream.status, headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" } });
+    const safe = upstreamFailure(upstream.status, text);
+    return c.json({ error: { code: safe.code, message: safe.message } }, safe.status as 400);
   }
 
   const streaming = body.stream === true && kind === "chat";
@@ -214,6 +215,33 @@ export async function proxyModel(
   });
   c.executionCtx.waitUntil(tapped.finished);
   return new Response(tapped.stream, { status: upstream.status, headers: passHeaders(upstream) });
+}
+
+/**
+ * What a client sees when OpenRouter refuses or fails (ronda 2, B3). Never OpenRouter's raw body: its `metadata`
+ * carries the provider's own response and names. A request the client can fix (400, 404, 413, 422) keeps its status
+ * and OpenRouter's short message, which the app reads ("Reasoning is mandatory", a schema that is too large). Our own
+ * account's problems (401, 403: the server key; 402: OpenRouter credit) are not the student's: they become 503, so
+ * the app neither signs out nor offers an upgrade. A 429 or a 5xx keeps its status, so the app may try another
+ * provider; anything else is a 502.
+ */
+export function upstreamFailure(status: number, body: string): { status: number; code: string; message: string } {
+  if ([400, 404, 413, 422].includes(status)) {
+    let message = "";
+    try {
+      const parsed = JSON.parse(body) as { error?: { message?: unknown } };
+      if (typeof parsed?.error?.message === "string") message = parsed.error.message;
+    } catch {
+      // Not JSON: keep the generic message.
+    }
+    message = message.replace(/\p{Cc}+/gu, " ").trim().slice(0, 300);
+    return { status, code: "upstream_rejected", message: message || "The model refused this request." };
+  }
+  if (status === 401 || status === 402 || status === 403) {
+    return { status: 503, code: "upstream_unavailable", message: "The model service is unavailable right now. Try again later." };
+  }
+  if (status === 429) return { status: 429, code: "upstream_busy", message: "The model is busy. Try again in a moment." };
+  return { status: status >= 500 && status <= 599 ? status : 502, code: "upstream", message: "The model service failed. Try again." };
 }
 
 /** Counted for the admin panel's error rate. Never allowed to turn an upstream error into a 500. */
