@@ -693,7 +693,18 @@ function requireSecret(env: Env): string | Response {
   return env.AUTH_SECRET;
 }
 
-async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<Record<string, unknown>> {
+/**
+ * A JSON body is only read when the request says it is JSON (ronda 2, B10). A browser sends a cross-site form or a
+ * text/plain fetch without asking first (no CORS preflight), so without this a page elsewhere could post a login
+ * body and sign the visitor into an attacker's account. application/json needs a preflight, which other sites fail.
+ */
+export function isJsonContentType(header: string | undefined): boolean {
+  const type = (header ?? "").split(";")[0].trim().toLowerCase();
+  return type === "application/json" || /^application\/[a-z0-9.+-]+\+json$/.test(type);
+}
+
+async function readJson(c: { req: { json: () => Promise<unknown>; header: (name: string) => string | undefined } }): Promise<Record<string, unknown>> {
+  if (!isJsonContentType(c.req.header("content-type"))) return {};
   try {
     const value = await c.req.json();
     return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
