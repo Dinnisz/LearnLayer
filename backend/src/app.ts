@@ -47,6 +47,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (headers) {
       for (const [key, value] of Object.entries(headers)) c.res.headers.set(key, value);
     }
+    applySecurityHeaders(c.res.headers, c.req.url);
     if (c.req.path.startsWith("/health")) return;
     log("http", { method: c.req.method, path: c.req.path, status: c.res.status, ms: Date.now() - started });
   });
@@ -517,6 +518,21 @@ function nextUtcWeek(now: Date): Date {
 
 function nextUtcMonth(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+}
+
+/**
+ * On every answer of the Worker (the API and the HTML it serves): no sniffing, no framing, no referrer beyond the
+ * origin, and HSTS over HTTPS. JSON answers also get a CSP that allows nothing to load.
+ */
+export function applySecurityHeaders(headers: Headers, requestUrl: string): void {
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-frame-options", "DENY");
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  if (requestUrl.startsWith("https://")) headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  const type = headers.get("content-type") ?? "";
+  if (!headers.has("content-security-policy") && !type.includes("text/html")) {
+    headers.set("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+  }
 }
 
 export function effectivePlan(sub: Subscription | null, plans: Record<PlanId, PlanConfig>, now: Date): PlanConfig {
