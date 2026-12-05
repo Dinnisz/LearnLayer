@@ -386,7 +386,7 @@
             "<strong>Neon</strong>: base de dados das contas, na região União Europeia (Frankfurt, Alemanha).",
             "<strong>Resend</strong>: envio do email com o código de entrada.",
             "<strong>Paddle</strong>: pagamentos. A Paddle é o revendedor oficial (Merchant of Record) e é responsável pelos dados de faturação que recolhe.",
-            "<strong>OpenRouter</strong>: encaminha os pedidos de IA para o modelo escolhido. Os modelos são da <strong>Anthropic</strong> (Claude) e da <strong>Google</strong> (Gemini). A voz do tutor é gerada pela <strong>ElevenLabs</strong>, através da OpenRouter.",
+            "<strong>OpenRouter</strong>: encaminha os pedidos de IA para o modelo escolhido. Os modelos são da <strong>Anthropic</strong> (Claude), da <strong>Google</strong> (Gemini) e da <strong>DeepSeek</strong> (as explicações faladas da mascote). A voz do tutor é gerada pela <strong>ElevenLabs</strong>, através da OpenRouter.",
             "<strong>Google</strong> e <strong>Apple</strong>: só se escolheres entrar com essas contas.",
             "A OpenRouter não guarda o conteúdo dos pedidos (o registo de pedidos está desligado na nossa conta) e não os usa para treino. Guarda só dados técnicos, como o número de tokens e o tempo de resposta. Cada fornecedor de modelos tem a sua própria política, e alguns podem guardar os pedidos durante um período curto para prevenir abusos."
           ]
@@ -401,13 +401,14 @@
           "h": "Durante quanto tempo",
           "p": [
             "Os dados da conta e o registo de utilização ficam enquanto tiveres conta. Quando a apagas (na página Conta), são apagados da base de dados de imediato. As cópias de segurança desaparecem em até 30 dias.",
+            "Só fica uma coisa depois de apagares a conta: o custo do que usaste no mês em curso, ligado a um código irreversível do teu email (um hash SHA-256), sem o email, o nome ou o conteúdo dos pedidos. Serve para que apagar a conta e criar outra com o mesmo email não reponha a quota grátis desse mês, e é apagado no mês seguinte (interesse legítimo).",
             "Os códigos de entrada por email expiram em poucos minutos. Os dados de faturação ficam na Paddle durante o tempo que a lei fiscal obriga."
           ]
         },
         {
           "h": "Menores",
           "p": [
-            "O LearnLayer é usado por alunos do secundário, muitos com menos de 18 anos. Em Portugal, a idade de consentimento digital é 13 anos. Se tiveres menos de 13 anos, só podes criar conta com a autorização de um dos pais ou do encarregado de educação. Se soubermos que foi criada uma conta de um menor de 13 anos sem essa autorização, apagamo-la.",
+            "O LearnLayer é usado por alunos do secundário, muitos com menos de 18 anos. Em Portugal, a idade de consentimento digital é 13 anos. Se tiveres menos de 13 anos, só podes criar conta com a autorização de um dos pais ou do encarregado de educação, e ao entrar confirmas que tens 13 anos ou mais ou essa autorização. Se soubermos que foi criada uma conta de um menor de 13 anos sem essa autorização, apagamo-la.",
             "Os planos pagos têm de ser comprados por um adulto, por exemplo um dos pais ou o encarregado de educação.",
             "A adaptação das explicações aos teus hábitos (o tamanho e os exemplos) é feita no teu computador, não é usada para publicidade e pode ser desligada nas Definições."
           ]
@@ -706,6 +707,7 @@
     "signupLead": "Cria a conta com o Google, a Apple ou um código por e-mail. É a mesma conta na app.",
     "google": "Iniciar sessão com o Google",
     "apple": "Iniciar sessão com a Apple",
+    "age": "Tenho 13 anos ou mais, ou tenho autorização de um dos pais ou do encarregado de educação.",
     "or": "ou",
     "emailLabel": "E-mail",
     "emailPlaceholder": "tu@escola.pt",
@@ -728,7 +730,8 @@
       "bad_token": "Esse início de sessão não serviu. Tenta outra vez.",
       "cancelled": "O início de sessão foi cancelado.",
       "email_failed": "Não foi possível enviar o código. Tenta outra vez.",
-      "bad_email": "Escreve o e-mail que queres usar."
+      "bad_email": "Escreve o e-mail que queres usar.",
+      "age": "Confirma a idade para continuar."
     }
   },
   "accountPage": {
