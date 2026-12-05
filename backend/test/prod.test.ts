@@ -171,6 +171,35 @@ describe("encrypted memory sync", () => {
   });
 });
 
+describe("memory keys between devices of one account (ronda 2, B8)", () => {
+  it("lets a device hand the key to a waiting device, but never swap or replace another device's key", async () => {
+    const mac = await signIn("two-devices@example.com", "Mac");
+    const pc = await signIn("two-devices@example.com", "PC");
+    const { devices } = await (await authed(mac.accessToken, "/v1/devices")).json<{ devices: Array<{ id: string; name: string }> }>();
+    const pcId = devices.find((d) => d.name === "PC")?.id;
+    expect(pcId).toBeTruthy();
+    const put = (token: string, body: Record<string, unknown>) =>
+      authed(token, "/v1/memory/keys", { method: "PUT", body: JSON.stringify({ keyVersion: 1, ...body }) });
+
+    // The PC publishes its public key and waits; the Mac has the memory key.
+    expect((await put(pc.accessToken, { publicKey: "cGNwdWI=" })).status).toBe(200);
+    expect((await put(mac.accessToken, { publicKey: "bWFjcHVi", wrappedKey: "bWFjd3JhcA==" })).status).toBe(200);
+
+    // Swapping the PC's public key for one the Mac (or an attacker on it) controls is refused.
+    expect((await put(mac.accessToken, { deviceId: pcId, publicKey: "ZXZpbA==", wrappedKey: "ZXZpbHdyYXA=" })).status).toBe(403);
+    // Handing over the key wrapped for the PC's own public key works, once.
+    expect((await put(mac.accessToken, { deviceId: pcId, publicKey: "cGNwdWI=", wrappedKey: "Zm9ycGM=" })).status).toBe(200);
+    expect((await put(mac.accessToken, { deviceId: pcId, publicKey: "cGNwdWI=", wrappedKey: "YWdhaW4=" })).status).toBe(403);
+    // The PC itself can still change its own key.
+    expect((await put(pc.accessToken, { publicKey: "bmV3cGM=" })).status).toBe(200);
+
+    const keys = await (await authed(mac.accessToken, "/v1/memory/keys")).json<{
+      keys: Array<{ deviceId: string; publicKey: string; wrappedKey: string | null }>;
+    }>();
+    expect(keys.keys.find((k) => k.deviceId === pcId)).toMatchObject({ publicKey: "bmV3cGM=", wrappedKey: null });
+  });
+});
+
 describe("GDPR export and delete", () => {
   it("exports every kind of user data as JSON", async () => {
     const { accessToken } = await signIn("gdpr@example.com");
