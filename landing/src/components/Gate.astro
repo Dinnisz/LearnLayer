@@ -26,6 +26,10 @@ const copy = {
   <section class="sheet">
     <h1>{title}</h1>
     <p class="lead">{lead}</p>
+    <label class="age">
+      <input type="checkbox" data-age />
+      <span>{dict.gate.age}</span>
+    </label>
     <a class="provider google" data-provider="google" href={`/v1/auth/google/start?lang=${locale}`}>
       <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
         <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
@@ -69,6 +73,19 @@ const copy = {
   }
 
   const status = document.querySelector<HTMLElement>("[data-status]");
+  // Age of digital consent in Portugal: 13, or a parent's or guardian's permission (privacy policy, «Menores»).
+  const age = document.querySelector<HTMLInputElement>("[data-age]");
+  const ageConfirmed = () => {
+    if (age?.checked) return true;
+    if (status) status.textContent = copy.errors.age ?? copy.errors.network;
+    age?.focus();
+    return false;
+  };
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-provider]")) {
+    link.addEventListener("click", (event) => {
+      if (!ageConfirmed()) event.preventDefault();
+    });
+  }
   const queryError = new URLSearchParams(location.search).get("error");
   if (status && queryError) status.textContent = copy.errors[queryError] ?? copy.errors.network;
 
@@ -109,6 +126,7 @@ const copy = {
   form?.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!form || !send) return;
+    if (!ageConfirmed()) return;
     send.disabled = true;
     try {
       if (!sent) {
@@ -143,6 +161,7 @@ const copy = {
   });
 
   resend?.addEventListener("click", async () => {
+    if (!ageConfirmed()) return;
     if (resend) resend.disabled = true;
     try {
       await deliver();
@@ -170,6 +189,20 @@ const copy = {
   .lead {
     color: var(--muted);
     margin: 10px 0 22px;
+  }
+
+  .age {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .age input {
+    margin-top: 3px;
   }
 
   .provider {

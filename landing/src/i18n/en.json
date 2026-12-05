@@ -386,7 +386,7 @@
             "<strong>Neon</strong>: the account database, in the European Union (Frankfurt, Germany) region.",
             "<strong>Resend</strong>: sending the email with your sign-in code.",
             "<strong>Paddle</strong>: payments. Paddle is the Merchant of Record and is responsible for the billing data it collects.",
-            "<strong>OpenRouter</strong>: routes AI requests to the chosen model. The models are from <strong>Anthropic</strong> (Claude) and <strong>Google</strong> (Gemini). The tutor's voice is made by <strong>ElevenLabs</strong>, through OpenRouter.",
+            "<strong>OpenRouter</strong>: routes AI requests to the chosen model. The models are from <strong>Anthropic</strong> (Claude), <strong>Google</strong> (Gemini) and <strong>DeepSeek</strong> (the mascot's spoken explanations). The tutor's voice is made by <strong>ElevenLabs</strong>, through OpenRouter.",
             "<strong>Google</strong> and <strong>Apple</strong>: only if you choose to sign in with them.",
             "OpenRouter does not keep the content of requests (request logging is off on our account) and does not use them for training. It keeps only technical data, such as token counts and response time. Each model provider has its own policy, and some may keep requests for a short time to prevent abuse."
           ]
@@ -401,13 +401,14 @@
           "h": "How long we keep it",
           "p": [
             "Account data and the usage record are kept while you have an account. When you delete it (on the Account page), they are deleted from the database straight away. Backups age out within 30 days.",
+            "One thing stays after you delete your account: the cost of what you used in the current month, tied to an irreversible code of your email (a SHA-256 hash), without the email, your name or the content of any request. It stops a deleted account and a new one with the same email from getting that month's free quota again, and it is deleted the following month (legitimate interest).",
             "Email sign-in codes expire within minutes. Billing records stay with Paddle for as long as tax law requires."
           ]
         },
         {
           "h": "Children",
           "p": [
-            "LearnLayer is used by secondary-school students, many under 18. In Portugal the age of digital consent is 13. If you are under 13, you can only create an account with the permission of a parent or guardian. If we learn that an account belongs to a child under 13 without that permission, we delete it.",
+            "LearnLayer is used by secondary-school students, many under 18. In Portugal the age of digital consent is 13. If you are under 13, you can only create an account with the permission of a parent or guardian, and when you sign in you confirm that you are 13 or older or have that permission. If we learn that an account belongs to a child under 13 without that permission, we delete it.",
             "Paid plans must be bought by an adult, for example a parent or guardian.",
             "Adapting explanations to your habits (length and examples) happens on your computer, is never used for advertising, and can be turned off in Settings."
           ]
@@ -706,6 +707,7 @@
     "signupLead": "Create the account with Google, Apple, or an email code. It’s the same account in the app.",
     "google": "Sign in with Google",
     "apple": "Sign in with Apple",
+    "age": "I am 13 or older, or I have permission from a parent or guardian.",
     "or": "or",
     "emailLabel": "Email",
     "emailPlaceholder": "you@school.edu",
@@ -728,7 +730,8 @@
       "bad_token": "That sign-in didn’t work. Try again.",
       "cancelled": "Sign-in was cancelled.",
       "email_failed": "The code couldn’t be sent. Try again.",
-      "bad_email": "Enter the email address you want to use."
+      "bad_email": "Enter the email address you want to use.",
+      "age": "Confirm your age to continue."
     }
   },
   "accountPage": {
