@@ -1,0 +1,167 @@
+name = "learnlayer-api"
+main = "src/index.ts"
+compatibility_date = "2025-12-10"
+compatibility_flags = ["nodejs_compat"]
+
+# ENVIRONMENT must stay "production" here: "development" returns sign-in codes in API responses.
+# `wrangler dev` gets "development" from .dev.vars.
+# Non-secret configuration. Prices and limits live here so a deploy can change
+# them without a client release. Secrets go in `.dev.vars` / `wrangler secret`.
+# Production: getlearnlayer.com (site) and api.getlearnlayer.com (app API) on this one Worker. Both need the
+# getlearnlayer.com zone on Cloudflare (free plan; docs/LANCAMENTO-PRODUCAO.md). Deploy with: npx wrangler deploy
+workers_dev = false
+routes = [
+  { pattern = "getlearnlayer.com", custom_domain = true },
+  { pattern = "api.getlearnlayer.com", custom_domain = true },
+]
+
+# Workers Logs (included in the free plan): every log() line, level "error" for failures and for the app's error
+# reports (/v1/client-errors). Dashboard: Workers & Pages › learnlayer-api › Logs.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[vars]
+ENVIRONMENT = "production"
+RESEND_FROM = "LearnLayer <hello@getlearnlayer.com>"
+PAID_MONTHLY_CENTS = "2000"
+PAID_YEARLY_CENTS = "19200"
+PRO_MONTHLY_CENTS = "5000"
+PRO_YEARLY_CENTS = "48000"
+PAID_USD_MONTHLY_CENTS = "2000"
+PAID_USD_YEARLY_CENTS = "19200"
+PRO_USD_MONTHLY_CENTS = "5000"
+PRO_USD_YEARLY_CENTS = "48000"
+FREE_MONTHLY_COST_MICROS = "300000"
+FREE_DAILY_REQUEST_BACKSTOP = "300"
+PAID_MONTHLY_COST_MICROS = "7000000"
+PAID_DAILY_REQUEST_BACKSTOP = "2000"
+PRO_MONTHLY_COST_MICROS = "16000000"
+PRO_DAILY_REQUEST_BACKSTOP = "2000"
+SPEND_KILL_MICROS = "150000000"
+SPEND_KILL_SWITCH = "0"
+RATE_USER_PER_MINUTE = "30"
+RATE_IP_PER_MINUTE = "90"
+AUTH_PER_HOUR = "8"
+# Public ids stay empty until they are set in the dashboard or in .dev.vars.
+# A real value in git would point every deploy at one person’s OAuth client.
+SITE_ORIGIN = "https://getlearnlayer.com"
+# Live Paddle (not sandbox). Fill the price ids from the live Paddle dashboard (Catalog › Products) before the first
+# deploy; the client token is the live one (live_…). PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET are secrets.
+PADDLE_API_BASE = "https://api.paddle.com"
+# "1" only once the live account, prices, client token and webhook are in place: until then no real payment can start.
+PADDLE_LIVE = "0"
+PADDLE_PRICE_MONTHLY = ""
+PADDLE_PRICE_YEARLY = ""
+PADDLE_PRICE_PRO_MONTHLY = ""
+PADDLE_PRICE_PRO_YEARLY = ""
+PADDLE_PRICE_USD_MONTHLY = ""
+PADDLE_PRICE_USD_YEARLY = ""
+PADDLE_PRICE_USD_PRO_MONTHLY = ""
+PADDLE_PRICE_USD_PRO_YEARLY = ""
+PADDLE_CLIENT_TOKEN = ""
+APPLE_SERVICES_ID = ""
+APPLE_BUNDLE_ID = ""
+APPLE_TEAM_ID = ""
+APP_REDIRECT_URI = "learnlayer://auth/callback"
+DOWNLOAD_URL = "https://getlearnlayer.com/download"
+
+# Hourly check that emails ADMIN_EMAILS when model spend jumps (src/alerts.ts).
+[triggers]
+crons = ["0 * * * *"]
+
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gatekeeper"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gatekeeper"]
+
+# Placeholder id. Create the real Hyperdrive config in the Cloudflare dashboard
+# and replace this id. `localConnectionString` is only for `wrangler dev`.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "5ef625a1223d4eb48276e4026c2bfb85"
+localConnectionString = "postgres://learnlayer:learnlayer@127.0.0.1:5432/learnlayer"
+
+[dev]
+port = 8787
+
+# The Astro build (`npm run build` in landing/) is served on the same origin as the API,
+# so the session cookie does not need cross-site rules. `run_worker_first` keeps /v1 and
+# /health on this Worker when a static file would otherwise win.
+[assets]
+directory = "../landing/dist"
+binding = "ASSETS"
+run_worker_first = ["/v1/*", "/health", "/health/*"]
+
+# Free-tier test deployment (workers.dev). Deploy with: npx wrangler deploy --env test-free
+[env.test-free]
+name = "learnlayer-api-test"
+workers_dev = true
+# routes are inherited by environments: without this the test Worker would claim the production domains.
+routes = []
+
+[env.test-free.observability]
+enabled = true
+head_sampling_rate = 1
+
+[env.test-free.vars]
+ENVIRONMENT = "staging"
+RESEND_FROM = "LearnLayer <onboarding@resend.dev>"
+PAID_MONTHLY_CENTS = "2000"
+PAID_YEARLY_CENTS = "19200"
+PRO_MONTHLY_CENTS = "5000"
+PRO_YEARLY_CENTS = "48000"
+PAID_USD_MONTHLY_CENTS = "2000"
+PAID_USD_YEARLY_CENTS = "19200"
+PRO_USD_MONTHLY_CENTS = "5000"
+PRO_USD_YEARLY_CENTS = "48000"
+FREE_MONTHLY_COST_MICROS = "300000"
+FREE_DAILY_REQUEST_BACKSTOP = "300"
+PAID_MONTHLY_COST_MICROS = "7000000"
+PAID_DAILY_REQUEST_BACKSTOP = "2000"
+PRO_MONTHLY_COST_MICROS = "16000000"
+PRO_DAILY_REQUEST_BACKSTOP = "2000"
+SPEND_KILL_MICROS = "150000000"
+SPEND_KILL_SWITCH = "0"
+RATE_USER_PER_MINUTE = "30"
+RATE_IP_PER_MINUTE = "90"
+AUTH_PER_HOUR = "30"
+SITE_ORIGIN = "https://learnlayer-api-test.dinnisz.workers.dev"
+# Paddle sandbox: EUR ids are PADDLE_PRICE_*; USD ids are PADDLE_PRICE_USD_*.
+# The client token is Paddle.js's public token. PADDLE_API_KEY and PADDLE_WEBHOOK_SECRET are secrets.
+PADDLE_API_BASE = "https://sandbox-api.paddle.com"
+# EUR / EU tax-inclusive (tax_mode internal). Base unit_price is EUR.
+PADDLE_PRICE_MONTHLY = "pri_01m7076s3nzhm327q61ksn5xma"
+PADDLE_PRICE_YEARLY = "pri_01m7076s8zjfztcr1963y0xvpp"
+PADDLE_PRICE_PRO_MONTHLY = "pri_01m7076sebb2vjqay0pbqr3w5z"
+PADDLE_PRICE_PRO_YEARLY = "pri_01m7076skrnsty06astrr053k1"
+# USD tax-exclusive (tax_mode external).
+PADDLE_PRICE_USD_MONTHLY = "pri_01m707fgm21bn8n1kfk2jt6x3q"
+PADDLE_PRICE_USD_YEARLY = "pri_01m707fgs8dtc70122yymvrrc1"
+PADDLE_PRICE_USD_PRO_MONTHLY = "pri_01m707fgxrjvxyzaqrwc62w40j"
+PADDLE_PRICE_USD_PRO_YEARLY = "pri_01m707fh2rwmh0qwz792xrq6hj"
+PADDLE_CLIENT_TOKEN = "test_178a6539985f469517482370db5"
+APPLE_SERVICES_ID = ""
+APPLE_BUNDLE_ID = ""
+APPLE_TEAM_ID = ""
+APP_REDIRECT_URI = "learnlayer://auth/callback"
+DOWNLOAD_URL = ""
+
+[env.test-free.triggers]
+crons = ["0 * * * *"]
+
+[[env.test-free.durable_objects.bindings]]
+name = "GATE"
+class_name = "Gatekeeper"
+
+[[env.test-free.hyperdrive]]
+binding = "HYPERDRIVE"
+id = "a2230a8c340b4969886b88fa88501eba"
+
+[env.test-free.assets]
+directory = "../landing/dist"
+binding = "ASSETS"
+run_worker_first = ["/v1/*", "/health", "/health/*"]

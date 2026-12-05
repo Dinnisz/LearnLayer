@@ -1,8 +1,8 @@
 name: Release
 
-# Builds the Windows installer and the Mac disk image and publishes them on a GitHub release.
+# Builds the Windows installer and the Mac disk image of the app in app/ and publishes them on a GitHub release.
 # Runs when a version tag is pushed (git tag v0.1.0 && git push origin v0.1.0), or when a branch release/... is
-# pushed: then the tag is v + the version in src-tauri/tauri.conf.json, and an existing release of that version gets
+# pushed: then the tag is v + the version in app/src-tauri/tauri.conf.json, and an existing release of that version gets
 # its files replaced.
 #
 # The files always keep the same names, so the site can link to
@@ -20,8 +20,8 @@ name: Release
 #   - Windows signing with Azure Trusted Signing: secrets AZURE_SIGNING_ENDPOINT, AZURE_SIGNING_ACCOUNT,
 #     AZURE_SIGNING_PROFILE, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID. Without them SmartScreen warns.
 #
-# Until api.learnlayer.app exists, the builds talk to the server in the repository variable LEARNLAYER_BUILD_API_BASE
-# (and LEARNLAYER_BUILD_SITE_BASE), or to the test server when the variable is not set (src-tauri/src/config.rs).
+# Until api.getlearnlayer.com exists, the builds talk to the server in the repository variable LEARNLAYER_BUILD_API_BASE
+# (and LEARNLAYER_BUILD_SITE_BASE), or to the test server when the variable is not set (app/src-tauri/src/config.rs).
 
 on:
   push:
@@ -30,6 +30,11 @@ on:
 
 permissions:
   contents: read
+
+# The app lives in app/; the backend and the landing are not part of a release.
+defaults:
+  run:
+    working-directory: app
 
 env:
   LEARNLAYER_BUILD_API_BASE: ${{ vars.LEARNLAYER_BUILD_API_BASE || 'https://learnlayer-api-test.dinnisz.workers.dev' }}
@@ -56,6 +61,7 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
+          cache-dependency-path: app/package-lock.json
 
       - run: npm ci
 
@@ -63,7 +69,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: app/src-tauri
 
       - name: Signing tool (only with the Azure settings)
         if: ${{ env.AZURE_SIGNING_ENDPOINT != '' }}
@@ -107,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: out/
+          path: app/out/
           if-no-files-found: error
 
   macos:
@@ -124,6 +130,7 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
+          cache-dependency-path: app/package-lock.json
 
       - run: npm ci
 
@@ -131,7 +138,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: app/src-tauri
 
       - name: Build the app and the disk image
         env:
@@ -184,7 +191,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: macos
-          path: out/
+          path: app/out/
           if-no-files-found: error
 
   # Publishes what was built: the Mac runners are sometimes not available for a while, and the Windows installer
@@ -200,7 +207,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          path: out
+          path: app/out
           merge-multiple: true
 
       - name: Publish the release

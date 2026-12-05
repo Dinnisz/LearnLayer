@@ -6,7 +6,7 @@ Para cada app: o texto da pergunta saiu completo? De onde veio (`method` em `%AP
 
 | App | Página / ficheiro | Texto completo? | De onde veio | Tempo | Notas |
 |---|---|---|---|---|---|
-| Brave (página web) | `Tools/AnywhereProbe/quiz.html`, Pergunta 2 | sim (117 caracteres) | `block+region` | ~1 s | Palco por cima do Brave, fundo escurecido, menu em pt-PT. Esc fecha e o clique não chega à página. |
+| Brave (página web) | `fixtures/anywhere-probe/quiz.html`, Pergunta 2 | sim (117 caracteres) | `block+region` | ~1 s | Palco por cima do Brave, fundo escurecido, menu em pt-PT. Esc fecha e o clique não chega à página. |
 | Brave (página web) | `quiz.html`, Pergunta 1 (fórmula em KaTeX) | sim, depois da correção | `text-range` + região | ~1 s | A UI Automation dá a fórmula um símbolo por linha. O OCR leu «Pergunta 1» como «Pergunta I» e a região falhava; corrigido (DECISOES). Agora aparece «y‴ + 2y″ + 10y′ = 0» numa linha. |
 | Brave (PDF) | `exames/` Matemática A, p. 3, item 2.2 | sim (500 caracteres, com o enunciado do grupo 2) | `pdf` (barra de endereço `file:///`) | ~1 s | Recorte do próprio PDF, como no Mac. «Mostra a resolução» sem sessão iniciada pede para entrar, sem custos. |
 | Pílula › Capturar uma área | o mesmo PDF, item 1 | sim (a imagem; o rascunho do OCR deixou de fora as opções) | `capture` | — | Ecrã congelado, retângulo arrastado, recorte com as opções (A)–(D) no palco. |

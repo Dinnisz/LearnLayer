@@ -14,8 +14,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # The app (app/): TypeScript, the Windows native side and the tests.
+  app:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
 
@@ -23,6 +27,7 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
+          cache-dependency-path: app/package-lock.json
 
       - run: npm ci
       - run: npm run lint
@@ -35,24 +40,27 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: app/src-tauri
 
       - name: cargo fmt
-        working-directory: src-tauri
+        working-directory: app/src-tauri
         run: cargo fmt --check
 
       - name: cargo clippy
-        working-directory: src-tauri
+        working-directory: app/src-tauri
         run: cargo clippy --all-targets -- -D warnings
 
       - name: cargo test
-        working-directory: src-tauri
+        working-directory: app/src-tauri
         run: cargo test
 
-  # The same native side on macOS (stage 1 of the Mac port: platform/macos/). The TypeScript is the same
-  # on both systems and already checked above, so only the Rust and an unsigned .app are built here.
+  # The same native side on macOS (platform/macos/). The TypeScript is the same on both systems and already checked
+  # above, so only the Rust and an unsigned .app are built here.
   macos:
     runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
 
@@ -60,6 +68,7 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
+          cache-dependency-path: app/package-lock.json
 
       - run: npm ci
       - run: npm run build
@@ -70,23 +79,26 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: app/src-tauri
 
       - name: cargo clippy
-        working-directory: src-tauri
+        working-directory: app/src-tauri
         run: cargo clippy --all-targets -- -D warnings
 
       - name: cargo test
-        working-directory: src-tauri
+        working-directory: app/src-tauri
         run: cargo test
 
       - name: Build the app bundle
         run: npx tauri build --bundles app
 
-  # The unsigned installer, kept as a build artifact (signing and updates need Dinis's keys: scripts/build-installer.ps1).
+  # The unsigned installer, kept as a build artifact (signing and updates need Dinis's keys: app/scripts/build-installer.ps1).
   installer:
-    needs: test
+    needs: app
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
     steps:
       - uses: actions/checkout@v4
 
@@ -94,6 +106,7 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
+          cache-dependency-path: app/package-lock.json
 
       - run: npm ci
 
@@ -101,7 +114,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: app/src-tauri
 
       - name: Build the NSIS installer
         run: npx tauri build --bundles nsis
@@ -109,5 +122,43 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: learnlayer-windows-installer
-          path: src-tauri/target/release/bundle/nsis/*-setup.exe
+          path: app/src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
+
+  # The server (backend/): the shared Cloudflare Worker. Its Postgres and social sign-in suites need a database and
+  # sandbox accounts, so only the unit tests and the type check run here, as in the LearnLayer repository.
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+
+  # The site (landing/): the Astro build that the Worker serves.
+  landing:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: landing
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: landing/package-lock.json
+
+      - run: npm ci
+      - run: npm run build

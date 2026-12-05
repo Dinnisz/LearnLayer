@@ -1,9 +1,12 @@
 LearnLayer (Mac e Windows, um só código) — como começar noutro computador
 =========================================================================
 
+Um só repositório: a app em app/, o servidor em backend/, o site em landing/, os docs em docs/.
+
 1. Buscar o código ao GitHub (o ramo main tem tudo):
-     git clone https://github.com/Dinnisz/learnlayer-windows.git
-     cd learnlayer-windows
+     git clone https://github.com/Dinnisz/learnlayer-windows.git LearnLayer
+     cd LearnLayer
+   (Depois de o repositório mudar de nome para LearnLayer, o endereço antigo continua a funcionar.)
 
 2. Instalar o que falta (uma vez por computador):
    Windows:
@@ -16,25 +19,29 @@ LearnLayer (Mac e Windows, um só código) — como começar noutro computador
      brew install node
      curl https://sh.rustup.rs -sSf | sh
 
-3. Dependências do projeto:
+3. A app (tudo a partir de app/):
+     cd app
      npm ci
-
-4. Correr a app:
      npm run tauri dev
    Só a interface, num browser (sem a parte nativa, com respostas falsas):
      npm run dev   e abrir http://localhost:1420/overlay.html?demo=anywhere
 
-5. Verificar (o mesmo que o CI):
+4. Verificar a app (o mesmo que o CI):
      npm test
      npm run lint
      npm run typecheck
      cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 
+5. Servidor e site (só quando é preciso mexer neles; nada de deploys sem o Dinis):
+     cd backend && npm ci && npm test && npm run typecheck
+     cd landing && npm ci && npm run build
+   Como pôr o servidor a correr localmente e que contas existem: docs/SETUP-CONTAS.md e docs/backend-production.md.
+
 O que NÃO está no git (copia à parte, se precisares):
-   referencia-mac/   o código e as capturas da app Swift (só leitura, para portar)
-   exames/           os PDFs dos exames usados nos testes ao vivo
-   Sem estas pastas, os testes que as usam saltam sozinhos; tudo o resto corre.
+   exames/           os PDFs dos exames usados nos testes ao vivo (na raiz, ao lado de app/)
+   Sem esta pasta, os testes que a usam saltam sozinhos; tudo o resto corre.
    Com os exames noutra pasta, diz-lhe onde:  EXAMS_DIR=/caminho/para/exames npm test
+   Os PDFs de teste da app Mac estão no git, em fixtures/test-pdfs/.
 
 Com o Claude Code:
    Abre um terminal na pasta, corre  claude  e escreve  continua.
@@ -42,5 +49,5 @@ Com o Claude Code:
    O que precisa de ti (entrar na conta, chaves, assinatura) está em docs/PARA-O-DINIS.md.
    As decisões tomadas estão em docs/DECISOES.md; os custos da API em docs/CUSTOS.md.
 
-Mac e Windows (desde 2026-11-21): a mesma app serve os dois sistemas e substitui a app Swift.
-No Mac, lê primeiro docs/PROGRESSO.md («Mac e Windows») e os relatórios docs/RELATORIO-MAC-*.md.
+A app Swift deixou de ser mantida (2026-12-04). Está no histórico do git e no repositório antigo Dinnisz/LearnLayer.
+O que ela tinha e esta app ainda não tem: docs/SWIFT-VS-TAURI.md.

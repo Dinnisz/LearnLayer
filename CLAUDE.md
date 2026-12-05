@@ -1,23 +1,48 @@
-# LearnLayer para Windows: instruções de construção
+# LearnLayer: instruções do repositório
 
-> Este ficheiro é o `CLAUDE.md` do projeto. Tudo o que precisas está nesta pasta: `referencia-mac/` (código e capturas da app Mac, só leitura) e `exames/` (PDFs de teste). Ambos estão no `.gitignore` e nunca vão para o git.
+> Este ficheiro é o `CLAUDE.md` do repositório LearnLayer. A secção «Repositório único» manda sobre o resto. As secções 0 a 10 são o pedido original da app Windows: onde dizem `core/`, `ui/`, `src-tauri/` ou `scripts/`, os caminhos estão agora em `app/`.
 
 ---
+
+## Repositório único (desde 2026-12-04)
+
+Um só repositório para tudo o que é LearnLayer. A app Tauri é a app principal, para Windows e Mac; a app Swift deixou de ser mantida.
+
+```
+app/        a app (Tauri 2 + React + Rust): core/, ui/, src-tauri/, scripts/, package.json. Corre-se a partir daqui.
+backend/    o servidor partilhado (Cloudflare Worker + Postgres Neon): contas, planos, quotas, Paddle, proxy dos modelos, admin.
+landing/    o site (Astro), servido pelo mesmo Worker (wrangler.toml: [assets] = ../landing/dist).
+docs/       progresso, decisões, lançamento, pedidos ao Dinis, notas do backend (backend-production.md, SETUP-CONTAS.md).
+fixtures/   ficheiros de teste em git: test-pdfs/ (os PDFs de teste do Mac) e anywhere-probe/ (quiz.html e afins).
+exames/     exames reais para testes que os leem (fora do git, como antes; ou a pasta em EXAMS_DIR).
+```
+
+- **Comandos:** `cd app && npm ci && npm test && npm run lint && npm run build`, e em `app/src-tauri` `cargo fmt --check`,
+  `cargo clippy --all-targets -- -D warnings`, `cargo test`. Backend: `cd backend && npm ci && npm test && npm run typecheck`.
+  Site: `cd landing && npm ci && npm run build`. O CI (`.github/workflows/ci.yml`) corre os três.
+- **Backend e site:** estão aqui, mas continuam a ser o servidor de produção partilhado. Só se mudam quando o Dinis pede,
+  nunca se fazem deploys, e os segredos ficam em `.dev.vars` / `wrangler secret`, nunca no git.
+- **App Swift:** está no histórico deste repositório (o merge «Bring the backend, landing and shared docs…») e no
+  repositório antigo `Dinnisz/LearnLayer`. Onde o texto abaixo diz que o código Swift manda, já não manda: a referência
+  é a app em `app/`. Para ler o Swift, recria a cópia fora do git:
+  `mkdir referencia-mac && git archive d13a75e LearnLayer LearnLayerTests | tar -x -C referencia-mac`
+  (os scripts `app/scripts/extract-prompts.mjs`, `convert-xcstrings.mjs` e `mac-test-audit.mjs` leem `../referencia-mac`).
+- **O que a app Swift tinha e esta não tem:** `docs/SWIFT-VS-TAURI.md`.
 
 ## Mac e Windows no mesmo código (desde 2026-11-21)
 
 Esta app (Tauri 2 + React) vai **substituir a app Swift**: o Dinis lança Mac e Windows ao mesmo tempo, com um só código.
-- Tudo o que é igual nos dois sistemas fica em `core/` e `ui/`. O que é do sistema fica atrás do trait `Platform`
-  (`src-tauri/src/platform/mod.rs`): `platform/windows/` e `platform/macos/`. Nunca mudes o comportamento do Windows
+- Tudo o que é igual nos dois sistemas fica em `app/core/` e `app/ui/`. O que é do sistema fica atrás do trait `Platform`
+  (`app/src-tauri/src/platform/mod.rs`): `platform/windows/` e `platform/macos/`. Nunca mudes o comportamento do Windows
   por causa do Mac: um método novo do trait tem uma predefinição que deixa o Windows como está.
-- No Mac, o código nativo é o da app Swift, copiado para o pacote `src-tauri/macos-native/` (Swift, ligado pelo
+- No Mac, o código nativo é o da app Swift, copiado para o pacote `app/src-tauri/macos-native/` (Swift, ligado pelo
   swift-rs no `build.rs`, só compila no macOS). Cada ficheiro diz de onde veio: `// Port of LearnLayer/<caminho> @ <commit>`.
   Já faz: ⌥-clique (ClickMonitor, AccessibilityReader), imagem da janela e OCR Vision, o PDF aberto no Pré-visualização,
   a pílula no notch e a tecla Control+Option.
 - O estado, o que falta no Mac e o último teste ao vivo: `docs/PROGRESSO.md` e `docs/RELATORIO-MAC-2026-11-21.md`.
 - Textos visíveis que dependem do sistema (teclas, «Windows», «Alt») escolhem-se por `usePlatformName()`.
-- **Explicações e figuras:** Sempre que mexeres em explicações ou figuras (core/illustrations, core/explanation, core/lesson, ui/figures), atualiza docs/EXPLICACOES.md no mesmo commit: o que passou a existir, o que mudou e o que ainda falta.
-- **Quem mexe nas figuras:** Só a mascote mexe nas figuras (parâmetros, sliders, pontos, passos, animação), e o que muda dura a lição e volta aos valores do exercício no fim. A única exceção é a rotação: o aluno pode rodar com o rato as figuras 3D (sólidos, moléculas, figuras do espaço Oxyz e as figuras projetadas com o parâmetro `view`: Stokes, Gauss, campos 3D, superfícies com fluxo, coordenadas cilíndricas e esféricas). Enquanto uma frase da mascote roda a figura, a rotação é dela; depois volta a vista do aluno (`core/illustrations/figureTurn.ts`). Uma figura 3D nova projetada no canvas 2D leva o parâmetro `view` para poder ser rodada.
+- **Explicações e figuras:** Sempre que mexeres em explicações ou figuras (app/core/illustrations, app/core/explanation, app/core/lesson, app/ui/figures), atualiza docs/EXPLICACOES.md no mesmo commit: o que passou a existir, o que mudou e o que ainda falta.
+- **Quem mexe nas figuras:** Só a mascote mexe nas figuras (parâmetros, sliders, pontos, passos, animação), e o que muda dura a lição e volta aos valores do exercício no fim. A única exceção é a rotação: o aluno pode rodar com o rato as figuras 3D (sólidos, moléculas, figuras do espaço Oxyz e as figuras projetadas com o parâmetro `view`: Stokes, Gauss, campos 3D, superfícies com fluxo, coordenadas cilíndricas e esféricas). Enquanto uma frase da mascote roda a figura, a rotação é dela; depois volta a vista do aluno (`app/core/illustrations/figureTurn.ts`). Uma figura 3D nova projetada no canvas 2D leva o parâmetro `view` para poder ser rodada.
 - Verificação: `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `npm test` e `npm run lint`
   passam nos dois sistemas (o CI corre Windows e macOS).
 
@@ -185,7 +210,7 @@ Instalador NSIS/MSI do Tauri, assinado com **Azure Trusted Signing** (eu trato d
 
 ## 5. Contrato da API (backend partilhado, não alterar)
 
-**Bases:** API `LEARNLAYER_API_BASE` (por defeito `https://api.learnlayer.app`; hoje, enquanto não há DNS: `https://learnlayer-api-test.dinnisz.workers.dev`). Site `LEARNLAYER_SITE_BASE` (por defeito `https://learnlayer.app`). Lê ambos de variáveis de ambiente e de um ficheiro de configuração; uma build de release recusa `http://` e volta ao valor por defeito. Local: `wrangler dev` em `http://127.0.0.1:8787` (o backend em modo `development` devolve `devCode` no login por e-mail).
+**Bases:** API `LEARNLAYER_API_BASE` (por defeito `https://api.getlearnlayer.com`; hoje, enquanto não há DNS: `https://learnlayer-api-test.dinnisz.workers.dev`). Site `LEARNLAYER_SITE_BASE` (por defeito `https://getlearnlayer.com`). Lê ambos de variáveis de ambiente e de um ficheiro de configuração; uma build de release recusa `http://` e volta ao valor por defeito. Local: `wrangler dev` em `http://127.0.0.1:8787` (o backend em modo `development` devolve `devCode` no login por e-mail).
 
 **Erros:** sempre `{"error": {"code": "...", "message": "..."}}`. Mostra a mensagem traduzida pelo `code`, não a do servidor.
 

@@ -1,0 +1,39 @@
+---
+// The home page, the same for both languages. Order (iter 56): hero, try it, examples, voice, pedagogy, price, privacy, questions, download.
+import Base from '../layouts/Base.astro';
+import Hero from './Hero.astro';
+import Examples from './Examples.astro';
+import InteractiveDemo from './InteractiveDemo.astro';
+import Voice from './Voice.astro';
+import Pedagogy from './Pedagogy.astro';
+import Pricing from './Pricing.astro';
+import Privacy from './Privacy.astro';
+import Faq from './Faq.astro';
+import FinalCta from './FinalCta.astro';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+---
+
+<Base
+  locale={locale}
+  title={dict.meta.title}
+  description={dict.meta.description}
+  path={dict.routes.home}
+  altPath={dict.routes.otherHome}
+>
+  <Hero dict={dict} />
+  <InteractiveDemo dict={dict} />
+  <Examples dict={dict} />
+  <Voice dict={dict} />
+  <Pedagogy dict={dict} />
+  <Pricing dict={dict} />
+  <Privacy dict={dict} />
+  <Faq dict={dict} />
+  <FinalCta dict={dict} />
+</Base>

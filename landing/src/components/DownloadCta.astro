@@ -1,0 +1,98 @@
+---
+// The big download action, adapted to the visitor's system (Base.astro sets html[data-os]):
+// - Windows: «Descarregar para Windows», and a small «Também para Mac».
+// - Mac: the reverse.
+// - Phone or tablet: no file to install there, so both systems as choices and a way to send the link to the computer.
+// - Anything else (or no JavaScript): one button to the download page, which shows both.
+// The buttons go to the download page with ?get=, which starts the file and shows the install steps.
+import type { Dict } from '../i18n';
+import OsIcon from './OsIcon.astro';
+
+interface Props {
+  dict: Dict;
+  /** A short line under the button, e.g. "Grátis para começar." */
+  note?: string;
+}
+
+const { dict, note } = Astro.props;
+const c = dict.cta;
+const page = dict.routes.download;
+const get = (os: 'windows' | 'mac') => `${page}?get=${os}`;
+---
+
+<div class="dl">
+  <a class="button is-big" data-for="windows" href={get('windows')}><OsIcon os="windows" />{c.windows}</a>
+  <a class="button is-big" data-for="mac" href={get('mac')}><OsIcon os="mac" />{c.mac}</a>
+  <a class="button is-big" data-for="other" href={page}>{c.generic}</a>
+
+  <div class="dl-mobile" data-for="mobile">
+    <p>{c.mobileLead}</p>
+    <div class="dl-pair">
+      <a class="button is-quiet" href={`${page}#windows`}><OsIcon os="windows" size={18} />Windows</a>
+      <a class="button is-quiet" href={`${page}#mac`}><OsIcon os="mac" size={18} />Mac</a>
+    </div>
+    <button type="button" class="button is-big" data-share-link={page} data-share-title={c.shareTitle} data-share-text={c.shareText} data-copied={c.copied}>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></svg>
+      <span>{c.send}</span>
+    </button>
+  </div>
+
+  <p class="dl-note">
+    {note && <span>{note}</span>}
+    <a data-for="windows" href={get('mac')}>{c.alsoMac}</a>
+    <a data-for="mac" href={get('windows')}>{c.alsoWindows}</a>
+    <span data-for="other">{c.both}</span>
+  </p>
+</div>
+
+<script>
+  import { wireShareButtons } from '../scripts/share';
+  wireShareButtons();
+</script>
+
+<style>
+  .dl {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+  }
+
+  .dl-mobile {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    max-width: 340px;
+  }
+
+  .dl-mobile p {
+    margin: 0;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .dl-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .dl-mobile .button.is-big {
+    width: 100%;
+  }
+
+  .dl-note {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 0.4em;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9375rem;
+  }
+
+  .dl-note a {
+    color: var(--ink);
+    text-underline-offset: 3px;
+  }
+</style>

@@ -7,8 +7,16 @@ dist/
 .env.*
 *.log
 dist-ui/
-src-tauri/gen/
+app/src-tauri/gen/
 .claude/settings.local.json
-scripts/onboarding-clips/models/
+app/scripts/onboarding-clips/models/
 referencia-mac-*/
-src-tauri/macos-native/.build/
+app/src-tauri/macos-native/.build/
+.DS_Store
+# Backend and landing (each folder also has its own .gitignore)
+.wrangler/
+.dev.vars
+.astro/
+# Bulky local media kept outside git
+_videos-v01/
+apresentacao/

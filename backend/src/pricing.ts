@@ -1,0 +1,64 @@
+/** USD micros (1 USD = 1_000_000). Enough to reserve before OpenRouter reports the real cost. */
+export function estimateChatMicros(model: string): number {
+  const id = model.toLowerCase();
+  if (id.includes("sonnet")) return 40_000;
+  if (id.includes("gemini")) return 20_000;
+  if (id.includes("haiku")) return 3_000;
+  if (id.includes("deepseek")) return 15_000;
+  return 40_000;
+}
+
+/** ElevenLabs on OpenRouter: turbo/flash are $20 / million characters, others $40. */
+export function estimateSpeechMicros(model: string, characters: number): number {
+  const id = model.toLowerCase();
+  const microsPerChar = id.includes("flash") || id.includes("turbo") ? 20 : 40;
+  return Math.max(1, Math.min(characters, 10_000) * microsPerChar);
+}
+
+export interface ReportedUsage {
+  promptTokens: number;
+  completionTokens: number;
+  costUsdMicros: number | null;
+  /** Prompt tokens served from the provider's prompt cache (usage.prompt_tokens_details.cached_tokens). */
+  cachedTokens?: number;
+}
+
+export function usageFromJson(value: unknown): ReportedUsage | null {
+  if (!value || typeof value !== "object") return null;
+  const usage = value as Record<string, unknown>;
+  const prompt = numberField(usage.prompt_tokens);
+  const completion = numberField(usage.completion_tokens);
+  const cost = numberField(usage.cost);
+  if (prompt == null && completion == null && cost == null) return null;
+  const details = usage.prompt_tokens_details;
+  const cached = details && typeof details === "object" ? numberField((details as Record<string, unknown>).cached_tokens) : null;
+  return {
+    promptTokens: prompt ?? 0,
+    completionTokens: completion ?? 0,
+    costUsdMicros: cost == null ? null : Math.max(0, Math.round(cost * 1_000_000)),
+    cachedTokens: cached ?? 0,
+  };
+}
+
+function numberField(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** Pulls the last usage object out of an OpenRouter SSE body. */
+export function usageFromSSE(text: string): ReportedUsage | null {
+  let found: ReportedUsage | null = null;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("data:")) continue;
+    const payload = trimmed.slice(5).trim();
+    if (payload === "[DONE]") continue;
+    try {
+      const json = JSON.parse(payload) as { usage?: unknown };
+      const usage = usageFromJson(json.usage);
+      if (usage) found = usage;
+    } catch {
+      // Incomplete or non-JSON keepalive lines are ignored.
+    }
+  }
+  return found;
+}
