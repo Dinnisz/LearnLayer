@@ -30,6 +30,9 @@ import type { Env, PlanId, Repo, Subscription, User } from "./types";
 
 const mailbox = new Map<string, string>();
 
+/** How long a rotated refresh token may come back (a retry of a lost reply) before it counts as stolen. */
+const REFRESH_REUSE_GRACE_MS = 30_000;
+
 export function resetMailbox(): void {
   mailbox.clear();
 }
@@ -144,11 +147,12 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const now = new Date();
     const row = await repo.latestLiveCode(email, now);
     const hash = await sha256Hex(`${secret}:code:${email}:${code}`);
-    if (!row || row.attempts >= config.codeMaxAttempts || !safeEqual(row.codeHash, hash)) {
-      if (row && !safeEqual(row.codeHash, hash)) await repo.incrementCodeAttempts(row.id);
+    // The attempt is spent before the code is compared, in one atomic step: parallel guesses can't share an attempt,
+    // and the right code still only opens one session.
+    if (!row || !(await repo.takeCodeAttempt(row.id, config.codeMaxAttempts)) || !safeEqual(row.codeHash, hash)) {
       return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     }
-    await repo.consumeCode(row.id, now);
+    if (!(await repo.consumeCodeOnce(row.id, now))) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     const linked = await linkSignIn(repo, { provider: "email", subject: email, email, emailVerified: true, name: null, now });
     if (!linked.ok) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     const user = linked.user;
@@ -167,10 +171,20 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const repo = repoFor(c.env);
     const now = new Date();
     const session = await repo.findSessionByHash(await sha256Hex(`${secret}:refresh:${refreshToken}`));
-    if (!session || session.revokedAt || session.expiresAt <= now) return fail(c, 401, "unauthorized", "Sign in again.");
+    if (!session || session.expiresAt <= now) return fail(c, 401, "unauthorized", "Sign in again.");
+    if (session.revokedAt) {
+      // A rotated token came back. Within a short grace it is a retry of a reply that got lost; later, someone else
+      // holds a copy of it, so the whole device is signed out (the real app signs in again).
+      if (now.getTime() - session.revokedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+        await repo.revokeDevice(session.userId, session.deviceId, now);
+        log("auth.refresh_reused", { userId: session.userId });
+      }
+      return fail(c, 401, "unauthorized", "Sign in again.");
+    }
     const user = await repo.findUserById(session.userId);
     if (!user) return fail(c, 401, "unauthorized", "Sign in again.");
-    await repo.revokeSession(session.id, now);
+    // Atomic: of two refreshes racing with one token, only one gets new tokens.
+    if (!(await repo.revokeSessionOnce(session.id, now))) return fail(c, 401, "unauthorized", "Sign in again.");
     await repo.touchDevice(session.deviceId, now);
     const config = loadConfig(c.env);
     const tokens = await issueTokens(repo, user, session.deviceId, secret, config.accessTtlSeconds, config.refreshTtlSeconds, now);
@@ -250,11 +264,12 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const now = new Date();
     const row = await repo.latestLiveCode(email, now);
     const hash = await sha256Hex(`${secret}:code:${email}:${code}`);
-    if (!row || row.attempts >= config.codeMaxAttempts || !safeEqual(row.codeHash, hash)) {
-      if (row && !safeEqual(row.codeHash, hash)) await repo.incrementCodeAttempts(row.id);
+    // The attempt is spent before the code is compared, in one atomic step: parallel guesses can't share an attempt,
+    // and the right code still only opens one session.
+    if (!row || !(await repo.takeCodeAttempt(row.id, config.codeMaxAttempts)) || !safeEqual(row.codeHash, hash)) {
       return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     }
-    await repo.consumeCode(row.id, now);
+    if (!(await repo.consumeCodeOnce(row.id, now))) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     const linked = await linkSignIn(repo, { provider: "email", subject: email, email, emailVerified: true, name: null, now });
     if (!linked.ok) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     const web = await createWebSession(repo, linked.user.id, secret, now);
