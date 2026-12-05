@@ -4,7 +4,7 @@ LearnLayer (Mac e Windows, um só código) — como começar noutro computador
 Um só repositório: a app em app/, o servidor em backend/, o site em landing/, os docs em docs/.
 
 1. Buscar o código ao GitHub (o ramo main tem tudo):
-     git clone https://github.com/Dinnisz/learnlayer-windows.git LearnLayer
+     git clone https://github.com/Dinnisz/LearnLayer.git LearnLayer
      cd LearnLayer
    (Depois de o repositório mudar de nome para LearnLayer, o endereço antigo continua a funcionar.)
 

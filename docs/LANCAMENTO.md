@@ -24,7 +24,8 @@ a palavra-passe e a chave pública. A partir da release seguinte, a release leva
 
 - `LearnLayer-Windows-Setup.exe.sig`, `LearnLayer-Mac.app.tar.gz` e `.sig`: os pacotes de atualização assinados;
 - `latest.json`, que as apps instaladas leem em
-  `https://github.com/Dinnisz/learnlayer-windows/releases/latest/download/latest.json` ao arrancar e de 6 em 6 horas.
+  `https://github.com/Dinnisz/LearnLayer/releases/latest/download/latest.json` ao arrancar e de 6 em 6 horas. O repositório chamava-se `learnlayer-windows` até 5 de dezembro de 2026; o GitHub redireciona o
+  nome antigo, por isso nunca cries um repositório novo com esse nome.
 
 A app descarrega a versão nova, confirma a assinatura e mostra «Reiniciar para atualizar» (`src-tauri/src/updates.rs`).
 

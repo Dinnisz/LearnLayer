@@ -1,8 +1,8 @@
 // Where the installers live. The one place to change when they move (for example to getlearnlayer.com/download/...).
 //
-// Today: the latest GitHub release of Dinnisz/learnlayer-windows, built by its .github/workflows/release.yml.
+// Today: the latest GitHub release of Dinnisz/LearnLayer, built by its .github/workflows/release.yml.
 // The file names never change between versions, so "latest/download/<file>" always serves the newest build.
-const releases = 'https://github.com/Dinnisz/learnlayer-windows/releases';
+const releases = 'https://github.com/Dinnisz/LearnLayer/releases';
 
 export const downloads = {
   windows: {

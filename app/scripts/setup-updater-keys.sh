@@ -12,7 +12,7 @@
 
 set -euo pipefail
 
-repo="Dinnisz/learnlayer-windows"
+repo="Dinnisz/LearnLayer"
 key="$HOME/.tauri/learnlayer-updates.key"
 cd "$(dirname "$0")/.."
 

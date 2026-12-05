@@ -6,8 +6,8 @@ name: Release
 # its files replaced.
 #
 # The files always keep the same names, so the site can link to
-#   https://github.com/Dinnisz/learnlayer-windows/releases/latest/download/LearnLayer-Windows-Setup.exe
-#   https://github.com/Dinnisz/learnlayer-windows/releases/latest/download/LearnLayer-Mac.dmg
+#   https://github.com/Dinnisz/LearnLayer/releases/latest/download/LearnLayer-Windows-Setup.exe
+#   https://github.com/Dinnisz/LearnLayer/releases/latest/download/LearnLayer-Mac.dmg
 #
 # Each of these turns itself on when its settings exist in the repository (Settings › Secrets and variables › Actions),
 # and is skipped otherwise, so the release still builds without them (docs/LANCAMENTO.md):
