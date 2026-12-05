@@ -13,7 +13,11 @@ Desde 5 de dezembro de 2026, as releases falam com a produção (`https://api.ge
 `LEARNLAYER_BUILD_API_BASE` e `LEARNLAYER_BUILD_SITE_BASE` com `https://learnlayer-api-test.dinnisz.workers.dev`
 e apaga-as depois.
 
-## 2. Atualizações automáticas (grátis)
+## 2. Atualizações automáticas (feito a 2026-12-05)
+
+Feito: a chave está em `~/.tauri/learnlayer-updates.key` no Mac do Dinis, a palavra-passe no Porta-chaves
+(«LearnLayer updater key password») e os três valores no GitHub. A v0.1.1 é a primeira release com atualizações.
+Para refazer noutro computador:
 
 ```bash
 bash scripts/setup-updater-keys.sh
@@ -32,7 +36,7 @@ A app descarrega a versão nova, confirma a assinatura e mostra «Reiniciar para
 **Importante:** a v0.1.0 que já está publicada não tem as atualizações ligadas, por isso quem a instalou tem de
 descarregar a próxima versão à mão uma vez. A partir daí, as seguintes chegam sozinhas.
 
-Guarda `~/.tauri/learnlayer-updates.key` e a palavra-passe num gestor de palavras-passe. Se se perderem, as apps já
+Copia `~/.tauri/learnlayer-updates.key` e a palavra-passe para um gestor de palavras-passe. Se se perderem, as apps já
 instaladas deixam de poder receber atualizações.
 
 ## 3. Assinatura e notarização no Mac
