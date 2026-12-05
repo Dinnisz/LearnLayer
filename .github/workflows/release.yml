@@ -5,9 +5,12 @@ name: Release
 # pushed: then the tag is v + the version in app/src-tauri/tauri.conf.json, and an existing release of that version gets
 # its files replaced.
 #
-# The files always keep the same names, so the site can link to
-#   https://github.com/Dinnisz/LearnLayer/releases/latest/download/LearnLayer-Windows-Setup.exe
-#   https://github.com/Dinnisz/LearnLayer/releases/latest/download/LearnLayer-Mac.dmg
+# This repository is private, so the files are also published on a release of the same tag in the public repository
+# Dinnisz/LearnLayer-releases (installers only, no code), with the secret RELEASES_TOKEN (a fine-grained token with
+# Contents: read and write on that repository only). The files always keep the same names, so the site can link to
+#   https://github.com/Dinnisz/LearnLayer-releases/releases/latest/download/LearnLayer-Windows-Setup.exe
+#   https://github.com/Dinnisz/LearnLayer-releases/releases/latest/download/LearnLayer-Mac.dmg
+# and installed apps read updates from .../LearnLayer-releases/releases/latest/download/latest.json.
 #
 # Each of these turns itself on when its settings exist in the repository (Settings › Secrets and variables › Actions),
 # and is skipped otherwise, so the release still builds without them (docs/LANCAMENTO.md):
@@ -40,7 +43,9 @@ env:
   LEARNLAYER_BUILD_API_BASE: ${{ vars.LEARNLAYER_BUILD_API_BASE || 'https://api.getlearnlayer.com' }}
   LEARNLAYER_BUILD_SITE_BASE: ${{ vars.LEARNLAYER_BUILD_SITE_BASE || 'https://getlearnlayer.com' }}
   UPDATER_PUBKEY: ${{ vars.LEARNLAYER_UPDATER_PUBKEY }}
-  UPDATER_ENDPOINT: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+  # The public repository the installers and updates are served from (this one is private).
+  PUBLIC_REPO: Dinnisz/LearnLayer-releases
+  UPDATER_ENDPOINT: https://github.com/Dinnisz/LearnLayer-releases/releases/latest/download/latest.json
 
 jobs:
   windows:
@@ -213,23 +218,28 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
           set -euo pipefail
+          if [[ -z "$RELEASES_TOKEN" ]]; then
+            echo "The secret RELEASES_TOKEN is missing: the release can't reach $PUBLIC_REPO, where the site and the apps look." >&2
+            exit 1
+          fi
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG="$GITHUB_REF_NAME"
           else
             TAG="v$(jq -r .version src-tauri/tauri.conf.json)"
           fi
           exists=false
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exists=true; fi
+          if GH_TOKEN="$RELEASES_TOKEN" gh release view "$TAG" --repo "$PUBLIC_REPO" >/dev/null 2>&1; then exists=true; fi
 
           # The update manifest: this run's signed packages, plus the other system's from an earlier run of the same
           # version, so a run that built only one system doesn't take the other's update away.
           mkdir -p previous
           if [[ "$exists" == true ]]; then
-            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir previous 2>/dev/null || true
+            GH_TOKEN="$RELEASES_TOKEN" gh release download "$TAG" --repo "$PUBLIC_REPO" --pattern latest.json --dir previous 2>/dev/null || true
           fi
-          node scripts/latest-json.mjs out "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" \
+          node scripts/latest-json.mjs out "https://github.com/$PUBLIC_REPO/releases/download/$TAG" \
             "$(jq -r .version src-tauri/tauri.conf.json)" previous/latest.json out/latest.json
 
           if [[ -f out/signed-windows ]]; then
@@ -253,10 +263,22 @@ jobs:
             echo "Nothing was built." >&2
             exit 1
           fi
-          if [[ "$exists" == true ]]; then
-            gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
-          else
-            gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "LearnLayer $TAG" --notes-file notes.md --latest
-          fi
+          # The same release in both repositories: the private one keeps the history next to the code, the public one
+          # is what the site and the installed apps read.
+          publish() {
+            local repo="$1" token="$2" found=false
+            if GH_TOKEN="$token" gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then found=true; fi
+            if [[ "$found" == true ]]; then
+              GH_TOKEN="$token" gh release upload "$TAG" "${files[@]}" --repo "$repo" --clobber
+              GH_TOKEN="$token" gh release edit "$TAG" --repo "$repo" --notes-file notes.md
+            elif [[ "$repo" == "$GITHUB_REPOSITORY" ]]; then
+              GH_TOKEN="$token" gh release create "$TAG" "${files[@]}" --repo "$repo" --target "$GITHUB_SHA" \
+                --title "LearnLayer $TAG" --notes-file notes.md --latest
+            else
+              # The public repository has no copy of the code, so its tag points at its own default branch.
+              GH_TOKEN="$token" gh release create "$TAG" "${files[@]}" --repo "$repo" \
+                --title "LearnLayer $TAG" --notes-file notes.md --latest
+            fi
+          }
+          publish "$GITHUB_REPOSITORY" "$GH_TOKEN"
+          publish "$PUBLIC_REPO" "$RELEASES_TOKEN"
