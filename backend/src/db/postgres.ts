@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { canonicalEmail } from "../email";
+import { canonicalEmail, mailboxKey } from "../email";
 import {
   appCodes,
   authTokenUses,
@@ -338,6 +338,14 @@ export function createPostgresRepo(connectionString: string): Repo {
         const user = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
         if (user[0]) {
           await tx.delete(emailCodes).where(eq(emailCodes.email, user[0].email));
+          // The month an erased account spent stays with its mailbox (ronda 2, M1; migration 0008), without the
+          // user: a new account with the same address continues the free month instead of starting it again.
+          const month = ts(monthStart(new Date()));
+          const mailboxHash = await mailboxKey(user[0].email);
+          await tx.execute(sql`delete from deleted_usage where created_at < ${month}::timestamptz`);
+          await tx.execute(sql`insert into deleted_usage (mailbox_hash, cost_usd_micros, created_at)
+            select ${mailboxHash}, ${usageLedger.costUsdMicros}, ${usageLedger.createdAt} from ${usageLedger}
+            where ${usageLedger.userId} = ${userId} and ${usageLedger.createdAt} >= ${month}::timestamptz and ${afterReset}`);
           // The waitlist is keyed by address, not user, so nothing cascades to it (ronda 2, B12).
           await tx.execute(sql`delete from waitlist where lower(email) = lower(${user[0].email})`);
         }
@@ -570,6 +578,24 @@ export function createPostgresRepo(connectionString: string): Repo {
           .from(usageLedger)
           .where(and(scope, gte(usageLedger.createdAt, monthStart(now)), afterReset));
         const totals = rows[0] ?? { dailyRequests: 0, dailyCost: 0, weeklyCost: 0, monthlyCost: 0 };
+        if (limits.perMailbox && owner[0]) {
+          // What erased accounts of this mailbox spent this month (ronda 2, M1; migration 0008).
+          const day = ts(dayStart(now));
+          const week = ts(weekStart(now));
+          const erased = (await tx.execute(sql`select
+              count(*) filter (where created_at >= ${day}::timestamptz) as daily_requests,
+              coalesce(sum(cost_usd_micros) filter (where created_at >= ${day}::timestamptz), 0) as daily_cost,
+              coalesce(sum(cost_usd_micros) filter (where created_at >= ${week}::timestamptz), 0) as weekly_cost,
+              coalesce(sum(cost_usd_micros), 0) as monthly_cost
+            from deleted_usage where mailbox_hash = ${await mailboxKey(owner[0].email)} and created_at >= ${ts(monthStart(now))}::timestamptz`)) as unknown as Array<Record<string, string | number>>;
+          const extra = erased[0];
+          if (extra) {
+            totals.dailyRequests += Number(extra.daily_requests);
+            totals.dailyCost += Number(extra.daily_cost);
+            totals.weeklyCost += Number(extra.weekly_cost);
+            totals.monthlyCost += Number(extra.monthly_cost);
+          }
+        }
         const next = entry.costUsdMicros;
         if (totals.dailyCost + next > costCap(limits.dailyCostMicros, limits.continuation)) return "quota_daily";
         if (limits.weeklyCostMicros != null && totals.weeklyCost + next > costCap(limits.weeklyCostMicros, limits.continuation)) {

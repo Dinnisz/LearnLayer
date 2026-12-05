@@ -1,3 +1,5 @@
+import { sha256Hex } from "./crypto";
+
 /** Mailboxes where dots and +tags reach the same inbox. */
 const DOTLESS = new Set(["gmail.com", "googlemail.com"]);
 
@@ -19,4 +21,12 @@ export function canonicalEmail(email: string): string {
     domain = "gmail.com";
   }
   return `${local}@${domain}`;
+}
+
+/**
+ * What an erased account leaves behind for the free quota (ronda 2, M1): a hash of the canonical mailbox, never
+ * the address, so a new account with the same address continues the month instead of starting it again.
+ */
+export function mailboxKey(email: string): Promise<string> {
+  return sha256Hex(`learnlayer:mailbox:${canonicalEmail(email)}`);
 }

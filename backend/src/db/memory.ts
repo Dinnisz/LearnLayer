@@ -1,4 +1,4 @@
-import { canonicalEmail } from "../email";
+import { canonicalEmail, mailboxKey } from "../email";
 import type {
   Feedback,
   PromoCode,
@@ -62,6 +62,8 @@ export class MemoryRepo implements Repo {
   sessions: Session[] = [];
   subscriptions: Subscription[] = [];
   usage: UsageEntry[] = [];
+  /** This month's spend of erased accounts, by mailbox hash (migration 0008). */
+  deletedUsage: Array<{ mailboxHash: string; costUsdMicros: number; createdAt: Date }> = [];
   events = new Map<string, string>();
   identities: Identity[] = [];
   webSessions: WebSession[] = [];
@@ -93,6 +95,7 @@ export class MemoryRepo implements Repo {
     this.sessions = [];
     this.subscriptions = [];
     this.usage = [];
+    this.deletedUsage = [];
     this.events.clear();
     this.identities = [];
     this.webSessions = [];
@@ -320,6 +323,18 @@ export class MemoryRepo implements Repo {
 
   async deleteAccount(userId: string): Promise<void> {
     const user = this.users.find((row) => row.id === userId);
+    if (user) {
+      // The month an erased account spent stays with its mailbox (ronda 2, M1), without the user.
+      const now = new Date();
+      const month = monthStart(now);
+      const mailboxHash = await mailboxKey(user.email);
+      this.deletedUsage = this.deletedUsage.filter((row) => row.createdAt >= month);
+      for (const row of this.usage) {
+        if (row.userId === userId && row.createdAt >= month && this.counts(row)) {
+          this.deletedUsage.push({ mailboxHash, costUsdMicros: row.costUsdMicros, createdAt: row.createdAt });
+        }
+      }
+    }
     this.users = this.users.filter((row) => row.id !== userId);
     this.devices = this.devices.filter((row) => row.userId !== userId);
     this.sessions = this.sessions.filter((row) => row.userId !== userId);
@@ -555,8 +570,13 @@ export class MemoryRepo implements Repo {
     const day = dayStart(now).getTime();
     const week = weekStart(now).getTime();
     const month = monthStart(now).getTime();
-    for (const row of this.usage) {
-      if (!owners.has(row.userId) || !this.counts(row)) continue;
+    const rows: Array<{ costUsdMicros: number; createdAt: Date }> = this.usage.filter((row) => owners.has(row.userId) && this.counts(row));
+    if (limits.perMailbox) {
+      const me = this.users.find((row) => row.id === entry.userId);
+      const mailboxHash = me ? await mailboxKey(me.email) : null;
+      for (const row of this.deletedUsage) if (row.mailboxHash === mailboxHash) rows.push(row);
+    }
+    for (const row of rows) {
       const stamp = row.createdAt.getTime();
       if (stamp >= month) monthlyCost += row.costUsdMicros;
       if (stamp >= week) weeklyCost += row.costUsdMicros;
