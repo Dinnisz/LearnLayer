@@ -78,7 +78,7 @@ export function priceFor(
   return interval === "year" ? env.PADDLE_PRICE_YEARLY : env.PADDLE_PRICE_MONTHLY;
 }
 
-/** Which plan a Paddle price id buys. Unknown prices keep what the account had, or Plus. Maps all 8 EUR+USD ids. */
+/** Which plan a Paddle price id buys, or null for any other price. Maps all 8 EUR+USD ids. */
 export function planForPrice(env: Env, priceId: string | undefined): PaidPlanId | null {
   if (!priceId) return null;
   const pro = [
@@ -191,31 +191,57 @@ export interface PaddleNotification {
   data?: PaddleData;
 }
 
+/** Every price id a Paddle event carries, in order. */
+function eventPriceIds(data: PaddleData): string[] {
+  return (data.items ?? [])
+    .map((item) => item.price?.id ?? item.price_id)
+    .filter((id): id is string => typeof id === "string" && id.length > 0);
+}
+
+/**
+ * Applies one verified Paddle event. Only subscription.* events change a plan: a completed transaction is
+ * recorded for influencer codes and nothing else, because any product in the Paddle account (opened with the
+ * public client token) produces one. A subscription event must carry one of our eight price ids; one without
+ * any price may only update a subscription this account already has. An event for a different Paddle
+ * customer than the one on file is refused.
+ */
 export async function applyPaddleNotification(repo: Repo, notification: PaddleNotification, now: Date, env?: Env): Promise<boolean> {
   const type = notification.event_type ?? "";
-  const handled = type.startsWith("subscription.") || type === "transaction.completed";
-  if (!handled) return false;
+  const isSubscription = type.startsWith("subscription.");
+  if (!isSubscription && type !== "transaction.completed") return false;
   const data = notification.data ?? {};
   let userId = data.custom_data?.user_id ?? null;
   if (!userId && data.customer_id) userId = await repo.findUserIdByPaddleCustomer(data.customer_id);
-  if (type === "transaction.completed") await recordPromo(repo, data, userId, notification.occurred_at, now);
-  if (!userId) return false;
+  if (!isSubscription) {
+    await recordPromo(repo, data, userId, notification.occurred_at, now);
+    return false;
+  }
+  if (!userId || !data.id) return false;
   const existing = await repo.getSubscription(userId);
   // Paddle does not guarantee order. An older event must not undo a newer one (e.g. a late
   // "active" after "canceled").
   const occurred = notification.occurred_at ? new Date(notification.occurred_at) : null;
   if (existing && occurred && !Number.isNaN(occurred.getTime()) && occurred < existing.updatedAt) return false;
-  const status = type === "transaction.completed" ? existing?.status ?? "active" : data.status ?? existing?.status ?? "active";
+  if (existing?.paddleCustomerId && data.customer_id && existing.paddleCustomerId !== data.customer_id) return false;
+  const priceIds = eventPriceIds(data);
+  const plans = env ? priceIds.map((id) => planForPrice(env, id)) : [];
+  let plan: PaidPlanId;
+  if (plans.includes("pro")) plan = "pro";
+  else if (plans.includes("plus")) plan = "plus";
+  else if (priceIds.length === 0 && existing && existing.plan !== "free" && existing.paddleSubscriptionId === data.id) plan = existing.plan;
+  else return false;
+  const status = data.status ?? existing?.status ?? "active";
   const interval = data.billing_cycle?.interval === "year" ? "year" : data.billing_cycle?.interval === "month" ? "month" : existing?.interval ?? "month";
   const endRaw = data.current_billing_period?.ends_at;
-  const currentPeriodEnd = endRaw ? new Date(endRaw) : existing?.currentPeriodEnd ?? null;
+  const end = endRaw ? new Date(endRaw) : null;
+  const currentPeriodEnd = end && !Number.isNaN(end.getTime()) ? end : existing?.currentPeriodEnd ?? null;
   const subscription: Subscription = {
     userId,
-    plan: (env && planForPrice(env, data.items?.[0]?.price?.id ?? data.items?.[0]?.price_id)) ?? (existing && existing.plan !== "free" ? existing.plan : "plus"),
+    plan,
     status,
     interval,
     paddleCustomerId: data.customer_id ?? existing?.paddleCustomerId ?? null,
-    paddleSubscriptionId: (type.startsWith("subscription.") ? data.id : data.subscription_id) ?? existing?.paddleSubscriptionId ?? null,
+    paddleSubscriptionId: data.id,
     currentPeriodEnd,
     updatedAt: occurred && !Number.isNaN(occurred.getTime()) ? occurred : now,
   };

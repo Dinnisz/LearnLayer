@@ -4,7 +4,7 @@ import { randomId } from "./crypto";
 import { postGate, readFlags } from "./gate";
 import { alert, log } from "./log";
 import { notifySpendKill } from "./alerts";
-import { estimateChatMicros, estimateSpeechMicros, usageFromJson, usageFromSSE, type ReportedUsage } from "./pricing";
+import { estimateChatMicros, estimateSpeechMicros, inputFloorMicros, usageFromJson, usageFromSSE, type ReportedUsage } from "./pricing";
 import { applyModel, enforceModel, parseArea, parseRoute, parseStep } from "./routing";
 import type { Env, Repo } from "./types";
 
@@ -206,7 +206,8 @@ export async function proxyModel(
     await noteError(repo, account.userId, kind, choice.model, upstream.status);
     const text = await upstream.text();
     log("upstream.error", { userId: account.userId, kind, status: upstream.status, model: choice.model });
-    return new Response(text, { status: upstream.status, headers: { "content-type": upstream.headers.get("content-type") ?? "application/json" } });
+    const safe = upstreamFailure(upstream.status, text);
+    return c.json({ error: { code: safe.code, message: safe.message } }, safe.status as 400);
   }
 
   const streaming = body.stream === true && kind === "chat";
@@ -223,19 +224,66 @@ export async function proxyModel(
   // The ledger is settled before the stream closes, while the request is still open: work left
   // for waitUntil after the last byte races the client's next call (and workerd refuses request
   // streams once the response is done).
-  const tapped = tapSSE(upstream.body, async (text) => {
+  const tapped = tapSSE(upstream.body, async (text, cancelled) => {
     const parsed = usageFromSSE(text);
+    // No usage chunk (the client hung up, or the stream was cut): OpenRouter still bills the request. It is settled
+    // now at no less than what its input costs, then corrected to the real cost from OpenRouter's generation stats.
+    const missing = parsed?.costUsdMicros == null;
     const usage: ReportedUsage = {
       promptTokens: parsed?.promptTokens ?? 0,
       completionTokens: parsed?.completionTokens ?? 0,
-      costUsdMicros: parsed?.costUsdMicros ?? estimate,
+      costUsdMicros: missing ? Math.max(estimate, inputFloorMicros(choice.model, raw.length)) : parsed.costUsdMicros,
       cachedTokens: parsed?.cachedTokens ?? 0,
     };
     await settle(env, repo, usageId, estimate, usage, now);
-    log("ai.done", { userId: account.userId, kind, model: choice.model, status: 200, ms: Date.now() - started, costUsdMicros: usage.costUsdMicros, stream: true });
+    log("ai.done", { userId: account.userId, kind, model: choice.model, status: 200, ms: Date.now() - started, costUsdMicros: usage.costUsdMicros, stream: true, cancelled, usageMissing: missing });
+    const generation = missing ? generationIdFromSSE(text) : null;
+    if (generation) {
+      c.executionCtx.waitUntil(
+        correctFromGeneration(env, repo, usageId, usage, generation, now).catch((error) =>
+          log("ai.correct_failed", { message: error instanceof Error ? error.message : "correct failed" }),
+        ),
+      );
+    }
   });
   c.executionCtx.waitUntil(tapped.finished);
   return new Response(tapped.stream, { status: upstream.status, headers: passHeaders(upstream) });
+}
+
+/**
+ * What a client sees when OpenRouter refuses or fails (ronda 2, B3). Never OpenRouter's raw body: its `metadata`
+ * carries the provider's own response and names. A request the client can fix (400, 404, 413, 422) keeps its status
+ * and OpenRouter's short message, which the app reads ("Reasoning is mandatory", a schema that is too large). Our own
+ * account's problems (401, 403: the server key; 402: OpenRouter credit) are not the student's: they become 503, so
+ * the app neither signs out nor offers an upgrade. A 429 or a 5xx keeps its status, so the app may try another
+ * provider; anything else is a 502.
+ */
+export function upstreamFailure(status: number, body: string): { status: number; code: string; message: string } {
+  if ([400, 404, 413, 422].includes(status)) {
+    let message = "";
+    try {
+      const parsed = JSON.parse(body) as { error?: { message?: unknown } };
+      if (typeof parsed?.error?.message === "string") message = parsed.error.message;
+    } catch {
+      // Not JSON: keep the generic message.
+    }
+    message = message.replace(/\p{Cc}+/gu, " ").trim().slice(0, 300);
+    return { status, code: "upstream_rejected", message: message || "The model refused this request." };
+  }
+  if (status === 401 || status === 402 || status === 403) {
+    return { status: 503, code: "upstream_unavailable", message: "The model service is unavailable right now. Try again later." };
+  }
+  if (status === 429) return { status: 429, code: "upstream_busy", message: "The model is busy. Try again in a moment." };
+  return { status: status >= 500 && status <= 599 ? status : 502, code: "upstream", message: "The model service failed. Try again." };
+}
+
+/** Replaces a provisional cost with the one OpenRouter reports for the generation, in the ledger and the spend gate. */
+async function correctFromGeneration(env: Env, repo: Repo, usageId: string, usage: ReportedUsage, generation: string, at: Date): Promise<void> {
+  const real = await generationCostMicros(env.OPENROUTER_API_KEY ?? "", generation);
+  const provisional = usage.costUsdMicros ?? 0;
+  if (real == null || real === provisional) return;
+  await settle(env, repo, usageId, provisional, { ...usage, costUsdMicros: real }, at);
+  log("ai.cost_corrected", { generation, from: provisional, to: real });
 }
 
 /** Counted for the admin panel's error rate. Never allowed to turn an upstream error into a 500. */
@@ -297,33 +345,78 @@ function passHeaders(upstream: Response): Headers {
   return headers;
 }
 
-/** Passes the stream through, collecting its text; `onEnd` runs (and is awaited) before the stream closes. */
+/**
+ * Passes the stream through, collecting its text. `onEnd` runs exactly once: before the stream closes when it is read
+ * to the end, or after the client cancels it (`cancelled`), so a dropped connection is still settled and `finished`
+ * always resolves.
+ */
 export function tapSSE(
   source: ReadableStream<Uint8Array>,
-  onEnd: (text: string) => Promise<void>,
+  onEnd: (text: string, cancelled: boolean) => Promise<void>,
 ): { stream: ReadableStream<Uint8Array>; finished: Promise<string> } {
   let resolve: (text: string) => void = () => {};
   const finished = new Promise<string>((done) => {
     resolve = done;
   });
   let text = "";
+  let ended = false;
   const decoder = new TextDecoder();
-  const stream = source.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        controller.enqueue(chunk);
-        text += decoder.decode(chunk, { stream: true });
-      },
-      async flush() {
-        text += decoder.decode();
-        try {
-          await onEnd(text);
-        } catch (error) {
-          log("ai.settle_failed", { message: error instanceof Error ? error.message : "settle failed" });
-        }
-        resolve(text);
-      },
-    }),
-  );
+  const end = async (cancelled: boolean) => {
+    if (ended) return;
+    ended = true;
+    text += decoder.decode();
+    try {
+      await onEnd(text, cancelled);
+    } catch (error) {
+      log("ai.settle_failed", { message: error instanceof Error ? error.message : "settle failed" });
+    }
+    resolve(text);
+  };
+  const reader = source.getReader();
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) {
+        await end(false);
+        controller.close();
+        return;
+      }
+      text += decoder.decode(value, { stream: true });
+      controller.enqueue(value);
+    },
+    async cancel(reason) {
+      // Stops the upstream read, then settles with what arrived; the request itself is already billed.
+      await reader.cancel(reason).catch(() => undefined);
+      await end(true);
+    },
+  }, { highWaterMark: 0 });
   return { stream, finished };
+}
+
+/** The OpenRouter generation id ("gen-…") of a streamed answer, from its first chunk. */
+export function generationIdFromSSE(text: string): string | null {
+  const match = /"id"\s*:\s*"(gen-[A-Za-z0-9_-]{1,120})"/.exec(text);
+  return match ? match[1] : null;
+}
+
+/**
+ * The real cost of one generation in USD micros, from OpenRouter's generation stats, which appear a moment after the
+ * request ends: asked up to three times. Null when it never answers.
+ */
+export async function generationCostMicros(apiKey: string, id: string, delaysMs: number[] = [500, 1500, 3000]): Promise<number | null> {
+  for (const delay of delaysMs) {
+    await new Promise((done) => setTimeout(done, delay));
+    try {
+      const response = await fetch(`https://openrouter.ai/api/v1/generation?id=${encodeURIComponent(id)}`, {
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
+      if (!response.ok) continue;
+      const body = (await response.json()) as { data?: { total_cost?: unknown } };
+      const total = body.data?.total_cost;
+      if (typeof total === "number" && Number.isFinite(total) && total >= 0) return Math.round(total * 1_000_000);
+    } catch {
+      // Network trouble: try again, then fall back to the input floor.
+    }
+  }
+  return null;
 }

@@ -135,16 +135,23 @@ export class MemoryRepo implements Repo {
     this.codes.push(code);
   }
 
-  async incrementCodeAttempts(id: string): Promise<number> {
-    const code = this.codes.find((row) => row.id === id);
-    if (!code) return 0;
-    code.attempts += 1;
-    return code.attempts;
-  }
-
   async consumeCode(id: string, at: Date): Promise<void> {
     const code = this.codes.find((row) => row.id === id);
     if (code) code.consumedAt = at;
+  }
+
+  async takeCodeAttempt(id: string, maxAttempts: number): Promise<boolean> {
+    const code = this.codes.find((row) => row.id === id);
+    if (!code || code.attempts >= maxAttempts) return false;
+    code.attempts += 1;
+    return true;
+  }
+
+  async consumeCodeOnce(id: string, at: Date): Promise<boolean> {
+    const code = this.codes.find((row) => row.id === id);
+    if (!code || code.consumedAt) return false;
+    code.consumedAt = at;
+    return true;
   }
 
   async insertDevice(device: Device): Promise<void> {
@@ -167,6 +174,13 @@ export class MemoryRepo implements Repo {
   async revokeSession(id: string, at: Date): Promise<void> {
     const session = this.sessions.find((row) => row.id === id);
     if (session) session.revokedAt = at;
+  }
+
+  async revokeSessionOnce(id: string, at: Date): Promise<boolean> {
+    const session = this.sessions.find((row) => row.id === id);
+    if (!session || session.revokedAt) return false;
+    session.revokedAt = at;
+    return true;
   }
 
   async getSubscription(userId: string): Promise<Subscription | null> {
@@ -254,6 +268,17 @@ export class MemoryRepo implements Repo {
     return this.webSessions.find((row) => row.secretHash === hash) ?? null;
   }
 
+  async revokeAllWebSessions(userId: string, at: Date): Promise<number> {
+    let count = 0;
+    for (const session of this.webSessions) {
+      if (session.userId === userId && !session.revokedAt) {
+        session.revokedAt = at;
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   async revokeWebSession(id: string, at: Date): Promise<void> {
     const session = this.webSessions.find((row) => row.id === id);
     if (session) session.revokedAt = at;
@@ -310,7 +335,11 @@ export class MemoryRepo implements Repo {
     this.modelErrors = this.modelErrors.filter((row) => row.userId !== userId);
     this.feedback = this.feedback.filter((row) => row.userId !== userId);
     this.promoPayments = this.promoPayments.map((row) => (row.userId === userId ? { ...row, userId: null } : row));
-    if (user) this.codes = this.codes.filter((row) => row.email !== user.email);
+    if (user) {
+      this.codes = this.codes.filter((row) => row.email !== user.email);
+      // The waitlist is keyed by address, not user, so it goes by address too (ronda 2, B12).
+      this.waitlist = this.waitlist.filter((row) => row.email.toLowerCase() !== user.email.toLowerCase());
+    }
   }
 
   async ping(): Promise<void> {}
@@ -608,6 +637,12 @@ export class MemoryRepo implements Repo {
       consents: await this.listConsents(userId),
       memoryBlobs: await this.listMemoryBlobs(userId, null),
       memoryDeviceKeys: await this.listDeviceKeys(userId),
+      feedback: this.feedback
+        .filter((row) => row.userId === userId)
+        .map(({ userId: _u, ...rest }) => rest),
+      waitlist: this.waitlist
+        .filter((row) => row.email.toLowerCase() === user.email.toLowerCase())
+        .map(({ id: _id, ...rest }) => rest),
     };
   }
 }

@@ -113,16 +113,25 @@ export function createPostgresRepo(connectionString: string): Repo {
     async insertCode(code: EmailCode) {
       await orm.insert(emailCodes).values(code);
     },
-    async incrementCodeAttempts(id) {
+    async consumeCode(id, at) {
+      await orm.update(emailCodes).set({ consumedAt: at }).where(eq(emailCodes.id, id));
+    },
+    async takeCodeAttempt(id, maxAttempts) {
+      // One statement: the check and the increment can't be split by a parallel guess.
       const rows = await orm
         .update(emailCodes)
         .set({ attempts: sql`${emailCodes.attempts} + 1` })
-        .where(eq(emailCodes.id, id))
-        .returning({ attempts: emailCodes.attempts });
-      return rows[0]?.attempts ?? 0;
+        .where(and(eq(emailCodes.id, id), lt(emailCodes.attempts, maxAttempts), isNull(emailCodes.consumedAt)))
+        .returning({ id: emailCodes.id });
+      return rows.length > 0;
     },
-    async consumeCode(id, at) {
-      await orm.update(emailCodes).set({ consumedAt: at }).where(eq(emailCodes.id, id));
+    async consumeCodeOnce(id, at) {
+      const rows = await orm
+        .update(emailCodes)
+        .set({ consumedAt: at })
+        .where(and(eq(emailCodes.id, id), isNull(emailCodes.consumedAt)))
+        .returning({ id: emailCodes.id });
+      return rows.length > 0;
     },
     async insertDevice(device: Device) {
       await orm.insert(devices).values(device);
@@ -149,6 +158,14 @@ export function createPostgresRepo(connectionString: string): Repo {
     },
     async revokeSession(id, at) {
       await orm.update(sessions).set({ revokedAt: at }).where(eq(sessions.id, id));
+    },
+    async revokeSessionOnce(id, at) {
+      const rows = await orm
+        .update(sessions)
+        .set({ revokedAt: at })
+        .where(and(eq(sessions.id, id), isNull(sessions.revokedAt)))
+        .returning({ id: sessions.id });
+      return rows.length > 0;
     },
     async getSubscription(userId) {
       const rows = await orm.select().from(subscriptions).where(eq(subscriptions.userId, userId)).limit(1);
@@ -259,6 +276,14 @@ export function createPostgresRepo(connectionString: string): Repo {
         createdAt: row.createdAt,
       } satisfies WebSession;
     },
+    async revokeAllWebSessions(userId, at) {
+      const rows = await orm
+        .update(webSessions)
+        .set({ revokedAt: at })
+        .where(and(eq(webSessions.userId, userId), isNull(webSessions.revokedAt)))
+        .returning({ id: webSessions.id });
+      return rows.length;
+    },
     async revokeWebSession(id, at) {
       await orm.update(webSessions).set({ revokedAt: at }).where(eq(webSessions.id, id));
     },
@@ -311,7 +336,11 @@ export function createPostgresRepo(connectionString: string): Repo {
       // Foreign keys cascade (migration 0003); codes are keyed by email, not user id.
       await orm.transaction(async (tx) => {
         const user = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
-        if (user[0]) await tx.delete(emailCodes).where(eq(emailCodes.email, user[0].email));
+        if (user[0]) {
+          await tx.delete(emailCodes).where(eq(emailCodes.email, user[0].email));
+          // The waitlist is keyed by address, not user, so nothing cascades to it (ronda 2, B12).
+          await tx.execute(sql`delete from waitlist where lower(email) = lower(${user[0].email})`);
+        }
         await tx.delete(users).where(eq(users.id, userId));
       });
     },
@@ -634,6 +663,23 @@ export function createPostgresRepo(connectionString: string): Repo {
         consents: await this.listConsents(userId),
         memoryBlobs: await this.listMemoryBlobs(userId, null),
         memoryDeviceKeys: await this.listDeviceKeys(userId),
+        feedback: (
+          (await orm.execute(sql`select id, message, rating, context, created_at from feedback where user_id = ${userId} order by created_at`)) as unknown as Array<Record<string, unknown>>
+        ).map((row) => ({
+          id: String(row.id),
+          message: String(row.message),
+          rating: row.rating == null ? null : Number(row.rating),
+          context: row.context == null ? null : String(row.context),
+          createdAt: new Date(row.created_at as string | Date),
+        })),
+        waitlist: (
+          (await orm.execute(sql`select email, source, locale, created_at from waitlist where lower(email) = lower(${found[0].email})`)) as unknown as Array<Record<string, unknown>>
+        ).map((row) => ({
+          email: String(row.email),
+          source: row.source == null ? null : String(row.source),
+          locale: row.locale == null ? null : String(row.locale),
+          createdAt: new Date(row.created_at as string | Date),
+        })),
       };
     },
   };
