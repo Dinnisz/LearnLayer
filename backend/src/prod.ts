@@ -122,6 +122,14 @@ export function registerProdRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): vo
     const devices = await opened.repo.listDevices(opened.userId);
     const device = devices.find((d) => d.id === deviceId);
     if (!device || device.revokedAt) return h.fail(c, 404, "not_found", "That device isn’t on your account.");
+    // Another device of the account may only hand a waiting device the memory key, wrapped for the public key that
+    // device published itself; it can never swap that public key or replace a key it already has (ronda 2, B8).
+    if (deviceId !== opened.deviceId) {
+      const current = (await opened.repo.listDeviceKeys(opened.userId)).find((k) => k.deviceId === deviceId);
+      if (!current || current.wrappedKey != null || current.publicKey !== body.publicKey || body.wrappedKey == null) {
+        return h.fail(c, 403, "forbidden", "Only that device can change its own key.");
+      }
+    }
     await opened.repo.putDeviceKey({
       deviceId,
       userId: opened.userId,
