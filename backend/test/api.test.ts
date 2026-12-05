@@ -128,6 +128,24 @@ describe("health and plans", () => {
   });
 });
 
+describe("security headers (ronda 2, M5)", () => {
+  it("sends nosniff, no framing, a referrer policy, HSTS and a closed CSP on API answers", async () => {
+    for (const path of ["/health", "/v1/plans", "/v1/me", "/v1/nowhere"]) {
+      const response = await SELF.fetch(`https://learnlayer.test${path}`);
+      expect(response.headers.get("x-content-type-options"), path).toBe("nosniff");
+      expect(response.headers.get("x-frame-options"), path).toBe("DENY");
+      expect(response.headers.get("referrer-policy"), path).toBe("strict-origin-when-cross-origin");
+      expect(response.headers.get("strict-transport-security"), path).toBe("max-age=31536000; includeSubDomains");
+      expect(response.headers.get("content-security-policy"), path).toBe("default-src 'none'; frame-ancestors 'none'");
+    }
+  });
+
+  it("keeps HSTS off plain-HTTP local runs", async () => {
+    const response = await SELF.fetch("http://learnlayer.test/health");
+    expect(response.headers.get("strict-transport-security")).toBeNull();
+  });
+});
+
 describe("passwordless auth", () => {
   it("signs in with an emailed code, refreshes, and logs out", async () => {
     const email = "ada@example.com";
