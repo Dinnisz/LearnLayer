@@ -62,3 +62,21 @@ export function usageFromSSE(text: string): ReportedUsage | null {
   }
   return found;
 }
+
+/** USD per million input tokens, rounded up: the floor of what a request costs once the provider has read it. */
+const INPUT_PRICE_MICROS_PER_TOKEN: Array<[string, number]> = [
+  ["sonnet", 3],
+  ["haiku", 1],
+  ["gemini", 0.5],
+  ["deepseek", 0.5],
+];
+
+/**
+ * What the input alone costs, at about 3 bytes of request body per token (images travel as base64, which this
+ * over-counts, so the floor stays on the safe side). Used when a cancelled stream's real cost never arrives.
+ */
+export function inputFloorMicros(model: string, bodyBytes: number): number {
+  const id = model.toLowerCase();
+  const perToken = INPUT_PRICE_MICROS_PER_TOKEN.find(([key]) => id.includes(key))?.[1] ?? 3;
+  return Math.ceil((Math.max(0, bodyBytes) / 3) * perToken);
+}
